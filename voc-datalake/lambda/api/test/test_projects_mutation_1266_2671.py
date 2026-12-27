@@ -650,7 +650,7 @@ class TestClearingExistingPersonas:
         cleared.sweep.assert_called_once_with('proj-1', ['persona_1', 'persona_2'], workspace=None)
         cleared.audit.assert_called_once_with(
             'proj-1', [DeletedSource('persona', 'persona_1', None), DeletedSource('persona', 'persona_2', None)],
-            kind='persona_replaced', actor=None, workspace=None)
+            workspace=None)
 
     def test_no_personas_means_no_delete_and_no_log(self, log):
         cleared = self._clear([])

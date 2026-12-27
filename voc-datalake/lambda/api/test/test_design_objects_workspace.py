@@ -256,8 +256,8 @@ def test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry(world: W
 
 def test_a_workspaces_archive_whose_record_cannot_be_written_deletes_nothing(world: World,
                                                                             monkeypatch: pytest.MonkeyPatch):
-    """The workspace's record is written before its delete: a record refused is a 500 with every copy kept, and a
-    retry records and deletes (never a delete without its row)."""
+    """The workspace's record is written before its delete: a record refused is a 503 (a 500 before 8.01.00) with
+    every copy kept, and a retry records and deletes (never a delete without its row)."""
     own = _copies(A_PREFIX, REF_A)
     for key in own:
         _put(key)
@@ -271,8 +271,8 @@ def test_a_workspaces_archive_whose_record_cannot_be_written_deletes_nothing(wor
         put(*args, **kwargs)
 
     monkeypatch.setattr(settings_handler, 'put_workspace_audit_row', refuse_once)
-    status, _body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)
-    assert status == 500
+    status, body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)
+    assert (status, body['code']) == (503, 'delete_not_recorded')
     assert _keys() == sorted(own)
     assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')['status'] == 'archived'
     status, _body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)

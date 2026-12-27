@@ -3750,7 +3750,7 @@ GONE_EXPIRE: Final = 'expire'
 #: source's erasure. Each gone copy is deleted with its tombstone, as a conversation's; the family lists nothing (its
 #: partitions are the workspace's own ``FEEDBACK_FORM`` and ``FEEDBACK_FORM_TEST``). A pin form's ``FORM#pf_…`` row
 #: is how default's hard delete, its export and retention's erasure find its ``PINS#{form}`` partition
-#: (jobs/workspace_delete/sweeps.py ``_pin_partitions``; since 7.530.00 also through a prototype row that names it,
+#: (jobs/workspace_delete/sweeps.py ``_pin_pages``; since 7.530.00 also through a prototype row that names it,
 #: so only a form no live prototype copy names needs the stop, to which it is to be narrowed: today it stops on every
 #: gone pin form whose pins hold rows), and the form's delete leaves the pins. So a gone pin form
 #: is deleted only while its pins hold no row, in default nor in the deployment (which the pins' copy may still bring

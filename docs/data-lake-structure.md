@@ -672,7 +672,9 @@ existing deployments: [Deployment → Data Retention](deployment.md#data-retenti
 - **Daily aggregate metrics:** no expiry; the table is deleted with the stack only under `-c protectData=false`.
 - **Projects:** no expiry; the table is deleted with the stack only under `-c protectData=false`. With
   `-c enableProjectsTtl=true` the table expires the rows that carry a `ttl` (expired review links and their
-  routing rows, reviewers' daily rate rows, verification fixtures); projects and their documents carry none.
+  routing rows, reviewers' daily rate rows, verification fixtures), each removal recorded since 8.01.00 (an
+  `AUDIT#delete` row of kind `ttl_expired`, ids only, by `voc-projects-ttl-audit` from the table's stream:
+  [deployment.md](deployment.md#enableprojectsttl)); projects and their documents carry none.
 - **Processing logs:** seven-day TTL.
 - **Jobs and idempotency:** item-specific TTL appropriate to progress visibility or retry guarantees.
 - **Conversations:** no automatic expiry on current writes; delete through the application/API when no

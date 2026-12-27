@@ -29,9 +29,13 @@ Two paths (docs/multi-workspace.md, phase 2), chosen per message by ``workspace_
   (``MessageRejectedError``: the DLQ after its retries), never stored deployment-wide instead.
 * A message of a workspace that is not active (``deleting``, or no ``META``) is dropped before anything is read or
   written: counted, logged without its content, and acked, never sent to the DLQ (``_drop_for_an_inactive_workspace``
-  says why). The status is one GetItem per workspace per 300 s per container (30 s when not active;
-  ``workspace_active``). With the hard delete on, each batch adds its drops to each such workspace's drop counter,
-  ``WS#{ws}`` / ``WSDELETE_DROPS`` (``DroppedPerWorkspace``: one UpdateItem per workspace per batch, no read).
+  says why), unless (8.01.00, G107) the hard delete is on and the workspace's delete can still be cancelled: then it
+  is HELD, its body kept as SQS gave it in the workspace's own control partition (``_hold_or_drop``,
+  shared/held_messages.py), so a cancel replays it; a message whose workspace reads active when asked afresh (a cancel
+  the cached status had not seen) is processed. The status is one GetItem per workspace per 300 s per container (30 s
+  when not active; ``workspace_active``). With the hard delete on, each batch adds its drops to each such workspace's
+  drop counter, ``WS#{ws}`` / ``WSDELETE_DROPS`` (``DroppedPerWorkspace``: one UpdateItem per workspace per batch, no
+  read).
 """
 import functools
 import json
@@ -56,7 +60,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 
-from shared import erased_items, radar_store, workspace_deletes
+from shared import erased_items, held_messages, radar_store, workspace_deletes
 from shared.aws import (
     consistent_item,
     get_bedrock_client,
@@ -178,7 +182,8 @@ from shared.source_updates import (
 from shared.timestamps import now_iso
 from shared.usage_meter import meter_service_client
 from shared.usefulness import USEFULNESS_FIELD, item_usefulness
-from shared.ws_repo import WorkspaceScope, WorkspaceStatusCheck, message_scope
+from shared.workspace_ids import ACTIVE
+from shared.ws_repo import WorkspaceScope, WorkspaceStatusCheck, message_scope, workspace_status
 
 # AWS Clients (using shared module for connection reuse)
 dynamodb = get_dynamodb_resource()
@@ -1451,9 +1456,13 @@ def record_handler(record: SQSRecord) -> dict:
     raw_record = json.loads(record.body)
     # (7.604.00) SQS's own queued time, for the erased-item rule (``_erased_check``): this thread's record only
     sent = _SQS_SENT.set(str((record.raw_event.get('attributes') or {}).get('SentTimestamp') or '') or None)
+    # (8.01.00, G107) the delivery as SQS gave it, so a deleting workspace's message can be held as it came
+    delivery = _SQS_DELIVERY.set(held_messages.held_message(getattr(record, 'message_id', None), _SQS_SENT.get(),
+                                                            getattr(record, 'body', None)))
     try:
         return _handled(raw_record)
     finally:
+        _SQS_DELIVERY.reset(delivery)
         _SQS_SENT.reset(sent)
 
 
@@ -1491,8 +1500,36 @@ def _active_scope(raw_record: dict) -> tuple[WorkspaceScope | None, dict | None]
                        f"{raw_record.get('id', 'unknown')}: not a workspace id")
         raise _refuse_invalid_workspace(raw_record)
     if scope is not None and not workspace_active(scope):
-        return scope, _drop_for_an_inactive_workspace(scope)
+        return scope, _hold_or_drop(scope)
     return scope, None
+
+
+#: (8.01.00, G107) What a hold answers for the record: SQS deletes the message, its copy kept in the workspace.
+HELD_ANSWER: Final = {"status": "held", "reason": "workspace_deleting"}
+
+
+def _hold_or_drop(scope: WorkspaceScope) -> dict | None:
+    """A message of a workspace that is not active (8.01.00, G107; shared/held_messages.py): held while its delete can
+    still be cancelled, so a cancel replays it; dropped as before (``_drop_for_an_inactive_workspace``) once the delete
+    has begun (its sweeps remove what it holds), with no delete at all, with the hard delete off, for a delivery that
+    cannot be keyed or a body too large to hold. None when the workspace reads active again when asked afresh (a
+    cancel this container's cached status has not seen yet): the message is then processed as any other. A failed
+    write or read raises, so SQS retries the record, never a guess."""
+    delivery = _SQS_DELIVERY.get()
+    if delivery is None or not workspace_deletes.hard_delete_enabled():
+        return _drop_for_an_inactive_workspace(scope)
+    outcome = held_messages.hold_message(workspaces_table, scope, delivery, workspace_deletes.job_key(scope.ws),
+                                         datetime.now(UTC))
+    if outcome in (held_messages.HELD, held_messages.ALREADY_HELD):
+        logger.info("Held a message of a workspace whose delete can still be cancelled",
+                    extra={'workspace_id': scope.ws})
+        count_metric("WorkspaceMessagesHeld")
+        return dict(HELD_ANSWER)
+    if outcome == held_messages.TOO_LARGE:
+        count_metric("WorkspaceMessagesTooLargeToHold")
+    elif workspace_status(workspaces_table, scope) == ACTIVE:
+        return None
+    return _drop_for_an_inactive_workspace(scope)
 
 
 def _process_record(raw_record: dict) -> dict:
@@ -1710,6 +1747,9 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
 
 #: (7.604.00) The SQS SentTimestamp of the record this thread processes (``record_handler`` sets it).
 _SQS_SENT: ContextVar[str | None] = ContextVar('sqs_sent', default=None)
+#: (8.01.00, G107) The delivery this thread processes, as SQS gave it (``record_handler`` sets it; None when it cannot
+#: be keyed): what a deleting workspace's hold keeps (``_hold_or_drop``).
+_SQS_DELIVERY: ContextVar[held_messages.HeldMessage | None] = ContextVar('sqs_delivery', default=None)
 
 
 class ReimportBehindInProgressError(Exception):

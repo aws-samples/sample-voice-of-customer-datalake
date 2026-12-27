@@ -31,10 +31,21 @@ such workspace:
 5. frees the export lock (only while the erasure still holds it), held through the wait, so no new export's objects
    are swept: the workspace may export again. A run that fails before this leaves the lock to go stale (an hour).
 
-A workspace leaves ``erased_workspaces`` (the one list the run carries) only once all of it is done, so a hand-over
-mid-way resumes it from step 1 (every step is idempotent; only objects actually deleted are counted). A daily
-retention window runs this phase too (8.01.00, G87), for the workspaces whose item it deleted only: a window that
-deleted none of a workspace's items leaves its exports as they are.
+A workspace leaves the list (``CLEARED_THROUGH``, the last workspace cleared, carried) only once all of it is done, so a
+hand-over mid-way resumes it from step 1 (every step is idempotent; only objects actually deleted are counted). A
+daily retention window runs this phase too (8.01.00, G87), for the workspaces whose item it deleted only: a window
+that deleted none of a workspace's items leaves its exports as they are.
+
+The list (8.01.00, G81): rows of the run's own job partition (run_lists.py), never the hand-over's payload, which
+Lambda caps at 256 KB (about 8,000 workspace ids before); a run that reaches every workspace of a large deployment
+carries only ``NOTED``, ``CLEARED``, its two cursors and ``MARKED_AT``. ``note_workspace`` adds a workspace once per
+run (a put only while absent, remembered for the invocation), and closes its exports the first time (and sets
+``MARKED_AT``). ``clear`` walks the rows in order from ``CLEARED_THROUGH``. ``renew`` (each hand-over) re-closes at
+most ``RENEW_PER_HAND_OVER`` workspaces not yet cleared, from where the last renewal stopped (``RENEWED_THROUGH``),
+and starts over past the last: every lock is renewed within the hour while a run has at most four times that many
+pending (a hand-over about every 14 minutes); past that a lock may go stale before the phase reaches its workspace,
+an export may then start there, and the phase closes it and deletes it like any other (step 1). A hand-over from
+before 8.01.00 carries the list itself (``ERASED_WORKSPACES``): the first read moves it into rows.
 """
 from __future__ import annotations
 
@@ -43,13 +54,14 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
+from jobs.retention.run_lists import RunList
 from jobs.retention.workspaces import inside as _inside
 from shared import retention
 from shared.export_jobs import ERASURE_HOLDER_PREFIX, hold_for_erasure, mark_erased, release_after_erasure
 from shared.retention import EXPORT_OBJECT_COUNTER
 from shared.tables import get_workspaces_table
 from shared.timestamps import parse_iso
-from shared.workspace_ids import ERASURE_REACHES
+from shared.workspace_ids import ERASURE_REACHES, is_workspace_id
 from shared.ws_repo import (
     WORKSPACE_FIELD,
     ExportObjects,
@@ -60,8 +72,24 @@ from shared.ws_repo import (
     ws_table,
 )
 
-#: The run's carried list: the workspaces whose exports it still has to clear.
+#: A hand-over from before 8.01.00 carries the list itself (the first read moves it into rows: ``_adopt``).
 ERASED_WORKSPACES: Final = 'erased_workspaces'
+#: The run's list of the workspaces whose exports it has to clear (run_lists.py), by this name.
+EXPORTS_LIST: Final = 'exports'
+#: Carried: the run noted a workspace (its list has rows), and the ``exports`` phase cleared every one.
+NOTED: Final = 'exports_noted'
+CLEARED: Final = 'exports_cleared'
+CARRIED_FLAGS: Final = (NOTED, CLEARED)
+#: Carried: the last workspace the phase cleared, and the last one a hand-over renewed (each a workspace id).
+CLEARED_THROUGH: Final = 'exports_cleared_through'
+RENEWED_THROUGH: Final = 'exports_renewed_through'
+CARRIED_CURSORS: Final = (CLEARED_THROUGH, RENEWED_THROUGH)
+#: The most workspaces one hand-over re-closes (about 3 calls each: a few seconds of the hand-over's minute).
+RENEW_PER_HAND_OVER: Final = 200
+#: The workspaces one read of the list takes while the phase clears them.
+CLEAR_PAGE: Final = 100
+#: This invocation's noted workspaces (never carried: the rows are the list).
+_SEEN: Final = '_exports_seen'
 #: (8.01.00, G88) The run's carried time it last closed a workspace's exports for the first time (ISO 8601, UTC).
 MARKED_AT: Final = 'exports_marked_at'
 #: How long after ``MARKED_AT`` the last sweep runs: past an export invocation's 15-minute timeout (step 4).
@@ -111,43 +139,83 @@ def _close(run: dict[str, Any], scope: WorkspaceScope, aggregates: Any) -> None:
     mark_erased(jobs, datetime.now(UTC))
 
 
+def _list(run: Mapping[str, Any], aggregates: Any) -> RunList:
+    return RunList.of(run, aggregates, EXPORTS_LIST)
+
+
+def _adopt(run: dict[str, Any], aggregates: Any) -> None:
+    """A list a hand-over from before 8.01.00 carried, moved into rows (no close: each was closed when noted, and the
+    phase closes it again); none: nothing."""
+    carried = run.pop(ERASED_WORKSPACES, None) or []
+    if not carried:
+        return
+    listing, now = _list(run, aggregates), datetime.now(UTC)
+    for ws in carried:
+        if not is_workspace_id(ws):
+            raise ValueError('a carried exports list names no workspace')
+        listing.add(ws, now)
+    run[NOTED] = True
+
+
 def note_workspace(run: dict[str, Any], scope: WorkspaceScope, aggregates: Any) -> None:
     """Remember a workspace this run is about to erase an item or a membership of (the ``exports`` phase clears it),
     and the first time, close its exports at once (step 1: the lock, then every export marked ``erased``): from
     then on no link is signed for a zip that holds what the erasure deletes, and no export starts, while the item
-    scan and the other phases run. The callers note a workspace before they delete its item or change its row."""
-    erased = run.setdefault(ERASED_WORKSPACES, [])
-    if scope.ws not in erased:
+    scan and the other phases run. The callers note a workspace before they delete its item or change its row. Once
+    per run: a row of the run's list, put only while absent (one put per workspace and invocation)."""
+    seen: set[str] = run.setdefault(_SEEN, set())
+    if scope.ws in seen:
+        return
+    if _list(run, aggregates).add(scope.ws, datetime.now(UTC)):
         _close(run, scope, aggregates)
-        erased.append(scope.ws)
+        # (8.01.00, G88) the first close in this run: the last sweep waits from here (step 4)
         run[MARKED_AT] = datetime.now(UTC).isoformat()
+    run[NOTED] = True
+    seen.add(scope.ws)
 
 
 def renew(run: dict[str, Any], aggregates: Any) -> None:
-    """Close every pending workspace's exports again (the lock renewed, any export that slipped in marked
-    ``erased``): the handler does it at each hand-over, so a lock taken by ``note_workspace`` never goes stale while
-    the run is still on its way to the ``exports`` phase (an invocation lasts 15 minutes, the lock an hour)."""
-    for ws in pending(run):
+    """Close the pending workspaces' exports again (each lock renewed, any export that slipped in marked ``erased``):
+    the handler does it at each hand-over, so a lock taken by ``note_workspace`` does not go stale while the run is
+    still on its way to the ``exports`` phase (an invocation lasts 15 minutes, the lock an hour). At most
+    ``RENEW_PER_HAND_OVER`` workspaces a hand-over, from where the last one stopped, never one already cleared (its
+    lock is freed): the module docstring."""
+    _adopt(run, aggregates)
+    if not pending(run):
+        return
+    after = max((run[name] for name in CARRIED_CURSORS if run.get(name)), default=None)
+    members, more = _list(run, aggregates).page(after, RENEW_PER_HAND_OVER)
+    for ws in members:
         scope = scope_from_message({WORKSPACE_FIELD: ws})
         with _inside(scope):
             _close(run, scope, aggregates)
+    if more and members:
+        run[RENEWED_THROUGH] = members[-1]
+    else:
+        run.pop(RENEWED_THROUGH, None)   # past the last: the next renewal starts over
 
 
-def pending(run: dict[str, Any]) -> list[str]:
-    """The workspaces whose exports this run still has to clear."""
-    return list(run.get(ERASED_WORKSPACES) or [])
+def pending(run: Mapping[str, Any]) -> bool:
+    """Whether the run has workspaces whose exports it still has to clear."""
+    return bool(run.get(ERASED_WORKSPACES)) or (run.get(NOTED) is True and run.get(CLEARED) is not True)
 
 
 def clear(run: dict[str, Any], s3: Any, bucket: str, aggregates: Any, time_left: Callable[[], bool]) -> bool:
-    """Clear the exports of every pending workspace (see the module docstring); False when the time ran low first
-    (the phase resumes the workspace it was in: each step is idempotent)."""
-    for ws in pending(run):
-        scope = scope_from_message({WORKSPACE_FIELD: ws})
-        # Inside the workspace (7.84.00): a line about its exports is that workspace's.
-        with _inside(scope):
-            if not _clear_one(run, scope, s3, bucket, aggregates, time_left):
-                return False
-        run[ERASED_WORKSPACES].remove(ws)
+    """Clear the exports of every pending workspace, in the list's order (see the module docstring); False when the
+    time ran low first (the phase resumes the workspace it was in: each step is idempotent)."""
+    _adopt(run, aggregates)
+    listing = _list(run, aggregates)
+    more = run.get(NOTED) is True
+    while more:
+        members, more = listing.page(run.get(CLEARED_THROUGH), CLEAR_PAGE)
+        for ws in members:
+            scope = scope_from_message({WORKSPACE_FIELD: ws})
+            # Inside the workspace (7.84.00): a line about its exports is that workspace's.
+            with _inside(scope):
+                if not _clear_one(run, scope, s3, bucket, aggregates, time_left):
+                    return False
+            run[CLEARED_THROUGH] = ws
+    run[CLEARED] = True
     return True
 
 

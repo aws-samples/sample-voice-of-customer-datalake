@@ -232,17 +232,46 @@ def in_workspace(meta: Mapping[str, Any] | None, ws: str) -> bool:
     return meta is not None and bool(ws) and meta.get('workspace_id') == ws
 
 
-#: (W6b) The mark the plans' registry backfill writes at the end of a full ``--apply``
-#: (scripts/workspaces/plans_registry_backfill.py), and VocCoreStack's creation on a deployment born on workspaces
-#: (custom_resources/born_mark.py: it has no older plan): until it exists, plans approved in a workspace
-#: before 7.617.00 may be in no registry, and the workspace's export and hard delete say so. In the plans' own key
-#: space (``PLAN#``, no plan id's shape, and no ``META``), so the roles that read plans read it.
+#: (W6b) The mark the plans' registry backfill writes at its end: since 8.01.00 (G113) voc-retention's own step
+#: (lambda/jobs/retention/layout_backfills.py; scripts/workspaces/plans_registry_backfill.py stays a manual fallback),
+#: and VocCoreStack's creation on a deployment born on workspaces (custom_resources/born_mark.py: it has no older
+#: plan, its mark carries ``born``). Until it exists, plans approved in a workspace before 7.617.00 may be in no
+#: registry, and the workspace's export and hard delete refuse (``PlansBackfillPending``). In the plans' own key space
+#: (``PLAN#``, no plan id's shape, and no ``META``), so the roles that read plans read it.
 BACKFILL_MARK: Final = {'pk': f'{PLAN_PK_PREFIX}registry_backfill', 'sk': 'MARK'}
+#: (8.01.00, G113) The mark of the counters' ``ws_counter`` backfill (voc-retention, layout_backfills.py): every
+#: workspace counter row written before 7.616.00 carries ``ws_counter``, so a workspace's hard delete finds each of its
+#: counters through ``gsi2-by-workspace-counter``. Beside the plans' mark, in the plans' key space, because the
+#: hard delete's role reads voc-aggregates only on a workspace's own keys and reads ``PLAN#*`` here already.
+COUNTERS_BACKFILL_MARK: Final = {'pk': BACKFILL_MARK['pk'], 'sk': 'WS_COUNTER'}
+#: The attribute a born deployment's mark carries (custom_resources/born_mark.py).
+BORN_FIELD: Final = 'born'
+
+
+class PlansBackfillPending(RuntimeError):
+    """(8.01.00, G113) The plans backfill has not written its mark: a workspace's export and hard delete stop here,
+    by this name, instead of leaving out a plan no registry lists yet (voc-retention writes the mark within a day or
+    two of the upgrade; then export again, or resume the delete)."""
+
+
+class CountersBackfillPending(RuntimeError):
+    """(8.01.00, G113) The counters' ``ws_counter`` backfill has not written its mark: a workspace's hard delete stops
+    here, by this name, instead of keeping a counter written before 7.616.00 (resume it once the mark is written)."""
 
 
 def backfill_done(table: Any) -> bool:
     """Whether the plans' registry backfill has run to its end on this deployment (``BACKFILL_MARK``)."""
     return _get(table, BACKFILL_MARK, 'read the plans backfill mark') is not None
+
+
+def counters_backfill_done(table: Any) -> bool:
+    """Whether the counters' ``ws_counter`` backfill has run to its end (``COUNTERS_BACKFILL_MARK``), or the deployment
+    was born on workspaces (the plans' mark with ``born``: created on 8.00.00 or later, it holds no counter row written
+    before 7.616.00)."""
+    if _get(table, COUNTERS_BACKFILL_MARK, 'read the counters backfill mark') is not None:
+        return True
+    plans_mark = _get(table, BACKFILL_MARK, 'read the plans backfill mark')
+    return plans_mark is not None and plans_mark.get(BORN_FIELD) is True
 
 
 def workspace_plan(table: Any, ws: str, plan_id: object) -> dict | None:

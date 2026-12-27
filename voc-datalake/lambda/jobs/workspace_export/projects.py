@@ -145,7 +145,7 @@ VERSION_FIELDS: Final = (
 THREAD_FIELDS: Final = (
     'pk', 'sk', 'comment_id', 'project_id', 'series_id', 'document_id', 'version', 'author', 'text', 'anchor',
     'status', 'status_by', 'flagged', 'verdict', 'replies', 'addressed', 'addressed_history', 'created_at',
-    'updated_at',
+    'updated_at', 'author_deleted_at',
 )
 #: An author: a member's id and name, a persona's id and name, a reviewer's address and name; never the digest.
 AUTHOR_FIELDS: Final = ('kind', 'name', 'persona_id', 'sub', 'email')

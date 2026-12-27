@@ -209,15 +209,14 @@ def test_the_gaps_only_shrink():
     assert len([entry for entry in FAMILIES.values() if entry.startswith('GAP: ')]) <= MAX_GAPS
 
 
-def test_the_reserved_entry_is_held():
-    """The MCP tokens are reserved (named in sweeps.py, not run); the projects, participants and conversations entries
-    run."""
-    source = (ROOT / 'lambda/jobs/workspace_delete/sweeps.py').read_text(encoding='utf-8')
-    assert "Sweep('mcp_tokens'" in source
-    assert 'WS#{ws}#MCPTOKENS' in source
+def test_no_entry_is_reserved_any_more():
+    """(8.01.00, G111) The MCP tokens entry, the last one reserved, runs, before the control rows; the projects,
+    participants and conversations entries run; no family waits for a reserved entry."""
     names = [sweep.name for sweep in SWEEPS]
-    assert 'mcp_tokens' not in names
-    assert {'projects', 'participants', 'conversations'} <= set(names)
+    assert {'mcp_tokens', 'projects', 'participants', 'conversations'} <= set(names)
+    assert names.index('mcp_tokens') < names.index('control_rows')
+    source = (ROOT / 'lambda/jobs/workspace_delete/sweeps.py').read_text(encoding='utf-8')
+    assert 'Reserved, Sweep(' not in source
     assert not [entry for entry in FAMILIES.values() if entry.startswith('RESERVED: ')]
 
 
@@ -253,7 +252,7 @@ TABLE_GRANTS: Final = {'ssm': 'credentials', 'feedback': 'feedback', 'aggregates
                        'radar': 'radar', 'projects': 'projects', 'docshares': 'docshares',
                        'participants': 'participants', 'conversations': 'conversations', 'agents': 'agents',
                        'engineering': 'engineering', 'engineering_agents': 'engineeringAgents',
-                       'feature_requests': 'featureRequests'}
+                       'feature_requests': 'featureRequests', 'mcp_tokens': 'mcpTokens'}
 
 
 def _cdk_grants() -> dict[str, list[str]]:

@@ -191,10 +191,11 @@ BY_DESIGN: dict[tuple[str, str], str] = {
         "the platform console: every workspace's cost estimate, by workspace id, for platform admins (decision 9, "
         'live-checked, each read logged)'),
     **dict.fromkeys(
-        [('workspaces_handler.py', 'POST /platform/workspaces/<ws>/delete/cancel'),
+        [('workspaces_handler.py', 'GET /platform/workspaces/<ws>/delete'),
+         ('workspaces_handler.py', 'POST /platform/workspaces/<ws>/delete/cancel'),
          ('workspaces_handler.py', 'POST /platform/workspaces/<ws>/delete/resume')],
-        "the platform console: a platform admin cancels or resumes a workspace's hard delete by its id, once the "
-        "workspace answers its one 404 to everyone else (decision 17, live-checked, audited)"),
+        "the platform console: a platform admin reads, cancels or resumes a workspace's hard delete by its id, once the "
+        "workspace answers its one 404 to everyone else (decision 17, live-checked; the writes audited)"),
     **dict.fromkeys(
         [('workspaces_handler.py', 'POST /platform/workspaces/<ws>/trial/extend'),
          ('workspaces_handler.py', 'POST /platform/workspaces/<ws>/trial/convert')],

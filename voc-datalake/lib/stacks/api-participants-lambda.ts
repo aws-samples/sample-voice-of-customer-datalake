@@ -63,8 +63,11 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
       ['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem']);
   }
   // shared/project_access.py: the project's META, which holds its owner and members (view / edit checks:
-  // shared/project_gate.py read_gate_meta, shared/project_writes.py project_live): GetItem alone (G148).
-  grantExactReads(projectsTable, role, ['GetItem']);
+  // shared/project_gate.py read_gate_meta, shared/project_writes.py project_live): GetItem (G148). And a participant
+  // link's transaction checks that META beside the link (8.01.00, G116: shared/participants_lists.py
+  // link_while_project_stands, shared/project_writes.py project_writable_condition): ConditionCheckItem, which reads
+  // no more than the GetItem. No write.
+  grantExactReads(projectsTable, role, ['GetItem', 'ConditionCheckItem']);
   // The brand name (default sender name), the categories config and the model picker (the board requests'
   // enrichment, lambda/shared/feature_requests_enrich.py): single items, no index.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn] }));

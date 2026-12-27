@@ -28,6 +28,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 
 from jobs.retention import handler, lineage, product_text, project_people, runs, workspaces
 from jobs.retention.test.conftest import BUCKET, PROJECTS_TABLE, erasure_job, erasure_rows, put_feedback
+from jobs.retention.test.export_lists import noted_workspaces
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
 from jobs.retention.test.test_workspace_erasure import (
     BASIS,
@@ -697,6 +698,7 @@ class TestTheWrites:
             'added_by': "the sub of who added a member", 'members.added_by': "the sub of who added the member",
             'edited_by': "a revision's {sub, kind}, never an address",
             'thread.replies': 'each reply author is erased (replies.author.*)',
+            'thread.author_deleted_at': "when the thread's persona was deleted (8.01.00): a time, no person's",
             'link.created_by_sub': "the creator's sub",
         }
         wanted = {aliases.get(name, name) for name in carried if personal.search(name.rsplit('.', 1)[-1])}
@@ -819,7 +821,8 @@ class TestTheWalkHandsOver:
         assert run[DOCS_NOT_CHECKED_COUNTER] == one_run[DOCS_NOT_CHECKED_COUNTER] == 3
         assert run['review_files'] == one_run['review_files'] == [f'{_docs(LIVE, A)}raw/pd_1.md']
         assert run[runs.UNCHECKED_FILES] == one_run[runs.UNCHECKED_FILES]
-        assert run['erased_workspaces'] == one_run['erased_workspaces'] == [WS, WS_TWO]
+        # (8.01.00, G81) the exports list is rows of the run's job partition, read back in order
+        assert noted_workspaces(aws['aggregates'], run) == [WS, WS_TWO]
 
     def test_a_carried_thread_start_key_resumes_after_that_thread(self, aws):
         _seed(aws)
@@ -1402,7 +1405,7 @@ class TestAWorkspaceMovedInTheListingMeanwhileIsWalked:
             run = _erase_with(aws, aws['workspaces'], renamed_after_the_first_page)
         assert walked == [WS, WS_TWO, WS_THREE]
         assert _erased(aws, THIRD, C)
-        assert WS_THREE in run['erased_workspaces']
+        assert WS_THREE in noted_workspaces(aws['aggregates'], run)
 
     def test_a_workspace_created_behind_the_cursor_is_walked(self, aws):
         _project(aws, 'proj_z_000009', WorkspaceScope(WS_ZERO))

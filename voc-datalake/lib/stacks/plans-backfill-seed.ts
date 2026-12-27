@@ -2,13 +2,15 @@
  * The plans backfill mark of a deployment born on workspaces (8.00.00; creation-seed-grants.ts createBornMarkSeed,
  * its handler lambda/custom_resources/born_mark.py; docs/multi-workspace.md, "Upgrading").
  *
- * A workspace's export and hard delete note `plans_backfill_pending` until the plans' registry backfill
- * (scripts/workspaces/plans_registry_backfill.py) has written its mark (lambda/shared/plans_store.py `BACKFILL_MARK`).
+ * A workspace's export and hard delete refuse (`PlansBackfillPending`, since 8.01.00) until the plans' registry
+ * backfill (voc-retention's own step, lambda/jobs/retention/layout_backfills.py, or by hand
+ * scripts/workspaces/plans_registry_backfill.py) has written its mark (lambda/shared/plans_store.py `BACKFILL_MARK`;
+ * its `born` also stands for the counters' mark).
  * A born deployment holds no plan approved before the registry, so it has nothing to backfill: on the resource's
  * Create, while VocCoreStack is `CREATE_IN_PROGRESS` on a voc-agents no older than it, the handler puts the mark by
  * one conditional put (`attribute_not_exists(pk)`), never over one there. An existing deployment that turns the switch
  * on gets the resource on an update (`UPDATE_IN_PROGRESS`) and a create that adopts a retained voc-agents runs over an
- * older table: nothing is written either, and the operator's backfill writes it. Update and Delete do nothing; a
+ * older table: nothing is written either, and voc-retention's backfill writes it. Update and Delete do nothing; a
  * failed read fails the deploy.
  *
  * VocCoreStack builds it only when its `workspacesNative` prop is true, as the retention defaults' seed

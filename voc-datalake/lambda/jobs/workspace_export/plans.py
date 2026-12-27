@@ -15,9 +15,11 @@ record of what was approved. The approver is ``approver_sub``, a member's id, as
 never ``approver_username``, the listing index's keys, the slot flag, the journal's counter or an e2e approval's
 ``test_run`` (``LEFT_OUT``).
 
-Plans approved before 7.617.00 have no registry row until the deployment's backfill has run
-(scripts/workspaces/plans_registry_backfill.py, its mark ``plans_store.BACKFILL_MARK``): until then each page of the
-registry says so (``plans_backfill_pending``, the manifest's note).
+Plans approved before 7.617.00 have no registry row until the deployment's backfill has written its mark
+(``plans_store.BACKFILL_MARK``; since 8.01.00, G113, voc-retention runs it on its own:
+jobs/retention/layout_backfills.py, scripts/workspaces/plans_registry_backfill.py stays a manual fallback): until then
+the registry's first page stops the export by name (refusals.py ``ExportRefused``, ``PLANS_BACKFILL_PENDING``) instead
+of leaving such a plan out.
 
 The cursor carries the registry's key (``reg``, ``reg_done``), the plans still to do (``todo``, at most a page), which
 row kind of the first it is in (``part``) and the Query's key (``start``), each checked as it is read
@@ -29,16 +31,16 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from jobs.workspace_export.pages import Page, items, last_key, listed_kind_page, start
+from jobs.workspace_export.refusals import PLANS_BACKFILL_PENDING, ExportRefused
 from shared import plans_store
 from shared.plan_schema import is_plan_id
 from shared.ws_repo import WorkspaceScope, WorkspaceTable, agent_registry_pk
 
-__all__ = ['BACKFILL_PENDING', 'ENTITIES', 'LEFT_OUT', 'NOT_THIS_WORKSPACES', 'PlansSource', 'check_cursor']
+__all__ = ['ENTITIES', 'LEFT_OUT', 'NOT_THIS_WORKSPACES', 'PlansSource', 'check_cursor']
 
 ENTITIES: Final = ('plans',)
 REGISTRY_PAGE: Final = 100
 NOT_THIS_WORKSPACES: Final = 'plans_not_this_workspaces'
-BACKFILL_PENDING: Final = 'plans_backfill_pending'
 #: A plan's META: the API's ``plan_view`` fields as stored, the approved plan and its fingerprint, the approver's sub,
 #: the workspace it was approved in, its counts, and its key.
 META_FIELDS: Final = (
@@ -114,9 +116,11 @@ class PlansSource:
         return listed_kind_page(page, _KINDS[part][2], here, todo, part, len(_KINDS))
 
     def _registry_page(self, cursor: Mapping[str, Any]) -> Page:
-        """The next registry page's plans to do, or the end."""
+        """The next registry page's plans to do, or the end; its first page refuses until the plans backfill's mark."""
         if cursor.get('reg_done'):
             return Page([], None)
+        if cursor.get('reg') is None and not plans_store.backfill_done(self._plans):
+            raise ExportRefused(PLANS_BACKFILL_PENDING)
         page = self._registry.query('pk', agent_registry_pk(self.scope), Limit=REGISTRY_PAGE, ConsistentRead=True,
                                     sort_condition='begins_with(#sk, :plan)', ExpressionAttributeNames={'#sk': 'sk'},
                                     ExpressionAttributeValues={':plan': plans_store.REGISTRY_SK_PREFIX},
@@ -125,7 +129,5 @@ class PlansSource:
         ids = [one for one in listed if is_plan_id(one)]
         following = last_key(page)
         tally = {NOT_THIS_WORKSPACES: len(listed) - len(ids)} if len(listed) > len(ids) else {}
-        if cursor.get('reg') is None and not plans_store.backfill_done(self._plans):
-            tally[BACKFILL_PENDING] = 1
         return Page([], {'reg': following, 'reg_done': following is None, 'todo': ids, 'part': 0, 'start': None},
                     tally)

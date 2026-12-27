@@ -22,7 +22,7 @@ from shared import engagement_config
 from shared.api import get_caller_subject
 from shared.aws import invoke_lambda_async
 from shared.caller_claims import first_claim
-from shared.delete_audit import actor_from_event, delete_target, record_delete
+from shared.delete_audit import actor_from_event, delete_target, record_before_delete, scoped_record_id
 from shared.engagement_common import created, id_list, is_id, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
 from shared.ingest_tables import scoped_calls
@@ -41,6 +41,7 @@ from shared.participants_asks import asks_of_person
 from shared.participant_supports import start_supports_erasure, stored_address
 from shared.participants_erasure import erase_person
 from shared.participants_intake import branded_scope_settings, collect_people
+from shared.participants_keys import member_key
 from shared.participants_lists import (
     LIST_NOT_FOUND,
     LIST_PREFIX,
@@ -200,12 +201,14 @@ def put_list(list_id: str):
 @app.delete('/participants/lists/<list_id>')
 @tracer.capture_method
 def remove_list(list_id: str):
-    """Admin: the list, its memberships and project links go; the people stay."""
+    """Admin: the list, its memberships and project links go; the people stay. Recorded before anything goes, once
+    per list (8.01.00, G115: a record that cannot be written deletes nothing, the 503)."""
     scope = require_participants_reader(_event(), write=True)
     table = _table()
-    delete_list(table, _list_id(list_id), workspace=scope.workspace)
-    record_delete(table, kind='participant_list', target=delete_target(scope.workspace, list_id=list_id),
-                  actor=actor_from_event(_event()))
+    require_list(table, _list_id(list_id), workspace=scope.workspace)
+    record_before_delete(table, kind='participant_list', record_id=scoped_record_id(scope.workspace, list_id),
+                         target=delete_target(scope.workspace, list_id=list_id), actor=actor_from_event(_event()))
+    delete_list(table, list_id, workspace=scope.workspace)
     logger.info('Participant list deleted', extra={'list_id': list_id})
     return {'success': True}
 
@@ -240,11 +243,23 @@ def delete_member(list_id: str, person_id: str):
     scope = require_participants_reader(_event(), write=True)
     table = _table()
     require_list(table, _list_id(list_id), workspace=scope.workspace)
-    if remove_member(table, list_id, _person_id(person_id), workspace=scope.workspace):
-        record_delete(table, kind='participant_list_member',
-                      target=delete_target(scope.workspace, list_id=list_id, person_id=person_id),
-                      actor=actor_from_event(_event()))
+    person = _person_id(person_id)
+    if _is_member(table, list_id, person, scope.workspace):
+        # Recorded before the removal (8.01.00, G115), a new row each time (a person may be added again): a record
+        # that cannot be written removes nothing (the 503).
+        record_before_delete(table, kind='participant_list_member',
+                             target=delete_target(scope.workspace, list_id=list_id, person_id=person),
+                             actor=actor_from_event(_event()))
+    # (also for a non-member: it tidies a membership's half-written mirror row, recording nothing, as before)
+    remove_member(table, list_id, person, workspace=scope.workspace)
     return {'success': True}
+
+
+def _is_member(table: Any, list_id: str, person_id: str, workspace: WorkspaceScope | None) -> bool:
+    """Whether the person is on the list (its member row, read strongly), in the scope."""
+    item = scoped_calls(table, workspace).get_item(Key=member_key(list_id, person_id, workspace=workspace),
+                                                   ConsistentRead=True, ProjectionExpression='pk').get('Item')
+    return isinstance(item, dict)
 
 
 # ── People ────────────────────────────────────────────────────────────────────

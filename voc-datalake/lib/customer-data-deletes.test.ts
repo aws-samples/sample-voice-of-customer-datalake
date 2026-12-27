@@ -148,16 +148,19 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     // naming this workspace (release_share_route's condition), of an id read from its own registry. Since the entry
     // after 7.299.00 also its projects' voice session rows: VOICE#* names no workspace (the deployment's rows share
     // it), and the code deletes only a row naming this workspace and its project (release_workspace_session's
-    // condition), named by a pointer in its own project partition.
+    // condition), named by a pointer in its own project partition. Since 8.01.00 (G111) also the MCP tokens and OAuth
+    // grants acting in it: MCPGTOKEN is the deployment's one credentials partition (no workspace in its key), and the
+    // code deletes a row only while it names this workspace (mcp_tokens.py release_tokens' condition), and a token's
+    // creator pointer by the key that row gives.
     [DELETE_ROLE]: {
-      scope: ['DOCSHARE#*', 'PROJECT_ID#*', 'VOICE#*', `WS#${ONE_WORKSPACE}#DCOMMENTS#*`,
+      scope: ['DOCSHARE#*', 'MCPGTOKEN', 'PROJECT_ID#*', 'VOICE#*', `WS#${ONE_WORKSPACE}#DCOMMENTS#*`,
         `WS#${ONE_WORKSPACE}#DOCSHARE#*`, `WS#${ONE_WORKSPACE}#DOCSHARE_IDS`,
         `WS#${ONE_WORKSPACE}#DOCUMENT_VERSIONS#PROJECT#*`,
         `WS#${ONE_WORKSPACE}#LIBRARY`, `WS#${ONE_WORKSPACE}#LIBRARY_CHUNKS#*`,
         `WS#${ONE_WORKSPACE}#PROJECT#*`, `WS#${ONE_WORKSPACE}#PROJECT_IDS`],
       why: 'a workspace\'s hard delete (decision 17): its projects, comments and review links, their registries, their '
         + 'id claims and link routes, its projects\' voice session rows, and (7.62.00) its Documents Library and the '
-        + 'items\' passages',
+        + 'items\' passages, and (8.01.00) the MCP tokens and grants acting in it',
     },
     // 7.48.00 (3g-d): the review registries' backfill marker reset (lib/stacks/review-registries-marker.ts), on its
     // create and its delete. DOCSHARE_IDS also holds the deployment's link registry; IAM cannot pin the sort key, so
@@ -227,7 +230,8 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     // directory resolves for the address, verified and exact).
     [RETENTION_ROLE]: PERSON_OWN_ROWS,
   },
-  // Memory forgets by tombstone and agents archive; a workspace's hard delete removes a workspace's memory, and (8.00.00,
+  // Memory forgets by tombstone and agents archive (8.01.00: a workspace's archived one may be deleted for good, below);
+  // a workspace's hard delete removes a workspace's memory, and (8.00.00,
   // W7b) an erasure by email the erased person's own personal memories (person_own_data.py).
   MemoryTable: {
     [DELETE_ROLE]: WORKSPACE_DELETE,
@@ -252,6 +256,14 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     },
     // (8.01.00, G69) an erasure by email: the approver's plan cap row (a count, no content), after its tombstone.
     [RETENTION_ROLE]: { scope: ['PLANCAP#*'], why: 'an erasure by email deletes the person\'s plan cap row (lambda/jobs/retention/plan_approvers.py)' },
+    // (8.01.00, G118) DELETE /agents/{id}?permanent=true and DELETE /workflows/{id}?permanent=true: a workspace's
+    // archived agent (its run journals and history) or workflow (its revisions), recorded first in the workspace's
+    // audit; one workspace id's partitions only, never its registry or the deployment's agents (lambda/shared/
+    // agents_delete.py, lib/stacks/api-agents-delete.ts).
+    'VocApiStack/AgentsLambdaRole': {
+      scope: [`WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#RUN#*`, `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
+      why: 'a workspace admin\'s delete for good of an archived agent or workflow of that workspace, recorded first',
+    },
   },
   RadarTable: {
     [RETENTION_ROLE]: { scope: WHOLE_TABLE, why: 'erasure and retention reach Radar reviews and their dedupe markers (docs/radar.md)' },
@@ -346,6 +358,15 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // personas a replace regeneration removes).
   'VocApiStack/ChatLambdaRole': ['AUDIT#WS#*'],
   'VocApiStack/PersonaGeneratorRole': ['AUDIT#WS#*'],
+  // (8.01.00, G114) The days of the stream records the aggregator skips for a workspace that is not active, and the
+  // daily rebuild after a cancelled delete, which takes those days out and moves the job row's `counters_rebuild`: the
+  // delete rows' partition alone, their attributes alone (lambda/shared/stale_counter_days.py,
+  // lambda/jobs/aggregates_check/after_cancel.py). Neither deletes anything.
+  'VocProcessingStack/AggregatorLambdaRole': ['WSDELETE'],
+  'VocProcessingStack/AggregatesRebuildWorkerAggregatesRebuildRole': ['WSDELETE'],
+  // (8.01.00, G118) A workspace's agent or workflow deleted for good: its record in the workspace's own audit, a new
+  // row's put only, before the delete (lambda/shared/agents_delete.py).
+  'VocApiStack/AgentsLambdaRole': ['AUDIT#WS#*'],
 };
 
 /** A sample object key per customer / workspace prefix of the raw bucket, matched against each grant's ARN glob. */

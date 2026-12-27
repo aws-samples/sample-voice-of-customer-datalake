@@ -110,8 +110,9 @@ describe('voc-engagement-api IAM', () => {
     }
   });
 
-  it('only GetItems a project\'s META in voc-projects, and only GetItems the aggregates table itself', () => {
-    expect([...new Set(onTable(apiTemplate(), 'Projects'))]).toStrictEqual(['dynamodb:GetItem']);
+  it('only reads a project\'s META in voc-projects (a link\'s check too, G116), only GetItems the aggregates', () => {
+    expect([...new Set(onTable(apiTemplate(), 'Projects'))])
+      .toStrictEqual(['dynamodb:ConditionCheckItem', 'dynamodb:GetItem']);
     const aggregates = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Aggregates')));
     expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false]]);
   });

@@ -90,11 +90,12 @@ The [migration into `default`](#the-migration-into-default-3h-m0-to-m4) does not
   voc-aggregates (`WS#{ws}#PLUGIN_CONFIG`). Nothing reads the older per-workspace Secrets Manager secrets
   `voc/ws/{ws}/credentials`, and they are not migrated: save each workspace's credentials, app connectors and
   scrapers again in it, then delete the `voc/ws/*` secrets by hand (about $0.40 a month each until deleted).
-- **Plans' registry.** A workspace's export manifest and its hard delete note `plans_backfill_pending` until
-  `.venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table <voc-agents> [--region R]` (a dry
-  run) and then the same with `--apply` have run to their end once: it lists any plan missing from its workspace's
-  registry and writes the mark they read (`plans_store.BACKFILL_MARK`). A deployment born on workspaces skips this
-  step: it holds no plan from before the registry, and VocCoreStack's creation writes the mark
+- **Plans' registry.** Since 8.01.00 voc-retention lists any plan missing from its workspace's registry on its own
+  and writes the mark (`plans_store.BACKFILL_MARK`; `lambda/jobs/retention/layout_backfills.py`, within a day or two
+  of the upgrade, [deployment.md](deployment.md)); until then a workspace's export and hard delete refuse by name
+  (`PlansBackfillPending`). `.venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table
+  <voc-agents> [--region R]` (a dry run, then `--apply`) stays as a manual fallback. A deployment born on workspaces
+  skips this step: it holds no plan from before the registry, and VocCoreStack's creation writes the mark
   (`lambda/custom_resources/born_mark.py`, `PlansBackfillSeed`; only while the stack is being created on a
   voc-agents no older than it, never over a mark already there).
 - **Retention windows.** A deployment not born on workspaces runs `scripts/retention/move_windows.py` before its
@@ -706,6 +707,14 @@ of the workspace, every key the workspace's).
    - The processor drops and acks its messages, never fails them (a DLQ redrive would bring them back):
      `WorkspaceMessagesDropped`, and `ADD dropped` on `WSDELETE_DROPS` while it exists (`count_dropped`; a failed add is
      `WorkspaceDropsNotCounted`). The count is a lower bound; dropped messages leave no item and no tombstone.
+     (8.01.00) With the hard delete on, while the delete can still be cancelled (its job row `waiting` or `failed` in
+     the `fence` phase), it HOLDS each message instead (`WorkspaceMessagesHeld`, `voc-datalake/lambda/shared/
+     held_messages.py`): one transaction of a check of that job row and a write-once `WS#{ws}` / `HELD#{sent}#{id}` row
+     holding the body as SQS gave it (gzip); so of a hold and the job's `begin_sweeps`, one wins, and nothing is held
+     once the delete began (its `control_rows` sweep removes what was held). It still drops a message once the delete
+     began, with the flag off, one it cannot key (no SQS message id or SentTimestamp) and one too large to hold
+     (`WorkspaceMessagesTooLargeToHold`); a hold whose check fails on a cancelled row asks the status afresh and
+     processes the message when the workspace reads active.
    - The aggregator skips its records (`AggregatorInactiveWorkspaceRecordsSkipped`); a category reprocess stops.
    - Chat routes resolve the workspace on each write; the stream Lambda checks at a run's start, before each session
      write and before each tool round (`session/workspace-status.ts`, `runtime/loop.ts`, `plan-step/think.ts`).
@@ -717,12 +726,27 @@ of the workspace, every key the workspace's).
    - In a workspace, `set_watermark` first puts `WS#{ws}#WATERMARK_KEYS` / `{plugin}#{key}`, so the delete finds every
      watermark with one Query (`WatermarkNotListed`).
 
+   **Read:** `GET /platform/workspaces/{ws}/delete` (8.01.00; platform admin, live-checked, whatever the flag) answers
+   the job as `{delete}` shows it everywhere (status, phase, its times, counts, error; `failed` once it has not moved for
+   an hour), so the delete's progress can be followed after the workspace answers its one 404; 404 for no delete.
+
    **Cancel:** `POST /platform/workspaces/{ws}/delete/cancel` (platform admin, live-checked) while the job row is in the
    `fence` phase (the row decides, so a job that never began stays cancellable). One transaction: job → `cancelled`,
    `META` and listing row → `active`, the drop counter deleted, both audit rows (`dropped_messages`); then the locks are
-   freed. After the fence it answers 409. The rows mark `counters_rebuild` (metric `WorkspaceCountersRebuildRequired`):
-   once the stream settles, run `voc-datalake/scripts/retention/rebuild_aggregates.py --workspace ws_… --apply` (it
-   refuses items processed in the last 24 hours; `--allow-recent` after checking the aggregator's IteratorAge).
+   freed. After the fence it answers 409. (8.01.00) The same transaction marks the job row's `held_replay` `pending`,
+   and the cancel then asks `voc-workspace-delete` for the replay (`{workspace_id, replay_held: true}`,
+   `voc-datalake/lambda/jobs/workspace_delete/held_replay.py`): while the row reads `cancelled` and `META` `active`, each
+   held body is sent back to the processing queue as it came, oldest first, then its row deleted, handed over before
+   the job's time runs out; at the end `held_replay` reads `completed` with its counts and `AUDIT#workspace-deletes`
+   gets a `held_replayed` row (counts only). A message sent twice is processed once (the processor's idempotency key),
+   and an erased item is not revived (the body keeps its `ingested_at`). A replay that could not start or stopped
+   says so on the row (`not_started`, `failed`); a repeated cancel asks for it again until it completes. The rows mark `counters_rebuild` `pending` (metric `WorkspaceCountersRebuildRequired`;
+   8.01.00): the aggregator recorded the day of every stream record it skipped while the workspace was not active
+   (`WSDELETE` / `{ws}#STALE`, `voc-datalake/lambda/shared/stale_counter_days.py`), and the daily run of
+   `voc-aggregates-rebuild` after cancelled deletes (05:10 UTC, `voc-datalake/lambda/jobs/aggregates_check/after_cancel.py`)
+   rebuilds those days once each has ended, one rebuild job at a time, recording the job's id and its outcome on the
+   row (`running`, `completed`, or `failed` after three tries with what to do, `WorkspaceCountersRebuildFailed`). No
+   operator step (docs/processing-pipeline.md, "After a cancelled workspace delete").
 4. **The delete job**, `voc-workspace-delete` (`voc-datalake/lambda/jobs/workspace_delete/`, VocProcessingStack), self
    re-invoking and checkpointed:
    - **Claim and fence.** Each invocation claims its generation on the job row (0 only from `waiting`, g only from
@@ -745,13 +769,21 @@ of the workspace, every key the workspace's).
      `WS#{ws}#PROJECT_IDS`, `release_project_claim`) and the company persona library; participants; the Documents
      Library; plans; agents and workflows; the `AGENTS_ON` row; members' conversations (every owner listed in
      `WS#{ws}#CONVERSANTS`); the engineering
-     scope's data when it is that workspace (the delete's one Scan, keys only, checked inside `WS#{ws}#`); last the
+     scope's data when it is that workspace (the delete's one Scan, keys only, checked inside `WS#{ws}#`); the MCP
+     tokens and OAuth grants acting in it (8.01.00: the `MCPGTOKEN` partition read a page at a time for rows naming the
+     workspace, their keys, id, creator and workspace alone, never a `secret_hash`; a token's creator pointer, then its
+     row, only while it names the workspace; `jobs/workspace_delete/mcp_tokens.py`); last the
      control-plane rows, `META` last. `SLUG#{slug}` is marked `deleted_at` and kept, so a slug is never reused. Registries
      and owner lists go last in each sweep, so a stopped delete resumes from them; `WS#{ws}#DELETE#PARTITIONS` carries
      what one sweep found to a later one.
-   - **Verify.** Every listed and fixed partition, owner list, version, upload, the credentials path and `WS#{ws}` must
-     hold nothing. Anything found reruns the sweeps once, then fails the job, naming the families (never a key). Then the
-     platform's `completed` audit row (counts, no content) and the job ends `completed`.
+   - **Verify.** Every sweep has its check (8.01.00): each prefix and partition a sweep named must hold nothing, read
+     one by one, strongly consistent where the table allows (the every-counter index cannot be): every listed and
+     fixed partition, each partition an owner list named and the list, each listed project's partitions and the
+     registry, every version and upload, the credentials path, the MCP credentials and `WS#{ws}`. What the pass found
+     is reported per sweep, counts only (`verified` on the job row; on a completion, every sweep at 0 on the
+     `completed` audit row). Anything found reruns the sweeps once, then fails the job, naming the checks (never a key).
+     Then the platform's `completed` audit row (counts, no content) and the job ends `completed`. A key no sweep names
+     (a writer that lists nothing) stays beyond it.
    - **A late upload** (8.01.00): an S3 import link minted just before the delete lives 15 minutes, and S3 checks its
      expiry when the PUT starts, so a long upload can land after the import bucket's sweep and the verify. The import
      trigger refuses to ingest it (the workspace is not active) and, when the workspace's `META` reads `deleting` or is
@@ -765,17 +797,17 @@ of the workspace, every key the workspace's).
      file itself (`voc-datalake/lambda/jobs/workspace_delete/late_uploads.py`). A hand-over that fails is raised, so
      Lambda retries the S3 event; one that fails every try leaves the file to the bucket's 90-day expiry.
    - **Kept:** `AUDIT#WS#{ws}`, the workspace's own audit partitions, the tombstones, `AUDIT#workspace-deletes`, the job
-     row, the slug guard; until they expire, idempotency claims (two days), backups and logs. MCP tokens and grants
-     pinned to the workspace are not swept (a reserved sweep); with the workspace gone they are refused
-     (`WORKSPACE_NOT_OPEN`). Copies other workspaces imported stay theirs (D8).
+     row, the slug guard, the MCP credentials' audit trails (`MCPAUDIT#{id}` in voc-jobs: tool, time, project and
+     outcome, never an argument); until they expire, idempotency claims (two days), backups and logs. Copies other
+     workspaces imported stay theirs (D8).
    - **When it fails.** The job ends `failed` with its error type and checkpoint. A platform admin runs
      `POST /platform/workspaces/{ws}/delete/resume` (audited `resumed`; 403 with the hard delete off): it invokes a failed job,
      or one idle for an hour, from its checkpoint; a moving or finished job answers 409. Limits: 600 generations,
      reserved concurrency 2, no async retry, events older than 40 minutes dropped (more deletes at once need a resume).
    - **IAM** (`lib/stacks/workspace-delete-worker.ts`; the API's in `lib/stacks/api-workspace-delete.ts`): every key held
      to one workspace id; batch writes only on `WS#{id}#*`; puts only `AUDIT#tombstone#*` and `AUDIT#workspace-deletes`.
-     Keys that name no workspace (`PROJECT_ID#*`, `DOCSHARE#*`, `VOICE#*`) are kept to the workspace by the code's
-     conditions. Cost: about $22–44 per 5 million items on demand.
+     Keys that name no workspace (`PROJECT_ID#*`, `DOCSHARE#*`, `VOICE#*`, and since 8.01.00 `MCPGTOKEN`, whose Query
+     is held to five attributes) are kept to the workspace by the code's conditions. Cost: about $22–44 per 5 million items on demand.
 5. With `protectData` the tables stay protected; this is item-level deletion, so it still works.
 
 ## Trial workspaces
@@ -1001,12 +1033,13 @@ credentials.
 | 3g-pin, 3g-pin2, 3g-pin-once | Pin replies de-identified; pins with no prototype row or form left (8.01.00: the pin form registry `PIN_FORM_IDS`, its backfill `scripts/workspaces/pin_form_ids_backfill.py`); pins read twice (8.01.00: each form once) | built; built; built |
 | 3g-bundle | Exported project bundles on an operator's machine | open |
 | 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`: 8.00.00, `GET /settings/erasure?cursor=` and the panel's Show older erasures); follow-ups computed by the server (8.00.00, each job's `report`, `shared/erasure_outcome.py`, includes 3g-ui-owed: the deployment's owed row proves a daily window's replay) | built; built; built |
-| 3g-r, 3g-s | Board-pool accounts not erased (8.01.00: the deployment's erasure by email deletes the person's board-pool and app-pool accounts through the users API, docs/source-policies.md); the retention hand-over has no `maxEventAge` | built; open |
+| 3g-r | Board-pool accounts not erased (8.01.00: the deployment's erasure by email deletes the person's board-pool and app-pool accounts through the users API, docs/source-policies.md) | built |
+| 3g-s | The retention hand-over's `maxEventAge` (8.01.00: 40 minutes; every hand-over moves the job row, a late one that finds it an hour old fails the job by name, and the erasure panel shows a job that stopped moving as failed) | built |
 | 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory (8.00.00: every workspace's engineering runs, objects, claims and memory, `engineering_scopes.py`) | built |
 | 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |
 | 3g3, 3g3-a | Agents per workspace; 3g3-a the general agents and workflows, export and `agents` sweep | built |
 | 3g3-ui-agents | The Agents page gated by workspace role (`frontend/src/pages/Agents/useAgentsAdmin.ts`, 8.00.00) | built |
-| 3g3-delete | A real delete of one agent or workflow | open |
+| 3g3-delete | A real delete of one archived agent or workflow of a workspace (8.01.00, `?permanent=true`, `lambda/shared/agents_delete.py`; the registry kept) | built |
 | 3g3-r (r1, r2a–r2d), 3g3-plans | An agent's runs in its workspace: copied runs, start/cancel/decide, the heartbeat walk, plan steps (W1); plans in the agents registry, export and delete | built |
 | 3g3-b-old-runs, -versions, -accounts, -index, -text | Runs with no list row; a memory version's ids; a deleted account's memories; a reverse index; run goals and transcripts | open |
 | 3g3-b-paging | Paging one person's agent-memory erasure: one page a step, its position carried across hand-overs (`engineering/agent_memory/erasure.py` `erase_person_page`, 8.01.00) | done |
@@ -1456,9 +1489,10 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Daily aggregates reconciliation, 04:20 UTC (`AggregatesCheckWorkerAggregatesCheckSchedule`, 8.00.00) | skipped | skipped (reads only, writes its result rows) | default's |
 | Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped; each day recorded (`DEPLOYMENT#COST` / `DAYS_LEFT`) and rolled up by the first run after the freeze (8.00.00) | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
 | Trial expiry, hourly (`TrialExpirySchedule`) | unchanged | no deployment branch | unchanged (default is no trial) |
+| Counters rebuild after cancelled deletes, 05:10 UTC (`AggregatesRebuildWorkerAggregatesRebuildAfterCancelSchedule`, 8.01.00) | unchanged | no deployment branch (workspaces only) | unchanged (default has no delete) |
 | Engineering supervisor, 1 min (unless `-c engineeringAgents=false`) | no skip; M1 counts its runs (`engineering_runs`): end or stop each first | not defined yet | not defined yet |
 
-`SCHEDULE_DEFERS` and `SCHEDULE_NO_DEPLOYMENT_BRANCH` name the two rules without a skip
+`SCHEDULE_DEFERS` and `SCHEDULE_NO_DEPLOYMENT_BRANCH` name the rules without a skip
 (`lambda/shared/test/test_migration_schedule_rules.py`); the skips hold for deployed jobs only through M1's release
 check. M3 takes the lock before it writes the freeze row and holds it until writes open, renewing it within
 `STALE_AFTER` (an hour), never yielding it. A run already under way finishes; M3 waits for its run rows.

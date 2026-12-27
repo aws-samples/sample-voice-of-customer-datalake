@@ -14,6 +14,8 @@ import { addVoiceRelay } from '../lib/stacks/voice-relay';
 import { warnAwsReviewUnchecked } from '../lib/stacks/engineering-fable-retention';
 import { AGENT_ROLES } from '../lib/stacks/engineering-runtime';
 import { addTrialExpiry } from '../lib/stacks/trial-expiry';
+import { addProjectsTtlAudit } from '../lib/stacks/projects-ttl-audit';
+import { projectsTtlEnabled } from '../lib/utils/projects-ttl';
 import { VocWebSearchStack } from '../lib/stacks/web-search-stack';
 import {
   AnthropicUseCaseSchema, AnthropicUseCaseConfig, BedrockModelAgreements, ModelAgreementRetrySchema,
@@ -364,6 +366,13 @@ function buildProcessingStack(coreStack: VocCoreStack, ingestionStack: VocIngest
     deploymentPrefix, workspacesTable: coreStack.workspacesTable, aggregatesTable: coreStack.aggregatesTable,
     kmsKey: coreStack.kmsKey, enabledSources,
   });
+  // voc-projects' TTL removals, each recorded (8.01.00, G123, lib/stacks/projects-ttl-audit.ts): only with
+  // -c enableProjectsTtl=true, which also gives the table its TTL and its stream (VocCoreStack); nothing without it.
+  if (projectsTtlEnabled(app.node)) {
+    addProjectsTtlAudit(processingStack, {
+      deploymentPrefix, projectsTable: coreStack.projectsTable, kmsKey: coreStack.kmsKey,
+    });
+  }
   return { processingStack, voiceRuntimeArn };
 }
 

@@ -2,21 +2,24 @@
 
 Since 7.617.00 a plan approved in a workspace is listed in that workspace's agents registry in its create's own
 transaction (``WS#{ws}#AGENT_REGISTRY`` / ``PLAN#{id}``, lambda/shared/plans_store.py ``registry_row``), and the
-workspace's export and hard delete find its plans there. A plan approved BEFORE the deploy has no such row: until this
-script has run, a workspace's export may leave such a plan out and its hard delete may keep it, and both say so.
+workspace's export and hard delete find its plans there. A plan approved BEFORE the deploy has no such row: until the
+mark below is written, a workspace's export and hard delete refuse by name (since 8.01.00; before, they said so).
 
 This script, for one deployment, puts the registry row of every plan whose ``META`` names a workspace
 (``workspace_id``) and has none, and touches nothing else: the deployment's own plans (no ``workspace_id``) and every
 other row are only read. At the end of a full ``--apply`` it writes the mark the export and the delete read
-(``plans_store.BACKFILL_MARK``), so they stop saying plans may be missing. It never deletes or updates a row: every
+(``plans_store.BACKFILL_MARK``), so they stop refusing. It never deletes or updates a row: every
 put, the mark's too, is create-only (``attribute_not_exists(pk)``), so a row already there stays byte for byte.
 
 DRY RUN BY DEFAULT: one Scan of voc-agents for the plans' ``META`` rows (``pk``, ``sk`` and ``workspace_id`` alone),
 counting what it would list: the count to post. Pass ``--apply`` to write. Each put is conditional (no row there yet),
 so it is safe to re-run or to interrupt, and a second run writes nothing.
 
-Run it once, right after deploying 7.617.00 (docs/deployment.md "Upgrading"). It costs one Scan of voc-agents
-(filtered to the plans' ``META`` rows, read for three attributes) and one PutItem per plan it lists.
+Since 8.01.00 (G113) voc-retention runs this backfill on its own (lambda/jobs/retention/layout_backfills.py, the
+``plans_registry`` step, started by every daily window until it writes the same mark; until then the export and the
+delete refuse by name, ``PlansBackfillPending``): no operator needs to run this script. It stays usable by hand, for
+an operator who wants the mark before the job has written it; a mark it writes is taken as done. It costs one Scan of
+voc-agents (filtered to the plans' ``META`` rows, read for three attributes) and one PutItem per plan it lists.
 
 Usage (from voc-datalake/):
     .venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table <voc-agents> [--region R] [--apply]

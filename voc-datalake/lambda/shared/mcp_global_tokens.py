@@ -82,9 +82,10 @@ def audit_pk(token_id: str) -> str:
 # state (revoke and ``last_used_at`` stay on the token row), so it never drifts.
 # Authentication (``/mcp/global``) keeps its one GetItem on ``TOKEN#{id}``.
 CREATOR_INDEX_SK_PREFIX: Final = 'CREATOR#'
-# Written by the backfill script (scripts/mcp_tokens/backfill_creator_index.py)
-# once every pre-index token row has its pointer. Until it exists the list route
-# ALSO reads the old layout (the filtered partition Query) and merges.
+# The creator index's mark: once every pre-index token row has its pointer. Written by the
+# list route's own pass since 8.01.00 (G113, shared/mcp_creator_index.py), or by the manual
+# backfill script (scripts/mcp_tokens/backfill_creator_index.py). Until it exists the list
+# route completes the index as it reads, keeping the caller's pre-index tokens listed.
 CREATOR_INDEX_MARKER_SK: Final = 'MIGRATION#creator-index'
 
 

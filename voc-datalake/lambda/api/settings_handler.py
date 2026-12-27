@@ -92,7 +92,7 @@ from shared.category_access import CategoryScope
 from shared.category_config import validate_categories
 from shared.category_gate import CATEGORIES_KIND, scope_in
 from shared.data_version import bump_config_version
-from shared.delete_audit import actor_from_event, record_delete
+from shared.delete_audit import DELETE_NOT_RECORDED_CODE, actor_from_event, record_delete_first
 from shared.design_references import DESIGN_CAPTURE_ACTION
 from shared.digests import sha256_hex
 from shared.dimension_config import (
@@ -103,6 +103,7 @@ from shared.dimension_config import (
     with_builtin_dimensions,
 )
 from shared.engagement_config import BRAND_KEY
+from shared.erasure_jobs import job_stalled, stalled_error
 from shared.erasure_lift import lift_requested
 from shared.erasure_listing import erasure_page, parse_cursor
 from shared.erasure_resolution import resolve_participants
@@ -2370,22 +2371,26 @@ def archive_design_reference_route(ref_id: str):
 
 #: The kind of a reference's read copies' delete, in the deployment's ``AUDIT#delete`` or a workspace's audit.
 REFERENCE_COPIES_DELETE_KIND: Final = 'design_reference_copies'
+#: The answer when that delete's record cannot be written: the reference is archived, its copies all kept.
+REFERENCE_COPIES_NOT_RECORDED: Final = 'The reference is archived, but its copies could not be removed; try again'
 
 
 def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> None:
     """Delete a reference's read copies in its scope (its logo previews and icons) and record it; 503 when S3
-    refuses. A workspace's record is written BEFORE the delete (7.323.00), so no delete is ever without its row: a
-    record that cannot be written is a 500 with every copy kept, and an S3 refusal after it leaves the attempt recorded
-    (a retry records again). The deployment's is written after, never failing the delete (``record_delete``), as
-    before."""
+    refuses. The record is written BEFORE the delete, in both scopes (a workspace's since 7.323.00, in its own audit;
+    the deployment's since 8.01.00, G115, in ``AUDIT#delete``, a new row per attempt), so no delete is ever without
+    its row: a record that cannot be written is the 503 ``REFERENCE_COPIES_NOT_RECORDED`` with every copy kept (a 500
+    before 8.01.00), and an S3 refusal after it leaves the attempt recorded (a retry records again)."""
     actor = actor_from_event(app.current_event.raw_event)
     target = {'ref_id': ref_id}
-    if workspace is not None:
-        try:
+    try:
+        if workspace is not None:
             _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})
-        except (ClientError, BotoCoreError) as e:
-            logger.exception("A workspace's reference copies' delete could not be recorded")
-            raise ServiceError('The reference is archived, but its copies could not be removed; try again') from e
+        else:
+            record_delete_first(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
+    except (ClientError, BotoCoreError) as e:
+        logger.exception("A reference copies' delete could not be recorded")
+        raise ServiceUnavailableError(REFERENCE_COPIES_NOT_RECORDED, code=DELETE_NOT_RECORDED_CODE) from e
     if RAW_DATA_BUCKET:
         try:
             s3 = get_s3_client()
@@ -2394,8 +2399,6 @@ def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope 
         except design_logo.LogoPreviewDeleteError as e:
             raise ServiceUnavailableError('The reference is archived, but its logo preview could not be '
                                           'removed; try again') from e
-    if workspace is None:
-        record_delete(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
 
 
 def _record_in_workspace(workspace: WorkspaceScope, kind: str, fields: dict) -> None:
@@ -3288,6 +3291,10 @@ def erasure_job_view(item: dict) -> dict:
     code = _owed_code(item)
     if code is not None:
         view[lineage_owed.OWED_REASON] = code
+    # (8.01.00, G80) A queued or running job that has not moved for an hour stopped (its invocation died, its hand-over
+    # was dropped past the worker's maxEventAge): shown failed, with why, as an export is (shared/erasure_jobs.py).
+    if job_stalled(item, datetime.now(UTC)):
+        view.update(status='failed', error=stalled_error(item))
     return view
 
 
@@ -3308,7 +3315,8 @@ def _restart_hash(field: str, value: str) -> str:
 
 def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None) -> str | None:
     """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
-    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
+    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed (or, 8.01.00, G80,
+    stalled: ``erasure_job_view`` shows it failed), its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
     None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
     job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py
     ``listed_jobs``)."""
@@ -3323,7 +3331,7 @@ def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None
         if not same_value or (job.get('field'), _restart_source(job.get('field'), job.get('source'))) != (
                 request.field, source):
             continue
-        if job.get('status') != 'failed':
+        if job.get('status') != 'failed' and not job_stalled(job, datetime.now(UTC)):
             return None
         carried = job.get('erasure_id') or job.get('job_id')
         return carried if isinstance(carried, str) and ERASURE_ID_RE.match(carried) else None

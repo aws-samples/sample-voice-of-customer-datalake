@@ -224,7 +224,7 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `SETTINGS` | `engagement` | the settings above |
 | `SENDCOUNT#{day}` | `COUNT` / `SENDER#{sub}` | emails sent that UTC day, every scope's, and those of one sender's asks (each expires after 3 days; `lambda/shared/participants_asks.py`) |
 | `SENDCOUNT#{day}` | `SCOPE#{ws}` | one workspace's emails that UTC day, held to its own `daily_send_cap` (expires after 3 days) |
-| `AUDIT#delete` | `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`): ids and the actor's `{sub, kind}` only, no `ttl` ([project-workspace.md](project-workspace.md#deleting)) |
+| `AUDIT#delete` | `participant_list#{list_id}` or `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`, once however often its delete is retried; a workspace's key `participant_list#{ws}#{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`, a new row each removal): ids and the actor's `{sub, kind}` only, no `ttl`, written before the delete (8.01.00: one that cannot be written deletes nothing, the `503` `delete_not_recorded`; [project-workspace.md](project-workspace.md#deleting)) |
 | `AUDIT#delete` | `participant_ask#{ask_id}` | one row per deleted ask (`participant_ask`, `{ask_id, created_by, created_at, project_id?}`, the actor, its counts), put only if absent, so a retried delete keeps one |
 | `AUDIT#delete` | `participant#{sha256(person id)}` | one row per erased person (`participant`, `{person_id}`, the legal basis as `reason`), put only if absent, so a retried erasure keeps exactly one |
 

@@ -75,7 +75,7 @@ from shared.conversations import (
     conversation_partition,
     record_conversant,
 )
-from shared.delete_audit import actor_from_event, record_delete
+from shared.delete_audit import actor_from_event, record_before_delete
 from shared.dynamo_paging import iter_query
 from shared.exceptions import ConfigurationError, ConflictError, PayloadTooLargeError, ValidationError
 from shared.exceptions import NotFoundError as WorkspaceNotFoundError
@@ -668,18 +668,21 @@ def _save_legacy_conversation(caller: _Caller, path_id: str, body: dict) -> dict
 @app.delete("/chat/conversations/<conversation_id>")
 @tracer.capture_method
 def delete_conversation(conversation_id: str):
-    """Delete a chat conversation; a delete that removed one is recorded (``shared.delete_audit``, in the
-    deployment's audit partition, naming the workspace the conversation was in)."""
+    """Delete a chat conversation; a delete of one that exists is recorded BEFORE it runs (``shared.delete_audit``,
+    in the deployment's audit partition, naming the workspace the conversation was in; 8.01.00, G115: a new row each
+    delete, as a conversation's id may be saved again, and a record that cannot be written deletes nothing, the 503).
+    An id that names no conversation records nothing and answers success, as before."""
     caller = _caller(fresh=True)
     if not conversations_table:
         raise ConfigurationError('Conversations table not configured')
     _require_valid_conversation_id(conversation_id)
-    response = caller.table().delete_item(_conversation_key(caller, conversation_id), ReturnValues='ALL_OLD')
-    if response.get('Attributes'):
+    key = _conversation_key(caller, conversation_id)
+    if caller.table().get_item(key, ConsistentRead=True, ProjectionExpression='pk').get('Item'):
         target = {'conversation_id': conversation_id,
                   **({} if caller.workspace is None else {'workspace': caller.workspace.ws})}
-        record_delete(conversations_table, kind='conversation', target=target,
-                      actor=actor_from_event(app.current_event.raw_event))
+        record_before_delete(conversations_table, kind='conversation', target=target,
+                             actor=actor_from_event(app.current_event.raw_event))
+    caller.table().delete_item(key)
     return {'success': True}
 
 

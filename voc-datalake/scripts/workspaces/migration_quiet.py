@@ -429,8 +429,8 @@ def default_skips() -> frozenset[str]:
     return SCHEDULE_SKIPS | ingest_schedule_names()
 
 
-#: M3's schedule rule for the two schedules of docs/multi-workspace.md's table that need no skip (LOCKSTEP with the
-#: stacks' construct ids and the code that makes each safe, test_migration_schedule_rules.py). Neither reads the freeze
+#: M3's schedule rule for the schedules of docs/multi-workspace.md's table that need no skip (LOCKSTEP with the
+#: stacks' construct ids and the code that makes each safe, test_migration_schedule_rules.py). None reads the freeze
 #: row. The schedules deferred, not skipped, while M3 holds the migration lock (from before its freeze to its last
 #: step before writes open, renewed within shared/migration_lock.py's ``STALE_AFTER``, never yielded to a ``wanted``
 #: mark: a stale or yielded lock can be taken):
@@ -442,8 +442,13 @@ SCHEDULE_DEFERS: Final[frozenset[str]] = frozenset({'RetentionWorkerRetentionSch
 #: The schedules whose target has no deployment branch at all, so nothing to skip:
 #: - the trial expiry's (lambda/jobs/trial_expiry/handler.py: each tick pauses the platform listing's due trials, each
 #:   a workspace, its forms through the workspace layer; its role reaches the listing and workspaces' own partitions
-#:   only): lib/stacks/trial-expiry.ts's `Schedule` inside its `TrialExpiry`. The migration's default is no trial.
-SCHEDULE_NO_DEPLOYMENT_BRANCH: Final[frozenset[str]] = frozenset({'TrialExpirySchedule'})
+#:   only): lib/stacks/trial-expiry.ts's `Schedule` inside its `TrialExpiry`. The migration's default is no trial;
+#: - the counters rebuild after cancelled workspace deletes (8.01.00, G114;
+#:   lambda/jobs/aggregates_check/after_cancel.py: it reads the delete rows `WSDELETE` and rebuilds each cancelled delete's workspace, never the deployment's
+#:   counters): lib/stacks/aggregates-check-worker.ts's `AggregatesRebuildAfterCancelSchedule` inside daily-rollups.ts's
+#:   `AggregatesRebuildWorker`. The migration's default has no delete job row.
+SCHEDULE_NO_DEPLOYMENT_BRANCH: Final[frozenset[str]] = frozenset({
+    'TrialExpirySchedule', 'AggregatesRebuildWorkerAggregatesRebuildAfterCancelSchedule'})
 
 
 def cleared_schedules() -> frozenset[str]:

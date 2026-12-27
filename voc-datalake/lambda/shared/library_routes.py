@@ -34,13 +34,14 @@ from typing import TYPE_CHECKING, Any, Final
 
 from aws_lambda_powertools.event_handler import Response, content_types
 from aws_lambda_powertools.event_handler.api_gateway import Router
+from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import library_store as store
 from shared import project_request_scope
 from shared.api import decimal_default
 from shared.audit_rows import put_new_audit_row
 from shared.aws import invoke_lambda_async
-from shared.delete_audit import actor_from_event, record_delete
+from shared.delete_audit import actor_from_event, record_before_delete, refuse_unrecorded_delete
 from shared.exceptions import (
     AuthorizationError,
     ConflictError,
@@ -403,21 +404,29 @@ def _may_delete(context: WorkspaceContext | None, caller: Caller, item: Mapping[
 
 def _record_delete(scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
     """``AUDIT#delete`` (voc-projects) for the deployment's item, ``AUDIT#WS#{ws}`` (voc-workspaces) for a
-    workspace's, kind ``library_item``, with the actor and the item (its id and short name, never its text)."""
+    workspace's, kind ``library_item``, with the actor and the item (its id and short name, never its text). Written
+    BEFORE the delete (8.01.00, G115): the deployment's once per item (a delete retried until it finishes keeps one
+    row), a workspace's a new row per attempt; one that cannot be written is ``DeleteNotRecorded`` (503), nothing
+    deleted."""
     target = {'item_id': str(item['item_id']), 'slug': str(item.get('slug') or '')}
     if scope is None:
-        record_delete(_table(), kind=DELETE_KIND, target=target, actor=actor_from_event(_event()))
+        record_before_delete(_table(), kind=DELETE_KIND, record_id=target['item_id'], target=target,
+                             actor=actor_from_event(_event()))
         return
     at = now_iso()
-    put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
-        'pk': audit_key(scope.ws), 'sk': audit_sort_key(at), 'kind': DELETE_KIND,
-        'actor': actor_from_event(_event()), 'target': target, 'at': at})
+    try:
+        put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
+            'pk': audit_key(scope.ws), 'sk': audit_sort_key(at), 'kind': DELETE_KIND,
+            'actor': actor_from_event(_event()), 'target': target, 'at': at})
+    except (ClientError, BotoCoreError) as error:
+        refuse_unrecorded_delete(DELETE_KIND, error)
 
 
 @app.delete('/projects/library/<item_id>')
 @tracer.capture_method
 def delete_library_item(item_id: str):
-    """Delete an item for good, recorded: its extraction's claim first (a run in flight then drops what it writes), its
+    """Delete an item for good, recorded first (a record that cannot be written deletes nothing, the 503): its
+    extraction's claim first (a run in flight then drops what it writes), its
     passages and every version of its objects next, its row, slug and count last, so a delete that fails part way
     leaves the item to delete again rather than passages or files no item names (a version the bucket refused to
     delete is a 503 before the rows go)."""
@@ -427,6 +436,7 @@ def delete_library_item(item_id: str):
     item = store.require_item(_table(), scope, item_id, consistent=True)
     if not _may_delete(context, caller, item):
         raise AuthorizationError(DELETE_REFUSED)
+    _record_delete(scope, item)
     store.revoke_claim(_table(), scope, item_id)
     delete_chunks(_table(), scope, item_id)
     refused = LibraryObjects(scope).delete_item(item_id)
@@ -435,7 +445,6 @@ def delete_library_item(item_id: str):
         logger.warning('Some versions of a deleted library item were refused', extra={'refused': refused})
         raise ServiceUnavailableError('Some of the file could not be deleted yet. Delete the item again.')
     store.delete_item_rows(_table(), scope, item)
-    _record_delete(scope, item)
     return {'success': True, 'deleted': item_id}
 
 

@@ -23,6 +23,7 @@ from jobs.workspace_export import handler
 from jobs.workspace_export.zip_stream import PartSink
 from shared.indexes import AGENTS_LISTING_INDEX, FEEDBACK_BY_DATE_INDEX, MEMORY_BY_STATUS_INDEX
 from shared.test.export_s3_double import ExportS3
+from shared.test.layout_marks import seed_layout_marks
 from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -187,6 +188,7 @@ def world() -> Iterator[World]:
         projects, jobs, participants = (create_pk_sk_table(name, resource)
                                         for name in (PROJECTS_TABLE, JOBS_TABLE, PARTICIPANTS_TABLE))
         agents = create_table_with_gsi1(resource, AGENTS_TABLE, AGENTS_LISTING_INDEX)
+        seed_layout_marks(agents)
         radar = create_pk_sk_table(RADAR_TABLE, resource)
         s3 = ExportS3(BUCKET, min_part=SMALL_MIN)
         invoke, notify = MagicMock(), MagicMock(return_value=True)

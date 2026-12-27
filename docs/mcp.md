@@ -115,7 +115,9 @@ subject `mcp:{token_id}` acting for the minter, so the route's own rules apply:
   `default`, or it was deleted), its calls (tools, prompts and resources) are refused before any route ("This
   token's workspace is not open…"), the reason logged with the token and a tool call audited as denied; a workspace
   leaving `active` stops them within 300 s (the status cache every writer's check uses, which the hard delete's fence
-  waits out). A credential made outside any workspace pins a deployment project.
+  waits out). A workspace's hard delete then deletes its credentials, tokens and OAuth grants alike (8.01.00,
+  [multi-workspace.md](multi-workspace.md) "Export and delete"; their audit trails are kept), so they leave the
+  owner's Connect list and free their slots. A credential made outside any workspace pins a deployment project.
 
 On every authenticated request the handler also re-checks the minter in Cognito
 (`AdminGetUser`): a disabled or deleted user's tokens stop working immediately.
@@ -463,9 +465,16 @@ partition. `GET /connect/tokens` (and the 20-token cap check) is a key-condition
 Query on the caller's prefix plus a consistent BatchGetItem of the token rows — it
 never reads other users' rows. Authentication at `/mcp/global` is unchanged (one
 GetItem on `TOKEN#{token_id}`), as are revoke (`revoked_at` on the token row) and
-`last_used_at`. Tokens minted before the creator index have no pointer: until the backfill marker
-`MIGRATION#creator-index` exists, the list also reads the old layout and merges.
-After deploying, run once per deployment:
+`last_used_at`. Tokens minted before the creator index have no pointer: since 8.01.00 the list completes
+the index itself while its mark `MIGRATION#creator-index` is missing (`lambda/shared/mcp_creator_index.py`).
+Such a list reads the partition's token rows once (a Query, the read the list made before to merge the old
+layout), keeps the caller's own (so none of theirs disappears meanwhile), and puts each missing pointer
+create-only (at most 200 a request; the next request does the rest). A pass that leaves none to put writes the
+mark; from then on the list reads the caller's prefix alone and the old layout is never read again. A token
+row whose id or minter cannot key a pointer (no credential this app mints) is counted on the mark
+(`skipped_malformed`), never indexed. No new grant: the tokens API already queries, reads and puts in the
+`MCPGTOKEN` partition. The layout itself is unchanged. The script stays as a manual fallback, for an operator who
+wants the mark before the first list:
 
 ```bash
 cd voc-datalake
@@ -475,7 +484,7 @@ cd voc-datalake
 
 It reads the token rows (a Query, not a Scan), reads each pointer and writes only
 missing ones conditionally, never touches a token row, and writes the marker only
-after a complete pass; re-running is a no-op.
+after a complete pass with no malformed row; re-running is a no-op.
 
 **Audit log.** Every `tools/call` by a valid token writes one row to the jobs table
 (`MCPAUDIT#{token_id}`): tool name, time, project id and outcome (`ok`, `error`,

@@ -197,6 +197,19 @@ export function jobLambdaCode(job: string, withAggregator = false): lambda.Code 
   });
 }
 
+/** The VocProcessingStack layer its jobs run on (processing-stack-consolidated.ts `dependencyLayer`). */
+const PROCESSING_LAYER_ID = 'ProcessingDepsLayer';
+
+/** `given`, else `stack`'s own processing layer: a job bin/ adds to VocProcessingStack (`what` names it in the error
+ *  of a stack without one). */
+export function processingLayerOf(stack: cdk.Stack, given: lambda.ILayerVersion | undefined,
+  what: string): lambda.ILayerVersion {
+  if (given !== undefined) return given;
+  const found = stack.node.tryFindChild(PROCESSING_LAYER_ID);
+  if (!(found instanceof lambda.LayerVersion)) throw new Error(`${stack.stackName} has no ${PROCESSING_LAYER_ID} to run ${what} on`);
+  return found;
+}
+
 /** What every daily job is given: the stack's naming, its layer, the key and voc-aggregates (its one write). */
 export interface DailyJobProps {
   uniqueName: (baseName: string) => string;

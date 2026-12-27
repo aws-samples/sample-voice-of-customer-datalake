@@ -13,6 +13,7 @@ from boto3.dynamodb.conditions import Key
 
 from jobs.retention import copies, exports, handler, runs
 from jobs.retention.test.conftest import BUCKET, erasure_job
+from jobs.retention.test.export_lists import noted_workspaces
 from jobs.retention.test.test_workspace_erasure import WS, WS_TWO, _versions, put_workspace_feedback
 from shared import export_jobs, retention
 from shared.workspace import WorkspaceContext
@@ -181,7 +182,8 @@ def test_an_export_started_between_the_member_and_exports_phases_cannot_keep_the
 
 def test_a_resumed_exports_phase_finishes_counts_once_and_keeps_its_list(aws):
     """A real resume: the time runs low between two delete pages; the carried run (through the hand-over's
-    state) finishes the workspace, counts each object once, and leaves it off the list."""
+    state) finishes the workspace, counts each object once, and leaves it off the list. The run began before 8.01.00
+    (its list carried in the payload): the first read moved it into rows, which no hand-over carries."""
     for n in range(3):
         aws['s3'].put_object(Bucket=BUCKET, Key=f'ws/{WS}/exports/{DONE}/work/cd-{n}', Body=b'records')
     _export(aws, WS, DONE, 'completed')
@@ -191,12 +193,15 @@ def test_a_resumed_exports_phase_finishes_counts_once_and_keeps_its_list(aws):
     with patch.object(handler.retention, '_MAX_VERSIONS_PER_DELETE', 1):
         assert exports.clear(run, aws['s3'], BUCKET, aws['aggregates'], lambda: next(budget, True)) is False
         assert run['deleted_export_objects'] == 1
+        assert 'erased_workspaces' not in runs.carried_state(run)
         carried = runs.new_run({'run': runs.carried_state(run)}, 'erase')
-        assert carried['erased_workspaces'] == [WS, WS_TWO]
+        assert noted_workspaces(aws['aggregates'], carried) == [WS, WS_TWO]
+        assert exports.pending(carried)
+        assert exports.CLEARED_THROUGH not in carried   # WS not finished: resumed from step 1
         assert exports.clear(carried, aws['s3'], BUCKET, aws['aggregates'], lambda: True) is True
     assert carried['deleted_export_objects'] == 3
-    assert carried['erased_workspaces'] == []
-    assert 'erased_workspaces' not in runs.carried_state(carried)
+    assert not exports.pending(carried)
+    assert runs.carried_state(carried)[exports.CLEARED_THROUGH] == WS_TWO
     assert _versions(aws, f'ws/{WS}/exports/') == []
     assert _statuses(aws, WS) == {DONE: 'erased'}
 
@@ -382,7 +387,9 @@ def test_the_exports_phase_hands_over_when_the_time_runs_low_and_resumes(aws, wo
         assert first['status'] == 'continued'
         [(_name, payload)] = [call.args for call in invoke_mock.call_args_list]
         assert payload['phase'] == 'exports'
-        assert payload['run']['erased_workspaces'] == [WS]
+        assert 'erased_workspaces' not in payload['run']   # (8.01.00, G81) rows of the job's partition, not the payload
+        assert payload['run'][exports.NOTED] is True
+        assert noted_workspaces(aws['aggregates'], runs.new_run(payload, 'erase')) == [WS]
         assert handler.handle_event(payload, worker_context)['status'] == 'completed'
     assert clear.call_count == 2
 

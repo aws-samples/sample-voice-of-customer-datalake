@@ -40,7 +40,12 @@ What is alarmed, and from where, comes from CDK as environment variables:
   the worker's Lambda ``Errors`` metric and logs instead), and every run whose deployment lineage marks are owed (the
   review registries are not backfilled or miss a live project, the run failed before its lineage pass, its owed row
   could not be written, or it could not replay what an earlier run owes). Both are printed with an ``error_type``
-  dimension too, for the console; the alarm reads the ``service`` set only.
+  dimension too, for the console; the alarm reads the ``service`` set only. With ``OPS_ALERTS_RETENTION_FUNCTION``
+  (8.01.00, G119: the worker's physical function name) the same alarm also SUMs the worker's own ``AWS/Lambda``
+  ``Errors`` (a timeout, an out-of-memory, a kill, an unexpected error it raised) and ``AsyncEventsDropped`` (an event
+  older than its ``maxEventAge``, a hand-over that never ran): a run that died prints nothing, and now alarms. Its
+  failure record queue (``retention-failures``, in ``OPS_ALERTS_QUEUES``) alarms as every failure queue does, and its
+  bodies are never shown (``COUNTED_ONLY_QUEUES``: an erasure's event carries the erased value).
 * ``OPS_ALERTS_WORKSPACE_DELETE_SERVICE`` — only with the hard delete (on by default): the delete
   job's Powertools service name. ONE alarm on its ``WorkspaceDeleteNeedsOperator`` (namespace ``VoC``, an EMF line
   shared/workspace_deletes.py ``needs_operator`` prints by that service: the job when it ends ``failed`` with no resume
@@ -136,6 +141,11 @@ ENGINEERING_DENIED_READS_THRESHOLD: Final = 20   # per 5 minutes, across the rea
 # UNSCOPED_ROWS_METRIC: the run goes on without it; an operator removes the row).
 RETENTION_METRICS_NAMESPACE: Final = 'VoC'
 RETENTION_ALARM_METRICS: Final = ('RetentionRunFailed', 'RetentionLineageOwed', 'RetentionUnscopedRowsSkipped')
+#: (8.01.00, G119) The worker's own Lambda metrics the same alarm sums, when its function is named.
+RETENTION_FUNCTION_METRICS: Final = ('Errors', 'AsyncEventsDropped')
+#: (8.01.00, G119) The watched queues whose bodies are counted only, never shown (LOCKSTEP with lib/stacks/dlq-alarms.ts
+#: ``COUNTED_ONLY_QUEUE_SLUGS``): voc-retention's failure record holds an erasure's event, its erased value too.
+COUNTED_ONLY_QUEUES: Final = frozenset({'retention-failures'})
 # M3's hold past its end (7.534.00: jobs/retention/migration_hold.py HOLD_PAST_MAX_METRIC, printed by the retention
 # worker in its hold alarm's check), alarmed on its own, by the same service.
 MIGRATION_HOLD_PAST_MAX_METRIC: Final = 'MigrationHoldPastMax'
@@ -201,6 +211,8 @@ class AlertTargets:
     mcp_service: str = ''
     engineering_services: tuple[str, ...] = ()
     retention_service: str = ''
+    #: (8.01.00, G119) The retention worker's physical function name: its Lambda Errors and dropped events.
+    retention_function: str = ''
     workspace_delete_service: str = ''
     freeze_services: tuple[str, ...] = ()
     intake_queue: str = ''
@@ -245,6 +257,7 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         mcp_service=source.get('OPS_ALERTS_MCP_SERVICE', '').strip(),
         engineering_services=tuple(_csv(source.get('OPS_ALERTS_ENGINEERING_SERVICES'))),
         retention_service=source.get('OPS_ALERTS_RETENTION_SERVICE', '').strip(),
+        retention_function=source.get('OPS_ALERTS_RETENTION_FUNCTION', '').strip(),
         workspace_delete_service=source.get('OPS_ALERTS_WORKSPACE_DELETE_SERVICE', '').strip(),
         freeze_services=tuple(_csv(source.get('OPS_ALERTS_FREEZE_SERVICES'))),
         intake_queue=source.get('OPS_ALERTS_INTAKE_QUEUE', '').strip(),
@@ -391,27 +404,32 @@ def _engineering_denied_reads_alarm(targets: AlertTargets) -> dict[str, Any]:
 
 
 def _retention_alarm(targets: AlertTargets) -> dict[str, Any]:
+    service = [{'Name': DEPLOYMENT_DIMENSION, 'Value': targets.deployment},
+               {'Name': 'service', 'Value': targets.retention_service}]
+    function = [{'Name': 'FunctionName', 'Value': targets.retention_function}]
+    watched = [(RETENTION_METRICS_NAMESPACE, metric, service) for metric in RETENTION_ALARM_METRICS]
+    if targets.retention_function:
+        watched += [('AWS/Lambda', metric, function) for metric in RETENTION_FUNCTION_METRICS]
     metrics: list[dict[str, Any]] = [{
         'Id': f'm{index}',
         'MetricStat': {
-            'Metric': {'Namespace': RETENTION_METRICS_NAMESPACE, 'MetricName': metric,
-                       'Dimensions': [{'Name': DEPLOYMENT_DIMENSION, 'Value': targets.deployment},
-                                      {'Name': 'service', 'Value': targets.retention_service}]},
+            'Metric': {'Namespace': namespace, 'MetricName': metric, 'Dimensions': dimensions},
             'Period': PERIOD_SECONDS,
             'Stat': 'Sum',
         },
         'ReturnData': False,
-    } for index, metric in enumerate(RETENTION_ALARM_METRICS)]
+    } for index, (namespace, metric, dimensions) in enumerate(watched)]
     ids = ','.join(str(metric['Id']) for metric in metrics)
     metrics.append({'Id': 'total', 'Expression': f'SUM([{ids}])',
                     'Label': 'Retention failures, owed lineage and skipped rows', 'ReturnData': True})
-    description = ('A retention window or an erasure failed, as the worker saw it (a named failure, an unexpected '
-                   'error, or too many hand-overs; a timeout or a killed run shows in its Lambda Errors instead), or '
-                   'owes its lineage marks (the review registries are not backfilled or miss a live project, the run '
-                   'failed before its lineage pass, or its owed row could not be written), or skipped a row whose WS# '
-                   'key names no workspace (unscoped_rows_skipped: find and remove it, as the runbook says). Read the '
-                   'erasure job or AUDIT#retention row: its error, incomplete_reason or unscoped_rows_skipped says what '
-                   'to run.')
+    description = ('A retention window or an erasure failed (a named failure, an unexpected error, too many '
+                   'hand-overs, or, in the worker\'s Lambda Errors and AsyncEventsDropped, a timeout, an out-of-memory, '
+                   'a killed run or a dropped hand-over), or owes its lineage marks (the review registries are not '
+                   'backfilled or miss a live project, the run failed before its lineage pass, or its owed row could '
+                   'not be written), or skipped a row whose WS# key names no workspace (unscoped_rows_skipped: find '
+                   'and remove it, as the runbook says). Read the erasure job or AUDIT#retention row: its error, '
+                   'incomplete_reason or unscoped_rows_skipped says what to run; a job that stopped moving reads '
+                   'failed, and starting it again continues it.')
     return {**_base(targets, 'retention-runs', description), 'Metrics': metrics, **_ANY_IN_ONE_PERIOD}
 
 

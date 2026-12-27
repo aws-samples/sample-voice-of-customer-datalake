@@ -195,6 +195,7 @@ from jobs.retention import (
     form_tests,
     gone_copies,
     item_walk,
+    layout_backfills,
     lineage,
     lineage_jobs,
     lineage_reowe,
@@ -234,6 +235,7 @@ from jobs.retention.runs import (
     finish_erasure_job,
     job_scope,
     new_run,
+    note_moved,
     note_review_file,
     note_waiting,
     optional_counts,
@@ -254,7 +256,7 @@ from shared.aws import (
 )
 from shared.data_version import bump_data_version, bump_radar_version
 from shared.digests import sha256_hex
-from shared.erasure_jobs import refresh_workspace_lock, release_workspace_lock
+from shared.erasure_jobs import job_stalled, refresh_workspace_lock, release_workspace_lock
 from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
@@ -408,6 +410,14 @@ class Walk:
     @property
     def aggregates(self) -> Any:
         return self.tables['aggregates']
+
+
+def _start_layout_backfills(tables: Mapping[str, Any], context: Any) -> None:
+    """(8.01.00, G113) What every daily window starts first, retaining anything or not: the layout backfills
+    (layout_backfills.py: the counters' ``ws_counter`` and the plans' registry) while a mark is missing, so no operator
+    step stands between an upgrade and a complete workspace export or hard delete. Best effort, as the citation walks'
+    start: logged, the next window starts it again."""
+    layout_backfills.start_if_pending(tables, lambda payload: invoke_lambda_async(context.function_name, payload))
 
 
 def _start_citation_walks(tables: Mapping[str, Any], context: Any) -> None:
@@ -595,6 +605,25 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
     return as_deployment
 
 
+class JobStalled(registries.NeedsAnAdmin):
+    """(8.01.00, G80) A hand-over of an erasure job (generation 1 or more) whose job row has not moved for
+    ``STALE_AFTER`` (shared/erasure_jobs.py ``job_stalled``): every hand-over moves it and the worker drops an event
+    older than its ``maxEventAge`` (40 minutes), so the chain died or its event ran late, and its locks (the source's,
+    the workspace's, the export locks) may have been taken over by a new job. The invocation runs nothing more than
+    its claim and ends the job failed, by name (the export's rule: shared/export_jobs.py ``claim_generation``)."""
+
+    what_to_do: ClassVar[str] = ('the erasure stopped moving for an hour (its hand-over was dropped or ran late) and '
+                                 'its locks may be another job\'s now: start it again (a restart continues it)')
+
+
+def _refuse_stalled(job: Mapping[str, Any], run: Mapping[str, Any]) -> None:
+    """``JobStalled`` for a hand-over whose just-claimed job row (its claim moves no ``progress_at``) reads an hour old;
+    a first invocation (generation 0) never does: it is the row's first move. A row with no readable stamp is not
+    ended on that alone (``undated_stalled``)."""
+    if run['generation'] > 0 and job_stalled(job, datetime.now(UTC), undated_stalled=False):
+        raise JobStalled
+
+
 def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, Any],
                  workspaces: Any = None) -> Filters | None:
     """The scan filters for an erasure job, or None when the job cannot (or need not) run."""
@@ -617,6 +646,7 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
                started_by_sub=job.get('started_by_sub'))
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
+    _refuse_stalled(job, run)
     # (8.01.00, G72) the address as the erasure matches it, hashed: an earlier erasure of it typed in another case is the
     # same person's (erasure_audit.py); kept on the audit rows, never the value
     address = erasure_audit.address_hash(job.get('field'), value)
@@ -738,6 +768,9 @@ def _hand_over(walk: Walk, phase: str, cursor: dict | None) -> dict:
     _workspace_lock_call(walk.aggregates, run, refresh_workspace_lock, 'renew')
     _renew_export_locks(walk.aggregates, run)
     migration_hold.renew(walk.aggregates, run)
+    # (8.01.00, G80) The job row moves at every hand-over, whatever the progress throttle says, so the next generation
+    # (at most the worker's maxEventAge later) never reads it stale (``_refuse_stalled``).
+    record_progress(walk.aggregates, run, phase, force=True)
     payload = {**walk.event, 'mode': run['mode'], 'phase': phase, 'cursor': cursor, 'run': carried_state(run)}
     invoke_lambda_async(walk.context.function_name, payload)
     return {'status': 'continued', 'run_id': run['run_id']}
@@ -764,6 +797,8 @@ def _hand_over_unchanged(aggregates_table: Any, context: Any, event: dict[str, A
     _workspace_lock_call(aggregates_table, run, refresh_workspace_lock, 'renew')
     if waiting:
         note_waiting(aggregates_table, run, waiting=True)
+    else:
+        note_moved(aggregates_table, run)   # (8.01.00, G80: a hand-over moves the job row, a wait's note does too)
     carried = {**carried_state(run), 'generation': run['generation'], **({LOCK_WAITS: waits} if waits else {})}
     payload = {**event, 'mode': run['mode'], **({WAITED: True} if waiting else {}), 'run': carried}
     invoke_lambda_async(context.function_name, payload)
@@ -1698,6 +1733,8 @@ def _citation_walk_alone(mode: object, event: dict[str, Any], context: Any) -> d
         return brief_backfill.run_alone(_tables()['aggregates'], event, _lambda_clock(context), reinvoke)
     if mode == review_backfill.MODE:
         return review_backfill.run_alone(_tables(), event, _lambda_clock(context), reinvoke, workspaces.utc_now)
+    if mode == layout_backfills.MODE:   # 8.01.00, G113
+        return layout_backfills.run_alone(_tables(), event, _lambda_clock(context), reinvoke)
     return None
 
 
@@ -1872,12 +1909,15 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
             # backfill while it is not done (brief_backfill.py: no deployment waits for an erasure to finish it);
             # an erase event that cannot run leaves its job as it was.
             if mode == MODE_RETENTION:
+                _start_layout_backfills(tables, context)
                 _start_citation_walks(tables, context)
             return (_finish(aggregates_table, state, STATUS_COMPLETED) if mode == MODE_RETENTION
                     else {'status': 'nothing_to_do'})
         # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while
         # another holder has it, the run waits and hands over unchanged (migration_hold.py), up to MAX_LOCK_WAITS.
         starting_window = mode == MODE_RETENTION and state['generation'] == 0
+        if starting_window:
+            _start_layout_backfills(tables, context)
         # (7.612.00, voc-lead's 05:48, TENETS D5) a daily window starting marks the lock wanted and tries again within
         # its own invocation, as an erasure does: a holder that yields (M2's steps, the gone-copies job, at its next
         # page or record) lets it run that same day

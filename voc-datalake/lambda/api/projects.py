@@ -64,7 +64,7 @@ from shared.comment_series_delete import (
 from shared.company_personas import is_company_container
 from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
-from shared.delete_audit import delete_target, record_delete, record_delete_once
+from shared.delete_audit import delete_target, record_before_delete, record_delete_once, scoped_record_id
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
 from shared.document_feedback import document_feedback_filters
 from shared.document_history import (
@@ -131,6 +131,7 @@ from shared.logging import logger, metrics, tracer
 from shared.model_config import surface_context_window_tokens
 from shared.participants_lists import delete_project_links
 from shared.persona_context import personas_prompt_context
+from shared.persona_delete import delete_persona_objects, mark_persona_threads
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, resolve_evidence_ids
 from shared.persona_gender import persona_gender
 from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_fields, with_persona_knowledge
@@ -2761,7 +2762,7 @@ def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str], *,
                                    workspace: WorkspaceScope | None) -> None:
     """Best effort: delete the avatar objects of personas whose rows were just removed.
 
-    Without this a persona removed by regeneration or by delete_persona leaves its
+    Without this a persona removed by regeneration leaves its
     avatar in the raw-data bucket for good: the project delete sweep finds avatar
     keys only through the PERSONA# rows that still exist, and the bucket has no
     lifecycle expiration. Only objects stamped with this project are touched
@@ -2815,11 +2816,16 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
     and each is deleted on its own (``shared.persona_replace``), so one failed delete
     is logged and the rest still go. Only the personas actually deleted take their
     avatar objects with them. Protected personas are kept (``shared.persona_replace``).
-    Each removed persona is recorded (``persona_replaced``, by the person who started the
-    generation, the workspace's delete) and the workspace's documents written from it say so.
+    Each persona is recorded before its delete (``persona_replaced``, by the person who started the
+    generation, the workspace's delete; 8.01.00, G115: one whose record cannot be written is kept, counted as
+    failed) and the workspace's documents written from it say so.
     """
+    def record(sort_key: str) -> None:
+        _record_persona_deletes(project_id, _persona_ids_of([{'sk': sort_key}]), kind='persona_replaced', actor=actor,
+                                workspace=workspace)
+
     try:
-        cleared = persona_replace.clear_personas(projects_table, project_id, workspace=workspace)
+        cleared = persona_replace.clear_personas(projects_table, project_id, workspace=workspace, before_delete=record)
     except Exception:
         logger.exception("[PERSONA] Failed to read the existing personas to clear (continuing)")
         return
@@ -2838,7 +2844,7 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
         _after_personas_deleted(
             project_id,
             [DeletedSource('persona', pid, cleared.names.get(f'PERSONA#{pid}')) for pid in removed],
-            kind='persona_replaced', actor=actor, workspace=workspace,
+            workspace=workspace,
         )
 
 
@@ -3764,7 +3770,8 @@ def delete_document(
     history.
 
     An unmanaged document's saved revisions and a prototype's HTML (every version, ``workspace``'s object under
-    ``ws/{ws}/`` since 3h-S7's part 2b) go with it; the delete is recorded and the documents that cited it say so
+    ``ws/{ws}/`` since 3h-S7's part 2b) go with it; the delete is recorded before it runs (``_record_document_delete``:
+    a record that cannot be written deletes nothing, the 503) and the documents that cited it say so
     (``_after_document_deleted``). A prototype's pin form stays, as the deployment's does (only the forms page
     deletes one).
     """
@@ -3814,6 +3821,8 @@ def delete_document(
                 projects_table, project_id, document, workspace=workspace,
             )
 
+    # Recorded before the delete (8.01.00, G115): a record that cannot be written deletes nothing (the 503).
+    _record_document_delete(project_id, document_id, revisions=not is_managed, actor=actor, workspace=workspace)
     try:
         table_name = projects_table_name(projects_table)
     except ValueError as error:
@@ -3897,7 +3906,7 @@ def delete_document(
 
     if not is_managed:
         _delete_saved_revisions(project_id, document_id, workspace=workspace)
-    _after_document_deleted(project_id, document_id, sk, actor=actor, revisions=not is_managed, workspace=workspace)
+    _after_document_deleted(project_id, document_id, sk, workspace=workspace)
     return {'success': True}
 
 
@@ -3916,18 +3925,25 @@ def _delete_prototype_html(project_id: str, document_id: str, *, workspace: Work
     _report_failed_deletes(refused, project_id, 'prototype versions')
 
 
-def _after_document_deleted(
-    project_id: str, document_id: str, sort_key: str, *, actor: Mapping[str, str] | None, revisions: bool,
-    workspace: WorkspaceScope | None,
-) -> None:
-    """What follows a committed document delete: its prototype HTML (``workspace``'s object), the record (naming
-    ``workspace``), the citing documents (``workspace``'s)."""
+def _record_document_delete(project_id: str, document_id: str, *, revisions: bool, actor: Mapping[str, str] | None,
+                            workspace: WorkspaceScope | None) -> None:
+    """The ``AUDIT#delete`` rows of a document's delete (naming ``workspace``), and of its saved revisions' when they go
+    with it, written BEFORE it, once each (``record_before_delete``: the delete's own retry writes no second row);
+    ``DeleteNotRecorded`` (503) when one cannot be written, nothing deleted."""
+    target = delete_target(workspace, project_id=project_id, document_id=document_id)
+    record_id = scoped_record_id(workspace, project_id, document_id)
+    record_before_delete(projects_table, kind='document', record_id=record_id, target=target, actor=actor)
+    if revisions:
+        record_before_delete(projects_table, kind='document_revisions', record_id=record_id, target=target,
+                             actor=actor)
+
+
+def _after_document_deleted(project_id: str, document_id: str, sort_key: str, *,
+                            workspace: WorkspaceScope | None) -> None:
+    """What follows a committed document delete (its records were written before it: ``_record_document_delete``):
+    its prototype HTML (``workspace``'s object), the citing documents (``workspace``'s)."""
     if sort_key.startswith('PROTOTYPE#'):
         _delete_prototype_html(project_id, document_id, workspace=workspace)
-    target = delete_target(workspace, project_id=project_id, document_id=document_id)
-    record_delete(projects_table, kind='document', target=target, actor=actor)
-    if revisions:
-        record_delete(projects_table, kind='document_revisions', target=target, actor=actor)
     mark_citing_documents(projects_table, project_id, [DeletedSource('document', document_id)], deleted_at=now_iso(),
                           workspace=workspace)
 
@@ -4337,19 +4353,24 @@ def _persona_name(project_id: str, persona_id: str, *, workspace: WorkspaceScope
     return name if isinstance(name, str) and name else None
 
 
-def _after_personas_deleted(
-    project_id: str, deleted: list[DeletedSource], *, kind: str, actor: Mapping[str, str] | None,
-    workspace: WorkspaceScope | None,
-) -> None:
-    """Record each persona delete (naming ``workspace``) and mark ``workspace``'s documents that cited one
-    (``shared.deleted_sources``)."""
+def _record_persona_deletes(project_id: str, persona_ids: list[str], *, kind: str, actor: Mapping[str, str] | None,
+                            workspace: WorkspaceScope | None) -> None:
+    """Each persona's ``AUDIT#delete`` row (naming ``workspace``), written BEFORE its delete, once
+    (``record_before_delete``, 8.01.00, G115); ``DeleteNotRecorded`` (503) when one cannot be written, and the caller
+    deletes nothing more. The row records the decision to delete: a persona protected in the moment between it and
+    the replace's conditional delete is kept beside it."""
+    for persona_id in persona_ids:
+        record_before_delete(projects_table, kind=kind, record_id=scoped_record_id(workspace, project_id, persona_id),
+                             target=delete_target(workspace, project_id=project_id, persona_id=persona_id),
+                             actor=actor)
+
+
+def _after_personas_deleted(project_id: str, deleted: list[DeletedSource], *, workspace: WorkspaceScope | None) -> None:
+    """Mark ``workspace``'s documents that cited a deleted persona (``shared.deleted_sources``); each delete was
+    recorded before it ran (``_record_persona_deletes``, 8.01.00)."""
     if not deleted:
         return
-    now = now_iso()
-    for source in deleted:
-        record_delete(projects_table, kind=kind,
-                      target=delete_target(workspace, project_id=project_id, persona_id=source.id), actor=actor)
-    mark_citing_documents(projects_table, project_id, deleted, deleted_at=now, workspace=workspace)
+    mark_citing_documents(projects_table, project_id, deleted, deleted_at=now_iso(), workspace=workspace)
 
 
 @tracer.capture_method
@@ -4358,14 +4379,22 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     """Delete a persona of ``workspace``'s project (None: the deployment's), keeping the project's ``persona_count``
     at zero or above.
 
-    Its avatar objects go (every version, under the scope's avatar prefix), the delete is recorded, and the documents
-    that were written from it gain a ``deleted_sources`` entry. A persona the project does not hold is its 404
-    ("Persona not found", as the read answers), before any write.
+    The delete is recorded first (``_record_persona_deletes``, 8.01.00: a record that cannot be written is the 503 and
+    deletes nothing); then its avatar objects (every version, under the scope's avatar prefix) and saved revisions go
+    BEFORE its row (shared/persona_delete.py ``delete_persona_objects``: one the bucket refused is the 500, the persona
+    kept for the retry); then the row, and the documents that were written from it gain a ``deleted_sources`` entry
+    and its review threads an ``author_deleted_at`` mark (``mark_persona_threads``). A persona the project does not
+    hold is its 404 ("Persona not found", as the read answers), before any write.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
     name = _persona_name(project_id, persona_id, workspace=workspace)
+    kind = 'company_persona' if is_company_container(project_id) else 'persona'
+    # Recorded before the delete (8.01.00, G115): a record that cannot be written deletes nothing (the 503).
+    _record_persona_deletes(project_id, [persona_id], kind=kind, actor=actor, workspace=workspace)
+    # Its objects next (8.01.00, G117): a refused one stops the delete here, the persona kept for the retry.
+    delete_persona_objects(projects_table, project_id, persona_id, s3=get_s3_client, workspace=workspace)
     try:
         now = now_iso()
         table_name = projects_table_name(projects_table)
@@ -4388,11 +4417,8 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     except Exception as e:
         logger.exception(f"Failed to delete persona: {e}")
         raise ServiceError('Failed to delete persona') from e
-    _sweep_removed_persona_avatars(project_id, [persona_id], workspace=workspace)
-    _delete_persona_revisions(project_id, [persona_id], workspace=workspace)
-    kind = 'company_persona' if is_company_container(project_id) else 'persona'
-    _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], kind=kind, actor=actor,
-                            workspace=workspace)
+    _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], workspace=workspace)
+    mark_persona_threads(projects_table, project_id, persona_id, deleted_at=now_iso(), workspace=workspace)
     return {'success': True}
 
 

@@ -1335,7 +1335,11 @@ What the worker does:
    `progress_at`, refreshed when the counts move and at least every
    minute. `deleted_objects` counts files: the per-item archives, the uploaded files, plus each key
    under the folder that still held a version (a delete marker alone is not counted). It hands over
-   to a fresh invocation before its timeout, in any phase.
+   to a fresh invocation before its timeout, in any phase, and every hand-over moves `progress_at`
+   (8.01.00). The worker drops an invoke older than 40 minutes (its `maxEventAge`), so a job whose row
+   has not moved for an hour stopped: the panel shows it failed ("The erasure stopped before it
+   finished", or "did not start" for one never claimed), a late hand-over that still finds it so runs
+   nothing and ends it failed (`JobStalled`), and starting the erasure again continues it.
 6. **Metrics.** Each DeleteItem reaches the aggregator as a stream REMOVE, which decrements every
    counter the insert added (pinned by `TestADeleteReversesExactlyWhatTheInsertAdded` in
    `lambda/aggregator/test/test_handler.py`). Dashboard counts fall while the job runs, and an open
@@ -1383,8 +1387,9 @@ that workspace's:
   `WS#<ws>#AUDIT#source_default`), the tombstones, the platform's
   `AUDIT#workspace-deletes` rows (who, when, the basis, counts), the job row, and the slug guard (marked deleted, so the
   slug is never reused); the processing claims in `voc-idempotency` until their TTL, and backups and logs until they
-  expire (TENETS.md D5's gaps). A cancel during its 21-minute fence brings the workspace back; the messages dropped
-  meanwhile are lost.
+  expire (TENETS.md D5's gaps). A cancel during its 21-minute fence brings the workspace back; the messages that arrived
+  meanwhile were held, not dropped, and are replayed to the processing queue (8.01.00; docs/multi-workspace.md, "Export
+  and delete"). Only a message the processor could not hold (one too large, or with the hard delete off) is lost.
 
 ### What erasure does not reach
 

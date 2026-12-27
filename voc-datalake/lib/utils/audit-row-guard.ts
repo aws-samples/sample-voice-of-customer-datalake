@@ -151,6 +151,9 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // a replace regeneration's removed personas (the persona generator).
   { table: 'projectsTable', rolePathSuffix: '/ProjectsLambdaRole' },
   { table: 'projectsTable', rolePathSuffix: '/PersonaGeneratorRole' },
+  // (8.01.00, G123) voc-projects' TTL removals, each recorded (kind ttl_expired, put only if new): its AUDIT#delete
+  // only, built only with -c enableProjectsTtl=true (lib/stacks/projects-ttl-audit.ts).
+  { table: 'projectsTable', rolePathSuffix: '/ProjectsTtlAudit/Role', partitionKey: 'AUDIT#delete' },
   // Lists, people (participant erasure tombstones too), boards, requests and +1s.
   { table: 'participantsTable', rolePathSuffix: '/EngagementLambdaRole' },
   // voc-retention (7.72.00, projects 3g2): an erasure by email's participant erasure writes the person's tombstone
@@ -170,6 +173,9 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // lambda/shared/delete_audit.py workspace_twin); the persona generator's the same for a workspace's replaced personas.
   { table: 'workspacesTable', rolePathSuffix: '/ChatLambdaRole', partitionKey: 'AUDIT#WS#*' },
   { table: 'workspacesTable', rolePathSuffix: '/PersonaGeneratorRole', partitionKey: 'AUDIT#WS#*' },
+  // (8.01.00, G118) The agents API: a workspace's agent or workflow deleted for good, its record in that workspace's own
+  // audit before anything goes (AUDIT#WS#* only, lambda/shared/agents_delete.py; lib/stacks/api-agents-delete.ts).
+  { table: 'workspacesTable', rolePathSuffix: '/AgentsLambdaRole', partitionKey: 'AUDIT#WS#*' },
   // A platform admin's entry into a workspace and a workspace's creation (AUDIT#WS#<ws>; the only audit partitions
   // its PutItem's LeadingKeys reach, lib/stacks/api-workspaces-lambda.ts).
   { table: 'workspacesTable', rolePathSuffix: '/WorkspacesLambdaRole' },

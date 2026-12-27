@@ -324,6 +324,7 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/ProjectsTableAA0A2089": [
+          "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
@@ -1824,7 +1825,9 @@
           "dynamodb:Query"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:Query",
+          "dynamodb:UpdateItem"
         ]
       },
       "any_table": []
@@ -1856,7 +1859,8 @@
           "dynamodb:PutItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:UpdateItem"
         ]
       },
       "any_table": [
@@ -2441,6 +2445,7 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
+          "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem",
           "dynamodb:UpdateItem"
         ]

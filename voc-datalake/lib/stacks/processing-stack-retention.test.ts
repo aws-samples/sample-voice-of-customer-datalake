@@ -95,6 +95,8 @@ function expectOneAdminGetUserOnThePool(synthesized: Template, role: string): vo
 const worker = () => findWorkerFunction(template, 'voc-retention-');
 
 const statements = () => roleStatements(template, worker().Role['Fn::GetAtt'][0]);
+/** (8.01.00, G113) The layout backfills' two statements on voc-agents (retention-layout-backfills.test.ts pins them). */
+const LAYOUT_BACKFILL_ACTIONS = ['dynamodb:Scan', 'dynamodb:PutItem'];
 
 describe('voc-retention worker', () => {
   it('runs the contract handler with a 15-minute ceiling and no hidden re-drive', () => {
@@ -460,7 +462,8 @@ describe('voc-retention worker', () => {
     expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
       'lambda:InvokeFunction', 's3:GetObject', 's3:GetObjectVersion', 's3:ListBucketMultipartUploads',
-      's3:ListBucketVersions']);
+      's3:ListBucketVersions', 'sqs:SendMessage']);
+    // (8.01.00, G119: the failure record's send, in the migration policy; G113: the plans' Scan, there too.)
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
@@ -651,10 +654,13 @@ describe('voc-retention worker', () => {
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
     // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
     // (8.00.00, W7b) voc-conversations and voc-memory only through the erased person's own partitions, the test below.
-    // (8.01.00, G101) SQS only to queue a redacted memory's re-embedding, the next test.
-    const offenders = statements().filter((s) => s.actions.some((a) =>
+    // (8.01.00, G101) SQS only to queue a redacted memory's re-embedding, the next test; (8.01.00, G119) and to send
+    // its own failure record (processing-stack-retention-failures.test.ts pins it).
+    const failureRecord = (s: { actions: string[]; resource: string }) =>
+      s.actions.join() === 'sqs:SendMessage' && s.resource.includes('RetentionWorkerFailures');
+    const offenders = statements().filter((s) => !failureRecord(s) && (s.actions.some((a) =>
       a.startsWith('bedrock:') || (a.startsWith('sqs:') && !s.resource.includes('MemoryExtractQueue')) || a.endsWith(':*'))
-      || reachesTable(s, ['Jobs']));
+      || reachesTable(s, ['Jobs'])));
     expect(offenders).toStrictEqual([]);
   });
 
@@ -678,7 +684,9 @@ describe('voc-retention worker', () => {
   });
 
   it('reaches voc-agents in every build for the people fields only: the listing\'s ids, each partition\'s keys and people fields, and their clearing (REMOVE, or SET to "Team member") (VBF-2 part b)', () => {
-    const onAgents = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Agents'));
+    // (8.01.00, G113) Beside them only the layout backfills' Scan and put, pinned by retention-layout-backfills.test.ts.
+    const onAgents = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Agents')
+      && !LAYOUT_BACKFILL_ACTIONS.includes(s.actions.join()));
     // (7.498.00: then a run journal's Query and update and a plan's approver's update, pinned by
     // retention-people-fields.test.ts.)
     expect(onAgents.map((s) => [...s.actions].join(','))).toStrictEqual(
@@ -760,7 +768,8 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
 
   it('reaches voc-agents\' issue claims only: their Query and an update of feedback_id and the mark (beside the people fields\' three, VBF-2 part b)', () => {
     // (7.498.00: and the people fields' journal Query and two updates.)
-    expect(on('Agents').map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:Query',
+    expect(on('Agents').filter((s) => !LAYOUT_BACKFILL_ACTIONS.includes(s.actions.join()))
+      .map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:Query',
       'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem',
       'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(engineering.toJSON());
