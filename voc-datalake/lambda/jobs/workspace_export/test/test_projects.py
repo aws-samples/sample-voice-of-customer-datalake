@@ -36,8 +36,10 @@ from shared.project_keys import (
     project_registry_pk,
     project_type_pk,
     review_link_key,
+    review_link_registry_key,
     version_counter_key,
 )
+from shared.review_share_audience import RAW_SHARE_ID_FIELD
 from shared.project_writes import create_workspace_project
 from shared.voice_sessions import SCRATCH_TAGGING, evidence_key, scratch_prefix, transcript_key
 from shared.ws_repo import WorkspaceScope
@@ -223,7 +225,8 @@ def test_the_live_project_is_exported_with_only_its_allowlisted_fields(world, mo
     assert files[f'objects/projects/{LIVE}/product_docs/raw/pd_1.md'] == b'# Spec'
 
     every = _every_byte(files)
-    for secret in (links[LIVE]['share_id'], comments.email_digest(REVIEWER), 'h' * 64, 'lease-1', 'LATER_KIND',
+    for secret in (links[LIVE]['share_id'], links[LIVE][RAW_SHARE_ID_FIELD], comments.email_digest(REVIEWER),
+                   'h' * 64, 'lease-1', 'LATER_KIND',
                    'a later field', 'assist_prfaq_autofill', 'not classified yet', 'cdn.example',
                    'nested secret value', 'invite_token', 'category_scope'):
         assert secret not in every
@@ -359,6 +362,26 @@ def test_a_link_whose_row_expired_is_counted_not_exported(world, monkeypatch):
     assert _jsonl(files, 'review_links') == []
     section = json.loads(files['manifest.json'])['projects']
     assert (section['review_links_expired'], section['review_links_skipped']) == (1, 1)
+
+
+def test_a_new_link_and_a_legacy_raw_keyed_one_are_both_exported_neither_id(world, monkeypatch):
+    """G78 (8.00.00): a link made since is keyed by its id's hash, one made before by its id (no migration); the export
+    walks both through the registry, and its bytes hold neither id nor hash."""
+    seed(world)
+    links = seed_projects(world, monkeypatch)
+    legacy = 'shr_' + '8' * 32
+    world.projects.put_item(Item={**review_link_key(legacy, workspace=A), 'share_id': legacy, 'project_id': LIVE,
+                                  'document_id': 'doc_1', 'series_id': SERIES['series_id'], 'revoked': True,
+                                  'audience': {'mode': 'anyone', 'domains': [], 'emails': []},
+                                  'created_at': STAMP, 'created_by_name': 'Ada Admin'})
+    world.projects.put_item(Item={**review_link_registry_key(legacy, workspace=A), 'project_id': LIVE,
+                                  'series_id': SERIES['series_id'], 'created_at': STAMP})
+    files, _ = _export(world)
+    exported = _jsonl(files, 'review_links')
+    assert sorted(link['revoked'] for link in exported) == [False, True]
+    every = _every_byte(files)
+    for secret in (legacy, links[LIVE]['share_id'], links[LIVE][RAW_SHARE_ID_FIELD]):
+        assert secret not in every
 
 
 def test_a_carried_cursor_naming_a_malformed_id_fails_the_export(world, monkeypatch):
