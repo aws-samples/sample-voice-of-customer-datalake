@@ -72,8 +72,9 @@ export const AUDIT_DENY_CHANGE_SID = 'DenyAuditRowChanges';
 export const AUDIT_DENY_WRITE_SID = 'DenyAuditRowWritesByNonWriters';
 export const AUDIT_DENY_OTHER_PARTITION_SID = 'DenyAuditRowWritesOutsideOwnPartition';
 
-const WRITE_ACTIONS = new Set(['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem',
-  'dynamodb:BatchWriteItem', 'dynamodb:*']);
+/** The actions that write a table (one-writer-rows.ts reads them too). */
+export const WRITE_ACTIONS: ReadonlySet<string> = new Set(['dynamodb:PutItem', 'dynamodb:UpdateItem',
+  'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem', 'dynamodb:*']);
 
 /** The tables that hold `AUDIT#*` rows, named like VocCoreStack's properties (a stack or a fixture's props fit). */
 export interface AuditRowTables {
@@ -200,7 +201,8 @@ const StatementSchema = z.looseObject({
   Resource: z.union([z.string(), z.array(z.unknown())]).optional(),
   Condition: z.unknown().optional(),
 });
-const DocumentSchema = z.looseObject({ Statement: z.array(z.unknown()).optional() }).optional();
+/** A policy document's statements, each still to be parsed (one-writer-rows.ts reads them too). */
+export const DocumentSchema = z.looseObject({ Statement: z.array(z.unknown()).optional() }).optional();
 
 /** The guarded table ARNs one Allow statement writes, or none. */
 function tablesWritten(statement: z.infer<typeof StatementSchema>, tableArns: ReadonlySet<string>): string[] {
@@ -293,8 +295,9 @@ export function applyAuditRowGuard(scope: IConstruct, options: AuditGuardOptions
   }
 }
 
-/** A role with a default policy, or a customer-managed policy: what it grants and where its Denies go. */
-function holderOf(construct: IConstruct): (GuardedHolder & { readonly document: iam.PolicyDocument }) | undefined {
+/** A role with a default policy, or a customer-managed policy: what it grants and where its Denies go (one-writer-rows.ts
+ *  guards the same holders). */
+export function holderOf(construct: IConstruct): (GuardedHolder & { readonly document: iam.PolicyDocument }) | undefined {
   if (construct instanceof iam.ManagedPolicy) {
     return { path: construct.node.path, document: construct.document, add: (statement) => { construct.addStatements(statement); } };
   }

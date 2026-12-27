@@ -21,6 +21,7 @@ import {
   roleStatements, statementActions,
 } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
+import { MODEL_CHECK_PARTITION, ONE_WRITER_ROW_DENY_SID } from '../utils/one-writer-rows';
 import { expectSelfInvokeOnly, findWorkerFunction, reachesTable, scheduleRules } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { ONE_WORKSPACE } from '../test-support/iam-conditions';
@@ -191,9 +192,13 @@ describe('voc-retention worker', () => {
     for (const action of ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query']) {
       expect(unconditioned.some((s) => s.actions.includes(action)), action).toBe(true);
     }
-    // The audit-row guard's own statements on aggregates, in every policy of the role.
-    const guard = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
+    // The audit-row guard's own statements on aggregates, in every policy of the role (8.00.00: the one-writer rows'
+    // Deny of the model check's row beside them, lib/utils/one-writer-rows.ts, is not one of them).
+    const denies = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
       .filter((statement) => statement.Effect === 'Deny' && JSON.stringify(statement.Resource).includes('Aggregates'));
+    const guard = denies.filter((statement) => statement.Sid !== ONE_WRITER_ROW_DENY_SID);
+    expect(denies.filter((statement) => statement.Sid === ONE_WRITER_ROW_DENY_SID).map((statement) => statement.Condition))
+      .toStrictEqual([{ 'ForAnyValue:StringEquals': { 'dynamodb:LeadingKeys': [MODEL_CHECK_PARTITION] } }]);
     expect(guard.filter((statement) => statementActions(statement).includes('dynamodb:PutItem'))).toStrictEqual([]);
     // Every change of an audit row stays denied to it, the new tombstone partition's included (AUDIT#*).
     expect(guard.map((statement) => [statementActions(statement).includes('dynamodb:DeleteItem'),
