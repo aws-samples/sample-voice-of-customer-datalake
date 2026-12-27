@@ -1170,7 +1170,9 @@ land in spam): a new person confirms the sign-up with the emailed code, a return
 password-reset code and the SPA sets a random password it never keeps (`signIn: code`, account
 recovery by email). With the flag it sends through SES with Email OTP (`signIn: email_otp`); an
 existing `-c emailFrom` pool is updated in place, never replaced. Sign-ups are never auto-confirmed:
-the emailed code proves the person owns the inbox. See [document-review.md](document-review.md).
+the emailed code proves the person owns the inbox. Accounts that a release before 5.45.00 confirmed itself: run
+`scripts/ops/board_legacy_accounts.py` once after upgrading
+([feature-requests.md](feature-requests.md#sign-in-a-separate-user-pool)). See [document-review.md](document-review.md).
 With the flag, `config.json` carries `features.email: true`, written by the CDK deploy and, from the
 `EmailAvailable` (VocApiStack) output, by `npm run deploy:frontend` too.
 

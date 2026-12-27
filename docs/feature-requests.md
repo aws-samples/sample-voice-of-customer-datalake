@@ -176,7 +176,15 @@ password-reset code as the returning person's sign-in code
   the same rule, except that a workspace with no audience row admits no one. A workspace only adds to the
   deployment's boards and a review link. Everyone else is refused with `domain_not_allowed`.
 - **No auto-confirm:** a new account is confirmed only by the code Cognito emails to it, so a sign-up cannot
-  claim an address it does not own. Accounts that releases before 5.45.00 confirmed automatically stay.
+  claim an address it does not own. Releases before 5.45.00 confirmed admitted sign-ups automatically. Such an
+  account cannot sign in again without its mailbox (every board sign-in is a code emailed to the address, and a
+  correct Email OTP marks the address verified), but it may still hold a session from before, up to its 30-day
+  refresh token. `scripts/ops/board_legacy_accounts.py` (8.00.00, from `voc-datalake/`) lists the accounts confirmed
+  before the day you name (`--before YYYY-MM-DD`: the day this deployment first ran 5.45.00 or later; Cognito keeps
+  no other trace of how an account was confirmed) by their Cognito username, never the address; with `--apply` it
+  signs each out of every device (`AdminUserGlobalSignOut`) and writes a JSON record of the run (`--record`; each
+  call is in CloudTrail too). It never unconfirms, changes or deletes an account: an owner signs in with the next
+  code as usual, and their requests and supports stay. Dry run by default; run it once, after upgrading.
 - **An `anyone` board lets any email address sign up** to the board pool (with `-c boardSelfSignUp=true`). Such an
   account can only ever reach the board routes (below), and only the boards that admit it.
 - A refused sign-up appears as ONE `[ERROR] SignUpRefusedError: domain_not_allowed` line (with the runtime's
