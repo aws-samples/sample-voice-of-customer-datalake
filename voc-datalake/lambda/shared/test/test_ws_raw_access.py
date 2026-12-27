@@ -711,8 +711,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/delivery.py': (3, {'meta.client': 1, 'transact': 1}),
     # The readiness probe's create-only put of its one object (7.50.00, ws/default/_readiness/probe.json).
     'lambda/engineering/readiness_aws.py': (3, {'put_object': 2}),
-    # (7.51.00: the fifth, a child run's Learn budget on voc-engineering)
-    'lambda/engineering/runtime/handler.py': (3, {'Table': 5}),
+    # (7.51.00: the fifth, a child run's Learn budget on voc-engineering; 8.01.00, G173: the aggregates getter, the
+    # starter's way of working read at a run's start, a deployment-wide USERFLAGS row, never a workspace's data)
+    'lambda/engineering/runtime/handler.py': (3, {'Table': 5, 'get_aggregates_table': 1}),
     'lambda/engineering/runtime/harness/main.py': (3, {'put_object': 1}),
     # 7.51.00: a child run's seeds, create-only, under the child's own ws/default/runs/<child>/_seed/.
     'lambda/engineering/runtime/restart.py': (3, {'put_object': 1}),
