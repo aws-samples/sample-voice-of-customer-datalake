@@ -31,6 +31,9 @@ FAMILIES: Final = {
     # and the scoring setup's reader and writer (shared/prioritization_axes.py); voc-retention's walk of it for an
     # erasure's ballots (jobs/retention/board_ballots.py, 7.170.00).
     '_board_pk': 'board', 'read_config': 'board', 'write_config': 'board', '_board_page': 'board',
+    # (8.00.00) its partition by its one constant (shared/prioritization_keys.py PRIORITIZATION_PK), as the export
+    # and the hard delete spell it.
+    'PRIORITIZATION': 'board',
     # Its room votes (7.301.00, shared/voting_session_close.py): the sessions and the rows' open-vote pointers, and a
     # project's rows read to close their votes.
     'session_key': 'board', 'open_row_session_key': 'board', 'project_row_ids': 'board',
@@ -76,8 +79,9 @@ FAMILIES: Final = {
     # Its members' agent decision email opt-ins and send guards (WS#{ws}#AGENTMAIL, 8.00.00 G258,
     # shared/agent_decision_mail.py), the same.
     'AGENTMAIL': 'settings',
-    # The review-date backfill's mark (WS#{ws}#REVIEW_INDEX / MARK, 8.00.00, shared/review_date_index.py), the same.
-    'REVIEW_INDEX': 'settings',
+    # The review-date backfill's mark (WS#{ws}#REVIEW_INDEX / MARK, 8.00.00, shared/review_date_index.py), the same:
+    # by its builder's name, since its part's constant name (MARK_PARTITION) is shared/migration_mark.py's too.
+    'mark_key': 'settings',
     # A member's category access in the workspace (WS#{ws}#CATEGORY_ACCESS / USER#{sub}, 7.456.00).
     'access_key': 'category_access',
     # A member's own objectives in the workspace (WS#{ws}#USERCTX#{sub}) and the list of who saved some.
@@ -156,6 +160,9 @@ FAMILIES: Final = {
     # A workspace review's month, marker and counters (shared/radar_store.py, since R1): each named in the owner list
     # before the review is written (`_name_partitions`), so the radar sweep reaches them.
     'radar_item': 'radar', '_scoped_marker': 'radar', '_transaction': 'radar',
+    # Its content marker (RADARTEXT#{brand}, 8.00.00 G227, shared/radar_store.py content_key), named in the owner list
+    # in the review's own write.
+    'content_key': 'radar',
     # The same review's marker as voc-retention deletes it (shared/retention.py, R2).
     'delete_radar_item': 'radar',
     # voc-feature-requests' rows in a workspace (shared/feature_boards_store.py, shared/feature_requests_store.py): each

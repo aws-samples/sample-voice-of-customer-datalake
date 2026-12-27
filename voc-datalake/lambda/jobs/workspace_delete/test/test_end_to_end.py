@@ -3,6 +3,8 @@ the kept ones, and leaves another workspace and every deployment-wide row exactl
 a failure and its resume, the verify pass, the fence and a cancel."""
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -169,6 +171,9 @@ class TestTombstonesComeFirst:
     def test_every_item_and_memory_has_its_tombstone_before_its_delete(self, world):
         event = seed_requested_delete(world)
         aggregates = world.aggregates
+        # Each item's source, read before the run: a read inside the sweep would be judged as the delete role's
+        # (shared/test/strict_iam.py), which reads no feedback item by key.
+        sources = _sources(world)
         seen: list[str] = []
         real = sweeps._remove
 
@@ -176,7 +181,7 @@ class TestTombstonesComeFirst:
             for key in keys:
                 pk = str(key.get('pk', ''))
                 if pk.startswith(f'WS#{WS}#SOURCE#'):
-                    stone = aggregates.get_item(Key={'pk': f'AUDIT#tombstone#{_source_of(world, key)}',
+                    stone = aggregates.get_item(Key={'pk': f'AUDIT#tombstone#{sources.get((pk, str(key["sk"])), "unknown")}',
                                                      'sk': f'{WS}#{str(key["sk"]).removeprefix("FEEDBACK#")}'})
                     assert 'Item' in stone, f'deleted before its tombstone: {key}'
                     seen.append(pk)
@@ -202,9 +207,35 @@ class TestTombstonesComeFirst:
         assert job_row(world)['counts']['tombstones_kept'] == 1
 
 
-def _source_of(world: World, key: dict[str, Any]) -> str:
-    item = world.feedback.get_item(Key=key).get('Item') or {}
-    return str(item.get('source_platform') or 'unknown')
+def _sources(world: World) -> dict[tuple[str, str], str]:
+    """Every stored feedback item's source, by its key."""
+    rows: list[dict[str, Any]] = []
+    page: dict[str, Any] = {}
+    while True:
+        response = world.feedback.scan(**page)
+        rows += response['Items']
+        if 'LastEvaluatedKey' not in response:
+            break
+        page = {'ExclusiveStartKey': response['LastEvaluatedKey']}
+    return {(str(row['pk']), str(row['sk'])): str(row.get('source_platform') or 'unknown') for row in rows}
+
+
+def _as_another_writer(write: Callable[[], object]) -> None:
+    """Run ``write`` on a thread of its own: its stack holds no frame of the delete worker, so it is not judged as
+    that role (shared/test/strict_iam.py) but stands for another Lambda's write landing meanwhile."""
+    failures: list[ClientError] = []
+
+    def run() -> None:
+        try:
+            write()
+        except ClientError as error:  # re-raised on the test's own thread below
+            failures.append(error)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join()
+    if failures:
+        raise failures[0]
 
 
 class TestHandOvers:
@@ -571,7 +602,7 @@ class TestTheVerifyPass:
 
         def verify_after_a_late_arrival(run):
             if not arrived:
-                world.feedback.put_item(Item=late)
+                _as_another_writer(lambda: world.feedback.put_item(Item=late))
                 arrived.append(True)
             return real(run)
 

@@ -44,7 +44,8 @@ SCOPE_NAMES: Final = frozenset({'scope', 'workspace'})
 #: The reasons an entry may give instead of a sweep.
 REASONS: Final = ('KEPT: ', 'TTL: ', 'RESERVED: ', 'GAP: ')
 #: Public functions of the layer that take a scope but build no key.
-NOT_KEYS: Final = {'control_query': 'a read', 'workspace_is_active': 'a read', 'ws_table': 'a view'}
+NOT_KEYS: Final = {'control_query': 'a read', 'workspace_is_active': 'a read', 'ws_table': 'a view',
+                   'token_day_view': 'a view (its rows are token_day_pk\'s)'}
 
 
 def _constants(trees: list[ast.Module]) -> dict[str, set[str]]:

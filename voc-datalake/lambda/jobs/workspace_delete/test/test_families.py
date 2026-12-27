@@ -315,6 +315,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'write_config': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'CONFIG', config_version=1),
     # voc-retention's walk of the board (7.170.00): a signed-in reviewer's ballot, as the erasure reads it.
     '_board_page': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'BALLOT#row_fam#user:sub-fam', impact=3),
+    'PRIORITIZATION': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'ROW#row_fam2', project_id='proj_fam'),
     # Its room votes (7.301.00): a session, a row's open-vote pointer, and an anonymous ballot beside the row.
     'session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION', 'SESSION#vs_fam', status='open'),
     'open_row_session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION_ROW', 'ROW#row_fam', session_id='vs_fam'),
@@ -332,7 +333,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # (8.00.00) a review on the review-date index, and the backfill's mark of the workspace.
     'review_date_pk': lambda w: _item(w, 'review-day', gsi6pk=review_date_pk(SCOPE, day(3)),
                                       gsi6sk=f'{day(3)}T08:00:00Z#fam-review-day'),
-    'REVIEW_INDEX': lambda w: _aggregate(w, SCOPE.key('REVIEW_INDEX'), 'MARK', at='2026-12-01T00:00:00+00:00'),
+    'mark_key': lambda w: _aggregate(w, SCOPE.key('REVIEW_INDEX'), 'MARK', at='2026-12-01T00:00:00+00:00'),
     'metric_pk': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_total'), day(1), count=1),
     # A tag counter no stored item names: found through the metric-type index.
     'metric_type': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_tag', 'fam-tag'), day(1), count=1,
@@ -450,6 +451,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
                                                    'from': None, 'to': 'allow'}),
     # The Product tab's counters (7.106.00): a count each, expiring two days after their day (TTL).
     'link_reads_key': None, 'extract_counter_keys': None,
+    # The optional daily token cap's counts (8.00.00, G34): a count each, expiring three days after their day (TTL).
+    'token_day_pk': None,
     # A workspace's person (its META, guard and index rows), and an index row naming a list with no rows left.
     'participants_partition': _participant,
     'PARTICIPANTS': lambda w: _put(w, 'participants', participants_index_key(
@@ -488,6 +491,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'radar_item': lambda w: _stored_review(w, 'item'),
     '_scoped_marker': lambda w: _stored_review(w, 'marker'),
     '_transaction': lambda w: _stored_review(w, 'counter'),
+    'content_key': lambda w: _stored_review(w, 'content'),
     'delete_radar_item': lambda w: _stored_review(w, 'marker'),
     # voc-feature-requests' rows in a workspace, each written by its own store's function (as a route will, B2).
     'board_key': lambda w: _feature_board(w, 'fam-board'),
@@ -532,13 +536,16 @@ def _stored_review(world: World, part: str) -> Probe:
     """One workspace review stored by ``radar_store.store_item`` (its owner-list rows with it; storing it again is a
     no-op), and where its ``part`` is."""
     review = {'feedback_id': 'fam-radar-1', 'date': '2026-11-20', 'source_created_at': '2026-11-20',
-              'category': 'delivery', 'sentiment_label': 'negative'}
+              'category': 'delivery', 'sentiment_label': 'negative', 'original_text': 'The parcel came late.'}
     stored = radar_store.radar_item(review, 'fam', 'Fam', workspace=SCOPE)
     radar_store.store_item(world.radar, 'fam', stored, workspace=SCOPE)
+    content = radar_store.content_key('fam', stored, workspace=SCOPE)
+    assert content is not None
     keys = {'item': {'pk': stored['pk'], 'sk': stored['sk']},
             'marker': {'pk': scoped_pk(SCOPE, 'RADARID#fam'), 'sk': 'fam-radar-1'},
             'counter': {'pk': scoped_pk(SCOPE, radar_store.counter_pk('fam', 'daily_category#delivery')),
-                        'sk': '2026-11-20'}}
+                        'sk': '2026-11-20'},
+            'content': content}
     return Probe('radar', keys[part])
 
 
