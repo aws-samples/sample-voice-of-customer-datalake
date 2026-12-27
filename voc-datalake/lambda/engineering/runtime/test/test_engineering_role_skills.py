@@ -556,11 +556,16 @@ def test_the_writers_opening_names_what_the_harness_fills_in(tmp_path):
     understander = world(tmp_path / 'understander', role='understander')
     understander.session.context.brief = replace(understander.session.context.brief, issue=7)
     assert 'The run starts from issue #7: that is the number read_issue takes.' in opening(understander.session)
-    # (a role that reads no issue, or a run with none, is told of none)
+    # (a role that reads no issue, or a run with none, is told of none; since 8.00.00 the PR reviewer is told which
+    # pull request it comments on, or that the run reviews none)
     reviewer = world(tmp_path / 'reviewer', role='pr-reviewer')
     reviewer.session.context.brief = replace(reviewer.session.context.brief, issue=7)
     assert (role_tools.writer_parts(reviewer.session.context),
-            role_tools.writer_parts(world(tmp_path / 'fixer', role='fixer').session.context)) == ([], [])
+            role_tools.writer_parts(world(tmp_path / 'fixer', role='fixer').session.context)) == (
+        ['', f'Note: {role_tools.NO_REVIEW}.'], [])
+    reviewer.session.context.brief = replace(reviewer.session.context.brief, review=12)
+    assert role_tools.writer_parts(reviewer.session.context) == [
+        '', 'The run reviews pull request #12: post_comment comments on it, and nothing else.']
 
 
 #: The fixer's submitted patch, as git wrote it.

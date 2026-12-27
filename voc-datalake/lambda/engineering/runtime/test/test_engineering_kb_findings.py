@@ -49,7 +49,9 @@ def test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with(tmp_
     token = _write(_mapper(tmp_path / 'd'), {**bare, 'subject': 'bearer authentication.middleware'})   # (redact takes it)
     w = _mapper(tmp_path / 'c')
     written = _write(w, {**bare, 'subject': '  Error   Handling '})   # (write_notes is called once a shard)
-    stored = [json.loads(line)['subject'] for body in w.store.objects.values() for line in body.decode().splitlines()]
+    # (the notes only: since 8.00.00 the package's listing.json is written beside them, runtime/harness/listing_tools.py)
+    stored = [json.loads(line)['subject'] for key, body in w.store.objects.items() if key.endswith('.jsonl')
+              for line in body.decode().splitlines()]
     assert (refused.error, 'each note needs a subject' in refused.text, dropped.error, token.error, written.error,
             stored) == (True, True, True, True, False, ['error handling'])
 

@@ -160,6 +160,9 @@ def test_the_agents_loop_streams_and_takes_the_same_answers_as_converse(tmp_path
     ends = []
     for streaming in (False, True):
         w = world(tmp_path / str(streaming))
+        # (one fence for both sessions: the opening fences the knowledge pack and memory as data, with the session's
+        # own random fence, 7.50.00)
+        w.session.context.fence = '0123456789abcdef'
         bedrock = FakeBedrock([list(answer) for answer in answers])
         ends.append((ConverseAdapter(bedrock, 'model-a', stream=streaming).run(w.session),
                      w.session.context.status.tokens, [request['messages'] for request in bedrock.requests]))

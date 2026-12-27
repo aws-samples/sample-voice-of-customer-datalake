@@ -28,6 +28,11 @@ LAUNCH = {'action': 'launch', 'run_id': RUN_ID, 'agent_id': 'fixer-1', 'role': '
           'language': 'python', 'connection': 'conn-1', 'commit': COMMIT, 'paths': ['src']}
 
 
+def _family_failing(line: str) -> dict[str, bool]:
+    """The check's verdicts with every model of ``line`` (``RANKED``) failing."""
+    return {model: False for model, (family, _rank) in RANKED.items() if family == line}
+
+
 def _judged(choice: str, roles: dict[str, str], verdicts: dict[str, bool] | None,
             enabled: frozenset[str] = frozenset({OPUS55, OPUS5, SONNET55, SONNET5, HAIKU55}),
             native: frozenset[str] = frozenset(CARDS)) -> model_check_start.Judged:
@@ -91,7 +96,7 @@ def test_a_role_not_on_the_native_harness_is_not_judged():
 
 @pytest.fixture
 def priced(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Opus 5 granted and priced here too, beside the default three."""
+    """Opus 5 priced by the deployment's own row (since 8.00.00, G261, it is priced by default too)."""
     monkeypatch.setenv('ENGINEERING_MODEL_PRICES', json.dumps({OPUS5: {'input': '5', 'output': '25'}}))
 
 
@@ -113,9 +118,9 @@ def test_a_start_records_the_fallen_model_and_its_launch_runs_it_reading_no_chec
 
 @pytest.mark.usefixtures('wired')
 def test_a_start_with_nothing_of_its_family_passing_is_refused_before_anything_is_written():
-    with patch('shared.model_config.check_row_verdicts', return_value={OPUS55: False}), \
+    with patch('shared.model_config.check_row_verdicts', return_value=_family_failing('opus')), \
             pytest.raises(RuntimeRefused, match='no model of its family passes the model check'):
-        _start(model_choice='opus')   # (Opus 5 and 4.8 are not priced here)
+        _start(model_choice='opus')   # (Opus 5.5, 5 and 4.8 all fail the check)
     assert RunStore(_table()).get(RUN_ID) is None
 
 
@@ -138,8 +143,9 @@ def test_a_restart_naming_a_model_the_check_fails_runs_its_child_on_its_familys_
 
 @pytest.mark.usefixtures('wired')
 def test_a_run_choice_of_auto_never_starts_a_card_model_the_check_fails():
-    # (fixer's card runs Sonnet 5.5; its line's next, Sonnet 5, is not priced here: refused, nothing written)
-    with patch('shared.model_config.check_row_verdicts', return_value={SONNET55: False}), \
+    # (fixer's card runs Sonnet 5.5; every model of its line fails the check: refused, nothing written. Since 8.00.00,
+    # G261, every listed model is priced by default, so the check alone decides)
+    with patch('shared.model_config.check_row_verdicts', return_value=_family_failing('sonnet')), \
             pytest.raises(RuntimeRefused, match='no model of its family passes the model check'):
         _start(model_choice='auto')
     assert RunStore(_table()).get(RUN_ID) is None
