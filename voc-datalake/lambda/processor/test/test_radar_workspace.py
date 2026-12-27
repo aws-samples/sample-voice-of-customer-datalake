@@ -144,7 +144,8 @@ def test_the_owner_list_names_the_partitions_before_the_review_is_written(world)
     with patch.object(WorkspaceTable, 'transact_write_items', side_effect=refused), pytest.raises(ClientError):
         _deliver(_message(KEYS[WS]))
     owned = [row for row in world.rows() if row['pk'] == radar_owned_pk(A)]
-    assert len(owned) == 6   # the month, the marker, the daily total and three daily counters
+    # the month, the marker, (8.00.00, G227) the content marker, the daily total and three daily counters
+    assert len(owned) == 7
     assert world.radar_rows(f'WS#{WS}#') == []
 
 

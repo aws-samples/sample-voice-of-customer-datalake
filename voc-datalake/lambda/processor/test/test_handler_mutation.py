@@ -658,6 +658,9 @@ class TestProcessFeedbackItem:
             'gsi3sk': FIXED_ISO,
             'gsi4pk': f'FEEDBACK#{ID_SAMPLE_RECORD}',
             'gsi5pk': 'CHANNEL#reviews',
+            # (8.00.00) the review-date index: the day the review was written, not the day it was processed
+            'gsi6pk': 'RDATE#2025-01-15',
+            'gsi6sk': f'2025-01-15T10:30:00Z#{ID_SAMPLE_RECORD}',
             'feedback_id': ID_SAMPLE_RECORD,
             'source_id': 'test-source-id-123',
             'source_platform': 'webscraper',
@@ -711,6 +714,9 @@ class TestProcessFeedbackItem:
             'gsi3sk': FIXED_ISO,
             'gsi4pk': f'FEEDBACK#{ID_ALL_EMPTY}',
             'gsi5pk': 'CHANNEL#unknown',
+            # (8.00.00) no source time: the review-date index falls back to the time it was processed
+            'gsi6pk': 'RDATE#2026-01-02',
+            'gsi6sk': f'{FIXED_ISO}#{ID_ALL_EMPTY}',
             'feedback_id': ID_ALL_EMPTY,
             'source_id': '',
             'source_platform': 'unknown',
