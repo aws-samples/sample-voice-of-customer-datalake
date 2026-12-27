@@ -130,8 +130,9 @@ browser ──HTTPS──▶ projects API (/projects/{proxy+})  ── checks, e
    persona's profile to its session's scratch: `ws/<workspace>/scratch/voice/<session>/evidence.json` in a workspace,
    `scratch/voice/<session>/evidence.json` outside one (the row's `evidence_prefix` names the place, and the relay
    takes it back from its activate), tagged `voc-scratch=voice`. It writes the session row `VOICE#<session>` /
-   `SESSION` (status `minted`) and a pointer under the project, and answers a WebSocket URL presigned for **60
-   seconds**.
+   `SESSION` (status `minted`), holding a GET of that one `evidence.json` presigned with its own role for **80
+   seconds** (`evidence_url`, 8.00.00: the activate window, below, and the clocks' skew once more; never logged, never
+   in an answer), and a pointer under the project, and answers a WebSocket URL presigned for **60 seconds**.
 2. **The URL** is `wss://bedrock-agentcore.<region>.amazonaws.com/runtimes/<runtime ARN>/ws?…`, signed with SigV4
    query auth (service `bedrock-agentcore`) by the projects Lambda's own role, as the AgentCore SDK's
    `generate_presigned_url` does. The session id and the project scope are among the signed parameters
@@ -139,8 +140,11 @@ browser ──HTTPS──▶ projects API (/projects/{proxy+})  ── checks, e
    is made to mint it. The browser holds no AWS credentials.
 3. **The relay** (`voc-datalake/lambda/stream/src/voice/`, Node 22, direct code on AgentCore Runtime, PUBLIC network
    mode; its WebSocket server on `/ws` is the `ws` package) accepts the first connection for its session: it moves
-   the row `minted → live` with a condition (the URL is single use), reads the evidence (which must name this
-   session and the signed project), and opens Nova Sonic's
+   the row `minted → live` with a condition (the URL is single use), reads the evidence through the presigned GET the
+   same update answers from the row (`evidence-link.ts`: it must be there, name this session's own `evidence.json` in
+   the raw bucket and not be past its signed expiry, else the session ends `refused`, the log naming
+   `EvidenceLinkMissing`, `EvidenceLinkForeign` or `EvidenceLinkExpired`; the evidence must name this session and the
+   signed project), and opens Nova Sonic's
    bidirectional stream: the persona's prompt (its identity, a short spoken style, the voice's gender, the person's
    language, the evidence as data, each review without its id) and no tool: Nova Sonic speaks what it writes, so the
    persona restates a review in its own words, in the person's language, and never reads one out. The
@@ -319,6 +323,10 @@ person acting for themselves, consent, the budget and the limits. The relay then
   API ends such a row (`disconnected`, its place in the live set freed) at the first read once the same `connect_by`
   has passed, never sooner. The row holds the one deadline, written by the mint and read as written by both, so
   neither side keeps a skew of its own;
+- **bound to its evidence** (8.00.00): its role holds no `s3:GetObject`; it reads its evidence only through the
+  presigned GET of that one object the projects API wrote on its row at the mint, which dies 80 seconds after it
+  (the activate window and the clocks' skew once more). A missing, foreign or expired link ends the session
+  (`refused`, 1008) before any request;
 - **bound to its project:** the evidence it reads must name its session id and the signed project scope, else 1008;
 - **bound to its pointer:** a session is answered, ended and saved only through its project's own pointer row, which
   the relay cannot write, so a session row cannot be moved to another project.
@@ -331,21 +339,26 @@ person acting for themselves, consent, the budget and the limits. The relay then
   `-c customModels`, through the app's one shared model grant (`grantClaudeModels`, invoke only): a persona turn's
   citation call. No `InvokeModelWithResponseStream`, no wildcard;
 - `dynamodb:UpdateItem` on voc-projects held by `dynamodb:LeadingKeys` to `VOICE#*` and by `dynamodb:Attributes` to the
-  session row's status and meter; on voc-aggregates to `VOICEUSE#*` and the month's and live set's attributes; no
+  session row's status and meter (and, for activate's `if_not_exists`, its `evidence_prefix` and `evidence_url`); on
+  voc-aggregates to `VOICEUSE#*` and the month's and live set's attributes; no
   read, put, query, scan or delete, and never a `PROJECT#` row;
-- `s3:GetObject` on `…/scratch/voice/*/evidence.json` and `s3:PutObject` (with `s3:PutObjectTagging`, the
-  `voc-scratch=voice` tag required and no other) on `…/scratch/voice/*/transcript/*` only, under the deployment's
-  `scratch/voice/<session>/` and one workspace id's `ws/<id>/scratch/voice/<session>/`; no list, no delete; the session row's
-  `evidence_prefix` among its attributes (activate's `if_not_exists`, so `UPDATED_NEW` answers it; a prefix that is
-  not its own session's, in one of those two places, is refused);
+- `s3:PutObject` (with `s3:PutObjectTagging`, the `voc-scratch=voice` tag required and no other) on
+  `…/scratch/voice/*/transcript/*` only, under the deployment's `scratch/voice/<session>/` and one workspace id's
+  `ws/<id>/scratch/voice/<session>/`; no read (`s3:GetObject`, since 8.00.00: the evidence comes through its row's
+  presigned GET), no list, no delete; the session row's `evidence_prefix` and `evidence_url` among its attributes
+  (activate's `if_not_exists`, so `UPDATED_NEW` answers them; a prefix that is not its own session's, in one of those
+  two places, is refused, and so is a link that is not that prefix's `evidence.json`);
 - `kms:Decrypt` and `kms:GenerateDataKey` on the stack's key, only through DynamoDB and S3; its runtime's own log groups;
 - nothing on the feedback table, SSM, Secrets Manager, Lambda, ECR, or `bedrock-agentcore:*`. Its trust is
   `bedrock-agentcore.amazonaws.com` for this account's AgentCore resources in this Region.
 
 A compromised relay could therefore misstate its own session's meter or transcript (a transcript is the persona's and
 the person's words, treated as data: redacted, bounded, its citations kept to the pack, quotes checked word for word)
-and read other sessions' evidence (review quotes the person who started each one could already see), and
-spend on the allowlisted text models and the deployment's own (outside the voice cost caps), and nothing
+and write transcript parts under other sessions' scratch (write-once, tagged; a part another session's transcript job
+reads is redacted, bounded and its citations kept to that session's pack), and read the evidence of a session started
+in the last 80 seconds only (its `UpdateItem` may name any `VOICE#` row, so its answer can carry another row's
+link, which dies with that session's activate window; before 8.00.00 its role read every session's evidence for the
+scratch's 2 days), and spend on the allowlisted text models and the deployment's own (outside the voice cost caps), and nothing
 else.
 
 **The container** listens on `0.0.0.0:8080` (AgentCore's proxy reaches it over the microVM's interface): in PUBLIC

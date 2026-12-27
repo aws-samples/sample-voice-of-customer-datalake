@@ -6,7 +6,7 @@
 import { InputQueue, type SonicTransport } from './bedrock-stream.js';
 import { SessionGoneError } from './store.js';
 import type { RelayMessage, VoiceEndReason } from './protocol.js';
-import type { MonthTotals, SessionUsage, VoiceStore } from './store.js';
+import type { ActivatedSession, MonthTotals, SessionUsage, VoiceStore } from './store.js';
 import type { ClientChannel, Clock } from './voice-session.js';
 import type { CitationModel } from './turn-citations.js';
 
@@ -81,15 +81,19 @@ export class FakeStore implements VoiceStore {
   /** Each part's prefix, by part. */
   readonly partPrefixes = new Map<number, string>();
 
-  async activate(sessionId: string): Promise<string | undefined> {
+  /** The evidence link activate answers (a presigned GET in the real store), and what loading it throws, if anything. */
+  evidenceUrl = 'https://raw.s3.us-west-2.amazonaws.com/evidence.json?X-Amz-Signature=fake';
+  inputError: Error | undefined = undefined;
+
+  async activate(sessionId: string): Promise<ActivatedSession | undefined> {
     this.calls.push(`activate:${sessionId}`);
     await this.gate;
-    return this.activation ? this.scratchPrefix ?? `scratch/voice/${sessionId}/` : undefined;
+    return this.activation ? { prefix: this.scratchPrefix ?? `scratch/voice/${sessionId}/`, evidenceUrl: this.evidenceUrl } : undefined;
   }
 
-  loadInput(prefix: string): Promise<unknown> {
-    this.calls.push(`loadInput:${prefix}`);
-    return Promise.resolve(this.input);
+  loadInput(session: ActivatedSession): Promise<unknown> {
+    this.calls.push(`loadInput:${session.prefix}`);
+    return this.inputError === undefined ? Promise.resolve(this.input) : Promise.reject(this.inputError);
   }
 
   writePart(prefix: string, part: number, body: string): Promise<void> {

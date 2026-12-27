@@ -13,13 +13,17 @@
  * and leaving the deployment's live set (`VOICEUSE#LIVE`).
  * The raw bucket, under the session's scratch prefix, which activate's update answers from the row (the deployment's
  * `scratch/voice/<session id>/`, or `ws/<workspace id>/scratch/voice/<session id>/` in a workspace, so its delete
- * reaches it; tagged `voc-scratch=voice`, expired after 2 days): GetObject of `evidence.json`, PutObject of
- * `transcript/part-NNNN.json`, write-once (`If-None-Match: *`). No delete, no list, no other key.
+ * reaches it; tagged `voc-scratch=voice`, expired after 2 days): PutObject of `transcript/part-NNNN.json`, write-once
+ * (`If-None-Match: *`). No read, no delete, no list, no other key. The session's `evidence.json` is read through the
+ * presigned GET the projects API wrote on the row at the mint (`evidence_url`, which the same activating update
+ * answers; evidence-link.ts): the role holds no `s3:GetObject` (8.00.00, G27), so IAM holds a relay to its own
+ * session's evidence.
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand, type UpdateCommandInput } from '@aws-sdk/lib-dynamodb';
 
 import { signedRequest, type SignedRequest } from '../lib/sigv4.js';
+import { checkedEvidenceLink } from './evidence-link.js';
 import type { VoiceEndReason } from './protocol.js';
 import type { TokenTotals } from './sonic-events.js';
 import { WORKSPACE_ID } from '../lib/workspace-id.js';
@@ -41,15 +45,23 @@ export interface MonthTotals {
   costMicroUsd: number;
 }
 
+/** What activate answers of the session row: its scratch prefix and the link to its evidence (empty when the row has
+ *  none: a row minted before 8.00.00), which `loadInput` checks before it fetches. */
+export interface ActivatedSession {
+  prefix: string;
+  evidenceUrl: string;
+}
+
 export interface VoiceStore {
   /** `minted` → `live` while the row's `connect_by` has not passed; false when it was used, ended or expired. The row
    *  holds the one deadline (7.71.04): the mint's time, the URL's minute and 10 s for the minting Lambda's clock and
    *  the relay's (shared/voice_sessions.py `CONNECT_SKEW_SECONDS`), which the projects API also reads to end a row still
    *  `minted`, so a URL the relay still takes is never ended under it. AgentCore itself took a URL 65.8 s after it was
    *  signed with `X-Amz-Expires=60` (the b- deployment, 2026-11-23): this check is the one that holds. */
-  activate(sessionId: string, now: Date): Promise<string | undefined>;
-  /** The session's input (session-input.ts), as JSON, from its scratch prefix (`activate`'s answer). */
-  loadInput(prefix: string): Promise<unknown>;
+  activate(sessionId: string, now: Date): Promise<ActivatedSession | undefined>;
+  /** The session's input (session-input.ts), as JSON, through its evidence link (`activate`'s answer), checked at
+   *  `now` first (evidence-link.ts: a missing, foreign or expired link is an `EvidenceLinkError`). */
+  loadInput(session: ActivatedSession, now: Date): Promise<unknown>;
   /** A transcript part, under the session's scratch prefix, tagged for the voice scratch's expiry. */
   writePart(prefix: string, part: number, body: string): Promise<void>;
   recordParts(sessionId: string, parts: number): Promise<void>;
@@ -79,6 +91,8 @@ const countOf = (value: unknown): number => (typeof value === 'number' ? value :
 export interface StoreDeps {
   update(input: UpdateCommandInput): Promise<Record<string, unknown> | undefined>;
   request(request: SignedRequest): Promise<Response>;
+  /** An unsigned GET of a presigned URL (the evidence link carries its own signature). */
+  fetchLink(url: string, timeoutMs: number): Promise<Response>;
 }
 
 export interface StoreConfig {
@@ -104,6 +118,7 @@ export function awsStoreDeps(region: string): StoreDeps {
       return output.Attributes;
     },
     request: signedRequest,
+    fetchLink: (url, timeoutMs) => fetch(url, { method: 'GET', signal: AbortSignal.timeout(timeoutMs) }),
   };
 }
 
@@ -165,24 +180,30 @@ export function createVoiceStore(config: StoreConfig, deps: StoreDeps): VoiceSto
   return {
     async activate(sessionId, now) {
       // The row's own deadline, as written: the relay adds no skew of its own. The same update answers the row's
-      // scratch prefix (a self-keeping `if_not_exists`, so `UPDATED_NEW` returns it), with today's place for a row
-      // written before it named one: no read of its own.
+      // scratch prefix and its evidence link (self-keeping `if_not_exists`, so `UPDATED_NEW` returns them), with
+      // today's place for a row written before it named one and an empty link for a row minted before 8.00.00
+      // (refused by `loadInput`): no read of its own.
       const attributes = await answeredOrNull({
         ...session(sessionId),
-        UpdateExpression: 'SET #status = :live, connected_at = :now, evidence_prefix = if_not_exists(evidence_prefix, :legacy)',
+        UpdateExpression: 'SET #status = :live, connected_at = :now, evidence_prefix = if_not_exists(evidence_prefix, :legacy), '
+          + 'evidence_url = if_not_exists(evidence_url, :nolink)',
         ConditionExpression: '#status = :minted AND connect_by >= :epoch',
         ExpressionAttributeNames: { '#status': 'status' },
         ExpressionAttributeValues: {
           ':live': 'live', ':minted': 'minted', ':now': now.toISOString(), ':epoch': Math.floor(now.getTime() / 1000),
-          ':legacy': legacyPrefix(sessionId),
+          ':legacy': legacyPrefix(sessionId), ':nolink': '',
         },
         ReturnValues: 'UPDATED_NEW',
       });
       const prefix = attributes?.evidence_prefix;
-      return isScratchPrefix(prefix, sessionId) ? prefix : undefined;
+      if (!isScratchPrefix(prefix, sessionId)) return undefined;
+      const link = attributes?.evidence_url;
+      return { prefix, evidenceUrl: typeof link === 'string' ? link : '' };
     },
-    async loadInput(prefix) {
-      const response = await s3('GetObject', { method: 'GET', url: objectUrl(`${prefix}evidence.json`) });
+    async loadInput({ prefix, evidenceUrl }, now) {
+      const link = checkedEvidenceLink(evidenceUrl, { bucket: config.bucket, region: config.region, prefix }, now);
+      const response = await deps.fetchLink(link, S3_TIMEOUT_MS);
+      if (!response.ok) throw new ObjectStoreError('GetObject', response.status);
       const parsed: unknown = JSON.parse(await response.text());
       return parsed;
     },

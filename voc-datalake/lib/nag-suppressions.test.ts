@@ -415,7 +415,10 @@ describe('cdk-nag acknowledgements', () => {
       // are each workspace's own segments, `…/engineering/ws/ws_<26 ?>/*`, `…/engineering-token/ws/ws_<26 ?>/*` and
       // `…/engineering-kiro/ws/ws_<26 ?>/*` (whatever the harness), in place of the two paths whole (now only with
       // -c engineeringWorkspace) and a workspace's Kiro key's one name, three findings for two.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 214, used: 214 });
+      // 214 -> 212 (8.00.00 per workspace, G27, the all-features shape's voice personas): the relay's role reads no
+      // evidence (voice-relay.ts: the presigned GET its session row holds), so its two findings of
+      // `scratch/voice/*/evidence.json` and `ws/{one id}/scratch/voice/*/evidence.json` are gone.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 212, used: 212 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });
