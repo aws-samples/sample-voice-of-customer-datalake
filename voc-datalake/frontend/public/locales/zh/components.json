@@ -895,6 +895,7 @@
       "voiceSessions": "已删除的语音会话（其依据引用了已删除的评价，包括文件的每个版本）：{{n, number}}",
       "accountsDeleted": "已删除的账户：{{n, number}}",
       "accountsRefused": "因用户规则保留的账户（最后一位管理员）：有其他管理员后请在“用户”中删除：{{n, number}}",
+      "auditIdsReplaced": "已替换由地址派生 ID 的看板 +1 删除记录：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
     },

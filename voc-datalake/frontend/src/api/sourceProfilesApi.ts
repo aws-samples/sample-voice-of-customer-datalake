@@ -312,6 +312,9 @@ const OutcomeCountersSchema = z.object({
    *  lambda/jobs/retention/accounts.py). */
   accounts_deleted: count,
   accounts_refused: count,
+  /** 8.01.00 (G104): the +1 delete records whose address-derived id the erasure replaced
+   *  (lambda/jobs/retention/support_audit_ids.py). */
+  audit_ids_replaced: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

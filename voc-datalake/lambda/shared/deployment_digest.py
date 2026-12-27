@@ -23,7 +23,7 @@ from typing import Final
 from shared.aws import get_ssm_client
 from shared.exceptions import ConfigurationError
 
-__all__ = ['DIGEST_KEY_PARAMETER_ENV', 'KEY_BYTES', 'address_digest', 'read_key']
+__all__ = ['DIGEST_KEY_PARAMETER_ENV', 'KEY_BYTES', 'address_digest', 'keyed_digest', 'read_key']
 
 DIGEST_KEY_PARAMETER_ENV: Final = 'DIGEST_KEY_PARAMETER'
 #: The key's length, in bytes (``crypto.randomBytes(32)`` in the custom resource).
@@ -49,6 +49,12 @@ def read_key() -> bytes:
 _key = lru_cache(maxsize=1)(read_key)
 
 
+def keyed_digest(text: str, *, length: int = 64) -> str:
+    """The first ``length`` hex characters of HMAC-SHA256(the digest key, ``text`` as given): an id that derives from an
+    address (a +1's ``support_id_for``) kept in a record without letting a reader recompute it."""
+    return hmac.new(_key(), text.encode('utf-8'), hashlib.sha256).hexdigest()[:length]
+
+
 def address_digest(address: str, *, length: int = 64) -> str:
     """The first ``length`` hex characters of HMAC-SHA256(the digest key, the address trimmed and lower-cased)."""
-    return hmac.new(_key(), address.strip().lower().encode('utf-8'), hashlib.sha256).hexdigest()[:length]
+    return keyed_digest(address.strip().lower(), length=length)

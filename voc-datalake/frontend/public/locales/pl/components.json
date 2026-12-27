@@ -961,6 +961,7 @@
       "voiceSessions": "Usunięte sesje głosowe, każda wersja ich plików (ich materiał cytował usuniętą opinię): {{n, number}}",
       "accountsDeleted": "Usunięte konta: {{n, number}}",
       "accountsRefused": "Konta zachowane przez reguły użytkowników (ostatni administrator): usuń je w Użytkownikach, gdy będzie inny administrator: {{n, number}}",
+      "auditIdsReplaced": "Zapisy usunięcia +1 na tablicach, w których zastąpiono identyfikator pochodzący z adresu: {{n, number}}",
       "engineeringRows": "Zaktualizowane wiersze uruchomień inżynieryjnych: {{n, number}}",
       "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}"
     },

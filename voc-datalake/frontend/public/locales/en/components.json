@@ -895,6 +895,7 @@
       "voiceSessions": "Voice sessions deleted, every version of their files (their evidence cited an erased review): {{n, number}}",
       "accountsDeleted": "Accounts deleted: {{n, number}}",
       "accountsRefused": "Accounts kept by the user rules (the last administrator): delete them in Users once another admin exists: {{n, number}}",
+      "auditIdsReplaced": "Board +1 delete records whose address-derived id was replaced: {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
       "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
     },

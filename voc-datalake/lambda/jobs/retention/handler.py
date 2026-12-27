@@ -203,6 +203,7 @@ from jobs.retention import (
     review_backfill,
     room_ballots,
     saved_links,
+    support_audit_ids,
     voice_scratch,
     workspaces,
 )
@@ -322,6 +323,8 @@ PHASE_BOARD_BALLOTS: Final = 'board_ballots'
 PHASE_ROOM_BALLOTS: Final = 'room_ballots'
 #: (8.01.00, G120 and G79) The deployment's erasure by email: the person's accounts, through the users API.
 PHASE_ACCOUNTS: Final = 'accounts'
+#: (8.01.00, G104) An erasure by email: the +1 delete records that kept the address's derived id.
+PHASE_SUPPORT_AUDIT_IDS: Final = 'support_audit_ids'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
 _PHASE_STORES: Final = {PHASE_ITEMS: STORE_FEEDBACK, PHASE_RADAR: STORE_RADAR}
 
@@ -1107,6 +1110,12 @@ def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
                         eraser.tombstones, eraser.erase)
 
 
+def _replace_support_audit_ids(walk: Walk, cursor: dict | None) -> dict | None:
+    """Replace the email-derived id each +1 delete record of the erased address kept (``support_audit_ids.py``)."""
+    replacer = support_audit_ids.SupportAuditIds(walk.run, walk.tables, str(walk.event.get('value') or ''))
+    return _step_walk(walk, PHASE_SUPPORT_AUDIT_IDS, cursor, replacer.step)
+
+
 def _erase_from_members(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every workspace membership row of the erased email (``members.py``)."""
     table, value = walk.tables[members.STORE_MEMBERS], str(walk.event.get('value') or '')
@@ -1413,6 +1422,9 @@ def _phases(walk: Walk) -> list[str]:
     # The boards (an erasure by email): the deployment's Scan reaches every workspace's rows (7.491.00); a job that names
     # a workspace walks its own, by its listing, no Scan (7.506.00, B4b), after its Radar, before its people phases.
     boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
+    # (8.01.00, G104) then the +1 delete records that kept the address's derived id (support_audit_ids.py)
+    if boards_phase and support_audit_ids.applies(walk.run):
+        boards_phase.append(PHASE_SUPPORT_AUDIT_IDS)
     if walk.run.get('workspace_id'):
         # A workspace's own whole-source job (default's, 7.475.00; any other's, 7.615.00) sweeps its own folders of
         # the source after its items.
@@ -1568,6 +1580,7 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_EXPORTS: _erase_exports,
     PHASE_RADAR: lambda walk, cursor: _walk_store(walk, PHASE_RADAR, cursor),
     PHASE_BOARDS: _erase_from_boards,
+    PHASE_SUPPORT_AUDIT_IDS: _replace_support_audit_ids,
     PHASE_MEMBERS: _erase_from_members,
     PHASE_RAW: _sweep_raw,
     PHASE_LINEAGE: _mark_lineage,

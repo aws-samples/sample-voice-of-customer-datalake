@@ -928,6 +928,7 @@
       "voiceSessions": "Sessões de voz eliminadas, cada versão dos seus ficheiros (as suas evidências citavam uma avaliação apagada): {{n, number}}",
       "accountsDeleted": "Contas excluídas: {{n, number}}",
       "accountsRefused": "Contas mantidas pelas regras de usuários (o último administrador): exclua-as em Usuários quando houver outro administrador: {{n, number}}",
+      "auditIdsReplaced": "Registos de eliminação de +1 dos quadros cujo id derivado do endereço foi substituído: {{n, number}}",
       "engineeringRows": "Linhas de execuções de engenharia atualizadas: {{n, number}}",
       "unscopedRows": "Linhas ignoradas que não indicam um espaço de trabalho: {{n, number}}"
     },

@@ -160,7 +160,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
-import { guardDeniesIn } from '../utils/audit-row-guard';
+import { AUDIT_ID_REPLACEMENT_ATTRIBUTES, guardDeniesIn } from '../utils/audit-row-guard';
 import { createHoldAlarmSchedules } from './retention-hold-alarm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
@@ -757,6 +757,12 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       goneReadStatement(workspacesTable, `WS#${WORKSPACE_ID_PATTERN}`),   // 7.611.00: erase_gone_copies' records
       // 7.506.00: and a workspace's own erasure's Query of its board listing, keys alone (retention-board-grants.ts).
       workspaceBoardListingStatement(featureRequestsTable),
+      // (8.01.00, G104) A +1 delete record's workspace copy (`AUDIT#WS#{one id}`) has its email-derived id replaced,
+      // the copy's own update (lambda/jobs/retention/support_audit_ids.py): those attributes only, no returned values.
+      // The deployment's record is updated by `ReadAndDeidentifyBoards` (the reads policy); the audit-row guard denies
+      // every other change of an audit row (lib/utils/audit-row-guard.ts AUDIT_ID_REPLACERS).
+      keyScopedWriteStatement(workspacesTable, ['UpdateItem'], [ONE_WORKSPACE_AUDIT_PARTITION],
+        AUDIT_ID_REPLACEMENT_ATTRIBUTES, { noReturnValues: true }),
     ],
   });
   // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of

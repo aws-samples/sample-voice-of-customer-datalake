@@ -895,6 +895,7 @@
       "voiceSessions": "Gelöschte Sprachsitzungen, jede Version ihrer Dateien (ihre Belege zitierten eine gelöschte Bewertung): {{n, number}}",
       "accountsDeleted": "Konten gelöscht: {{n, number}}",
       "accountsRefused": "Durch die Benutzerregeln behaltene Konten (der letzte Administrator): unter Benutzer löschen, sobald es einen weiteren Administrator gibt: {{n, number}}",
+      "auditIdsReplaced": "Löschprotokolle von +1 auf Boards, deren aus der Adresse abgeleitete ID ersetzt wurde: {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
       "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
     },

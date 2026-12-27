@@ -130,7 +130,7 @@ voc-workspaces, which its export carries and its hard delete keeps), `actor` (`{
 `deleted_at` and no `ttl` (`lambda/shared/delete_audit.py`, [project-workspace.md](project-workspace.md#deleting)).
 The kinds: `feature_request` (`{request_id, board_id}`, its +1s and kept enrichments go with it;
 `reason: board deleted` when its board was deleted with its requests), `feature_request_support`
-(`{request_id, support_id}`, a +1 removed by its owner or an admin) and `feature_board` (`{board_id}`, written when
+(`{request_id, support_ref}`, a +1 removed by its owner or an admin; since 8.01.00 the +1 is named by `support_ref`, `sup_` + an HMAC of the request and the +1's id under the deployment's digest key, never by its id, which derives from the supporter's address; a record written before keeps `support_id` until an erasure by email of that address replaces it, see Erasure) and `feature_board` (`{board_id}`, written when
 the board itself goes).
 
 A request's delete first marks its row (`delete_started_at`, never shown), so a +1 that arrives while it runs is
@@ -523,8 +523,18 @@ erased review. On the table the worker holds `Scan`, `GetItem`, `Query` and `Upd
 `RetentionReadsPolicy`), `PutItem` / `DeleteItem` only on the request partitions (`FR#*` and a workspace's
 `WS#<one id>#FR#*`, by `dynamodb:LeadingKeys`), for the re-key, and on the listing index one Query of
 `WS#<one id>#FRS` for its keys alone, a projection required (`lib/stacks/retention-worker.ts`,
-`lib/stacks/retention-board-grants.ts`). An `AUDIT#delete` row of a +1 removed before the erasure still names that
-+1's old id (audit rows are never changed). Text a person typed into a description or a free-text field (a name, a
+`lib/stacks/retention-board-grants.ts`). The `AUDIT#delete` record of a +1 removed before the erasure, written
+before 8.01.00, still names that +1's old, address-derived id (`target.support_id`): since 8.01.00 the erasure by email
+replaces it (`lambda/jobs/retention/support_audit_ids.py`). It reads the records' partition once a job (one strongly
+consistent page of 100 a step, the +1 records that still name an id), and for each record whose id is the erased
+address's: a tombstone first (`AUDIT#tombstone#feature_requests` / `audit#{new reference}`, `kind: delete_record_id`,
+the request id, the job and its legal basis, never the old id), then the record's `target.support_id` replaced by
+`target.support_ref` (the reference the re-key would give the +1, keyed by the erasure's own secret) with
+`id_replaced_at` and `id_replaced_by` (the job), and the same change on a workspace's copy (`AUDIT#WS#{ws}`, its
+exports closed first); counted in `audit_ids_replaced`. A workspace's own erasure replaces its own records only. It
+is the one change of an audit row the audit-row guard lets through: an UpdateItem of those attributes on those two
+partitions by the retention worker's role, nothing else (`lib/utils/audit-row-guard.ts` `AUDIT_ID_REPLACERS`).
+Text a person typed into a description or a free-text field (a name, a
 note) is not searched: edit or delete such a request by hand; a contact address is matched (below).
 
 The erasure by email also matches a customer contact's address: a +1's `contact_email` and a request's

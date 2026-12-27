@@ -5,6 +5,8 @@ import pytest
 from boto3.dynamodb.conditions import Key
 from engagement_fixtures import ADMIN, BOARD, BOARD_2, USER, boards_world, ok
 
+from shared.feature_requests_store import support_ref
+
 ADMIN_ACTOR = {'sub': 'admin-sub', 'kind': 'admin'}
 
 
@@ -39,9 +41,11 @@ def test_a_removed_support_is_recorded_as_its_board_pool_owner_never_admin(world
                     body=body)['support']['support_id']
     ok(lambda_context, 'DELETE', f'/feature-requests/{request_id}/supports/{support_id}', claims=BOARD_2)
     [row] = _audit(world)
+    # (8.01.00, G104) the +1 by its keyed reference: its id (derived from the supporter's address) is never kept
     assert (row['kind'], row['target'], row['actor']) == (
-        'feature_request_support', {'request_id': request_id, 'support_id': support_id},
+        'feature_request_support', {'request_id': request_id, 'support_ref': support_ref(request_id, support_id)},
         {'sub': 'board-sub-2', 'kind': 'user'})
+    assert support_id not in str(row)
 
 
 def test_a_board_deleted_with_its_requests_records_each_and_the_board(world, lambda_context):

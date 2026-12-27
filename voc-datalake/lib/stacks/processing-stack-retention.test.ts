@@ -477,7 +477,9 @@ describe('voc-retention worker', () => {
     // its Denies there are the change Deny and the other-partition one, never a Deny of the role's own puts
     // (retention-policy-evaluation.test.ts evaluates them together).
     expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).not.toContain('Participants');
-    expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).toContain('FeatureRequests');
+    // (8.01.00, G104) the boards' table in the change-but-id Deny (no put, no change but the +1 records' id replacement)
+    expect(tablesOf('DenyAuditRowChangesButIdReplacement2').join()).toContain('FeatureRequests');
+    expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).not.toContain('FeatureRequests');
     expect(tablesOf('DenyAuditRowChanges').join()).toContain('Participants');
     expect(tablesOf('DenyAuditRowWritesOutsideOwnPartition').join()).toContain('Participants');
   });

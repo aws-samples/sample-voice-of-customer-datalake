@@ -11,9 +11,8 @@
  *     (`PUT /settings/design-system/integrations`, write-only through the API); a workspace's are its own
  *     `credentials/_design_tools` parameter (lib/utils/workspace-secrets.ts).
  *   - `/[<prefix>-]voc/digest/key` (8.01.00, G79): the deployment's digest key, 32 random bytes as hex, minted once by
- *     the `CdnSigningKeys` custom resource. Read by the projects API (a review link's reviewer counters), the
- *     engagement API (a public board's counters, a +1's delete record) and voc-retention (a +1 delete record's id it
- *     replaces), each with `ssm:GetParameter` on that name alone.
+ *     the `CdnSigningKeys` custom resource. Read by the projects API (a review link's reviewer counters) and the
+ *     engagement API (a public board's counters, a +1's delete record), each with `ssm:GetParameter` on that name alone.
  *
  * CloudFormation cannot create a SecureString, so neither is a stack resource: the custom resource writes the key pair
  * (and, once, copies each old secret's value: the upgrade step, docs/deployment.md), the settings API the tokens. The

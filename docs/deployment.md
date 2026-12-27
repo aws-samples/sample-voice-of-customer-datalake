@@ -1950,8 +1950,9 @@ delete record, the +1's reference. Since 8.01.00 each digest is an HMAC-SHA256 o
 under the deployment's own digest key, so no one who reads a table and knows an address can recompute it
 (`lambda/shared/deployment_digest.py`). The key is 32 random bytes, hex, in the SSM SecureString
 `/[<prefix>-]voc/digest/key` (standard tier, no monthly fee, the deployment's KMS key), minted once at deploy by
-VocCoreStack's `CdnSigningKeys` custom resource and never replaced. The projects API, the engagement API and
-voc-retention read it (`ssm:GetParameter` on that one name, the key's Decrypt through SSM for it alone).
+VocCoreStack's `CdnSigningKeys` custom resource and never replaced. The projects API and the engagement API read it
+(`ssm:GetParameter` on that one name, the key's Decrypt through SSM for it alone); voc-retention does not (a +1
+record it re-keys takes the erasure's own secret).
 
 **Nothing to run.** The counters written before the upgrade keep their bare SHA-256 key and expire with their
 `ttl` (two days); a reviewer or poster counted under the old key that day starts again under the new one, so the

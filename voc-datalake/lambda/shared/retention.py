@@ -290,6 +290,9 @@ MEMORIES_REDACTED_COUNTER: Final = 'memories_redacted'
 # the app accounts its rules kept (the last administrator, platform admin or workspace admin; jobs/retention/accounts.py).
 ACCOUNTS_DELETED_COUNTER: Final = 'accounts_deleted'
 ACCOUNTS_REFUSED_COUNTER: Final = 'accounts_refused'
+# (8.01.00, G104) The +1 delete records whose email-derived id an erasure by email replaced (a workspace's copy of one
+# counted with it; jobs/retention/support_audit_ids.py).
+AUDIT_IDS_REPLACED_COUNTER: Final = 'audit_ids_replaced'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -304,7 +307,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
-                                    MEMORIES_REDACTED_COUNTER, ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER)
+                                    MEMORIES_REDACTED_COUNTER, ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER,
+                                    AUDIT_IDS_REPLACED_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

@@ -577,7 +577,8 @@ class TestTheWalkHandsOver:
         # 7.170.00: with the user pool (the conftest's, which names nobody), the board's ballots after the people.
         # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests; 7.506.00: then
         # its own boards, before its participants, as in the deployment's run.
-        assert handler._phases(named) == ['items', 'form_tests', 'quarantine', 'radar', 'boards', 'workspace_projects',
+        assert handler._phases(named) == ['items', 'form_tests', 'quarantine', 'radar', 'boards', 'support_audit_ids',
+                                          'workspace_projects',
                                           'participants', 'board_ballots', 'exports', 'workspace_lineage']
 
 

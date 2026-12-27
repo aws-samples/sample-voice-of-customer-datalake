@@ -895,6 +895,7 @@
       "voiceSessions": "削除した音声セッション（その根拠が消去したレビューを引用していたもの、ファイルの各バージョンを含む）: {{n, number}}",
       "accountsDeleted": "削除したアカウント: {{n, number}}",
       "accountsRefused": "ユーザールールにより残したアカウント（最後の管理者）: 別の管理者ができたら「ユーザー」で削除してください: {{n, number}}",
+      "auditIdsReplaced": "アドレスから導かれた ID を置き換えたボードの +1 削除記録: {{n, number}}",
       "engineeringRows": "更新したエンジニアリング実行の行: {{n, number}}",
       "unscopedRows": "ワークスペースを示さないためスキップした行: {{n, number}}"
     },
