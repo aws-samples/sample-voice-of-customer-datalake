@@ -10,6 +10,9 @@ a rejection through ``PackStore`` itself):
 - each value that is one of the person's subs is the erased marker, in every connection the scope lists (a removed one
   too), counted in ``engineering_actors_cleared``; every other value, status, time and sort key is kept, another
   person's approval or rejection too, and no new version is published (the counter is unchanged, no row is added);
+- a rejection's typed reason (the version row's ``rejected_reason``, its log row's ``reason``) loses the erased address
+  itself, case-insensitively, counted in ``free_text_redacted``; a version row's own ``reason`` and every other text
+  are kept;
 - a workspace's own erasure reaches its own packs and never the deployment's (D8);
 - every call it makes falls under its grants (lib/stacks/retention-engineering-knowledge.ts), whose lists are the
   module's.
@@ -179,6 +182,46 @@ class TestTheDeploymentsErasure:
             assert request['Select'] == 'SPECIFIC_ATTRIBUTES'
 
 
+class TestARejectionsReason:
+    """(8.01.00, G90's rule on K3c's walk) The free text a rejection keeps: the address goes, the rest stays."""
+
+    def test_the_address_leaves_the_reason_on_the_version_and_its_log_row(self, aws, engineering, worker_context):
+        dana, oscar = dana_and_oscar(engineering)
+        _packs(engineering, 'default', dana, oscar)
+        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=None)
+        _version(engineering, 'default', LIVE, 3, 'agent-01JE0000000000000000000003', 'agent', base_version=1)
+        typed = f'Asked by {ADDRESS.upper()}: too broad, see {ADDRESS}.'
+        store.reject('default', LIVE, PACKAGE, 3, Actor(oscar, 'person', admin=True), typed)
+        v3, logged = f'{COUNTER}#000003', f'KPACKLOG#{encode_package(PACKAGE)}#000003#rejected'
+        before = _rows(engineering, 'default', LIVE)
+        assert before[v3]['rejected_reason'] == before[logged]['reason'] == typed
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        after = _rows(engineering, 'default', LIVE)
+        cleaned = 'Asked by [removed]: too broad, see [removed].'
+        assert (after[v3]['rejected_reason'], after[logged]['reason']) == (cleaned, cleaned)
+        # The rejecter is another person, and a version row's own reason is never typed: both stay.
+        assert (after[v3]['rejected_by'], after[logged]['by'], after[v3]['reason']) == (oscar, oscar, 'refresh')
+        assert after[V2]['rejected_reason'] == before[V2]['rejected_reason'] == 'Too broad'
+        assert _job(aws)['free_text_redacted'] == 2
+
+    def test_a_rerun_finds_nothing_left_to_rewrite(self, aws, engineering, worker_context):
+        from jobs.retention.test.test_engineering_erasure import SECOND_JOB
+        dana, oscar = dana_and_oscar(engineering)
+        _packs(engineering, 'default', dana, oscar)
+        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=None)
+        _version(engineering, 'default', LIVE, 3, 'agent-01JE0000000000000000000003', 'agent', base_version=1)
+        store.reject('default', LIVE, PACKAGE, 3, Actor(oscar, 'person', admin=True), f'Ask {ADDRESS}')
+        _erase(aws, worker_context)
+        once = _rows(engineering, 'default', LIVE)
+
+        _erase(aws, worker_context, job_id=SECOND_JOB)
+
+        assert _rows(engineering, 'default', LIVE) == once
+        assert _job(aws, SECOND_JOB).get('free_text_redacted', 0) == 0
+
+
 class TestAWorkspacesOwnErasure:
     def test_it_reaches_its_own_packs_and_never_the_deployment_s(self, aws, engineering, worker_context):
         dana, oscar = dana_and_oscar(engineering)
@@ -209,13 +252,14 @@ def test_the_walk_s_lists_are_the_grants_and_the_store_s():
     partitions the grants name are the ones the walk builds, and the rows' person fields are the store's."""
     from engineering.knowledge import docs, store, tenets
     source = KNOWLEDGE_POLICY.read_text(encoding='utf-8')
-    assert _ts_list(source, 'KNOWLEDGE_PERSON_ATTRIBUTES') == ['pk', 'sk', *engineering_knowledge.REPO_FIELDS]
+    assert _ts_list(source, 'KNOWLEDGE_PERSON_ATTRIBUTES') == ['pk', 'sk', *engineering_knowledge.REPO_FIELDS,
+                                                               *engineering_knowledge.TEXT_FIELDS]
     assert _ts_list(source, 'KNOWLEDGE_CONNECTION_ATTRIBUTES') == ['pk', 'sk']
     scopes = erasure.ERASURE_GRANT_SCOPES
     assert _ts_partitions('connections') == [f'CONNECTIONS#{scope}' for scope in scopes]
     assert _ts_partitions('repos') == [f'{engineering_knowledge.repo_partition(scope, "")}*' for scope in scopes]
     assert engineering_knowledge.repo_partition('default', LIVE) == store.repo_pk('default', LIVE)
-    for field in ('author', 'approved_by', 'rejected_by'):
+    for field in ('author', 'approved_by', 'rejected_by', 'rejected_reason', 'reason'):
         assert field in store.PackVersion.__dataclass_fields__
     assert 'decided_by' in tenets.TenetsVersion.__dataclass_fields__
     assert 'accepted_by' in tenets.TenetsHead.__dataclass_fields__

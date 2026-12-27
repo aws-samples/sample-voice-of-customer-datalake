@@ -13,8 +13,12 @@ tenets.py, docs.py) keeps who acted on its knowledge, each as the person's Cogni
 Each of those values that is one of the person's subs becomes the erased marker (engineering_actors.py
 ``ERASED_ACTOR``, ``erased:person``), the same way the actors walk writes it on a run's rows: one UpdateItem per value,
 conditioned on it still holding the value read (person_fields.py ``cleared``), so a row written again meanwhile is
-left as it is now and a repeat changes nothing; counted in ``engineering_actors_cleared``. Nothing else moves: no new
-pack version is published, no status, time, digest or sort key changes (a rendering's digest is of its content, never
+left as it is now and a repeat changes nothing; counted in ``engineering_actors_cleared``. A rejection's reason is
+free text an administrator typed (store.py ``reject``: the version row's ``rejected_reason``, its log row's ``reason``,
+``TEXT_FIELDS``): each that holds the erased address loses it (shared/erasure_redact.py ``LiteralRedactor``: the
+literal, case-insensitive, becomes ``[removed]``, the words around it stay), conditioned on the text still being the
+one read, counted in ``free_text_redacted`` (the free-text rule of G90). Nothing else moves: no new pack version is
+published, no status, time, digest or sort key changes (a rendering's digest is of its content, never
 of who approved it), and no object in voc-eng-workspace is written. Matched by the subs alone.
 
 Two gaps are left, by the owner's decision (docs/source-policies.md): the pack's JSON in voc-eng-workspace
@@ -30,7 +34,8 @@ step, strongly consistent, projected to its keys and ``REPO_FIELDS``. A job with
 
 The grants (lib/stacks/retention-engineering-knowledge.ts, ``RetentionKnowledgePolicy``): a Query of the scopes'
 connection partitions in voc-agents for the keys only; a Query of the connections' partitions in voc-engineering for
-the keys and ``REPO_FIELDS`` only, ``SPECIFIC_ATTRIBUTES``; an UpdateItem there of the same, asking for nothing back.
+the keys, ``REPO_FIELDS`` and ``TEXT_FIELDS`` only, ``SPECIFIC_ATTRIBUTES``; an UpdateItem there of the same, asking for
+nothing back.
 
 The cursor (person_walks.py's ``knowledge`` part): ``{scope, from, listed, connections, at}``: the scope's index in
 ``actor_scopes``, where the connections' Query resumes and whether every page is read, the listed connections still to
@@ -49,15 +54,22 @@ from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
 from shared.engineering_agents_partitions import connections_pk
 from shared.ingest_tables import table_view
 from shared.project_walk import checked_key, merged, query_page, sort_key
-from shared.retention import ENGINEERING_ACTORS_COUNTER
+from shared.erasure_redact import LiteralRedactor
+from shared.retention import ENGINEERING_ACTORS_COUNTER, FREE_TEXT_COUNTER
 from shared.scoped_query import SK_BEGINS
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['REPO_FIELDS', 'knowledge_start', 'knowledge_step', 'repo_partition']
+__all__ = ['REPO_FIELDS', 'TEXT_FIELDS', 'knowledge_start', 'knowledge_step', 'repo_partition']
 
 #: The attributes of a connection's rows that name a person (the module docstring). LOCKSTEP with
 #: lib/stacks/retention-engineering-knowledge.ts ``KNOWLEDGE_PERSON_ATTRIBUTES`` (the keys beside them).
 REPO_FIELDS: Final = ('author', 'approved_by', 'rejected_by', 'decided_by', 'accepted_by', 'by')
+#: The free text a rejection keeps (store.py ``reject``): the version row's ``rejected_reason``, and its
+#: ``KPACKLOG#…#rejected`` row's ``reason`` (a version row's own ``reason`` is ``refresh`` or ``edit``, never typed).
+#: LOCKSTEP with ``KNOWLEDGE_PERSON_ATTRIBUTES`` too.
+TEXT_FIELDS: Final = ('rejected_reason', 'reason')
+_REJECTION_LOG_PREFIX: Final = 'KPACKLOG#'
+_REJECTION_LOG_SUFFIX: Final = '#rejected'
 #: The rows one step reads of a scope's connections or of a connection's partition.
 PAGE: Final = 100
 _PART: Final = frozenset({'scope', 'from', 'listed', 'connections', 'at'})
@@ -70,7 +82,7 @@ def _projection(fields: tuple[str, ...]) -> dict[str, Any]:
 
 
 _LIST_READ: Final = _projection(())
-_REPO_READ: Final = _projection(REPO_FIELDS)
+_REPO_READ: Final = _projection((*REPO_FIELDS, *TEXT_FIELDS))
 
 
 def repo_partition(scope: str, connection: str) -> str:
@@ -93,11 +105,12 @@ def _scope_start(index: int) -> dict[str, Any]:
 
 
 def knowledge_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
-                   people: Collection[str], started: Callable[[], None]) -> dict[str, Any] | None:
+                   people: Collection[str], started: Callable[[], None],
+                   text: LiteralRedactor | None = None) -> dict[str, Any] | None:
     """One step from ``carried``: a page of the first listed connection's partition, a page of the scope's
     connections, or none (the next scope); the part for the next step, None once every scope is walked (at once with
-    no sub to match). A part of the wrong shape, or one carried where the run walks no engineering scope, fails the
-    job (ValueError)."""
+    no sub to match). ``text``: the erased address's free-text rule, for a rejection's reason (none: no text changes).
+    A part of the wrong shape, or one carried where the run walks no engineering scope, fails the job (ValueError)."""
     scopes = engineering_actors.actor_scopes(run, scope)
     if not scopes:
         raise ValueError(_BAD_PART)
@@ -106,7 +119,8 @@ def knowledge_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Worksp
         return None   # (nothing here names anyone this walk looks for)
     walked = scopes[part['scope']]
     if part['connections']:
-        return _connection_step(run, table_view(None, tables[STORE_ENGINEERING]), walked, part, people, started)
+        return _connection_step(run, table_view(None, tables[STORE_ENGINEERING]), walked, part, people, started,
+                                text or LiteralRedactor(''))
     if not part['listed']:
         rows, following = query_page(table_view(None, tables[STORE_AGENTS]), connections_pk(walked), part['from'],
                                      Limit=PAGE, **merged(sort_key(SK_BEGINS, {':sk': CONNECTION_ROW_PREFIX}),
@@ -120,13 +134,15 @@ def knowledge_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Worksp
 
 
 def _connection_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
-                     started: Callable[[], None]) -> dict[str, Any]:
-    """A page of the first listed connection's partition, each value naming the person set to the marker."""
+                     started: Callable[[], None], text: LiteralRedactor) -> dict[str, Any]:
+    """A page of the first listed connection's partition, each value naming the person set to the marker, each
+    rejection's reason holding the address rewritten without it."""
     connection = part['connections'][0]
     rows, following = query_page(view, repo_partition(walked, connection), part['at'], ConsistentRead=True,
                                  Limit=PAGE, **_REPO_READ)
     for row in rows:
         _clear(run, view, row, people, started)
+        _redact(run, view, row, text, started)
     if following is not None:
         return {**part, 'at': following}
     return {**part, 'connections': part['connections'][1:], 'at': None}
@@ -144,6 +160,22 @@ def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Colle
         started()
         if person_fields.cleared(view, key, (field,), value, engineering_actors.ERASED_ACTOR):
             workspaces.count(run, ENGINEERING_ACTORS_COUNTER)
+
+
+def _redact(run: dict[str, Any], view: Any, row: Mapping[str, Any], text: LiteralRedactor,
+            started: Callable[[], None]) -> None:
+    """(G90's rule, the K3c note) Each of ``TEXT_FIELDS`` of ``row`` that holds the erased address rewritten without
+    it while it still holds the text read (``started`` called first; each counted in ``free_text_redacted``); a log
+    row's ``reason`` only on a rejection's log row."""
+    key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
+    rejection_log = key['sk'].startswith(_REJECTION_LOG_PREFIX) and key['sk'].endswith(_REJECTION_LOG_SUFFIX)
+    for field in TEXT_FIELDS:
+        value = row.get(field)
+        if (field == 'reason' and not rejection_log) or not isinstance(value, str) or not text.holds(value):
+            continue
+        started()
+        if person_fields.cleared(view, key, (field,), value, text.text(value)[0]):
+            workspaces.count(run, FREE_TEXT_COUNTER)
 
 
 def _checked(carried: object, scopes: int) -> dict[str, Any]:

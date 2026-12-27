@@ -1309,7 +1309,9 @@ person's memories erased. A workspace's own erasure walks that workspace's engin
 rejected a version as their Cognito sub (`author`, `approved_by`, `rejected_by`, a log row's `by`), and the tenets' and
 agent docs' rows beside them who decided, accepted or approved theirs. An erasure by email writes `erased:person` in
 place of each that is the person's sub (`lambda/jobs/retention/engineering_knowledge.py`, every connection the scope
-lists, a removed one too), counted in `engineering_actors_cleared`. By the owner's decision it publishes no new version
+lists, a removed one too), counted in `engineering_actors_cleared`, and takes the erased address out of a rejection's
+typed reason (`rejected_reason`, the log row's `reason`; `[removed]`, counted in `free_text_redacted`). By the owner's
+decision it publishes no new version
 and writes no object: the pack's JSON keeps the sub of a claim a person edited, and the person's account is removed
 by the erasure of the accounts. Two gaps are named in [source-policies.md](source-policies.md): the learn records built
 from manifests hold no sub, so they are left; and runs started before the runs list existed (7.47.00 to 7.50.00) are

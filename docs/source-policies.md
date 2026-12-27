@@ -1132,22 +1132,24 @@ How it works:
   still under way keeps its seeds, and its parent is then counted under way.
   **The knowledge packs** (8.01.00, `lambda/jobs/retention/engineering_knowledge.py`, after the runs in each scope the
   runs are walked in): every connection the scope's `CONNECTIONS#<scope>` partition in voc-agents lists (a removed one
-  too: its row stays), read for its keys alone, then its partition in voc-engineering (`WS#<scope>#REPO#<connection>`)
-  a page a step, for the keys and the attributes that name a person only. A knowledge pack's version row keeps its
-  author (an administrator's edit), approver and rejecter (`author`, `approved_by`, `rejected_by`) and its log rows
-  who approved or rejected it (`by`); beside them the tenets' rows who decided or accepted a version (`decided_by`,
-  `accepted_by`, `by`) and the agent docs' rendering rows who approved it (`approved_by`). Each of those values that is
-  one of the person's subs becomes `erased:person` in place, in an update held to the value read, as the runs'
-  actors walk writes it; counted in `engineering_actors_cleared`. The owner's decision (2026-12-27): no new pack
-  version is published and no object is written: the pack's JSON in voc-eng-workspace (`…/pack.json`, written once,
-  D1) keeps the sub of a claim a person edited (its `author`), and the person's account is removed by the erasure of
-  the accounts (G120), so that sub names no one the deployment can still reach. Every status, time, digest and sort
-  key stays. The grants: `RetentionKnowledgePolicy` (`lib/stacks/retention-engineering-knowledge.ts`), a policy of
-  its own attached to the retention role alone. Cost: per scope one Query of its connections per 100, and per
-  connection one Query per 100 rows of its partition, billed on each row's whole size, plus one UpdateItem per value
-  changed. Not reached, named: the learn records built from manifests hold no sub, so they are left; and a run started
-  before the runs list existed (7.47.00 to 7.50.00) has no list row and is not reached, but those builds were
-  pre-release and never published, so no public deployment has such a run.
+  too: its row stays), read for its keys alone, then its partition in voc-engineering (`WS#<scope>#REPO#<connection>`) a
+  page a step, for the keys, the attributes that name a person and a rejection's reason only. A knowledge pack's version
+  row keeps its author (an administrator's edit), approver and rejecter (`author`, `approved_by`, `rejected_by`) and its
+  log rows who approved or rejected it (`by`); beside them the tenets' rows who decided or accepted a version
+  (`decided_by`, `accepted_by`, `by`) and the agent docs' rendering rows who approved it (`approved_by`). Each of those
+  values that is one of the person's subs becomes `erased:person` in place, in an update held to the value read, as the
+  runs' actors walk writes it; counted in `engineering_actors_cleared`. A rejection's typed reason (the version row's
+  `rejected_reason`, its `KPACKLOG#…#rejected` row's `reason`) loses the erased address itself, the literal,
+  case-insensitive, becoming `[removed]` while the words around it stay, in an update held to the text read; counted in
+  `free_text_redacted`. The owner's decision (2026-12-27): no new pack version is published and no object is written:
+  the pack's JSON in voc-eng-workspace (`…/pack.json`, written once, D1) keeps the sub of a claim a person edited (its
+  `author`), and the person's account is removed by the erasure of the accounts (G120), so that sub names no one the
+  deployment can still reach. Every status, time, digest and sort key stays. The grants: `RetentionKnowledgePolicy`
+  (`lib/stacks/retention-engineering-knowledge.ts`), a policy of its own attached to the retention role alone. Cost: per
+  scope one Query of its connections per 100, and per connection one Query per 100 rows of its partition, billed on each
+  row's whole size, plus one UpdateItem per value changed. Not reached, named: the learn records built from manifests
+  hold no sub, so they are left; and a run started before the runs list existed (7.47.00 to 7.50.00) has no list row and
+  is not reached, but those builds were pre-release and never published, so no public deployment has such a run.
   A run still under way is left as it is, every row of it, and counted in `engineering_runs_under_way` when it
   names the person (the runtime still reads its starter and its Stop's asker): its META and walked rows
   are read, never written, until one names them, so another person's live run is not counted. Since 8.01.00 each

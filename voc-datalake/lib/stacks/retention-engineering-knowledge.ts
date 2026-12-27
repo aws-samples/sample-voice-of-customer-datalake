@@ -4,7 +4,8 @@
  * version row keeps its author, approver and rejecter (`author`, `approved_by`, `rejected_by`), its log rows who
  * approved or rejected it (`by`), and the tenets' and the agent docs' rows beside them in the connection's partition who
  * decided, accepted or approved them (`decided_by`, `accepted_by`, `approved_by`, `by`), each as the person's Cognito
- * sub: each that is one of the erased person's subs becomes the erased marker in place. No new version is published and
+ * sub: each that is one of the erased person's subs becomes the erased marker in place; a rejection's typed reason
+ * (`rejected_reason`, a log row's `reason`) loses the erased address. No new version is published and
  * no object in voc-eng-workspace is written (the pack's JSON keeps the sub of a person's edited claim: docs/
  * source-policies.md).
  *
@@ -23,10 +24,11 @@ import { keyScopedWriteStatement } from '../utils/table-write-grants';
 /** What the walk reads of a scope's connections in voc-agents (`CONNECTIONS#<scope>` / `CONNECTION#<id>`): their keys
  *  alone (engineering_knowledge.py `_LIST_READ`). */
 const KNOWLEDGE_CONNECTION_ATTRIBUTES = ['pk', 'sk'];
-/** What it reads and writes in a connection's partition of voc-engineering (`WS#<scope>#REPO#<connection>`): the key
- *  and the attributes that name a person (engineering_knowledge.py `REPO_FIELDS`). */
+/** What it reads and writes in a connection's partition of voc-engineering (`WS#<scope>#REPO#<connection>`): the key,
+ *  the attributes that name a person (engineering_knowledge.py `REPO_FIELDS`) and a rejection's typed reason, which
+ *  loses the erased address (`TEXT_FIELDS`). */
 const KNOWLEDGE_PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejected_by', 'decided_by', 'accepted_by',
-  'by'];
+  'by', 'rejected_reason', 'reason'];
 
 /** The partitions the walk reaches under every erasure scope (lib/utils/migration-default.ts
  *  `engineeringErasurePartitionsOf`: `default`, then any one workspace id). */

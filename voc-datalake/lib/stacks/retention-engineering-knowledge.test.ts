@@ -16,7 +16,8 @@ import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import { byCodeUnit } from '../utils/compare';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
-const PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejected_by', 'decided_by', 'accepted_by', 'by'];
+const PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejected_by', 'decided_by', 'accepted_by', 'by',
+  'rejected_reason', 'reason'];
 /** `default`'s, then (8.00.00 per workspace) any one workspace id's (26 characters, never `*`). */
 const CONNECTIONS = ['CONNECTIONS#default', `CONNECTIONS#${ONE_WORKSPACE}`];
 const REPOS = ['WS#default#REPO#*', `WS#${ONE_WORKSPACE}#REPO#*`];
