@@ -9,5 +9,6 @@ Non-obvious claims verified against upstream sources. Checked 2026-10-28.
   Google's own testing size definitions.
   https://github.com/addyosmani/agent-skills
 - Adapted for the platform's agents (7.56.00): the red-phase proof undoes the
-  fix with `write_file` rather than git, because the checkout's git belongs to
-  the harness, which turns the working tree into the submitted patch.
+  fix with `edit_file` (8.00.00; `write_file` before it) rather than git,
+  because the checkout's git belongs to the harness, which turns the working
+  tree into the submitted patch.

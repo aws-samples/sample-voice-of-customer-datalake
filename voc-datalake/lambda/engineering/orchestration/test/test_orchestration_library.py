@@ -57,6 +57,23 @@ def test_every_launchable_card_with_skills_reads_them_and_its_kiro_prompt_lists_
     assert listing([{'name': 'tdd', 'description': 'Red,\n green.'}]).endswith('\n- tdd: Red, green.')
 
 
+#: (8.00.00) The library skills whose red phase undoes a fix and puts it back: the fixer and the builder, which read
+#: them and change files, do it with edit_file (the fixed lines replaced by the original ones), never a whole write_file.
+UNDO_SKILLS = ('systematic-debugging', 'tdd', 'verification-before-completion')
+
+
+def test_a_red_phase_undoes_the_fix_with_edit_file_which_every_writing_role_that_reads_it_has() -> None:
+    for skill in sorted((ROOT / 'skills').glob('*/SKILL.md')):
+        sentences = ' '.join(skill.read_text().split()).split('. ')
+        undoing = [sentence for sentence in sentences if re.search(r'(?i)\bundo|as they were', sentence)]
+        assert not [sentence for sentence in undoing if '`write_file`' in sentence], skill.parent.name
+        if skill.parent.name in UNDO_SKILLS:
+            assert any('`edit_file`' in sentence for sentence in undoing), skill.parent.name
+    for role, card in load().cards.items():
+        if 'write_file' in card['tools'] and set(card.get('skills', [])) & set(UNDO_SKILLS):
+            assert 'edit_file' in card['tools'], role
+
+
 def test_the_vendored_library_names_its_upstream_in_third_party_licenses() -> None:
     licenses = LICENSES.read_text(encoding='utf-8')
     for item in load_bundle()['library']:
