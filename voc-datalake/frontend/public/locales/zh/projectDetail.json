@@ -218,6 +218,9 @@
       "documentsSkipped_one": "有 {{count, number}} 份所选参考文档被省略(只读取前 {{cap, number}} 份)。",
       "documentsSkipped_other": "有 {{count, number}} 份所选参考文档被省略(只读取前 {{cap, number}} 份)。",
       "handWritten": "手动撰写:尚未引用任何客户反馈。",
+      "personasWithoutEvidence_one": "所读取的用户画像中有 {{count, number}} 个并非基于客户反馈(导入的,或从导入的画像复制)。",
+      "personasWithoutEvidence_other": "所读取的用户画像中有 {{count, number}} 个并非基于客户反馈(导入的,或从导入的画像复制)。",
+      "legacy": "创建于平台记录方法论之前:其跳过的步骤和读取的证据未知。",
       "missingPrototype": "未基于原型生成：项目中没有原型。"
     },
     "blank": {

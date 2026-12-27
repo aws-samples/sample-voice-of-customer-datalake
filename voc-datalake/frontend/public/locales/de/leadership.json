@@ -50,9 +50,16 @@
     },
     "ways": {
       "title": "Artefakte nach Arbeitsweise",
-      "subtitle": "Mit KI (KI-gestützt oder KI-gesteuert) oder von Hand erstellt, im Zeitraum.",
+      "subtitle": "Mit KI oder von Hand erstellt, im Zeitraum.",
       "ai": "Mit KI",
-      "human": "Von Hand"
+      "human": "Von Hand",
+      "split": {
+        "title": "Mit KI, nach der Arbeitsweise, in der es angefordert wurde",
+        "human_driven": "Von Menschen gesteuert",
+        "ai_assisted": "KI-gestützt",
+        "ai_driven": "KI-gesteuert",
+        "unknown": "Nicht erfasst (vor 8.01.00 erstellt)"
+      }
     }
   },
   "artifacts": {

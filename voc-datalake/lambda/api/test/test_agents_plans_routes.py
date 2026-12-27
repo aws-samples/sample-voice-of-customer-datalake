@@ -9,7 +9,7 @@ import pytest
 from agents_handler_fixtures import ADMIN, USER, api, call
 from botocore.exceptions import ClientError
 
-from shared import agents_store
+from shared import agents_store, plan_env
 from shared import plans_store as ps
 from shared.test.plan_fixture_plans import active_slots, fixture_plan
 
@@ -170,6 +170,21 @@ def test_a_delegated_credential_of_the_approver_cannot_read_list_cancel_or_resol
 @pytest.mark.usefixtures('env')
 def test_a_malformed_conversation_id_is_400(lambda_context):
     assert _approve(lambda_context, conversation_id='../x')[0] == 400
+
+
+def test_approve_keeps_the_page_context_its_steps_run_in(env, lambda_context):
+    """8.01.00 (G183): the approving page's window, language and date basis, for every step's write."""
+    page = {'days': 90, 'response_language': 'es', 'date_basis': 'review'}
+    meta = ps.get_meta(env.agents, _approved(lambda_context, env=page)) or {}
+    assert meta.get('env') == page
+    assert 'env' not in (ps.get_meta(env.agents, _approved(lambda_context)) or {})
+
+
+@pytest.mark.parametrize('page', [{'days': -1}, {'date_basis': 'created'}, {'window': 30}, 'days=30'])
+def test_a_malformed_page_context_is_400_and_starts_nothing(env, lambda_context, page):
+    status, body = _approve(lambda_context, env=page)
+    assert (status, body['error']) == (400, plan_env.ENV_MESSAGE)
+    env.sfn.start_execution.assert_not_called()
 
 
 @pytest.mark.usefixtures('env')

@@ -50,9 +50,16 @@
     },
     "ways": {
       "title": "작업 방식별 산출물",
-      "subtitle": "기간 내 AI로 (AI 지원 또는 AI 주도) 또는 직접 만든 산출물.",
+      "subtitle": "기간 내 AI로 또는 직접 만든 산출물.",
       "ai": "AI로 작성",
-      "human": "직접 작성"
+      "human": "직접 작성",
+      "split": {
+        "title": "AI로 작성(요청 당시 작업 방식별)",
+        "human_driven": "사람 주도",
+        "ai_assisted": "AI 지원",
+        "ai_driven": "AI 주도",
+        "unknown": "기록 없음(8.01.00 이전에 작성)"
+      }
     }
   },
   "artifacts": {

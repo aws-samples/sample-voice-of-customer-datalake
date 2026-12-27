@@ -228,6 +228,9 @@
       "documentsSkipped_one": "{{count, number}} documento de referência selecionado ficou de fora (só os primeiros {{cap, number}} são lidos).",
       "documentsSkipped_other": "{{count, number}} documentos de referência selecionados ficaram de fora (só os primeiros {{cap, number}} são lidos).",
       "handWritten": "Escrito à mão: ainda não cita feedback de clientes.",
+      "personasWithoutEvidence_one": "{{count, number}} das personas que leu não se baseia em feedback de clientes (importada, ou copiada de uma importada).",
+      "personasWithoutEvidence_other": "{{count, number}} das personas que leu não se baseiam em feedback de clientes (importadas, ou copiadas de uma importada).",
+      "legacy": "Criado antes de a plataforma registrar a metodologia: os passos que omitiu e as evidências que leu são desconhecidos.",
       "missingPrototype": "Feito sem protótipo: o projeto não tinha nenhum."
     },
     "blank": {

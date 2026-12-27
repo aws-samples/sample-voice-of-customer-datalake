@@ -37,8 +37,19 @@ Everything comes from the scope's **live projects** (a deleted project counts no
 | Assistant conversations | assistant conversations last active in the period |
 | Agent runs | autonomous agent runs started in the period, the scope's own: since 8.00.00 a workspace's view counts its own agents' runs (`WS#{ws}#AGENT#…`), the deployment's view the deployment's |
 
-"With AI" counts AI-assisted and AI-driven together: a document does not record which of the two ways its requester
-worked in, so the view cannot split them.
+**With AI, by way of working** (8.01.00). Each artifact the AI makes records the way of working of the person who asked
+for it (`ai_mode`: `human_driven`, `ai_assisted` or `ai_driven`, [ways-of-working.md](ways-of-working.md);
+`lambda/shared/artifact_ai_mode.py`): a generated persona, research report, PR/FAQ, PRD, prototype or merged document,
+and a version the AI revised (Revise from comments, an applied prototype draft). The projects API reads it once when it
+starts the job and stamps it on the job's config (a value a client sends is dropped); the writer copies it onto the
+artifact. An agent, a plan step or an MCP client is AI-driven work by definition (the AI acts without a person's step,
+and the AI-writing gate lets it write a PR/FAQ or PRD only for people working AI-driven). An edit or a restore keeps the
+mode of the version it came from; an AI revision records its own, never its predecessor's. The view answers, per type,
+`with_ai: {human_driven, ai_assisted, ai_driven, unknown}`, which always add up to `ai`: `unknown` is what records none,
+everything made before 8.01.00 (nothing is backfilled or guessed) and an artifact whose requester's way of working
+could not be read (recording it never refuses a generation). The page shows the split of the range's AI-made artifacts
+under the "Artifacts by way of working" chart, and the CSV adds one column per bucket (`with_ai_<bucket>`, every type
+together). The rollup reads the one attribute `ai_mode` more of each project row (its Query's `dynamodb:Attributes`).
 
 ## Time saved: an estimate
 

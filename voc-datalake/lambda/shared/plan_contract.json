@@ -4,12 +4,12 @@
   "limits": {
     "steps": 20,
     "writes": 12,
-    "waits": 6,
+    "waits": 7,
     "thinks": 4,
     "approvalTtlMinutes": 30,
     "startTtlHours": 24,
     "modelCalls": 60,
-    "jobs": 6
+    "jobs": 7
   },
   "field_limits": {
     "goalChars": 500,

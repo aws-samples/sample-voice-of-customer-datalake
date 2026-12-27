@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
 import { withoutFlag } from '../../plan/plan-personas.js';
-import { GATED_DOC_TYPES, mayWriteInteractively } from '../../runtime/ai-writing.js';
+import { FREE_TEXT_DOC_TYPE, GATED_DOC_TYPES, mayWriteInteractively } from '../../runtime/ai-writing.js';
 import { interactiveRefusal } from '../ai-writing-guard.js';
 import type { ToolDeps } from '../deps.js';
 import { loadChatContext, type ChatContextDocument } from '../server/chat-context.js';
@@ -19,16 +19,18 @@ const PROJECT_ID = idProperty('Project id (defaults to the project on screen).')
 const MAX_CONTENT_CHARS = 200_000;
 const MAX_LINKED_IDS = 20;
 
-/** A stored document's PR/FAQ / PRD type, from `document_type` or a legacy row's sort key. */
+/** A stored document's type, from `document_type` or a legacy row's sort key (a `DOC#` row is a custom document). */
 function writtenType(document: ChatContextDocument): string | undefined {
   if (document.document_type) return document.document_type;
   if (document.sk.startsWith('PRFAQ#')) return 'prfaq';
-  return document.sk.startsWith('PRD#') ? 'prd' : undefined;
+  if (document.sk.startsWith('PRD#')) return 'prd';
+  return document.sk.startsWith('DOC#') ? FREE_TEXT_DOC_TYPE : undefined;
 }
 
 /**
  * update_document on a PR/FAQ / PRD the AI may not rewrite with this person (Human-driven,
- * not unlocked) is refused before its card. Reads the target only when a type is locked.
+ * not unlocked), or (8.01.00) on a custom document while either type is locked, is refused
+ * before its card. Reads the target only when a type is locked.
  */
 async function updateRefusal(
   deps: ToolDeps, args: { project_id: string; document_id: string }, ctx: AssistantRunContext,

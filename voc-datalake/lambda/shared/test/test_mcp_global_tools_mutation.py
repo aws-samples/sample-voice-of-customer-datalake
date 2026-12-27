@@ -224,14 +224,15 @@ CATALOGUE: dict[str, tuple[str, str, dict, bool, bool, bool]] = {
     'documents_create': (
         'Create a document',
         ('Create a markdown document (notes, analysis, report) in a project you can edit: `title`, `content`; '
-         'cite the feedback ids its claims rest on.'),
+         'cite the feedback ids its claims rest on. Needs the user and the project owner to work AI-driven.'),
         _object({'project_id': ID, 'title': {'type': 'string', 'maxLength': 200}, 'content': CONTENT}, 'title', 'content'),
         True, False, True),
     'documents_update': (
         'Update a document',
         ('A new version of `document_id`: a new `title` and/or `content` (a PRD or PR/FAQ keeps its series title; '
          'no prototype HTML), or `restore_from` an earlier version (its document_id; r<N> for a custom document) '
-         'saved again as the newest. A PRD or PR/FAQ needs the user and the project owner to work AI-driven.'),
+         'saved again as the newest. A PRD, PR/FAQ or custom document needs the user and the project owner to work '
+         'AI-driven.'),
         _object({'project_id': ID, 'document_id': ID, 'title': {'type': 'string', 'maxLength': 200}, 'content': CONTENT,
                  'restore_from': ID}, 'document_id'),
         True, False, True),

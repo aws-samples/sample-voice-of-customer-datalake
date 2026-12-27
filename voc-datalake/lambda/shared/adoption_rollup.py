@@ -11,7 +11,9 @@ and a validation report's outcomes: never a text, a name or a person), and folds
   revised by the AI, built by the prototype builder) or ``human`` (written by hand from a blank template, imported
   personas); an edit or a restore that made a new version of a versioned series (a PR/FAQ, a PRD, a prototype), and a
   copied persona, are no new artifact, while a persona or research document edited or restored in place is still the
-  one artifact it was;
+  one artifact it was; (8.01.00) of the ``ai`` ones, how many were asked for in each way of working, by the
+  artifact's ``ai_mode`` (``human_driven``, ``ai_assisted``, ``ai_driven``; shared/artifact_ai_mode.py), the rest
+  (made before 8.01.00, or none recorded) being the view's ``unknown``;
 * ``decisions`` by verdict (by ``decided_at``), ``validated_decisions``: those citing a validation report of the
   project with at least one criterion met by real results (shared/adoption_validation.py);
 * ``validation_reports`` and ``validation_runs`` (``synthetic`` apart: a run with the personas never counts as met);
@@ -31,6 +33,7 @@ from datetime import UTC, date, datetime
 from typing import Any, Final
 
 from shared import adoption_validation as av
+from shared import artifact_ai_mode
 from shared.adoption import ARTIFACT_TYPES
 from shared.decision_records import DECISION_DOCUMENT_TYPE, VERDICTS
 from shared.document_versions import VERSIONED_DOCUMENT_TYPES
@@ -44,7 +47,7 @@ CYCLES: Final = ('evidence_to_prd', 'prd_to_prototype', 'prototype_to_decision')
 #: The top-level attributes the rollup reads of a project's rows (lib/stacks/adoption-rollup-worker.ts holds its
 #: Query to these: ``dynamodb:Attributes``).
 PROJECT_ATTRIBUTES: Final = ('pk', 'sk', 'document_type', 'document_id', 'created_at', 'origin', 'edit_kind',
-                             'imported_from', 'copied_from', av.SYNTHETIC_FIELD, 'decision',
+                             'imported_from', 'copied_from', 'ai_mode', av.SYNTHETIC_FIELD, 'decision',
                              av.META_VALIDATION_FIELD, av.REPORT_RESULTS_FIELD)
 _SECONDS_PER_DAY: Final = 86400
 #: The edits that make a new version of an artifact without making a new one (shared/document_history.py): only on a
@@ -63,9 +66,10 @@ def project_projection() -> tuple[str, dict[str, str]]:
     names = {'#sk': 'sk', '#dt': 'document_type', '#did': 'document_id', '#ca': 'created_at', '#origin': 'origin',
              '#ek': 'edit_kind', '#imp': 'imported_from', '#cop': 'copied_from', '#syn': av.SYNTHETIC_FIELD,
              '#dec': 'decision', '#verdict': 'verdict', '#dat': 'decided_at', '#ev': 'evidence',
-             '#dids': 'document_ids', '#val': av.META_VALIDATION_FIELD, '#rdid': 'report_document_id'}
-    paths = ['#sk', '#dt', '#did', '#ca', '#origin', '#ek', '#imp', '#cop', '#syn', '#dec.#verdict', '#dec.#dat',
-             '#dec.#ev.#dids', '#val.#rdid', *av.report_projection(names)]
+             '#dids': 'document_ids', '#val': av.META_VALIDATION_FIELD, '#rdid': 'report_document_id',
+             '#mode': artifact_ai_mode.FIELD}
+    paths = ['#sk', '#dt', '#did', '#ca', '#origin', '#ek', '#imp', '#cop', '#mode', '#syn', '#dec.#verdict',
+             '#dec.#dat', '#dec.#ev.#dids', '#val.#rdid', *av.report_projection(names)]
     return ', '.join(paths), names
 
 
@@ -149,7 +153,8 @@ class _Project:
     started: datetime | None = None
     validation_report_id: str | None = None
     first: dict[str, datetime] = field(default_factory=dict)
-    artifacts: list[tuple[datetime, str, bool]] = field(default_factory=list)
+    #: (when, type, made with AI, the way of working an AI-made one was asked in: shared/artifact_ai_mode.py's split)
+    artifacts: list[tuple[datetime, str, bool, str]] = field(default_factory=list)
     decisions: list[tuple[str, datetime, list[str]]] = field(default_factory=list)
     reports: dict[str, tuple[datetime, int]] = field(default_factory=dict)
     runs: list[tuple[datetime, bool]] = field(default_factory=list)
@@ -186,7 +191,7 @@ class _Project:
         self.first_at(kind, at)
         made_with_ai = _made_with_ai(row, kind)
         if made_with_ai is not None:
-            self.artifacts.append((at, kind, made_with_ai))
+            self.artifacts.append((at, kind, made_with_ai, artifact_ai_mode.split_of(row)))
 
 
 def _bucket() -> dict[str, Any]:
@@ -211,9 +216,12 @@ class MonthBuckets:
         for row in rows:
             project.add(row)
         self._cohort(project)
-        for at, kind, made_with_ai in project.artifacts:
+        for at, kind, made_with_ai, mode in project.artifacts:
             if (bucket := self._at(at)) is not None:
                 bucket['artifacts'][kind]['ai' if made_with_ai else 'human'] += 1
+                # The With AI split (8.01.00): the known ways of working; the view counts the rest as unknown.
+                if made_with_ai and mode != artifact_ai_mode.UNKNOWN:
+                    bucket['artifacts'][kind][mode] += 1
         validated_reports = {report for report, (_, met) in project.reports.items() if met > 0}
         for at, _ in project.reports.values():
             if (bucket := self._at(at)) is not None:

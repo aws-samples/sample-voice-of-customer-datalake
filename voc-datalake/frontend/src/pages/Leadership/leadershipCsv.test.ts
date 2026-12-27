@@ -14,6 +14,14 @@ describe('leadershipCsv', () => {
     expect(total?.startsWith('"total","8",')).toBe(true)
   })
 
+  it('carries the With AI split of every type together, by way of working (8.01.00)', () => {
+    const [, october] = lines()
+    const at = (column: string) => CSV_COLUMNS.findIndex((name) => name === column)
+    const cells = october?.split(',') ?? []
+    expect([at('with_ai_human_driven'), at('with_ai_ai_assisted'), at('with_ai_ai_driven'), at('with_ai_unknown')]
+      .map((index) => cells[index])).toStrictEqual(['"0"', '"2"', '"11"', '"2"'])
+  })
+
   it('never lets the hours travel without the label, the baselines and the assumptions', () => {
     const text = lines().join('\n')
     expect(text).toContain('"estimate","Estimate, not a measurement"')

@@ -32,6 +32,10 @@ describe('MethodologyGaps', () => {
     [{ code: 'upstream_not_selected', step: 'prfaq', message: 'x' }, "Made without the project's PR/FAQ: it was not selected."],
     [{ code: 'upstream_not_selected', step: 'prd', message: 'Server: PRD off.' }, 'Server: PRD off.'],
     [{ code: 'reference_documents_skipped', document_ids: ['d4', 'd5'], cap: 3, message: 'x' }, '2 selected reference documents were left out (only the first 3 are read).'],
+    // 8.01.00 (G176, G175): imported personas read, and a document made before the block existed.
+    [{ code: 'personas_without_evidence', step: 'personas', persona_ids: ['p1'], count: 1, message: 'x' }, '1 of the personas it read is not based on customer feedback (imported, or copied from one).'],
+    [{ code: 'personas_without_evidence', step: 'personas', persona_ids: ['p1', 'p2'], message: 'x' }, '2 of the personas it read are not based on customer feedback (imported, or copied from one).'],
+    [{ code: 'legacy_document', message: 'x' }, 'Made before the platform recorded its methodology: the steps it skipped and the evidence it read are unknown.'],
   ])('says %j as %s', (warning, text) => {
     render(<MethodologyGaps block={block({ step: 'prd', warnings: [warning] })} />)
     expect(screen.getByRole('listitem')).toHaveTextContent(text)

@@ -195,12 +195,14 @@ class TestFocusGroupDocument:
             self._create(self._body(content=content))
 
 
-def test_the_route_passes_the_saver_s_scope_for_a_focus_group_only(api_gateway_event, lambda_context):
+def test_the_route_passes_the_saver_s_scope_for_the_types_that_cite_reviews_only(api_gateway_event, lambda_context):
+    """A saved focus group, and since 8.01.00 a hand-written PR/FAQ / PRD (its ``cited_feedback_ids``)."""
     import projects_handler
     with patch.object(projects_handler, 'create_document', return_value={'success': True}) as create, \
             patch.object(projects_handler, '_caller_category_scope', return_value={'all': True}) as scope:
-        for document_type in ('focus_group', 'custom'):
+        for document_type in ('focus_group', 'custom', 'prfaq', 'prd'):
             event = api_gateway_event(method='POST', path='/projects/p1/documents', body={'document_type': document_type})
             assert projects_handler.lambda_handler(event, lambda_context)['statusCode'] == 200
-    assert [call.kwargs['category_scope'] for call in create.call_args_list] == [{'all': True}, None]
-    assert scope.call_count == 1
+    assert [call.kwargs['category_scope'] for call in create.call_args_list] == [
+        {'all': True}, None, {'all': True}, {'all': True}]
+    assert scope.call_count == 3

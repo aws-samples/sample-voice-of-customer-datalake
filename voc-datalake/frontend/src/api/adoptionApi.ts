@@ -31,7 +31,12 @@ function lenient<T extends z.ZodRawShape>(shape: T) {
   const base = z.object(shape)
   return base.catch(() => base.parse({}))
 }
-const MadeSchema = lenient({ ai: count, human: count })
+/** The ways of working an AI-made artifact may have been asked in (`SPLIT` in lambda/shared/artifact_ai_mode.py, 8.01.00):
+ *  the dial's three, then `unknown` (made before the way of working was recorded). */
+export const WITH_AI_SPLIT = ['human_driven', 'ai_assisted', 'ai_driven', 'unknown'] as const
+export type WithAiBucket = typeof WITH_AI_SPLIT[number]
+const MadeSchema = lenient({ ai: count, human: count,
+  with_ai: lenient({ human_driven: count, ai_assisted: count, ai_driven: count, unknown: count }) })
 const CycleSchema = lenient({ median: z.number().nullable().catch(null), n: count })
 
 const PeriodSchema = z.object({
@@ -53,6 +58,11 @@ const PeriodSchema = z.object({
   time_saved_hours: z.number().nonnegative().catch(0),
 })
 export type AdoptionPeriod = z.output<typeof PeriodSchema>
+
+/** A period's AI-made artifacts of every type that were asked for in `bucket`'s way of working (8.01.00). */
+export function withAiTotal(period: AdoptionPeriod, bucket: WithAiBucket): number {
+  return ARTIFACT_TYPES.reduce((sum, type) => sum + period.artifacts[type].with_ai[bucket], 0)
+}
 
 const BaselineSchema = lenient({ hours: z.number().nonnegative().catch(0), saved: z.boolean().catch(false) })
 const BaselinesSchema = lenient({ personas: BaselineSchema, research: BaselineSchema, prfaq: BaselineSchema,

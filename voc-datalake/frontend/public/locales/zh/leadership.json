@@ -50,9 +50,16 @@
     },
     "ways": {
       "title": "按工作方式划分的工件",
-      "subtitle": "该时间段内借助 AI（AI 辅助或 AI 驱动）或手工完成。",
+      "subtitle": "该时间段内借助 AI 或手工完成。",
       "ai": "借助 AI",
-      "human": "手工"
+      "human": "手工",
+      "split": {
+        "title": "借助 AI，按请求时的工作方式",
+        "human_driven": "人工主导",
+        "ai_assisted": "AI 辅助",
+        "ai_driven": "AI 驱动",
+        "unknown": "未记录（8.01.00 之前完成）"
+      }
     }
   },
   "artifacts": {

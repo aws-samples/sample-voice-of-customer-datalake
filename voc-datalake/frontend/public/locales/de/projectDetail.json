@@ -218,6 +218,9 @@
       "documentsSkipped_one": "{{count, number}} ausgewähltes Referenzdokument wurde ausgelassen (nur die ersten {{cap, number}} werden gelesen).",
       "documentsSkipped_other": "{{count, number}} ausgewählte Referenzdokumente wurden ausgelassen (nur die ersten {{cap, number}} werden gelesen).",
       "handWritten": "Von Hand geschrieben: zitiert noch kein Kundenfeedback.",
+      "personasWithoutEvidence_one": "{{count, number}} der gelesenen Personas beruht nicht auf Kundenfeedback (importiert oder von einer importierten kopiert).",
+      "personasWithoutEvidence_other": "{{count, number}} der gelesenen Personas beruhen nicht auf Kundenfeedback (importiert oder von einer importierten kopiert).",
+      "legacy": "Erstellt, bevor die Plattform ihre Methodik aufzeichnete: Welche Schritte ausgelassen und welche Belege gelesen wurden, ist unbekannt.",
       "missingPrototype": "Ohne Prototyp erstellt: Das Projekt hatte keinen."
     },
     "blank": {

@@ -4,7 +4,7 @@
 decisions a run makes. A mutation run found what those end-to-end runs cannot see:
 
 * the exact CAP BOUNDARIES and their wording: 59 model calls run, 60 refuse with
-  "The plan has spent its 60 model calls."; 5 started jobs run, 6 refuse with "... 6 background jobs.";
+  "The plan has spent its 60 model calls."; 6 started jobs run, 7 refuse with "... 7 background jobs." (6 before 8.01.00);
   a missing ``model_calls`` counts as zero; every job tool (and only a job tool) meets the jobs cap.
 * how a job is COUNTED: one per row whose outputs hold ``job_id`` or ``execution_id``, never twice.
 * which OUTPUTS a later step gets: only done steps, think text apart from ids, every row walked
@@ -213,10 +213,10 @@ class TestPredicates:
 
 class TestCaps:
     MODEL = 'The plan has spent its 60 model calls.'
-    JOBS = 'The plan has started its 6 background jobs.'
+    JOBS = 'The plan has started its 7 background jobs.'
 
     def test_the_limits_are_the_contract_values(self):
-        assert (PLAN_LIMITS['modelCalls'], PLAN_LIMITS['jobs']) == (60, 6)
+        assert (PLAN_LIMITS['modelCalls'], PLAN_LIMITS['jobs']) == (60, 7)
 
     @pytest.mark.parametrize(('calls', 'problem'), [(59, None), (60, MODEL), (61, MODEL), (None, None)])
     def test_the_model_calls_cap(self, calls: int | None, problem: str | None):
@@ -234,7 +234,7 @@ class TestCaps:
         assert plan_state.cap_problem(state, _write('create_project')) is None
 
     @pytest.mark.parametrize('tool', sorted(JOB_TOOLS))
-    @pytest.mark.parametrize(('started', 'problem'), [(5, None), (6, JOBS), (7, JOBS)])
+    @pytest.mark.parametrize(('started', 'problem'), [(6, None), (7, JOBS), (8, JOBS)])
     def test_the_jobs_cap(self, tool: str, started: int, problem: str | None):
         assert plan_state.cap_problem(_state(_job_rows(started)), _write(tool)) == problem
 
@@ -243,4 +243,4 @@ class TestCaps:
                                      'run_agent', 'run_scraper', 'run_source', 'start_research']
 
     def test_a_non_job_write_ignores_the_jobs_cap(self):
-        assert plan_state.cap_problem(_state(_job_rows(6)), _write('create_project')) is None
+        assert plan_state.cap_problem(_state(_job_rows(7)), _write('create_project')) is None

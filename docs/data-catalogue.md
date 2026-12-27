@@ -219,7 +219,8 @@ owner defines it.
 | `created_at` | string | When it (this version) was written (ISO 8601) | create, generation | none |  |  |
 | `updated_at` | string | When it last changed (ISO 8601) | create, generation, edit | none |  |  |
 | `created_by_sub` | string | Who created it, a person | create, generation | personal |  |  |
-| `origin` | string | `human`: a hand-written PR/FAQ or PRD, citing no evidence | create | none | `human` |  |
+| `origin` | string | `human`: a hand-written PR/FAQ or PRD (since 8.01.00 it may cite reviews, its `input_feedback_ids`) | create | none | `human` |  |
+| `ai_mode` | string | The way of working an AI-made one was asked in (8.01.00; absent: made before then, or not recorded): the leadership view's With AI split | generation, edit | none | `human_driven`, `ai_assisted`, `ai_driven` |  |
 | `synthetic` | boolean | True for what personas said (a focus group, a voice interview, a synthetic validation run): never evidence | create, generation | none |  |  |
 | `base_title` | string | The series title, without its version | versioning | none |  |  |
 | `version` | number | Its version in the series (1, 2, ...) | versioning | none |  |  |

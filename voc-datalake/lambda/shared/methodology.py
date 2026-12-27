@@ -25,7 +25,7 @@ English for headless clients; the SPA renders them by ``code``.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any, Final
 
 #: The methodology steps that produce an artifact, in order. ``validation`` is tenet 2's "review" (7.68.00).
@@ -84,6 +84,13 @@ W_NOT_SELECTED: Final = 'upstream_not_selected'
 W_NO_EVIDENCE: Final = 'no_evidence'
 W_DOCUMENTS_SKIPPED: Final = 'reference_documents_skipped'
 W_NO_SOURCE: Final = 'no_source_document'
+#: (8.01.00) The personas a step reads include some not based on customer feedback (imported, or copied from one):
+#: kept and marked, never refused (shared/persona_evidence_marker.py), and said on what reads them.
+W_PERSONAS_WITHOUT_EVIDENCE: Final = 'personas_without_evidence'
+#: (8.01.00) A document made before 6.04.00, which recorded no block: the one-off backfill's (legacy_block).
+W_LEGACY: Final = 'legacy_document'
+#: At most this many persona ids a warning names.
+MAX_WARNING_IDS: Final = 20
 
 
 def _ids_with_prefix(items: Iterable[Mapping[str, Any]], prefix: str) -> list[str]:
@@ -110,6 +117,33 @@ def present_steps(project_items: Iterable[Mapping[str, Any]]) -> dict[str, list[
     return present
 
 
+def _unbacked_personas(items: Iterable[Mapping[str, Any]], read_ids: Collection[str] | None) -> list[str]:
+    """The ids of the personas whose evidence marker counts no review (an import, a copy of one), of those the step
+    reads (``read_ids``; None: every persona)."""
+    prefix = _STEP_PREFIX['personas']
+    ids: list[str] = []
+    for item in items:
+        marker = item.get('evidence')
+        count = marker.get('count') if isinstance(marker, Mapping) else None
+        unbacked = isinstance(count, int) and not isinstance(count, bool) and count == 0
+        sk = str(item.get('sk', ''))
+        persona_id = str(item.get('persona_id') or sk[len(prefix):])
+        if unbacked and sk.startswith(prefix) and (read_ids is None or persona_id in read_ids):
+            ids.append(persona_id)
+    return ids
+
+
+def unbacked_personas_warning(persona_ids: list[str]) -> dict[str, Any]:
+    """The warning for a step that reads personas some of which carry no customer evidence (8.01.00, G176)."""
+    return {
+        'code': W_PERSONAS_WITHOUT_EVIDENCE, 'step': 'personas',
+        'message': f'{len(persona_ids)} of the personas it reads are not based on customer feedback (imported, or '
+                   'copied from one): they add no evidence.',
+        'persona_ids': persona_ids[:MAX_WARNING_IDS],
+        'count': len(persona_ids),
+    }
+
+
 def _skip_warning(step: str, upstream: str, reason: str) -> dict[str, str]:
     lead = f'This {_STEP_LABEL[step].removeprefix("a ")} is made without {_STEP_LABEL[upstream]}'
     if reason == REASON_MISSING:
@@ -130,18 +164,21 @@ def build(step: str, skipped: list[dict[str, str]], *, evidence: int | None = No
 
 def assess(step: str, project_items: Iterable[Mapping[str, Any]], *,
            used: Mapping[str, bool] | None = None, evidence: int | None = None,
-           extra_warnings: Iterable[dict[str, Any]] = ()) -> dict[str, Any]:
+           extra_warnings: Iterable[dict[str, Any]] = (),
+           read_persona_ids: Collection[str] | None = None) -> dict[str, Any]:
     """The methodology assessment of ``step`` for a project.
 
     ``used`` says, per upstream step, whether the request reads it (absent = it would
     read it when present). An upstream step the project lacks is ``missing``; one it
     has but the request does not read is ``not_selected``. ``feedback`` is never
     ``missing`` here (whether feedback matches is only known once the job read it):
-    its gap is reported through ``evidence == 0``.
+    its gap is reported through ``evidence == 0``. ``read_persona_ids`` names the personas the request reads (None:
+    every one the project holds); the ones among them with no evidence behind them are a warning (8.01.00).
     """
     if step not in UPSTREAM:
         raise ValueError(f'unknown methodology step: {step}')
-    present = present_steps(project_items)
+    items = list(project_items)
+    present = present_steps(items)
     used = used or {}
     skipped: list[dict[str, str]] = []
     for upstream in UPSTREAM[step]:
@@ -150,18 +187,30 @@ def assess(step: str, project_items: Iterable[Mapping[str, Any]], *,
             skipped.append({'step': upstream, 'reason': REASON_MISSING})
         elif used.get(upstream, True) is False:
             skipped.append({'step': upstream, 'reason': REASON_NOT_SELECTED})
-    return build(step, skipped, evidence=evidence, extra_warnings=extra_warnings)
+    warnings = list(extra_warnings)
+    if 'personas' in UPSTREAM[step] and present.get('personas') and used.get('personas', True) is not False:
+        unbacked = _unbacked_personas(items, read_persona_ids)
+        if unbacked:
+            warnings.append(unbacked_personas_warning(unbacked))
+    return build(step, skipped, evidence=evidence, extra_warnings=warnings)
 
 
-def human_document(step: str) -> dict[str, Any]:
-    """A hand-written PR/FAQ / PRD: it cites no evidence (``evidence: 0``), said on the artifact."""
+def legacy_block(step: str) -> dict[str, Any]:
+    """The block the one-off backfill stores on a document made before 6.04.00 (8.01.00, G175): marked ``legacy``,
+    nothing skipped or counted, since nothing was recorded (``evidence`` None: unknown, never 0)."""
     return {
-        'step': step,
-        'skipped': [],
-        'warnings': [{'code': W_NO_EVIDENCE,
-                      'message': 'Written by hand: this document cites no customer feedback yet.'}],
-        'evidence': 0,
+        'step': step, 'skipped': [], 'evidence': None, 'legacy': True,
+        'warnings': [{'code': W_LEGACY, 'message': 'Made before 6.04.00: the steps it skipped and the evidence it '
+                                                   'read were not recorded.'}],
     }
+
+
+def human_document(step: str, evidence: int = 0) -> dict[str, Any]:
+    """A hand-written PR/FAQ / PRD: ``evidence`` is the reviews its writer cited (8.01.00, ``cited_feedback_ids``);
+    none is ``evidence: 0`` with the no-evidence warning, said on the artifact."""
+    warnings = [] if evidence > 0 else [{'code': W_NO_EVIDENCE,
+                                         'message': 'Written by hand: this document cites no customer feedback yet.'}]
+    return {'step': step, 'skipped': [], 'warnings': warnings, 'evidence': evidence}
 
 
 def documents_skipped_warning(skipped_ids: list[str], cap: int) -> dict[str, Any]:
@@ -251,7 +300,10 @@ def for_document_request(doc_type: str, project_items: Iterable[Mapping[str, Any
         [str(i) for i in selected] if isinstance(selected, list) else [],
         present_steps(items),
     )
-    return assess(doc_type, items, used=use)
+    # The generator reads the selected personas, or every one when none is selected (its ``_persona_context``).
+    personas = doc_config.get('selected_persona_ids')
+    read = {str(i) for i in personas} if isinstance(personas, list) and personas else None
+    return assess(doc_type, items, used=use, read_persona_ids=read)
 
 
 def for_prototype_request(project_items: Iterable[Mapping[str, Any]]) -> dict[str, Any]:

@@ -185,6 +185,15 @@ def _ai_driven_by_default():
 
 
 @pytest.fixture(autouse=True)
+def _no_requester_mode_by_default():
+    """(8.01.00) A job's start stamps its caller's way of working on the job's config (shared/artifact_ai_mode.py), for
+    the leadership view's With AI split. Default it to "not recorded" so the suites that compare a job's config or its
+    event field for field keep their shape; test_artifact_ai_mode_routes.py patches it back to the real reader."""
+    with patch('shared.artifact_ai_mode.requester_mode', return_value=None):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _fresh_plugin_secret_defaults():
     """Drop `integrations_handler._plugin_secret_defaults`'s process-wide cache after each test.
 

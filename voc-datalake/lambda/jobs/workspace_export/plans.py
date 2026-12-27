@@ -40,10 +40,12 @@ REGISTRY_PAGE: Final = 100
 NOT_THIS_WORKSPACES: Final = 'plans_not_this_workspaces'
 BACKFILL_PENDING: Final = 'plans_backfill_pending'
 #: A plan's META: the API's ``plan_view`` fields as stored, the approved plan and its fingerprint, the approver's sub,
-#: the workspace it was approved in, its counts, and its key.
+#: the workspace it was approved in, the page context its steps ran in, its counts, and its key.
 META_FIELDS: Final = (
     'pk', 'sk', 'plan_id', 'status', 'goal', 'plan_json', 'fingerprint', 'approver_sub', 'conversation_id',
     'workspace_id', 'created_at', 'updated_at', 'started_at', 'finished_at', 'summary', 'model_calls', 'step_count',
+    # 8.01.00: the approving page's window, language and date basis its steps ran in (shared/plan_env.py).
+    'env',
 )
 #: A step: the API's ``step_view`` fields as stored, the write it paused on and the one approved, and its key.
 STEP_FIELDS: Final = (

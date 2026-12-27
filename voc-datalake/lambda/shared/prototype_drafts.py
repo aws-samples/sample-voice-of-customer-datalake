@@ -34,6 +34,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from shared import artifact_ai_mode
 from shared.aws import S3_CONDITIONAL_WRITE_CONFLICTS, is_missing_s3_object
 from shared.derivation import DERIVATION_FIELD
 from shared.document_history import EDIT_KIND_REVISE, series_versions
@@ -330,7 +331,8 @@ def apply_draft(store: PrototypeStore, project_id: str, job: Mapping[str, Any], 
         return existing, False
     try:
         return _write_applied_version(store, project_id, draft, base, allocation_id=allocation_id,
-                                      draft_id=draft_id, now=now, actor=actor), True
+                                      draft_id=draft_id, now=now, actor=actor,
+                                      requester_mode=artifact_ai_mode.artifact_fields(job.get('doc_config'))), True
     except ConflictError:
         landed = get_versioned_document_by_allocation(store.table, project_id, PROTOTYPE_TYPE, allocation_id,
                                                       workspace=store.workspace)
@@ -364,7 +366,8 @@ def _with_draft_logo(derivation: object, draft: Mapping[str, Any]) -> dict[str, 
 
 
 def _write_applied_version(store: PrototypeStore, project_id: str, draft: Mapping[str, Any], base: Mapping[str, Any],
-                           *, allocation_id: str, draft_id: str, now: str, actor: Mapping[str, str]) -> dict:
+                           *, allocation_id: str, draft_id: str, now: str, actor: Mapping[str, str],
+                           requester_mode: Mapping[str, str]) -> dict:
     html = _read_draft_html(store.s3, store.bucket, project_id, draft_id, workspace=store.workspace)
     # A feedback draft's version says only how many pins and how many done: no pin text, no model note.
     feedback = (revision_feedback(_outcomes(draft)) if draft_kind(draft) == KIND_FEEDBACK
@@ -375,6 +378,8 @@ def _write_applied_version(store: PrototypeStore, project_id: str, draft: Mappin
         # drafts can share their "Incorporated N pins (k done)" line).
         'revised_from_draft_id': draft_id,
         'revision_feedback': feedback, 'edited_by': dict(actor),
+        # The draft's starter's way of working, never its base's (8.01.00, shared/artifact_ai_mode.py).
+        **requester_mode,
     }
     llm_metadata = _llm_metadata(draft)
     if llm_metadata is not None:
@@ -384,6 +389,6 @@ def _write_applied_version(store: PrototypeStore, project_id: str, draft: Mappin
         provenance[DERIVATION_FIELD] = derivation
     # The draft is model HTML with no walkthrough (stripped by the job): the version keeps its base's steps.
     steps = extract_steps(version_html(store.s3, store.bucket, project_id, base, workspace=store.workspace))
-    return version_from_html(store, project_id, base, html, allocation_id=allocation_id, now=now,
-                             provenance=provenance, expected_last_version=_epoch(draft.get('base_version')),
-                             steps=steps)
+    return version_from_html(store, project_id, artifact_ai_mode.without_mode(base), html,
+                             allocation_id=allocation_id, now=now, provenance=provenance,
+                             expected_last_version=_epoch(draft.get('base_version')), steps=steps)

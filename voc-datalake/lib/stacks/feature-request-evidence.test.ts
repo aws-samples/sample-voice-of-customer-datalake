@@ -28,6 +28,8 @@ describe('the evidence readers', () => {
   it.each([
     ['PersonaGeneratorRole', 'voc-job-persona-generator'],
     ['DocumentGeneratorRole', 'voc-job-document-generator'],
+    // 8.01.00 (G180): a merge reads them as named, or when what it merges was made from them.
+    ['DocumentMergerRole', 'voc-job-document-merger'],
   ])('%s queries the table and %s knows its name', (role, service) => {
     expect(featureRequestActions(api, role)).toStrictEqual(['dynamodb:Query']);
     expect(JSON.stringify(serviceEnvironment(api, service).FEATURE_REQUESTS_TABLE)).toMatch(/FeatureRequests/);
@@ -43,7 +45,6 @@ describe('the evidence readers', () => {
     // The Projects API only starts the jobs; its inline policy has no room (api-stack-mcp.test.ts).
     expect(featureRequestActions(api, 'ProjectsLambdaRole')).toStrictEqual([]);
     expect(serviceEnvironment(api, 'voc-projects-api').FEATURE_REQUESTS_TABLE).toBeUndefined();
-    expect(featureRequestActions(api, 'DocumentMergerRole')).toStrictEqual([]);
     expect(featureRequestActions(api, 'PersonaImporterRole')).toStrictEqual([]);
   });
 });

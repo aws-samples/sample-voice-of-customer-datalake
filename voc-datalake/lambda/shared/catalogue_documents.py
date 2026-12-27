@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from shared.ai_mode import MODES
 from shared.catalogue_kit import Dataset, field
 from shared.derivation import DERIVATION_FIELD
 from shared.document_history import EDIT_KIND_EDIT, EDIT_KIND_RESTORE, EDIT_KIND_REVISE
@@ -59,8 +60,10 @@ FIELDS: Final = (
     field('created_at', 'string', _C, 'When it (this version) was written (ISO 8601)'),
     field('updated_at', 'string', ('create', 'generation', 'edit'), 'When it last changed (ISO 8601)'),
     field('created_by_sub', 'string', ('create', 'generation'), 'Who created it, a person', pii='personal'),
-    field('origin', 'string', ('create',), '`human`: a hand-written PR/FAQ or PRD, citing no evidence',
-          values=(ORIGIN_HUMAN,)),
+    field('origin', 'string', ('create',), '`human`: a hand-written PR/FAQ or PRD (since 8.01.00 it may cite '
+          'reviews, its `input_feedback_ids`)', values=(ORIGIN_HUMAN,)),
+    field('ai_mode', 'string', ('generation', 'edit'), 'The way of working an AI-made one was asked in (8.01.00; '
+          "absent: made before then, or not recorded): the leadership view's With AI split", values=MODES),
     field('synthetic', 'boolean', ('create', 'generation'), 'True for what personas said (a focus group, a voice '
           'interview, a synthetic validation run): never evidence'),
     # a version series

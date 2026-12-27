@@ -175,10 +175,10 @@ def _runs(tool: str, count: int) -> PlanState:
 def test_each_agent_run_a_plan_started_counts_toward_its_jobs_cap():
     """run_agent is a job tool, but its output is a run_id, which the cap did not count: a plan could start any
     number of agent runs."""
-    state = _runs('run_agent', 6)
-    assert state.jobs_started() == 6
+    state = _runs('run_agent', 7)
+    assert state.jobs_started() == 7
     assert plan_state.cap_problem(state, {'kind': 'write', 'pack': 'agents', 'write': {'tool': 'run_agent', 'args': {}}}) == (
-        'The plan has started its 6 background jobs.')
+        'The plan has started its 7 background jobs.')
 
 
 def test_a_run_id_another_write_answers_is_not_a_job():

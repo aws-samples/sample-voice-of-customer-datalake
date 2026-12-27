@@ -321,6 +321,8 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
       ...projectTablesEnvironment,
     },
   });
+  // Board requests (8.01.00): as the merge names them, or when what it merges was made from them (read-only).
+  wireFeatureRequestEvidence(featureRequestsTable, documentMergerRole, [documentMergerLambda]);
 
   // Persona Importer Job Lambda
   const personaImporterRole = ctx.role('PersonaImporterRole');

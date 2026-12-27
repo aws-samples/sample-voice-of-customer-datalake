@@ -8,7 +8,7 @@
  *     think_outputs: {"<step>.<output>": text}, claims: {sub, cognito:username,
  *     cognito:groups, voc:acting_subject, voc:principal, voc:workspace?},
  *     approved_pending?: {tool, args, fingerprint},
- *     env?: {days?, response_language?, date_basis?},      ← optional extension
+ *     env?: {days?, response_language?, date_basis?},      ← the approving page's context (8.01.00, shared/plan_env.py)
  *     test_run? }   ← an e2e plan's run id (its approval's User-Agent token, stored on the plan): read only for the
  *                     step's log lines (lib/log-tags.ts `carriedRunId`), never by the step itself, so not in the schema
  *

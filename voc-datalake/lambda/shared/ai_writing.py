@@ -8,8 +8,14 @@ write ``doc_type`` for them in that ``kind`` of call:
 - ``ai_assisted``: interactive yes; autonomous (agents, plans, MCP) never;
 - ``ai_driven``: both.
 
-Only ``prfaq`` and ``prd`` are gated; every other document type is unchanged.
-It fails closed: no person to evaluate (a legacy MCP token without a minter) or an
+``prfaq`` and ``prd`` are gated in every kind of call. Since 8.01.00 a ``custom`` document is gated for an
+autonomous caller only (``AUTONOMOUS_GATED_DOC_TYPES``): an MCP client's ``documents_create``, an agent's
+``custom_llm`` step and a merge into ``custom`` are free text the AI writes for its people, so it lands only for
+people working AI-driven; a person's own custom document (the editor, an assistant card they approve, a merge they
+start) is allowed in every mode, as a hand-written PR/FAQ is. The synthetic types (``focus_group``,
+``persona_interview``, ``validation_plan``, ``validation_report``, ``validation_run``) stay ungated by design: each is
+stored ``synthetic: true`` and is never evidence for a methodology step (TENETS.md tenet 3). Every other document type
+is unchanged. It fails closed: no person to evaluate (a legacy MCP token without a minter) or an
 unreadable mode row is a refusal, never a pass.
 
 ``require_autonomous_writing`` (7.104.00) is the same dial for what an autonomous caller
@@ -48,6 +54,10 @@ from shared.project_access import SYNTHETIC_SUBJECT_PREFIXES, claim_text, claims
 KIND_INTERACTIVE: Final = 'interactive'
 KIND_AUTONOMOUS: Final = 'autonomous'
 GATED_DOC_TYPES: Final = ('prfaq', 'prd')
+#: (8.01.00) The free-text documents an autonomous caller (agent, plan step, MCP token) writes only for people working
+#: AI-driven; a person's own write of one is allowed in every mode.
+CUSTOM_DOC_TYPE: Final = 'custom'
+AUTONOMOUS_GATED_DOC_TYPES: Final = (CUSTOM_DOC_TYPE,)
 #: The product description, which an autonomous caller writes for its people only when they work AI-driven
 #: (``require_autonomous_writing``): its label in the refusal.
 PRODUCT_CONTEXT: Final = 'product_context'
@@ -60,8 +70,8 @@ AI_WRITING_REFUSED: Final = 'ai_writing_refused'
 PLAN_PRINCIPAL_CLAIM: Final = 'voc:principal'
 PLAN_PRINCIPAL_PREFIX: Final = 'plan:'
 
-_LABELS: Final = {'prfaq': 'PR/FAQ', 'prd': 'PRD', PRODUCT_CONTEXT: 'product description',
-                  PERSONAL_MEMORY: 'personal memory'}
+_LABELS: Final = {'prfaq': 'PR/FAQ', 'prd': 'PRD', CUSTOM_DOC_TYPE: 'custom document',
+                  PRODUCT_CONTEXT: 'product description', PERSONAL_MEMORY: 'personal memory'}
 #: How every autonomous refusal starts; the agents runtime recognises it (agents/nodes/documents.py).
 AUTONOMOUS_REFUSAL_PREFIX: Final = 'Agents and plans write a'
 
@@ -76,13 +86,18 @@ def writing_kind(event: Mapping[str, Any]) -> str:
     return KIND_INTERACTIVE
 
 
-def is_gated(doc_type: object) -> bool:
-    return doc_type in GATED_DOC_TYPES
+def is_gated(doc_type: object, kind: str) -> bool:
+    """Whether the dial decides ``doc_type`` in a ``kind`` call: a PR/FAQ or PRD always, a custom document for an
+    autonomous caller (any kind but ``interactive``, as ``allows`` reads it). ``kind`` has no default, so no caller
+    reads a custom document as ungated by forgetting it."""
+    if doc_type in GATED_DOC_TYPES:
+        return True
+    return kind != KIND_INTERACTIVE and doc_type in AUTONOMOUS_GATED_DOC_TYPES
 
 
 def allows(mode: ai_mode.AiMode, doc_type: str, kind: str) -> bool:
     """The rules in the module docstring."""
-    if not is_gated(doc_type) or mode.mode == ai_mode.MODE_AI_DRIVEN:
+    if not is_gated(doc_type, kind) or mode.mode == ai_mode.MODE_AI_DRIVEN:
         return True
     if kind != KIND_INTERACTIVE:
         return False
@@ -128,10 +143,10 @@ def written_for(subject: str, owner: object) -> tuple[str, ...]:
 def require_ai_writing(table: Any, subject: str, doc_type: object, kind: str) -> ai_mode.AiMode | None:
     """403 unless ``subject`` may have the AI write ``doc_type`` in a ``kind`` call.
 
-    Answers the mode it read (None for an ungated type: nothing is read), so a caller that also
-    needs the person's mode reads it once.
+    Answers the mode it read (None for a type the ``kind`` call leaves ungated: nothing is read), so a caller that
+    also needs the person's mode reads it once.
     """
-    if not is_gated(doc_type):
+    if not is_gated(doc_type, kind):
         return None
     gated = str(doc_type)
     mode = _mode_of(table, subject, _refusal(gated, kind))

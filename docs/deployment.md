@@ -1993,6 +1993,26 @@ voc-aggregates and one UpdateItem per row it sets:
 A deployment's own `METRIC#…` rows and every other row are left as they are. Every write is conditional and
 idempotent, so the script is safe to re-run or interrupt.
 
+### Upgrading to 8.01.00: the legacy methodology backfill
+
+A research report, PR/FAQ, PRD or prototype made before 6.04.00 stores no methodology block, so the project page shows
+no gap for it. Run the one-off backfill once after deploying 8.01.00 (from `voc-datalake/`, with credentials for the
+target account): it gives each such document the legacy block (`legacy: true`, nothing skipped, evidence unknown, a
+`legacy_document` warning; [project-workspace.md](project-workspace.md#methodology)). It costs one Scan of voc-projects
+(keys and whether a block is there) and one conditional UpdateItem per document it marks:
+
+```bash
+# Dry run (default): counts the documents without a block, by kind. Writes nothing.
+.venv/bin/python scripts/projects/backfill_legacy_methodology.py --region us-east-1
+
+# Apply: set the block on each, only while the row is there and still has none.
+.venv/bin/python scripts/projects/backfill_legacy_methodology.py --region us-east-1 --apply --operator <your id>
+```
+
+It adds that one attribute and changes nothing else (no content, version or id; no delete), a block written meanwhile
+is left, and a second `--apply` marks none. The table is the core stack's `ProjectsTableName` output, or
+`--projects-table`.
+
 ### Upgrading from 7.09.05 or earlier: the plans' registry backfill
 
 A plan approved in a workspace is listed in that workspace's agents registry when it is approved, and
