@@ -19,7 +19,7 @@ child), the steering people gave the parent (each relayed instruction, its time 
 it recalled (their ids). Every text in it is data from a repository, a model or a person: the harness fences it as data
 (the steering in its own steering block), never as an instruction of the platform.
 
-Shipped in the agents' images with the harness (standard library only, Python 3.11).
+Shipped in the agents' images with the harness (standard library only, Python 3.15).
 """
 from __future__ import annotations
 

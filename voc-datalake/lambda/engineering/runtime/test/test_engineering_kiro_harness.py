@@ -190,7 +190,7 @@ def test_a_prompt_runs_to_its_finish_in_an_isolated_home_with_only_the_platforms
                                                 'effect': 'allow'}]}
     assert f'<<<DATA <name> {w.session.context.fence}>>>' in config['prompt']
     server = config['mcpServers']['voc']
-    assert server['command'] == '/usr/bin/python3'
+    assert server['command'] == '/opt/voc/python/bin/python3'
     assert server['args'] == ['-I', '/opt/voc/harness.py', 'tool-server']
     assert server['env']['KIRO_API_KEY'] == ''
     assert server['env']['VOC_RUN_ID'] == RUN_ID

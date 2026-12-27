@@ -157,7 +157,7 @@ test('the quality gates\' venv installs every Lambda layer\'s requirements.txt',
 
 test('the code knowledge base pins are audited, hashed, for each interpreter the images install them for', () => {
   const kb = PIP_TARGETS.filter((t) => t.file === 'voc-datalake/templates/orchestration/images/common/kb/requirements.txt')
-  assert.deepEqual(kb.map((t) => t.resolveArgs[t.resolveArgs.indexOf('--python-version') + 1]), ['3.11', '3.12'])
+  assert.deepEqual(kb.map((t) => t.resolveArgs[t.resolveArgs.indexOf('--python-version') + 1]), ['3.15'])
   for (const target of kb) {
     assert.equal(target.gating, true)
     assert.equal(target.resolveArgs.includes('--require-hashes'), true)

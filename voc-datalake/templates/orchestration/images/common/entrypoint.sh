@@ -29,5 +29,5 @@ mkdir -p /run/voc
 chown root:root /run/voc && chmod 0711 /run/voc
 walls=$(/bin/sh /opt/voc/walls.sh)
 # shellcheck disable=SC2086 # $walls is flags or nothing
-exec /usr/bin/python3 /opt/voc/unit_runner.py --host 0.0.0.0 --port 8080 --agent-port 8081 --proxy-port 3128 \
+exec /opt/voc/python/bin/python3 -I /opt/voc/unit_runner.py --host 0.0.0.0 --port 8080 --agent-port 8081 --proxy-port 3128 \
   --code-proxy-port 3129 --workdir /work --agent-home /home/unit --secrets-dir /run/voc --sandbox $walls

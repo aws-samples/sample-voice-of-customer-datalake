@@ -895,7 +895,7 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
 (`runtime/harness/skills.py`, `coordinator@1`) with that skill's tools only (read the board and pack, post a task,
 launch an agent on the run's own connection and commit, report, save, finish).
 
-- **The harness.** voc-datalake/lambda/engineering/runtime/harness, run as `/usr/bin/python3 -I /opt/voc/harness.py
+- **The harness.** voc-datalake/lambda/engineering/runtime/harness, run as `/opt/voc/python/bin/python3 -I /opt/voc/harness.py
   run --adapter converse|kiro --model <id>` from root-owned `/opt/voc`. Board and inbox via `harness/board_client.py`
   (`VOC_BOARD_URL`), broker via `harness/broker_client.py` (`VOC_BROKER_URL`), signed as the agent's session; refusals
   are results the model reads, writes are never retried. A fresh start claims its task; a continuation keeps its lease
@@ -907,9 +907,17 @@ launch an agent on the run's own connection and commit, report, save, finish).
   ([Compaction inside a session](#compaction-inside-a-session-80000)), so the pause is the fallback.
   Every skill runs on Converse; kiro-cli has its own adapter, for the roles a deployment moves to it with
   `-c engineeringHarness` ([The Kiro harness](#the-kiro-harness-75300)). 8.00.00 removed the CLI adapter
-  (`--adapter cli`), which no image ever installed a CLI for. Python 3.11, boto3 `BOTO3_VERSION`.
+  (`--adapter cli`), which no image ever installed a CLI for. Python 3.15 (8.00.00; 3.11 and 3.12 before, each base's
+  system python3): every image installs one pinned CPython 3.15.3 for the harness at `/opt/voc/python`
+  (python-build-standalone's `20261215` aarch64 build, its tarball checked against the release's SHA256SUMS:
+  `templates/orchestration/images/common/install-python.sh`), on which the runner, the harness, its tool server, the
+  code knowledge base's indexer and the namespaces' forwarder run; it is on no PATH, and no image installs its
+  distribution's python3. boto3 `BOTO3_VERSION`.
 - **Images.** python, node, rust and java on one base (Mountpoint pinned by `MOUNTPOINT_VERSION` and
-  `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. The stack makes one ECR repository per language,
+  `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. A repository under test on the python image
+  builds with that image's own Python, 3.15 since 8.00.00 (`python:3.15.3-slim-bookworm`, the python gate pack's
+  `[image] python = "3.15"`; 3.12 before): a repository that pins a release with no cp315 wheel fails its wheels-only
+  dependency step. The stack makes one ECR repository per language,
   `[<prefix>-]voc-eng-<language>-<account>-<region>` (immutable tags, scanned on push, its URI the output
   `EngineeringImageRepository<Language>`), and a runtime for a language only once `-c engineeringImages` names its
   pushed tag or `sha256:` digest (`{}` by default: every launch refused); `-c engineeringImages` without

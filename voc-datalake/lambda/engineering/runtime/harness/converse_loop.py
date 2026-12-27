@@ -94,9 +94,8 @@ def nudge(role: str) -> str:
 
 
 #: A model's answer as the loop takes it: its usage and its message, or (7.607.00) after a refusal the first message of
-#: its fallback's new conversation. (An implicit alias: the images run the harness on Python 3.11, which has no
-#: ``type`` statement.)
-_Answer = tuple[dict[str, Any], dict[str, Any]] | list[dict[str, Any]]
+#: its fallback's new conversation.
+type _Answer = tuple[dict[str, Any], dict[str, Any]] | list[dict[str, Any]]
 
 
 #: Claude on Bedrock thinks adaptively by default but sends its thinking with an empty text (``display: omitted``):

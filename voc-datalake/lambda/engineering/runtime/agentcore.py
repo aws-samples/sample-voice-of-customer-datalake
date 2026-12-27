@@ -48,7 +48,7 @@ from engineering.runtime.interface import (
     SessionsFull,
 )
 from engineering.runtime.sandbox import Walls
-from engineering.runtime.unit_runner import TAIL_CHARACTERS, bounded_status, scrub_text
+from engineering.runtime.unit_runner import PYTHON, RUNNER_PATH, TAIL_CHARACTERS, bounded_status, scrub_text
 from shared.logging import logger
 
 #: The runtime's endpoint every session is invoked on.
@@ -58,7 +58,7 @@ QUALIFIER: Final = 'DEFAULT'
 COMMAND_SECONDS: Final = 60
 #: The runner's client inside every image (root-owned /opt/voc), and the one shell string the command API runs: a fixed
 #: argv and one base64 argument, so nothing anyone wrote is ever read by a shell.
-RUNNER_CLIENT: Final = '/usr/bin/python3 -I /opt/voc/unit_runner.py client'
+RUNNER_CLIENT: Final = f'{PYTHON} -I {RUNNER_PATH} client'
 #: The most bytes read back from one invocation or command call.
 MAX_ANSWER_BYTES: Final = 256 * 1024
 #: The runtime sizes: every role's own, and the build size of the roles that build and test (``runtimes``' keys).

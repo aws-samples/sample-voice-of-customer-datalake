@@ -7,6 +7,6 @@ node --version
 npm --version
 git --version
 # The code knowledge base: every grammar loads and parses with this binding, and SQLite has FTS5 (the
-# harness's own python3, which the binding was installed for).
-/usr/bin/python3 -I /opt/voc/kb.py check
+# harness's own Python, /opt/voc/python, which the binding was installed for).
+/opt/voc/python/bin/python3 -I /opt/voc/kb.py check
 exec sh /opt/voc/hooks/check-runner.sh node -e 'console.log("ok")'

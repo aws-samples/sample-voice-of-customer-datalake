@@ -18,8 +18,8 @@
  *   checks those pins against the PyPI advisory database. Any known vulnerability fails: pip-audit reports no
  *   severity. The targets: each Lambda layer's requirements.txt (Lambda target: manylinux_2_28_aarch64 or
  *   manylinux2014_aarch64, CPython 3.15, wheels only); the engineering images' code knowledge base pins
- *   (templates/orchestration/images/common/kb/requirements.txt), once for each interpreter the images install them
- *   for (CPython 3.11 and 3.12, arm64, hashed, wheels only and --no-deps, as install-kb.sh does); and
+ *   (templates/orchestration/images/common/kb/requirements.txt), for the interpreter the images install them for
+ *   (the harness's own CPython 3.15, arm64, hashed, wheels only and --no-deps, as install-kb.sh does); and
  *   requirements-dev.txt (test and lint tools, resolved for this host), reported only.
  * - The reviewed-ignore file (.github/dependency-audit-ignore.json): every entry needs an advisory id,
  *   the package, a reason and an expiry date at most MAX_IGNORE_DAYS ahead. A malformed or expired entry
@@ -64,10 +64,10 @@ const LAMBDA_TARGET = [
 ]
 /**
  * The engineering images' code knowledge base pins (templates/orchestration/images/common/kb/requirements.txt), for the
- * interpreters the images install them for: the system python3 of the Debian bookworm images (CPython 3.11) and of the
- * java image on Ubuntu noble (3.12), arm64. Hashed and wheels only, as install-kb.sh installs them.
+ * interpreter the images install them for: the harness's own CPython 3.15 (/opt/voc/python, install-python.sh, the
+ * same in every image since 8.00.00), arm64. Hashed and wheels only, as install-kb.sh installs them.
  */
-const KB_IMAGE_TARGETS = ['3.11', '3.12'].map((version) => [
+const KB_IMAGE_TARGETS = ['3.15'].map((version) => [
   '--platform', 'manylinux2014_aarch64', '--platform', 'manylinux_2_17_aarch64',
   '--python-version', version, '--implementation', 'cp', '--only-binary=:all:', '--no-deps', '--require-hashes',
 ])

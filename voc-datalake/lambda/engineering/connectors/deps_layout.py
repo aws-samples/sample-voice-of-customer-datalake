@@ -20,7 +20,7 @@ checkout cache's 14-day generation (``cache_layout.generation_at``). What ``stor
 The reader is the gate runner's harness (``runtime/harness/deps_cache.py``), which sees the connection's prefix
 read-only at ``/mnt/voc-cache``: it takes the newest generation whose READY names the lock file's hash and kind and is
 still usable (``usable_until``, 28 days after it was written: the bucket's rule expires every object at 30). Nothing
-here does IO, and it imports only the standard library: the agents' images ship it (Python 3.11).
+here does IO, and it imports only the standard library: the agents' images ship it (Python 3.15).
 """
 from __future__ import annotations
 

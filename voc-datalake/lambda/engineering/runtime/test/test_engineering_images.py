@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from engineering.runtime import caps, unit_runner
+from engineering.runtime import agentcore, caps, unit_runner
 from engineering.runtime.egress import REGISTRY_HOSTS
-from engineering.runtime.harness import runner_client
+from engineering.runtime.harness import kb_tools, runner_client, skills, tool_server
 from engineering.runtime.interface import ROLES, SESSION_LIFE_SECONDS
 
 #: voc-datalake/, the images' build context; the images are its templates/orchestration/images (7.56.00).
@@ -18,7 +18,7 @@ IMAGES = DATALAKE / 'templates' / 'orchestration' / 'images'
 
 
 RUNTIME = DATALAKE / 'lambda' / 'engineering' / 'runtime'
-#: What the images run with their system python3 (3.11 on the Debian 12 based ones): the runner and the harness.
+#: What the images run on the harness's own Python (/opt/voc/python, CPython 3.15): the runner and the harness.
 SHIPPED_RUNTIME = ('__init__.py', 'interface.py', 'tokens.py', 'checkout.py', 'checkpoints.py', 'outputs.py',
                    'listing.py', 'unit_runner.py')
 #: The broker's caller identity, which the runtime's agent roles come from (interface.ROLES).
@@ -37,7 +37,8 @@ SHARED = RUNTIME.parent.parent / 'shared'
 SHIPPED_SHARED = ('__init__.py', 'engineering_scope.py', 'workspace_ids.py', 'plugin_identity.py',
                   # (8.00.00, G207: plugin_identity reads its S3 import plugin from the capabilities table at import)
                   'plugin_capabilities.py')
-#: The data files shared/ ships beside them: the capabilities table plugin_capabilities.py reads.
+#: (8.00.00, G207) The capability table plugin_capabilities.py reads beside itself (``Path(__file__).with_name``):
+#: plugin_identity.py's S3_IMPORT_SOURCE reads it at import, so an image without it cannot start its harness.
 SHIPPED_SHARED_DATA = ('plugin_capabilities.json',)
 #: (8.00.00, G249) The benchmark's runner the harness's ``benchmark`` command runs (runtime/harness/benchmark_cmd.py):
 #: the standard-library modules of engineering/benchmark (never drive.py, the operator's command).
@@ -57,39 +58,30 @@ def _shipped_id(path: Path) -> str:
     return str(path.relative_to(RUNTIME.parent if path.is_relative_to(RUNTIME.parent) else SHARED.parent))
 
 
-#: typing names Python 3.11 lacks (3.12 and 3.13 added them).
-NEWER_TYPING = {'override', 'TypeAliasType', 'TypeIs', 'ReadOnly', 'NoDefault', 'get_protocol_members', 'is_protocol'}
+#: The Python every image runs the harness on (8.00.00): common/install-python.sh's pinned CPython, the same release in
+#: every image (``test_every_image_installs_the_one_pinned_harness_python``), never the base image's own python3.
+IMAGE_PYTHON = (3, 15)
 
 
-def _newer_than_3_11(path: Path) -> list[str]:
-    source = path.read_text()
-    tree = ast.parse(source, feature_version=(3, 11))  # refuses 3.12's type parameters and `type` statements
-    found = []
-    for node in tree.body:  # an import guarded by `if sys.version_info` is not at the top level
-        if isinstance(node, ast.ImportFrom) and node.module == 'typing':
-            found += [f'typing.{alias.name}' for alias in node.names if alias.name in NEWER_TYPING]
-    for node in ast.walk(tree):
-        if isinstance(node, ast.JoinedStr):
-            outer = (ast.get_source_segment(source, node) or '').lstrip('rRbBfFuU')[:1]
-            for part in node.values:
-                inner = ast.get_source_segment(source, part.value) if isinstance(part, ast.FormattedValue) else None
-                if inner and ('\\' in inner or outer in inner):
-                    found.append(f'line {node.lineno}: an f-string field with a backslash or its own quote')
-    return found
+def _parses_on_the_images_python(path: Path) -> None:
+    """``path`` parses as the images' Python reads it (``feature_version``: nothing newer than 3.15 passes)."""
+    ast.parse(path.read_text(), feature_version=IMAGE_PYTHON)
 
 
 @pytest.mark.parametrize('path', SHIPPED, ids=_shipped_id)
-def test_what_the_images_run_needs_nothing_newer_than_python_3_11(path):
-    assert _newer_than_3_11(path) == []
+def test_what_the_images_run_parses_on_the_images_python(path):
+    _parses_on_the_images_python(path)
 
 
-def test_the_python_3_11_check_catches_what_python_3_11_refuses(tmp_path):
+def test_the_images_python_takes_what_the_older_system_pythons_refused(tmp_path):
+    """The images no longer run Debian's 3.11 (or noble's 3.12): 3.12's type parameters and ``type`` statements, and
+    an f-string field with its own quote, parse on the images' Python."""
     sample = tmp_path / 'sample.py'
-    sample.write_text('from typing import override\nx = f"{"a".upper()}"\ny = f"{chr(10) + \'\\\\n\'}"\n')
-    assert len(_newer_than_3_11(sample)) == 3
-    sample.write_text('def f[T](value: T) -> T:\n    return value\n')
+    sample.write_text('from typing import override\ntype Pair = tuple[int, int]\n'
+                      'def f[T](value: T) -> T:\n    return value\nx = f"{"a".upper()}"\n')
+    _parses_on_the_images_python(sample)
     with pytest.raises(SyntaxError):
-        _newer_than_3_11(sample)
+        ast.parse(sample.read_text(), feature_version=(3, 11))
 
 
 def _imports(path: Path) -> set[str]:
@@ -475,3 +467,62 @@ def test_the_java_image_checks_maven_and_gradle_against_their_published_checksum
     assert '--no-same-owner' in installer
     # (never the distribution's Maven, whose version moves with the base image)
     assert 'install -y --no-install-recommends maven' not in _dockerfile('java')
+
+
+# ── the harness's own Python (8.00.00): one pinned CPython 3.15 in every image ────────────────────────────────────────
+#: The pin every Dockerfile runs install-python.sh with: CPython's version, python-build-standalone's release (its date
+#: tag) and the sha256 of that build's aarch64 linux-gnu install_only_stripped tarball, as the release's SHA256SUMS
+#: lists it (https://github.com/astral-sh/python-build-standalone/releases/download/20261215/SHA256SUMS, read
+#: 2026-12-27; GitHub's own asset digest agrees).
+HARNESS_PYTHON = ('3.15.3', '20261215', 'f3cc37a6c2bc9e6e7b1dbae6c4b831a9c40721e06030b8421d0dc1669057e46d')
+_INSTALL_PYTHON = re.compile(r'^RUN sh /tmp/install-python\.sh (\S+) (\S+) (\S+) \\$', re.MULTILINE)
+
+
+@pytest.mark.parametrize('language', sorted(REGISTRY_HOSTS))
+def test_every_image_installs_the_one_pinned_harness_python(language):
+    dockerfile = _dockerfile(language)
+    assert 'COPY templates/orchestration/images/common/install-python.sh /tmp/install-python.sh' in dockerfile
+    assert _INSTALL_PYTHON.findall(dockerfile) == [HARNESS_PYTHON]
+    # First: install-base.sh installs boto3 into it, install-kb.sh the indexer's wheels for it.
+    assert dockerfile.index('RUN sh /tmp/install-python.sh') < dockerfile.index('RUN sh /tmp/install-base.sh') < (
+        dockerfile.index('RUN sh /tmp/kb/install-kb.sh'))
+
+
+def test_the_harness_python_pin_is_an_exact_315_release_checked_before_it_is_installed():
+    version, release, sha256 = HARNESS_PYTHON
+    assert EXACT.fullmatch(version)
+    assert tuple(int(part) for part in version.split('.')[:2]) == IMAGE_PYTHON
+    assert re.fullmatch(r'\d{8}', release)
+    assert re.fullmatch(r'[0-9a-f]{64}', sha256)
+    lines = [line.strip() for line in (IMAGES / 'common' / 'install-python.sh').read_text().splitlines()]
+    url = ('"https://github.com/astral-sh/python-build-standalone/releases/download/${release}/'
+           'cpython-${version}+${release}-${arch}-unknown-linux-gnu-install_only_stripped.tar.gz"')
+    check = 'echo "${expected}  /tmp/python.tar.gz" | sha256sum -c -'
+    unpack = 'tar -xzf /tmp/python.tar.gz -C /opt/voc --no-same-owner'
+    assert lines.index(url) < lines.index(check) < lines.index(unpack)
+    # Root's tree, which neither `unit` nor `code` can write; the build fails unless it says the pinned version.
+    assert 'chmod -R go-w /opt/voc/python' in lines
+    assert '[ "$shown" = "$version" ] || { echo "the harness\'s Python says \'${shown}\', not ${version}" >&2; exit 1; }' \
+        in lines
+
+
+def test_every_harness_process_runs_on_the_harness_python():
+    python = unit_runner.PYTHON
+    assert python == '/opt/voc/python/bin/python3'
+    assert (skills.HARNESS_ENTRY[0], tool_server.TOOL_SERVER[0], kb_tools.PYTHON) == (python, python, python)
+    runner_client_argv = f'{python} -I {unit_runner.RUNNER_PATH} client'
+    assert runner_client_argv == agentcore.RUNNER_CLIENT
+    common = IMAGES / 'common'
+    assert f'exec {python} -I /opt/voc/unit_runner.py --host 0.0.0.0' in (common / 'entrypoint.sh').read_text()
+    assert f'{python} -I - "$base" "$@" <<\'PY\'' in (common / 'check-runner.sh').read_text()
+    assert f'{python} -I -m pip install --no-cache-dir --no-warn-script-location "boto3==${{boto3_version}}"' in (
+        common / 'install-base.sh').read_text()
+    assert f'{python} -I -m pip install --no-cache-dir --require-hashes' in (common / 'kb' / 'install-kb.sh').read_text()
+
+
+def test_no_image_installs_or_runs_a_distribution_python():
+    base = (IMAGES / 'common' / 'install-base.sh').read_text()
+    apt = next(line for line in base.splitlines() if line.startswith('apt-get install'))
+    assert not {'python3', 'python3-pip', 'python3-venv'} & set(apt.split())
+    scripts = [path for path in IMAGES.rglob('*') if path.is_file() and path.suffix in {'.sh', '.py', ''}]
+    assert [str(path.relative_to(IMAGES)) for path in scripts if '/usr/bin/python3' in path.read_text()] == []

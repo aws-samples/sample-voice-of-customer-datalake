@@ -17,7 +17,7 @@
   ],
   "mcpServers": {
     "voc": {
-      "command": "/usr/bin/python3",
+      "command": "/opt/voc/python/bin/python3",
       "args": [
         "-I",
         "/opt/voc/harness.py",

@@ -1104,7 +1104,7 @@ def test_a_role_with_a_skill_runs_its_skills_harness_and_is_labelled_by_it(wired
     handler.lambda_handler(_coordinator_launch(), None)
     session = handler._supervisor().sessions.get(RUN, 'coordinator-0')
     assert session is not None
-    assert session.harness == ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'converse',
+    assert session.harness == ('/opt/voc/python/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'converse',
                                '--model', 'global.anthropic.claude-opus-5-5', '--effort', 'high')
     row = _session_row('coordinator-0')
     # (no version in the skills store: the role's bundled template, labelled with its template version)
@@ -1143,7 +1143,7 @@ def test_every_launchable_role_runs_its_skills_harness_and_is_labelled_by_it(wir
     session = handler._supervisor().sessions.get(RUN, f'{role}-1')
     assert session is not None
     assert session.harness == harness_argv(skill) == (
-        '/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'converse', '--model', skill.model,
+        '/opt/voc/python/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'converse', '--model', skill.model,
         *(('--effort', skill.effort) if skill.effort else ()))   # (7.607.00: the card's effort, when it names one)
     row = _session_row(f'{role}-1')
     assert (row['model'], row['skill_version']) == (skill.model, template.label)
@@ -1162,8 +1162,9 @@ def test_a_role_the_deployment_runs_on_kiro_launches_the_kiro_adapter_with_its_e
     assert fixer is not None
     assert hunter is not None
     model = SKILLS['fixer'].model
-    assert fixer.harness == ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'kiro', '--model',
-                             model, '--kiro-version', '3.12.0', '--kiro-key-parameter', '/voc/engineering-kiro/api-key')
+    assert fixer.harness == ('/opt/voc/python/bin/python3', '-I', '/opt/voc/harness.py', 'run', '--adapter', 'kiro',
+                             '--model', model, '--kiro-version', '3.12.0', '--kiro-key-parameter',
+                             '/voc/engineering-kiro/api-key')
     assert '--adapter' in hunter.harness
     assert 'kiro' not in hunter.harness
     assert {'runtime.us-east-1.kiro.dev', 'management.us-east-1.kiro.dev'} <= set(fixer.egress)

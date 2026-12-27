@@ -14,11 +14,6 @@
 # CI gate passes; `lambda/shared/test/test_mcp_gate_audit.py` unit-tests it.
 
 target-version = "py312"
-# The images run their Python with the image's python3: 3.11 on the node and rust images (Debian 12's), 3.12 on the
-# python and java images. So this folder's files are judged as 3.11 code, the oldest of them, and no rule (pyupgrade's
-# UP036, UP040, UP046, UP047, ...) asks for 3.12 syntax. The lambda/engineering/ modules the images copy in (their
-# Dockerfiles' COPY lines) are not covered here: the Lambdas run them on 3.15 too (CHANGELOG 7.219.01).
-per-file-target-version = { "templates/orchestration/images/**" = "py311" }
 line-length = 120
 # Import roots of the Lambda bundles and plugins, so isort (I001) groups
 # `shared`, `_shared`, handler-local modules etc. as first-party.
@@ -121,9 +116,8 @@ max-returns = 8
 "scripts/mcp_gate.py" = ["S314"]                          # parses the JUnit XML our own pytest run just wrote
 # The engineering agents' runner runs an agent's own argv without a shell, in the agent's checkout, dropped to an
 # unprivileged user; the local runtime's test calls that runner, and the harness calls it on the session's own
-# loopback (a constant URL). The images run the runner with their system python3,
-# 3.11 on the Debian 12 based ones: its guarded `override` (UP036, UP047; A002 on the overridden method) stays.
-"lambda/engineering/runtime/unit_runner.py" = ["S603", "UP036", "UP047", "A002"]
+# loopback (a constant URL).
+"lambda/engineering/runtime/unit_runner.py" = ["S603"]
 "lambda/engineering/runtime/harness/runner_client.py" = ["S310"]
 "lambda/engineering/runtime/test/test_engineering_harness_main.py" = ["S603"]  # fixed argv: sys.executable -I <the image's entry script> --help
 "lambda/engineering/runtime/test/test_engineering_local_runtime.py" = ["S310"]
