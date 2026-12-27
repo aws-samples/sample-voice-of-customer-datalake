@@ -877,6 +877,9 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     claims, runs_read = _ts_partitions('issueClaims'), _ts_partitions('runReads')
     run_updates, memory = _ts_partitions('runUpdates'), _ts_partitions('agentMemory')
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
+    # (8.00.00) The person's tombstones and their lifts, read by key for the tombstone's place in its chain
+    # (shared/agent_memory_lifts.py next_tombstone_sk; GetAgentMemoryRefusals).
+    refusals = _ts_list(source, 'AGENT_MEMORY_REFUSAL_PARTITIONS')
     # VBF-2 part b (every build): the people fields' listings and partitions, the deployment's (the quoted entries).
     people_source = PEOPLE_FIELDS.read_text(encoding='utf-8')
     people = _ts_list(people_source, 'AGENT_PEOPLE_PARTITIONS')
@@ -887,7 +890,8 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
             (AGENTS_TABLE, 'UpdateItem'): [*claims, *people],
             (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory], (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates,
                                                                                                     *memory],
-            (ENGINEERING_TABLE, 'PutItem'): [*audit, *memory], (ENGINEERING_TABLE, 'DeleteItem'): memory}
+            (ENGINEERING_TABLE, 'PutItem'): [*audit, *memory], (ENGINEERING_TABLE, 'DeleteItem'): memory,
+            (ENGINEERING_TABLE, 'GetItem'): refusals}
 
 
 def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set[str], listing: set[str]) -> set[str]:
