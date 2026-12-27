@@ -581,7 +581,12 @@ way (`shared/engineering_agent_runs.py` `reviews_pull_request`), and so does a P
   number that is no pull request of the repository, and for one that is closed or merged. The run starts on the pull
   request's head commit and records it on META's `review` (`{host, number, url, commit, base}`,
   `engineering/run_links.py` `ReviewLink`). A Restart keeps the review on the same commit; a Restart on the branch's
-  head is refused (start a new review for a newer head). An engineering agent never starts such a flow (409).
+  head is refused (start a new review for a newer head). Only an administrator acting for themselves starts one, with
+  **Start a run** (or a Restart of a review run): an engineering agent (an automation) never does, since no trigger of
+  its names a pull request (`shared/engineering_agent_runs.py` `start_request`, `REVIEW_BY_START`): its Run now, a
+  confirmed run request and the assistant's `run_agent` answer 409, the MCP `agents_run` is a delegated credential
+  (403), and each due heartbeat tick of its schedule or other trigger is refused the same way, logged as that tick's
+  error, before anything is written.
 - **Map.** `map` by `pr_files` (cap 50): the coordinator counts the changed files' pages and records them.
 - **Review.** One PR reviewer per group: it reads its group with `read_pull_request_files` (its own page only) and the
   whole files with `read_file` (the checkout is the pull request's head), writes its findings and its verdict.
