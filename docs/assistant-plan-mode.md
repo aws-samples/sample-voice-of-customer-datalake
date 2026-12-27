@@ -324,6 +324,9 @@ runtime and MCP tokens use.
   the claims for that step only. A user who is demoted or disabled mid-run stops the plan at the next step, and a
   directory that cannot answer fails the step (`agents/plan_identity.py`).
 - Project writes go through the Projects API, which applies per-project access (`shared/project_access.py`).
+- Every write a step makes records it as the plan's: its actor is `{sub, kind: plan, plan_id}`, the approver's `sub`
+  beside the plan that made it (`shared/delete_audit.py` `actor_from_event`, from the `voc:principal` claim; kept by
+  every stamp that rebuilds an actor, `shared/actor_stamp.py`; since 8.00.00, TENETS.md D4).
 - Every read uses the approver's category and source scope (`shared/category_access.py`).
 - Think steps get the read-only server tools of their pack plus `core`. They never get web search, the plan tools,
   the user directory (`list_users`, `get_user_access`) or the reads of APIs `voc-plan-step` cannot invoke (`get_radar`,

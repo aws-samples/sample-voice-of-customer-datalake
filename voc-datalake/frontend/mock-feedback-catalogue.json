@@ -1079,7 +1079,7 @@
     {
       "name": "updated_by",
       "type": "map",
-      "meaning": "`{sub, kind}` of the last in-place change (`system` for a source)",
+      "meaning": "`{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`)",
       "set_by": [
         "source_update",
         "edit"

@@ -55,6 +55,16 @@ def _fresh_response_cache():
 
 
 @pytest.fixture(autouse=True)
+def _handlers_without_the_write_audit(monkeypatch):
+    """The handler suites as they were written: no write audit row (shared/write_audit.py, 8.00.00) lands in the tables
+    they read whole, and none goes to a table no test made. The audit itself is pinned by
+    shared/test/test_write_audit.py (the middleware, behind a resolver) and api/test/test_write_audit_contract.py."""
+    from shared import write_audit
+
+    monkeypatch.setattr(write_audit, 'record_write', lambda **_row: None)
+
+
+@pytest.fixture(autouse=True)
 def _users_api_without_workspaces(monkeypatch):
     """The users API as these suites were written for it: no voc-workspaces (a deleted user's memberships are read
     only in test_users_delete_memberships.py, which wires its own table). lambda/conftest.py sets WORKSPACES_TABLE for

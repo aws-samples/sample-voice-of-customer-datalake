@@ -187,11 +187,25 @@ describe('the engineering broker', () => {
 
   it('keeps the run\'s pull request under the claims\' grant: no other write on any table (7.09.00)', () => {
     // The pull request's row (records.py WriteClaims.record_pull_request) is in the writes' partition with a claim
-    // row's attributes only, so the broker gains no write: WriteClaims stays its one DynamoDB write statement.
+    // row's attributes only, so the broker gains no write: WriteClaims and, since 8.00.00, the host writes' audit rows
+    // (put only, below) are its DynamoDB write statements.
     const writes = /^dynamodb:(?:Put|Update|Delete|BatchWrite|TransactWrite|PartiQL)/;
     const writers = brokerStatements(template('on'))
       .filter((statement) => [statement.Action].flat().some((action) => writes.test(action)));
-    expect(writers.map((statement) => statement.Sid)).toStrictEqual(['WriteClaims']);
+    expect(writers.map((statement) => statement.Sid)).toStrictEqual(['WriteClaims', 'HostWriteAudit']);
+  });
+
+  it('puts a host write\'s audit row, of its own attributes, in the claims\' partitions, and never changes one (8.00.00)', () => {
+    const audit = brokerStatements(template('on')).find((statement) => statement.Sid === 'HostWriteAudit');
+    expect(audit).toMatchObject({
+      Effect: 'Allow', Action: 'dynamodb:PutItem',
+      Condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#WRITES#*', 'WS#*#DOCS#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'op', 'at', 'actor', 'target'] },
+        StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+      },
+    });
+    expect(JSON.stringify(audit?.Resource)).toMatch(/^\{"Fn::ImportValue":"[^"]*GetAttEngineering[^"]*Arn[^"]*"\}$/);
   });
 
   it('reads a person\'s way of working from the aggregates table\'s flag partitions only', () => {

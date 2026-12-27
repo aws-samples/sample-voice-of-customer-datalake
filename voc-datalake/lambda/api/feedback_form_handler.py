@@ -57,7 +57,15 @@ from aws_lambda_powertools.event_handler import Response
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import category_access, deployment_freeze, feedback_category, form_theme, null_origin_cors, prototype_pins
+from shared import (
+    category_access,
+    deployment_freeze,
+    feedback_category,
+    form_theme,
+    null_origin_cors,
+    prototype_pins,
+    write_audit,
+)
 from shared import forms_recall as recall
 from shared import forms_v2 as fv2
 from shared import forms_v2_csv as fcsv
@@ -1020,6 +1028,10 @@ def _get_fallback_widget_js() -> str:
 # other API Lambda: create_api_resolver() falls back to the local-dev origin
 # rather than opening the API to every site.
 app = create_api_resolver()
+# Every accepted signed-in write of a form gets its audit row, in the request's workspace or the deployment's
+# voc-aggregates (D4, G136, shared/write_audit.py); the widget's public submit and beacons name no one and are not.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 
 
 # ============================================

@@ -133,6 +133,7 @@ from shared.batch_get import batch_get_all
 from shared.dynamo_paging import query_all
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
+from shared.review_sentences import REVIEW_HASHES_FIELD
 from shared.logging import logger
 from shared.project_walk import StuckQuery, checked_key
 from shared.retention import ENGINEERING_MARK_COUNTER, WORKSPACE_ITEM_COUNTER
@@ -679,16 +680,21 @@ def _claim_update(row: Mapping[str, Any], erased: set[str], run: Mapping[str, An
 
 
 def _run_update(meta: Mapping[str, Any], erased: set[str], run: Mapping[str, Any]) -> dict[str, Any] | None:
-    """A run META's mark: ``feedback.ids`` without the erased ones, conditional on the whole ``feedback`` read; None
-    when it cites no erased id."""
+    """A run META's mark: ``feedback.ids`` without the erased ones and (8.00.00) without their reviews' sentence
+    hashes (``review_hashes``, shared/review_sentences.py: a copy derived from the review, keyed by its id),
+    conditional on the whole ``feedback`` read; None when it cites no erased id."""
     ids = ids_of(meta)
     if not ids or not erased.intersection(ids):
         return None
     feedback = meta['feedback']
     kept = [one for one in feedback['ids'] if one not in erased]
+    new = {**feedback, 'ids': kept}
+    hashes = feedback.get(REVIEW_HASHES_FIELD)
+    if isinstance(hashes, Mapping):
+        new[REVIEW_HASHES_FIELD] = {review: found for review, found in hashes.items() if review not in erased}
     return {'UpdateExpression': 'SET #fb = :new, #mark = :mark', 'ConditionExpression': '#fb = :old',
             'ExpressionAttributeNames': {'#fb': 'feedback', '#mark': MARK_FIELD},
-            'ExpressionAttributeValues': {':old': feedback, ':new': {**feedback, 'ids': kept},
+            'ExpressionAttributeValues': {':old': feedback, ':new': new,
                                           ':mark': erased_mark(meta, len(feedback['ids']) - len(kept), run)}}
 
 

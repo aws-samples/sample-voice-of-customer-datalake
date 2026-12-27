@@ -41,6 +41,7 @@ from typing import Any, Final, Literal
 
 from botocore.exceptions import ClientError
 
+from shared.actor_stamp import stamped_actor
 from shared.archive_keys import archive_key_stem
 from shared.dynamo_values import plain
 from shared.logging import logger, metrics
@@ -91,7 +92,6 @@ CHANGE_REASONS: Final = frozenset({
 SYSTEM_ACTOR: Final = {'sub': 'system', 'kind': 'system'}
 
 _LLM_METADATA_FIELDS: Final = ('model_name', 'requested_model', 'prompt_version', 'latency_ms', 'error')
-_MAX_ACTOR_CHARS: Final = 200
 _MAX_REASON_CHARS: Final = 64
 _SHA_CHARS: Final = 8
 _ALREADY_KEPT: Final = 'PreconditionFailed'
@@ -130,15 +130,12 @@ def provenance(
 
 
 def _actor(actor: Mapping[str, str]) -> dict[str, str]:
-    sub, kind = actor.get('sub'), actor.get('kind')
-    return {
-        'sub': sub[:_MAX_ACTOR_CHARS] if isinstance(sub, str) and sub else SYSTEM_ACTOR['sub'],
-        'kind': kind[:_MAX_ACTOR_CHARS] if isinstance(kind, str) and kind else SYSTEM_ACTOR['kind'],
-    }
+    return stamped_actor(actor, fallback=SYSTEM_ACTOR)
 
 
 def change_stamp(actor: Mapping[str, str], reason: str, at: str | None = None) -> dict[str, Any]:
-    """``updated_by`` ``{sub, kind}``, ``updated_at`` and ``change_reason`` of an in-place change."""
+    """``updated_by`` ``{sub, kind}`` (and a plan step's ``plan_id``, shared/actor_stamp.py), ``updated_at`` and
+    ``change_reason`` of an in-place change."""
     return {'updated_by': _actor(actor), 'updated_at': at or _now().isoformat(), 'change_reason': reason}
 
 

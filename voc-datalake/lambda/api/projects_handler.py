@@ -119,8 +119,10 @@ from shared import (
     prototype_walkthrough_draft,
     row_lineage_ack,
     voice_session_routes,
+    write_audit,
 )
 from shared import prioritization_axes as axes_mod
+from shared.actor_stamp import REQUESTED_BY_CONFIG
 from shared.api import (
     MAX_PERSONAS_PER_GENERATION,
     RESEARCH_FEEDBACK_DAYS,
@@ -619,6 +621,17 @@ def project_access_middleware(app, next_middleware):
 
 
 app.use(middlewares=[project_access_middleware])
+
+#: The POSTs that answer data and write nothing, so no write audit row (shared/write_audit.py); a literal, read by
+#: api/test/test_write_audit_contract.py. The chat context is also in ``_POSTED_READS`` (its warm-cache resolution).
+_UNAUDITED_POSTS = frozenset({
+    'POST /projects/<project_id>/chat-context', 'POST /projects/<project_id>/feedback-preview',
+    'POST /projects/<project_id>/personas/evidence-pack', 'POST /projects/library/context',
+})
+# Every accepted write of this API (projects, documents, the library, review links, the company personas,
+# prioritization) gets its audit row, in the request's workspace or the deployment's voc-projects (D4, G136).
+audit_writes = write_audit.middleware(tables={'/': 'PROJECTS_TABLE'}, reads=_UNAUDITED_POSTS)
+app.use(middlewares=[audit_writes])
 
 
 def _request_caller() -> Caller:
@@ -1161,7 +1174,8 @@ def api_delete_persona(project_id: str, persona_id: str):
 
 def _delete_actor() -> dict[str, str]:
     """The request's caller, an agent / MCP token / plan as such: who is deleting (``shared.delete_audit``), and who
-    wrote a product field (``field_meta``) or added a product source (``created_by``)."""
+    wrote a product field (``field_meta``), added a product source (``created_by``) or asked for a prototype build
+    (``REQUESTED_BY_CONFIG``)."""
     return actor_from_event(app.current_event.raw_event)
 
 
@@ -4403,9 +4417,10 @@ def api_get_prioritization_scores():
             caller_ballots[row_id] = item
 
     if unresolved_ballots:
-        # EVERY read, not once per environment, and the message has to say so: nothing
-        # deletes an orphaned ballot, so a partition holding one logs this on every
-        # page load until somebody removes it. A line that implied "once" would leave
+        # EVERY read, not once per environment, and the message has to say so: nothing in the app
+        # deletes an orphaned ballot, so a partition holding one logs this on every page load until an
+        # operator removes it (scripts/projects/remove_orphan_ballots.py, its delete recorded first;
+        # docs/prioritization.md "Orphaned ballots"). A line that implied "once" would leave
         # an on-call reader hunting for a recurrence that is the normal state.
         #
         # The row ids are not logged: one of them is a document id from the old key
@@ -5722,6 +5737,9 @@ def api_build_prototype(project_id: str):
     doc_config = {
         'doc_type': 'build_prototype',
         'title': title,
+        # Who asked (D4): the built version records it as `created_by` (and a revision as `edited_by`), since the job
+        # row that also names them expires (shared/actor_stamp.py).
+        REQUESTED_BY_CONFIG: _delete_actor(),
         'response_language': body.get('response_language'),
         # Optional brand targeting (e.g. "UNNI" / a domain). Blank → neutral defaults.
         'brand': body.get('brand'),

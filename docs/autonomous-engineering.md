@@ -160,7 +160,18 @@ supported; the broker pins every CI file at the base (`connectors/ci_yaml.py`) a
 workspace are readable by administrators only; an engineering run's reads are 403 for anyone else. A flow can use a
 connection only when it is shared with the agent's owner, checked when the workflow is saved and when the run starts.
 Not built yet: sharing a connection with non-admins (their view of feedback-derived fields filtered by their own
-category and source access), a self-managed GitLab instance, a durable audit row per write.
+category and source access), a self-managed GitLab instance.
+
+**Each host write is audited** (8.00.00, TENETS.md D4). Every write the host accepted (a comment, a label, a push, a
+pull request, an approved docs push or pull request) gets one create-only row beside its claim, in the run's writes'
+partition (`WS#<ws>#WRITES#<run>`, or the connection's `WS#<ws>#DOCS#<connection>`), `HOSTWRITE#<epoch ms>#<operation>#<nonce>`:
+the agent (`role` and `<role>-<index>`; for a docs write the start function's role), the operation, its target (the
+connection, the issue or pull request number, the branch, the tree hash, the labels) and when; never a body, a patch,
+a credential or a person (`connectors/broker.py` `_audit`, `connectors/records.py` `WriteClaims.audit`). The broker's
+grant puts it with those attributes alone and holds no update or delete of them (`HostWriteAudit`,
+`lib/stacks/engineering-broker.ts`); a row is put only if its key is new. A row that cannot be written never fails
+the write: it is logged and counted (`EngineeringHostWriteUnaudited`). The rows are the workspace's engineering rows:
+exported and deleted with it.
 
 ### A GitHub App in two clicks (7.45.00)
 
@@ -419,6 +430,16 @@ The committer's `push_commit` pushes the gated patch to `voc-agent/<run id>-fix`
 opens from it. A writer whose write was not confirmed ends `needs_human`. No customer text leaves the data lake: the
 connector refuses verbatim review sentences and personal-data-shaped values; the PR lists feedback ids, and a Feature
 run journals each methodology step it skips (`lambda/agents/run_methodology.py`).
+
+**What the write rules compare** (8.00.00). A run a trigger starts from reviews keeps, beside each cited review's
+id on its META's `feedback`, the hashes of the review's sentences (`review_hashes`: per id, at most 20, each the word
+count and the sha256 of the sentence's normalised words), never the text (`lambda/shared/review_sentences.py`, from
+the trigger's read, `agents/heartbeat`). The broker reads them with the run's record and refuses any comment, commit
+message, added line, pull request text or upstream pull request text that holds one of those sentences, on whole
+words, case, spacing and punctuation aside (`connectors/write_policy.py` `text_refusals`). An erasure that reaches a
+cited review removes its hashes with its id (`jobs/retention/engineering_lineage.py`). A run started by a person, or
+before 8.00.00, keeps none, and only the personal-data checks hold for it. The run's pull request is the one its
+agents may comment on once it is recorded (`run_links.py`, the open's answer), never another number.
 
 **How a flow starts.** An administrator presses **Start a run** or calls `POST /agents/engineering/runs`
 `{workflow_id, connection, commit, language, goal, issue?, model?}`. voc-engineering-start writes the run with a task

@@ -469,7 +469,8 @@ after a complete pass; re-running is a no-op.
 (`MCPAUDIT#{token_id}`): tool name, time, project id and outcome (`ok`, `error`,
 `denied`, `failed`) — never the arguments or any content. An audit trail does not expire: a
 row carries no `ttl`, so the jobs table's TTL never removes it. Rows written by releases before
-audit trails stopped expiring still carry a 90-day `ttl` and expire on it.
+5.76.00 carry a 90-day `ttl`; `scripts/retention/remove_ttl.py --apply` removes it (since 8.00.00, with `--jobs-table`
+or the core stack's `JobsTableName`; [Deployment](deployment.md)).
 
 ## Protocol
 

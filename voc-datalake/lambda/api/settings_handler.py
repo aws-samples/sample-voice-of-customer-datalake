@@ -59,6 +59,7 @@ from shared import (
     reprocess_slices,
     retention_windows_routes,
     web_search_model_probe,
+    write_audit,
 )
 from shared import email_intake_settings as inbox
 from shared.api import (
@@ -304,6 +305,11 @@ app.include_router(adoption_routes.app)
 # Replay limits (8.00.00, G135; shared/aggregates_rebuild_routes.py): what a reprocess job changed, item by item, and
 # the admin-started rebuild of a scope's counters for a date range, on the drafts' table binding.
 app.include_router(aggregates_rebuild_routes.app)
+# Every accepted settings write gets its audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G136, shared/write_audit.py); a model test is one probe call that stores nothing.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'},
+                                      reads=frozenset({'POST /settings/model/test'}))
+app.use(middlewares=[audit_writes])
 
 
 def _configured_table():

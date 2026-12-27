@@ -164,7 +164,7 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
        '`requested_model` was asked (they differ after a capacity fallback)', always=True),
     _f('pii_policy', 'string', ('storage_policy', 'source_update'),
        'The PII policy the item was stored under; absent = `allow`'),
-    _f('updated_by', 'map', ('source_update', 'edit'), '`{sub, kind}` of the last in-place change (`system` for a source)',
+    _f('updated_by', 'map', ('source_update', 'edit'), '`{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`)',
        pii='personal'),
     _f('updated_at', 'string', ('source_update', 'edit'), 'When the item last changed in place (ISO 8601 UTC)'),
     _f('change_reason', 'string', ('source_update', 'reprocess', 'edit'), 'Why it last changed in place'),

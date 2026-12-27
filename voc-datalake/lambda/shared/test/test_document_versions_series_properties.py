@@ -477,12 +477,9 @@ class TestAStoredVersionIsReadOnlyWhenWhole:
 class TestATitleThatEndsInTwoVersionsKeepsOneSeries:
     """Invariant: the base a title is filed under is a fixed point: reading it back as a title gives itself, so a
     document stays in the series it was written to and its stored base agrees with its displayed title.
-
-    Fails today on a title ending in two "(vN)" suffixes, found by this property: xfail until
-    split_versioned_title strips every terminal suffix.
+    A title ending in two "(vN)" suffixes, found by this property, is its base with every suffix removed.
     """
 
-    @pytest.mark.xfail(strict=True, reason='split_versioned_title strips one terminal (vN) of several')
     @PROPERTY
     @given(base=clean_titles(words_of=st.sampled_from(PLAIN_WORDS)), versions=st.lists(VERSIONS, min_size=1,
                                                                                       max_size=3),

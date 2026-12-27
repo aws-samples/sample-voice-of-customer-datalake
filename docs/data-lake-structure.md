@@ -147,8 +147,8 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
   (`csv_correction`), and the category reprocess worker (`reprocess`). `actor.kind` is `user`, `admin`, `agent`,
-  `mcp`, `plan` (a plan step acting for its approver) or `system` (the queue; `lambda/shared/delete_audit.py`
-  `actor_from_event`).
+  `mcp`, `plan` (a plan step acting for its approver: `sub` is the approver's, and since 8.00.00 `plan_id` names the
+  plan) or `system` (the queue; `lambda/shared/delete_audit.py` `actor_from_event`, `lambda/shared/actor_stamp.py`).
 - **Write-once and kept forever**, like `raw/`: every put sends `If-None-Match: *` and the bucket policy
   denies one without it (`lib/stacks/core-buckets.ts` `APPEND_ONLY_PREFIXES`); no lifecycle rule expires
   anything under it. Only `voc-retention` deletes there (and `voc-workspace-delete` under a deleted workspace's
@@ -507,6 +507,31 @@ External source → Ingestor/API → S3 raw archive → SQS → Processor → Fe
                                                            └→ DynamoDB Stream → Aggregates
 Projects UI/API → Jobs → Bedrock → Projects table + S3 artifact assets
 ```
+
+## Write audit
+
+Since 8.00.00 (TENETS.md D4) every accepted REST write (a POST, PUT, PATCH or DELETE that answered 2xx, by a
+signed-in caller) of the projects API (projects, documents, the Documents Library, review links, the company personas,
+prioritization), the settings API, the engagement API (feedback boards and participants) and the feedback forms API
+leaves one audit row, written by one middleware each handler installs (`lambda/shared/write_audit.py`):
+
+| Field | Holds |
+|-------|-------|
+| `kind` | `write` |
+| `operation` | the route as declared, `PUT /projects/<project_id>` |
+| `target` | the route's ids by name, and a started job's `job_id`; a review link's id (a capability) never |
+| `actor` | `{sub, kind}`: a person, an admin, an agent, an MCP token or a plan step (with its `plan_id`); never an email |
+| `version` | the app release that made the write (`APP_VERSION`) |
+| `status`, `scope`, `at` | the answer's status; the workspace id, `deployment` or `unattributed`; when |
+
+A workspace's write goes to its own `AUDIT#WS#{ws}` in voc-workspaces, which its export carries (the `audit` entity)
+and its hard delete keeps; the deployment's to `AUDIT#write#{YYYY-MM-DD}` in the table of the API's rows
+(voc-projects, voc-aggregates, voc-feature-requests or voc-participants). No row holds a request's or an answer's
+content, and none expires. An erasure by email does not touch them: they name Cognito subs, never addresses. The
+read POSTs (a project's chat context, the persona wizards' preview, the evidence pack, the library's context, a model
+test) and the public widget and unsubscribe routes leave none. A row that cannot be written never fails its write:
+it is logged and counted in the `WriteAuditFailures` metric (namespace `VoC`). `lambda/api/test/test_write_audit_contract.py`
+fails for a new API handler or route argument outside the contract.
 
 ## Retention
 

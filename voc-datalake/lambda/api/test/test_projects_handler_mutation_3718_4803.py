@@ -462,6 +462,8 @@ class TestTheGeneratorJobs:
 
         expected = {
             'doc_type': 'build_prototype', 'title': 'Checkout', 'response_language': 'ko',
+            # Who asked (D4, 8.00.00): the built version's `created_by`.
+            'requested_by': {'sub': 'test-user-id', 'kind': 'admin'},
             'brand': 'UNNI', 'feedback': 'Too slow', 'base_prototype_id': 'proto_1',
             'source_prd_id': 'prd_1', 'source_prfaq_id': None, 'use_product_context': True,
             'use_research': False, 'use_design_system': True, 'selected_research_ids': [],

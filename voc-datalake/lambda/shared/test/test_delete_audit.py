@@ -21,6 +21,9 @@ class TestActorFromEvent:
         ({'sub': 'agent:ag_1', 'cognito:groups': 'admins'}, {'sub': 'agent:ag_1', 'kind': 'agent'}),
         ({'sub': 'mcp:tok_1', 'voc:acting_subject': 'u-1'}, {'sub': 'mcp:tok_1', 'kind': 'mcp'}),
         ({'sub': 'u-3', 'voc:principal': 'plan:pl_1', 'cognito:groups': 'admins'}, {'sub': 'u-3', 'kind': 'plan'}),
+        # D4: the plan that made the write is named beside its approver (a well-formed plan id only).
+        ({'sub': 'u-3', 'voc:principal': 'plan:pl_0123456789ab'},
+         {'sub': 'u-3', 'kind': 'plan', 'plan_id': 'pl_0123456789ab'}),
         ({}, {'sub': 'system', 'kind': 'system'}),
         ({'sub': '  '}, {'sub': 'system', 'kind': 'system'}),
     ])

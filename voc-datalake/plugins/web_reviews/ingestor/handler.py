@@ -87,8 +87,8 @@ from shared.web_review_methods import (
     learned,
     plan_for,
     read_record,
+    save_learned,
     site_domain,
-    write_record,
 )
 from shared.web_review_targets import (
     MAX_REVIEWS,
@@ -255,21 +255,26 @@ class WebReviewsIngestor(BaseIngestor):
         return Cascade(target=target, domain=domain, plan=plan, record=record)
 
     def _learn(self, cascade: Cascade) -> None:
-        """Store what the cascade's steps got on its site (a time-skipped step changes nothing)."""
+        """Store what the cascade's steps got on its site (a time-skipped step changes nothing), merged into the record
+        as stored now, so another run's steps saved meanwhile are kept (``save_learned``)."""
         now = now_iso()
-        record = learned(self._records.get(cascade.domain), cascade.domain, cascade.attempts(), now)
+        attempts = cascade.attempts()
+        record = learned(self._records.get(cascade.domain), cascade.domain, attempts, now)
         if record is None or record is self._records.get(cascade.domain):
             return
         self._records[cascade.domain] = record
         logger.info(f'web_reviews {cascade.domain}: learned best method {record.best_method} '
-                    f'({", ".join(f"{a.step} {a.outcome}" for a in cascade.attempts())})')
+                    f'({", ".join(f"{a.step} {a.outcome}" for a in attempts)})')
         if self.aggregates_table is None:
             return
         try:
-            write_record(self.aggregates_table, self.scope, record, now)
+            saved = save_learned(self.aggregates_table, self.scope, cascade.domain, attempts, now)
         except (BotoCoreError, ClientError, OutOfScopeError, TypeError) as error:
             logger.warning(f'web_reviews {cascade.domain}: the learned methods could not be saved '
                            f'({type(error).__name__})')
+            return
+        if saved is not None:
+            self._records[cascade.domain] = saved
 
     def _finish(self, cascade: Cascade) -> None:
         """The cascade's end: learned back, reported when nothing read the page, and noted on the run row."""
