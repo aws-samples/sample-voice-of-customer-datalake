@@ -16,7 +16,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { claudeRoleGrantOf } from '../test-support/bedrock-grants';
 import { IamPolicySchema, isAttachedToRole, roleStatements } from '../test-support/iam-statements';
 import {
-  LambdaEnvSchema, apiMethods, apiTemplate, functionIdForHandler, resolveMethod,
+  LambdaEnvSchema, apiMethods, apiTemplate, functionIdForHandler, resolveMethod, rolePermissionsOf,
 } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -132,7 +132,8 @@ describe('the forms role, which serves the public routes, holds no AI and no job
       && table.test(s.resource) && s.actions.includes(action));
     expect([allows(/Jobs/, 'dynamodb:PutItem'), allows(/Aggregates/, 'dynamodb:UpdateItem')])
       .toStrictEqual([true, true]);
-    expect(settings.some((s) => s.actions.includes('lambda:InvokeFunction')
+    // (8.00.00: the twin's invoke is in the role's customer-managed policy in VocCoreStack, api-data-lambdas.ts)
+    expect(rolePermissionsOf(apiTemplate(), 'SettingsLambdaRole').some((s) => s.actions.includes('lambda:InvokeFunction')
       && s.resource.includes(':function:voc-settings-assist-'))).toBe(true);
   });
 });

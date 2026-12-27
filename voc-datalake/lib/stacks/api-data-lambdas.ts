@@ -61,7 +61,7 @@ import { grantAgentMemoryLift } from './api-agent-memory-lift';
  * scraper by `scraper_{id}`. Nothing else of voc-watermarks.
  */
 /** The settings API role's customer-managed policy in VocCoreStack (api-core-policies.ts). */
-export const SETTINGS_API_CORE_POLICY_ID = 'SettingsApiCorePolicy';
+const SETTINGS_API_CORE_POLICY_ID = 'SettingsApiCorePolicy';
 
 export const LAST_RUN_WATERMARK_KEYS = [
   'app_reviews_ios#*_last_run', 'app_reviews_android#*_last_run', 'web_reviews#target_*_last_run', 'webscraper#scraper_*_last_run',

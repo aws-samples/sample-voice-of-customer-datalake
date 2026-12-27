@@ -28,7 +28,7 @@ import {
 } from './api-assist-workers';
 
 /** The projects API role's customer-managed policy in VocCoreStack (api-core-policies.ts). */
-export const PROJECTS_API_CORE_POLICY_ID = 'ProjectsApiCorePolicy';
+const PROJECTS_API_CORE_POLICY_ID = 'ProjectsApiCorePolicy';
 
 export interface ProjectsLambda {
   projectsLambda: lambda.Function;

@@ -16,6 +16,7 @@ import { apiMethods, apiTemplate } from '../test-support/api-stack-template';
 import { IamPolicySchema, isAttachedToRole, statementActions } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
 import { itemAt } from '../test-support/guards';
+import { corePolicyStatementsOf } from '../test-support/core-held-policies';
 import { MEMORY_SIZES } from '../sizing/policy';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -66,10 +67,13 @@ function fn(constructId: string): { logicalId: string; props: FunctionProperties
 
 /** Every statement of every inline policy attached to `roleLogicalId`. */
 function roleStatements(roleLogicalId: string): IamStatement[] {
-  return Object.values(apiTemplate().findResources('AWS::IAM::Policy'))
+  return [...Object.values(apiTemplate().findResources('AWS::IAM::Policy'))
     .map((resource) => IamPolicySchema.parse(resource).Properties)
     .filter((policy) => isAttachedToRole(policy, roleLogicalId))
-    .flatMap((policy) => policy.PolicyDocument.Statement);
+    .flatMap((policy) => policy.PolicyDocument.Statement),
+  // (8.00.00) and those of its customer-managed policies in VocCoreStack (api-core-policies.ts), where the settings and
+  // projects APIs' invokes of their twins are
+  ...corePolicyStatementsOf(apiTemplate(), roleLogicalId)];
 }
 
 const roleOf = (props: FunctionProperties): string => props.Role['Fn::GetAtt'][0];
