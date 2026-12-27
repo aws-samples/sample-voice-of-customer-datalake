@@ -792,9 +792,9 @@ How it works:
   and mend it, or erase by id the person it names, before the erasure is run again (a rerun does not mend it; the job
   reads complete only once no malformed row remains). Refused or kept, run again: a refused
   person or a non-zero `participant_index_rows_kept` needs only the erasure run again (it tries a kept index row
-  again; one it reports kept again stays for an operator). The same scope rule holds for both. Not reached: a
-  board promote already running while the erasure runs (it may add the person back: run the erasure again once it
-  has finished).
+  again; one it reports kept again stays for an operator). The same scope rule holds for both. A board
+  promote running meanwhile reads each +1 again before and after it writes a person, so it never adds the person back
+  (since 8.01.00, [feature-requests.md](feature-requests.md)).
   A board supporter, or a +1's customer contact, promoted to a list is a participant too: the `boards` phase first
   re-keys the person's +1s without the address and removes a matching `contact_email` from a +1 or a request, so a
   later promote cannot make them a participant again. A person erased by id keeps their +1s (erase them by email).

@@ -556,5 +556,9 @@ A promote makes each supporter and each +1's contact a participant (above; a req
 promoted). The same erasure by email, after the boards, also erases the participant the address names, in the
 deployment and in every workspace ([source-policies.md](source-policies.md#retention-and-erasure)); its +1s
 de-identified first, a later promote of the request finds no address to make a participant of again. A promote
-already running while the erasure runs may still add the person back (it read the +1s first): run the erasure again
-once it has finished.
+already running while the erasure runs (since 8.01.00, `lambda/shared/feature_requests_promote.py`) reads each
+supporter's +1s again by key right before it writes the person: a +1 the erasure re-keyed meanwhile is not promoted, and
+its address is in no answer. After the add it reads them once more: a person the promote created whose +1 was re-keyed
+between the two reads is erased again at once (the participant erasure's tombstone and delete record first, actor
+`system`), since the erasure may have passed voc-participants just before; a person who already existed was there when
+the erasure looked, and is the erasure's.
