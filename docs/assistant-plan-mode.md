@@ -137,10 +137,10 @@ Limits, checked when the assistant proposes the plan and again at approval:
 |---|---|
 | Steps | 20 |
 | Writes | 12 |
-| Waits | 6 |
+| Waits | 7 (6 before 8.01.00) |
 | Think steps | 4 |
 | Model calls per plan (planning excluded) | 60 |
-| Background jobs a plan may start | 6 |
+| Background jobs a plan may start | 7 (6 before 8.01.00) |
 | Steps running in parallel | 3 |
 | Run time | 24 h (the state machine timeout) |
 | Approved plan not started | expires after 24 h |
@@ -166,8 +166,9 @@ prototype for it" is one plan and one approval (the assistant's guidance, `strea
 3. one `insights` choosing step after every wait, its candidates the issues the assistant writes out, its brief telling
    it to read each new source with `list_feedback {source}` (the source's stored name) and to quote what it counts;
 4. `create_project`, then `generate_personas` (`custom_instructions` from the pick, `sources` the connectors'
-   `{{sN.source_platform}}`), `generate_document` `prfaq` (`feature_idea` from the pick, the same sources) and
-   `build_prototype`, each followed by its `project_job` wait.
+   `{{sN.source_platform}}`), `generate_document` `prfaq` (`feature_idea` from the pick, the same sources),
+   `generate_document` `prd` (the same `feature_idea` and sources; since 8.01.00) and `build_prototype`, each followed by
+   its `project_job` wait.
 
 The PR/FAQ is written for the personas the plan makes: a persona job answers with its job id only,
 and a wait learns a status, never the ids made, so no step can name them. `propose_plan` sets `all_personas: true` on
@@ -181,11 +182,12 @@ flag is `propose_plan`'s alone: one the model wrote on any other document step i
 A plan with no personas step, or a document not after the personas' wait, is unchanged but for a flag the model
 wrote there, which is dropped.
 
-The caps leave room for three imports and five connectors (the guidance computes both from them): with more apps or
-pages, the assistant proposes the five the user ranks first and says the others can follow. The plan has no PRD, the
-methodology's step between the PR/FAQ and the prototype, and the assistant says so and offers one afterwards. The
-shared fixture `valid-one-plan-three-imports.json` is that plan at the jobs and waits caps; `invalid-seven-jobs.json` (the same plan
-and a `merge_documents` job) is refused.
+The caps leave room for three imports and four connectors (the guidance computes both from them): with more apps or
+pages, the assistant proposes the four the user ranks first and says the others can follow. Since 8.01.00 the plan
+writes the PRD, the methodology's step between the PR/FAQ and the prototype (TENETS.md tenet 2): the jobs and waits
+caps rose from 6 to 7 for it, and the writes and steps caps stayed, so a plan takes one connector fewer than before
+(five). The shared fixture `valid-one-plan-three-imports.json` is that plan at the jobs, waits, writes and steps caps;
+`invalid-eight-jobs.json` (three connectors, the same jobs and a `merge_documents` job) is refused.
 
 When an agent fits, the same request goes to it instead: the imports as above, then `run_agent`
 after every import wait and an `agent_run` wait on its run (`timeout_minutes` 240), with no choosing step or jobs of

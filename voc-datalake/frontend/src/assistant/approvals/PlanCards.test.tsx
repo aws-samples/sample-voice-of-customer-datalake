@@ -68,7 +68,7 @@ describe('propose_plan card', () => {
 
   it('states the counts against the plan limits', () => {
     renderPlan()
-    expect(screen.getByTestId('plan-limits')).toHaveTextContent('3 of 20 steps · 2 of 12 writes · 1 of 6 waits · 0 of 4 analyses')
+    expect(screen.getByTestId('plan-limits')).toHaveTextContent('3 of 20 steps · 2 of 12 writes · 1 of 7 waits · 0 of 4 analyses')
   })
 
   it('Approve and run posts the plan with the conversation and resumes with the plan id', async () => {

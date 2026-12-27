@@ -264,19 +264,19 @@ class TestThinkShape:
 class TestLimits:
     @pytest.mark.parametrize(('make', 'kind', 'limit'), [
         (lambda n: _write(f's{n}'), 'write', 12),
-        (lambda n: _wait(f's{n}', _source_run()), 'wait', 6),
+        (lambda n: _wait(f's{n}', _source_run()), 'wait', 7),
         (lambda n: _think(f's{n}'), 'think', 4),
     ])
     def test_each_kind_is_capped_at_its_limit(self, make, kind, limit):
         _ok(_plan(*(make(n) for n in range(1, limit + 1))))
         assert _errors(_plan(*(make(n) for n in range(1, limit + 2)))) == [_err(f'at most {limit} {kind} steps', field='steps')]
 
-    def test_six_steps_that_start_a_job_pass_and_a_seventh_is_refused_naming_the_job_tools(self):
+    def test_seven_steps_that_start_a_job_pass_and_an_eighth_is_refused_naming_the_job_tools(self):
         def job(n: int) -> Step:
             return _write(f's{n}', tool='run_source', pack='scrapers', args={'source': 'app_reviews_ios'})
-        _ok(_plan(*(job(n) for n in range(1, 7)), _write('s7')), is_admin=True)
-        assert _errors(_plan(*(job(n) for n in range(1, 8))), is_admin=True) == [_err(
-            'at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
+        _ok(_plan(*(job(n) for n in range(1, 8)), _write('s8')), is_admin=True)
+        assert _errors(_plan(*(job(n) for n in range(1, 9))), is_admin=True) == [_err(
+            'at most 7 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
             'generate_personas, generate_document, build_prototype, merge_documents)', field='steps')]
 
     def test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts(self):
@@ -288,14 +288,14 @@ class TestLimits:
                  ('start_research', 'project', {'project_id': 'p1', 'research_question': 'Why?'}),
                  ('merge_documents', 'project', {'project_id': 'p1', 'output_type': 'prd', 'title': 'T', 'instructions': 'I',
                                                  'document_ids': ['d1', 'd2']})]
-        six = [_write(f's{n}', tool='run_source', pack='scrapers', args={'source': 'app_reviews_ios'}) for n in range(1, 7)]
-        jobs = _err('at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
+        seven = [_write(f's{n}', tool='run_source', pack='scrapers', args={'source': 'app_reviews_ios'}) for n in range(1, 8)]
+        jobs = _err('at most 7 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
                     'generate_personas, generate_document, build_prototype, merge_documents)', field='steps')
-        refused = {tool: _errors(_plan(*six, _write('s7', tool=tool, pack=pack, args=args)), is_admin=True)
+        refused = {tool: _errors(_plan(*seven, _write('s8', tool=tool, pack=pack, args=args)), is_admin=True)
                    for tool, pack, args in tools}
         assert refused == {tool: [jobs] for tool, _, _ in tools}
-        extra = [_write(f's{n}') for n in range(8, 14)]
-        assert _errors(_plan(*six, _write('s7', tool='build_prototype', pack='project', args={'project_id': 'p1', 'title': 'T'}),
+        extra = [_write(f's{n}') for n in range(9, 14)]
+        assert _errors(_plan(*seven, _write('s8', tool='build_prototype', pack='project', args={'project_id': 'p1', 'title': 'T'}),
                              *extra), is_admin=True) == [_err('at most 12 write steps', field='steps'), jobs]
 
     def test_text_with_no_canonical_form_keeps_the_count_errors(self):

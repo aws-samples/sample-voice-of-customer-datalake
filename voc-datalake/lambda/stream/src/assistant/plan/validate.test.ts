@@ -79,23 +79,23 @@ describe('validatePlan details', () => {
     expect(validatePlan(scopedByConnector(example?.plan, ['app_config_id', 'source_platform']), ctx).ok).toBe(true);
   });
 
-  it('refuses a seventh step that starts a background job, naming the job tools, before the plan is approved', () => {
-    const fixture = PLAN_FIXTURES.find((candidate) => candidate.name === 'invalid-seven-jobs');
+  it('refuses an eighth step that starts a background job, naming the job tools, before the plan is approved', () => {
+    const fixture = PLAN_FIXTURES.find((candidate) => candidate.name === 'invalid-eight-jobs');
     const result = fixture === undefined ? undefined : validatePlan(fixture.plan, withSchemas(fixture.ctx));
     expect(result?.ok === false ? result.errors : undefined).toStrictEqual([{
       field: 'steps',
-      message: 'at most 6 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
+      message: 'at most 7 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
         + 'generate_personas, generate_document, build_prototype, merge_documents)',
     }]);
   });
 
   it('reports the jobs cap after the step-kind counts, as the Python mirror does', () => {
-    const fixture = PLAN_FIXTURES.find((candidate) => candidate.name === 'invalid-seven-jobs');
+    const fixture = PLAN_FIXTURES.find((candidate) => candidate.name === 'invalid-eight-jobs');
     const plan = fixture?.plan as { steps: unknown[] } | undefined;
     const extra = { id: 's99', pack: 'core', kind: 'write', title: 'One write too many', write: { tool: 'create_project', args: { name: 'Extra' } } };
     const result = plan === undefined ? undefined : validatePlan({ ...plan, steps: [...plan.steps, extra] }, withSchemas(fixture?.ctx ?? { isAdmin: true, packsAllowed: [] }));
     expect(result?.ok === false ? result.errors.map((error) => error.message.split(' (')[0]) : undefined)
-      .toStrictEqual(['at most 12 write steps', 'at most 6 steps that start a background job']);
+      .toStrictEqual(['at most 12 write steps', 'at most 7 steps that start a background job']);
   });
 
   it('fits the one-plan flow to the job and wait caps exactly, one import per kind of source', () => {

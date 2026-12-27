@@ -1,5 +1,5 @@
 {
-  "description": "invalid seven jobs",
+  "description": "invalid eight jobs",
   "ctx": {
     "isAdmin": true,
     "packsAllowed": [
@@ -17,7 +17,7 @@
   },
   "plan": {
     "schema": "voc-plan/1",
-    "goal": "Import Example Air’s reviews from its apps and two review pages, pick the issue with the most evidence, and make a project with personas, a PR/FAQ and a prototype for it",
+    "goal": "Import Example Air’s reviews from its apps and a review page, pick the issue with the most evidence, and make a project with personas, a PR/FAQ, a PRD and a prototype for it",
     "steps": [
       {
         "id": "s1",
@@ -66,24 +66,6 @@
             "source": "web_reviews",
             "url": "https://www.trustpilot.com/review/www.example-air.com",
             "app_name": "Example Air"
-          }
-        },
-        "produces": [
-          "app_config_id",
-          "source_platform"
-        ]
-      },
-      {
-        "id": "s4",
-        "pack": "scrapers",
-        "kind": "write",
-        "title": "Add the second review page",
-        "write": {
-          "tool": "create_app_connector",
-          "args": {
-            "source": "web_reviews",
-            "url": "https://reviews.example.com/example-air",
-            "app_name": "Example Air reviews"
           }
         },
         "produces": [
@@ -162,8 +144,7 @@
         "pack": "scrapers",
         "kind": "write",
         "after": [
-          "s3",
-          "s4"
+          "s3"
         ],
         "title": "Import every configured review page",
         "write": {
@@ -202,7 +183,7 @@
         ],
         "title": "Pick the issue with the most evidence",
         "think": {
-          "brief": "Read the reviews these imports brought in, each source with list_feedback {source}: ExampleAir_iOS, ExampleAir_Android, web_trustpilot_example_air, web_example_example_air_reviews. Count the reviews about each candidate and quote two of each; pick the one with the most evidence.",
+          "brief": "Read the reviews these imports brought in, each source with list_feedback {source}: ExampleAir_iOS, ExampleAir_Android, web_trustpilot_example_air. Count the reviews about each candidate and quote two of each; pick the one with the most evidence.",
           "choose_from": [
             {
               "id": "refunds",
@@ -258,8 +239,7 @@
             "sources": [
               "{{s1.source_platform}}",
               "{{s2.source_platform}}",
-              "{{s3.source_platform}}",
-              "{{s4.source_platform}}"
+              "{{s3.source_platform}}"
             ]
           }
         },
@@ -299,8 +279,7 @@
             "sources": [
               "{{s1.source_platform}}",
               "{{s2.source_platform}}",
-              "{{s3.source_platform}}",
-              "{{s4.source_platform}}"
+              "{{s3.source_platform}}"
             ]
           }
         },
@@ -329,12 +308,19 @@
         "after": [
           "s16"
         ],
-        "title": "Build the prototype",
+        "title": "Write the PRD",
         "write": {
-          "tool": "build_prototype",
+          "tool": "generate_document",
           "args": {
             "project_id": "{{s12.project_id}}",
-            "title": "Top issue prototype"
+            "doc_type": "prd",
+            "title": "Top issue PRD",
+            "feature_idea": "{{s11.feature_idea}}",
+            "sources": [
+              "{{s1.source_platform}}",
+              "{{s2.source_platform}}",
+              "{{s3.source_platform}}"
+            ]
           }
         },
         "produces": [
@@ -348,12 +334,11 @@
         "after": [
           "s17"
         ],
-        "title": "Wait for: build the prototype",
+        "title": "Wait for: write the prd",
         "wait": {
           "for": "project_job",
           "project_id": "{{s12.project_id}}",
-          "job_id": "{{s17.job_id}}",
-          "timeout_minutes": 120
+          "job_id": "{{s17.job_id}}"
         }
       },
       {
@@ -362,6 +347,25 @@
         "kind": "write",
         "after": [
           "s18"
+        ],
+        "title": "Build the prototype",
+        "write": {
+          "tool": "build_prototype",
+          "args": {
+            "project_id": "{{s12.project_id}}",
+            "title": "Top issue prototype"
+          }
+        },
+        "produces": [
+          "job_id"
+        ]
+      },
+      {
+        "id": "s21",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s19"
         ],
         "title": "Merge two documents into a PRD",
         "write": {

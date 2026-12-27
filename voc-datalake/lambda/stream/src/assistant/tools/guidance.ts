@@ -30,8 +30,8 @@ const MEMORY_GUIDANCE = [
     + 'supporters; on no or unsure, keep the company memory and offer to remember the user\u2019s view as personal.',
 ].join('\n');
 
-/** The generation jobs after the imports (personas, a PR/FAQ, a prototype), each with one wait. */
-const ONE_PLAN_JOBS = 3;
+/** The generation jobs after the imports (personas, a PR/FAQ, a PRD, a prototype: 8.01.00), each with one wait. */
+export const ONE_PLAN_JOBS = 4;
 /** The project and the choosing step, beside the generation jobs and their waits. */
 const ONE_PLAN_OTHER_STEPS = 2;
 /** Imports one plan runs (one run_source and its wait per kind of source), under the jobs and waits caps. */
@@ -79,12 +79,12 @@ const PLAN_GUIDANCE = [
     + 'list_feedback {source} (the stored names, e.g. "ExampleAir_iOS", "web_trustpilot_example_air") and to quote the '
     + 'reviews it counts; then create_project, generate_personas (custom_instructions "{{sN.custom_instructions}}", '
     + 'sources the connectors\u2019 {{sN.source_platform}}), generate_document prfaq (feature_idea "{{sN.feature_idea}}", '
-    + 'the same sources) and build_prototype, each job followed by its project_job wait. The caps '
+    + 'the same sources), generate_document prd (the same feature_idea and sources: the methodology\u2019s step between '
+    + 'the PR/FAQ and the prototype) and build_prototype, each job followed by its project_job wait. The caps '
     + `(${PLAN_LIMITS.jobs} jobs, ${PLAN_LIMITS.waits} waits, ${PLAN_LIMITS.writes} writes, ${PLAN_LIMITS.steps} steps) `
     + `leave room for ${ONE_PLAN_RUNS} imports and ${ONE_PLAN_CONNECTORS} connectors: with more apps or pages, propose `
-    + `the ${ONE_PLAN_CONNECTORS} the user ranks first and say the others can be added once this plan is done. The plan `
-    + 'has no PRD (the methodology\u2019s step between the PR/FAQ and the prototype): say so when you propose it and '
-    + 'offer one afterwards. Never split such a request into several plans or approval cards.',
+    + `the ${ONE_PLAN_CONNECTORS} the user ranks first and say the others can be added once this plan is done. `
+    + 'Never split such a request into several plans or approval cards.',
   '- Route that request to an agent when one fits: before proposing the plan, plan_lookup {tool: "list_agents", args: {}}, '
     + 'plan_lookup {tool: "get_workflow", args: {workflow_id: <its workflow_id>}} and plan_lookup {tool: "get_metrics", args: '
     + `{metric: "sources", days: ${AGENT_REVIEW_DAYS}}}. An agent fits when ALL hold: the user `
@@ -100,8 +100,8 @@ const PLAN_GUIDANCE = [
     + 'problem, then personas, research, a PR/FAQ and a prototype"). The agent reads the reviews of the last '
     + `${AGENT_REVIEW_DAYS} days by review date, unless its aggregate_reviews step sets days (older imported reviews are `
     + 'left out: say so, and use the plan above when the user wants the whole history), picks the recurring problem, '
-    + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (no PRD either: say so '
-    + 'as above); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
+    + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (its workflow has no PRD, '
+    + 'the methodology\u2019s step between the PR/FAQ and the prototype: say so and offer one afterwards); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
     + 'why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow '
     + 'yet" and "you are not an administrator"), and propose the plan above.',
   // P3-1 (7.616.00): propose_plan refuses such a plan when the workspace holds none (plan/review-rules.ts).
