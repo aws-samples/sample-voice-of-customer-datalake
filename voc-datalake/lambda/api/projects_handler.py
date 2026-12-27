@@ -138,6 +138,8 @@ from shared.api import (
     validate_string_list,
 )
 from shared.aws import (
+    CONDITION_FAILED,
+    cancellation_codes,
     cancelled_by_condition,
     get_dynamodb_resource,
     invoke_lambda_async,
@@ -176,6 +178,7 @@ from shared.prioritization_keys import (
     parse_ballot_sk,
 )
 from shared.prioritization_row_batch import batch_project_ids, ensure_rows_batch
+from shared.prioritization_row_counts import decrement_entry, ensure_row_count, increment_entry
 from shared.project_access import Caller, ProjectAccess
 from shared.project_keys import (
     PROTOTYPE_SK_PREFIX,
@@ -3464,13 +3467,12 @@ def api_compose_prioritization_row():
     rows takes the prioritization page down for everybody, not only for whoever
     composed them.
 
-    The count is read and then the put is made, which is a read-then-write: two
-    reviewers composing simultaneously against a project one row under the bound can
-    both pass it and leave the project one row over. Accepted deliberately. Making it
-    exact needs a counter item every compose contends on, and the bound is a
-    protection against unbounded growth rather than an exact quota — one row over it
-    is not a state the reads care about, while a hundred is. The bound still holds as
-    a bound: the next call reads the crossed count and refuses.
+    EXACT SINCE 8.00.00 (G232): the project's row count is a row of its own
+    (shared/prioritization_row_counts.py), and the row's put and the count's increment are
+    one transaction whose count half holds only below the bound. Two reviewers composing
+    against a project one row under it no longer both pass: the second is the same 409.
+    The count is read once first, for that 409 without a write; a project with no count yet
+    (prioritised before 8.00.00) has it computed once by the old walk of the board's rows.
     """
     body, project_id, documents = _row_request_project()
     document_ids = _validated_row_document_ids(body.get('document_ids'), documents)
@@ -3480,29 +3482,12 @@ def api_compose_prioritization_row():
     if not table:
         raise ConfigurationError('Aggregates table not configured')
 
-    # Read no further than the bound: what this asks is "are there already this
-    # many", and the keys past that answer nothing.
-    #
-    # THE `limit` DOES NOT BOUND THE READ, and that cost is accepted rather than
-    # accidental. `_project_row_sort_keys` walks the whole `ROW#` keyspace of the
-    # partition and filters on `project_id` in Python, so the early stop only fires
-    # once it has seen this many rows OF THIS PROJECT — a deployment with many
-    # projects holding few rows each pays a full keyspace walk on every compose, and
-    # this is the more frequent of that helper's two callers.
-    #
-    # Kept because the alternative today is worse than the cost: with no count, the
-    # partition the page reads WHOLE grows without limit under ordinary authorized
-    # requests, and that read raises past its page budget rather than truncating — so
-    # enough composed rows takes the page down for everybody. A GSI on `project_id` is
-    # the follow-up that makes this a bounded `Select='COUNT'` query; until it lands
-    # the walk is at least cheap per item, since the keys are projected
-    # (`sk, project_id`) rather than read whole.
-    existing = _project_row_sort_keys(table, project_id, limit=MAX_ROWS_PER_PROJECT)
-    if len(existing) >= MAX_ROWS_PER_PROJECT:
-        raise ConflictError(
-            f'This project already holds the {MAX_ROWS_PER_PROJECT} prioritization '
-            'rows one project may have; delete a row before composing another'
-        )
+    # The project's row count (8.00.00, G232; shared/prioritization_row_counts.py): a row of its own, moved in the
+    # same transaction as the row, so the bound is exact and no compose walks the board's whole `ROW#` keyspace.
+    # A project counted before 8.00.00 has none yet: the old walk computes it once.
+    count = _project_row_count(table, project_id)
+    if count >= MAX_ROWS_PER_PROJECT:
+        raise ConflictError(_ROW_BOUND_MESSAGE)
 
     # The project's latest prototype, as context, exactly as the default row
     # carries it. Not composable per row: a prototype is not scored, so a
@@ -3510,7 +3495,15 @@ def api_compose_prioritization_row():
     # something no ballot is about.
     item = _row_record(_minted_row_id(), project_id, document_ids, prototype_id, is_default=False)
     try:
-        table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
+        _transact_row_create(table, item, increment_entry(table, _board_pk(), project_id,
+                                                          bound=MAX_ROWS_PER_PROJECT))
+    except ClientError as e:
+        # The count's condition (its index 1): the bound was reached by a compose since the read.
+        codes = cancellation_codes(e)
+        if len(codes) > _ROW_COUNT_INDEX and codes[_ROW_COUNT_INDEX] == CONDITION_FAILED:
+            raise ConflictError(_ROW_BOUND_MESSAGE) from e
+        logger.exception(f'Failed to compose a prioritization row for {project_id}: {e}')
+        raise ServiceError('Failed to create the prioritization row') from e
     except Exception as e:
         logger.exception(f'Failed to compose a prioritization row for {project_id}: {e}')
         raise ServiceError('Failed to create the prioritization row') from e
@@ -3738,8 +3731,35 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
     )
 
 
+#: The compose's refusal once the project holds its bound.
+_ROW_BOUND_MESSAGE = (f'This project already holds the {MAX_ROWS_PER_PROJECT} prioritization '
+                      'rows one project may have; delete a row before composing another')
+#: Where the count's write sits in a row create's transaction (the row's put first).
+_ROW_COUNT_INDEX = 1
+
+
+def _project_row_count(table, project_id: str) -> int:
+    """The project's stored row count, computed once by the walk of the board's rows when it has none (8.00.00)."""
+    return ensure_row_count(table, _board_pk(), project_id, lambda: len(_project_row_sort_keys(table, project_id)))
+
+
+def _transact_row_create(table, item: dict, count_entry: dict) -> None:
+    """The row's create-only put and its project's count increment, in one transaction (through the resource's
+    client, which takes the resource's native values, as `_transact_delete_row` explains)."""
+    table.meta.client.transact_write_items(TransactItems=[
+        {'Put': {'TableName': table.name, 'Item': item, 'ConditionExpression': 'attribute_not_exists(sk)'}},
+        count_entry,
+    ])
+
+
 def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) -> list[str]:
     """The sort key of every ROW of one project, in ascending key order.
+
+    SINCE 8.00.00 (G232) ONLY A MISSING ROW COUNT IS COMPUTED WITH IT, once per project
+    (`_project_row_count`, shared/prioritization_row_counts.py): the compose's bound and the
+    delete's fence read the count row, so the keyspace walk below no longer gates every
+    compose and delete, and the page-budget paragraph at the end is the cost of that one
+    computation.
 
     A bounded, strongly-consistent query over the row keys only
     (`begins_with(sk, 'ROW#')`), so the ballots — which outnumber the rows — are not
@@ -3812,33 +3832,26 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     raise ServiceError('Too many prioritization rows to read in one request')
 
 
-def _sibling_row_sk(table, row: dict, row_id: str) -> str | None:
-    """The sort key of one OTHER row of this row's project, if there is one.
+#: The delete's refusal of a default row that is its project's only row.
+_ONLY_ROW_MESSAGE = "A project's default row cannot be deleted while it is the project's only row"
 
-    Returned rather than a bare "has siblings" verdict, because the delete FENCES on
-    it: the sibling's key goes into the transaction as a `ConditionCheck`, so a
-    concurrent delete of the last sibling cancels this one instead of leaving the
-    project with no row at all. A read that merely counted would let two admins each
-    see two rows and each delete one.
 
-    Deterministic (the lowest sort key) so the same delete fences on the same
-    sibling on a retry. TWO keys are asked for, not one, because the row being
-    deleted is itself one of the project's rows and is dropped below — asking for
-    one could return only that row and report a project with a sibling as having
-    none.
+def _row_count_decrement(table, row: dict, *, is_default: bool) -> dict | None:
+    """The project's count decrement for the delete's transaction, or None when there is none to make.
+
+    A row whose project cannot be read has no count: None, which only ever makes the delete of a DEFAULT row stricter
+    (it refuses), and a non-default row is deleted as before. A default row of a project counted at one row or none is
+    None too (the 409 without a write); otherwise the decrement holds only while more than one row is left, so a
+    concurrent delete of the last sibling cancels this one (the 409 after the transaction). A non-default row's
+    decrement has no lower bound: a count an out-of-band writer left low (a hand-made row) never blocks a delete.
     """
     project_id = row.get('project_id')
     if not isinstance(project_id, str) or not project_id:
-        # A row whose project cannot be read has no siblings that can be found.
-        # Treated as "no sibling", which only ever makes the delete of a DEFAULT row
-        # stricter — it refuses. A non-default row is unaffected.
         return None
-    siblings = sorted(
-        sort_key
-        for sort_key in _project_row_sort_keys(table, project_id, limit=2)
-        if sort_key != _row_sk(row_id)
-    )
-    return siblings[0] if siblings else None
+    count = _project_row_count(table, project_id)
+    if is_default and count < 2:
+        return None
+    return decrement_entry(table, _board_pk(), project_id, keep=1 if is_default else None)
 
 
 def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
@@ -3912,7 +3925,7 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
 
 
 def _transact_delete_row(
-    table, row: dict, row_id: str, ballot_sks: list[str], sibling_sk: str | None
+    table, row: dict, row_id: str, ballot_sks: list[str], count_entry: dict | None
 ) -> None:
     """Remove the row record and every listed ballot in ONE transaction.
 
@@ -3937,9 +3950,11 @@ def _transact_delete_row(
     implementation for exactly that reason — the suite's fake accepts whatever `dict`
     it is handed, so it cannot tell a legal request from an illegal one.
 
-    `sibling_sk`, when present, is a `ConditionCheck` asserting that another row of
-    the project still exists. It is what makes "the default row is not deleted while
-    it is the project's only row" survive two admins acting at once.
+    `count_entry`, when present, is the project's row count decrement
+    (`_row_count_decrement`, 8.00.00): for a default row it holds only while another row
+    is counted, which is what makes "the default row is not deleted while it is the
+    project's only row" survive two admins acting at once (it replaced a check of one
+    sibling row, found by walking the board's whole `ROW#` keyspace).
 
     A transaction cancelled BY A CONDITION is a 409 naming the state that moved, and
     nothing is written — a transaction either applies whole or not at all, which is
@@ -3948,15 +3963,7 @@ def _transact_delete_row(
     advice about a state that did not actually change; see
     `shared.aws.cancelled_by_condition`.
     """
-    items: list[dict] = []
-    if sibling_sk:
-        items.append({
-            'ConditionCheck': {
-                'TableName': table.name,
-                'Key': {'pk': _board_pk(), 'sk': sibling_sk},
-                'ConditionExpression': 'attribute_exists(sk)',
-            },
-        })
+    items: list[dict] = [] if count_entry is None else [count_entry]
     seen_writes = row.get(ROW_BALLOT_WRITES_FIELD)
     row_delete: dict[str, Any] = {
         'TableName': table.name,
@@ -4157,15 +4164,14 @@ def api_delete_prioritization_row(row_id: str):
     # at all, so deleting it can never leave the page inviting a PRD for a project
     # that has one.
     is_default = _is_default_row(row)
-    sibling_sk = _sibling_row_sk(table, row, path_row_id) if is_default else None
-    if is_default and sibling_sk is None:
-        raise ConflictError(
-            "A project's default row cannot be deleted while it is the project's "
-            'only row'
-        )
+    # The project's row count (8.00.00, G232) moves with the delete, and fences it: a default row goes only while
+    # another row is left, so two admins deleting the last two rows at once cannot both commit.
+    count_entry = _row_count_decrement(table, row, is_default=is_default)
+    if is_default and count_entry is None:
+        raise ConflictError(_ONLY_ROW_MESSAGE)
 
     ballot_sks = _row_ballot_sort_keys(table, path_row_id)
-    _transact_delete_row(table, row, path_row_id, ballot_sks, sibling_sk)
+    _transact_delete_row(table, row, path_row_id, ballot_sks, count_entry)
     # Its open room vote ends with it (best effort, `shared.voting_session_close`), on this row's own board: a
     # workspace's row id never closes the deployment's vote of the same id, nor the other way round.
     close_row_sessions(table, [path_row_id], workspace=_request_scope().workspace)
@@ -4248,15 +4254,16 @@ def _ensure_default_row(project_id: str) -> dict:
     # CONCRETE ids, never the selector that chose them. See `_default_row_composition`.
     item = _row_record(row_id, project_id, document_ids, prototype_id, is_default=True)
     try:
-        table.put_item(
-            Item=item,
-            # THE idempotence. Not a read-then-write: two simultaneous callers both
-            # read "no row" and both write, and one project ends up with two rows
-            # holding two disjoint sets of ballots.
-            ConditionExpression='attribute_not_exists(sk)',
-        )
+        # The project's row count moves with the row (8.00.00, G232): counted first (once, for a project with none).
+        _project_row_count(table, project_id)
+        # THE idempotence: the row's put is create-only. Not a read-then-write: two simultaneous
+        # callers both read "no row" and both write, and one project ends up with two rows
+        # holding two disjoint sets of ballots. The count's half has no bound: a default row is
+        # never refused for the compose's limit.
+        _transact_row_create(table, item, increment_entry(table, _board_pk(), project_id, bound=None))
     except ClientError as e:
-        if e.response.get('Error', {}).get('Code') != 'ConditionalCheckFailedException':
+        codes = cancellation_codes(e)
+        if not codes or codes[0] != CONDITION_FAILED:
             logger.exception(f'Failed to create prioritization row for {project_id}: {e}')
             raise ServiceError('Failed to create the prioritization row') from e
         # Already there — which is a success for a route whose contract is "this

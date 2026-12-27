@@ -44,10 +44,16 @@ def _stored(table, sort_key: str) -> dict:
     return dict(item)
 
 
+def _board_items(table) -> list[dict]:
+    """Every stored item but the projects' row counts (`ROWCOUNT#{project}`, 8.00.00), which outlive a row on
+    purpose: they count what is left."""
+    return [item for item in table.scan()['Items'] if not str(item['sk']).startswith('ROWCOUNT#')]
+
+
 def _stored_sort_keys(table, *, partition: str | None = None) -> list[str]:
-    """Every stored item's sort key, scan order, optionally one partition's only."""
+    """Every stored item's sort key but the row counts', scan order, optionally one partition's only."""
     return [
-        str(item['sk']) for item in table.scan()['Items']
+        str(item['sk']) for item in _board_items(table)
         if partition is None or item['pk'] == partition
     ]
 
@@ -267,7 +273,7 @@ class TestTheRowLifecycleAgainstARealTable:
                                  '/projects/prioritization', body)
 
         assert (status, replayed['updated_count']) == (200, 1)
-        ballots = [item for item in aggregates.scan()['Items']
+        ballots = [item for item in _board_items(aggregates)
                    if str(item['sk']).startswith('BALLOT#')]
         assert len(ballots) == 1, 'the replay overwrote the one record, not added one'
         assert (ballots[0]['impact'], ballots[0]['notes']) == (Decimal(4), 'ship it')
@@ -348,7 +354,7 @@ class TestTheRowLifecycleAgainstARealTable:
 
         assert status == 200
         assert body['ballots_deleted'] == 2
-        assert aggregates.scan()['Items'] == [], (
+        assert _board_items(aggregates) == [], (
             'the row and both ballots went together'
         )
 
@@ -387,12 +393,12 @@ class TestTheRowLifecycleAgainstARealTable:
         ]
 
     @mock_aws
-    def test_a_projects_only_default_row_is_refused_by_the_sibling_check(
+    def test_a_projects_only_default_row_is_refused_by_its_row_count(
         self, lambda_context
     ):
-        """The `ConditionCheck` participant, which a real transaction validates the
-        struct of — it takes no `UpdateExpression` and would be rejected outright if
-        one were built for it."""
+        """The project's row count (8.00.00, G232), moved by the create, the compose and
+        the delete in their own real transactions: one row refuses the default row's
+        delete, a second one allows it."""
         aggregates, projects = pk_sk_table('aggr'), _seeded_project(pk_sk_table('projects'))
         _, created = _call(aggregates, projects, lambda_context, 'POST',
                            '/projects/prioritization/rows', {'project_id': 'p1'})
@@ -410,7 +416,9 @@ class TestTheRowLifecycleAgainstARealTable:
                            f'/projects/prioritization/rows/{default_row}')
 
         assert allowed == 200
-        assert [item['sk'] for item in aggregates.scan()['Items']] != []
+        assert [item['sk'] for item in _board_items(aggregates)] != []
+        count = aggregates.get_item(Key={'pk': PARTITION, 'sk': 'ROWCOUNT#p1'})['Item']
+        assert count['rows'] == 1
 
     @mock_aws
     def test_a_ballot_on_a_deleted_row_is_refused_rather_than_resurrecting_it(
@@ -427,7 +435,7 @@ class TestTheRowLifecycleAgainstARealTable:
                           '/projects/prioritization', {'scores': {row_id: AXES}})
 
         assert status == 404
-        assert aggregates.scan()['Items'] == [], 'nothing was resurrected'
+        assert _board_items(aggregates) == [], 'nothing was resurrected'
 
     @mock_aws
     def test_the_page_read_answers_with_the_frozen_flag_the_write_set(
@@ -549,7 +557,7 @@ class TestAnAnonymousBallotCarriesTheSameInvariantsAsASignedInOne:
 
         assert status == 200
         assert body['ballots_deleted'] == 2, 'the room ballot and the reviewer ballot'
-        assert [item['sk'] for item in aggregates.scan()['Items']
+        assert [item['sk'] for item in _board_items(aggregates)
                 if item['pk'] == PARTITION] == []
 
     @mock_aws
@@ -567,7 +575,7 @@ class TestAnAnonymousBallotCarriesTheSameInvariantsAsASignedInOne:
         status, _ = _room_ballot(aggregates, lambda_context, row_id)
 
         assert status == 410
-        assert [item['sk'] for item in aggregates.scan()['Items']
+        assert [item['sk'] for item in _board_items(aggregates)
                 if item['pk'] == PARTITION] == [], 'nothing was resurrected'
 
     @mock_aws

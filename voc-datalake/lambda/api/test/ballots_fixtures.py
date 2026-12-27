@@ -99,6 +99,12 @@ def fail_updates_of(table, sort_key, code='ProvisionedThroughputExceededExceptio
     )
 
 
+def _entry_key(operation, request):
+    """The `(pk, sk)` a transaction entry names: a `Put`'s item, any other entry's key."""
+    keyed = request['Item'] if operation == 'Put' else request['Key']
+    return (keyed['pk'], keyed['sk'])
+
+
 class ConditionalFakeTable:
     """The part of an in-memory aggregates table both ballot fakes share.
 
@@ -190,6 +196,13 @@ class ConditionalFakeTable:
     def _assign(self, item, assignment, names, values):
         name_alias, _, source = (part.strip() for part in assignment.partition('='))
         attribute = self._attribute_name(name_alias, names)
+        # `#rows = #rows + :one` / `- :one`: a project's prioritization row count (shared/prioritization_row_counts.py,
+        # 8.00.00), on a count its condition required to exist.
+        for operator, sign in ((' + ', 1), (' - ', -1)):
+            operand_alias, found, value_alias = (part.strip() for part in source.partition(operator))
+            if found and operand_alias.startswith('#') and value_alias.startswith(':'):
+                item[attribute] = item[self._attribute_name(operand_alias, names)] + sign * values[value_alias]
+                return
         if source.startswith('if_not_exists('):
             existing_alias, fallback_alias = split_top_level(source[len('if_not_exists('):-1])
             # `if_not_exists` is what makes the freeze mark record the FIRST ballot
@@ -226,7 +239,7 @@ class ConditionalFakeTable:
                 raise AssertionError(operation)
             if request['TableName'] != self.name:
                 raise AssertionError(request['TableName'])
-            key = (request['Key']['pk'], request['Key']['sk'])
+            key = _entry_key(operation, request)
             holds = self._holds(
                 request['ConditionExpression'], self.items.get(key),
                 request.get('ExpressionAttributeNames', {}),
@@ -240,9 +253,14 @@ class ConditionalFakeTable:
             raise cancelled_transaction(reasons)
         for entry in TransactItems:
             (operation, request), = entry.items()
-            key = (request['Key']['pk'], request['Key']['sk'])
+            key = _entry_key(operation, request)
             if operation == 'Update':
                 self._apply_update(key, request)
             elif operation == 'Delete':
                 self.items.pop(key, None)
+            elif operation == 'Put':
+                # A row's create (8.00.00: in one transaction with its project's row count) is a put all the same, so
+                # the tests about what a create stores read it where they always did.
+                self.put_item_calls.append(request)
+                self.items[key] = dict(request['Item'])
         return {}

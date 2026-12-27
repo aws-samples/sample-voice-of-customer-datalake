@@ -12,7 +12,7 @@ product-discovery tools use).
   notes, and press **Save Scores**. Scoring needs view access to the row's project. The board hides rows whose
   project you cannot view (admins see every row).
 - **Compose rows.** **Add row** picks the documents a new row holds; **Edit documents** changes a row. Both need edit
-  access to the project. A project holds at most 50 rows (409 past it). A row is locked once its first score lands, so later regeneration cannot change what
+  access to the project. A project holds at most 50 rows (409 past it; since 8.00.00 the count is a row of its own, `ROWCOUNT#{project}`, moved in the same transaction as each row's create and delete, so the bound is exact and no request walks the whole board: `lambda/shared/prioritization_row_counts.py`). A row is locked once its first score lands, so later regeneration cannot change what
   reviewers scored: add another row to score a different combination. A project's only default row cannot be deleted.
   An admin can delete a row with at most 98 ballots; the row and its ballots go together.
 - **Run a room vote.** **Open a room vote** (edit access) puts a public link and QR code on screen. Everyone in the
