@@ -68,21 +68,40 @@ function listing() {
   return { connection: CONNECTION, scopes, pending };
 }
 
+/** An approve: the latest version becomes the approved one, unless the memory moved since the caller read it. */
+function approved(item, body) {
+  if (body.version !== item.latest_version) return [409, { message: 'the memory changed meanwhile: read it again' }];
+  Object.assign(item, { status: 'active', approved_version: item.latest_version, statement: item.latest_statement, due: '' });
+  item.versions[item.versions.length - 1] = { ...item.versions.at(-1), status: 'approved', approved_by: 'mock-admin', approved_at: iso(0) };
+  return null;
+}
+
+/** An edit: a new approved version on top of the latest one (a blank statement keeps the latest text). */
+function edited(item, body) {
+  if (item.status === 'archived') return [409, { message: 'a forgotten memory is restored before it is edited' }];
+  if (body.base_version !== item.latest_version) return [409, { message: `version ${String(item.latest_version)} is the latest now: edit that one` }];
+  const text = typeof body.statement === 'string' && body.statement.trim() !== '' ? body.statement.trim() : item.latest_statement;
+  const number = item.latest_version + 1;
+  item.versions.push(version(number, text, 'approved', iso(0)));
+  Object.assign(item, { latest_version: number, approved_version: number, statement: text, latest_statement: text,
+    status: 'active', review_by: day(90 * DAY), due: '' });
+  return null;
+}
+
+/** A forget archives the memory; a restore brings it back as active once approved, else as proposed. */
+function restoredStatus(item, kind) {
+  if (kind === 'forget') return 'archived';
+  return item.approved_version > 0 ? 'active' : 'proposed';
+}
+
+const CHANGES = new Map([['approve', approved], ['edit', edited]]);
+
 function changed(item, kind, body) {
-  if (kind === 'approve') {
-    if (body.version !== item.latest_version) return [409, { message: 'the memory changed meanwhile: read it again' }];
-    Object.assign(item, { status: 'active', approved_version: item.latest_version, statement: item.latest_statement, due: '' });
-    item.versions[item.versions.length - 1] = { ...item.versions.at(-1), status: 'approved', approved_by: 'mock-admin', approved_at: iso(0) };
-  } else if (kind === 'edit') {
-    if (item.status === 'archived') return [409, { message: 'a forgotten memory is restored before it is edited' }];
-    if (body.base_version !== item.latest_version) return [409, { message: `version ${String(item.latest_version)} is the latest now: edit that one` }];
-    const text = typeof body.statement === 'string' && body.statement.trim() !== '' ? body.statement.trim() : item.latest_statement;
-    const number = item.latest_version + 1;
-    item.versions.push(version(number, text, 'approved', iso(0)));
-    Object.assign(item, { latest_version: number, approved_version: number, statement: text, latest_statement: text,
-      status: 'active', review_by: day(90 * DAY), due: '' });
-  } else {
-    item.status = kind === 'forget' ? 'archived' : (item.approved_version > 0 ? 'active' : 'proposed');
+  const change = CHANGES.get(kind);
+  if (change === undefined) item.status = restoredStatus(item, kind);
+  else {
+    const refused = change(item, body);
+    if (refused) return refused;
   }
   item.revision += 1;
   item.updated_at = iso(0);

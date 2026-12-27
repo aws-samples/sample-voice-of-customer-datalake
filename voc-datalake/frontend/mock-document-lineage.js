@@ -62,11 +62,37 @@ function sentencesOf(content) {
   return out;
 }
 
+/** The link `[label](target)` starting at `open` (a `[`): `[label, end]`, or null when none starts there. The label
+ *  runs to the first `]` and the target to the first `)`, as `\[([^\]]*)\]\([^)]*\)` reads them, found by `indexOf`
+ *  (no backtracking regular expression). */
+function linkAt(text, open) {
+  const close = text.indexOf(']', open + 1);
+  if (close === -1 || text[close + 1] !== '(') return null;
+  const end = text.indexOf(')', close + 2);
+  return end === -1 ? null : [text.slice(open + 1, close), end + 1];
+}
+
+/** `text` with every `[label](target)` replaced by its label, scanned left to right in one pass. */
+function unwrapLinks(text) {
+  const parts = [];
+  const cursor = { at: 0, from: 0 };
+  while (cursor.at < text.length) {
+    const open = text.indexOf('[', cursor.at);
+    if (open === -1) break;
+    const link = linkAt(text, open);
+    if (link === null) { cursor.at = open + 1; continue; }
+    parts.push(text.slice(cursor.from, open), link[0]);
+    cursor.at = link[1];
+    cursor.from = link[1];
+  }
+  parts.push(text.slice(cursor.from));
+  return parts.join('');
+}
+
 /** The words a reader sees (document_series.plain_text, roughly: block markers, links and emphasis go). */
 function plainText(text) {
-  return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  return unwrapLinks(text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1'))
     .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?)/, ' ')
     .replace(/^\s*(?:[-*+]|\d{1,9}[.)])\s+/, ' ')
     .replace(/\*\*|__|~~|`/g, '')

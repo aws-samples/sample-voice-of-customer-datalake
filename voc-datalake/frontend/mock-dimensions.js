@@ -384,6 +384,17 @@ function staleSourcesBase(base) {
   return null;
 }
 
+/** A save's `default_pii` and `default_pii_read` as put_sources_route checks them: an answer to refuse with, or null. */
+function refusedDefaultPii(body, requested) {
+  if (requested === undefined) return null;
+  if (!PII.includes(requested)) return [400, { success: false, error: `default_pii must be one of ${PII.join(', ')}` }];
+  if (!Object.hasOwn(body, 'default_pii_read')) return null;
+  const read = body.default_pii_read;
+  if (read !== null && !PII.includes(read)) return [400, { success: false, error: `default_pii_read must be null or one of ${PII.join(', ')}` }];
+  if (read !== (state.sourcesDefaultPii ?? null)) return [409, { success: false, error: 'The default PII policy was changed by someone else meanwhile; reload and save again' }];
+  return null;
+}
+
 /**
  * PUT /settings/sources as put_sources_route: `default_pii` optional, one of the three (400 otherwise), kept as
  * stored when absent (absent stays absent); with it, `default_pii_read` (null or one of the three, 400 otherwise),
@@ -394,12 +405,8 @@ function putSources(body) {
   const sources = body?.sources;
   if (!Array.isArray(sources) || sources.length > MAX_PROFILES) return [400, { success: false, error: `At most ${MAX_PROFILES} source profiles` }];
   const requested = body && Object.hasOwn(body, 'default_pii') ? body.default_pii : undefined;
-  if (requested !== undefined && !PII.includes(requested)) return [400, { success: false, error: `default_pii must be one of ${PII.join(', ')}` }];
-  if (requested !== undefined && Object.hasOwn(body, 'default_pii_read')) {
-    const read = body.default_pii_read;
-    if (read !== null && !PII.includes(read)) return [400, { success: false, error: `default_pii_read must be null or one of ${PII.join(', ')}` }];
-    if (read !== (state.sourcesDefaultPii ?? null)) return [409, { success: false, error: 'The default PII policy was changed by someone else meanwhile; reload and save again' }];
-  }
+  const refused = refusedDefaultPii(body, requested);
+  if (refused) return refused;
   const stale = staleSourcesBase(body?.base_etag);
   if (stale) return stale;
   const ids = new Set();
