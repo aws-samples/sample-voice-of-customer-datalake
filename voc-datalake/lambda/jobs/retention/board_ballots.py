@@ -251,7 +251,7 @@ class BoardBallotEraser(PersonPhase):
         (8.00.00 per workspace) the deployment's job in every listed workspace's (``CITED_LISTED``); a job, or a build,
         that walks no engineering run ends the phase here."""
         own = walk_scope(self._run)   # (the scope ``walks_here`` reads)
-        start = engineering_actors.actors_start(self._run, self._tables, own)   # (None in a scope that walks no run)
+        start = engineering_actors.actors_start(self._run, self._tables, own, self._clock)   # (None in a scope that walks no run)
         base = {'resolved': True, 'people': [], 'labels': [], USERNAMES: [], CITED_ONLY: True}
         if start is None:
             return self._cited_listing(base, walked=False)
@@ -309,7 +309,7 @@ class BoardBallotEraser(PersonPhase):
     def _cited_scope_step(self, scope: WorkspaceScope | None, at: object) -> dict[str, Any] | None:
         """One step of a listed workspace's engineering runs, its part started first (None where it walks none)."""
         if not at:
-            start = engineering_actors.actors_start(self._run, self._tables, scope)
+            start = engineering_actors.actors_start(self._run, self._tables, scope, self._clock)
             if start is None:
                 return None
             at = {person_walks.ENGINEERING_PART: start}
@@ -366,7 +366,7 @@ class BoardBallotEraser(PersonPhase):
         if moved is not None:
             return moved
         person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
-        return person_walks.scope_start(self._run, self._tables, scope)
+        return person_walks.scope_start(self._run, self._tables, scope, self._clock)
 
     def _judge(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
         sk = str(item.get('sk') or '')

@@ -989,9 +989,12 @@ How it works:
   `author` (a sub) and the learn records built from manifests.
   A run still under way is left as it is, every row of it, and counted in `engineering_runs_under_way` when it
   names the person (the runtime still reads its starter and its Stop's asker): its META and walked rows
-  are read, never written, until one names them, so another person's live run is not counted. Not counted:
-  a live run read clean on which the person then acts on rows the walk has passed, before the job ends (as a run they
-  start after the walk has passed its month). How long a run stays under way has no bound of its own: it waits at a
+  are read, never written, until one names them, so another person's live run is not counted. Since 8.01.00 each
+  scope's walk ends with a late pass (`lambda/jobs/retention/engineering_late.py`): it reads again, the same way, each
+  run under way it read clean (on which the person may since have acted on rows the walk had passed) and every run
+  started since the walk began there (one the person started after the walk had listed its month), and counts each
+  that names the person under way (one run counts once). More than 100 runs under way read clean in one scope count
+  as one more run under way, so the job asks for a rerun rather than leave them unread. How long a run stays under way has no bound of its own: it waits at a
   person's decision point (a spent budget, a coordinator that did not launch, a failed checkout, a flow step) until
   someone decides, and 30 days after its start it is held at the `thirty_days` point, which only a Stop ends. While
   `engineering_runs_under_way` is above 0 the erasure is not complete for that person: the job's row says
@@ -999,7 +1002,14 @@ How it works:
   finished and the erasure submitted again, and the job's details show the count. Stop or let those runs end (the run
   monitor's Stop ends a run at any decision point), then run the erasure again; its row then says
   `engineering_runs_complete: true`. Cost: per listed run, one
-  Query of its `META` and at least one of each of the nine prefixes, billed on each row's whole size.
+  Query of its `META` and at least one of each of the nine prefixes, billed on each row's whole size; the late pass
+  adds the same per run it reads again and one runs list Query per month since the walk began.
+- **A running Radar "Scan now"** (8.01.00): the scan names its requester on the scope's `RADARSCAN` / `LOCK` row while
+  it runs; the erasure removes them from the lock before `LAST`, and the scan writes `LAST` with its requester only in
+  one transaction that checks the lock still names them (`lambda/jobs/radar_scan/handler.py` `_put_last`), so a scan
+  that ends after the erasure passed never writes the person back. A plain agent run under way writes no person back:
+  its `RUN#` row is put once at its start (the erasure REMOVEs its `requested_by`, and later writes update other
+  fields), and its notices go only to the subs its rows still name.
 - **The email inbox's sender rows** (`lambda/jobs/retention/email_senders.py`, the `email_senders`
   phase, after the participants). The inbox counts each authenticated sender per UTC day in voc-watermarks, keyed on a
   hash of the address (docs/email-intake.md#erasure-of-the-state-rows). An erasure by email without a source reads the

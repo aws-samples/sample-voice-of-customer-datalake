@@ -97,11 +97,11 @@ _PLAN_PREFIX: Final = PLAN_PK_PREFIX
 _BAD_PART: Final = 'a carried person walk is not one'
 
 
-def scope_start(run: Mapping[str, Any], tables: Mapping[str, Any],
-                scope: WorkspaceScope | None) -> dict[str, Any] | None:
+def scope_start(run: Mapping[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None,
+                clock: Callable[[], datetime] = workspaces.utc_now) -> dict[str, Any] | None:
     """A scope's first part once its Radar rows are done; None when none of its walks applies (the engineering runs'
     only where the run walks them: engineering_actors.py ``walks_here``)."""
-    return _following(run, tables, scope, -1)
+    return _following(run, tables, scope, -1, clock)
 
 
 def carries(carried: object) -> TypeGuard[Mapping[str, Any]]:
@@ -132,17 +132,17 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
     else:
         moved = engineering_actors.actors_step(run, tables, scope, part, people, started, clock, objects, text)
     return ({name: moved} if moved is not None
-            else _following(run, tables, scope, _ORDER.index(name)))
+            else _following(run, tables, scope, _ORDER.index(name), clock))
 
 
 def _following(run: Mapping[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None,
-               after: int) -> dict[str, Any] | None:
+               after: int, clock: Callable[[], datetime] = workspaces.utc_now) -> dict[str, Any] | None:
     """The first walk after the ``after``-th that applies to the scope, as its part; None when none does (the
     engineering runs' only where the run walks them, engineering_actors.py ``walks_here``: its own scope, and for the
     deployment's job each listed workspace's, 8.00.00 per workspace)."""
     starts = (lambda: person_fields.agents_start(tables), lambda: _personas_start(tables),
               lambda: _plans_start(tables, scope), lambda: person_own_data.own_start(tables),
-              lambda: engineering_actors.actors_start(run, tables, scope))
+              lambda: engineering_actors.actors_start(run, tables, scope, clock))
     for index in range(after + 1, len(_ORDER)):
         start = starts[index]()
         if start is not None:

@@ -2,9 +2,10 @@
 TENETS.md D5; the owner's decision of 2026-12-08, option C, and the K wave's free-text rule, G90).
 
 A run's conversation is one row per message in its partition, ``WS#<scope>#RUN#<run>`` / ``MSG#<seq:08d>``
-(engineering/conversation/store.py), the whole message kept as voc-msg/1 JSON in ``message`` (engineering/bus/schema.py):
-its sender ``from`` (``{kind, id}``; a person's is ``{kind: human, id: <their Cognito sub>}``: a steer, an answer, a
-board action, a skill announcement) and its ``summary``, at most 1 KB of text (a person's own words, an agent's line).
+(engineering/conversation/store.py), the whole message kept as voc-msg/1 JSON in ``message``
+(engineering/bus/schema.py): its sender ``from`` (``{kind, id}``; a person's is ``{kind: human, id: <their Cognito
+sub>}``: a steer, an answer, a board action, a skill announcement) and its ``summary``, at most 1 KB of text (a
+person's own words, an agent's line).
 
 The erasure's engineering actors walk (engineering_actors.py) reads these rows as one more prefix of a run, after its
 board and its reactions, for their keys and ``message`` only. A message **names** the person when its sender is a
