@@ -315,6 +315,7 @@ def _aggregate(table, records: list[dict]) -> None:
             patch.object(aggregator, 'IDEMPOTENCY_TABLE', ''), \
             patch.object(aggregator, 'workspace_active', lambda _scope: True), \
             patch.object(aggregator, 'lower_earliest_date', lambda _date: None), \
+            patch.object(aggregator, 'mark_source_counters_from', lambda: None), \
             patch.object(aggregator, 'data_changed', BatchBump(aggregator.bump_data_version)), \
             patch.object(aggregator, 'metrics'):
         for raw in records:

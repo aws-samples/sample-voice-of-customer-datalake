@@ -72,25 +72,39 @@ def test_the_github_issue_trigger_takes_its_defaults_and_is_an_engineering_agent
              'label must be at most 50 characters')
 
 
-def test_the_source_scope_is_kept_only_when_it_names_sources_and_never_with_a_threshold() -> None:
+def test_the_source_scope_is_kept_only_when_it_names_sources() -> None:
     assert _normal(scope={'all': True})['scope'] == {'all': True, 'categories': [], 'subcategories': []}
     assert _normal(scope={'sources': ['github_issues', 'github_issues', 'app_store']})['scope'] == {
         'all': True, 'categories': [], 'subcategories': [], 'sources': ['github_issues', 'app_store']}
     assert _normal(scope={'all': False, 'categories': ['shipping'], 'sources': ['web']})['scope']['sources'] == ['web']
     _refused({'scope': {'sources': ['Web Site']}}, 'scope.sources must name at most 20 sources by their id')
     _refused({'scope': {'sources': [f's{n}' for n in range(21)]}}, 'scope.sources must name at most 20 sources')
-    _refused({'scope': {'sources': ['web']}, 'triggers': [{'kind': 'threshold'}]},
-             'a threshold trigger counts every source')
 
 
-def test_the_threshold_refusal_points_to_the_new_reviews_trigger() -> None:
-    """(8.00.00, by design) A threshold with sources stays refused (its counters have no source dimension); the
-    refusal names the trigger that counts only the scope's sources, and that trigger is accepted with them."""
-    _refused({'scope': {'sources': ['web']}, 'triggers': [{'kind': 'threshold'}]},
-             "use a new_reviews trigger, which counts only the scope's sources")
-    assert store.THRESHOLD_WITH_SOURCES.startswith('a threshold trigger counts every source')
-    kept = _normal(scope={'sources': ['web']}, triggers=[{'kind': 'new_reviews'}])
-    assert [trigger['kind'] for trigger in kept['triggers']] == ['new_reviews']
+def test_a_threshold_with_sources_is_kept_per_category() -> None:
+    """(8.00.00, the owner's decision of 2026-12-26) A threshold beside scope.sources sums the sources' per-source
+    category counters: accepted per category, as a trigger without sources is."""
+    kept = _normal(scope={'sources': ['web']}, triggers=[{'kind': 'threshold'}])
+    assert kept['triggers'] == [{'kind': 'threshold', 'count': 10, 'per': 'category', 'window_days': 7}]
+    assert kept['scope']['sources'] == ['web']
+    assert _normal(scope={'all': False, 'categories': ['shipping'], 'sources': ['web']},
+                   triggers=[{'kind': 'threshold', 'per': 'category'}, {'kind': 'new_reviews'}])['triggers'][0][
+        'per'] == 'category'
+    assert not hasattr(store, 'THRESHOLD_WITH_SOURCES')
+
+
+def test_a_threshold_with_sources_never_counts_subcategories() -> None:
+    """The per-source counters have no subcategory: per subcategory, or a scope subcategory bucket, is refused with
+    sources and named; without sources both are kept as before."""
+    _refused({'scope': {'sources': ['web']}, 'triggers': [{'kind': 'threshold', 'per': 'subcategory'}]},
+             'a threshold trigger with scope.sources counts per category')
+    _refused({'scope': {'all': False, 'subcategories': [{'category': 'shipping', 'name': 'late'}], 'sources': ['web']},
+              'triggers': [{'kind': 'threshold', 'per': 'category'}]},
+             'set per to category and leave scope.subcategories empty, or use a new_reviews trigger')
+    assert store.THRESHOLD_SOURCES_PER_CATEGORY.startswith('a threshold trigger with scope.sources counts per category')
+    assert _normal(triggers=[{'kind': 'threshold', 'per': 'subcategory'}])['triggers'][0]['per'] == 'subcategory'
+    assert _normal(scope={'all': False, 'subcategories': [{'category': 'shipping', 'name': 'late'}], 'sources': ['web']},
+                   triggers=[{'kind': 'new_reviews'}])['scope']['sources'] == ['web']
 
 
 def test_an_item_is_in_scope_only_from_the_scopes_sources() -> None:

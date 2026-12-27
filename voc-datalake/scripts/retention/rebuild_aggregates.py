@@ -32,6 +32,10 @@ For each date D with dated feedback (optionally limited to `--from`/`--to`):
    average), so a bucket that legitimately emptied stops reporting its old count.
 4. The earliest-data watermark (`METRIC#meta / earliest_date`) is lowered to the
    oldest rebuilt date, so `days=0` (all time) reaches it.
+5. (8.00.00) With no `--to` (the window runs to the newest data), the day the per-source category counters are whole
+   from (`METRIC#meta / source_counters_from`, shared/source_counters_from.py) is lowered to the window's first day
+   (`--from`, else the oldest rebuilt date): every row from it on is now the stored reviews' count, so the agents
+   heartbeat's threshold over `scope.sources` no longer says its count is partial there. A window with `--to` leaves it.
 
 SAFE NEXT TO THE LIVE AGGREGATOR, and why:
 
@@ -87,6 +91,7 @@ from shared.metric_keys import (
     metric_type_partition,
     workspace_counter_partition,
 )
+from shared.source_counters_from import lower_request as lower_source_counters_from_request
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WorkspaceScope, partition_scope, ws_table
 
@@ -132,6 +137,8 @@ class Plan:
     zeroed: Counter = field(default_factory=Counter)
     conflicted: list[RowKey] = field(default_factory=list)
     watermark_written: bool = False
+    #: The day the per-source counters are whole from, when this run lowered it (`write_source_counters_from`).
+    source_counters_from: str | None = None
 
 
 def family(pk: str) -> str:
@@ -304,11 +311,8 @@ def write_rows(aggregates_table, plan: Plan, started_iso: str, apply: bool,
             plan.conflicted.append((pk, day))
 
 
-def write_watermark(aggregates_table, plan: Plan, now_iso: str, apply: bool) -> None:
-    """Lower the earliest-date watermark to the oldest rebuilt date (conditional)."""
-    if not apply or not plan.dates:
-        return
-    request = lower_watermark_request(min(plan.dates), now_iso, plan.scope)
+def _lower(aggregates_table, plan: Plan, request: dict[str, Any]) -> bool:
+    """One conditional `update_item` in the run's scope; False when its condition refused it (already as old)."""
     try:
         if plan.scope is None:
             aggregates_table.update_item(**request)
@@ -317,9 +321,29 @@ def write_watermark(aggregates_table, plan: Plan, now_iso: str, apply: bool) -> 
             ws_table(plan.scope, aggregates_table).update_item(key, **request)
     except Exception as error:
         if is_conditional_failure(error):
-            return  # already as old or older
+            return False
         raise
-    plan.watermark_written = True
+    return True
+
+
+def write_watermark(aggregates_table, plan: Plan, now_iso: str, apply: bool) -> None:
+    """Lower the earliest-date watermark to the oldest rebuilt date (conditional)."""
+    if not apply or not plan.dates:
+        return
+    request = lower_watermark_request(min(plan.dates), now_iso, plan.scope)
+    plan.watermark_written = _lower(aggregates_table, plan, request)
+
+
+def write_source_counters_from(aggregates_table, plan: Plan, window: tuple[str | None, str | None], now_iso: str,
+                               apply: bool) -> None:
+    """Lower the day the per-source category counters are whole from to the window's first day, when the window runs
+    to the newest data (no `--to`; conditional: never later than recorded)."""
+    first, last = window
+    if not apply or not plan.dates or last is not None:
+        return
+    day = first or min(plan.dates)
+    if _lower(aggregates_table, plan, lower_source_counters_from_request(day, now_iso, plan.scope)):
+        plan.source_counters_from = day
 
 
 class RecentFeedbackError(RuntimeError):
@@ -346,6 +370,7 @@ def run(feedback_table, aggregates_table, apply: bool, *,
     zero_targets(plan)
     write_rows(aggregates_table, plan, started_iso, apply)
     write_watermark(aggregates_table, plan, started_iso, apply)
+    write_source_counters_from(aggregates_table, plan, window, started_iso, apply)
     return plan
 
 
@@ -388,6 +413,8 @@ def summary_lines(plan: Plan, apply: bool) -> list[str]:
         + (' (re-run to recompute them)' if plan.conflicted else ''),
         f'  earliest-date watermark:       {min(plan.dates) if plan.dates else "none"}'
         + (' (lowered)' if plan.watermark_written else ''),
+        f'  per-source counters from:      {plan.source_counters_from or "unchanged"}'
+        + (' (lowered)' if plan.source_counters_from else ''),
         '  per dimension (rows write/same/zeroed, sum of counts):',
     ]
     lines.extend(

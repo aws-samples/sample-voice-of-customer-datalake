@@ -15,7 +15,8 @@ enabled, non-archived agent an administrator has not paused (7.52.00) it:
    after the last run), ``schedule`` (12h / 24h / cron in the trigger's time zone)
    and ``threshold`` (N reviews of one category or subcategory since the last
    heartbeat-started run, from the aggregator's ``METRIC#daily_category#`` and
-   ``METRIC#daily_subcategory#`` counters);
+   ``METRIC#daily_subcategory#`` counters; with ``scope.sources``, 8.00.00, the category's per-source counters
+   summed over the scope's sources, ``agents/heartbeat/sourced_threshold.py``);
 4. starts a run for the first due trigger through ``shared.agents_store`` — the
    lock and the daily counter are taken in the same transaction as the run write,
    so overlapping ticks cannot double-start — then the ``voc-agent-run`` execution.
@@ -47,6 +48,7 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from agents.heartbeat import engineering, issues
+from agents.heartbeat import sourced_threshold as sourced
 from shared import agents_on, workflow_schema
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
@@ -290,7 +292,9 @@ class Context:
 
 def _threshold(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Context,
                decision: Decision) -> dict[str, Any] | None:
-    """Detail when one bucket crossed ``count``; records today's counts as the next baseline."""
+    """Detail when one bucket crossed ``count``; records today's counts as the next baseline. With ``scope.sources``
+    (8.00.00) a bucket is its category's per-source counters summed over the scope's sources
+    (agents/heartbeat/sourced_threshold.py), and a fire says when they are not whole for the days it counted."""
     today = ctx.now.strftime('%Y-%m-%d')
     first_day = _window_first_day(trigger, ctx.now)
     # Before the first heartbeat-started run, count from the agent's creation day,
@@ -303,8 +307,9 @@ def _threshold(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Contex
     needed = int(store.plain(trigger.get('count')) or 1)
     fired = None
     today_counts: dict[str, int] = dict(decision.agent_sets.get('threshold_baseline') or {})
-    for bucket in threshold_buckets(str(trigger.get('per')), agent.get('scope') or {}, ctx.categories_config):
-        daily = daily_counts(ctx.aggregates_table, bucket_pk(bucket, ctx.workspace), first_day, today, ctx.workspace)
+    reads = _threshold_reads(trigger, agent, ctx, first_day, today)
+    for bucket in reads.buckets:
+        daily = reads.daily(bucket)
         if daily.get(today):
             today_counts[bucket] = daily[today]
         baseline = int(baselines.get(bucket, 0)) if isinstance(baselines, Mapping) else 0
@@ -312,7 +317,54 @@ def _threshold(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Contex
         if fired is None and seen >= needed:
             fired = {'bucket': bucket, 'count': seen}
     decision.agent_sets.update({'threshold_since': today, 'threshold_baseline': today_counts})
+    if fired is not None and reads.sources:
+        fired.update(_sourced_detail(reads, ctx, sourced.first_counted_day(first_day, since_day), agent))
     return fired
+
+
+@dataclass(frozen=True)
+class _ThresholdReads:
+    """The buckets a threshold reads this tick, how one bucket's daily counts are read, the scope's sources (none:
+    the counters of every source) and the buckets left unread past ``sourced.MAX_SOURCED_READS``."""
+
+    buckets: list[str]
+    daily: Callable[[str], Mapping[str, int]]
+    sources: list[str] = field(default_factory=list)
+    unread: int = 0
+
+
+def _threshold_reads(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Context, first_day: str,
+                     today: str) -> _ThresholdReads:
+    """Without sources, each bucket's own counter (as before 8.00.00); with them, each category bucket's per-source
+    counters (a subcategory bucket has none: agents_store refuses it with sources), capped."""
+    scope = agent.get('scope') or {}
+    buckets = threshold_buckets(str(trigger.get('per')), scope, ctx.categories_config)
+    sources = sourced.scope_sources(scope)
+
+    def read(pk: str) -> dict[str, int]:
+        return daily_counts(ctx.aggregates_table, pk, first_day, today, ctx.workspace)
+
+    if not sources:
+        return _ThresholdReads(buckets, lambda bucket: read(bucket_pk(bucket, ctx.workspace)))
+    categories = [bucket for bucket in buckets if '#' not in bucket]
+    cap = sourced.bucket_cap(sources)
+    if len(categories) > cap:
+        logger.warning('Threshold over sources reads its first buckets only',
+                       extra={'agent_id': agent.get('agent_id'), 'buckets': len(categories), 'read': cap})
+    return _ThresholdReads(categories[:cap], lambda bucket: sourced.summed_daily(read, bucket, sources, ctx.workspace),
+                           sources, max(len(categories) - cap, 0))
+
+
+def _sourced_detail(reads: _ThresholdReads, ctx: Context, first_counted: str,
+                    agent: Mapping[str, Any]) -> dict[str, Any]:
+    """What a fire over sources records beside its bucket and count: the sources it summed, the day its counts are
+    whole from when it counted a day before (``counts_start``, never a silent partial count), the buckets unread."""
+    start = sourced.counts_start(ctx.aggregates_table, ctx.workspace, ctx.now.date())
+    partial = sourced.partial_detail(first_counted, start)
+    if partial:
+        logger.info('Threshold over sources fired on a partial count',
+                    extra={'agent_id': agent.get('agent_id'), 'counted_from': first_counted, 'counts_start': start})
+    return {'sources': list(reads.sources), **partial, **({'unread_buckets': reads.unread} if reads.unread else {})}
 
 
 #: Why an engineering agent's threshold or new-reviews trigger fired with none of its kind to work on.
