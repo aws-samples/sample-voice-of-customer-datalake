@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod'
+import { pluginSchema } from '@stream/plugin-capabilities'
 
 // ============================================
 // Zod Schemas for Runtime Validation
@@ -38,14 +39,15 @@ export const SetupSchema = z.object({
 })
 
 /** What the platform does for a plugin (lib/plugin-capabilities.ts, generated with the manifest): the web app finds a
- *  plugin by these, never by its id (TENETS.md tenet 5). Absent in a manifest generated before 8.00.00. Only the
- *  flags the web app's own pages read (plugins/capabilities.ts); the connectors and the run and schedule lists are
- *  the assistant's (`@stream/plugin-capabilities`, which validates the whole table), and Zod drops the rest here. */
-const PluginCapabilitiesSchema = z.object({
-  s3Trigger: z.boolean(),
-  issueAnalytics: z.boolean(),
-  scraperConfigs: z.boolean(),
-  githubAppSignIn: z.boolean(),
+ *  plugin by these, never by its id (TENETS.md tenet 5). Absent in a manifest generated before 8.00.00. The stream
+ *  Lambda's schema (`@stream/plugin-capabilities`, the source of truth, which validates the whole table), picked to
+ *  the flags the web app's own pages read (plugins/capabilities.ts); the connectors and the run and schedule lists are
+ *  the assistant's, and Zod drops the rest here. */
+const PluginCapabilitiesSchema = pluginSchema.pick({
+  s3Trigger: true,
+  issueAnalytics: true,
+  scraperConfigs: true,
+  githubAppSignIn: true,
 })
 
 export const PluginManifestSchema = z.object({
