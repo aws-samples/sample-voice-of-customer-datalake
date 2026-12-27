@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle, Calculator, Loader2 } from 'lucide-react'
 import { apiErrorStatus } from '../../api/apiErrorStatus'
 import { isTerminalRebuild, MAX_REBUILD_DAYS } from '../../api/aggregatesRebuildApi'
-import type { AggregatesCheck, RebuildJob } from '../../api/aggregatesRebuildApi'
+import type { AggregatesCheck, RebuildJob, RebuildRange } from '../../api/aggregatesRebuildApi'
 import { formatCount } from '../../utils/numberFormat'
 import ConfirmModal from '../ConfirmModal/ConfirmModal'
 import { CHECK_STATUS, PROGRESS } from './rebuildCopy'
@@ -84,6 +84,37 @@ function StartError({ error }: Readonly<{ error: unknown }>) {
   )
 }
 
+/** Whether a rebuild of the scope is under way (none read yet, or the newest one ended, is not). */
+function isRunning(job: RebuildJob | null): boolean {
+  return job !== null && !isTerminalRebuild(job)
+}
+
+interface RebuildConfirmProps {
+  readonly range: RebuildRange | null
+  readonly isOpen: boolean
+  readonly isLoading: boolean
+  readonly onConfirm: (range: RebuildRange) => void
+  readonly onCancel: () => void
+}
+
+/** The confirmation of a rebuild of `range`; nothing while the chosen dates make no range. */
+function RebuildConfirm({ range, isOpen, isLoading, onConfirm, onCancel }: RebuildConfirmProps) {
+  const { t } = useTranslation('components')
+  if (range === null) return null
+  return (
+    <ConfirmModal
+      isOpen={isOpen}
+      title={t('categoriesManager.rebuild.confirmTitle')}
+      message={t('categoriesManager.rebuild.confirmMessage', { from: range.date_from, to: range.date_to })}
+      confirmLabel={t('categoriesManager.rebuild.start')}
+      variant="warning"
+      isLoading={isLoading}
+      onConfirm={() => onConfirm(range)}
+      onCancel={onCancel}
+    />
+  )
+}
+
 export default function AggregatesRebuildPanel({ inWorkspace = false }: Readonly<{ inWorkspace?: boolean }>) {
   const { t } = useTranslation('components')
   const titleId = useId()
@@ -97,7 +128,7 @@ export default function AggregatesRebuildPanel({ inWorkspace = false }: Readonly
   const today = utcToday()
   const range = buildRange(dateFrom, dateTo, today)
   const job = data?.job ?? null
-  const busy = job !== null && !isTerminalRebuild(job)
+  const busy = isRunning(job)
 
   return (
     <section className="rounded-lg border border-border p-3 sm:p-4 space-y-3" aria-labelledby={titleId}>
@@ -129,18 +160,8 @@ export default function AggregatesRebuildPanel({ inWorkspace = false }: Readonly
       <p className="text-xs text-muted">{t('categoriesManager.rebuild.rangeHint', { max: MAX_REBUILD_DAYS })}</p>
       {start.isError && <StartError error={start.error} />}
       {job !== null && <JobProgress job={job} />}
-      {range !== null && (
-        <ConfirmModal
-          isOpen={confirming}
-          title={t('categoriesManager.rebuild.confirmTitle')}
-          message={t('categoriesManager.rebuild.confirmMessage', { from: range.date_from, to: range.date_to })}
-          confirmLabel={t('categoriesManager.rebuild.start')}
-          variant="warning"
-          isLoading={start.isPending}
-          onConfirm={() => start.mutate(range)}
-          onCancel={() => setConfirming(false)}
-        />
-      )}
+      <RebuildConfirm range={range} isOpen={confirming} isLoading={start.isPending} onConfirm={(chosen) => start.mutate(chosen)}
+        onCancel={() => setConfirming(false)} />
     </section>
   )
 }

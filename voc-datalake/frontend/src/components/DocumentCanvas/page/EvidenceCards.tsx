@@ -69,6 +69,42 @@ function EvidenceItem({ feedbackId }: Readonly<{ feedbackId: string }>) {
   return <CorpusReview feedbackId={feedbackId} textSize="text-xs" loading={loading} render={(feedback) => <ReviewCard feedback={feedback} />} />
 }
 
+interface EvidenceActionsProps {
+  /** How many reviews the document was written from. */
+  readonly count: number
+  readonly lineage: ReactNode
+  readonly onShowAll: () => void
+}
+
+/** At most two buttons in the row (design rule 10): "Show all" (past the cards) and "Lineage"; nothing without either. */
+function EvidenceActions({ count, lineage, onShowAll }: EvidenceActionsProps) {
+  const { t } = useTranslation('projectDetail')
+  const more = count > EVIDENCE_CARD_LIMIT
+  if (!more && lineage === null) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {more ? (
+        <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" onClick={onShowAll}>
+          {t('documents:page.showAll', { n: count })}
+        </button>
+      ) : null}
+      {lineage}
+    </div>
+  )
+}
+
+/** The feedback-board requests the document read, as links; nothing when it read none. */
+function RequestLinks({ requests, listId }: Readonly<{ requests: readonly string[]; listId: string }>) {
+  const { t } = useTranslation('projectDetail')
+  if (requests.length === 0) return null
+  return (
+    <div>
+      <p className="text-xs font-medium text-text">{t('documents:page.featureRequests')}</p>
+      <FeatureRequestList ids={requests} open listId={listId} />
+    </div>
+  )
+}
+
 export default function EvidenceCards({
   feedbackIds, featureRequestIds, erasedEvidence, titled = true, lineage = null,
 }: EvidenceCardsProps) {
@@ -91,23 +127,8 @@ export default function EvidenceCards({
           </ul>
         </>
       ) : null}
-      {/* At most two buttons in the row (design rule 10): "Show all" and "Lineage". */}
-      {ids.length > EVIDENCE_CARD_LIMIT || lineage !== null ? (
-        <div className="flex flex-wrap gap-2">
-          {ids.length > EVIDENCE_CARD_LIMIT ? (
-            <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" onClick={() => setShowingAll(true)}>
-              {t('documents:page.showAll', { n: ids.length })}
-            </button>
-          ) : null}
-          {lineage}
-        </div>
-      ) : null}
-      {requests.length > 0 ? (
-        <div>
-          <p className="text-xs font-medium text-text">{t('documents:page.featureRequests')}</p>
-          <FeatureRequestList ids={requests} open listId={requestsId} />
-        </div>
-      ) : null}
+      <EvidenceActions count={ids.length} lineage={lineage} onShowAll={() => setShowingAll(true)} />
+      <RequestLinks requests={requests} listId={requestsId} />
       <ErasedEvidenceNote erasedEvidence={erasedEvidence} />
       {showingAll ? <FeedbackCorpusModal ids={ids} onClose={() => setShowingAll(false)} /> : null}
     </section>
