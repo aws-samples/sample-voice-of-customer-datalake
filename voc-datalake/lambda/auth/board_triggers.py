@@ -174,14 +174,15 @@ def _review_link_admits(event: dict, email_lc: str) -> bool:
     share_id = metadata.get('share_id') if isinstance(metadata, dict) else None
     if not is_share_id(share_id) or not os.environ.get('PROJECTS_TABLE'):
         return False
-    projects = get_projects_table()
-    stored, item = first_stored(share_id, lambda key: projects.get_item(Key=key, ConsistentRead=True).get('Item'))
+    stored, item = first_stored(
+        share_id, lambda key: get_projects_table().get_item(Key=key, ConsistentRead=True).get('Item'))
     share, workspace_id = routing_of(item)
     if workspace_id is not None:
         if not _workspace_active(workspace_id):
             logger.info("Board sign-up refused: the review link's workspace is not active")
             return False
-        routed = projects.get_item(Key=workspace_link_key(stored, workspace_id), ConsistentRead=True).get('Item')
+        routed = get_projects_table().get_item(Key=workspace_link_key(stored, workspace_id),
+                                               ConsistentRead=True).get('Item')
         share = routed_share(stored, routed)
     return share_admits(share, email_lc, int(time.time()))
 

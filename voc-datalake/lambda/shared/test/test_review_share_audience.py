@@ -3,6 +3,7 @@
 Pure functions: no table. The PreSignUp trigger's use of the same rule is covered in
 auth/test/test_board_triggers.py; these pin the rule itself.
 """
+import hashlib
 from decimal import Decimal
 
 import pytest
@@ -11,10 +12,16 @@ from shared.review_share_audience import (
     MODE_ANYONE,
     MODE_LIST,
     audience_admits,
+    first_stored,
     is_active,
     is_share_id,
+    is_share_key_id,
+    is_stored_share_id,
+    link_digest,
+    routed_share,
     share_admits,
     share_key,
+    share_key_id,
 )
 
 NOW = 1_800_000_000
@@ -113,3 +120,49 @@ def test_share_admits_needs_an_active_link_and_an_admitted_address(overrides, em
 
 def test_share_admits_nobody_without_a_link():
     assert not share_admits(None, 'bob@partner.example', NOW)
+
+
+# ── G78 (8.00.00): a link's stored id ─────────────────────────────────────────────────────────────────────────────
+
+def test_a_links_stored_id_is_the_sha256_of_its_id():
+    assert share_key_id(VALID_ID) == 'shk_' + hashlib.sha256(VALID_ID.encode()).hexdigest()
+    assert is_share_key_id(share_key_id(VALID_ID))
+    assert not is_share_id(share_key_id(VALID_ID)), 'a stored id is never a presentable one'
+
+
+@pytest.mark.parametrize(('value', 'stored'), [
+    (VALID_ID, True), ('shk_' + 'a' * 64, True), ('shk_' + 'a' * 63, False), ('shk_' + 'A' * 64, False),
+    ('shk_' + 'a' * 64 + '\n', False), ('DOCSHARE#shk_' + 'a' * 64, False), (None, False), (7, False),
+])
+def test_both_stored_shapes_are_read_and_nothing_else(value, stored):
+    assert is_stored_share_id(value) is stored
+
+
+def test_a_links_digest_is_the_same_for_both_shapes():
+    assert link_digest(VALID_ID) == link_digest(share_key_id(VALID_ID)) == \
+        hashlib.sha256(VALID_ID.encode()).hexdigest()[:24]
+
+
+def test_a_presented_id_is_read_by_its_hash_first_then_as_itself():
+    asked: list[dict] = []
+    rows = {share_key(VALID_ID)['pk']: {'share_id': VALID_ID}}
+
+    def read(key):
+        asked.append(key)
+        return rows.get(key['pk'])
+
+    assert first_stored(VALID_ID, read) == (VALID_ID, {'share_id': VALID_ID})
+    assert asked == [share_key(share_key_id(VALID_ID)), share_key(VALID_ID)]
+    rows[share_key(share_key_id(VALID_ID))['pk']] = {'share_id': share_key_id(VALID_ID)}
+    asked.clear()
+    assert first_stored(VALID_ID, read) == (share_key_id(VALID_ID), {'share_id': share_key_id(VALID_ID)})
+    assert asked == [share_key(share_key_id(VALID_ID))]
+    other = 'shr_' + 'f' * 32
+    assert first_stored(other, read) == (share_key_id(other), None)
+
+
+def test_a_routed_link_is_matched_on_its_stored_id_whatever_its_shape():
+    hashed = share_key_id(VALID_ID)
+    assert routed_share(hashed, {'share_id': hashed}) is not None
+    assert routed_share(hashed, {'share_id': VALID_ID}) is None
+    assert routed_share(hashed, {'share_id': 7}) is None
