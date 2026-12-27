@@ -177,26 +177,37 @@ new keeps a true copy with no `redacted` (`lambda/shared/silver_provenance.py` `
 `lambda/shared/pii_recheck.py`).
 
 The versions OTHER changes kept while the item was marked are redacted too (the owner's decision of 2026-12-27; tenet
-6 over D1). A marked item records when it was first marked, `pii_pending_since` (set with the mark, kept while it
-stands, removed by the recheck with it). A recheck that redacts more asks `voc-retention`, the one role allowed to
-change `silver/`, with one asynchronous invoke after its own version and before its update. The request carries the
-item, the window (`pii_pending_since` to the moment of the request), the changed fields and the recheck's stamp, and
-no text (`lambda/shared/pii_silver_rewrite.py`). The worker's `pii_silver_rewrite` mode
-(`lambda/jobs/retention/silver_redaction.py`) then works through the item's folder:
+6 over D1). Each is checked strictly on its own text: a version may hold a text the recheck never read (an older
+summary, an earlier text, a title edited since). A marked item records when it was first marked, `pii_pending_since`
+(set with the mark, kept while it stands, removed by the recheck with it). A recheck that redacts more asks
+`voc-retention`, the one role allowed to change `silver/`, with one asynchronous invoke after its own version and
+before its update. The request carries the item, the window (`pii_pending_since` to the moment of the request), the
+fields the recheck changed and its stamp, and no text (`lambda/shared/pii_silver_rewrite.py`). The worker's
+`pii_silver_rewrite` mode (`lambda/jobs/retention/silver_redaction.py`) then works through the item's folder, one try
+at a time:
 
-- it reads the stricter texts from the recheck's own version (its `redacted` stamp);
+- it finds the recheck's own version (its `redacted` stamp) and takes its stamp;
 - it picks each version kept in the window that holds the item marked `pii_check: pending` and has no `redacted` yet;
-- it writes the record first: one tombstone row, `AUDIT#tombstone#{source}` / `[{ws}#]{feedback_id}#pii_silver#{stamp}`,
-  with the fields, the window and the number of versions, never content;
-- for each picked version, it writes a NEW object under the same time (`If-None-Match`, its digest the new body's).
-  The body is the version's own, with the stricter texts in those fields (only the fields its item held) and
-  `redacted: {fields, stamp}`, the shape above. It then deletes every version of the old object.
+- it runs the recheck's own strict redaction over each picked version's own item (`lambda/shared/pii_recheck.py`
+  `rechecked_fields`): every text field the source policy redacts (the text, the title, every metadata string and the
+  enrichment's derived texts: the translation, the summary, the hypothesis, the quote, the persona's name), through
+  the patterns and Amazon Comprehend and, for a source whose profile turns on `pii_llm`, the enrichment model. That
+  model is the enrichment surface's built-in one (Haiku 5.5), pinned: the worker's role holds that line's grant alone,
+  not the admin's pick for the surface. It never copies the recheck's texts. A version whose check fails (Comprehend
+  or the model, or the entity pass off) is left as it was, never rewritten from the patterns alone; a version the
+  check changes nothing in stays as it was kept;
+- it writes the try's record first: one tombstone row, `AUDIT#tombstone#{source}` /
+  `[{ws}#]{feedback_id}#pii_silver#{stamp}#{try}`, with the fields its checks changed, the window, the number of
+  versions it rewrites and how many it left, never content;
+- for each version its check changed, it writes a NEW object under the same time (`If-None-Match`, its digest the new
+  body's). The body is the version's own, with its own redacted texts in the fields the check changed and
+  `redacted: {fields, stamp}` naming those fields, the shape above. It then deletes every version of the old object.
 
 The history keeps one redacted version per change. The versions before the window (the one the marking change kept is
 the item before its mark), the recheck's own and any later one stay as they were. A repeat of the request rewrites
-nothing more. A failed try waits and asks again, up to 6 tries, then fails the invocation (its `Errors` and the
-worker's failure record). Only the fields the recheck changed are rewritten: a text an earlier version held in another
-field, which the item no longer holds, keeps the patterns' redaction.
+nothing more. A version left and a failed try wait and ask again, up to 6 tries, then fail the invocation (its
+`Errors` and the worker's failure record). The checks are pay per use: one Comprehend `DetectPiiEntities` call per
+text in a language it reads, and for a `pii_llm` source one model call per other language, per version.
 
 - **Who writes it, and why** (`reason`): `PUT /feedback/{id}/category` (`category_edit`),
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),

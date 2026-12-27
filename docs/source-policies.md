@@ -196,11 +196,13 @@ explorer. This is `shared/source_policy.apply_source_policy`.
       the change (`reason` `pii_check`, `changed_fields`, and `redacted`: those fields and the recheck's stamp); a
       recheck that finds nothing new keeps a true copy. The versions other changes (a category edit, a reprocess, a
       source update) kept while the item was marked are redacted too (the owner's decision of 2026-12-27): the item
-      records when it was marked (`pii_pending_since`), and a recheck that redacts more asks `voc-retention` to
-      rewrite each version kept since then, holding the stricter texts in the changed fields and `redacted`, and to
-      delete its old versions, the record first (an `AUDIT#tombstone#{source}` row counting them; [Data lake
-      structure → Silver history](data-lake-structure.md#silver-history-silver)). Versions kept before the mark stay
-      true copies. A recheck that
+      records when it was marked (`pii_pending_since`), and a recheck that redacts more asks `voc-retention` to check
+      each version kept since then strictly on its own text (every text field this policy redacts, through Comprehend
+      and, with `pii_llm`, the enrichment surface's built-in model; never the recheck's texts), to rewrite those the
+      check changes with their own redacted texts and `redacted`, and to delete their old versions, the record first
+      (an `AUDIT#tombstone#{source}` row counting them; [Data lake structure → Silver
+      history](data-lake-structure.md#silver-history-silver)). A version whose check fails stays as it was and is
+      tried again. Versions kept before the mark stay true copies. A recheck that
       fails again queues the next one; after 7 days of tries the item keeps its mark and `PiiCheckExpired` is
       counted and logged;
     - a Data Explorer edit whose text Comprehend could not read is saved marked, and its recheck is queued before
