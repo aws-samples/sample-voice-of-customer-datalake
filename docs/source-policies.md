@@ -426,9 +426,9 @@ How it works:
   `engineering_runs_holding: {count, keys, more}`, the live engineering runs (at most 50 ids) that hold an ended run
   the erasure reached. Administration's erasure
   panels list each kind apart (the uploads kept, the import originals folders, the product documents and library items
-  that hold the address, a project's product description and proposals that hold it, by their routes,
-  `projects/<id>/product-context` and `projects/<id>/product-proposals/<proposal_id>`, to edit on the project's
-  Product tab, and the documents not checked), say when a list is cut, show every counter the job holds, and
+  that hold the address, a project's product description and proposals that held it, by their routes,
+  `projects/<id>/product-context` and `projects/<id>/product-proposals/<proposal_id>`, on a job of a release before
+  8.01.00, which rewrites them instead, and the documents not checked), say when a list is cut, show every counter the job holds, and
   read a completed job that needs the operator, must be submitted again, must be erased by an account's verified
   address, owes its lineage marks or left files to review as such, with the reason and what to do (the rerun rules
   under Workspace projects and participants, below). Skipped malformed ids
@@ -688,9 +688,9 @@ How it works:
   listed in `files_needing_review` (and closes the workspace's exports); one it cannot judge (an image, never
   extracted, its folder listed once; another kind of upload; text not readable or too large; a record pointing outside
   its folder, its folder listed) is listed apart in `files_not_checked`, counted in `product_docs_not_checked`. Its
-  product description and product proposals are judged as the deployment's are (below), the names of the sources an
-  extract left out included, and listed by their routes under `ws/<ws>/`. Each
-  list keeps at most 200 keys and says `more` when there were others. Nothing there is changed. A document not
+  product description and product proposals lose the address as the deployment's do (below), the names of the
+  sources an extract left out included. Each
+  list keeps at most 200 keys and says `more` when there were others. No file there is changed. A document not
   checked closes the workspace's exports too (8.01.00), since it may hold the person's data and an export copies it:
   the `exports` phase deletes them as for a match.
   The rows are found by Query of each workspace's project and link registries, never a Scan
@@ -713,16 +713,18 @@ How it works:
   comment series or an unlisted deleted project; the marker is read again at each invocation's start.
   It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; a thread written to a series it already walked is the next erasure's). A
   product document is judged by its extracted text, whatever its kind (a PDF's text, an image's description): one
-  whose filename, text or (a link's) address, final address or title holds the address is listed in
-  `files_needing_review`, one with no text yet (pending, failed) in `files_not_checked`. A product proposal
-  (an extract of the sources: `PRODUCT_PROPOSAL#` rows) holds its sources' words and names: one whose field
-  values, the form's values they were proposed against, notes, quotes, questions or source names (those
-  of the sources it left out too) hold the address is
-  listed in `files_needing_review` by its route, `projects/<id>/product-proposals/<proposal_id>` (nothing in it is
-  changed: a person reviews it on the Product tab). The product description (`PRODUCT_CONTEXT`) is judged by
-  its text fields the same way, typed or accepted from a proposal alike, and listed by
-  `projects/<id>/product-context`. A source's delete takes only its quotes out of every proposal: a proposal's values,
-  notes and the source's name stay, which is what this lists. The Product tab's sources are product documents too: a PDF, DOCX or PPTX upload
+  whose text holds the address is listed in `files_needing_review`, one with no text yet (pending, failed) in
+  `files_not_checked`; the file and its text are never changed. Since 8.01.00 its record's own text (its filename, a
+  link's address, final address and title) loses the address, which becomes `[removed]` (the literal address,
+  case-insensitive; the words around it stay), before its file is judged. A product proposal (an extract of the
+  sources: `PRODUCT_PROPOSAL#` rows) holds its sources' words and names: since 8.01.00 the address is taken out of
+  its field values, the form's values they were proposed against, notes, quotes, questions and source names (those of
+  the sources it left out too) the same way, and of the product description's (`PRODUCT_CONTEXT`) text fields, typed
+  or accepted from a proposal alike (each cut to its field's length); before, each was only listed for review by its
+  route. Each change is recorded before and after in the projects walk's audit partition (`kind` `product_doc`,
+  `product_proposal`, `product_context`, ids only), the workspace's exports closed first, and counted in
+  `product_texts_redacted` (`lambda/jobs/retention/product_text.py`). A source's delete takes only its quotes out of
+  every proposal. The Product tab's sources are product documents too: a PDF, DOCX or PPTX upload
   is kept under `projects/<id>/product_docs/source/` (read on the projects API's assist twin, not by the S3
   extractor), and a link's page and typed or spoken answers have no upload of their own; every kind's text is under
   `projects/<id>/product_docs/extracted/`, the text an erasure reads, and a source's delete removes it with every version of its

@@ -26,7 +26,7 @@ import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError, EndpointConnectionError
 
-from jobs.retention import handler, lineage, project_people, runs, workspaces
+from jobs.retention import handler, lineage, product_text, project_people, runs, workspaces
 from jobs.retention.test.conftest import BUCKET, PROJECTS_TABLE, erasure_job, erasure_rows, put_feedback
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
 from jobs.retention.test.test_workspace_erasure import (
@@ -54,7 +54,13 @@ from shared.project_keys import (
     review_link_registry_key,
 )
 from shared.project_writes import create_workspace_project, register_deployment_project
-from shared.retention import BOARD_COUNTER, DOCS_NOT_CHECKED_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
+from shared.retention import (
+    BOARD_COUNTER,
+    DOCS_NOT_CHECKED_COUNTER,
+    MALFORMED_ID_COUNTER,
+    PRODUCT_TEXT_COUNTER,
+    PROJECT_COUNTER,
+)
 from shared.review_share_audience import audience_admits
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
@@ -401,7 +407,8 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
         # 7.109.01: since 7.106.00 (3h-S3b) a workspace's project holds its own product context, and its proposals once
         # the extract's job moves (3h-S8). They are judged as the deployment's are (test_deployment_project_erasure.py):
         # a list field by its one reader's rule (shared/product_proposals.py `text_of`) and the name of a source the
-        # extract left out (`skipped_sources`), each listed by its ws/ route, nothing rewritten, the exports closed.
+        # extract left out (`skipped_sources`); since 8.01.00 (G99) the address is taken out of each, the exports closed
+        # first, nothing listed for review.
         _list_workspace(aws, WS, 'Alpha')
         create_workspace_project(aws['projects'], {'pk': project_pk(LIVE, workspace=A), 'sk': 'META',
                                                    'project_id': LIVE, 'created_at': STAMP}, workspace=A)
@@ -420,16 +427,18 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
 
         result = _erase_by_email(aws, worker_context)
 
-        assert erasure_rows(aws, JOB_ID)[0]['files_needing_review']['keys'] == [
-            f'ws/{WS}/projects/{LIVE}/product-context',
-            f'ws/{WS}/projects/{LIVE}/product-proposals/{named["proposal_id"]}']
+        assert (erasure_rows(aws, JOB_ID)[0].get('files_needing_review') or {}).get('keys', []) == []
         assert result['deleted_export_objects'] == 1
-        assert [_row(aws, {'pk': own, 'sk': item['sk']}) for item in (context, named, clean)] == [context, named, clean]
+        assert [_row(aws, {'pk': own, 'sk': item['sk']}) for item in (context, named, clean)] == [
+            {**context, 'key_features': ['Search', 'Mail [removed]']},
+            {**named, 'skipped_sources': [{'doc_id': 'doc6', 'name': '[removed].md', 'kind': 'file'}]}, clean]
+        assert result[PRODUCT_TEXT_COUNTER] == 2
 
     @pytest.mark.parametrize(('record', 'reviewed', 'unchecked'), [
-        # A filename that holds the address: listed, whatever the file says.
+        # A filename that holds the address: rewritten (8.01.00, G99), then judged as any other (an image: its folder
+        # not checked).
         ({'filename': f'For {REVIEWER}.png', 'content_type': 'image/png', 's3_raw_key': 'raw/a.png'},
-         ['raw/a.png'], []),
+         [], ['']),
         # A kind neither text nor image: not read, listed apart.
         ({'filename': 'a.bin', 'content_type': 'application/octet-stream', 's3_raw_key': 'raw/a.bin'}, [],
          ['raw/a.bin']),
@@ -719,12 +728,15 @@ class TestTheWrites:
         assert (result[PROJECT_COUNTER] > 0, result['artifacts_marked'] > 0) == (True, True)
         lineage_names, people_names = set(lineage.LINEAGE_UPDATE_ATTRIBUTES), set(
             project_people.PEOPLE_UPDATE_ATTRIBUTES)
+        # (8.01.00, G99) the product rows' text, a statement of its own (``PROJECT#`` partitions only).
+        product_names = set(product_text.PRODUCT_TEXT_UPDATE_ATTRIBUTES)
         scopes = rf'(WS#{WS}#|WS#{WS_TWO}#)?'
         people_partition = re.compile(rf'^{scopes}(PROJECT|DCOMMENTS|DOCSHARE)#')
         lineage_partition = re.compile(rf'^{scopes}PROJECT#')
         assert [(pk, names) for pk, names in sent if not (
             (names <= lineage_names and lineage_partition.match(pk))
-            or (names <= people_names and people_partition.match(pk)))] == []
+            or (names <= people_names and people_partition.match(pk))
+            or (names <= product_names and lineage_partition.match(pk)))] == []
         named = {name for _pk, names in sent for name in names}
         assert {'author', 'erased_evidence'} <= named
         # The deployment's rows were written too: a thread, a link, a META, and a lineage mark.
@@ -732,7 +744,8 @@ class TestTheWrites:
             'PROJECT', 'DCOMMENTS', 'DOCSHARE'}
         source = RETENTION_WORKER.read_text(encoding='utf-8')
         for name, listed in (('LINEAGE_UPDATE_ATTRIBUTES', lineage.LINEAGE_UPDATE_ATTRIBUTES),
-                             ('PEOPLE_UPDATE_ATTRIBUTES', project_people.PEOPLE_UPDATE_ATTRIBUTES)):
+                             ('PEOPLE_UPDATE_ATTRIBUTES', project_people.PEOPLE_UPDATE_ATTRIBUTES),
+                             ('PRODUCT_TEXT_UPDATE_ATTRIBUTES', product_text.PRODUCT_TEXT_UPDATE_ATTRIBUTES)):
             found = re.search(rf'const {name} = \[([^\]]*)\]', source)
             assert found is not None
             assert re.findall(r"'([^']+)'", found.group(1)) == list(listed)
@@ -1277,14 +1290,20 @@ class TestRound2:
             'kind': 'user', 'sub': 's', 'name': comments.TEAM_MEMBER_NAME}
         assert eraser._label('r' * 10) is None
 
-    def test_a_malformed_record_whose_filename_holds_the_address_is_listed_and_closes_exports(self, aws):
+    def test_a_malformed_record_whose_filename_holds_the_address_is_rewritten_and_its_folder_not_checked(self, aws):
+        """(8.01.00, G99) Its filename loses the address (its id named by a digest in the record), the exports closed
+        first; its upload is no key of its folder, so the folder is not checked, and the id counted malformed."""
+        record = {'pk': project_pk(LIVE, workspace=A), 'sk': 'PRODUCT_DOC#bad#id', 'filename': f'{REVIEWER}.md',
+                  's3_raw_key': 'elsewhere/a.md'}
+        aws['projects'].put_item(Item=record)
         eraser = project_people.ProjectPeopleEraser(_run(), _tables(aws), REVIEWER, aws['s3'], BUCKET)
         with patch.object(project_people.exports, 'note_workspace') as noted:
-            eraser._product_doc(A, LIVE, {'sk': 'PRODUCT_DOC#bad#id', 'filename': f'{REVIEWER}.md',
-                                          's3_raw_key': 'elsewhere/a.md'})
-        noted.assert_called_once()
-        assert (eraser._run['review_files'], eraser._run[MALFORMED_ID_COUNTER]) == ([_docs(LIVE, A)], 1)
-        assert runs.UNCHECKED_FILES not in eraser._run
+            eraser._product_doc(A, LIVE, {name: value for name, value in record.items() if name != 'pk'})
+        # (the rewrite's, then the folder not checked's: the same workspace, A)
+        assert [call.args[1] for call in noted.call_args_list] == [A, A]
+        assert _row(aws, {'pk': record['pk'], 'sk': record['sk']})['filename'] == '[removed].md'
+        assert (eraser._run['review_files'], eraser._run[MALFORMED_ID_COUNTER]) == ([], 1)
+        assert eraser._run[runs.UNCHECKED_FILES] == [_docs(LIVE, A)]
 
     def test_a_reviewer_without_a_name_keeps_none(self):
         assert comments.reviewer_author(REVIEWER)['name'] == ''

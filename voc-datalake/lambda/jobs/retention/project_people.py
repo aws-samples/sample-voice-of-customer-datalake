@@ -16,14 +16,16 @@ workspace export carries (jobs/workspace_export/projects.py, project_fields.py),
   ``username``, ``email``, ``added_by`` and ``added_at``; a ``name`` too when a writer set one);
 - a persona (``PERSONA#``, the persona library's too): each research note's ``author``, free text a member typed;
 - a product document's record (``PRODUCT_DOC#``): its ``filename``, and a link's ``url``, ``final_url`` and
-  ``title`` (7.104.00; ``LISTED_FIELDS``: never rewritten, the document is listed for review instead, below);
+  ``title`` (7.104.00);
 - a product proposal (``PRODUCT_PROPOSAL#``, 7.104.00: an extract of the product sources): each field's ``value``,
   ``seen`` (the form's value it was proposed against), ``note`` and its citations' ``quote`` (words copied from a
-  source), each question, each source's name, a source the extract left out (``skipped_sources``, 7.109.01) too
-  (``_proposal_texts``: never rewritten, listed for review instead, below);
+  source), each question, each source's name, a source the extract left out (``skipped_sources``, 7.109.01) too;
 - the product context (``PRODUCT_CONTEXT``, 7.104.00 round 2): each text field (shared/product_fields.py
-  ``STRING_FIELDS``), typed by a person or accepted from a proposal (never rewritten, listed for review instead,
-  below).
+  ``STRING_FIELDS``), typed by a person or accepted from a proposal.
+
+Since 8.01.00 (G99) the address is taken out of those three kinds' text (product_text.py: the literal address becomes
+``[removed]``, the words around it stay), each change recorded and counted in ``product_texts_redacted``; before, each
+was only listed for review.
 
 What an erasure does to each, the boards' and memberships' rule (boards.py, members.py): the row is DE-IDENTIFIED,
 never deleted. The address and name are removed; an access entry keyed by the sub stays:
@@ -85,15 +87,14 @@ the address is never crowded out by those that could not be judged:
 
 A project's product proposals (7.104.00, ``PRODUCT_PROPOSAL#``, ``DOCS_PAGE`` a step, after its documents): a
 proposal derived from its sources holds their words (a value, the form's value it saw, a note, a quote, a question)
-and their names; one in which any of them holds the address is listed in ``files_needing_review`` by its route,
-``projects/{id}/product-proposals/{proposal_id}`` (under ``ws/{ws}/`` in a workspace), and closes the workspace's
-exports, which copy it. The proposals' first step judges the product context too (``PRODUCT_CONTEXT``, 7.104.00 round
-2: its text fields, which an accepted value copies from a proposal), listed by its route
-``projects/{id}/product-context`` the same way. (A source's delete takes its quotes out of every proposal,
-shared/product_proposals.py ``forget_source``; a proposal's values, notes and sources' names stay for the team to
-review, and an erasure lists them.)
+and their names; since 8.01.00 (G99) the address is taken out of each (product_text.py), the workspace's exports,
+which copy it, closed first. The proposals' first step does the same to the product context (``PRODUCT_CONTEXT``,
+7.104.00 round 2: its text fields, which an accepted value copies from a proposal), and each document's record has
+its own text (a filename, a link's address and title) rewritten before its file is judged. (A source's delete takes
+its quotes out of every proposal, shared/product_proposals.py ``forget_source``.)
 
-Nothing there is changed or deleted: a document is the project's, and a person decides. A document not checked
+A document's file and its extracted text are never changed or deleted: a document is the project's, and a person
+decides. A document not checked
 closes the workspace's exports too (8.01.00, G89; ``_not_checked``): it may hold the person's data, and an export's zip
 copies it, so the ``exports`` phase deletes them as for a match. A file's text is decoded strictly
 (``decoded_text``: UTF-16 by its byte-order mark or a NUL byte, else UTF-8); text that decodes neither way, and any
@@ -157,7 +158,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import exports, pins, workspaces
+from jobs.retention import exports, pins, product_text, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging, id_page, same_name
 from jobs.retention.members import MEMBER_PERSON_FIELDS, STORE_MEMBERS
@@ -178,7 +179,6 @@ from shared.library_keys import extracted_key as library_extracted_key
 from shared.library_keys import is_item_id, library_pk
 from shared.library_keys import original_key as library_original_key
 from shared.product_fields import STRING_FIELDS
-from shared.product_proposals import text_of
 from shared.project_keys import (
     COMMENT_SERIES_PREFIX,
     DEPLOYMENT_LINK_REGISTRY_PK,
@@ -246,9 +246,10 @@ ERASED_FIELDS: Final = {
     'project': ('owner_email', 'members.email', 'members.name'),
     'persona': ('research_notes.author',),
 }
-#: The fields of a product document's record that can hold an address: never rewritten (the record names a file the
-#: team uploaded), but a record whose field holds it is listed for review (``_product_doc``).
-#: A library item's ``created_by`` / ``updated_by`` are ``{sub, name}``: their ``name`` is judged (an item stored before
+#: The fields of a record that can hold an address beside its file: a library item's are never rewritten, the item
+#: listed for review instead; a product document's are rewritten since 8.01.00 (G99, product_text.py
+#: ``PRODUCT_TEXT_ATTRIBUTES``, which holds the same names). A library item's ``created_by`` / ``updated_by`` are
+#: ``{sub, name}``: their ``name`` is judged (an item stored before
 #: 7.63.00 could hold the uploader's address there, see library_routes.py ``_actor``).
 LISTED_FIELDS: Final = {'product_doc': ('filename', 'url', 'final_url', 'title'),
                         'library_item': ('title', 'filename', 'source', 'tags', 'created_by', 'updated_by')}
@@ -316,6 +317,9 @@ class ProjectPeopleEraser:
         # The prototype pins' replies (7.98.00, 3g-pin): their steps are parts of this walk, recorded as its rows are.
         self._pins = pins.PinReplyEraser(run, self._aggregates, value, time_left=time_left,
                                          record=lambda scope, key, action: self._record(scope, pins.KIND, key, action))
+        # (8.01.00, G99) The product rows' text: the address taken out (product_text.py), recorded as these rows are.
+        self._product = product_text.ProductTextEraser(run, self._projects, self._aggregates, value,
+                                                       record=self._record)
 
     # ── The walk ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -560,22 +564,21 @@ class ProjectPeopleEraser:
                 else {**at, 'part': _PERSONAS, 'proposals_from': None})
 
     def _context(self, scope: WorkspaceScope | None, project_id: str) -> None:
-        """Judge the project's product context (the module docstring): one whose text fields hold the address is
-        listed for review by its route and closes the workspace's exports; nothing is changed."""
+        """The project's product context (the module docstring): since 8.01.00 (G99) the address is taken out of its
+        text fields (product_text.py), the workspace's exports closed first."""
         rows, _ = query_page(self._view(scope), project_pk(project_id, workspace=scope), None, ConsistentRead=True,
                              **merged(sort_key(SK_EQUALS, {':sk': PRODUCT_CONTEXT_SK}), _CONTEXT_PROJECTION))
-        if any(self._wanted in text.casefold() for row in rows for text in _context_texts(row)):
-            self._holds_it(scope, scoped_object_key(scope, f'projects/{project_id}/product-context'))
+        for row in rows:
+            self._product.erase(scope, row, 'context', project_id)
 
     def _proposal(self, scope: WorkspaceScope | None, project_id: str, row: Mapping[str, Any]) -> None:
-        """Judge one product proposal (the module docstring): one whose sources' words or names (``_proposal_texts``)
-        hold the address is listed for review by its route and closes the workspace's exports; nothing is changed."""
+        """One product proposal (the module docstring): since 8.01.00 (G99) the address is taken out of its sources'
+        words and names (product_text.py ``PRODUCT_TEXT_ATTRIBUTES``), the workspace's exports closed first."""
         proposal_id = row.get('proposal_id')
         if not isinstance(proposal_id, str) or not is_project_id(proposal_id):
             workspaces.count(self._run, MALFORMED_ID_COUNTER)
             return
-        if any(self._wanted in text.casefold() for text in _proposal_texts(row)):
-            self._holds_it(scope, scoped_object_key(scope, f'projects/{project_id}/product-proposals/{proposal_id}'))
+        self._product.erase(scope, row, 'proposal', f'{project_id}#{proposal_id}')
 
     def _personas_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
         """One page of the project's personas (their research notes' authors); cut after a row when the time runs
@@ -718,11 +721,11 @@ class ProjectPeopleEraser:
         raw = _listed_key(row, folder, doc_id) if is_project_id(doc_id) else None
         if raw is None:
             workspaces.count(self._run, MALFORMED_ID_COUNTER)
-        if any(isinstance(row.get(name), str) and self._wanted in str(row[name]).casefold()
-               for name in LISTED_FIELDS['product_doc']):
-            # Checked before the record's shape: a record that names the person is listed whatever else it holds.
-            self._holds_it(scope, raw or folder)
-            return
+        # (8.01.00, G99) The record's own text (its filename, a link's address and title) loses the address first,
+        # whatever else it holds (product_text.py); its file is then judged as before.
+        self._product.erase(scope, {**row, 'pk': project_pk(project_id, workspace=scope)}, 'product_doc',
+                            f'{project_id}#{doc_id}' if is_project_id(doc_id)
+                            else f'{project_id}#{sha256_hex(doc_id)[:24]}')
         if raw is None:
             self._not_checked(scope, folder)
             return
@@ -998,33 +1001,6 @@ def _listed_key(row: Mapping[str, Any], folder: str, doc_id: str) -> str | None:
     if raw is None:
         return f'{folder}extracted/{doc_id}.txt'
     return raw if isinstance(raw, str) and raw.startswith((f'{folder}raw/', f'{folder}source/')) else None
-
-
-def _texts_at(entries: object, name: str) -> list[str]:
-    """``entry[name]`` of each map of a list that is text (anything else left out)."""
-    if not isinstance(entries, list):
-        return []
-    return [str(entry[name]) for entry in entries if isinstance(entry, Mapping) and isinstance(entry.get(name), str)]
-
-
-def _proposal_texts(row: Mapping[str, Any]) -> list[str]:
-    """Every text of a proposal: each field's ``value``, ``seen``, ``note`` and citations' ``quote``, each question's
-    ``question``, each source's ``name``, the sources read and those the extract left out (``skipped_sources``) alike
-    (anything else, or not text, is left out)."""
-    fields = row.get('fields')
-    entries = [entry for entry in fields.values() if isinstance(entry, Mapping)] if isinstance(fields, Mapping) else []
-    texts = [str(entry[name]) for entry in entries for name in ('value', 'seen', 'note')
-             if isinstance(entry.get(name), str)]
-    for entry in entries:
-        texts.extend(_texts_at(entry.get('citations'), 'quote'))
-    return [*texts, *_texts_at(row.get('questions'), 'question'), *_texts_at(row.get('sources'), 'name'),
-            *_texts_at(row.get('skipped_sources'), 'name')]
-
-
-def _context_texts(row: Mapping[str, Any]) -> list[str]:
-    """Every text field of a product context (``STRING_FIELDS``) as its one reader reads it (shared/product_proposals.py
-    ``text_of``: a value, or a list's lines joined, the schema before the fields were text)."""
-    return [text for text in (text_of(row.get(name)) for name in STRING_FIELDS) if text]
 
 
 #: What a docs step reads of a product document record (a link's address, where it ended and its title too).

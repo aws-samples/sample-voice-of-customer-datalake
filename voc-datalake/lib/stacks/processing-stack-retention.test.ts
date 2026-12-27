@@ -585,12 +585,13 @@ describe('voc-retention worker', () => {
         'library/*/extracted', `ws/ws_${'?'.repeat(26)}/library/*/extracted`]]]);
   });
 
-  it('updates projects in two statements, each on the deployment\'s and one workspace\'s partitions of its rows only', () => {
+  it('updates projects in its statements, each on the deployment\'s and one workspace\'s partitions of its rows only', () => {
     const updates = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Projects')
       && s.actions.includes('dynamodb:UpdateItem'));
-    // (7.498.00: a third, a persona's copier, pinned by retention-people-fields.test.ts.)
+    // (7.498.00: a third, a persona's copier, pinned by retention-people-fields.test.ts; 8.01.00, G99: a fourth, the
+    // product rows' text, below.)
     expect(updates.map((s) => s.actions)).toStrictEqual([['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'],
-      ['dynamodb:UpdateItem']]);
+      ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']]);
     const json = templateJson();
     // 7.48.00: no lineage pass Scans, so the marks are pinned to the project partitions (no longer any partition).
     expect(json).toContain(JSON.stringify({
@@ -604,6 +605,15 @@ describe('voc-retention worker', () => {
         `${WS}#DCOMMENTS#*`, `${WS}#DOCSHARE#*`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'audience',
         'created_by_name', 'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'] },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    }));
+    // (8.01.00, G99) the product rows' text (lambda/jobs/retention/product_text.py), the projects' partitions only.
+    expect(json).toContain(JSON.stringify({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', `${WS}#PROJECT#*`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'filename', 'url', 'final_url', 'title',
+        'fields', 'questions', 'sources', 'skipped_sources', 'product_name', 'one_liner', 'product_summary',
+        'target_users', 'problem_solved', 'key_features', 'differentiators', 'known_limitations', 'non_goals',
+        'success_metrics', 'free_form_notes'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));
   });

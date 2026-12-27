@@ -285,6 +285,9 @@ JOB_RESULTS_COUNTER: Final = 'job_results_filtered'
 PLAN_CAPS_COUNTER: Final = 'plan_caps_deleted'
 # (8.01.00, G69) The flag rows whose ``updated_by`` an erasure by email took off (jobs/retention/flag_editors.py).
 FLAG_EDITORS_COUNTER: Final = 'flag_editors_cleared'
+# (8.01.00, G99) The product rows (a document's record, a proposal, the product context) an erasure by email took the
+# address out of (jobs/retention/product_text.py), a row once.
+PRODUCT_TEXT_COUNTER: Final = 'product_texts_redacted'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -300,7 +303,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
                                     MEMORIES_REDACTED_COUNTER, JOB_RESULTS_COUNTER,
-                                    PLAN_CAPS_COUNTER, FLAG_EDITORS_COUNTER)
+                                    PLAN_CAPS_COUNTER, FLAG_EDITORS_COUNTER, PRODUCT_TEXT_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

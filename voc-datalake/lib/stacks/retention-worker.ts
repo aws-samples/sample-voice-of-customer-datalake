@@ -356,6 +356,12 @@ const LINEAGE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'input_feedback_ids', 'evidence_f
   'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation'];
 const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'audience', 'created_by_name',
   'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];
+/** (8.01.00, G99) The product rows' text an erasure by email takes the address out of (a document's record, a proposal,
+ * the product context: lambda/jobs/retention/product_text.py ``PRODUCT_TEXT_UPDATE_ATTRIBUTES``, which a test holds equal),
+ * on the deployment's and one workspace id's `PROJECT#*` partitions only. */
+const PRODUCT_TEXT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'filename', 'url', 'final_url', 'title', 'fields', 'questions',
+  'sources', 'skipped_sources', 'product_name', 'one_liner', 'product_summary', 'target_users', 'problem_solved',
+  'key_features', 'differentiators', 'known_limitations', 'non_goals', 'success_metrics', 'free_form_notes'];
 /** The partitions the lineage marks write: the deployment's and one workspace id's projects (their libraries too). */
 const LINEAGE_UPDATE_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
 /** (8.01.00, G69) The plan approvers' cap rows an erasure by email deletes (voc-agents, lambda/shared/plans_store.py). */
@@ -580,7 +586,8 @@ function grantProjectsAccess(walk: iam.ManagedPolicy, projectsTable: dynamodb.IT
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   }));
-  // UpdateItem in two statements (7.43.00; jobs/retention/project_people.py, which a test holds to both): the
+  // UpdateItem in two statements (7.43.00; jobs/retention/project_people.py, which a test holds to both; a third since
+  // 8.01.00, product_text.py): the
   // lineage marks and the de-identification, each on the deployment's and one workspace id's partitions of its rows
   // only (7.48.00); no other attribute of a project row can be rewritten.
   // Neither asks for returned values (`dynamodb:ReturnValues` `NONE`), so neither reads a row back beyond its attributes.
@@ -589,6 +596,9 @@ function grantProjectsAccess(walk: iam.ManagedPolicy, projectsTable: dynamodb.IT
     LINEAGE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], PEOPLE_UPDATE_PARTITIONS,
     PEOPLE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
+  // (8.01.00, G99) and the product rows' text, a third statement on the projects' partitions alone.
+  walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], LINEAGE_UPDATE_PARTITIONS,
+    PRODUCT_TEXT_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   // 7.43.00 (projects 3g-b): a workspace's projects are read by Query only, of that workspace's partitions on the
   // table (no index, no Scan): the lineage marks of its erased items and an erasure by email's addresses; the code
   // writes a workspace's rows through the workspace layer only.
