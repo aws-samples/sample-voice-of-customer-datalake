@@ -130,8 +130,8 @@ complete minimal example:
 | `setup` | No | `{title, color?, steps (≤ 15)}`; color `blue`, `orange`, `green` or `gray` | Setup instructions on the card |
 | `secrets` | Yes in practice | Keys match `^[a-z][a-z0-9_]*$` (≤ 64), values are strings | Keys and default values seeded into the shared secret ([Secrets](#secrets)) |
 | `version` | No | `X.Y.Z` | Shown in the UI manifest |
-| `minPlatformVersion` | No | `X.Y.Z` | Format-checked only; not compared with the platform version |
-| `integrity` | No | `{ingestor?, webhook?}` as `sha256-<hex>` | Optional code hashes ([Tooling](#tooling)) |
+| `minPlatformVersion` | No | `X.Y.Z` | The platform release the plugin needs: a manifest that names a later one than the repo-root `package.json` `version` fails the load, so the synth stops (each part compared as a number, `8.00.00` = `8.0.0`) |
+| `integrity` | No | `{ingestor?, webhook?}` as `sha256-<hex>` | Code hashes, verified on every load when recorded ([Tooling](#tooling)) |
 | `capabilities` | No | `{updatesItems?: boolean}`, no other key (a misspelt one fails the load) | What the platform does differently for this source's records ([Capabilities](#capabilities)) |
 
 A **safe string** is at most 256 characters, has no control characters and does not contain
@@ -169,9 +169,10 @@ only when invoked: by **Run now**, by an S3 trigger, or by the API (`s3_import` 
 | `memory` | 256 | 128-1024 MB: the receiver's Lambda memory (pin it in `lib/sizing/policy.ts` too) |
 
 The route is always `/webhooks/<id>`, whatever `path` says. `signatureHeader` and
-`signatureMethod` are validated but CDK does not act on them: the handler verifies the request
-([Writing a webhook](#writing-a-webhook)). Set `path` to `/webhooks/<id>` so the manifest matches
-the route.
+`signatureMethod` are informational, by design: CDK never acts on them, because the handler verifies
+the request ([Writing a webhook](#writing-a-webhook)) and a signature scheme is more than a header
+name; they stay accepted so a manifest that names them keeps loading. Set `path` to `/webhooks/<id>`
+so the manifest matches the route.
 
 ### `infrastructure.s3Trigger`
 
@@ -855,14 +856,16 @@ Run these from the repository root (they forward to `voc-datalake/`):
 
 | Command | What it does |
 |---------|--------------|
-| `npm run validate:plugins` | Loads and validates every manifest, prints a summary; `--verify-integrity` (run in `voc-datalake/`: `npx ts-node scripts/validate-plugins.ts --verify-integrity`) also checks recorded hashes |
+| `npm run validate:plugins` | Loads and validates every manifest (the platform release each needs and every recorded hash included), prints a summary |
 | `npm run generate:manifests` | Regenerates `frontend/src/plugins/manifests.json` |
 | `npm run generate:config` | `generate:manifests` plus the menu config |
 | `cd voc-datalake && npm run generate:integrity [-- <id>]` | Writes `integrity` hashes into manifests |
 
 An integrity hash is the SHA-256 of every `.py` file under `ingestor/` or `webhook/` (sorted,
-`__pycache__` excluded). The synth does not verify hashes, and no bundled manifest records one; use
-them when you review third-party plugin code and want to detect later edits.
+`__pycache__` excluded). Every load verifies a recorded hash, the synth's included, so a plugin whose
+code changed after its hash was recorded fails the synth until `generate:integrity` records it again;
+a manifest that records none is not checked, and no bundled manifest records one. Record them when you
+review third-party plugin code and want later edits to stop the deploy.
 
 Plugin tests are pytest files under the plugin folder. `plugins/conftest.py` sets fake environment
 variables and blocks real AWS calls. Run one plugin's tests with

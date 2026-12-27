@@ -10,6 +10,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { z } from 'zod';
 import { byCodeUnit } from './utils/compare';
+import { appVersion } from './utils/connector-version';
 
 // ============================================
 // Zod Schema for Manifest Validation
@@ -114,6 +115,8 @@ const WebhookInfraSchema = z.object({
   enabled: z.boolean(),
   path: SafePathSchema,
   methods: z.array(z.enum(['GET', 'POST', 'PUT', 'DELETE'])).max(4).default(['POST']),
+  // Informational, by design (8.00.00): CDK never acts on them, the receiver's handler verifies every request
+  // (docs/plugin-architecture.md "Writing a webhook"). Still accepted, so a manifest that names them keeps loading.
   signatureHeader: z.string().max(64).regex(/^[A-Za-z0-9\-]+$/).optional(),
   signatureMethod: z.string().max(32).regex(/^[a-z_]+$/).optional(),
   // The receiver's MemorySize (lib/sizing/policy.ts pins each one against its capacity evidence).
@@ -180,7 +183,30 @@ export type PluginManifest = z.infer<typeof ManifestSchema>;
 // ============================================
 
 export interface LoadPluginsOptions {
-  verifyIntegrity?: boolean;
+  /** The platform release a manifest's `minPlatformVersion` is held to; the repo-root package.json's by default. */
+  platformVersion?: string;
+}
+
+/** `X.Y.Z` as its three numbers (`8.00.00` and `8.0.0` are one release). */
+function releaseParts(version: string): number[] {
+  return version.split('.').map((part) => Number.parseInt(part, 10));
+}
+
+/** Whether release `a` comes after release `b` (both `X.Y.Z`). */
+function releaseIsAfter(a: string, b: string): boolean {
+  const [left, right] = [releaseParts(a), releaseParts(b)];
+  const differs = left.findIndex((part, index) => part !== right[index]);
+  return differs !== -1 && left[differs] > right[differs];
+}
+
+/** The refusal of a manifest that needs a later platform than this one, or undefined when it fits. The platform's
+ *  release is read only for a manifest that names one. */
+function platformVersionError(plugin: PluginManifest, platformVersion: () => string): string | undefined {
+  const needed = plugin.minPlatformVersion;
+  if (needed === undefined) return undefined;
+  const platform = platformVersion();
+  if (!releaseIsAfter(needed, platform)) return undefined;
+  return `Plugin ${plugin.id} needs platform ${needed} or later; this platform is ${platform}`;
 }
 
 /**
@@ -210,6 +236,7 @@ export function* pluginManifestEntries(
 export function loadPlugins(pluginsDir: string, options: LoadPluginsOptions = {}): PluginManifest[] {
   const plugins: PluginManifest[] = [];
   const errors: string[] = [];
+  const platformVersion = (): string => options.platformVersion ?? appVersion();
 
   if (!fs.existsSync(pluginsDir)) {
     console.warn(`Plugins directory not found: ${pluginsDir}`);
@@ -230,10 +257,14 @@ export function loadPlugins(pluginsDir: string, options: LoadPluginsOptions = {}
       // Validate infrastructure limits
       validateManifestLimits(parsed);
 
-      // Optionally verify code integrity
-      if (options.verifyIntegrity) {
-        verifyPluginIntegrity(parsed, pluginsDir);
+      // A manifest that needs a later platform fails the synth, and so does code that no longer matches a hash its
+      // manifest records (a manifest that records none is not checked).
+      const tooNew = platformVersionError(parsed, platformVersion);
+      if (tooNew !== undefined) {
+        errors.push(tooNew);
+        continue;
       }
+      verifyPluginIntegrity(parsed, pluginsDir);
 
       plugins.push(parsed);
     } catch (err) {
@@ -399,13 +430,13 @@ function verifyComponentIntegrity(
   pluginDir: string,
   component: 'ingestor' | 'webhook',
 ): void {
-  if (plugin.infrastructure[component]?.enabled !== true) return;
+  const expectedHash = plugin.integrity?.[component];
+  if (!expectedHash || plugin.infrastructure[component]?.enabled !== true) return;
   const componentDir = path.join(pluginDir, component);
   if (!fs.existsSync(componentDir)) return;
 
   const actualHash = computeDirectoryHash(componentDir);
-  const expectedHash = plugin.integrity?.[component];
-  if (expectedHash && actualHash !== expectedHash) {
+  if (actualHash !== expectedHash) {
     throw new Error(
       `Plugin ${plugin.id}: ${component} code integrity check failed.\n` +
       `Expected: ${expectedHash}\n` +
