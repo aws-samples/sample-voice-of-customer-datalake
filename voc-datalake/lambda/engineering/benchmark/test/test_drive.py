@@ -27,6 +27,7 @@ from engineering.benchmark.runner import Attempt, BenchmarkError, CaseResult
 from engineering.benchmark.test.fixtures import CASES, REVIEW, SLUG
 from engineering.runtime.caps import TokenPrices, token_usd
 from engineering.runtime.harness.converse_loop import ModelTimedOut
+from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.skills import bundle_path
 
 SONNET = 'global.anthropic.claude-sonnet-5-5'
@@ -477,11 +478,13 @@ def test_the_limits_come_from_the_plan_and_both_arms_bundles(tmp_path: Path, mon
 
 def test_a_skills_differences_are_named_part_by_part():
     fixer = drive.skills_of(bundle_path().read_bytes())['fixer']
+    # (8.00.00: the CLI adapter was removed, so one harness is left: the effort is the part varied with the text)
+    other_effort = next(level for level in EFFORT_LEVELS if level != fixer.effort)
     assert [drive._differences(fixer, other) for other in (
         replace(fixer, instructions='other words'), replace(fixer, tool_policy=('read_file',)),
-        replace(fixer, harness='cli', instructions='x'))] == [
+        replace(fixer, effort=other_effort, instructions='x'))] == [
         'the same model, effort, harness and tools: the skill text differs', 'its tool policy differs',
-        'its harness differs, and the skill text']
+        'its effort differs, and the skill text']
 
 
 def test_the_limits_say_when_the_other_arms_bundle_cannot_be_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
