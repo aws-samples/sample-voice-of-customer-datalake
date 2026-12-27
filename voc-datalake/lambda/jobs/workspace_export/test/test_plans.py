@@ -28,9 +28,11 @@ APPROVER = ps.Approver(sub='sub-ada', username='ada')
 
 
 def _approve(world: World, workspace: str | None) -> str:
-    # Approved by an e2e request, so its META holds every field a create writes (``test_run`` among them).
+    # Approved by an e2e request with its page's context, so its META holds every field a create writes (``test_run``
+    # and, since 8.00.00, ``env`` among them).
     return ps.create_plan(world.agents, fixture_plan(), approver=APPROVER, conversation_id='c_0123456789abcdef0123',
-                          now=NOW, approval_workspace=workspace, test_run='e2e-20261226T090000Z')['plan_id']
+                          now=NOW, approval_workspace=workspace, test_run='e2e-20261226T090000Z',
+                          env={'days': 90, 'response_language': 'es', 'date_basis': 'review'})['plan_id']
 
 
 def _walk_every_writer(world: World, plan_id: str, seen=lambda: None) -> None:

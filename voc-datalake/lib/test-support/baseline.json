@@ -442,6 +442,7 @@
           "AWS::Events::Rule Name = voc-engineering-supervisor-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-memory-retention-schedule-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-memory-scanner-schedule-<AWS::AccountId>-<AWS::Region>",
+          "AWS::Events::Rule Name = voc-pending-enrichment-schedule-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-radar-scan-schedule-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-retention-schedule-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-trial-expiry-schedule-<AWS::AccountId>-<AWS::Region>",

@@ -21,6 +21,7 @@ from shared import library_index, library_objects, library_routes, library_store
 from shared.delete_audit import DELETE_NOT_RECORDED, DELETE_NOT_RECORDED_CODE
 from shared.test.delete_record_refusals import refusing_delete_records
 from shared.library_keys import chunks_pk, item_key, slug_key
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.test.library_fixtures import docx, pdf
 from shared.test.memory_fixtures import fake_vector
 
@@ -259,6 +260,14 @@ def test_a_transcription_cut_at_the_models_cap_is_marked_truncated(library):
     with patch.object(library_worker, 'converse_blocks', return_value=reply):
         item = library.upload(pdf(''), content_type='application/pdf', filename='scan.pdf')
     assert (item['status'], item['truncated']) == ('ready', True)
+
+
+def test_the_model_checks_refusal_fails_the_item_in_its_words(library):
+    """8.00.00 (G178): with no model of the walk passing, the reading is refused before any model call, and the item
+    says why (the check's words), not a generic failure; a retry can extract it once a model passes."""
+    with patch.object(library_worker, 'converse_blocks', side_effect=NoModelAvailable()):
+        item = library.upload(pdf(''), content_type='application/pdf', filename='scan.pdf')
+    assert (item['status'], item['error']) == ('failed', NO_MODEL)
 
 
 def test_the_list_filters_sorts_and_pages(library):

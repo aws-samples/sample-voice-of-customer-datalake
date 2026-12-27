@@ -65,6 +65,7 @@
       "title": "Usunąć ten wiersz i jego karty?"
     },
     "addRow": "Dodaj wiersz",
+    "addFresherRow": "Dodaj wiersz z nowszymi dokumentami",
     "addRowHint": "Wybierz dokumenty, które ma zawierać nowy wiersz. Otrzyma on własne karty, więc ten projekt można ocenić w więcej niż jednej kombinacji.",
     "cancel": "Anuluj",
     "deleteAction": "Usuń wiersz",

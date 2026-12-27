@@ -2,21 +2,23 @@
 # Shared by every engineering image (run as root at build time, on a Debian-based toolchain image):
 # git, util-linux (setpriv, unshare: the runner's sandbox, and each command's own user and network namespace, the
 # namespace wall: walls.sh), iproute2 (a boxed command's own loopback), iptables (the egress firewall, where the
-# container may set it up: AgentCore Runtime refuses it, 2026-11-17), python3 (the runner, and the namespaces'
-# forwarder), Mountpoint for Amazon S3 (the read-only cache mount), and the two users:
+# container may set it up: AgentCore Runtime refuses it, 2026-11-17), Mountpoint for Amazon S3 (the read-only cache
+# mount), boto3 for the harness's Python, and the two users:
 # `unit` (the agent: the harness, the broker calls) and `code` (repository code: builds, tests, gate tools), both in
-# the group `work`, which owns only /work.
+# the group `work`, which owns only /work. No distribution python3: the runner, the harness and the namespaces'
+# forwarder run on the harness's own Python (/opt/voc/python, install-python.sh, run before this script), and a
+# repository's Python is its image's toolchain (the python image's base).
 #
 # Usage: install-base.sh <mountpoint-version> <sha256 of that version's .deb for this architecture> <boto3-version>
 # Mountpoint is pinned and checked: the build fails rather than install a package it cannot verify. boto3 (the
-# harness's only dependency: Bedrock and S3) is pinned to one version for the system python3 the harness runs on.
+# harness's only dependency: Bedrock and S3) is pinned to one version for the harness's Python.
 set -eu
 version="${1:?the Mountpoint for Amazon S3 version to install (build-arg MOUNTPOINT_VERSION)}"
 expected="${2:?the sha256 of that version's .deb (build-arg MOUNTPOINT_SHA256)}"
 boto3_version="${3:?the boto3 version the harness runs on (build-arg BOTO3_VERSION)}"
 apt-get update
-apt-get install -y --no-install-recommends git ca-certificates python3 python3-pip util-linux iproute2 iptables curl
-/usr/bin/python3 -m pip install --no-cache-dir --break-system-packages "boto3==${boto3_version}"
+apt-get install -y --no-install-recommends git ca-certificates util-linux iproute2 iptables curl
+/opt/voc/python/bin/python3 -I -m pip install --no-cache-dir --no-warn-script-location "boto3==${boto3_version}"
 case "$(dpkg --print-architecture)" in
   arm64) arch=arm64 ;;
   amd64) arch=x86_64 ;;

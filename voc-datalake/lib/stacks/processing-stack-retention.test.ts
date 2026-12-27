@@ -186,7 +186,9 @@ describe('voc-retention worker', () => {
         'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`,
         // (8.00.00, G164) the ballots' own partitions; (8.00.00, G64) the remembered accounts' rows; (8.00.00, G69)
         // the erased person's editor rows of other people's flags (flag_editors.py)
-        'PRIORITIZATION_BALLOTS', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION_BALLOTS`, 'IDENTITY#*', 'USERFLAGS#*'] } }],
+        'PRIORITIZATION_BALLOTS', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION_BALLOTS`, 'IDENTITY#*', 'USERFLAGS#*',
+        // (8.00.00, G177) a deleted pending review's registry row
+        'ENRICH_PENDING', `WS#ws_${'?'.repeat(26)}#ENRICH_PENDING`] } }],
     ]);
   });
 

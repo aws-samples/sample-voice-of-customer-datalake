@@ -23,7 +23,7 @@ import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { claudeRoleGrantOf, missingModelGrants } from '../test-support/bedrock-grants';
 import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
 import {
-  PRODUCT_DOC_MODEL_PARTITIONS, PRODUCT_DOC_PARTITIONS, PRODUCT_DOC_WORKSPACE_MODEL_PARTITION, PRODUCT_DOC_READ_ATTRIBUTES, PRODUCT_DOC_ROW_ATTRIBUTES,
+  PRODUCT_DOC_CHECK_ATTRIBUTES, PRODUCT_DOC_MODEL_PARTITIONS, PRODUCT_DOC_PARTITIONS, PRODUCT_DOC_WORKSPACE_MODEL_PARTITION, PRODUCT_DOC_READ_ATTRIBUTES, PRODUCT_DOC_ROW_ATTRIBUTES,
   PRODUCT_DOC_UPLOAD_EXTENSIONS,
   PROJECT_CLAIM_READ_ATTRIBUTES,
 } from './core-product-doc-extractor';
@@ -134,14 +134,19 @@ describe('the product-doc extractor and a workspace\'s uploads', () => {
       .sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))));
   });
 
-  it('voc-aggregates: GetItem of the two model rows and one workspace\'s picks only', () => {
+  it('voc-aggregates: GetItem of the two model rows, one workspace\'s picks and the model check\'s row only', () => {
     expect([...PRODUCT_DOC_MODEL_PARTITIONS]).toStrictEqual(CASES.model_rows);
     expect(PRODUCT_DOC_WORKSPACE_MODEL_PARTITION).toBe(`WS#${ONE}#${CASES.workspace_model_row}`);
+    // 8.00.00 (G178): the model check's row, read before the image call, for its release stamp and verdicts only (a
+    // projection required, handler.py `_CHECK_READ_ATTRIBUTES`); no write of it, no other row.
+    expect([...PRODUCT_DOC_CHECK_ATTRIBUTES]).toStrictEqual(['models', 'pk', 'release', 'sk']);
     expect(onTable('AggregatesTable')).toStrictEqual([
       { actions: ['dynamodb:GetItem'], index: false,
         condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': CASES.model_rows } } },
       { actions: ['dynamodb:GetItem'], index: false,
         condition: keys([`WS#${ONE}#${CASES.workspace_model_row}`]) },
+      { actions: ['dynamodb:GetItem'], index: false,
+        condition: attributesOnly(['SETTINGS#model_check'], PRODUCT_DOC_CHECK_ATTRIBUTES) },
     ].sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))));
   });
 

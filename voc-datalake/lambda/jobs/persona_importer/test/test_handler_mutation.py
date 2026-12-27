@@ -46,6 +46,7 @@ from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import persona_evidence_marker
 from shared.exceptions import ServiceError
 from shared.logging import logger, metrics, tracer
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.prompts import PERSONA_IMPORT_PROMPTS, load_prompt_file
 from shared.test.emf_fixtures import cold_start_metric_names
 from shared.test.instrumentation_fixtures import assert_reload_registers_the_handler_with_the_tracer
@@ -268,6 +269,18 @@ class TestTheResponseIsUnfenced:
         ]
         mock_dynamodb['table'].put_item.assert_not_called()
 
+    def test_the_model_checks_refusal_fails_the_job_in_its_words(
+        self, run, mock_jobs_table, mock_dynamodb, mock_bedrock, text_import_event,
+    ):
+        # (8.00.00, G178: converse_blocks refuses the call before any model call when no model of the walk passes)
+        with patch('shared.converse.fallback_chain', side_effect=NoModelAvailable), \
+                pytest.raises(ServiceError):
+            run(text_import_event)
+
+        assert _job_errors(mock_jobs_table) == [f'Persona import failed: {NO_MODEL}']
+        mock_bedrock.converse.assert_not_called()
+        mock_dynamodb['table'].put_item.assert_not_called()
+
 
 class TestThePersistedRow:
     def test_every_field_of_a_full_persona_lands_under_its_own_key(
@@ -384,19 +397,19 @@ class TestTheJobRecord:
     def test_a_refusal_fails_the_job_under_the_import_prefix(
         self, run, mock_jobs_table, sample_job_event,
     ):
-        event = {**sample_job_event, 'import_config': {'input_type': 'pdf', 'content': 'x'}}
+        event = {**sample_job_event, 'import_config': {'input_type': 'docx', 'content': 'x'}}
         # A refusal is a terminal 4xx: the job fails and the handler returns
         # (no raise, so no Lambda error and no async-failure DLQ message).
         result = run(event)
 
         assert result == {
             'success': False,
-            'error': 'Persona import failed: PDF import is not supported yet. '
-                     'Persona import accepts pasted text or an image.',
+            'error': 'Persona import failed: Unsupported import type. '
+                     'Persona import accepts pasted text, an image or a PDF.',
         }
         assert _job_errors(mock_jobs_table) == [
-            ('Persona import failed: PDF import is not supported yet. '
-            'Persona import accepts pasted text or an image.'),
+            ('Persona import failed: Unsupported import type. '
+            'Persona import accepts pasted text, an image or a PDF.'),
         ]
         # Validation runs after the first progress tick, so the record shows the
         # step it was refused at before it is marked failed.

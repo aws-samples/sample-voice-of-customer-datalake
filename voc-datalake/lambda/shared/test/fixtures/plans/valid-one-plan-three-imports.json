@@ -17,7 +17,7 @@
   },
   "plan": {
     "schema": "voc-plan/1",
-    "goal": "Import Example Air’s reviews from its apps and two review pages, pick the issue with the most evidence, and make a project with personas, a PR/FAQ and a prototype for it",
+    "goal": "Import Example Air’s reviews from its apps and two review pages, pick the issue with the most evidence, and make a project with personas, a PR/FAQ, a PRD and a prototype for it",
     "steps": [
       {
         "id": "s1",
@@ -329,12 +329,20 @@
         "after": [
           "s16"
         ],
-        "title": "Build the prototype",
+        "title": "Write the PRD",
         "write": {
-          "tool": "build_prototype",
+          "tool": "generate_document",
           "args": {
             "project_id": "{{s12.project_id}}",
-            "title": "Top issue prototype"
+            "doc_type": "prd",
+            "title": "Top issue PRD",
+            "feature_idea": "{{s11.feature_idea}}",
+            "sources": [
+              "{{s1.source_platform}}",
+              "{{s2.source_platform}}",
+              "{{s3.source_platform}}",
+              "{{s4.source_platform}}"
+            ]
           }
         },
         "produces": [
@@ -348,11 +356,44 @@
         "after": [
           "s17"
         ],
+        "title": "Wait for: write the prd",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s12.project_id}}",
+          "job_id": "{{s17.job_id}}"
+        }
+      },
+      {
+        "id": "s19",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s18"
+        ],
+        "title": "Build the prototype",
+        "write": {
+          "tool": "build_prototype",
+          "args": {
+            "project_id": "{{s12.project_id}}",
+            "title": "Top issue prototype"
+          }
+        },
+        "produces": [
+          "job_id"
+        ]
+      },
+      {
+        "id": "s20",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s19"
+        ],
         "title": "Wait for: build the prototype",
         "wait": {
           "for": "project_job",
           "project_id": "{{s12.project_id}}",
-          "job_id": "{{s17.job_id}}",
+          "job_id": "{{s19.job_id}}",
           "timeout_minutes": 120
         }
       }

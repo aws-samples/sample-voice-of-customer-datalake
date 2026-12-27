@@ -6,6 +6,8 @@
  * - Artifacts by way of working: per artifact type, the part made with AI (`--chart-2`) and by hand (`--chart-4`),
  *   a stacked horizontal bar: two series, so a legend, and a tooltip with both. The pair was run through the
  *   skill's validator on the light and the dark chart surfaces (`--card`, #ffffff and #211d25): every check passes.
+ *   Under it (8.00.00) the With AI split: how many of the AI-made artifacts were asked for in each way of working,
+ *   and how many record none (made before 8.00.00), as a list of figures (a part-to-whole of four short counts).
  *
  * Marks: bars at most 24 px thick with 4 px rounded data ends, square at the baseline; a 2 px surface gap between
  * stacked segments (their stroke in `--card`); recessive grid and axes (chartTheme.ts). Both tables of figures are
@@ -15,8 +17,9 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ARTIFACT_TYPES } from '../../api/adoptionApi'
-import type { AdoptionPeriod } from '../../api/adoptionApi'
+import { ARTIFACT_TYPES, WITH_AI_SPLIT, withAiTotal } from '../../api/adoptionApi'
+import type { AdoptionPeriod, WithAiBucket } from '../../api/adoptionApi'
+import { formatCount } from '../../utils/numberFormat'
 import { AXIS_LINE, AXIS_TICK, BAR_CURSOR, CHART_CONTAINER_PROPS, GRID_STROKE, TOOLTIP_PROPS } from '../Dashboard/chartTheme'
 import { tooltipFormatter } from '../Dashboard/chartTooltip'
 import { periodLabel } from './leadershipRange'
@@ -70,6 +73,25 @@ function Swatch({ color, label }: Readonly<{ color: string; label: string }>) {
   )
 }
 
+/** The With AI split of the range's AI-made artifacts, every type together (8.00.00). */
+function WithAiSplit({ totals }: Readonly<{ totals: AdoptionPeriod }>) {
+  const { t, i18n } = useTranslation('leadership')
+  const shown = (bucket: WithAiBucket) => formatCount(withAiTotal(totals, bucket), i18n.language)
+  return (
+    <div>
+      <h3 className="text-sm font-medium text-text-strong">{t('charts.ways.split.title')}</h3>
+      <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+        {WITH_AI_SPLIT.map((bucket) => (
+          <div key={bucket} className="flex flex-col">
+            <dt className="text-muted">{t(`charts.ways.split.${bucket}`)}</dt>
+            <dd className="font-mono text-text">{shown(bucket)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 export function WaysOfWorkingChart({ totals }: Readonly<{ totals: AdoptionPeriod }>) {
   const { t, i18n } = useTranslation('leadership')
   const withAi = t('charts.ways.ai')
@@ -95,6 +117,7 @@ export function WaysOfWorkingChart({ totals }: Readonly<{ totals: AdoptionPeriod
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <WithAiSplit totals={totals} />
     </ChartCard>
   )
 }

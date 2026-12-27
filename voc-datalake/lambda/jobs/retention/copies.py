@@ -44,7 +44,9 @@ from jobs.retention.runs import (
     note_review_file,
 )
 from shared import raw_file_links, retention
+from shared.enrichment_pending import delete_registry_row, is_pending
 from shared.erased_items import tombstone_kind
+from shared.ingest_tables import table_view
 from shared.legal_basis import legal_basis_or_legacy
 from shared.retention import (
     SOURCE_FIELD,
@@ -200,6 +202,10 @@ class ItemDeleter:
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
             objects += copied
             run['deleted_items'] += 1
+            if is_pending(item):
+                # (8.00.00, G177) A review stored pending on a Bedrock outage: its registry row (no content) goes after
+                # it, so the re-enrich pass never reads it again (a crash between finds the review gone, and deletes it).
+                delete_registry_row(table_view(scope, self._tables['aggregates']), scope, _feedback_id(item))
             if scope is not None:
                 run[WORKSPACE_ITEM_COUNTER] = int(run.get(WORKSPACE_ITEM_COUNTER) or 0) + 1
                 # Its workspace's projects may cite it: the `workspace_lineage` phase looks its tombstone up there.

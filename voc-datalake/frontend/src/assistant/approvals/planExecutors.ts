@@ -5,7 +5,8 @@
  *
  * `propose_plan` approves the WHOLE plan: the card has shown every step, and the
  * executor re-checks the plan (shape, limits, graph, packs, admin tools,
- * placeholders) before `POST /agents/plans`, which validates it again. Its
+ * placeholders) before `POST /agents/plans`, which validates it again, and sends
+ * the page context its steps run in (`env`, assistant/approvals/planEnvironment.ts). Its
  * result `{plan_id}` is what the bubble's progress view follows.
  *
  * Summaries go to the model, in English, and name ids so it can refer back.
@@ -18,11 +19,13 @@ import { projectsApi } from '../../api/projectsApi'
 import { runScope } from '../../api/requestKit'
 import { RunNotStartedError, startSourceRun } from '../../api/sourceRunsApi'
 import { parseRunRecord } from '../../pages/Scrapers/sourceRunStatus'
+import { useConfigStore } from '../../store/configStore'
 import { packsAllowedFor } from '../plan/packsAllowed'
 import { validatePlan } from '@stream/assistant/plan/validate'
 import { keysFor, refreshAfterWrite } from './invalidation'
+import { planEnvironment } from './planEnvironment'
 import { startProjectJob } from './projectJobStart'
-import { RelayedFailureError, StaleApprovalError } from './shown'
+import { RelayedFailureError, StaleApprovalError, currentJobEnvironment, shownOf } from './shown'
 import type { WriteToolExecutionContext } from '../types'
 import type { BuildPrototypeArgs, CancelPlanArgs, ProposePlanArgs, RunSourceArgs, SetSourceEnabledArgs } from './planSchemas'
 
@@ -139,7 +142,9 @@ export async function proposePlan(args: ProposePlanArgs, ctx: WriteToolExecution
   const isAdmin = ctx.isAdmin === true
   const checked = validatePlan(args, { isAdmin, packsAllowed: packsAllowedFor(isAdmin) })
   if (!checked.ok) throw new StaleApprovalError(problemsSentence(checked.errors))
-  const created = await plansApi.create(checked.plan, ctx.conversationId)
+  // The page's window, language and date basis the card was shown with: every step's write reads them (8.00.00).
+  const env = planEnvironment(shownOf(ctx)?.job ?? currentJobEnvironment(), useConfigStore.getState().dateBasis)
+  const created = await plansApi.create(checked.plan, ctx.conversationId, env)
   refreshAfterWrite(ctx, keysFor.plans())
   return {
     summary: `The user approved plan ${created.plan_id}; it now runs in the background, step by step, and the plan card shows each step's result as it finishes. Do not repeat its steps.`,

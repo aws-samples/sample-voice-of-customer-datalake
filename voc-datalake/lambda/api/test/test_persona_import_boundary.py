@@ -2,23 +2,25 @@
 POST /projects/{id}/personas/import — what the boundary accepts, and what a
 refusal must NOT leave behind.
 
-WHY THIS FILE EXISTS: persona import used to accept `input_type='pdf'`. Nothing
-in this repo extracts text from a PDF, so the file was never read — the job
-handed the model a placeholder sentence and the model invented a persona from it.
-The type is now refused HERE, before `create_job`, which is a stronger claim than
-"the request 400s": a rejection that still wrote a job row and still invoked the
-importer Lambda would show the user a failing background job and spend Bedrock
-tokens per attempt. Every refusal test below therefore asserts the absence of
+WHY THIS FILE EXISTS: persona import once accepted `input_type='pdf'` while nothing
+read the file — the job handed the model a placeholder sentence and the model invented a persona from it. Since
+8.00.00 (G187) a PDF is read HERE, with the Documents Library's extraction, before `create_job`, and the job is
+handed its text; a PDF with nothing to read is refused here. A refusal is a stronger claim than "the request
+400s": a rejection that still wrote a job row and still invoked the importer Lambda would show the user a failing
+background job and spend Bedrock tokens per attempt. Every refusal test below therefore asserts the absence of
 BOTH side effects, not just the status code.
 
 The counterpart is lambda/jobs/persona_importer/test/test_unsupported_input.py,
 which holds the same line inside the job for a replayed or pre-existing message.
 """
+import base64
 import json
 from unittest.mock import patch
 
 import pytest
 from handler_events_fixtures import project_meta_table
+
+from shared.test.library_fixtures import pdf
 
 
 def _import_event(api_gateway_event, body: dict | None):
@@ -47,40 +49,47 @@ def _post_import(api_gateway_event, lambda_context, body: dict | None):
     return response['statusCode'], json.loads(response['body']), create_job, invoke
 
 
-class TestDeferredPdfImport:
-    """`pdf` is refused, and refused before anything is spent on it."""
+def _pdf_body(data: bytes) -> dict:
+    return {'input_type': 'pdf', 'content': base64.b64encode(data).decode(), 'media_type': 'application/pdf'}
 
-    def test_pdf_is_refused_with_no_job_and_no_lambda_invoke(
-        self, api_gateway_event, lambda_context
-    ):
+
+class TestPdfImport:
+    """G187: a PDF's text is read at the boundary, and the job gets that text, never the file."""
+
+    def test_a_pdf_with_text_starts_a_job_holding_its_text(self, api_gateway_event, lambda_context):
+        first = 'Name: Sarah Chen, a product manager at a mid-size company'
+        second = 'Goals: ship features faster and understand her customers'
         status, body, create_job, invoke = _post_import(
-            api_gateway_event, lambda_context,
-            {'input_type': 'pdf', 'content': 'JVBERi0xLjQ=', 'media_type': 'application/pdf'},
-        )
+            api_gateway_event, lambda_context, _pdf_body(pdf(first, second)))
+
+        assert status == 200
+        assert body['success'] is True
+        config = create_job.call_args[0][3]
+        assert config == {'input_type': 'pdf', 'content': f'{first}\n\n{second}',
+                          'media_type': 'application/pdf', 'pdf_text': True}
+        assert invoke.call_args[0][1]['import_config'] == config
+
+    @pytest.mark.parametrize(('data', 'words'), [
+        (pdf(''), 'no text to read'),                       # a scanned page: never a model on the request path
+        (b'%PDF-1.4 nothing else', 'could not be read'),     # a broken file
+    ])
+    def test_a_pdf_with_nothing_to_read_is_refused_with_no_job(self, api_gateway_event, lambda_context, data, words):
+        status, body, create_job, invoke = _post_import(api_gateway_event, lambda_context, _pdf_body(data))
 
         assert status == 400
-        assert body['success'] is False
-        # The two that matter: asserting only the 4xx above would pass while a job
-        # leaked into the table and the importer Lambda ran anyway.
+        assert words in body['error']
         create_job.assert_not_called()
         invoke.assert_not_called()
 
-    @pytest.mark.parametrize('raw', ['PDF', ' pdf ', 'Pdf'])
-    def test_pdf_is_refused_however_it_is_cased_or_padded(
-        self, api_gateway_event, lambda_context, raw
-    ):
-        """Normalisation is part of the guard, not a nicety.
-
-        Without strip/lower, `'PDF'` would miss the deferred branch and be answered
-        with the generic "unsupported" message — the user would be told PDF will
-        never be supported, which is not what this codebase means.
-        """
-        status, body, create_job, invoke = _post_import(
-            api_gateway_event, lambda_context, {'input_type': raw, 'content': 'x'},
-        )
+    @pytest.mark.parametrize('body', [
+        {'input_type': 'pdf', 'content': 'not base64!', 'media_type': 'application/pdf'},
+        {'input_type': 'pdf', 'content': base64.b64encode(b'%' * 4_500_001).decode(), 'media_type': 'application/pdf'},
+        {'input_type': 'pdf', 'content': 'JVBERi0xLjQ=', 'media_type': 'image/png'},
+    ])
+    def test_a_bad_pdf_body_is_refused_with_no_job(self, api_gateway_event, lambda_context, body):
+        status, _, create_job, invoke = _post_import(api_gateway_event, lambda_context, body)
 
         assert status == 400
-        assert 'not supported yet' in body['error']
         create_job.assert_not_called()
         invoke.assert_not_called()
 
@@ -98,7 +107,7 @@ def _assert_refused_as_unsupported(api_gateway_event, lambda_context, raw) -> No
 
 
 class TestUnsupportedImportTypes:
-    """Anything that is neither supported nor deferred is refused the same way."""
+    """Anything that is not supported is refused the same way."""
 
     @pytest.mark.parametrize('raw', ['spreadsheet', 'docx', 'video', 'audio'])
     def test_unknown_type_is_refused_with_no_side_effects(
@@ -112,16 +121,15 @@ class TestUnsupportedImportTypes:
     ):
         """A non-string is a bad request, and must answer as one — not as a 500.
 
-        `raw in DEFERRED_IMPORT_TYPES` on an unhashable body value (a list, an
-        object) raises TypeError, which would surface as a 500 for a plainly
-        malformed request. `str(123)` would be just as wrong the other way: the
+        A membership test on an unhashable body value (a list, an object) could
+        raise TypeError, which would surface as a 500 for a plainly malformed request. `str(123)` would be just as wrong the other way: the
         caller never asked for a type called "123".
         """
         _assert_refused_as_unsupported(api_gateway_event, lambda_context, raw)
 
 
 class TestSupportedImportTypesStillWork:
-    """The control half: without these, "refuses pdf" and "refuses everything"
+    """The control half: without these, "refuses a bad file" and "refuses everything"
     look identical."""
 
     @pytest.mark.parametrize('raw', ['text', 'image'])
@@ -210,19 +218,15 @@ class TestEmptyContentIsRefusedAtTheBoundary:
         create_job.assert_not_called()
         invoke.assert_not_called()
 
-    def test_a_pdf_with_blank_content_is_still_told_it_is_a_pdf(
+    def test_a_pdf_with_blank_content_is_told_there_was_nothing_to_read(
         self, api_gateway_event, lambda_context
     ):
-        """Check order is part of the contract: type before content.
-
-        Otherwise someone who picks a PDF and gets an empty read is told their file
-        was empty, which sends them off to fix the wrong thing.
-        """
+        """An empty PDF upload is refused like an empty paste, before anything reads it."""
         _, body, create_job, invoke = _post_import(
-            api_gateway_event, lambda_context, {'input_type': 'pdf', 'content': ''},
+            api_gateway_event, lambda_context, {'input_type': 'pdf', 'content': '', 'media_type': 'application/pdf'},
         )
 
-        assert 'not supported yet' in body['error']
+        assert 'nothing to read' in body['error'].lower()
         create_job.assert_not_called()
         invoke.assert_not_called()
 

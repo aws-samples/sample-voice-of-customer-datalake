@@ -72,6 +72,7 @@ from shared.exceptions import ServiceError
 from shared.logging import logger
 from shared.memory_policy import redact_personal_data
 from shared.plan_canonical import canonical_json
+from shared.plan_env import ENV_FIELD
 from shared.plan_schema import PLAN_LIMITS, PLAN_STATUSES, PLAN_STEP_STATUSES, is_plan_id
 from shared.timestamps import parse_iso
 from shared.ws_repo import WORKSPACE_FIELD, agent_registry_pk, scope_from_message
@@ -285,13 +286,16 @@ def workspace_plan(table: Any, ws: str, plan_id: object) -> dict | None:
 
 
 def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conversation_id: str | None,
-                now: datetime, approval_workspace: str | None = None, test_run: str | None = None) -> dict:
+                now: datetime, approval_workspace: str | None = None, test_run: str | None = None,
+                env: Mapping[str, Any] | None = None) -> dict:
     """Store an approved plan and its steps in one transaction that also takes one of the approver's
     slots; the META row. PlanCapReached when MAX_ACTIVE_PLANS of theirs are still active. ``approval_workspace``:
     the id of the workspace the approval named (``workspace_id`` on META), which every step names to the domain
     Lambdas. An id, not a store's scope (renamed from ``workspace`` in 7.102.00, so the scope guards never read it as
     one; not ``workspace_id``, a keyword test_ws_raw_access.py keeps out of the request-facing modules).
-    ``test_run``: the approval request's e2e run id (shared/e2e_tag.py ``e2e_run_id``), kept only when it is one."""
+    ``test_run``: the approval request's e2e run id (shared/e2e_tag.py ``e2e_run_id``), kept only when it is one.
+    ``env``: the page context the approval sent (shared/plan_env.py ``validated_env``: window, language, date basis),
+    kept as ``env`` for the conductor to hand each step (8.00.00)."""
     plan_id, stamp = new_plan_id(), iso(now)
     meta: dict[str, Any] = {
         **plan_key(plan_id), 'plan_id': plan_id, 'status': PLAN_APPROVED, 'goal': plan['goal'],
@@ -303,6 +307,8 @@ def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conv
     }
     if conversation_id:
         meta['conversation_id'] = conversation_id
+    if env:
+        meta[ENV_FIELD] = dict(env)
     if approval_workspace:
         meta['workspace_id'] = approval_workspace
     run_id = carried_run_id(test_run)

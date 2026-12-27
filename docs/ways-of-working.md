@@ -5,13 +5,27 @@ agents may push and open pull requests for them. An administrator sets it per pe
 the person's editor (Edit on their row, a side sheet at `/admin/access/users/<username>`), section **Way of working with AI**
 (in 7.09.05 and earlier, the Users page's ways-of-working panel). The Users table shows each person's in its **Way of
 working** column. Every other document type (research, custom, prototypes, decisions) behaves the same in every
-mode.
+mode for the person, with one rule for the AI's own text: since 8.00.00 an agent, an approved plan step or an MCP
+client writes a **custom document** (MCP `documents_create`, the agent `custom_llm` step, a merge into `custom`, an
+edit of one) only for people working AI-driven, as it does a PR/FAQ or a PRD. A person's own custom document, and a
+merge they start, is allowed in every mode.
+
+**Synthetic documents, by design.** A saved persona focus group (`focus_group`), a voice interview's transcript
+(`persona_interview`) and the Validate step's plan, report and synthetic run (`validation_plan`, `validation_report`,
+`validation_run`) are not gated: each is stored and labelled `synthetic: true` or as the Validate step's own artifact,
+none is a PR/FAQ or a PRD, and no methodology step counts any of them as evidence
+([project-workspace.md](project-workspace.md)).
 
 | Mode | What the AI does for a PR/FAQ or PRD |
 |---|---|
 | **Human-driven** | Answers questions, explains the Working Backwards method and reviews. It never writes the document for the person. |
 | **AI-assisted** | Also drafts, suggests and rewrites with the person, in the editor and in the chat. |
 | **AI-driven** (default) | Also lets autonomous agents and approved assistant plans write documents for the person. |
+
+For the engineering agents (8.00.00, [autonomous-engineering.md](autonomous-engineering.md) "The way of working in a
+flow"): a Human-driven person's run stops before any step that commits; an AI-assisted person's run waits at each
+committing step for a person's go (**Give the go** on the run); an AI-driven person's runs to its pull request. A run
+follows the mode its starter had when it started.
 
 The modes are cumulative: each one adds to the one before it. **AI-driven is the default for
 everyone, admins included**, so nothing changes on upgrade until an administrator moves someone.
@@ -51,8 +65,13 @@ filed as the next version of its series, exactly like a generated one, with `ori
 the creator's `created_by_sub`. Editing, versions, compare and export work the same.
 
 `POST /projects/{id}/documents` accepts `document_type: 'prfaq' | 'prd'` with `{title, content?,
-create_id?}`. Without `content`, the server's blank template is used (English headings).
-`create_id` is the client's idempotency key for one click.
+create_id?, cited_feedback_ids?}`. The web app sends the blank outline in the reader's language (all nine, since
+8.00.00: `frontend/src/pages/ProjectDetail/blankTemplates.ts`, from `projectDetail.json`'s `documents.blank.template`).
+Without `content` (an API or MCP caller), the server's blank template is used, in English.
+`create_id` is the client's idempotency key for one click. `cited_feedback_ids` (8.00.00, at most 200) are the reviews
+the writer cites: those they may see are stored as the document's evidence (`input_feedback_ids`, counted in its
+methodology block), so a hand-written document can cite customer evidence like a generated one
+([project-workspace.md](project-workspace.md#methodology)).
 
 ## What a Human-driven person sees
 
@@ -67,14 +86,19 @@ create_id?}`. Without `content`, the server's blank template is used (English he
   and feedback evidence. It never drafts, rewrites or produces paste-ready PR/FAQ or PRD text. If
   asked to write, it declines in one sentence and coaches instead. `generate_document` is not
   offered when neither type is unlocked. `merge_documents` into a locked type and `update_document`
-  on a locked PR/FAQ or PRD are refused before any approval card. Asking personas
+  on a locked PR/FAQ or PRD are refused before any approval card. Since 8.00.00 the stream refuses the same text
+  under another type too, on the server and before any card: while either type is locked, `create_document`,
+  `merge_documents` into `custom` and `update_document` on a custom document are refused (the model reads why and
+  coaches instead). With both types unlocked they behave as for AI-assisted. The chat's own answer text follows the
+  coaching instruction; what can be saved goes through those tools. Asking personas
   (`consult_personas`) stays available, and so do `@persona` / `@all` mentions on a project page:
   the personas only review and comment, so they answer in every way of working, and the
   assistant's own short reply after them still follows this person's way of working
   ([assistant-mentions.md](assistant-mentions.md)).
 
 For anyone who is not AI-driven, the assistant also does not propose a plan with a step that
-generates or merges into a PR/FAQ or PRD.
+generates or merges into a PR/FAQ or PRD, or (8.00.00) creates or merges into a custom document: `propose_plan` with
+one is refused before its card, and the Projects API refuses the step at run time.
 
 ## Enforcement (server side)
 
@@ -86,18 +110,19 @@ The UI only follows the mode. The Projects API enforces it in `lambda/shared/ai_
 | interactive | the person in the SPA, and assistant cards they approve (the SPA runs them with their own token) | AI-assisted, AI-driven, or Human-driven with the type unlocked |
 | autonomous | an agent (`agent:` principal), an approved plan step (`voc:principal = plan:…`), an MCP token (`mcp:`) | AI-driven only, for the person it acts as **and** for the project's owner when that is someone else |
 
-Gated routes (PR/FAQ / PRD only):
+Gated routes (PR/FAQ / PRD; for autonomous callers also a custom document, since 8.00.00):
 
 - `POST /projects/{id}/document` (generate; agent nodes `write_prfaq`, `write_prd` and
   `revise_document` go through it, and so does MCP `projects_generate` with `step` `prfaq` / `prd`);
 - `POST /projects/{id}/decisions/{doc}/pursue` (seeds a PR/FAQ);
-- `POST /projects/{id}/documents/merge` with `output_type` `prfaq` / `prd`;
+- `POST /projects/{id}/documents/merge` with `output_type` `prfaq` / `prd`, and `custom` for autonomous callers;
 - `POST /projects/{id}/prfaq-autofill` and `POST /projects/{id}/documents/suggest-brief`;
-- `PUT /projects/{id}/documents/{doc}` and `.../versions/{v}/restore`, for autonomous callers only:
-  a person's own edit is their text and stays allowed in every mode. This covers MCP
+- `PUT /projects/{id}/documents/{doc}` and `.../versions/{v}/restore` of a PR/FAQ, PRD or custom document, for
+  autonomous callers only: a person's own edit is their text and stays allowed in every mode. This covers MCP
   `documents_update` and plan `update_document` steps;
-- `POST /projects/{id}/documents` with `document_type` `prfaq` / `prd` for autonomous callers
-  (a person writing by hand is always allowed);
+- `POST /projects/{id}/documents` with `document_type` `prfaq` / `prd` / `custom` (a body naming no type is a custom
+  document) for autonomous callers: MCP `documents_create` and the agent `custom_llm` step (a person writing by hand
+  is always allowed);
 - the Product tab's product description, which PRD and PR/FAQ generation read, for
   autonomous callers only: `PUT /projects/{id}/product-context` and
   `POST /projects/{id}/product-proposals/{proposal_id}/accept` (MCP `product_write` `accept`, a plan
@@ -159,6 +184,11 @@ for the run (assistant). There is no mode row = AI-driven.
   uses to shape the editor. `PUT /users/me/ai-mode` `{ai_mode}` (admins only, never a delegated credential) saves
   an administrator's own mode and keeps the stored unlocks.
 - The assistant (`voc-chat-stream`) reads the caller's row once per run with its aggregates read access.
+- (8.00.00) What the AI makes records the way of working it was asked in: a job the projects API starts reads the
+  caller's mode once and stamps it on the job's config, and the persona, research report, PR/FAQ, PRD, prototype,
+  merged document or AI revision it writes stores it as `ai_mode` (an agent, plan step or MCP client: `ai_driven`).
+  The leadership view splits its "With AI" count by it ([leadership-view.md](leadership-view.md)); an artifact made
+  before 8.00.00 counts as unknown. A failed read records nothing and never refuses the job.
 
 ## Limits
 
@@ -167,4 +197,5 @@ for the run (assistant). There is no mode row = AI-driven.
 - An `update_document` card the person approves in the chat is checked by the assistant before
   the card is shown. The API cannot tell it from the person typing, because the SPA runs it with
   their own token.
-- The blank templates are in English. The person's own text can be in any language.
+- An API or MCP caller that sends no `content` gets the English outline; the web app sends it in the reader's
+  language. The person's own text can be in any language.

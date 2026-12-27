@@ -16,8 +16,8 @@ const KNOWN: Readonly<Record<KnownProjectDocumentType, string>> = {
 }
 
 describe('DOCUMENT_SECTIONS', () => {
-  it('is PRD, PR/FAQ, Prototypes, Documents, as the stream lists them', () => {
-    expect(DOCUMENT_SECTIONS).toStrictEqual(['prd', 'prfaq', 'prototypes', 'documents'])
+  it('is PR/FAQ, PRD, Prototypes, Documents, as the stream lists them', () => {
+    expect(DOCUMENT_SECTIONS).toStrictEqual(['prfaq', 'prd', 'prototypes', 'documents'])
     expect(SECTION_ORDER).toStrictEqual(DOCUMENT_SECTIONS)
   })
 })
@@ -65,7 +65,7 @@ describe('groupBySection', () => {
       { document_id: 'p1', document_type: 'prd' },
     ])
     expect(groups.map(({ section, documents }) => [section, documents.map((d) => d.document_id)])).toStrictEqual([
-      ['prd', ['p2', 'p1']], ['prfaq', []], ['prototypes', []], ['documents', ['r', 'x']],
+      ['prfaq', []], ['prd', ['p2', 'p1']], ['prototypes', []], ['documents', ['r', 'x']],
     ])
   })
 })

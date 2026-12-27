@@ -2,7 +2,7 @@
  * @fileoverview The `@` / `#` suggestion list above the composer: a listbox the textarea
  * controls (`aria-activedescendant`), so focus never leaves the text. Options are buttons-sized
  * rows for touch; a press picks without blurring the textarea. Documents are listed in the
- * project's sections (PRD, PR/FAQ, Documents), then the Documents Library's items, each a named group of options.
+ * project's sections (PR/FAQ, PRD, Documents), then the Documents Library's items, each a named group of options.
  *
  * @module assistant/mentions/MentionMenu
  */

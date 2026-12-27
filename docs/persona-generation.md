@@ -1,8 +1,8 @@
 # Persona generation: add or replace
 
 Persona generation writes a project's personas from the feedback in scope. A run either **adds** personas
-next to the project's current ones or **replaces** them. The mode is always explicit, because guessing wrong
-would destroy personas someone reviewed. `POST /projects/{id}/personas/generate` starts the run as a background
+next to the project's current ones or **replaces** them. Only an explicit `keep_existing_personas: false` replaces:
+a request that names no mode adds (since 8.00.00), because guessing wrong would destroy personas someone reviewed. `POST /projects/{id}/personas/generate` starts the run as a background
 job (the persona-generator Lambda); the project page, the AI assistant and the autonomous agents all call it.
 How to pick the feedback a run reads is in [project-workspace.md](project-workspace.md#which-feedback-a-generation-reads).
 With `include_feature_requests: true` (and optionally `feature_request_board_ids`) the run also reads the requests
@@ -14,8 +14,8 @@ their ids as `input_feature_request_ids`
 
 | `keep_existing_personas` | Mode | What happens to the current personas |
 |---|---|---|
-| absent / `false` (API default) | replace | Deleted, with their avatar objects, just before the new set is saved, so a re-run never piles up duplicates (`_clear_existing_personas` in `lambda/api/projects.py`, the walk in `shared/persona_replace.py`). A **protected** persona is kept, and the model is told about it. |
-| `true` | add | Kept untouched, including any edits and avatars. The new personas are saved beside them. |
+| `false` | replace | Deleted, with their avatar objects, just before the new set is saved, so a re-run never piles up duplicates (`_clear_existing_personas` in `lambda/api/projects.py`, the walk in `shared/persona_replace.py`). A **protected** persona is kept, and the model is told about it. |
+| absent / `true` (API default since 8.00.00; before it, absent replaced) | add | Kept untouched, including any edits and avatars. The new personas are saved beside them. |
 
 Any other value is a 400 (`keep_existing_personas must be true or false, got str`). `persona_count` on the
 project is recounted from its rows after every save, so it is right in both modes.
@@ -38,7 +38,7 @@ unprotected, so a persona protected while a run is under way survives.
   [autonomous agents](autonomous-agents.md).
 - **MCP** (`projects_generate`, step `personas`) always adds (`lambda/shared/mcp_global_tools_steps.py`), and so does
   a company persona generation ([project-workspace.md](project-workspace.md#company-personas)).
-- **API and scripts**: without the field a run replaces.
+- **API and scripts**: without the field a run adds (8.00.00; it replaced before). Send `false` to replace.
 
 ## How additive runs avoid repeating the kept personas
 

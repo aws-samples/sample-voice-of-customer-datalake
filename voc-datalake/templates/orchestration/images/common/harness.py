@@ -1,4 +1,4 @@
-"""The harness's entry script in every image: ``/usr/bin/python3 -I /opt/voc/harness.py <command> ...``.
+"""The harness's entry script in every image: ``/opt/voc/python/bin/python3 -I /opt/voc/harness.py <command> ...``.
 
 ``-I`` (isolated): no PYTHON* variable, no user site, and not even this script's directory on the path, so
 the one directory put there is this script's own (root-owned /opt/voc, where the image copies the

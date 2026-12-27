@@ -2,20 +2,16 @@
 # language of codekb/languages.py (test_engineering_kb_images.py holds the two lists equal). Installed by
 # install-kb.sh with --require-hashes --only-binary=:all: --no-deps into /opt/voc/kb/site; the same pins are in
 # requirements-dev.txt, so CI and a developer's machine run the indexer's tests on them.
-# Every hash is a published wheel's: the binding per CPython (cp311: the Debian bookworm images' python3; cp312:
-# the java image, Ubuntu noble; cp315: the dev venv and CI) for manylinux aarch64 and x86_64 and macOS arm64, a
-# grammar once per platform (abi3). Read from PyPI on 2026-11-28 (docs/dependencies.md, "Exact pins worth
-# knowing": these parse untrusted text, so take releases deliberately and run the codekb tests).
+# Every hash is a published wheel's: the binding for CPython 3.15 (cp315: the harness's own Python in every image,
+# /opt/voc/python, install-python.sh; and the dev venv and CI) for manylinux aarch64 (the images) and x86_64 (CI)
+# and macOS arm64, a grammar once per platform (abi3). Read from PyPI on 2026-11-28; the cp311 and cp312 hashes
+# (Debian bookworm's and Ubuntu noble's system python3, which the images ran the harness on before 8.00.00)
+# dropped 2026-12-27 (docs/dependencies.md, "Exact pins worth knowing": these parse untrusted text, so take
+# releases deliberately and run the codekb tests).
 tree-sitter==0.27.0 \
     --hash=sha256:3632532b1c23877bd25af0d2d17532c02df6aeb3f43d68e4ff6bda82c1411c29 \
     --hash=sha256:3e2e533c5ea05ecf9c453a6760e3de01cd6c0afa36a8c35f0a17abbcdfe5d059 \
-    --hash=sha256:5598266ca6f6d0f22c7ba312cc9b0bac988e6f1117a4fb54cb6ae9e228ec92d5 \
-    --hash=sha256:5fd60905d44b4aeb4c8e60ebdc60afba0eb5023cfc826b8c0a60ddc40e75225f \
-    --hash=sha256:61a7637786ca2efead67e9861746a2876b3e5ef5fa2542ed278f4dbe5976bfa7 \
-    --hash=sha256:646e716cc256497e76a86b7651e2aa32c01c15b8e2ff703fa19d2fb952f0a368 \
-    --hash=sha256:ace1eb2d1235827d4478faefac81ad42f9802ae7182921d45d6c04e4ea4f604d \
-    --hash=sha256:ad52e16a0a66b13b7be2dcd9a14495d89ae02fe1e6ee62e471285a2737b041ac \
-    --hash=sha256:c55ffe41a33e4dfa1995f66489aab2e21112e16db3ebc2140f1efbbb26193c26
+    --hash=sha256:ad52e16a0a66b13b7be2dcd9a14495d89ae02fe1e6ee62e471285a2737b041ac
 tree-sitter-bash==0.25.1 \
     --hash=sha256:3f484c4bb8796cde7a87ca351e6116f09653edac0eb3c6d238566359dd28b117 \
     --hash=sha256:e76c4cfb20b076552406782b7f8c2a3946835993df0a44df006de54b7030c7dc \

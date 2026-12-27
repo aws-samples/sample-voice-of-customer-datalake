@@ -102,8 +102,8 @@ class TestImportPromptComesFromTheTemplate:
         for key in ('system_prompt', 'output_schema', 'user_prompts', 'max_tokens', 'version'):
             assert key in config, f"the handler reads config[{key!r}] and it is gone"
 
-        # Only the input types the product actually accepts need a user prompt;
-        # `pdf` is deferred and its prompt is deliberately unwired.
+        # Only the input types the product actually accepts need a user prompt; a PDF arrives as its text (G187)
+        # and takes the text prompt, so the template's document-block `pdf` prompt stays unwired.
         for input_type in ('text', 'image'):
             assert input_type in config['user_prompts']
         assert '{content}' in config['user_prompts']['text'], (

@@ -61,7 +61,8 @@ def _job_error_messages(mock_jobs_table) -> list[str]:
 
 
 class TestRefusesUnreadableInput:
-    """`pdf` and friends are refused (the job fails, the handler returns), and cost nothing."""
+    """An unknown type, and a PDF whose text the boundary did not read (no `pdf_text` mark: its content would be the
+    file itself), are refused (the job fails, the handler returns), and cost nothing."""
 
     # `''` is deliberately NOT here: blank means "caller sent no type" and resolves
     # to the long-standing 'text' default, at this layer exactly as at the API.
@@ -88,7 +89,7 @@ class TestRefusesUnreadableInput:
         self, mock_jobs_table, mock_bedrock,
         sample_job_event, lambda_context
     ):
-        """The message the user reads says the file could not be read.
+        """The message the user reads says the file was not read, and what to do.
 
         Not "invalid input_type", not a traceback: the person who clicked Import
         never chose an `input_type`, they chose a file.
@@ -104,14 +105,34 @@ class TestRefusesUnreadableInput:
         errors = _job_error_messages(mock_jobs_table)
         assert errors, 'the failure must be recorded on the job, not only raised'
         reason = ' '.join(errors)
-        # Names the format the user chose, says it is "not yet" rather than
-        # "never", and points at what they can do instead. No input_type jargon
-        # and no traceback: they picked a file, not a field value.
-        assert 'PDF' in reason
-        assert 'not supported yet' in reason
-        assert 'pasted text or an image' in reason
+        # Names the format the user chose and what they can do. No input_type jargon and no traceback: they picked
+        # a file, not a field value.
+        assert 'That PDF was not read. Upload it again.' in reason
         assert 'input_type' not in reason
         mock_bedrock.converse.assert_not_called()
+
+    @pytest.mark.usefixtures("mock_jobs_table", "mock_avatar_generation")
+    def test_a_pdf_the_boundary_read_is_imported_from_its_text(
+        self, mock_dynamodb, mock_bedrock, mock_bedrock_persona_response, sample_job_event, lambda_context
+    ):
+        """G187: the API read the PDF's text and marked it; the model is shown that text, as data, and the persona
+        says it came from a PDF."""
+        from jobs.persona_importer.handler import lambda_handler
+
+        mock_bedrock.converse.return_value = mock_bedrock_persona_response
+        event = _job_event(sample_job_event, {
+            'input_type': 'pdf', 'content': 'Name: Sarah Chen\nRole: Product Manager', 'media_type': 'application/pdf',
+            'pdf_text': True,
+        })
+
+        assert lambda_handler(event, lambda_context)['success'] is True
+        shown = [block.get('text', '') for message in mock_bedrock.converse.call_args.kwargs['messages']
+                 for block in message['content']]
+        assert any('Name: Sarah Chen' in text for text in shown)
+        assert not any('document' in block or 'image' in block
+                       for message in mock_bedrock.converse.call_args.kwargs['messages']
+                       for block in message['content'])
+        assert mock_dynamodb['table'].put_item.call_args.kwargs['Item']['imported_from'] == 'pdf'
 
 
 class TestRefusesEmptyContent:

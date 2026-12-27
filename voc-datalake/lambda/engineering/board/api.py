@@ -68,6 +68,7 @@ from engineering.board.flow_guard import FlowGuard
 from engineering.board.inbox import MAX_LIMIT, Inbox
 from engineering.board.model import EVENT_OF, FINAL, NEEDS_HUMAN, OPEN, PERSON_PREFIX, Task
 from engineering.board.platform_steps import LambdaStepRunner, StepRunner
+from engineering.board.step_go import step_go
 from engineering.board.store import COORDINATE_TASK, COORDINATOR, BoardError, BoardStore, Posted
 from engineering.bus.publish import EventBridgePublisher, PublishError, change_event_id, new_event_id
 from engineering.bus.schema import ID, ROLES, ULID, Message, MessageError, Party, Refs, fit_summary, summary_text
@@ -1007,7 +1008,8 @@ class _Kept:
 
 def person_request(store: BoardStore, request: Mapping[str, Any], flows: FlowGuard | None = None) -> dict[str, Any]:
     """A person's board action (``{op: post|act|go, run_id, subject, body, task_id?, action?}``; ``go`` is a person's
-    go on the run, ``BoardStore.person_go``, the one the Agents API asks since 7.58.00: ``PersonBoard``)
+    go on the run, ``BoardStore.person_go``, the one the Agents API asks since 7.58.00: ``PersonBoard``; since 8.00.00
+    a body naming a ``step`` is that committing step's go, ``step_go.py``)
     through a direct invoke of this function, never its URL: the agent roles may invoke it only through the URL, so a
     direct invoke is the API's role, which has checked the person is an administrator acting for themselves and the
     run is open. The board's own role writes the change (the API's role writes no board row), and the events it
@@ -1027,9 +1029,12 @@ def person_request(store: BoardStore, request: Mapping[str, Any], flows: FlowGua
                 and isinstance(action := request.get('action'), str):
             answer = people.act(run_id, task_id, action, body, subject)
         elif op == 'go':
-            # A person's go on the run (the row is the record: no board event, nothing for the API to publish).
-            answer = {'go': store.person_go(current_ws(), run_id, actor=PERSON_PREFIX + subject,
-                                            reason=_text(body, 'reason', required=False)).view()}
+            # A person's go on the run (the row is the record: no board event, nothing for the API to publish), or
+            # (8.00.00, G173) on one committing step of an AI-assisted run, which writes the run's too (step_go.py).
+            reason, step = _text(body, 'reason', required=False), _text(body, 'step', required=False)
+            given = (step_go(store, flows, current_ws(), run_id, step, actor=PERSON_PREFIX + subject, reason=reason)
+                     if step else store.person_go(current_ws(), run_id, actor=PERSON_PREFIX + subject, reason=reason))
+            answer = {'go': given.view()}
         else:
             return {'status': 'refused', 'kind': 'invalid',
                     'message': 'op is post, go, or act with a task_id and an action'}

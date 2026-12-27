@@ -360,7 +360,7 @@ def test_the_runtimes_action_lists_in_a_kiro_session_with_the_pinned_cli(wired: 
     assert (answer, asked['kiro'], asked['role'], asked['run_id'], spec.role, spec.run_id,
             command.argv[:4], command.argv[4:], wired['runtime'].named('terminate')) == (
         {'outcome': 'listed'}, True, 'fixer', LISTING, 'fixer', LISTING,
-        ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'kiro-models'),
+        ('/opt/voc/python/bin/python3', '-I', '/opt/voc/harness.py', 'kiro-models'),
         ('--kiro-version', KIRO_CLI_VERSION, '--kiro-key-parameter', '/test-voc/engineering-kiro/api-key'),
         ['vm-1'])
 

@@ -150,6 +150,7 @@ def test_the_overview_shows_the_run_and_its_agents_as_the_supervisor_saw_them(ru
                            'budget': None, 'flow_revision': None, 'flow_copied_at': None, 'flow_definition': None,
                            'flow_steps': None, 'flow_outcome': None,   # (a run started without a flow: nothing to light)
                            'expansion': [],   # (7.52.00: no flow, so no call expanded)
+                           'awaiting_go': None,   # (8.00.00: no flow, so no step waits for a person's go)
                            'issue': None, 'pull_request': None,   # (started from no issue, no pull request yet)
                            'upstream_pull_request': None,   # (7.57.00: not a fork's run)
                            'waiting_at': '', 'waiting_detail': None,   # (at no person's decision point)

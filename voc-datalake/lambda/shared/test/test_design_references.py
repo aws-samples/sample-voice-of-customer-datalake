@@ -11,6 +11,7 @@ from moto import mock_aws
 
 from shared import design_references as dr
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.test.moto_tables import create_pk_sk_table
 
 
@@ -119,6 +120,15 @@ class TestProcessReference:
         stored = _stored(table)
         assert stored['status'] == 'error'
         assert 'secret' not in stored['error']
+
+    def test_the_model_checks_refusal_is_recorded_in_its_words(self, table):
+        # (8.00.00, G178: converse_blocks refused the image read before any model call; the person reads why)
+        item = _ref(table, kind='screenshot', s3_key='company-context/design/ref_0123456789ab.png')
+        s3 = MagicMock()
+        s3.get_object.return_value = {'ContentType': 'image/png', 'ContentLength': 3, 'Body': io.BytesIO(b'img')}
+        deps = _deps(s3=s3, summarise_image=MagicMock(side_effect=NoModelAvailable()))
+        assert dr.process_reference(table, item, deps)['status'] == 'error'
+        assert _stored(table)['error'] == NO_MODEL
 
     def test_missing_upload(self, table):
         item = _ref(table, kind='screenshot', s3_key='company-context/design/ref_0123456789ab.png')

@@ -31,11 +31,12 @@ from engineering.runtime.harness.ports import InboxMessage
 from engineering.runtime.harness.review_tools import WRITE_TOOLS
 from engineering.runtime.harness.tools import AgentContext, ToolBox, ToolResult
 from engineering.runtime.harness.waiting import News, Waiter
+from engineering.runtime.unit_runner import PYTHON
 
 PROTOCOL_VERSION: Final = '2025-06-18'
 SERVER_NAME: Final = 'voc'
 #: The harness's own tool server, as kiro-cli starts it (the image's copy of this package; ``-I``: isolated).
-TOOL_SERVER: Final = ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'tool-server')
+TOOL_SERVER: Final = (PYTHON, '-I', '/opt/voc/harness.py', 'tool-server')
 _METHOD_NOT_FOUND: Final = -32601
 _INVALID: Final = -32602
 _INTERNAL: Final = -32603

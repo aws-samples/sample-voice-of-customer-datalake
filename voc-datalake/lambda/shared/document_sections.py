@@ -15,8 +15,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Final
 
-#: The sections, in the one order every listing uses.
-SECTION_ORDER: Final[tuple[str, ...]] = ('prd', 'prfaq', 'prototypes', 'documents')
+#: The sections, in the one order every listing uses: tenet 2's methodology (PR/FAQ, then PRD, then the prototype;
+#: 8.00.00, G184).
+SECTION_ORDER: Final[tuple[str, ...]] = ('prfaq', 'prd', 'prototypes', 'documents')
 #: Everything not named in :data:`SECTION_BY_TYPE`, including a type added later.
 FALLBACK_SECTION: Final[str] = 'documents'
 #: Every ``document_type`` the platform writes, with its section.

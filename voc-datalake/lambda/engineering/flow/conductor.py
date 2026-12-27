@@ -15,6 +15,8 @@ it did, a map's shards, a person's decisions) and says, for every step, where it
 - ``blocked``: one of its tasks ended without being done (failed, or needing a person) and nobody decided since;
   ``stopped``: the runtime cannot do it and the flow cannot go on without it; ``human``: a human decision point the
   flow reached. Each of these three puts the run at a person, the step named;
+- ``awaiting_go`` (8.00.00, G173): a committing step of an AI-assisted run, at a person until a person's go on it
+  (``dial_steps.py``); a Human-driven run's committing step is ``stopped`` before it. Both put the run at a person;
 - ``skipped``: on a way the flow did not take (a quality gate's other arrow).
 
 What each step type means here:
@@ -61,7 +63,8 @@ What each step type means here:
   flow's work, so it stops at a person.
 - ``stop_at_pr``: the flow ends at the pull request, ready for review or a draft as the run's ``META`` says
   (``BoardState.draft_pr``, 7.71.04: its words were always "the draft pull request", which a run's coordinator
-  repeated for one ready for review); the broker's dial still decides whether one is opened;
+  repeated for one ready for review); the broker's dial still decides whether one is opened (and since 8.00.00
+  the run's own, before each committing step: ``dial_steps.py``);
   ``end``: the flow ends, at a person when its status is ``needs_human``.
 
 A child run (7.51.00: a person's Resume of an ended run) takes the steps its parent had done as done
@@ -89,6 +92,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from engineering.board.store import COORDINATOR
+from engineering.flow.dial_steps import LEGACY, STOP, hold
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.ledger import GATE_RUNNER_ROLE as GATE_RUNNER
 from engineering.runtime.outputs import (
@@ -113,13 +117,16 @@ NO_RECORD: Final = 'no_record'
 WAITING, READY, RUNNING, COLLECTING = 'waiting', 'ready', 'running', 'collecting'
 DONE, NOT_YET_RUN, PASSED = 'done', 'not_yet_run', 'passed'
 BLOCKED, STOPPED, HUMAN = 'blocked', 'stopped', 'human'
+#: (8.00.00, G173) A committing step of an AI-assisted run whose turn has come: it waits for a person's go on it
+#: (``dial_steps.py``), which only that go passes (a Resume alone does not).
+AWAITING_GO: Final = 'awaiting_go'
 SKIPPED = 'skipped'
 #: A step whose way goes on past it.
 COMPLETE: Final = frozenset({DONE, NOT_YET_RUN, PASSED})
 #: A step that takes tasks now (posts and launches for it).
 LIVE: Final = frozenset({READY, RUNNING, COLLECTING})
 #: A step that puts the run at a person.
-HALTED: Final = frozenset({BLOCKED, STOPPED, HUMAN})
+HALTED: Final = frozenset({BLOCKED, STOPPED, HUMAN, AWAITING_GO})
 
 #: The run's outcome as the flow says it.
 GOING, AT_A_PERSON, FINISHED = 'running', 'needs_human', 'finished'
@@ -330,6 +337,11 @@ class BoardState:
     not_yet_run: frozenset[str] = frozenset()
     #: (8.00.00) The run was started on a pull request it reviews (its ``META``'s ``review``): ``map_source``.
     review: bool = False
+    #: (8.00.00, G173) The way of working the run started with (its META's ``dial``, ``dial_steps.run_dial``;
+    #: ``dial_steps.LEGACY`` for a run started before 8.00.00): what the dial makes of its committing steps.
+    dial: str = LEGACY
+    #: (8.00.00) The committing steps a person gave their go on (``STEP#<step>#go``).
+    gos: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -622,12 +634,19 @@ class _Conductor:
             verdict = GO if step.type == 'plan_check' else ''
             return self._state(step, DONE, verdict=verdict, reason='done in the run this one resumes')
         pending, taken = self._ways_in(step)
+        held = hold(step.type, step.params, step.id, self.board.dial, self.board.gos)
         if pending:
-            if step.type == 'board' and self._collecting(step, pending):
+            # (a committing board the dial holds takes no posts before its turn either)
+            if step.type == 'board' and held is None and self._collecting(step, pending):
                 return self._state(step, COLLECTING, roles=self._claimers(step))
             return self._state(step, WAITING)
         if not taken:
             return self._state(step, SKIPPED)
+        if held is not None:
+            # (8.00.00, G173) Human-driven: stopped before it, a person's decision going on without it; AI-assisted:
+            # at a person until its go, which a decision never stands in for
+            kind, reason = held
+            return self._passed_or(step, reason) if kind == STOP else self._state(step, AWAITING_GO, reason=reason)
         return self._reached(step)
 
     @staticmethod

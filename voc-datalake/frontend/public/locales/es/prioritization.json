@@ -59,6 +59,7 @@
   },
   "composition": {
     "addRow": "Añadir fila",
+    "addFresherRow": "Añadir una fila con los documentos más recientes",
     "addRowHint": "Elija los documentos que debe contener la nueva fila. Tendrá sus propias papeletas, así que este proyecto puede puntuarse como más de una combinación.",
     "cancel": "Cancelar",
     "delete": {

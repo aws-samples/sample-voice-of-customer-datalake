@@ -19,6 +19,7 @@ import DimensionsEditControl from '../../components/FeedbackDimensions/Dimension
 import { SourceIcon } from '../../components/SourceIcon/SourceIcon'
 import { useChannelLabel } from '../../hooks/useChannelLabel'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
+import { useReviewCategory } from '../../hooks/useReviewCategory'
 import { humanizeId } from '../../utils/displayLabels'
 import { httpHref } from '../../utils/httpHref'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
@@ -140,11 +141,13 @@ function EditControls({ feedback }: Readonly<{ feedback: FeedbackItem }>) {
 export function ClassificationSection({ feedback, editable }: Readonly<{ feedback: FeedbackItem; editable: boolean }>) {
   const { t } = useTranslation('feedbackDetail')
   const labels = useDisplayLabels()
+  const category = useReviewCategory()(feedback)
   return (
     <div>
       <h2 className={SECTION_LABEL}>{t('classification')}</h2>
       <div className="space-y-2 text-sm">
-        <DetailRow label={t('category')} value={labels.category(feedback.category)} />
+        <DetailRow label={t('category')} value={category.label} />
+        {category.hint === undefined ? null : <p className="text-xs text-muted">{category.hint}</p>}
         {feedback.subcategory && <DetailRow label={t('subcategory')} value={labels.subcategory(feedback.subcategory, feedback.category)} />}
         <DetailRow label={t('journeyStage')} value={humanizeId(feedback.journey_stage)} />
         <DetailRow label={t('impactArea')} value={humanizeId(feedback.impact_area)} />

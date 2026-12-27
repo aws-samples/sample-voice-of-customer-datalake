@@ -5,8 +5,8 @@ the second half of part 5).
 the no-feedback pre-check reads the workspace's own feedback, the job row is the workspace's and the worker's event
 (or the research state machine's input) names the workspace (api/projects_handler.py ``_job_event``), which the
 workers read (jobs/persona_generator/test/test_persona_generation_workspace.py, research/test/
-test_research_workspace.py). Research's synchronous fallback (no state machine) reads and saves in the workspace too.
-In a workspace a start may ask for the feedback boards' requests (``include_feature_requests``, 8.00.00): the flag
+test_research_workspace.py). (Research's synchronous fallback, which read and saved in the workspace too, was removed in
+8.00.00.) In a workspace a start may ask for the feedback boards' requests (``include_feature_requests``, 8.00.00): the flag
 reaches the worker, which reads that workspace's own boards (shared/feature_request_context.py ``config_context``). Until the flip (3h-S12) ``RESOLVE`` is off, so every job is the
 deployment's, exactly as before (pinned below).
 
@@ -27,7 +27,7 @@ from test_job_work_routes_workspace import world as job_work_world
 from test_jobs_workspace import OUTSIDERS, SCOPES, JobWorld
 from test_jobs_workspace import world as job_world
 from test_product_routes_workspace import DEPLOYMENT_ADMIN as DAN
-from test_product_routes_workspace import ED, P_A, P_DEP, VI, WS_A, _pk
+from test_product_routes_workspace import ED, P_A, P_DEP, VI, WS_A
 from test_product_routes_workspace import world as product_world
 from workspace_route_cases import (
     Answer,
@@ -191,30 +191,6 @@ def test_a_workspace_start_hands_its_board_requests_choice_to_the_workspaces_job
 def test_a_workspace_viewer_starts_none(world, machine, name):
     with _nothing_starts(world, machine):
         assert _start(world, name, VI)[0] == 403
-
-
-# ── Research's synchronous fallback (no state machine) in the workspace ─────────────────────────────────────────────
-
-def test_the_research_fallback_reads_and_saves_in_the_workspace(world, monkeypatch):
-    """Without a state machine the route runs the research itself: it reads A's project and A's reviews only, and
-    saves its document (and counts it) in A; nothing of B or the deployment changes."""
-    monkeypatch.delenv('RESEARCH_STATE_MACHINE_ARN')
-    prompts: list[str] = []
-
-    def chain(steps: list[dict], **_options: Any) -> list[str]:
-        prompts.extend(str(step.get('user', '')) for step in steps)
-        return ['ANALYSIS', 'SYNTHESIS', 'VALIDATION']
-
-    others = rows_outside(world, WS_A)
-    with patch.object(projects, 'converse_chain', chain):
-        status, answer = _start(world, 'research')
-    assert status == 200, answer
-    document = answer['document']
-    assert (document['pk'], document['document_type']) == (_pk(WS_A, P_A), 'research')
-    assert world.world.row(WS_A, P_A, document['sk']) is not None
-    text = '\n'.join(prompts)
-    assert [scope for scope in (f'f-{WS_A}-0', 'f-dep-0') if scope in text] == [f'f-{WS_A}-0']
-    assert rows_outside(world, WS_A) == others
 
 
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────

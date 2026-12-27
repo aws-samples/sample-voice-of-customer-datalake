@@ -22,10 +22,11 @@ from unittest.mock import Mock, call, patch
 
 import pytest
 
-from agents import context_blocks
+from agents import context_blocks, principal
 from agents.graph import Node
 from agents.nodes import custom_llm
 from agents.nodes.base import NodeContext, NodeFailure
+from shared.ai_writing import AUTONOMOUS_REFUSAL_PREFIX
 
 AGGREGATE = {
     'title': 'Checkout is slow',
@@ -158,3 +159,27 @@ class TestWithAProjectTheAnswerBecomesACustomDocument:
         with pytest.raises(NodeFailure) as exc:
             custom_llm.start(_ctx(payload=payload))
         assert str(exc.value) == 'the document could not be saved'
+
+
+class TestTheWayOfWorkingDecidesTheSave:
+    """8.00.00 (G171): the route files the AI's custom document only for people working AI-driven."""
+
+    REFUSAL = (f'{AUTONOMOUS_REFUSAL_PREFIX} custom document only for people working AI-driven. '
+               'Write it in the editor, or ask an administrator to change your way of working.')
+
+    def test_a_way_of_working_refusal_fails_the_step_with_the_routes_own_sentence(self):
+        ctx = _ctx()
+        _stub(ctx.projects).side_effect = principal.RouteError(403, self.REFUSAL)
+        with pytest.raises(NodeFailure) as exc:
+            custom_llm.start(ctx)
+        assert str(exc.value) == self.REFUSAL
+        assert isinstance(exc.value.__cause__, principal.RouteError)
+
+    @pytest.mark.parametrize('error', [principal.RouteError(403, 'You do not have permission'),
+                                       principal.RouteError(500, 'boom')])
+    def test_any_other_route_error_is_left_as_it_was(self, error):
+        ctx = _ctx()
+        _stub(ctx.projects).side_effect = error
+        with pytest.raises(principal.RouteError) as exc:
+            custom_llm.start(ctx)
+        assert exc.value is error

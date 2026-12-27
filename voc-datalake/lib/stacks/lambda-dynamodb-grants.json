@@ -547,7 +547,8 @@
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
-          "dynamodb:PutItem"
+          "dynamodb:PutItem",
+          "dynamodb:Query"
         ]
       },
       "any_table": []
@@ -1952,7 +1953,9 @@
       },
       "grants": {
         "VocCoreStack/AggregatesTable0F8EFB12": [
+          "dynamodb:DeleteItem",
           "dynamodb:GetItem",
+          "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/FeedbackTableF528636C": [
@@ -1962,7 +1965,8 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:Query"
         ]
       },
       "any_table": []

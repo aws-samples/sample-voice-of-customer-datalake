@@ -65,7 +65,7 @@ export const documentRow = (page: Page, title: string): Locator =>
 export const documentsPath = (projectId: string): string => `/projects/${encodeURIComponent(projectId)}/documents`
 
 /**
- * Below 1280 px the list is a strip holding one section (PRD, PR/FAQ, Prototypes, Documents) under this row of section
+ * Below 1280 px the list is a strip holding one section (PR/FAQ, PRD, Prototypes, Documents) under this row of section
  * buttons (projectDetail.json documents.sections.label); from 1280 px every section is open and the row is hidden.
  */
 export const documentSectionButtons = (page: Page): Locator => page.getByRole('group', { name: 'Document sections', exact: true })

@@ -183,6 +183,15 @@ def no_boot_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(handler, 'Supervisor', QuickSupervisor)
 
 
+@pytest.fixture(autouse=True)
+def start_dial_unread(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(8.00.00, G173) A start here writes no ``dial`` (the run as one started before 8.00.00: the broker alone reads
+    the way of working), so the tests that drive a flow to its pull request need no aggregates table; the dial's own
+    tests (test_engineering_start_dial.py) put the real reader back."""
+    from engineering.runtime import handler
+    monkeypatch.setattr(handler, '_start_dial', lambda _actor: '')
+
+
 def quick_checkout(_commit: str, _paths: Sequence[str], _generation: int) -> list[Command]:
     """A checkout that needs no cache: one command that writes the file a harness can look for."""
     return [Command(argv=(sys.executable, '-c', "open('checked-out', 'w')"), timeout_seconds=30, repository_code=False)]

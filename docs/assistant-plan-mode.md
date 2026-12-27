@@ -59,9 +59,10 @@ its results stay in your projects. To run a plan again, ask again and approve th
   only an administrator's Approve on its own card may do, and on a categories or feedback-form card you edit the
   categories or the form before they are saved ([categories.md](categories.md#proposed-by-the-assistant),
   [feedback-forms.md](feedback-forms.md)).
-- **PR/FAQ and PRD writing follows your way of working with AI.** A plan step that writes a PR/FAQ or PRD is
-  autonomous AI writing: the Projects API refuses it unless you (and the project owner) work AI-driven, and the
-  assistant does not propose such a step for anyone else ([ways-of-working.md](ways-of-working.md)).
+- **PR/FAQ, PRD and custom document writing follows your way of working with AI.** A plan step that writes a PR/FAQ
+  or PRD, or (8.00.00) creates, merges into or edits a custom document, is autonomous AI writing: the Projects API
+  refuses it unless you (and the project owner) work AI-driven, and the assistant does not propose such a step for
+  anyone else ([ways-of-working.md](ways-of-working.md)).
 - **Android package names need web search.** `find_app_store_app` finds iOS apps through Apple's public iTunes
   Search API. Google Play has no public search API, so Android package names come from `web_search`. When web
   search is off for the conversation, or deployed off (`-c enableWebSearch=false`), the tool returns no Android
@@ -136,10 +137,10 @@ Limits, checked when the assistant proposes the plan and again at approval:
 |---|---|
 | Steps | 20 |
 | Writes | 12 |
-| Waits | 6 |
+| Waits | 7 (6 before 8.00.00) |
 | Think steps | 4 |
 | Model calls per plan (planning excluded) | 60 |
-| Background jobs a plan may start | 6 |
+| Background jobs a plan may start | 7 (6 before 8.00.00) |
 | Steps running in parallel | 3 |
 | Run time | 24 h (the state machine timeout) |
 | Approved plan not started | expires after 24 h |
@@ -165,8 +166,9 @@ prototype for it" is one plan and one approval (the assistant's guidance, `strea
 3. one `insights` choosing step after every wait, its candidates the issues the assistant writes out, its brief telling
    it to read each new source with `list_feedback {source}` (the source's stored name) and to quote what it counts;
 4. `create_project`, then `generate_personas` (`custom_instructions` from the pick, `sources` the connectors'
-   `{{sN.source_platform}}`), `generate_document` `prfaq` (`feature_idea` from the pick, the same sources) and
-   `build_prototype`, each followed by its `project_job` wait.
+   `{{sN.source_platform}}`), `generate_document` `prfaq` (`feature_idea` from the pick, the same sources),
+   `generate_document` `prd` (the same `feature_idea` and sources; since 8.00.00) and `build_prototype`, each followed by
+   its `project_job` wait.
 
 The PR/FAQ is written for the personas the plan makes: a persona job answers with its job id only,
 and a wait learns a status, never the ids made, so no step can name them. `propose_plan` sets `all_personas: true` on
@@ -180,11 +182,12 @@ flag is `propose_plan`'s alone: one the model wrote on any other document step i
 A plan with no personas step, or a document not after the personas' wait, is unchanged but for a flag the model
 wrote there, which is dropped.
 
-The caps leave room for three imports and five connectors (the guidance computes both from them): with more apps or
-pages, the assistant proposes the five the user ranks first and says the others can follow. The plan has no PRD, the
-methodology's step between the PR/FAQ and the prototype, and the assistant says so and offers one afterwards. The
-shared fixture `valid-one-plan-three-imports.json` is that plan at the jobs and waits caps; `invalid-seven-jobs.json` (the same plan
-and a `merge_documents` job) is refused.
+The caps leave room for three imports and four connectors (the guidance computes both from them): with more apps or
+pages, the assistant proposes the four the user ranks first and says the others can follow. Since 8.00.00 the plan
+writes the PRD, the methodology's step between the PR/FAQ and the prototype (TENETS.md tenet 2): the jobs and waits
+caps rose from 6 to 7 for it, and the writes and steps caps stayed, so a plan takes one connector fewer than before
+(five). The shared fixture `valid-one-plan-three-imports.json` is that plan at the jobs, waits, writes and steps caps;
+`invalid-eight-jobs.json` (three connectors, the same jobs and a `merge_documents` job) is refused.
 
 When an agent fits, the same request goes to it instead: the imports as above, then `run_agent`
 after every import wait and an `agent_run` wait on its run (`timeout_minutes` 240), with no choosing step or jobs of
@@ -449,8 +452,13 @@ Plans reuse `voc-agent-run` and its conductor rather than a second orchestrator:
   `plan_record` stores it, bounded, on the step row and on its `step_finished` journal row, `GET /agents/plans/{id}`
   answers it on the step (`steps[].methodology`), and the plan's progress card lists its gaps under the step
   (TENETS.md tenet 2).
-- The conductor sends no `env` in the plan-step event, so plan writes use the runner's defaults: a 30-day feedback
-  window, the route's default response language and the imported-date basis.
+- **The page's context** (8.00.00). The approval sends the window, reply language and date basis the plan card was
+  shown with (`POST /agents/plans` `env`: `{days?, response_language?, date_basis?}`, the SPA's time range, UI
+  language and date-basis picker, `frontend/src/assistant/approvals/planEnvironment.ts`); the plans store keeps it on
+  the plan's `META` (`env`, `lambda/shared/plan_env.py`; a value outside its bound is a 400) and the conductor hands it
+  to each step in the plan-step event's `env`, so a plan's persona, research and document jobs read what the person
+  saw. A field the approval did not send (a plan approved before 8.00.00 sends none) falls back to the runner's
+  default: a 30-day feedback window, the route's default response language and the imported-date basis.
 
 ## Tools used by plans
 
@@ -480,7 +488,7 @@ plan route, and another user's plan answers 404 (admins excepted, as the table s
 
 | Method | Path | Who | Description |
 |---|---|---|---|
-| POST | `/agents/plans` | any signed-in user | Validate and approve `{plan, conversation_id?}`; 202 `{plan_id, status}`. 400 lists `errors` with step and field; 404 when `X-Workspace-Id` names a workspace the approver is not an active member of; 409 at 3 active plans |
+| POST | `/agents/plans` | any signed-in user | Validate and approve `{plan, conversation_id?, env?}` (`env`, 8.00.00: the page context its steps run in, see Runtime); 202 `{plan_id, status}`. 400 lists `errors` with step and field; 404 when `X-Workspace-Id` names a workspace the approver is not an active member of; 409 at 3 active plans |
 | GET | `/agents/plans` | any signed-in user | The caller's newest plans (summaries), `?limit=` (1-50, default 20) |
 | GET | `/agents/plans/{plan_id}` | the approver, admins | Plan, step statuses, outputs (ids only), pending approval |
 | POST | `/agents/plans/{plan_id}/cancel` | the approver, admins | Cancel (409 once the plan has finished) |

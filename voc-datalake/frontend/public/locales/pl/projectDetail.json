@@ -141,6 +141,7 @@
       "feedbackHint": "Opisz, co zmienić. PRD i PR/FAQ nadal obowiązują; prototyp zostanie ukierunkowany na przekazaną opinię (np. „pokaż perspektywę administratora”).",
       "feedbackPlaceholder": "np. Zmień to na widok panelu administratora — pokaż zatwierdzenia, zarządzanie użytkownikami i metryki zamiast ekranów użytkowników końcowych.",
       "feedbackRebased": "Dokument, na podstawie którego utworzono ten prototyp, już nie istnieje, więc poprawka użyje najnowszego dokumentu tego typu.",
+      "visualsUnready": "Nie udało się odczytać co najmniej jednego obrazu, na podstawie którego utworzono ten prototyp, więc poprawka powstanie bez nich. Prześlij je ponownie na karcie Produkt, aby ich użyć.",
       "feedbackSubmit": "Wygeneruj ponownie",
       "backTo": "Wróć do v{{n}}",
       "restoreThis": "Przywróć v{{n}}",
@@ -242,6 +243,11 @@
       "documentsSkipped_many": "Pominięto {{count, number}} wybranych dokumentów referencyjnych (czytane są tylko pierwsze {{cap, number}}).",
       "documentsSkipped_other": "Pominięto {{count, number}} wybranego dokumentu referencyjnego (czytane są tylko pierwsze {{cap, number}}).",
       "handWritten": "Napisane ręcznie: nie cytuje jeszcze opinii klientów.",
+      "personasWithoutEvidence_one": "{{count, number}} z przeczytanych person nie opiera się na opiniach klientów (zaimportowana lub skopiowana z zaimportowanej).",
+      "personasWithoutEvidence_few": "{{count, number}} z przeczytanych person nie opierają się na opiniach klientów (zaimportowane lub skopiowane z zaimportowanej).",
+      "personasWithoutEvidence_many": "{{count, number}} z przeczytanych person nie opiera się na opiniach klientów (zaimportowanych lub skopiowanych z zaimportowanej).",
+      "personasWithoutEvidence_other": "{{count, number}} z przeczytanych person nie opiera się na opiniach klientów (zaimportowanej lub skopiowanej z zaimportowanej).",
+      "legacy": "Utworzono, zanim platforma zapisywała metodykę: nie wiadomo, które kroki pominięto i jakie dowody przeczytano.",
       "missingPrototype": "Utworzono bez prototypu: projekt go nie miał."
     },
     "blank": {
@@ -261,7 +267,49 @@
       "creating": "Tworzenie…",
       "startWriting": "Zacznij pisać",
       "cancel": "Anuluj",
-      "outlineNote": "{{type}} otworzy się tutaj ze swoim konspektem, abyś mógł w nim pisać."
+      "outlineNote": "{{type}} otworzy się tutaj ze swoim konspektem, abyś mógł w nim pisać.",
+      "template": {
+        "question": "P:",
+        "answer": "O:",
+        "prfaq": {
+          "pressRelease": "Informacja prasowa",
+          "headline": "Nagłówek",
+          "headlineHint": "Jedno zdanie, które klient by zrozumiał.",
+          "subheading": "Podtytuł",
+          "subheadingHint": "Kim jest klient i jaką korzyść otrzymuje.",
+          "summary": "Podsumowanie",
+          "summaryHint": "Produkt i korzyść w jednym akapicie.",
+          "problem": "Problem",
+          "problemHint": "Problem słowami klienta, z dowodami.",
+          "solution": "Rozwiązanie",
+          "solutionHint": "Jak produkt go rozwiązuje.",
+          "ourQuote": "Nasz cytat",
+          "ourQuoteHint": "Dlaczego go stworzyliśmy.",
+          "gettingStarted": "Jak zacząć",
+          "gettingStartedHint": "Co klient robi najpierw.",
+          "customerQuote": "Cytat klienta",
+          "customerQuoteHint": "Co powiedziałby klient po użyciu.",
+          "faq": "FAQ",
+          "externalFaq": "FAQ zewnętrzne",
+          "internalFaq": "FAQ wewnętrzne"
+        },
+        "prd": {
+          "overview": "Przegląd",
+          "overviewHint": "Co budujemy i dlaczego teraz.",
+          "problem": "Problem i dowody",
+          "problemHint": "Problem klienta wraz z opiniami, które go potwierdzają.",
+          "goals": "Cele i poza zakresem",
+          "goal": "Cel:",
+          "nonGoal": "Poza zakresem:",
+          "users": "Użytkownicy i persony",
+          "usersHint": "Dla kogo to jest.",
+          "requirements": "Wymagania",
+          "requirement": "Wymaganie",
+          "priority": "Priorytet",
+          "metrics": "Wskaźniki sukcesu",
+          "risks": "Ryzyka i otwarte pytania"
+        }
+      }
     },
     "syntheticRunNotice": "Syntetyczny przebieg walidacji: persony wypróbowały ekrany prototypu. Ich werdykty to hipotezy do sprawdzenia z prawdziwymi testerami, nigdy opinie klientów, i nigdy nie liczą się do spełnienia kryterium.",
     "interviewSyntheticNotice": "Wywiad głosowy z syntetyczną personą: jej odpowiedzi to hipotezy do sprawdzenia, nigdy opinie klientów ani dowody. Prawdziwe są tylko cytowane opinie, a dźwięk nigdy nie był przechowywany."

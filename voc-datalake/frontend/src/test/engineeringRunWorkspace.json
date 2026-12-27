@@ -159,6 +159,7 @@
      "reason": null
     },
     "expansion": [],
+    "awaiting_go": null,
     "issue": null,
     "pull_request": {
      "host": "github",
@@ -417,6 +418,7 @@
     "flow_steps": null,
     "flow_outcome": null,
     "expansion": [],
+    "awaiting_go": null,
     "issue": null,
     "pull_request": null,
     "upstream_pull_request": null,
@@ -486,6 +488,7 @@
     "flow_steps": null,
     "flow_outcome": null,
     "expansion": [],
+    "awaiting_go": null,
     "issue": null,
     "pull_request": null,
     "upstream_pull_request": null,
@@ -634,6 +637,7 @@
      "reason": null
     },
     "expansion": [],
+    "awaiting_go": null,
     "issue": null,
     "pull_request": null,
     "upstream_pull_request": null,

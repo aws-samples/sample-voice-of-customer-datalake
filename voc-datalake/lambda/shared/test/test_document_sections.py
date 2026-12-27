@@ -63,7 +63,7 @@ class TestTheSpasTypes:
 
 class TestDocumentSection:
     def test_the_order_is_fixed(self):
-        assert SECTION_ORDER == ('prd', 'prfaq', 'prototypes', 'documents')
+        assert SECTION_ORDER == ('prfaq', 'prd', 'prototypes', 'documents')
         assert FALLBACK_SECTION == 'documents'
 
     @pytest.mark.parametrize('document_type', ['a_type_added_later', '', 'PRD', 'prototypes', ' prd'])

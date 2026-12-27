@@ -389,6 +389,7 @@
           "model_overrides": "Modellauswahl",
           "alerting": "Benachrichtigungen",
           "open_circuits": "Pausierte Quellen (Schutzschalter)",
+          "pending_enrichment": "Noch nicht analysierte Bewertungen",
           "log_coverage": "Durchsuchte Protokolle"
         }
       }

@@ -64,25 +64,36 @@ steps ("Generate personas first", "Write the PR/FAQ before the PRD"), and the pr
   among its documents);
 - `warnings`: `[{code, message, …}]`, one per skipped step (`missing_upstream`, `upstream_not_selected`, with
   `step`), `no_evidence` when no customer feedback reached the document, `reference_documents_skipped`
-  (`document_ids`, `cap`) when more reference documents were selected than the generator reads (3), and
-  `no_source_document` for a prototype with no source. The messages are English for headless clients; the SPA
-  renders by `code`;
+  (`document_ids`, `cap`) when more reference documents were selected than the generator reads (3),
+  `no_source_document` for a prototype with no source, (8.00.00) `personas_without_evidence` (`persona_ids`, at most
+  20, and `count`) when the personas a research, PR/FAQ or PRD start reads include imported ones or copies without
+  reviews (kept and marked, never refused: below), and `legacy_document` on a document made before 6.04.00 (below).
+  The messages are English for headless clients; the SPA renders by `code`;
 - `evidence`: the number of feedback items (and board requests) that reached the prompts; `null` in the start answer
-  (the job has not read anything yet), `0` for a hand-written document.
+  (the job has not read anything yet), `0` for a hand-written document that cites none (else the reviews it cites).
+  A legacy block's `evidence` is `null`: unknown, never 0.
 
 The document generator stores the final block on the PR/FAQ, PRD or prototype it writes (and in the job result,
 so `GET /projects/{id}/jobs/{job_id}` and MCP `projects_get_job` show it). The Documents tab shows a document's warnings under
-it ("Methodology gaps"). A document with no stored block shows nothing.
+it ("Methodology gaps"). A document made before 6.04.00 stored no block; since 8.00.00 the one-off backfill
+(`scripts/projects/backfill_legacy_methodology.py`, [deployment.md](deployment.md#upgrading-to-80000-the-legacy-methodology-backfill))
+gives each such research report, PR/FAQ, PRD and prototype `methodology.legacy_block`: `legacy: true`, nothing
+skipped, `evidence: null` and a `legacy_document` warning ("Made before the platform recorded its methodology"). It
+adds that one attribute and nothing else. Until it has run, such a document shows nothing.
 
 **Feedback by default.** A PR/FAQ or PRD request reads customer feedback unless its `data_sources.feedback` is
 `false` (an explicit `false` is honoured and reported as `upstream_not_selected` / `no_evidence`).
 
 **Hand-written documents.** A PR/FAQ or PRD written from a blank template (`POST /projects/{id}/documents` with
-`document_type: prfaq | prd`, `origin: human`) is stored with `methodology: {evidence: 0}` and a `no_evidence`
-warning; the Documents tab says "Written by hand: cites no customer feedback yet."
+`document_type: prfaq | prd`, `origin: human`) may cite reviews (8.00.00): `cited_feedback_ids`, at most 200 review
+ids. The ones the writer may see in the request's scope (their categories and sources, in their workspace; checked as
+a saved focus group's are) are stored as the document's `input_feedback_ids`, which an erasure reaches as a generated
+document's, and counted as its `methodology.evidence`, with no warning; an id they may not see, or that is not there,
+is dropped. A document that cites none is stored with `methodology: {evidence: 0}` and a `no_evidence` warning; the
+Documents tab says "Written by hand: cites no customer feedback yet."
 
-**Imported and copied personas.** A persona imported from an image or pasted text (`POST /projects/{id}/personas/import`,
-`POST /company-personas/import`, the persona importer job) or copied (`POST /projects/{id}/personas/copy`, promote to
+**Imported and copied personas.** A persona imported from an image, a PDF or pasted text
+(`POST /projects/{id}/personas/import`, `POST /company-personas/import`, the persona importer job) or copied (`POST /projects/{id}/personas/copy`, promote to
 the company library) is not generated from feedback, so it stores an evidence marker
 (`lambda/shared/persona_evidence_marker.py`):
 
@@ -93,10 +104,23 @@ the company library) is not generated from feedback, so it stores an evidence ma
 - `methodology: {step: personas, skipped: [], warnings, evidence: count}`, with a `no_evidence` warning when
   `count` is 0.
 
-The import START answer carries the same `methodology` block. Evidence is never invented: the marker repeats no
+The import START answer carries the same `methodology` block. They are kept and marked, never refused, by design
+(TENETS.md tenet 2: an import is a learning aid and a start, and a copy carries what its source had): what reads them
+says so. Since 8.00.00 a research, PR/FAQ or PRD start whose personas (the selected ones; for a PR/FAQ or PRD every
+one when none is selected) include some with no evidence answers the `personas_without_evidence` warning naming them
+(the route reads the markers with the artifacts' keys, `_methodology_items`), and a PR/FAQ or PRD stores it on the
+document, shown as "N of the personas it read are not based on customer feedback". Evidence is never invented: the
+marker repeats no
 review id (the ids stay in the two existing fields, which an erasure already clears). The persona header shows
 "No customer evidence: imported" (or "copied from an imported persona" / "copied from a persona without reviews").
 An imported persona with no marker still shows the imported note from its `imported_from`.
+
+**A persona from a PDF** (8.00.00): `input_type: 'pdf'`, the file base64 in `content` and `media_type:
+application/pdf` (at most 4.5 MB). The projects API reads its text before any job exists, with the Documents
+Library's extraction (`lambda/shared/persona_import_pdf.py`: pypdf, never a model on the request path), and the
+importer job gets that text (at most 60,000 characters), marked `pdf_text`, never the file; the persona records
+`imported_from: pdf`. A PDF with no text layer (scanned pages), a locked or broken one, or a file that is not a PDF
+is refused with a 400 in words that say what works instead (an image, or the pasted text); nothing is guessed.
 
 **The one methodology refusal.** `POST /projects/{id}/build-prototype` on a project with no PRD and no PR/FAQ answers
 **409** `No PRD or PR/FAQ found for this project. Generate at least one first.` before any job row. Apart from the
@@ -251,9 +275,10 @@ Limits: the window read covers at most 90 days that hold feedback (within 400 ca
 | Artefact | Written by | Ids stored |
 |---|---|---|
 | Persona | persona job (`api/projects.py`) | the reviews the persona-writing step read |
-| Research report | research workflow (`research/research_step_handler.py`); the synchronous fallback (`run_research`) | the reviews the research prompt held (the fallback: every review it fetched) |
+| Research report | research workflow (`research/research_step_handler.py`), the only path since 8.00.00 | the reviews the research prompt held |
 | PRD, PR/FAQ | document generator, single-shot and Step Functions paths (`jobs/document_generator`), so also "Pursue" on a decision and the agents' write-PRD / write-PR/FAQ nodes | the reviews the chain's feedback block held, after the character budget |
 | Merged document | document merger (`jobs/document_merger`), when "use feedback" is on | the 20 reviews the merge prompt quotes |
+| Hand-written PR/FAQ, PRD | `POST /projects/{id}/documents` (`shared/human_documents.py`), since 8.00.00 | the reviews its writer cites (`cited_feedback_ids`, at most 200) that they may see in the request's scope |
 
 Not covered, because no review reaches their prompt: prototypes (built from a PRD / PR/FAQ and tester pins), avatar regeneration, persona import, the product report. The suggestion routes (PR/FAQ autofill, suggest-brief, suggest-questions) read feedback but store no artefact. The job result keeps only the counts (`feedback_items_used`, `context_truncated`); the id list lives on the artefact. An edit of a PRD / PR/FAQ is a new version that keeps its predecessor's ids.
 
@@ -261,7 +286,7 @@ Not covered, because no review reaches their prompt: prototypes (built from a PR
 
 **In the UI**, a persona's header and a document's provenance footer show "Written from N reviews" with **Show reviews**, which opens the list ten at a time. Each review is read by id (`GET /feedback/{id}`, so the caller's category and source access applies) and opens in the review modal; one that is gone or outside the caller's access shows as unavailable.
 
-`source_feedback_ids` on a persona (the first 20 reviews fetched) is **display-only** and kept for older readers: it is not the corpus, and nothing in the app reads it. Personas generated before 5.25.00, and PRDs, PR/FAQs, merged documents and fallback research reports generated before 5.49.00, have no `input_feedback_ids` and show no corpus line. Imported and hand-made ones never have it.
+`source_feedback_ids` on a persona (the first 20 reviews fetched) is **display-only** and kept for older readers: it is not the corpus, and nothing in the app reads it. Personas generated before 5.25.00, and PRDs, PR/FAQs, merged documents and fallback research reports generated before 5.49.00, have no `input_feedback_ids` and show no corpus line. Imported personas never have it, and a hand-written PR/FAQ or PRD has it only when its writer cited reviews (8.00.00).
 
 ### Feature requests from the feedback boards
 
@@ -273,6 +298,7 @@ voc-feedback or the review metrics, and a generation reads them only when asked.
 |---|---|
 | `POST /projects/{id}/personas/generate`, `POST /projects/{id}/research` | `include_feature_requests: true`, `feature_request_board_ids?: [board id, …]` |
 | `POST /projects/{id}/document` (PRD, PR/FAQ) | `data_sources.feature_requests: true`, top-level `feature_request_board_ids?` |
+| `POST /projects/{id}/documents/merge` (8.00.00) | `include_feature_requests: true \| false`, `feature_request_board_ids?` |
 
 `feature_request_board_ids` takes at most 20 board ids (`brd_…`); absent means every non-archived board. A
 non-boolean flag or a malformed id list is a 400 before any job row. Inside a workspace a job reads that
@@ -292,17 +318,28 @@ What reached the prompt is stored as `input_feature_request_ids` (ids only, at m
 | Persona | on the persona, beside `input_feedback_ids` (every persona of the run); the job result's `metadata.feature_requests_used` counts them |
 | Research report | `derivation.input_feature_request_ids`; the report header adds "Feature Requests Analyzed: N from the feedback boards" |
 | PRD, PR/FAQ | `derivation.input_feature_request_ids` (single-shot and Step Functions paths) |
+| Merged document (8.00.00) | `derivation.input_feature_request_ids` |
 
 In personas, the analysis step and every persona-writing call read the section; the plan step reads the analysis only.
-Autonomous agents, "Pursue" on a decision and the merged document never send the flag, so they read no board request.
-The synchronous research fallback (`run_research`, used only when the research state machine is not configured)
-cannot read the boards: it runs in the projects Lambda, whose role holds no grant on `voc-feature-requests` (kept
-off for its policy size). When the box is ticked, the report says so under its header ("Feature requests: not
-read…") and the saved report carries `feature_requests_skipped: true`, so the skip is never silent.
+**Inherited (8.00.00).** A request that names no flag reads the boards when what it builds on did: a persona or
+reference document that reaches its prompt holds board requests (a persona's `input_feature_request_ids`, a document's
+`derivation.input_feature_request_ids`; `lambda/shared/feature_request_context.py` `sources_used_feature_requests`).
+The job decides, from what it actually read: the document generator from the personas and the reference documents in
+its prompt, the research step from its selected personas and documents (one more read of the project's partition, only
+for a config that names no flag and read some), the merger from the documents and personas it merges. The routes leave
+the flag out, so the job inherits it, for the callers that build on the project's work without choosing: an agent's
+write-PRD, write-PR/FAQ and research nodes, a plan step and an MCP client that name none (`POST /projects/{id}/document`
+and `.../research`), "Pursue" on a decision (its seeded PR/FAQ reads the boards when one of the decision's evidence
+documents did) and a merge that names none. A person's request in the wizard keeps its explicit default, off, and an
+explicit `false` is always honoured. The board ids are the request's, else every non-archived board of the job's scope.
+Research always runs through the research workflow, which reads the boards: the synchronous fallback (`run_research`,
+which could not read them and said so with `feature_requests_skipped: true`) was removed in 8.00.00, so a deployment
+without the research state machine answers `POST /projects/{id}/research` with a 500 and starts nothing. Reports it
+saved before keep their `feature_requests_skipped` (the workspace export carries it).
 `POST /projects/{id}/feedback-preview` counts reviews only; a board's request count comes from
 `GET /feature-requests/insights` (`totals.requests`, [feature requests](feature-requests.md)).
 
-The readers (the persona and document generator jobs, the research step) hold `dynamodb:Query` on
+The readers (the persona and document generator jobs, the research step and, since 8.00.00, the document merger) hold `dynamodb:Query` on
 voc-feature-requests and nothing else on it; the Projects API, which only starts those jobs, holds nothing on it
 (`lib/utils/feature-request-evidence-grant.ts`). A board request is
 searched by `GET /feature-requests/search` ([feature requests](feature-requests.md)).
@@ -550,7 +587,12 @@ kept as "no card", and removed when the card is saved: the route's throttle is e
 (once a page load: a sandboxed prototype has no storage). The form id does not change, so the prototype's
 CSP keeps its single `connect-src`, its own submit URL: neither the prototype's object nor its metadata is written. The
 card targets the newest prototype version when saved, and the version it leaves stops offering it (its
-`validation_open` turned off); a version made before the Validate step (in a deployment upgraded from 7.09.05 or earlier) carries the earlier widget, which draws no card
+`validation_open` turned off). Since 8.00.00 the card also carries forward by itself to every new version (a build, a
+feedback revision, Back to vN, a walkthrough save, an applied draft; never a duplicate into another project): the new
+version's pin form is born with it (`lambda/shared/validation_card_carry.py`), and once the version is saved the block
+moves to it (`reason: card_carried`, only while the block still names the form the card was read from) and the version
+it left stops offering it. Best effort, like the pin widget: a version built without its card is still built, and the
+tab still names it as `form.newer_version`. A version made before the Validate step (in a deployment upgraded from 7.09.05 or earlier) carries the earlier widget, which draws no card
 (`card_in_prototype: false`, and the tab says to save its walkthrough or build it again). The save writes the project's
 block first, conditional on the revision it read (`expected_revision`: 409 `validation_changed` for any write in
 between) and with the card checked against the pin form, then the pin form, so the two never disagree unseen (a failed
@@ -565,8 +607,8 @@ source access, each scored against the revision it answered (shared/forms_v2_res
 success rate, the testers' CES, per criterion the real average and its status, **met** or **not met** against its target
 once at least 5 testers rated it, **not enough data** before, and "What was missing?" read live (never copied into a
 document). The latest synthetic run's figures sit beside them, labelled. `form.stale` says the criteria or tasks changed
-since the card was saved; `form.newer_version` names a prototype version made since, whose testers see no card until
-the card is saved again.
+since the card was saved; `form.newer_version` names a prototype version made since that does not carry the card (one
+whose carry failed, or made before 8.00.00), whose testers see no card until the card is saved again.
 
 **The report** (`POST …/validation/report`, a `validation_report` document): the same figures, read with the starter's
 category and source access (stored in the job's config), with a short summary (one model call; the computed tables stand

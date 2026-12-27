@@ -62,7 +62,7 @@ MAX_TOKENS: Final = 10**9
 #: How much of a check's why a result keeps at its start (what failed); its end is ``process.MAX_WHY``'s.
 WHY_HEAD: Final = 100
 GIT_TIMEOUT_SECONDS: Final = 60
-#: A Python check's interpreter flags (``-P`` is in ``-I`` from Python 3.11; named so an older one refuses to run).
+#: A Python check's interpreter flags (``-P``, already in ``-I``, named so an interpreter without it refuses to run).
 PYTHON_ISOLATION: Final = ('-I', '-P')
 _HUNK: Final = re.compile(r'@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@')
 #: The line separators ``str.splitlines`` knows and git does not (git splits on ``\n`` alone; ``\r\n`` is folded first).

@@ -34,9 +34,12 @@ export interface PersonaGenerateBody {
   generate_avatars?: boolean
 }
 
-/** `POST …/personas/import` (no 'pdf': the API refuses it). */
+/** What a persona is imported from: a PDF's text is read by the API before its job (8.00.00, G187). */
+export type PersonaImportType = 'image' | 'pdf' | 'text'
+
+/** `POST …/personas/import`. */
 export interface PersonaImportBody {
-  input_type: 'image' | 'text'
+  input_type: PersonaImportType
   content: string
   media_type?: string
 }

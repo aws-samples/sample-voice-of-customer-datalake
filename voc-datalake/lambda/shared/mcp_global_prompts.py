@@ -144,7 +144,8 @@ def _prfaq_from_feedback(args: Mapping[str, str], can_write: bool) -> str:
     target = f' in project {project_id}' if project_id else ''
     if can_write:
         finish = (f'Show the draft first. Only when the user confirms, save it with documents_create{target} '
-                  '(a custom document); never overwrite an existing document without asking.')
+                  '(a custom document); never overwrite an existing document without asking. The save is refused '
+                  'unless the user and the project owner work AI-driven: then leave the draft in the chat.')
     else:
         finish = 'This token is read-only: write the draft here in the chat; do not try to save it.'
     context = (f' Read the project with projects_get{target} for its personas and existing documents.'

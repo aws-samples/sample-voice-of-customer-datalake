@@ -31,6 +31,7 @@ from test_logo_pick import PICK_MODEL
 
 from shared import design_logo, design_references, job_notices, tables, usage_meter
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceStatusCheck
 
@@ -331,6 +332,15 @@ class TestCapture:
         cdp.call = MagicMock(side_effect=KeyError('x'))
         _, stored, _, _ = _run(table, cdp)
         assert stored['error'] == 'The page could not be processed; try Fetch again later'
+
+    def test_the_model_checks_refusal_is_recorded_in_its_words(self, table):
+        # (8.00.00, G178: the vision call was refused by the model check before any model call)
+        deps = cw.CaptureDeps(table=table, kit=_kit(FakeCdp(_styles()), []),
+                              summarise_images=MagicMock(side_effect=NoModelAvailable()), sleep=lambda _s: None,
+                              clock=iter(range(1000)).__next__, now=lambda: '2026-10-21T00:00:00+00:00',
+                              pick_logo=None)
+        result, stored = captured(table, deps)
+        assert (result['status'], stored['error']) == ('error', NO_MODEL)
 
     @pytest.mark.parametrize('attrs', [{'status': 'archived'}, {'kind': 'github'}])
     def test_not_a_live_website_is_skipped(self, table, attrs):

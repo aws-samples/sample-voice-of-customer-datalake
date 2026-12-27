@@ -32,6 +32,7 @@ import { corePolicyIdsOf, coreTemplateOf } from '../test-support/core-held-polic
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { DESIGN_TOOLS_PARAMETER, RESERVED_NAME_MARK } from '../utils/workspace-secrets';
 import { DESIGN_INTEGRATIONS_PARAMETER_PATH } from '../utils/deployment-parameters';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** A role construct's DefaultPolicy CloudFormation resource. */
 function defaultPolicyResource(role: IConstruct): IConstruct {
@@ -907,13 +908,23 @@ describe('the public routes answer their own origin, the signed-in routes the si
 describe('document generator: prototype pin forms (§6.2)', () => {
   // Each built prototype gets ONE prototype_pin feedback form, written by a
   // conditional put. The generator otherwise only READS aggregates (model picker,
-  // company context), so its only write there is PutItem — it can create a form,
-  // never change or delete one (feedback forms share that table).
-  it('writes aggregates with PutItem only', () => {
+  // company context), so it can create a form and never delete one (feedback forms share that table). Its one
+  // update (G185, 8.00.00) closes the Validate card on the version a build left: in the forms partitions, naming
+  // only that update's attributes (lambda/shared/prototype_validation.py CLOSE_CARD_ATTRIBUTES), no values returned.
+  it('writes aggregates with PutItem, and one UpdateItem held to closing a moved card', () => {
     const actions = allowedActions(apiTemplate(), 'DocumentGeneratorRole', 'dynamodb:', 'Aggregates');
 
     expect(actions).toContain('dynamodb:PutItem');
-    expect(actions.filter((a) => /(Update|Delete|BatchWrite)/.test(a))).toStrictEqual([]);
+    expect(actions.filter((a) => /(Update|Delete|BatchWrite)/.test(a))).toStrictEqual(['dynamodb:UpdateItem']);
+    const updates = policyStatementsOf(apiTemplate(), 'DocumentGeneratorRole')
+      .filter((s) => s.actions.includes('dynamodb:UpdateItem') && s.resource.includes('Aggregates'));
+    expect(updates.map((s) => s.condition)).toStrictEqual([{
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`] },
+      'ForAllValues:StringEquals': {
+        'dynamodb:Attributes': ['form_type', 'pk', 'sk', 'updated_at', 'updated_by', 'validation_open', 'write_count'],
+      },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    }]);
   });
 
   it('gives the publicly reachable feedback-form Lambda no projects-table access', () => {

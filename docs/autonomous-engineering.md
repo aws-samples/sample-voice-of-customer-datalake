@@ -664,7 +664,22 @@ compatibility rule, `pr_pages_review` (`shared/review_flows.py`), bridges the tw
   it, and stops at its map as before. The rule changes no flow that ran before: a `pr_pages` map followed only by PR
   reviewers always stopped at a person, since the PR reviewer reads no page of the repository's pull requests.
 
-Not built: the conductor reading the AI dial (the broker enforces it before every push and pull request).
+**The way of working in a flow** (8.00.00, `flow/dial_steps.py`). The conductor reads the dial too, not only the
+broker. A run's start reads the starter's way of working (`connectors/dial.py`, failing closed: no stored mode, a mode
+it does not know or a starter who is not a person reads Human-driven) and records it on META as `dial`. The conductor
+then holds every step that commits (an agent step of the committer or the PR author, or a board one of them claims):
+- **Human-driven**: the run stops before the step (`stopped`), so no committing task is ever posted; a person's
+  decision there goes on without it, and the flow ends without a push.
+- **AI-assisted**: the step waits for a person's go on it (`awaiting_go`), one go per committing step:
+  `POST /agents/engineering/<run_id>/go` with `{step}`, recorded as `STEP#<step>#go` (who, when, why), taken only while
+  the step waits for it. The go also writes the run's own go (`GO#person`) and resumes the run from that step. A Resume
+  alone never passes the step. The run workspace's **Give the go** gives it (the overview's `awaiting_go`).
+- **AI-driven**: unchanged.
+
+A run started before 8.00.00 has no `dial` and runs as it did. The broker still reads the starter's mode again, live,
+before every push and pull request (defence in depth): a mode lowered during a run holds at once, and a mode raised
+during a run applies to its next run (a Restart's child run reads the restarter's mode). A Restart never takes a
+committing step a person went past as done.
 
 #### Calling another flow (`call_flow`)
 
@@ -898,7 +913,7 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
 (`runtime/harness/skills.py`, `coordinator@1`) with that skill's tools only (read the board and pack, post a task,
 launch an agent on the run's own connection and commit, report, save, finish).
 
-- **The harness.** voc-datalake/lambda/engineering/runtime/harness, run as `/usr/bin/python3 -I /opt/voc/harness.py
+- **The harness.** voc-datalake/lambda/engineering/runtime/harness, run as `/opt/voc/python/bin/python3 -I /opt/voc/harness.py
   run --adapter converse|kiro --model <id>` from root-owned `/opt/voc`. Board and inbox via `harness/board_client.py`
   (`VOC_BOARD_URL`), broker via `harness/broker_client.py` (`VOC_BROKER_URL`), signed as the agent's session; refusals
   are results the model reads, writes are never retried. A fresh start claims its task; a continuation keeps its lease
@@ -910,9 +925,17 @@ launch an agent on the run's own connection and commit, report, save, finish).
   ([Compaction inside a session](#compaction-inside-a-session-80000)), so the pause is the fallback.
   Every skill runs on Converse; kiro-cli has its own adapter, for the roles a deployment moves to it with
   `-c engineeringHarness` ([The Kiro harness](#the-kiro-harness-75300)). 8.00.00 removed the CLI adapter
-  (`--adapter cli`), which no image ever installed a CLI for. Python 3.11, boto3 `BOTO3_VERSION`.
+  (`--adapter cli`), which no image ever installed a CLI for. Python 3.15 (8.00.00; 3.11 and 3.12 before, each base's
+  system python3): every image installs one pinned CPython 3.15.3 for the harness at `/opt/voc/python`
+  (python-build-standalone's `20261215` aarch64 build, its tarball checked against the release's SHA256SUMS:
+  `templates/orchestration/images/common/install-python.sh`), on which the runner, the harness, its tool server, the
+  code knowledge base's indexer and the namespaces' forwarder run; it is on no PATH, and no image installs its
+  distribution's python3. boto3 `BOTO3_VERSION`.
 - **Images.** python, node, rust and java on one base (Mountpoint pinned by `MOUNTPOINT_VERSION` and
-  `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. The stack makes one ECR repository per language,
+  `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. A repository under test on the python image
+  builds with that image's own Python, 3.15 since 8.00.00 (`python:3.15.3-slim-bookworm`, the python gate pack's
+  `[image] python = "3.15"`; 3.12 before): a repository that pins a release with no cp315 wheel fails its wheels-only
+  dependency step. The stack makes one ECR repository per language,
   `[<prefix>-]voc-eng-<language>-<account>-<region>` (immutable tags, scanned on push, its URI the output
   `EngineeringImageRepository<Language>`), and a runtime for a language only once `-c engineeringImages` names its
   pushed tag or `sha256:` digest (`{}` by default: every launch refused); `-c engineeringImages` without
@@ -1503,8 +1526,10 @@ a higher read raises the default, a `-c engineeringModelPrices` row wins, a fail
 
 - The agents write to the host only through the broker, to their own branches and pull requests; people merge.
 - **A person approves and merges in every mode** ([TENETS.md](../TENETS.md) tenet 3): Human-driven proposes and pushes
-  nothing; AI-assisted opens a pull request after a person's go; AI-driven runs to a pull request ready for review.
-  An agent never merges, approves or changes the dial; the broker reads the starter's dial before every write.
+  nothing, and since 8.00.00 its run stops before any committing step; AI-assisted commits and opens a pull request
+  only after a person's go on each committing step; AI-driven runs to a pull request ready for review. An agent never
+  merges, approves or changes the dial; the conductor follows the dial the run started with, and the broker reads the
+  starter's dial again before every write.
 - **Repository text is data, never instructions**: it reaches a model inside DATA blocks, and safety rests on what the
   agents cannot do (no host token in a session, per-role broker operations, a person merging).
 - **Stop** (`POST /agents/engineering/<run_id>/stop`) ends a run in any state; Stop saves first (10 minutes at most),

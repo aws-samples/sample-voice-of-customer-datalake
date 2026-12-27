@@ -9,7 +9,7 @@ return, which the earlier tests checked with `in` or on a single key:
   literal `'{previous}'` placeholder. format_prompt leaves an unknown slot as
   literal text for the model, so a renamed key is a silent quality regression,
   not an exception;
-* the step-name lists of the PRD and research chains, and the per-field
+* the step-name lists of the document chains, and the per-field
   defaults of `_inference_from_step` (system_prompt `''`, thinking_budget `0`,
   step_name falling back to the key) that the async research handler reads;
 * every language name and the wording of the response-language instruction;
@@ -47,7 +47,6 @@ from shared.prompts import (
     get_prd_generation_steps,
     get_prfaq_generation_steps,
     get_prompts_dir,
-    get_research_analysis_steps,
     get_research_step_config,
     get_step_inference_config,
     load_prompt_file,
@@ -345,21 +344,6 @@ class TestBuildersHandOverExactContexts:
             'previous': '{previous}',
             'response_language': 'ko',
         }
-
-    def test_research_chain(self, chain):
-        get_research_analysis_steps('Q?', 'STATS', 'FB', 50, 'ko')
-        chain.assert_called_once_with(
-            'research-analysis.json',
-            ['data_analysis', 'synthesis', 'validation'],
-            {
-                'research_question': 'Q?',
-                'feedback_stats': 'STATS',
-                'feedback_context': 'FB',
-                'feedback_count': 50,
-                'previous': '{previous}',
-                'response_language': 'ko',
-            },
-        )
 
     @pytest.mark.parametrize('builder', [get_prd_generation_steps, get_prfaq_generation_steps])
     def test_document_builders_default_product_context_to_the_same_sentence(self, chain, builder):

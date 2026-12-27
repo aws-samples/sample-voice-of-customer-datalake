@@ -24,6 +24,10 @@ import { PROCESSING_QUEUE_VISIBILITY_TIMEOUT } from './processor-timing';
  */
 export const PROCESSING_QUEUE_MAX_MESSAGE_BYTES = 1_048_576;
 
+/** The deliveries of a processing message before the DLQ. On the last one an enrichment outage stores the item
+ * pending instead of raising (lambda/shared/enrichment_pending.py; the processor's `MAX_RECEIVE_COUNT`). */
+export const PROCESSING_QUEUE_MAX_RECEIVE_COUNT = 3;
+
 export interface ProcessingQueuesProps {
   /** The processing queue's physical name, and its DLQ's (the stack's `uniqueName(...)`). */
   queueName: string;
@@ -44,7 +48,7 @@ export function createProcessingQueues(scope: Construct, props: ProcessingQueues
     key: props.key,
     // 6 x the processor timeout + its batching window (AWS Lambda SQS guidance, processor-timing.ts).
     visibilityTimeout: PROCESSING_QUEUE_VISIBILITY_TIMEOUT,
-    maxReceiveCount: 3,
+    maxReceiveCount: PROCESSING_QUEUE_MAX_RECEIVE_COUNT,
     // (on the DLQ too: a message the processing queue took must fit there when it is redriven)
     maxMessageSizeBytes: PROCESSING_QUEUE_MAX_MESSAGE_BYTES,
     denyInsecureTransport: props.denyInsecureTransport,

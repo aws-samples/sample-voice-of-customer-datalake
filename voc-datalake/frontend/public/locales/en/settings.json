@@ -389,6 +389,7 @@
           "model_overrides": "Model choices",
           "alerting": "Alerting",
           "open_circuits": "Paused sources (circuit breaker)",
+          "pending_enrichment": "Reviews not analysed yet",
           "log_coverage": "Logs searched"
         }
       }

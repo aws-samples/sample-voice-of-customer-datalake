@@ -512,17 +512,25 @@ class RunMonitor:
         found = run_flow(self.client, self.table, current_ws(), run_id, meta, tasks=tasks)
         if found is None:
             return {'flow_revision': None, 'flow_copied_at': None, 'flow_definition': None, 'flow_steps': None,
-                    'flow_outcome': None, 'expansion': []}, {}
+                    'flow_outcome': None, 'expansion': [], 'awaiting_go': None}, {}
         plan = found.plan
+        # (8.00.00, G173/G174) The committing step an AI-assisted run waits at for a person's go (None for none, and
+        # for an ended run): the run workspace's Give the go
+        waiting_go = None if string_attr(meta, 'status') in ENDED else run_overview.awaiting_go(plan)
         return {'flow_revision': found.revision or None, 'flow_copied_at': found.copied_at or None,
                 # The run's own copy, as its start wrote it: what the monitor draws (never the flow as saved since).
                 'flow_definition': found.definition, 'flow_steps': plan.lit(),
                 'flow_outcome': {'outcome': plan.outcome, 'at': plan.at or None, 'reason': _line(plan.reason)},
                 # (7.52.00) The calls it expanded, as the copy records them: [{step, flow, revision, inputs?}].
-                'expansion': recorded_expansion(found.definition)}, dict(plan.verdicts)
+                'expansion': recorded_expansion(found.definition), 'awaiting_go': waiting_go}, dict(plan.verdicts)
 
     def run_exists(self, run_id: str) -> bool:
         return self._get(run_id, 'META') is not None
+
+    def waiting_at(self, run_id: str) -> str:
+        """(8.00.00) The decision point the run waits at ('' for none: not at a person, or no such run)."""
+        meta = self._get(run_id, 'META') or {}
+        return string_attr(meta, 'needs_human') if string_attr(meta, 'status') == 'needs_human' else ''
 
     def connection_of(self, run_id: str) -> str:
         """The connection the run started on (META's ``connection``; '' for none, or no such run): a go on a run of a

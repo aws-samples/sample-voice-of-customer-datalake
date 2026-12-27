@@ -1,12 +1,10 @@
 """Mutation hardening for `api/projects.py` lines 2672-3893 (document
-duplication, manual persona CRUD and research notes, the synchronous research
-fallback, and project sharing: visibility, members, candidate search and
+duplication, manual persona CRUD and research notes, and project sharing: visibility, members, candidate search and
 ownership transfer). The Kiro autoseed export went with GET
 /projects/{id}/autoseed in 3.00.00.
 
 `test_projects_agent_features.py`, `test_project_permissions.py`,
-`test_kiro_default_prompt.py`,
-`test_run_research_date_basis.py` and `test_persona_note_update_moto.py` pin
+`test_kiro_default_prompt.py` and `test_persona_note_update_moto.py` pin
 that a copy is idempotent and that every sharing route is gated, but a mutation run found what they cannot see:
 
 * the WORDING of every refusal (`ValidationError`, `ConflictError`,
@@ -21,9 +19,7 @@ that a copy is idempotent and that every sharing route is gated, but a mutation 
   `TransactItems` of a persona delete, and the S3 `copy_object` arguments.
 * that one UTC reading stamps `created_at`, `updated_at`, `gsi1sk` AND the id of
   a new persona.
-* the ACCEPTED side of each bound: a 50-character question titles a research
-  document intact and the 51st character is cut; a 350 000-character report is
-  saved whole and one more character truncates it; 3 quotes are all rendered
+* the ACCEPTED side of each bound: 3 quotes are all rendered
   and the 4th dropped; an 80-character slug survives and the 81st is cut; a
   64-character query and a 128-character sub pass, 65 and 129 do not; the 20th
   candidate is listed and the 21st is not; 99 members accept a 100th and 100
@@ -47,7 +43,7 @@ from projects_mutation_fixtures import PERSONA_SECTIONS
 
 import projects
 from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
-from shared import aws, project_access, project_writes
+from shared import aws, project_access
 from shared.avatar_failure import AvatarGenerationFailed
 from shared.exceptions import (
     AuthorizationError,
@@ -63,7 +59,6 @@ from shared.project_writes import (
     PROJECT_WRITABLE_ATTRIBUTE_VALUES,
     PROJECT_WRITABLE_CONDITION,
 )
-from shared.prompt_labels import PromptLabels
 from shared.test.clock import frozen_clock
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
@@ -129,7 +124,7 @@ def _only_kwargs(mock: MagicMock) -> dict:
 ENTRY_POINTS = [
     'duplicate_document', 'update_persona', 'add_persona_note',
     'regenerate_persona_avatar', 'delete_persona',
-    'run_research', 'read_project_meta', 'set_project_visibility',
+    'read_project_meta', 'set_project_visibility',
     'search_member_candidates', 'get_project_members', 'add_project_member',
     'update_project_member', 'remove_project_member', 'transfer_project_owner',
 ]
@@ -596,221 +591,6 @@ class TestDeletePersona:
         assert str(exc.value) == 'Failed to delete persona'
         assert exc.value.__cause__ is error
         log.exception.assert_called_once_with('Failed to delete persona: boom')
-
-
-# ===========================================================================
-# run_research (synchronous fallback)
-# ===========================================================================
-
-FEEDBACK = [{'feedback_id': 'f1'}, {'feedback_id': 'f2'}]
-TRUNCATION_SUFFIX = '\n\n---\n\n*[Report truncated due to size limits]*'
-MAX_REPORT = 350000
-
-
-LABELS = PromptLabels(categories=({'name': 'billing', 'description': 'Billing'},))
-
-
-@pytest.fixture
-def research_env(table) -> Iterator[dict[str, MagicMock]]:
-    """Every collaborator of run_research stubbed; yields them by name."""
-    with patch.object(projects, 'get_project',
-                      return_value={'project': {'filters': {'sources': ['app'], 'days': 7}}}) as project, \
-            patch.object(projects, 'get_scoped_feedback_context', return_value=list(FEEDBACK)) as query, \
-            patch.object(projects, 'format_feedback_for_llm', return_value='CTX') as fmt, \
-            patch.object(projects, 'get_feedback_statistics', return_value='STATS') as stats, \
-            patch.object(projects, 'get_research_analysis_steps', return_value=['step']) as steps, \
-            patch.object(projects, 'load_prompt_labels', return_value=LABELS), \
-            patch.object(projects, 'converse_chain',
-                         return_value=['DETAIL', 'SUMMARY', 'VALIDATION']) as chain, \
-            patch.object(project_writes, 'put_project_item_and_increment') as put:
-        yield {'project': project, 'query': query, 'fmt': fmt, 'stats': stats, 'steps': steps,
-               'chain': chain, 'put': put, 'table': table}
-
-
-def _report(question: str, filters_line: str, results=('DETAIL', 'SUMMARY', 'VALIDATION')) -> str:
-    return (
-        f'# Research Report: {question}\n\n'
-        f'**Generated:** 2026-03-04\n'
-        f'**Feedback Analyzed:** 2 items\n'
-        f'**Filters:** {filters_line}\n\n---\n\n'
-        f'## Executive Summary & Key Findings\n\n{results[1]}\n\n---\n\n'
-        f'## Detailed Analysis\n\n{results[0]}\n\n---\n\n'
-        f'## Validation & Confidence Assessment\n\n{results[2]}\n'
-    )
-
-
-class TestRunResearch:
-    @pytest.mark.usefixtures('no_table')
-    def test_without_a_table_the_refusal_names_it(self):
-        with pytest.raises(ConfigurationError) as exc:
-            projects.run_research('p1', {}, category_scope=None, workspace=None)
-        assert str(exc.value) == TABLE_NOT_CONFIGURED
-
-    def test_body_filters_win_over_the_project_filters_when_any_is_set(self, research_env, log):
-        projects.run_research('p1', {'categories': ['billing']}, category_scope={'all': False}, workspace=None)
-        filters = {'sources': [], 'categories': ['billing'], 'sentiments': [], 'days': 30,
-                   'date_basis': 'imported'}
-        research_env['query'].assert_called_once_with(filters, 100, {'all': False}, workspace=None)
-        assert log.info.call_args_list[:2] == [
-            call('Fetching research feedback', extra={'filters': {
-                'days': 30, 'date_basis': 'imported', 'sources_count': 0, 'categories_count': 1,
-                'sentiments_count': 0, 'other_field_count': 0,
-            }}),
-            call('Found 2 feedback items for research'),
-        ]
-
-    def test_without_body_filters_the_project_filters_are_used_with_the_requests_window(self, research_env):
-        # The project's saved filters choose what is read; the window stays the request's (7.618.00).
-        projects.run_research('p1', {'days': 90}, category_scope=None, workspace=None)
-        research_env['query'].assert_called_once_with(
-            {'sources': ['app'], 'days': 90, 'date_basis': 'imported'}, 100, None, workspace=None,
-        )
-
-    def test_a_project_without_filters_keeps_the_body_defaults(self, research_env):
-        research_env['project'].return_value = {'project': {}}
-        projects.run_research('p1', {}, category_scope=None, workspace=None)
-        research_env['query'].assert_called_once_with(
-            {'sources': [], 'categories': [], 'sentiments': [], 'days': 30, 'date_basis': 'imported'},
-            100, None, workspace=None,
-        )
-
-    def test_no_feedback_is_a_named_refusal_before_any_model_call(self, research_env):
-        research_env['query'].return_value = []
-        with pytest.raises(ValidationError) as exc:
-            projects.run_research('p1', {}, category_scope=None, workspace=None)
-        assert str(exc.value) == (
-            'No feedback data found matching the filters. Try adjusting your filter criteria.'
-        )
-        research_env['chain'].assert_not_called()
-
-    def test_the_chain_is_built_from_the_formatted_corpus_and_run_on_the_documents_surface(
-        self, research_env,
-    ):
-        projects.run_research('p1', {'question': 'Why churn?', 'response_language': 'fr'},
-                              category_scope=None, workspace=None)
-        # Categories and sources reach the model by their labels (shared/prompt_labels.py).
-        research_env['fmt'].assert_called_once_with(FEEDBACK, LABELS)
-        research_env['stats'].assert_called_once_with(FEEDBACK, LABELS)
-        research_env['steps'].assert_called_once_with(
-            research_question='Why churn?', feedback_stats='STATS', feedback_context='CTX',
-            feedback_count=2, response_language='fr',
-        )
-        research_env['chain'].assert_called_once_with(['step'], surface='documents')
-
-    def test_the_default_question_and_an_absent_language(self, research_env):
-        projects.run_research('p1', {}, category_scope=None, workspace=None)
-        assert research_env['steps'].call_args.kwargs['research_question'] == (
-            'What are the main customer pain points?'
-        )
-        assert research_env['steps'].call_args.kwargs['response_language'] is None
-
-    def test_the_saved_document_and_its_report(self, research_env, log):
-        body = {'question': 'Why churn?', 'sources': ['web', 'app'], 'categories': ['billing', 'ux'],
-                'sentiments': ['negative', 'mixed'], 'days': 14, 'date_basis': 'review'}
-        result = projects.run_research('p1', body, category_scope=None, workspace=None)
-        content = _report(
-            'Why churn?',
-            'Sources: web, app | Categories: billing, ux | Sentiments: negative, mixed | Days: 14 '
-            '| Date basis: review',
-        )
-        item = {
-            'pk': 'PROJECT#p1',
-            'sk': f'RESEARCH#research_{ID}',
-            'gsi1pk': 'PROJECT#p1#DOCUMENTS',
-            'gsi1sk': NOW,
-            'document_id': f'research_{ID}',
-            'document_type': 'research',
-            'title': 'Research: Why churn? — 2026-03-04 05:06 UTC',
-            'question': 'Why churn?',
-            'content': content,
-            'feedback_count': 2,
-            'input_feedback_ids': ['f1', 'f2'],
-            'date_basis': 'review',
-            'created_at': NOW,
-        }
-        research_env['put'].assert_called_once_with(research_env['table'], 'p1', item, 'document_count',
-                                                    workspace=None)
-        assert result == {'success': True, 'document': item}
-        assert log.info.call_args_list[2] == call(
-            f'Saving research document, content size: {len(content)} chars, feedback items: 2',
-        )
-
-    def test_empty_filters_read_all_and_the_project_days_default_to_30(self, research_env):
-        research_env['project'].return_value = {'project': {'filters': {}}}
-        projects.run_research('p1', {}, category_scope=None, workspace=None)
-        content = research_env['put'].call_args.args[2]['content']
-        assert content == _report(
-            'What are the main customer pain points?',
-            'Sources: All | Categories: All | Sentiments: All | Days: 30 | Date basis: imported',
-        )
-
-    def test_a_saved_list_that_is_no_list_of_strings_is_refused_before_the_read(self, research_env):
-        # 7.619.00: a project saved before its filters were checked may hold any value; the swap checks it.
-        research_env['project'].return_value = {'project': {'filters': {'sources': 'app'}}}
-        with pytest.raises(ValidationError) as refusal:
-            projects.run_research('p1', {}, category_scope=None, workspace=None)
-        assert refusal.value.message == "This project's saved filters: sources must be a list of strings, got str"
-        research_env['query'].assert_not_called()
-
-    def test_a_saved_null_list_reads_all(self, research_env):
-        research_env['project'].return_value = {'project': {'filters': {'sources': None, 'days': 7}}}
-        projects.run_research('p1', {}, category_scope=None, workspace=None)
-        assert research_env['query'].call_args.args[0]['sources'] == []
-
-    def test_its_row_holds_only_fields_the_export_classifies(self, research_env):
-        # 7.619.00: the fallback's row spreads its feedback fields (the skipped feature requests' flag under a constant
-        # among them) into a helper handed on by name, which the static check
-        # (jobs/workspace_export/test/test_project_fields.py) cannot read.
-        projects.run_research('p1', {'include_feature_requests': True}, category_scope=None, workspace=None)
-        item = research_env['put'].call_args.args[2]
-        assert {'feature_requests_skipped', 'input_feedback_ids', 'feedback_count'} <= set(item)
-        assert sorted(set(item) - EXPORTED - EXCLUDED) == []
-
-    @pytest.mark.parametrize(('length', 'title'), [
-        # 50 fits whole; 51 is clipped for reading (shared.text_clip): the ellipsis counts towards the 50.
-        (50, 'Research: ' + 'q' * 50 + ' — 2026-03-04 05:06 UTC'), (51, 'Research: ' + 'q' * 49 + '… — 2026-03-04 05:06 UTC'),
-    ])
-    def test_the_default_title_keeps_fifty_characters_of_the_question(self, research_env, length, title):
-        projects.run_research('p1', {'question': 'q' * length}, category_scope=None, workspace=None)
-        assert research_env['put'].call_args.args[2]['title'] == title
-
-    def test_a_given_title_is_kept_with_the_creation_stamp(self, research_env):
-        projects.run_research('p1', {'title': 'Mine'}, category_scope=None, workspace=None)
-        assert research_env['put'].call_args.args[2]['title'] == 'Mine — 2026-03-04 05:06 UTC'
-
-    def _padded(self, research_env, extra: int) -> str:
-        """The saved content for a report whose length is the limit plus ``extra``."""
-        research_env['project'].return_value = {'project': {'filters': {}}}
-        base = len(_report('Q', 'Sources: All | Categories: All | Sentiments: All | Days: 30 '
-                                '| Date basis: imported', ('', 'SUMMARY', 'VALIDATION')))
-        research_env['chain'].return_value = ['x' * (MAX_REPORT - base + extra), 'SUMMARY', 'VALIDATION']
-        projects.run_research('p1', {'question': 'Q'}, category_scope=None, workspace=None)
-        return research_env['put'].call_args.args[2]['content']
-
-    def test_a_report_of_exactly_the_limit_is_saved_whole(self, research_env, log):
-        content = self._padded(research_env, 0)
-        assert len(content) == MAX_REPORT
-        assert not content.endswith(TRUNCATION_SUFFIX)
-        log.warning.assert_not_called()
-
-    def test_one_character_more_is_truncated_and_warned_about(self, research_env, log):
-        content = self._padded(research_env, 1)
-        assert len(content) == MAX_REPORT + len(TRUNCATION_SUFFIX)
-        # The report's final newline is the one character over the limit.
-        assert content.endswith('VALIDATION' + TRUNCATION_SUFFIX)
-        log.warning.assert_called_once_with(
-            f'Research report truncated from {MAX_REPORT + len(TRUNCATION_SUFFIX)} to {MAX_REPORT} chars',
-        )
-
-    def test_a_failed_chain_is_logged_with_its_cause_and_reported(self, research_env, log):
-        error = RuntimeError('boom')
-        research_env['chain'].side_effect = error
-        with pytest.raises(ServiceError) as exc:
-            projects.run_research('p1', {}, category_scope=None, workspace=None)
-        assert str(exc.value) == 'Failed to run research. Please try again.'
-        assert exc.value.__cause__ is error
-        log.exception.assert_called_once_with('Research failed: boom')
-        research_env['put'].assert_not_called()
 
 
 # ===========================================================================

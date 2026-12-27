@@ -60,9 +60,10 @@ Exact pins worth knowing (not holds; Dependabot still proposes their minor and p
   from the network, so a release is taken deliberately: read its changelog, then run the relay's specs
   (`src/voice/*.test.ts` in the stream package) and `lib/stacks/voice-relay.test.ts`, which runs the built `relay.js`.
 - `tree-sitter` and its 15 grammar wheels (`voc-datalake/templates/orchestration/images/common/kb/requirements.txt`,
-  all MIT) are pinned exactly, each with the sha256 of every wheel the targets take (the binding per CPython:
-  3.11 for the Debian bookworm images' python3, 3.12 for the java image on Ubuntu noble, 3.15 for the dev venv and CI;
-  each grammar once per platform, abi3; manylinux aarch64 and x86_64, macOS arm64), installed wheels-only with
+  all MIT) are pinned exactly, each with the sha256 of every wheel the targets take (the binding for CPython 3.15:
+  since 8.00.00 the harness's own Python in every engineering image, `/opt/voc/python`, and the dev venv and CI; the
+  cp311 and cp312 hashes went with the images' system python3; each grammar once per platform, abi3; manylinux aarch64
+  and x86_64, macOS arm64), installed wheels-only with
   `--require-hashes --no-deps` into the engineering images (`install-kb.sh`); `requirements-dev.txt` holds the same
   pins (`lambda/engineering/runtime/test/test_engineering_kb_images.py` holds the two files equal). **Approved by the owner on 2026-11-26** (the binding
   and the grammars), with the owner's rule of 2026-11-28 for the versions: the newest release that ships a wheel for
@@ -90,6 +91,18 @@ Exact pins worth knowing (not holds; Dependabot still proposes their minor and p
   (what it maps: `ParameterNotFound` by `instanceof`, `CredentialsProviderError` and the failure causes by error name;
   the real clients through a canned request handler), `lib/utils/workspaces-native-detect.test.ts` and
   `lib/app-workspaces-native.test.ts`.
+- The engineering images' own CPython (8.00.00) is pinned exactly in the four Dockerfiles: 3.15.3, from
+  python-build-standalone release `20261215`
+  (`cpython-3.15.3+20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz`, sha256
+  `f3cc37a6c2bc9e6e7b1dbae6c4b831a9c40721e06030b8421d0dc1669057e46d`, as the release's
+  [SHA256SUMS](https://github.com/astral-sh/python-build-standalone/releases/download/20261215/SHA256SUMS) lists it;
+  MIT-licensed builds of PSF-licensed CPython), installed by `templates/orchestration/images/common/install-python.sh`,
+  which checks the sha256 and the version it says. The stripped build (no debug symbols, 30 MB against 57 MB) is
+  otherwise the `install_only` one; it needs glibc 2.17, which every base has. `lambda/engineering/runtime/test/
+  test_engineering_images.py` (`HARNESS_PYTHON`) holds the four Dockerfiles to the one pin. To move it: take the
+  release's SHA256SUMS line, update the Dockerfiles and the test, keep the KB binding's cp3xx hashes in step, rebuild
+  the four images. The python image's base, `python:3.15.3-slim-bookworm`, is a separate pin: the repository's
+  toolchain, held to the python gate pack's `[image] python`.
 - `cdk-nag` (`voc-datalake/package.json`) is pinned exactly: `lib/utils/nag-ack.ts` renders finding ids the way
   cdk-nag 3.1.0's (unexported) `flattenCfnReference` does; `lib/nag-suppressions.test.ts` fails if a release
   renders them differently.
@@ -143,7 +156,7 @@ PIP_AUDIT=/tmp/pip-audit/bin/pip-audit AUDIT_PYTHON=python3 node scripts/depende
 | npm production dependencies | `npm audit --omit=dev` per lockfile | high or critical |
 | npm development dependencies | `npm audit`, minus the production findings | critical (high is reported only) |
 | Lambda layer requirements (all six) | pip resolves for the Lambda target (CPython 3.15, arm64: manylinux_2_28 or manylinux2014 wheels), then `pip-audit` | any known advisory |
-| Code knowledge base pins (the engineering images) | resolved hashed and wheels only for the images' python3 (CPython 3.11 and 3.12, arm64), then `pip-audit` | any known advisory |
+| Code knowledge base pins (the engineering images) | resolved hashed and wheels only for the images' harness Python (CPython 3.15, arm64), then `pip-audit` | any known advisory |
 | `requirements-dev.txt` | resolved for the host, then `pip-audit` | nothing (reported only) |
 
 Development tools never ship to a Lambda or to the SPA bundle, so a high advisory in one should not block

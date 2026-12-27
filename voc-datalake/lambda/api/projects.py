@@ -18,6 +18,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared import (
+    artifact_ai_mode,
     category_access,
     custom_models,
     document_series,
@@ -34,6 +35,7 @@ from shared import (
     project_object_retry,
 )
 from shared.actor_stamp import stamped_actor
+from shared.ai_writing import CUSTOM_DOC_TYPE
 from shared.api import (
     FEEDBACK_REQUEST_DAYS,
     MAX_PERSONAS_PER_GENERATION,
@@ -62,7 +64,7 @@ from shared.comment_series_delete import (
     workspace_series_ids,
 )
 from shared.company_personas import is_company_container
-from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
+from shared.converse import ConverseResult, answering_model, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
 from shared.delete_audit import delete_target, record_before_delete, record_delete_once, scoped_record_id
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
@@ -100,11 +102,8 @@ from shared.exceptions import (
 )
 from shared.feature_request_context import (
     DATA_SOURCE_KEY,
-    FALLBACK_SKIPPED_FIELD,
     config_context,
-    fallback_skipped_note,
     input_feature_request_fields,
-    wants_feature_requests,
     with_feature_requests,
 )
 from shared.feedback import (
@@ -119,7 +118,7 @@ from shared.feedback import (
 from shared.feedback import (
     get_feedback_context as _get_feedback_context,
 )
-from shared.feedback_sampling import input_feedback_fields, input_feedback_ids
+from shared.feedback_sampling import input_feedback_ids
 from shared.focus_group_documents import FOCUS_GROUP_TYPE, citable_ids, cited_only, focus_group_fields
 from shared.grounding import Grounding
 from shared.human_documents import HUMAN_DOC_TYPES, create_human_document
@@ -186,12 +185,10 @@ from shared.prompts import (
     build_chain_steps,
     count_persona_sample_records,
     get_persona_generation_steps,
-    get_research_analysis_steps,
 )
 from shared.prototype_pins import PIN_FORM_FIELD, PIN_SUBMIT_API_BASE_ENV, pin_form_view
 from shared.prototype_versions import PrototypeStore, page_with_own_form, restore_prototype_version, version_html
 from shared.prototypes import prototype_s3_key, prototype_signed_url
-from shared.research_title import research_document_title
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.s3_versions import delete_every_version, delete_every_version_of_keys
 from shared.scoped_keys import scoped_object_key
@@ -331,12 +328,6 @@ def persona_context_budget() -> tuple[int, int]:
     return budget, limit
 
 
-# Item-fetch limit for the research fallback. Left at its historical value ON
-# PURPOSE: a real deployment reaches the Step Functions workflow instead (see
-# run_research), which carries #231's research budget and reports it, so
-# raising this one would be a change with no user-visible effect. Named rather
-# than bare so the value is at least visible to a reader.
-FEEDBACK_LIMIT_RESEARCH: int = 100  # fallback path only — see run_research
 # Quick single-call helpers. These ARE live (imported by projects_handler.py):
 # each runs as one assist job (shared/assist_jobs.py), sized when they still ran
 # behind API Gateway's 29 s timeout, and kept so. Unchanged: #231 is about corpus loss in
@@ -987,8 +978,8 @@ def validated_project_filters(value: object) -> dict:
     """A project's saved filters as they may be stored: an object (absent or null ``{}``) whose selection lists,
     those it names, are checked by ``validate_string_list`` (7.619.00); its other keys are kept as sent.
 
-    Read by the research fallback's swap when a request names no list (``run_research``), so what is saved is what a
-    run may read.
+    Read by ``saved_project_filters`` when a run reads a project's saved filters, so what is saved is what a run may
+    read.
     """
     if value is None:
         return {}
@@ -3214,6 +3205,8 @@ def generate_personas(
         for _pid, _persona, persona_item in persona_items:
             persona_item.update(persona_knowledge_fields(knowledge, feedback_items_used))
             persona_item.update(input_feature_request_fields(feature_requests.ids))
+            # The way of working its requester asked in (8.00.00, the leadership view's With AI split).
+            persona_item.update(artifact_ai_mode.artifact_fields(filters))
 
         if generate_avatars and persona_items:
             # The avatars are the billed tail: none for a project deleted during the model calls.
@@ -3575,8 +3568,9 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
                     workspace: WorkspaceScope | None) -> dict:
     """Create a custom document, or a hand-written PR/FAQ / PRD from a blank template.
 
-    ``prfaq`` / ``prd`` join their series as a person's draft (shared/human_documents.py);
-    the route gates an autonomous caller first (shared/ai_writing.py). A custom document may
+    ``prfaq`` / ``prd`` join their series as a person's draft (shared/human_documents.py), with the reviews it cites
+    that the caller may see (``cited_feedback_ids``, 8.00.00); the route gates an autonomous caller first
+    (shared/ai_writing.py). A custom document may
     start blank (``content`` absent or ``''``: the page's "New" opens an empty canvas, written
     and saved there); it records its creator's ``created_by_sub`` like a hand-written one. A
     ``focus_group`` is a saved focus group's transcript (shared/focus_group_documents.py):
@@ -3594,7 +3588,7 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
 
     if document_type in HUMAN_DOC_TYPES:
         item = create_human_document(projects_table, project_id, document_type, body, creator_sub=creator_sub,
-                                     workspace=workspace)
+                                     workspace=workspace, visible=_visible_feedback(category_scope, workspace))
         return {'success': True, 'document': item}
     if document_type not in ('custom', FOCUS_GROUP_TYPE):
         raise ValidationError(
@@ -3705,8 +3699,17 @@ def get_document_versions(project_id: str, document_id: str, *, workspace: Works
 
 
 def stored_document_type(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> str | None:
-    """The managed type (prd / prfaq / prototype) of a stored document, else None (404 when absent)."""
-    return managed_document_type(_source_document_item(project_id, document_id, workspace))
+    """The type the AI-writing gate reads of a stored document (404 when absent): its managed type (prd / prfaq /
+    prototype), else ``custom`` for a custom document (8.00.00: an autonomous edit of one is gated too; a ``DOC#`` row
+    that names no type is the oldest custom documents' shape, read as one so the gate fails closed), else None."""
+    item = _source_document_item(project_id, document_id, workspace)
+    managed = managed_document_type(item)
+    if managed is not None:
+        return managed
+    stored = item.get('document_type')
+    if stored == CUSTOM_DOC_TYPE or (stored is None and str(item.get('sk', '')).startswith('DOC#')):
+        return CUSTOM_DOC_TYPE
+    return None
 
 
 def prototype_store(*, workspace: WorkspaceScope | None) -> PrototypeStore:
@@ -4420,144 +4423,6 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], workspace=workspace)
     mark_persona_threads(projects_table, project_id, persona_id, deleted_at=now_iso(), workspace=workspace)
     return {'success': True}
-
-
-@tracer.capture_method
-def run_research(project_id: str, body: dict, *, category_scope: dict | None,
-                 workspace: WorkspaceScope | None) -> dict:
-    """Run deep research analysis on feedback data.
-
-    FALLBACK PATH ONLY. ``projects_handler.py`` prefers the Step Functions
-    research workflow whenever ``RESEARCH_STATE_MACHINE_ARN`` is set, and
-    ``lib/stacks/api-stack.ts`` sets it unconditionally — so in a real
-    deployment the live path is ``lambda/research/research_step_handler.py``.
-    That path sizes its feedback block from the resolved model's window
-    (``research_feedback_budget``; the block rides S3, not the state machine),
-    trims on a record boundary and reports ``feedback_items_used`` /
-    ``context_truncated`` on the job result and the saved document. This
-    fallback does neither, which is why ``FEEDBACK_LIMIT_RESEARCH`` is left at
-    its historical value here: the route only reaches it when that variable is
-    unset (local runs and tests), and a synchronous three-step chain behind the
-    29 s API Gateway limit could not use a bigger budget anyway. It shares the
-    saved-title format with the Step Functions path (``research_document_title``).
-
-    ``workspace``: the request's (None: the deployment's; 3h-S8 part 5): the project, its feedback and labels are read
-    there and the report is saved and counted there.
-    """
-    if not projects_table:
-        raise ConfigurationError('Projects table not configured')
-
-    research_question = body.get('question', 'What are the main customer pain points?')
-    # This Lambda cannot read the boards (no grant): a ticked "Feature requests" box is reported, not dropped.
-    skipped_requests = wants_feature_requests(body)
-    skipped_note = f"\n{fallback_skipped_note(body.get('response_language'))}\n" if skipped_requests else ''
-
-    # Get project data - exceptions will propagate
-    project_data = get_project(project_id, workspace=workspace, membership=None)
-
-    # Use filters from request body, fallback to project filters. date_basis is
-    # carried either way: it decides WHICH dates the window applies to, and the
-    # Step Functions path already honours it (#258).
-    date_basis = validate_date_basis(body.get('date_basis'))
-    filters = feedback_filters_from_body(body)
-    # If no filters provided, use project defaults, but never their window: the request's (the route's stored one) is
-    # kept, as the Step Functions path reads it (7.618.00); date_basis is the request's either way. The saved lists
-    # are checked as a save checks them (saved_project_filters, 7.619.00).
-    if not any([filters['sources'], filters['categories'], filters['sentiments']]):
-        saved = saved_project_filters(project_data.get('project', {}).get('filters', filters))
-        filters = {**saved, 'days': filters['days']}
-    filters = {**filters, 'date_basis': date_basis}
-
-    # Get feedback for research - this is the PRIMARY data source
-    logger.info("Fetching research feedback", extra={'filters': filters_log_summary(filters)})
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH, category_scope,
-                                                 workspace=workspace)
-    logger.info(f"Found {len(feedback_items)} feedback items for research")
-
-    if not feedback_items:
-        raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
-
-    labels = load_prompt_labels(workspace=workspace)
-    feedback_context = format_feedback_for_llm(feedback_items, labels)
-    feedback_stats = get_feedback_statistics(feedback_items, labels)
-
-    # Build chain steps from external prompt files
-    chain_steps = get_research_analysis_steps(
-        research_question=research_question,
-        feedback_stats=feedback_stats,
-        feedback_context=feedback_context,
-        feedback_count=len(feedback_items),
-        response_language=body.get('response_language'),
-    )
-
-    try:
-        results = converse_chain(chain_steps, surface='documents')
-
-        # Save research - combine all results into a comprehensive report
-        now_dt = datetime.now(UTC)
-        now = now_dt.isoformat()
-
-        # Build comprehensive research report from all steps
-        full_report = f"""# Research Report: {research_question}
-
-**Generated:** {now[:10]}
-**Feedback Analyzed:** {len(feedback_items)} items
-**Filters:** Sources: {', '.join(filters.get('sources', [])) or 'All'} | Categories: {', '.join(filters.get('categories', [])) or 'All'} | Sentiments: {', '.join(filters.get('sentiments', [])) or 'All'} | Days: {filters.get('days', RESEARCH_FEEDBACK_DAYS)} | Date basis: {date_basis}
-{skipped_note}
----
-
-## Executive Summary & Key Findings
-
-{results[1]}
-
----
-
-## Detailed Analysis
-
-{results[0]}
-
----
-
-## Validation & Confidence Assessment
-
-{results[2]}
-"""
-
-        # DynamoDB has 400KB limit - truncate if needed. The 50 KB left over holds the other fields,
-        # including input_feedback_ids: at most 500 ids of 32 hex chars, about 17 KB (#236).
-        max_content_size = 350000
-        if len(full_report) > max_content_size:
-            full_report = full_report[:max_content_size] + "\n\n---\n\n*[Report truncated due to size limits]*"
-            logger.warning(f"Research report truncated from {len(full_report)} to {max_content_size} chars")
-
-        # Every fetched review reaches this fallback's prompt untrimmed (format_feedback_for_llm has
-        # no total budget), so all are the corpus (#236); test_run_research_date_basis.py pins it.
-        feedback_fields = {'feedback_count': len(feedback_items),
-                           **input_feedback_fields(input_feedback_ids(feedback_items)),
-                           **({FALLBACK_SKIPPED_FIELD: True} if skipped_requests else {})}
-
-        def build(research_id: str) -> dict:
-            return {
-                **document_keys(project_id, f'RESEARCH#{research_id}', now, workspace=workspace),
-                'document_id': research_id,
-                'document_type': 'research',
-                'title': research_document_title(body.get('title'), research_question, now_dt),
-                'question': research_question,
-                'content': full_report,
-                **feedback_fields,
-                'date_basis': date_basis,
-                'created_at': now,
-            }
-
-        logger.info(f"Saving research document, content size: {len(full_report)} chars, feedback items: {len(feedback_items)}")
-        item = create_counted_project_child(
-            projects_table, project_id, 'research', build, now=now_dt, workspace=workspace,
-        )
-
-    except Exception as e:
-        logger.exception(f"Research failed: {e}")
-        raise ServiceError('Failed to run research. Please try again.') from e
-    return {'success': True, 'document': item}
 
 
 # ============================================

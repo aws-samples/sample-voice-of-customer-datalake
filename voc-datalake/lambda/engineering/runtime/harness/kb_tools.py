@@ -42,6 +42,7 @@ from engineering.codekb.query import KbError, Reader, open_kb
 from engineering.runtime.checkpoints import SHA, artifact_prefix, run_prefix
 from engineering.runtime.harness.coordinator import Built, Tool, folders_under, keys_under, offered
 from engineering.runtime.harness.review_tools import harness_git
+from engineering.runtime.unit_runner import PYTHON
 
 #: The step's name, as the coordinator's task says it.
 STEP: Final = 'kb_build'
@@ -50,8 +51,7 @@ KB_ROLES: Final = frozenset({'coordinator', 'understander', 'mapper', 'hunter', 
                              'pr-reviewer', 'plan-reviewer'})
 BUILDER_ROLE: Final = 'coordinator'
 TOOL_ROLES: Final[Mapping[str, frozenset[str]]] = {'kb_query': KB_ROLES, 'kb_changed_since': KB_ROLES}
-#: The indexer in the images (root-owned), run isolated with the system Python.
-PYTHON: Final = '/usr/bin/python3'
+#: The indexer in the images (root-owned), run isolated with the harness's own Python (``unit_runner.PYTHON``).
 KB_PY: Final = '/opt/voc/kb.py'
 #: The step's own bound, inside the indexer's 45 minutes: a run's start waits for it. Past it the files not reached
 #: are ``timeout`` and the KB is ``partial``; the runner's limit adds the write's time.

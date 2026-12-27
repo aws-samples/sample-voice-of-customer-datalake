@@ -3,7 +3,8 @@
  * catalogue over a fake Projects API:
  * - Human-driven with nothing unlocked: Bedrock is never offered `generate_document`, the system
  *   prompt carries the coaching section, and a PR/FAQ / PRD write the model attempts anyway is
- *   refused before any approval card (an update reads the target's stored type first);
+ *   refused before any approval card (an update reads the target's stored type first), and so (8.00.00) is the
+ *   same text as a custom document (create, merge into, update);
  * - an unlock brings `generate_document` back; AI-driven adds no section;
  * - an unreadable mode reads as locked (fails closed).
  */
@@ -87,8 +88,23 @@ describe('runAssistant — Human-driven, nothing unlocked', () => {
     expect(finished(events)).toMatchObject({ outcome: { type: 'success' } });
   });
 
-  it('still lets an update of a custom document through to approval', async () => {
-    const { events } = await attempt('update_document', { document_id: 'd_custom', content: '# Notes', change_summary: 'Tidied' }, LOCKED);
+  // 8.00.00 (G172): the same text filed as a custom document is refused on the server too, not only by the prompt.
+  it.each([
+    ['an update of a custom document', 'update_document', { document_id: 'd_custom', content: '# Notes', change_summary: 'Tidied' }],
+    ['a new custom document', 'create_document', { title: 'Press release', content: '# Press release' }],
+    ['a merge into a custom document', 'merge_documents', {
+      output_type: 'custom', title: 'Merged', instructions: 'Merge them', document_ids: ['d_prd', 'd_custom'],
+    }],
+  ])('refuses %s before any card', async (_label, name, input) => {
+    const { h, events } = await attempt(name, input, LOCKED);
+    expect(h.calls).toHaveLength(2);
+    expect(refusalText(h)).toMatchObject({ text: expect.stringContaining('custom document you write would carry the same text') });
+    expect(finished(events)).toMatchObject({ outcome: { type: 'success' } });
+  });
+
+  it('lets a custom document reach its card once both types are unlocked', async () => {
+    const bothUnlocked: AiWritingPolicy = { mode: 'human_driven', interactive: new Set(['prfaq', 'prd']), autonomous: false };
+    const { events } = await attempt('update_document', { document_id: 'd_custom', content: '# Notes', change_summary: 'Tidied' }, bothUnlocked);
     expect(finished(events).outcome).toMatchObject({ type: 'interrupt', interrupts: [{ toolCallId: 'tu_w', metadata: { toolName: 'update_document' } }] });
   });
 });

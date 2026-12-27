@@ -230,10 +230,29 @@ class TestOtherGatedRoutes:
         assert (status, body['error']) == (403, HD_PRD_COACHING)
         _assert_nothing_started(world)
 
-    def test_merging_into_a_custom_document_is_not_gated(self, world, call):
+    def test_a_persons_merge_into_a_custom_document_is_not_gated(self, world, call):
         world.set_mode('sub-ada', 'human_driven')
 
         status, _ = call(ADA, 'POST', f'/projects/{PROJECT}/documents/merge',
+                         {'output_type': 'custom', 'document_ids': ['d1', 'd2'], 'title': 'Merged'})
+
+        assert status == 200
+        world.create_job.assert_called_once()
+
+    @pytest.mark.parametrize('claims', [AGENT_FOR_ADA, MCP_FOR_ADA, PLAN_FOR_ADA], ids=['agent', 'mcp', 'plan'])
+    def test_an_autonomous_merge_into_a_custom_document_is_refused_unless_ai_driven(self, world, call, claims):
+        """8.00.00 (G171): the merged text is the AI's, written for its person."""
+        world.set_mode('sub-ada', 'ai_assisted')
+
+        status, body = call(claims, 'POST', f'/projects/{PROJECT}/documents/merge',
+                            {'output_type': 'custom', 'document_ids': ['d1', 'd2'], 'title': 'Merged'})
+
+        assert status == 403
+        assert body['error'].startswith(f'{AUTONOMOUS_REFUSAL_PREFIX} custom document ')
+        _assert_nothing_started(world)
+
+    def test_an_autonomous_merge_into_a_custom_document_runs_for_ai_driven_people(self, world, call):
+        status, _ = call(AGENT_FOR_ADA, 'POST', f'/projects/{PROJECT}/documents/merge',
                          {'output_type': 'custom', 'document_ids': ['d1', 'd2'], 'title': 'Merged'})
 
         assert status == 200
@@ -310,11 +329,40 @@ class TestWritingByHand:
         assert body['error'].startswith(AUTONOMOUS_REFUSAL_PREFIX)
         assert world.documents() == []
 
-    def test_an_agent_filing_a_custom_document_is_not_gated(self, world, call):
-        world.set_mode('sub-ada', 'human_driven')
+    @pytest.mark.parametrize('claims', [AGENT_FOR_ADA, MCP_FOR_ADA], ids=['custom_llm', 'documents_create'])
+    @pytest.mark.parametrize('mode', ['human_driven', 'ai_assisted'])
+    def test_an_autonomous_custom_document_is_refused_unless_ai_driven(self, world, call, claims, mode):
+        """8.00.00 (G171): the agent custom_llm step and MCP documents_create both file a custom document here."""
+        world.set_mode('sub-ada', mode)
 
+        status, body = call(claims, 'POST', f'/projects/{PROJECT}/documents',
+                            {'document_type': 'custom', 'title': 'Notes', 'content': 'Agent notes'})
+
+        assert status == 403
+        assert body['error'].startswith(f'{AUTONOMOUS_REFUSAL_PREFIX} custom document ')
+        assert world.documents() == []
+
+    def test_an_autonomous_custom_document_is_refused_when_the_owner_is_not_ai_driven(self, world, call):
+        world.set_mode(OWNER_SUB, 'ai_assisted')
+
+        status, _ = call(MCP_FOR_ADA, 'POST', f'/projects/{PROJECT}/documents',
+                         {'document_type': 'custom', 'title': 'Notes', 'content': 'MCP notes'})
+
+        assert status == 403
+        assert world.documents() == []
+
+    def test_an_agent_files_a_custom_document_for_ai_driven_people(self, world, call):
         status, _ = call(AGENT_FOR_ADA, 'POST', f'/projects/{PROJECT}/documents',
                          {'document_type': 'custom', 'title': 'Notes', 'content': 'Agent notes'})
+
+        assert status == 200
+        assert len(world.documents()) == 1
+
+    def test_a_human_driven_person_writes_a_custom_document(self, world, call):
+        world.set_mode('sub-ada', 'human_driven')
+
+        status, _ = call(ADA, 'POST', f'/projects/{PROJECT}/documents',
+                         {'document_type': 'custom', 'title': 'Notes', 'content': 'My notes'})
 
         assert status == 200
         assert len(world.documents()) == 1
@@ -362,12 +410,24 @@ class TestEditingADocument:
         assert status == 200
         assert any(d.get('content') == 'Agent edit' for d in world.documents())
 
-    def test_an_agent_editing_a_custom_document_is_not_gated(self, world, call):
+    def test_an_agent_editing_a_custom_document_for_a_human_driven_person_is_refused(self, world, call):
+        """8.00.00 (G171): MCP documents_update and an agent's PUT are AI writing of a custom document too."""
         _, created = call(ADA, 'POST', f'/projects/{PROJECT}/documents',
                           {'document_type': 'custom', 'title': 'Notes', 'content': 'v1'})
         world.set_mode('sub-ada', 'human_driven')
 
-        status, _ = call(AGENT_FOR_ADA, 'PUT',
+        status, body = call(AGENT_FOR_ADA, 'PUT',
+                            f'/projects/{PROJECT}/documents/{created["document"]["document_id"]}', {'content': 'v2'})
+
+        assert status == 403
+        assert body['error'].startswith(f'{AUTONOMOUS_REFUSAL_PREFIX} custom document ')
+
+    def test_a_persons_own_edit_of_a_custom_document_is_allowed_human_driven(self, world, call):
+        _, created = call(ADA, 'POST', f'/projects/{PROJECT}/documents',
+                          {'document_type': 'custom', 'title': 'Notes', 'content': 'v1'})
+        world.set_mode('sub-ada', 'human_driven')
+
+        status, _ = call(ADA, 'PUT',
                          f'/projects/{PROJECT}/documents/{created["document"]["document_id"]}', {'content': 'v2'})
 
         assert status == 200

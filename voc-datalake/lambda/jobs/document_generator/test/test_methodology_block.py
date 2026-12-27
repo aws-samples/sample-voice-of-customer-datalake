@@ -1,5 +1,6 @@
 """The methodology block a PR/FAQ / PRD job stores on its document (shared/methodology.py, tenet 2)."""
 from jobs.document_generator import handler as H
+from shared import methodology as m
 
 
 def _gathered(items_used=0, feature_request_ids=(), skipped=()):
@@ -33,6 +34,22 @@ class TestFinalMethodology:
         assert warning['code'] == 'reference_documents_skipped'
         assert warning['document_ids'] == ['d3', 'd4']
         assert warning['cap'] == H.REFERENCE_DOCUMENT_CAP
+
+
+class TestPersonasWithoutEvidence:
+    """8.00.00 (G176): the route's warning that some personas read carry no evidence stays on the document."""
+
+    def test_the_forecasts_warning_is_kept_and_no_other_forecast_warning_is(self):
+        unbacked = m.unbacked_personas_warning(['pe_imported'])
+        forecast = {'skipped': [], 'warnings': [unbacked, {'code': 'missing_upstream', 'step': 'prfaq', 'message': 'x'}]}
+        out = H._final_methodology({'doc_type': 'prd', 'methodology': forecast}, _gathered(items_used=3))
+        assert out['warnings'] == [unbacked]
+        assert out['evidence'] == 3
+
+    def test_a_forecast_without_warnings_adds_none(self):
+        out = H._final_methodology({'doc_type': 'prd', 'methodology': {'skipped': [], 'warnings': 'x'}},
+                                   _gathered(items_used=1))
+        assert out['warnings'] == []
 
 
 class TestCappedReferenceIds:

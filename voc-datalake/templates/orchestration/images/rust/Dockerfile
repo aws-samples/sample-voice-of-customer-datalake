@@ -12,6 +12,12 @@ FROM --platform=linux/arm64 public.ecr.aws/docker/library/rust:1.99.1-slim-bookw
 ARG MOUNTPOINT_VERSION
 ARG MOUNTPOINT_SHA256
 ARG BOTO3_VERSION
+# The harness's own Python (8.00.00): CPython 3.15.3, python-build-standalone's 20261215 build, its tarball checked
+# against the release's SHA256SUMS, root-owned at /opt/voc/python and on no PATH
+# (templates/orchestration/images/common/install-python.sh; test_engineering_images.py holds every image to one pin).
+COPY templates/orchestration/images/common/install-python.sh /tmp/install-python.sh
+RUN sh /tmp/install-python.sh 3.15.3 20261215 f3cc37a6c2bc9e6e7b1dbae6c4b831a9c40721e06030b8421d0dc1669057e46d \
+ && rm /tmp/install-python.sh
 COPY templates/orchestration/images/common/install-base.sh /tmp/install-base.sh
 RUN sh /tmp/install-base.sh "$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION" && rm /tmp/install-base.sh \
  && apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev && rm -rf /var/lib/apt/lists/* \
@@ -32,7 +38,7 @@ RUN sh /tmp/install-kiro.sh 3.12.0 8a2cb33eedd3f151a35b3c5a615da7d6419fbab161193
  && rm /tmp/install-kiro.sh
 
 # The code knowledge base's indexer (KB-2): tree-sitter and 15 grammar wheels for 16 languages (common/kb/requirements.txt: wheels only,
-# each pinned with its sha256) root-owned in /opt/voc/kb/site for the system python3, their licences in
+# each pinned with its sha256) root-owned in /opt/voc/kb/site for the harness's own Python, their licences in
 # /opt/voc/kb/licenses; the codekb package without its tests and eval, the package detector it reads
 # (knowledge/workspaces.py), the packages' dependency graph (knowledge/package_graph.py), the shards' budget the
 # harness holds a mapper to (knowledge/shards.py) and /opt/voc/kb.py (check, index). test_engineering_kb_images.py holds the pins to

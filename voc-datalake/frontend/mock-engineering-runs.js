@@ -34,8 +34,10 @@
 //   POST /agents/engineering/token-connections, PUT …/connections/<id>/token   a public repository connected with a
 //                     person's fine-grained token (7.60.00): mock-token-connections.js, over the connections here (they
 //                     start with the sample 'partner-sdk', its token expiring in 10 days)
-//   POST …/go         {reason?} (7.60.00 in the SPA): a person's go on the sample run, {go: {by, at, created, reason}}:
-//                     written once, answered as it stands after (created: false)
+//   POST …/go         {reason?, step?} (7.60.00 in the SPA): a person's go on the sample run, {go: {by, at, created,
+//                     reason, step}}: written once, answered as it stands after (created: false); (8.00.00) with a
+//                     step, that committing step's go while the run waits at it (MOCK_ENGINEERING_GO_STEP), then
+//                     {resumed: true}; 409 for a step that does not wait for one
 //   GET  /agents/engineering/issues-source, PUT …/connections/<id>/issues   the GitHub Issues source as the
 //                     connections drive it (7.50.02): mock-issues-source.js, over the connections here
 //                     (the server's field checks; 409 past the limit or for a repository change with live runs) | remove
@@ -181,6 +183,9 @@ const run = {
   /** MOCK_ENGINEERING_AGENT_BUSY=1: the supervisor finds an agent signalled busy with another move, and leaves it as it
    *  was (the signal was sent: the person sends it again). */
   agentBusy: process.env.MOCK_ENGINEERING_AGENT_BUSY === '1',
+  /** (8.00.00) MOCK_ENGINEERING_GO_STEP=<step> (say `commit`): the run works AI-assisted and waits at that committing
+   *  step for a person's go (the overview's awaiting_go), which Give the go gives; null for none. */
+  awaitingGo: process.env.MOCK_ENGINEERING_GO_STEP || null,
   messages: [],
 };
 
@@ -247,8 +252,10 @@ function overview() {
     }
   }
   const workspace = workspaceOverview(run.agents);
+  // (8.00.00) A run waiting for a go on a committing step waits at that step's decision point.
+  const waiting = run.awaitingGo === null ? {} : { status: 'needs_human', waiting_at: `flow:${run.awaitingGo}` };
   return {
-    run: { ...run.meta, ...workspace.run },
+    run: { ...run.meta, ...workspace.run, ...waiting, awaiting_go: run.awaitingGo },
     agents: workspace.agents,
     lanes: workspace.lanes, gates: workspace.gates, children: workspace.children,
     // The dev mock plays a stack that names the bus to the Agents API (steering and answers) and the start function
@@ -417,13 +424,29 @@ function routeGet(sub, rest, url) {
 /** The run's own actions (`POST …/<run>/<action>`), each on its body. */
 /** A person's go on the sample run (GO#person): written once, then answered as it stands. */
 let personGo = null;
+/** (8.00.00) Each committing step's go (STEP#<step>#go), by step. */
+const stepGos = new Map();
 
 function giveGo(body) {
   if (run.meta.ended_at !== null) return [409, { message: 'the run is not live: it takes no go' }];
-  if (personGo !== null) return [200, { go: { ...personGo, created: false } }];
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-  personGo = { by: 'person:sub-admin-demo', at: new Date().toISOString(), reason };
+  if (body.step !== undefined) return giveStepGo(body.step, reason);
+  if (personGo !== null) return [200, { go: { ...personGo, created: false } }];
+  personGo = { by: 'person:sub-admin-demo', at: new Date().toISOString(), reason, step: null };
   return [200, { go: { ...personGo, created: true } }];
+}
+
+/** (8.00.00, board/step_go.py) A committing step's go: only while the run waits at it, once, beside the run's own
+ *  go; then the run resumes from it (`resumed`), as the server's go route does. */
+function giveStepGo(step, reason) {
+  if (typeof step !== 'string' || step === '') return [400, { message: '"step" is a string' }];
+  if (stepGos.has(step)) return [200, { go: { ...stepGos.get(step), created: false }, resumed: false }];
+  if (run.awaitingGo !== step) return [409, { message: `step ${step} does not wait for a go (read the run again)` }];
+  const go = { by: 'person:sub-admin-demo', at: new Date().toISOString(), reason, step };
+  stepGos.set(step, go);
+  personGo ??= { ...go, step: null };
+  run.awaitingGo = null;
+  return [200, { go: { ...go, created: true }, resumed: true }];
 }
 
 const RUN_POSTS = {

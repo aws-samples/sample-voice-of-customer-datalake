@@ -8,6 +8,10 @@ range widened to whole quarters). Each period, and the range's ``totals``, carri
 per-person figure anywhere (owner decision 11). A median merges the months' day histograms, so a quarter's or the
 range's median is exact. ``time_saved_hours`` is an estimate and the answer says so beside it, with the baselines and
 the assumptions it rests on (``time_saved``).
+
+Each artifact type's ``with_ai`` (8.00.00) splits its ``ai`` count by the way of working each was asked for in
+(shared/artifact_ai_mode.py): ``human_driven``, ``ai_assisted``, ``ai_driven``, and ``unknown`` for the rest, the
+artifacts made before 8.00.00 (and a rollup written before then) included, so the four always add up to ``ai``.
 """
 from __future__ import annotations
 
@@ -18,6 +22,8 @@ from typing import Any, Final
 
 from shared.adoption import ARTIFACT_TYPES, baselines_of
 from shared.adoption_rollup import COHORT_STEPS, CYCLES, month_of, months_between
+from shared.ai_mode import MODES
+from shared.artifact_ai_mode import UNKNOWN
 from shared.decision_records import VERDICTS
 from shared.dynamo_values import as_count, mapping_or_empty
 from shared.exceptions import ValidationError
@@ -149,11 +155,18 @@ def _merged(buckets: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _artifact_view(counts: Counter[str]) -> dict[str, Any]:
+    """One type's ``ai`` and ``human`` counts and the With AI split (``unknown``: the AI-made ones with no mode)."""
+    ai = counts['ai']
+    known = {mode: min(counts[mode], ai) for mode in MODES}
+    return {'ai': ai, 'human': counts['human'],
+            'with_ai': {**known, UNKNOWN: max(0, ai - sum(known.values()))}}
+
+
 def _period_view(label: str, months: list[str], merged: Mapping[str, Any], hours: Mapping[str, float]) -> dict[str, Any]:
     started = merged['projects_started']
     with_steps = {step: merged['with'][step] for step in COHORT_STEPS}
-    artifacts = {kind: {'ai': merged['artifacts'][kind]['ai'], 'human': merged['artifacts'][kind]['human']}
-                 for kind in ARTIFACT_TYPES}
+    artifacts = {kind: _artifact_view(merged['artifacts'][kind]) for kind in ARTIFACT_TYPES}
     decisions = {verdict: merged['decisions'][verdict] for verdict in VERDICTS}
     return {
         'period': label, 'months': months,

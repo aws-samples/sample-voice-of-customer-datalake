@@ -194,6 +194,7 @@ import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-wr
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { BRIEFCITE_PARTITIONS } from './briefing-worker';
+import { ENRICH_PENDING_PARTITIONS } from './processing-roles';
 import { grantErasureCopies } from './retention-person-data';
 import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, SENDER_DIRECTORY_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
@@ -716,10 +717,11 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // rows of before the upgrade until they expire.
   // (8.00.00, G69) and the erased person's editor rows of other people's flags (`USERFLAGS#{sub}` / `EDITED#…`,
   // lambda/jobs/retention/flag_editors.py): IAM cannot pin the sort key, the code deletes `EDITED#` rows only, never a
-  // flag row (the person's way of working stays: tenet 3).
+  // flag row (the person's way of working stays: tenet 3). (8.00.00, G177) And a deleted pending review's registry row
+  // (`ENRICH_PENDING_PARTITIONS`: its key, source, date and outage cause; lambda/jobs/retention/copies.py).
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
     ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS, ...IDENTITY_PARTITIONS,
-    ...FLAG_EDITOR_PARTITIONS]);
+    ...FLAG_EDITOR_PARTITIONS, ...ENRICH_PENDING_PARTITIONS]);
   // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (`ONE_WORKSPACE_AUDIT_PARTITION`): an
   // audit put, so in this inline policy with every other (the managed ones read and update only). The role holds the
   // table key's actions already (kmsKey above is the tables' key), so the bare statement, with no key grant of its own.

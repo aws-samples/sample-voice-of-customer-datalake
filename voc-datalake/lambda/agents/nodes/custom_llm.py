@@ -3,12 +3,18 @@
 Searches the public web by default (``agents.nodes.web``: per-step switch, per-run
 cap). The searches are planned from the step's instructions and the feedback
 statistics — never from the company context or memory blocks beside them.
+
+The document is the AI's text, so since 8.00.00 the route files it only when the agent's person
+(and the project's owner) work AI-driven (shared/ai_writing.py); that 403 fails the step in its own
+words, as a PR/FAQ's or a PRD's does (``agents.nodes.documents``).
 """
 from __future__ import annotations
 
 from agents import context_blocks
 from agents.nodes import web
 from agents.nodes.base import NodeContext, NodeFailure, done
+from agents.nodes.documents import post_writing
+from shared.ai_writing import CUSTOM_DOC_TYPE
 
 SYSTEM = ('You are a member of an autonomous product crew. Do exactly the task in the conductor '
           'message, using the context provided. Answer in Markdown. ' + context_blocks.DATA_NOTICE)
@@ -35,12 +41,12 @@ def start(ctx: NodeContext) -> dict:
         raise NodeFailure('the model returned nothing')
     if not project_id:
         return done(ctx, answer[:400], updates={'custom_outputs': {ctx.node.id: answer[:4000]}})
-    payload = ctx.projects('POST', f'/projects/{project_id}/documents', body={
-        'title': ctx.node.title[:120], 'content': answer, 'document_type': 'custom',
-    }, path_parameters={'project_id': project_id})
+    payload = post_writing(ctx, project_id, f'/projects/{project_id}/documents', {
+        'title': ctx.node.title[:120], 'content': answer, 'document_type': CUSTOM_DOC_TYPE,
+    })
     document = payload.get('document') if isinstance(payload, dict) else None
     document_id = document.get('document_id') if isinstance(document, dict) else None
     if not isinstance(document_id, str):
         raise NodeFailure('the document could not be saved')
     return done(ctx, f'{ctx.node.title} saved as a document',
-                artifacts={'project_id': project_id, 'document_id': document_id, 'document_type': 'custom'})
+                artifacts={'project_id': project_id, 'document_id': document_id, 'document_type': CUSTOM_DOC_TYPE})

@@ -120,6 +120,7 @@
       "feedbackHint": "描述要修改的内容。PRD/PR/FAQ 仍然有效；原型将以您的反馈为中心重新调整（例如“展示管理员视角”）。",
       "feedbackPlaceholder": "例如：把这个改成管理员仪表板视图 — 显示审批、用户管理和指标，而不是最终用户界面。",
       "feedbackRebased": "此原型所基于的文档已不存在，因此修订将使用该类型的最新文档。",
+      "visualsUnready": "此原型所基于的一张或多张图片无法读取，因此修订将不包含这些图片。如需使用，请在“产品”选项卡中重新上传。",
       "feedbackSubmit": "重新生成",
       "backTo": "恢复到 v{{n}}",
       "restoreThis": "恢复 v{{n}}",
@@ -218,6 +219,9 @@
       "documentsSkipped_one": "有 {{count, number}} 份所选参考文档被省略(只读取前 {{cap, number}} 份)。",
       "documentsSkipped_other": "有 {{count, number}} 份所选参考文档被省略(只读取前 {{cap, number}} 份)。",
       "handWritten": "手动撰写:尚未引用任何客户反馈。",
+      "personasWithoutEvidence_one": "所读取的用户画像中有 {{count, number}} 个并非基于客户反馈(导入的,或从导入的画像复制)。",
+      "personasWithoutEvidence_other": "所读取的用户画像中有 {{count, number}} 个并非基于客户反馈(导入的,或从导入的画像复制)。",
+      "legacy": "创建于平台记录方法论之前:其跳过的步骤和读取的证据未知。",
       "missingPrototype": "未基于原型生成：项目中没有原型。"
     },
     "blank": {
@@ -237,7 +241,49 @@
       "creating": "正在创建…",
       "startWriting": "开始撰写",
       "cancel": "取消",
-      "outlineNote": "{{type}} 将带着大纲在这里打开，供你直接撰写。"
+      "outlineNote": "{{type}} 将带着大纲在这里打开，供你直接撰写。",
+      "template": {
+        "question": "问：",
+        "answer": "答：",
+        "prfaq": {
+          "pressRelease": "新闻稿",
+          "headline": "标题",
+          "headlineHint": "一句客户能理解的话。",
+          "subheading": "副标题",
+          "subheadingHint": "客户是谁，他们得到什么好处。",
+          "summary": "摘要",
+          "summaryHint": "用一段话说明产品及其好处。",
+          "problem": "问题",
+          "problemHint": "用客户的话描述问题，并附上证据。",
+          "solution": "解决方案",
+          "solutionHint": "产品如何解决这个问题。",
+          "ourQuote": "我们的引言",
+          "ourQuoteHint": "我们为什么开发它。",
+          "gettingStarted": "如何开始",
+          "gettingStartedHint": "客户首先要做什么。",
+          "customerQuote": "客户引言",
+          "customerQuoteHint": "客户使用后会怎么说。",
+          "faq": "常见问题",
+          "externalFaq": "外部常见问题",
+          "internalFaq": "内部常见问题"
+        },
+        "prd": {
+          "overview": "概述",
+          "overviewHint": "我们要构建什么，以及为什么是现在。",
+          "problem": "问题与证据",
+          "problemHint": "客户的问题，以及背后的反馈。",
+          "goals": "目标与非目标",
+          "goal": "目标：",
+          "nonGoal": "非目标：",
+          "users": "用户与画像",
+          "usersHint": "它是为谁准备的。",
+          "requirements": "需求",
+          "requirement": "需求",
+          "priority": "优先级",
+          "metrics": "成功指标",
+          "risks": "风险与待解决问题"
+        }
+      }
     },
     "syntheticRunNotice": "一次合成验证运行：画像试用了原型的界面。它们的结论是需要用真实测试者检验的假设，绝非客户反馈，也绝不计入标准是否达成。",
     "interviewSyntheticNotice": "这是与合成画像的语音访谈：其回答是有待验证的假设，绝不是客户反馈或证据。只有其引用的评论是真实的，音频从未被存储。"

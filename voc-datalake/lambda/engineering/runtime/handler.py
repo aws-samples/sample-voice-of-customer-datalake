@@ -1053,7 +1053,7 @@ def _ensure_coordinator(run_id: str, actor: str, *, fill_first: bool = True, res
         raise
 
 
-def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any]:
+def start_run(event: Mapping[str, Any], *, launch: bool = True, dial: str = '') -> dict[str, Any]:
     """Start a run with its caps, its repository ``connection`` and ``commit`` (the board's ``launch`` and
     ``knowledge`` read them from META) and its ``language``, and launch its coordinator; the supervisor's rule is on
     from then. A first start that names a ``language`` is refused, before anything is written, when the coordinator
@@ -1063,7 +1063,9 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
     whose coordinator then fails to launch (its session did not start, or the runtime refused it) sends the run to a
     person (``needs_human`` ``coordinator``), whose Resume launches it, and raises the failure; so does a rule that
     could not be switched on. ``launch=False`` (voc-engineering-start) writes the run and switches the rule only: its
-    coordinator is launched by the ``launch_coordinator`` action that start hands on."""
+    coordinator is launched by the ``launch_coordinator`` action that start hands on. ``dial`` (8.00.00, G173): the
+    way of working of the person starting it, as voc-engineering-start read it (``_start_dial``), on META for the
+    conductor ('' writes none: the runtime's own ``start_run``, whose function reads no way of working)."""
     caps = RunCaps(max_tasks=_optional_number(event, 'max_tasks', int) or 0,
                    max_tokens=_optional_number(event, 'max_tokens', int),
                    max_cost_usd=_optional_number(event, 'max_cost_usd', float))
@@ -1098,7 +1100,7 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
                    issue=issue, host=str(event.get('host', '')), issue_verified=verified,
                    issue_repo=str(event.get('issue_repo', '')), review=review,
                    origin=RunOrigin.of(event), model_choice=model, role_models=role_models,
-                   gitlab_host=str(event.get('gitlab_host') or ''))
+                   gitlab_host=str(event.get('gitlab_host') or ''), dial=dial)
     except RunExists:
         run = runs.get(run_id)
         if run is None or run.status in ENDED:
@@ -1112,6 +1114,28 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
         raise
     _switch_on_and_launch(run_id, str(event.get('actor') or ''), launch=launch)
     return {'run_id': run_id, 'status': status}
+
+
+def _start_dial(actor: str) -> str:
+    """(8.00.00, G173) The way of working of the person starting a run, read now with ``connectors/dial.py`` (failing
+    closed: no stored mode, a mode it does not know or a starter who is not a person reads Human-driven), for the
+    run's META: what its conductor makes of its committing steps (``flow/dial_steps.py``). One GetItem of the person's
+    ``USERFLAGS#<sub>`` / ``ai_mode`` row, its ``mode`` alone (engineering-start.ts ``StartReadsTheWayOfWorking``).
+    ``RuntimeRefused`` before anything is written when it cannot be read (start again), or when this function names no
+    aggregates table."""
+    from engineering.connectors.dial import WaysOfWorking
+    from engineering.connectors.hosts import Unavailable
+    from shared.tables import get_aggregates_table
+
+    table = get_aggregates_table()
+    if table is None:
+        raise RuntimeRefused('this function names no aggregates table: the way of working of the person starting '
+                             'the run cannot be read')
+    try:
+        return WaysOfWorking(table).mode(actor)
+    except Unavailable as exc:
+        raise RuntimeRefused('the way of working of the person starting the run could not be read: start it '
+                             'again') from exc
 
 
 def _first_start_checks(event: Mapping[str, Any], caps: RunCaps, language: str, issue: int) -> tuple[str, bool, Any]:
@@ -2380,6 +2404,7 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
     issue: Mapping[str, Any] = recorded_issue if isinstance(recorded_issue, Mapping) else {}
     origin = {'run_id': parent_id, 'mode': mode, 'by': actor, 'at': at, 'base': base, **({'agents': list(agents)}
                                                                                        if agents else {})}
+    dial = _start_dial(actor)   # (8.00.00, G173: the restarter's way of working, as a first start's)
     runs.start(child_id, caps=parent.caps, now=now, goal=str(meta.get('goal', '')), repo=parent.repo, flow=parent.flow,
                connection=parent.connection, commit=commit, language=parent.language, actor=actor,
                budget_usd=parent.budget_usd, flow_definition=str(copy.get('definition', '')),
@@ -2390,7 +2415,7 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
                extra=restart.child_rows(parent_id, child_id, mode=mode, actor=actor, at=at, inherited=inherited,
                                         fanned=fanned),
                coordinator_seed=seed_key_of(child_id),
-               model_choice=model, role_models=role_models, gitlab_host=parent.gitlab_host)
+               model_choice=model, role_models=role_models, gitlab_host=parent.gitlab_host, dial=dial)
     try:
         _switch(True)
         from shared.aws import invoke_lambda_async
@@ -2727,7 +2752,7 @@ def _start(event: Mapping[str, Any], context: object) -> dict[str, Any]:
                              f"hands a Kiro key's models listing on ({LIST_KIRO_MODELS_ACTION!r})")
     run_id, actor = str(event.get('run_id', '')), str(event.get('actor') or '')
     try:
-        answer = start_run(event, launch=False)
+        answer = start_run(event, launch=False, dial=_start_dial(actor))
         _hand_on_launch(run_id, actor)
     except Exception as error:
         written = _written(run_id)

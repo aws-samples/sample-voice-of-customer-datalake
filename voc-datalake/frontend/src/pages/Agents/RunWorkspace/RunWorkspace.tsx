@@ -21,6 +21,7 @@
  * the top, for an admin, the banner of a run that waits for a person, failed or was stopped (RunEndBanner.tsx): what
  * happened, which agent and step, why, the cost so far, and what to do next with the control bar it links to.
  * (7.60.00) Beside the control bar, on a run of a fine-grained token connection, its token owner's go (RunTokenGo.tsx).
+ * (8.00.00) And on a run waiting for a person's go on a committing step, Give the go (RunGiveGo.tsx), in its place.
  * (7.63.00) Above it all, once, what the run's start said beside it (StartWarnings.tsx).
  *
  * @module pages/Agents/RunWorkspace/RunWorkspace
@@ -42,6 +43,7 @@ import type { ReportLevel } from './runWorkspacePaths'
 import { useSessionLayout } from './useSessionLayout'
 import { RunHeader } from './RunHeader'
 import { RunControlBar } from './RunControlBar'
+import { RunGiveGo } from './RunGiveGo'
 import { RunTokenGo } from './RunTokenGo'
 import { FlowPane } from './FlowPane'
 import { SessionsPane } from './SessionsPane'
@@ -64,6 +66,12 @@ import type { SessionActions } from './SessionThread'
 function sessionActions(isAdmin: boolean, live: boolean, overview: EngineeringOverview): SessionActions | null {
   if (!isAdmin || !live || isStopping(overview.run)) return null
   return { steer: overview.steer_available, signals: overview.signals_available }
+}
+
+/** The run's go: a committing step's, while one waits for it (8.00.00), else a token connection's (7.60.00). */
+function RunGo({ runId, run }: Readonly<{ runId: string; run: EngineeringOverview['run'] }>) {
+  if (run.awaiting_go !== null) return <RunGiveGo runId={runId} step={run.awaiting_go} />
+  return <RunTokenGo runId={runId} connectionId={run.connection} repository={run.repo} />
 }
 
 function Workspace({ runId, agentInPath, openReport, overview, live, readAt, refresh }: Readonly<{
@@ -93,8 +101,9 @@ function Workspace({ runId, agentInPath, openReport, overview, live, readAt, ref
         // (a focusable place for the end banner's "Go to the run's controls")
         <div id={controlsId} tabIndex={-1} className="rounded-md">
           <RunControlBar runId={runId} overview={overview} live={live} isAdmin={isAdmin} refreshFailed={refresh.failed} onRetry={refresh.retry} />
-          {/* (7.60.00: a run on a fine-grained token connection pushes only after its token owner's go) */}
-          {isAdmin && live && <RunTokenGo runId={runId} connectionId={overview.run.connection} repository={overview.run.repo} />}
+          {/* (7.60.00: a run on a fine-grained token connection pushes only after its token owner's go; 8.00.00: a
+              committing step waiting for its go takes it here, on any connection, the token's owner's on a token one) */}
+          {isAdmin && live && <RunGo runId={runId} run={overview.run} />}
         </div>
       )} />
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,26rem)]">

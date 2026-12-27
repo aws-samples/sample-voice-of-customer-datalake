@@ -59,6 +59,7 @@
   },
   "composition": {
     "addRow": "Add row",
+    "addFresherRow": "Add a row with the newer documents",
     "addRowHint": "Pick the documents the new row should hold. It gets its own ballots, so this project can be scored as more than one combination.",
     "cancel": "Cancel",
     "delete": {

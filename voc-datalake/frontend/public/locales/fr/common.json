@@ -1,5 +1,7 @@
 {
   "categoryOther": "Autres",
+  "categoryPending": "Pas encore analysé",
+  "categoryPendingHint": "Enregistré pendant que le service d’IA était indisponible. Il est analysé automatiquement dès que le service revient ; d’ici là, il ne compte que dans son jour et sa source.",
   "actions": {
     "close": "Fermer",
     "more": "Plus d’actions",

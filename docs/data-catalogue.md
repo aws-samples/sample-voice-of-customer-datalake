@@ -130,10 +130,11 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `enrichment_mode` | string | How the enriched fields were made; absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2) | provenance | none | kept / kept | `llm`, `defaults`, `reprocess_processed`, `reprocess_raw`, `reprocess_dimensions`, `source_update` | always |
 | `enriched_at` | string | When the enriched fields were made (ISO 8601 UTC) | provenance | none | kept / kept |  | always |
 | `llm_metadata` | map | `{model_name, requested_model, prompt_version, latency_ms, error?}`: `model_name` answered, `requested_model` was asked (they differ after a capacity fallback) | provenance | none | kept / kept |  | always |
+| `enrichment` | string | `pending`: stored while Bedrock was out, before its enrichment: no category, sentiment, urgency or persona yet, counted in its day's total and its source only; the hourly re-enrich pass (jobs/category_reprocess/pending.py) fills them and removes it. Absent = enriched (docs/processing-pipeline.md) | processor, reprocess | none | kept / kept | `pending` |  |
 | `pii_policy` | string | The PII policy the item was stored under; absent = `allow` | storage_policy, source_update | none | kept / kept | `allow`, `redact`, `summary_only` |  |
 | `updated_by` | map | `{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`) | source_update, edit | personal | kept / kept |  |  |
 | `updated_at` | string | When the item last changed in place (ISO 8601 UTC) | source_update, edit | none | kept / kept |  |  |
-| `change_reason` | string | Why it last changed in place | source_update, reprocess, edit | none | kept / kept | `category_edit`, `csv_correction`, `data_explorer_edit`, `dimensions_edit`, `pii_check`, `reprocess`, `source_update` |  |
+| `change_reason` | string | Why it last changed in place | source_update, reprocess, edit | none | kept / kept | `category_edit`, `csv_correction`, `data_explorer_edit`, `dimensions_edit`, `enrichment_retry`, `pii_check`, `reprocess`, `source_update` |  |
 | `replaced_person_fields` | list | The person fields (`author`, `email`, `csv_row_id`) a CSV correction replaced, whose earlier values only the item's kept Silver versions hold: an erasure by one of them reads those versions (8.00.00) | source_update | none | kept / kept |  |  |
 | `pii_check` | string | `pending`: Comprehend could not run the name and address check this item's texts were owed, so they hold the patterns' redaction only until the processor's recheck passes and removes it (8.00.00) | producer, edit | none | kept / kept |  |  |
 <!-- catalogue:end -->
@@ -221,7 +222,8 @@ owner defines it.
 | `created_at` | string | When it (this version) was written (ISO 8601) | create, generation | none |  |  |
 | `updated_at` | string | When it last changed (ISO 8601) | create, generation, edit | none |  |  |
 | `created_by_sub` | string | Who created it, a person | create, generation | personal |  |  |
-| `origin` | string | `human`: a hand-written PR/FAQ or PRD, citing no evidence | create | none | `human` |  |
+| `origin` | string | `human`: a hand-written PR/FAQ or PRD (since 8.00.00 it may cite reviews, its `input_feedback_ids`) | create | none | `human` |  |
+| `ai_mode` | string | The way of working an AI-made one was asked in (8.00.00; absent: made before then, or not recorded): the leadership view's With AI split | generation, edit | none | `human_driven`, `ai_assisted`, `ai_driven` |  |
 | `synthetic` | boolean | True for what personas said (a focus group, a voice interview, a synthetic validation run): never evidence | create, generation | none |  |  |
 | `base_title` | string | The series title, without its version | versioning | none |  |  |
 | `version` | number | Its version in the series (1, 2, ...) | versioning | none |  |  |

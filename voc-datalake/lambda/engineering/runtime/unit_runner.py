@@ -83,16 +83,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Final, Literal, TypeVar
-
-# The images run this with their system python3, which is 3.11 on the Debian 12 based ones (node, rust):
-# nothing newer than 3.11 is used here (test_engineering_images.py checks every module the images ship).
-_Method = TypeVar('_Method')
-if sys.version_info >= (3, 12):
-    from typing import override
-else:  # pragma: no cover - the images' Python 3.11
-    def override(method: _Method) -> _Method:
-        return method
+from typing import Any, Final, Literal, override
 
 TAIL_CHARACTERS: Final = 4000
 #: (8.00.00, paged command output) A page of one stream's whole output (``GET /exec/<id>/output/<stream>?offset=<n>``,
@@ -140,7 +131,10 @@ UNSHARE: Final = '/usr/bin/unshare'
 SH: Final = '/bin/sh'
 IP: Final = '/usr/sbin/ip'
 CAT: Final = '/usr/bin/cat'
-PYTHON: Final = '/usr/bin/python3'
+#: The harness's own Python in every image (8.00.00: templates/orchestration/images/common/install-python.sh, one
+#: pinned CPython 3.15, root-owned, on no PATH): the runner, the harness, the code knowledge base's indexer and the
+#: namespaces' forwarder all run on it (the image's entry point, the harness's argv, the tool server's, kb.py's).
+PYTHON: Final = '/opt/voc/python/bin/python3'
 #: Where every image copies this file (root-owned /opt/voc): the namespaces' forwarder runs it (``forward``).
 RUNNER_PATH: Final = '/opt/voc/unit_runner.py'
 #: The namespaces' Unix sockets (``Namespaces``): a root-owned directory of their own, made at the session's start.

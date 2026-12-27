@@ -36,6 +36,34 @@ class TestAssess:
         out = m.assess('prfaq', _items('PERSONA#p1'), evidence=0)
         assert [w['code'] for w in out['warnings']] == ['no_evidence']
 
+    @pytest.mark.parametrize('step', ['research', 'prfaq', 'prd'])
+    def test_personas_with_no_evidence_behind_them_are_a_warning_naming_them(self, step):
+        """8.00.00 (G176): imported or copied personas are kept and marked, and said on what reads them."""
+        items = [{'sk': 'PERSONA#pe_gen', 'persona_id': 'pe_gen'},
+                 {'sk': 'PERSONA#pe_imp', 'persona_id': 'pe_imp', 'evidence': {'source': 'import', 'count': 0}},
+                 {'sk': 'PERSONA#pe_copy', 'persona_id': 'pe_copy', 'evidence': {'source': 'copy', 'count': 4}},
+                 {'sk': 'PRFAQ#f1', 'document_id': 'f1', 'evidence': {'count': 0}}]
+        out = m.assess(step, items, evidence=5)
+        [warning] = [w for w in out['warnings'] if w['code'] == 'personas_without_evidence']
+        assert (warning['step'], warning['persona_ids'], warning['count']) == ('personas', ['pe_imp'], 1)
+
+    @pytest.mark.parametrize(('used', 'marker'), [({'personas': False}, {'count': 0}), (None, {'count': 1}),
+                                                  (None, {'count': False}), (None, 'none')])
+    def test_no_warning_when_the_personas_are_not_read_or_have_evidence(self, used, marker):
+        out = m.assess('prd', [{'sk': 'PERSONA#p1', 'persona_id': 'p1', 'evidence': marker}, *_items('PRFAQ#f1')],
+                       used=used, evidence=5)
+        assert 'personas_without_evidence' not in [w['code'] for w in out['warnings']]
+
+    def test_the_warning_names_at_most_twenty_ids_and_counts_them_all(self):
+        warning = m.unbacked_personas_warning([f'p{n}' for n in range(25)])
+        assert (len(warning['persona_ids']), warning['count']) == (20, 25)
+
+    def test_a_generator_of_items_is_read_once_for_both_checks(self):
+        rows = ({'sk': f'PERSONA#p{n}', 'persona_id': f'p{n}', 'evidence': {'count': 0}} for n in range(2))
+        out = m.assess('prfaq', rows, evidence=1)
+        assert out['skipped'] == []
+        assert [w['code'] for w in out['warnings']] == ['personas_without_evidence']
+
     def test_unknown_step_is_refused(self):
         with pytest.raises(ValueError, match='unknown methodology step'):
             m.assess('review', [])
@@ -69,6 +97,22 @@ class TestDocumentRequest:
         out = m.for_document_request('prfaq', [], {})
         assert out['skipped'] == [{'step': 'personas', 'reason': 'missing'}]
 
+    @pytest.mark.parametrize(('selected', 'warned'), [([], ['pe_imp']), (['pe_gen'], None), (['pe_imp'], ['pe_imp'])])
+    def test_only_the_personas_the_request_reads_are_warned_of(self, selected, warned):
+        """8.00.00 (G176): the generator reads the selected personas, or all when none is selected."""
+        items = [{'sk': 'PERSONA#pe_gen', 'persona_id': 'pe_gen'},
+                 {'sk': 'PERSONA#pe_imp', 'persona_id': 'pe_imp', 'evidence': {'source': 'import', 'count': 0}}]
+        out = m.for_document_request('prd', items, {'data_sources': {'personas': True},
+                                                    'selected_persona_ids': selected})
+        found = [w['persona_ids'] for w in out['warnings'] if w['code'] == 'personas_without_evidence']
+        assert found == ([warned] if warned else [])
+
+    def test_research_warns_only_of_its_selected_personas(self):
+        items = [{'sk': 'PERSONA#pe_imp', 'persona_id': 'pe_imp', 'evidence': {'count': 0}}]
+        assert m.assess('research', items, read_persona_ids={'pe_other'})['warnings'] == []
+        [warning] = m.assess('research', items, read_persona_ids={'pe_imp'})['warnings']
+        assert warning['persona_ids'] == ['pe_imp']
+
 
 class TestPrototype:
     def test_no_source_is_blocked(self):
@@ -87,6 +131,15 @@ class TestHumanAndOverview:
         out = m.human_document('prfaq')
         assert out['evidence'] == 0
         assert out['warnings'][0]['code'] == 'no_evidence'
+
+    def test_a_legacy_block_is_marked_and_counts_nothing(self):
+        out = m.legacy_block('prfaq')
+        assert (out['step'], out['skipped'], out['evidence'], out['legacy']) == ('prfaq', [], None, True)
+        assert [w['code'] for w in out['warnings']] == ['legacy_document']
+        assert m.compact(out)['warnings'][0]['code'] == 'legacy_document'
+
+    def test_a_human_document_citing_reviews_counts_them_and_has_no_warning(self):
+        assert m.human_document('prd', 3) == {'step': 'prd', 'skipped': [], 'warnings': [], 'evidence': 3}
 
     def test_documents_skipped_warning(self):
         w = m.documents_skipped_warning(['a', 'b'], 3)

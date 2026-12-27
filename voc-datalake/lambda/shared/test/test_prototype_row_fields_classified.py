@@ -38,6 +38,7 @@ def test_every_field_a_workspace_prototype_version_gets_is_exported_or_excluded(
     with patch.object(pv, 'get_versioned_document_by_allocation', return_value=None), \
             patch.object(pv, 'persist_versioned_document', persist), \
             patch.object(pv, 'ensure_pin_form', return_value='pf_0123456789abcdef'), \
+            patch.object(pv, 'card_to_carry', return_value=None), \
             patch.object(pv, 'hold_lookup'):
         pv.version_from_html(store, 'proj-1', SOURCE, HTML, allocation_id='restore:a:b', now=NOW,
                              provenance={'edit_kind': 'restore', 'restored_from_id': 'doc_1',

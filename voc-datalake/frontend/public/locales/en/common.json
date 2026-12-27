@@ -1,5 +1,7 @@
 {
   "categoryOther": "Other",
+  "categoryPending": "Not analysed yet",
+  "categoryPendingHint": "Stored while the AI service was unavailable. It is analysed automatically once the service is back; until then it counts in its day and its source only.",
   "actions": {
     "close": "Close",
     "more": "More actions",

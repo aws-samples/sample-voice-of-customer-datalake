@@ -150,6 +150,11 @@ function PrototypeReviseDialog({
               {t('documents.prototype.feedbackRebased')}
             </p>
           ) : null}
+          {extraSources.visualsUnready > 0 ? (
+            <p data-testid="revision-visuals-note" className="text-xs text-warn mb-3">
+              {t('documents.prototype.visualsUnready')}
+            </p>
+          ) : null}
           <textarea
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}

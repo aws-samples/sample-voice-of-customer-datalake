@@ -321,7 +321,7 @@ One command does it, from the repository root: `npm run images:build -- <languag
 
 By hand, for each of `python`, `node`, `rust` and `java`: `aws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com`, then `docker buildx build --platform linux/arm64 -f templates/orchestration/images/<language>/Dockerfile --build-arg MOUNTPOINT_VERSION=<x.y.z> --build-arg MOUNTPOINT_SHA256=<sha256 of mount-s3-<x.y.z>-arm64.deb> --build-arg BOTO3_VERSION=<x.y.z> -t <account>.dkr.ecr.<region>.amazonaws.com/<repository>:<tag> --push .`, where `<repository>` is the language's repository name above, then read its digest: `aws ecr describe-images --region <region> --repository-name <repository> --image-ids imageTag=<tag> --query 'imageDetails[0].imageDigest' --output text`; then redeploy VocProcessingStack with every digest, `-c engineeringImages='{"python":"sha256:…","node":"sha256:…","rust":"sha256:…","java":"sha256:…"}'` (with the deployment's other `-c` settings).
 
-The images pin their toolchains to the gate packs' `[image]` versions (`voc-datalake/templates/orchestration/gates/<pack>/manifest.toml`; today Python 3.12.16, Node 26.13.1, Rust 1.99.1, Temurin 25.0.5+8 with Maven 3.9.16 and Gradle 9.8.0, each checked against its published checksum; the Python and Rust images add Node for a repository's TypeScript half) and ship the deterministic gate (the gate modules, the orchestration bundle and the packs at `/opt/voc/gates`), which the gate runner's `run_gate` runs: rebuild and push all four after an upgrade. A runtime keeps running the image its digest names: until the new digests are deployed, its sessions run the old image.
+The images pin their toolchains to the gate packs' `[image]` versions (`voc-datalake/templates/orchestration/gates/<pack>/manifest.toml`; today Python 3.15.3, Node 26.13.1, Rust 1.99.1, Temurin 25.0.5+8 with Maven 3.9.16 and Gradle 9.8.0, each checked against its published checksum; the Python and Rust images add Node for a repository's TypeScript half; since 8.00.00 a repository under test on the python image builds with Python 3.15, `python:3.15.3-slim-bookworm`, 3.12 before) and ship the deterministic gate (the gate modules, the orchestration bundle and the packs at `/opt/voc/gates`), which the gate runner's `run_gate` runs: rebuild and push all four after an upgrade. Every image also installs the harness's own Python, CPython 3.15.3 at `/opt/voc/python` (8.00.00: python-build-standalone's `20261215` aarch64 `install_only_stripped` build, pinned with its sha256 inside the Dockerfiles, as kiro-cli is, so it takes no build argument; `templates/orchestration/images/common/install-python.sh` checks it against the release's SHA256SUMS and fails the build otherwise), on which the runner, the harness, boto3 and the code knowledge base's indexer run; no image installs its distribution's `python3` any more. A runtime keeps running the image its digest names: until the new digests are deployed, its sessions run the old image.
 
 The images' entry point chooses its walls (`templates/orchestration/images/common/walls.sh`): the iptables egress firewall where the container may set it up, else a user and network namespace of its own for every command of the agent's and of repository code's, which AgentCore Runtime allows and its refused iptables does not ([Runtime](autonomous-engineering.md#runtime-one-agentcore-session-per-agent)); VocProcessingStack's runtime records each session's walls, and readiness's `sandbox` check reads them (unknown until the first session). Each image installs the pinned kiro-cli, 3.12.0 (the musl build for arm64, its sha256 as Kiro's release index lists it, pinned in the Dockerfiles: `templates/orchestration/images/common/install-kiro.sh`), even on the native harness, and ships the compiled Kiro agent configs; the runner reports the image's kiro-cli version, which readiness's `kiro` check reads, and the harness refuses any other version, so a Kiro session on an image with another kiro-cli stops at its start. Rebuild and push all four after an upgrade that changes the images.
 
@@ -2037,6 +2037,26 @@ is left), so the app may stay up; do not run it while the workspace migration's 
 (`scripts/workspaces/migrate_copy.py board`). The point-in-time recovery of voc-aggregates keeps the removed copies for
 up to 35 days, as for every delete.
 
+### Upgrading to 8.00.00: the legacy methodology backfill
+
+A research report, PR/FAQ, PRD or prototype made before 6.04.00 stores no methodology block, so the project page shows
+no gap for it. Run the one-off backfill once after deploying 8.00.00 (from `voc-datalake/`, with credentials for the
+target account): it gives each such document the legacy block (`legacy: true`, nothing skipped, evidence unknown, a
+`legacy_document` warning; [project-workspace.md](project-workspace.md#methodology)). It costs one Scan of voc-projects
+(keys and whether a block is there) and one conditional UpdateItem per document it marks:
+
+```bash
+# Dry run (default): counts the documents without a block, by kind. Writes nothing.
+.venv/bin/python scripts/projects/backfill_legacy_methodology.py --region us-east-1
+
+# Apply: set the block on each, only while the row is there and still has none.
+.venv/bin/python scripts/projects/backfill_legacy_methodology.py --region us-east-1 --apply --operator <your id>
+```
+
+It adds that one attribute and changes nothing else (no content, version or id; no delete), a block written meanwhile
+is left, and a second `--apply` marks none. The table is the core stack's `ProjectsTableName` output, or
+`--projects-table`.
+
 ### Upgrading from 7.09.05 or earlier: the workspace counters' and the plans' registry backfills
 
 Since 8.00.00 no operator step is needed: voc-retention runs both backfills itself
@@ -2836,11 +2856,16 @@ several times the cost per item, logged once per container with its from and to,
 (`ModelCheckFall`). On the web search surface, whose walk is a price order, a wrong verdict on Luna alone moves every
 web reviews call to Terra, about ten times its price per token.
 
-Not read yet: the product doc extractor (its own Lambda, which cannot import the shared code) resolves the `documents`
-surface's model for its image descriptions and reads no check (the GET gives that surface's `default_id` and
-`fallback.to` by the check's walk all the same, so the page can name a model those calls do not run), and the
-callers that send their own request off the data path (every `converse_blocks` call: the persona importer, the logo pick, the design references' and design vision's image reads, the library worker)
-take a fallen pick's substitute but, with no model usable, meet Bedrock's own refusal (counted `ModelRefused`), not the check's words. The AI models page
+Read off the data path too (8.00.00): the product doc extractor (its own Lambda, which cannot import the shared code)
+reads the check's row itself (`SETTINGS#model_check`, its release stamp and verdicts only) before an image description,
+with the same rules (`shared/model_pick.py`, which its bundle ships): the resolved `documents` model while the check
+lets it run, else that surface's default, else the document fails in the check's words (counted `ModelRefused`, a fall
+`ModelCheckFall`) with no model call. It walks no line (its bundle has the allowlist's ids, not their lines), so where
+the page names a line-mate as the surface's `fallback.to` the extractor takes the surface default instead. Every
+`converse_blocks` call off the data path (the persona importer, the logo pick, the design references' and design
+vision's image reads, the library worker) is judged by the check before any model call: a fallen pick's substitute, or,
+with no model usable, `NoModelAvailable` in the check's words (counted `ModelRefused`), which the persona import job,
+the library item and the design reference record as their error; the logo pick falls to its rules. The AI models page
 shows each verdict ("not confirmed", "not checked"), the check's age and whether enforcement is off
 (`pages/Settings/ModelCheckStatus.tsx`).
 

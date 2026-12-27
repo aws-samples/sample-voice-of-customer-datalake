@@ -55,7 +55,7 @@ describe('the route to an agent', () => {
   });
 
   it('says what the agent makes, no PRD included, and which path was taken and why', () => {
-    expect(route).toContain('builds and reviews the prototype (no PRD either: say so as above)');
+    expect(route).toContain('builds and reviews the prototype (its workflow has no PRD, the methodology\u2019s step between the PR/FAQ and the prototype: say so and offer one afterwards)');
     expect(route).toContain('Say which path you took and why;');
   });
 

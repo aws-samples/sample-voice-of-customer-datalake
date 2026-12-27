@@ -151,6 +151,20 @@
           "project_id": "{{s1.project_id}}",
           "job_id": "{{s2.job_id}}"
         }
+      },
+      {
+        "id": "s10",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s2"
+        ],
+        "title": "Wait 10",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s1.project_id}}",
+          "job_id": "{{s2.job_id}}"
+        }
       }
     ]
   },

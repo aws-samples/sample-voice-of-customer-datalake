@@ -50,9 +50,16 @@
     },
     "ways": {
       "title": "作業方法別の成果物",
-      "subtitle": "期間中に AI で (AI アシストまたは AI ドリブン) または手作業で作成。",
+      "subtitle": "期間中に AI で、または手作業で作成。",
       "ai": "AI で作成",
-      "human": "手作業"
+      "human": "手作業",
+      "split": {
+        "title": "AI で作成（依頼時の作業方法別）",
+        "human_driven": "人が主導",
+        "ai_assisted": "AI アシスト",
+        "ai_driven": "AI ドリブン",
+        "unknown": "記録なし（8.00.00 より前に作成）"
+      }
     }
   },
   "artifacts": {

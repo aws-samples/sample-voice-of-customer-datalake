@@ -5,7 +5,7 @@
  * field goes through `csvField` (formula-injection guard), the admin's note included.
  * @module pages/Leadership/leadershipCsv
  */
-import { ARTIFACT_TYPES, COHORT_STEPS, CYCLES, VERDICTS } from '../../api/adoptionApi'
+import { ARTIFACT_TYPES, COHORT_STEPS, CYCLES, VERDICTS, WITH_AI_SPLIT, withAiTotal } from '../../api/adoptionApi'
 import type { AdoptionPeriod, AdoptionView } from '../../api/adoptionApi'
 import { csvField } from '../../utils/csv'
 
@@ -17,6 +17,8 @@ export const CSV_COLUMNS = [
   ...VERDICTS.map((verdict) => `decisions_${verdict}`), 'validated_decisions',
   ...CYCLES.flatMap((cycle) => [`${cycle}_median_days`, `${cycle}_n`]),
   ...ARTIFACT_TYPES.flatMap((type) => [`${type}_with_ai`, `${type}_by_hand`]),
+  // (8.00.00) The artifacts made with AI, every type together, by the way of working they were asked in.
+  ...WITH_AI_SPLIT.map((bucket) => `with_ai_${bucket}`),
   'assistant_conversations', 'agent_runs', 'time_saved_hours_estimate',
 ] as const
 
@@ -28,6 +30,7 @@ function row(period: AdoptionPeriod): (string | number | null)[] {
     ...VERDICTS.map((verdict) => period.decisions[verdict]), period.validated_decisions,
     ...CYCLES.flatMap((cycle) => [period.cycle_days[cycle].median, period.cycle_days[cycle].n]),
     ...ARTIFACT_TYPES.flatMap((type) => [period.artifacts[type].ai, period.artifacts[type].human]),
+    ...WITH_AI_SPLIT.map((bucket) => withAiTotal(period, bucket)),
     period.assistant_conversations, period.agent_runs, period.time_saved_hours,
   ]
 }

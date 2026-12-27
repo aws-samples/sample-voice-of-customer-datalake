@@ -12,10 +12,18 @@ them: each request is cited ``[FR:<request_id>]``, distinct from a review citati
 customer's or an employee's, so it is fenced (``shared.prompt_safety``) like every stored prose
 block. The ids that reached the prompt are stored on the artefact as ``input_feature_request_ids``
 (≤ 200, ids only).
+
+(8.00.00) A job whose config names no flag reads the boards when what it builds on did
+(``inherited``): a reference document or persona that reached its prompt holds board requests
+(``sources_used_feature_requests``). The routes leave the flag out for the callers that build on
+others' work without choosing (an agent, a plan step or an MCP client that names none; "Pursue" on a
+decision; a merge that names none: ``evidence_options`` / ``document_options`` with
+``inherit=True``); a person's request keeps its explicit default, off. An explicit ``false`` is
+always honoured.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -54,41 +62,6 @@ class FeatureRequestContext:
 
 NO_FEATURE_REQUESTS: Final = FeatureRequestContext()
 
-# The synchronous research fallback (projects.run_research) runs in the projects Lambda, whose role
-# holds no grant on voc-feature-requests (kept off for its policy size): it says so instead of
-# silently reading reviews only (tenet 2).
-FALLBACK_SKIPPED_FIELD: Final = 'feature_requests_skipped'
-FALLBACK_SKIPPED_NOTE: Final = (
-    '**Feature requests:** not read. This report ran on the synchronous fallback, which cannot read the '
-    'feedback boards; run it through the research workflow to include them.'
-)
-# The note in the app's UI languages (frontend/public/locales); any other response language reads the English one.
-_FALLBACK_SKIPPED_NOTES: Final[Mapping[str, str]] = {
-    'de': '**Feature-Wünsche:** nicht gelesen. Dieser Bericht lief über den synchronen Ersatzweg, der die '
-          'Feedback-Boards nicht lesen kann; starte ihn über den Research-Workflow, um sie einzubeziehen.',
-    'es': '**Solicitudes de funciones:** no leídas. Este informe se generó por la vía síncrona de respaldo, que no '
-          'puede leer los tableros de feedback; ejecútalo con el flujo de investigación para incluirlas.',
-    'fr': '**Demandes de fonctionnalités :** non lues. Ce rapport a utilisé la voie synchrone de secours, qui ne '
-          'peut pas lire les tableaux de feedback ; lancez-le via le workflow de recherche pour les inclure.',
-    'ja': '**機能リクエスト:** 読み込まれていません。このレポートはフィードバックボードを読めない同期フォールバックで'
-          '実行されました。含めるにはリサーチワークフローで実行してください。',
-    'ko': '**기능 요청:** 읽지 않음. 이 보고서는 피드백 보드를 읽을 수 없는 동기식 대체 경로로 실행되었습니다. '
-          '포함하려면 리서치 워크플로로 실행하세요.',
-    'pl': '**Prośby o funkcje:** nie zostały odczytane. Ten raport powstał w synchronicznej ścieżce zapasowej, która '
-          'nie może czytać tablic opinii; uruchom go przez przepływ badawczy, aby je uwzględnić.',
-    'pt': '**Pedidos de funcionalidades:** não lidos. Este relatório foi gerado pelo caminho síncrono de reserva, '
-          'que não consegue ler os quadros de feedback; execute-o pelo fluxo de pesquisa para incluí-los.',
-    # Full-width colon and semicolon (U+FF1A, U+FF1B), the Chinese punctuation, written as escapes.
-    'zh': '**功能请求\uff1a** 未读取。此报告通过无法读取反馈看板的同步备用路径生成\uff1b请通过研究工作流运行以包含它们。',
-}
-
-
-def fallback_skipped_note(response_language: object) -> str:
-    """The skipped-boards note in the report's language (an unknown or absent language reads English)."""
-    if isinstance(response_language, str):
-        return _FALLBACK_SKIPPED_NOTES.get(response_language.strip().lower(), FALLBACK_SKIPPED_NOTE)
-    return FALLBACK_SKIPPED_NOTE
-
 
 def validate_board_ids(value: object) -> list[str] | None:
     """``feature_request_board_ids`` from a request body: None when absent, else ≤ 20 board ids (400)."""
@@ -99,24 +72,29 @@ def validate_board_ids(value: object) -> list[str] | None:
     return list(dict.fromkeys(value))
 
 
-def evidence_options(body: Mapping[str, Any]) -> dict[str, Any]:
-    """The two job-config fields of a persona / research body (400 on a non-boolean flag or bad ids)."""
-    return {
-        INCLUDE_FIELD: validate_bool(body.get(INCLUDE_FIELD), default=False, field=INCLUDE_FIELD),
-        BOARD_IDS_FIELD: validate_board_ids(body.get(BOARD_IDS_FIELD)),
-    }
+def evidence_options(body: Mapping[str, Any], *, inherit: bool = False) -> dict[str, Any]:
+    """The two job-config fields of a persona / research / merge body (400 on a non-boolean flag or bad ids).
+    ``inherit`` (8.00.00): a body that names no flag leaves it out, so the job inherits it (the module docstring)."""
+    board_ids = {BOARD_IDS_FIELD: validate_board_ids(body.get(BOARD_IDS_FIELD))}
+    if inherit and body.get(INCLUDE_FIELD) is None:
+        return board_ids
+    return {INCLUDE_FIELD: validate_bool(body.get(INCLUDE_FIELD), default=False, field=INCLUDE_FIELD), **board_ids}
 
 
-def document_options(body: Mapping[str, Any]) -> dict[str, Any]:
+def document_options(body: Mapping[str, Any], *, inherit: bool = False) -> dict[str, Any]:
     """A document body's ``data_sources`` (with ``feature_requests`` a real bool) and board ids.
 
-    ``data_sources`` keeps every other key as sent: the generator reads those itself."""
+    ``data_sources`` keeps every other key as sent: the generator reads those itself. ``inherit`` (8.00.00): a body
+    whose ``data_sources`` names no flag leaves it out, so the job inherits it (the module docstring)."""
     raw = body.get('data_sources')
     if raw is not None and not isinstance(raw, Mapping):
         raise ValidationError('data_sources must be an object')
     sources = dict(raw or {})
-    sources[DATA_SOURCE_KEY] = validate_bool(sources.get(DATA_SOURCE_KEY), default=False,
-                                             field=f'data_sources.{DATA_SOURCE_KEY}')
+    if inherit and sources.get(DATA_SOURCE_KEY) is None:
+        sources.pop(DATA_SOURCE_KEY, None)
+    else:
+        sources[DATA_SOURCE_KEY] = validate_bool(sources.get(DATA_SOURCE_KEY), default=False,
+                                                 field=f'data_sources.{DATA_SOURCE_KEY}')
     return {'data_sources': sources, BOARD_IDS_FIELD: validate_board_ids(body.get(BOARD_IDS_FIELD))}
 
 
@@ -127,14 +105,33 @@ def received_board_ids(value: object) -> list[str] | None:
     return [v for v in value if is_board_id(v)][:MAX_BOARD_IDS]
 
 
-def wants_feature_requests(config: Mapping[str, Any]) -> bool:
-    """A persona / research job config asked for them (strictly ``True``)."""
-    return config.get(INCLUDE_FIELD) is True
+def sources_used_feature_requests(rows: Iterable[Mapping[str, Any]]) -> bool:
+    """(8.00.00) Whether any of ``rows`` (the reference documents and personas that reached a job's prompt) was made
+    from board requests: a persona's own ``input_feature_request_ids``, a document's in its ``derivation``."""
+    for row in rows:
+        derivation = row.get('derivation')
+        nested = derivation.get(INPUT_FEATURE_REQUEST_IDS_FIELD) if isinstance(derivation, Mapping) else None
+        if received_feature_request_ids(row.get(INPUT_FEATURE_REQUEST_IDS_FIELD)) or \
+                received_feature_request_ids(nested):
+            return True
+    return False
 
 
-def document_wants_feature_requests(doc_config: Mapping[str, Any]) -> bool:
+def _asked(flag: object, inherited: bool) -> bool:
+    """A named flag (strictly ``True``), else, when none is named, ``inherited``."""
+    return flag is True or (flag is None and inherited)
+
+
+def wants_feature_requests(config: Mapping[str, Any], *, inherited: bool = False) -> bool:
+    """A persona / research / merge job config asked for them (strictly ``True``), or names no flag while what it
+    builds on read them (``inherited``, 8.00.00)."""
+    return _asked(config.get(INCLUDE_FIELD), inherited)
+
+
+def document_wants_feature_requests(doc_config: Mapping[str, Any], *, inherited: bool = False) -> bool:
+    """A document job config's ``data_sources.feature_requests``, as ``wants_feature_requests`` reads its flag."""
     sources = doc_config.get('data_sources')
-    return isinstance(sources, Mapping) and sources.get(DATA_SOURCE_KEY) is True
+    return _asked(sources.get(DATA_SOURCE_KEY) if isinstance(sources, Mapping) else None, inherited)
 
 
 def _window(days: object) -> int | None:
@@ -194,17 +191,19 @@ def feature_request_context(*, asked: bool, board_ids: object, days: object,
     return build_context(evidence.items)
 
 
-def config_context(config: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> FeatureRequestContext:
-    """``feature_request_context`` for a persona / research job config, run in ``workspace`` (None: the
-    deployment's): that scope's boards' requests (8.00.00: a workspace's boards are its own)."""
-    return feature_request_context(asked=wants_feature_requests(config), board_ids=config.get(BOARD_IDS_FIELD),
-                                   days=config.get('days'), workspace=workspace)
+def config_context(config: Mapping[str, Any], *, workspace: WorkspaceScope | None,
+                   inherited: bool = False) -> FeatureRequestContext:
+    """``feature_request_context`` for a persona / research / merge job config, run in ``workspace`` (None: the
+    deployment's): that scope's boards' requests (8.00.00: a workspace's boards are its own). ``inherited``: what the
+    job builds on read them (8.00.00)."""
+    return feature_request_context(asked=wants_feature_requests(config, inherited=inherited),
+                                   board_ids=config.get(BOARD_IDS_FIELD), days=config.get('days'), workspace=workspace)
 
 
-def document_context(doc_config: Mapping[str, Any], *,
-                     workspace: WorkspaceScope | None = None) -> FeatureRequestContext:
+def document_context(doc_config: Mapping[str, Any], *, workspace: WorkspaceScope | None = None,
+                     inherited: bool = False) -> FeatureRequestContext:
     """``feature_request_context`` for a document job's ``doc_config``, in ``workspace`` (None: the deployment's)."""
-    return feature_request_context(asked=document_wants_feature_requests(doc_config),
+    return feature_request_context(asked=document_wants_feature_requests(doc_config, inherited=inherited),
                                    board_ids=doc_config.get(BOARD_IDS_FIELD), days=doc_config.get('days'),
                                    workspace=workspace)
 

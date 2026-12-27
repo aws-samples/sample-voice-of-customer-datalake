@@ -4,13 +4,19 @@
  */
 import type { AdoptionPeriod, AdoptionView } from '../../api/adoptionApi'
 
+/** A type's counts: `ai` made with AI (its With AI split: every one AI-driven but `unknown` of them), `human` by hand. */
+function made(ai: number, human: number, unknown = 0) {
+  return { ai, human, with_ai: { human_driven: 0, ai_assisted: 0, ai_driven: ai - unknown, unknown } }
+}
+
 function period(label: string, overrides: Partial<AdoptionPeriod> = {}): AdoptionPeriod {
   return {
     period: label, months: [label], projects_started: 4,
     with: { personas: 4, research: 2, prfaq: 3, prd: 3, prototype: 2, validation: 1 },
     prototype_rate: 0.5,
-    artifacts: { personas: { ai: 6, human: 1 }, research: { ai: 2, human: 0 }, prfaq: { ai: 2, human: 1 },
-      prd: { ai: 3, human: 0 }, prototype: { ai: 2, human: 0 } },
+    artifacts: { personas: made(6, 1, 2), research: made(2, 0), prfaq: made(2, 1),
+      prd: { ai: 3, human: 0, with_ai: { human_driven: 0, ai_assisted: 2, ai_driven: 1, unknown: 0 } },
+      prototype: made(2, 0) },
     decisions: { pursue: 2, park: 1, reject: 0, total: 3 }, validated_decisions: 1, validation_reports: 1,
     validation_runs: { real: 0, synthetic: 2 },
     cycle_days: { evidence_to_prd: { median: 6.5, n: 3 }, prd_to_prototype: { median: 4, n: 2 },

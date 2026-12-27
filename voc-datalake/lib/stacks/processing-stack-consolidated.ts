@@ -44,6 +44,7 @@ import { grantExactReads } from '../utils/table-write-grants';
 import { grantRealtimePublish, type RealtimePublishing } from '../utils/realtime';
 import { FEATURE_REQUESTS_TABLE_ENV, grantFeatureRequestEvidenceRead } from '../utils/feature-request-evidence-grant';
 import { createAggregatorRole, createProcessorRole, grantProcessorDropCount, grantProcessorHold } from './processing-roles';
+import { PROCESSING_QUEUE_MAX_RECEIVE_COUNT } from './ingestion-processing-queue';
 import { loadPlugins, pluginIdsWithCapability } from '../plugin-loader';
 import { WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 
@@ -196,6 +197,10 @@ export class VocProcessingStack extends VocStack {
         ...PII_REDACTION_ENV,
         PROCESSING_QUEUE_URL: processingQueue.queueUrl,
         ENRICHMENT_CONCURRENCY: String(PROCESSOR_ENRICHMENT_CONCURRENCY),
+        // (8.00.00, G177) The queue's dead-letter maxReceiveCount: on a record's last receive an enrichment outage
+        // stores the item pending, never the DLQ (lambda/shared/enrichment_pending.py). The queue's own value; a
+        // queue built without a DLQ (a test fixture) reads the one the processing queue is built with.
+        MAX_RECEIVE_COUNT: String(processingQueue.deadLetterQueue?.maxReceiveCount ?? PROCESSING_QUEUE_MAX_RECEIVE_COUNT),
         // No BEDROCK_MODEL_ID env: the enrichment model resolves through the
         // per-surface AI-model picker (lambda/shared/model_config.py — the
         // 'enrichment' surface defaults to Haiku, admins can override it).

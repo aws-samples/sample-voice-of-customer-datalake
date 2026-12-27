@@ -298,7 +298,7 @@ class TestDocumentSections:
         assert _manifest(world)['projects'][0]['document_sections'] == {
             'prd': 1, 'prfaq': 1, 'prototypes': 1, 'documents': 5}
         assert list(_manifest(world)['projects'][0]['document_sections']) == [
-            'prd', 'prfaq', 'prototypes', 'documents']
+            'prfaq', 'prd', 'prototypes', 'documents']
 
     def test_a_legacy_row_with_no_type_counts_in_its_sort_keys_section(self, world):
         """A managed row awaiting the metadata backfill (no `document_type`), as the project read lists it."""

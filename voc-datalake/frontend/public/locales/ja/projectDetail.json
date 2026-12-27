@@ -120,6 +120,7 @@
       "feedbackHint": "変更したい内容を記述してください。PRD/PR/FAQ は引き続き有効で、プロトタイプはフィードバックを中心に再構成されます（例:「管理者視点で表示して」）。",
       "feedbackPlaceholder": "例: これを管理者ダッシュボード画面に変えて — エンドユーザー画面の代わりに承認、ユーザー管理、指標を表示して。",
       "feedbackRebased": "このプロトタイプのもとになった文書が存在しないため、改訂ではその種類の最新の文書を使用します。",
+      "visualsUnready": "このプロトタイプのもとになった画像の一部を読み取れなかったため、改訂はそれらの画像なしで作成されます。使用するには、「製品」タブで再度アップロードしてください。",
       "feedbackSubmit": "再生成",
       "backTo": "v{{n}} に戻す",
       "restoreThis": "v{{n}} を復元",
@@ -218,6 +219,9 @@
       "documentsSkipped_one": "選択した参照ドキュメント {{count, number}} 件が除外されました(最初の {{cap, number}} 件のみ読み込まれます)。",
       "documentsSkipped_other": "選択した参照ドキュメント {{count, number}} 件が除外されました(最初の {{cap, number}} 件のみ読み込まれます)。",
       "handWritten": "手書きの文書です。まだ顧客フィードバックを引用していません。",
+      "personasWithoutEvidence_one": "読み込んだペルソナのうち {{count, number}} 件は顧客フィードバックに基づいていません(インポート、またはインポートしたペルソナのコピー)。",
+      "personasWithoutEvidence_other": "読み込んだペルソナのうち {{count, number}} 件は顧客フィードバックに基づいていません(インポート、またはインポートしたペルソナのコピー)。",
+      "legacy": "プラットフォームが方法論を記録する前に作成されました。省略した手順と読み込んだ根拠は不明です。",
       "missingPrototype": "プロトタイプなしで作成: プロジェクトにプロトタイプがありませんでした。"
     },
     "blank": {
@@ -237,7 +241,49 @@
       "creating": "作成中…",
       "startWriting": "書き始める",
       "cancel": "キャンセル",
-      "outlineNote": "{{type}}はここにアウトライン付きで開き、そのまま書き込めます。"
+      "outlineNote": "{{type}}はここにアウトライン付きで開き、そのまま書き込めます。",
+      "template": {
+        "question": "Q:",
+        "answer": "A:",
+        "prfaq": {
+          "pressRelease": "プレスリリース",
+          "headline": "見出し",
+          "headlineHint": "顧客が理解できる一文。",
+          "subheading": "サブ見出し",
+          "subheadingHint": "顧客は誰で、どんなメリットを得るのか。",
+          "summary": "概要",
+          "summaryHint": "製品とそのメリットを一段落で。",
+          "problem": "課題",
+          "problemHint": "顧客の言葉で表した課題と、その根拠。",
+          "solution": "解決策",
+          "solutionHint": "製品がどのように解決するか。",
+          "ourQuote": "私たちのコメント",
+          "ourQuoteHint": "なぜこれを作ったのか。",
+          "gettingStarted": "始め方",
+          "gettingStartedHint": "顧客が最初に行うこと。",
+          "customerQuote": "顧客の声",
+          "customerQuoteHint": "使った後に顧客が言いそうなこと。",
+          "faq": "FAQ",
+          "externalFaq": "社外向け FAQ",
+          "internalFaq": "社内向け FAQ"
+        },
+        "prd": {
+          "overview": "概要",
+          "overviewHint": "何を作るのか、なぜ今なのか。",
+          "problem": "課題と根拠",
+          "problemHint": "顧客の課題と、その裏付けとなるフィードバック。",
+          "goals": "目標と対象外",
+          "goal": "目標:",
+          "nonGoal": "対象外:",
+          "users": "ユーザーとペルソナ",
+          "usersHint": "誰のためのものか。",
+          "requirements": "要件",
+          "requirement": "要件",
+          "priority": "優先度",
+          "metrics": "成功指標",
+          "risks": "リスクと未解決の質問"
+        }
+      }
     },
     "syntheticRunNotice": "合成の検証実行: ペルソナがプロトタイプの画面を試しました。その判定は実際のテスターで確かめる仮説であり、顧客フィードバックではなく、基準の達成には一切数えられません。",
     "interviewSyntheticNotice": "合成ペルソナとの音声インタビューです。回答は検証すべき仮説であり、顧客フィードバックやエビデンスではありません。実在するのは引用されたレビューだけで、音声は保存されていません。"

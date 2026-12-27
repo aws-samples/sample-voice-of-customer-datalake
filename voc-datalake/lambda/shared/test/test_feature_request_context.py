@@ -108,3 +108,39 @@ def test_artefact_fields_and_received_ids():
     assert frc.received_feature_request_ids('fr_1') == []
     assert frc.received_feature_request_ids(['fr_1']) == ['fr_1']
 
+
+# ── 8.00.00 (G180): a request that names no flag inherits it from what it builds on ───────────────────────────────
+
+def test_a_body_that_names_no_flag_leaves_it_out_only_when_it_inherits():
+    assert frc.evidence_options({}, inherit=True) == {'feature_request_board_ids': None}
+    assert frc.evidence_options({}) == {'include_feature_requests': False, 'feature_request_board_ids': None}
+    assert frc.evidence_options({'include_feature_requests': False}, inherit=True)['include_feature_requests'] is False
+    assert 'feature_requests' not in frc.document_options({'data_sources': {'feedback': True}},
+                                                          inherit=True)['data_sources']
+    assert frc.document_options({}, inherit=False)['data_sources'] == {'feature_requests': False}
+    named = frc.document_options({'data_sources': {'feature_requests': True}}, inherit=True)
+    assert named['data_sources'] == {'feature_requests': True}
+    with pytest.raises(ValidationError):
+        frc.evidence_options({'include_feature_requests': 'yes'}, inherit=True)
+
+
+@pytest.mark.parametrize(('rows', 'used'), [
+    ([{'input_feature_request_ids': ['fr_1']}], True),
+    ([{'derivation': {'input_feature_request_ids': ['fr_1']}}], True),
+    ([{'derivation': {'input_feature_request_ids': []}}, {'input_feature_request_ids': 'fr_1'}], False),
+    ([{'derivation': 'x'}, {}], False),
+    ([], False),
+])
+def test_what_a_job_builds_on_used_board_requests(rows, used):
+    assert frc.sources_used_feature_requests(rows) is used
+
+
+@pytest.mark.parametrize(('config', 'inherited', 'asked'), [
+    ({}, True, True), ({}, False, False), ({'include_feature_requests': False}, True, False),
+    ({'include_feature_requests': True}, False, True),
+])
+def test_an_explicit_flag_wins_and_an_absent_one_inherits(config, inherited, asked):
+    assert frc.wants_feature_requests(config, inherited=inherited) is asked
+    sources = {} if not config else {'feature_requests': config['include_feature_requests']}
+    assert frc.document_wants_feature_requests({'data_sources': sources}, inherited=inherited) is asked
+

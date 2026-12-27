@@ -46,6 +46,7 @@ from shared.github_rest import GITHUB_API
 from shared.image_limits import MAX_IMAGE_BYTES
 from shared.ingest_tables import table_view
 from shared.logging import logger
+from shared.model_pick import NoModelAvailable
 from shared.prompt_safety import neutralise_tags
 from shared.tables import get_workspaces_table
 from shared.tailwind_components import Theme, components_from_source
@@ -639,6 +640,8 @@ def process_reference(table: Any, item: dict, deps: ProcessDeps) -> dict:
         handoff = extraction.svg_logo or raster
     except ReferenceFetchError as exc:
         outcome = error_outcome(str(exc), now_iso())
+    except NoModelAvailable as exc:  # (G178: the model check refused the image read before any model call)
+        outcome = error_outcome(exc.message, now_iso())
     except Exception as exc:  # noqa: BLE001 - every failure is recorded, never a 500
         logger.warning(f'Design reference processing failed: {type(exc).__name__}')
         outcome = error_outcome('The reference could not be processed; try Refresh again later', now_iso())

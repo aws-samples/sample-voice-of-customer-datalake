@@ -21,21 +21,21 @@ without pulling in a new dependency.
 from shared.exceptions import ValidationError
 from shared.image_limits import CONVERSE_IMAGE_FORMATS, converse_image_format
 
-# The only two things the importer can turn into prompt content: text the user
-# pasted, and an image sent as a Converse image block.
-SUPPORTED_INPUT_TYPES = ('text', 'image')
+# The three things the importer can turn into prompt content: text the user pasted, an image sent as a Converse
+# image block, and (8.00.00, G187) a PDF's text, read at the boundary with the Documents Library's extraction
+# (shared/persona_import_pdf.py: pypdf, never a model on the request path) and handed to the job as text.
+SUPPORTED_INPUT_TYPES = ('text', 'image', 'pdf')
 
-# Intended, but not possible yet: the importer reads pasted text or an image, never a PDF (the Documents Library
-# extracts PDFs, shared/library_extract.py, but a persona import does not go through it).
-# Kept separate from "unsupported" because "not yet" and "never" are different
-# answers and a caller has to be able to tell them apart.
-DEFERRED_INPUT_TYPES = {'pdf': 'PDF'}
+#: The one media type a PDF import names.
+PDF_MEDIA_TYPE = 'application/pdf'
+#: The job config's mark that a PDF import's ``content`` is the text the boundary read, never the file itself.
+PDF_TEXT_FLAG = 'pdf_text'
 
 # Absent or blank keeps this endpoint's long-standing default, so no caller that
 # worked before starts failing.
 DEFAULT_INPUT_TYPE = 'text'
 
-_ACCEPTS = 'Persona import accepts pasted text or an image.'
+_ACCEPTS = 'Persona import accepts pasted text, an image or a PDF.'
 
 # Derived, so adding a format in shared/image_limits.py cannot leave the message
 # naming a set it no longer describes. Names CONTENT TYPES, not prose formats,
@@ -48,17 +48,18 @@ UNSUPPORTED_TYPE_MESSAGE = f'Unsupported import type. {_ACCEPTS}'
 
 EMPTY_CONTENT_MESSAGE = (
     'There was nothing to read. Paste the persona description, or upload an '
-    'image, and try again.'
+    'image or a PDF, and try again.'
 )
 
 UNSUPPORTED_IMAGE_MESSAGE = (
     f'That image could not be read. Accepted: {_ACCEPTED_MEDIA_TYPES_LABEL}.'
 )
 
+NOT_A_PDF_MESSAGE = f'That file is not a PDF. Accepted: {PDF_MEDIA_TYPE}.'
 
-def deferred_type_message(input_type: str) -> str:
-    """The "not yet" refusal, distinct from the "never" one by construction."""
-    return f'{DEFERRED_INPUT_TYPES[input_type]} import is not supported yet. {_ACCEPTS}'
+#: The job's refusal of a PDF config whose text the boundary did not read (a hand-rolled event naming the file
+#: itself): its bytes are never handed to the model as if they were text.
+PDF_NOT_READ_MESSAGE = 'That PDF was not read. Upload it again.'
 
 
 def normalise_input_type(raw: object) -> str:
@@ -66,8 +67,7 @@ def normalise_input_type(raw: object) -> str:
 
     A non-string is deliberately NOT coerced. ``str(123)`` would be answered as
     if the caller had asked for a type called "123", and ``raw in
-    DEFERRED_INPUT_TYPES`` on an unhashable body value (a list, an object) raises
-    TypeError, surfacing as a 500 for what is plainly a bad request. `''` falls
+    SUPPORTED_INPUT_TYPES`` would answer an unhashable body value (a list, an object) only by accident. `''` falls
     through to the unsupported branch, which is the right answer for both.
     """
     if raw is None:
@@ -81,13 +81,12 @@ def validate_import_config(raw_input_type: object, content: object,
                            media_type: object) -> str:
     """The normalised input type, or ValidationError naming what IS accepted.
 
-    Type is checked before content, so a PDF is told it is a PDF rather than
-    being told it is empty.
+    Type is checked before content, so an unknown type is told so rather than
+    being told it is empty. A PDF must say it is one (``media_type``); its text is read by the boundary
+    (shared/persona_import_pdf.py), not here, so the job can share this check.
     """
     input_type = normalise_input_type(raw_input_type)
 
-    if input_type in DEFERRED_INPUT_TYPES:
-        raise ValidationError(deferred_type_message(input_type))
     if input_type not in SUPPORTED_INPUT_TYPES:
         raise ValidationError(UNSUPPORTED_TYPE_MESSAGE)
 
@@ -106,5 +105,7 @@ def validate_import_config(raw_input_type: object, content: object,
     # new type would otherwise widen this allowlist too.
     if input_type == 'image' and converse_image_format(media_type) is None:
         raise ValidationError(UNSUPPORTED_IMAGE_MESSAGE)
+    if input_type == 'pdf' and (media_type.strip().lower() if isinstance(media_type, str) else '') != PDF_MEDIA_TYPE:
+        raise ValidationError(NOT_A_PDF_MESSAGE)
 
     return input_type

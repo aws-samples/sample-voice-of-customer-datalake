@@ -222,8 +222,8 @@ class TestTheKeysThatAreRead:
 
         extractor._resolve_model_id(workspace=None)
 
-        # The picks, then the deployment's default (pinned at deploy). This Lambda resolves its own model and calls
-        # Bedrock itself: it reads no model check (S2a's Known gaps).
+        # The picks, then the deployment's default (pinned at deploy). The model check's row is read apart, before the
+        # image call (8.00.00, test_model_check.py), never by the resolution.
         assert [call.kwargs for call in aggregates.get_item.call_args_list] == MODEL_ROWS_READ[:2]
 
     def test_an_event_without_a_bucket_falls_back_to_the_configured_one(

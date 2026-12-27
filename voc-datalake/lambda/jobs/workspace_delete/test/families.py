@@ -7,6 +7,7 @@ seeds one row of each family a sweep or KEPT names and checks the delete removes
 from typing import Final
 
 from jobs.workspace_delete.sweeps import WORK_PARTITION, WORKSPACE_SETTINGS_KINDS
+from shared.enrichment_pending import REGISTRY_PARTITION as ENRICH_PENDING
 from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.import_runs import LIST_PK
 from shared.manual_import_jobs import MANUAL_IMPORT_JOBS_PK
@@ -27,6 +28,9 @@ FAMILIES: Final = {
     'erasure_job_pk': 'erasure_jobs', 'reprocess_job_pk': 'reprocess_jobs', 'export_job_pk': 'exports',
     # What the workspace's web_reviews runs learned of each site (WS#{ws}#WEB_REVIEWS#METHODS, 7.44.00).
     'WEB_REVIEWS': 'web_review_methods',
+    # The registry of its reviews stored pending on a Bedrock outage (WS#{ws}#ENRICH_PENDING, 8.00.00 G177,
+    # shared/enrichment_pending.py): keys, sources, dates and causes, no content.
+    ENRICH_PENDING: 'enrichment_pending',
     # The workspace's prioritization board (3h-S3c, WS#{ws}#PRIORITIZATION): its partition's builder in the projects API
     # and the scoring setup's reader and writer (shared/prioritization_axes.py); voc-retention's walk of it for an
     # erasure's ballots (jobs/retention/board_ballots.py, 7.170.00).

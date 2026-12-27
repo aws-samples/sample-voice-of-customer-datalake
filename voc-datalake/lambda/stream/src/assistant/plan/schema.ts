@@ -25,7 +25,8 @@ export const PLAN_SCHEMA = 'voc-plan/1';
 export const PLAN_LIMITS = {
   steps: 20,
   writes: 12,
-  waits: 6,
+  /** 7 since 8.00.00 (6 before): the one-plan recipe's PRD step waits for its job too. */
+  waits: 7,
   thinks: 4,
   /** An unapproved (proposed) plan expires after this. */
   approvalTtlMinutes: 30,
@@ -33,8 +34,11 @@ export const PLAN_LIMITS = {
   startTtlHours: 24,
   /** Model calls per plan (planner excluded). */
   modelCalls: 60,
-  /** Background jobs a plan may start: its write steps of a JOB_TOOLS tool. */
-  jobs: 6,
+  /**
+   * Background jobs a plan may start: its write steps of a JOB_TOOLS tool. 7 since 8.00.00 (6 before), so the
+   * import → personas → PR/FAQ → PRD → prototype plan leaves out no methodology step (TENETS.md tenet 2 outranks the cap).
+   */
+  jobs: 7,
 } as const;
 
 /**

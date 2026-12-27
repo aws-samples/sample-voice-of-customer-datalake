@@ -27,6 +27,7 @@ import { normalizeFeedbackPreview } from './feedbackPreviewSchema'
 import type { FeedbackPreview, FeedbackPreviewMode, FeedbackPreviewPurpose } from './feedbackPreviewSchema'
 import type { AddPersonaNoteResponse } from './personaNoteSchema'
 import type { AiDraftFilters } from './aiDraft'
+import type { PersonaImportType } from './companyPersonasApi'
 import type {
   ProjectDocument,
   // The document-generation request body; see its declaration for why it is a
@@ -239,9 +240,8 @@ export const projectsApi = {
   },
 
   importPersona: (projectId: string, data: {
-    // No 'pdf': the API refuses it (nothing extracts PDF text), so advertising it
-    // in the client type would be a compile-time promise the server breaks.
-    input_type: 'image' | 'text';
+    // A PDF's text is read by the API before the job (8.00.00, G187).
+    input_type: PersonaImportType;
     content: string;
     media_type?: string
   }) =>
@@ -336,6 +336,8 @@ export const projectsApi = {
     document_type: 'prfaq' | 'prd';
     title: string;
     create_id: string;
+    /** The blank outline in the reader's language (G188); absent, the server's English one. */
+    content?: string;
   }) =>
     fetchApi<{
       success: boolean;

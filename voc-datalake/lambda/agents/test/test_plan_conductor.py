@@ -370,15 +370,15 @@ def test_a_plan_out_of_model_calls_fails_its_model_steps(env: PlanEnv):
     assert env.steps(plan_id)['s2']['error'] == 'The plan has spent its 60 model calls.'
 
 
-def test_a_plan_out_of_background_jobs_fails_the_seventh_job(env: PlanEnv):
+def test_a_plan_out_of_background_jobs_fails_the_eighth_job(env: PlanEnv):
     steps = [write_step(f's{i}', 'generate_personas', {'project_id': 'p1', 'persona_count': 3},
-                        pack='project', produces=['job_id']) for i in range(1, 8)]
+                        pack='project', produces=['job_id']) for i in range(1, 9)]
     for index, step in enumerate(steps[1:], start=1):
         step['after'] = [f's{index}']
     plan_id = env.create(plan_of(*steps))
     drive(env, plan_id)
-    assert env.statuses(plan_id)['s7'] == ps.STEP_FAILED
-    assert env.steps(plan_id)['s7']['error'] == 'The plan has started its 6 background jobs.'
+    assert env.statuses(plan_id)['s8'] == ps.STEP_FAILED
+    assert env.steps(plan_id)['s8']['error'] == 'The plan has started its 7 background jobs.'
 
 
 def test_after_an_hour_a_waiting_plan_polls_every_two_minutes(env: PlanEnv):

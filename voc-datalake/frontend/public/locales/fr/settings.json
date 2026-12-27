@@ -409,6 +409,7 @@
           "model_overrides": "Choix de modèles",
           "alerting": "Alertes",
           "open_circuits": "Sources en pause (disjoncteur)",
+          "pending_enrichment": "Avis pas encore analysés",
           "log_coverage": "Journaux consultés"
         }
       }

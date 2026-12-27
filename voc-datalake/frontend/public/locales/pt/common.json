@@ -1,5 +1,7 @@
 {
   "categoryOther": "Outros",
+  "categoryPending": "Ainda não analisado",
+  "categoryPendingHint": "Guardado enquanto o serviço de IA estava indisponível. É analisado automaticamente quando o serviço voltar; até lá, conta apenas no seu dia e na sua fonte.",
   "actions": {
     "close": "Fechar",
     "more": "Mais ações",

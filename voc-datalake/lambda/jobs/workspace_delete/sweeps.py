@@ -88,6 +88,7 @@ from shared.engineering_agents_partitions import ENGINEERING_AGENTS, attestation
 from shared.engineering_kiro_listing import listing_partition as kiro_listing_partition
 from shared.engineering_parameters import app_parameter, scoped_prefix
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
+from shared.enrichment_pending import registry_partition as pending_registry_partition
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
 from shared.feature_boards_store import boards_partition, is_slug, seeded_marker_key, slug_key
@@ -2252,6 +2253,10 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'erasure_jobs': lambda ctx: [erasure_job_pk(ctx.scope)],
     # A workspace's category reprocess jobs and their LOCK (7.13.00, shared/reprocess_jobs.py).
     'reprocess_jobs': lambda ctx: [reprocess_job_pk(ctx.scope)],
+    # (8.00.00, G177) The registry of its reviews stored pending on a Bedrock outage (WS#{ws}#ENRICH_PENDING,
+    # shared/enrichment_pending.py): each row a review's key, source, date and outage cause, no content. After the
+    # feedback sweep took the reviews it names.
+    'enrichment_pending': lambda ctx: [pending_registry_partition(ctx.scope)],
     # What the workspace's web_reviews runs learned of each review site (7.44.00, shared/web_review_methods.py).
     'web_review_methods': lambda ctx: [methods_partition(ctx.scope)],
     # The workspace's prioritization board (3h-S3c): its room votes first (7.301.00, shared/voting_session_close.py:
@@ -2319,6 +2324,7 @@ SWEEPS: Final = (
     _family('manual_import_jobs'),
     _family('erasure_jobs'),
     _family('reprocess_jobs'),
+    _family('enrichment_pending'),
     _family('web_review_methods'),
     _family('board'),
     Sweep('watermarks', 'watermarks', _watermark_pages, _delete_watermarks, grants=('aggregates', 'watermarks')),

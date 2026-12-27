@@ -18,7 +18,7 @@ import { useSystemEnvironment } from './useSystemLogs'
 /** The route's known fields, in the order shown; any other field follows under its own name. */
 const KNOWN_KEYS = [
   'version', 'region', 'account_suffix', 'deployment_prefix', 'enabled_sources', 'web_search',
-  'inference_scope', 'image_model', 'models', 'alerting', 'open_circuits', 'log_coverage',
+  'inference_scope', 'image_model', 'models', 'alerting', 'open_circuits', 'pending_enrichment', 'log_coverage',
 ] as const
 type KnownKey = (typeof KNOWN_KEYS)[number]
 
@@ -92,6 +92,8 @@ function fieldLabel(key: KnownKey, t: TFunction<'settings'>): string {
     models: t('logs.system.environment.fields.model_overrides'),
     alerting: t('logs.system.environment.fields.alerting'),
     open_circuits: t('logs.system.environment.fields.open_circuits'),
+    // (8.00.00) the reviews stored on a Bedrock outage, waiting for the hourly re-enrich pass: counts only
+    pending_enrichment: t('logs.system.environment.fields.pending_enrichment'),
     log_coverage: t('logs.system.environment.fields.log_coverage'),
   }
   return labels[key]

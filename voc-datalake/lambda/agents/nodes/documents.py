@@ -85,19 +85,23 @@ def length_budget(ctx: NodeContext, instructions: str) -> int | None:
     return BRIEF_LENGTH_WORDS if _BREVITY_RE.search(instructions) else None
 
 
-def _start_writing(ctx: NodeContext, project_id: str, body: dict) -> Any:
-    """``POST /projects/{id}/document`` as the agent; a way-of-working refusal is a plain node failure.
+def post_writing(ctx: NodeContext, project_id: str, path: str, body: dict) -> Any:
+    """``POST`` ``path`` of the project as the agent; a way-of-working refusal is a plain node failure.
 
-    The route refuses a PR/FAQ / PRD unless the agent's owner (and the project's owner)
-    work AI-driven (docs/ways-of-working.md); that 403 says why in its own words.
+    The route refuses a PR/FAQ / PRD, and (8.00.00) a custom document, unless the agent's owner (and the
+    project's owner) work AI-driven (docs/ways-of-working.md); that 403 says why in its own words.
     """
     try:
-        return ctx.projects('POST', f'/projects/{project_id}/document', body=body,
-                            path_parameters={'project_id': project_id})
+        return ctx.projects('POST', path, body=body, path_parameters={'project_id': project_id})
     except principal.RouteError as exc:
         if exc.status_code == 403 and str(exc).startswith(AUTONOMOUS_REFUSAL_PREFIX):
             raise NodeFailure(str(exc)) from exc
         raise
+
+
+def _start_writing(ctx: NodeContext, project_id: str, body: dict) -> Any:
+    """``POST /projects/{id}/document`` as the agent (``post_writing``)."""
+    return post_writing(ctx, project_id, f'/projects/{project_id}/document', body)
 
 
 def start_document(ctx: NodeContext, doc_type: str, *, revision_of: str | None = None) -> dict:

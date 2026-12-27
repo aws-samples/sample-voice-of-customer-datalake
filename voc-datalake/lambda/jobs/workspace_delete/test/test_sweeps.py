@@ -103,7 +103,7 @@ def test_the_entries_run_in_the_designs_order():
     assert [sweep.name for sweep in SWEEPS] == [
         'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs',
         'plugin_configs', 'prototype_pins', 'feedback_forms', 'import_runs', 'manual_import_jobs', 'erasure_jobs',
-        'reprocess_jobs', 'web_review_methods',
+        'reprocess_jobs', 'enrichment_pending', 'web_review_methods',
         'board',
         'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
         'category_access', 'user_contexts', 'docshares', 'projects',
@@ -359,6 +359,8 @@ class TestCounters:
     ('manual_import_jobs', ['MANUAL_IMPORT']),
     ('erasure_jobs', ['JOB#erasure']),
     ('web_review_methods', ['WEB_REVIEWS#METHODS']),
+    # (8.00.00, G177) the registry of its reviews stored pending on a Bedrock outage
+    ('enrichment_pending', ['ENRICH_PENDING']),
 ])
 def test_each_aggregates_family_goes_for_the_workspace_only(seeded, name, partitions):
     # The sources these families are keyed by are the ones the feedback sweep met.

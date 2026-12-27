@@ -50,9 +50,16 @@
     },
     "ways": {
       "title": "Artefakty według sposobu pracy",
-      "subtitle": "Wykonane z AI (wspierane lub prowadzone przez AI) albo ręcznie, w okresie.",
+      "subtitle": "Wykonane z AI albo ręcznie, w okresie.",
       "ai": "Z AI",
-      "human": "Ręcznie"
+      "human": "Ręcznie",
+      "split": {
+        "title": "Z AI, według sposobu pracy, w jakim o nie poproszono",
+        "human_driven": "Kierowane przez człowieka",
+        "ai_assisted": "Wspierane przez AI",
+        "ai_driven": "Prowadzone przez AI",
+        "unknown": "Nie zapisano (utworzone przed 8.00.00)"
+      }
     }
   },
   "artifacts": {

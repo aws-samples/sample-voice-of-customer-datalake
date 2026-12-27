@@ -2578,6 +2578,16 @@
       "refused": "Nur der Inhaber des Tokens gibt diesem Lauf die Freigabe.",
       "failed": "Die Freigabe konnte nicht erteilt werden: Versuchen Sie es erneut."
     },
+    "giveGo": {
+      "hint": "Dieser Lauf arbeitet KI-unterstützt: Schritt {{step}} committet in den Branch des Laufs und wartet deshalb auf Ihre Freigabe.",
+      "give": "Freigabe geben",
+      "given": "Ihre Freigabe ist gegeben: Schritt {{step}} geht weiter.",
+      "givenResume": "Ihre Freigabe ist gegeben: Setzen Sie den Lauf fort, damit Schritt {{step}} weitergeht.",
+      "already": "Für diesen Schritt wurde bereits eine Freigabe gegeben.",
+      "refused": "Nur der Besitzer des Tokens gibt diesem Lauf die Freigabe.",
+      "moved": "Dieser Schritt wartet nicht mehr auf eine Freigabe: Der Lauf wurde neu gelesen.",
+      "failed": "Die Freigabe konnte nicht gegeben werden: Versuchen Sie es erneut."
+    },
     "startWarnings": {
       "title": "Der Lauf wurde mit einer Warnung gestartet",
       "dismiss": "Ausblenden"

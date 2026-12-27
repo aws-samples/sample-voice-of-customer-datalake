@@ -1,5 +1,7 @@
 {
   "categoryOther": "기타",
+  "categoryPending": "아직 분석되지 않음",
+  "categoryPendingHint": "AI 서비스를 사용할 수 없는 동안 저장되었습니다. 서비스가 복구되면 자동으로 분석되며, 그때까지는 해당 날짜와 소스에만 집계됩니다.",
   "actions": {
     "close": "닫기",
     "more": "작업 더 보기",

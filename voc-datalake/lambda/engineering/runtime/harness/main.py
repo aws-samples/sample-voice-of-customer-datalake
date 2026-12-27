@@ -1,4 +1,4 @@
-"""The harness's entry point in the image: ``/usr/bin/python3 -I /opt/voc/harness.py <command> ...``.
+"""The harness's entry point in the image: ``/opt/voc/python/bin/python3 -I /opt/voc/harness.py <command> ...``.
 
 - ``run --adapter converse|kiro --model <model id> [--kiro-version <v> --kiro-key-parameter <name>
   [--kiro-model <id>]]``: run the agent's session (its skill picks the model and the converse adapter, and since

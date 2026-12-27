@@ -26,7 +26,7 @@
  * tsc do not read JSON.
  *
  * Known false-positive classes (allowlist `scripts/audit/allowlists/ts_locale_keys.json`, key `ns:key`,
- * `*` allowed, e.g. `projectDetail:importPersona.uploadPdf` kept for the PDF work):
+ * `*` allowed):
  *   - keys built from a variable holding the whole key (`t(keyFromServer)`);
  *   - copy staged for an upcoming feature (say which in the reason).
  *

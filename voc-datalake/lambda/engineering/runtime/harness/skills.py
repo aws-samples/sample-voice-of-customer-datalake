@@ -29,6 +29,7 @@ from typing import Any, Final, Protocol
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.orchestration.bundle import load as load_bundle  # (stdlib only: it ships in every image)
 from engineering.runtime.harness.effort import EFFORT_LEVELS
+from engineering.runtime.unit_runner import PYTHON
 
 #: The record's shape version (a change of the fields is a new one).
 RECORD_SCHEMA: Final = 'voc-skill/1'
@@ -224,8 +225,8 @@ def platform_rules(fence: str, text: str = '') -> str:
 SKILLS: Final[Mapping[str, Skill]] = shipped_skills()
 
 
-#: The harness's entry in every image (templates/orchestration/images/common/harness.py).
-HARNESS_ENTRY: Final = ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'run')
+#: The harness's entry in every image (templates/orchestration/images/common/harness.py), on the harness's own Python.
+HARNESS_ENTRY: Final = (PYTHON, '-I', '/opt/voc/harness.py', 'run')
 
 
 def harness_argv(skill: Skill) -> tuple[str, ...]:

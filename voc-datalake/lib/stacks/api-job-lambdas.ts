@@ -35,6 +35,11 @@ const JOB_PROJECT_READS: readonly TableRead[] = ['GetItem', 'Query', 'ConditionC
 const JOB_PROJECT_WRITES: readonly TableWrite[] = ['PutItem', 'UpdateItem'];
 /** The persona generator's replace mode also deletes the personas it replaces. */
 const JOB_PROJECT_WRITES_WITH_DELETE: readonly TableWrite[] = [...JOB_PROJECT_WRITES, 'DeleteItem'];
+/** (8.00.00, G185) The forms partitions a build closes a moved Validate card in, and every attribute that update names
+ *  (lambda/shared/prototype_validation.py CLOSE_CARD_ATTRIBUTES: its key, its condition, the open flag and its stamps):
+ *  no other attribute of any form can change. */
+const CLOSE_CARD_PARTITIONS = ['FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`];
+const CLOSE_CARD_ATTRIBUTES = ['form_type', 'pk', 'sk', 'updated_at', 'updated_by', 'validation_open', 'write_count'];
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import type { ApiStackContext } from './api-context';
 import { createDocumentStateMachine } from './api-document-workflow';
@@ -224,10 +229,12 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // Model picker: read per-surface overrides (documents/prototype) from aggregates.
   grantExactReads(aggregatesTable, documentGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   // Prototype pin feedback (§6.2): each built prototype gets ONE `prototype_pin`
-  // feedback form, created by a conditional put (attribute_not_exists) — so
-  // PutItem only: no Update, no Delete, nothing that could change or remove an
-  // existing form. shared/prototype_pins.py::ensure_pin_form.
+  // feedback form, created by a conditional put (attribute_not_exists), born carrying the project's Validate card
+  // (G185). shared/prototype_pins.py::ensure_pin_form. No Delete. Its one Update closes the card on the version the
+  // build left (shared/prototype_validation.py close_card): the forms partitions and that update's attributes only.
   aggregatesTable.grant(documentGeneratorRole, 'dynamodb:PutItem');
+  grantKeyScopedWrites(aggregatesTable, documentGeneratorRole, ['UpdateItem'], CLOSE_CARD_PARTITIONS,
+    CLOSE_CARD_ATTRIBUTES, { noReturnValues: true });
   kmsKey.grantEncryptDecrypt(documentGeneratorRole);
   // Opus 5.5 (the prototype-builder default) is part of the allowlist,
   // so the Claude grant already covers it — no separate grant needed. `stream`
@@ -321,6 +328,8 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
       ...projectTablesEnvironment,
     },
   });
+  // Board requests (8.00.00): as the merge names them, or when what it merges was made from them (read-only).
+  wireFeatureRequestEvidence(featureRequestsTable, documentMergerRole, [documentMergerLambda]);
 
   // Persona Importer Job Lambda
   const personaImporterRole = ctx.role('PersonaImporterRole');

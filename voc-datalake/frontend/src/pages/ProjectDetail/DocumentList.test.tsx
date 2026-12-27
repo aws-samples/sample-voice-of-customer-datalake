@@ -61,10 +61,11 @@ const sectionBlock = (button: HTMLElement) => button.closest('h2')?.parentElemen
 describe('DocumentList sections', () => {
   it('shows the four sections in order with their counts, as a screen reader names them', () => {
     renderList()
-    expect(disclosures().at(1)).toHaveAccessibleName('PR/FAQ, 3 documents')
+    // PR/FAQ before PRD: tenet 2's methodology order (8.00.00, G184).
+    expect(disclosures().at(0)).toHaveAccessibleName('PR/FAQ, 3 documents')
     expect(disclosures().map((button) => [spoken(button), button.getAttribute('aria-expanded')])).toStrictEqual([
-      ['PRD, 3 documents', 'true'],
       ['PR/FAQ, 3 documents', 'true'],
+      ['PRD, 3 documents', 'true'],
       ['Prototypes, 0 documents', 'true'],
       ['Documents, 2 documents', 'true'],
     ])
@@ -73,8 +74,8 @@ describe('DocumentList sections', () => {
   it('lists each section newest first by last edit (updated_at, else created_at)', () => {
     renderList()
     expect(disclosures().map(titlesUnder)).toStrictEqual([
-      ['Pricing (v1)', 'Launch (v2)', 'Beta (v1)'],
       ['Launch FAQ (v2)', 'Beta FAQ (v1)', 'Filed FAQ'],
+      ['Pricing (v1)', 'Launch (v2)', 'Beta (v1)'],
       [],
       ['Interview notes', 'Roadmap'],
     ])
@@ -100,7 +101,7 @@ describe('DocumentList sections', () => {
   it('folds and unfolds a section from its button (Enter and Space), every section open again on the next view', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<DocumentList documents={DOCUMENTS} selectedDoc={null} onSelectDoc={vi.fn()} />)
-    const faq = at(disclosures(), 1, 'sections')
+    const faq = at(disclosures(), 0, 'sections')
 
     faq.focus()
     await user.keyboard('{Enter}')
@@ -129,11 +130,11 @@ describe('DocumentList New per section', () => {
     const user = userEvent.setup()
     const actions = editorActions()
     renderList({ newActions: actions })
-    for (const name of ['New PRD', 'New PR/FAQ', 'New prototype', 'New Document']) {
+    for (const name of ['New PR/FAQ', 'New PRD', 'New prototype', 'New Document']) {
       await user.click(screen.getByRole('button', { name }))
       await user.click(within(screen.getByRole('menu', { name })).getByRole('menuitem', { name: 'Start' }))
     }
-    expect([actions.prd, actions.prfaq, actions.prototypes, actions.documents]
+    expect([actions.prfaq, actions.prd, actions.prototypes, actions.documents]
       .map((a) => vi.mocked(at(a.choices, 0).onSelect).mock.calls.length)).toStrictEqual([1, 1, 1, 1])
   })
 
@@ -163,9 +164,9 @@ describe('DocumentList keyboard', () => {
       <DocumentList documents={DOCUMENTS.slice(0, 3)} selectedDoc={null} onSelectDoc={vi.fn()} newActions={editorActions()} />,
     )
     const readingOrder = [
-      'PRD, 1 document', 'PR/FAQ, 1 document', 'Prototypes, 0 documents', 'Documents, 1 document',
-      'PRD, 1 document', 'New PRD', 'Beta (v1)',
+      'PR/FAQ, 1 document', 'PRD, 1 document', 'Prototypes, 0 documents', 'Documents, 1 document',
       'PR/FAQ, 1 document', 'New PR/FAQ', 'Beta FAQ (v1)',
+      'PRD, 1 document', 'New PRD', 'Beta (v1)',
       'Prototypes, 0 documents', 'New prototype',
       'Documents, 1 document', 'New Document',
     ]
@@ -191,7 +192,7 @@ describe('DocumentList below 1280 px', () => {
     expect(picker()).toHaveClass('xl:hidden')
     expect(pickerButtons().at(2)).toHaveAccessibleName('Prototypes, 0 documents')
     expect(pickerButtons().map(spoken)).toStrictEqual([
-      'PRD, 3 documents', 'PR/FAQ, 3 documents', 'Prototypes, 0 documents', 'Documents, 2 documents',
+      'PR/FAQ, 3 documents', 'PRD, 3 documents', 'Prototypes, 0 documents', 'Documents, 2 documents',
     ])
   })
 
@@ -209,7 +210,7 @@ describe('DocumentList below 1280 px', () => {
   it('switches the strip to the section picked, keeping its rows even while folded in the wide column', async () => {
     const user = userEvent.setup()
     renderList({ selectedDoc: DOCUMENTS[0] ?? null })
-    const faqToggle = at(disclosures(), 1, 'sections')
+    const faqToggle = at(disclosures(), 0, 'sections')
     await user.click(faqToggle)
     expect(titlesUnder(faqToggle)).toStrictEqual([])
 
@@ -217,7 +218,7 @@ describe('DocumentList below 1280 px', () => {
     faqButton.focus()
     await user.keyboard('{Enter}')
     expect([faqButton.getAttribute('aria-expanded'), faqButton.className.includes('tab-active')]).toStrictEqual(['true', true])
-    expect(hiddenWhenNarrow()).toStrictEqual([true, false, true, true])
+    expect(hiddenWhenNarrow()).toStrictEqual([false, true, true, true])
     const list = document.getElementById(faqButton.getAttribute('aria-controls') ?? '')
     expect([list?.className.includes('xl:hidden'), titlesUnder(faqButton)]).toStrictEqual([true, ['Launch FAQ (v2)', 'Beta FAQ (v1)', 'Filed FAQ']])
   })

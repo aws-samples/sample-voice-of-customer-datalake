@@ -13,6 +13,9 @@ Modes:
   * ``dimensions`` — re-infer the AI-sourced dimensions only (one small model
     call); values set by the source, its profile or a person are kept.
 
+Not a job: the hourly re-enrich pass (8.00.00, G177; event ``{mode: 'pending'}``, pending.py) enriches the reviews
+the processor stored pending on a Bedrock outage. A job leaves a pending review as it is (counted ``unchanged``).
+
 Invariants:
   * Customer data is never deleted and no new item is ever put: each review is
     UPDATED in place, keeping its id and keys (only ``gsi2pk`` — and in raw
@@ -90,6 +93,7 @@ Invariants:
 import functools
 import json
 import os
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from typing import Any
@@ -121,6 +125,7 @@ from shared.categorization import (
 from shared.converse import BedrockThrottlingError
 from shared.data_version import bump_data_version
 from shared.dimension_config import load_dimensions_config
+from shared.enrichment_pending import is_pending
 from shared.feedback_category import CATEGORY_SOURCE_MANUAL, CATEGORY_SOURCE_REPROCESS
 from shared.feedback_dimensions import category_product, reinfer_dimensions
 from shared.ingest_tables import ScopedUpdates
@@ -211,6 +216,11 @@ def _translate_client():
 def _tables() -> tuple[Any, Any]:
     dynamodb = get_dynamodb_resource()
     return dynamodb.Table(FEEDBACK_TABLE), dynamodb.Table(AGGREGATES_TABLE)
+
+
+def tables() -> tuple[Any, Any]:
+    """voc-feedback and voc-aggregates (the re-enrich pass's too, pending.py)."""
+    return _tables()
 
 
 def category_partition(item: dict, category: str) -> str:
@@ -407,6 +417,17 @@ def processed_attributes(
     return {'category': category, 'subcategory': subcategory, 'gsi2pk': category_partition(item, category)}
 
 
+def enrichment_steps(llm: Callable[[dict], dict]) -> EnrichmentSteps:
+    """The processor's enrichment stages on this worker's Comprehend and Translate clients, ``llm`` the model call
+    (raw mode's, and the re-enrich pass's: pending.py)."""
+    return EnrichmentSteps(
+        detect_language=lambda text: detect_language(_comprehend_client(), text),
+        translate_text=lambda text, src, dst: translate_text(_translate_client(), text, src, dst),
+        sentiment=lambda text, lang: comprehend_sentiment(_comprehend_client(), text, lang),
+        llm=llm,
+    )
+
+
 def raw_attributes(item: dict, categories_config: list[dict], raw_record: dict | None = None) -> dict | None:
     """Full re-enrichment through the processor's path; None if the model failed.
 
@@ -419,12 +440,7 @@ def raw_attributes(item: dict, categories_config: list[dict], raw_record: dict |
     if not raw_record.get('text'):
         return None
     instruction = build_categories_instruction(categories_config)
-    steps = EnrichmentSteps(
-        detect_language=lambda text: detect_language(_comprehend_client(), text),
-        translate_text=lambda text, src, dst: translate_text(_translate_client(), text, src, dst),
-        sentiment=lambda text, lang: comprehend_sentiment(_comprehend_client(), text, lang),
-        llm=lambda record: invoke_enrichment_llm(record, instruction),
-    )
+    steps = enrichment_steps(lambda record: invoke_enrichment_llm(record, instruction))
     enrichment = run_enrichment(raw_record, steps, PRIMARY_LANGUAGE, categories_config)
     # An unconfigured model category fails the review (run_enrichment would have
     # filed it under 'other'): a reprocess never overwrites a category with a guess.
@@ -590,6 +606,11 @@ def reprocess_item(
     ``NoModelAvailable`` (the model check refused the call: the caller ends the
     job 'partial' where it stopped, or 'failed' at its first review).
     """
+    if is_pending(item):
+        # (8.00.00, G177) Stored on an enrichment outage, it was never enriched: its enrichment is the re-enrich pass's
+        # (pending.py), which fills every field a reprocess would re-derive. Left as it is, counted unchanged.
+        _record(counters, 'unchanged')
+        return
     include_manual = job.get('include_manual') is True
     mode = job.get('mode')
     actor = job_actor(job)
@@ -939,6 +960,14 @@ def _checkpoint_and_hand_over(
     return {'status': 'continued', **_result_counters(counters)}
 
 
+#: (8.00.00, G177) The schedule's event, and the pass's hand-overs: the re-enrich pass (pending.py), not a job.
+PENDING_MODE = 'pending'
+
+
 @instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
+    if event.get('mode') == PENDING_MODE:
+        # Imported here: the pass reads this module's helpers (the raw input, the enrichment steps, the index keys).
+        from jobs.category_reprocess.pending import run_pass
+        return run_pass(event, context)
     return run_job(event, context)

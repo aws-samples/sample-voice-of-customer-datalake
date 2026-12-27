@@ -235,6 +235,11 @@ class FakeTable:
         item = self.items.get(Key['pk'])
         return {'Item': item} if item is not None else {}
 
+    def query(self, **request: Any) -> dict:
+        """(8.00.00) The pending registry's COUNT: two reviews wait in the deployment's."""
+        partition = request['ExpressionAttributeValues'][':p']
+        return {'Count': 2 if partition == 'ENRICH_PENDING' and request.get('Select') == 'COUNT' else 0}
+
 
 class FakeAlarms:
     def get_paginator(self, _name: str) -> FakeAlarms:
@@ -282,14 +287,21 @@ class TestEnvironment:
                                           'failure_count': 5, 'last_error': body['open_circuits'][0]['last_error']}]
         assert 'ops@example.com' not in str(body)
         assert body['log_coverage']['api_access_log'] is True
+        # (8.00.00) the reviews waiting for their enrichment, counted (no workspace table: the deployment's alone)
+        assert body['pending_enrichment'] == {'total': 2, 'deployment': 2, 'workspaces_with_pending': 0,
+                                              'workspaces_truncated': False}
 
     def test_an_unreadable_section_does_not_fail_the_answer(self):
         class Broken:
             def get_item(self, **_kwargs: Any) -> dict:
                 raise ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'x'}}, 'GetItem')
 
+            def query(self, **_kwargs: Any) -> dict:
+                raise ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'x'}}, 'Query')
+
         body = system_environment.environment(Broken(), FakeAlarms(), 'not-an-arn')
         assert body['models'] == {'unavailable': True}
         assert body['alerting'] == {'unavailable': True}
+        assert body['pending_enrichment'] == {'unavailable': True}
         assert body['account_suffix'] is None
         assert body['region'] == 'us-east-1'

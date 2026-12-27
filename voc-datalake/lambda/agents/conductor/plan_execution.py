@@ -25,7 +25,7 @@ from typing import Any, Final
 from agents import plan_identity
 from agents.conductor import plan_decide, plan_state
 from agents.conductor.plan_state import PlanState
-from shared import methodology
+from shared import methodology, plan_env
 from shared import plans_store as ps
 from shared.agents_store import iso
 from shared.e2e_tag import TEST_RUN_KEY
@@ -89,6 +89,10 @@ def _event(state: PlanState, step_id: str, claims: dict[str, str]) -> dict:
     approved = _approved_pending(state.rows[step_id])
     if approved is not None:
         event['approved_pending'] = approved
+    # The approving page's window, language and date basis (8.00.00, shared/plan_env.py); none: the runner's defaults.
+    env = plan_env.step_env(state.meta)
+    if env is not None:
+        event['env'] = env
     # An e2e plan's run id: voc-plan-step is invoked with no User-Agent, so its lines carry the one the event names.
     run_id = plan_state.e2e_run(state.meta)
     if run_id is not None:

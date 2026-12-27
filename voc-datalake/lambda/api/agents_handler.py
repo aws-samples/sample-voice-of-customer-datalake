@@ -148,6 +148,7 @@ from shared import (
     agents_engineering_token_routes,
     engineering_templates,
     flow_expand,
+    plan_env,
     plans_store,
     project_access,
     workflow_methodology,
@@ -1531,13 +1532,17 @@ def _plan_response(plan_id: str) -> dict:
 @app.post('/agents/plans')
 @tracer.capture_method
 def approve_plan():
-    """Approve and start a ``voc-plan/1`` plan: ``{plan, conversation_id?}`` → 202 ``{plan_id, status}``."""
+    """Approve and start a ``voc-plan/1`` plan: ``{plan, conversation_id?, env?}`` → 202 ``{plan_id, status}``.
+
+    ``env`` (8.00.00): the approving page's window, reply language and date basis, which every step's write reads
+    (shared/plan_env.py; absent: the runner's defaults, as before)."""
     # First: the workspace it is approved in (the one 404 for a non-member), before any answer or write.
     workspace = _approval_workspace(app.current_event.raw_event)
     caller = _caller()
     approver = _plan_approver(caller)
     body = json_object_body(app)
     conversation_id = _conversation_id(body.get('conversation_id'))
+    env = plan_env.validated_env(body.get(plan_env.ENV_FIELD))
     is_admin = caller.is_admin and not caller.delegated
     plan, errors = validate_plan(body.get('plan'), is_admin=is_admin, packs_allowed=_packs_for(is_admin))
     if plan is None:
@@ -1550,7 +1555,8 @@ def approve_plan():
         # An e2e approval's run id, from its User-Agent token as every API line's (never a body field): the
         # conductor's and voc-plan-step's lines of the plan carry it (shared/e2e_tag.py).
         meta = plans_store.create_plan(table, plan, approver=approver, conversation_id=conversation_id, now=now,
-                                       approval_workspace=workspace, test_run=e2e_run_id(app.current_event.raw_event))
+                                       approval_workspace=workspace, test_run=e2e_run_id(app.current_event.raw_event),
+                                       env=env)
     except plans_store.PlanCapReached as full:
         raise ConflictError(str(full)) from full
     plans_store.launch_plan(table, meta, now=now)
@@ -3256,13 +3262,42 @@ def _invoke_board(function: str, payload: dict) -> dict:
 @app.post('/agents/engineering/<run_id>/go')
 @tracer.capture_method
 def give_engineering_go(run_id: str):
-    """``{}`` → ``{go: {by, at, created}}``: an administrator's go on the run (admin acting for themselves), which an
-    AI-assisted run's push and pull request wait for (TENETS.md tenet 3; engineering/connectors/broker.py). Written
-    once, create-only, by the board function (``GO#person``, board/store.py person_go); a go already given is
-    answered as it is. No bus needed: the row is the record (who and when, D4)."""
+    """``{reason?, step?}`` → ``{go: {by, at, created, reason, step}, resumed?}``: an administrator's go on the run,
+    which an AI-assisted run's push and pull request wait for (TENETS.md tenet 3; engineering/connectors/broker.py).
+    Written once, create-only, by the board function (``GO#person``, board/store.py person_go); a go already given is
+    answered as it is. No bus needed: the row is the record (who and when, D4). (8.00.00, G173) With ``step``: the go
+    on that committing step of an AI-assisted run, which waits for it (``STEP#<step>#go``, board/step_go.py: 409 when
+    the step does not wait for one), then the run's Resume from that step's decision point, so one go goes on
+    (``resumed``: false when the run did not wait there, or the Resume could not be handed on; the person resumes)."""
     answer = _person_go(run_id)
-    logger.info('Engineering run given a go', extra={'run_id': run_id, 'go_written': answer.get('go', {}).get('created')})
+    go = answer.get('go')
+    step = go.get('step') if isinstance(go, dict) else None
+    if isinstance(step, str) and step:
+        answer['resumed'] = _resume_after_go(run_id, step)
+    written = go.get('created') if isinstance(go, dict) else None
+    logger.info('Engineering run given a go', extra={'run_id': run_id, 'go_written': written, 'step': step or None,
+                                                     'resumed': answer.get('resumed')})
     return answer
+
+
+def _resume_after_go(run_id: str, step: str) -> bool:
+    """(8.00.00, G173) After a go on a committing step, the run's Resume from that step's decision point, as a person's
+    Resume (voc-engineering-start checks, records and hands it on): False when the run does not wait there, or the
+    Resume could not be handed on (logged: the go is recorded either way, and the person resumes the run)."""
+    monitor, caller = _acting_monitor(run_id)
+    from engineering.flow.conductor import DECISION_PREFIX
+    from engineering.monitor import Actor, MonitorError, parse_signal
+
+    if monitor.waiting_at(run_id) != f'{DECISION_PREFIX}{step}':
+        return False
+    actor = Actor(caller.subject, caller.username or caller.subject)
+    try:
+        monitor.signal(run_id, parse_signal({'signal': 'resume'}), actor)
+    except (MonitorError, ClientError, BotoCoreError):
+        logger.exception('engineering: the go was recorded, but the run\'s Resume was not handed on',
+                         extra={'run_id': run_id, 'step': step})
+        return False
+    return True
 
 
 @app.post('/agents/engineering/<run_id>/reactions')

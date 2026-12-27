@@ -415,6 +415,59 @@ def test_a_go_the_board_refuses_answers_its_kind(lambda_context: Any, monkeypatc
     assert _call(lambda_context, 'POST', f'{BASE}/go', body={})[0] == status
 
 
+def _step_go_answered(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The board answers a go on the committing step ``commit`` (board/step_go.py's own tests hold what it writes)."""
+    from engineering.board import api as board_api
+
+    given = {'by': 'human:admin-sub', 'at': '2026-11-17T09:00:00+00:00', 'created': True, 'reason': None,
+             'step': 'commit'}
+    monkeypatch.setattr(board_api, 'person_request',
+                        lambda _store, _person: {'status': 'ok', 'answer': {'go': given}, 'events': []})
+
+
+def _waiting_at(engineering: EngineeringRun, point: str) -> None:
+    engineering.client.update_item(
+        TableName=TABLE, Key={'pk': {'S': f'WS#default#RUN#{RUN}'}, 'sk': {'S': 'META'}},
+        UpdateExpression='SET #status = :human, needs_human = :point', ExpressionAttributeNames={'#status': 'status'},
+        ExpressionAttributeValues={':human': {'S': 'needs_human'}, ':point': {'S': point}})
+
+
+@pytest.mark.parametrize(('waiting', 'resumed'), [('flow:commit', True), ('flow:board', False), ('', False)])
+def test_a_go_on_a_committing_step_resumes_the_run_waiting_at_it(lambda_context: Any, run: tuple[Any, EngineeringRun],
+                                                                 actions: Actions, monkeypatch: pytest.MonkeyPatch,
+                                                                 waiting: str, resumed: bool) -> None:
+    # (8.00.00, G173) One go goes on: the go, then the run's Resume from that step's decision point, as a person's.
+    _, engineering = run
+    _step_go_answered(monkeypatch)
+    if waiting:
+        _waiting_at(engineering, waiting)
+    status, body = _call(lambda_context, 'POST', f'{BASE}/go', body={'step': 'commit'})
+    assert (status, body['go']['step'], body['resumed']) == (200, 'commit', resumed)
+    sent = [json.loads(request['Payload']) for request in actions.start.requests]
+    assert [(payload['action'], payload['signal'], payload['actor']) for payload in sent] == (
+        [('signal_run', 'resume', 'admin-sub')] if resumed else [])
+
+
+def test_a_resume_the_start_function_refuses_leaves_the_go_given(lambda_context: Any, run: tuple[Any, EngineeringRun],
+                                                                 actions: Actions,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    _, engineering = run
+    _step_go_answered(monkeypatch)
+    _waiting_at(engineering, 'flow:commit')
+    actions.start.payload = {'errorType': 'RuntimeRefused', 'errorMessage': 'run R is being stopped'}
+    actions.start.function_error = 'Unhandled'
+    status, body = _call(lambda_context, 'POST', f'{BASE}/go', body={'step': 'commit'})
+    # (the go is recorded either way: the person resumes the run)
+    assert (status, body['go']['created'], body['resumed']) == (200, True, False)
+
+
+@pytest.mark.usefixtures('actions')
+def test_the_whole_runs_go_resumes_nothing(lambda_context: Any, run: tuple[Any, EngineeringRun]) -> None:
+    _, engineering = run
+    _waiting_at(engineering, 'flow:commit')
+    status, body = _call(lambda_context, 'POST', f'{BASE}/go', body={})
+    assert (status, body['go']['step'], 'resumed' in body) == (200, None, False)
+
 @pytest.mark.parametrize('path', ['board/tasks', 'board/tasks/task-1/take', 'board/tasks/task-1/priority'])
 def test_a_persons_board_actions_are_no_route_any_more(lambda_context: Any, actions: Actions, path: str) -> None:
     # (7.58.00) They answered 503 on every deployment (their task.* would go out from the API's source, which the bus

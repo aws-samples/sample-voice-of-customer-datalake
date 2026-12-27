@@ -6,19 +6,28 @@ generated one, so editing, versions, compare, review and export all work the sam
 It is marked ``origin: 'human'`` with the creator's ``created_by_sub``; nothing
 here calls a model. Allowed in every way of working: the person writes.
 
-``content`` is optional: without it the document starts from ``TEMPLATES`` (the
-SPA normally sends the template in the reader's language). ``create_id`` is the
+``content`` is optional: without it (an API or MCP caller) the document starts from the English ``TEMPLATES``. The
+SPA sends the outline in the reader's language (frontend/src/pages/ProjectDetail/blankTemplates.ts, since 8.00.00),
+whose English build is pinned equal to ``TEMPLATES`` (both sides: blankTemplates.test.ts and
+shared/test/test_human_documents.py). ``create_id`` is the
 caller's idempotency key for one click, so a retried request is one document.
+
+``cited_feedback_ids`` (8.00.00, optional, at most ``MAX_CITED_FEEDBACK_IDS``) are the reviews the writer cites: the
+ones the caller may see in the request's scope (``visible``, as a saved focus group's) are stored as the document's
+``input_feedback_ids``, its lineage, which an erasure reaches as a generated document's, and counted as its
+methodology ``evidence``; an id the caller may not see, or that is not there, is dropped, never stored.
 """
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable, Sequence
 from typing import Any, Final
 
 from shared import methodology
 from shared.ai_writing import GATED_DOC_TYPES
 from shared.document_versions import persist_versioned_document
 from shared.exceptions import ValidationError
+from shared.feedback_sampling import input_feedback_fields
 from shared.project_keys import document_listing
 from shared.request_body import validated_text
 from shared.row_ids import OPAQUE_ID_RE
@@ -29,6 +38,9 @@ HUMAN_DOC_TYPES: Final = GATED_DOC_TYPES
 ORIGIN_HUMAN: Final = 'human'
 MAX_TITLE_CHARS: Final = 200
 MAX_CONTENT_CHARS: Final = 200_000
+CITED_FIELD: Final = 'cited_feedback_ids'
+MAX_CITED_FEEDBACK_IDS: Final = 200
+MAX_FEEDBACK_ID_CHARS: Final = 128
 
 TEMPLATES: Final = {
     'prfaq': (
@@ -74,6 +86,19 @@ def _content(body: dict, doc_type: str) -> str:
     return content
 
 
+def cited_ids(body: dict) -> list[str]:
+    """``cited_feedback_ids``: absent is none; else a list of at most ``MAX_CITED_FEEDBACK_IDS`` review ids (400)."""
+    value = body.get(CITED_FIELD)
+    if value is None:
+        return []
+    if (not isinstance(value, list) or len(value) > MAX_CITED_FEEDBACK_IDS
+            or not all(isinstance(one, str) and one and one == one.strip() and len(one) <= MAX_FEEDBACK_ID_CHARS
+                       for one in value)):
+        raise ValidationError(f'{CITED_FIELD} must be a list of at most {MAX_CITED_FEEDBACK_IDS} review ids of 1 to '
+                              f'{MAX_FEEDBACK_ID_CHARS} characters')
+    return list(dict.fromkeys(value))
+
+
 def _create_id(body: dict) -> str:
     raw = body.get('create_id')
     if raw is None:
@@ -84,20 +109,25 @@ def _create_id(body: dict) -> str:
 
 
 def create_human_document(table: Any, project_id: str, doc_type: str, body: dict, *, creator_sub: str,
-                          workspace: WorkspaceScope | None) -> dict:
+                          workspace: WorkspaceScope | None,
+                          visible: Callable[[Sequence[str]], list[str]] | None = None) -> dict:
     """File a hand-written PR/FAQ / PRD as the next version of its series; answers the item. ``workspace``: the
-    project's scope (the document, its listing and its version rows are that scope's)."""
+    project's scope (the document, its listing and its version rows are that scope's). ``visible`` keeps the cited
+    review ids the caller may see there (none is kept without it)."""
     if doc_type not in HUMAN_DOC_TYPES:
         raise ValidationError('document_type must be prfaq or prd')
     title = _title(body)
     content = _content(body, doc_type)
+    named = cited_ids(body)
+    cited = visible(named) if named and visible is not None else []
     now = now_iso()
     fields = {
         **document_listing(project_id, now, workspace=workspace),
         'content': content,
         'origin': ORIGIN_HUMAN,
-        # Says on the artifact that it cites no evidence (tenet 2, M4).
-        'methodology': methodology.human_document(doc_type),
+        # The reviews it cites, or that it cites none, said on the artifact (tenet 2, M4; 8.00.00).
+        'methodology': methodology.human_document(doc_type, len(cited)),
+        **input_feedback_fields(cited),
         'created_at': now,
         'updated_at': now,
         **({'created_by_sub': creator_sub} if creator_sub else {}),

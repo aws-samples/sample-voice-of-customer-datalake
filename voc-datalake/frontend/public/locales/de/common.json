@@ -1,5 +1,7 @@
 {
   "categoryOther": "Sonstiges",
+  "categoryPending": "Noch nicht analysiert",
+  "categoryPendingHint": "Gespeichert, während der KI-Dienst nicht verfügbar war. Es wird automatisch analysiert, sobald der Dienst wieder da ist; bis dahin zählt es nur in seinem Tag und seiner Quelle.",
   "actions": {
     "close": "Schließen",
     "more": "Mehr Aktionen",

@@ -57,6 +57,7 @@ from engineering.budget_holds import FlowMonth, HoldRaced, flow_month, take_hold
 from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host
 from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import DECISION_PREFIX, FINISHED, GO, HUMAN, NO_GO, Flow, FlowError, Plan, conduct
+from engineering.flow.dial_steps import run_dial
 from engineering.flow.ledger import FINAL_GO_ROLE, ReadRecord, newest_ended
 from engineering.flow.record import (
     CACHED_FLOWS,
@@ -95,6 +96,7 @@ from engineering.spend import (
     release_alert,
 )
 from shared import agents_store, workflow_schema
+from shared.ai_mode import MODES
 from shared.aws import TRANSACTION_CONFLICT, cancellation_codes, consistent_item, is_conditional_check_failure
 from shared.dynamo_paging import iter_query
 from shared.engineering_people import ENDED
@@ -538,7 +540,7 @@ class RunStore:
               issue_repo: str = '', review: Mapping[str, Any] | None = None,
               origin: RunOrigin | None = None, parent: Mapping[str, Any] | None = None,
               extra: tuple[Mapping[str, Any], ...] = (), coordinator_seed: str = '', model_choice: str = '',
-              role_models: Mapping[str, str] | None = None, gitlab_host: str = '') -> None:
+              role_models: Mapping[str, str] | None = None, gitlab_host: str = '', dial: str = '') -> None:
         """Write the run's ``META`` and list it for the supervisor; ``RunExists`` when it was started already.
 
         ``connection`` and ``commit`` (a full object id), when given, are what the board's ``launch`` op starts the
@@ -562,7 +564,12 @@ class RunStore:
         of the run, and each role's choice the Registry held, on META as given (none: nothing written). ``gitlab_host``
         (8.00.00, G256): the connection's self-managed GitLab instance, as its stored row names it ('' for gitlab.com
         and GitHub), on META: the run's issue and review links and its dependency step's egress (``Run.gitlab_host``)
-        are there."""
+        are there. ``dial`` (8.00.00, G173): the way of working of the person who started it, as the start read it
+        (``connectors/dial.py``, failing closed: one of ``shared.ai_mode.MODES``), on META: what the conductor makes of
+        its committing steps (``flow/dial_steps.py``); '' writes none (the run is held by the broker alone, as a run
+        started before 8.00.00)."""
+        if dial and dial not in MODES:
+            raise RuntimeRefused(f'a run\'s way of working is one of {", ".join(MODES)}')
         if connection:
             check_id('connection', connection)
         if gitlab_host:
@@ -599,7 +606,7 @@ class RunStore:
                     'issue_repo': issue_repo if issue_item is not None and issue_repo else None,
                     'feedback': origin.feedback, 'prd': origin.prd, 'parent': dict(parent) if parent else None,
                     'model_choice': model_choice or None, 'role_models': dict(role_models) if role_models else None,
-                    'gitlab_host': gitlab_host or None}
+                    'gitlab_host': gitlab_host or None, 'dial': dial or None}
         meta.update({key: value for key, value in optional.items() if value is not None})
         listed: dict[str, Any] = {**runlist_key(run_id, now), 'kind': 'run_list', 'run_id': run_id, 'flow': _text(flow),
                                   'goal': _text(goal)[:MAX_LIST_GOAL], 'status': 'active', 'started_at': _iso(now)}
@@ -956,6 +963,7 @@ class RunStore:
         typed = _typed(meta) if meta else None
         plan = conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(typed), verdicts=verdicts,
                                          draft_pr=draft_pull_request(typed), review=started_on_pull_request(typed),
+                                         dial=run_dial(typed),
                                          plan_rounds=plan_rounds(flow, tasks, current_ws(), run_id, self._reviews,
                                                                  rounds)))
         if keep_verdicts and plan.decision_point and (self._gate_records is not None or self._reviews is not None):

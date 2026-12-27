@@ -1,6 +1,6 @@
 /**
  * The Documents tab's list in its four sections (docs/prototype-builder.md "Part 4"): Projects › a project ›
- * Documents lists PRD, PR/FAQ, Prototypes and Documents, always in that order, each a disclosure named with its count
+ * Documents lists PR/FAQ, PRD, Prototypes and Documents, always in that order, each a disclosure named with its count
  * ("PR/FAQ, 3 documents", `aria-expanded`), every one open on each page view, with its New for an editor.
  *
  * On the mock's proj_1, with reduced motion:
@@ -37,8 +37,8 @@ import { isApi, pinTheme, roleOf, site, type Theme } from '../lib/fixtures'
 
 const PROJECT = 'proj_1'
 /** The sections in their one order, with their English names (projectDetail.json documents.sections). */
-const SECTIONS = [['prd', 'PRD'], ['prfaq', 'PR/FAQ'], ['prototypes', 'Prototypes'], ['documents', 'Documents']] as const
-const NEW_LABELS = ['New PRD', 'New PR/FAQ', 'New prototype', 'New Document'] as const
+const SECTIONS = [['prfaq', 'PR/FAQ'], ['prd', 'PRD'], ['prototypes', 'Prototypes'], ['documents', 'Documents']] as const
+const NEW_LABELS = ['New PR/FAQ', 'New PRD', 'New prototype', 'New Document'] as const
 /** A section button's accessible name: "PR/FAQ, 3 documents". */
 const SECTION_NAME = /^(PRD|PR\/FAQ|Prototypes|Documents), \d+ documents?$/
 

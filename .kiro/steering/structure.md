@@ -668,7 +668,7 @@ Owner and member `email` (and `owner_email`) appear in project list/get and
 | GET | `/projects/{id}` | Get project with personas/documents and members; `methodology` = per-step missing upstream steps (`shared/methodology.py` overview, docs/project-workspace.md → Methodology) |
 | PUT | `/projects/{id}` | Update project |
 | DELETE | `/projects/{id}` | Delete project (manage) |
-| POST | `/projects/{id}/personas/generate` | Generate personas from feedback; `keep_existing_personas: true` adds next to the existing ones (name clashes dropped), absent/false replaces them (docs/persona-generation.md) |
+| POST | `/projects/{id}/personas/generate` | Generate personas from feedback; `keep_existing_personas: true` or absent adds next to the existing ones (name clashes dropped), only `false` replaces them (absent replaced before 8.00.00) (docs/persona-generation.md) |
 | POST | `/projects/{id}/personas/{persona_id}/promote` | Copy a persona into the company library (edit + admin) → 201 `{success, persona}` |
 | GET | `/projects/{id}/personas/copy-sources` | The company library + the OTHER projects the caller owns or is a member of, with personas (view) |
 | POST | `/projects/{id}/personas/copy` | Copy `{source: {scope: company} \| {scope: project, project_id}, persona_ids: [1–20]}` in (edit) → 201 `{success, personas}`; notes never copied, avatars copied |
@@ -708,7 +708,7 @@ Owner and member `email` (and `owner_email`) appear in project list/get and
 | — | (project chat) | The unified AI assistant at `POST /chat/stream` with `forwardedProps.page.projectId` |
 | POST | `/projects/{id}/chat-context` | The project context the assistant preloads `{selected_document_ids}` (view) |
 | PUT, DELETE | `/projects/{id}/personas/{persona_id}` (+ `POST …/notes`, `POST …/regenerate-avatar`, 202) | Edit or delete a persona, add a research note, redraw its avatar (edit) |
-| POST | `/projects/{id}/personas/import` | Import a persona from an image or pasted text (edit; a background job) |
+| POST | `/projects/{id}/personas/import` | Import a persona from an image, a PDF (its text read first, 8.00.00) or pasted text (edit; a background job) |
 | POST | `/projects/{id}/document` | Generate a PR/FAQ or PRD (edit; a Step Functions document workflow, `lib/stacks/api-document-workflow.ts`; the `methodology` block) |
 | PUT, DELETE | `/projects/{id}/documents/{doc}` | Edit (a new version) or delete a document (edit) |
 | GET | `/projects/{id}/documents/{doc}/versions` (+ `POST …/versions/{version_id}/restore`) | Every version, newest first / restore one (view / edit) |
@@ -922,7 +922,7 @@ deployment's, as before (no source, upload or key may name `ws`).
 | ANY | `/agents/{proxy+}` | `{id}` get/update/archive (a workspace's archived one deleted for good with `?permanent=true`, recorded first in its `AUDIT#WS#`, 8.00.00, `shared/agents_delete.py`), `enable\|disable`, `run` (202), `runs`, `runs/{run_id}[/events\|/cancel\|/decision]` (a `needs_human` decision); with the engineering agents an automation's `pause\|resume` |
 | GET/POST | `/workflows` | List / create |
 | ANY | `/workflows/{proxy+}` | `{id}` (+ revisions; `DELETE` archives, a workspace's archived one no agent names deleted for good with `?permanent=true`), `{id}/revisions/{revision}` (one revision with its definition, read like `{id}`; 400 bad number, 404 absent), `PUT {id}` (409 stale), `duplicate`, `rename`, `export`, `templates`, `validate` (answers `warnings` = methodology gaps of a valid graph, `shared/workflow_methodology.py`); with the engineering agents `{id}/expanded` (a flow's expansion, admin) |
-| POST/GET | `/agents/plans` | Approve + start an assistant plan `{plan, conversation_id?}` → 202 `{plan_id, status}` (any signed-in user = approver; 400 lists `errors`; 409 at 3 active) / the caller's plans `?limit=` — NOT admin-only (docs/assistant-plan-mode.md) |
+| POST/GET | `/agents/plans` | Approve + start an assistant plan `{plan, conversation_id?, env?}` (`env`: the page's window, language, date basis, 8.00.00) → 202 `{plan_id, status}` (any signed-in user = approver; 400 lists `errors`; 409 at 3 active) / the caller's plans `?limit=` — NOT admin-only (docs/assistant-plan-mode.md) |
 | GET | `/agents/plans/{plan_id}` | `{plan: PlanView}` (approver or admin, else 404) |
 | POST | `/agents/plans/{plan_id}/cancel`, `/steps/{step_id}/approve\|decline` | Cancel (approver or admin) / resolve a paused step (approver only; 409 unless `needs_approval`) |
 | DELETE | `/agents/plans/{plan_id}` | Remove a finished plan from the caller's list (approver or admin; kept with `hidden_at`, still readable by id; 409 while active) |

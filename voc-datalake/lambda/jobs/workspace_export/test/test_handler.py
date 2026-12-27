@@ -31,7 +31,7 @@ from jobs.workspace_export.test.conftest import (
     seed,
     seed_memory,
 )
-from shared import export_jobs
+from shared import enrichment_pending, export_jobs
 from shared.project_keys import project_pk, project_registry_key
 from shared.prototype_pins import pin_form_id, pin_form_ids_key
 from shared.ws_repo import WorkspaceScope
@@ -148,7 +148,10 @@ def test_a_one_invocation_export_holds_every_entity_and_its_manifest(world):
     assert manifest['entities']['settings'] == {'files': [], 'count': 0}
     assert manifest['entities']['agents_workflows'] == {'files': [], 'count': 0}
     assert manifest['entities']['projects_documents'] == {'files': [], 'count': 0}
-    assert set(manifest['not_exported']) >= {'metrics', 'runs', 'logs', 'watermarks', 'idempotency', 'user_rows'}
+    assert set(manifest['not_exported']) >= {'metrics', 'runs', 'logs', 'watermarks', 'idempotency', 'user_rows',
+                                             'enrichment_pending'}
+    # (8.00.00, the owner's decision) The pending enrichment registry is operational: listed, never exported.
+    assert enrichment_pending.REGISTRY_PARTITION in manifest['not_exported']['enrichment_pending']
     # The members' conversations are theirs: counted, never exported (7.24.00), so excluded by design, never "not per
     # workspace". The company memory is exported since 7.22.00, so memory is in neither list.
     assert 'conversations' in manifest['excluded']

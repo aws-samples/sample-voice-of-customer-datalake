@@ -35,7 +35,7 @@ used, never the ones the request selected — see the comment at that call site.
 
 import os
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from shared import category_access, methodology, product_extract
+from shared import artifact_ai_mode, category_access, methodology, product_extract
 from shared.actor_stamp import REQUESTED_BY_CONFIG, stored_actor
 from shared.api import validate_date_basis
 from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client, is_unlisted_missing_s3_object
@@ -87,6 +87,7 @@ from shared.feature_request_context import (
     FeatureRequestContext,
     document_context,
     input_feature_request_fields,
+    sources_used_feature_requests,
 )
 from shared.feedback import (
     feedback_char_budget,
@@ -140,6 +141,7 @@ from shared.prototype_versions import put_prototype_html, read_prototype_html, v
 from shared.prototype_walkthrough import extract_steps, inject_walkthrough, strip_walkthrough
 from shared.tables import get_jobs_table, get_workspaces_table, optional_aggregates_table
 from shared.timestamps import now_iso
+from shared.validation_card_carry import CarriedCard, card_to_carry, carry
 from shared.workspace_routing import hold_lookup
 from shared.ws_repo import WorkspaceScope, event_scope
 
@@ -238,7 +240,8 @@ def _grounded_in_nothing(doc_config: dict, gathered: GatheredContext) -> bool:
 PERSONA_PREFIXES: Final = ('PERSONA#',)
 #: What the prompt and the derivation read of a reference document (``_reference_documents``,
 #: ``_capped_reference_ids``).
-REFERENCE_DOCUMENT_FIELDS: Final = ('sk', 'document_id', 'title', 'content')
+#: (8.00.00) ``derivation`` too: whether a document that reaches the prompt was made from board requests.
+REFERENCE_DOCUMENT_FIELDS: Final = ('sk', 'document_id', 'title', 'content', 'derivation')
 
 
 def _project_rows(projects_table, project_id: str, prefixes: tuple[str, ...], *, workspace: WorkspaceScope | None,
@@ -294,27 +297,33 @@ def _gather_context(
         ctx.update_progress(20, 'fetching_feedback')
         feedback = _feedback_context(feedback_table, doc_config, workspace=workspace)
     feedback_context = feedback.context
-    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in). Never in a workspace: the
-    # boards' one table is the deployment's (the route refuses the flag there; this is the worker's own guard).
-    feature_requests = _board_requests(doc_config, workspace=workspace)
-    if feature_requests.section:
-        feedback_context = f"{feedback_context}{feature_requests.section}"
 
     # Gather personas
+    personas: list[dict] = []
     if data_sources.get('personas'):
         ctx.update_progress(30, 'fetching_personas')
         personas = _project_rows(projects_table, project_id, PERSONA_PREFIXES, workspace=workspace)
         personas_context, used_persona_ids = _persona_context(personas, doc_config)
 
-    # Gather reference documents and append to feedback context
+    # Gather reference documents (appended to the feedback context after the board requests)
+    documents: list[dict] = []
+    doc_text = ''
     if data_sources.get('documents') or data_sources.get('research'):
         ctx.update_progress(40, 'fetching_documents')
         documents = _project_rows(projects_table, project_id, REFERENCE_DOCUMENT_PREFIXES, workspace=workspace,
                                   fields=REFERENCE_DOCUMENT_FIELDS)
         doc_text, used_sources, selected_document_count = _reference_documents(documents, doc_config)
         skipped_document_ids = _capped_reference_ids(documents, doc_config)
-        if doc_text:
-            feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
+
+    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in; since 8.00.00 a request
+    # that names no flag reads them when a persona or reference document that reached the prompt did).
+    read = [*(p for p in personas if p.get('persona_id') in used_persona_ids),
+            *_selected_reference_docs(documents, doc_config)[:REFERENCE_DOCUMENT_CAP]]
+    feature_requests = _board_requests(doc_config, workspace=workspace, read=read)
+    if feature_requests.section:
+        feedback_context = f"{feedback_context}{feature_requests.section}"
+    if doc_text:
+        feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
 
     inputs = {
         'sources': used_sources,
@@ -326,10 +335,13 @@ def _gather_context(
                            skipped_document_ids)
 
 
-def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None) -> FeatureRequestContext:
+def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None,
+                    read: Sequence[Mapping[str, Any]] = ()) -> FeatureRequestContext:
     """The feedback boards' requests for the prompts (``document_context``), of the job's scope: a workspace's
-    document reads that workspace's boards (8.00.00: a workspace's boards are its own), the deployment's its own."""
-    return document_context(doc_config, workspace=workspace)
+    document reads that workspace's boards (8.00.00: a workspace's boards are its own), the deployment's its own.
+    ``read``: the personas and reference documents that reached the prompt; a config that names no flag reads the
+    boards when one of them did (8.00.00, ``sources_used_feature_requests``)."""
+    return document_context(doc_config, workspace=workspace, inherited=sources_used_feature_requests(read))
 
 
 def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:
@@ -337,11 +349,14 @@ def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:
 
     The route's forecast names the upstream steps skipped; the job adds what only it
     knows: the evidence that reached the prompts and the reference documents the cap
-    left out. A job config from before the forecast existed starts from no skipped steps.
+    left out; of the forecast's warnings it keeps the personas-without-evidence one (8.00.00). A job config from
+    before the forecast existed starts from no skipped steps.
     """
     forecast = doc_config.get('methodology')
     skipped = forecast.get('skipped', []) if isinstance(forecast, dict) else []
-    extra = []
+    # The forecast's personas-without-evidence warning stays on the document (8.00.00): only the route read the markers.
+    extra = [warning for warning in (forecast.get('warnings') or [] if isinstance(forecast, dict) else [])
+             if isinstance(warning, dict) and warning.get('code') == methodology.W_PERSONAS_WITHOUT_EVIDENCE]
     if gathered.skipped_document_ids:
         extra.append(methodology.documents_skipped_warning(
             list(gathered.skipped_document_ids), REFERENCE_DOCUMENT_CAP))
@@ -470,8 +485,10 @@ def _aggregates_table():
     return optional_aggregates_table(get_dynamodb_resource)
 
 
-def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, workspace: WorkspaceScope | None) -> str:
-    """``html`` with the prototype pin widget, after ensuring the document's pin form in ``workspace``.
+def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, workspace: WorkspaceScope | None,
+                     card: CarriedCard | None = None) -> str:
+    """``html`` with the prototype pin widget, after ensuring the document's pin form in ``workspace`` (born carrying
+    the project's Validate ``card``, G185: shared/validation_card_carry.py).
 
     One form per prototype document (``scoped_pin_form_id``: the deployment's formula, or one that also takes the
     workspace id; a conditional put, so a replayed job re-creates nothing). In a workspace the form's public lookup row
@@ -485,7 +502,8 @@ def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, wor
     try:
         if workspace is not None:
             hold_lookup(get_workspaces_table(), scoped_pin_form_id(doc_id, workspace=workspace), workspace, now_iso())
-        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=workspace)
+        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=workspace,
+                                  shape=card.born_with if card is not None else None)
     except Exception as exc:  # noqa: BLE001 - the widget must never fail a build
         logger.warning('Prototype pin form unavailable; built without the widget',
                        extra={'error_type': type(exc).__name__})
@@ -897,13 +915,16 @@ def _without_corpus_ids(feedback_fields: dict) -> dict:
 
 
 def _date_basis_fields(doc_config: dict) -> dict:
-    """Which dates the feedback window applied to, stored on the document (#258).
+    """Which dates the feedback window applied to, stored on the document (#258), and (8.00.00) the way of working
+    its requester asked in (shared/artifact_ai_mode.py: the leadership view's With AI split).
 
     Validated like the query's own argument, so the stored value is always the
     basis the feedback was actually read with — and two generations that differ
-    only by basis can be told apart, as for personas and research.
+    only by basis can be told apart, as for personas and research. The Step Functions path stashes and reads back
+    these same fields (``_read_date_basis``).
     """
-    return {'date_basis': validate_date_basis(doc_config.get('date_basis'))}
+    return {'date_basis': validate_date_basis(doc_config.get('date_basis')),
+            **artifact_ai_mode.artifact_fields(doc_config)}
 
 
 def _document_item_fields(project_id: str, job_id: str, feature_idea: str,
@@ -1495,7 +1516,8 @@ def default_prototype_title(prd: Mapping | None, prfaq: Mapping | None, fallback
 
 
 def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, base_steps: list,
-                         logo_url: str | None, wordmark: str, *, workspace: WorkspaceScope | None) -> tuple[str, int]:
+                         logo_url: str | None, wordmark: str, *, workspace: WorkspaceScope | None,
+                         card: CarriedCard | None = None) -> tuple[str, int]:
     """A built or revised prototype's HTML as it is stored, and how many logo uses it holds.
 
     A model-written walkthrough block (a fake one, or the base's echoed) never reaches a stored object: it is
@@ -1504,7 +1526,7 @@ def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, ba
     """
     inlined, logo_uses = inline_logo(strip_walkthrough(html), logo_url, wordmark)
     return _with_pin_widget(project_id, doc_id, title, inject_walkthrough(inlined, base_steps),
-                            workspace=workspace), logo_uses
+                            workspace=workspace, card=card), logo_uses
 
 
 def _requested_by_fields(doc_config: Mapping[str, Any], *, revision: bool) -> dict[str, dict[str, str]]:
@@ -1515,6 +1537,18 @@ def _requested_by_fields(doc_config: Mapping[str, Any], *, revision: bool) -> di
     if requested_by is None:
         return {}
     return {'created_by': requested_by, **({'edited_by': requested_by} if revision else {})}
+
+
+def _carry_card(card: CarriedCard | None, projects_table: Any, project_id: str, item: Mapping[str, Any],
+                doc_config: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
+    """The project's Validate card moved to the version just saved, and closed on the one it left (G185;
+    shared/validation_card_carry.py ``carry``, best effort): as the build's requester."""
+    forms_table = _aggregates_table()
+    if card is None or forms_table is None:
+        return
+    carry(card, project_id, tables=(projects_table, forms_table), document_id=str(item['document_id']),
+          form_id=scoped_pin_form_id(str(item['document_id']), workspace=workspace),
+          actor=stored_actor(doc_config.get(REQUESTED_BY_CONFIG)) or {}, workspace=workspace)
 
 
 def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
@@ -1666,8 +1700,11 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     if not html:
         raise RuntimeError('Prototype model did not return an HTML document.')
     base_steps = extract_steps(prior) if prior is not None else _base_steps(project_id, base, workspace=workspace)
+    # The project's Validate card, carried to this version (G185): its form is born with it, and it moves here once
+    # the version is saved (``_carry_card``).
+    card = card_to_carry(projects_table, project_id, workspace=workspace)
     html, logo_uses = _finished_build_html(project_id, doc_id, title, html, base_steps,
-                                           logo_url, brand or project_name, workspace=workspace)
+                                           logo_url, brand or project_name, workspace=workspace, card=card)
 
     ctx.update_progress(80, 'saving_prototype')
 
@@ -1757,6 +1794,7 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         item_fields['revision_feedback'] = feedback[:2000]
     # Who asked (D4): the job row that also names them expires, the version does not.
     item_fields.update(_requested_by_fields(doc_config, revision=bool(feedback)))
+    item_fields.update(artifact_ai_mode.artifact_fields(doc_config))
     # The source the build read without: a PRD or a PR/FAQ it could not find (tenet 2).
     item_fields['methodology'] = methodology.build('prototype', [
         {'step': step, 'reason': methodology.REASON_MISSING}
@@ -1770,6 +1808,7 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         job_id,
         item_fields, workspace=workspace,
     )
+    _carry_card(card, projects_table, project_id, item, doc_config, workspace=workspace)
     ctx.update_progress(100, 'saved')
     return {'document_id': item['document_id'], 'title': item['title']}
 

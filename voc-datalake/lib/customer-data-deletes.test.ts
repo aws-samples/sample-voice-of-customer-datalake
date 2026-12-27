@@ -102,13 +102,22 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION',
         // (8.00.00, G164) the ballots' own partitions; (8.00.00, G64) the remembered accounts' rows; (8.00.00, G69)
         // the erased person's editor rows of other people's flags
-        'PRIORITIZATION_BALLOTS', 'WS#ws_??????????????????????????#PRIORITIZATION_BALLOTS', 'IDENTITY#*', 'USERFLAGS#*'],
+        'PRIORITIZATION_BALLOTS', 'WS#ws_??????????????????????????#PRIORITIZATION_BALLOTS', 'IDENTITY#*', 'USERFLAGS#*',
+        'ENRICH_PENDING', 'WS#ws_??????????????????????????#ENRICH_PENDING'],
       why: 'erasure requests and the feedback_form retention window reach the forms\' test responses (the '
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
         + '(lambda/jobs/retention/board_ballots.py) and a workspace\'s directory rows of its email inbox\'s sender '
         + 'rows (lambda/jobs/retention/email_senders.py); and (8.00.00, W7b) an erased review\'s rows of the morning '
         + 'brief\'s citation index (keys and ids, no content: lambda/jobs/retention/briefs.py); and (8.00.00) the '
-        + 'erased person\'s editor rows of other people\'s flags (lambda/jobs/retention/flag_editors.py)',
+        + 'erased person\'s editor rows of other people\'s flags (lambda/jobs/retention/flag_editors.py); and '
+        + '(8.00.00, G177) a deleted pending review\'s registry row (lambda/jobs/retention/copies.py)',
+    },
+    // (8.00.00, G177) The re-enrich pass (lambda/jobs/category_reprocess/pending.py): a pending review's registry row
+    // (its key, source, date and outage cause, no content) once the review is enriched or gone; the review itself is
+    // only ever updated in place.
+    'VocProcessingStack/CategoryReprocessRole': {
+      scope: ['ENRICH_PENDING', `WS#${ONE_WORKSPACE}#ENRICH_PENDING`],
+      why: 'the re-enrich pass deletes a pending review\'s registry row once the review is enriched or gone',
     },
     // (8.00.00, W7b) The brief worker: the citation index rows of the reviews a rebuilt brief no longer cites (keys
     // and review ids, no content; lambda/shared/briefing_citations.py), the deployment's or one workspace's.

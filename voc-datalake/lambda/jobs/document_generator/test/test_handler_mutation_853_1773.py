@@ -325,6 +325,7 @@ class _PrototypeBuild:
             '_prototype_org_sections': MagicMock(return_value=('<DS>', '<CC>')),
             '_extract_html': MagicMock(return_value=html),
             '_with_pin_widget': MagicMock(return_value='<html>pinned</html>'),
+            'card_to_carry': MagicMock(return_value=None),
             '_put_prototype_html': MagicMock(return_value={'s3_key': 'k'}),
             'build_derivation': MagicMock(return_value={'deriv': 1}),
             'derivation_source': MagicMock(side_effect=lambda doc_id, role: (doc_id, role)),
@@ -409,6 +410,7 @@ class TestGeneratePrototype:
         # The model's HTML with the server's walkthrough block (the base's steps; a revision keeps them).
         build['_with_pin_widget'].assert_called_once_with(
             PROJECT, 'doc_new', 'Prototype: Acme App', inject_walkthrough('<html>ok</html>', []), workspace=None,
+            card=None,
         )
         build['_put_prototype_html'].assert_called_once_with(PROJECT, 'doc_new', '<html>pinned</html>', workspace=None)
         assert build.ctx.update_progress.call_args_list == [

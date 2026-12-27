@@ -50,6 +50,16 @@ describe('Leadership', () => {
     expect(screen.getByRole('button', { name: 'See its assumptions' })).toBeInTheDocument()
   })
 
+  it('splits the artifacts made with AI by the way of working they were asked in (8.00.00)', async () => {
+    render()
+    expect(await screen.findByText('With AI, by the way of working it was asked in')).toBeInTheDocument()
+    // The fixture's totals: 15 made with AI, 2 of them asked for AI-assisted, 11 AI-driven, 2 recording none.
+    expect(screen.getByText('Human-driven').nextElementSibling).toHaveTextContent('0')
+    expect(screen.getByText('AI-assisted').nextElementSibling).toHaveTextContent('2')
+    expect(screen.getByText('AI-driven').nextElementSibling).toHaveTextContent('11')
+    expect(screen.getByText('Not recorded (made before 8.00.00)').nextElementSibling).toHaveTextContent('2')
+  })
+
   it('reads the range it shows, by month by default', async () => {
     render()
     await screen.findByText('Projects started', { selector: 'p' })

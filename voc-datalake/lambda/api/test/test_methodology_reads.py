@@ -32,7 +32,8 @@ def test_the_read_is_one_consistent_projected_query_per_artifact_prefix():
                    key=lambda kwargs: sk_prefix(kwargs['KeyConditionExpression']))
     assert asked == [
         {'KeyConditionExpression': pk & Key('sk').begins_with(prefix), 'ConsistentRead': True,
-         'ProjectionExpression': 'sk, document_id, persona_id'}
+         'ProjectionExpression': 'sk, document_id, persona_id, #evidence',
+         'ExpressionAttributeNames': {'#evidence': 'evidence'}}
         for prefix in ('DOC#', 'PERSONA#', 'PRD#', 'PRFAQ#', 'PROTOTYPE#', 'RESEARCH#')]
 
 
