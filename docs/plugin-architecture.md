@@ -525,7 +525,13 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
      counted by item id under the source's `refused_runs` watermark, written at once (a failed run keeps
      it; the newest 200 items kept). A run that completes ends the count of each item it handed on and
      did not drop, and only theirs, so a run in parts (app reviews) keeps the other parts' counts. An
-     item whose id changes every run never reaches the bound and holds the source back.
+     item whose id changes every run never reaches its own bound, so the source's runs in a row held
+     back by such items are counted too, under its `refused_held_runs` watermark (8.00.00): on the
+     source's third the run drops every such item it holds back, named
+     `<id>: dropped, SQS refused it (<code>) while its source was held back 2 runs in a row by refused
+     items; …` and counted the same way, and its watermarks move. A completed run that did so marks the
+     source, so the next run drops such an item at once (named and counted: its id is new); a completed
+     run with no such item ends the count.
    - Anything else holds the watermarks back and counts no refused run: a throttle, a timeout, access
      denied, a KMS key's error, a code not listed, a response that does not account for its entries, a
      refused item with no raw object for another cause (no `RAW_DATA_BUCKET`, a raw write that failed),
