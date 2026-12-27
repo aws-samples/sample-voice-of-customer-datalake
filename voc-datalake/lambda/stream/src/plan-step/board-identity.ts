@@ -16,7 +16,7 @@ import type { CallerClaims } from '../assistant/types.js';
 import { signedPost } from '../lib/sigv4.js';
 
 /** The claims a board route reads beyond the step's own: the app pool's issuer and the approver's verified email. */
-export interface BoardClaims {
+interface BoardClaims {
   iss: string;
   email: string;
   email_verified: 'true';

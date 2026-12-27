@@ -56,7 +56,7 @@ export const LONG_CONTEXT_PRICES: Readonly<Record<string, LongContextTier>> = {
 
 /** The prompt a call's context held, the one AWS bills a tier by (`model_prices.py` `call_input_tokens`): its input,
  *  cache read and cache write tokens. */
-export function callInputTokens(tokens: CallTokens): number {
+function callInputTokens(tokens: CallTokens): number {
   return tokens.inputTokens + tokens.cacheReadTokens + tokens.cacheWriteTokens;
 }
 

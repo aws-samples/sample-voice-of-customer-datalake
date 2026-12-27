@@ -109,7 +109,8 @@ function jsonObject(args: readonly unknown[]): Record<string, unknown> | undefin
 
 /** The line `method` writes for `args`, tagged (see the module docstring). */
 export function taggedLine(method: ConsoleMethod, args: readonly unknown[]): string {
-  const added: Record<string, string> = { level: LEVELS[method], [WORKSPACE_TAG]: currentAttribution() };
+  const added: Record<string, string> = { level: LEVELS[method] };
+  added[WORKSPACE_TAG] = currentAttribution();
   if (tags.testRun !== undefined) added[TEST_RUN_KEY] = tags.testRun;
   const own = jsonObject(args);
   if (own === undefined) return JSON.stringify({ message: format(...args), ...added });

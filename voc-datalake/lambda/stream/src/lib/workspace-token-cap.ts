@@ -29,8 +29,8 @@ export const CAP_ENV = 'WORKSPACE_DAILY_TOKENS';
 export const TABLE_ENV = 'WORKSPACE_TOKENS_TABLE';
 export const WORKSPACE_TOKEN_CAP_MESSAGE = "This workspace has used today's AI tokens. AI features work again after "
   + 'midnight UTC; an administrator of the deployment sets the daily limit.';
-export const TOKENS_ATTRIBUTE = 'tokens';
-export const TTL_DAYS = 3;
+const TOKENS_ATTRIBUTE = 'tokens';
+const TTL_DAYS = 3;
 const TTL_ATTRIBUTE = 'ttl';
 const DAY_SECONDS = 86_400;
 
