@@ -233,7 +233,7 @@ _MACHINE = {'payload_names_a': 'stepfunctions'}
 #: The two-workspace cases with the seam on, by (file, "METHOD /path"): filled slice by slice (S1 to S3), each case
 #: leaving ``CASES_TO_WRITE`` in the change that adds it. projects_handler.py's 73 (S1): 72 that act in the
 #: header's workspace, and the retired whole-board save, which answers its 405 there (the middleware resolves first);
-#: and the 49 routes of its eight routers (S2), but the three share reviewer routes, which are deployment-wide.
+#: and the 50 routes of its nine routers (S2), but the three share reviewer routes, which are deployment-wide.
 SWITCHED_CASES: dict[tuple[str, str], RouteCase] = {
     ('projects_handler.py', 'GET /projects'): _projects(no_ids="the caller's projects in the header's workspace"),
     ('projects_handler.py', 'POST /projects'): _projects(
@@ -389,6 +389,9 @@ SWITCHED_CASES: dict[tuple[str, str], RouteCase] = {
     ('document_review_routes.py', 'POST /projects/<project_id>/documents/<document_id>/share'): _projects(
         _PRFAQ, body={'expires_in_days': 30}, literals={'30': "the link's life in days"}),
     ('document_review_routes.py', 'DELETE /projects/<project_id>/documents/<document_id>/share'): _projects(_PRFAQ),
+    # S2, shared/document_lineage_routes.py (8.00.00, G138): a document's lineage, the header's workspace's document and
+    # its reviews (test_document_lineage_workspace.py holds what it answers).
+    ('document_lineage_routes.py', 'GET /projects/<project_id>/documents/<document_id>/lineage'): _projects(_PRFAQ),
     # S2, shared/product_source_routes.py and product_proposal_routes.py: the Product tab's sources and proposals.
     ('product_source_routes.py', 'POST /projects/<project_id>/product-docs/<doc_id>/uploaded'): _projects(
         {**_P, 'doc_id': _child('src', 3)}, body={}, ok_status=202, payload_names_a='invoke'),
@@ -615,8 +618,9 @@ OPEN_GAPS: dict[tuple[str, str], str] = {}   # (the voice evidence outside A: cl
 
 
 #: The switch-on worlds, by file.
-#: The projects API and the eight routers its middleware resolves for (S1, S2).
-PROJECTS_FILES = ('projects_handler.py', 'document_review_routes.py', 'product_source_routes.py',
+#: The projects API and the nine routers its middleware resolves for (S1, S2).
+PROJECTS_FILES = ('projects_handler.py', 'document_review_routes.py', 'document_lineage_routes.py',
+                  'product_source_routes.py',
                   'product_proposal_routes.py', 'company_personas_routes.py', 'persona_copy_routes.py',
                   'persona_grounding_routes.py', 'project_validation_routes.py', 'voice_session_routes.py')
 SWITCHED_WORLDS: dict[str, Callable[[Any], Any]] = {**dict.fromkeys(PROJECTS_FILES, projects_world), **S3_WORLDS}
@@ -755,7 +759,7 @@ def _sent_fields(value: Any) -> set[str]:
 
 
 def test_every_id_field_the_projects_api_reads_is_sent_by_a_case():
-    """Each id field projects_handler.py and its eight routers read off a request as ``body.get('…')``,
+    """Each id field projects_handler.py and its nine routers read off a request as ``body.get('…')``,
     ``params.get('…')``, ``raw.get('…')`` (a body's nested map) or ``json_object_body(app).get('…')`` (a name ending
     ``_id``, ``_ids`` or ``ids``) is sent by a case or a variant, so its id from B and from the deployment
     is tried; or it is named, with why, in ID_FIELDS_NOT_SENT. Not seen: a field read another way (a subscript,

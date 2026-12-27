@@ -518,6 +518,11 @@ def _seed_settings() -> None:
     jobs = pk_sk_table('jobs')
     for row in _draft_jobs():
         jobs.put_item(Item=row)
+    # (8.00.00) The engineering agents' memory refuses the erased person in the deployment and in each workspace (one
+    # tombstone each, shared/agent_memory_lifts.py), so each scope's admins lift their own refusal.
+    engineering = pk_sk_table('engineering')
+    for row in _agent_memory_tombstones():
+        engineering.put_item(Item=row)
 
 
 #: The day of the seeded morning briefs (8.00.00, 3h-S10) and a card id on them: a date and an id the brief writer
@@ -561,6 +566,17 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(settings_handler, '_erasure_workspace', RequestWorkspace(
             table=lambda: workspaces, confirm_platform_admin=no_platform_admin_entry)))
         stack.enter_context(patch.object(settings_handler, 'invoke_lambda_async', invoke))
+        # (8.00.00) The agents' memory lift (shared/erasure_lift.py): the engineering agents on (voc-engineering, the
+        # seeded tombstones), the user pool's one erased account, and the world's voc-workspaces for a workspace's
+        # audit row.
+        from shared import erasure_lift
+        stack.enter_context(patch.dict('os.environ', {'ENGINEERING_TABLE': 'engineering',
+                                                      'USER_POOL_ID': 'us-east-1_pool'}))
+        stack.enter_context(patch.object(erasure_lift, 'get_dynamodb_client',
+                                         return_value=boto3.client('dynamodb', region_name='us-east-1')))
+        stack.enter_context(patch.object(erasure_lift, 'get_cognito_idp_client',
+                                         return_value=_ErasedPersonDirectory()))
+        stack.enter_context(patch.object(erasure_lift, 'get_workspaces_table', return_value=workspaces))
         # (8.00.00, G135) the counters' rebuild (shared/aggregates_rebuild_routes.py): its worker, by name.
         stack.enter_context(patch('shared.aggregates_rebuild_routes.invoke_lambda_async', invoke))
         stack.enter_context(patch.dict('os.environ', {'AGGREGATES_REBUILD_FUNCTION': 'voc-aggregates-rebuild'}))
@@ -772,9 +788,48 @@ def _erasure_jobs() -> list[dict[str, Any]]:
                   'created_at': '2026-11-12T00:00:00+00:00', 'finished_at': '2026-11-12T00:05:00+00:00'}
         return stored if ws is None else {**stored, 'workspace_id': ws}
 
+    #: (8.00.00) And each scope's finished erasure whose participants part did not finish, for its resolution
+    #: (shared/erasure_resolution.py); the deployment's has A's id, so a request without the header naming it reaches
+    #: the deployment's, as the reprocess jobs do.
+    unfinished = {'participants_complete': False, 'participants_not_erased': 1}
     return [row(None, 'er_0000000000d1', 'before-workspaces-admin'),
             row(WS_A, 'er_0000000000a1', f'{A_MARK}-ada'),
-            row(WS_B, 'er_0000000000b1', f'{B_MARK}-bea')]
+            row(WS_B, 'er_0000000000b1', f'{B_MARK}-bea'),
+            {**row(None, RESOLVABLE_ERASURE_A, 'before-workspaces-admin'), **unfinished},
+            {**row(WS_A, RESOLVABLE_ERASURE_A, f'{A_MARK}-ada'), **unfinished},
+            {**row(WS_B, RESOLVABLE_ERASURE_B, f'{B_MARK}-bea'), **unfinished}]
+
+
+#: Each scope's erasure whose participants part an admin resolves (8.00.00), and one in none.
+RESOLVABLE_ERASURE_A = 'er_0000000000a2'
+RESOLVABLE_ERASURE_B = 'er_0000000000b2'
+_RESOLVABLE_ERASURE_IDS = {'A': {'job_id': RESOLVABLE_ERASURE_A}, 'B': {'job_id': RESOLVABLE_ERASURE_B},
+                           UNKNOWN: {'job_id': 'er_0000000000ff'}}
+#: The erased person's account (8.00.00, the agents' memory lift): a Cognito ``sub``, the key of their tombstones.
+ERASED_PERSON = '0b7c6f2e-1a2b-4c3d-8e9f-0123456789ab'
+
+
+def _agent_memory_tombstones() -> list[dict[str, Any]]:
+    """The erased person's refusal to the engineering agents' memory: the deployment's and each workspace's own
+    (``AUDIT#tombstone#agent_memory_person`` in voc-engineering, shared/agent_memory_lifts.py ``tombstone_sk``)."""
+    from shared.agent_memory_lifts import TOMBSTONE_PK, tombstone_sk
+
+    return [{'pk': TOMBSTONE_PK, 'sk': tombstone_sk(ERASED_PERSON, ws), 'legal_basis': ERASURE_BASIS,
+             'deleted_at': '2026-12-01T10:00:00+00:00'} for ws in (None, WS_A, WS_B)]
+
+
+class _ErasedPersonDirectory:
+    """``cognito-idp`` as the agents' memory lift reads it (shared/erasure_lift.py ``_verified_sub``): the erased
+    person's one account, by their verified address; anyone else is not found."""
+
+    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict[str, Any]:  # noqa: N803 - boto3's names
+        from botocore.exceptions import ClientError
+
+        if Username != ERASED_EMAIL:
+            raise ClientError({'Error': {'Code': 'UserNotFoundException', 'Message': 'none'}}, 'AdminGetUser')
+        return {'Username': 'pat', 'UserAttributes': [
+            {'Name': 'sub', 'Value': ERASED_PERSON}, {'Name': 'email', 'Value': ERASED_EMAIL},
+            {'Name': 'email_verified', 'Value': 'true'}]}
 
 
 def _config_rows(settings_handler: Any, mark: str) -> list[tuple[str, dict[str, str], dict[str, Any]]]:
@@ -2435,6 +2490,23 @@ CASES: dict[tuple[str, str], RouteCase] = {
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True, payload_names_a='lambda'),
     ('settings_handler.py', 'GET /settings/erasure'): RouteCase(
         no_ids="the header is its only id: check 1 (each workspace sees its own jobs and sources, never B's)",
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # (8.00.00) An admin's resolution of a finished erasure's unfinished participants part: the job is read in the
+    # header's workspace only (its own job partition), recorded in its own AUDIT#WS#; without the header the
+    # deployment's job and AUDIT#erasure_resolutions (shared/erasure_resolution.py).
+    ('settings_handler.py', 'POST /settings/erasure/<job_id>/resolve-participants'): RouteCase(
+        ids=_RESOLVABLE_ERASURE_IDS, body={'reason': ERASURE_BASIS},
+        literals={ERASURE_BASIS: 'the reason the admin typed (the legal basis rules), not a row of a workspace'},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # (8.00.00) The lift of a person's refusal to the engineering agents' memory: the header's workspace's own
+    # tombstone, recorded in its own AUDIT#WS#; without the header the deployment's tombstone and
+    # AUDIT#erasure_resolutions (shared/erasure_lift.py).
+    ('settings_handler.py', 'POST /settings/erasure/agent-memory-lift'): RouteCase(
+        no_ids="the person is the account the address names in the one user pool; the refusal lifted is the header's "
+               "workspace's own tombstone: check 1 (A lifts its own, never B's or the deployment's)",
+        body={'email': ERASED_EMAIL, 'reason': ERASURE_BASIS},
+        literals={ERASED_EMAIL: "the erased person's address, resolved to their account, never a row's id",
+                  ERASURE_BASIS: 'the reason the admin typed (the legal basis rules), not a row of a workspace'},
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     # Replay limits (8.00.00, G135): what a workspace's own reprocess job changed, and its own rebuild of its counters
     # (one at a time with its reprocess); without the header the deployment's, for the deployment's admins.
