@@ -67,13 +67,27 @@ S3_MISSING_KEY_CODES: Final = frozenset({'404', 'NoSuchKey', 'NotFound'})
 # S3 answers a failed `IfNoneMatch='*'` with one of these: 412 when the object
 # exists, 409 when a concurrent conditional write to the same key is in flight.
 S3_CONDITIONAL_WRITE_CONFLICTS: Final = frozenset({'PreconditionFailed', 'ConditionalRequestConflict'})
+# A missing key as a role with no `s3:ListBucket` is told it: a denial, spelled per operation as above
+# (`head_object` a bare '403'; `is_unlisted_missing_s3_object`).
+_S3_UNLISTED_MISSING_CODES: Final = S3_MISSING_KEY_CODES | frozenset({'403', 'AccessDenied', 'Forbidden'})
+
+
+def _s3_error_code(error: Exception) -> str:
+    response = getattr(error, 'response', None)
+    return str(response.get('Error', {}).get('Code', '')) if isinstance(response, dict) else ''
 
 
 def is_missing_s3_object(error: Exception) -> bool:
     """True when an S3 ClientError says the object is not there (any operation's spelling)."""
-    response = getattr(error, 'response', None)
-    code = response.get('Error', {}).get('Code', '') if isinstance(response, dict) else ''
-    return str(code) in S3_MISSING_KEY_CODES
+    return _s3_error_code(error) in S3_MISSING_KEY_CODES
+
+
+def is_unlisted_missing_s3_object(error: Exception) -> bool:
+    """``is_missing_s3_object`` for a role that holds no ``s3:ListBucket`` (the document generator's, 8.00.00): S3
+    answers such a caller 403, never 404, for a key it may read that is not stored, and an ``s3:prefix`` condition
+    would not give the 404 back (a GetObject carries no prefix). Only for keys the role is granted, so a denial of
+    one of them means the object is not there."""
+    return _s3_error_code(error) in _S3_UNLISTED_MISSING_CODES
 
 
 def unqualified_function_arn(function_arn: str) -> str:

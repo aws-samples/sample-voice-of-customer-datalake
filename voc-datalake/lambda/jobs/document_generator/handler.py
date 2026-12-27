@@ -46,10 +46,11 @@ if TYPE_CHECKING:
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 from shared import category_access, methodology, product_extract
 from shared.api import validate_date_basis
-from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client
+from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client, is_unlisted_missing_s3_object
 from shared.company_context import company_context_block, design_system_block, get_design_system_row
 from shared.company_logo import (
     LOGO_INSTRUCTION,
@@ -1835,6 +1836,10 @@ def _project_name(projects_table, project_id: str, *, workspace: WorkspaceScope 
     return item.get('name') or 'Project'
 
 
+#: A draft job's base version whose HTML object is gone (``_base_version_html``).
+BASE_HTML_GONE: Final = 'The prototype version this draft was asked on is no longer stored.'
+
+
 def _prior_draft_attempt(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Whether an earlier delivery of this job already stored its detail AND its object.
 
@@ -1844,8 +1849,25 @@ def _prior_draft_attempt(project_id: str, job_id: str, *, workspace: WorkspaceSc
     """
     row = get_jobs_table().get_item(Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'},
                                     ConsistentRead=True).get('Item') or {}
-    return isinstance(row.get(DRAFT_FIELD), Mapping) and draft_object_exists(_s3(), SCRATCH_BUCKET, project_id, job_id,
-                                                                             workspace=workspace)
+    if not isinstance(row.get(DRAFT_FIELD), Mapping):
+        return False
+    try:
+        return draft_object_exists(_s3(), SCRATCH_BUCKET, project_id, job_id, workspace=workspace)
+    except ClientError as error:
+        # (this role lists no key names, so a draft object not written yet answers 403: ``_s3``)
+        if is_unlisted_missing_s3_object(error):
+            return False
+        raise
+
+
+def _base_version_html(project_id: str, base: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> str:
+    """The draft's base version's HTML (``version_html``); its object gone (a 403 here, ``_s3``) ends the job."""
+    try:
+        return version_html(_s3(), SCRATCH_BUCKET, project_id, base, workspace=workspace)
+    except ClientError as error:
+        if is_unlisted_missing_s3_object(error):
+            raise NotFoundError(BASE_HTML_GONE) from error
+        raise
 
 
 def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
@@ -1877,7 +1899,7 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
         raise NotFoundError('The prototype version this draft was asked on no longer exists.')
     # The company logo WE inlined goes back to its placeholder, as in a revision: base64 would eat the prior-HTML cap.
     prior_html = with_logo_placeholder(
-        strip_walkthrough(strip_pin_widget(version_html(_s3(), SCRATCH_BUCKET, project_id, base, workspace=workspace))))
+        strip_walkthrough(strip_pin_widget(_base_version_html(project_id, base, workspace=workspace))))
     instruction = str(doc_config.get('instruction') or '').strip()
     if not instruction:
         raise ValidationError('The draft has no instruction.')
@@ -2120,7 +2142,11 @@ def _scratch_key(job_id: str, name: str) -> str:
 
 
 def _s3():
-    """The scratch/prototype bucket client: the Lambda's one shared S3 client (built once per environment)."""
+    """The scratch/prototype bucket client: the Lambda's one shared S3 client (built once per environment).
+
+    The role holds no ``s3:ListBucket`` (8.00.00: it may not list the raw bucket's key names), so S3 answers a read
+    of a key it is granted that is not stored with 403, not 404: the reads that decide on a missing object
+    (``_prior_draft_attempt``, ``_base_version_html``) take a denial as missing (``is_unlisted_missing_s3_object``)."""
     return get_s3_client()
 
 
