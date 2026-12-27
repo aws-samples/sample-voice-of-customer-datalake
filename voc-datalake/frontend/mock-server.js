@@ -209,12 +209,16 @@ function filterByDateBasis(items, searchParams) {
   const daysRaw = Number(searchParams?.get('days'));
   const days = Number.isFinite(daysRaw) && daysRaw > 0 ? daysRaw : 7;
   const basis = searchParams?.get('date_basis') === 'review' ? 'review' : 'imported';
-  const cutoff = Date.now() - days * 86400000;
+  // `until` (8.00.00, lambda/shared/window_end.py): the window ends at the end of that UTC day, imported basis only.
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(searchParams?.get('until') ?? '') ? searchParams.get('until') : null;
+  const end = until === null ? Date.now() : Date.parse(`${until}T23:59:59Z`);
+  const cutoff = end - days * 86400000;
   return items.filter((item) => {
     const dateStr = basis === 'review'
       ? (item.source_created_at ?? item.processed_at)
       : item.processed_at;
-    return new Date(dateStr).getTime() >= cutoff;
+    const time = new Date(dateStr).getTime();
+    return time >= cutoff && time <= end;
   });
 }
 

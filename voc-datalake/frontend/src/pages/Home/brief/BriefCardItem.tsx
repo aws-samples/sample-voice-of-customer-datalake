@@ -7,9 +7,9 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ExternalLink, Eye, Info, MessageSquarePlus, Radar, X } from 'lucide-react'
+import { AlertTriangle, CalendarRange, ExternalLink, Eye, Info, MessageSquarePlus, Radar, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { cardLinks, cardQuotes, cardType, presetsFor, radarBrandKey, radarPath } from './briefCards'
+import { cardLinks, cardQuotes, cardType, presetsFor, radarBrandKey, radarPath, releaseWindowPath } from './briefCards'
 import type { BriefCard, BriefSeverity } from '../../../api/briefingApi'
 import type { CardLink, PresetAction } from './briefCards'
 import EvidenceLinks from './EvidenceLinks'
@@ -96,6 +96,19 @@ function OpenRadar({ card }: Readonly<{ card: BriefCard }>) {
   )
 }
 
+/** "Open in Categories" on a release watch card: Categories over the release's window (8.00.00). */
+function OpenWindow({ card }: Readonly<{ card: BriefCard }>) {
+  const { t } = useTranslation('briefing')
+  const path = releaseWindowPath(card)
+  if (path === undefined) return null
+  return (
+    <Link to={path} className="btn btn-secondary btn-sm">
+      <CalendarRange size={14} aria-hidden="true" />
+      {t('actions.openCategories')}
+    </Link>
+  )
+}
+
 function Actions({ card, onAct }: Readonly<{ card: BriefCard; onAct: CardHandlers['onAct'] }>) {
   const { t } = useTranslation('briefing')
   const words = { title: card.title, body: card.body }
@@ -114,6 +127,7 @@ function Actions({ card, onAct }: Readonly<{ card: BriefCard; onAct: CardHandler
         </button>
       ))}
       <OpenRadar card={card} />
+      <OpenWindow card={card} />
     </div>
   )
 }

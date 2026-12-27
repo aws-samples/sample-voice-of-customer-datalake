@@ -103,5 +103,9 @@
     "removeSubcategory": "Retirer le filtre {{name}}"
   },
   "uncategorised": "Sans catégorie",
-  "uncategorisedHint": "Avis de cette période qu'aucune catégorie ne couvre"
+  "uncategorisedHint": "Avis de cette période qu'aucune catégorie ne couvre",
+  "urlRange": {
+    "clear": "Retirer la période",
+    "showing": "Du {{from}} au {{to}} (depuis un lien)"
+  }
 }

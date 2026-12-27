@@ -32,6 +32,10 @@ DIMENSION_PREFIX: Final = 'METRIC#daily_dim#'
 DIMENSION_SENTIMENT_PREFIX: Final = 'METRIC#daily_dim_sentiment#'
 DIMENSION_SENTIMENT_METRIC_TYPE: Final = 'dim_sentiment#'
 TAG_PREFIX: Final = 'METRIC#daily_tag#'
+# ``METRIC#daily_source_category_sentiment#<source_platform>#<category>#<label>`` (8.00.00, G226): the category and
+# sentiment pair per source, so a reader that may not see every source can sum only the sources it may (the Radar
+# comparison's "us" side, shared/radar_ours.py). No ``metric_type``: its readers name each partition.
+SOURCE_CATEGORY_SENTIMENT_PREFIX: Final = 'METRIC#daily_source_category_sentiment#'
 CHANNEL_PREFIX: Final = 'METRIC#daily_channel#'
 # ``METRIC#daily_usefulness#<source_platform>#<band>`` (``shared.usefulness`` bands; unrated items
 # have no row: a reader takes them as the source's ``SOURCE_PREFIX`` total minus its banded rows).
@@ -48,6 +52,12 @@ PROFILE_METRIC_TYPES: Final = {
     PROFILE_SENTIMENT_PREFIX: 'profile_sentiment',
     PROFILE_LENGTH_PREFIX: 'profile_length',
 }
+
+
+def source_category_sentiment_pk(source: str, category: str, label: str) -> str:
+    """The deployment-wide partition of one source's category and sentiment pair (``SOURCE_CATEGORY_SENTIMENT_PREFIX``);
+    ``metric_partition`` names a workspace's."""
+    return f'{SOURCE_CATEGORY_SENTIMENT_PREFIX}{source}#{category}#{label}'
 
 
 def metric_partition(scope: WorkspaceScope | None, pk: str) -> str:

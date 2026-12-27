@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { NO_BRIEF } from '../../../api/briefingApi'
 import { cardLinks, cardQuotes, cardType, displayName, greetingKey, isTodo, percentChange, presetsFor, radarBrandKey, radarPath, tiles,
-  unseenIds, visibleCards } from './briefCards'
+  releaseWindowPath, unseenIds, visibleCards } from './briefCards'
 import { keepCards } from './useBrief'
 import type { BriefCard } from '../../../api/briefingApi'
 
@@ -108,5 +108,23 @@ describe('cardType / presetsFor (a clear type label, and only the actions that f
     expect(presetsFor('radar_beats_us')).toStrictEqual(['investigate'])
     expect(presetsFor('whats_new')).not.toContain('prfaq')
     expect(presetsFor('todo_agent_runs')).toStrictEqual([])
+  })
+})
+
+describe('a release watch card opens Categories over its window (8.00.00)', () => {
+  const span = { window_from: '2026-11-26', window_to: '2026-12-15' }
+
+  it('links the window as a range', () => {
+    expect(releaseWindowPath(card('r', 'release_watch', span), '2026-12-20'))
+      .toBe('/categories?from=2026-11-26&to=2026-12-15')
+  })
+
+  it('never for another kind, a missing or a malformed window', () => {
+    expect([
+      releaseWindowPath(card('a', 'trending_topic', span), '2026-12-20'),
+      releaseWindowPath(card('b', 'release_watch'), '2026-12-20'),
+      releaseWindowPath(card('c', 'release_watch', { window_from: '2026-12-15', window_to: '2026-11-26' }), '2026-12-20'),
+      releaseWindowPath(card('d', 'release_watch', { window_from: 1, window_to: 2 }), '2026-12-20'),
+    ]).toStrictEqual([undefined, undefined, undefined, undefined])
   })
 })

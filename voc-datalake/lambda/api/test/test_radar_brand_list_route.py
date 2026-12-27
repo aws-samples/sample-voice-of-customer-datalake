@@ -192,6 +192,30 @@ class TestSaving:
                                           [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
         assert status == 200
 
+    def test_a_workspace_save_writes_its_brand_guard_before_the_list(self, tables, lambda_context):
+        """G225: the guard in the sources' partition holds the saved list's keys, so a source save racing this one
+        cannot name the dropped brand (shared/radar_brand_guard.py)."""
+        _, aggregates = tables
+        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
+                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        assert status == 200
+        guard = aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})['Item']
+        assert guard['brands'] == ['rival-co']
+
+    def test_a_refused_workspace_save_writes_no_guard(self, tables, lambda_context):
+        _, aggregates = tables
+        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Other', 'domains': []}],
+                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        assert status == 409
+        assert 'Item' not in aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})
+
+    def test_the_deployment_list_writes_no_guard(self, tables, lambda_context):
+        """The deployment's sources live in the shared secret, which the Radar API never reads: unchecked by design."""
+        _, aggregates = tables
+        status, _, _ = _call(tables, lambda_context, 'PUT', '/radar/brands', claims=ADMIN, body={'brands': LISTED})
+        assert status == 200
+        assert [item for item in aggregates.scan()['Items'] if item.get('sk') == '#RADAR_BRANDS'] == []
+
     def test_saving_the_scan_settings_never_clobbers_the_list(self, tables, lambda_context):
         radar, _ = tables
         _call(tables, lambda_context, 'PUT', '/radar/settings', claims=ADMIN, body={'cadence': 'monthly'})

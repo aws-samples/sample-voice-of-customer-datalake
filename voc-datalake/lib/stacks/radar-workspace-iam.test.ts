@@ -48,6 +48,25 @@ describe('the Radar API in a workspace', () => {
   it("resolves the request's workspace and live-checks a platform admin's entry", () => {
     expectRequestWorkspace(apiTemplate(), 'RadarLambdaRole', RADAR_API_FUNCTION_BASE_NAME);
   });
+
+  it("writes the brand guard only in one workspace id's config partition of voc-aggregates (G225)", () => {
+    const onAggregates = statements().filter((s) => s.resource.includes('Aggregates')
+      && s.actions.some((action) => ['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'].includes(action)));
+    expect(onAggregates.map((s) => [s.actions,
+      LikeSchema.parse(s.condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys']]))
+      .toStrictEqual([[['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'], [`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]]]);
+  });
+});
+
+describe("a workspace's source saves check the brand guard (G225)", () => {
+  it.each(['IntegrationsLambdaRole', 'ScrapersLambdaRole'])(
+    '%s holds ConditionCheckItem on one workspace id\'s config partition', (role) => {
+      const checks = policyStatementsOf(apiTemplate(), role)
+        .filter((s) => s.resource.includes('Aggregates') && s.actions.length === 1
+          && s.actions[0] === 'dynamodb:ConditionCheckItem');
+      expect(checks.map((s) => LikeSchema.parse(s.condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys']))
+        .toStrictEqual([[`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]]);
+    });
 });
 
 describe('the Radar scan in a workspace', () => {

@@ -38,6 +38,10 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function daysAgo(days) {
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** `{kind}_{16 hex}` like shared/brief_cards.card_id: stable per kind and day. */
 function cardId(kind, n) {
   const stamp = (today().replaceAll('-', '') + String(n)).padEnd(16, '0').slice(0, 16);
@@ -60,6 +64,13 @@ function cardsFrom(feedback) {
       facts: { category, current: 9, previous: 4, change_pct: 125,
         quotes: feedback.slice(0, 2).map((item) => ({ feedback_id: String(item.feedback_id), text: String(item.original_text ?? '').slice(0, 120) })) },
       actions: [], feedback_ids: ids.slice(0, 3), urls: [] },
+    // A launched decision's release watch (8.00.00): its window opens Categories (`?from=&to=`, the API's `until`).
+    { id: cardId('release_watch', 7), kind: 'release_watch', layer: 'org', severity: 'info',
+      title: 'Release watch: Express checkout', body: 'Volume held steady after the launch.',
+      facts: { release: 'Express checkout', release_kind: 'launch', release_date: daysAgo(5), window_days: 14,
+        after_days: 6, window_from: daysAgo(19), window_to: today(), before_count: 40, after_count: 18,
+        regression: false, reasons: [], top_complaints: [] },
+      actions: [], feedback_ids: [], urls: [] },
     { id: cardId('personal_note', 4), kind: 'personal_note', layer: 'personal', severity: 'info',
       title: 'Your objective "Faster delivery" is at risk', body: 'Late-delivery complaints rose this week.',
       facts: {}, actions: [{ label: 'Ask the assistant', prompt: 'Which delivery issues hurt my objective most this week?' }],

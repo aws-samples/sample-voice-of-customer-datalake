@@ -309,9 +309,10 @@ class TestTheHandlerReportsPerRecordThroughItsBatchProcessor:
             response = lambda_handler(self._event((sample_dynamodb_stream_record, '111')), lambda_context)
 
         assert response == {'batchItemFailures': []}
-        # six counters (no urgent row for a low-urgency item), the three profile rows and the
-        # running average, then ONE data_version bump for the batch (shared/data_version.py)
-        assert table.update_item.call_count == 11
+        # seven counters (no urgent row for a low-urgency item; 8.00.00's source, category and sentiment row
+        # among them), the three profile rows and the running average, then ONE data_version bump for the batch
+        # (shared/data_version.py)
+        assert table.update_item.call_count == 12
         assert table.update_item.call_args.kwargs['Key'] == {'pk': 'METRIC#meta', 'sk': 'data_version'}
 
     def test_a_record_that_fails_is_reported_by_its_sequence_number_alone(
@@ -361,6 +362,7 @@ class TestAnItemMissingEveryDimensionBucketsUnderTheDefaults:
             ('METRIC#daily_sentiment#neutral', 'count'),
             ('METRIC#persona#unknown', 'count'),
             ('METRIC#category_sentiment#other#neutral', 'count'),
+            ('METRIC#daily_source_category_sentiment#unknown#other#neutral', 'count'),
             ('METRIC#daily_profile_rating#unknown#none', 'count'),
             ('METRIC#daily_profile_sentiment#unknown#neutral', 'count'),
             ('METRIC#daily_profile_length#unknown#short', 'count'),
@@ -380,6 +382,7 @@ class TestAnItemMissingEveryDimensionBucketsUnderTheDefaults:
             ('METRIC#persona#churn_risk', 'count'),
             ('METRIC#urgent', 'count'),
             ('METRIC#category_sentiment#billing#negative', 'count'),
+            ('METRIC#daily_source_category_sentiment#webscraper#billing#negative', 'count'),
             ('METRIC#daily_profile_rating#webscraper#none', 'count'),
             ('METRIC#daily_profile_sentiment#webscraper#negative', 'count'),
             ('METRIC#daily_profile_length#webscraper#short', 'count'),
