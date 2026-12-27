@@ -2645,7 +2645,8 @@
           "app": {
             "app_name": "Probe",
             "app_id": "1"
-          }
+          },
+          "mode": "create"
         }
       }
     ]
@@ -4313,9 +4314,11 @@
         "path": "/scrapers",
         "body": {
           "scraper": {
+            "id": "probe",
             "name": "Probe",
             "base_url": "https://example.com"
-          }
+          },
+          "mode": "create"
         }
       }
     ]

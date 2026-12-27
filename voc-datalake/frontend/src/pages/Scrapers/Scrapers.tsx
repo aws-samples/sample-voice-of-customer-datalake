@@ -38,11 +38,12 @@ import type { AppConfig } from './scraper-helpers'
 import SyntheticSourceCard from './SyntheticSourceCard'
 import TemplateSelector from './TemplateSelector'
 import { useScrollToHash } from './scraperAnchor'
+import { scraperWriteRules } from './scraperSave'
 import { useRadarBrandLabeler } from './useRadarBrands'
 import { useCanImport } from './ImportWizard/useCanImport'
 import { appCopy } from './appCopy'
 import type {
-  ScraperConfig, ScraperTemplate,
+  ConfigWriteRules, ScraperConfig, ScraperTemplate,
 } from '../../api/types'
 import type { PluginManifest } from '../../plugins/types'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
@@ -82,7 +83,8 @@ function useScraperMutations() {
   const queryClient = useQueryClient()
 
   const saveMutation = useMutation({
-    mutationFn: (scraper: ScraperConfig) => scrapersApi.saveScraper(scraper),
+    mutationFn: ({ scraper, rules }: { scraper: ScraperConfig; rules: ConfigWriteRules }) =>
+      scrapersApi.saveScraper(scraper, rules),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: scrapersKey() }),
   })
 
@@ -303,7 +305,7 @@ export default function Scrapers() {
   // from the save limits) keeps the draft open and shows why. Returns the
   // promise so the unsaved-changes guard's Save can wait for it.
   const handleSaveScraper = async (scraper: ScraperConfig) => {
-    await saveMutation.mutateAsync(scraper)
+    await saveMutation.mutateAsync({ scraper, rules: scraperWriteRules(editingScraper) })
     handleCloseEditor()
   }
   const saveError = saveErrorText(saveMutation.error, t('editor.saveFailed'))

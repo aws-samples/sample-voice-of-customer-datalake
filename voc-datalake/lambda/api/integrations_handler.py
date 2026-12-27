@@ -871,7 +871,7 @@ def save_app_config(source: str):
     store = _request.credentials(source)
 
     body = json_object_body(app)
-    # Optional write rules (shared/config_write_guard.py); absent = the upsert.
+    # The write rules (shared/config_write_guard.py): `mode` required (a 400 without it), `base_etag` optional.
     mode = config_write_guard.write_mode(body)
     base = config_write_guard.base_etag(body)
     app_config = body.get('app')
@@ -937,7 +937,7 @@ def _app_described(source: str, record: Mapping[str, Any]) -> str:
 
 
 def _check_app_write(source: str, configs: list, app_config: dict, stored: Mapping[str, Any] | None,
-                     mode: str | None, base: str | None) -> None:
+                     mode: str, base: str | None) -> None:
     """The write rules for an app connector: a create also refuses the same app under a new id.
 
     A refusal names the record it is about: the one stored when there is one (a create of a page the workspace has

@@ -245,9 +245,10 @@ export interface IntegrationStatus {
   }
 }
 
-/** The optional write rules of POST /scrapers and POST /integrations/{source}/apps. */
+/** The write rules of POST /scrapers and POST /integrations/{source}/apps: `mode` is required since 8.00.00 (a save
+ *  without it is a 400), `base_etag` (an update's stale check) optional (docs/scrapers.md → Write rules). */
 export interface ConfigWriteRules {
-  mode?: 'create' | 'update'
+  mode: 'create' | 'update'
   base_etag?: string
 }
 

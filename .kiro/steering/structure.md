@@ -387,7 +387,7 @@ breaker's state lives in voc-aggregates (`CIRCUIT#<plugin>` / `TRIPPED`).
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/scrapers` | List scraper configs |
-| POST | `/scrapers` | Save scraper config (admin); optional `radar_brand` (a Radar brand key) makes it a Radar source; optional `mode: create\|update` (409 an existing id / 404 a missing one) and `base_etag` (409 stale; `GET /scrapers` adds a computed `etag`), the same on `POST /integrations/{source}/apps` (`shared/config_write_guard.py`, docs/scrapers.md → Write rules) |
+| POST | `/scrapers` | Save scraper config (admin); optional `radar_brand` (a Radar brand key) makes it a Radar source; `mode: create\|update`, required since 8.00.00 (400 `mode is required: 'create' or 'update'` without it; 409 an existing id / 404 a missing one) and an optional `base_etag` (409 stale; `GET /scrapers` adds a computed `etag`), the same on `POST /integrations/{source}/apps` (`shared/config_write_guard.py`, docs/scrapers.md → Write rules) |
 | DELETE | `/scrapers/{id}` | Delete scraper (admin) |
 | GET | `/scrapers/templates` | Get scraper templates |
 | GET | `/scrapers/review-methods` | What the request's workspace learned of each review site: the method that reads it (`shared/web_review_methods.py`) |

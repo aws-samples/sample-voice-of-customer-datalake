@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import inspect
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -186,8 +187,15 @@ def world(monkeypatch, request) -> Iterator[World]:
             yield World(aggregates, workspaces, secrets, ssm, ingestor, webscraper, events, resolver, radar)
 
 
+#: The two saves whose write rules need a `mode` (required since 8.00.00, shared/config_write_guard.py).
+_SAVES_WITH_A_MODE: Final = re.compile(r'^/(scrapers|integrations/[a-z0-9_]+/apps)$')
+
+
 def _call(module: Any, lambda_context: Any, method: str, path: str, *, claims: dict, ws: str | None,
           body: Any = None, path_params: dict | None = None, query: dict | None = None) -> tuple[int, Any]:
+    # Every save of these suites is a new record: sent as a create, as the web app sends one, unless it names a mode.
+    if method == 'POST' and _SAVES_WITH_A_MODE.match(path) and isinstance(body, dict) and 'mode' not in body:
+        body = {**body, 'mode': 'create'}
     event = rest_event(method, path, claims=claims, body=body, path_params=path_params)
     if ws is not None:
         event['headers']['X-Workspace-Id'] = ws

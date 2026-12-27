@@ -39,11 +39,11 @@ export const scrapersApi = {
   getScraperTemplates: () => fetchApi<{ templates: ScraperTemplate[] }>('/scrapers/templates'),
 
   /**
-   * `rules` (optional, docs/scrapers.md → Write rules): `mode: 'create'` is refused 409 when
+   * `rules` (docs/scrapers.md → Write rules; `mode` required since 8.00.00): `mode: 'create'` is refused 409 when
    * the id exists, `mode: 'update'` 404 when it does not, and `base_etag` 409 when the
-   * stored scraper changed since it was read. Absent = the upsert.
+   * stored scraper changed since it was read.
    */
-  saveScraper: (scraper: ScraperConfig, rules?: ConfigWriteRules) =>
+  saveScraper: (scraper: ScraperConfig, rules: ConfigWriteRules) =>
     fetchApi<{
       success: boolean;
       scraper: ScraperConfig

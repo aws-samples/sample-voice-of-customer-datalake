@@ -475,8 +475,8 @@ def save_scraper():
     store = _request.credentials(WEBSCRAPER_PLUGIN)
 
     body = json_object_body(app)
-    # Optional write rules (shared/config_write_guard.py): `mode: create` never
-    # overwrites, `base_etag` refuses a stale update. Absent = the upsert.
+    # The write rules (shared/config_write_guard.py): `mode` is required (a 400 without it); `mode: create` never
+    # overwrites, `base_etag` refuses a stale update.
     mode = config_write_guard.write_mode(body)
     base = config_write_guard.base_etag(body)
     scraper = _validated_scraper(body, _request.scope())

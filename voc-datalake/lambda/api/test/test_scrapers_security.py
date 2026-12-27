@@ -217,7 +217,10 @@ class TestAnAdminSaveStoresTheScheduleAsSent:
             'SecretString': json.dumps({'webscraper_configs': json.dumps(stored)})
         }
         from scrapers_handler import lambda_handler
-        return lambda_handler(event(method='POST', path='/scrapers', body={'scraper': scraper}), MagicMock())
+        # A stored id is an update, anything else a create, as the web app sends them (`mode` required, 8.00.00).
+        mode = 'update' if any(config.get('id') == scraper.get('id') for config in stored) else 'create'
+        return lambda_handler(event(method='POST', path='/scrapers', body={'scraper': scraper, 'mode': mode}),
+                              MagicMock())
 
     def test_an_admin_edit_stores_the_schedule_and_the_other_edits_as_sent(
         self, mock_secrets, mock_put, api_gateway_event

@@ -13,7 +13,7 @@ import { isWebPageName } from './webPageName'
 import { ApiError } from '../../lib/errors'
 import type { PluginManifest } from '../../plugins/types'
 
-type Rules = { mode?: string } | undefined
+type Rules = { mode: string; base_etag?: string } | undefined
 const mockSaveAppConfig = vi.fn<(source: string, app: Record<string, string>, rules: Rules) => Promise<unknown>>()
 
 vi.mock('../../api/client', () => ({
@@ -125,8 +125,8 @@ describe('saving a new review page', () => {
   })
 })
 
-describe('the control: saving an edit', () => {
-  it('stays the upsert (no mode)', async () => {
+describe('saving an edit', () => {
+  it('is an update (mode required since 8.00.00), stale-checked by no etag the listed page did not carry', async () => {
     const user = userEvent.setup()
     render(<PluginConfigModal plugin={webPlugin} onClose={vi.fn()} isAdmin focusAppId="w1" />, { wrapper: createQueryWrapper() })
     const field = await screen.findByDisplayValue('Trustpilot - Acme')
@@ -134,6 +134,6 @@ describe('the control: saving an edit', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(mockSaveAppConfig).toHaveBeenCalledTimes(1))
-    expect(mockSaveAppConfig.mock.calls[0]?.[2]).toBeUndefined()
+    expect(mockSaveAppConfig.mock.calls[0]?.[2]).toStrictEqual({ mode: 'update' })
   })
 })

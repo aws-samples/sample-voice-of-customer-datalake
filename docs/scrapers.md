@@ -174,14 +174,15 @@ which adds them to the workspace's categories without changing any configured on
 
 The "a create never overwrites" and "a stale update is refused" rules above are enforced by the API, not only by
 the card (`lambda/shared/config_write_guard.py`, TENETS.md tenet 4). `POST /scrapers` and
-`POST /integrations/{source}/apps` take two optional body fields:
+`POST /integrations/{source}/apps` take two body fields; `mode` is **required** since 8.00.00:
 
 | Field | Values | Effect |
 |---|---|---|
-| `mode` | `create` \| `update` | `create`: **409** `A scraper with id "<id>" already exists; nothing was saved. A create never overwrites.` (an app connector: also when the same `app_name` or identifier, `app_id` / `package_name` / `url`, is configured under another id, compared trimmed and case-insensitively; the answer names the record already stored, `The review page "<its name>" (<its url>) already exists; …` or `The app connector "<its name>" (<its app id>) already exists; …`). `update`: **404** `… does not exist; nothing was saved.` Any other value: 400 |
-| `base_etag` | the record's `etag` as read (≤ 64 characters) | **409** `… changed since it was read; nothing was saved. Read it again.` when the stored record's `etag` differs |
+| `mode` | `create` \| `update` | `create`: **409** `A scraper with id "<id>" already exists; nothing was saved. A create never overwrites.` (an app connector: also when the same `app_name` or identifier, `app_id` / `package_name` / `url`, is configured under another id, compared trimmed and case-insensitively; the answer names the record already stored, `The review page "<its name>" (<its url>) already exists; …` or `The app connector "<its name>" (<its app id>) already exists; …`). `update`: **404** `… does not exist; nothing was saved.` Absent, or any other value: **400** `mode is required: 'create' or 'update'`, before anything is read or written |
+| `base_etag` (optional) | the record's `etag` as read (≤ 64 characters) | **409** `… changed since it was read; nothing was saved. Read it again.` when the stored record's `etag` differs |
 
-Both absent = the upsert older clients rely on. The checks read the stored configuration before the save.
+Before 8.00.00 a save naming no `mode` was an upsert; a client that still sends none now gets the 400 (the Upgrade
+notes of 8.00.00). The checks read the stored configuration before the save.
 Deployment-wide the configurations live in a secret with no conditional write, so two writes of the same record at
 the same moment can both pass (the later one wins). In a workspace the config row's write is conditional on the row
 the route read, so the second of two concurrent saves gets a 409 (`CONFIG_CHANGED`), and every replaced list is kept
@@ -191,7 +192,8 @@ and a record sent back with its `etag` is saved without it. The assistant's `cre
 `create_app_connector` executors send `mode: create`; `update_scraper` sends `mode: update` and the `etag` the card
 read; a plan step does the same. The Data sources page's app and review page form sends `mode: create` for a new
 one and says the 409 in the form ("This app is already a source: <its name>", "This page is already a source: <its
-name>"); an edit stays the upsert.
+name>"); an edit sends `mode: update` with the `etag` it was read with. The scraper editor does the same: a new scraper
+`mode: create`, an edit `mode: update` and its `etag` (`frontend/src/pages/Scrapers/scraperSave.ts`).
 
 ## Pagination
 

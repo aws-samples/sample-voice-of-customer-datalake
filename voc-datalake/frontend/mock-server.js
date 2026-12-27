@@ -615,6 +615,11 @@ function handleUserAction(method, user, action, body) {
 // before newer fields existed, so local dev exercises the normalizeScrapers()
 // boundary: base_url '' renders Not configured, frequency 0 renders
 // 'Manual only' (never 'undefinedm').
+// The write rules' `mode` (shared/config_write_guard.py), required on POST /scrapers and POST
+// /integrations/{source}/apps since 8.00.00, and its 400 (the API's words).
+const WRITE_MODES = ['create', 'update'];
+const MODE_REQUIRED = "mode is required: 'create' or 'update'";
+
 const mockScrapers = [
   {
     id: 'scraper_1', name: 'Product Reviews', enabled: true,
@@ -842,10 +847,12 @@ const handlers = {
 
   // Scrapers
   'GET /scrapers': () => ({ scrapers: mockScrapers }),
-  // Stateful upsert by id (scrapers_handler.save_scraper: `{scraper}` body, id 1-64 [A-Za-z0-9_-],
-  // stored as sent); the Scrapers page and the assistant's create/update cards read it back.
+  // Stateful save by id (scrapers_handler.save_scraper: `{scraper, mode}` body, id 1-64 [A-Za-z0-9_-],
+  // stored as sent); the Scrapers page and the assistant's create/update cards read it back. `mode` is required
+  // since 8.00.00 (shared/config_write_guard.py `write_mode`: a 400 naming it, before the body is read further).
   // In a workspace (X-Workspace-Id) `radar_brand` names a key of its own Radar brand list only (7.339.00).
   'POST /scrapers': (body, _searchParams, req) => {
+    if (!WRITE_MODES.includes(body?.mode)) return { __status: 400, body: { success: false, error: MODE_REQUIRED } };
     const scraper = body && typeof body.scraper === 'object' && body.scraper && !Array.isArray(body.scraper) ? body.scraper : null;
     if (!scraper) return { __status: 400, body: { success: false, error: 'No scraper config provided' } };
     if (typeof scraper.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(scraper.id)) {
@@ -1997,6 +2004,11 @@ function handleAppConfigRoutes(req, res, url, send) {
       send(200, { apps });
     } else if (req.method === 'POST' && !appId) {
       collectJson(req, res, (body) => {
+        // `mode` is required since 8.00.00, checked first (integrations_handler.save_app_config).
+        if (!WRITE_MODES.includes(body?.mode)) {
+          send(400, { success: false, error: MODE_REQUIRED });
+          return;
+        }
         const app = body?.app;
         if (!app || typeof app !== 'object' || Array.isArray(app)) {
           send(400, { success: false, error: 'No app config provided' });

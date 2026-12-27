@@ -2719,8 +2719,9 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('scrapers_handler.py', 'POST /scrapers'): RouteCase(
         no_ids="the scraper is new in A's own list, the workspace is the header: check 1",
         body={'scraper': {'id': 'trail-reviews', 'name': 'Trail reviews', 'base_url': 'https://reviews.example.com/t',
-                          'extraction_method': 'jsonld'}},
+                          'extraction_method': 'jsonld'}, 'mode': 'create'},
         literals={'trail-reviews': "an id the admin chose, unique only within A's own list",
+                  'create': 'the write rule, a new record (required since 8.00.00), the same in every place',
                   'Trail reviews': 'the name the admin typed', 'https://reviews.example.com/t': 'the page to read',
                   'jsonld': 'an extraction method, the same in every place'},
         without_a_workspace=_DEPLOYMENT_SCRAPERS, deployment_admins_without_a_workspace=True),
@@ -2771,8 +2772,9 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('integrations_handler.py', 'POST /integrations/<source>/apps'): RouteCase(
         no_ids="the connector is new in A's own list, the header the only id: check 1",
         shared={'source': _CREDENTIALS_PLUGIN},
-        body={'app': {'id': 'trail-app', 'app_name': 'Trail app', 'app_id': '987654321'}},
+        body={'app': {'id': 'trail-app', 'app_name': 'Trail app', 'app_id': '987654321'}, 'mode': 'create'},
         literals={_CREDENTIALS_PLUGIN: _PLUGIN_OF_THE_CATALOGUE,
+                  'create': 'the write rule, a new record (required since 8.00.00), the same in every place',
                   'trail-app': "an id the admin chose, unique only within A's own list",
                   'Trail app': 'the name the admin typed', '987654321': "the app store's own id of the app"},
         without_a_workspace=_DEPLOYMENT_INTEGRATIONS, deployment_admins_without_a_workspace=True),
