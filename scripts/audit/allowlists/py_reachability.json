@@ -389,12 +389,8 @@
       "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
     },
     {
-      "key": "lambda/engineering/knowledge/notes.py::*",
-      "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."
-    },
-    {
-      "key": "lambda/engineering/knowledge/shards.py::Budget",
-      "reason": "A map step's shard budget: shipped in the agents' images, where the harness holds a mapper to its shard's time (runtime/harness/knowledge_tools.py shard_timed); no Lambda reads it (knowledge/understand.py, which a Lambda reaches, takes the module's Entry only). lambda/engineering/knowledge/test and runtime/test/test_shard_budget.py run it."
+      "key": "lambda/engineering/knowledge/shards.py",
+      "reason": "A map step's shard budget: shipped in the agents' images, where the harness holds a mapper to its shard's time (runtime/harness/knowledge_tools.py shard_timed); no Lambda imports it (8.00.00: the one-call map step that cut shards here is gone with understand_package). lambda/engineering/knowledge/test and runtime/test/test_shard_budget.py run it."
     },
     {
       "key": "lambda/engineering/knowledge/workspaces.py::*",
