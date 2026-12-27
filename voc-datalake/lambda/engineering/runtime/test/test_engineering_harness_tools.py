@@ -269,7 +269,7 @@ def test_the_runner_client_reports_once_a_minute_while_a_command_runs():
     waited: list[int] = []
     client = RunnerClient(sleep=lambda _s: None, opener=lambda _request: answers.pop(0))
     result = client.run(['make'], timeout_seconds=600, on_wait=lambda: waited.append(1))
-    assert result == {'exit_code': 0}
+    assert result == {'exit_code': 0, 'exec_id': 'e1'}   # (8.00.00: its exec id, by which its output is paged)
     assert len(waited) == 2
 
 

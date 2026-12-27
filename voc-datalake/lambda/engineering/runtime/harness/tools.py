@@ -1,7 +1,9 @@
 """The platform's tools: the only things an agent can do, whichever adapter runs it.
 
 - ``read_file``, ``list_files``, ``write_file``: the checkout only (``workspace.Workspace``: no link, no ``.git``).
-- ``run``: a repository command (build, test, gate tool) through the runner, as ``code``, without network.
+  ``read_file`` reads in pages (8.00.00, ``read_pages``), and also reads the output file ``run`` named.
+- ``run``: a repository command (build, test, gate tool) through the runner, as ``code``, without network; a long
+  output shows its head and tail and is kept whole in a file of the agent's own (8.00.00, ``command_output``).
 - ``install_dependencies``: the dependency step, the one repository command with the registries, before any other.
 - ``report_progress``: the task's progress, through the board (the supervisor's activity clock reads it; a
   command still running reports itself once a minute too).
@@ -40,6 +42,7 @@ from typing import Any, Final, Protocol
 from engineering.quality_gate.text import REDACTED, data_block, nonce, redact
 from engineering.runtime.checkout import repo_git
 from engineering.runtime.harness import coordinator, knowledge_tools, plan_tools, review_tools, role_tools
+from engineering.runtime.harness.command_output import Outputs, ran_text
 from engineering.runtime.harness.model_wait import ModelWait
 from engineering.runtime.harness.ports import (
     OUTCOME_UNKNOWN,
@@ -53,6 +56,14 @@ from engineering.runtime.harness.ports import (
     Store,
     TaskBrief,
     WriteOutcomeUnknown,
+)
+from engineering.runtime.harness.read_pages import (
+    MAX_FILE_BYTES,
+    MAX_PAGE_BYTES,
+    MAX_PAGE_LINES,
+    page,
+    page_arguments,
+    page_note,
 )
 from engineering.runtime.harness.skills import SKILLS, Skill, skill_label
 from engineering.runtime.harness.status import StatusReport
@@ -214,6 +225,9 @@ class AgentContext:
     #: (7.58.01) The Converse loop's model call in flight, which the harness's heartbeat reports when it runs long
     #: (``model_wait.py``; ``main.py`` hands its own in, and nothing reads this default one).
     model_wait: ModelWait = field(default_factory=lambda: ModelWait(after=0))
+    #: (8.00.00) Where ``run`` keeps each long output whole (``command_output.Outputs``: ``$HOME/.voc/outputs``, the
+    #: agent's home, which repository code cannot read), read back with ``read_file``; '' for none (a test's).
+    outputs_dir: str = ''
 
     @property
     def runs_code(self) -> bool:
@@ -373,13 +387,16 @@ def _timeout(raw: object) -> int:
     return max(1, min(value, MAX_RUN_SECONDS))
 
 
-def _ran(result: Mapping[str, Any], fence: str) -> str:
-    head = f'exit code {result.get("exit_code")}' + (' (timed out)' if result.get('timed_out') else '')
-    return '\n'.join((head, as_data('stdout', str(result.get('stdout_tail', '')), fence),
-                      as_data('stderr', str(result.get('stderr_tail', '')), fence)))
+def _ran(result: Mapping[str, Any], context: AgentContext, outputs: Outputs | None) -> str:
+    """A command's result as the model reads it (``command_output.ran_text``: each stream whole, or its head and tail
+    with the rest in an output file), fenced with the session's fence."""
+    return ran_text(result, context.data, pages=context.runner, outputs=outputs)
 
 
 _PATH: Final = {'type': 'string', 'description': 'A path relative to the checkout\'s root.'}
+#: (8.00.00) read_file also reads the output file ``run`` names, by the absolute path it gave.
+_READ_PATH: Final = {'type': 'string', 'description': 'A path relative to the checkout\'s root, or the absolute path '
+                     'of the output file a run result named.'}
 _ARGV: Final = {'type': 'array', 'items': {'type': 'string'},
                 'description': 'The command, one word per item (no shell), run from the checkout\'s root.'}
 _TIMEOUT: Final = {'type': 'integer', 'description': f'Seconds, at most {MAX_RUN_SECONDS}.'}
@@ -391,9 +408,15 @@ _TEXT: Final = {'type': 'string'}
 NUMBERED_ROLES: Final = frozenset({'mapper'})
 
 READ_TOOLS: Final = (
-    ToolSpec('read_file', 'Read one file of the checkout. With `numbered`, each line is shown as `<n>| <line>`, '
-             'numbered as git numbers it: cite `path:line` (or `path:first-last` for lines together) by those numbers.',
-             {'path': _PATH, 'numbered': {'type': 'boolean', 'description': 'Show each line with its number.'}},
+    ToolSpec('read_file', 'Read one file of the checkout, a page at a time: from line `offset` (from 1; the first when '
+             f'left out), at most `limit` lines; a page holds at most {MAX_PAGE_LINES:,} lines and '
+             f'{MAX_PAGE_BYTES // 1024} KB. When a page stops before the end, the result says how many lines the file '
+             'has and the offset to read on from. A command\'s whole output, in the file a run result names, is read '
+             'the same way. With `numbered`, each line is shown as `<n>| <line>`, numbered as git numbers it: cite '
+             '`path:line` (or `path:first-last` for lines together) by those numbers.',
+             {'path': _READ_PATH, 'offset': {'type': 'integer', 'description': 'The first line to read, from 1.'},
+              'limit': {'type': 'integer', 'description': f'How many lines to read, 1 to {MAX_PAGE_LINES:,}.'},
+              'numbered': {'type': 'boolean', 'description': 'Show each line with its number.'}},
              ('path',)),
     ToolSpec('list_files', 'List a directory of the checkout ("" for its root).', {'path': _PATH}),
     ToolSpec('report_progress', 'Say what you have done and are doing now; call it after each step.',
@@ -405,7 +428,8 @@ READ_TOOLS: Final = (
 CODE_TOOLS: Final = (
     ToolSpec('write_file', 'Write one file of the checkout (created or replaced).', {'path': _PATH, 'text': _TEXT},
              ('path', 'text')),
-    ToolSpec('run', 'Run a repository command (build, test, lint) in the sandbox, without network.',
+    ToolSpec('run', 'Run a repository command (build, test, lint) in the sandbox, without network. A long output is '
+             'shown as its head and tail, and the result names the file that holds all of it, for read_file.',
              {'argv': _ARGV, 'timeout_seconds': _TIMEOUT}, ('argv',)),
     ToolSpec('install_dependencies', 'Install the dependencies (the only command with the package registries; '
              'only before any other repository command).', {'argv': _ARGV, 'timeout_seconds': _TIMEOUT}, ('argv',)),
@@ -428,6 +452,8 @@ class ToolBox:
     def __init__(self, context: AgentContext, skill: Skill | None = None) -> None:
         self.context = context
         self._calls = 0
+        #: (8.00.00) Where ``run`` keeps a long output whole, for ``read_file``; None: not kept (a test's session).
+        self._outputs = Outputs(context.outputs_dir) if context.outputs_dir else None
         self._handlers: dict[str, Callable[[Mapping[str, Any]], ToolResult]] = {
             'read_file': self._read, 'list_files': self._list, 'report_progress': self._progress,
             'save_checkpoint': self._checkpoint, 'finish': self._finish, 'write_file': self._write,
@@ -492,11 +518,26 @@ class ToolBox:
 
     def _read(self, arguments: Mapping[str, Any]) -> ToolResult:
         path = str(arguments.get('path', ''))
-        text = self.context.workspace.read(path)
+        offset, limit = page_arguments(arguments)
+        data, cut, source = self._file(path)
+        shown = page(data.decode('utf-8', errors='replace'), offset, limit)
+        text = shown.text
         if arguments.get('numbered') is True or self.context.role in NUMBERED_ROLES:
             # (the citations fix, the b- check of 7.218.00: the mapper counted lines itself and cited 4-5 off)
-            text = numbered(text)
-        return ToolResult(self.context.data(f'file:{path}', text))
+            text = numbered(text, first=shown.first)
+        note = page_note(shown, file_cut=cut)
+        return ToolResult(self.context.data(source, text) + (f'\n{note}' if note else ''))
+
+    def _file(self, path: str) -> tuple[bytes, bool, str]:
+        """The file ``read_file`` reads (its first ``MAX_FILE_BYTES``, whether it holds more, its DATA block's name):
+        the checkout's, or (8.00.00) the output file a run result named, the one path outside the checkout it reads.
+        Any other path is refused as the checkout refuses it."""
+        name = self._outputs.name_of(path) if self._outputs is not None else None
+        if self._outputs is not None and name is not None:
+            data, cut = self._outputs.read(name, MAX_FILE_BYTES)
+            return data, cut, f'output:{name}'
+        found = self.context.workspace.read_bytes(path, MAX_FILE_BYTES)
+        return found.data, found.cut, f'file:{path}'
 
     def _list(self, arguments: Mapping[str, Any]) -> ToolResult:
         path = str(arguments.get('path', '') or '')
@@ -548,7 +589,7 @@ class ToolBox:
         result = self.context.runner.run(argv, timeout_seconds=_timeout(arguments.get('timeout_seconds')),
                                          network=network,
                                          on_wait=lambda: self.context.progress(f'still running {argv[0]}'))
-        return ToolResult(_ran(result, self.context.fence), error=result.get('exit_code') != 0), result
+        return ToolResult(_ran(result, self.context, self._outputs), error=result.get('exit_code') != 0), result
 
     def _run(self, arguments: Mapping[str, Any]) -> ToolResult:
         ran, result = self._command(arguments, network=False)

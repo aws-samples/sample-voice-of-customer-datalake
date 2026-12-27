@@ -687,7 +687,9 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
   sends the run to a person at `checkout_failed`. Checkpoints are new objects under
   `ws/<ws>/runs/<run>/<agent>/commits/<sha>/_checkpoints/attempt-<n>/<seq>-<nonce>.json` (patch under
   `_patches/attempt-<n>/`); the newest valid one of the last 5, at most 256 KB, with no secret, is restored. Output is
-  masked for credentials and cut to 4,000 characters per stream.
+  masked for credentials and cut to 4,000 characters per stream in a command's result; since 8.00.00 the runner also
+  pages a finished command's whole stream to the agent (masked, cut at line ends, up to 8 MB), which `run` keeps
+  ([Fences and tools](#fences-and-tools)).
 - **Delivery.** voc-engineering-delivery, invoked by the inbox router, records each message once
   (`INBOX#<addressee>#<inbox_seq>#<event_id>`, marker `INBOXEVT#<event_id>`) and wakes live addressees (10 minutes,
   `wake_grace`), never in an ended, 30-day or over-budget run; failures retry twice, then `voc-engineering-dlq`.
@@ -737,6 +739,21 @@ Every tool result carrying outside text is a redacted DATA block (`quality_gate/
 `ISSUE_TRIAGE#<ws>`); `post_comment` (code spans only) and `label_issue` (`voc-triage/<kind>`, `voc-severity/s<n>`;
 [Repository connectors](#repository-connectors)); `run_gate` (the packs plan per-language checks, run as `code` in the
 sandbox; a gate runner's GO needs it); `read_gate_record` and `read_findings` (final go, and the PR author).
+
+The file tools (8.00.00; the ideas are pi's, `earendil-works/pi`, MIT, the code the platform's own):
+
+- **`read_file` reads in pages.** `offset` (the first line, from 1) and `limit` (lines); a page holds at most 2,000
+  lines or 50 KB, whichever comes first, of a file's first 16 MB (`harness/read_pages.py`). A page that stops before
+  the end is followed, outside its DATA block, by the lines shown, how many the file has and the offset to read on
+  from; an offset past the end is refused with the file's line count. A file under a page, read from its first line,
+  reads as before, with no note. Its refusals stay: a link, a hard link, `..`, `.git`, an absolute path, anything but
+  a regular file. A binary file is not refused (as before, it is decoded with replacement characters).
+- **`run` keeps a head and a tail.** A stream longer than 8,000 bytes shows its first 2,000 and last 6,000 bytes
+  (each cut at a line end), says how many bytes in the middle are not shown, and names the file in the agent's home
+  (`$HOME/.voc/outputs/run-<ns>-<hex>-<stream>.txt`, 0600, the newest 40 kept) that holds the whole stream as the
+  runner masked it (up to 8 MB: past that, the tail is the stream's real end). `read_file` reads that file, by the
+  path the result gave, in the same pages: the one path outside the checkout it reads (`harness/command_output.py`;
+  the runner's `GET /exec/<id>/output/<stream>?offset=<n>`, on the agent's own API only).
 
 ### The skills library
 

@@ -13,6 +13,7 @@ import contextlib
 import os
 import stat
 from collections.abc import Generator
+from dataclasses import dataclass
 from typing import Final
 
 MAX_READ_BYTES: Final = 200 * 1024
@@ -23,6 +24,18 @@ MAX_LISTED: Final = 500
 WRITTEN_MODE: Final = 0o664
 WRITTEN_DIRECTORY_MODE: Final = 0o775
 MAX_NAME_BYTES: Final = 255
+#: (8.00.00) A file executable by anyone keeps its bits when ``edit_file`` rewrites it (git tracks the bit).
+EXECUTABLE_BITS: Final = 0o111
+
+
+@dataclass(frozen=True)
+class FileBytes:
+    """A file of the checkout as ``Workspace.read_bytes`` read it."""
+
+    data: bytes
+    #: It holds more than ``data``.
+    cut: bool
+    executable: bool
 
 
 class OutsideCheckout(ValueError):
@@ -78,6 +91,14 @@ class Workspace:
 
     def read(self, path: str) -> str:
         """The file's text (at most 200 KB, the rest cut and said so)."""
+        found = self.read_bytes(path, MAX_READ_BYTES)
+        text = found.data.decode('utf-8', errors='replace')
+        return text + ('\n[cut at 200 KB]' if found.cut else '')
+
+    def read_bytes(self, path: str, limit: int) -> FileBytes:
+        """The file's first ``limit`` bytes, whether it holds more, and whether it is executable (8.00.00:
+        ``read_file``'s pages, ``edit_file``): a regular file of the checkout with one link, opened without following
+        any link."""
         *folders, name = parts_of(path) or ['']
         if not name:
             raise OutsideCheckout('a file path is needed')
@@ -93,9 +114,8 @@ class Workspace:
                 if info.st_nlink > 1:
                     # A hard link may name a file outside the checkout (the agent's session): never read one.
                     raise OutsideCheckout(f'{path!r} has more than one link')
-                data = stream.read(MAX_READ_BYTES + 1)
-        text = data[:MAX_READ_BYTES].decode('utf-8', errors='replace')
-        return text + ('\n[cut at 200 KB]' if len(data) > MAX_READ_BYTES else '')
+                data = stream.read(limit + 1)
+        return FileBytes(data[:limit], len(data) > limit, bool(info.st_mode & EXECUTABLE_BITS))
 
     def list(self, path: str = '') -> list[str]:
         """The directory's entries, sorted, directories with a trailing ``/`` (at most 500; ``.git`` never)."""
@@ -109,8 +129,9 @@ class Workspace:
                     names.append(entry.name + kind)
         return sorted(names)[:MAX_LISTED]
 
-    def write(self, path: str, text: str) -> int:
-        """Write the file (a new one, or replace a regular file), making its directories; the bytes written."""
+    def write(self, path: str, text: str, *, executable: bool = False) -> int:
+        """Write the file (a new one, or replace a regular file), making its directories; the bytes written.
+        ``executable`` (``edit_file`` of an executable file) keeps it executable."""
         data = text.encode('utf-8')
         if len(data) > MAX_WRITE_BYTES:
             raise OutsideCheckout('a file of at most 1 MB')
@@ -123,7 +144,7 @@ class Workspace:
             try:
                 with os.fdopen(fd, 'wb') as stream:
                     stream.write(data)
-                    os.fchmod(stream.fileno(), WRITTEN_MODE)
+                    os.fchmod(stream.fileno(), WRITTEN_MODE | (EXECUTABLE_BITS if executable else 0))
                 # The rename replaces whatever is there by name (a link included) and never writes through it.
                 os.replace(staged, name, src_dir_fd=parent, dst_dir_fd=parent)
             except BaseException:
