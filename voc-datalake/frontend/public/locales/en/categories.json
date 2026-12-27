@@ -95,5 +95,9 @@
     "removeSubcategory": "Remove the {{name}} filter"
   },
   "uncategorised": "Uncategorised",
-  "uncategorisedHint": "Reviews of this period that no category matched"
+  "uncategorisedHint": "Reviews of this period that no category matched",
+  "urlRange": {
+    "clear": "Clear the range",
+    "showing": "Showing {{from}} to {{to}} (from a link)"
+  }
 }

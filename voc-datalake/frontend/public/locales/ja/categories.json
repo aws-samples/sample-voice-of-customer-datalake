@@ -99,5 +99,9 @@
     "removeSubcategory": "{{name}} の絞り込みを解除"
   },
   "uncategorised": "未分類",
-  "uncategorisedHint": "この期間でどのカテゴリにも当てはまらなかったレビュー"
+  "uncategorisedHint": "この期間でどのカテゴリにも当てはまらなかったレビュー",
+  "urlRange": {
+    "clear": "期間を解除",
+    "showing": "{{from}} から {{to}} を表示中（リンクから）"
+  }
 }

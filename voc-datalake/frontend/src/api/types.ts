@@ -117,6 +117,8 @@ export type DateBasis = 'imported' | 'review'
 export interface FeedbackFilters extends Omit<ItemFilterParams, 'urgent'> {
   days?: number
   date_basis?: DateBasis
+  /** The day the window ends on (8.00.00, the Categories page's URL range); imported basis only. */
+  until?: string
   /** `source` / `category` / `sentiment`: one value or a comma-separated any-of list. */
   source?: string
   category?: string

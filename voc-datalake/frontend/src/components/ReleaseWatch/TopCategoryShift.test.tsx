@@ -32,7 +32,7 @@ function sides(before: unknown[], after: unknown[]): { before: ReleaseSide; afte
   return { before: release.before, after: release.after }
 }
 
-function renderShift(props: { before: ReleaseSide; after: ReleaseSide }) {
+function renderShift(props: { before: ReleaseSide; after: ReleaseSide; range?: { from: string; to: string } }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
@@ -59,6 +59,13 @@ describe('TopCategoryShift', () => {
     expect(within(before).getByRole('link', { name: 'Help desk' })).toBeInTheDocument()
     expect(screen.queryByText('mobile_app')).not.toBeInTheDocument()
     expect(screen.queryByText('customer_support')).not.toBeInTheDocument()
+  })
+
+  it("opens Categories over the release's window when the row knows it (8.00.00)", async () => {
+    renderShift({ ...SHIFTED, range: { from: '2026-09-26', to: '2026-10-23' } })
+    const before = screen.getByRole('list', { name: 'Top categories before' })
+    expect(await within(before).findByRole('link', { name: 'Mobile App' }))
+      .toHaveAttribute('href', '/categories?category=mobile_app&from=2026-09-26&to=2026-10-23')
   })
 
   it('groups the counts in the app language', async () => {

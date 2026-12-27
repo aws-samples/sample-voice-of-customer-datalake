@@ -20,8 +20,11 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 
+from botocore.exceptions import BotoCoreError, ClientError
+
 from briefing import mailer
 from briefing.identity import lookup_reader
+from briefing.launches import scope_launches
 from briefing.providers import PROVIDERS, run_providers, within_scope
 from briefing.signals import read_signals
 from briefing.todos import TODO_PROVIDERS, PersonalTables, Reader
@@ -44,6 +47,8 @@ from shared.logging import logger
 from shared.memory_policy import parse_datetime
 from shared.project_access import Caller
 from shared.project_keys import project_type_pk
+from shared.project_walk import StuckQuery
+from shared.release_watch import CARD_RECENT_DAYS
 from shared.scoped_query import query_partition
 from shared.workspace import WORKSPACE_ADMIN, is_active, stored_role
 from shared.ws_repo import WorkspaceScope
@@ -121,6 +126,16 @@ def _org_is_fresh(row: Mapping[str, Any] | None, marker: str, now: datetime) -> 
     return generated is not None and (row.get('feedback_marker') == marker or now - generated < ORG_MAX_AGE)
 
 
+def _launches(tables: Tables, now: datetime, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """The release watch's dated launches (none when the projects cannot be read: the brief is built without them)."""
+    try:
+        return scope_launches(tables.projects, workspace=workspace, today=now.astimezone(UTC).date(),
+                              days=CARD_RECENT_DAYS)
+    except (ClientError, BotoCoreError, StuckQuery):
+        logger.warning('Could not read the launched decisions for the release watch', exc_info=True)
+        return []
+
+
 def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str, *,
               workspace: WorkspaceScope | None) -> OrgLayer:
     """The scope group's org cards: the stored layer when fresh, else built now (one model call), in ``workspace``
@@ -137,7 +152,9 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str, 
     ctx = BriefContext(feedback_table=tables.feedback, aggregates_table=tables.aggregates, scope=scope, now=now,
                        extra={'signals': read_signals(tables.feedback, tables.aggregates, scope, now,
                                                       workspace=workspace),
-                              'radar_table': tables.radar},
+                              'radar_table': tables.radar,
+                              # The scope's public projects' launched decisions (8.00.00, G231; briefing/launches.py).
+                              'launches': _launches(tables, now, workspace)},
                        workspace=workspace)
     cards = within_scope(run_providers(PROVIDERS, ctx), scope)
     alerts = [c for c in cards if c.kind.startswith(ALERT_PREFIX)]

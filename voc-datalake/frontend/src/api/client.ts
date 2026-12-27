@@ -53,6 +53,8 @@ import type { FacetQueryParams } from './feedbackFacets'
 export interface DateRangeParams {
   days?: number
   date_basis?: DateBasis
+  /** The day the window ends on (8.00.00): the routes the Categories page reads take it, on the import date only. */
+  until?: string
 }
 
 /**
@@ -295,7 +297,7 @@ export const api = {
     return { ...res, items: normalizeFeedbackItems(res.items) }
   },
   
-  getEntities: (params: { days?: number; date_basis?: DateBasis; limit?: number; source?: string } & ItemFilterParams) => {
+  getEntities: (params: DateRangeParams & { limit?: number; source?: string } & ItemFilterParams) => {
     const searchParams = buildSearchParams(params)
     return fetchApi<EntitiesResponse>(`/feedback/entities?${searchParams}`)
   },

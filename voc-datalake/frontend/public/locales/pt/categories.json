@@ -103,5 +103,9 @@
     "removeSubcategory": "Remover o filtro {{name}}"
   },
   "uncategorised": "Sem categoria",
-  "uncategorisedHint": "Avaliações deste período sem nenhuma categoria"
+  "uncategorisedHint": "Avaliações deste período sem nenhuma categoria",
+  "urlRange": {
+    "clear": "Limpar o intervalo",
+    "showing": "De {{from}} a {{to}} (de um link)"
+  }
 }
