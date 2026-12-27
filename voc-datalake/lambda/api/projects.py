@@ -185,7 +185,7 @@ from shared.prompts import (
     get_research_analysis_steps,
 )
 from shared.prototype_pins import PIN_FORM_FIELD, PIN_SUBMIT_API_BASE_ENV, pin_form_view
-from shared.prototype_versions import PrototypeStore, restore_prototype_version
+from shared.prototype_versions import PrototypeStore, page_with_own_form, restore_prototype_version, version_html
 from shared.prototypes import prototype_s3_key, prototype_signed_url
 from shared.research_title import research_document_title
 from shared.row_ids import LONG_OPAQUE_ID_RE
@@ -3913,8 +3913,8 @@ _DUPLICATE_DROPPED_FIELDS = frozenset({
     'pk', 'sk', 'gsi1pk', 'gsi1sk', 'document_id', 'title', 'base_title', 'version',
     'version_allocation_id', 'prototype_etag', 'prototype_version_id', 'prototype_url',
     'created_at', 'updated_at', 'job_id',
-    # A workspace version's own pin form id: a copy's row names none, as a deployment copy's never did, so its readers
-    # fall back to the deployment's ``pin_form_id`` of the copy's id.
+    # A workspace version's own pin form id: never the source's. A prototype copy names its own (G234,
+    # ``_copy_prototype_html``); a deployment copy's row names none and is read with the deployment's formula.
     PIN_FORM_FIELD,
 })
 _MANAGED_DUPLICATE_TYPES = {'PRD#': 'prd', 'PRFAQ#': 'prfaq', 'PROTOTYPE#': 'prototype'}
@@ -3930,30 +3930,23 @@ def _source_document_item(project_id: str, document_id: str, workspace: Workspac
     return item
 
 
-def _copy_prototype_html(source_project: str, source_doc: str,
-                         target_project: str, target_doc: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
-    """Copy the prototype HTML object within ``workspace`` (both keys its own, under ``ws/{ws}/`` in a workspace); the
-    copy is a new object, the source is untouched."""
-    bucket = os.environ.get('RAW_DATA_BUCKET', '')
-    if not bucket:
-        raise ConfigurationError('Prototype storage not configured')
+def _copy_prototype_html(source: dict, source_project: str, target_project: str, target_doc: str, title: str, *,
+                         workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The source prototype's HTML as the copy's own page, within ``workspace`` (both keys its own, under ``ws/{ws}/``
+    in a workspace); the source is untouched. G234: never the source's bytes as they are, whose widget names the
+    source's pin form: the copy gets its own form and widget and its own ``pin-submit-url`` (so its standalone page
+    gets the prototype CSP's ``connect-src``), as a new version does (shared/prototype_versions.py
+    ``page_with_own_form``). The row fields it answers: the object's identity and, in a workspace, the copy's form.
+
+    The HTML is the source row's (``version_html``: its object, or the HTML the oldest rows keep inline; an early
+    screen spec is a 400, an object gone a 404); any other failure to read it asks for a retry."""
+    store = prototype_store(workspace=workspace)
     try:
-        response = get_s3_client().copy_object(
-            Bucket=bucket,
-            Key=prototype_s3_key(target_project, target_doc, workspace=workspace),
-            CopySource={'Bucket': bucket, 'Key': prototype_s3_key(source_project, source_doc, workspace=workspace)},
-            ContentType='text/html; charset=utf-8',
-            MetadataDirective='REPLACE',
-        )
+        html = version_html(store.s3, store.bucket, source_project, source, workspace=workspace)
     except ClientError as error:
         logger.exception('Prototype copy failed')
         raise ServiceError('Could not copy the prototype. Please retry.') from error
-    etag = (response.get('CopyObjectResult') or {}).get('ETag')
-    identity = {'prototype_etag': etag} if etag else {}
-    version_id = response.get('VersionId')
-    if version_id:
-        identity['prototype_version_id'] = version_id
-    return identity
+    return page_with_own_form(store, target_project, target_doc, title, html, now=now_iso())
 
 
 def _duplicate_summary(item: dict, target_project_id: str) -> dict:
@@ -4006,7 +3999,7 @@ def duplicate_document(project_id: str, document_id: str, target_project_id: str
             if existing is not None:
                 return {'success': True, 'document': _duplicate_summary(existing, target_project_id)}
             target_doc = versioned_document_id(target_project_id, 'prototype', allocation_id)
-            fields.update(_copy_prototype_html(project_id, document_id, target_project_id, target_doc,
+            fields.update(_copy_prototype_html(source, project_id, target_project_id, target_doc, title,
                                                workspace=workspace))
         item = persist_versioned_document(
             projects_table, target_project_id, managed_type, title, allocation_id, fields, workspace=workspace,

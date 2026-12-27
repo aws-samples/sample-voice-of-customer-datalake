@@ -1721,6 +1721,6 @@ the prototype: the persona panel agrees, or the final review passes. In the defa
 "Reviews → Prototype" template, the node sits between *Rework the PR/FAQ* and
 *Rebuild the prototype*.
 
-Known limits: duplicating a prototype document copies its HTML, so pins left on the
-copy inside the app go to the original's form, and the copy opened standalone shows
-the notice (its CSP gets no `connect-src`). No screenshots are captured.
+Known limits: no screenshots are captured. (A duplicated prototype gets its own pin form, widget and
+`pin-submit-url` since 8.00.00, as a new version does, so its pins never reach the original's form and the copy
+opened standalone gets its `connect-src`: `shared/prototype_versions.py` `page_with_own_form`.)
