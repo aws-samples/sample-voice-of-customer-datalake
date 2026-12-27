@@ -22,7 +22,8 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions, every sto
   agent (``engineering`` settings: a connection id, a language, a feedback type, each scope-free, resolved under the
   engineering scope's own connections, which E3 copies) and an engineering flow (``voc-workflow/2``) are default's
   after the cut-over, copied as any agent or workflow (an enabled one off, turned back on by M3's opening, once the
-  step 7 deploy makes the scope default's id). Their seed markers (``AGENTSEED#<slug>``) stay the deployment's.
+  step 7 deploy makes the scope default's id). Their seed markers (``AGENTSEED#<slug>``) move with them (``seed_item``,
+  8.00.00), so default never seeds one of them again, an archived one included.
 - **Refused before any write** (``agents_item``, in the dry run too): an id not shaped like one (``malformed_id``: the
   delete drops such a registry row and reaches nothing), a row form the family does not have (``unknown_agent_row``),
   a listing index other than its own (``unknown_listing_index``), and an agent with a live run (``active_run``:
@@ -124,15 +125,26 @@ def _copied_off(item: Mapping[str, Any]) -> dict[str, Any]:
     return copied
 
 
-#: (8.00.00) The default agent's seed marker (shared/agent_seed.py): the deployment's ``AGENTSEED`` / ``META`` is
-#: copied as default's own marker, a row of its agents registry (``WS#{d}#AGENT_REGISTRY`` / ``SEED#autonomous-product``),
-#: as it stands (its state, its agent's id: the copied agent's, same id), so default's admin's first listing does not
-#: seed a second "Autonomous Product" beside the copied one; a claim that never settled stays claimable there as here.
-#: LOCKSTEP with lambda/shared/agent_seed.py ``WORKSPACE_SEED_SK``, ``marker_key`` and the bundle's ``seed_marker``
-#: (templates/orchestration/automations/autonomous-product.yaml). The engineering seeds' markers stay the deployment's.
+#: (8.00.00) The seed markers (shared/agent_seed.py): each tells that its agent was seeded once (or skipped), so a
+#: copied marker keeps default's admin's first listing from seeding a second one beside the copied agent, or again
+#: after an administrator archived it (an archived engineering agent is not "an active agent of its name", so only its
+#: marker stops a reseed). The deployment's ``AGENTSEED`` / ``META`` ("Autonomous Product") becomes default's registry
+#: row ``SEED#autonomous-product``, and each engineering agent's ``AGENTSEED#<slug>`` / ``META`` its ``SEED#<slug>``
+#: (Issue triage, Bug fixer, Feature builder), each as it stands (its state, its agent's id: the copied agent's, same
+#: id); a claim that never settled stays claimable there as here. Create-only as every copy (migration_copy.py
+#: ``copy_page``: a rerun finds its own copy and writes nothing). Default's hard delete and export already know these
+#: rows: a ``SEED#`` registry row names no partition (jobs/workspace_delete/sweeps.py ``_agent_partitions``) and leaves
+#: with the registry, and the export skips it as bookkeeping (jobs/workspace_export/agents.py ``SEED_SK_PREFIX``).
+#: LOCKSTEP with lambda/shared/agent_seed.py ``marker_key`` (a workspace's ``SEED#<automation id>``), ``DEFAULT_SEED``
+#: and ``ENGINEERING_SEEDS`` (the bundle's ``seed_marker``, templates/orchestration/automations/*.yaml), held by
+#: lambda/shared/test/test_migration_keys_lockstep.py.
 SEED_FAMILY: Final = 'agent_seed'
 DEPLOYMENT_SEED_KEY: Final[Mapping[str, str]] = {'pk': 'AGENTSEED', 'sk': META_SK}
-WORKSPACE_SEED_SK: Final = 'SEED#autonomous-product'
+SEED_SK_PREFIX: Final = 'SEED#'
+WORKSPACE_SEED_SK: Final = f'{SEED_SK_PREFIX}autonomous-product'
+#: The engineering automations whose deployment marker is ``AGENTSEED#<id>`` / ``META``, copied as ``SEED#<id>``.
+ENGINEERING_SEED_AUTOMATIONS: Final = ('issue-triage', 'bug-fixer', 'feature-builder')
+ENGINEERING_SEED_PREFIX: Final = f'{DEPLOYMENT_SEED_KEY["pk"]}#'
 REGISTRY_PART: Final = 'AGENT_REGISTRY'
 UNKNOWN_SEED_ROW: Final = 'unknown_seed_row'
 
@@ -144,13 +156,30 @@ class SeedRefused(copier.FamilyRefused):
     of = SEED_FAMILY
 
 
+def seed_sk(source: Mapping[str, Any]) -> str | None:
+    """The registry sort key default holds a deployment marker under (``SEED#autonomous-product`` for ``AGENTSEED``,
+    ``SEED#<id>`` for a known engineering automation's ``AGENTSEED#<id>``), the sort key ``META``; None for any other
+    row."""
+    if source.get('sk') != META_SK:
+        return None
+    pk = str(source.get('pk', ''))
+    if pk == DEPLOYMENT_SEED_KEY['pk']:
+        return WORKSPACE_SEED_SK
+    automation_id = pk.removeprefix(ENGINEERING_SEED_PREFIX)
+    if pk.startswith(ENGINEERING_SEED_PREFIX) and automation_id in ENGINEERING_SEED_AUTOMATIONS:
+        return f'{SEED_SK_PREFIX}{automation_id}'
+    return None
+
+
 def seed_item(item: dict[str, Any]) -> dict[str, Any]:
-    """The deployment's default-agent marker as default's registry row ``SEED#autonomous-product``, every other
-    attribute as it is; SeedRefused (``unknown_seed_row``) for any other row of ``AGENTSEED``."""
-    if dict(item[copier.MIGRATED_FROM]) != DEPLOYMENT_SEED_KEY:
-        raise SeedRefused(UNKNOWN_SEED_ROW)
-    ws_prefix = str(item['pk']).removesuffix(DEPLOYMENT_SEED_KEY['pk'])
-    return {**item, 'pk': f'{ws_prefix}{REGISTRY_PART}', 'sk': WORKSPACE_SEED_SK}
+    """A deployment seed marker as default's registry row (``seed_sk``), every other attribute as it is; SeedRefused
+    (``unknown_seed_row``, naming the row) for any other row of ``AGENTSEED`` or ``AGENTSEED#…``."""
+    source = item[copier.MIGRATED_FROM]
+    sk = seed_sk(source)
+    if sk is None:
+        raise SeedRefused(UNKNOWN_SEED_ROW, row=source)
+    ws_prefix = str(item['pk']).removesuffix(str(source['pk']))
+    return {**item, 'pk': f'{ws_prefix}{REGISTRY_PART}', 'sk': sk}
 
 
 def owners_are_members(is_member: Callable[[str, str], bool], ws: str,

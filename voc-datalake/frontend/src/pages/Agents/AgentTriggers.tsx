@@ -4,8 +4,9 @@
  * threshold of reviews per category / subcategory over a window; for an
  * engineering agent (7.47.00) also a labelled GitHub issue of its repository.
  * The heartbeat checks them every 15 minutes; "Run now" is separate and
- * unlimited. A threshold counts every source, so it is not offered while the
- * scope names sources.
+ * unlimited. A threshold counts every source (by design: its counters have
+ * no source dimension), so it is not offered while the scope names sources;
+ * New reviews counts only those sources, and the warning says so.
  *
  * @module pages/Agents/AgentTriggers
  */

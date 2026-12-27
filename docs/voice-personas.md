@@ -99,8 +99,18 @@ With the voice personas:
   usage events, not from the clock. 3,000 minutes a month cost about $90 at most, and the model's speech never more
   than the month's cost cap of $150 (the table above), whatever a session does.
 - The persona's citations: one short text call per persona turn on the utility surface's model (Sonnet
-  5.5 by default), about 2,000 to 3,000 input tokens, a few dozen output and up to 2,048 of thinking. Neither the
-  session's nor the month's voice cost cap counts it: it is billed and logged as the deployment's text calls are.
+  5.5 by default), about 2,000 to 3,000 input tokens, a few dozen output and up to 2,048 of thinking: about a cent at
+  Sonnet 5.5's list price. Since 8.00.00 both voice cost caps count it: the relay adds each call's cost to the
+  session's meter (`lambda/stream/src/voice/citation-cost.ts`, at the text models' list prices of
+  `lambda/shared/model_prices.py`, each call by its own tier: a Haiku 5.5 call whose prompt exceeds 100,000 tokens at
+  its long-context figures; a model with no read figure, or one sent under the `eu.` inference scope, at the dearest
+  listed figure, so the estimate errs high), and the meter's cost is what the session's row and the month's voice row
+  record. Before each call its worst case (every prompt byte a token and its whole output allowance, priced by the same
+  rule, so a prompt of more than 100,000 bytes to Haiku 5.5 at its long-context figures) is held
+  against the session's cost cap and the month's (the month's as the relay last wrote it, with what the session spent
+  since): a call that would pass either is not made, and the transcript says so on that turn ("citations not checked:
+  the voice cost limit would have been passed"). A call that fails or times out counts its worst case. Its tokens are
+  also logged as the deployment's text calls are (its own `bedrock_usage` line), apart from Nova Sonic's.
 - AgentCore Runtime bills each session per second while it lives (CPU is not billed while it waits on I/O): at most
   about $0.001 a minute, so at most about $3 for 3,000 minutes. Nothing runs between sessions.
 - The summary is one model call over the transcript: under a cent.
@@ -345,8 +355,9 @@ person acting for themselves, consent, the budget and the limits. The relay then
 A compromised relay could therefore misstate its own session's meter or transcript (a transcript is the persona's and
 the person's words, treated as data: redacted, bounded, its citations kept to the pack, quotes checked word for word)
 and read other sessions' evidence (review quotes the person who started each one could already see), and
-spend on the allowlisted text models and the deployment's own (outside the voice cost caps), and nothing
-else.
+spend on the allowlisted text models and the deployment's own (the relay's own code counts each citation call in its
+session's meter and the month's voice row, within both caps; a compromised relay could misstate that as it could its
+meter), and nothing else.
 
 **The container** listens on `0.0.0.0:8080` (AgentCore's proxy reaches it over the microVM's interface): in PUBLIC
 mode it is reachable only through AgentCore's endpoint, never directly. It answers AgentCore's HTTP contract:
@@ -371,7 +382,7 @@ the transcript's PII redaction and the synthetic labels. Every generated audio c
 
 **Abuse and spend** are bounded by the limits above: the month's minutes and its cost cap (checked at the start and
 every minute, with a hard stop), each session's cost cap (checked at every usage event; both count Nova Sonic's
-usage, not the after-turn citation calls, which are billed as the utility surface's text calls), the microphone held to 1.5
+usage and, since 8.00.00, the after-turn citation calls, each made only when its worst case fits both caps), the microphone held to 1.5
 times real time (so a browser that sends faster than it speaks can neither grow the model stream's queue nor its
 cost), the per-person day and minute, the concurrent streams, and the 15-minute session. A session whose project is
 deleted while it runs ends (`error`) at its next write: the relay's updates of its row hold only while the row exists,

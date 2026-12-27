@@ -1117,7 +1117,7 @@ workspace delete's (`jobs/workspace_delete/test/families.py`).
 | Review links | voc-projects | `DOCSHARE#{id}` / `META`, `DOCSHARE_IDS` → `WS#{d}#…`; at M3 `DOCSHARE#{id}` routes to default | `docshares` |
 | Participants | voc-participants | `LIST#`, `PERSON#`, `EMAIL#`, `LISTS`, `PEOPLE`, a project's links → `WS#{d}#…` in `WS#{d}#PARTICIPANTS` | `participants`, `project_links` |
 | Documents Library | voc-projects | `LIBRARY`, `LIBRARY_CHUNKS#{item}` → `WS#{d}#…` | `library` |
-| Agents and workflows | voc-agents | `AGENT#`, `WORKFLOW#`, `RUN#` → `WS#{d}#…` in `WS#{d}#AGENT_REGISTRY`; an agent on is copied off (`migration_enabled`), turned on at the opening; the default agent's seed marker `AGENTSEED` / `META` → `WS#{d}#AGENT_REGISTRY` / `SEED#autonomous-product`, so default seeds no second one (8.00.00) | `agents`, `agent-runs` |
+| Agents and workflows | voc-agents | `AGENT#`, `WORKFLOW#`, `RUN#` → `WS#{d}#…` in `WS#{d}#AGENT_REGISTRY`; an agent on is copied off (`migration_enabled`), turned on at the opening; the seed markers `AGENTSEED` / `META` → `WS#{d}#AGENT_REGISTRY` / `SEED#autonomous-product` and each engineering agent's `AGENTSEED#<slug>` / `META` → `SEED#<slug>`, create-only, so default seeds none of them again, an archived one included (8.00.00) | `agents`, `agent-runs` |
 | The assistant's plans (8.00.00) | voc-agents | `PLAN#{id}` / `META` with no `workspace_id`: stamped default in place, `WS#{d}#AGENT_REGISTRY` / `PLAN#{id}` first (a plan is listed and read only in its approval's scope); steps and events unchanged | M3 |
 | The morning brief (8.00.00) | voc-aggregates | `BRIEF#{sub}` / `{day}` → `WS#{d}#BRIEF` / `USER#{sub}#{day}` (with `day`); `BRIEFSUB` / `USER#{sub}` → `SUB#{sub}`; `USERCTX#{sub}` / `briefing` → `PREF#{sub}`; the citation index `BRIEFCITE` / `{id}#{brief key}` → `WS#{d}#BRIEFCITE` / `{id}#{default's brief sk}` (`brief_citations`, 8.00.00 W7b; the step refuses until voc-retention's backfill of the index is done, `brief_citations_not_indexed`); the org layers `BRIEFORG#` are rebuilt by default's builder | `briefs` |
 | The conversations' and memories' citation index (8.00.00, W7b item 6) | voc-aggregates | `CONVCITE`, `MEMCITE`: not copied (`review_citations`, rebuilt); the `conversations` and `memory` steps restart voc-retention's walk (`CITEINDEX` / `review_copies`, kept), which indexes default's copies there, and a memory's copy loses its `citations_indexed` and `cited_feedback_ids` | `conversations`, `memory` |
@@ -1138,8 +1138,8 @@ voc-engineering's literal
 `SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes. **Rebuilt:** counters, `board_audience`,
 `ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
-`MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`, `AGENTSEED` (`agent_seeds`),
-`AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, the briefs' citation backfill row `BRIEFINDEX`
+`MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`,
+`AGENTS_ON` (`agents_on`), the briefs' citation backfill row `BRIEFINDEX`
 (`brief_index`), a workspace's runs' routing rows `RUN_SCOPE#` / `RUN_SCOPES` (`engineering_routing`), `PLANCAP#` and every plan row but its stamp
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
 `MCPTOKEN`. **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a

@@ -166,7 +166,7 @@
     "all": "Todas as categorias",
     "some": "Monitora: {{list}}",
     "sources": "Somente estas fontes",
-    "sourcesHint": "Não marque nenhuma para acompanhar todas as fontes. Um gatilho de limite conta todas as fontes, por isso não é oferecido com fontes."
+    "sourcesHint": "Não marque nenhuma para acompanhar todas as fontes. Um gatilho de limite conta todas as fontes, por isso não é oferecido com fontes: use o gatilho Novas avaliações, que conta só estas fontes."
   },
   "list": {
     "createHint": "Ele é criado desativado com a sua própria cópia editável do fluxo “Avaliações → Protótipo”. Configure os gatilhos e o fluxo e depois ative-o.",
@@ -313,7 +313,7 @@
       "subcategory": "Subcategoria"
     },
     "engineeringHint": "O que aciona o agente de engenharia. Uma execução por vez, e nunca duas execuções para a mesma issue.",
-    "thresholdWithSources": "Um limite conta todas as fontes: remova-o ou limpe as fontes na aba Configurações.",
+    "thresholdWithSources": "Um limite conta todas as fontes: use o gatilho Novas avaliações, que conta só as fontes escolhidas, ou limpe as fontes na aba Configurações.",
     "label": "Rótulo",
     "labelHint": "Em um repositório público, uma issue só inicia uma execução com este rótulo, que um mantenedor adiciona.",
     "lookbackDays": "Período (dias)",

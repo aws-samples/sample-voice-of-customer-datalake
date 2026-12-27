@@ -83,12 +83,19 @@ SUMMARY_SYSTEM: Final = (
 )
 
 
+#: What a persona turn whose citation call was not made says in the document (8.00.00).
+CITATIONS_SKIPPED_NOTE: Final = "_(citations not checked: the voice cost limit would have been passed)_"
+
+
 @dataclass(frozen=True)
 class Turn:
     role: str
     text: str
     interrupted: bool
     feedback_ids: tuple[str, ...]
+    #: (8.00.00) A persona turn whose citation call the relay did not make: its cost would have passed the session's or
+    #: the month's voice cost cap (lambda/stream/src/voice/citation-cost.ts). The document says so on the turn.
+    citations_skipped: bool = False
 
 
 Summarize = Callable[[str, str], str]
@@ -155,8 +162,10 @@ def _turn(value: object, allowed: frozenset[str]) -> Turn | None:
         return None
     ids = listed if isinstance(listed := value.get('feedback_ids'), list) else []
     cited = tuple(dict.fromkeys(one for one in ids if isinstance(one, str) and _ID.match(one) and one in allowed))
+    persona = value['role'] == 'assistant'
     return Turn(role=str(value['role']), text=text.strip()[:MAX_TURN_CHARS], interrupted=value.get('interrupted') is True,
-                feedback_ids=cited if value['role'] == 'assistant' else ())
+                feedback_ids=cited if persona else (),
+                citations_skipped=persona and value.get('citations_skipped') is True)
 
 
 def read_turns(stores: Stores, row: Mapping[str, Any], allowed: frozenset[str]) -> list[Turn]:
@@ -180,8 +189,8 @@ def _redacted(turns: Sequence[Turn], language: str, *, every_turn: bool = False)
     """The person's turns through the PII redaction, the persona's as spoken (it speaks from redacted evidence); with
     ``every_turn`` (a product interview, 7.104.00 round 2) the interviewer's too: it confirms in a few words what it
     heard, so it repeats the person's words, an address or a number among them."""
-    return [Turn(role=t.role, text=redact_text(t.text, language).text, interrupted=t.interrupted,
-                 feedback_ids=t.feedback_ids) if every_turn or t.role == 'user' else t for t in turns]
+    return [dataclasses.replace(t, text=redact_text(t.text, language).text) if every_turn or t.role == 'user' else t
+            for t in turns]
 
 
 def _plain(text: str) -> str:
@@ -218,7 +227,8 @@ def content_markdown(persona_name: str, turns: Sequence[Turn], summary: str, quo
         speaker = 'You' if turn.role == 'user' else persona_name or 'Persona'
         cited = ''.join(f' [fb:{one}]' for one in turn.feedback_ids)
         cut = ' _(interrupted)_' if turn.interrupted else ''
-        parts += [f'**{speaker}:** {turn.text}{cut}{cited}', '']
+        skipped = f' {CITATIONS_SKIPPED_NOTE}' if turn.citations_skipped else ''
+        parts += [f'**{speaker}:** {turn.text}{cut}{cited}{skipped}', '']
     return '\n'.join(parts).rstrip() + '\n'
 
 

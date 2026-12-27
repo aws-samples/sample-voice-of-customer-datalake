@@ -1869,8 +1869,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
     # export read. An agent turned on is copied off (``migration_enabled`` kept for M3's opening,
     # migrate_open_writes.py ``turn_agents_on``); its runs are agent_runs'.
-    # (8.00.00) With them the default agent's seed marker, as default's registry row ``SEED#autonomous-product``
-    # (migration_agents.py ``seed_item``), so default seeds no second copy of an agent it already holds.
+    # (8.00.00) With them the seed markers, as default's registry rows ``SEED#autonomous-product`` and, for each
+    # engineering agent's ``AGENTSEED#<slug>``, ``SEED#<slug>`` (migration_agents.py ``seed_item``), so default seeds
+    # none of the agents again, an archived one included.
     AGENTS_STEP: ('voc-agents', ('agents', agent_rules.SEED_FAMILY)),
     # The agents' runs (3g3-r1, migration_agent_runs.py): each finished run's row in its agent's partition and its
     # journal under default's prefix; each journal registered first in default's ``WS#{d}#AGENT_REGISTRY``

@@ -343,7 +343,7 @@ def defaults_rows_to_m1(script: ModuleType, table: str, keys: Iterable[tuple[str
     return all(script.m1.families.classify(table, pk, sk) is None for pk, sk in keys)
 
 
-#: voc-agents rows no copy step takes: a default agents' seed marker (kept) and a plan (kept).
+#: voc-agents rows the agent runs' step leaves: a seed marker's (the agents step's ``agent_seed``) and a plan (kept).
 VOC_AGENTS_KEPT_ROWS: tuple[dict[str, Any], ...] = (
     {'pk': 'AGENTSEED', 'sk': 'v1', 'seeded_at': '2026-01-01T00:00:00+00:00'},
     {'pk': 'PLAN#p1', 'sk': 'META', 'title': 'a plan'},

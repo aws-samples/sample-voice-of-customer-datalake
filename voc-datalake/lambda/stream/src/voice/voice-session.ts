@@ -18,6 +18,7 @@
  *   persona says goodbye and the session ends (`budget`); with a minute left, a notice. The session's own limits end
  *   it the same way, never as `budget` (the browser says that one as the month's minutes used up): its time limit as
  *   `session_limit`, with a notice a minute before, and its cost cap, checked at every usage event, as `cost_limit`.
+ *   The meter's cost holds the persona turns' citation calls too (8.00.00), each made only within both caps.
  * - The microphone: frames past a real-time budget (16 kHz PCM16, 1.5 times real time since the session went live,
  *   plus a second's head start) are dropped, so a browser sending faster than it speaks cannot grow the stream's
  *   queue or its cost.
@@ -31,6 +32,7 @@
  *   gone (its project deleted) ends the session with `error` at the first write that finds it so.
  */
 import { errorName } from '../lib/error-name.js';
+import { CitationBudget } from './citation-cost.js';
 import { Conversation } from './conversation.js';
 import { isBusyError, SonicStream, type SonicTransport } from './bedrock-stream.js';
 import { logEvent } from './log.js';
@@ -220,11 +222,17 @@ export class VoiceSession {
     }, this.citerFor(input));
   }
 
-  /** A persona session's citer, when its start chose a citation model; none otherwise (no citations). */
+  /** A persona session's citer, when its start chose a citation model; none otherwise (no citations). Its calls'
+   *  cost goes on the meter, held to the session's cost cap and the month's (8.00.00, citation-cost.ts: the month's
+   *  as of its last write, with what this session spent since). */
   private citerFor(input: SessionInput): TurnCiter | undefined {
     if (input.kind !== 'persona_interview' || input.citeModelId === undefined) return undefined;
+    const budget = new CitationBudget(this.meter, {
+      sessionMicroUsd: input.sessionCostCapMicroUsd, monthMicroUsd: input.monthlyCostCapMicroUsd,
+      monthSpentMicroUsd: () => this.monthCost + this.meter.costMicroUsd() - this.reported.cost,
+    });
     return turnCiter(this.deps.citations, input.citeModelId, input.evidence,
-      { sessionId: this.ids.sessionId, ...(this.deps.citationDeadline ? { deadline: this.deps.citationDeadline } : {}) });
+      { sessionId: this.ids.sessionId, budget, ...(this.deps.citationDeadline ? { deadline: this.deps.citationDeadline } : {}) });
   }
 
   private timer(ms: number, run: () => void): void {

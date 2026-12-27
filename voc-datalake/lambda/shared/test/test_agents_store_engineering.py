@@ -83,6 +83,16 @@ def test_the_source_scope_is_kept_only_when_it_names_sources_and_never_with_a_th
              'a threshold trigger counts every source')
 
 
+def test_the_threshold_refusal_points_to_the_new_reviews_trigger() -> None:
+    """(8.00.00, by design) A threshold with sources stays refused (its counters have no source dimension); the
+    refusal names the trigger that counts only the scope's sources, and that trigger is accepted with them."""
+    _refused({'scope': {'sources': ['web']}, 'triggers': [{'kind': 'threshold'}]},
+             "use a new_reviews trigger, which counts only the scope's sources")
+    assert store.THRESHOLD_WITH_SOURCES.startswith('a threshold trigger counts every source')
+    kept = _normal(scope={'sources': ['web']}, triggers=[{'kind': 'new_reviews'}])
+    assert [trigger['kind'] for trigger in kept['triggers']] == ['new_reviews']
+
+
 def test_an_item_is_in_scope_only_from_the_scopes_sources() -> None:
     scope = {'all': True, 'sources': ['github_issues']}
     assert store.item_in_scope(scope, {'source_platform': 'github_issues', 'category': 'shipping'})

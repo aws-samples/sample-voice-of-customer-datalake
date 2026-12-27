@@ -88,6 +88,10 @@ seeds the [engineering agents](#engineering-agents), each under a marker of its 
 deployment that has run for a while gets each once on upgrade. They are built from the orchestration templates'
 automations (`voc-datalake/templates/orchestration/automations/`). A marker is `skipped` when an active agent of that
 name already exists (one an admin made is never doubled); archiving or deleting a seeded one never brings it back.
+The move into the default workspace (docs/multi-workspace.md, "What moves") copies every marker with the agents:
+`AGENTSEED` / `META` to default's `WS#{d}#AGENT_REGISTRY` / `SEED#autonomous-product` and each `AGENTSEED#<slug>` /
+`META` to `SEED#<slug>`, as it stands, so default seeds none of them again, an engineering agent archived before the
+move included (an archived agent is not an active one of its name, so only its marker stops a reseed).
 With the module off they are not seeded and the page does not mention them. Each is created **disabled**, with its
 own editable copy of its engineering flow (visible and editable in the Flows tab like any workflow) carrying a
 starting monthly budget of $50 (each automation template's `budget.monthly_usd`, changed in Set up or in the flow):
@@ -400,7 +404,7 @@ Pause and Resume are also in the automation's ⋯ menu, on its row and on its pa
 |---|---|
 | `new_reviews` | ≥ `min_new` in-scope reviews since the agent's cursor, and `cooldown_hours` have passed; an engineering agent counts only those of its kind (`dimensions.feedback_type`) |
 | `schedule` | every 12 h / 24 h / cron, in the agent's timezone |
-| `threshold` | `count` reviews per category or subcategory within `window_days` (the aggregator's `METRIC#daily_category#{cat}` and `METRIC#daily_subcategory#{cat}#{sub}` rows); refused with `scope.sources` (its counters have no source); an engineering agent with none of its kind in the window skips (`no_bug_reports`, `no_feature_requests`) and its baseline moves on |
+| `threshold` | `count` reviews per category or subcategory within `window_days` (the aggregator's `METRIC#daily_category#{cat}` and `METRIC#daily_subcategory#{cat}#{sub}` rows); refused with `scope.sources`, by design: its counters have no source dimension, so it would count every source's reviews (the refusal and the Triggers tab point to `new_reviews`, which counts only the scope's sources); an engineering agent with none of its kind in the window skips (`no_bug_reports`, `no_feature_requests`) and its baseline moves on |
 | `github_issue` (engineering agents with a GitHub connection) | an open issue of the connection's repository, ingested by the [GitHub Issues connector](github-issues.md) within `lookback_days` (1-30, default 7), classified as the agent's kind (or triaged as it, `requires_triage`; any kind for a `triage` stage) and in scope, that may start a run (below); at most one such trigger per agent |
 
 `scope.sources` (any agent): the `source_platform` ids its reviews must come from, at most 20 (none: every
@@ -953,7 +957,7 @@ decided) or the agent already has another active run. The run view carries `need
 | `PLAN#{plan_id}` | `META` / `STEP#{step_id}` / `EVT#{seq:08d}` | approved assistant plan, its steps, its journal (`gsi1pk=PLANS#{approver_sub}`) — see "Plans" |
 | `PLANCAP#{approver_sub}` | `META` | `active`: the approver's plans holding one of the 3 active-plan slots — see "Plans" |
 | `AGENTSEED` | `META` | the default-agent marker (`state`, `agent_id`) — see "Default agents"; a workspace's is `WS#{ws}#AGENT_REGISTRY` / `SEED#autonomous-product` |
-| `AGENTSEED#issue-triage`, `AGENTSEED#bug-fixer`, `AGENTSEED#feature-builder` | `META` | the engineering agents' markers (the same shape) |
+| `AGENTSEED#issue-triage`, `AGENTSEED#bug-fixer`, `AGENTSEED#feature-builder` | `META` | the engineering agents' markers (the same shape); a workspace's is `WS#{ws}#AGENT_REGISTRY` / `SEED#<slug>`, and the move into default copies each there |
 | `AGENTS_ON` | `WS#{ws}`, `CURSOR` | the workspaces with a product agent turned on, which the heartbeat walks, and where a tick out of time stopped (`shared/agents_on.py`) |
 | `ISSUE_RUN#<scope>` | `<owner/name>#<n>` (lower case), `<owner/name>#<n>#triage` | one GitHub issue's run of each stage, ever (the triage stage's beside the act one): `agent_id`, `agent_run_id`, `engineering_run_id`, `feedback_id`, `claimed_at`, `stage`; create-only, written in the run's start transaction — see "Triggers and budgets" |
 | `ISSUE_TRIAGE#<scope>` | `<owner/name>#<n>` (lower case) | an issue's trusted triage: `kind`, `severity`, `priority`, `triage` (the `voc-triage/1` record as JSON), `run_id`, `task_id`, `agent_id`, `written_at`, `written_by`; create-only, written by voc-engineering-runtime alone at a triage run's end (every other voc-agents writer is denied it) — see "Triggers and budgets" |

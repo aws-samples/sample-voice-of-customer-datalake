@@ -120,8 +120,9 @@ ROLE_MODEL_FIELDS: Final = ('pk', 'sk', *(f'{prefix}{role}' for role in ENGINEER
 FABLE_FIELDS: Final = ('pk', 'sk', 'on', 'by', 'at')
 _Kinds = tuple[tuple[dict[str, Any], tuple[str, ...]], ...]
 _HISTORY: Final = sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'})
-#: The registry row of the workspace's default-agent seed marker (shared/agent_seed.py ``WORKSPACE_SEED_SK``, 8.00.00):
-#: whether the seed ran, nothing a person made, so it is skipped silently (never counted as a row of another shape).
+#: The registry rows of the workspace's seed markers (shared/agent_seed.py ``marker_key``, 8.00.00: ``SEED#<automation>``,
+#: put by its own seeding or copied by the move into default from the deployment's ``AGENTSEED…``): whether a seed ran,
+#: nothing a person made, so each is skipped silently (never counted as a row of another shape).
 SEED_SK_PREFIX: Final = 'SEED#'
 #: Each listed partition's row kinds, in order: the sort condition and its values, and the fields kept.
 _KINDS: Final[Mapping[str, _Kinds]] = {
@@ -215,8 +216,8 @@ class AgentsSource:
         page = self._agents.query('pk', agent_registry_pk(self.scope), Limit=REGISTRY_PAGE, ConsistentRead=True,
                                   **start(cursor.get('reg')))
         listed = [str(item['sk']) for item in items(page) if _LISTED.fullmatch(str(item.get('sk', '')))]
-        # (W6b) a plan's row is the plans entity's (plans.py), never skipped here; (8.00.00) the default agent's seed
-        # marker is bookkeeping, neither exported nor counted
+        # (W6b) a plan's row is the plans entity's (plans.py), never skipped here; (8.00.00) a seed marker is
+        # bookkeeping, neither exported nor counted
         known = sum(1 for item in items(page) if str(item.get('sk', '')).startswith(
             (plans_store.REGISTRY_SK_PREFIX, SEED_SK_PREFIX)))
         skipped = len(items(page)) - len(listed) - known

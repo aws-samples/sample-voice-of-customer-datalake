@@ -2,8 +2,8 @@
 ``scripts/workspaces/migration_families.py``, its kind decided by its writer (docs/multi-workspace.md, "What moves: the
 row families"):
 
-- voc-agents ``AGENTSEED`` / ``AGENTSEED#…``: the default agents' seed markers, written once per deployment and only
-  outside any workspace (api/agents_handler.py), the seeded agents themselves moving with ``agents``: kept;
+- voc-agents ``AGENTSEED`` / ``AGENTSEED#…``: the seeded agents' markers, written once per scope (8.00.00: moved with
+  ``agents`` into default's registry, so default seeds none of them again);
 - voc-agents ``PLAN#…`` / ``PLANCAP#…``: a plan's rows and its approver's cap, keyed alike in every scope
   (shared/plans_store.py; a workspace's plan names its workspace on its META only): kept, a person's, every row;
 - voc-aggregates ``USERFLAGS#…``: a person's flags, keyed alike in every scope (shared/user_flags.py,
@@ -31,9 +31,11 @@ def _placed(families, table: str, pk: str, sk: str = 'META', owners=None) -> tup
     return None if form is None else (form.family, form.kind, form.personal)
 
 
-def test_an_engineering_seed_marker_is_a_kept_deployment_row(families):
-    """A claim that never settled keeps its claimer's sub (shared/agent_seed.py ``claimed_by``): personal."""
-    assert _placed(families, 'voc-agents', 'AGENTSEED#bug-fixer') == ('agent_seeds', families.KEPT, True)
+def test_an_engineering_seed_marker_moves_with_the_agents(families):
+    """(8.00.00) A workspace seeds its engineering agents once each: default takes the deployment's markers, so an
+    archived one is not seeded again. A claim that never settled keeps its claimer's sub (shared/agent_seed.py
+    ``claimed_by``): personal."""
+    assert _placed(families, 'voc-agents', 'AGENTSEED#bug-fixer') == ('agent_seed', families.MOVES, True)
 
 
 def test_the_default_agents_seed_marker_moves_with_the_agents(families):

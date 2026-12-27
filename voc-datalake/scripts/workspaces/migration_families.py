@@ -292,14 +292,12 @@ FORMS: Final[tuple[Form, ...]] = (
     # default's own board saves rewrite it (D2, B3)
     *_forms('voc-participants', REBUILT, 'board_audience', 'SETTINGS', sk='board_audience', personal=True),
     *_forms('voc-agents', MOVES, 'agents', 'AGENT#', 'WORKFLOW#', personal=True),
-    # the engineering agents' seed markers (shared/agent_seed.py ``ENGINEERING_SEEDS``): written once per deployment,
-    # only outside any workspace (api/agents_handler.py), the seeded agents moving with ``agents``: the deployment's
-    # control rows, kept (a claim that never settled keeps its claimer's sub)
-    *_forms('voc-agents', KEPT, 'agent_seeds', 'AGENTSEED#', personal=True),
-    # (8.00.00) the default agent's marker moves with the agents (M2's ``agents`` step: default's
-    # ``WS#{d}#AGENT_REGISTRY`` / ``SEED#autonomous-product``, migration_agents.py ``seed_item``), since a workspace
-    # seeds its own default agent once; the engineering seeds' markers (``AGENTSEED#<slug>``) stay the deployment's
-    *_forms('voc-agents', MOVES, 'agent_seed', 'AGENTSEED', personal=True),
+    # (8.00.00) the seed markers move with the agents (M2's ``agents`` step, migration_agents.py ``seed_item``): the
+    # default agent's ``AGENTSEED`` as default's ``WS#{d}#AGENT_REGISTRY`` / ``SEED#autonomous-product``, and each
+    # engineering agent's ``AGENTSEED#<slug>`` (shared/agent_seed.py ``ENGINEERING_SEEDS``) as ``SEED#<slug>``, since a
+    # workspace seeds its own agents once each: default, which holds the seeded agents copied (an archived one too),
+    # seeds none of them again. A claim that never settled keeps its claimer's sub: personal
+    *_forms('voc-agents', MOVES, 'agent_seed', 'AGENTSEED', 'AGENTSEED#', personal=True),
     # a plan's rows and its approver's cap (shared/plans_store.py) are keyed alike in every scope (a workspace's plan
     # names its workspace on its META only, not on its steps or events), so every plan row is counted here, kept where
     # it is: an approver's run records (a workspace's plans, listed in its registry at approval, are in its export

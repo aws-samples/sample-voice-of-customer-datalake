@@ -35,6 +35,18 @@ describe('Transcript turns', () => {
     expect(talk.take(true)[0]?.feedback_ids).toStrictEqual(['fb1', 'fb2']);
   });
 
+  it('marks a persona turn whose citation call was not made for the cost caps, and no other turn (8.00.00)', () => {
+    const talk = transcript();
+    talk.userText('Tell me about support.');
+    talk.assistantText('Support was kind.', 'final');
+    talk.skipCitations(1);
+    talk.skipCitations(2);
+    expect(talk.take(true)).toStrictEqual([
+      { role: 'user', text: 'Tell me about support.', at: AT, interrupted: false, feedback_ids: [] },
+      { role: 'assistant', text: 'Support was kind.', at: AT, interrupted: false, feedback_ids: [], citations_skipped: true },
+    ]);
+  });
+
   it('never says more than the wire schema takes: a clipped caption with its ellipsis, ten ids at a time', () => {
     const ids = Array.from({ length: 14 }, (_, at) => `fb${at}`);
     const talk = new Transcript(new Set(ids), () => AT);

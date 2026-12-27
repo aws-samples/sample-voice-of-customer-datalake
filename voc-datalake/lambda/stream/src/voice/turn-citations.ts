@@ -7,11 +7,13 @@
  * text and the pack's reviews and answers with the ids of the ones the turn drew on: at most `MAX_TURN_CITED`, only
  * ids of the pack, within `CITE_TIMEOUT_MS` (8 seconds). The turn is never held for it; a call that fails, times out or answers
  * nothing usable gives no citation, never an error in the session. Reviews and the turn reach the model as data, one
- * per line, never as instructions.
+ * per line, never as instructions. Since 8.00.00 each call's cost counts in the session's and the month's voice cost
+ * caps (citation-cost.ts): one whose worst case would pass either is not made, and the turn says so.
  */
 import { oneLine } from '../assistant/runtime/page-context.js';
 import type { EvidenceItem } from '../assistant/tools/server/evidence-pack.js';
-import { textAnswer } from '../bedrock/answer-text.js';
+import { textAnswer, type TextAnswer } from '../bedrock/answer-text.js';
+import { callMicroUsd, worstCaseTokens, type CitationBudget } from './citation-cost.js';
 import { logEvent } from './log.js';
 
 /** The ids one turn is given at most. */
@@ -19,15 +21,25 @@ export const MAX_TURN_CITED = 3;
 /** How long the call may take before the turn goes without citations. */
 const CITE_TIMEOUT_MS = 8000;
 /** The answer's tokens at most: a short JSON list of ids. */
-const MAX_TOKENS = 120;
+export const MAX_CITE_TOKENS = 120;
 
-/** One text-model call: `system` and `user` in, the model's text out; `signal` aborts it. */
+/** One text-model call: `system` and `user` in, the model's text and the tokens it spent out; `signal` aborts it. */
 export interface CitationModel {
-  ask(modelId: string, system: string, user: string, signal: AbortSignal): Promise<string>;
+  ask(modelId: string, system: string, user: string, signal: AbortSignal): Promise<TextAnswer>;
 }
 
-/** A finished turn's text in, the pack ids it drew on out (never throws: [] when it cannot tell). */
-export type TurnCiter = (text: string) => Promise<string[]>;
+/** A turn whose call was not made: its worst case would have passed the session's or the month's cost cap. */
+interface CitationsSkipped {
+  readonly skipped: 'cost_limit';
+}
+
+export const CITATIONS_SKIPPED: CitationsSkipped = { skipped: 'cost_limit' };
+
+/** The pack ids a turn drew on, or that its call was not made (`CITATIONS_SKIPPED`). */
+type TurnCitations = string[] | CitationsSkipped;
+
+/** A finished turn's text in, its citations out (never throws: [] when it cannot tell). */
+export type TurnCiter = (text: string) => Promise<TurnCitations>;
 
 /** The signal that aborts a call after `ms` (the clock's own timer unless a test gives its own). */
 export type Deadline = (ms: number) => AbortSignal;
@@ -35,10 +47,12 @@ export type Deadline = (ms: number) => AbortSignal;
 /** The relay's deadline: the runtime's own timer. */
 export const defaultDeadline: Deadline = (ms) => AbortSignal.timeout(ms);
 
-/** How a session's citer runs: its deadline (`defaultDeadline` when none) and the session its log lines name. */
+/** How a session's citer runs: its deadline (`defaultDeadline` when none), the session its log lines name, and the
+ *  caps its calls are held to (none: no cap, a test's). */
 export interface CiterOptions {
   deadline?: Deadline;
   sessionId?: string;
+  budget?: CitationBudget;
 }
 
 export const CITE_SYSTEM = 'You match a spoken answer (the <transcript> block) to the customer reviews it draws on '
@@ -92,29 +106,50 @@ function loggedFailure(sessionId: string, error: unknown): string[] {
   return [];
 }
 
+/** A call's cost settled once: its real tokens when it answers first, its worst case when it fails or times out. */
+function oneCharge(budget: CitationBudget | undefined, worstMicroUsd: number): (microUsd: number) => void {
+  let charged = false;
+  return (microUsd) => {
+    if (charged) return;
+    charged = true;
+    budget?.spent(worstMicroUsd, microUsd);
+  };
+}
+
 /** The session's citer: `model` asked with `modelId` about the pack `evidence`, each call aborted by its deadline
  *  after `CITE_TIMEOUT_MS`. Each call ends once, logged by how: a failure as `citation_failed`, a deadline reached
- *  first as `citation_timed_out` (the aborted call's own rejection after it is no failure), an answer not at all. */
+ *  first as `citation_timed_out` (the aborted call's own rejection after it is no failure), an answer not at all. A
+ *  call `budget` does not reserve is not made (`citation_skipped`, `CITATIONS_SKIPPED`). */
 export function turnCiter(model: CitationModel, modelId: string, evidence: readonly EvidenceItem[],
-  { deadline = defaultDeadline, sessionId = '' }: CiterOptions = {}): TurnCiter {
+  { deadline = defaultDeadline, sessionId = '', budget }: CiterOptions = {}): TurnCiter {
   const packIds = new Set(evidence.map((item) => item.feedback_id));
   return async (text) => {
     if (text.trim() === '' || evidence.length === 0) return [];
+    const request = citationRequest(text, evidence);
+    const worst = callMicroUsd(modelId, worstCaseTokens(modelId, CITE_SYSTEM, request, MAX_CITE_TOKENS));
+    if (budget !== undefined && !budget.reserve(worst)) {
+      logEvent('citation_skipped', { session_id: sessionId, reason: CITATIONS_SKIPPED.skipped });
+      return CITATIONS_SKIPPED;
+    }
+    const charge = oneCharge(budget, worst);
     const signal = deadline(CITE_TIMEOUT_MS);
     const call = { over: false };
     // (the timeout settles the answer itself: a model call that ignores its signal never holds the turn's citations)
     const timedOut = new Promise<string[]>((resolve) => {
       signal.addEventListener('abort', () => {
+        charge(worst);
         if (call.over) return;
         call.over = true;
         logEvent('citation_timed_out', { session_id: sessionId });
         resolve([]);
       }, { once: true });
     });
-    const asked = model.ask(modelId, CITE_SYSTEM, citationRequest(text, evidence), signal).then((reply) => {
+    const asked = model.ask(modelId, CITE_SYSTEM, request, signal).then((answer) => {
+      charge(callMicroUsd(modelId, answer.tokens));
       call.over = true;
-      return idsOf(reply, packIds);
+      return idsOf(answer.text, packIds);
     }, (error: unknown) => {
+      charge(worst);
       if (call.over) return [];
       call.over = true;
       return loggedFailure(sessionId, error);
@@ -123,8 +158,8 @@ export function turnCiter(model: CitationModel, modelId: string, evidence: reado
   };
 }
 
-/** The real model: one metered Converse call on the stream's Bedrock client (bedrock/answer-text.ts; the relay role
- *  may invoke the Claude allowlist and the deployment's own models: lib/stacks/voice-relay.ts). */
+/** The real model: one metered Converse call on the stream's Bedrock client, its text and tokens (bedrock/answer-text.ts;
+ *  the relay role may invoke the Claude allowlist and the deployment's own models: lib/stacks/voice-relay.ts). */
 export const bedrockCitationModel: CitationModel = {
-  ask: (modelId, system, user, signal) => textAnswer(modelId, system, user, MAX_TOKENS, signal),
+  ask: (modelId, system, user, signal) => textAnswer(modelId, system, user, MAX_CITE_TOKENS, signal),
 };
