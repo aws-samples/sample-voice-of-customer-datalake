@@ -51,7 +51,7 @@ its results stay in your projects. To run a plan again, ask again and approve th
   `propose_knowledge_refresh`, `save_categories`, `draft_feedback_form` and (8.00.00) `restore_document_version` and
   `update_prototype_pin`, which act on what a person made (an earlier version, a tester's pin). They stay ordinary
   chat writes with their own card, because their cards re-check what you saw, send several requests, carry rows from the conversation, or
-  call an API the plan runner cannot reach (Radar, participants). A prototype draft is for the person on the
+  write to an API the plan runner only reads (Radar, participants). A prototype draft is for the person on the
   prototype's page, who applies it there ([prototype-builder.md](prototype-builder.md), part 2), a walkthrough's steps
   are written against the version the card previews (part 1), a knowledge refresh starts an engineering run, which
   only an administrator's Approve on its own card may do, and on a categories or feedback-form card you edit the
@@ -331,11 +331,15 @@ runtime and MCP tokens use.
 - Project writes go through the Projects API, which applies per-project access (`shared/project_access.py`).
 - Every read uses the approver's category and source scope (`shared/category_access.py`).
 - Think steps get the read-only server tools of their pack plus `core`. They never get web search, the plan tools,
-  the user directory (`list_users`, `get_user_access`) or the reads of APIs `voc-plan-step` cannot invoke (`get_radar`,
-  `list_participant_lists`, `search_feature_requests`, `list_import_runs`: `THINK_EXCLUDED_TOOLS` in
-  `plan-step/think.ts`), so `voc-plan-step` has no Users API grant. In `scrapers`,
-  `settings` and `agents` (its admin-only read, `get_engineering_run`) a think step reads as an admin only while the
-  approver still is one: the conductor re-checks `admins` in Cognito before the step (a directory it cannot reach
+  the user directory (`list_users`, `get_user_access`), the import history (`list_import_runs`: `voc-plan-step` may not
+  invoke the manual import API) or the feedback boards' search (`search_feature_requests`: a board route knows its
+  caller by a verified email the step's claims do not carry): `THINK_EXCLUDED_TOOLS` in `plan-step/think.ts`, so
+  `voc-plan-step` has no Users API grant. Since 8.00.00 they read Radar (`get_radar`) and the participant lists
+  (`list_participant_lists`) as the approver: `voc-plan-step` invokes the Radar and engagement APIs by name
+  (`PLAN_STEP_DELEGATES`, `lib/stacks/plan-step-lambda.ts`), read only, since every write to either is an approval
+  card in the chat, never a plan step. In `scrapers`, `settings`, `agents` (its admin-only read,
+  `get_engineering_run`) and `participants` (`list_participant_lists`, an administrator's read outside a workspace)
+  a think step reads as an admin only while the approver still is one: the conductor re-checks `admins` in Cognito before the step (a directory it cannot reach
   stops the step), and the step's other reads of that pack then see what an administrator's chat on the page would.
 - `run_agent` and `cancel_agent_run` are admin-only tools, matching their routes.
 - The workspace (docs/multi-workspace.md, "Request flow"): the approval's own `X-Workspace-Id` is kept on the plan

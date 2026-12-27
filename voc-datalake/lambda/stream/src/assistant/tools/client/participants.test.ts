@@ -158,11 +158,14 @@ describe('the participants page and plans', () => {
     expect(toolGuidance(toolset)).not.toContain('add_participants');
   });
 
-  it('keeps both writes card-only and the read out of think steps', () => {
+  it('keeps both writes card-only, and gives think steps the read (8.00.00: voc-plan-step reads the engagement API)', () => {
     expect(CARD_ONLY_WRITE_TOOLS).toContain('create_participant_list');
     expect(CARD_ONLY_WRITE_TOOLS).toContain('add_participants');
     expect(planWriteTools('participants')).toStrictEqual([]);
-    const reads = thinkTools({ catalogue: buildCatalogue(fakeDeps()) }, 'participants', true).map((t) => t.name);
-    expect(reads).not.toContain('list_participant_lists');
+    const reads = (isAdmin: boolean) => thinkTools({ catalogue: buildCatalogue(fakeDeps()) }, 'participants', isAdmin).map((t) => t.name);
+    // Offered to every approver, as in the chat: the API decides (an administrator outside a workspace, a workspace's
+    // admins inside one), and the conductor forwards `admins` for this pack while the approver still is one.
+    expect(reads(true)).toContain('list_participant_lists');
+    expect(reads(false)).toContain('list_participant_lists');
   });
 });

@@ -126,7 +126,7 @@ approver in Cognito (AdminGetUser/AdminListGroupsForUser) and forwards `admins` 
 admin-only step; the state machine (≤ 3 in a Map) invokes `voc-plan-step` (Node, built from
 `lambda/stream/src/plan-step/handler.ts`), which runs the step as the approver through the domain
 APIs (`lambda:InvokeFunction` on exactly `PLAN_STEP_DELEGATES`, `lib/stacks/plan-step-lambda.ts`: projects, metrics,
-feedback forms, settings, scrapers, memory, agents, integrations and feedback edit, by name; aggregates GetItem/Query, feedback read for think steps, Bedrock allowlist,
+feedback forms, settings, scrapers, memory, agents, integrations and feedback edit, and since 8.00.00 Radar and engagement for think steps' reads, by name; aggregates GetItem/Query, feedback read for think steps, Bedrock allowlist,
 no table writes; bundled like `voc-chat-stream`). Its answers carry `model_calls` and the executed
 write's `fingerprint`. Waits read `SOURCE_RUN#…` / `SCRAPER_RUN#…` / jobs rows (the conductor's
 aggregates + jobs GetItem). Plans are proposed in the ordinary chat run (`plan_catalogue`,

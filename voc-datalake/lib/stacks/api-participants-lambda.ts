@@ -19,15 +19,13 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { emailSenderOf, sesSendStatement } from '../utils/email-sender';
 import { appVersion } from '../utils/connector-version';
+import { ENGAGEMENT_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { functionArnByName } from './api-assist-workers';
 import {
   grantRequestWorkspace, grantWorkspaceSlugGuardRead,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS } from './core-buckets';
-
-/** Base physical name (before `uniqueName()`); also its POWERTOOLS_SERVICE_NAME. */
-const ENGAGEMENT_API_FUNCTION_BASE_NAME = 'voc-engagement-api';
 
 /** API Gateway still cuts the REST path at 29 s; the self-invoked send slices get the full minute. */
 const ENGAGEMENT_TIMEOUT = cdk.Duration.seconds(60);

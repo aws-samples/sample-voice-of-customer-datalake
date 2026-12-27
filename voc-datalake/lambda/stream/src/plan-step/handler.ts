@@ -7,9 +7,10 @@
  *
  * Environment:
  *   METRICS_FUNCTION, PROJECTS_FUNCTION, FEEDBACK_FORMS_FUNCTION, SETTINGS_FUNCTION,
- *   SCRAPERS_FUNCTION, MEMORY_FUNCTION, AGENTS_FUNCTION, USERS_FUNCTION,
- *   INTEGRATIONS_FUNCTION, FEEDBACK_EDIT_FUNCTION — domain functions it invokes
- *     as the approver (writes and the think steps' reads);
+ *   SCRAPERS_FUNCTION, MEMORY_FUNCTION, AGENTS_FUNCTION, INTEGRATIONS_FUNCTION,
+ *   FEEDBACK_EDIT_FUNCTION, and (8.00.00, think steps' reads only) RADAR_FUNCTION and
+ *   ENGAGEMENT_FUNCTION — domain functions it invokes as the approver (writes and the
+ *   think steps' reads; never the Users API: lib/stacks/plan-step-lambda.ts);
  *   AGGREGATES_TABLE — the model picker's settings (surface `agent_worker`) and
  *     get_source_run;
  *   BEDROCK_INFERENCE_SCOPE — `eu` maps `global.` model ids to `eu.` profiles;

@@ -8,8 +8,9 @@
  * the model cites them as `[FR:<request_id>]`, never as a review.
  *
  * Only the slim fields reach the model (the route's slim item has no email and
- * no name; `pick` drops anything added upstream). Not a plan read:
- * voc-plan-step holds no ENGAGEMENT_FUNCTION (plan-step/think.ts excludes it).
+ * no name; `pick` drops anything added upstream). Not a plan read: voc-plan-step reads the
+ * engagement API since 8.00.00, but a board route knows its caller by a verified email the step's
+ * claims do not carry (plan-step/think.ts excludes it).
  */
 import type { DocumentType } from '@smithy/types';
 import { z } from 'zod';

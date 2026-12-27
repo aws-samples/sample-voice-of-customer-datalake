@@ -176,7 +176,8 @@
   "admin_read_packs": [
     "scrapers",
     "settings",
-    "agents"
+    "agents",
+    "participants"
   ],
   "never_preapprovable_tools": [
     "delete_document",

@@ -285,7 +285,7 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
     (same bounds as the route; a brand the card names none for keeps its stored ones).
   - With a brand and no view it answers in ONE call: the summary, the newest 12 releases and the comparison together (the three routes read in parallel).
   - Each release reaches the model as ready-made markdown `links` ("Coding sessions · Jun 11"): https only (an `http` link is upgraded), one per page across the list, no raw `urls` / `titles`. A compare row with fewer than 10 of their reviews carries `small_sample: true`, and the system prompt asks the answer to say so.
-- `get_radar` is not available to plan think steps. On `/mcp/global` the read is `radar_read`: the brands and their totals, or one brand's reviews ([mcp.md](mcp.md)).
+- Plan think steps read `get_radar` too since 8.00.00, as their approver (`voc-plan-step` may invoke the Radar API, read only: `save_radar_brands` and `run_radar_scan` stay approval cards in the chat, never a plan step; [assistant-plan-mode.md](assistant-plan-mode.md)). On `/mcp/global` the read is `radar_read`: the brands and their totals, or one brand's reviews ([mcp.md](mcp.md)).
 
 ## Cost
 

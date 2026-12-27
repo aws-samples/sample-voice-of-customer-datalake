@@ -426,4 +426,6 @@ class TestConductorTables:
         }) == CARD_ONLY_WRITE_TOOLS
 
     def test_admin_read_packs(self):
-        assert frozenset({'scrapers', 'settings', 'agents'}) == ADMIN_READ_PACKS   # (agents: get_engineering_run)
+        # (agents: get_engineering_run; participants, 8.00.00: list_participant_lists, an administrator's outside a
+        # workspace)
+        assert frozenset({'scrapers', 'settings', 'agents', 'participants'}) == ADMIN_READ_PACKS

@@ -11,7 +11,8 @@
  *   - the step's write, through the same REST route the SPA approval card calls;
  *   - a focused model call for `{{free}}` fields and think steps (surface `agent_worker`).
  *
- * Grants (exact): invoke on the domain API Lambdas below by unqualified name; Bedrock on the
+ * Grants (exact): invoke on the domain API Lambdas below by unqualified name (since 8.00.00 also the
+ * Radar and engagement APIs, which only think steps' reads reach); Bedrock on the
  * allowlisted models; aggregates GetItem + Query (model settings, get_source_run's `SOURCE_RUN#…`
  * rows); feedback read (search_feedback in think steps, as the assistant's role has); voc-workspaces GetItem of `WS#*`
  * rows held to pk, sk, role and status (a step's membership, checked before a workspace's rows are read and before an
@@ -38,10 +39,10 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import { Construct } from 'constructs';
 
 import {
-  AGENTS_API_FUNCTION_BASE_NAME, FEEDBACK_EDIT_API_FUNCTION_BASE_NAME, FEEDBACK_FORM_API_FUNCTION_BASE_NAME,
-  INTEGRATIONS_API_FUNCTION_BASE_NAME, MEMORY_API_FUNCTION_BASE_NAME, METRICS_API_FUNCTION_BASE_NAME,
-  PLAN_STEP_FUNCTION_BASE_NAME, PROJECTS_API_FUNCTION_BASE_NAME, SCRAPERS_API_FUNCTION_BASE_NAME,
-  SETTINGS_API_FUNCTION_BASE_NAME,
+  AGENTS_API_FUNCTION_BASE_NAME, ENGAGEMENT_API_FUNCTION_BASE_NAME, FEEDBACK_EDIT_API_FUNCTION_BASE_NAME,
+  FEEDBACK_FORM_API_FUNCTION_BASE_NAME, INTEGRATIONS_API_FUNCTION_BASE_NAME, MEMORY_API_FUNCTION_BASE_NAME,
+  METRICS_API_FUNCTION_BASE_NAME, PLAN_STEP_FUNCTION_BASE_NAME, PROJECTS_API_FUNCTION_BASE_NAME,
+  RADAR_API_FUNCTION_BASE_NAME, SCRAPERS_API_FUNCTION_BASE_NAME, SETTINGS_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
@@ -51,12 +52,17 @@ const STREAM_ROOT = path.join(__dirname, '../../lambda/stream');
 
 /**
  * Env var → base name of each domain API the plan step invokes. The first seven are the streaming
- * assistant's delegates (same env names, lib/stacks/api-assistant-lambdas.ts); the last two serve
- * plan writes the assistant leaves to the SPA (app connectors / source runs, a feedback category).
+ * assistant's delegates (same env names, lib/stacks/api-assistant-lambdas.ts); the next two serve
+ * plan writes the assistant leaves to the SPA (app connectors / source runs, a feedback category);
+ * the last two (8.00.00) are read only, for think steps: Radar (`get_radar`) and the engagement API
+ * (`list_participant_lists`). The grant is per function, so code holds it to reads: a think step has
+ * read-only server tools only, and no write a plan may run maps to either API (every Radar and
+ * participants write is CARD_ONLY, lambda/stream/src/assistant/plan/schema.ts; pinned by
+ * lambda/stream/src/plan-step/think-tools.test.ts over every plan write's request).
  *
  * NOT the Users API (the assistant's eighth): every user-administration write is CARD_ONLY (never a
  * plan step) and a think step never gets the directory reads (`THINK_EXCLUDED_TOOLS` in
- * lambda/stream/src/plan-step/think.ts), so nothing a plan runs can reach it.
+ * lambda/stream/src/plan-step/think.ts), so nothing a plan runs can reach it. Nor the manual import API.
  */
 export const PLAN_STEP_DELEGATES: Readonly<Record<string, string>> = {
   PROJECTS_FUNCTION: PROJECTS_API_FUNCTION_BASE_NAME,
@@ -68,6 +74,8 @@ export const PLAN_STEP_DELEGATES: Readonly<Record<string, string>> = {
   AGENTS_FUNCTION: AGENTS_API_FUNCTION_BASE_NAME,
   INTEGRATIONS_FUNCTION: INTEGRATIONS_API_FUNCTION_BASE_NAME,
   FEEDBACK_EDIT_FUNCTION: FEEDBACK_EDIT_API_FUNCTION_BASE_NAME,
+  RADAR_FUNCTION: RADAR_API_FUNCTION_BASE_NAME,
+  ENGAGEMENT_FUNCTION: ENGAGEMENT_API_FUNCTION_BASE_NAME,
 };
 
 export interface PlanStepProps {

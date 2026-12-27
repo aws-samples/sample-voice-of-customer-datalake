@@ -201,6 +201,9 @@ class TestPredicates:
         ({'kind': 'think', 'pack': 'scrapers'}, True),
         ({'kind': 'think', 'pack': 'settings'}, True),
         ({'kind': 'think', 'pack': 'agents'}, True),   # (get_engineering_run, re-checked as an admin before the step)
+        # (8.00.00: list_participant_lists, an administrator's read outside a workspace, now that voc-plan-step may invoke
+        # the engagement API)
+        ({'kind': 'think', 'pack': 'participants'}, True),
         ({'kind': 'think', 'pack': 'core'}, False),
         (_write(pack='scrapers'), False),
     ])

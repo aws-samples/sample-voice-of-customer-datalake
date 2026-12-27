@@ -23,12 +23,14 @@ import { converseCommand, type PlanStepDeps } from './deps.js';
 const MAX_THINK_ROUNDS = 8;
 const MAX_THINK_TOKENS = 4000;
 const MAX_THINK_OUTPUT_CHARS = 8000;
-// get_radar / list_participant_lists / search_feature_requests / list_import_runs: voc-plan-step may not invoke the
-// Radar, engagement or manual import API (PLAN_STEP_DELEGATES has no RADAR_FUNCTION, ENGAGEMENT_FUNCTION or
-// MANUAL_IMPORT_FUNCTION).
+// list_import_runs: voc-plan-step may not invoke the manual import API (PLAN_STEP_DELEGATES has no
+// MANUAL_IMPORT_FUNCTION). get_radar and list_participant_lists read as the approver since 8.00.00 (RADAR_FUNCTION and
+// ENGAGEMENT_FUNCTION, read only: no plan write reaches either API). search_feature_requests stays out: a board route
+// knows its caller by a verified email the step's claims do not carry (shared/engagement_identity.py board_viewer),
+// so it would refuse every call.
 const THINK_EXCLUDED_TOOLS: readonly string[] = [
-  'web_search', 'get_plan', 'plan_catalogue', 'plan_lookup', 'list_users', 'get_user_access', 'get_radar',
-  'list_participant_lists', 'search_feature_requests', 'list_import_runs',
+  'web_search', 'get_plan', 'plan_catalogue', 'plan_lookup', 'list_users', 'get_user_access',
+  'search_feature_requests', 'list_import_runs',
 ];
 const EXCLUDED: ReadonlySet<string> = new Set(THINK_EXCLUDED_TOOLS);
 const ADMIN_ONLY: ReadonlySet<string> = new Set(ADMIN_ONLY_SERVER_TOOLS);

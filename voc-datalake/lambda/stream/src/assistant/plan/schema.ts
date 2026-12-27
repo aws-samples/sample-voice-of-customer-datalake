@@ -122,10 +122,10 @@ export const PLAN_CONTROL_TOOLS = ['propose_plan', 'cancel_plan'] as const;
  * order. `import_reviews` carries the rows the user pasted or attached in this
  * chat (up to 500, too large for a plan step and never pre-approvable unseen),
  * and its executor derives the de-duplication ids. `save_radar_brands` and
- * `run_radar_scan` call the Radar API, which the plan-step runner may not invoke
- * (voc-plan-step has no RADAR_FUNCTION); the brand list card also re-checks the
- * list it diffed against. `create_participant_list` and `add_participants` call the
- * engagement API, which voc-plan-step may not invoke (no ENGAGEMENT_FUNCTION), and
+ * `run_radar_scan` write to the Radar API, which the plan-step runner only reads
+ * (think steps' `get_radar`, 8.00.00); the brand list card also re-checks the
+ * list it diffed against. `create_participant_list` and `add_participants` write to the
+ * engagement API, which voc-plan-step only reads (`list_participant_lists`), and
  * `add_participants` carries up to 200 people from this chat (owner rule: bulk entry is
  * one approval card the user reads row by row). `draft_prototype_revision` makes a draft for
  * the person on the prototype's page, who previews and applies it there (docs/prototype-builder.md,
