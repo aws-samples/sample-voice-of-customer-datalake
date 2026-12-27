@@ -147,3 +147,46 @@ def test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_
     assert '    assert review.commented: FAIL (0 review comment(s) on the pull request)' in lines, text
     assert 'flow: start done, map passed, review not_yet_run, reduce done, comment done, end done' in lines, text
     assert (code, lines[-1]) == (1, 'result: reached its end; 1 blocking assertion(s) failed: comment: review.commented')
+
+
+def test_a_stored_7_47_pr_review_runs_its_memory_step_unchanged_and_its_reviewer_recalls_what_it_recalled() -> None:
+    """(8.00.00) The PR review flow as 7.47.00 shipped it (a stored flow, never edited): its memory step (a read of the
+    repository's memory) runs as the coordinator first reads the flow, then the flow goes on as the template's does,
+    and the comment step's pr-reviewer has the recalled memory in its brief, fenced as data."""
+    from engineering.flow.test.fixtures import STORED_7_47
+    remembered = 'The export paginates from page one and counts sizes in kibibytes.'
+    flow = {'template_id': 'pr-review', 'version': 1, 'definition': STORED_7_47['pr-review']}
+    lines: list[str] = []
+    code = local_fake.run_pr_review(flow, PAGINATION.resolve(), out=lines.append, remember=[remembered])
+    text = '\n'.join(lines)
+    [recalled] = [line for line in lines if line.startswith('    the memory step: ')]
+    assert recalled.startswith('    the memory step: recalled 1 agent memory and 0 company memories; company memory '
+                               'not recalled: no memory API is wired to this runtime (agent memories: amem_'), text
+    assert ('flow: start done, memory done, map passed, review not_yet_run, reduce done, comment done, end done'
+            in lines), text
+    assert (code, lines[-1]) == (1, 'result: reached its end; 1 blocking assertion(s) failed: comment: review.commented')
+    assert "    the PR reviewer's brief holds the recalled memory: yes" in lines, text
+
+
+def test_a_stored_7_47_understand_runs_its_remember_the_repository_step_and_saves_the_repositorys_memory() -> None:
+    """(8.00.00, the owner's decision of 2026-12-26) The Understand flow as 7.47.00 shipped it (a stored flow, never
+    edited): the mapper's notes on its package, then its "Remember the repository" step (a memory write of scope
+    repo), which the platform runs as the coordinator reads the flow: the repository's memory saved by topic, the
+    step's record naming each memory by id and version, and the run then waits at its approval, at a person."""
+    from engineering.flow.test.fixtures import STORED_7_47
+    from engineering.orchestration.test.local_understand import run_understand
+    flow = {'template_id': 'understand-repository', 'version': 1, 'definition': STORED_7_47['understand-repository']}
+    lines: list[str] = []
+    code = run_understand(flow, DIVIDE.resolve(), out=lines.append)
+    text = '\n'.join(lines)
+    [saved] = [line for line in lines if line.startswith('    the memory step: ')]
+    assert saved.startswith('    the memory step: saved 3 repository memories (3 created) (memories: amem_'), text
+    remembered = {line.removeprefix("    the repository's memory: ") for line in lines
+                  if line.startswith("    the repository's memory: ")}
+    assert remembered == {'packages: 1 package mapped: calculator.',
+                          'conventions: calculator: Every operation takes and returns floats, with type hints.',
+                          'layout: calculator: The four operations and the percentage helper live in calculator/ops.py.'
+                          }, text
+    [flow_line] = [line for line in lines if line.startswith('flow: ')]
+    assert 'mapper done, reduce done, understander done, memory done' in flow_line, text
+    assert code == 1 and lines[-1] == 'result: did not reach its end; every blocking assertion passed', text

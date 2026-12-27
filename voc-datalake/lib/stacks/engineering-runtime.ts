@@ -71,11 +71,13 @@ import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createEngineeringStart } from './engineering-start';
+import { grantLearningTables } from './engineering-learning-grants';
 import { RUN_SCOPES_PARTITION, grantRunScopeRuntime } from './engineering-run-scopes';
 import { addFablePrice } from './engineering-fable-price';
 import { addFableRetention } from './engineering-fable-retention';
 import { wireKiroHarness } from './engineering-kiro';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
+import { MEMORY_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 
 /** A fixed monthly cost, so an opt-in of its own (lib/test-support/fixed-cost-rules.ts OPT_IN_FIXED_COSTS). */
 export const SUPERVISOR_ALARM_FLAG = 'engineeringSupervisorAlarm';
@@ -97,15 +99,6 @@ const SESSION_TAGS = ['ws', 'run', 'agent', 'connection'];
  */
 const RUN_PARTITIONS = 'WS#*#RUN#*';
 const RUN_REGISTRY = 'WS#*#RUNS';
-/**
- * The learning loop's keys (lambda/engineering/learning/): the skills' partitions, which the coach reads and proposes
- * a version in (skills/store.py: `WS#<ws>#SKILL#<connection>#<role>`), the roles' lessons in agent memory, where it
- * drafts one (agent_memory/model.py: `WS#<ws>#AMEM#ROLE#<connection>#<role>`), and the scorecards, one create-only
- * row per version per run (learning/scorecard.py: `WS#<ws>#SCORE#<connection>#<role>#<version>`).
- */
-export const SKILL_PARTITIONS = 'WS#*#SKILL#*';
-const ROLE_MEMORY_PARTITIONS = 'WS#*#AMEM#ROLE#*';
-const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
 /**
  * The agent roles of lambda/engineering/runtime/interface.py ROLES, which is the broker's connectors/identity.py
  * AGENT_ROLES (one execution role each); a Python test keeps this list and ROLES equal.
@@ -217,9 +210,14 @@ class EngineeringRuntime extends Construct {
     // (8.00.00) The report builder, asked at a run's end and after each lesson (lambda/engineering/reports/requests.py)
     const reports = props.uniqueName(ENGINEERING_REPORTS_FUNCTION_BASE_NAME);
     grantInvokeByName(cdk.Stack.of(this), supervisorRole, [reports], 'AskTheReportBuilder');
+    // (8.00.00) A flow's memory step's company recall, and (the owner's decision of 2026-12-26) a memory write's note
+    // in the run starter's own memory: the memory API's `POST /memory/retrieve` and `POST /memory`, invoked by name as
+    // the run's agent principal (lambda/engineering/runtime/company_memory.py, person_note.py), as voc-agent-nodes recall
+    const memoryApi = props.uniqueName(MEMORY_API_FUNCTION_BASE_NAME);
+    grantInvokeByName(cdk.Stack.of(this), supervisorRole, [memoryApi], 'FlowMemoryRecall');
     const fn = this.createSupervisor(props, supervisorRole, agentRoles, ruleName,
       { ...environment, ENGINEERING_CACHE_FUNCTION: cacheWriter.functionName, ...reactions,
-        ENGINEERING_REPORTS_FUNCTION: reports });
+        ENGINEERING_REPORTS_FUNCTION: reports, MEMORY_FUNCTION: memoryApi });
     createEngineeringStart(this, { ...props, ...props.peers, ruleName, environment, runtime: fn });
     this.createRule(props.peers.deadLetterQueue, fn, ruleName);
     // The scheduled cross-run Learn pass (7.53.00): its weekly schedule, DISABLED unless asked for, and its grants.
@@ -567,11 +565,10 @@ class EngineeringRuntime extends Construct {
    * action a run's end hands on): the run's own rows it already reads and writes (its board, agents and gate-record
    * keys; its `LEARN#` claims, create-only), plus only what the loop adds:
    * - the gate records the final-go tasks named, read only (`GetObject`, no listing);
-   * - the skills' partitions: the coach's reads (`GetItem`) and its proposal (`UpdateItem` of the version counter,
-   *   `PutItem` of the create-only version and its `RUN#` guard); never a delete;
-   * - the roles' lessons in agent memory: the scope's bounded read (`Query`, `GetItem`) and the draft or its
-   *   confirmation (`PutItem`, `UpdateItem` of the memory's count); never a person's memories, never a delete;
-   * - the scorecards: `PutItem` only (each row is create-only; nothing here reads them back);
+   * - voc-engineering's skills, roles' lessons, a flow's memory steps' repository memories (8.00.00: read, and a
+   *   `repo` write's create-only versions), scorecards and late reaction failures, each held to its partitions and
+   *   never a delete (engineering-learning-grants.ts `grantLearningTables`); a person's note goes through the memory
+   *   API (`FlowMemoryRecall`'s invoke);
    * - Converse on the allowlisted Claude models (one call per failure, at most three per run);
    * - an asynchronous invoke of this function itself, by name (a reference to it would be a cycle), so the
    *   retrospective and each failure run in invocations of their own.
@@ -587,15 +584,9 @@ class EngineeringRuntime extends Construct {
       reason: 'Read-only on the quality gate\'s record objects of every run: a retrospective reads only the keys its run\'s final-go tasks recorded',
       findings: [resourceFinding(gateRecords)],
     }]);
-    const keyed = (sid: string, actions: string[], partitions: string[]): iam.PolicyStatement => new iam.PolicyStatement({
-      sid, actions, resources: [engineeringTable.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } },
-    });
-    role.addToPrincipalPolicy(keyed('LearningCoachSkills',
-      ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [SKILL_PARTITIONS]));
-    role.addToPrincipalPolicy(keyed('LearningRoleLessons',
-      ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [ROLE_MEMORY_PARTITIONS]));
-    role.addToPrincipalPolicy(keyed('LearningScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]));
+    // (the skills, the roles' lessons, a flow's memory steps, the scorecards, the late reactions:
+    // engineering-learning-grants.ts)
+    grantLearningTables(role, engineeringTable);
     grantClaudeModels(role, 'invoke', { customModels: false });   // the coach asks Claude only (coach/model.py)
     grantInvokeByName(cdk.Stack.of(this), role, [functionName], 'LearningHandsOnToItself');
     grantBenchmark(role, engineeringTable, workspaceBucket);   // (8.00.00, G249: engineering-benchmark-grants.ts)

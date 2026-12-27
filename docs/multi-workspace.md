@@ -182,7 +182,14 @@ checks `ws_repo.workspace_is_active` before it writes.
   `WS#{ws}#MEMSTATUS#…` in `gsi1pk`, `WS#{ws}#MEMEVT#…`, `WS#{ws}#MEMCURSOR`, `WS#{ws}#MEMIMPORT`. The `/memory` routes
   resolve the workspace (`lambda/api/memory_handler.py`): its admins curate, a viewer reads only, imports go under
   `ws/{ws}/memory-imports/`. The extractor writes only while the workspace is active (`workspace.py` `is_active`) and
-  the owner still writes there (`stored_role`). Retention sweeps each active workspace.
+  the owner still writes there (`stored_role`). Retention sweeps each active workspace. An engineering flow's memory
+  step in a workspace's run recalls that workspace's own company memory through `POST /memory/retrieve` with its
+  `X-Workspace-Id`, acting for the run's starter's membership there (8.00.00, `lambda/engineering/runtime/company_memory.py`),
+  and a memory write of scope `person` puts its note in that workspace's `WS#{ws}#MEM#user#{sub}` of the starter alone,
+  through `POST /memory` with the same header, only where the starter writes (an editor or an admin;
+  `lambda/shared/memory_run_notes.py`). A memory write of scope `repo` saves into the engineering agents' repository
+  memory of the run's workspace, `WS#{ws}#AMEM#REPO#{connection}` in `voc-engineering` (the owner's decision of
+  2026-12-26, `lambda/engineering/runtime/repo_memory.py`): one workspace's runs never write or recall another's.
 - **Company context** (`lambda/shared/company_context.py` `company_context_key`, `my_context_key`:
   `WS#{ws}#SETTINGS#company_context`, `WS#{ws}#USERCTX#{sub}`, and `WS#{ws}#SETTINGS#design_system`) takes the
   workspace keyword-only, from the projects seam.

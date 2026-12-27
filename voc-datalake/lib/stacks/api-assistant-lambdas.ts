@@ -40,7 +40,7 @@ import { grantEngineeringRunReads } from './api-engineering-run-reads';
 import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
 import { grantEngineeringCredentialWrites } from './api-engineering-credential-writes';
 import { engineeringRunCaps } from './engineering-start';
-import { SKILL_PARTITIONS } from './engineering-runtime';
+import { SKILL_PARTITIONS } from './engineering-learning-grants';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
 

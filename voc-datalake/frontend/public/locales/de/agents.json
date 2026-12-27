@@ -770,7 +770,7 @@
     },
     "learning_loop": {
       "label": "Lernschleife",
-      "description": "Eine Retrospektive, die festhält, was der Lauf gelernt hat."
+      "description": "Das Lernen des Laufs an dieser Stelle: eine Retrospektive der bisherigen Versuche, deren Lektionen die späteren Agenten jeder Rolle abrufen."
     },
     "self_improvement": {
       "label": "Selbstverbesserung",
@@ -778,7 +778,7 @@
     },
     "memory": {
       "label": "Gedächtnis",
-      "description": "Aus dem Gedächtnis des Repositorys, einer Rolle oder einer Person lesen oder hineinschreiben."
+      "description": "Lesen ruft für die folgenden Schritte das Gedächtnis des Repositorys, einer Rolle oder einer Person und das des Unternehmens ab; Schreiben speichert je nach Bereich: was der Lauf über das Repository gelernt hat, die Lektionen einer Rolle oder eine Notiz zum Lauf im eigenen Gedächtnis der Person, die ihn gestartet hat."
     },
     "call_flow": {
       "label": "Flow aufrufen",

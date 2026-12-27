@@ -457,7 +457,64 @@ run done and starts its retrospective.
 |---|---|
 | agent, reduce, board, quality gate, stop at PR, end, decision point | run |
 | map | `shard_by: packages`, `history` and `pr_pages` run; a map by pages stops at a person when a step after it is not the mapper's |
-| memory, learning loop, self-improvement | `not_yet_run` (self-improvement stops at a person) |
+| memory, learning loop | run by the platform (8.00.00, below): no agent, no task |
+| self-improvement | stops at a person: a flow does not run the coach's proposal and benchmark |
+
+**Memory and learning loop steps** (8.00.00). Both are the platform's (`flow/conductor.py` `PLATFORM_STEPS`): ready
+with no role when their turn comes, done once recorded. The board runs a ready one as the coordinator reads the flow,
+through the runtime's `flow_step` action, waited for (`board/platform_steps.py`, `runtime/flow_steps.py`); the
+supervisor's tick hands on one still ready. The coordinator posts nothing for them and cannot record them done. The
+step's create-only `STEP#<step>#done` row holds what it did (`memory`, a `voc-step-memory/1` record,
+`flow/step_memory.py`) and a one-line summary; nothing recalled or learned passes and says so, and a part it could not do
+is a note in the record.
+
+- **A memory read** (`mode: read`, its `scope` and `limit`) recalls, for the steps after it, the engineering agents'
+  approved memories of its scope for the run's connection (`repo`: the repository's; `role`: the lessons of every role
+  of the steps after it; `person`: the run starter's own and those learned in this connection), ranked and bounded as
+  an agent's recall (at most its `limit`, capped at 30), and the run's scope's company memory relevant to the run's
+  goal: `POST /memory/retrieve` on the memory API as the other agents recall (voc-agent-nodes), acting as
+  `agent:engineering-run-<run>` for the person who started it (company memory only, within their category access;
+  a run that names no person recalls none, and says so). A workspace's run recalls that workspace's own company memory
+  (`X-Workspace-Id`), never the deployment's: the 2026-12-02 decision keeps the deployment's memories out of a
+  workspace's work, which this path cannot reach. The record lists the agent memories by id and version (read again
+  from the store for each brief, so one forgotten or erased since is left out) and the company memories as answered.
+  Each later agent's brief (the board's `memory` op) takes them for its role, in one fenced DATA block of at most
+  8,000 characters.
+- **A memory write** (`mode: write`) saves by its `scope` (the owner's decision of 2026-12-26), and its record lists
+  what it saved, by id (`saved`: its evidence, tenet 2); nothing to save passes and says why.
+  - `repo`: what the run learned of the repository (`runtime/repo_memory.py`, `agent_memory/repository.py`), taken
+    from what it recorded, read as the run's end reads it for the knowledge pack: the packages its maps fanned out and
+    each done mapper's own notes on them. In the Understand flow as 7.47.00 stored it, "Remember the repository"
+    follows the understander, after the mappers and the reduce; the pack's draft is made only at the run's end, from the
+    same notes. Any other flow's write takes the same sources. It is kept as the connection's repository memory
+    (`WS#<ws>#AMEM#REPO#<connection>`, kind `repository_fact`), a few short entries, one per topic (`build`, `test`,
+    `packages`, `conventions`, `layout`), each at most 400 characters of at most 4 whole claims, each version
+    create-only with its run, step and commit. A later run's entry on the same topic is that memory's next version, the
+    older ones kept (D1); the same statement again writes nothing (`unchanged`); a memory an administrator forgot is
+    never written again by a run (`forgotten`). Unlike a learned lesson it is approved at once, by the run's step, so
+    the next run on that repository recalls only the current version in its `repo` read (and its agents in their own
+    recall). The runtime's role writes it with `PutItem` and `UpdateItem` on those partitions alone
+    (`FlowRepositoryMemoryWrites`, `lib/stacks/engineering-learning-grants.ts`), never a delete.
+  - `person`: a short note of what the run did, in the run starter's own personal memory in the VoC memory store, the
+    one their AI assistant recalls ([memory.md](memory.md#who-writes-what)): the run, its repository, its goal (cut
+    to 160 characters), how many of its flow's steps were done and its pull request's link when it has one, never
+    repository content or customer text (`runtime/person_note.py`). It goes through the memory API's `POST /memory` as
+    `agent:engineering-run-<run>` acting for the person who started the run, in the run's scope, through the same
+    invoke as the company recall; the API writes only that person's own memory, live for a person working AI-driven
+    and `proposed` for anyone else (their Needs review; [ways-of-working.md](ways-of-working.md#enforcement-server-side)),
+    one note a run and step. A run that names no person (an automation's) saves nothing and says so.
+  - `role`: as a learning loop (below): the run's Learn at that point.
+- **A learning loop**, and **a memory write of scope `role`**, run the run's Learn at that point over the attempts so
+  far (`learning/loop.py` `learn_at_step`): the same retrospective, people's reactions and carried failures included,
+  and the same coach. Their failures come out of the run's one choice of at most three, shared with its end
+  (`learning/steps.py`: `RETRO#step#<step>` names what the step took and weighed; the end weighs only what no step
+  weighed, never takes a role and kind a step took, and writes `RETRO#coach` with every key the run took). Each lesson
+  is drafted before the step is recorded (`LESSON#<key>`, once, wherever first) and reaches the later agents of its
+  role in the same run, marked as this run's draft; each coach call is handed on as at the end, its spend in the run's
+  Learn budget. With Learn off the step passes and says so. Scorecards are written at the run's end only. Placement: a
+  learning loop is the last step before an end, or comes right after a board.
+
+A run started before 8.00.00 that recorded such a step `not_yet_run` keeps it so: its release went on without it.
 
 **A map by pages** (8.00.00). The coordinator counts the pages with `read_history_page` or `read_pull_requests` (page
 1 names the last when the host does: GitHub's `Link` `rel="last"`, GitLab's `X-Total-Pages`), records `history/1` …
@@ -759,7 +816,9 @@ among its engineering objects, each scanned for credentials and redacted before 
 ### Learn, every flow's last step
 
 Learn (`learning/loop.py`; [below](#getting-better-skills-the-coach-the-learning-loop-memory)) runs at a run's end, or
-72 hours (`learn.after_needs_human_hours`) after it stopped at a person. The flow's start step sets `learn: {enabled,
+72 hours (`learn.after_needs_human_hours`) after it stopped at a person, and (8.00.00) at each learning loop or memory
+write step of its flow, over the attempts so far ([the flow a run follows](#the-flow-a-run-follows)), the step and the
+end sharing the run's three. The flow's start step sets `learn: {enabled,
 model, budget_share, roles, after_needs_human_hours}`. The coach reads bounded, fenced transcript excerpts; its calls
 count in the run's spend (`LEARN#spend`) and stop at `budget_share` of the cost cap. A proposal still needs the
 benchmark gate and an administrator's accept: since 8.00.00 the platform measures a coach's version in a benchmark
@@ -935,10 +994,15 @@ and credential scopes, the harness, its tool policy and model, budgets and caps,
 stop-at-the-pull-request rule, the safety and prompt-injection instructions, the gate's bar.
 
 **The learning loop.** Once an ended run has no busy agent, the runtime invokes itself with `retrospective` (async, no
-retries). It finds failed, timed-out, crashed and NO-GO attempts (`learning/retrospective.py`), takes at most 3 to the
-coach, drafts one rule-made lesson each in agent memory (`learning/loop.py`), and writes one create-only scorecard row
-per skill version, `WS#<ws>#SCORE#<connection>#<role>#<version>` / `RUN#<run>` (`learning/scorecard.py`). Grants:
-`grantLearning` in `lib/stacks/engineering-runtime.ts`, no delete.
+retries). It finds failed, timed-out, crashed and NO-GO attempts (`learning/retrospective.py`) and, since 8.00.00, a
+pull request people rejected or heavily edited (below), takes at most 3 to the coach, people's reactions first, then
+NO-GOs, failures, crashes and time-outs, the first per role and kind, drafts one rule-made lesson each in agent memory
+(`learning/loop.py`), and writes one create-only scorecard row per skill version,
+`WS#<ws>#SCORE#<connection>#<role>#<version>` / `RUN#<run>` (`learning/scorecard.py`). The three are the run's, shared
+with its flow's learning steps (8.00.00, `learning/steps.py`): the end takes what the steps left, of the failures no
+step weighed, and drafts no lesson a step drafted. Grants: `grantLearning` in `lib/stacks/engineering-runtime.ts`, no
+delete; (8.00.00) a Query of the repositories' and persons' agent memory for a flow's memory read (`FlowMemoryReads`)
+and the memory API's invoke by name for its company recall (`FlowMemoryRecall`).
 
 <a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
 request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads
@@ -949,14 +1013,39 @@ non-bot authors with write access; the coach sees labels, not handles.
   monitor's "Read reactions now".
 - Records: `WS#<ws>#RUN#<run>` / `REACTIONS#<read_at>` (run monitor) and `HUMAN#<run>#<read_at>` in the scorecard
   partition (`human_edits`). Grants: `lib/stacks/engineering-reactions.ts`.
-- Not built yet: reactions as failures of their own (so the coach rarely sees them), a self-managed GitLab instance.
+- Failures the coach learns from (8.00.00, `learning/reaction_failures.py`), by rule from the latest read:
+  `pr_rejected` when people closed the pull request without merging it, or merged it and reverted the merge;
+  `heavy_edit` when it was merged, not reverted, and people's commits within the 14 days changed at least half of the
+  pull request's files the read covers (its first 20; the read lists files, never lines, so the share is of files).
+  A lighter edit, an untouched merge or an open pull request is no failure. Each is charged to the fixer or builder
+  whose submitted patch the run's committer pushed (the committer task's `patch`), on that agent's last attempt that
+  ended done, one per role, newest push first; a push of no fixer's or builder's done work charges no one. The coach
+  reads the rule's sentence, the writer's task and the reactions as evidence; the lesson's rule text names the kind.
+- A read after the run's retrospective (the usual case: it comes days later) never re-opens the run's `RETRO#coach`
+  choice or changes a row of the ended run (D1). Its failure is carried, create-only, to the next run of that role on
+  the same connection (`learning/late_reactions.py`): `WS#<ws>#REACTFAIL#<connection>#<role>` / `FAIL#<run>#<kind>`
+  (written when the read is recorded, and again at the end of a retrospective, so a read recorded meanwhile is not
+  lost), and `TAKEN#<run>#<kind>`, the claim of the one run that takes it. That run's retrospective reads the role's
+  newest 10 carried failures, weighs each beside its own failures inside its own cap of 3, and learns it on its own
+  last attempt of the role (the lesson's provenance is that run; its spend, its coach guard), with the origin run's
+  task, reactions and transcript as the evidence. Not carried: with the origin run's Learn off, or for a role its flow
+  does not learn for. Grant `LearningLateReactions`: GetItem, Query, PutItem on `WS#*#REACTFAIL#*`, no update or
+  delete; the board is denied every write there (`DenyLearningWrites`).
+- Not built yet: a self-managed GitLab instance.
 
 **Agent memory.** Three scopes: per repository, per agent role (lessons), per person (signed-in users only), stored in
 `voc-engineering` (`WS#<ws>#AMEM#REPO#<connection>`, `WS#<ws>#AMEM#ROLE#<connection>#<role>`,
 `WS#<ws>#AMEM#PERSON#<user>`), not `voc-memory`, so lessons never reach customer outputs or another connection. A
 statement is at most 400 characters and passes the [memory](memory.md) hygiene. Agents write drafts (confidence 0.8+)
 for their own run's connection and role; an administrator approves repository and role memories, a person their own.
-Recall returns approved memories, flags stale and conflicting ones, in one fenced block; at most 200 live per scope.
+The one exception (8.00.00, the owner's decision of 2026-12-26): a flow's memory write of scope `repo` saves what the
+run learned of the repository (kind `repository_fact`, one memory a topic, each later run's entry its next version),
+approved at once by the run's step so the next run's `repo` read recalls it ([the flow a run follows](#the-flow-a-run-follows));
+an administrator forgets it as any other.
+Recall returns approved memories, flags stale and conflicting ones, in one fenced block; at most 200 live per scope. A
+flow's memory step recalls them for the steps after it, and its learning steps' lessons reach the later agents of their
+role in the same run as drafts (8.00.00, [the flow a run follows](#the-flow-a-run-follows)). A memory write of scope
+`person` writes nothing here: its note goes to the run starter's own memory in `voc-memory`, through the memory API.
 Erasure (`agent_memory/erasure.py`, run by voc-retention for `POST /settings/erasure`) tombstones, de-identifies and
 deletes, in every workspace's memory for the deployment's erasure and in the workspace's own for a workspace's
 (8.00.00 per workspace: its tombstone keyed by the workspace's id, `tombstone_sks`, so the person is refused there

@@ -875,7 +875,7 @@
     },
     "learning_loop": {
       "label": "Pętla nauki",
-      "description": "Retrospektywa, która zapisuje w pamięci, czego nauczyło się uruchomienie."
+      "description": "Nauka uruchomienia w tym miejscu: retrospektywa dotychczasowych prób, której lekcje przywołują kolejni agenci każdej roli."
     },
     "self_improvement": {
       "label": "Samodoskonalenie",
@@ -883,7 +883,7 @@
     },
     "memory": {
       "label": "Pamięć",
-      "description": "Odczyt z pamięci repozytorium, roli lub osoby albo zapis do niej."
+      "description": "Odczyt przywołuje dla kolejnych kroków pamięć repozytorium, roli lub osoby oraz pamięć firmy; zapis zachowuje zależnie od zakresu: czego uruchomienie nauczyło się o repozytorium, lekcje roli lub notatkę o uruchomieniu we własnej pamięci osoby, która je uruchomiła."
     },
     "call_flow": {
       "label": "Wywołaj przepływ",

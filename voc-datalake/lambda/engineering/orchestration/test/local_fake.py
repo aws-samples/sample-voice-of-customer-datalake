@@ -43,6 +43,8 @@ import boto3
 import pytest
 from moto import mock_aws
 
+from engineering.agent_memory.model import MemoryInput, Provenance, Scope
+from engineering.agent_memory.store import AgentMemoryStore
 from engineering.benchmark import cases as bench_cases
 from engineering.benchmark.runner import ReportedFinding, score_review
 from engineering.board.api import BoardApi
@@ -58,6 +60,8 @@ from engineering.connectors.patches import WorkspacePatches
 from engineering.connectors.records import RunRecords, WriteClaims
 from engineering.conversation.store import ConversationStore
 from engineering.flow.ledger import read_gate_record
+from engineering.flow.step_memory import MEMORY_ATTRIBUTE, decode
+from engineering.knowledge.store import Actor
 from engineering.learning import reactions_broker
 from engineering.orchestration import assertions
 from engineering.orchestration.assertions import Recorded, Result
@@ -614,6 +618,12 @@ def _deliver(run: LocalRun, tree: str) -> None:
     run.step_done('pr_author')
 
 
+def _run_step(run_id: str, step: str, actor: str) -> None:
+    """(8.00.00) The board's run of a ready memory or learning loop step: the runtime's own ``flow_step``, in process
+    (as ``board/platform_steps.py`` ``LambdaStepRunner`` invokes it)."""
+    handler.lambda_handler({'action': 'flow_step', 'run_id': run_id, 'step': step, 'actor': actor}, None)
+
+
 def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest.MonkeyPatch, out: Out,
            issue: int | None) -> LocalRun:
     handler.lambda_handler({'action': 'start_run', 'run_id': RUN, 'max_tasks': 20, 'goal': str(case.record['title']),
@@ -633,7 +643,10 @@ def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest
                    Inbox(client, runtime_world.TABLE), launcher=launcher,
                    gate_records=lambda key: read_gate_record(workspace, key),
                    # (the board's own wiring: a done step's recorded outputs, 7.608.00 a plan check's reviews among them)
-                   outputs=workspace.read_bytes)
+                   outputs=workspace.read_bytes,
+                   # (8.00.00, the board's own wiring: the agents' memory its memory op reads, and a ready memory or
+                   # learning loop step run by the runtime's own flow_step, in process as the launches are)
+                   memory=AgentMemoryStore(client, runtime_world.TABLE, is_user=lambda _user: False), steps=_run_step)
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(runtime_world.TABLE)
 
     def deliver(message: Message, seq: int) -> None:
@@ -799,10 +812,36 @@ def _review_findings(check: bench_cases.ReviewCheck) -> list[dict[str, Any]]:
              'evidence': f'{want.file}:{want.first_line} reads as a {want.rule}'} for want in check.findings]
 
 
-def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None) -> int:
+def _remember(statements: Sequence[str]) -> None:
+    """(8.00.00) The connection's approved repository memories, as an administrator writes them (approved at once):
+    what a flow's memory read recalls."""
+    if not statements:
+        return
+    admin = Actor('admin-sub-1', 'person', admin=True)
+    store = AgentMemoryStore(boto3.client('dynamodb', region_name='us-east-1'), runtime_world.TABLE,
+                             is_user=lambda user: user == admin.id)
+    for statement in statements:
+        store.write_agent_memory('default', Scope('repository', 'conn-1'),
+                                 MemoryInput(subject='pagination', kind='convention', statement=statement,
+                                             provenance=Provenance(person=admin.id)), by=admin, review_texts=())
+
+
+def _memory_steps(run: LocalRun) -> None:
+    """(8.00.00) What each memory or learning loop step the platform ran recorded, as its ``done`` row says."""
+    for found in run.world.api.flows.record.rows('default', RUN):
+        record = decode(str(found.get(MEMORY_ATTRIBUTE, {}).get('S', '')))
+        if record is not None:
+            ids = ', '.join(item.memory_id for item in record.agent) or 'none'
+            run.out(f'    the {found["step"]["S"]} step: {record.summary()} (agent memories: {ids})')
+
+
+def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None,
+                  remember: Sequence[str] = ()) -> int:
     """(7.608.00 E2) The compiled PR review flow on ``repo`` (a review eval case's fixture): its map stops at a person
     (no shard source for a pull request's pages yet); after their Resume the review of the pages is not run and the
-    reduce is done, and the comment step's pr-reviewer reviews the change and comments on the run's pull request."""
+    reduce is done, and the comment step's pr-reviewer reviews the change and comments on the run's pull request.
+    (8.00.00) A flow stored from 7.47.00 starts with its memory step, which the platform runs as the coordinator first
+    reads the flow: ``remember``, the repository's approved memories it recalls for the steps after it."""
     if issue is not None:
         raise FakeRunError('a PR review run is its pull request\'s: it names no issue (leave --issue out)')
 
@@ -811,7 +850,9 @@ def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issu
         check = case.review
         if check is None:   # (load_review_case always reads one)
             raise FakeRunError('a PR review run needs a review case')
+        _remember(remember)
         run.coordinate([[use('read_flow')], [use('save_checkpoint', note='the flow waits at a person at its map')]])
+        _memory_steps(run)
         plan = run.plan()
         run.out(f'step map: {bug_hunt.statuses(plan)["map"]}: {plan.get("reason")}')
         run.coordinate([_finish('the flow waits at a person at its map')])
@@ -836,6 +877,10 @@ def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issu
         # benchmark's own rule: never a measure of a review)
         run.out(f'    the recorded findings, by the benchmark\'s rule: {"pass" if passed else "FAIL"} ({said})')
         run.out(f'    the PR reviewer\'s comment: {refused[0].splitlines()[0][:220] if refused else "posted"}')
+        if remember:   # (8.00.00: what the memory step recalled, in the comment step's agent's brief)
+            asked = json.dumps(run.world.models['pr-reviewer-3'].requests)
+            held = all(statement.rstrip('.') in asked for statement in remember)
+            run.out(f'    the PR reviewer\'s brief holds the recalled memory: {"yes" if held else "no"}')
         run.step_done('comment')
         return 'the flow reached its end'
 
