@@ -217,6 +217,10 @@ const foldedTag = (tag: string): string => tag.trim().toLowerCase();
 const hasTag = (item: FeedbackItem, wanted: string): boolean =>
   (item.tags ?? []).some((candidate) => foldedTag(candidate) === wanted);
 
+/** A feedback form's micro-feedback answer (the forms' source, tagged): `readable_by_id`'s refused items. */
+const isMicroFeedbackAnswer = (item: FeedbackItem): boolean =>
+  item.source_platform === 'feedback_form' && hasTag(item, APP_FEEDBACK_TAG);
+
 /** channel / tag / dims (docs/dimensions.md); never the VoC app's own micro-feedback, whatever they ask. */
 function passesItemFilters(item: FeedbackItem, filters: ItemFilters): boolean {
   const tag = filters.tag === undefined ? '' : foldedTag(filters.tag);
@@ -274,10 +278,14 @@ async function lookupByFeedbackId(
   const { scope, floor = NO_FLOOR, categoryLabel: label } = contextFilters;
   const rows = await queryFeedbackById(docClient, feedbackTable, feedbackId, contextFilters.workspace);
   if (rows === null || rows.length === 0) return null;
-  const items = rows.flatMap((raw) => {
+  const parsedItems = rows.flatMap((raw) => {
     const parsed = feedbackItemSchema.safeParse(raw);
     return parsed.success ? [parsed.data] : [];
   });
+  // 8.00.00 (G215, lambda/shared/app_feedback_tag.py `readable_by_id`): an in-app micro-feedback answer is read by its
+  // id only from its form's own pages, never here: answered as a missing id (the date scan leaves it out too).
+  const items = parsedItems.filter((item) => !isMicroFeedbackAnswer(item));
+  if (parsedItems.length > 0 && items.length === 0) return null;
   // A restricted caller (category OR source rule) learns nothing about an item
   // outside their scope — not even that it exists (the REST route answers 404 the
   // same way). An unparseable row cannot be shown to be in scope, so it is hidden too.
