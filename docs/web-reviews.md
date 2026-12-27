@@ -327,7 +327,7 @@ own records the same way.
   page's host, lower-cased, without `www.`, so two pages of one site share it. It holds no review and no page
   content: `best_method` (`browser`, `bedrock_web_search`, `agentcore_web_search`, or `none`), `learned_at`, and
   per step tried `last_outcome` (`readable`, `blocked:<vendor>`, `no_reviews`, `error`), `last_at`, `successes`,
-  `failures` and `last_reviews`. Only `auto` targets read and write it.
+  `failures` and `last_reviews`, and since 8.00.00 its save counter `revision`. Only `auto` targets read and write it.
 - **The plan** of a run, in this order of precedence (a step blocked within **7 days** is always left out):
   - a record whose best step read the site within **30 days**: that step first (`known`), and when it fails now the
     cascade continues from the top;
