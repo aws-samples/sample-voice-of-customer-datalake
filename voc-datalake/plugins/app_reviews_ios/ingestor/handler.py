@@ -13,6 +13,7 @@ from models import IOSAppConfig
 
 from _shared.app_reviews_config import (
     app_entry_fields,
+    ios_app_id,
     load_app_configs,
     merge_reviews_by_composite_id,
     newest_first,
@@ -48,11 +49,11 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
             legacy_id_key="app_id",
             from_entry=lambda cfg: IOSAppConfig(
                 **app_entry_fields(cfg),
-                app_id=str(cfg.get("app_id", "")).strip(),
+                app_id=ios_app_id(cfg.get("app_id")),
             ),
             from_legacy=lambda app_name, app_id, max_reviews: IOSAppConfig(
                 name=app_name,
-                app_id=app_id,
+                app_id=ios_app_id(app_id),
                 enabled=True,
                 max_reviews_per_run=max_reviews,
             ),

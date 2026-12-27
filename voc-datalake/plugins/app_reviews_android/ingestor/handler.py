@@ -13,6 +13,7 @@ from models import AndroidAppConfig
 from play_client import fetch_reviews_for_country
 
 from _shared.app_reviews_config import (
+    android_package_name,
     app_entry_fields,
     load_app_configs,
     merge_reviews_by_composite_id,
@@ -53,13 +54,13 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
             legacy_id_key="package_name",
             from_entry=lambda cfg: AndroidAppConfig(
                 **app_entry_fields(cfg),
-                package_name=cfg.get("package_name", "").strip(),
+                package_name=android_package_name(cfg.get("package_name")),
                 lang=str(cfg.get("lang", "") or "").strip(),
                 country=str(cfg.get("country", "") or "").strip(),
             ),
             from_legacy=lambda app_name, package_name, max_reviews: AndroidAppConfig(
                 name=app_name,
-                package_name=package_name,
+                package_name=android_package_name(package_name),
                 enabled=True,
                 max_reviews_per_run=max_reviews,
             ),

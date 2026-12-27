@@ -424,8 +424,9 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
   `updated_at` the route read (a concurrent save gets 409 and writes nothing); then the parameter (`PutParameter`,
   SecureString, `Overwrite`, `Tier=Standard`). A value over its limit is a 400 before any write.
 - **A run trusts no row.** web_reviews re-validates every target (`shared/web_review_targets.py` `validated_target`);
-  the webscraper fetches through `shared/http_utils.py` `fetch_public_url`. App-review ids only reach the store's fixed
-  host and are not re-checked at run time (known gap).
+  the webscraper fetches through `shared/http_utils.py` `fetch_public_url`. App-review ids are checked again before
+  they reach the store's fixed host (`plugins/_shared/app_reviews_config.py`: an iOS id is the numeric App Store id, an
+  Android id a Java package name); an entry that fails is skipped and logged.
 - **Nothing is made with a workspace.** A missing parameter or row reads as nothing saved: an empty list,
   `WorkspaceCredentialsNotSet` for a run (not counted by the breaker), a webhook delivery refused like a bad signature.
   `secret_status: ready` is still written on `META` but nothing reads it.

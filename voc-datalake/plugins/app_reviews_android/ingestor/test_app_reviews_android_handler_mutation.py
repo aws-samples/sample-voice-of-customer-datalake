@@ -128,15 +128,34 @@ class TestConfigLoading:
         )]
 
     def test_a_bare_entry_gets_every_default(self, android):
-        assert _build(android, _apps({"lang": None, "country": None})).app_configs == [
+        assert _build(android, _apps({"package_name": "com.acme", "lang": None, "country": None})).app_configs == [
             android.AndroidAppConfig(
-                name="", package_name="", enabled=True, max_reviews_per_run=500, lang="", country=""
+                name="", package_name="com.acme", enabled=True, max_reviews_per_run=500, lang="", country=""
             )
         ]
 
+    @pytest.mark.parametrize("bad", [None, "", "acme", "com..acme", "com.1acme", "com.acme/../x", "com.acme?x=1",
+                                     "com." + "a" * 252])
+    def test_an_entry_whose_package_name_is_not_one_is_skipped_and_logged(self, android, bad):
+        """A run trusts no stored row: only a Java package name reaches the store (G38)."""
+        entry = {"app_name": "Bad"} if bad is None else {"app_name": "Bad", "package_name": bad}
+        with patch("_shared.app_reviews_config.logger") as utils_logger:
+            configs = _build(android, _apps(entry, {"app_name": "Good", "package_name": " com.good "})).app_configs
+        assert [(app.name, app.package_name) for app in configs] == [("Good", "com.good")]
+        assert call("Skipping invalid Android app config: package_name is not an Android package name") in (
+            utils_logger.warning.call_args_list
+        )
+
+    def test_a_legacy_package_name_that_is_not_one_builds_nothing(self, android):
+        assert _build(android, {"app_name": "Old", "package_name": "old/../x"}).app_configs == []
+
+    def test_a_package_name_of_255_characters_is_kept(self, android):
+        longest = "com." + "a" * 251
+        assert [app.package_name for app in _build(android, _apps({"package_name": longest})).app_configs] == [longest]
+
     @pytest.mark.parametrize("raw", ["nope", "0", ""])
     def test_an_unparsable_cap_is_500(self, android, raw):
-        secret = _apps({"package_name": "p", "max_reviews_per_run": raw})
+        secret = _apps({"package_name": "com.p", "max_reviews_per_run": raw})
         assert _build(android, secret).app_configs[0].max_reviews_per_run == 500
 
     def test_legacy_flat_keys_build_one_enabled_config(self, android):

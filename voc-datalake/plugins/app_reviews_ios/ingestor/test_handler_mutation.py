@@ -219,9 +219,28 @@ class TestLoadAppConfigs:
                 handler.IOSAppConfig(name="", app_id="42", enabled=True, max_reviews_per_run=500)
             ]
 
-    def test_an_entry_without_an_app_id_has_an_empty_one(self, handler):
-        with _ingestor(handler, _configs({"app_name": "NoId"})) as ingestor:
-            assert ingestor.app_configs[0].app_id == ""
+    @pytest.mark.parametrize("bad", [None, "", "  ", "id123", "123/../../lookup", "12?x=1", "1" * 16, "\u0661\u0662\u0663"])
+    def test_an_entry_whose_app_id_is_not_a_store_id_is_skipped_and_logged(self, handler, bad):
+        """A run trusts no stored row: the id reaches the store's RSS path, so only digits pass (G38)."""
+        entry = {"app_name": "Bad"} if bad is None else {"app_name": "Bad", "app_id": bad}
+        secret = _configs(entry, {"app_name": "Good", "app_id": " 42 "})
+        with (
+            patch("_shared.app_reviews_config.logger") as utils_logger,
+            _ingestor(handler, secret) as ingestor,
+        ):
+            pass
+        assert [(app.name, app.app_id) for app in ingestor.app_configs] == [("Good", "42")]
+        assert call("Skipping invalid iOS app config: app_id is not a numeric App Store id") in (
+            utils_logger.warning.call_args_list
+        )
+
+    def test_a_legacy_app_id_that_is_not_a_store_id_builds_nothing(self, handler):
+        with _ingestor(handler, {"app_name": "Legacy", "app_id": "777/reviews"}) as ingestor:
+            assert ingestor.app_configs == []
+
+    def test_an_app_id_of_15_digits_is_kept(self, handler):
+        with _ingestor(handler, _configs({"app_id": "9" * 15})) as ingestor:
+            assert [app.app_id for app in ingestor.app_configs] == ["9" * 15]
 
     @pytest.mark.parametrize("raw", ["abc", "0", "-5", ""])
     def test_an_unparsable_review_cap_falls_back_to_500(self, handler, raw):

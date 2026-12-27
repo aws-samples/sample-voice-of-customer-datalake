@@ -5,9 +5,14 @@ Split out of ``app_reviews_utils.py`` (the collection pipeline): reading one app
 connector's stored config — including its own ``frequency_minutes`` and ``sort_by``,
 which override the plugin's top-level values — and the pure helpers that merge,
 order and date the reviews a storefront returned.
+
+A run trusts no stored row (docs/multi-workspace.md → Credentials): an app's store
+identifier is checked again here before it reaches the store's host (``ios_app_id``,
+``android_package_name``), with the rules the assistant's create card applies.
 """
 
 import json
+import re
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
@@ -24,6 +29,38 @@ def config_radar_brand(cfg: dict) -> str:
     as our own.
     """
     return radar_stamp(cfg.get("radar_brand")).get("radar_brand_key", "")
+
+
+# The numeric App Store id (the assistant's card: digits, at most 15).
+IOS_APP_ID = re.compile(r"[0-9]{1,15}")
+# A Java package name: two or more dot-separated segments, each a letter then letters, digits or "_".
+ANDROID_PACKAGE_SEGMENT = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+MAX_ANDROID_PACKAGE_NAME = 255
+
+
+def ios_app_id(value: object) -> str:
+    """*value* as an iOS app's store id, stripped; ``ValueError`` unless it is the numeric App Store id.
+
+    The id goes into the RSS path on the store's host (``itunes_client._rss_path``), so a stored id with a ``/``
+    or ``?`` would reach another path there. The error names no value: the log line is the operator's.
+    """
+    text = str(value if value is not None else "").strip()
+    if not IOS_APP_ID.fullmatch(text):
+        raise ValueError("app_id is not a numeric App Store id")
+    return text
+
+
+def android_package_name(value: object) -> str:
+    """*value* as an Android app's package name, stripped; ``ValueError`` unless it is one (``com.example.app``)."""
+    text = str(value if value is not None else "").strip()
+    segments = text.split(".")
+    if (
+        len(text) > MAX_ANDROID_PACKAGE_NAME
+        or len(segments) < 2
+        or not all(ANDROID_PACKAGE_SEGMENT.fullmatch(segment) for segment in segments)
+    ):
+        raise ValueError("package_name is not an Android package name")
+    return text
 
 
 def parse_int(value: str | None, default: int, *, allow_zero: bool = False) -> int:
