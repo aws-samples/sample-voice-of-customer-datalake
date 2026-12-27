@@ -20,12 +20,14 @@ secret in a workspace, and a store reads and writes only the plugins it was open
 """
 from __future__ import annotations
 
+import copy
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
-from shared.aws import get_dynamodb_resource, read_secret_json
+from shared import leases, shared_secret_writes
+from shared.aws import get_dynamodb_resource, secret_object, secret_version
 from shared.exceptions import ConfigurationError
 from shared.ingest_tables import ingest_table
 from shared.plugin_configs import (
@@ -68,34 +70,55 @@ class CredentialsStore(Protocol):
 
 @dataclass(frozen=True)
 class StoreClients:
-    """What a module's routes open a store with: the shared secret's ARN, the Secrets Manager and SSM clients, and
-    how the shared secret is written (``put_secret_json(client, secret_id, secrets)``)."""
+    """What a module's routes open a store with: the shared secret's ARN, the Secrets Manager and SSM clients, how
+    the shared secret is written (``put_secret_json(client, secret_id, secrets)``, answering the new version's id) and
+    (8.00.00) the table its lease lives in (voc-aggregates; None for a reader that never writes it)."""
 
     shared_secret: str
     secrets_client: Any
     ssm_client: Any
-    put_secret: Callable[[Any, str, dict], None]
+    put_secret: Callable[[Any, str, dict], str | None]
+    lease_table: Callable[[], Any] | None = None
 
 
 class SharedSecretStore:
-    """The deployment's shared secret, read and written whole (a request without ``X-Workspace-Id``)."""
+    """The deployment's shared secret, read and written whole (a request without ``X-Workspace-Id``); a write holds
+    the secret's lease and never goes over another save (shared/shared_secret_writes.py)."""
 
     def __init__(self, clients: StoreClients) -> None:
         self._clients = clients
         self.secret_id = clients.shared_secret
+        #: What ``read`` found (None before it ran): what a write checks the stored version against.
+        self._read: shared_secret_writes.SecretRead | None = None
 
     def read(self) -> dict:
         # Every failure raises as boto3 raised it, for the route to answer; a hand-edited secret that is not a JSON
         # object raises ValueError, which the routes answer as they answer malformed JSON.
-        return read_secret_json(self._clients.secrets_client, self.secret_id)
+        response = self._clients.secrets_client.get_secret_value(SecretId=self.secret_id)
+        secrets = secret_object(response)
+        # (a copy: the routes edit the object they were answered)
+        self._read = shared_secret_writes.SecretRead(secret_version(response), copy.deepcopy(secrets))
+        return secrets
 
     def read_lists(self) -> dict:
         """Deployment-wide the lists sit in the one shared secret, read whole as before."""
         return self.read()
 
     def write(self, secrets: dict) -> None:
-        """``put_secret`` (shared/aws.py ``put_secret_json``: the 64 KiB check, then the write) of the whole object."""
-        self._clients.put_secret(self._clients.secrets_client, self.secret_id, secrets)
+        """Write the whole object (the one ``read`` answered, edited) under the shared secret's lease, never over a
+        save made since the read (``shared_secret_writes.write``: 409 when another save changed a key this one did,
+        or holds the lease). Refused (``RuntimeError``) unless ``read`` ran on this store first."""
+        if self._read is None:
+            raise RuntimeError('write needs read() on this store first')
+        table = self._clients.lease_table() if self._clients.lease_table is not None else None
+        if table is None:
+            raise ConfigurationError(_NOT_CONFIGURED)
+        holder = leases.take(table, shared_secret_writes.LEASE_NAME, busy=shared_secret_writes.BUSY)
+        try:
+            self._read = shared_secret_writes.write(self._clients.secrets_client, self.secret_id,
+                                                    self._clients.put_secret, self._read, secrets)
+        finally:
+            leases.release(table, shared_secret_writes.LEASE_NAME, holder)
 
 
 def _prefixed(stored: dict[str, dict]) -> dict:

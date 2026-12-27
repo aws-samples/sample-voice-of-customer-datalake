@@ -1055,7 +1055,14 @@ Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engin
 **The spend ledger** (`voc-datalake/lambda/engineering/spend.py`): `WS#<ws>#SPEND#<yyyy-mm>` rows per day, flow, run,
 agent and model, only ADDed, with the session write; Agents → Spend and `GET /agents/engineering/spend` group a month.
 Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard cap
-(`PUT /agents/engineering/settings {hard_cap}`) caps a run's start at what is left of its flow's month.
+(`PUT /agents/engineering/settings {hard_cap}`) caps a run's start at what is left of its flow's month. Since 8.00.00
+the start holds that cap on the flow's month row (`voc-datalake/lambda/engineering/budget_holds.py`: `held_usd` and a
+`HOLD#<flow>#<run>` row, written with a condition on the holds the start read), so two runs of one flow started at
+once never pass its budget together: the second reads again and gets what is left after the first's hold, or is
+refused. The run's settle gives the hold back (what it did not spend returns to the month), a start that fails after
+its hold gives it back, and the supervisor gives back, after 20 minutes, the hold of a start that died before its run
+was written. While a run is live its spend so far is counted in both the month and its hold, so a start beside it is
+capped lower than it needs to be, never higher.
 
 ## Status and known gaps
 

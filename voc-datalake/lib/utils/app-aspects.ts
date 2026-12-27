@@ -9,6 +9,8 @@
  *      tables holding `AUDIT#*` rows: pass VocCoreStack, or a fixture's dependency props; `{}` when the scope has none).
  *      Not an aspect: it reads the grants that exist when it is called, so before the exact-grants rewrite; then
  *      (8.00.00) the plugin config history Deny on every role that writes voc-aggregates (history-row-guard.ts);
+ *      then the one-writer rows' Denies (one-writer-rows.ts, 8.00.00: the model check's row in voc-aggregates, its
+ *      writer the settings API) on every other role or policy whose writes reach that row, the same way;
  *   1. every Lambda logs to its own retained log group and its role writes only that group (log-retention.ts);
  *   2. `protectData` (on unless `-c protectData=false`): every log group is retained on stack deletion;
  *   3. `-c inferenceScope=eu`: the EU inference env on every Lambda (inference-scope.ts; a no-op for `global`);
@@ -41,6 +43,7 @@ import { applyAppVersionEnv } from './app-version-env';
 import { applyHistoryRowGuard } from './history-row-guard';
 import { applyInferenceScopeEnv } from './inference-scope';
 import { applyModelCheckEnforceEnv } from './model-check-enforce';
+import { applyOneWriterRowGuard, oneWriterRowsFor } from './one-writer-rows';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
 import { applyWorkspacesNativeEnv } from './workspaces-native';
 
@@ -72,6 +75,7 @@ export function applyAppAspects(scope: IConstruct,
   applied.add(scope);
   applyAuditRowGuard(scope, auditRowGuardFor(auditRowTables));
   applyHistoryRowGuard(scope, auditRowTables.aggregatesTable);
+  applyOneWriterRowGuard(scope, oneWriterRowsFor(auditRowTables));
   applyLambdaLogRetention(scope);
   applyProtectedLogRetention(scope, shouldProtectData(scope.node.tryGetContext('protectData')));
   applyInferenceScopeEnv(scope);

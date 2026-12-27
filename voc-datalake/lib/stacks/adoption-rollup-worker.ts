@@ -101,7 +101,7 @@ function grantRollupReads(role: iam.Role, props: AdoptionRollupWorkerProps): voi
   // `lambda_handler`, shared/scheduled_runs.py).
   grantMigrationFreezeRead(role, workspacesTable);
   grantMigrationMarkRead(role, workspacesTable);
-  grantScheduledRunRecord(role, props.aggregatesTable);
+  grantScheduledRunRecord(role, props.aggregatesTable, 'adoption_rollup');
   role.addToPolicy(projectedQuery('QueryProjects', projectsTable.tableArn, PROJECT_QUERY_PARTITIONS,
     PROJECT_QUERY_ATTRIBUTES));
   role.addToPolicy(new iam.PolicyStatement({

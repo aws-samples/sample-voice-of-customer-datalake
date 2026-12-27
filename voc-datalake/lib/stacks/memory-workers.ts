@@ -178,7 +178,7 @@ export class MemoryWorkers extends Construct {
     // row's put in voc-aggregates, nothing else of it.
     grantMigrationFreezeRead(role, workspacesTable);
     grantMigrationMarkRead(role, workspacesTable);
-    grantScheduledRunRecord(role, aggregatesTable);
+    grantScheduledRunRecord(role, aggregatesTable, 'memory_scanner');
     kmsKey.grantEncryptDecrypt(role);
     this.extractQueue.grantSendMessages(role);
 
@@ -219,7 +219,7 @@ export class MemoryWorkers extends Construct {
     // voc-aggregates, nothing else of it.
     grantMigrationFreezeRead(role, workspacesTable);
     grantMigrationMarkRead(role, workspacesTable);
-    grantScheduledRunRecord(role, aggregatesTable);
+    grantScheduledRunRecord(role, aggregatesTable, 'memory_retention');
 
     const fn = createWorkerFunction(this, 'MemoryRetention', {
       tree: 'memory',

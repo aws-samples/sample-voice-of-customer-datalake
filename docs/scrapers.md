@@ -182,8 +182,12 @@ the card (`lambda/shared/config_write_guard.py`, TENETS.md tenet 4). `POST /scra
 | `base_etag` | the record's `etag` as read (≤ 64 characters) | **409** `… changed since it was read; nothing was saved. Read it again.` when the stored record's `etag` differs |
 
 Both absent = the upsert older clients rely on. The checks read the stored configuration before the save.
-Deployment-wide the configurations live in a secret with no conditional write, so two writes of the same record at
-the same moment can both pass (the later one wins). In a workspace the config row's write is conditional on the row
+Deployment-wide the configurations live in a secret with no conditional write, so since 8.00.00 a save holds the
+secret's lease (`lambda/shared/leases.py`, `LEASE#shared_secret`: a second save meanwhile answers 409, "try again")
+and checks the secret's version before and after its write (`lambda/shared/shared_secret_writes.py`): a save made
+since its read (the engineering issues config's follow, outside the lease) is kept, its own changes applied over it
+key by key, and a key both saves changed is a 409 with nothing saved; two writes of the same record at the same moment
+no longer both pass. In a workspace the config row's write is conditional on the row
 the route read, so the second of two concurrent saves gets a 409 (`CONFIG_CHANGED`), and every replaced list is kept
 as a history row (`WS#{ws}#PLUGIN_CONFIG#HISTORY`). `GET /scrapers` and `GET /integrations/{source}/apps` add a
 computed `etag` to each record (the first 16 hex characters of a SHA-256 of its canonical JSON); it is never stored,

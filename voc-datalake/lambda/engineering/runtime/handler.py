@@ -119,7 +119,7 @@ from typing import TYPE_CHECKING, Any, Final, TypeGuard
 from aws_lambda_powertools.metrics import MetricUnit
 from botocore.exceptions import BotoCoreError, ClientError
 
-from engineering import judgement_fable, readiness
+from engineering import budget_holds, judgement_fable, readiness
 from engineering.board.store import COORDINATE_TASK, COORDINATOR, MAX_AGENTS, BoardError, BoardStore
 from engineering.connectors.cache_layout import FSCK_REJECTED, NO_COMMIT
 from engineering.connectors.identity import AGENT_ROLES, current_ws
@@ -161,6 +161,7 @@ from engineering.runtime.runs import (
     hard_capped,
     meta_key,
     run_pk,
+    utc,
 )
 from engineering.runtime.sessions import (
     LIVE_STATUSES,
@@ -181,6 +182,7 @@ from engineering.runtime.triage_end import copy_triage_at_end
 from engineering.runtime.understand_end import draft_pack_at_end
 from engineering.settings import read_hard_cap, scope_settings
 from engineering.skills.templates import bundled
+from engineering.spend import keyable
 from engineering.workspace_fence import NOT_ACTIVE_CODE, NOT_ACTIVE_MESSAGE, workspace_open
 from shared.engineering_scope import ENGINEERING_SCOPE, is_scope, scope_of_event, scoped_request, use_scope
 from shared.invocation_cost import measure_invocation_cost
@@ -399,6 +401,7 @@ def tick(_event: Mapping[str, Any]) -> dict[str, Any]:
                 statuses.update(supervisor.tick(int(now)))
                 _finish_stops(int(now))
                 _release_settled()
+                _reap_holds(int(now))
         except Exception as error:
             # One scope's failing read must not keep the supervisor from every other scope's runs; the tick still
             # fails once they have run (no heartbeat: the alarm sees it, as it saw a failing tick before).
@@ -730,7 +733,8 @@ def _settle() -> None:
 
 
 def _release_settled() -> None:
-    """Stop listing every ended run of the current scope without a live agent (its retrospective handed on first)."""
+    """Stop listing every ended run of the current scope without a live agent (its retrospective handed on first, and
+    its hard cap's hold given back: 8.00.00, engineering/budget_holds.py)."""
     runs, sessions = _runs(), _supervisor().sessions
     for run_id in runs.listed():
         run = runs.get(run_id)
@@ -744,7 +748,36 @@ def _release_settled() -> None:
                 # retrospective starts now (before the release, so a release that fails starts it again on the next
                 # tick; the learning loop's writes are create-only, a second start writes nothing new).
                 _hand_on({'action': 'retrospective', 'run_id': run_id})
+                if run.budget_usd is not None:
+                    # (its spend is all in the flow's month now: the part of its hold it did not spend goes back)
+                    _give_back_hold(runs, run.flow, run_id, run.started_at, by=budget_holds.SETTLE)
             runs.release(run_id)
+
+
+def _give_back_hold(runs: RunStore, flow: str, run_id: str, started_at: int, *, by: str = budget_holds.START) -> None:
+    """Give a run's hard-cap hold back (none held: nothing), best effort: a failure is logged, and the supervisor's
+    reaper gives the hold back once the run is no longer listed (``_reap_holds``)."""
+    if not keyable(flow):
+        return
+    try:
+        budget_holds.release_hold(runs.table, budget_holds.run_month(started_at), flow, run_id,
+                                  now=utc(clock()), by=by)
+    except (ClientError, BotoCoreError):
+        logger.exception('engineering runtime: a run\'s budget hold was not given back; the reaper will',
+                         extra={'run_id': run_id})
+
+
+def _reap_holds(now: int) -> None:
+    """The current scope's holds whose runs died before their run was written, or whose settle did not give them back
+    (``budget_holds.reap_dead_holds``); best effort, logged, never failing the tick."""
+    runs = _runs()
+    try:
+        reaped = budget_holds.reap_dead_holds(runs.table, set(runs.listed()), now)
+    except (ClientError, BotoCoreError):
+        logger.exception('engineering supervisor: the budget holds could not be checked')
+        return
+    for run_id in reaped:
+        logger.warning('engineering supervisor: a dead run\'s budget hold was given back', extra={'run_id': run_id})
 
 
 #: Each listed run's Learn hours at a person, once read (its flow copy never changes), at most this many runs.
@@ -992,17 +1025,21 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
     if first and event.get('resolve_commit') is True:
         # (an engineering agent's run, 7.47.00: the head of the connection's default branch, and its issue confirmed)
         commit, verified = _resolved_head(event, issue)
-    # (the administrators' hard cap, or the start's own: what is left of the flow's month, or no start; a retry of a
-    # live run is not capped again)
-    if first and budget_usd is not None and (event.get('hard_cap') is True or _hard_cap_on()):
-        caps = hard_capped(caps, budget_usd=budget_usd, flow=flow, table=runs.table, now=int(clock()))
     definition = event.get('flow_definition', '')
     if not isinstance(definition, str):
         raise RuntimeRefused('flow_definition is the stored flow\'s definition, as its JSON text')
     # (7.58.00: the model chosen for every role, and the roles' own choices as the Registry holds them now)
     model, role_models = _start_models(event, definition) if first else ('', {})
+    now = int(clock())   # (the hold's month and the run's start are one instant: its settle finds the hold by it)
+    # (the administrators' hard cap, or the start's own: what is left of the flow's month, held for this run, or no
+    # start; the last check before the run is written, so a refusal after it never leaves a hold; a retry of a live
+    # run is not capped again)
+    held = False
+    if first and budget_usd is not None and (event.get('hard_cap') is True or _hard_cap_on()):
+        caps = hard_capped(caps, budget_usd=budget_usd, flow=flow, run_id=run_id, table=runs.table, now=now)
+        held = True
     try:
-        runs.start(run_id, caps=caps, now=int(clock()), goal=_goal(event),
+        runs.start(run_id, caps=caps, now=now, goal=_goal(event),
                    repo=str(event.get('repo', '')), default_branch=str(event.get('default_branch', '')),
                    flow=flow,
                    connection=str(event.get('connection', '')), commit=commit,
@@ -1015,8 +1052,14 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
     except RunExists:
         run = runs.get(run_id)
         if run is None or run.status in ENDED:
+            if held:
+                _give_back_hold(runs, flow, run_id, now)
             raise
         status = run.status  # a retry of a live run: its rule may never have been switched on
+    except Exception:
+        if held:
+            _give_back_hold(runs, flow, run_id, now)   # (the run was not written: its hold goes back now)
+        raise
     try:
         _switch(True)
         if launch:

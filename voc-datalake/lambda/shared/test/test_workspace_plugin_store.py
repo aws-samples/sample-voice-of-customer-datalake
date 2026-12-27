@@ -45,10 +45,11 @@ def _context(ws: str = WS) -> WorkspaceContext:
 
 class TestTheSharedSecretStore:
     def test_deployment_wide_the_shared_one(self):
-        client, put = MagicMock(), MagicMock()
+        client, put, leases = MagicMock(), MagicMock(), MagicMock()
         client.get_secret_value.return_value = {'SecretString': '{"a_b": "c"}'}
 
-        store = credentials_store(None, StoreClients('arn:shared', client, MagicMock(), put), actor=lambda: ADMIN_SUB)
+        store = credentials_store(None, StoreClients('arn:shared', client, MagicMock(), put, lambda: leases),
+                                  actor=lambda: ADMIN_SUB)
         read = store.read()
         store.write({'a_b': 'd'})
 
@@ -56,8 +57,21 @@ class TestTheSharedSecretStore:
 
         client.get_secret_value.assert_called_once_with(SecretId='arn:shared')
         put.assert_called_once_with(client, 'arn:shared', {'a_b': 'd'})
+        # (the write held the shared secret's lease: taken, then given back)
+        assert [call.kwargs['Item']['pk'] for call in leases.put_item.call_args_list] == ['LEASE#shared_secret'] * 2
         with pytest.raises(ConfigurationError):
             credentials_store(None, StoreClients('', client, MagicMock(), put), actor=lambda: ADMIN_SUB)
+
+    def test_a_write_without_its_lease_table_or_before_a_read_writes_nothing(self):
+        client, put = MagicMock(), MagicMock()
+        client.get_secret_value.return_value = {'SecretString': '{}'}
+        with pytest.raises(RuntimeError, match='read'):
+            SharedSecretStore(StoreClients('arn:shared', client, None, put, lambda: MagicMock())).write({'a_b': 'd'})
+        unleased = SharedSecretStore(StoreClients('arn:shared', client, None, put))
+        unleased.read()
+        with pytest.raises(ConfigurationError):
+            unleased.write({'a_b': 'd'})
+        put.assert_not_called()
 
     def test_a_fault_raises_as_boto3_raised_it(self):
         client = MagicMock()

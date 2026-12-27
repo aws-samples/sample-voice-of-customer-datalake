@@ -303,7 +303,18 @@ describe('prototype object IAM boundaries', () => {
     const resources = JSON.stringify(prototypeStatements.map((statement) => statement.Resource));
     expect(resources).toContain(`/ws/ws_${'?'.repeat(26)}/prototypes/*`);
     expect([...new Set(prototypeStatements.flatMap(statementActions))].sort(byCodeUnit))
-      .toStrictEqual(['s3:GetObject', 's3:ListBucket', 's3:PutObject']);
+      .toStrictEqual(['s3:GetObject', 's3:PutObject']);
+  });
+
+  // 8.00.00 (TENETS.md tenet 6): the job lists nothing, and its bucket-wide ListBucket (the prototypes' statement and
+  // CDK's grantReadWrite of its scratch) let it list every key name of the raw bucket, every workspace's included.
+  it('gives the document generator no s3:ListBucket, and its scratch only the object actions it calls', () => {
+    const statements = statementsForRole('DocumentGeneratorRole');
+    expect(statements.filter((statement) => statementActions(statement).some((action) => action.startsWith('s3:List'))))
+      .toStrictEqual([]);
+    const scratch = statements.filter((statement) => JSON.stringify(statement.Resource).includes('scratch/document_jobs/*'));
+    expect(scratch.map((statement) => [...statementActions(statement)].sort(byCodeUnit)))
+      .toStrictEqual([['s3:DeleteObject', 's3:GetObject', 's3:PutObject']]);
   });
 
   it('gives the document generator the company logo through VocCoreStack\'s managed policy, not its inline policy', () => {

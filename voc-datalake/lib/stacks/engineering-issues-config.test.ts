@@ -66,7 +66,10 @@ describe('the GitHub Issues settings function (VocProcessingStack)', () => {
     const on = template('on');
     const statements = functionStatements(on, configId(on));
     expect(statements.flatMap((statement) => [statement.Action].flat()).sort(byCodeUnit)).toStrictEqual([
-      'events:DescribeRule', 'events:EnableRule', 'kms:Decrypt', 'kms:Encrypt', 'logs:CreateLogStream',
+      // (8.00.00) the secret's key through Secrets Manager (Decrypt, GenerateDataKey) beside the parameters' (Decrypt,
+      // Encrypt) through SSM
+      'events:DescribeRule', 'events:EnableRule', 'kms:Decrypt', 'kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey',
+      'logs:CreateLogStream',
       'logs:PutLogEvents', 'secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue', 'ssm:GetParameter',
       'ssm:PutParameter']);
     const secret = statements.find((statement) => [statement.Action].flat().includes('secretsmanager:PutSecretValue'));
@@ -74,6 +77,17 @@ describe('the GitHub Issues settings function (VocProcessingStack)', () => {
     const rule = JSON.stringify(statements.find((statement) => [statement.Action].flat().includes('events:EnableRule'))?.Resource);
     expect(rule).toMatch(/:rule\/voc-ingest-github_issues-schedule-/);
     expect(rule).not.toContain('*');
+  });
+
+  it('decrypts and encrypts the shared secret with the deployment key only through Secrets Manager, for that secret '
+    + 'alone (8.00.00)', () => {
+    const on = template('on');
+    const key = functionStatements(on, configId(on))
+      .find((statement) => [statement.Action].flat().includes('kms:GenerateDataKey'));
+    expect([key?.Action].flat()).toStrictEqual(['kms:Decrypt', 'kms:GenerateDataKey']);
+    expect(JSON.stringify(key?.Condition)).toContain('secretsmanager.');
+    expect(JSON.stringify(key?.Condition)).toContain(JSON.stringify(SHARED_SECRET));
+    expect(JSON.stringify(key?.Condition)).toContain('kms:EncryptionContext:SecretARN');
   });
 
   it('reads and writes the github_issues parameter of any one workspace only, no delete, its key through SSM for that '

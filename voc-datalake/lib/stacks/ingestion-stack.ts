@@ -157,7 +157,7 @@ export class VocIngestionStack extends VocStack {
     // The deployment's shared API-credentials secret, aggregated from all plugins: the integrations API writes it,
     // the webhooks and an ingestor's deployment-wide run read it; a run in a workspace reads that workspace's own
     // parameters of its plugin instead (docs/multi-workspace.md, decision 19).
-    const apiSecrets = this.createApiSecrets(allPlugins);
+    const apiSecrets = this.createApiSecrets(allPlugins, kmsKey);
     // The workspaces' parameters' base path (`voc/ws`, `<prefix>-voc/ws`): their first save in a workspace makes them.
     const workspaceParameterBasePath = this.prefixed(WORKSPACE_PARAMETER_BASE_PATH);
 
@@ -312,7 +312,7 @@ export class VocIngestionStack extends VocStack {
     });
   }
 
-  private createApiSecrets(plugins: PluginManifest[]): secretsmanager.Secret {
+  private createApiSecrets(plugins: PluginManifest[], kmsKey: kms.IKey): secretsmanager.Secret {
     // Aggregate secrets from all plugins
     const pluginSecrets = aggregateSecrets(plugins);
 
@@ -324,6 +324,12 @@ export class VocIngestionStack extends VocStack {
     const secret = new secretsmanager.Secret(this, 'VocApiSecrets', {
       secretName: this.uniqueName('voc-datalake/api-credentials'),
       description: 'API credentials for VoC data sources',
+      // The deployment's customer-managed key (8.00.00, TENETS.md tenet 6), as every other store of the platform:
+      // before, the AWS-managed aws/secretsmanager key. Changing it re-encrypts the stored versions (AWSCURRENT,
+      // AWSPREVIOUS) under the new key. Its readers and writers hold the key's decrypt (and the writers its encrypt)
+      // themselves; none is granted it through the secret, whose grants would name each role in VocCoreStack's key
+      // policy, a cross-stack cycle (core-stack.ts `cdnSigningSecretArn`).
+      encryptionKey: kmsKey,
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
           ...legacySecrets,

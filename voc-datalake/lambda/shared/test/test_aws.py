@@ -348,6 +348,36 @@ class TestCancellationCodes:
         assert (cancelled_by_condition(conflict), cancelled_by_condition(self._cancelled(...), 0)) == (False, False)
 
 
+class TestMissingS3Object:
+    """A missing key's spellings (`is_missing_s3_object`) and, for a role with no s3:ListBucket (the document
+    generator's, 8.00.00), the denial S3 answers it instead (`is_unlisted_missing_s3_object`)."""
+
+    @staticmethod
+    def _error(code: str) -> Exception:
+        from botocore.exceptions import ClientError
+        return ClientError({'Error': {'Code': code, 'Message': 'x'}}, 'GetObject')
+
+    def test_a_denial_is_missing_only_for_a_role_that_lists_nothing(self):
+        from shared.aws import is_missing_s3_object, is_unlisted_missing_s3_object
+
+        for code in ('404', 'NoSuchKey', 'NotFound'):
+            assert (is_missing_s3_object(self._error(code)), is_unlisted_missing_s3_object(self._error(code))) == (
+                True, True)
+        for code in ('403', 'AccessDenied', 'Forbidden'):
+            assert (is_missing_s3_object(self._error(code)), is_unlisted_missing_s3_object(self._error(code))) == (
+                False, True)
+
+    def test_any_other_error_or_no_response_is_never_missing(self):
+        from shared.aws import is_unlisted_missing_s3_object
+
+        assert not is_unlisted_missing_s3_object(self._error('SlowDown'))
+        assert not is_unlisted_missing_s3_object(self._error('InternalError'))
+        assert not is_unlisted_missing_s3_object(RuntimeError('no response'))
+        malformed = _ErrorWithResponse('x')
+        malformed.response = 'not a dict'
+        assert not is_unlisted_missing_s3_object(malformed)
+
+
 class TestThereIsOnePredicate:
     """`shared/dynamodb_errors.py` holds the one predicate (stdlib only, so the self-contained
     product-doc extractor bundle ships it too); `shared.aws` and the extractor both use it."""

@@ -527,6 +527,16 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
     expect(touching).toStrictEqual([]);
   });
 
+  it('encrypts the shared secret with the deployment key, never the AWS-managed one (8.00.00)', () => {
+    const SecretSchema = z.object({ Properties: z.object({ KmsKeyId: z.unknown() }) });
+    const secrets = Object.entries(template.findResources('AWS::SecretsManager::Secret'))
+      .filter(([id]) => id.startsWith('VocApiSecrets'))
+      .map(([, resource]) => SecretSchema.parse(resource).Properties.KmsKeyId);
+    expect(secrets).toHaveLength(1);
+    expect(JSON.stringify(secrets[0] ?? null)).toMatch(/Key/);
+    expect(JSON.stringify(secrets[0] ?? null)).not.toContain('aws/secretsmanager');
+  });
+
   it('lets every ingestor role read the shared secret and no workspace secret, and write no secret', () => {
     const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
     const reads = grantsOf(template, 'secretsmanager:GetSecretValue')

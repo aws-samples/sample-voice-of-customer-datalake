@@ -17,7 +17,10 @@ Control plane; the rules in shared/user_admin_guard.py): the platform-admin rout
 and demoting, disabling, enabling, deleting or resetting the password of a platform
 admin, answer 403 to anyone else; no request may leave zero enabled platform admins
 (409). Every grant and revoke (a demotion and a delete of a platform admin too)
-writes an ``AUDIT#platform-admins`` row in voc-aggregates before the change.
+writes an ``AUDIT#platform-admins`` row in voc-aggregates before the change. A demotion,
+a disable, a delete and a platform-admin revoke hold one lease (shared/leases.py,
+``LEASE#admin_membership``) around their checks and their change, so two at once cannot
+both pass the last-admin check: the second answers 409 and changes nothing (8.00.00).
 
 Deleting a user also removes their workspace memberships in voc-workspaces
 (docs/multi-workspace.md → Invites; shared/workspace_members.py ``plan_user_removal``
@@ -28,13 +31,14 @@ unless the caller is a platform admin.
 import os
 import secrets
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
 from typing import Any, Final
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import ai_mode, category_access, deployment_freeze, user_admin_guard, user_flags, workspace_members
+from shared import ai_mode, category_access, deployment_freeze, leases, user_admin_guard, user_flags, workspace_members
 from shared.api import (
     DEFAULT_CATEGORIES,
     api_handler,
@@ -369,9 +373,17 @@ def update_user_group(username: str):
 
     if new_group not in ROLE_GROUPS:
         raise ValidationError('Group must be "admins" or "users"')
-    demotion = new_group != ADMIN_GROUP
-    if demotion:
-        _refuse_unsafe_admin_change(username, user_admin_guard.ACTION_ROLE, FAILED_UPDATE_GROUP)
+    if new_group != ADMIN_GROUP:
+        # A demotion can take the last administrator (or platform admin) out of service: its check and its change
+        # hold the administrators' lease, so two at once never both pass the check.
+        with _admin_change(FAILED_UPDATE_GROUP):
+            _refuse_unsafe_admin_change(username, user_admin_guard.ACTION_ROLE, FAILED_UPDATE_GROUP)
+            return _change_group(username, new_group, demotion=True)
+    return _change_group(username, new_group, demotion=False)
+
+
+def _change_group(username: str, new_group: str, *, demotion: bool) -> dict:
+    """Move ``username`` into ``new_group`` (the route's checks done); a demotion revokes ``platform-admins`` too."""
     current_groups = _groups_or_fail(username, 'Error updating user group', FAILED_UPDATE_GROUP)
     # Only an administrator is a platform admin: the demotion takes the group with it.
     revokes = demotion and _guard_platform_admin_target(
@@ -436,6 +448,29 @@ def _run_user_action(
         logger.exception(failure)
         raise ServiceError(public_error) from e
     return {'success': True, 'message': message, 'username': username}
+
+
+#: The lease a change that can take an administrator or a platform admin out of service holds around its checks and
+#: its change (shared/leases.py, 8.00.00): a demotion, a disable, a delete and a platform-admin revoke. Two such
+#: changes at once (of two administrators, by two others) could otherwise both pass the last-admin check.
+ADMIN_CHANGE_LEASE: Final = 'admin_membership'
+ADMIN_CHANGE_BUSY: Final = 'Another change to the administrators is under way; nothing was changed. Try again in a moment.'
+
+
+@contextmanager
+def _admin_change(public_error: str) -> Iterator[None]:
+    """Hold the administrators' lease for the block: 409 while another change holds it, the route's fixed 500 when
+    it cannot be taken (#263); given back when the block ends, whatever it raised."""
+    table = _access_table()
+    try:
+        holder = leases.take(table, ADMIN_CHANGE_LEASE, busy=ADMIN_CHANGE_BUSY)
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('Error taking the administrators lease')
+        raise ServiceError(public_error) from exc
+    try:
+        yield
+    finally:
+        leases.release(table, ADMIN_CHANGE_LEASE, holder)
 
 
 def _refuse_unsafe_admin_change(username: str, action: str, public_error: str) -> None:
@@ -602,9 +637,10 @@ def enable_user(username: str):
 def disable_user(username: str):
     """Disable a user (prevents login)."""
     require_admin(app.current_event.raw_event)
-    _refuse_unsafe_admin_change(username, user_admin_guard.ACTION_DISABLE, FAILED_DISABLE_USER)
-    return _guarded_user_action(username, user_admin_guard.ACTION_DISABLE, cognito.admin_disable_user,
-                                ('Error disabling user', FAILED_DISABLE_USER), 'User disabled', removes=True)
+    with _admin_change(FAILED_DISABLE_USER):
+        _refuse_unsafe_admin_change(username, user_admin_guard.ACTION_DISABLE, FAILED_DISABLE_USER)
+        return _guarded_user_action(username, user_admin_guard.ACTION_DISABLE, cognito.admin_disable_user,
+                                    ('Error disabling user', FAILED_DISABLE_USER), 'User disabled', removes=True)
 
 
 @app.delete('/users/<username>')
@@ -613,8 +649,15 @@ def delete_user(username: str):
     """Delete a user: every refusal first (own account, last administrator, a platform admin's rules, the last admin
     of a workspace), then a platform admin's revoke audit row (Cognito drops a deleted user's groups itself), then
     the user's workspace memberships (each audited first), and only then the Cognito account, so a refusal or a fault
-    before it leaves the account as it was."""
+    before it leaves the account as it was. The checks and the delete hold the administrators' lease
+    (``_admin_change``)."""
     require_admin(app.current_event.raw_event)
+    with _admin_change(FAILED_DELETE_USER):
+        return _delete_checked_user(username)
+
+
+def _delete_checked_user(username: str) -> dict:
+    """``delete_user``'s refusals, then its writes, in that order (under the administrators' lease)."""
     _refuse_unsafe_admin_change(username, user_admin_guard.ACTION_DELETE, FAILED_DELETE_USER)
     failure = 'Error deleting user'
     groups = _groups_or_fail(username, failure, FAILED_DELETE_USER)
@@ -661,6 +704,15 @@ def put_user_platform_admin(username: str):
         return {**answer, 'message': 'Platform admin membership unchanged'}
     if grant and ADMIN_GROUP not in groups:
         raise ValidationError('Only an administrator can be a platform admin: make the user an administrator first')
+    # A revoke can take the last platform admin out of service: its check and its change hold the lease.
+    with _admin_change(FAILED_UPDATE_PLATFORM_ADMIN) if not grant else nullcontext():
+        _change_platform_admin(username, grant)
+    return {**answer, 'message': 'Platform admin granted' if grant else 'Platform admin revoked'}
+
+
+def _change_platform_admin(username: str, grant: bool) -> None:
+    """Grant or revoke ``platform-admins`` (the route's checks done): a revoke's last-platform-admin check, the audit
+    row, then the change."""
     if not grant:
         _refuse_last_platform_admin(username, FAILED_UPDATE_PLATFORM_ADMIN)
     _audit_platform_admin(username, PLATFORM_ADMIN_GRANT if grant else PLATFORM_ADMIN_REVOKE,
@@ -673,7 +725,6 @@ def put_user_platform_admin(username: str):
     except Exception as e:
         logger.exception('Error updating platform admin membership')
         raise ServiceError(FAILED_UPDATE_PLATFORM_ADMIN) from e
-    return {**answer, 'message': 'Platform admin granted' if grant else 'Platform admin revoked'}
 
 
 # ============================================

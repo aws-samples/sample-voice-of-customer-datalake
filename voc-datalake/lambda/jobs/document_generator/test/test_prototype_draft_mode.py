@@ -19,12 +19,15 @@ from unittest.mock import MagicMock, patch
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from jobs.document_generator.handler import BuildLogo
+from jobs.document_generator.handler import BASE_HTML_GONE, BuildLogo
+from shared.aws import is_missing_s3_object
 from shared.company_logo import LOGO_INSTRUCTION, LOGO_MARKER, LOGO_PLACEHOLDER, LOGO_REMOVED_INSTRUCTION
 from shared.converse import ConverseResult
 from shared.document_versions import persist_versioned_document, versioned_document_id
+from shared.exceptions import ServiceError
 from shared.prototype_drafts import (
     DRAFT_PROMPT_VERSION,
     MAX_SUMMARY_CHARS,
@@ -269,6 +272,75 @@ class TestADraft:
 
         assert answer['success'] is False
         assert world.s3.list_objects_v2(Bucket=BUCKET, Prefix=f'prototypes/{PROJECT}/drafts/').get('KeyCount') == 0
+
+
+class _UnlistedBucket:
+    """The bucket as the job's role sees it since 8.00.00: no ``s3:ListBucket``, so S3 answers a read of a granted key
+    that is not stored with 403 (``head_object`` a bare '403', ``get_object`` ``AccessDenied``), never 404."""
+
+    def __init__(self, s3: Any) -> None:
+        self._s3 = s3
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._s3, name)
+
+    def head_object(self, **kwargs: Any) -> Any:
+        return self._denied_when_missing('HeadObject', '403', lambda: self._s3.head_object(**kwargs))
+
+    def get_object(self, **kwargs: Any) -> Any:
+        return self._denied_when_missing('GetObject', 'AccessDenied', lambda: self._s3.get_object(**kwargs))
+
+    @staticmethod
+    def _denied_when_missing(operation: str, code: str, call: Any) -> Any:
+        try:
+            return call()
+        except ClientError as error:
+            if is_missing_s3_object(error):
+                raise ClientError({'Error': {'Code': code, 'Message': 'Access Denied'}}, operation) from error
+            raise
+
+
+class TestADraftWithNoListBucket:
+    """8.00.00 (TENETS.md tenet 6): the role lists no key names, so a missing object is a denial, read as missing."""
+
+    def test_a_retry_that_finds_the_detail_but_no_object_drafts_again(self, world):
+        base = world.base()
+        config = world.job(base)
+        world.jobs.update_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'JOB#{JOB}'},
+                               UpdateExpression='SET #d = :d', ExpressionAttributeNames={'#d': 'draft'},
+                               ExpressionAttributeValues={':d': {'summary': 'Old: an earlier attempt'}})
+
+        with patch('jobs.document_generator.handler._s3', return_value=_UnlistedBucket(world.s3)):
+            assert world.run(config) == {'success': True, 'draft_id': JOB}
+
+        assert world.converse.call_count == 1
+        assert world.draft_object()['Body'].read().decode() == HTML
+
+    def test_a_base_whose_html_is_gone_ends_the_job_as_not_stored_without_a_model_call(self, world):
+        base = world.base()
+        config = world.job(base)
+        world.s3.delete_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, base['document_id'], workspace=None))
+
+        with patch('jobs.document_generator.handler._s3', return_value=_UnlistedBucket(world.s3)):
+            answer = world.run(config)
+
+        assert answer['success'] is False
+        assert BASE_HTML_GONE in world.row()['error']
+        world.converse.assert_not_called()
+
+    def test_another_s3_error_is_still_a_fault_not_a_missing_base(self, world):
+        base = world.base()
+        config = world.job(base)
+        bucket = MagicMock(wraps=world.s3)
+        bucket.get_object.side_effect = ClientError(
+            {'Error': {'Code': 'SlowDown', 'Message': 'Reduce your request rate'}}, 'GetObject')
+
+        with patch('jobs.document_generator.handler._s3', return_value=bucket), pytest.raises(ServiceError):
+            world.run(config)
+
+        assert world.row()['status'] == 'failed'
+        assert BASE_HTML_GONE not in world.row()['error']
+        world.converse.assert_not_called()
 
 
 #: A logo as the build inlines it (main's 7.00.00): marked, so a revision can turn it back into the placeholder.

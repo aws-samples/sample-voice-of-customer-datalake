@@ -339,8 +339,8 @@ def scheduled_runs_running(aggregates: Any, max_pages: int, now: datetime) -> in
 def job_runs_live(aggregates: Any, max_pages: int, now: datetime, page: int = PAGE) -> int:
     """The scheduled jobs' runs of the deployment's branch under way (the memory and briefing workers, the heartbeat,
     the rollups, the retention window and the Radar scan: shared/scheduled_runs.py ``RECORDED_JOBS``), each job's
-    live rows summed (``live_runs``: a strongly consistent read of voc-aggregates ``MIGRATION#job_runs``, at most
-    ``max_pages`` pages of ``page`` rows; past them, CapReached)."""
+    live rows summed (``live_runs``: a strongly consistent read of voc-aggregates' ``MIGRATION#job_runs#<job>``
+    partitions, at most ``max_pages`` pages of ``page`` rows in all; past them, CapReached)."""
     try:
         return sum(live_runs(aggregates, now, max_rows=max_pages * page).values())
     except RowsExceeded as exceeded:

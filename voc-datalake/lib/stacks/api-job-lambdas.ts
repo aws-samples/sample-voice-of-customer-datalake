@@ -219,8 +219,8 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // report, the extract's text sources, under extracted/) and, since 7.104.00, an uploaded image itself, which the
   // extract sends (owner decision 8: the copy the browser resized before its upload, under raw/;
   // lambda/shared/product_extract.py derives both keys and reads no other object). Never an upload under source/ (a
-  // PDF, DOCX or PPTX, read on the projects API's twin). No ListBucket here, but the role holds a bucket-wide one (the
-  // prototypes' statement below), so a missing key answers 404, not 403: a ClientError either way. ONE statement with
+  // PDF, DOCX or PPTX, read on the projects API's twin). No ListBucket anywhere on this role (8.00.00), so a missing key
+  // answers 403, not 404: a ClientError either way, and product_extract reads no source it has no row for. ONE statement with
   // the two object patterns, GetObject only: a second statement put this role's inline policy past 70% of its quota
   // (api-stack-mcp.test.ts). raw/* stays whole (it holds Markdown and text uploads too,
   // whose text extracted/* already grants): naming the four image extensions instead (raw/*.png, *.jpg, *.gif,
@@ -235,17 +235,18 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   }));
   // Prototype HTML: write new prototypes + read prior ones (feedback-driven
   // regeneration reads the prior prototype's HTML back out of S3). The object reads and puts are scoped to
-  // these prefixes; s3:ListBucket is on the bucket itself with no s3:prefix condition (it lists key names
-  // only, never objects: TENETS.md tenet 6). No delete: the job never removes a prototype (a document delete is the
-  // projects API's).
+  // these prefixes. No delete: the job never removes a prototype (a document delete is the projects API's).
   // Since 3h-S7's drafts part 2 a workspace's too: one workspace id's ws/{id}/prototypes/* (a draft job reads its base
-  // and writes its draft object there, keys built from its job's scope only). One statement for both prefixes, in the
-  // shape of the exact-grants rewrite of CDK's read and put (GetObject, ListBucket, PutObject; the key's encrypt and
-  // decrypt above): the role's inline policy is near its quota (api-stack-mcp.test.ts).
+  // and writes its draft object there, keys built from its job's scope only). One statement for both prefixes
+  // (GetObject, PutObject; the key's encrypt and decrypt above): the role's inline policy is near its quota
+  // (api-stack-mcp.test.ts).
+  // No s3:ListBucket (8.00.00, TENETS.md tenet 6): the job lists nothing, and a bucket-wide ListBucket let it list every
+  // key name of the raw bucket, every workspace's included. An s3:prefix condition would not keep the 404 a missing key
+  // answers (a GetObject carries no prefix), so the job reads a 403 on a key it is granted as missing
+  // (lambda/jobs/document_generator/handler.py `_s3`, shared/aws.py is_unlisted_missing_s3_object).
   documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: ['s3:GetObject', 's3:ListBucket', 's3:PutObject'],
-    resources: [rawDataBucket.bucketArn, ...['prototypes/*', WORKSPACE_PROTOTYPE_OBJECTS]
-      .map((key) => rawDataBucket.arnForObjects(key))],
+    actions: ['s3:GetObject', 's3:PutObject'],
+    resources: ['prototypes/*', WORKSPACE_PROTOTYPE_OBJECTS].map((key) => rawDataBucket.arnForObjects(key)),
   }));
   // The company logo (Company → Design system), inlined into a prototype as a data: URL
   // (lambda/shared/company_logo.py): VocCoreStack's read-only managed policy (KMS decrypt is granted above).
@@ -361,8 +362,13 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // its own Lambda invocation, so a long CJK document (whose steps auto-continue
   // past maxTokens and can run minutes each) never overruns the single 15-min
   // Lambda budget. Intermediate step text is stashed in S3 (claim-check) under
-  // scratch/document_jobs/* — SF state stays well under its 256KB ceiling.
-  rawDataBucket.grantReadWrite(documentGeneratorRole, 'scratch/document_jobs/*');
+  // scratch/document_jobs/* — SF state stays well under its 256KB ceiling. The object actions the job calls there
+  // (get, put, and the batch delete of its own scratch once saved), never CDK's grantReadWrite, whose s3:List* on the
+  // bucket is a bucket-wide ListBucket (8.00.00: the role lists nothing).
+  documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+    resources: [rawDataBucket.arnForObjects('scratch/document_jobs/*')],
+  }));
   const documentStateMachine = createDocumentStateMachine(ctx, documentGeneratorLambda);
   documentStateMachine.grantStartExecution(projectsRole);
   for (const fn of projectsFunctions) fn.addEnvironment('DOCUMENT_STATE_MACHINE_ARN', documentStateMachine.stateMachineArn);

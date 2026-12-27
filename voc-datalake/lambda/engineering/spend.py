@@ -23,7 +23,8 @@ rows than that answers what it read, marked ``truncated``.
 
 Each workflow also has its month's total, ``FLOW#<flow>`` in the same partition, ADDed in the same transaction as its
 runs' rows: what a flow has spent this month is one GetItem (``flow_month_usd``), for its budget's alerts and the
-hard cap, never a Query of the month. The alerts (``alert_levels``) are as the month passes 80% and 100% of the
+hard cap, never a Query of the month. Since 8.00.00 that row also carries the hard cap's holds (``held_usd``,
+``hold_rev``) and each hold has its ``HOLD#<flow>#<run>`` row in the partition (engineering/budget_holds.py). The alerts (``alert_levels``) are as the month passes 80% and 100% of the
 flow's budget, then every further 50%; each has its row, ``ALERT#<flow>#<budget>#<percent>`` in the month's
 ``WS#<ws>#BUDGET#<yyyy-mm>`` partition (only the supervisor writes it): a run's tick claims it (``claim_alert``),
 says it, then closes it (``alert_sent``). It is said at least once per flow, budget, level and month while a run of

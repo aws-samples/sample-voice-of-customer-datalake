@@ -157,7 +157,7 @@ function createBriefingFunction(worker: Construct, props: BriefingWorkerProps, q
   // recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
   grantMigrationFreezeRead(role, props.workspacesTable);
   grantMigrationMarkRead(role, props.workspacesTable);
-  grantScheduledRunRecord(role, props.aggregatesTable);
+  grantScheduledRunRecord(role, props.aggregatesTable, 'briefing_dispatch');
   grantWorkspaceBriefReads(role, props.workspacesTable);
 
   const fn = createWorkerFunction(worker, 'Briefing', {

@@ -148,7 +148,7 @@ CONFIGS_HAVE_THEIR_OWN_ROUTES: Final = (
 # stored credentials (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
-_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json)
+_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, _aggregates)
 
 # ---------------------------------------------------------------------------
 # Credential key validation

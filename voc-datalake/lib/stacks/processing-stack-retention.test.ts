@@ -21,6 +21,7 @@ import {
   roleStatements, statementActions,
 } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
+import { MODEL_CHECK_PARTITION, ONE_WRITER_ROW_DENY_SID } from '../utils/one-writer-rows';
 import { expectSelfInvokeOnly, findWorkerFunction, reachesTable, scheduleRules } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { ONE_WORKSPACE } from '../test-support/iam-conditions';
@@ -191,9 +192,13 @@ describe('voc-retention worker', () => {
     for (const action of ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query']) {
       expect(unconditioned.some((s) => s.actions.includes(action)), action).toBe(true);
     }
-    // The audit-row guard's own statements on aggregates, in every policy of the role.
-    const guard = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
+    // The audit-row guard's own statements on aggregates, in every policy of the role (8.00.00: the one-writer rows'
+    // Deny of the model check's row beside them, lib/utils/one-writer-rows.ts, is not one of them).
+    const denies = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
       .filter((statement) => statement.Effect === 'Deny' && JSON.stringify(statement.Resource).includes('Aggregates'));
+    const guard = denies.filter((statement) => statement.Sid !== ONE_WRITER_ROW_DENY_SID);
+    expect(denies.filter((statement) => statement.Sid === ONE_WRITER_ROW_DENY_SID).map((statement) => statement.Condition))
+      .toStrictEqual([{ 'ForAnyValue:StringEquals': { 'dynamodb:LeadingKeys': [MODEL_CHECK_PARTITION] } }]);
     expect(guard.filter((statement) => statementActions(statement).includes('dynamodb:PutItem'))).toStrictEqual([]);
     // Every change of an audit row stays denied to it, the new tombstone partition's included (AUDIT#*).
     expect(guard.map((statement) => [statementActions(statement).includes('dynamodb:DeleteItem'),
@@ -348,8 +353,9 @@ describe('voc-retention worker', () => {
     const policy = JSON.stringify(template.toJSON().Resources);
     const noReturn = JSON.stringify({ StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } }).slice(1, -1);
     // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
-    // naming their partition once: left out, the stack's other ones are this worker's eight.
-    const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
+    // naming their partition once (8.00.00: each its own job's, `MIGRATION#job_runs#<job>`): left out, the stack's
+    // other ones are this worker's eight.
+    const runRecords = policy.split('"MIGRATION#job_runs#').length - 1;
     // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier; W7b item 6: a
     // conversation's and a memory's redaction.)
     expect(policy.split(noReturn).length - 1 - runRecords).toBe(13);
