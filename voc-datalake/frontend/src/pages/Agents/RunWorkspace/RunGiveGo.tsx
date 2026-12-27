@@ -22,18 +22,22 @@ import type { RunGo } from '../../../api/engineeringGoApi'
 /** What a go's answer says: given and resumed, given (the person resumes the run), or given already. */
 function Given({ go, step }: Readonly<{ go: RunGo; step: string }>) {
   const { t } = useTranslation('agents')
-  let words = t('runWorkspace.giveGo.already')
-  if (go.created) words = go.resumed ? t('runWorkspace.giveGo.given', { step }) : t('runWorkspace.giveGo.givenResume', { step })
+  const resumedWords = go.resumed ? t('runWorkspace.giveGo.given', { step }) : t('runWorkspace.giveGo.givenResume', { step })
+  const words = go.created ? resumedWords : t('runWorkspace.giveGo.already')
   return <p role="status" className="text-[12px] text-ok">{words}</p>
+}
+
+/** The refusal's words: the token's owner only first, then a step that no longer waits, else the plain failure. */
+function refusalKey(error: unknown): 'runWorkspace.giveGo.refused' | 'runWorkspace.giveGo.moved' | 'runWorkspace.giveGo.failed' {
+  if (apiErrorCode(error) === TOKEN_OWNER_GO) return 'runWorkspace.giveGo.refused'
+  if (apiErrorStatus(error) === 409) return 'runWorkspace.giveGo.moved'
+  return 'runWorkspace.giveGo.failed'
 }
 
 /** Why a go was refused: not the token's owner, the step no longer waits, or anything else. */
 function Refused({ error }: Readonly<{ error: unknown }>) {
   const { t } = useTranslation('agents')
-  let words = t('runWorkspace.giveGo.failed')
-  if (apiErrorStatus(error) === 409) words = t('runWorkspace.giveGo.moved')
-  if (apiErrorCode(error) === TOKEN_OWNER_GO) words = t('runWorkspace.giveGo.refused')
-  return <p role="alert" className="text-[12px] text-danger">{words}</p>
+  return <p role="alert" className="text-[12px] text-danger">{t(refusalKey(error))}</p>
 }
 
 export function RunGiveGo({ runId, step }: Readonly<{ runId: string; step: string }>) {

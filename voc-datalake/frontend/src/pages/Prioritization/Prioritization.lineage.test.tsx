@@ -378,10 +378,8 @@ describe('a frozen row whose project has moved on', () => {
 
     // `fresherDocumentIds`: the project's newest of each type, never the ones the row holds.
     const box = (title: string) => screen.getByRole('checkbox', { name: new RegExp(`^${escapeForName(title)} ·`) })
-    expect(box(PRD_2.title)).toBeChecked()
-    expect(box(PRFAQ_2.title)).toBeChecked()
-    expect(box(PRD_1.title)).not.toBeChecked()
-    expect(box(PRFAQ_1.title)).not.toBeChecked()
+    expect([PRD_2, PRFAQ_2, PRD_1, PRFAQ_1].map((doc) => box(doc.title).matches(':checked')))
+      .toStrictEqual([true, true, false, false])
     await user.click(screen.getByRole('button', { name: t('composition.saveNewRow') }))
     await waitFor(() => expect(prioritizationMocks.composeRow).toHaveBeenCalledTimes(1))
     const sent = JSON.stringify(prioritizationMocks.composeRow.mock.calls.at(0)?.[0])

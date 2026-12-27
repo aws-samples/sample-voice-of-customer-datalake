@@ -33,16 +33,25 @@ const posted = () => fetchApi.mock.calls.filter(([path]) => path === `/agents/en
 beforeEach(() => { resetFetchApi() })
 
 describe('Give the go on a committing step', () => {
-  it('says which step waits, posts its go once with its step and reads the run again', async () => {
-    const invalidate = renderGiveGo(() => ({ go: GIVEN, resumed: true }))
+  it('says which step waits', () => {
+    renderGiveGo(() => ({ go: GIVEN, resumed: true }))
     expect(screen.getByText("This run works AI-assisted: step commit commits to the run's branch, so it waits for your go."))
       .toBeInTheDocument()
+  })
+
+  it('posts its go once, with its step', async () => {
+    renderGiveGo(() => ({ go: GIVEN, resumed: true }))
     const give = screen.getByRole('button', { name: 'Give the go' })
     await userEvent.click(give)
     expect(await screen.findByRole('status')).toHaveTextContent('Your go is given: step commit goes on.')
     await userEvent.click(give)
     expect(posted()).toHaveLength(1)
     expect(posted()[0]?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify({ step: 'commit' }) })
+  })
+
+  it('reads the run again after its go', async () => {
+    const invalidate = renderGiveGo(() => ({ go: GIVEN, resumed: true }))
+    await userEvent.click(screen.getByRole('button', { name: 'Give the go' }))
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['engineering-runs', RUN, 'overview'] })
     })

@@ -20,7 +20,7 @@ export interface ReviewCategory {
 }
 
 /** Whether a review was stored before its enrichment, on a Bedrock outage. */
-export function isPendingEnrichment(feedback: Pick<FeedbackItem, 'enrichment'>): boolean {
+function isPendingEnrichment(feedback: Pick<FeedbackItem, 'enrichment'>): boolean {
   return feedback.enrichment === 'pending'
 }
 

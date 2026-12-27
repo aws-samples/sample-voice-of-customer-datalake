@@ -67,12 +67,17 @@ describe('ImportPersonaModal import type options', () => {
 describe('ImportPersonaModal PDF step', () => {
   const pdf = () => new File(['%PDF-1.4'], 'persona.pdf', { type: 'application/pdf' })
 
-  it('asks for one PDF and says PDF files only, with no image picker', () => {
+  it('asks for one PDF and says PDF files only', () => {
     render(<ImportPersonaModal {...defaultProps} importType="pdf" />)
 
     expect(screen.getByRole('heading', { name: 'Upload PDF Document' })).toBeInTheDocument()
     expect(screen.getByText('PDF files only')).toBeInTheDocument()
     expect(screen.getByLabelText('Upload PDF Document')).toHaveAttribute('accept', 'application/pdf,.pdf')
+  })
+
+  it('shows no image picker, and names the PDF type in its info line', () => {
+    render(<ImportPersonaModal {...defaultProps} importType="pdf" />)
+
     expect(screen.queryByRole('heading', { name: 'Upload Image' })).not.toBeInTheDocument()
     // The info line names the type from the catalogue (importTypePdf).
     expect(screen.getByText(/from your PDF document/)).toBeInTheDocument()

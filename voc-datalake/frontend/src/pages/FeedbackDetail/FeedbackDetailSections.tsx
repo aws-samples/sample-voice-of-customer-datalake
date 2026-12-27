@@ -12,6 +12,7 @@ import { cleanReviewText } from '../../utils/cleanReviewText'
 import ReviewLink from '../../components/ReviewLink/ReviewLink'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
 import { useReviewCategory } from '../../hooks/useReviewCategory'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 
 // Similar Feedback Section
 interface SimilarFeedbackSectionProps {
@@ -68,9 +69,9 @@ function SimilarItemBody({ item }: Readonly<{ item: FeedbackItem }>) {
       </div>
       <p className="text-sm text-text line-clamp-2">{cleanReviewText(item.original_text)}</p>
       <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-1.5 sm:mt-2">
-        <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'} title={category.hint}>
-          {category.label}
-        </span>
+        <Tooltip kind="description" content={category.hint}>
+          <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'}>{category.label}</span>
+        </Tooltip>
         {item.urgency === 'high' && (
           <span className="badge badge-warn">{t('urgent')}</span>
         )}

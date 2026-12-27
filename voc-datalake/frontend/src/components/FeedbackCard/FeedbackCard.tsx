@@ -176,9 +176,9 @@ function CardTags({ feedback }: Readonly<{ feedback: FeedbackItem }>) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-3">
       {/* (8.00.00) a review stored on a Bedrock outage reads "Not analysed yet", never "Other" */}
-      <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'} title={category.hint}>
-        {category.label}
-      </span>
+      <Tooltip kind="description" content={category.hint}>
+        <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'}>{category.label}</span>
+      </Tooltip>
       <ManualCategoryBadge feedback={feedback} />
       {feedback.subcategory && <LabelBadge>{labels.subcategory(feedback.subcategory, feedback.category)}</LabelBadge>}
       {knownJourneyStage(feedback.journey_stage) === undefined ? null : <LabelBadge>{labels.plain(feedback.journey_stage)}</LabelBadge>}

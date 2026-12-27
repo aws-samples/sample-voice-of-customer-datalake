@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import type { FeedbackItem } from '../../api/types'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
 import { useReviewCategory } from '../../hooks/useReviewCategory'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 import { humanizeId, knownJourneyStage } from '../../utils/displayLabels'
 import { SECTION_LABEL } from './FeedbackDetailParts'
 
@@ -61,7 +62,7 @@ export default function TagsSection({ feedback, onOpen }: TagsSectionProps) {
       <div className="flex flex-wrap gap-1.5 sm:gap-2">
         {/* (8.00.00) a review not analysed yet is in no category: a label, not a filter */}
         {category.pending
-          ? <span className={LABEL_CHIP} title={category.hint}>{category.label}</span>
+          ? <Tooltip kind="description" content={category.hint}><span className={LABEL_CHIP}>{category.label}</span></Tooltip>
           : <FilterChip emphasised onClick={() => onOpen(categoriesLinkFor({ category: feedback.category }))}>{category.label}</FilterChip>}
         {feedback.subcategory && (
           <FilterChip onClick={() => onOpen(subcategoryLinkFor(feedback.category, feedback.subcategory ?? ''))}>{labels.subcategory(feedback.subcategory, feedback.category)}</FilterChip>

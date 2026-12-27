@@ -69,18 +69,19 @@ describe('DocWizard, Human-driven', () => {
     await user.click(screen.getByRole('button', { name: /Start writing/ }))
 
     await waitFor(() => expect(props.onOpenDocument).toHaveBeenCalledWith('doc_prfaq'))
-    const sent = startHandWrittenDocument.mock.calls.map(([projectId, data]) => ({ projectId, ...data }))
+    const sent = startHandWrittenDocument.mock.calls.map(([projectId, data]) => ({
+      projectId, ...data, outline: data.content?.split('\n')[0],
+    }))
+    // Each with its outline in the reader's language (G188), never left to the server's English one.
     expect(sent).toMatchObject([
-      { projectId: 'proj-1', document_type: 'prfaq', title: 'Faster refunds' },
-      { projectId: 'proj-1', document_type: 'prd', title: 'Faster refunds' },
+      { projectId: 'proj-1', document_type: 'prfaq', title: 'Faster refunds', outline: '# Press release' },
+      { projectId: 'proj-1', document_type: 'prd', title: 'Faster refunds', outline: '# Overview' },
     ])
     // One click id for the pair, a distinct create_id per type (a retry files each once).
     expect(sent.map((call) => call.create_id.replace(/_(prfaq|prd)$/, ''))).toSatisfy(
       (ids: string[]) => ids.length === 2 && ids[0] === ids[1] && /^[0-9a-f]{32}$/.test(ids[0] ?? ''),
     )
     expect([props.onSubmit.mock.calls.length, props.onClose.mock.calls.length]).toStrictEqual([0, 1])
-    // Each with its outline in the reader's language (G188), never left to the server's English one.
-    expect(sent.map((call) => call.content?.split('\n')[0])).toStrictEqual(['# Press release', '# Overview'])
   })
 
   it('needs a title before it can start', async () => {

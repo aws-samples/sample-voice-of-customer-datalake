@@ -38,7 +38,8 @@ describe('a pending review in the feedback list', () => {
 
   it('says why on the label', () => {
     render(<FeedbackCard feedback={pending} />)
-    expect(screen.getByText('Not analysed yet')).toHaveAttribute('title', expect.stringContaining('AI service'))
+    // A <Tooltip kind="description"> (no native title): the reason is the label's accessible description.
+    expect(screen.getByText('Not analysed yet')).toHaveAccessibleDescription(/AI service/)
   })
 
   it('still shows an enriched review\'s Other as before', () => {
