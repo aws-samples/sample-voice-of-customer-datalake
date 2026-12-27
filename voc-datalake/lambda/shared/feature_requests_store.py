@@ -65,7 +65,7 @@ ALREADY_SUPPORTED: Final = 'already_supported'
 #: Set on a request's META (the time) while its delete runs (7.508.00, B4c): a new +1 is refused from then on, so none lands after
 #: the delete read the +1s it deletes and outlives the request unlisted (a workspace's own erasure walks the listing).
 DELETING: Final = 'delete_started_at'
-#: ``put_beside_request``'s answers.
+#: ``put_beside_request``'s and ``update_meta_beside``'s answers.
 WRITTEN: Final = 'written'
 ALREADY_THERE: Final = 'already_there'
 REQUEST_GONE: Final = 'request_gone'
@@ -473,6 +473,26 @@ def put_beside_request(table: Any, item: Mapping[str, Any]) -> str:
         if cancelled_by_condition(error, 1):
             return REQUEST_GONE
         if cancelled_by_condition(error, 0):
+            return ALREADY_THERE
+        raise
+    return WRITTEN
+
+
+def update_meta_beside(table: Any, update: Mapping[str, Any], item: Mapping[str, Any]) -> str:
+    """``update`` of a request's META (an ``Update`` entry's fields: ``Key``, its expression and its own condition) and
+    ``item`` put beside it where none is, in one transaction (8.00.00, TENETS.md D1): both land or neither does, so a
+    kept enrichment never misses its stored result. ``WRITTEN``, ``ALREADY_THERE`` (``item`` was there: nothing
+    written) or ``REQUEST_GONE`` (the update's condition refused). A transaction cancelled by another write of the
+    META is tried again (``_retry_conflict``); any other cancellation, and the last conflict, is raised."""
+    try:
+        _retry_conflict(lambda: table.meta.client.transact_write_items(TransactItems=[
+            {'Update': {'TableName': table.name, **dict(update)}},
+            {'Put': {'TableName': table.name, 'Item': dict(item), 'ConditionExpression': 'attribute_not_exists(pk)'}},
+        ]), _cancelled_by_conflict)
+    except ClientError as error:
+        if cancelled_by_condition(error, 0):
+            return REQUEST_GONE
+        if cancelled_by_condition(error, 1):
             return ALREADY_THERE
         raise
     return WRITTEN

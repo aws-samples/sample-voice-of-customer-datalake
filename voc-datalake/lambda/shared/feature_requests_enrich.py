@@ -20,7 +20,8 @@ admin backfill (``POST /feature-requests/insights/enrich``) itself queues ``requ
 enriching at least one, so a chain is at most ``MAX_IDS_PER_JOB`` invocations (below Lambda's 16-hop loop
 detection). A job makes ONE ``enrichment``-surface model call per request and writes the
 result only while the row still exists with the title and description it enriched, so a newer edit
-wins. A model failure writes ``status: 'failed'``; nothing here ever fails a request write.
+wins. A model failure writes ``status: 'failed'``; nothing here ever fails a request write. A model's result is
+written with its kept version (``FR#{id}`` / ``ENRICH#…``) in one transaction (TENETS.md D1), or not at all.
 
 The request text is untrusted: the title goes through ``prompt_safe`` (one bounded line) and the
 description into a DATA block (``shared.prompt_safety.data_block``) the model is told never to obey.
@@ -50,12 +51,14 @@ from shared.converse import converse_detailed, with_thinking_headroom
 from shared.dynamo_values import as_text
 from shared.engagement_common import conditional_write, is_id, now_iso
 from shared.feature_requests_store import (
+    ALREADY_THERE,
+    DELETING,
     ENRICHMENT_VERSION_SK_PREFIX,
-    REQUEST_GONE,
     REQUEST_PREFIX,
+    WRITTEN,
     get_request,
-    put_beside_request,
     request_key,
+    update_meta_beside,
     write_meta,
 )
 from shared.llm_json import first_json_object
@@ -71,6 +74,8 @@ ENRICH_JOB: Final = 'enrich_feature_request'
 ENRICHMENT_FIELD: Final = 'enrichment'
 STATUS_OK: Final = 'ok'
 STATUS_FAILED: Final = 'failed'
+#: A job's outcome for a result that was not stored because its kept version could not be written (8.00.00).
+OUTCOME_NOT_KEPT: Final = 'not_kept'
 SENTIMENTS: Final = frozenset({'positive', 'neutral', 'negative', 'mixed'})
 MAX_IDS_PER_JOB: Final = 10
 # The admin backfill claims a request for this long before queueing it, so a repeated call does not
@@ -293,51 +298,66 @@ def _unchanged(names: dict[str, str], values: dict[str, Any], request: Mapping[s
     return f'#{field} = :{field}'
 
 
+class EnrichmentNotKept(Exception):
+    """A model's result that could not be written with its kept version: nothing of it was stored (TENETS.md D1)."""
+
+
 def store_enrichment(table: Any, request: Mapping[str, Any], enrichment: Mapping[str, Any],
                      workspace: WorkspaceScope | None = None) -> bool:
     """Write ``enrichment`` while the row exists with the title / description it was computed from;
-    False when the request was deleted or edited meanwhile (the newer edit queued its own job).
+    False when the request was deleted, is being deleted or was edited meanwhile (the newer edit queued its own job).
 
-    A stored result is also kept as its own row (``keep_enrichment_version``, TENETS.md D1), so a later
-    result never loses an earlier one.
+    A model's result is kept as its own row in the same transaction (TENETS.md D1, 8.00.00): the result and its
+    kept version land together or not at all (``update_meta_beside``), so a later result never loses an earlier
+    one. A transaction conflict is tried again; a write that still fails raises ``EnrichmentNotKept`` and stores
+    nothing (the request stays stale, so a later backfill enriches it again). A failed call derived nothing: it is
+    stored on the row alone, so a request that keeps failing adds no row per backfill.
     """
     names: dict[str, str] = {'#e': ENRICHMENT_FIELD}
     values: dict[str, Any] = {':e': dict(enrichment)}
     same = [_unchanged(names, values, request, field) for field in ('title', 'description')]
-    stored = write_meta(lambda: conditional_write(
-        table.update_item, Key=request_key(str(request['request_id']), workspace=workspace),
-        UpdateExpression='SET #e = :e',
-        ConditionExpression=' AND '.join(['attribute_exists(pk)', *same]),
-        ExpressionAttributeNames=names, ExpressionAttributeValues=values))
-    # A failed call derived nothing: only a result the model gave is kept, so a request that keeps failing
-    # adds no row per backfill.
-    if stored and enrichment.get('status') == STATUS_OK:
-        keep_enrichment_version(table, str(request['request_id']), enrichment, workspace)
-    return stored
+    request_id = str(request['request_id'])
+    update = {'Key': request_key(request_id, workspace=workspace), 'UpdateExpression': 'SET #e = :e',
+              'ExpressionAttributeNames': names, 'ExpressionAttributeValues': values}
+    if enrichment.get('status') != STATUS_OK:
+        condition = ' AND '.join(['attribute_exists(pk)', *same])
+        return _update_meta(table, {**update, 'ConditionExpression': condition})
+    names['#deleting'] = DELETING
+    # Never beside a request being deleted (7.508.00): a version would outlive it unlisted.
+    condition = ' AND '.join(['attribute_exists(pk)', 'attribute_not_exists(#deleting)', *same])
+    return _store_with_version(table, request_id, enrichment, {**update, 'ConditionExpression': condition},
+                               workspace)
 
 
-def keep_enrichment_version(table: Any, request_id: str, enrichment: Mapping[str, Any],
-                            workspace: WorkspaceScope | None = None) -> None:
-    """Keep one stored result as ``FR#{id}`` / ``ENRICH#{enriched_at}#{sha}``, write-once.
+def _update_meta(table: Any, update: Mapping[str, Any]) -> bool:
+    """One conditional update of a request's META; False when its condition refused it."""
+    return write_meta(lambda: conditional_write(table.update_item, **update))
 
-    Best-effort like a kept Silver version: a failure is logged and never undoes the stored result.
-    """
+
+def _store_with_version(table: Any, request_id: str, enrichment: Mapping[str, Any], update: Mapping[str, Any],
+                        workspace: WorkspaceScope | None) -> bool:
+    """``update`` (the result onto the META) and the result's kept version, in one transaction; see
+    ``store_enrichment``."""
     try:
-        item = {**enrichment_version_key(request_id, enrichment, workspace), 'request_id': request_id,
-                ENRICHMENT_FIELD: dict(enrichment)}
-        # Beside its request only while the request stands, not being deleted (7.508.00): never left unlisted.
-        if put_beside_request(table, item) == REQUEST_GONE:
-            logger.info('Feature request enrichment version not kept: the request is gone or being deleted',
-                        extra={'request_id': request_id})
-    except (ClientError, BotoCoreError, ValueError):  # a conflict kept up, a connection error, no key parts
-        logger.warning('Feature request enrichment version not kept', extra={'request_id': request_id},
-                       exc_info=True)
+        version = {**enrichment_version_key(request_id, enrichment, workspace), 'request_id': request_id,
+                   ENRICHMENT_FIELD: dict(enrichment)}
+    except ValueError as error:
+        raise EnrichmentNotKept('an enrichment result names its enriched_at and text_sha16') from error
+    try:
+        outcome = update_meta_beside(table, update, version)
+    except (ClientError, BotoCoreError) as error:
+        raise EnrichmentNotKept('the enrichment and its kept version were not written') from error
+    if outcome == ALREADY_THERE:
+        # This very result is kept already (the same enriched_at and text): store it on the row alone.
+        return _update_meta(table, update)
+    return outcome == WRITTEN
 
 
 def enrich_request(table: Any, request: Mapping[str, Any], categories_config: list[dict],
                    workspace: WorkspaceScope | None = None) -> str:
-    """Enrich one request row of ``workspace``; ``'ok'``, ``'failed'`` or ``'changed'`` (not written: a newer edit
-    won)."""
+    """Enrich one request row of ``workspace``; ``'ok'``, ``'failed'``, ``'changed'`` (not written: a newer edit
+    won) or ``'not_kept'`` (``OUTCOME_NOT_KEPT``: a model's result whose kept version could not be written, so
+    nothing was stored)."""
     sha = text_sha16(request)
     try:
         answer, model_id = _ask_model(build_prompt(request, categories_config))
@@ -346,7 +366,14 @@ def enrich_request(table: Any, request: Mapping[str, Any], categories_config: li
         logger.warning('Feature request enrichment failed', extra={'request_id': request.get('request_id')},
                        exc_info=True)
         enrichment = failed_enrichment(sha)
-    if not store_enrichment(table, request, enrichment, workspace):
+    try:
+        stored = store_enrichment(table, request, enrichment, workspace)
+    except EnrichmentNotKept:
+        # Retried, then the step fails (TENETS.md D1): no result without its kept version.
+        logger.warning('Feature request enrichment not stored: its version could not be kept',
+                       extra={'request_id': request.get('request_id')}, exc_info=True)
+        return OUTCOME_NOT_KEPT
+    if not stored:
         return 'changed'
     return str(enrichment['status'])
 

@@ -415,9 +415,11 @@ enrichment: {status: 'ok' | 'failed', category, subcategory, sentiment: positive
 - **Failures.** A model error or an unreadable answer writes `status: 'failed'` (every value `null`).
 - **History.** Every successful result is also kept, write-once, as its own row beside the request
   (`FR#{id}` / `ENRICH#{enriched_at}#{text_sha16}`), so a re-enrichment after an edit or a backfill replaces the
-  row's `enrichment` without losing the earlier one (TENETS.md D1). A result a newer edit refused, or a failed model
-  call, keeps no version; a failed version write is logged and never undoes the stored result. Deleting a request
-  deletes its kept versions with its +1s.
+  row's `enrichment` without losing the earlier one (TENETS.md D1). The result and its kept version are one
+  transaction (8.00.00): both land or neither does. A write that meets a concurrent change of the request is tried
+  again (3 tries); one that still fails stores nothing, so the request stays stale and the next backfill enriches it
+  again (the job counts it `not_kept`). A result a newer edit refused, a request being deleted, or a failed model
+  call, keeps no version. Deleting a request deletes its kept versions with its +1s.
 - **Backfill.** `POST /feature-requests/insights/enrich` (app admins; in a workspace, its admins) queues up to 200
   requests with no enrichment, a stale one or a failed one → `{queued, remaining}`. The route fans out: it
   async-invokes one job per batch of 10 itself (at most 20 invokes), so no job is needed to start another batch. A
