@@ -1,7 +1,8 @@
 """The platform's tools: the only things an agent can do, whichever adapter runs it.
 
-- ``read_file``, ``list_files``, ``write_file``: the checkout only (``workspace.Workspace``: no link, no ``.git``).
-  ``read_file`` reads in pages (8.00.00, ``read_pages``), and also reads the output file ``run`` named.
+- ``read_file``, ``list_files``, ``write_file``, ``edit_file``: the checkout only (``workspace.Workspace``: no link, no
+  ``.git``). ``read_file`` reads in pages (8.00.00, ``read_pages``), and also reads the output file ``run`` named;
+  ``edit_file`` (8.00.00, ``file_edit``) replaces exact text, with ``write_file``'s path rules.
 - ``run``: a repository command (build, test, gate tool) through the runner, as ``code``, without network; a long
   output shows its head and tail and is kept whole in a file of the agent's own (8.00.00, ``command_output``).
 - ``install_dependencies``: the dependency step, the one repository command with the registries, before any other.
@@ -18,9 +19,9 @@
   ``review_tools.ending``), as does (7.71.02) a committer's or PR author's that the broker made no write for.
 
 The agents that run no repository code (the writers, the reviewers, the coordinator) get no ``run``,
-``install_dependencies``, ``write_file`` or ``submit_work``. A role with a skill record (``skills.py``: every
-launchable role) gets exactly the tools its skill's tool policy names, among those its role may have: the code tools
-for a role that runs code, the planner's for the coordinator (``coordinator.py``), and its role's own outputs,
+``install_dependencies``, ``write_file``, ``edit_file`` or ``submit_work``. A role with a skill record (``skills.py``:
+every launchable role) gets exactly the tools its skill's tool policy names, among those its role may have: the code
+tools for a role that runs code, the planner's for the coordinator (``coordinator.py``), and its role's own outputs,
 sub-task post or broker write (``role_tools.py``). Every tool result that carries text from outside the platform
 (the repository, a command's output, an issue, the board, the knowledge pack, memory) is fenced as data (``as_data``:
 ``quality_gate/text.data_block``, redacted, inside a block only this session's random fence closes, 7.50.00); the
@@ -43,6 +44,7 @@ from engineering.quality_gate.text import REDACTED, data_block, nonce, redact
 from engineering.runtime.checkout import repo_git
 from engineering.runtime.harness import coordinator, knowledge_tools, plan_tools, review_tools, role_tools
 from engineering.runtime.harness.command_output import Outputs, ran_text
+from engineering.runtime.harness.file_edit import edit
 from engineering.runtime.harness.model_wait import ModelWait
 from engineering.runtime.harness.ports import (
     OUTCOME_UNKNOWN,
@@ -428,6 +430,15 @@ READ_TOOLS: Final = (
 CODE_TOOLS: Final = (
     ToolSpec('write_file', 'Write one file of the checkout (created or replaced).', {'path': _PATH, 'text': _TEXT},
              ('path', 'text')),
+    ToolSpec('edit_file', 'Change one file of the checkout by replacing exact text: `old_text` must appear in it '
+             'exactly once (give enough of the text around it), or set `replace_all` to replace every place it '
+             'appears. Prefer it to write_file for a small change. Give `old_text` exactly as read_file shows it, '
+             'spaces and line ends included; the file keeps its own line ends.',
+             {'path': _PATH, 'old_text': {'type': 'string', 'description': 'The exact text to replace.'},
+              'new_text': {'type': 'string', 'description': 'The text to put in its place (empty to delete it).'},
+              'replace_all': {'type': 'boolean', 'description': 'Replace every place old_text appears (false when '
+                              'left out).'}},
+             ('path', 'old_text', 'new_text')),
     ToolSpec('run', 'Run a repository command (build, test, lint) in the sandbox, without network. A long output is '
              'shown as its head and tail, and the result names the file that holds all of it, for read_file.',
              {'argv': _ARGV, 'timeout_seconds': _TIMEOUT}, ('argv',)),
@@ -457,6 +468,7 @@ class ToolBox:
         self._handlers: dict[str, Callable[[Mapping[str, Any]], ToolResult]] = {
             'read_file': self._read, 'list_files': self._list, 'report_progress': self._progress,
             'save_checkpoint': self._checkpoint, 'finish': self._finish, 'write_file': self._write,
+            'edit_file': self._edit,
             'run': self._run, 'install_dependencies': self._install, 'submit_work': self._submit,
             **coordinator.handlers(context, ToolResult, context.data),
             **role_tools.handlers(context, ToolResult),
@@ -583,6 +595,12 @@ class ToolBox:
         if not isinstance(text, str):
             raise ValueError('text must be a string')
         return ToolResult(f'wrote {self.context.workspace.write(path, text)} bytes to {path}')
+
+    def _edit(self, arguments: Mapping[str, Any]) -> ToolResult:
+        path = str(arguments.get('path', ''))
+        edited = edit(self.context.workspace, path, arguments)
+        places = 'place' if edited.replaced == 1 else 'places'
+        return ToolResult(f'replaced {edited.replaced} {places} in {path}; wrote {edited.written} bytes')
 
     def _command(self, arguments: Mapping[str, Any], *, network: bool) -> tuple[ToolResult, Mapping[str, Any]]:
         argv = _argv(arguments.get('argv'))

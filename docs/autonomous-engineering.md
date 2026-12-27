@@ -754,6 +754,13 @@ The file tools (8.00.00; the ideas are pi's, `earendil-works/pi`, MIT, the code 
   runner masked it (up to 8 MB: past that, the tail is the stream's real end). `read_file` reads that file, by the
   path the result gave, in the same pages: the one path outside the checkout it reads (`harness/command_output.py`;
   the runner's `GET /exec/<id>/output/<stream>?offset=<n>`, on the agent's own API only).
+- **`edit_file` replaces exact text.** `path`, `old_text`, `new_text` and `replace_all` (false when left out): the
+  edit is refused, with nothing written, when `old_text` is not in the file, or appears more than once without
+  `replace_all` (the refusal says how many times). The file keeps its line ends (in a file whose every line ends in
+  CRLF, both texts are matched and written with CRLF), an executable file stays executable, and a file that is not
+  UTF-8 text is refused. Its path rules are `write_file`'s; the transcript records it as a write (kind `edit`), and
+  it is offered to the roles that run code, on the cards that list `write_file` (fixer, builder), whose skills say to
+  prefer it for a small change (`harness/file_edit.py`).
 
 ### The skills library
 
