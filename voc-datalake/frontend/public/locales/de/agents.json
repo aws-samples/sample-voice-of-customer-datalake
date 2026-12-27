@@ -177,7 +177,6 @@
     "subtitle": "Alle Workflows, die Agenten ausführen können. Archivieren Sie nicht mehr benötigte: Sie verschwinden aus der Bibliothek, werden schreibgeschützt und ihre Revisionen bleiben erhalten.",
     "loadFailed": "Die Workflow-Bibliothek konnte nicht geladen werden.",
     "archive": "Archivieren",
-    "archiveNamed": "{{name}} archivieren",
     "archiveTitle": "Diesen Workflow archivieren?",
     "archiveMessage": "„{{name}}“ wird in der Bibliothek und der Workflow-Auswahl ausgeblendet und schreibgeschützt. Seine Revisionen bleiben erhalten.",
     "archiveInUse": "Ein aktiver Agent führt diesen Workflow noch aus. Archivieren Sie zuerst diesen Agenten oder weisen Sie ihm einen anderen Workflow zu.",
@@ -190,7 +189,6 @@
     "create": "Workflow erstellen",
     "newWorkflowFailed": "Der Workflow konnte nicht erstellt werden.",
     "rename": "Umbenennen",
-    "renameNamed": "{{name}} umbenennen",
     "renameTitle": "Workflow umbenennen",
     "renameConflict": "Jemand hat diesen Workflow inzwischen geändert, oder es ist der integrierte. Neu laden und erneut versuchen.",
     "renameFailed": "Der Workflow konnte nicht umbenannt werden.",
@@ -200,7 +198,9 @@
     "engineeringKind": "Engineering",
     "fromTemplate": "Mit einer Vorlage beginnen",
     "templatesTitle": "Mit einer Vorlage beginnen",
-    "templatesHint": "Fünf Standard-Engineering-Abläufe als Ausgangspunkt. Eine Auswahl öffnet eine Kopie im Editor: Gespeichert wird erst, wenn Sie speichern."
+    "templatesHint": "Fünf Standard-Engineering-Abläufe als Ausgangspunkt. Eine Auswahl öffnet eine Kopie im Editor: Gespeichert wird erst, wenn Sie speichern.",
+    "archiving": "Wird archiviert…",
+    "moreNew": "Mehr Möglichkeiten zum Starten"
   },
   "fields": {
     "name": "Name",
@@ -306,7 +306,8 @@
     "lookbackDays": "Rückblick (Tage)",
     "lookbackHint": "Issues, die in diesen letzten Tagen aufgenommen wurden. Ein später gesetztes Label wird übersehen.",
     "trustedAuthors": "Auch Issues von Eigentümern, Mitgliedern und Mitwirkenden des Repositorys",
-    "trustedAuthorsHint": "Nur in einem privaten Repository: In einem öffentlichen ist das Label immer nötig."
+    "trustedAuthorsHint": "Nur in einem privaten Repository: In einem öffentlichen ist das Label immer nötig.",
+    "add": "Auslöser hinzufügen"
   },
   "personas": {
     "fixed": "Feste Personas ({{n, number}} von {{max, number}})",
@@ -641,7 +642,8 @@
         "person": "Die Person"
       },
       "limit": "Höchstens gelesene Erinnerungen"
-    }
+    },
+    "moreActions": "Weitere Workflow-Aktionen"
   },
   "paletteGroups": {
     "flow": "Ablauf",
@@ -1618,7 +1620,8 @@
           "reasons": "Geben Sie mindestens einen Grund an, einen pro Zeile.",
           "failureCase": "Der Fehlerfall muss einer der Fälle sein.",
           "regressed": "Ein bestandener Lauf hat nachher keine niedrigere Erfolgsquote als vorher: Erfassen Sie ihn als nicht bestanden, oder prüfen Sie die Quoten."
-        }
+        },
+        "unrecorded": "Für diese Version ist kein Benchmark-Lauf erfasst."
       }
     },
     "scores": {

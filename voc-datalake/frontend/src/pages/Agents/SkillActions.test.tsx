@@ -137,6 +137,14 @@ describe('Agents → Skills: an action that the server refuses', () => {
 })
 
 describe('Agents → Skills: the Record benchmark form', () => {
+  it('offers Record benchmark in words on its own line, so Accept and Reject keep the row (design system rule 10)', () => {
+    renderActions(coach())
+    const record = screen.getByRole('button', { name: 'Record benchmark' })
+    expect([record.classList.contains('link'), record.closest('p')?.textContent]).toStrictEqual([true,
+      'No benchmark run is recorded for this version. Record benchmark'])
+    expect(screen.getByRole('button', { name: 'Accept' }).parentElement?.querySelectorAll(':scope > button')).toHaveLength(2)
+  })
+
   it('prefills a coach\'s expected case and says what to fix first', async () => {
     renderActions(coach())
     await userEvent.click(screen.getByRole('button', { name: 'Record benchmark' }))

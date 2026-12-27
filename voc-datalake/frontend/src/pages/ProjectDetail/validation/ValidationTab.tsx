@@ -76,6 +76,10 @@ function ErrorLine({ error }: Readonly<{ error: unknown }>) {
   return <p role="alert" className="text-sm text-danger">{error.message}</p>
 }
 
+/**
+ * Opens a document the step wrote: a text link (navigation), not a third button beside the step's own two
+ * (docs/kiro-design-system.md rule 10).
+ */
 function DocumentButton({ documentId, documents, label, onSelectDoc }: Readonly<{
   documentId: string | null; documents: readonly ProjectDocument[]; label: string
   onSelectDoc: (document: ProjectDocument) => void
@@ -83,7 +87,7 @@ function DocumentButton({ documentId, documents, label, onSelectDoc }: Readonly<
   const document = documents.find((one) => one.document_id === documentId)
   if (document === undefined) return null
   return (
-    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSelectDoc(document)}>
+    <button type="button" className="link inline-flex items-center gap-1 text-sm" onClick={() => onSelectDoc(document)}>
       <FileText size={14} aria-hidden />
       {label}
     </button>

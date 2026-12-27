@@ -1,8 +1,10 @@
 /**
  * @fileoverview The live preview's pane (UX §3.5, audit §1.4 A): the real widget as a phone (PreviewFrame: 390 px
- * logical, scaled to the pane, as tall as the room left) and its toolbar: the language ("English (4 missing, shown
- * in Polski)"), Restart, Start here, Style (the Questions tab's Style panel) and "Open in window ▾" (the preview
- * window at a phone, rotated phone, tablet, desktop or embedded size). Under the toolbar, the phone's size and zoom
+ * logical, scaled to the pane, as tall as the room left) and its toolbar, two groups of at most two buttons
+ * (docs/kiro-design-system.md rule 10): at its start the language ("English (4 missing, shown in Polski)"), Restart and
+ * Start here; at its end Style (the Questions tab's Style panel) and "View ▾" (the preview window at a phone, rotated
+ * phone, tablet, desktop or embedded size, then Hide preview; "Open in window ▾" without Hide preview, a lone Hide
+ * preview button without a window). Under the toolbar, the phone's size and zoom
  * ("Phone · 390 × 610 · 90 %") and "Showing: Dark" while a palette is forced; under the frame, "Shuffled for each
  * respondent" when a question shuffles (the preview keeps one order per session). The widget's own strip says
  * "Preview · Nothing is sent".
@@ -48,7 +50,7 @@ function LanguageSelect({ form, value, onChange }: Readonly<{ form: FormV2; valu
   )
 }
 
-/** Hide preview: the builder's column gives the editor the width (none without `onHide`). */
+/** Hide preview as a button, where there is no window menu to hold it (none without `onHide`). */
 function HideButton({ onHide }: Readonly<{ onHide: (() => void) | undefined }>) {
   const { t } = useTranslation('feedbackForms')
   if (onHide === undefined) return null
@@ -133,19 +135,22 @@ export default function PreviewPane({ form, selection, scheme = null, styleOpen 
   const title = t('preview.frameTitle', { size: t('preview.device.phone'), language: languageNames[language] })
   return (
     <div className={fit === 'fill' ? 'flex h-full min-h-0 flex-col gap-2' : 'space-y-2'}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <LanguageSelect form={form} value={language} onChange={setChosen} />
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => send((n) => ({ kind: 'restart', nonce: n }))}>
-          <RotateCcw size={14} aria-hidden="true" />{t('preview.restart')}
-        </button>
-        {selection !== null && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => send((n) => ({ kind: 'goTo', target: selection, nonce: n }))}>
-            <Locate size={14} aria-hidden="true" />{t('preview.startHere')}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <LanguageSelect form={form} value={language} onChange={setChosen} />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => send((n) => ({ kind: 'restart', nonce: n }))}>
+            <RotateCcw size={14} aria-hidden="true" />{t('preview.restart')}
           </button>
-        )}
-        <StyleButton styleOpen={styleOpen} onStyle={onStyle} />
-        {previewWindow !== null && <WindowMenu onOpen={open} />}
-        <HideButton onHide={onHide} />
+          {selection !== null && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => send((n) => ({ kind: 'goTo', target: selection, nonce: n }))}>
+              <Locate size={14} aria-hidden="true" />{t('preview.startHere')}
+            </button>
+          )}
+        </span>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <StyleButton styleOpen={styleOpen} onStyle={onStyle} />
+          {previewWindow === null ? <HideButton onHide={onHide} /> : <WindowMenu onOpen={open} onHide={onHide} />}
+        </span>
       </div>
       <SizeLine size={size} scheme={scheme} />
       {blocked && <p role="alert" className="text-[12px] text-warn">{t('preview.blocked')}</p>}

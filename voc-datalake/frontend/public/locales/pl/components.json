@@ -1164,7 +1164,8 @@
       "title": "Krok {{n}} potrzebuje tytułu.",
       "body": "Krok {{n}} potrzebuje tekstu.",
       "anchor": "Krok {{n}} nie wskazuje niczego: usuń go i wybierz element ponownie."
-    }
+    },
+    "stepActions": "Akcje kroku {{n}}"
   },
   "savedStatus": {
     "saved": "Zapisano"

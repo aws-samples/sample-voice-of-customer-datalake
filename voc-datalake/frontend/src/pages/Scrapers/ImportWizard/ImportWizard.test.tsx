@@ -288,7 +288,10 @@ describe('ImportWizard: a survey export', () => {
     const user = await toConfirm()
     await user.click(screen.getByRole('button', { name: 'Import' }))
     expect(await screen.findByText('Row 2: an answer is not one the question takes')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: "Open the form's results" })).toHaveAttribute('href', '/feedback-forms/ff_1/results')
+    const results = screen.getByRole('link', { name: "Open the form's results" })
+    expect(results).toHaveAttribute('href', '/feedback-forms/ff_1/results')
+    // A text link beside the step's two buttons (design system rule 10).
+    expect([results.classList.contains('link'), results.parentElement?.querySelectorAll('.btn').length]).toStrictEqual([true, 2])
     expect(screen.getByText('+20')).toBeInTheDocument()
   })
 })

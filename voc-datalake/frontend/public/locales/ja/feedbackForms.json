@@ -1760,7 +1760,9 @@
     "stylePanel": {
       "title": "スタイル",
       "back": "質問に戻る"
-    }
+    },
+    "viewMenu": "表示",
+    "openWindowAt": "ウィンドウで開く：{{size}}"
   },
   "previewWindow": {
     "title": "フォームのプレビュー",

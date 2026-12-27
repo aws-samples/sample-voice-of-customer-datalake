@@ -1118,7 +1118,8 @@
       "title": "El paso {{n}} necesita un título.",
       "body": "El paso {{n}} necesita un texto.",
       "anchor": "El paso {{n}} no apunta a nada: quítalo y vuelve a elegir su elemento."
-    }
+    },
+    "stepActions": "Acciones del paso {{n}}"
   },
   "savedStatus": {
     "saved": "Guardado"

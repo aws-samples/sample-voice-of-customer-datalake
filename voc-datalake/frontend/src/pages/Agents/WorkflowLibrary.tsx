@@ -4,8 +4,9 @@
  * Rename (a new revision with only the name changed), New workflow (a dialog
  * asks for the name and an optional description; only its submit creates the
  * Start → End workflow, which then opens; New engineering flow only where the deployment has the engineering
- * agents module, `features.engineering`, and beside it Start from a template: the five default engineering flows,
- * each opening the editor on an unsaved copy), and Archive for the ones no active agent runs. The
+ * agents module, `features.engineering`, and with it Start from a template: the five default engineering flows,
+ * each opening the editor on an unsaved copy; those two in a More menu beside New workflow), and Archive for the ones
+ * no active agent runs. A row's Rename and Archive are in its ⋯ menu, beside Open (docs/kiro-design-system.md rule 10). The
  * built-in template can be neither renamed nor archived. (7.52.00) Each row says who uses the flow ("Used by" its
  * automations, "Called by" the flows that call it), so a shared flow is told apart before it is opened.
  *
@@ -19,10 +20,11 @@
 import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, FolderOpen, LayoutTemplate, Loader2, Pencil, Plus, Workflow } from 'lucide-react'
+import { Archive, ChevronDown, FolderOpen, LayoutTemplate, Pencil, Plus, Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
 import { starterDefinition } from '../../components/WorkflowEditor/model'
 import { NameDialog } from '../../components/NameDialog/NameDialog'
 import { failedReads } from '../../utils/failedReads'
@@ -65,6 +67,7 @@ function UsedByLine({ workflow }: Readonly<{ workflow: WorkflowSummary }>) {
   )
 }
 
+/** A row: Open, and (not the built-in) Rename and Archive in its ⋯ menu: two controls a row (design system rule 10). */
 function WorkflowRow({ workflow, archiving, onArchive, onRename }: Readonly<{
   workflow: WorkflowSummary; archiving: boolean; onArchive: () => void; onRename: () => void
 }>) {
@@ -84,17 +87,11 @@ function WorkflowRow({ workflow, archiving, onArchive, onRename }: Readonly<{
         <FolderOpen size={14} aria-hidden="true" /> {t('library.open')}
       </Link>
       {!workflow.builtin && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onRename}
-          aria-label={t('library.renameNamed', { name: workflow.name })}>
-          <Pencil size={14} aria-hidden="true" /> {t('library.rename')}
-        </button>
-      )}
-      {!workflow.builtin && (
-        <button type="button" className="btn btn-ghost btn-sm" disabled={archiving} onClick={onArchive}
-          aria-label={t('library.archiveNamed', { name: workflow.name })}>
-          {archiving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
-          {t('library.archive')}
-        </button>
+        <RowActionsMenu label={t('common:actions.moreFor', { name: workflow.name })} entries={[
+          { kind: 'action', id: 'rename', label: t('library.rename'), icon: Pencil, onSelect: onRename },
+          { kind: 'action', id: 'archive', label: t('library.archive'), icon: Archive, onSelect: onArchive,
+            ...(archiving ? { reason: t('library.archiving') } : {}) },
+        ]} />
       )}
     </li>
   )
@@ -176,15 +173,15 @@ export function WorkflowLibrary() {
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => { create.reset(); setCreating('agents') }}>
           <Plus size={14} aria-hidden="true" /> {t('library.newWorkflow')}
         </button>
+        {/* An engineering flow, new or from a template, in a More menu: two buttons a row (design system rule 10). */}
         {isEngineeringAvailable() && (
-          <>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { create.reset(); setCreating('engineering') }}>
-              <Plus size={14} aria-hidden="true" /> {t('library.newEngineeringFlow')}
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" onClick={() => setChoosingTemplate(true)}>
-              <LayoutTemplate size={14} aria-hidden="true" /> {t('library.fromTemplate')}
-            </button>
-          </>
+          <RowActionsMenu label={t('library.moreNew')} className="btn btn-secondary btn-sm"
+            face={<>{t('common:actions.moreFace')}<ChevronDown size={14} aria-hidden="true" /></>}
+            entries={[
+              { kind: 'action', id: 'engineering', label: t('library.newEngineeringFlow'), icon: Plus,
+                onSelect: () => { create.reset(); setCreating('engineering') } },
+              { kind: 'action', id: 'template', label: t('library.fromTemplate'), icon: LayoutTemplate, onSelect: () => setChoosingTemplate(true) },
+            ]} />
         )}
       </div>
       {isLoading && <div className="skeleton h-16" />}

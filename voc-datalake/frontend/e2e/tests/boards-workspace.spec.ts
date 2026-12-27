@@ -33,7 +33,7 @@ const TEXT = {
   enrich: /^Enrich/,
   filingClosed: "New requests and votes aren't available in a workspace yet",
   notFound: 'Board not found',
-  copyLink: /^Copy link to /,
+  copyLink: 'Copy link',
 } as const
 const BOARD = { name: `E2E ${RUN_ID} acme board`, slug: `e2e-${RUN_ID.toLowerCase()}-acme-board` } as const
 
@@ -84,7 +84,10 @@ test.describe('feedback boards in a workspace', () => {
       await expect(card).toBeVisible()
       await expect(page.getByText(TEXT.notice)).toHaveCount(0)
       // Its share link is the workspace's own public page (7.515.00: /board/acme/<slug>), never the deployment's.
-      await expect(card.getByRole('button', { name: TEXT.copyLink })).toBeVisible()
+      // An admin's Copy link is in the card's ⋯ menu (two buttons a row, design system rule 10).
+      await card.getByRole('button', { name: `More actions for ${BOARD.name}`, exact: true }).click()
+      await expect(page.getByRole('menuitem', { name: TEXT.copyLink })).toBeVisible()
+      await page.keyboard.press('Escape')
     })
     await assertStep(page, role, 'bw-02-acme-board', async () => {
       await card.getByRole('link', { name: `Open ${BOARD.name}` }).click()

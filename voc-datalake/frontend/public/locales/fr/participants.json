@@ -52,7 +52,6 @@
     "createTitle": "Nouvelle liste",
     "editTitle": "Modifier la liste",
     "editNamed": "Modifier {{name}}",
-    "deleteNamed": "Supprimer {{name}}",
     "name": "Nom",
     "kind": "Type",
     "description": "Description",

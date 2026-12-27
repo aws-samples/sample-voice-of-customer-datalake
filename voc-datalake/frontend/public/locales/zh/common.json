@@ -1,7 +1,10 @@
 {
   "categoryOther": "其他",
   "actions": {
-    "close": "关闭"
+    "close": "关闭",
+    "more": "更多操作",
+    "moreFor": "{{name}} 的更多操作",
+    "moreFace": "更多"
   },
   "appName": "VoC 分析",
   "appTagline": "客户之声分析平台",

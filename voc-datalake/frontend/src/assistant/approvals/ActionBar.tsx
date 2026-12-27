@@ -4,7 +4,8 @@
  *
  * A plan proposal (`variant: 'plan'`) reads Approve and run / Change / Decline:
  * Change is a decline whose note asks the assistant to revise the plan, which
- * it then proposes again (a revised plan is approved again).
+ * it then proposes again (a revised plan is approved again). Its Decline starts
+ * the row, apart from the other two (design system rule 10).
  *
  * @module assistant/approvals/ActionBar
  */
@@ -48,6 +49,18 @@ function ExpiredBar({ onDecline }: Readonly<{ onDecline: (reason?: string) => vo
   )
 }
 
+/** "Running…" while the approved action runs. */
+function ExecutingStatus({ busy }: Readonly<{ busy: boolean }>) {
+  const { t } = useTranslation('assistantTools')
+  if (!busy) return null
+  return (
+    <span role="status" className="inline-flex items-center gap-1 text-[12px] text-muted">
+      <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
+      {t('card.executing')}
+    </span>
+  )
+}
+
 function approveLabelKey(variant: 'tool' | 'plan', destructive: boolean): string {
   if (variant === 'plan') return 'card.approvePlan'
   return destructive ? 'card.approveDestructive' : 'card.approve'
@@ -67,22 +80,26 @@ export function ActionBar(props: Readonly<ActionBarProps>) {
     setMode(next)
     props.onStartDecline()
   }
+  const off = busy || disabled
+  const decline = (
+    <button type="button" onClick={() => startDecline('decline')} disabled={off} className="btn btn-secondary btn-sm">
+      {t('card.decline')}
+    </button>
+  )
+  const plan = variant === 'plan'
   return (
+    // A plan's Decline starts the row, apart from Change and Approve and run at its end: two buttons a group
+    // (docs/kiro-design-system.md rule 10).
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {busy && (
-        <span role="status" className="mr-auto inline-flex items-center gap-1 text-[12px] text-muted">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden="true" />
-          {t('card.executing')}
-        </span>
-      )}
-      <button type="button" onClick={() => startDecline('decline')} disabled={busy || disabled} className="btn btn-secondary btn-sm">
-        {t('card.decline')}
-      </button>
-      {variant === 'plan' && (
-        <button type="button" onClick={() => startDecline('change')} disabled={busy || disabled} className="btn btn-secondary btn-sm">
+      <span className="mr-auto inline-flex flex-wrap items-center gap-2">
+        <ExecutingStatus busy={busy} />
+        {plan ? decline : null}
+      </span>
+      {plan ? (
+        <button type="button" onClick={() => startDecline('change')} disabled={off} className="btn btn-secondary btn-sm">
           {t('card.change')}
         </button>
-      )}
+      ) : decline}
       <button
         type="button"
         onClick={props.onApprove}

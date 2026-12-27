@@ -97,7 +97,9 @@ describe('archiving says what is kept', () => {
     renderSection()
     await screen.findByText(title)
     const row = screen.getAllByRole('listitem').find((item) => within(item).queryByText(title) !== null)
-    await userEvent.click(within(row ?? document.body).getByRole('button', { name: 'Archive' }))
+    // Archive is in the row's ⋯ menu, beside Open link (two controls a row, design system rule 10).
+    await userEvent.click(within(row ?? document.body).getByRole('button', { name: `More actions for ${title}` }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
     expect(within(await screen.findByRole('dialog')).getByText(message)).toBeInTheDocument()
   })
 })

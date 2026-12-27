@@ -366,6 +366,8 @@ describe('ChoiceEditor: Paste list', () => {
     const user = userEvent.setup()
     const harness = renderWithDraft(<LiveChoice />, formWith(choice('single_select', ['price'])))
     await openPasted(user, 'Low')
+    // Cancel is the panel's corner close: the row holds Add and Replace all (design system rule 10).
+    expect(screen.getByRole('button', { name: /^Add 1 option/ }).parentElement?.querySelectorAll('button')).toHaveLength(2)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('button', { name: 'Paste list' })).toHaveAttribute('aria-expanded', 'false')
     expect(codesOf(harness.probe.current?.form)).toStrictEqual(['price'])

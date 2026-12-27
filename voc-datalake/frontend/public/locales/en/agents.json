@@ -177,7 +177,6 @@
     "subtitle": "Every workflow agents can run. Archive the ones you no longer need: they leave the library and become read-only, and their revisions are kept.",
     "loadFailed": "The workflow library couldn't be loaded.",
     "archive": "Archive",
-    "archiveNamed": "Archive {{name}}",
     "archiveTitle": "Archive this workflow?",
     "archiveMessage": "“{{name}}” will be hidden from the library and the workflow picker and become read-only. Its revisions are kept.",
     "archiveInUse": "An active agent still runs this workflow. Archive that agent or give it another workflow first.",
@@ -190,7 +189,6 @@
     "create": "Create workflow",
     "newWorkflowFailed": "The workflow couldn't be created.",
     "rename": "Rename",
-    "renameNamed": "Rename {{name}}",
     "renameTitle": "Rename this workflow",
     "renameConflict": "Someone changed this workflow meanwhile, or it is the built-in one. Reload and try again.",
     "renameFailed": "The workflow couldn’t be renamed.",
@@ -200,7 +198,9 @@
     "engineeringKind": "Engineering",
     "fromTemplate": "Start from a template",
     "templatesTitle": "Start from a template",
-    "templatesHint": "Five default engineering flows to start from. Choosing one opens a copy in the editor: nothing is saved until you save it."
+    "templatesHint": "Five default engineering flows to start from. Choosing one opens a copy in the editor: nothing is saved until you save it.",
+    "archiving": "Archiving…",
+    "moreNew": "More ways to start"
   },
   "fields": {
     "name": "Name",
@@ -306,7 +306,8 @@
     "lookbackDays": "Look back (days)",
     "lookbackHint": "Issues ingested in these last days. A label added after this is missed.",
     "trustedAuthors": "Also issues opened by the repository's owners, members and collaborators",
-    "trustedAuthorsHint": "Only on a private repository: on a public one the label is always needed."
+    "trustedAuthorsHint": "Only on a private repository: on a public one the label is always needed.",
+    "add": "Add a trigger"
   },
   "personas": {
     "fixed": "Fixed personas ({{n, number}} of {{max, number}})",
@@ -641,7 +642,8 @@
         "person": "The person"
       },
       "limit": "Most memories read"
-    }
+    },
+    "moreActions": "More workflow actions"
   },
   "workflowPage": {
     "title": "Workflow",
@@ -1564,7 +1566,8 @@
           "reasons": "Give at least one reason, one per line.",
           "failureCase": "The failure’s case must be one of the cases.",
           "regressed": "A run that passed cannot have a lower pass rate after than before: record it as failed, or check the rates."
-        }
+        },
+        "unrecorded": "No benchmark run is recorded for this version."
       }
     },
     "scores": {

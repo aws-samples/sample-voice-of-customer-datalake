@@ -264,7 +264,6 @@
     "linkCopied": "Link copiado",
     "copyFailed": "Não foi possível copiar o link.",
     "edit": "Editar",
-    "editBoard": "Editar {{name}}",
     "deleteBoard": "Excluir {{name}}",
     "deleteTitle": "Excluir este quadro?",
     "deleteMessage": "“{{name}}” será excluído para todos. Isso não pode ser desfeito.",
@@ -293,7 +292,8 @@
       "archiveTitle": "Arquivar este quadro?",
       "archiveMessage": "Arquivar é a etapa antes de excluir. “{{name}}” sai da visão das pessoas com quem é compartilhado; apenas administradores ainda o veem. Suas solicitações são mantidas. Depois, você pode restaurá-lo ou excluí-lo.",
       "restore": "Restaurar",
-      "restoreBoard": "Restaurar {{name}}"
+      "restoreBoard": "Restaurar {{name}}",
+      "working": "Salvando…"
     },
     "configure": "Configurar quadros",
     "emptyTitle": "Ainda não há quadros",

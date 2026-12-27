@@ -1,7 +1,10 @@
 {
   "categoryOther": "Outros",
   "actions": {
-    "close": "Fechar"
+    "close": "Fechar",
+    "more": "Mais ações",
+    "moreFor": "Mais ações para {{name}}",
+    "moreFace": "Mais"
   },
   "appName": "VoC Analítico",
   "appTagline": "Análise da Voz do Cliente",

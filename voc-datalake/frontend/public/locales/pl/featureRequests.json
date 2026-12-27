@@ -269,7 +269,6 @@
     "linkCopied": "Skopiowano link",
     "copyFailed": "Nie udało się skopiować linku.",
     "edit": "Edytuj",
-    "editBoard": "Edytuj {{name}}",
     "deleteBoard": "Usuń {{name}}",
     "deleteTitle": "Usunąć tę tablicę?",
     "deleteMessage": "„{{name}}” zostanie usunięta dla wszystkich. Tej operacji nie można cofnąć.",
@@ -300,7 +299,8 @@
       "archiveTitle": "Zarchiwizować tę tablicę?",
       "archiveMessage": "Archiwizacja to krok przed usunięciem. „{{name}}” znika z widoku osób, którym ją udostępniono; widzą ją już tylko administratorzy. Jej zgłoszenia zostają zachowane. Później możesz ją przywrócić albo usunąć.",
       "restore": "Przywróć",
-      "restoreBoard": "Przywróć {{name}}"
+      "restoreBoard": "Przywróć {{name}}",
+      "working": "Zapisywanie…"
     },
     "configure": "Konfiguruj tablice",
     "emptyTitle": "Brak tablic",

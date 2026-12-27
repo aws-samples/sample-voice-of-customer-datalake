@@ -1760,7 +1760,9 @@
     "stylePanel": {
       "title": "스타일",
       "back": "질문으로 돌아가기"
-    }
+    },
+    "viewMenu": "보기",
+    "openWindowAt": "창에서 열기: {{size}}"
   },
   "previewWindow": {
     "title": "양식 미리보기",

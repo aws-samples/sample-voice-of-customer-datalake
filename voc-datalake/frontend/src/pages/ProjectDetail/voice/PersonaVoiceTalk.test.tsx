@@ -1,7 +1,8 @@
 /**
  * **Talk** on a persona (7.69.00): offered for a project's persona to an editor on a deployment with `features.voice`
  * only (never in the company library, never to a viewer, never with the flag off); it opens the consent, and once the
- * person starts, the live session in its place.
+ * person starts, the live session in its place. It is an item of the persona header's ⋯ menu (PersonaHeaderActions:
+ * two controls a row, design system rule 10).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
@@ -40,7 +41,13 @@ function renderDetail({ scope = projectPersonaScope('proj_1'), canEdit = true }:
   )
 }
 
-const talk = () => screen.queryByRole('button', { name: 'Talk to Dana by voice' })
+/** The ⋯ menu opened (when the header has one): its Talk item, or null. */
+async function talk(): Promise<HTMLElement | null> {
+  const menu = screen.queryByRole('button', { name: 'More actions for Dana' })
+  if (menu === null) return null
+  await userEvent.click(menu)
+  return screen.queryByRole('menuitem', { name: 'Talk to Dana by voice' })
+}
 
 beforeEach(() => {
   resetFetchApi()
@@ -57,21 +64,21 @@ describe('Talk on a persona', () => {
   it.each([
     ['in the company library', { scope: COMPANY_PERSONA_SCOPE }],
     ['to a viewer', { canEdit: false }],
-  ])('is not offered %s', (_label, options) => {
+  ])('is not offered %s', async (_label, options) => {
     renderDetail(options)
-    expect(talk()).not.toBeInTheDocument()
+    expect(await talk()).toBeNull()
   })
 
-  it('is not offered when the deployment has no voice', () => {
+  it('is not offered when the deployment has no voice', async () => {
     voice.available = false
     renderDetail()
-    expect(talk()).not.toBeInTheDocument()
+    expect(await talk()).toBeNull()
   })
 
   it('opens the consent, then the live session once started, and Cancel goes back', async () => {
     const user = userEvent.setup()
     renderDetail()
-    await user.click(talk() ?? document.body)
+    await user.click(await talk() ?? document.body)
     expect(await screen.findByRole('heading', { name: 'Talk to Dana' })).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Start talking' }))
@@ -82,7 +89,7 @@ describe('Talk on a persona', () => {
   it('closes the consent on Cancel', async () => {
     const user = userEvent.setup()
     renderDetail()
-    await user.click(talk() ?? document.body)
+    await user.click(await talk() ?? document.body)
     await user.click(await screen.findByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })

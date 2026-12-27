@@ -1,5 +1,6 @@
 /**
- * Room for the editor (F28) on the Questions tab from xl: Hide preview gives the editor the width and is remembered in
+ * Room for the editor (F28) on the Questions tab from xl: Hide preview (in the preview's View menu, beside Style: two
+ * buttons a group, design system rule 10) gives the editor the width and is remembered in
  * this browser; while the preview window is open (its BroadcastChannel says `alive`) the in-pane preview collapses on
  * its own, says where it went, and comes back when the window says `closed`; Show preview brings it back meanwhile.
  */
@@ -54,7 +55,8 @@ describe('the in-pane preview from xl', () => {
     const user = userEvent.setup()
     renderTab()
     expect(preview()).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Hide preview' }))
+    await user.click(screen.getByRole('button', { name: 'View' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Hide preview' }))
     expect(preview()).not.toBeInTheDocument()
     expect(window.localStorage.setItem).toHaveBeenCalledWith('voc-form-builder-preview', 'hidden')
   })

@@ -1760,7 +1760,9 @@
     "stylePanel": {
       "title": "Style",
       "back": "Retour à la question"
-    }
+    },
+    "viewMenu": "Affichage",
+    "openWindowAt": "Ouvrir dans une fenêtre : {{size}}"
   },
   "previewWindow": {
     "title": "Aperçu du formulaire",

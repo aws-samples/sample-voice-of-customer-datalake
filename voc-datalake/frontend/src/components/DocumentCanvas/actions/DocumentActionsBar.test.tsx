@@ -185,6 +185,14 @@ describe('DocumentActionsBar: status, Save and Discard', () => {
     expect(looks).toStrictEqual([true, true])
   })
 
+  it('offers Compare and merge as a link in the message, so the row of buttons holds two (design system rule 10)', () => {
+    renderBar({ state: canvasState({ conflict: { onLoadLatest: vi.fn(), onSaveAnyway: vi.fn(), onCompare: vi.fn(), saving: false, loading: false } }) })
+    const alert = within(screen.getByRole('alert'))
+    const merge = alert.getByRole('button', { name: enDocuments.conflict.merge })
+    const row = alert.getByRole('button', { name: enDocuments.conflict.loadLatest }).parentElement
+    expect([merge.classList.contains('link'), row?.querySelectorAll(':scope > button').length]).toStrictEqual([true, 2])
+  })
+
   it('holds both of the conflict\'s ways out while a save is on its way, and says so', () => {
     renderBar({ state: canvasState({ conflict: { onLoadLatest: vi.fn(), onSaveAnyway: vi.fn(), saving: true, loading: false } }) })
     const alert = within(screen.getByRole('alert'))

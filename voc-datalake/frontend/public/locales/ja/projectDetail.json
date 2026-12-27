@@ -504,7 +504,9 @@
       "imported": "顧客の根拠なし: インポート",
       "copiedFromImport": "顧客の根拠なし: インポートしたペルソナからコピー",
       "copied": "顧客の根拠なし: レビューのないペルソナからコピー"
-    }
+    },
+    "moreAdd": "その他のペルソナの追加方法",
+    "actionWorking": "保存中…"
   },
   "personaSections": {
     "ageRange": "年齢",

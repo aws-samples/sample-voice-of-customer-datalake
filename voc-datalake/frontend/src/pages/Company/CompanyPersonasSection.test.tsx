@@ -55,8 +55,7 @@ describe('Company → Personas', () => {
     renderPersonasTab()
     await user.click(await screen.findByRole('button', { name: 'Frequent-Flyer Farah' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Frequent-Flyer Farah' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Generate Personas|Import Persona|Edit persona|Delete persona/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Promote to company' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Generate Personas|Import Persona|Edit persona|Delete persona|^More actions for/ })).not.toBeInTheDocument()
   })
 
   it('deletes through the confirmation, on the library route', async () => {
@@ -64,7 +63,9 @@ describe('Company → Personas', () => {
     const user = userEvent.setup()
     renderPersonasTab()
     await user.click(await screen.findByRole('button', { name: 'Frequent-Flyer Farah' }))
-    await user.click(screen.getByRole('button', { name: 'Delete persona' }))
+    // Delete is in the persona header's ⋯ menu (two controls a row, design system rule 10).
+    await user.click(screen.getByRole('button', { name: 'More actions for Frequent-Flyer Farah' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete persona' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/company-personas/cpersona_1', expect.objectContaining({ method: 'DELETE' })))
   })

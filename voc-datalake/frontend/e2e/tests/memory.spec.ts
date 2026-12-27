@@ -91,7 +91,9 @@ test.describe('memory: own personal memory', () => {
       await expect(row(page, statement).getByRole('button', { name: /\+1|count me as a supporter/ })).toHaveCount(0)
 
       const forgotten = await memoryAction(page, id, 'forget', async () => {
-        await row(page, statement).getByRole('button', { name: 'Forget', exact: true }).click()
+        // Forget is in the card's ⋯ menu (two controls a row, design system rule 10).
+        await row(page, statement).getByRole('button', { name: /^More actions for / }).click()
+        await page.getByRole('menuitem', { name: 'Forget', exact: true }).click()
         const dialog = dialogNamed(page, 'Forget this memory?')
         await expect(dialog).toContainText(statement)
         await dialog.getByRole('button', { name: 'Forget', exact: true }).click()
@@ -110,7 +112,7 @@ test.describe('memory: own personal memory', () => {
 
       await page.getByLabel('Status filter').selectOption({ label: 'Active' })
       await expect(row(page, statement)).toContainText('Active')
-      await expect(row(page, statement).getByRole('button', { name: 'Forget', exact: true })).toBeVisible()
+      await expect(row(page, statement).getByRole('button', { name: /^More actions for / })).toBeVisible()
     })
   })
 

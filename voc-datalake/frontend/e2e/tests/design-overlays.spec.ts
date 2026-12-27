@@ -88,7 +88,9 @@ const CASES: readonly OverlayCase[] = [
   { step: 'time-range-listbox', path: '/dashboard', trigger: (p) => p.locator('button[aria-haspopup="listbox"]').first() },
   { step: 'time-range-custom', path: '/dashboard', trigger: byName(/^Custom/) },
   { step: 'project-share', path: '/projects/{project}', trigger: byName(/^Share/) },
-  { step: 'persona-import', path: '/projects/{project}/personas', trigger: byName('Import Persona') },
+  // Import Persona and Copy from… are in the personas' More menu beside Generate (two buttons a row, design system
+  // rule 10): the step audits that menu (the import dialog is a ModalShell, as every dialog step here).
+  { step: 'persona-add-menu', path: '/projects/{project}/personas', trigger: byName('More ways to add personas') },
   { step: 'persona-new', path: '/projects/{project}/personas', trigger: byName(/^(New|Add|Create) Persona$/i) },
   // Below 1280 px the Documents tab shows one section at a time (6.16.00): its New is reached through the section
   // buttons first; from 1280 px every section is open and the row is hidden.

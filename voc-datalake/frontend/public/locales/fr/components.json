@@ -1118,7 +1118,8 @@
       "title": "L’étape {{n}} a besoin d’un titre.",
       "body": "L’étape {{n}} a besoin d’un texte.",
       "anchor": "L’étape {{n}} ne pointe vers rien : retirez-la et choisissez à nouveau son élément."
-    }
+    },
+    "stepActions": "Actions de l’étape {{n}}"
   },
   "savedStatus": {
     "saved": "Enregistré"

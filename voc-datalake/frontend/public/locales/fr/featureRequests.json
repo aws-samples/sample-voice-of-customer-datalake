@@ -264,7 +264,6 @@
     "linkCopied": "Lien copié",
     "copyFailed": "Le lien n’a pas pu être copié.",
     "edit": "Modifier",
-    "editBoard": "Modifier {{name}}",
     "deleteBoard": "Supprimer {{name}}",
     "deleteTitle": "Supprimer ce tableau ?",
     "deleteMessage": "« {{name}} » est supprimé pour tout le monde. Cette action est irréversible.",
@@ -293,7 +292,8 @@
       "archiveTitle": "Archiver ce tableau ?",
       "archiveMessage": "L’archivage est l’étape avant la suppression. « {{name}} » disparaît de la vue des personnes avec qui il est partagé ; seuls les administrateurs le voient encore. Ses demandes sont conservées. Vous pourrez ensuite le restaurer ou le supprimer.",
       "restore": "Restaurer",
-      "restoreBoard": "Restaurer {{name}}"
+      "restoreBoard": "Restaurer {{name}}",
+      "working": "Enregistrement…"
     },
     "configure": "Configurer les tableaux",
     "emptyTitle": "Aucun tableau pour l’instant",

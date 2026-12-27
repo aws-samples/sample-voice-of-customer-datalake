@@ -523,7 +523,9 @@
       "imported": "Sem evidência de clientes: importada",
       "copiedFromImport": "Sem evidência de clientes: copiada de uma persona importada",
       "copied": "Sem evidência de clientes: copiada de uma persona sem avaliações"
-    }
+    },
+    "moreAdd": "Mais formas de adicionar personas",
+    "actionWorking": "Salvando…"
   },
   "personaSections": {
     "ageRange": "Idade",

@@ -261,6 +261,7 @@
 
 .canvas-popover__title { font-size: 0.875rem; font-weight: 600; margin-bottom: 0.5rem; }
 .canvas-popover__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
+.canvas-popover__aside { margin-top: 0.5rem; }
 
 .canvas-field + .canvas-field { margin-top: 0.5rem; }
 .canvas-field__label { display: block; font-size: 0.8125rem; font-weight: 500; margin-bottom: 0.25rem; color: var(--text-strong); }

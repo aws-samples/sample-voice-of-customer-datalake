@@ -1,6 +1,7 @@
 /**
  * @fileoverview Participants → Lists: one card per list (name, kind, member count) with
- * open / edit / delete (admin), and "New list". Deleting a list keeps its people.
+ * open, and edit / delete (admin) in its ⋯ menu (two buttons a row, docs/kiro-design-system.md rule 10), and "New list".
+ * Deleting a list keeps its people.
  * @module pages/Participants/ListsTab
  */
 import { useState } from 'react'
@@ -8,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ListPlus, Pencil, Trash2, Users } from 'lucide-react'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
 import ParticipantsReadFailed from './ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ParticipantList } from '../../api/participantsSchema'
@@ -42,14 +44,18 @@ function ListCard({ list, isAdmin, onOpen, onEdit, onDelete }: Readonly<{
         <button type="button" onClick={onOpen} className="btn btn-primary btn-sm">
           <Users size={14} aria-hidden /> {t('lists.open')}
         </button>
-        <button type="button" onClick={onEdit} className="btn btn-secondary btn-sm" aria-label={t('lists.editNamed', { name: list.name })}>
-          <Pencil size={14} aria-hidden /> {t('actions.edit')}
-        </button>
+        {/* An admin's Edit and Delete share the card's ⋯ menu: two buttons a row (design system rule 10). */}
         {isAdmin ? (
-          <button type="button" onClick={onDelete} className="btn btn-danger btn-sm" aria-label={t('lists.deleteNamed', { name: list.name })}>
-            <Trash2 size={14} aria-hidden /> {t('actions.delete')}
+          <RowActionsMenu label={t('common:actions.moreFor', { name: list.name })} entries={[
+            { kind: 'action', id: 'edit', label: t('actions.edit'), icon: Pencil, onSelect: onEdit },
+            { kind: 'separator', id: 'delete-group' },
+            { kind: 'action', id: 'delete', label: t('actions.delete'), icon: Trash2, onSelect: onDelete, danger: true },
+          ]} />
+        ) : (
+          <button type="button" onClick={onEdit} className="btn btn-secondary btn-sm" aria-label={t('lists.editNamed', { name: list.name })}>
+            <Pencil size={14} aria-hidden /> {t('actions.edit')}
           </button>
-        ) : null}
+        )}
       </div>
     </li>
   )

@@ -96,11 +96,12 @@ export default function ProjectHeader({
           )}
           {projectId === undefined ? null : (
             <Tooltip kind="description" content={t('common:connect.shortcutTitle')}>
+              {/* A text link, not a third button: two buttons a row (docs/kiro-design-system.md rule 10). */}
               <Link
                 to={`/connect?project=${encodeURIComponent(projectId)}`}
-                className="btn btn-secondary flex-shrink-0"
+                className="link inline-flex flex-shrink-0 items-center gap-1 text-sm"
               >
-                <Plug size={16} aria-hidden="true" />
+                <Plug size={14} aria-hidden="true" />
                 {t('header.connectMcp')}
               </Link>
             </Tooltip>

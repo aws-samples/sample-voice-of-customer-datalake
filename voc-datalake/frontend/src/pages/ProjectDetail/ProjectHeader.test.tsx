@@ -96,5 +96,7 @@ describe('ProjectHeader', () => {
     const link = screen.getByRole('link', { name: /Connect via MCP/ })
     expect(link).toHaveAttribute('href', '/connect?project=proj%201')
     expect(link).toHaveAccessibleDescription('Connect an external assistant to this project')
+    // A text link beside Ask the assistant and Share, not a third button (design system rule 10).
+    expect([link.classList.contains('link'), link.classList.contains('btn')]).toStrictEqual([true, false])
   })
 })

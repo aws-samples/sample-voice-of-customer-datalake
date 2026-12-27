@@ -121,7 +121,9 @@ test.describe('s1 data: connectors and the ten-comment import', () => {
         // The SPA's own refetch right after the save answered without the new
         // scraper (seen on 2.13.00). Record it, then prove a manual Refresh shows it.
         await page.screenshot({ path: path.join(SCREENS_DIR, 'admin-dark-s1-01-scraper-missing-after-save.png') })
-        await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+        // Refresh sits in the header's More menu for an admin (two buttons a row, design system rule 10).
+        await page.getByRole('button', { name: 'More actions', exact: true }).click()
+        await page.getByRole('menuitem', { name: 'Refresh', exact: true }).click()
         const shownAfterRefresh = await shownWithin(card, 15_000)
         r.note(`new scraper NOT listed by the post-save refetch; after Refresh: ${shownAfterRefresh ? 'listed' : 'still missing'}`)
         throw new Error('saved scraper missing from the list until a manual Refresh (stale post-save refetch)')

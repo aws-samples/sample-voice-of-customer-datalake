@@ -1,7 +1,8 @@
 /**
  * QA s3 F3: "Regenerate avatar" existed only as an API route. The persona detail
  * now has the control: it shows progress while the image model runs, swaps in the
- * NEW image URL from the answer, and reports a failure. Viewers do not get it.
+ * NEW image URL from the answer, and reports a failure. Viewers do not get it. It is an item of the header's ⋯ menu
+ * (two controls a row, design system rule 10).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
@@ -21,9 +22,15 @@ function renderDetail(canEdit = true) {
   return renderPersonaDetail(persona, { canEdit })
 }
 
-/** The header button only asks; the dialog's button starts the image generation. */
+/** The header's ⋯ menu, opened. */
+async function openActions(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'More actions for Ada' }))
+}
+
+/** The menu item only asks; the dialog's button starts the image generation. */
 async function regenerate(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Regenerate avatar' }))
+  await openActions(user)
+  await user.click(screen.getByRole('menuitem', { name: 'Regenerate avatar' }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Regenerate avatar' }))
 }
 
@@ -33,7 +40,8 @@ describe('Regenerate avatar', () => {
   it('asks first: one click starts nothing', async () => {
     const user = userEvent.setup()
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Regenerate avatar' }))
+    await openActions(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Regenerate avatar' }))
     expect(screen.getByRole('dialog')).toHaveTextContent(/replaces the current one/)
     expect(regeneratePersonaAvatar).not.toHaveBeenCalled()
   })
@@ -54,7 +62,10 @@ describe('Regenerate avatar', () => {
 
     expect(regeneratePersonaAvatar).toHaveBeenCalledWith('proj_1', 'persona_1')
     expect(await screen.findByRole('status')).toHaveTextContent('Generating a new avatar…')
-    expect(screen.getByRole('button', { name: 'Regenerate avatar' })).toBeDisabled()
+    await openActions(user)
+    // Still listed while the image is made, saying so, and doing nothing.
+    expect(screen.getByRole('menuitem', { name: /^Regenerate avatar/ })).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Escape}')
 
     answer.resolve({ avatar_url: 'https://cdn.example/avatars/persona_1/new.jpeg?Signature=b' })
 
@@ -75,6 +86,6 @@ describe('Regenerate avatar', () => {
 
   it('is not offered to a viewer', () => {
     renderDetail(false)
-    expect(screen.queryByRole('button', { name: 'Regenerate avatar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More actions for Ada' })).not.toBeInTheDocument()
   })
 })

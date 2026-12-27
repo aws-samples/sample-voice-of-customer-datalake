@@ -1,6 +1,6 @@
 /**
  * Archiving workflows the way an admin does it: the Workflow library on
- * /agents/workflows (WorkflowLibrary.tsx; 5.x moved it to its own admin tab, 7.49.00 to its own path) — "Archive <name>" → "Archive this workflow?" → Archive,
+ * /agents/workflows (WorkflowLibrary.tsx; 5.x moved it to its own admin tab, 7.49.00 to its own path) — "More actions for <name>" → Archive → "Archive this workflow?" → Archive,
  * which sends `DELETE /workflows/{id}` (an archive: revisions are kept). The
  * built-in template has no Archive button, and the API refuses it with a 409.
  *
@@ -62,9 +62,11 @@ export async function archiveWorkflowsInLibrary(page: Page, ids: readonly string
 
 /** One row's Archive → confirm → the DELETE status; the row is gone afterwards. */
 async function archiveInUi(page: Page, id: string, name: string): Promise<number> {
-  const archive = library(page).getByRole('button', { name: `Archive ${name}`, exact: true })
+  // Archive is in the row's ⋯ menu, beside Open (two controls a row, design system rule 10).
+  const archive = library(page).getByRole('button', { name: `More actions for ${name}`, exact: true })
   const archived = page.waitForResponse((res) => isApi(res, 'DELETE', new RegExp(`/workflows/${id}$`)))
   await archive.click()
+  await page.getByRole('menuitem', { name: 'Archive', exact: true }).click()
   const confirm = dialogNamed(page, 'Archive this workflow?')
   await expect(confirm).toContainText(name)
   await confirm.getByRole('button', { name: 'Archive', exact: true }).click()
@@ -78,8 +80,8 @@ export async function expectBuiltinNotArchivable(page: Page): Promise<number> {
   const builtinName = (await listedWorkflows()).get(BUILTIN_WORKFLOW_ID)
   const row = library(page).getByRole('listitem').filter({ hasText: BUILTIN_BADGE })
   await expect(row.first()).toBeVisible()
-  if (builtinName !== undefined) await expect(library(page).getByRole('button', { name: `Archive ${builtinName}`, exact: true })).toHaveCount(0)
-  await expect(row.getByRole('button', { name: /^Archive/ })).toHaveCount(0)
+  if (builtinName !== undefined) await expect(library(page).getByRole('button', { name: `More actions for ${builtinName}`, exact: true })).toHaveCount(0)
+  await expect(row.getByRole('button', { name: /^(Archive|More actions for)/ })).toHaveCount(0)
   const refused = await apiCall('admin', 'DELETE', `/workflows/${BUILTIN_WORKFLOW_ID}`, undefined, { expect: [409] })
   expect(refused.status, 'the built-in workflow cannot be archived').toBe(409)
   return refused.status

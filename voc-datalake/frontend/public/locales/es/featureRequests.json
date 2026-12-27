@@ -264,7 +264,6 @@
     "linkCopied": "Enlace copiado",
     "copyFailed": "No se pudo copiar el enlace.",
     "edit": "Editar",
-    "editBoard": "Editar {{name}}",
     "deleteBoard": "Eliminar {{name}}",
     "deleteTitle": "¿Eliminar este tablero?",
     "deleteMessage": "«{{name}}» se elimina para todos. No se puede deshacer.",
@@ -293,7 +292,8 @@
       "archiveTitle": "¿Archivar este tablero?",
       "archiveMessage": "Archivar es el paso previo a eliminar. «{{name}}» deja de verse para las personas con quienes se comparte; solo los administradores lo siguen viendo. Sus solicitudes se conservan. Después puedes restaurarlo o eliminarlo.",
       "restore": "Restaurar",
-      "restoreBoard": "Restaurar {{name}}"
+      "restoreBoard": "Restaurar {{name}}",
+      "working": "Guardando…"
     },
     "configure": "Configurar tableros",
     "emptyTitle": "Aún no hay tableros",

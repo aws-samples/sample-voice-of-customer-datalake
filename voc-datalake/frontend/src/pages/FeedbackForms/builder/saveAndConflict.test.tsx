@@ -247,6 +247,9 @@ describe('a stale save (409, D7)', () => {
     expect(banner).toHaveTextContent('Someone else saved this form while you were editing it.')
     expect(banner).not.toHaveTextContent('ana')
     expect(within(banner).getAllByRole('button').map((button) => button.textContent)).toStrictEqual(['Compare', 'Reload theirs', 'Save mine'])
+    // Compare reads as a link in the explanation: the row of buttons holds two (design system rule 10).
+    expect([within(banner).getByRole('button', { name: 'Compare' }).classList.contains('link'),
+      within(banner).getByRole('button', { name: 'Save mine' }).parentElement?.querySelectorAll('button').length]).toStrictEqual([true, 2])
   })
 
   it('says it was the person themselves, in another tab, when the saver is them', async () => {

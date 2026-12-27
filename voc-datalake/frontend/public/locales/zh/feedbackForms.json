@@ -1760,7 +1760,9 @@
     "stylePanel": {
       "title": "样式",
       "back": "返回问题"
-    }
+    },
+    "viewMenu": "视图",
+    "openWindowAt": "在窗口中打开：{{size}}"
   },
   "previewWindow": {
     "title": "表单预览",

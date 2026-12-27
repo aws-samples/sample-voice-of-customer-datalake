@@ -100,7 +100,7 @@ describe('ProjectDetail gates write controls on project.access.can_edit', () => 
     it('hides Import / Generate / Edit / Delete on the Personas tab', async () => {
       await openTabAndSelect(/personas/i, /^Dana$/)
 
-      expectNoButtons([/Import Persona/i, /Generate Personas/i, /Edit persona/i, /Delete persona/i])
+      expectNoButtons([/Import Persona/i, /Generate Personas/i, /^More actions for/i, /Edit persona/i, /Delete persona/i])
     })
 
     it('hides New Document / Edit / Delete on the Documents tab', async () => {
@@ -125,7 +125,10 @@ describe('ProjectDetail gates write controls on project.access.can_edit', () => 
     it('keeps the write controls on the Personas and Documents tabs', async () => {
       const user = await openTabAndSelect(/personas/i, /^Dana$/)
       expect(screen.getByRole('button', { name: /Generate Personas/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Edit persona/i })).toBeInTheDocument()
+      // Edit persona is in the persona header's ⋯ menu (two controls a row, design system rule 10).
+      await user.click(screen.getByRole('button', { name: 'More actions for Dana' }))
+      expect(screen.getByRole('menuitem', { name: /Edit persona/i })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
 
       await user.click(screen.getByRole('tab', { name: /documents/i }))
       expect(screen.getByRole('button', { name: /New Document/i })).toBeInTheDocument()

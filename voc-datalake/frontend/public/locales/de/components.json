@@ -1072,7 +1072,8 @@
       "title": "Schritt {{n}} braucht einen Titel.",
       "body": "Schritt {{n}} braucht einen Text.",
       "anchor": "Schritt {{n}} zeigt auf nichts: Entfernen Sie ihn und wählen Sie sein Element erneut."
-    }
+    },
+    "stepActions": "Aktionen für Schritt {{n}}"
   },
   "savedStatus": {
     "saved": "Gespeichert"

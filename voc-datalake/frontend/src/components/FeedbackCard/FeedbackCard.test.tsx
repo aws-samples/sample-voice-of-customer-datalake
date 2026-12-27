@@ -197,6 +197,12 @@ describe('FeedbackCard', () => {
       },
     )
 
+    it('keeps two actions at the end (Details, Copy text) and the original review\'s link with the date (rule 10)', () => {
+      renderWithRouter(<FeedbackCard feedback={mockFeedback} />)
+      const actions = screen.getByTestId('feedback-card-actions')
+      expect([actions.querySelectorAll('a, button').length, actions.querySelector('a[target="_blank"]')]).toStrictEqual([2, null])
+    })
+
     it('renders copy button', async () => {
       renderWithRouter(<FeedbackCard feedback={mockFeedback} />)
       const copy = screen.getByRole('button', { name: 'Copy text' })

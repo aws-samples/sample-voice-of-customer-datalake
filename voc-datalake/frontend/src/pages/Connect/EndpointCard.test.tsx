@@ -43,6 +43,13 @@ async function renderAndDownload(user: ReturnType<typeof userEvent.setup>): Prom
 }
 
 describe('EndpointCard skill download', () => {
+  it('opens the skill from a link in its text, beside two buttons: Download and Copy (design system rule 10)', () => {
+    render(<EndpointCard endpointUrl={ENDPOINT} />)
+    const open = screen.getByRole('link', { name: 'Open skill' })
+    const row = screen.getByRole('button', { name: 'Download skill' }).parentElement
+    expect([open.getAttribute('href'), open.closest('p') !== null, row?.querySelectorAll('a, button').length]).toStrictEqual([SKILL_PATH, true, 2])
+  })
+
   it('saves the skill with this deployment\u2019s endpoint filled in', async () => {
     const user = userEvent.setup()
     fetchMock.mockResolvedValue(new Response(`Endpoint: ${ENDPOINT_PLACEHOLDER}`, { status: 200 }))

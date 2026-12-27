@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { resetFetchApi, routeFetchApi as route, stubResizeObserverForSuite } from '@test/fetchApiRoutes'
 import { fileInput, jsonFile, workflowView } from '@test/workflowFixtures'
+import { findEditorMore } from '@test/workflowEditorMenu'
 import { ApiError } from '../../lib/errors'
 import { EDITED_FLOW as EDITED, STORED_FLOW as STORED } from './model-fixtures'
 import type { WorkflowDefinition } from '../../api/workflowsApi'
@@ -35,7 +36,7 @@ function routes(extra: Record<string, Handler>, usedBy: unknown = SHARED) {
 
 async function editAndSave(agentId?: string) {
   const { container } = renderWithQueryClient(<WorkflowEditor workflowId="wf_1" canEdit agentId={agentId} />)
-  await screen.findByRole('button', { name: 'Export' })
+  await findEditorMore()
   await userEvent.upload(fileInput(container), jsonFile(JSON.stringify(EDITED)))
   await screen.findByText('Unsaved changes')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

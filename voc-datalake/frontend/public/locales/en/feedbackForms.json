@@ -1760,7 +1760,9 @@
     "stylePanel": {
       "title": "Style",
       "back": "Back to question"
-    }
+    },
+    "viewMenu": "View",
+    "openWindowAt": "Open in window: {{size}}"
   },
   "previewWindow": {
     "title": "Form preview",

@@ -125,7 +125,10 @@ describe('Participants page', () => {
     const user = userEvent.setup()
     routeFetchApi(participantRoutes({ 'DELETE /participants/lists/lst_staff': () => ({ success: true }) }), { ignoreQuery: true })
     renderPage()
-    await user.click(await screen.findByRole('button', { name: /delete example air employees/i }))
+    // Edit and Delete are in the card's ⋯ menu, beside Open (two buttons a row, design system rule 10).
+    await user.click(await screen.findByRole('button', { name: 'More actions for Example Air employees' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Delete'])
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
     expect(screen.getByText(/the people on it are kept/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^delete$/i }))
     await waitFor(() => expect(bodiesOf('DELETE', '/participants/lists/lst_staff')).toHaveLength(1))

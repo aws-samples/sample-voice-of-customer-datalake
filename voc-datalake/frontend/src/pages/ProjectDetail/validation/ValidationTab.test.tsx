@@ -118,6 +118,20 @@ describe('the Validate tab', () => {
     confirm.mockRestore()
   })
 
+  it('opens the plan and the report with text links, so each step keeps two buttons (design system rule 10)', async () => {
+    const plan = makeDocument({ document_id: 'doc_plan', document_type: 'validation_plan', title: 'Plan' })
+    const report = makeDocument({ document_id: 'doc_rep', document_type: 'validation_report', title: 'Report' })
+    api.get.mockResolvedValue(view({ validation: { ...BLOCK, plan_document_id: 'doc_plan', report_document_id: 'doc_rep' } }))
+    renderWithQueryClient(
+      <MemoryRouter>
+        <ValidationTab projectId="proj_1" canEdit documents={[PROTOTYPE, plan, report]} onSelectDoc={vi.fn()} />
+      </MemoryRouter>,
+    )
+    const openers = [await screen.findByRole('button', { name: 'Open the plan' }), screen.getByRole('button', { name: 'Open the report' })]
+    expect(openers.map((opener) => [opener.classList.contains('link'), opener.parentElement?.querySelectorAll('.btn').length]))
+      .toStrictEqual([[true, 2], [true, 2]])
+  })
+
   it('offers Create decision once a report exists, prefilled from it', async () => {
     api.get.mockResolvedValue(view({ validation: { ...BLOCK, report_document_id: 'doc_rep' } }))
     renderTab()

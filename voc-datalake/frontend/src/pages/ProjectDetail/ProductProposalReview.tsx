@@ -76,7 +76,12 @@ function ReviewActions({ proposal, selected, edits, state }: Readonly<{
   const all = acceptAllFields(proposal)
   const busy = state.accept.isPending || state.dismiss.isPending
   return (
+    // Dismiss at the start, the two accepts at the end: two groups, two buttons each at most (docs/kiro-design-system.md
+    // rule 10).
     <StickyActionBar variant="footer" className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn btn-ghost btn-sm sm:me-auto" disabled={busy} onClick={() => state.dismiss.mutate()}>
+        <X size={14} aria-hidden="true" />{t('product.review.dismiss')}
+      </button>
       <button type="button" className="btn btn-primary btn-sm" disabled={busy || selected.length === 0}
         onClick={() => state.accept.mutate(acceptBody(proposal, selected, edits))}>
         {state.accept.isPending ? <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <CheckCheck size={14} aria-hidden="true" />}
@@ -85,9 +90,6 @@ function ReviewActions({ proposal, selected, edits, state }: Readonly<{
       <button type="button" className="btn btn-secondary btn-sm" disabled={busy || all.length === 0}
         onClick={() => state.accept.mutate(acceptBody(proposal, all, edits))}>
         {t('product.review.acceptAll')}
-      </button>
-      <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => state.dismiss.mutate()}>
-        <X size={14} aria-hidden="true" />{t('product.review.dismiss')}
       </button>
     </StickyActionBar>
   )

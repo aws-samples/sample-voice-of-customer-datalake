@@ -3,7 +3,8 @@
  * ("Someone else saved this form while you were editing it.", or "You saved this form at 14:02, in another tab or
  * window." when the saver is this person: the server names a saver by Cognito sub, never by name) with **Compare** (their version beside this draft, in a side sheet: what saving
  * mine would add, remove and change), **Reload theirs** (drop this draft's edits) and **Save mine** (save over
- * their version). The Documents conflict pattern, without merge.
+ * their version). The Documents conflict pattern, without merge. Compare, which changes nothing, reads as a link at the
+ * end of the explanation, so the row keeps two buttons (docs/kiro-design-system.md rule 10).
  *
  * @module pages/FeedbackForms/builder/ConflictBanner
  */
@@ -66,12 +67,14 @@ export default function ConflictBanner() {
           <span className="block font-medium text-text-strong">
             {mine && time !== '' ? t('builder.conflict.messageSelf', { time }) : t('builder.conflict.messageAnonymous')}
           </span>
-          <span className="block">{t('builder.conflict.explain')}</span>
+          <span className="block">
+            {t('builder.conflict.explain')}{' '}
+            <button type="button" className="link disabled:opacity-40" disabled={busy} onClick={() => { void compare() }}>{t('builder.conflict.compare')}</button>
+          </span>
           {readFailed && <span className="block text-danger">{t('builder.conflict.readFailed')}</span>}
         </span>
       </span>
       <span className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { void compare() }}>{t('builder.conflict.compare')}</button>
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => saveIgnoringFailure(draft.loadTheirs)}>{t('builder.conflict.reload')}</button>
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => saveIgnoringFailure(draft.saveMine)}>{t('builder.conflict.saveMine')}</button>
       </span>

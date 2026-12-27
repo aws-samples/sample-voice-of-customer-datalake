@@ -48,7 +48,8 @@
     "openRadar": "Otwórz Radar",
     "investigatePrompt": "Zbadaj tę kartę z mojego porannego podsumowania: \"{{title}}\". {{body}} Co za tym stoi i jak duży to problem?",
     "prfaqPrompt": "Przygotuj PR/FAQ dotyczący poprawki na podstawie tej karty z mojego porannego podsumowania: \"{{title}}\". {{body}}",
-    "comparePrompt": "Porównaj to z zeszłym miesiącem: \"{{title}}\". Co się zmieniło i czy jest lepiej, czy gorzej?"
+    "comparePrompt": "Porównaj to z zeszłym miesiącem: \"{{title}}\". Co się zmieniło i czy jest lepiej, czy gorzej?",
+    "more": "Więcej pytań o „{{title}}”"
   },
   "todo": {
     "title": "Do zrobienia",

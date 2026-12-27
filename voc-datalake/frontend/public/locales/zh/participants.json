@@ -52,7 +52,6 @@
     "createTitle": "新建列表",
     "editTitle": "编辑列表",
     "editNamed": "编辑 {{name}}",
-    "deleteNamed": "删除 {{name}}",
     "name": "名称",
     "kind": "类型",
     "description": "描述",

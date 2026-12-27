@@ -187,7 +187,6 @@
     "subtitle": "Todos los flujos que pueden ejecutar los agentes. Archiva los que ya no necesites: salen de la biblioteca, pasan a ser de solo lectura y se conservan sus revisiones.",
     "loadFailed": "No se pudo cargar la biblioteca de flujos de trabajo.",
     "archive": "Archivar",
-    "archiveNamed": "Archivar {{name}}",
     "archiveTitle": "¿Archivar este flujo de trabajo?",
     "archiveMessage": "«{{name}}» se ocultará de la biblioteca y del selector de flujos y pasará a ser de solo lectura. Se conservan sus revisiones.",
     "archiveInUse": "Un agente activo todavía ejecuta este flujo. Archiva ese agente o asígnale otro flujo primero.",
@@ -200,7 +199,6 @@
     "create": "Crear flujo de trabajo",
     "newWorkflowFailed": "No se pudo crear el flujo de trabajo.",
     "rename": "Renombrar",
-    "renameNamed": "Renombrar {{name}}",
     "renameTitle": "Renombrar este flujo",
     "renameConflict": "Alguien cambió este flujo mientras tanto, o es el integrado. Recarga e inténtalo de nuevo.",
     "renameFailed": "No se pudo renombrar el flujo.",
@@ -210,7 +208,9 @@
     "engineeringKind": "Ingeniería",
     "fromTemplate": "Empezar con una plantilla",
     "templatesTitle": "Empezar con una plantilla",
-    "templatesHint": "Cinco flujos de ingeniería predeterminados para empezar. Al elegir uno se abre una copia en el editor: no se guarda nada hasta que la guardes."
+    "templatesHint": "Cinco flujos de ingeniería predeterminados para empezar. Al elegir uno se abre una copia en el editor: no se guarda nada hasta que la guardes.",
+    "archiving": "Archivando…",
+    "moreNew": "Más formas de empezar"
   },
   "fields": {
     "name": "Nombre",
@@ -319,7 +319,8 @@
     "lookbackDays": "Periodo (días)",
     "lookbackHint": "Incidencias ingeridas en estos últimos días. Una etiqueta añadida después se pierde.",
     "trustedAuthors": "También las incidencias abiertas por propietarios, miembros y colaboradores del repositorio",
-    "trustedAuthorsHint": "Solo en un repositorio privado: en uno público siempre hace falta la etiqueta."
+    "trustedAuthorsHint": "Solo en un repositorio privado: en uno público siempre hace falta la etiqueta.",
+    "add": "Añadir un disparador"
   },
   "personas": {
     "fixed": "Personas fijas ({{n, number}} de {{max, number}})",
@@ -658,7 +659,8 @@
         "person": "La persona"
       },
       "limit": "Máximo de recuerdos leídos"
-    }
+    },
+    "moreActions": "Más acciones del flujo de trabajo"
   },
   "paletteGroups": {
     "flow": "Flujo",
@@ -1636,7 +1638,8 @@
           "reasons": "Indica al menos un motivo, uno por línea.",
           "failureCase": "El caso del fallo debe ser uno de los casos.",
           "regressed": "Una ejecución superada no puede tener una tasa de aciertos menor después que antes: regístrala como no superada, o revisa las tasas."
-        }
+        },
+        "unrecorded": "No hay ninguna ejecución de benchmark registrada para esta versión."
       }
     },
     "scores": {

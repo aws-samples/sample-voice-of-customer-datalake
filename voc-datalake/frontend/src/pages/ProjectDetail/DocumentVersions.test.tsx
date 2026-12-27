@@ -85,7 +85,10 @@ describe('DocumentVersions', () => {
   it('compares an earlier version with the current one', async () => {
     const { user } = await openVersions()
 
-    await user.click(screen.getByRole('button', { name: 'Compare v1 with the current version' }))
+    // Compare is in the opened version's footer: a row holds Open and Restore (design system rule 10).
+    expect(screen.queryByRole('button', { name: 'Compare v1 with the current version' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open v1' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Compare v1 with the current version' }))
 
     // (X1: the rendered block diff by default, on the document's side sheet; Source shows the lines)
     const dialog = await screen.findByRole('dialog', { name: 'v1 compared with the current version' })

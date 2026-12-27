@@ -2,13 +2,9 @@
  * PersonaDetailView - Displays full persona details with all sections
  */
 import clsx from 'clsx'
-import {
-  Pencil, Trash2, Loader2, NotebookPen, RefreshCw,
-} from 'lucide-react'
+import { NotebookPen } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
-import PersonaExportMenu from '../../components/PersonaExportMenu/PersonaExportMenu'
 import PersonaAvatar from './PersonaAvatar'
 import { getConfidenceClass } from './personaHelpers'
 import PersonaSection from './PersonaSection'
@@ -29,15 +25,14 @@ import ResearchNotes from './ResearchNotes'
 import { useRegenerateAvatar } from './useRegenerateAvatar'
 import CopiedFromLine from './CopiedFromLine'
 import NoEvidenceNote from './NoEvidenceNote'
-import { PromotePersonaButton, PromoteStatus } from './PromotePersonaButton'
+import { PromoteStatus } from './PromotePersonaButton'
 import { usePromotePersona } from './usePromotePersona'
 import { useIsAdmin } from '../../store/authStore'
-import { isVoiceAvailable } from '../../runtimeConfig'
-import VoiceTalkButton from './voice/VoiceTalkButton'
+import PersonaHeaderActions from './PersonaHeaderActions'
+import RegenerateAvatarConfirm from './RegenerateAvatarConfirm'
 import type { PersonaScope } from './personaScope'
-import { PersonaProtectStatus, PersonaProtectToggle } from './PersonaProtectToggle'
+import { PersonaProtectStatus } from './PersonaProtectToggle'
 import MicroFeedback from '../../components/MicroFeedback/MicroFeedback'
-import { Tooltip } from '../../components/Tooltip/Tooltip'
 import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import type { PersonaProtection } from './usePersonaProtection'
 import type { NoteItem } from './types'
@@ -117,40 +112,8 @@ export default function PersonaDetailView({
       <div className="p-4 sm:p-6 border-b border-border bg-bg-accent">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <PersonaHeaderIdentity persona={persona} shown={shown} protection={protection} scope={scope} canEdit={canEdit} />
-          <div className="flex items-center gap-1 self-end sm:self-start">
-            <PersonaExportMenu persona={persona} />
-            <PersonaVoiceTalk scope={scope} persona={persona} canEdit={canEdit} />
-            {canEdit ? (
-              <>
-                {canPromote ? <PromotePersonaButton promote={promote} /> : null}
-                {protection ? (
-                  <PersonaProtectToggle personaId={persona.persona_id} isProtected={persona.protected === true} protection={protection} />
-                ) : null}
-                <RegenerateAvatarButton avatar={avatar} />
-                <Tooltip kind="label" content={t('personas.editPersona')}>
-                  <button
-                    type="button"
-                    onClick={onEdit}
-                    className="icon-btn p-2"
-                    aria-label={t('personas.editPersona')}
-                  >
-                    <Pencil size={16} aria-hidden />
-                  </button>
-                </Tooltip>
-                <Tooltip kind="label" content={t('personas.deletePersona')}>
-                  <button
-                    type="button"
-                    onClick={onDelete}
-                    disabled={isDeleting}
-                    className="icon-btn p-2 hover:text-danger"
-                    aria-label={t('personas.deletePersona')}
-                  >
-                    {isDeleting ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Trash2 size={16} aria-hidden />}
-                  </button>
-                </Tooltip>
-              </>
-            ) : null}
-          </div>
+          <PersonaHeaderActions scope={scope} persona={persona} canEdit={canEdit} canPromote={canPromote} promote={promote}
+            avatar={avatar} protection={protection} onEdit={onEdit} onDelete={onDelete} isDeleting={isDeleting} />
         </div>
         <AvatarRegenerationStatus isPending={avatar.isPending} failed={avatar.failed}
           notMade={persona.avatar_failed === true && !shown.avatar_url}
@@ -182,55 +145,25 @@ export default function PersonaDetailView({
   )
 }
 
-/** Talk by voice (7.69.00): a project's persona, for an editor, on a deployment with `features.voice`; never in the library. */
-function PersonaVoiceTalk({ scope, persona, canEdit }: Readonly<{ scope: PersonaScope; persona: ProjectPersona; canEdit: boolean }>) {
-  if (!canEdit || scope.kind !== 'project' || !isVoiceAvailable()) return null
-  return <VoiceTalkButton projectId={scope.projectId} personaId={persona.persona_id} name={persona.name} />
-}
-
 /** In-app micro-feedback (7.66.00) on a persona the project generated: never one imported or copied, nor in the library. */
 function GeneratedPersonaFeedback({ persona, scope }: Readonly<{ persona: ProjectPersona; scope: PersonaScope }>) {
   if (scope.kind !== 'project' || persona.imported_from !== undefined || persona.copied_from !== undefined) return null
   return <MicroFeedback action="personas" instance={persona.persona_id} className="mt-3" />
 }
 
-/** A new avatar is an AI image generation, so it is asked first — never one click. With a `label`, a text button (the
- *  "couldn't be made" note's Regenerate), else the header's icon. */
+/** The "couldn't be made" note's Regenerate: a text button, asked first (RegenerateAvatarConfirm). */
 function RegenerateAvatarButton({ avatar, label }: Readonly<{
   avatar: Pick<ReturnType<typeof useRegenerateAvatar>, 'regenerate' | 'isPending'>
-  label?: string
+  label: string
 }>) {
-  const { t } = useTranslation('projectDetail')
   const [confirming, setConfirming] = useState(false)
   return (
     <>
-      {label === undefined ? (
-        <Tooltip kind="label" content={t('personas.regenerateAvatar')}>
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            disabled={avatar.isPending}
-            className="icon-btn p-2"
-            aria-label={t('personas.regenerateAvatar')}
-          >
-            {avatar.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <RefreshCw size={16} aria-hidden />}
-          </button>
-        </Tooltip>
-      ) : (
-        <button type="button" onClick={() => setConfirming(true)} disabled={avatar.isPending}
-          className="link ml-1 font-medium">
-          {label}
-        </button>
-      )}
-      <ConfirmModal
-        isOpen={confirming}
-        variant="info"
-        title={t('personas.regenerateAvatarConfirmTitle')}
-        message={t('personas.regenerateAvatarConfirmMessage')}
-        confirmLabel={t('personas.regenerateAvatar')}
-        onConfirm={() => { setConfirming(false); avatar.regenerate() }}
-        onCancel={() => setConfirming(false)}
-      />
+      <button type="button" onClick={() => setConfirming(true)} disabled={avatar.isPending}
+        className="link ml-1 font-medium">
+        {label}
+      </button>
+      <RegenerateAvatarConfirm isOpen={confirming} onClose={() => setConfirming(false)} onConfirm={avatar.regenerate} />
     </>
   )
 }

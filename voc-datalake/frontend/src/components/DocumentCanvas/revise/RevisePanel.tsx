@@ -4,7 +4,8 @@
  * - recommendations: one per thread, each linked to its thread; nothing written, and why (the way of working);
  * - proposal: the changes to accept or reject (ProposalReview);
  * - applied: "Revised from N comments as vX", with Undo (restores the version the pass read, as a new version; when
- *   a version was saved since, it says so first and offers Undo anyway / Keep it) and Review again (asks the personas
+ *   a version was saved since, it says so first and offers Undo anyway / Keep it, the question's two answers, with
+ *   nothing beside them: two buttons a row, docs/kiro-design-system.md rule 10) and Review again (asks the personas
  *   to review the revised version).
  *
  * @module components/DocumentCanvas/revise/RevisePanel
@@ -65,9 +66,11 @@ function AppliedBanner({ pass, controls, onReviewAgain, canReview }: Readonly<{
           {t('canvas.revise.applied.undo')}
         </button>
       )}
-      <button type="button" className="btn btn-secondary btn-sm" disabled={!canReview} onClick={onReviewAgain}>
-        <UsersRound size={14} aria-hidden />{t('canvas.revise.applied.reviewAgain')}
-      </button>
+      {pass.undo === 'confirm' ? null : (
+        <button type="button" className="btn btn-secondary btn-sm" disabled={!canReview} onClick={onReviewAgain}>
+          <UsersRound size={14} aria-hidden />{t('canvas.revise.applied.reviewAgain')}
+        </button>
+      )}
     </>
   )
   return (

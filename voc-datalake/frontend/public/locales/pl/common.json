@@ -1,7 +1,10 @@
 {
   "categoryOther": "Inne",
   "actions": {
-    "close": "Zamknij"
+    "close": "Zamknij",
+    "more": "Więcej akcji",
+    "moreFor": "Więcej akcji dla {{name}}",
+    "moreFace": "Więcej"
   },
   "breadcrumbs": {
     "categories": "Kategorie",

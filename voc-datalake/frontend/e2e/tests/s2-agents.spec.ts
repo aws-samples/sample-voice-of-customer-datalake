@@ -914,7 +914,9 @@ test.describe('s2 autonomous agents (admin, e2e-owned data only)', () => {
       await page.goto(site(`/agents/${aid}/workflow`), { waitUntil: 'domcontentloaded' })
       await settle(page, 800)
       const download = page.waitForEvent('download')
-      await page.getByRole('button', { name: 'Export' }).click()
+      // Export is in the editor's More menu, beside Save (two buttons, design system rule 10).
+      await page.getByRole('button', { name: 'More workflow actions', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Export', exact: true }).click()
       const file = await download
       const target = path.join(OUT_DIR, `s2-${file.suggestedFilename()}`)
       await file.saveAs(target)
@@ -985,7 +987,8 @@ test.describe('s2 autonomous agents (admin, e2e-owned data only)', () => {
     await softStep(page, '05e-save-as-ui', async (r) => {
       await page.goto(site(`/agents/${aid}/workflow`), { waitUntil: 'domcontentloaded' })
       await settle(page, 800)
-      await page.getByRole('button', { name: 'Save as…' }).click()
+      await page.getByRole('button', { name: 'More workflow actions', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Save as…', exact: true }).click()
       const dialog = dialogNamed(page, 'Save as a new workflow')
       await dialog.getByLabel('Workflow name').fill(NAME.savedAs)
       const created = page.waitForResponse((res) => isApi(res, 'POST', /\/workflows$/))
@@ -1048,6 +1051,10 @@ test.describe('s2 autonomous agents (admin, e2e-owned data only)', () => {
         r.note(`user editor: palette ${disabled}/${total} disabled; Save/Import buttons: ${await userPage.getByRole('button', { name: /^(Save|Import|Save as…)$/ }).count()}`)
         expect(disabled).toBe(total)
         await expect(userPage.getByRole('button', { name: /^(Save|Import|Save as…|Reset to template)$/ })).toHaveCount(0)
+        // The More menu holds Export and History only for them.
+        await userPage.getByRole('button', { name: 'More workflow actions', exact: true }).click()
+        await expect(userPage.getByRole('menuitem', { name: /^(Import|Save as…|Reset to template|Clear canvas)$/ })).toHaveCount(0)
+        await userPage.keyboard.press('Escape')
       }
     }, 'user')
     await userContext.close()

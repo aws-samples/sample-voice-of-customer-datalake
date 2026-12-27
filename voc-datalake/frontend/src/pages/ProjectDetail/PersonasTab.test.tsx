@@ -36,7 +36,11 @@ describe('PersonasTab', () => {
     const user = userEvent.setup()
     const onCopyPersonas = vi.fn()
     renderWithQueryClient(<PersonasTab {...defaultProps} onCopyPersonas={onCopyPersonas} />)
-    await user.click(screen.getByRole('button', { name: 'Copy from…' }))
+    // Copy from… and Import share a More menu beside Generate (two buttons a row, design system rule 10).
+    expect(screen.queryByRole('button', { name: /Import Persona/i })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More ways to add personas' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Import Persona', 'Copy from…'])
+    await user.click(screen.getByRole('menuitem', { name: 'Copy from…' }))
     expect(onCopyPersonas).toHaveBeenCalledTimes(1)
   })
 
@@ -48,7 +52,7 @@ describe('PersonasTab', () => {
 
   it('offers no "Copy from…" to a viewer, even with the action', () => {
     renderWithQueryClient(<PersonasTab {...defaultProps} canEdit={false} onCopyPersonas={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Copy from…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More ways to add personas' })).not.toBeInTheDocument()
   })
 
   it('renders empty state when no personas', () => {
@@ -153,7 +157,7 @@ describe('PersonasTab', () => {
     it('shows the selected persona without Edit, Delete or research-note controls', () => {
       renderWithQueryClient(<PersonasTab {...defaultProps} canEdit={false} personas={[mockPersona]} selectedPersona={mockPersona} />)
       expect(screen.getByRole('heading', { name: 'TestUser' })).toBeInTheDocument()
-      const offered = [/Edit persona/i, /Delete persona/i, /Add note/i]
+      const offered = [/Edit persona/i, /Delete persona/i, /^More actions for/i, /Add note/i]
         .filter((name) => screen.queryByRole('button', { name }) !== null)
       expect(offered).toStrictEqual([])
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -167,10 +171,10 @@ describe('PersonasTab', () => {
     })
   })
 
-  it('as an editor, keeps Edit, Delete and the research-note input on the selected persona', () => {
+  it('as an editor, keeps Edit, Delete (in the header\'s ⋯ menu, rule 10) and the research-note input on the selected persona', async () => {
     renderWithQueryClient(<PersonasTab {...defaultProps} personas={[mockPersona]} selectedPersona={mockPersona} />)
-    expect(screen.getByRole('button', { name: /Edit persona/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Delete persona/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Add note/i })).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'More actions for TestUser' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(expect.arrayContaining(['Edit persona', 'Delete persona']))
   })
 })

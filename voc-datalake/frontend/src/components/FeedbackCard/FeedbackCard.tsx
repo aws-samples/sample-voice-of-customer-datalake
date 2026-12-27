@@ -214,23 +214,15 @@ function CardFooter({ feedback, onCopy }: Readonly<CardFooterProps>) {
   const sourceHref = httpHref(feedback.source_url)
   return (
     <div className="flex flex-wrap items-center justify-between pt-3 border-t border-border gap-2">
-      <Tooltip kind="description" content={t('feedbackCard.reviewDateHint')}>
-        <span className="text-xs font-mono text-muted min-w-0 break-words">
-          {formatDate(feedback.source_created_at, i18n.language, 'N/A')}
-          <span className="hidden sm:inline"> {formatTime(feedback.source_created_at, i18n.language, 'N/A')}</span>
-        </span>
-      </Tooltip>
-
-      {/* Wraps (and may shrink) so "Details" + the two icon buttons never push
-          the card past its column at 390 px / 200 % text. */}
-      <div data-testid="feedback-card-actions" className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
-        <ReviewLink
-          feedbackId={feedback.feedback_id}
-          className="btn btn-ghost btn-sm text-accent-text"
-        >
-          <MessageCircle size={14} aria-hidden="true" />
-          {t('feedbackCard.details')}
-        </ReviewLink>
+      {/* The original review's link sits with the date it was written, at the start: the actions at the end hold two
+          (docs/kiro-design-system.md rule 10). */}
+      <span className="flex min-w-0 items-center gap-1">
+        <Tooltip kind="description" content={t('feedbackCard.reviewDateHint')}>
+          <span className="text-xs font-mono text-muted min-w-0 break-words">
+            {formatDate(feedback.source_created_at, i18n.language, 'N/A')}
+            <span className="hidden sm:inline"> {formatTime(feedback.source_created_at, i18n.language, 'N/A')}</span>
+          </span>
+        </Tooltip>
         {sourceHref && (
           <Tooltip kind="label" content={t('feedbackCard.openOriginal')}>
             <a
@@ -244,6 +236,18 @@ function CardFooter({ feedback, onCopy }: Readonly<CardFooterProps>) {
             </a>
           </Tooltip>
         )}
+      </span>
+
+      {/* Wraps (and may shrink) so "Details" + the copy button never push
+          the card past its column at 390 px / 200 % text. */}
+      <div data-testid="feedback-card-actions" className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+        <ReviewLink
+          feedbackId={feedback.feedback_id}
+          className="btn btn-ghost btn-sm text-accent-text"
+        >
+          <MessageCircle size={14} aria-hidden="true" />
+          {t('feedbackCard.details')}
+        </ReviewLink>
         <CopyTextButton text={cleanReviewText(feedback.original_text)} onCopy={onCopy} />
       </div>
     </div>

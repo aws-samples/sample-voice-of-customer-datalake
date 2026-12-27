@@ -1,8 +1,8 @@
 /**
  * @fileoverview One feedback board as a card: its name, template, who may use it, how many
- * requests it holds, Copy link (the board's share link) and Open; for an app admin also Edit (the
+ * requests it holds, Open and Copy link (the board's share link); for an app admin Copy link, Edit (the
  * board editor in Administration) and BoardLifecycleButtons (Pause / Resume, Archive / Restore, and
- * Delete once archived).
+ * Delete once archived) in the card's ⋯ menu beside Open: two buttons a row (docs/kiro-design-system.md rule 10).
  *
  * @module pages/FeatureRequests/BoardCard
  */
@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { featureRequestKeys } from '../../api/featureRequestsApi'
 import { formatCount } from '../../utils/numberFormat'
 import BoardLifecycleButtons from './BoardLifecycleButtons'
+import type { RowMenuEntry } from '../../components/RowActionsMenu/rowMenuEntries'
 import { boardPagePath, useBoardHost, useBoardsAdminPath } from './boardContext'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 import { AUDIENCE_LABELS, TEMPLATE_LABELS } from './boardLabels'
@@ -28,7 +29,8 @@ function useAudienceText(board: FeatureBoard): string {
   })
 }
 
-function AdminActions({ board }: Readonly<{ board: FeatureBoard }>) {
+/** An app admin's actions: Copy link, Edit and the board's lifecycle, in the card's ⋯ menu beside Open (rule 10). */
+function AdminActions({ board, onCopy }: Readonly<{ board: FeatureBoard; onCopy: (url: string) => void }>) {
   const { t } = useTranslation('featureRequests')
   const { api, session } = useBoardHost()
   const boardsAdminPath = useBoardsAdminPath()
@@ -36,13 +38,14 @@ function AdminActions({ board }: Readonly<{ board: FeatureBoard }>) {
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: featureRequestKeys.root(session) })
   }
+  const lead: RowMenuEntry[] = [
+    ...(board.share_url === '' ? [] : [{ kind: 'action' as const, id: 'copy', label: t('detail.copyLink'), icon: Copy, onSelect: () => onCopy(board.share_url) }]),
+    // A link to the editor, so it opens in a new tab like any link.
+    { kind: 'link', id: 'edit', label: t('boards.edit'), icon: Pencil, to: boardsAdminPath(board.board_id) },
+  ]
   return (
-    <>
-      <Link className="btn btn-ghost btn-sm" to={boardsAdminPath(board.board_id)} aria-label={t('boards.editBoard', { name: board.name })}>
-        <Pencil size={14} aria-hidden="true" />{t('boards.edit')}
-      </Link>
-      <BoardLifecycleButtons board={board} api={api} onSaved={refresh} onDeleted={refresh} />
-    </>
+    <BoardLifecycleButtons board={board} api={api} onSaved={refresh} onDeleted={refresh}
+      menu={{ label: t('common:actions.moreFor', { name: board.name }), lead }} />
   )
 }
 
@@ -79,13 +82,13 @@ export default function BoardCard({ board, isAdmin, onCopy }: Readonly<{
         <Link className="btn btn-secondary btn-sm" to={boardPagePath(host, board.slug)} aria-label={t('boards.openBoard', { name: board.name })}>
           {t('boards.open')}<ArrowRight size={14} aria-hidden="true" />
         </Link>
-        {board.share_url === '' ? null : (
+        {isAdmin ? <AdminActions board={board} onCopy={onCopy} /> : null}
+        {isAdmin || board.share_url === '' ? null : (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCopy(board.share_url)}
             aria-label={t('boards.copyBoardLink', { name: board.name })}>
             <Copy size={14} aria-hidden="true" />{t('detail.copyLink')}
           </button>
         )}
-        {isAdmin ? <AdminActions board={board} /> : null}
       </div>
     </li>
   )

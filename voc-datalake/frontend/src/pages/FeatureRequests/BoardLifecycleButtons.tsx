@@ -8,6 +8,8 @@
  *   sign-up audience), its requests are kept. Archive asks first; Restore does not.
  * - **Delete** is offered only on an archived board (DeleteBoardDialog).
  *
+ * The editor draws them as buttons; the card, with `menu`, as the items of its ⋯ menu (two buttons a row).
+ *
  * @module pages/FeatureRequests/BoardLifecycleButtons
  */
 import { Archive, ArchiveRestore, Pause, Play, Trash2 } from 'lucide-react'
@@ -15,9 +17,12 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
+import type { RowMenuEntry } from '../../components/RowActionsMenu/rowMenuEntries'
 import DeleteBoardDialog from './DeleteBoardDialog'
 import WriteError from './WriteError'
 import type { ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import type { BoardPatch, FeatureBoard } from '../../api/featureBoardsSchema'
 import type { FeatureRequestsApi } from '../../api/featureRequestsApi'
 
@@ -34,6 +39,37 @@ export interface BoardLifecycleButtonsProps {
   readonly onSaved: (saved: FeatureBoard) => Promise<void> | void
   /** After the board is gone. */
   readonly onDeleted: () => Promise<void> | void
+  /**
+   * Draw the steps as the items of a ⋯ menu (the board card: two buttons a row, docs/kiro-design-system.md rule 10),
+   * after `lead` (the card's own Copy link and Edit).
+   */
+  readonly menu?: { readonly label: string; readonly lead: readonly RowMenuEntry[] }
+}
+
+interface LifecycleSteps {
+  readonly onPause: () => void
+  readonly onResume: () => void
+  readonly onArchive: () => void
+  readonly onRestore: () => void
+  readonly onDelete: () => void
+}
+
+/** The menu's items for the board's state; each waits, saying so, while a step is on its way. */
+function lifecycleEntries(board: FeatureBoard, busy: boolean, steps: LifecycleSteps, t: TFunction<'featureRequests'>): RowMenuEntry[] {
+  const reason = busy ? { reason: t('boards.lifecycle.working') } : {}
+  if (board.archived) {
+    return [
+      { kind: 'action', id: 'restore', label: t('boards.lifecycle.restore'), icon: ArchiveRestore, onSelect: steps.onRestore, ...reason },
+      { kind: 'separator', id: 'delete-group' },
+      { kind: 'action', id: 'delete', label: t('actions.delete'), icon: Trash2, onSelect: steps.onDelete, danger: true, ...reason },
+    ]
+  }
+  return [
+    board.paused
+      ? { kind: 'action', id: 'resume', label: t('boards.lifecycle.resume'), icon: Play, onSelect: steps.onResume, ...reason }
+      : { kind: 'action', id: 'pause', label: t('boards.lifecycle.pause'), icon: Pause, onSelect: steps.onPause, ...reason },
+    { kind: 'action', id: 'archive', label: t('boards.lifecycle.archive'), icon: Archive, onSelect: steps.onArchive, ...reason },
+  ]
 }
 
 function useBoardPatch(props: BoardLifecycleButtonsProps, close: () => void) {
@@ -97,6 +133,19 @@ function ArchivedBoardButtons({ board, className, busy, onRestore, onDelete }: R
   )
 }
 
+/** The steps as buttons (by the board's state), or as the items of the card's ⋯ menu. */
+function LifecycleControls({ board, menu, className, busy, steps }: Readonly<{
+  board: FeatureBoard; menu: BoardLifecycleButtonsProps['menu']; className: string; busy: boolean; steps: LifecycleSteps
+}>) {
+  const { t } = useTranslation('featureRequests')
+  if (menu !== undefined) {
+    return <RowActionsMenu label={menu.label} entries={[...menu.lead, { kind: 'separator', id: 'lifecycle' }, ...lifecycleEntries(board, busy, steps, t)]} />
+  }
+  return board.archived
+    ? <ArchivedBoardButtons board={board} className={className} busy={busy} onRestore={steps.onRestore} onDelete={steps.onDelete} />
+    : <ActiveBoardButtons board={board} className={className} busy={busy} onPause={steps.onPause} onResume={steps.onResume} onArchive={steps.onArchive} />
+}
+
 /** What each asked-first step sends and says. */
 const CONFIRMS = {
   pause: { patch: { paused: true }, titleKey: 'boards.lifecycle.pauseTitle', messageKey: 'boards.lifecycle.pauseMessage', labelKey: 'boards.lifecycle.pause' },
@@ -118,15 +167,13 @@ export default function BoardLifecycleButtons(props: Readonly<BoardLifecycleButt
     setConfirming(null)
     await onDeleted()
   }
+  const steps: LifecycleSteps = {
+    onPause: () => ask('pause'), onResume: () => patch.mutate({ paused: false }), onArchive: () => ask('archive'),
+    onRestore: () => patch.mutate({ archived: false }), onDelete: () => ask('delete'),
+  }
   return (
     <>
-      {board.archived ? (
-        <ArchivedBoardButtons board={board} className={buttonClassName} busy={busy}
-          onRestore={() => patch.mutate({ archived: false })} onDelete={() => ask('delete')} />
-      ) : (
-        <ActiveBoardButtons board={board} className={buttonClassName} busy={busy}
-          onPause={() => ask('pause')} onResume={() => patch.mutate({ paused: false })} onArchive={() => ask('archive')} />
-      )}
+      <LifecycleControls board={board} menu={props.menu} className={buttonClassName} busy={busy} steps={steps} />
       {confirming === null ? <WriteError error={patch.error} /> : null}
       {confirmStep === null ? null : (
         <ConfirmModal isOpen variant="warning" title={t(confirmStep.titleKey)}

@@ -114,14 +114,17 @@ test.describe('participants (admin)', () => {
       await expect(listCard(page, NAME.list)).toBeVisible()
     })
     await assertStep(page, 'admin', 'participants-list-rename', async () => {
-      await page.getByRole('button', { name: `Edit ${NAME.list}`, exact: true }).click()
+      // Edit and Delete are in the list card's ⋯ menu (two buttons a row, design system rule 10).
+      await page.getByRole('button', { name: `More actions for ${NAME.list}`, exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
       await expect(dialogNamed(page, 'Edit list').getByLabel('Name')).toHaveValue(NAME.list)
       expect(await saveListForm(page, 'Edit list', NAME.renamed, 'PUT')).toBe(listId)
       await expect(listCard(page, NAME.renamed)).toBeVisible()
       await expect(listCard(page, NAME.list)).toHaveCount(0)
     })
     await assertStep(page, 'admin', 'participants-list-delete', async () => {
-      await page.getByRole('button', { name: `Delete ${NAME.renamed}`, exact: true }).click()
+      await page.getByRole('button', { name: `More actions for ${NAME.renamed}`, exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
       const confirm = dialogNamed(page, 'Delete this list?')
       await expect(confirm.getByText(NAME.renamed)).toBeVisible()
       const deleted = page.waitForResponse((r) => isApi(r, 'DELETE', /\/participants\/lists\/[^/]+$/))

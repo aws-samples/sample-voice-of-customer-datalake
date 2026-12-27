@@ -9,7 +9,7 @@
  *
  * @module pages/Agents/AgentTriggers
  */
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AGENT_SCHEDULE_EVERY, AGENT_THRESHOLD_PER } from '@stream/assistant/tools/agent-limits'
 import { API_AGENT_LIMITS, API_ENGINEERING_LIMITS } from '../../api/agentsApi'
@@ -18,6 +18,7 @@ import { EnumSelectField } from '../../components/LabeledField/EnumSelectField'
 import { ClampedNumberField } from './ClampedNumberField'
 import { addableKinds, scopesSources } from './agentDraft'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
 import type { AgentTrigger } from '../../api/agentsApi'
 import type { SectionProps } from './AgentSections'
 
@@ -146,14 +147,14 @@ export function TriggersSection({ draft, readOnly, onChange, engineering = false
           </li>
         ))}
       </ul>
+      {/* One "Add a trigger" menu of the kinds still addable, not a button per kind: two buttons a row (design system
+          rule 10). */}
       {!readOnly && draft.triggers.length < L.maxTriggers && (
-        <div className="flex flex-wrap gap-2">
-          {kinds.map((kind) => (
-            <button key={kind} type="button" className="btn btn-secondary btn-sm" onClick={() => set([...draft.triggers, defaultTrigger(kind)])}>
-              <Plus size={14} aria-hidden="true" /> {t(`triggers.kinds.${kind}`)}
-            </button>
-          ))}
-        </div>
+        <RowActionsMenu label={t('triggers.add')} className="btn btn-secondary btn-sm"
+          face={<><Plus size={14} aria-hidden="true" /> {t('triggers.add')}<ChevronDown size={14} aria-hidden="true" /></>}
+          entries={kinds.map((kind) => ({
+            kind: 'action' as const, id: kind, label: t(`triggers.kinds.${kind}`), onSelect: () => set([...draft.triggers, defaultTrigger(kind)]),
+          }))} />
       )}
     </div>
   )

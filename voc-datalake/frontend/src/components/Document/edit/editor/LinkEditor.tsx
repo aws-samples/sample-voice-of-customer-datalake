@@ -63,10 +63,13 @@ export default function LinkEditor({ editor, anchor, onClose }: LinkEditorProps)
             setError(null)
           }}
         />
-        <div className="canvas-popover__actions">
-          {existing !== '' && (
+        {/* Remove sits on its own line, apart from Cancel and Apply: two buttons a row (design system rule 10). */}
+        {existing !== '' && (
+          <div className="canvas-popover__aside">
             <button type="button" className="canvas-button canvas-button--quiet" onClick={remove}>{t('editor.link.remove')}</button>
-          )}
+          </div>
+        )}
+        <div className="canvas-popover__actions">
           <button type="button" className="canvas-button canvas-button--quiet" onClick={close}>{t('editor.link.cancel')}</button>
           <button type="submit" className="canvas-button canvas-button--primary">{t('editor.link.apply')}</button>
         </div>

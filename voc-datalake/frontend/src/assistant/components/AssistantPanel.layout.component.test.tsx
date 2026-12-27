@@ -109,16 +109,17 @@ describe('AssistantPanel layout', () => {
       expect(within(nav).queryByRole('heading', { level: 4 })).not.toBeInTheDocument()
     })
 
-    it('on /chat hides the header New chat and Past conversations from lg up, where the sidebar replaces them', () => {
+    it('on /chat hides the header Past conversations from lg up, where the sidebar replaces it', () => {
       renderChatPage()
-      expect(screen.getByRole('button', { name: 'New chat' })).toHaveClass('lg:hidden')
       expect(screen.getByRole('button', { name: 'Past conversations' })).toHaveClass('lg:hidden')
+      // New chat is the More menu's item (two actions beside the window's controls, design system rule 10).
+      expect(screen.queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument()
     })
 
     it('in the floating bubble has no sidebar and keeps the header buttons at every width', async () => {
       await openPanel()
       expect(screen.queryByRole('navigation', { name: 'Conversations' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'New chat' })).not.toHaveClass('lg:hidden')
+      expect(screen.getByRole('button', { name: 'More actions' })).not.toHaveClass('lg:hidden')
       expect(screen.getByRole('button', { name: 'Past conversations' })).not.toHaveClass('lg:hidden')
     })
 

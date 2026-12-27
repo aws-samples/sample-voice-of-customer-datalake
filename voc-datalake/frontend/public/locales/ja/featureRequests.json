@@ -259,7 +259,6 @@
     "linkCopied": "リンクをコピーしました",
     "copyFailed": "リンクをコピーできませんでした。",
     "edit": "編集",
-    "editBoard": "{{name}} を編集",
     "deleteBoard": "{{name}} を削除",
     "deleteTitle": "このボードを削除しますか?",
     "deleteMessage": "「{{name}}」は全員から削除されます。元に戻すことはできません。",
@@ -286,7 +285,8 @@
       "archiveTitle": "このボードをアーカイブしますか？",
       "archiveMessage": "アーカイブは削除の前の段階です。「{{name}}」は共有相手から見えなくなり、管理者だけが表示できます。リクエストは保持されます。後から復元または削除できます。",
       "restore": "復元",
-      "restoreBoard": "{{name}} を復元"
+      "restoreBoard": "{{name}} を復元",
+      "working": "保存中…"
     },
     "configure": "ボードを設定",
     "emptyTitle": "まだボードはありません",
