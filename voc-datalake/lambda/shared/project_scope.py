@@ -8,13 +8,13 @@ sort key starts with ``MIGRATION#``, as the backfill's own rows do). The row nam
 against (``marker_at``, the marker's ``completed_at``), the check's version (``check``) and who applied it
 (``applied_by``: an account and role, or a user's ARN).
 
-``projects_switched`` is the one reader, fail-closed: True only while the row is complete (``switch_row_complete``),
-the marker is complete (shared/review_registries.py ``marker_complete``) and the row names that marker
-(``switch_row_current``), both read strongly consistent. Any doubt is False. So an ``--unmark``, the marker's reset on
-a rollback below 7.48.00, a restore that brings back no marker or another one, and a re-backfill all switch the
-projects off until the check runs again (a restore to after the switch brings the row and its marker back together,
-and stays switched on). No Lambda calls it: the projects' switch a deployment runs on is ``-c workspacesNative``
-(``PROJECTS_RESOLVE``, shared/project_request_scope.py ``RESOLVE``); the operator's scripts
+A row is current, fail-closed, only while it is complete (``switch_row_complete``), the marker is complete
+(shared/review_registries.py ``marker_complete``) and the row names that marker (``switch_row_current``). So an
+``--unmark``, the marker's reset on a rollback below 7.48.00, a restore that brings back no marker or another one, and
+a re-backfill all leave the row stale until the check runs again (a restore to after the switch brings the row and its
+marker back together, and stays current). No Lambda reads the row: the projects' switch a deployment runs on is
+``-c workspacesNative`` (``PROJECTS_RESOLVE``, shared/project_request_scope.py ``RESOLVE``), so the row's Lambda reader
+(``projects_switched``, 7.100.00) was removed in 8.00.00 (G277); the operator's scripts
 (scripts/projects/switch_projects.py, backfill_review_registries.py) use this module's row and its helpers.
 """
 from __future__ import annotations
@@ -24,13 +24,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Final
 
-from botocore.exceptions import BotoCoreError, ClientError
-
-from shared.project_keys import REVIEW_REGISTRIES_MARKER_KEY
 from shared.review_registries import FIRST_RELEASE, MARKER_TIME, marker_complete, release_of
 
-#: What the operator's scripts import (switch_projects.py, backfill_review_registries.py), and the reader.
-__all__ = ['MARKER_AT', 'SWITCH_KEY', 'projects_switched', 'switch_row', 'switch_row_complete', 'switch_row_current']
+#: What the operator's scripts import (switch_projects.py, backfill_review_registries.py).
+__all__ = ['MARKER_AT', 'SWITCH_KEY', 'switch_row', 'switch_row_complete', 'switch_row_current']
 
 #: The switch row's key in voc-projects: a partition of its own, never a project's, a registry's or a workspace's.
 SWITCH_PK: Final = 'PROJECTS_SWITCH'
@@ -99,21 +96,3 @@ def switch_row_current(row: object, marker: object) -> bool:
     a re-backfill, is not current)."""
     return (switch_row_complete(row) and isinstance(marker, Mapping) and marker_complete(marker)
             and isinstance(row, Mapping) and row.get(MARKER_AT) == marker.get(MARKER_TIME))
-
-
-def _item(projects_table: Any, key: Mapping[str, str]) -> object:
-    return projects_table.get_item(Key=dict(key), ConsistentRead=True).get('Item')
-
-
-def projects_switched(projects_table: Any) -> bool:
-    """Whether the deployment's projects have switched: the switch row current for the backfill's marker
-    (``switch_row_current``), each read strongly consistent. Any doubt (a row missing, malformed or stale, a read that
-    fails) is False."""
-    try:
-        row = _item(projects_table, SWITCH_KEY)
-        if not switch_row_complete(row):
-            return False
-        marker = _item(projects_table, REVIEW_REGISTRIES_MARKER_KEY)
-    except (ClientError, BotoCoreError):
-        return False
-    return switch_row_current(row, marker)

@@ -10,11 +10,11 @@
     },
     {
       "key": "lambda/shared/project_keys.py::REVIEW_REGISTRIES_MARKER_KEY",
-      "reason": "The review registries marker's key, one copy (7.100.00, 3h-S0): read by the switch row's reader (lambda/shared/project_scope.py, which no Lambda imports: its entry below) and by the operator's backfill and switch check (voc-datalake/scripts/projects/), outside every Lambda bundle; the worker's own marker Query names the partition and sort key apart. Removed with project_scope.py's entry."
+      "reason": "The review registries marker's key, one copy (7.100.00, 3h-S0): read by the operator's backfill and switch check (voc-datalake/scripts/projects/), outside every Lambda bundle; the worker's own marker Query names the partition and sort key apart. Removed with project_scope.py's entry."
     },
     {
       "key": "lambda/shared/project_scope.py",
-      "reason": "The switch row and its one reader, fail-closed (7.100.00, projects 3h-S0): the operator's switch check (voc-datalake/scripts/projects/switch_projects.py) and the review registries backfill, outside every Lambda bundle, use the row and its helpers. No Lambda reads projects_switched: the projects' switch a deployment runs on is -c workspacesNative (PROJECTS_RESOLVE, lambda/shared/project_request_scope.py). Whether to retire the reader (or have migrate_switch.py check it) is G277's integrator request. lambda/shared/test/test_project_scope.py and test_switch_projects_script.py drive it."
+      "reason": "The switch row and its checks, fail-closed (7.100.00, projects 3h-S0): the operator's switch check (voc-datalake/scripts/projects/switch_projects.py) and the review registries backfill, outside every Lambda bundle, use the row and its helpers. No Lambda reads the row: the projects' switch a deployment runs on is -c workspacesNative (PROJECTS_RESOLVE, lambda/shared/project_request_scope.py), so its Lambda reader, projects_switched, was removed in 8.00.00 (G277). lambda/shared/test/test_project_scope.py and test_switch_projects_script.py drive it."
     },
     {
       "key": "lambda/shared/project_keys.py::COMMENT_PARTITION_PREFIX",

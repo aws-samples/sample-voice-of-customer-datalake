@@ -57,6 +57,14 @@ def table():
         yield mark_review_registries_backfilled(create_projects_table_with_type_index('projects'))
 
 
+def _switched(table) -> bool:
+    """Whether the switch row is current for the backfill's marker, both read strongly consistent (the check the
+    operator's switch script makes; the Lambda reader ``projects_switched`` was removed in 8.00.00, G277)."""
+    def item(key: dict[str, str]) -> object:
+        return table.get_item(Key=dict(key), ConsistentRead=True).get('Item')
+    return project_scope.switch_row_current(item(project_scope.SWITCH_KEY), item(REVIEW_REGISTRIES_MARKER_KEY))
+
+
 def _writer(base: str, version: str | None = '7.99.0', status: str = 'Successful', minutes: int = 30) -> dict:
     return {'name': f'{base}-1-r', 'base': base, 'version': version, 'status': status, 'timeout': 900,
             'last_modified': CLOCK - timedelta(minutes=minutes)}
@@ -277,12 +285,12 @@ def test_a_row_for_an_older_marker_is_not_switched_and_the_check_replaces_it(scr
     _projects(table, 2)
     _check(script, table, apply=True)
     _rebackfill(table)
-    assert project_scope.projects_switched(table) is False
+    assert _switched(table) is False
     dry = _check(script, table)
     assert (dry['status'], (_row(table) or {}).get('marker_at')) == ('passed', REVIEW_REGISTRIES_MARKER['completed_at'])
     outcome = _check(script, table, apply=True)
     assert (outcome['status'], (_row(table) or {}).get('marker_at')) == ('switched', LATER)
-    assert project_scope.projects_switched(table) is True
+    assert _switched(table) is True
 
 
 def test_a_stale_row_changed_during_the_walk_is_not_replaced(script, table):
@@ -435,7 +443,7 @@ def test_apply_writes_the_one_row(script, table):
     assert (outcome['status'], outcome['written'], outcome['projects_checked'], outcome['steps']) == (
         'switched', True, 5, 3)
     assert _row(table) == project_scope.switch_row(NOW, '7.98.0', 5, 3, REVIEW_REGISTRIES_MARKER['completed_at'], ROLE)
-    assert project_scope.projects_switched(table) is True
+    assert _switched(table) is True
 
 
 def test_the_persona_library_and_a_fixture_project_are_skipped(script, table):

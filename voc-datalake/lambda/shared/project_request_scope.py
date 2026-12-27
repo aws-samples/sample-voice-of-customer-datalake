@@ -8,9 +8,9 @@ deployment before its migration's cut-over; a new deployment starts with it on) 
 has, so nothing a route does changes.
 
 Why projects have a seam of their own, where the other domain APIs honour the header as soon as they move: a
-workspace's projects may exist only once the switch's upgrade check has passed (shared/project_scope.py
-``projects_switched``), and every project route must start honouring it in the same release, so one flag turns them
-all on together.
+workspace's projects may exist only once the switch's upgrade check has passed (scripts/projects/switch_projects.py,
+shared/project_scope.py ``switch_row_current``), and every project route must start honouring it in the same release,
+so one flag turns them all on together.
 
 The switch (3h-S12a-1): ``RESOLVE`` is read once, at start, from the deployment's configuration, ``PROJECTS_RESOLVE``
 exactly ``true`` (``-c workspacesNative=true``, lib/utils/workspaces-native.ts, which sets it on every Lambda).
