@@ -5,6 +5,9 @@ In a workspace a link is ``WS#{ws}#DOCSHARE#{id}`` / ``META``, its series' point
 row naming the workspace, written by the layer alone (shared/ws_repo.py ``route_share_id``) in the same transaction.
 A reviewer's link is resolved by its id alone: the routing row's workspace, and nothing else. Without a workspace
 every request is the one sent before (pinned below). Three scopes share one project and series id here.
+
+Since 8.00.00 (G78) every row is keyed by the link's stored id, its hash (``share['share_id']``, ``STORED``); the id
+itself (``share[RAW]``, ``SHARE_ID``) is what a reviewer presents, and only the active pointer keeps it.
 """
 from __future__ import annotations
 
@@ -18,13 +21,14 @@ from shared import document_share as ds
 from shared import ws_repo
 from shared.exceptions import ConflictError, NotFoundError
 from shared.project_keys import comments_pk, project_pk, review_link_key, review_link_registry_pk
-from shared.review_share_audience import share_key
+from shared.review_share_audience import RAW_SHARE_ID_FIELD, share_key, share_key_id
 from shared.test.moto_tables import create_pk_sk_table, partition_items
 from shared.ws_repo import (
     OutOfScopeError,
     OutsideEntry,
     WorkspaceScope,
     claim_project_id,
+    find_share_route,
     read_share_route,
     release_share_route,
     route_share_id,
@@ -40,6 +44,13 @@ CREATOR = {'sub': 'owner-sub', 'name': 'Olive Owner'}
 REVIEWER = 'rev@partner.example'
 TABLE = 'voc-projects-test'
 SHARE_ID = 'shr_' + 'd' * 32
+STORED = share_key_id(SHARE_ID)
+RAW = RAW_SHARE_ID_FIELD
+
+
+def _row(share: dict[str, Any]) -> dict[str, Any]:
+    """The link row ``create_share`` wrote: its answer without the id beside it (never written there)."""
+    return {name: value for name, value in share.items() if name != RAW}
 
 
 @pytest.fixture
@@ -99,8 +110,8 @@ def _active(scope: WorkspaceScope) -> bool:
 
 def test_a_reviewer_resolves_a_workspace_link_by_its_id_alone(table):
     share = _create(table, A)
-    found, workspace = ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=_active)
-    assert (found, workspace) == (share, A)
+    found, workspace = ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=_active)
+    assert (found, workspace) == (_row(share), A)
 
 
 @pytest.mark.parametrize('check', [None, lambda _scope: False], ids=['no-check', 'not-active'])
@@ -109,7 +120,7 @@ def test_a_workspace_link_is_gone_without_an_active_status_and_never_read(table,
     share = _create(table, A)
     with patch.object(ds, '_get', side_effect=AssertionError('the link row was read')), \
             pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=check)
+        ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=check)
 
 
 def test_a_route_naming_no_workspace_id_refuses(table):
@@ -117,7 +128,7 @@ def test_a_route_naming_no_workspace_id_refuses(table):
     table.update_item(Key=share_key(share['share_id']), UpdateExpression='SET workspace_id = :bad',
                       ExpressionAttributeValues={':bad': 'ws_bad'})
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=_active)
+        ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=_active)
 
 
 @pytest.mark.parametrize('mismatch', ['missing', 'another-id', 'other-workspace'])
@@ -127,13 +138,13 @@ def test_a_route_whose_workspace_holds_no_link_of_that_id_refuses(table, mismatc
     if mismatch == 'missing':
         table.delete_item(Key=review_link_key(share_id, workspace=A))
     elif mismatch == 'another-id':
-        table.put_item(Item={**share, 'share_id': SHARE_ID})
+        table.put_item(Item={**_row(share), 'share_id': STORED})
     else:
         # The route names B, which holds no link of this id: A's link is never read.
         table.update_item(Key=share_key(share_id), UpdateExpression='SET workspace_id = :b',
                           ExpressionAttributeValues={':b': B.ws})
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share_id, REVIEWER, workspace_active=_active)
+        ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=_active)
 
 
 def test_revoking_a_workspace_link_revokes_that_one_only(table):
@@ -148,7 +159,7 @@ def test_revoking_a_workspace_link_revokes_that_one_only(table):
 def test_a_reviewers_writes_are_counted_in_the_links_workspace(table):
     ds.count_reviewer_write(table, SHARE_ID, REVIEWER, workspace=A)
     ds.count_reviewer_write(table, SHARE_ID, REVIEWER, workspace=None)
-    rate = f'DCRATE#{SHARE_ID}#{ds.reviewer_digest(REVIEWER)}'
+    rate = f'DCRATE#{STORED}#{ds.reviewer_digest(REVIEWER)}'
     assert [row['n'] for row in partition_items(table, f'WS#{A.ws}#{rate}')] == [1]
     assert [row['n'] for row in partition_items(table, rate)] == [1]
     assert partition_items(table, f'WS#{B.ws}#{rate}') == []
@@ -157,10 +168,10 @@ def test_a_reviewers_writes_are_counted_in_the_links_workspace(table):
 def test_a_held_route_cancels_the_whole_create(table):
     """The route is put only if absent: one already there (a clash of ids) cancels the transaction, and nothing of
     the workspace's link is written."""
-    table.put_item(Item={**share_key(SHARE_ID), 'workspace_id': B.ws, 'routed_at': 'x'})
+    table.put_item(Item={**share_key(STORED), 'workspace_id': B.ws, 'routed_at': 'x'})
     with patch.object(ds, 'new_share_id', return_value=SHARE_ID), pytest.raises(ConflictError, match='changed'):
         _create(table, A)
-    assert [row['pk'] for row in table.scan()['Items']] == [f'DOCSHARE#{SHARE_ID}']
+    assert [row['pk'] for row in table.scan()['Items']] == [f'DOCSHARE#{STORED}']
 
 
 class RecordingClient:
@@ -185,15 +196,16 @@ def test_the_deployments_create_is_the_transaction_sent_before_and_its_registry_
     monkeypatch.setattr(table.meta, 'client', recording)
     share = _create(table, None)
     at = share['created_at']
+    # The pointer: the stored id, and (8.00.00, G78) the id itself while the link is active, expiring with it.
     index = {'pk': comments_pk(PROJECT, SERIES['series_id'], workspace=None), 'sk': 'SHARE',
-             'share_id': share['share_id'],
-             'updated_at': at}
+             'share_id': share['share_id'], RAW: share[RAW],
+             'updated_at': at, 'ttl': share['expires_at_epoch']}
     series = {'pk': 'COMMENT_SERIES_IDS', 'sk': f"{PROJECT}#{SERIES['series_id']}", 'project_id': PROJECT,
               'series_id': SERIES['series_id'], 'listed_at': at}
     registry = {'pk': 'DOCSHARE_IDS', 'sk': share['share_id'], 'created_at': at, 'project_id': PROJECT,
                 'series_id': SERIES['series_id'], 'ttl': share['ttl'] + ds.REGISTRY_KEPT_AFTER_LINK_SECONDS}
     assert recording.calls == [{'TransactItems': [
-        {'Put': {'TableName': TABLE, 'Item': share, 'ConditionExpression': 'attribute_not_exists(pk)'}},
+        {'Put': {'TableName': TABLE, 'Item': _row(share), 'ConditionExpression': 'attribute_not_exists(pk)'}},
         {'Put': {'TableName': TABLE, 'Item': index}},
         {'Put': {'TableName': TABLE, 'Item': series}},
         {'Put': {'TableName': TABLE, 'Item': registry, 'ConditionExpression': 'attribute_not_exists(pk)'}},
@@ -204,10 +216,12 @@ def test_the_deployments_create_is_the_transaction_sent_before_and_its_registry_
 # ── The layer's route (shared/ws_repo.py) ─────────────────────────────────────
 
 @pytest.mark.parametrize(('share_id', 'workspace', 'message'), [
-    (SHARE_ID, None, 'never the deployment'),
-    (SHARE_ID, A.ws, 'never the deployment'),
+    (STORED, None, 'never the deployment'),
+    (STORED, A.ws, 'never the deployment'),
     ('shr_x', A, 'names a review link id'),
-    (f'{SHARE_ID}#x', A, 'names a review link id'),
+    (f'{STORED}#x', A, 'names a review link id'),
+    # (8.00.00, G78) a new route is keyed by the link's hash: the id itself, the link's secret, is refused
+    (SHARE_ID, A, 'stored'),
 ])
 def test_a_route_is_made_for_a_real_workspace_and_a_link_id_only(share_id, workspace, message):
     with pytest.raises(OutOfScopeError, match=message):
@@ -218,17 +232,17 @@ TTL = 1_900_000_000
 
 
 def _entry(scope) -> dict[str, Any]:
-    return {'Put': {'Item': {**review_link_key(SHARE_ID, workspace=scope), 'share_id': SHARE_ID}}}
+    return {'Put': {'Item': {**review_link_key(STORED, workspace=scope), 'share_id': STORED}}}
 
 
 @pytest.mark.parametrize('case', ['another-workspace', 'not-an-outside-entry', 'unbuilt', 'another-table'])
 def test_a_transaction_takes_one_route_of_its_own_workspace_on_voc_projects(table, case, monkeypatch):
-    outside: Any = route_share_id(SHARE_ID, workspace=A, routed_at='2026-11-15T00:00:00Z', ttl=TTL)
+    outside: Any = route_share_id(STORED, workspace=A, routed_at='2026-11-15T00:00:00Z', ttl=TTL)
     view = ws_table(A, table)
     if case == 'another-workspace':
         view = ws_table(B, table)
     elif case == 'not-an-outside-entry':
-        outside = {'Put': {'Item': {**share_key(SHARE_ID), 'workspace_id': A.ws}}}
+        outside = {'Put': {'Item': {**share_key(STORED), 'workspace_id': A.ws}}}
     elif case == 'unbuilt':
         outside = object.__new__(OutsideEntry)
     else:
@@ -239,20 +253,20 @@ def test_a_transaction_takes_one_route_of_its_own_workspace_on_voc_projects(tabl
 
 
 def test_a_claim_and_a_route_are_one_kind_of_entry_built_by_the_layer_only():
-    route = route_share_id(SHARE_ID, workspace=A, routed_at='2026-11-15T00:00:00Z', ttl=TTL)
+    route = route_share_id(STORED, workspace=A, routed_at='2026-11-15T00:00:00Z', ttl=TTL)
     claim = claim_project_id(PROJECT, workspace=A, claimed_at='2026-11-15T00:00:00Z')
     assert [(entry.kind, entry.item_id, entry.ttl) for entry in (route, claim)] == [
-        ('route', SHARE_ID, TTL), ('claim', PROJECT, None)]
+        ('route', STORED, TTL), ('claim', PROJECT, None)]
     assert {type(route), type(claim)} == {OutsideEntry}
     with pytest.raises(TypeError, match='built by claim_project_id or route_share_id only'):
-        OutsideEntry(object(), 'route', A, SHARE_ID, 'x', TTL)
+        OutsideEntry(object(), 'route', A, STORED, 'x', TTL)
 
 
 @pytest.mark.parametrize('ttl', [0, -1, True, False, None, 1.5, '1900000000'],
                          ids=['zero', 'negative', 'true', 'false', 'none', 'float', 'string'])
 def test_a_routes_ttl_is_a_positive_int(ttl):
     with pytest.raises(ValueError, match="share route's ttl is a positive epoch second"):
-        route_share_id(SHARE_ID, workspace=A, routed_at='2026-11-15T00:00:00Z', ttl=ttl)
+        route_share_id(STORED, workspace=A, routed_at='2026-11-15T00:00:00Z', ttl=ttl)
 
 
 @pytest.mark.parametrize('ttl', [TTL, 1, True])
@@ -281,3 +295,35 @@ def test_a_route_is_released_only_while_it_names_the_workspace(table):
     assert len(table.scan()['Items']) == 2
     assert release_share_route(table, SHARE_ID, workspace=B)
     assert table.get_item(Key=share_key(SHARE_ID)).get('Item') is None
+
+
+# ── G78 (8.00.00): a presented id is hashed first; a legacy link keyed by its id still routes ────────────────────
+
+def test_a_workspace_links_id_is_kept_only_on_its_active_pointer(table):
+    share = _create(table, A)
+    holding = [(row['pk'], row['sk']) for row in table.scan()['Items'] if share[RAW] in str(row)]
+    assert holding == [(comments_pk(PROJECT, SERIES['series_id'], workspace=A), 'SHARE')]
+    assert ds.revoke_share(table, PROJECT, SERIES['series_id'], 'Olive', workspace=A)
+    assert [row for row in table.scan()['Items'] if share[RAW] in str(row)] == []
+
+
+def test_find_share_route_reads_the_hash_first_then_a_legacy_links_id(table):
+    table.put_item(Item={**share_key(STORED), 'workspace_id': A.ws, 'routed_at': 'x'})
+    legacy = 'shr_' + 'e' * 32
+    table.put_item(Item={**share_key(legacy), 'workspace_id': B.ws, 'routed_at': 'x'})
+    assert find_share_route(table, SHARE_ID) == (STORED, (None, A))
+    assert find_share_route(table, legacy) == (legacy, (None, B))
+    wrong = 'shr_' + 'f' * 32
+    assert find_share_route(table, wrong) == (share_key_id(wrong), (None, None))
+    with pytest.raises(OutOfScopeError, match='presented'):
+        find_share_route(table, STORED)
+
+
+def test_a_legacy_workspace_link_keyed_by_its_id_still_admits_its_reviewer(table):
+    legacy = 'shr_' + 'e' * 32
+    table.put_item(Item={**share_key(legacy), 'workspace_id': A.ws, 'routed_at': 'x'})
+    link = {**review_link_key(legacy, workspace=A), 'share_id': legacy, 'project_id': PROJECT, 'revoked': False,
+            'expires_at_epoch': 4_000_000_000, 'audience': {'mode': 'anyone', 'domains': [], 'emails': []}}
+    table.put_item(Item=link)
+    found, workspace = ds.require_share_for(table, legacy, REVIEWER, workspace_active=_active)
+    assert (found['share_id'], workspace) == (legacy, A)

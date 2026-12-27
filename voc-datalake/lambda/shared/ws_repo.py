@@ -1029,7 +1029,7 @@ def route_share_id(share_id: str, *, workspace: WorkspaceScope, routed_at: str, 
     (shared/review_share_audience.py ``share_key_id``): a raw id is refused (``OutOfScopeError``), so no new routing
     row's key holds a link's secret."""
     if not is_share_key_id(share_id):
-        raise OutOfScopeError("a new share route names the link's stored (hashed) id")
+        raise OutOfScopeError('a new share route names a review link id by its stored (hashed) id')
     return _outside('route', share_id, workspace, routed_at, ttl)
 
 

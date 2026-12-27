@@ -2,6 +2,9 @@
 
 Against moto: create is a transaction, revoke and the rate counter are conditional
 updates, and those conditions are the behaviour.
+
+Since 8.00.00 (G78) a link is stored by its id's hash: ``share['share_id']`` is that stored id, and the id itself (what
+a reviewer presents, the link's path) is ``share[RAW]``, kept only on the series' pointer while the link is active.
 """
 import hashlib
 from datetime import UTC, datetime
@@ -12,13 +15,22 @@ from moto import mock_aws
 from shared import document_share as ds
 from shared.document_comments import comments_pk
 from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
-from shared.review_share_audience import is_share_id, share_key
+from shared.review_share_audience import (
+    LEGACY_WINDOW_DAYS,
+    RAW_SHARE_ID_FIELD,
+    is_share_id,
+    is_share_key_id,
+    share_key,
+    share_key_id,
+)
 from shared.test.moto_tables import create_pk_sk_table
 
 NOW = 1_800_000_000
 SERIES = {'series_id': 'ser_' + 'a' * 24, 'document_type': 'prfaq', 'base_title': 'Launch'}
 CREATOR = {'sub': 'owner-sub', 'name': 'Olive Owner'}
 REVIEWER = 'rev@partner.example'
+#: The link's id itself on ``create_share``'s answer (the stored id is its ``share_id``).
+RAW = RAW_SHARE_ID_FIELD
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +53,8 @@ def _index_key(project_id='p1'):
 
 
 def _rate_key(share_id, email, day):
-    return {'pk': f'DCRATE#{share_id}#{ds.reviewer_digest(email)}', 'sk': day}
+    """A reviewer's counter on the link whose id is ``share_id``: keyed by the id's hash (8.00.00, G78)."""
+    return {'pk': f'DCRATE#{share_key_id(share_id)}#{ds.reviewer_digest(email)}', 'sk': day}
 
 
 def test_a_reviewers_counter_key_is_keyed_by_the_deployment_digest_key_not_a_bare_sha256():
@@ -114,7 +127,8 @@ def test_the_audience_bounds_are_the_documented_ones():
 def test_creating_a_link_stores_it_with_its_expiry_and_points_the_series_at_it(table):
     share, created = _create(table, expires_in_days=7)
     assert created is True
-    assert is_share_id(share['share_id'])
+    assert is_share_id(share[RAW])
+    assert share['share_id'] == share_key_id(share[RAW])
     stored = table.get_item(Key=share_key(share['share_id']))['Item']
     assert stored['expires_at_epoch'] == NOW + 7 * 86_400
     assert stored['ttl'] == NOW + 7 * 86_400 + ds.KEPT_AFTER_EXPIRY_SECONDS
@@ -123,6 +137,8 @@ def test_creating_a_link_stores_it_with_its_expiry_and_points_the_series_at_it(t
     assert (stored['created_by_sub'], stored['created_by_name']) == ('owner-sub', 'Olive Owner')
     index = table.get_item(Key=_index_key())['Item']
     assert index['share_id'] == share['share_id']
+    assert index[RAW] == share[RAW]
+    assert index['ttl'] == NOW + 7 * 86_400
 
 
 def test_the_default_link_expires_thirty_days_out(table):
@@ -187,7 +203,7 @@ def test_revoking_a_pointer_whose_link_row_is_gone_still_clears_the_pointer(tabl
 def test_a_share_id_collision_is_a_conflict(table, monkeypatch):
     first, _ = _create(table)
     ds.revoke_share(table, 'p1', SERIES['series_id'], 'Olive Owner', workspace=None)
-    monkeypatch.setattr(ds, 'new_share_id', lambda: first['share_id'])
+    monkeypatch.setattr(ds, 'new_share_id', lambda: first[RAW])
     with pytest.raises(ConflictError):
         _create(table)
 
@@ -195,7 +211,8 @@ def test_a_share_id_collision_is_a_conflict(table, monkeypatch):
 def test_the_team_view_carries_the_review_path_and_whether_it_is_active(table, clock):
     share, _ = _create(table, expires_in_days=1)
     view = ds.share_view(share)
-    assert view['path'] == f'/review/{share["share_id"]}'
+    assert view['path'] == f'/review/{share[RAW]}'
+    assert view['share_id'] == share[RAW]
     assert view['active'] is True
     assert 'created_by_sub' not in view
     assert 'ttl' not in view
@@ -207,7 +224,7 @@ def test_the_team_view_carries_the_review_path_and_whether_it_is_active(table, c
 
 def test_an_anyone_link_admits_a_verified_reviewer(table):
     share, _ = _create(table)
-    found, workspace = ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)
+    found, workspace = ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=None)
     assert found['share_id'] == share['share_id']
     # A deployment's link names no workspace.
     assert workspace is None
@@ -215,26 +232,27 @@ def test_an_anyone_link_admits_a_verified_reviewer(table):
 
 def test_a_list_link_admits_only_its_audience(table):
     share, _ = _create(table, audience={'mode': 'list', 'domains': ['partner.example'], 'emails': ['ann@x.example']})
-    assert ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)[0] == share
-    assert ds.require_share_for(table, share['share_id'], 'ann@x.example', workspace_active=None)[0] == share
+    assert ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=None)[0]['share_id'] == share['share_id']
+    assert ds.require_share_for(table, share[RAW], 'ann@x.example', workspace_active=None)[0]['share_id'] == \
+        share['share_id']
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], 'eve@evil.example', workspace_active=None)
+        ds.require_share_for(table, share[RAW], 'eve@evil.example', workspace_active=None)
 
 
 def test_an_expired_link_admits_nobody(table, clock):
     share, _ = _create(table, expires_in_days=1)
     clock['now'] = NOW + 86_400 - 1
-    assert ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)[0] == share
+    assert ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=None)[0]['share_id'] == share['share_id']
     clock['now'] = NOW + 86_400
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)
+        ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=None)
 
 
 def test_a_revoked_link_admits_nobody(table):
     share, _ = _create(table)
     ds.revoke_share(table, 'p1', SERIES['series_id'], 'Olive Owner', workspace=None)
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)
+        ds.require_share_for(table, share[RAW], REVIEWER, workspace_active=None)
 
 
 @pytest.mark.parametrize('share_id', ['shr_' + 'd' * 32, 'shr_short', 'DOCSHARE#x', ''])
@@ -281,3 +299,142 @@ def test_the_budget_is_per_reviewer_per_link_and_resets_on_the_next_utc_day(tabl
 def test_the_rate_row_never_carries_the_address(table):
     ds.count_reviewer_write(table, 'shr_' + 'e' * 32, REVIEWER, workspace=None)
     assert REVIEWER not in str(table.scan()['Items'])
+
+
+# ── G78 (8.00.00): the id is stored only as a hash, and only on the active pointer itself ───────────────────────
+
+def _rows_holding(table, text):
+    """The keys of every row whose key or attributes hold ``text``."""
+    return [(row['pk'], row['sk']) for row in table.scan()['Items'] if text in str(row)]
+
+
+def test_no_row_but_the_active_pointer_holds_the_links_id(table):
+    share, _ = _create(table)
+    ds.count_reviewer_write(table, share[RAW], REVIEWER, workspace=None)
+    assert _rows_holding(table, share[RAW]) == [(_index_key()['pk'], _index_key()['sk'])]
+    assert is_share_key_id(table.get_item(Key=_index_key())['Item']['share_id'])
+    registry = table.get_item(Key={'pk': 'DOCSHARE_IDS', 'sk': share['share_id']})['Item']
+    assert registry['project_id'] == 'p1'
+    assert 'Item' not in table.get_item(Key=share_key(share[RAW]))
+
+
+def test_turning_the_link_off_leaves_its_id_nowhere(table):
+    share, _ = _create(table)
+    ds.revoke_share(table, 'p1', SERIES['series_id'], 'Olive Owner', workspace=None)
+    assert _rows_holding(table, share[RAW]) == []
+    assert table.get_item(Key=share_key(share['share_id']))['Item']['revoked'] is True
+
+
+def test_the_first_read_after_expiry_takes_the_id_off_the_pointer(table, clock):
+    share, _ = _create(table, expires_in_days=1)
+    clock['now'] = NOW + 86_400
+    assert ds.current_share(table, 'p1', SERIES['series_id'], workspace=None) is None
+    assert _rows_holding(table, share[RAW]) == []
+    pointer = table.get_item(Key=_index_key())['Item']
+    assert pointer['share_id'] == share['share_id']
+    assert RAW not in pointer
+
+
+def test_an_expired_pointer_replaced_by_a_new_link_keeps_the_new_id(table, clock):
+    old, _ = _create(table, expires_in_days=1)
+    clock['now'] = NOW + 86_400
+    new, _ = _create(table)
+    assert table.get_item(Key=_index_key())['Item'][RAW] == new[RAW]
+    assert _rows_holding(table, old[RAW]) == []
+
+
+def _legacy_link(table, share_id='shr_' + '1' * 32, **extra):
+    """A link made before 8.00.00: every row keyed by its id itself, the pointer naming it (no ``raw_share_id``)."""
+    table.put_item(Item={**share_key(share_id), 'share_id': share_id, 'project_id': 'p1', 'document_id': 'd1',
+                         **{key: SERIES[key] for key in SERIES}, 'revoked': False,
+                         'audience': {'mode': 'anyone', 'domains': [], 'emails': []},
+                         'expires_at_epoch': NOW + 3_600, 'expires_at': 'x', **extra})
+    table.put_item(Item={**_index_key(), 'share_id': share_id})
+    return share_id
+
+
+def test_a_legacy_raw_keyed_link_still_works_until_it_expires(table, clock):
+    share_id = _legacy_link(table)
+    current = ds.current_share(table, 'p1', SERIES['series_id'], workspace=None)
+    assert current is not None
+    assert ds.share_view(current)['path'] == f'/review/{share_id}'
+    found, _ = ds.require_share_for(table, share_id, REVIEWER, workspace_active=None)
+    assert found['share_id'] == share_id
+    clock['now'] = NOW + 3_600
+    with pytest.raises(NotFoundError, match=ds.LINK_GONE):
+        ds.require_share_for(table, share_id, REVIEWER, workspace_active=None)
+
+
+def test_a_legacy_link_is_revoked_and_found_for_the_projects_delete(table):
+    share_id = _legacy_link(table)
+    assert [link.share_id for link in ds.deployment_project_links(table, 'p1', series_ids=[SERIES['series_id']])] == \
+        [share_id]
+    assert ds.revoke_share(table, 'p1', SERIES['series_id'], 'Olive Owner', workspace=None) is True
+    assert table.get_item(Key=share_key(share_id))['Item']['revoked'] is True
+
+
+def test_a_legacy_and_a_new_link_of_one_project_are_both_found_and_deleted(table):
+    legacy = _legacy_link(table)
+    table.put_item(Item={'pk': 'DOCSHARE_IDS', 'sk': legacy, 'project_id': 'p1', 'series_id': SERIES['series_id']})
+    ds.revoke_share(table, 'p1', SERIES['series_id'], 'Olive Owner', workspace=None)
+    new, _ = _create(table)
+    links = ds.deployment_project_links(table, 'p1', series_ids=[SERIES['series_id']])
+    assert sorted(link.share_id for link in links) == sorted([legacy, new['share_id']])
+    for link in links:
+        ds.delete_deployment_link(table, 'p1', link)
+    assert [row for row in table.scan()['Items'] if row['pk'] in {'DOCSHARE_IDS', *(f'DOCSHARE#{link.share_id}'
+                                                                                    for link in links)}] == []
+
+
+def test_a_links_audit_digest_is_the_same_for_both_shapes():
+    raw = 'shr_' + '2' * 32
+    assert ds.ProjectLink(raw, 's').digest == ds.ProjectLink(share_key_id(raw), 's').digest == \
+        hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+
+class _Reads:
+    """The table, recording every GetItem key it is sent."""
+
+    def __init__(self, table):
+        self._table, self.keys = table, []
+
+    def get_item(self, **request):
+        self.keys.append(request['Key'])
+        return self._table.get_item(**request)
+
+    def __getattr__(self, name):
+        return getattr(self._table, name)
+
+
+def test_a_presented_id_is_hashed_before_any_read(table):
+    share, _ = _create(table)
+    reads = _Reads(table)
+    ds.require_share_for(reads, share[RAW], REVIEWER, workspace_active=None)
+    assert reads.keys == [share_key(share['share_id'])]
+
+
+def test_a_wrong_id_reads_its_hash_then_the_legacy_key_and_answers_the_one_gone_message(table):
+    reads, wrong = _Reads(table), 'shr_' + '3' * 32
+    with pytest.raises(NotFoundError, match=ds.LINK_GONE):
+        ds.require_share_for(reads, wrong, REVIEWER, workspace_active=None)
+    assert reads.keys == [share_key(share_key_id(wrong)), share_key(wrong)]
+
+
+def test_a_stored_hash_presented_as_an_id_opens_nothing_and_reads_nothing(table):
+    share, _ = _create(table)
+    reads = _Reads(table)
+    with pytest.raises(NotFoundError, match=ds.LINK_GONE):
+        ds.require_share_for(reads, share['share_id'], REVIEWER, workspace_active=None)
+    assert reads.keys == []
+
+
+def test_a_reviewers_counter_is_keyed_by_the_links_hash_a_legacy_links_too(table):
+    for share_id in ('shr_' + '4' * 32, _legacy_link(table)):
+        ds.count_reviewer_write(table, share_id, REVIEWER, workspace=None)
+        day = datetime.now(UTC).strftime('%Y-%m-%d')
+        assert table.get_item(Key=_rate_key(share_id, REVIEWER, day))['Item']['n'] == 1
+        assert [row for row in table.scan()['Items'] if row['pk'].startswith('DCRATE#') and share_id in row['pk']] == []
+
+
+def test_the_legacy_window_is_the_longest_expiry():
+    assert LEGACY_WINDOW_DAYS == ds.MAX_EXPIRY_DAYS == 90
