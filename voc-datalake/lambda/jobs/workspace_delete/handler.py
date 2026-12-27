@@ -81,6 +81,7 @@ from jobs.workspace_delete.sweeps import (
     fixed_engineering_agents_partitions,
     inventory_page,
     listed_left,
+    mcp_tokens_left,
     memory_pages,
     partition_has_rows,
     plans_left,
@@ -171,6 +172,8 @@ KEPT: Final = {
     'inbox_claim': 'EMAIL_INBOX#{slug} in voc-aggregates (when its address was on), naming the workspace, kept with '
                    'the slug guard: it routes nothing to a workspace that is not active',
     'idempotency': 'the processing claims in voc-idempotency (no content) until their TTL, at most two days',
+    'mcp_audit': 'MCPAUDIT#{{token id}} in voc-jobs, each deleted MCP token\'s or grant\'s audit trail (tool, time, '
+                 'project, outcome; never an argument), for good',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',
 }
 #: What a discard's completed audit row says instead (sweeps.py ``_end_slug``).
@@ -263,6 +266,8 @@ class DeleteRun:
         self.workspaces = get_workspaces_table()
         resource = get_dynamodb_resource()
         s3 = get_s3_client()
+        # voc-projects itself: the project claims and routes, and (8.01.00, G111) the MCP credentials' partition.
+        projects_itself = resource.Table(PROJECTS_TABLE)
         self.ctx = Context(
             scope=scope, feedback=ingest_table(scope, resource, FEEDBACK_TABLE),
             aggregates=ingest_table(scope, resource, AGGREGATES_TABLE),
@@ -278,7 +283,9 @@ class DeleteRun:
             projects=ingest_table(scope, resource, PROJECTS_TABLE), jobs=ingest_table(scope, resource, JOBS_TABLE),
             participants=ingest_table(scope, resource, PARTICIPANTS_TABLE),
             # The registry's read and the ids' claims, each built by the layer (sweeps.py Context.project_claims).
-            project_claims=resource.Table(PROJECTS_TABLE),
+            project_claims=projects_itself,
+            # The MCP tokens and OAuth grants acting in the workspace (sweeps.py Context.mcp_tokens).
+            mcp_tokens=projects_itself,
             # A workspace's tokens' own rows, each released by the layer's condition (sweeps.py Context.participant_tokens).
             participant_tokens=resource.Table(PARTICIPANTS_TABLE),
             conversations=ingest_table(scope, resource, CONVERSATIONS_TABLE),
@@ -667,6 +674,8 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('docshares', _review_links_left),
     ('projects', _projects_left),
     ('persona_library', _library_left),
+    # (8.01.00, G111) the MCP credentials still naming the workspace, one page a step
+    ('mcp_tokens', lambda run, start: mcp_tokens_left(run.ctx, start)),
     ('control_rows', _control_left),
 )
 

@@ -41,7 +41,9 @@ import { grantMigrationLockHold } from '../utils/migration-lock-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
-import { AGENTS_ON_PARTITIONS, type DeleteGrant, deleteGrants, PLAN_GRANTS } from '../utils/workspace-delete-grants';
+import {
+  AGENTS_ON_PARTITIONS, type DeleteGrant, deleteGrants, MCP_TOKEN_ATTRIBUTES, MCP_TOKEN_PARTITIONS, PLAN_GRANTS,
+} from '../utils/workspace-delete-grants';
 import { WORKSPACE_HARD_DELETE_ENV } from '../utils/workspace-hard-delete';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { workspaceParameterEnv } from '../utils/workspace-secrets';
@@ -435,6 +437,13 @@ const GRANTS_OF_THEIR_OWN: Partial<Record<DeleteGrant,
   ...PROJECTS_TABLE_GRANTS,
   participantTokens: (role, { participantsTable }) => onKeys(role, participantsTable, PARTICIPANT_TOKEN_PARTITIONS),
   agentsOn: (role, { agentsTable }) => onKeys(role, agentsTable, AGENTS_ON_PARTITIONS),
+  // (8.01.00, G111) The MCP tokens and OAuth grants acting in the workspace, in the deployment's one MCPGTOKEN
+  // partition: read for their keys, id, creator and workspace alone (never a secret_hash), each deleted only while it
+  // names the workspace (the code's condition; a token's creator pointer by the key its row gives).
+  mcpTokens: (role, { projectsTable }) => {
+    query(role, projectsTable.tableArn, MCP_TOKEN_PARTITIONS, MCP_TOKEN_ATTRIBUTES);
+    onKeys(role, projectsTable, MCP_TOKEN_PARTITIONS);
+  },
   // (W6b) The plans the workspace's registry lists and their approvers' slots: workspace-delete-grants.ts `plans`.
   plans: (role, { agentsTable }) => PLAN_GRANTS.forEach(([actions, on]) => onKeys(role, agentsTable, on, [...actions])),
   engineering: (role, { engineering }) => {

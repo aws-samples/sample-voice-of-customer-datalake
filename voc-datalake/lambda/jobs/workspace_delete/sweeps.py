@@ -64,6 +64,7 @@ from botocore.exceptions import ClientError
 
 from jobs.workspace_delete.engineering_credentials import listed_names, segment_paths, under_segments
 from jobs.workspace_delete.engineering_routing import delete_routing, run_ids
+from jobs.workspace_delete.mcp_tokens import MCP_TOKENS, release_tokens, token_page
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
 from shared import agents_on, erased_items, plans_store
 from shared import email_intake_settings as inbox
@@ -221,6 +222,7 @@ __all__ = [
     'fixed_engineering_agents_partitions',
     'inventory_page',
     'listed_left',
+    'mcp_tokens_left',
     'memory_pages',
     'partition_has_rows',
     'unthrottled',
@@ -358,6 +360,10 @@ class Context:
     #: ``PLAN#{id}`` outside every workspace's keys, each read and written only once its ``META`` names this workspace
     #: (shared/plans_store.py ``workspace_plan``). None: not told (counted, nothing done).
     plans: Any = None
+    #: voc-projects itself (8.01.00, G111, the ``mcp_tokens`` entry): the MCP tokens and OAuth grants that act in the
+    #: workspace, in the deployment's one ``MCPGTOKEN`` partition by design (mcp_tokens.py), each deleted only while
+    #: it names this workspace. None: not told (counted, nothing done).
+    mcp_tokens: Any = None
     #: The parameters the deployment's own connections and Apps name (``CONNECTIONS#default``, the ``default``
     #: originals M2 leaves), read once per invocation by the first page that names any (``shared_credential_names``):
     #: kept, never deleted. None until then.
@@ -1868,6 +1874,37 @@ def _release_tokens(ctx: Context, batch: Batch) -> int:
     return _remove(ctx.participants, _keys(batch.rows))
 
 
+# ── MCP credentials ────────────────────────────────────────────────────────────────────────────────────────────
+
+def _mcp_token_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
+    """(8.01.00, G111) A page of the ``MCPGTOKEN`` partition's credential rows naming the workspace (mcp_tokens.py
+    ``token_page``: their keys, id, creator and workspace alone), from the cursor's ``start``: a page released keeps
+    the next page's start (a key's position holds once its row is gone), so the other rows of the partition are read
+    once a pass. Not told the table: counted, nothing read."""
+    if ctx.mcp_tokens is None:
+        ctx.count('mcp_tokens_not_told')
+        return Batch([], None)
+    rows, following = unthrottled(lambda: token_page(ctx.mcp_tokens, ctx.scope.ws, (cursor or {}).get('start'), PAGE))
+    return Batch(rows, {'start': following} if following else None)
+
+
+def _release_mcp_tokens(ctx: Context, batch: Batch) -> int:
+    """Each of the page's credentials: its creator pointer, then its row, only while the row names this workspace
+    (mcp_tokens.py ``release_tokens``)."""
+    if not batch.rows or ctx.mcp_tokens is None:
+        return 0
+    return release_tokens(ctx.mcp_tokens, ctx.scope.ws, batch.rows, ctx.count, unthrottled)
+
+
+def mcp_tokens_left(ctx: Context, start: object) -> tuple[int, Any]:
+    """The verify pass's step: one page of the credentials still naming the workspace, and the next page's start
+    (None: done); nothing without the table."""
+    if ctx.mcp_tokens is None:
+        return 0, None
+    rows, following = unthrottled(lambda: token_page(ctx.mcp_tokens, ctx.scope.ws, start, PAGE))
+    return len(rows), following
+
+
 # ── control rows ───────────────────────────────────────────────────────────────────────────────────────────────
 
 def _partition_rows(ctx: Context, cursor_start: object) -> dict[str, Any] | None:
@@ -2300,11 +2337,12 @@ SWEEPS: Final = (
     # role's Query grant there requires too). The deployment's partition of a person is never named, and the layer's
     # view refuses any key outside the workspace. Only partitions the list names are reached (see the docs' step 4).
     owner_list_sweep('conversations', OWNER_LISTS['conversations']),
+    # (8.01.00, G111) The MCP tokens and OAuth grants acting in the workspace (their rows name it, shared/
+    # mcp_global_tokens.py ``token_workspace``), in the deployment's MCPGTOKEN partition: each token's creator pointer,
+    # then its row, only while the row names this workspace (mcp_tokens.py). Their audit trails (MCPAUDIT#{id}) are
+    # kept.
+    Sweep(MCP_TOKENS, 'mcp_tokens', _mcp_token_pages, _release_mcp_tokens, grants=('mcpTokens',)),
     Sweep('control_rows', 'workspaces', _control_pages, _done_in_pages, grants=('controlRows', 'aggregates')),
-    # Reserved, Sweep('mcp_tokens', …): a pinned MCP token names its workspace (shared/mcp_global_tokens.py
-    # ``token_workspace``), but its row lives in the deployment's MCPGTOKEN partition, not the workspace's, and once
-    # the workspace is gone every call with it is refused (mcp_global_handler.py: its workspace must be active), so no
-    # sweep deletes it. A sweep would need a WS#{ws}#MCPTOKENS pointer and this entry.
 )
 #: The last sweep: the inventory itself (and the export LOCK the delete held), after the verify pass (handler.py).
 WORK_PARTITION: Final = 'work_partition'

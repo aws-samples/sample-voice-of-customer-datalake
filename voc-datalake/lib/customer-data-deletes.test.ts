@@ -143,16 +143,19 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     // naming this workspace (release_share_route's condition), of an id read from its own registry. Since the entry
     // after 7.299.00 also its projects' voice session rows: VOICE#* names no workspace (the deployment's rows share
     // it), and the code deletes only a row naming this workspace and its project (release_workspace_session's
-    // condition), named by a pointer in its own project partition.
+    // condition), named by a pointer in its own project partition. Since 8.01.00 (G111) also the MCP tokens and OAuth
+    // grants acting in it: MCPGTOKEN is the deployment's one credentials partition (no workspace in its key), and the
+    // code deletes a row only while it names this workspace (mcp_tokens.py release_tokens' condition), and a token's
+    // creator pointer by the key that row gives.
     [DELETE_ROLE]: {
-      scope: ['DOCSHARE#*', 'PROJECT_ID#*', 'VOICE#*', `WS#${ONE_WORKSPACE}#DCOMMENTS#*`,
+      scope: ['DOCSHARE#*', 'MCPGTOKEN', 'PROJECT_ID#*', 'VOICE#*', `WS#${ONE_WORKSPACE}#DCOMMENTS#*`,
         `WS#${ONE_WORKSPACE}#DOCSHARE#*`, `WS#${ONE_WORKSPACE}#DOCSHARE_IDS`,
         `WS#${ONE_WORKSPACE}#DOCUMENT_VERSIONS#PROJECT#*`,
         `WS#${ONE_WORKSPACE}#LIBRARY`, `WS#${ONE_WORKSPACE}#LIBRARY_CHUNKS#*`,
         `WS#${ONE_WORKSPACE}#PROJECT#*`, `WS#${ONE_WORKSPACE}#PROJECT_IDS`],
       why: 'a workspace\'s hard delete (decision 17): its projects, comments and review links, their registries, their '
         + 'id claims and link routes, its projects\' voice session rows, and (7.62.00) its Documents Library and the '
-        + 'items\' passages',
+        + 'items\' passages, and (8.01.00) the MCP tokens and grants acting in it',
     },
     // 7.48.00 (3g-d): the review registries' backfill marker reset (lib/stacks/review-registries-marker.ts), on its
     // create and its delete. DOCSHARE_IDS also holds the deployment's link registry; IAM cannot pin the sort key, so
