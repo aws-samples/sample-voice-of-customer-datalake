@@ -1,29 +1,34 @@
-"""List, and with ``--apply`` sign out everywhere, the board-pool accounts confirmed before the deployment took
+"""List, and with ``--apply`` close the way in of, the board-pool accounts confirmed before the deployment took
 5.45.00 (8.00.00; docs/feature-requests.md, "No auto-confirm").
 
 Before 5.45.00 the board pool's PreSignUp trigger confirmed any admitted address itself, so an account could be
-made for an address its maker did not own, and signed in at once. Since 5.45.00 an account is confirmed only by the
-code Cognito emails to the address, and EVERY board sign-in is a code emailed to the address (an Email OTP with
-``-c emailFrom``, which also marks the address verified; else a password-reset code), so only the mailbox's owner
-can sign in again. What a legacy account may still hold is a session (a refresh token, 30 days) from before. This
-script, once per deployment, for the accounts confirmed before ``--before`` (the day the deployment first ran
-5.45.00 or later; Cognito records no other trace of how an account was confirmed):
+made for an address its maker did not own. Its maker may still hold two ways in: a session from then (a refresh
+token, 30 days), and, for an account made by calling Cognito's SignUp directly, a password of their own (the pool
+allows a password first factor; the SPA's own sign-ins set a random password from an emailed code and never keep
+it). Since 5.45.00 an account is confirmed only by the code Cognito emails to the address, and the SPA signs a
+person in only by a code emailed to the address (an Email OTP with ``-c emailFrom``, which also marks the address
+verified; else a password-reset code). This script, once per deployment, for the accounts confirmed before
+``--before`` (the day the deployment first ran 5.45.00 or later; Cognito records no other trace of how an account
+was confirmed):
 
 1. lists each such account by its Cognito username (a generated id: never the address);
-2. with ``--apply``, signs each out of every device (``AdminUserGlobalSignOut``: its refresh tokens are revoked,
-   its ID and access tokens end within the hour), so its next use is an emailed code to the address;
+2. with ``--apply``, for each: replaces its password with a random one nobody is given (``AdminSetUserPassword``,
+   permanent, so the account stays CONFIRMED), then signs it out of every device (``AdminUserGlobalSignOut``: its
+   refresh tokens are revoked, its ID and access tokens end within the hour). Its next sign-in is then the emailed
+   code, which only the mailbox's owner receives;
 3. writes the record of the run (``--record``, JSON: when, the pool, the cutoff, each username and its outcome).
 
-It never resets an account to unconfirmed, never changes an attribute and never deletes one: an account whose
-mailbox is its owner's keeps working with its next code, and its supports and requests stay (they are customer
-data, D1). Cognito's own verify-attribute flow is not used: it needs the person's own access token, and the admin
-route to it (an ``email_verified`` reset) would stop the code-pool's password-reset sign-in, which Cognito sends only
-to a verified address. DRY RUN BY DEFAULT. Running it again signs the same accounts out again (harmless).
-CloudTrail records each ``AdminUserGlobalSignOut`` too.
+It never resets an account to unconfirmed, never changes an attribute and never deletes one: an owner keeps
+signing in with the next code as before, and their supports and requests stay (customer data, D1). The password is
+never printed, recorded or kept. Why no verification email instead (8.00.00's first proposal): Cognito's
+verify-attribute flow (``GetUserAttributeVerificationCode``) needs the person's own access token, and the admin
+route to it (clearing ``email_verified``) would stop the code pool's password-reset sign-in, which Cognito sends
+only to a verified address: a lockout. DRY RUN BY DEFAULT. Running it again does the same again (harmless).
+CloudTrail records each call too.
 
-Usage (from voc-datalake/; the operator's credentials need ``cognito-idp:ListUsers`` and
-``cognito-idp:AdminUserGlobalSignOut`` on the board pool, and ``cloudformation:DescribeStacks`` without
-``--user-pool-id``):
+Usage (from voc-datalake/; the operator's credentials need ``cognito-idp:ListUsers``,
+``cognito-idp:AdminSetUserPassword`` and ``cognito-idp:AdminUserGlobalSignOut`` on the board pool, and
+``cloudformation:DescribeStacks`` without ``--user-pool-id``):
     .venv/bin/python scripts/ops/board_legacy_accounts.py --before 2026-10-29 [--stack VocCoreStack] [--region R]
     .venv/bin/python scripts/ops/board_legacy_accounts.py --before 2026-10-29 --apply --record run.json
 """
@@ -31,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
@@ -52,6 +58,9 @@ POOL_OUTPUT: Final = 'BoardUserPoolId'
 CONFIRMED: Final = 'CONFIRMED'
 #: ListUsers' page size limit.
 PAGE: Final = 60
+#: The board pool's password policy (lib/stacks/core-board-auth.ts): at least 16 characters with a lower-case and an
+#: upper-case letter, a digit and a symbol. The random part alone is far longer; the suffix holds every class.
+REQUIRED_CHAR_CLASSES: Final = 'aA1!'
 
 
 @dataclass(frozen=True)
@@ -106,9 +115,17 @@ def legacy_accounts(users: Iterator[dict[str, Any]], before: datetime, report: R
     return [Account(username, created.isoformat()) for created, username in sorted(found)]
 
 
+def unknown_password() -> str:
+    """A password nobody is given: 43 random URL-safe characters, then one of each class the pool requires."""
+    return secrets.token_urlsafe(32) + REQUIRED_CHAR_CLASSES
+
+
 def sign_out(client: Any, pool_id: str, account: Account) -> Account:
-    """One account signed out of every device; its outcome, never raising for one account's refusal."""
+    """One account's password replaced by one nobody knows, then signed out of every device; its outcome, never
+    raising for one account's refusal."""
     try:
+        client.admin_set_user_password(UserPoolId=pool_id, Username=account.username, Password=unknown_password(),
+                                       Permanent=True)
         client.admin_user_global_sign_out(UserPoolId=pool_id, Username=account.username)
     except ClientError as error:
         code = str(error.response.get('Error', {}).get('Code', 'unknown'))
@@ -152,10 +169,11 @@ def summary(report: Report, apply: bool) -> str:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """The command line: a dry run unless ``--apply``."""
-    parser = argparse.ArgumentParser(description='List the board accounts confirmed before 5.45.00, and sign them out.')
+    parser = argparse.ArgumentParser(description='List the board accounts confirmed before 5.45.00, and close their way in.')
     parser.add_argument('--before', required=True,
                         help='YYYY-MM-DD: the day this deployment first ran 5.45.00 or later')
-    parser.add_argument('--apply', action='store_true', help='sign each one out everywhere (default: dry run)')
+    parser.add_argument('--apply', action='store_true',
+                        help='void its password and sign it out everywhere (default: dry run)')
     parser.add_argument('--record', type=Path, help='where --apply writes the JSON record '
                         '(default: board-legacy-accounts-<UTC time>.json here)')
     parser.add_argument('--user-pool-id', help=f'the board pool (default: the stack output {POOL_OUTPUT})')

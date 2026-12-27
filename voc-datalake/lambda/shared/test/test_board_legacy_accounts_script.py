@@ -2,8 +2,10 @@
 
 Against a stub of the Cognito client (moto sets every account's creation date to now, so it cannot hold an old
 account): a dry run lists only the CONFIRMED accounts created before the cutoff, oldest first, by username, and
-calls no write; ``--apply`` signs each out of every device and only those, never updates, unconfirms or deletes an
-account; one account's refusal does not stop the others; the record names no address. Against moto: the real
+calls no write; ``--apply`` gives each a permanent password nobody is told (so a password its maker chose stops
+working and it stays CONFIRMED), then signs it out of every device, and only those; it never updates an attribute,
+unconfirms or deletes an account; one account's refusal does not stop the others; the record and the output name
+no address and no password. Against moto: the real
 ``ListUsers`` paging and ``AdminUserGlobalSignOut`` shape. Lives under ``lambda/`` so the default ``testpaths`` runs
 it; the script is loaded by path. One case per test.
 """
@@ -45,12 +47,13 @@ USERS = [
 
 
 class StubCognito:
-    """ListUsers in pages of two, AdminUserGlobalSignOut recorded; every other call fails the test."""
+    """ListUsers in pages of two; AdminSetUserPassword and AdminUserGlobalSignOut recorded; no other call exists."""
 
     def __init__(self, users: list[dict], refuse: frozenset[str] = frozenset()) -> None:
         self.users = users
         self.refuse = refuse
         self.calls: list[tuple[str, str]] = []
+        self.passwords: list[str] = []
 
     def list_users(self, *, UserPoolId: str, Limit: int, AttributesToGet: list[str], PaginationToken: str = '0'):
         assert (UserPoolId, AttributesToGet) == (POOL, [])
@@ -60,6 +63,15 @@ class StubCognito:
         if start + 2 < len(self.users):
             page['PaginationToken'] = str(start + 2)
         return page
+
+    def admin_set_user_password(self, *, UserPoolId: str, Username: str, Password: str, Permanent: bool):
+        assert (UserPoolId, Permanent) == (POOL, True)
+        self.calls.append(('set_password', Username))
+        self.passwords.append(Password)
+        if Username in self.refuse:
+            code = 'UserNotFoundException' if Username.endswith('gone') else 'TooManyRequestsException'
+            raise ClientError({'Error': {'Code': code, 'Message': 'no'}}, 'AdminSetUserPassword')
+        return {}
 
     def admin_user_global_sign_out(self, *, UserPoolId: str, Username: str):
         assert UserPoolId == POOL
@@ -89,16 +101,40 @@ def test_a_dry_run_lists_the_confirmed_accounts_made_before_the_cutoff_oldest_fi
     assert report.scanned == len(USERS)
 
 
-def test_apply_signs_out_only_the_legacy_accounts(script):
+def test_apply_voids_the_password_then_signs_out_only_the_legacy_accounts(script):
     client = StubCognito(USERS)
     report = script.run(client, POOL, BEFORE, apply=True, out=_quiet)
-    assert client.calls == [('sign_out', 'u-old-1'), ('sign_out', 'u-old-2')]
+    assert client.calls == [('set_password', 'u-old-1'), ('sign_out', 'u-old-1'),
+                            ('set_password', 'u-old-2'), ('sign_out', 'u-old-2')]
     assert [account.outcome for account in report.accounts] == ['signed_out', 'signed_out']
+
+
+def test_each_void_password_is_new_random_and_meets_the_board_pool_policy(script):
+    client = StubCognito(USERS)
+    script.run(client, POOL, BEFORE, apply=True, out=_quiet)
+    first, second = client.passwords
+    assert first != second
+    for password in client.passwords:
+        assert len(password) >= 16
+        assert any(c.islower() for c in password) and any(c.isupper() for c in password)
+        assert any(c.isdigit() for c in password) and any(not c.isalnum() for c in password)
+
+
+def test_no_password_is_printed_or_recorded(script, tmp_path):
+    client = StubCognito(USERS)
+    lines: list[str] = []
+    report = script.run(client, POOL, BEFORE, apply=True, out=lines.append)
+    path = tmp_path / 'run.json'
+    script.record(report, POOL, BEFORE, path)
+    written = path.read_text(encoding='utf-8') + '\n'.join(lines) + script.summary(report, apply=True)
+    assert not any(password in written for password in client.passwords)
 
 
 def test_one_refusal_does_not_stop_the_others_and_is_counted(script):
     client = StubCognito(USERS, refuse=frozenset({'u-old-1'}))
     report = script.run(client, POOL, BEFORE, apply=True, out=_quiet)
+    # Refused at the password: not signed out either, and the next account still runs.
+    assert ('sign_out', 'u-old-1') not in client.calls
     assert [(account.username, account.outcome) for account in report.accounts] == [
         ('u-old-1', 'failed: TooManyRequestsException'), ('u-old-2', 'signed_out')]
     assert report.failed == 1
@@ -148,10 +184,12 @@ def test_the_summary_says_what_a_dry_run_and_an_applied_run_did(script):
     assert script.summary(applied, apply=True) == '6 accounts read: 2 legacy, 1 signed out, 1 failed'
 
 
-def test_against_moto_a_confirmed_account_is_listed_and_signed_out_and_an_admins_new_one_is_not(script):
+def test_against_moto_a_confirmed_account_is_listed_and_closed_and_an_admins_new_one_is_not(script):
     with mock_aws():
         cognito = boto3.client('cognito-idp', region_name='us-east-1')
         pool = cognito.create_user_pool(PoolName='voc-board-user-pool')['UserPool']['Id']
+        client_id = cognito.create_user_pool_client(UserPoolId=pool, ClientName='board',
+                                                    ExplicitAuthFlows=['ALLOW_ADMIN_USER_PASSWORD_AUTH'])['UserPoolClient']['ClientId']
         cognito.admin_create_user(UserPoolId=pool, Username='confirmed-one', MessageAction='SUPPRESS')
         cognito.admin_set_user_password(UserPoolId=pool, Username='confirmed-one', Password='Aa1!aaaaaaaa',
                                         Permanent=True)
@@ -159,5 +197,9 @@ def test_against_moto_a_confirmed_account_is_listed_and_signed_out_and_an_admins
         report = script.run(cognito, pool, datetime.now(UTC) + timedelta(days=1), apply=True, out=_quiet)
         assert [(account.username, account.outcome) for account in report.accounts] == [
             ('confirmed-one', 'signed_out')]
+        # The maker's own password no longer signs in.
+        with pytest.raises(ClientError, match='NotAuthorized'):
+            cognito.admin_initiate_auth(UserPoolId=pool, ClientId=client_id, AuthFlow='ADMIN_USER_PASSWORD_AUTH',
+                                        AuthParameters={'USERNAME': 'confirmed-one', 'PASSWORD': 'Aa1!aaaaaaaa'})
         statuses = {user['Username']: user['UserStatus'] for user in cognito.list_users(UserPoolId=pool)['Users']}
         assert statuses == {'confirmed-one': 'CONFIRMED', 'admin-new-one': 'FORCE_CHANGE_PASSWORD'}

@@ -177,14 +177,20 @@ password-reset code as the returning person's sign-in code
   deployment's boards and a review link. Everyone else is refused with `domain_not_allowed`.
 - **No auto-confirm:** a new account is confirmed only by the code Cognito emails to it, so a sign-up cannot
   claim an address it does not own. Releases before 5.45.00 confirmed admitted sign-ups automatically. Such an
-  account cannot sign in again without its mailbox (every board sign-in is a code emailed to the address, and a
-  correct Email OTP marks the address verified), but it may still hold a session from before, up to its 30-day
-  refresh token. `scripts/ops/board_legacy_accounts.py` (8.00.00, from `voc-datalake/`) lists the accounts confirmed
-  before the day you name (`--before YYYY-MM-DD`: the day this deployment first ran 5.45.00 or later; Cognito keeps
-  no other trace of how an account was confirmed) by their Cognito username, never the address; with `--apply` it
-  signs each out of every device (`AdminUserGlobalSignOut`) and writes a JSON record of the run (`--record`; each
-  call is in CloudTrail too). It never unconfirms, changes or deletes an account: an owner signs in with the next
-  code as usual, and their requests and supports stay. Dry run by default; run it once, after upgrading.
+  account's maker may still hold a session from then (up to its 30-day refresh token) and, for an account made by
+  calling Cognito's SignUp directly, a password of their own: the pool allows a password first factor, and only the
+  SPA's own sign-ins use a random password set from an emailed code. `scripts/ops/board_legacy_accounts.py`
+  (8.00.00, from `voc-datalake/`) lists the accounts confirmed before the day you name (`--before YYYY-MM-DD`: the
+  day this deployment first ran 5.45.00 or later; Cognito keeps no other trace of how an account was confirmed) by
+  their Cognito username, never the address. With `--apply` it gives each a permanent random password nobody is told
+  (`AdminSetUserPassword`, so it stays confirmed), signs it out of every device (`AdminUserGlobalSignOut`) and writes
+  a JSON record of the run (`--record`, no address and no password; each call is in CloudTrail too). From then on the
+  account's only way in is the code the SPA emails to the address (a correct Email OTP also marks the address
+  verified), which only the mailbox's owner gets. It never unconfirms, changes an attribute of or deletes an
+  account: an owner signs in with the next code as usual, and their requests and supports stay. It sends no
+  verification email: Cognito's verify-attribute flow needs the person's own session, and clearing `email_verified`
+  instead would stop the password-reset code a deployment without `-c emailFrom` signs people in with (Cognito sends
+  it only to a verified address). Dry run by default; run it once, after upgrading.
 - **An `anyone` board lets any email address sign up** to the board pool (with `-c boardSelfSignUp=true`). Such an
   account can only ever reach the board routes (below), and only the boards that admit it.
 - A refused sign-up appears as ONE `[ERROR] SignUpRefusedError: domain_not_allowed` line (with the runtime's
