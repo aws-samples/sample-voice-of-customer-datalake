@@ -269,6 +269,30 @@
       "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The patch readers' read_patch and the reviewers' write_review and finish rule (7.54.00), which harness/role_tools.py, tools.py, converse_loop.py and main.py import."
     },
     {
+      "key": "lambda/engineering/runtime/harness/caching.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. Prompt caching (8.00.00): the Converse loop's cache points, by the models whose Amazon Bedrock card says they take them, and the prompt's token count with its cache reads and writes, which harness/converse_loop.py imports; runtime/test/test_engineering_prompt_caching.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/stream.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. ConverseStream (8.00.00): a model call streamed and rebuilt in Converse's shape, with its idle and overall bounds, which harness/converse_loop.py and main.py import; runtime/test/test_engineering_harness_stream.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/compaction.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. Compaction (8.00.00): the conversation summarised inside the session near the input budget, which harness/converse_loop.py imports; runtime/test/test_engineering_harness_compaction.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/read_pages.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. Paged reads (8.00.00): read_file's offset and limit, a page that stops early naming the offset to read on from, which harness/tools.py imports; runtime/test/test_engineering_paged_reads.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/command_output.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. A long command output (8.00.00): its head and tail shown, the whole stream fetched from the runner's agent API and written to the agent's own output file for read_file, which harness/tools.py imports; runtime/test/test_engineering_paged_reads.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/file_edit.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. edit_file (8.00.00): one file of the checkout changed by replacing exact text, on write_file's path rules, which harness/tools.py imports; runtime/test/test_engineering_edit_file.py drives it."
+    },
+    {
       "key": "lambda/engineering/runtime/outputs.py::PATCH_READERS",
       "reason": "The roles whose harness answers read_patch (7.54.00): read inside each agent's MicroVM (harness/review_tools.py, and main.py handing the patch to its tool server), which the Lambda graph cannot see."
     },
