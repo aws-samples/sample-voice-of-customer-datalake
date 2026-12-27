@@ -92,9 +92,9 @@ NEEDS_AN_EDITOR: Final = 'Adding or changing library items needs the editor or a
 DELETE_REFUSED: Final = 'Only an admin or the person who uploaded it can delete this item'
 #: A project link from a workspace's library while the projects' switch is off: a workspace holds no project yet.
 NOT_IN_A_WORKSPACE: Final = 'Linking a library item to a project is not available in a workspace yet.'
-#: Its code, for the frontend to read rather than the words above. Until the frontend matches it (a follow-up: the
-#: Library page's ``BY_CODE`` in src/pages/Library/libraryErrors.ts, and ``isLinkRefusedHere`` in
-#: workspace/projectLinks.ts), the interview save matches the words and the item editor shows its generic refusal.
+#: Its code, which the web app reads rather than the words above: the Library page's ``BY_CODE``
+#: (frontend/src/pages/Library/libraryErrors.ts) and the interview save's ``isLinkRefusedHere``
+#: (frontend/src/workspace/projectLinks.ts ``LINK_UNAVAILABLE_CODE``, held equal by projectLinks.lockstep.test.ts).
 NOT_IN_A_WORKSPACE_CODE: Final = 'project_link_unavailable'
 _SORTS: Final = ('newest', 'oldest', 'title', 'doc_date')
 _WORD: Final = re.compile(r'[\w-]{3,}', re.UNICODE)

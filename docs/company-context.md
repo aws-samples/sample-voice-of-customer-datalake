@@ -69,8 +69,13 @@ prompt:
   2,000 characters (the vision clipped to 600). The `get_company_context`, `get_my_context` and `get_design_system`
   tools give the full detail; `update_company_context`, `update_my_context` and `update_design_system` are client
   tools, each applied only after the person approves its card.
-- **MCP** (`/mcp/global`) has one tool here, `company_get_context` (the vision and company objectives); it reads no
-  personal objectives and no design system.
+- **MCP** (`/mcp/global`) has one tool here, `company_get_context` (the vision and company objectives). Since 8.00.00
+  `design_system: true` adds the design system (tokens, guidelines, components, each reference's summary; no signed
+  link, file key or design-tool token) and `my_objectives: true` the token minter's OWN objectives and KPIs:
+  `GET /settings/my-context` reads the person a credential acts for (`voc:acting_subject`, from the stored token row,
+  never the request: `_objectives_owner` in `api/settings_handler.py`), so a token reads its minter's objectives and
+  no one else's, a token with no minter and an agent read none, and `PUT /settings/my-context` refuses every
+  delegated caller (a person changes their objectives in the app). [mcp.md](mcp.md) → Tools.
 
 | What | Route (settings Lambda) | Read | Write |
 |---|---|---|---|

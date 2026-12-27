@@ -40,10 +40,14 @@ export const isAutomationStep = (step: SetupStepId): step is AutomationStep =>
   AUTOMATION_STEPS.some((automation) => automation === step)
 
 /**
- * The seeded automations' names (lambda/shared/agent_seed.py; the Issue triage seed is 7.50.00's). The guide finds
- * each by its name first, then a renamed Bug fixer or Feature builder by what it works on; a renamed Issue triage is
- * not found until the agents API names an agent's seed.
+ * The seeded automations (lambda/shared/agent_seed.py; the Issue triage seed is 7.50.00's): the automation each agent
+ * names as its `seed` (8.00.00, `GET /agents`), and its seeded name. The guide finds each by its seed first, so a
+ * renamed one is found too; then by its name (an agent an administrator made by hand under that name); then a Bug
+ * fixer or Feature builder by what it works on.
  */
+const SEEDS: Readonly<Record<AutomationStep, string>> = {
+  triage: 'issue-triage', bug_fixer: 'bug-fixer', feature_builder: 'feature-builder',
+}
 const SEEDED_NAMES: Readonly<Record<AutomationStep, string>> = {
   triage: 'issue triage', bug_fixer: 'bug fixer', feature_builder: 'feature builder',
 }
@@ -97,17 +101,26 @@ export type StepStatus = 'done' | 'skipped' | 'todo' | 'review'
 
 const nameOf = (agent: Agent): string => agent.name.trim().toLowerCase()
 
-/** The seeded engineering automations among `agents` (active engineering agents only), each or null. */
+/** The automation `step` sets up among `pool`: the agent seeded as it, else one of its seeded name, else null. */
+function seededAs(pool: readonly Agent[], step: AutomationStep): Agent | null {
+  return pool.find((agent) => agent.seed === SEEDS[step])
+    ?? pool.find((agent) => nameOf(agent) === SEEDED_NAMES[step]) ?? null
+}
+
+/** The seeded engineering automations among `agents` (active engineering agents only), each or null; never one agent
+ *  for two steps. */
 export function findAutomations(agents: readonly Agent[]): Automations {
   const engineering = agents.filter((agent) => agent.engineering !== null && agent.status === 'active')
-  const named = (step: AutomationStep) => engineering.find((agent) => nameOf(agent) === SEEDED_NAMES[step]) ?? null
-  const triage = named('triage')
-  const others = engineering.filter((agent) => agent !== triage)
-  const working = (type: 'bug' | 'feature_request') => others.find((agent) => agent.engineering?.feedback_type === type) ?? null
+  const triage = seededAs(engineering, 'triage')
+  const afterTriage = engineering.filter((agent) => agent !== triage)
+  const working = (pool: readonly Agent[], type: 'bug' | 'feature_request') =>
+    pool.find((agent) => agent.engineering?.feedback_type === type) ?? null
+  const bugFixer = seededAs(afterTriage, 'bug_fixer') ?? working(afterTriage, 'bug')
+  const afterBugFixer = afterTriage.filter((agent) => agent !== bugFixer)
   return {
     triage,
-    bug_fixer: named('bug_fixer') ?? working('bug'),
-    feature_builder: named('feature_builder') ?? working('feature_request'),
+    bug_fixer: bugFixer,
+    feature_builder: seededAs(afterBugFixer, 'feature_builder') ?? working(afterBugFixer, 'feature_request'),
   }
 }
 

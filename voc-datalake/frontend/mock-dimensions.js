@@ -699,7 +699,7 @@ function route(req, url, body, shared) {
       state.erasureJobs.forEach((job) => advanceErasure(job, shared));
       const jobs = state.erasureJobs.filter((job) => (job.workspace_id ?? null) === workspace);
       const sources = erasableSources(shared);
-      return [200, { jobs: jobs.slice(0, 20), sources, person_sources: sources }];
+      return [200, { ...erasurePage(jobs, url.searchParams.get('cursor')), sources, person_sources: sources }];
     }
     case 'GET /metrics/dimensions': return dimensionMetrics(url, shared);
     default: break;
@@ -707,6 +707,18 @@ function route(req, url, body, shared) {
   const edit = url.pathname.match(/^\/feedback\/([^/]+)\/dimensions$/);
   if (edit && req.method === 'PUT') return editFeedbackDimensions(decodeURIComponent(edit[1]), body, shared);
   return [405, { success: false, error: 'Method not allowed' }];
+}
+
+/** One page of a scope's jobs, newest first, after `cursor` (a job id; settings_handler.py `MAX_LISTED_ERASURE_JOBS`
+ *  a page, shared/erasure_listing.py): `next_cursor` is the page's last id while older jobs remain. An unknown cursor
+ *  answers an empty last page. The mock sends no `report`: the panel's own rules answer for it (erasureServerReport.ts). */
+const ERASURE_PAGE = 20;
+function erasurePage(jobs, cursor) {
+  const start = cursor ? jobs.findIndex((job) => job.job_id === cursor) + 1 : 0;
+  if (cursor && start === 0) return { jobs: [], next_cursor: null, lineage: null };
+  const page = jobs.slice(start, start + ERASURE_PAGE);
+  const more = jobs.length > start + ERASURE_PAGE;
+  return { jobs: page, next_cursor: more ? page[page.length - 1].job_id : null, lineage: null };
 }
 
 const ROUTE = /^\/(settings\/(dimensions|sources|erasure|retention-windows)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;

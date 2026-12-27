@@ -184,9 +184,14 @@ def schema(properties: dict, required: tuple[str, ...] = ()) -> dict:
 
 
 BOOL_SCHEMA = {'type': 'boolean', 'default': False}
-ID_SCHEMA = {'type': 'string', 'pattern': '^[A-Za-z0-9_-]{1,128}$'}
-# Optional with a project-pinned token, which fills it (said once, in the server's instructions:
-# repeating it on every project tool cost tools/list ~120 tokens of its budget).
+# An id argument (8.00.00): its rule, 1 to 128 letters, digits, _ and - (``mcp_global_tokens.is_path_id``), is said once,
+# in the server's instructions (api/mcp_global_handler.py SERVER_INSTRUCTIONS), not as a ``pattern`` on each of the ~60
+# id properties, which cost tools/list ~800 tokens of its budget. Nothing is looser: ``id_arg`` and the handler's
+# ``_resolved_project`` refuse an id that breaks the rule before any route is called, and an id a tool passes in a body
+# (``pin_ids``, ``persona_ids``) is checked by the tool or by its route.
+ID_SCHEMA = {'type': 'string'}
+# Optional with a project-pinned token, which fills it (said once in the instructions too: repeating it on every
+# project tool cost tools/list ~120 tokens).
 PROJECT_ID_SCHEMA = dict(ID_SCHEMA)
 
 

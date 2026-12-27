@@ -13,7 +13,7 @@ import { serverTool, windowQuery } from './common.js';
 import { labelResult } from './category-labels.js';
 import { ITEM_FILTER_PROPERTIES, itemFilterShape } from './item-filters.js';
 import { floorForRun, readLimitForRun } from './feedback-floor.js';
-import { floorQuery, type FloorQueryOutcome, type RouteFloorField } from './floor-args.js';
+import { METRICS_API_FLOOR_FIELDS, floorQuery, type FloorQueryOutcome } from './floor-args.js';
 
 const filterString = z.string().trim().min(1).max(100).optional();
 const SENTIMENTS = ['positive', 'negative', 'neutral', 'mixed'] as const;
@@ -47,13 +47,9 @@ const FILTER_PROPERTIES: JsonSchemaProperties = {
   ...ITEM_FILTER_PROPERTIES,
 };
 
-/** What /feedback and /feedback/urgent filter on; /feedback/entities takes no category or sentiment. */
-const LIST_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set(['source', 'category', 'sentiment', 'usefulness', 'channel', 'tag', 'dims', 'rating', 'urgent']);
-const ENTITIES_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set(['source', 'usefulness', 'channel', 'tag', 'dims', 'rating', 'urgent']);
-
 /** The tool's filters under the user's floor (floor-args.ts): the query to send, or an empty answer. */
-function flooredFilters(ctx: AssistantRunContext, args: z.infer<typeof listInput>, tool: string, fields: ReadonlySet<RouteFloorField>): FloorQueryOutcome {
-  return floorQuery(floorForRun(ctx.page, ctx.props), args, tool, fields);
+function flooredFilters(ctx: AssistantRunContext, args: z.infer<typeof listInput>, tool: string): FloorQueryOutcome {
+  return floorQuery(floorForRun(ctx.page, ctx.props), args, tool, METRICS_API_FLOOR_FIELDS);
 }
 
 /** The page size within the /chat panel's reading cap; 0 = the cap is already spent at this offset. */
@@ -74,7 +70,7 @@ function getUrgentFeedbackTool(deps: ToolDeps): ServerToolDefinition {
   );
   return serverTool('get_urgent_feedback', 'insights', spec, async (input, ctx) => {
     const args = parseToolInput(urgentInput, input);
-    const floored = flooredFilters(ctx, args, 'get_urgent_feedback', LIST_FLOOR_FIELDS);
+    const floored = flooredFilters(ctx, args, 'get_urgent_feedback');
     if (floored.kind === 'empty') return { content: floored.content };
     const body = await deps.invoke({
       fn: 'metrics',
@@ -106,7 +102,7 @@ function listFeedbackTool(deps: ToolDeps): ServerToolDefinition {
   );
   return serverTool('list_feedback', 'insights', spec, async (input, ctx) => {
     const args = parseToolInput(listInput, input);
-    const floored = flooredFilters(ctx, args, 'list_feedback', LIST_FLOOR_FIELDS);
+    const floored = flooredFilters(ctx, args, 'list_feedback');
     if (floored.kind === 'empty') return { content: floored.content };
     const limit = cappedLimit(ctx, args.limit ?? 20, args.offset);
     if (limit === 0) return { content: jsonResult({ returned: 0, items: [] }) + CAP_SPENT };
@@ -136,7 +132,7 @@ function getEntitiesTool(deps: ToolDeps): ServerToolDefinition {
   );
   return serverTool('get_entities', 'insights', spec, async (input, ctx) => {
     const args = parseToolInput(entitiesInput, input);
-    const floored = flooredFilters(ctx, args, 'get_entities', ENTITIES_FLOOR_FIELDS);
+    const floored = flooredFilters(ctx, args, 'get_entities');
     if (floored.kind === 'empty') return { content: floored.content };
     const body = await deps.invoke({
       fn: 'metrics',

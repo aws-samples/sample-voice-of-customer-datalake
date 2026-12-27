@@ -191,6 +191,7 @@ from shared.research_title import research_document_title
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.s3_versions import delete_every_version, delete_every_version_of_keys
 from shared.scoped_keys import scoped_object_key
+from shared.subcategory_scope import subcategory_selection
 from shared.tables import (
     configured_table,
     get_aggregates_table,
@@ -971,6 +972,9 @@ def feedback_filters_from_body(body: dict) -> dict:
     return {
         # Each a list of strings within the caps, absent or null all, else a 400 (validate_string_list, 7.619.00).
         **{field: validate_string_list(body.get(field), field) for field in SELECTION_FIELDS},
+        # (8.00.00) The subcategories its categories are narrowed to (an agent's scope), else a 400; only when it
+        # names some, so a request that names none keeps the shape it had.
+        **subcategory_selection(body),
         'days': validate_days(body.get('days'), default=FEEDBACK_REQUEST_DAYS),
     }
 

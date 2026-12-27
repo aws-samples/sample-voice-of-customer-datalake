@@ -187,6 +187,18 @@ const CASES: Record<ClientToolName, { good: unknown[]; bad: unknown[] }> = {
       { project_id: P, document_id: 'proto_1', steps: Array.from({ length: 11 }, () => ({ title: 't', body: 'b', selector: '#a' })) },
     ],
   },
+  restore_document_version: {
+    good: [{ project_id: P, document_id: 'prd_3', restore_from: 'prd_1' }, { project_id: P, document_id: 'doc_1', restore_from: 'r2' }],
+    bad: [{ project_id: P, document_id: 'prd_3' }, { project_id: P, document_id: 'prd_3', restore_from: '../r1' },
+      { project_id: P, document_id: 'prd_3', restore_from: 'r1', content: 'x' }],
+  },
+  update_prototype_pin: {
+    good: [{ project_id: P, document_id: 'proto_1', pin_id: 'pin_1', action: 'reply', text: 'Fixed in v4' },
+      { project_id: P, document_id: 'proto_1', pin_id: 'pin_1', action: 'resolve' }, { project_id: P, document_id: 'proto_1', pin_id: 'pin_1', action: 'reopen' }],
+    bad: [{ project_id: P, document_id: 'proto_1', pin_id: 'pin_1', action: 'reply' }, { project_id: P, document_id: 'proto_1', pin_id: 'pin_1', action: 'reply', text: LONG(2001) },
+      { project_id: P, document_id: 'proto_1', pin_id: 'pin_1', action: 'resolve', text: 'x' }, { project_id: P, document_id: 'proto_1', pin_id: 'pin_1', action: 'delete' },
+      { project_id: P, document_id: 'proto_1', action: 'resolve' }],
+  },
   cancel_plan: {
     good: [{ plan_id: 'pl_a1b2c3d4e5f6' }],
     bad: [{}, { plan_id: 'ag_a1b2c3d4e5f6' }, { plan_id: 'pl_A1B2C3D4E5F6' }],

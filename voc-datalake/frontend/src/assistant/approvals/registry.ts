@@ -30,6 +30,8 @@ import * as ps from './planSchemas'
 import * as plans from './planExecutors'
 import * as pr from './prototypeSchemas'
 import * as prototypes from './prototypeExecutors'
+import * as dv from './documentVersionSchemas'
+import * as versions from './documentVersionExecutors'
 import * as ri from './reviewImportSchemas'
 import * as reviewImport from './reviewImportExecutors'
 import * as rs from './radarSchemas'
@@ -79,6 +81,13 @@ interface ToolSpec<A> {
   execute: WriteToolDefinition<A>['execute']
   resultLink?: (args: A, data?: unknown) => ResultLink | undefined
   approveLabelKey?: string
+}
+
+/** update_prototype_pin's card title per action (its static `title` stays the fallback). */
+const PIN_TITLE_KEYS: Record<dv.UpdatePrototypePinArgs['action'], string> = {
+  reply: 'assistantTools:tools.update_prototype_pin.titleReply',
+  resolve: 'assistantTools:tools.update_prototype_pin.titleResolve',
+  reopen: 'assistantTools:tools.update_prototype_pin.titleReopen',
 }
 
 /** Translation key of a tool's static title (also the fallback for invalid args). */
@@ -220,6 +229,14 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
     name: 'set_prototype_walkthrough', argsSchema: pr.setPrototypeWalkthroughArgs, execute: prototypes.setPrototypeWalkthrough,
     title: (a, t) => t(a.steps.length === 0 ? 'assistantTools:tools.set_prototype_walkthrough.titleRemove' : toolTitleKey('set_prototype_walkthrough')),
     Preview: PrototypeWalkthroughPreview,
+  }),
+  defineWriteTool({
+    name: 'restore_document_version', argsSchema: dv.restoreDocumentVersionArgs, execute: versions.restoreDocumentVersion,
+    title: (_a, t) => t(toolTitleKey('restore_document_version')),
+  }),
+  defineWriteTool({
+    name: 'update_prototype_pin', argsSchema: dv.updatePrototypePinArgs, execute: versions.updatePrototypePin,
+    title: (a, t) => t(PIN_TITLE_KEYS[a.action]),
   }),
   defineWriteTool({
     name: 'update_feedback_form', argsSchema: s.updateFeedbackFormArgs, execute: executors.updateFeedbackForm,

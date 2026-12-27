@@ -897,7 +897,7 @@ credentials.
 | 3g-lin1, 3g-lin2 | Ids inside a document's `derivation`; a persona job's `result` until its 7-day `ttl` | open |
 | 3g-pin, 3g-pin2, 3g-pin-once | Pin replies de-identified; pins with no prototype row or form left; pins read twice | built; open; open (scale) |
 | 3g-bundle | Exported project bundles on an operator's machine | open |
-| 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`); follow-ups computed by the server (includes 3g-ui-owed) | built; open; open |
+| 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`: 8.00.00, `GET /settings/erasure?cursor=` and the panel's Show older erasures); follow-ups computed by the server (8.00.00, each job's `report`, `shared/erasure_outcome.py`, includes 3g-ui-owed: the deployment's owed row proves a daily window's replay) | built; built; built |
 | 3g-r, 3g-s | Board-pool accounts not erased; the retention hand-over has no `maxEventAge` | open |
 | 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory (8.00.00: every workspace's engineering runs, objects, claims and memory, `engineering_scopes.py`) | built |
 | 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |
@@ -1163,7 +1163,7 @@ voc-engineering's literal
 `AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, the briefs' citation backfill row `BRIEFINDEX`
 (`brief_index`), a workspace's runs' routing rows `RUN_SCOPE#` / `RUN_SCOPES` (`engineering_routing`), `PLANCAP#` and every plan row but its stamp
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
-`MCPTOKEN`. **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
+`MCPTOKEN` (deleted, each recorded, by `scripts/mcp_tokens/delete_retired_tokens.py` since 8.00.00: docs/mcp.md). **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
 `engineering_other`, and any unplaced row (today `SETTINGS#engineering_setup`).
@@ -1560,7 +1560,7 @@ Before a second hold after a rollback, M3's quiescence counts every deployment `
 for its life (`shared/deployment_freeze.py` `FreezeCache`); it still reads the freeze row every 30 seconds. A
 malformed mark (no workspace named; `DeploymentFreezeUnreadable` with `MalformedMark`, "names no workspace") is kept
 the same way. So after a mark removed or corrected once writes were open, recycle every function (a deploy, or a
-configuration update of each). Then check: in default, `GET /me/workspaces/current` answers `deployment_shared` false
+configuration update of each). Then check: `GET /me/workspaces` answers `deployment_moved: true`
 (repeat it, one call reaches one container), and no new "names no workspace" line appears in the logs. The rollback
 itself runs while the freeze stands, so it needs no recycle.
 

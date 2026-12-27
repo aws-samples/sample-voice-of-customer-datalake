@@ -20,7 +20,7 @@ import { breakdownLabels, labelResult, readCategoryLabeller } from './category-l
 import { ITEM_FILTER_PROPERTIES, itemFilterShape } from './item-filters.js';
 import { DIMENSION_KEY_PATTERN } from '../dimension-patterns.js';
 import { floorForRun, isEmptyFloor, readLimitForRun, type FeedbackFloor } from './feedback-floor.js';
-import { floorQuery, type FloorQuery, type RouteFloorField } from './floor-args.js';
+import { METRICS_API_FLOOR_FIELDS, floorQuery, type FloorQuery } from './floor-args.js';
 
 const METRICS = ['summary', 'sentiment', 'categories', 'sources', 'personas', 'github', 'dimensions'] as const;
 /** Every metric route takes channel / tags / dims; all but github (always github_issues) take `source`. */
@@ -39,9 +39,6 @@ const metricsInput = z.object({
 
 type MetricsArgs = z.infer<typeof metricsInput>;
 
-/** What every metric route filters on besides the window; `sentiment` also takes one category. */
-const METRIC_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set(['source', 'usefulness', 'channel', 'tag', 'dims', 'rating', 'urgent']);
-const SENTIMENT_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set([...METRIC_FLOOR_FIELDS, 'category']);
 const GITHUB_SOURCE = 'github_issues';
 
 /**
@@ -54,7 +51,7 @@ function metricsFloor(ctx: AssistantRunContext, args: MetricsArgs) {
     floorForRun(ctx.page, ctx.props),
     { source: unsourced ? GITHUB_SOURCE : args.source, channel: args.channel, tag: args.tag, dims: args.dims },
     'get_metrics',
-    args.metric === 'sentiment' ? SENTIMENT_FLOOR_FIELDS : METRIC_FLOOR_FIELDS,
+    METRICS_API_FLOOR_FIELDS,
   );
   if (outcome.kind === 'query' && unsourced) return { kind: 'query' as const, query: { ...outcome.query, source: undefined } };
   return outcome;

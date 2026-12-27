@@ -318,6 +318,13 @@ characters. At most 5000 requests are read; `truncated` says more matched than w
 that bound. The same loader feeds the MCP tool `feature_requests_search` ([mcp.md](mcp.md)) and the projects' board
 evidence ([project-workspace.md](project-workspace.md)).
 
+The AI assistant's `search_feature_requests` reads this route as the signed-in person. A plan's think step reads it as
+the plan's approver (8.00.00, [assistant-plan-mode.md](assistant-plan-mode.md#identity-and-permissions)): the step's
+event never holds an email, so `voc-plan-step` asks Cognito for the approver's account at the call (`AdminGetUser` on
+the app user pool) and sends the pool's issuer and the verified email with that one call. An approver whose account is
+disabled or whose email is not verified gets no board requests in the step (the tool says the boards are unavailable);
+the route's own rules then apply as for a person in the browser.
+
 ## Data model
 
 Table `voc-feature-requests-<suffix>` (pk/sk, index `gsi1`, the Core KMS key, point-in-time recovery). Layout:

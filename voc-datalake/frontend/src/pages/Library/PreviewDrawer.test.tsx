@@ -272,4 +272,13 @@ describe('the editor', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }))
     expect(await within(form).findByRole('alert')).toHaveTextContent('Adding or changing library items needs the editor or admin role')
   })
+
+  it('says a project link the workspace\'s library refuses, by its code', async () => {
+    const { user, form } = await openEditor({
+      [`PUT ${ITEM}`]: () => { throw new ApiError(400, 'Any sentence', 'project_link_unavailable') },
+    })
+    await user.selectOptions(within(form).getByRole('combobox', { name: 'Project' }), 'Onboarding revamp')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('This item cannot be linked to a project in this workspace yet.')
+  })
 })

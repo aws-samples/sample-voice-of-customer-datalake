@@ -5330,6 +5330,16 @@
     ]
   },
   {
+    "file": "api/sourceProfilesApi.ts",
+    "method": "GET",
+    "call": "`/settings/erasure?${new URLSearchParams({ cursor }).toString()}`",
+    "probes": [
+      {
+        "path": "/settings/erasure?cursor=er_000000000001"
+      }
+    ]
+  },
+  {
     "file": "api/plansApi.ts",
     "method": "POST",
     "call": "'/agents/plans'",

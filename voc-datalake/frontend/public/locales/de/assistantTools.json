@@ -647,6 +647,15 @@
       "title": "Einen Rundgang für den Prototyp speichern",
       "titleRemove": "Den Rundgang des Prototyps entfernen"
     },
+    "restore_document_version": {
+      "title": "Frühere Version wiederherstellen"
+    },
+    "update_prototype_pin": {
+      "title": "Prototyp-Pin beantworten",
+      "titleReply": "Auf einen Tester-Pin antworten",
+      "titleResolve": "Tester-Pin erledigen",
+      "titleReopen": "Tester-Pin wieder öffnen"
+    },
     "draft_feedback_form": {
       "title": "Ein Feedback-Formular erstellen",
       "titleWith": "Das Feedback-Formular „{{name}}“ erstellen"

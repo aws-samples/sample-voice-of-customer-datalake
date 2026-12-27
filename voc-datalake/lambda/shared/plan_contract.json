@@ -176,7 +176,8 @@
   "admin_read_packs": [
     "scrapers",
     "settings",
-    "agents"
+    "agents",
+    "participants"
   ],
   "never_preapprovable_tools": [
     "delete_document",
@@ -198,7 +199,9 @@
     "set_prototype_walkthrough",
     "propose_knowledge_refresh",
     "save_categories",
-    "draft_feedback_form"
+    "draft_feedback_form",
+    "restore_document_version",
+    "update_prototype_pin"
   ],
   "job_tools": [
     "run_source",

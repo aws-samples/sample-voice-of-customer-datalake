@@ -6,8 +6,9 @@
  * in its words (participants.refusal.test.ts). Only the list fields reach the model (id, name, kind,
  * description, member count): never a member, an email or who created it.
  *
- * Not a plan read: voc-plan-step holds no ENGAGEMENT_FUNCTION (plan-step/think.ts
- * excludes it), and the pack's writes are card-only.
+ * A plan read too since 8.00.00 (voc-plan-step holds ENGAGEMENT_FUNCTION for think steps; the
+ * conductor forwards `admins` for this pack while the approver still is one), and the pack's writes
+ * are card-only.
  */
 import { z } from 'zod';
 import type { AssistantRunContext, ServerToolDefinition } from '../../types.js';

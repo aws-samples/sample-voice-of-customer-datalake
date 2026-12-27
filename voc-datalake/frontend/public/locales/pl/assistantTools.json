@@ -693,6 +693,15 @@
       "title": "Zapisz przewodnik prototypu",
       "titleRemove": "Usuń przewodnik prototypu"
     },
+    "restore_document_version": {
+      "title": "Przywróć wcześniejszą wersję"
+    },
+    "update_prototype_pin": {
+      "title": "Odpowiedz na pinezkę prototypu",
+      "titleReply": "Odpowiedz na pinezkę testera",
+      "titleResolve": "Rozwiąż pinezkę testera",
+      "titleReopen": "Otwórz ponownie pinezkę testera"
+    },
     "draft_feedback_form": {
       "title": "Utwórz formularz opinii",
       "titleWith": "Utwórz formularz opinii „{{name}}”"

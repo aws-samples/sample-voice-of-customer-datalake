@@ -23,7 +23,8 @@
  *   SKILL.md with its front-matter, its agent.yaml, a flow's YAML, a brief), read only.
  *
  * Every text is the server's as data: the screens show it through the document component (safe Markdown, or the code
- * view), never as HTML.
+ * view), never as HTML. The card, gate pack, step, brief and stop schemas are the one reading of these answers: the
+ * flow canvas's client (flowSetupApi.ts, 8.00.00) builds its views from them.
  *
  * @module api/engineeringRegistryApi
  */
@@ -88,7 +89,7 @@ const SpendSchema = z.object({
 const HeadSchema = z.object({ source: text, own: z.boolean().catch(false), label: text, connection: maybeText,
   version: z.number().int().positive().nullable().catch(null) })
 
-const CardSchema = z.object({
+export const CardSchema = z.object({
   kind: z.enum(['role', 'card']),
   id: z.string().min(1),
   /** A made card's version (a role's card has none). */
@@ -159,7 +160,7 @@ const SavedModelSchema = z.object({
   role: z.string().min(1), model_choice: maybeText, updated_at: maybeText, updated_by: maybeText,
 })
 
-const StepSchema = z.object({
+export const StepSchema = z.object({
   id: z.string(),
   language: text,
   name: text,
@@ -177,7 +178,7 @@ const StepSchema = z.object({
 })
 export type GateStep = z.output<typeof StepSchema>
 
-const PackSchema = z.object({
+export const PackSchema = z.object({
   id: z.string(),
   name: text,
   languages: names,
@@ -192,12 +193,12 @@ const PackSchema = z.object({
 })
 export type GatePack = z.output<typeof PackSchema>
 
-const BriefSchema = z.object({ id: z.string().min(1), path: text, packs: names, digest: text, bytes: count })
+export const BriefSchema = z.object({ id: z.string().min(1), path: text, packs: names, digest: text, bytes: count })
 export type GateBrief = z.output<typeof BriefSchema>
 const BriefTextSchema = BriefSchema.extend({ text: z.string() })
 export type GateBriefText = z.output<typeof BriefTextSchema>
 
-const StopSchema = z.object({ code: z.string(), decision: text, actions: names, text_key: text, text })
+export const StopSchema = z.object({ code: z.string(), decision: text, actions: names, text_key: text, text })
 export type GateStop = z.output<typeof StopSchema>
 
 export interface QualityGates {

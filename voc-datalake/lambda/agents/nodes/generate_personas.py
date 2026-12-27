@@ -14,7 +14,7 @@ from agents.nodes.base import (
     NodeContext,
     NodeFailure,
     done,
-    scope_categories,
+    scope_selection,
     started_job,
 )
 
@@ -35,7 +35,7 @@ def start(ctx: NodeContext) -> dict:
     count = ctx.param('max_new', ctx.param('count', DEFAULT_COUNT))
     days = ctx.param('days', DEFAULT_DAYS)
     payload = ctx.projects('POST', f'/projects/{project_id}/personas/generate', body={
-        'categories': scope_categories(ctx.agent),
+        **scope_selection(ctx.agent),
         'days': days if isinstance(days, int) else DEFAULT_DAYS,
         'persona_count': count if isinstance(count, int) else DEFAULT_COUNT,
         'custom_instructions': ctx.envelope[:2000],

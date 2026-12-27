@@ -647,6 +647,15 @@
       "title": "Save a prototype walkthrough",
       "titleRemove": "Remove the prototype's walkthrough"
     },
+    "restore_document_version": {
+      "title": "Restore an earlier version"
+    },
+    "update_prototype_pin": {
+      "title": "Answer a prototype pin",
+      "titleReply": "Reply to a tester pin",
+      "titleResolve": "Resolve a tester pin",
+      "titleReopen": "Reopen a tester pin"
+    },
     "draft_feedback_form": {
       "title": "Create a feedback form",
       "titleWith": "Create the feedback form “{{name}}”"

@@ -91,11 +91,15 @@ class ItemFilters:
     usefulness: tuple[str, ...] = ()
     # The configured category names, for `category=other`; None = exact category matches only.
     configured_categories: frozenset[str] | None = None
+    # (8.00.00) `(category, subcategory)` pairs (shared/subcategory_scope.py): a category a pair names admits only
+    # the subcategories its pairs list; the others are untouched. Never from a query string: a job's stored selection
+    # (an agent's `scope.subcategories`, shared/feedback.py `_context_item_filters`), applied row by row.
+    subcategory_pairs: tuple[tuple[str, str], ...] = ()
 
     @property
     def active(self) -> bool:
         return bool(self.channel or self.dims or self.tag or self.rates or self.urgent or self.sources
-                    or self.has_facets)
+                    or self.has_facets or self.subcategory_pairs)
 
     @property
     def has_facets(self) -> bool:
@@ -126,6 +130,8 @@ class ItemFilters:
         if self.channel and item.get('source_channel') != self.channel:
             return False
         if not self._facets_admit(item):
+            return False
+        if self.subcategory_pairs and not _pairs_admit(item, self.subcategory_pairs):
             return False
         if self.urgent and item.get('urgency') != URGENT_LEVEL:
             return False
@@ -184,6 +190,13 @@ class ItemFilters:
 # The filter of a request that sets none (an immutable default for optional parameters): every item but the VoC
 # app's own micro-feedback.
 NO_ITEM_FILTERS = ItemFilters()
+
+
+def _pairs_admit(item: Mapping[str, Any], pairs: tuple[tuple[str, str], ...]) -> bool:
+    """Whether ``item``'s subcategory is one its category's pairs list (any, when no pair names its category)."""
+    category = item.get('category')
+    named = [name for parent, name in pairs if parent == category]
+    return not named or item.get('subcategory') in named
 
 
 @lru_cache(maxsize=256)

@@ -157,6 +157,8 @@ export const CLIENT_TOOLS = {
     'build_prototype',
     'draft_prototype_revision',
     'set_prototype_walkthrough',
+    'restore_document_version',
+    'update_prototype_pin',
   ],
   forms: ['update_feedback_form', 'draft_feedback_form'],
   prioritization: [],
@@ -231,6 +233,15 @@ export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = [
   'analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run', 'get_engineering_run', 'list_import_runs',
   'list_source_runs',
 ];
+
+/**
+ * Read-only server tools whose route answers only an administrator OUTSIDE a workspace yet which stay offered to
+ * everyone: inside one the workspace's own admins read them, decided by the API from the workspace role, never the
+ * `admins` group (`list_participant_lists`: lambda/shared/participants_access.py), so the refusal is left to the API.
+ * A plan think step of their pack runs with `admins` while its approver still is one (`admin_read_packs`, 8.00.00), so a
+ * deployment administrator's step reads them as their chat on the page would.
+ */
+export const ADMIN_SCOPED_SERVER_TOOLS: readonly ServerToolName[] = ['list_participant_lists'];
 
 /**
  * Tools introduced for plan mode (docs/assistant-plan-mode.md → "Tools used by plans"),

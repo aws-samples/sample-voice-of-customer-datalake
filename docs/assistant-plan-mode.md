@@ -20,7 +20,9 @@ Any signed-in user can approve a plan. Every existing permission check still app
 3. **Plan card.** The assistant shows the plan as a checklist. Each write is a fixed field table built from its
    arguments, with no model prose. A value that comes from an earlier step reads "← output of step 2". The buttons
    are **Approve and run**, **Change** (you say what to change, the assistant proposes a revised plan, and you
-   approve that one again) and **Decline**. A plan card that is not approved within 30 minutes expires.
+   approve that one again) and **Decline**. A plan card that is not approved within 30 minutes expires: the card's
+   rule, by design, since approval validates the whole plan again on the server and every write is checked by its
+   route when it runs ([autonomous-agents.md](autonomous-agents.md), "Expiry").
 4. **Run.** On approval the plan starts. The assistant bubble shows each step as pending, running, waiting, done,
    failed, skipped or needs approval, and notifies you when the plan finishes. The Agents page (`/agents`) lists
    your plans under Runs, or under Automations if you have no Runs tab.
@@ -46,9 +48,10 @@ its results stay in your projects. To run a plan again, ask again and approve th
 - **Some writes are never part of a plan** (`CARD_ONLY_WRITE_TOOLS`): `save_brand_settings`, `create_user`,
   `create_users`, `update_user`, `set_user_access`, `import_reviews`, `save_radar_brands`, `run_radar_scan`,
   `create_participant_list`, `add_participants`, `draft_prototype_revision`, `set_prototype_walkthrough`,
-  `propose_knowledge_refresh`, `save_categories` and `draft_feedback_form`. They stay ordinary chat writes with their
-  own card, because their cards re-check what you saw, send several requests, carry rows from the conversation, or
-  call an API the plan runner cannot reach (Radar, participants). A prototype draft is for the person on the
+  `propose_knowledge_refresh`, `save_categories`, `draft_feedback_form` and (8.00.00) `restore_document_version` and
+  `update_prototype_pin`, which act on what a person made (an earlier version, a tester's pin). They stay ordinary
+  chat writes with their own card, because their cards re-check what you saw, send several requests, carry rows from the conversation, or
+  write to an API the plan runner only reads (Radar, participants). A prototype draft is for the person on the
   prototype's page, who applies it there ([prototype-builder.md](prototype-builder.md), part 2), a walkthrough's steps
   are written against the version the card previews (part 1), a knowledge refresh starts an engineering run, which
   only an administrator's Approve on its own card may do, and on a categories or feedback-form card you edit the
@@ -193,8 +196,10 @@ proposes:
   `days`), picks the recurring problem, may reuse a project that fits, makes personas and research, writes the
   PR/FAQ until the personas agree and builds and reviews the prototype. Imported reviews older than that window are
   left out, which the assistant says;
-- no source of another product is in that window: the run's aggregate reads its scope's categories (it does not
-  honour `scope.sources`), so it would pick their problems, and the plan above (scoped by source) is the one to use;
+- the agent's scope keeps out every other product's reviews: since 8.00.00 every step of its run reads exactly its
+  scope (`scope.sources` and its subcategories, never the whole category), so an agent with no `scope.sources` reads
+  every source and, when another product's source is in that window, the plan above (scoped by source) is the one
+  to use;
 - its project will be the user's: its output is public, or the user says it is their agent (a private agent's run
   and project are its owner's);
 - inside a workspace, the agent is that workspace's own: since W1 its agents run there, and since 8.00.00 the
@@ -326,11 +331,25 @@ runtime and MCP tokens use.
 - Project writes go through the Projects API, which applies per-project access (`shared/project_access.py`).
 - Every read uses the approver's category and source scope (`shared/category_access.py`).
 - Think steps get the read-only server tools of their pack plus `core`. They never get web search, the plan tools,
-  the user directory (`list_users`, `get_user_access`) or the reads of APIs `voc-plan-step` cannot invoke (`get_radar`,
-  `list_participant_lists`, `search_feature_requests`, `list_import_runs`: `THINK_EXCLUDED_TOOLS` in
-  `plan-step/think.ts`), so `voc-plan-step` has no Users API grant. In `scrapers`,
-  `settings` and `agents` (its admin-only read, `get_engineering_run`) a think step reads as an admin only while the
-  approver still is one: the conductor re-checks `admins` in Cognito before the step (a directory it cannot reach
+  the user directory (`list_users`, `get_user_access`) or the import history (`list_import_runs`: `voc-plan-step` may
+  not invoke the manual import API): `THINK_EXCLUDED_TOOLS` in `plan-step/think.ts`, so `voc-plan-step` has no Users
+  API grant. Since 8.00.00 they read Radar (`get_radar`), the participant lists (`list_participant_lists`) and the
+  feedback boards (`search_feature_requests`) as the approver: `voc-plan-step` invokes the Radar and engagement APIs by
+  name (`PLAN_STEP_DELEGATES`, `lib/stacks/plan-step-lambda.ts`), read only, since every write to either is an approval
+  card in the chat, never a plan step.
+- The board search needs what a board route knows its caller by: the app user pool's issuer and a verified email
+  (`shared/engagement_identity.py`, [feature-requests.md](feature-requests.md#sign-in-a-separate-user-pool)). The
+  step's claims never carry an email, because the step's event stays in the Step Functions execution history for 90
+  days. So `voc-plan-step` asks Cognito at the call: `AdminGetUser` on the app user pool (its one Cognito action) for
+  the approver's account, which must be enabled, be the same person (its `sub` is the step's) and have a verified
+  email. It adds the issuer and that email to the claims of that one engagement call only (`plan-step/board-identity.ts`,
+  `withBoardIdentity` in `plan-step/think.ts`), and never logs, stores or returns the email. Otherwise (a disabled
+  account, an unverified email, a directory fault) the tool answers the model that the boards are unavailable in this
+  step and calls nothing, and the step goes on without them. In a workspace the call names the plan's workspace, so
+  the route reads that workspace's boards for a member only. A write step never gets the identity. The global MCP
+  server does the same for a token's minter. In `scrapers`, `settings`, `agents` (its admin-only read,
+  `get_engineering_run`) and `participants` (`list_participant_lists`, an administrator's read outside a workspace)
+  a think step reads as an admin only while the approver still is one: the conductor re-checks `admins` in Cognito before the step (a directory it cannot reach
   stops the step), and the step's other reads of that pack then see what an administrator's chat on the page would.
 - `run_agent` and `cancel_agent_run` are admin-only tools, matching their routes.
 - The workspace (docs/multi-workspace.md, "Request flow"): the approval's own `X-Workspace-Id` is kept on the plan
@@ -487,4 +506,8 @@ tests.
 
 **Literal check.** Placeholders are replaced by the dummy `"x"`, the arguments are parsed with the tool's own schema,
 and only issues at or under a placeholder are ignored (those values are checked at run time). The Python validator
-skips this check; the REST route still validates every write when it runs.
+skips this check, by design (8.00.00): it holds the plan's structure, packs, admin rights, placeholders and the
+fields' limits (`plan_contract.json`), and each tool's own argument schema is the TypeScript catalogue's, which the
+stream and the SPA check before the card; the REST route of every write then validates its arguments when it runs, as
+the approver, so a literal the Python side did not parse is refused there and changes nothing. Porting every tool's
+zod schema to Python would be a second copy to keep in step for no check the route does not already make.

@@ -670,6 +670,15 @@
       "title": "Guardar un recorrido del prototipo",
       "titleRemove": "Quitar el recorrido del prototipo"
     },
+    "restore_document_version": {
+      "title": "Restaurar una versión anterior"
+    },
+    "update_prototype_pin": {
+      "title": "Responder a un pin del prototipo",
+      "titleReply": "Responder a un pin de un tester",
+      "titleResolve": "Resolver un pin de un tester",
+      "titleReopen": "Reabrir un pin de un tester"
+    },
     "draft_feedback_form": {
       "title": "Crear un formulario de opinión",
       "titleWith": "Crear el formulario de opinión «{{name}}»"

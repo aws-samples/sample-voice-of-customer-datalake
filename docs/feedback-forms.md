@@ -1397,8 +1397,10 @@ approval card the person edits (its name, a question left out) before **Approve*
 (`POST /feedback-forms`, `enabled: false`); it is card-only, never a plan step. Its arguments are `{form, notes?,
 warnings?, channel?}`: the form (`name`, `language`, `languages`, `welcome`, `questions`, `hidden_fields`,
 `endings`), the model's notes and warnings (a sentence, or `{message, target?}` naming a question or ending id),
-and where it runs (`link`, `embed` or `in_app`). Its schema has no matrix question
-(`lambda/stream/src/assistant/tools/client/form-draft-schemas.ts`: the other ten types); add one in the builder.
+and where it runs (`link`, `embed` or `in_app`). Its schema takes every question type the builder and the server
+draft, the matrix included since 8.00.00 (`lambda/stream/src/assistant/tools/client/form-draft-schemas.ts`: 1-20 rows,
+2-10 columns with an optional score from -100 to 100, `display` auto, grid or stacked, `min_rows` on an optional matrix
+only; the bounds pinned against `lambda/shared/forms_v2.py`).
 
 **Where its rules hold (TENETS.md tenets 3 and 4).** No way-of-working gate applies
 to a form's AI draft, on any path: a form is not a gated document type (tenet 3's dial gates the PR/FAQ and the PRD,
@@ -1409,10 +1411,14 @@ result; the job row and the hourly counter are their only writes), they are for 
 codes and reserved names are made there (`sanitize`), and
 every save of a draft, the builder's, the assistant card's Approve or a script's, is `POST /feedback-forms` or `PUT
 /feedback-forms/{id}`, validated whole as any form (`shared/forms_v2.py` `validate_definition`, the lock of an
-answered form). What it does not hold: that an AI draft starts Off. The builder's Save and the assistant card's
-Approve send `enabled: false`, but the server keeps no draft's provenance and creates a form live for any
-caller who manages forms (as the builder's Publish does a new form's), so a direct REST caller can publish a drafted
-form in the call that creates it, with no review in between: a recorded gap of tenet 4 (TENETS.md, its row).
+answered form). That an AI draft starts Off is its clients' rule, by design (8.00.00): the builder's Save and the
+assistant card's Approve send `enabled: false`, and `POST /feedback-forms` keeps its stated default, creating a form
+live for any caller who manages forms (as the builder's Publish does a new form's). Two reasons. The server cannot
+tell AI text from typed text: a draft's questions reach it as an ordinary form definition, so a provenance flag would
+be the caller's own claim, and a check on it would hold back only the callers who tell the truth. And making every
+create start Off, published by a second `PUT`, would change a public route's contract for every script and
+integration that creates forms today. A person who manages forms may publish what they create, by hand or by script;
+the draft routes themselves save nothing, so an AI draft reaches customers only through a save that person makes.
 
 ## Custom Fields
 

@@ -30,7 +30,7 @@ const listWorkspaces = vi.fn<() => unknown>()
 vi.mock('../../api/workspacesApi', () => ({
   myWorkspacesKey: () => ['my-workspaces'],
   currentWorkspaceKey: (id: string) => ['my-workspaces', 'current', id],
-  workspacesApi: { list: () => listWorkspaces(), current: () => Promise.resolve({ deployment_shared: false }) },
+  workspacesApi: { list: () => listWorkspaces(), current: () => Promise.resolve({ projects_shared: false }) },
 }))
 
 const { default: Connect } = await import('./Connect')

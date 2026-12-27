@@ -949,6 +949,9 @@ def agent_view(item: Mapping[str, Any], now: datetime | None = None) -> dict[str
         'paused': data.get('paused') is True,
         'paused_at': data.get('paused_at'),
         'paused_by': data.get('paused_by'),
+        # (8.00.00) The automation a seeded agent was made from (shared/agent_seed.py), never editable; None for
+        # an agent an administrator made: the setup guide finds a renamed seeded automation by it.
+        'seed': data.get('seed') if isinstance(data.get('seed'), str) else None,
         'stats': agent_stats(item, now or utc_now()),
     }
 

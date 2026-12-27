@@ -115,16 +115,16 @@ describe('WorkspaceNameCard', () => {
     }).toStrictEqual({ list: ['Acme Trail Gear', 'Juniper Trail Co.'], current: 'Acme Trail Gear', reads: { current: 1, list: 0 } })
   })
 
-  it("keeps whether the workspace still shows the deployment's data: the rename does not answer it", async () => {
+  it("keeps whether the workspace still shows the deployment's projects: the rename does not answer it", async () => {
     const client = renderCard(ACME, {
-      [`GET ${CURRENT}`]: () => ({ workspace: { ...ACME, platform_admin: false, deployment_shared: true } }),
+      [`GET ${CURRENT}`]: () => ({ workspace: { ...ACME, platform_admin: false, projects_shared: true } }),
       [`PUT ${CURRENT}`]: () => ({ workspace: { ...ACME, name: 'Acme Trail Gear', platform_admin: false } }),
     })
     await waitFor(() => expect(currentReads()).toBe(1))
     await renameTo('Acme Trail Gear')
     await screen.findByRole('status')
     expect(client.getQueryData<ServerWorkspace>(currentWorkspaceKey(ACME.id))).toMatchObject(
-      { name: 'Acme Trail Gear', deployment_shared: true })
+      { name: 'Acme Trail Gear', projects_shared: true })
   })
 
   it('refuses an empty name and one with a control character before sending anything', async () => {

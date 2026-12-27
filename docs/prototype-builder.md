@@ -149,7 +149,10 @@ Paths below are relative to `voc-datalake/`.
   `projects_get` lists documents in `document_sections` ([Part 4](#part-4-documents-in-sections));
   `documents_get` reads one (not a prototype's HTML); `documents_update` refuses prototypes; `projects_generate`
   with `step: prototype` builds one from the newest PRD or PR/FAQ, with only a `title` (no revision). The prototype
-  tools of parts 1 to 3 are listed under each part. No MCP tool replies to, resolves or reopens a pin.
+  tools of parts 1 to 3 are listed under each part. `documents_update_prototype_pin` (8.00.00) replies to, resolves
+  or reopens one pin (`action`), through the pin routes the page uses; its answer is the pin's status, never its text.
+  The assistant's twin is the `update_prototype_pin` card, and Back to vN is `documents_update` `restore_from` and the
+  `restore_document_version` card (`lambda/stream/src/assistant/tools/client/document-versions.ts`; both card-only).
 - **The AI-mode gate does not cover prototypes.** `lambda/shared/ai_writing.py` gates only `prfaq` and `prd`
   (`GATED_DOC_TYPES`); TENETS.md tenet 3 says prototypes are AI-backed by design, in every mode.
 - **The project export** is two operator scripts, not a route ([project-export.md](project-export.md)): the
@@ -414,7 +417,9 @@ already sees.
   read through `documents_get_prototype_draft` (the draft GET) without its `preview_url`: `public()` in
   `lambda/shared/mcp_global_kit.py` drops every key holding `url`, and Apply's answer drops the version's signed
   `prototype_url` the same way. `documents_get_prototype_outline` (read, project: the outline GET).
-- Back to vN has no tool: the restore route has no MCP or assistant tool for any document type.
+- Back to vN (8.00.00): `documents_update` with `restore_from` on MCP and the assistant's `restore_document_version`
+  card, both through the restore route the page uses, for every document type (a PR/FAQ / PRD only for people working
+  AI-driven when the caller is autonomous, as on the route).
 - `build_prototype` and the `build-prototype` route keep revising straight to a new version, as agents and plans
   use them.
 
@@ -689,7 +694,9 @@ Against [TENETS.md](../TENETS.md).
   keep a walkthrough from carrying a document under another type.
 - **Tenet 4, parity.** Every action of the page has its route and MCP tool (Draft / Current is the page's view of
   two signed URLs), and the assistant's tools call the same routes; the assistant drafts but does not apply, by
-  design. One gap: Back to vN uses the restore route, which has no MCP or assistant tool for any document type.
+  design. Back to vN is `documents_update` `restore_from` on MCP and the `restore_document_version` card in the
+  assistant (8.00.00), and a pin's reply, resolve and reopen `documents_update_prototype_pin` and the
+  `update_prototype_pin` card.
   Authorization, caps, screening and the "apply needs an explicit call" rule are on the server.
 - **Tenets 6 and 7.** No new resource with a monthly cost, no new role that can delete customer data, no wider
   CSP (drafts get a narrower one); jobs, not model calls on the request path.

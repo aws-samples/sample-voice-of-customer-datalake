@@ -647,6 +647,15 @@
       "title": "프로토타입 둘러보기 저장",
       "titleRemove": "프로토타입 둘러보기 삭제"
     },
+    "restore_document_version": {
+      "title": "이전 버전 복원"
+    },
+    "update_prototype_pin": {
+      "title": "프로토타입 핀에 응답",
+      "titleReply": "테스터 핀에 답글",
+      "titleResolve": "테스터 핀 해결",
+      "titleReopen": "테스터 핀 다시 열기"
+    },
     "draft_feedback_form": {
       "title": "피드백 양식 만들기",
       "titleWith": "피드백 양식 “{{name}}” 만들기"

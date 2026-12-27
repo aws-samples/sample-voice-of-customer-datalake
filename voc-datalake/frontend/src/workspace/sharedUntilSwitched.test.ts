@@ -39,13 +39,13 @@ afterEach(() => { setCurrentWorkspace(null); setDeploymentMoved(false) })
 
 describe('a new project in a workspace (the projects\' switch)', () => {
   it('is refused while the server says the workspace still shows the deployment\'s projects', async () => {
-    const result = answersIn({ deployment_shared: false, projects_shared: true })
+    const result = answersIn({ projects_shared: true })
     await waitFor(() => { expect(result.current.projectsShared).toBe(true) })
     expect(result.current.project).toBe(true)
   })
 
   it('is refused until the server answers, then goes on once the projects are the workspace\'s own', async () => {
-    const result = answersIn({ deployment_shared: false, projects_shared: false })
+    const result = answersIn({ projects_shared: false })
     expect(result.current.project).toBe(true)
     await waitFor(() => { expect(result.current.project).toBe(false) })
   })

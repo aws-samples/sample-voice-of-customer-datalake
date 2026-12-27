@@ -195,6 +195,7 @@ from shared.request_body import json_body_value, json_object_body
 from shared.row_ids import MAX_KEY_SEGMENT_ID_LEN, is_clampable_number, validated_row_id
 from shared.scoped_keys import scoped_pk
 from shared.scoped_query import iter_partition
+from shared.subcategory_scope import subcategory_selection
 from shared.tables import configured_table, get_aggregates_table, get_jobs_table, get_projects_table
 from shared.timestamps import now_iso
 from shared.voting_session_close import close_project_sessions, close_row_sessions
@@ -1299,6 +1300,8 @@ def api_run_research(project_id: str):
         'sources': validate_string_list(body.get('sources'), 'sources'),
         'categories': validate_string_list(body.get('categories'), 'categories'),
         'sentiments': validate_string_list(body.get('sentiments'), 'sentiments'),
+        # (8.00.00) The subcategories its categories are narrowed to (an agent's scope), else a 400.
+        **subcategory_selection(body),
         # A bool, a negative, digits past six or no whole number is a 400; a window is bounded and stored (7.617.00,
         # 7.618.00).
         'days': validate_requested_days(body.get('days'), default=RESEARCH_FEEDBACK_DAYS),

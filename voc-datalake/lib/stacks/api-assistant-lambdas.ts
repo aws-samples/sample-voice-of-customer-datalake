@@ -462,7 +462,7 @@ export function createAssistantLambdas(
       RADAR_FUNCTION: radarLambda.functionName,
       // Participant lists (docs/participants.md): the read-only `list_participant_lists`
       // (GET /participants/lists). Creating lists and adding people stay client tools
-      // the SPA executes after approval; voc-plan-step gets no ENGAGEMENT_FUNCTION.
+      // the SPA executes after approval; voc-plan-step reads it for think steps only (8.00.00).
       ENGAGEMENT_FUNCTION: engagementLambda.functionName,
       // Import runs (docs/import-history.md): the read-only `list_import_runs` (GET /scrapers/manual/history, admin-only
       // there). Every import stays a client tool the SPA executes after approval; voc-plan-step gets no such grant.

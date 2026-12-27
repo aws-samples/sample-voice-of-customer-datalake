@@ -141,7 +141,9 @@ addresses, more than 200 rows and an unknown list are refused before any card. A
 added, already on the list, created and rejected (with the reason). Known addresses are reused and nobody is
 emailed. In practice only an administrator can use these tools: each precheck reads the lists, which only an
 administrator may read, and anyone else's assistant reports the API's 403 in its words. They are not plan steps and
-not on `/mcp/global`. Removing
+not on `/mcp/global`. The read `list_participant_lists` is a plan think step's too since 8.00.00, as the approver
+(an administrator's step outside a workspace runs with `admins` while they still are one; inside one the
+workspace's admins read; [assistant-plan-mode.md](assistant-plan-mode.md)). Removing
 people, deleting lists and sending asks stay on the page. `voc-chat-stream` invokes `voc-engagement-api` as the
 caller for them (`ENGAGEMENT_FUNCTION`).
 

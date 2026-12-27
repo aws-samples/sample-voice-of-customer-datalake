@@ -23,6 +23,7 @@ describe("the current workspace's erasure list", () => {
     // The server answers the workspace its header names (the API client reads the current workspace).
     vi.spyOn(sourceProfilesApi, 'listErasure').mockImplementation(() => Promise.resolve({
       jobs: [], sources: [], sourcesUnread: false, personSources: [`${currentWorkspace()?.id ?? 'none'}-source`],
+      nextCursor: null,
     }))
     setCurrentWorkspace(ALPHA)
     const { result } = renderHook(() => usePersonErasureSources(), { wrapper: createQueryWrapper() })

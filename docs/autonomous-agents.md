@@ -96,7 +96,7 @@ Each runs at most once a day by default, scopes all reviews, has no instructions
 a language before it can be enabled (their card says so, on the Agents list for an administrator too:
 **Set up**, or **Connect a repository first**). The Agents list (`GET /agents`) shows the agents that are not
 engineering agents by name, then the engineering ones: these three first, in the loop's order of this table and the
-setup guide (each found by its seeded name), then any other by name.
+setup guide (each found by its seed, then by its seeded name), then any other by name.
 
 **To enable Bug fixer** (Feature builder alike, with feature requests; the [setup guide](#setup-guide) walks
 these steps, with Issue triage first):
@@ -210,8 +210,10 @@ recommends (the first one neither done nor skipped).
   status says so, with the link to Administration → Sources → Source settings) apart from each automation's prerequisite checks,
   "Readiness for <automation>, once set up". While an automation names no connection and the deployment has one it
   could use, its readiness is asked of that connection (the readiness preview), so the two never contradict each
-  other. It finds each automation by its seeded name, then a renamed Bug fixer or Feature builder by what it works on;
-  a renamed Issue triage is not found until the agents API names an agent's seed.
+  other. It finds each automation by the seed its agent names (`seed` in `GET /agents`, 8.00.00: `issue-triage`,
+  `bug-fixer`, `feature-builder`; never editable), so a renamed one is found too, then by its seeded name, then a Bug
+  fixer or Feature builder by what it works on. An agent seeded before 8.00.00 gets its seed from its marker at the
+  next admin listing.
 - **The progress** is the person's choices only: `GET /agents/engineering/setup` →
   `{steps: {<step>: pending | skipped | done}, intro: unseen | started | skipped, revision, updated_at, updated_by}`,
   and `PUT` `{revision, steps?, intro?}`, which changes only the steps it names, from the revision read (409 once
@@ -391,7 +393,11 @@ Pause and Resume are also in the automation's ⋯ menu, on its row and on its pa
 | `github_issue` (engineering agents with a GitHub connection) | an open issue of the connection's repository, ingested by the [GitHub Issues connector](github-issues.md) within `lookback_days` (1-30, default 7), classified as the agent's kind (or triaged as it, `requires_triage`; any kind for a `triage` stage) and in scope, that may start a run (below); at most one such trigger per agent |
 
 `scope.sources` (any agent): the `source_platform` ids its reviews must come from, at most 20 (none: every
-source).
+source). Every step of a run reads exactly the scope (8.00.00, `agents/nodes/base.py` `scope_selection`): the
+aggregate sends `GET /feedback` its sources (a comma list) and, for a category the scope narrows to some
+subcategories, those subcategories only; the persona, research and document jobs get the sources and the
+`subcategories` pairs (`[{category, name}]`, `shared/subcategory_scope.py`, a document's `feedback_subcategories`),
+which their read applies to every review, so a subcategory scope never reads its whole category.
 
 **`github_issue`** (`agents/heartbeat/issues.py`): `{label, trusted_authors, lookback_days}`, label `voc-agent` by
 default. The heartbeat reads the deployment's `CHANNEL#issue` partition of the feedback table's channel index, items
@@ -1035,8 +1041,12 @@ checks in the handler, classified open in `test_route_admin_gates.py`):
 | POST | `/agents/plans/{plan_id}/cancel` | the approver, admins (403 for a delegated credential) | `{plan}`; 409 once finished. No new step starts, a running write finishes; open steps → `cancelled` |
 | POST | `/agents/plans/{plan_id}/steps/{step_id}/approve` `{fingerprint}` \| `decline` | the approver only (an admin or a delegated credential gets 403) | `{plan}`; 409 unless the step is `needs_approval` and the plan running. Approve REQUIRES the `fingerprint` of the `pending` the card showed (400 without a 64-hex one) and is a conditional update on the stored `pending_fingerprint`: a different paused write is 409 "This step changed; review it again". It re-runs the step with exactly those arguments; decline fails it and skips its dependents |
 
-Expiry: a proposal's 30-minute approval window is client-side (the plan card expires; nothing is stored before
-approval). An approved plan that has not started within 24 h is `expired` — written by the next read or decide.
+Expiry: a proposal's 30-minute approval window is the plan card's, by design (8.00.00): nothing is stored before
+approval, so there is no proposal row for the server to expire, and none is needed. `POST /agents/plans` validates the
+whole plan again when it is approved (`shared/plan_schema.validate_plan`, with the approver's packs and admin rights
+as they are then), the conductor re-checks the approver in Cognito before every step, and each write is checked by
+its own REST route when it runs, as the approver. The window only keeps a person from approving a view that has gone
+stale. An approved plan that has not started within 24 h is `expired` — written by the next read or decide.
 
 ## Infrastructure and IAM
 
@@ -1047,7 +1057,7 @@ approval). An approved plan that has not started within 24 h is `expired` — wr
 | `voc-agent-conductor` | Processing | voc-agent-run tasks | agents Get/Put/Update/Query (the same Denies); aggregates GetItem; jobs GetItem (plan waits); Cognito AdminGetUser + AdminListGroupsForUser on the user pool (plan approver re-check); voc-workspaces membership reads; SendMessage memory-extract; publish on the realtime `runs` namespace; invoke `voc-projects-api` by unqualified name (it verifies every claimed result as the agent); Bedrock allowlist |
 | `voc-agent-nodes` | Processing | voc-agent-run `ExecuteNode` / `PollNode` | agents Get/Put/Update/Query (the same Denies); aggregates Get/Query; raw `prototypes/*` and `ws/*/prototypes/*` read; `bedrock-agentcore:InvokeGateway` on the web-search gateway when it is deployed; invoke `voc-projects-api`, `voc-metrics-api` and `voc-memory-api` by unqualified name; Bedrock allowlist |
 | `voc-agent-persona-panel` | Processing | voc-agent-run `PersonaPanel` | agents Get/Put/Update/Query (the same Denies); aggregates GetItem; raw `prototypes/*` and `ws/*/prototypes/*` read; invoke `voc-projects-api`; Bedrock allowlist |
-| `voc-plan-step` (Node.js, `lambda/stream/src/plan-step/handler.ts`) | Processing | voc-agent-run plan Map (invoked by the state machine, never by the conductor) | aggregates GetItem + Query; feedback read (think steps' `search_feedback`); voc-workspaces reads of the approver's membership, the workspace's status and slug, and the freeze and mark; KMS decrypt; Bedrock allowlist (InvokeModel + stream); invoke by unqualified name exactly the projects, metrics, feedback-form, settings, scrapers, memory, agents, integrations and feedback-edit API Lambdas (`PLAN_STEP_DELEGATES`; never the users API — user writes are card-only and think steps never get the directory); no table writes |
+| `voc-plan-step` (Node.js, `lambda/stream/src/plan-step/handler.ts`) | Processing | voc-agent-run plan Map (invoked by the state machine, never by the conductor) | aggregates GetItem + Query; feedback read (think steps' `search_feedback`); voc-workspaces reads of the approver's membership, the workspace's status and slug, and the freeze and mark; KMS decrypt; `cognito-idp:AdminGetUser` on the user pool (8.00.00: the approver's verified email for a think step's board search, asked at the call, never in the step's event); Bedrock allowlist (InvokeModel + stream); invoke by unqualified name exactly the projects, metrics, feedback-form, settings, scrapers, memory, agents, integrations and feedback-edit API Lambdas and, for think steps' reads (8.00.00), the Radar and engagement APIs (`PLAN_STEP_DELEGATES`; never the users API — user writes are card-only and think steps never get the directory); no table writes |
 
 No runtime role holds a projects-table grant, and only the heartbeat and `voc-plan-step` read the feedback table.
 The Projects, Metrics and Memory API names come from `lib/utils/function-names.ts`, which both stacks use: Processing deploys

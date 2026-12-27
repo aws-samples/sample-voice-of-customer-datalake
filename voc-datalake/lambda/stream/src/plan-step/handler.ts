@@ -7,16 +7,19 @@
  *
  * Environment:
  *   METRICS_FUNCTION, PROJECTS_FUNCTION, FEEDBACK_FORMS_FUNCTION, SETTINGS_FUNCTION,
- *   SCRAPERS_FUNCTION, MEMORY_FUNCTION, AGENTS_FUNCTION, USERS_FUNCTION,
- *   INTEGRATIONS_FUNCTION, FEEDBACK_EDIT_FUNCTION — domain functions it invokes
- *     as the approver (writes and the think steps' reads);
+ *   SCRAPERS_FUNCTION, MEMORY_FUNCTION, AGENTS_FUNCTION, INTEGRATIONS_FUNCTION,
+ *   FEEDBACK_EDIT_FUNCTION, and (8.00.00, think steps' reads only) RADAR_FUNCTION and
+ *   ENGAGEMENT_FUNCTION — domain functions it invokes as the approver (writes and the
+ *   think steps' reads; never the Users API: lib/stacks/plan-step-lambda.ts);
  *   AGGREGATES_TABLE — the model picker's settings (surface `agent_worker`) and
  *     get_source_run;
  *   BEDROCK_INFERENCE_SCOPE — `eu` maps `global.` model ids to `eu.` profiles;
  *   FEEDBACK_TABLE (optional) — search_feedback in think steps;
  *   WORKSPACES_TABLE (optional) — the approver's membership of the step's workspace, before a think step reads a
  *     workspace's rows, and the workspace's slug before an automation create (without it, a named workspace is
- *     refused).
+ *     refused);
+ *   USER_POOL_ID (optional) — the app user pool: a think step's `search_feature_requests` asks it for the approver's
+ *     verified email at the call (AdminGetUser, board-identity.ts; without it the board search is unavailable).
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
@@ -30,6 +33,7 @@ import { createWorkspaceMembership } from '../assistant/session/workspace-member
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
 import { AGENT_WORKER_DEFAULT, PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
+import { cognitoAdminGetUser, createBoardIdentity } from './board-identity.js';
 import type { PlanStepAnswer } from './event.js';
 import { runPlanStep } from './run-step.js';
 import { invocationDeadlineMs } from '../lib/lambda-deadline.js';
@@ -42,6 +46,7 @@ const lambdaClient = new LambdaClient({ maxAttempts: 2 });
 const functionNames = functionNamesFromEnv();
 const AGGREGATES_TABLE = process.env.AGGREGATES_TABLE ?? '';
 const WORKSPACES_TABLE = process.env.WORKSPACES_TABLE ?? '';
+const USER_POOL_ID = process.env.USER_POOL_ID ?? '';
 const logIdsSchema = z.object({ plan_id: z.string().max(32), step: z.object({ id: z.string().max(8) }) });
 // A plan's agents steps name the plan's own workspace (its approval's) as the header in every case
 // (assistant/tools/internal-api.ts `namedWorkspace`).
@@ -63,6 +68,8 @@ export const deps: PlanStepDeps = {
   // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts;
   // an automation create's check: plan-step/deployment-shared.ts).
   ...(WORKSPACES_TABLE ? { membership: createWorkspaceMembership(docClient, WORKSPACES_TABLE) } : {}),
+  // The approver's board identity, from Cognito at the call, for a think step's board search only (think.ts).
+  ...(USER_POOL_ID ? { boardIdentity: createBoardIdentity(USER_POOL_ID, cognitoAdminGetUser) } : {}),
 };
 
 export async function handler(event: unknown, context?: unknown): Promise<PlanStepAnswer> {

@@ -88,8 +88,8 @@ const DAY_MS = 86_400_000;
 // `resolve`: the projects API's flip (3h-S12, shared/project_request_scope.py RESOLVE), off as on a deployment today;
 // `PUT /__mock/workspaces {"enabled": true, "resolve": true}` models it (a workspace's own projects, its pin rule).
 // `required`: a deployment born on workspaces (false, true or 'refusal'; see the header and `control`).
-// `ownData`: every workspace switched to its own data (workspaces_handler.py deployment_shared false); only its agents
-// are modelled (`ownDataWorkspace`, mock-server.js).
+// `ownData`: every workspace holds its own data, as every deployment does since 8.00.00; only its agents are
+// modelled (`ownDataWorkspace`, mock-server.js).
 const state = {
   enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false, required: false, moved: false,
   ownData: false,
@@ -405,13 +405,11 @@ function currentWorkspace(req, send, shared) {
   if (entry.refusal) return send(entry.refusal[0], { success: false, error: entry.refusal[1] });
   const { id, name, slug, trial, members } = entry.workspace;
   const playbook = members.find((member) => member.sub === shared.mockCaller.sub)?.playbook ?? null;
-  // The mock has no flip: every workspace but default still shows the deployment's data (workspaces_handler.py
-  // deployment_shared; the server's default too while the projects' switch is on, until the move, is not modelled);
-  // its projects too until the projects' switch (`resolve`), none once it is on, exactly as workspaces_handler.py
-  // projects_shared (7.614.00: the shared-data note then names no projects).
+  // Every workspace but default still shows the deployment's projects until the projects' switch (`resolve`), none
+  // once it is on, exactly as workspaces_handler.py projects_shared (since 8.00.00 the answer says nothing else is
+  // shared: `deployment_shared` is gone).
   return send(200, { workspace: { id, name, slug, role: entry.role, platform_admin: entry.platformAdmin,
-    trial: trialSummary(trial), playbook, deployment_shared: !state.ownData && slug !== 'default',
-    projects_shared: !state.resolve && slug !== 'default' } });
+    trial: trialSummary(trial), playbook, projects_shared: !state.resolve && slug !== 'default' } });
 }
 
 /** The 400 of a rename's body (platform_workspaces.py `validated_workspace_name`), or null; `name` is trimmed. */

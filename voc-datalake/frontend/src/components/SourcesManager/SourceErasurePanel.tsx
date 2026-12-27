@@ -35,7 +35,7 @@ import { sourceLabel } from '../../utils/displayLabels'
 import DeleteSourceDataDialog from './DeleteSourceDataDialog'
 import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote } from './erasureParts'
 import { errorReason, useErasableSources, useErasableSourcesUnread, useErasureJobs, useStartErasure } from './useErasureJobs'
-import { jobReport } from './erasureOutcome'
+import { reportOf } from './erasureServerReport'
 import { readMoveAgain, scopeKeyPart, useMoveReadOnFocus, useWholeSourceScope, wholeSourceRefusal } from './erasureScope'
 import { currentWorkspace, useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useIsAdmin } from '../../store/authStore'
@@ -72,7 +72,7 @@ function isScheduleOn(status: SourcesStatus | undefined, source: string): boolea
 
 function JobProgress({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly ErasureJob[] }>) {
   const { t } = useTranslation()
-  const report = useMemo(() => jobReport(job, jobs), [job, jobs])
+  const report = useMemo(() => reportOf(job, jobs), [job, jobs])
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-text">
       {/* Only the progress line is live: the details' review lists (up to 200 keys each) are read on demand. */}

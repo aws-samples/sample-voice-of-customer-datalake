@@ -5,7 +5,10 @@
 * ``feedback_get_metrics view=github`` reads ``/metrics/github`` and ``view=entities`` reads ``/feedback/entities``
   (the filter values in use), both with the usual filters;
 * ``feedback_get include_similar=true`` asks for ONE follow-up read of ``/feedback/{id}/similar``, bounded
-  to ``MAX_SIMILAR`` slim rows whose text is cut at ``MAX_SIMILAR_TEXT_CHARS``.
+  to ``MAX_SIMILAR`` slim rows whose text is cut at ``MAX_SIMILAR_TEXT_CHARS``;
+* ``company_get_context`` (8.00.00) with ``design_system`` and ``my_objectives`` adds the design system's read and
+  the minter's own objectives' read (``GET /settings/my-context``: whose they are, the route decides from the stored
+  token row, api/test/test_my_context_delegated.py), without a signed link or a design tool's token.
 """
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ from shared import mcp_global_tools as tools
 FEEDBACK = tools.TOOLS_BY_NAME['feedback_search']
 GET_FEEDBACK = tools.TOOLS_BY_NAME['feedback_get']
 METRICS = tools.TOOLS_BY_NAME['feedback_get_metrics']
+CONTEXT = tools.TOOLS_BY_NAME['company_get_context']
 
 
 class TestUrgentFeedback:
@@ -86,3 +90,62 @@ class TestSimilarFeedback:
 
     def test_other_tools_have_no_follow_ups(self):
         assert all(tool.follow_ups({'include_similar': True}) == () for tool in tools.TOOLS if tool is not GET_FEEDBACK)
+
+
+class TestCompanyContextReads:
+    def test_the_main_read_is_the_company_context_whatever_the_flags(self):
+        for args in ({}, {'design_system': True, 'my_objectives': True}):
+            request = CONTEXT.build(args, None)
+            assert (request.domain, request.method, request.path) == ('settings', 'GET', '/settings/company-context')
+
+    @pytest.mark.parametrize('flag', ['design_system', 'my_objectives'])
+    @pytest.mark.parametrize('value', ['true', 1, None])
+    def test_each_flag_must_be_a_boolean(self, flag, value):
+        with pytest.raises(tools.InvalidToolArgument, match=rf'^{flag} must be true or false$'):
+            CONTEXT.build({flag: value}, None)
+
+    @pytest.mark.parametrize('args', [{}, {'design_system': False, 'my_objectives': False}])
+    def test_no_extra_read_unless_asked(self, args):
+        assert CONTEXT.follow_ups(args) == ()
+
+    def test_each_flag_adds_its_one_read_and_both_add_both(self):
+        def reads(args: dict) -> list[tuple[str, str, str, str]]:
+            return [(f.key, f.request.domain, f.request.method, f.request.path) for f in CONTEXT.follow_ups(args)]
+        design = ('design_system', 'settings', 'GET', '/settings/design-system')
+        mine = ('my_objectives', 'settings', 'GET', '/settings/my-context')
+        assert reads({'design_system': True}) == [design]
+        assert reads({'my_objectives': True}) == [mine]
+        assert reads({'design_system': True, 'my_objectives': True}) == [design, mine]
+
+    def test_the_design_system_reaches_a_client_without_links_keys_tokens_or_extracted_designs(self):
+        (follow,) = CONTEXT.follow_ups({'design_system': True})
+        body = {
+            'tokens': {'colors': [{'name': 'Brand', 'value': '#003366', 'pk': 'P', 'font_url': 'https://x'}],
+                       'typography': []},
+            'guidelines': '# Voice', 'components': [{'name': 'Button', 'preview_url': 'https://signed'}],
+            'updated_at': 'u', 'logo_url': 'https://signed-logo', 'sk': 'S',
+            'references': [{'id': 'ref_1', 'kind': 'url', 'title': 'Site', 'status': 'ready', 'url': 'https://site',
+                            's3_key': 'company-context/design/x.png', 'extracted_summary': 'Calm blues',
+                            'extracted_design': {'logo': {'preview_url': 'https://signed'}}, 'updated_at': 'r',
+                            'error': None}, 'junk'],
+            'integrations': {'figma': True, 'github': 'yes', 'figma_token': 'secret'},
+        }
+        assert follow.shape(body) == {
+            'tokens': {'colors': [{'name': 'Brand', 'value': '#003366'}], 'typography': []},
+            'guidelines': '# Voice', 'components': [{'name': 'Button'}], 'updated_at': 'u',
+            'references': [{'id': 'ref_1', 'kind': 'url', 'title': 'Site', 'status': 'ready',
+                            'extracted_summary': 'Calm blues', 'updated_at': 'r'}],
+            'integrations': {'figma': True, 'github': False},
+        }
+
+    @pytest.mark.parametrize('payload', [None, 'x', ['x']])
+    def test_an_unreadable_design_system_is_empty(self, payload):
+        (follow,) = CONTEXT.follow_ups({'design_system': True})
+        assert follow.shape(payload) == {'references': [], 'integrations': {'figma': False, 'github': False}}
+
+    def test_my_objectives_reach_a_client_without_storage_keys(self):
+        (follow,) = CONTEXT.follow_ups({'my_objectives': True})
+        body = {'objectives': [{'id': 'o1', 'title': 'NPS', 'kpis': [{'name': 'NPS', 'target': '50', 'sk': 'x'}]}],
+                'updated_at': 'u', 'pk': 'USERCTX#sub'}
+        assert follow.shape(body) == {
+            'objectives': [{'id': 'o1', 'title': 'NPS', 'kpis': [{'name': 'NPS', 'target': '50'}]}], 'updated_at': 'u'}

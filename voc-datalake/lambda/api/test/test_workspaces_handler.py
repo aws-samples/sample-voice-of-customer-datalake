@@ -64,7 +64,7 @@ def test_the_current_workspace_is_the_one_the_header_names(table, lambda_context
     assert status == 200
     assert body == {'workspace': {'id': OTHER_WS, 'name': 'Birch Lane', 'slug': 'birch', 'role': 'viewer',
                                   'platform_admin': False, 'trial': None, 'playbook': None,
-                                  'deployment_shared': False, 'projects_shared': True}}
+                                  'projects_shared': True}}
 
 
 DEFAULT_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
@@ -86,12 +86,12 @@ def with_default(table):
 def test_no_workspace_shows_the_deployments_shared_stores_and_projects_follow_their_switch(
         with_default, lambda_context, ws, resolve, projects):
     # Since 8.00.00 the shared stores (people, a board's Promote, agents, the brief) are split per workspace on every
-    # deployment: `deployment_shared` is false in every workspace, the projects' switch on or off. The projects keep
+    # deployment: the answer no longer carries `deployment_shared`, the projects' switch on or off. The projects keep
     # their own answer (RESOLVE, 3h-S12a-1: `projects_shared`, which a new project and its visibility read).
     with patch('shared.project_request_scope.RESOLVE', resolve):
         status, body = _get(with_default, lambda_context, '/me/workspaces/current', ANA, {'x-workspace-id': ws})
     answer = body['workspace']
-    assert (status, answer.get('deployment_shared'), answer.get('projects_shared')) == (200, False, projects)
+    assert (status, 'deployment_shared' in answer, answer.get('projects_shared')) == (200, False, projects)
 
 
 def test_the_current_workspace_needs_the_header(table, lambda_context):

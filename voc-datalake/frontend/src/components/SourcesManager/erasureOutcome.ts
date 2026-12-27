@@ -2,7 +2,10 @@
  * @fileoverview What an erasure job's row asks of an admin (7.97.00, projects 3g-ui; docs/multi-workspace.md): its
  * review list by kind, the follow-ups its flags call for and the rerun text each gets, what a later job of the list
  * resolved, the outcome its badge reads (`jobReport`, once per row), and which jobs belong to a panel's scope. Pure:
- * the panels render it (erasureParts.tsx). When in doubt it says something is still needed.
+ * the panels render it (erasureParts.tsx). When in doubt it says something is still needed. Since 8.00.00 the API
+ * computes the same report (lambda/shared/erasure_outcome.py, `GET /settings/erasure` `report`, over more jobs than
+ * one page and the deployment's owed row), which the panels read first (erasureServerReport.ts `reportOf`); these
+ * rules answer for a row without it, and erasureOutcome.lockstep.test.ts holds both to one fixture.
  *
  * The rules (TENETS.md D5, docs/source-policies.md), for a finished erasure by email without a source:
  * - the operator's, before any rerun: a malformed participant row (`participant_guards_malformed`: a rerun does not
@@ -114,7 +117,7 @@ export type FollowUp =
   | { kind: 'engineeringRuns'; runs: number }
   | { kind: 'engineeringRunsHeld'; runs: number; holding: readonly string[]; more: boolean }
   | { kind: 'unverifiedAccounts'; accounts: number }
-  | { kind: 'lineageOwed'; code: ErasureJob['lineage_owed_reason']; reason: string }
+  | { kind: 'lineageOwed'; code?: ErasureJob['lineage_owed_reason']; reason: string }
   | { kind: 'filesToReview' }
 
 type Kind = FollowUp['kind']
@@ -123,7 +126,7 @@ type Kind = FollowUp['kind']
 type ResolvableKind = 'malformedRows' | 'indexRowsKeptAgain' | 'participants' | 'deploymentProjects' | 'agentMemory'
   | 'agentMemoryAccounts' | 'boardBallots' | 'boardBallotsAccounts' | 'unverifiedAccounts' | 'engineeringRuns'
   | 'engineeringRunsHeld'
-type Resolved = 'lineage' | ResolvableKind
+export type Resolved = 'lineage' | ResolvableKind
 
 const RERUN_KINDS: ReadonlySet<Kind> = new Set<Kind>(['participants', 'deploymentProjects', 'agentMemory', 'boardBallots',
   'engineeringRuns', 'engineeringRunsHeld'])
