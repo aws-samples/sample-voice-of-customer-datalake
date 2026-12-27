@@ -196,7 +196,7 @@ describe('the API scope rule (BlockCountedCrsOnPublicRoutes)', () => {
 // ── The CloudFront ACL ──────────────────────────────────────────────────────
 describe('the CloudFront scope rule (BlockQueryRfiOutsideOAuthConsent)', () => {
   const stack = new cdk.Stack(new cdk.App(), 'Edge', { env: { account: '111111111111', region: 'us-east-1' } });
-  createCloudFrontWebAcl(stack);
+  createCloudFrontWebAcl(stack, 'aws-waf-logs-voc-frontend-waf-test');
   const statement = scopeStatement(Template.fromStack(stack), 'BlockQueryRfiOutsideOAuthConsent');
   const rfiQuery = (path: string) => matches(statement, { path, labels: new Set([CRS_RULE_LABELS.GenericRFI_QUERYARGUMENTS]) });
 

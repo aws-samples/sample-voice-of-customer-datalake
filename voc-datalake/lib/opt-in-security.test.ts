@@ -27,6 +27,7 @@ const SHAPES = {
   tierWithoutPlus: synthApp({ performanceTier: 'true', cognitoPlus: 'false' }),
   tierWithoutWaf: synthApp({ performanceTier: 'true', enableWaf: 'false' }),
   wafOutsideUsEast1: synthApp({ enableWaf: 'true' }, 'eu-west-1'),
+  wafEu: synthApp({ enableWaf: 'true', inferenceScope: 'eu' }, 'eu-west-1'),
 } as const;
 afterAll(cleanupAssemblyDirs);
 
@@ -138,6 +139,64 @@ describe('-c performanceTier=true', () => {
     expect((crs?.RuleActionOverrides ?? []).map((override) => [override.Name, override.ActionToUse]))
       .toStrictEqual(counted.map((name) => [name, { Count: {} }]));
     expect(rules[4]?.Action).toStrictEqual({ Block: {} });
+  });
+});
+
+describe('WAF logging (lib/utils/waf-logging.ts)', () => {
+  const LoggingSchema = z.object({
+    ResourceArn: z.unknown(),
+    LogDestinationConfigs: z.array(z.unknown()).length(1),
+    RedactedFields: z.array(z.object({ SingleHeader: z.object({ Name: z.string() }) })),
+  });
+  const wafLogGroups = (result: SynthResult, stack: string) => Object.values(templateOf(result, stack)
+    .findResources('AWS::Logs::LogGroup'))
+    .filter((group) => JSON.stringify(group.Properties?.LogGroupName).includes('aws-waf-logs-'));
+
+  it('is absent from the default synth: no logging configuration and no aws-waf-logs- group in any stack', () => {
+    for (const stack of SHAPES.default.stackNames) {
+      expect(Object.keys(templateOf(SHAPES.default, stack).findResources('AWS::WAFv2::LoggingConfiguration'))).toStrictEqual([]);
+      expect(wafLogGroups(SHAPES.default, stack)).toStrictEqual([]);
+    }
+  });
+
+  it.each([
+    ['VocWebSearchStack', 'FrontendWebAcl', 'voc-frontend-waf'],
+    ['VocApiStack', 'ApiWebAcl', 'voc-api-waf'],
+  ] as const)('%s logs %s to its own aws-waf-logs- group, Authorization and Cookie redacted', (stack, acl, baseName) => {
+    const template = templateOf(SHAPES.performanceTier, stack);
+    const configs = template.findResources('AWS::WAFv2::LoggingConfiguration');
+    expect(Object.keys(configs)).toStrictEqual([`${acl}Logging`]);
+    const logging = LoggingSchema.parse(configs[`${acl}Logging`]?.Properties);
+    expect(logging.ResourceArn).toStrictEqual({ 'Fn::GetAtt': [acl, 'Arn'] });
+    expect(logging.RedactedFields.map((field) => field.SingleHeader.Name)).toStrictEqual(['authorization', 'cookie']);
+    // The group's ARN without `:*` (WAF refuses the CloudFormation `Arn` form) and in the ACL's own region.
+    const destination = JSON.stringify(logging.LogDestinationConfigs[0]);
+    expect(destination).toContain(`:log-group:aws-waf-logs-${baseName}-`);
+    expect(destination).not.toContain(':*');
+    const groups = wafLogGroups(SHAPES.performanceTier, stack);
+    expect(groups).toHaveLength(1);
+    // The operational retention (lib/utils/log-retention.ts LOG_RETENTION, one month), never kept forever.
+    expect(groups[0]?.Properties?.RetentionInDays).toBe(30);
+    expect(JSON.stringify(groups[0]?.Properties?.LogGroupName)).toContain(`aws-waf-logs-${baseName}-`);
+  });
+
+  it('is off with the WAF: -c performanceTier=true -c enableWaf=false logs nothing', () => {
+    for (const stack of SHAPES.tierWithoutWaf.stackNames) {
+      expect(Object.keys(templateOf(SHAPES.tierWithoutWaf, stack).findResources('AWS::WAFv2::LoggingConfiguration'))).toStrictEqual([]);
+    }
+  });
+
+  it('keeps the CloudFront ACL\'s log group in us-east-1 with the app elsewhere (VocWebSearchStack)', () => {
+    expect(wafLogGroups(SHAPES.wafOutsideUsEast1, 'VocWebSearchStack')).toHaveLength(1);
+    expect(wafLogGroups(SHAPES.wafOutsideUsEast1, 'VocCoreStack')).toStrictEqual([]);
+  });
+
+  it('keeps no request record outside the EU under -c inferenceScope=eu: the API ACL logs, the CloudFront one not', () => {
+    const configs = (stack: string) => Object.keys(templateOf(SHAPES.wafEu, stack)
+      .findResources('AWS::WAFv2::LoggingConfiguration'));
+    expect(stacksWithWebAcl(SHAPES.wafEu)).toStrictEqual(['VocApiStack', 'VocWebSearchStack']);
+    expect([configs('VocApiStack'), configs('VocWebSearchStack')]).toStrictEqual([['ApiWebAclLogging'], []]);
+    expect(wafLogGroups(SHAPES.wafEu, 'VocWebSearchStack')).toStrictEqual([]);
   });
 });
 

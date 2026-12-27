@@ -2180,8 +2180,21 @@ offline test can prove a label string. Send one request that trips a counted rul
 it must answer 403 (blocked by WAF, not the handler's 200), and the blocked sample must name the
 `BlockCountedCrsOnPublicRoutes` rule (the web ACL's sampled requests, or that rule's `BlockedRequests` metric in
 `AWS/WAFV2`). A 403 from another rule, e.g. Known bad inputs, proves nothing about the scope rule: try another body.
-Capacity: 986 WCU on the API ACL and 941 on the CloudFront ACL, under the 1,500 a web ACL includes. No WAF logging
-is configured: only CloudWatch metrics and sampled requests. With WAF on, `VocWebSearchStack` is created even when web search is off and no use-case
+Capacity: 986 WCU on the API ACL and 941 on the CloudFront ACL, under the 1,500 a web ACL includes.
+
+**WAF logs (part of the WAF opt-in, `lib/utils/waf-logging.ts`).** Each web ACL logs its traffic to its own
+CloudWatch Logs group, beside its metrics and sampled requests: `aws-waf-logs-[<prefix>-]voc-api-waf-<account>-<region>`
+in the app region (`VocApiStack`) and `aws-waf-logs-[<prefix>-]voc-frontend-waf-<account>-us-east-1`
+(`VocWebSearchStack`, since WAF delivers only to a group in the web ACL's own region). A record holds the action, the
+terminating rule, the labels, the client IP and country, the URI, the query string and the request headers, never
+the body. The `Authorization` and `Cookie` headers are redacted (written as `REDACTED`), so no Cognito or MCP token
+reaches a log. The groups keep the operational retention (30 days, like every log of the app) and are deleted with
+their stack. With `-c inferenceScope=eu` the CloudFront ACL logs nothing (its group would be in us-east-1,
+[eu-deployment.md](eu-deployment.md)); the API ACL logs in the EU app region. Read a blocked request with Logs
+Insights on the group, e.g. `filter action = "BLOCK" | fields @timestamp, terminatingRuleId, httpRequest.uri`.
+The first deploy with WAF on adds the CloudWatch Logs resource policy that lets WAF's log delivery write (CDK's
+CloudFormation execution role holds the permission); if the logs stay empty, check that policy
+(`aws logs describe-resource-policies`). With WAF on, `VocWebSearchStack` is created even when web search is off and no use-case
 form is filed, and `VocCoreStack` reads the CloudFront ACL's ARN from it: a CloudFormation export when the app region
 is us-east-1, CDK's SSM-backed cross-region reference otherwise (the same mechanism the API and processing stacks use
 for the web-search gateway; the account needs a us-east-1 bootstrap). To turn WAF off again, deploy `VocCoreStack`
@@ -2195,7 +2208,10 @@ Price ([AWS WAF pricing](https://aws.amazon.com/waf/pricing/)): $5.00 per web AC
 group per month (prorated hourly), plus $0.60 per million requests. Each ACL holds five billed rules (three managed
 rule groups, the rate-based rule and the scope rule), so about $10 a month each, **$20 a month for both**, plus the
 requests (10 million a month adds $6). The managed rule groups
-used here carry no extra subscription fee.
+used here carry no extra subscription fee. The WAF logs have no fixed charge: CloudWatch Logs bills them as vended
+log delivery per GB, plus storage for the 30 days
+([WAF logging pricing](https://docs.aws.amazon.com/waf/latest/developerguide/logging-pricing.html),
+[CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/) → Logs → Vended Logs).
 
 **Cognito Plus (`-c cognitoPlus=true`, `lib/utils/cognito-plus.ts`).** Both user pools move from Essentials to Plus,
 with threat protection (compromised-credential detection, adaptive authentication) in **audit** mode: every sign-in
