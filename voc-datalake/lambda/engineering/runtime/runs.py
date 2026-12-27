@@ -76,6 +76,7 @@ from engineering.flow.record import (
     started_on_pull_request,
     verdict_item,
 )
+from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host
 from engineering.run_links import issue_link, review_link
 from engineering.runtime.checkout import COMMIT_RE
 from engineering.runtime.egress import REGISTRY_HOSTS
@@ -225,6 +226,9 @@ class Run:
     #: Registry held it at the start (``harness/model_choice.py``): what its launches apply.
     model_choice: str = ''
     role_models: Mapping[str, str] = field(default_factory=dict)
+    #: (8.00.00, G256) The connection's self-managed GitLab instance as the start copied it from the stored connection
+    #: ('' for gitlab.com and GitHub): the one extra host the run's dependency steps reach (runtime/egress.py).
+    gitlab_host: str = ''
 
     @property
     def stopping(self) -> bool:
@@ -361,13 +365,25 @@ def _failure_count(item: Mapping[str, Any], now: int) -> tuple[int, int]:
     return int(item.get('cache_failures', 1)), int(item.get('cache_failing_since', now))
 
 
-def _issue_item(issue: int, host: str, repo: str, verified: bool = False) -> dict[str, Any] | None:
+def _check_gitlab_host(host: str) -> None:
+    """(8.00.00, G256) A start's ``gitlab_host``: a self-managed instance's name as the stored connection holds it
+    (``gitlab_instance.parse_host``'s rule, already in its stored form, never gitlab.com); else ``RuntimeRefused``."""
+    try:
+        if parse_host(host) == host and not is_default(host):
+            return
+    except HostRefused:
+        pass
+    raise RuntimeRefused('gitlab_host is the connection\'s self-managed GitLab instance, as its row stores it')
+
+
+def _issue_item(issue: int, host: str, repo: str, verified: bool = False, instance: str = '') -> dict[str, Any] | None:
     """META's ``issue`` for the issue a run starts from (``run_links.py``), None for none (0); ``verified`` once the
-    host confirmed it (an engineering agent's start, 7.47.00); ``RuntimeRefused``, before anything is written, for a
-    number off the rule or a repository or host it cannot be addressed on."""
+    host confirmed it (an engineering agent's start, 7.47.00); on the connection's self-managed GitLab ``instance``
+    when it names one (8.00.00); ``RuntimeRefused``, before anything is written, for a number off the rule or a
+    repository or host it cannot be addressed on."""
     if not issue:
         return None
-    link = issue_link(host, repo, issue)
+    link = issue_link(host, repo, issue, instance)
     if link is None:
         raise RuntimeRefused('an issue is a number from 1, of the repository of a connection on a known host')
     return replace(link, verified=verified).item()
@@ -478,7 +494,7 @@ class RunStore:
               issue_repo: str = '', review: Mapping[str, Any] | None = None,
               origin: RunOrigin | None = None, parent: Mapping[str, Any] | None = None,
               extra: tuple[Mapping[str, Any], ...] = (), coordinator_seed: str = '', model_choice: str = '',
-              role_models: Mapping[str, str] | None = None) -> None:
+              role_models: Mapping[str, str] | None = None, gitlab_host: str = '') -> None:
         """Write the run's ``META`` and list it for the supervisor; ``RunExists`` when it was started already.
 
         ``connection`` and ``commit`` (a full object id), when given, are what the board's ``launch`` op starts the
@@ -499,10 +515,14 @@ class RunStore:
         inherited steps' rows) create-only in the same transaction, and ``coordinator_seed`` the seed its coordinate
         task names. Every start writes its runs list row (``runlist_key``) in the transaction too. ``model_choice`` and
         ``role_models`` (7.58.00, checked by the caller: ``harness/model_choice.py``): the model chosen for every role
-        of the run, and each role's choice the Registry held, on META as given (none: nothing written)."""
+        of the run, and each role's choice the Registry held, on META as given (none: nothing written). ``gitlab_host``
+        (8.00.00, G256): the connection's self-managed GitLab instance, as its stored row names it ('' for gitlab.com
+        and GitHub), on META: the run's issue link and its dependency step's egress (``Run.gitlab_host``) are there."""
         if connection:
             check_id('connection', connection)
-        issue_item = _issue_item(issue, host, issue_repo or repo, issue_verified)
+        if gitlab_host:
+            _check_gitlab_host(gitlab_host)
+        issue_item = _issue_item(issue, host, issue_repo or repo, issue_verified, gitlab_host)
         review_item = _review_item(review, repo, commit)
         origin = origin or RunOrigin()
         if commit and not COMMIT_RE.match(commit):
@@ -533,7 +553,8 @@ class RunStore:
                     # (7.57.00: a fork run's issue is its upstream's, run_links.py issue_of)
                     'issue_repo': issue_repo if issue_item is not None and issue_repo else None,
                     'feedback': origin.feedback, 'prd': origin.prd, 'parent': dict(parent) if parent else None,
-                    'model_choice': model_choice or None, 'role_models': dict(role_models) if role_models else None}
+                    'model_choice': model_choice or None, 'role_models': dict(role_models) if role_models else None,
+                    'gitlab_host': gitlab_host or None}
         meta.update({key: value for key, value in optional.items() if value is not None})
         listed: dict[str, Any] = {**runlist_key(run_id, now), 'kind': 'run_list', 'run_id': run_id, 'flow': _text(flow),
                                   'goal': _text(goal)[:MAX_LIST_GOAL], 'status': 'active', 'started_at': _iso(now)}
@@ -758,7 +779,8 @@ class RunStore:
                    learn_swept_at=int(item.get('learn_swept_at', 0)),
                    stop_requested_at=int(item.get('stop_requested_at', 0)),
                    stop_mode=str(item.get('stop_mode', '')), stop_requested_by=str(item.get('stop_requested_by', '')),
-                   model_choice=str(item.get('model_choice', '')), role_models=_role_models(item.get('role_models')))
+                   model_choice=str(item.get('model_choice', '')), role_models=_role_models(item.get('role_models')),
+                   gitlab_host=str(item.get('gitlab_host', '')))
 
     def flag_budget(self, run_id: str, month: str, level: int) -> None:
         """Flag the run with the highest alert level its flow passed in ``month`` (for the run monitor and its

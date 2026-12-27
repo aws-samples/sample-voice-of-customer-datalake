@@ -272,6 +272,10 @@ def run_connection(row: Mapping[str, Any] | None, issue: int | None = None,
         raise ConflictError("The connection's fine-grained token has expired (or is not set): its owner replaces it "
                             'under Agents → Connections (Replace token), then the run starts.', code=EXPIRED_CONNECTION_CODE)
     run: dict[str, Any] = {'repo': str(row.get('repository', '')), 'default_branch': str(row.get('default_branch', ''))}
+    instance = row.get('gitlab_host')
+    if connection_host(row) == 'gitlab' and isinstance(instance, str) and instance:
+        # (8.00.00, G256: a self-managed GitLab's instance, from the stored row alone: the runtime checks its shape)
+        run['gitlab_host'] = instance
     if issue is not None:
         run.update(issue=issue, host=connection_host(row))
         # (7.57.00: a fork's issue is its upstream's, the one its public connection reads as feedback)

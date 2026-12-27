@@ -35,7 +35,7 @@ from engineering.board.model import Task, task_key
 from engineering.connectors.identity import PUSH_BUNDLE, current_ws
 from engineering.quality_gate.record import GateRecord
 from engineering.rows import get_row, partition_rows, run_pk, run_rows, string_attr
-from engineering.run_links import HOSTS, run_pull_request, writes_pk
+from engineering.run_links import link_domain, run_pull_request, writes_pk
 from engineering.run_objects import Listed, RunObjects
 from engineering.runtime.harness.transcript import tool_kind
 from engineering.views_thread import DATA_FENCE, Subject, ThreadView, cleaned, display
@@ -200,10 +200,13 @@ def _attempt_subject(subject: Subject, attempt: int | None) -> Subject:
                    attempt=attempt, commit=subject.commit, status=subject.status)
 
 
-def _compare_url(host: str, repository: str, base: str, branch: str) -> str | None:
-    if host not in HOSTS or not repository or not _BRANCH.fullmatch(base) or not _BRANCH.fullmatch(branch):
+def _compare_url(host: str, repository: str, base: str, branch: str, instance: str = '') -> str | None:
+    """The pushed change's compare page on its host (a GitLab one on its self-managed ``instance``, META's
+    ``gitlab_host``, when the run names one), None when anything is off."""
+    domain = link_domain(host, instance)
+    if domain is None or not repository or not _BRANCH.fullmatch(base) or not _BRANCH.fullmatch(branch):
         return None
-    return f'https://{HOSTS[host]}/{repository}/{_COMPARE[host]}/{quote(base, safe="/")}...{quote(branch, safe="/")}'
+    return f'https://{domain}/{repository}/{_COMPARE[host]}/{quote(base, safe="/")}...{quote(branch, safe="/")}'
 
 
 def _first_text(content: object) -> str:
@@ -316,8 +319,10 @@ class AgentTabs:
             return {'pr_url': pull.url if pull is not None else None, 'commit_url': None}
         base = pull.base if pull is not None else string_attr(meta, 'default_branch')
         kind = pull.host if pull is not None else host(string_attr(meta, 'connection')) if host is not None else ''
+        # (8.00.00, G256: the pushed change's compare page on the run's own GitLab instance, as its start recorded it)
+        instance = string_attr(meta, 'gitlab_host') if kind == 'gitlab' else ''
         return {'pr_url': pull.url if pull is not None else None,
-                'commit_url': _compare_url(kind, repository, base, branch)}
+                'commit_url': _compare_url(kind, repository, base, branch, instance)}
 
     def _pushed_branch(self, run_id: str) -> str:
         """The branch of the committer's latest done push ('' for none)."""

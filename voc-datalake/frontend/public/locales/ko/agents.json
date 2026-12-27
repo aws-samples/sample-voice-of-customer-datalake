@@ -1086,24 +1086,29 @@
     },
     "gitlab": {
       "keepHint": "저장된 토큰은 표시되지 않습니다. 유지하려면 토큰을 비워 두세요. 새 호스트나 프로젝트에는 토큰이 다시 필요합니다.",
+      "onInstance": "{{host}}에서",
       "fields": {
         "project": "프로젝트 경로",
-        "token": "프로젝트 액세스 토큰"
+        "token": "프로젝트 액세스 토큰",
+        "instance": "GitLab 인스턴스"
       },
       "hints": {
         "project": "주소에 나오는 프로젝트 경로: group/project 또는 group/subgroup/project.",
-        "token": "만들 때 한 번만 표시되는 프로젝트 액세스 토큰(glpat-…)입니다. GitLab에서 확인되고, 한 번 전송되며, 다시 표시되지 않습니다."
+        "token": "만들 때 한 번만 표시되는 프로젝트 액세스 토큰(glpat-…)입니다. GitLab에서 확인되고, 한 번 전송되며, 다시 표시되지 않습니다.",
+        "instance": "gitlab.com이면 비워 두세요. 자체 관리형 GitLab이면 인터넷상의 주소를 입력하세요: https://gitlab.example.com (포트 443의 https, 경로 없음). 공개 주소로만 확인되는지 검사하며, 연결을 저장하면 고정됩니다.",
+        "instanceFixed": "GitLab 인스턴스는 연결을 만들 때 정해지며 바뀌지 않습니다. 옮기려면 연결을 제거하고 프로젝트를 다시 연결하세요."
       },
       "invalid": {
         "repository": "주소에 나오는 프로젝트 경로를 입력하세요: group/project 또는 group/subgroup/project.",
         "tokenEmpty": "프로젝트 액세스 토큰을 붙여 넣으세요. 새 연결에는 자격 증명이 필요합니다.",
         "tokenNeeded": "프로젝트 액세스 토큰을 다시 붙여 넣으세요. 새 호스트나 프로젝트는 토큰과 함께 저장됩니다.",
-        "token": "프로젝트 액세스 토큰 전체를 붙여 넣으세요. glpat-로 시작합니다."
+        "token": "프로젝트 액세스 토큰 전체를 붙여 넣으세요. glpat-로 시작합니다.",
+        "gitlabHost": "https://gitlab.example.com처럼 인스턴스의 공개 주소를 입력하세요: 포트 443의 https, 경로 없음, IP 주소나 비공개 이름은 안 됩니다."
       },
       "guidance": {
         "title": "GitLab 토큰에 필요한 것",
         "token": "이 프로젝트에서만 프로젝트 액세스 토큰을 만드세요(프로젝트 설정의 액세스 토큰에서). 역할 Developer, 범위 api, read_repository, write_repository. Maintainer나 Owner, 그룹 토큰이나 개인 토큰은 사용하지 마세요.",
-        "expiry": "GitLab 토큰은 만료되며, 만든 뒤 최대 1년입니다. 이 토큰이 만료되기 전에 다음 토큰을 만들어 연결에 저장하세요. 이 페이지가 30일 전에 알려 드립니다.",
+        "expiry": "GitLab 토큰은 만료되며, 만든 뒤 최대 1년입니다. 이 토큰이 만료되기 전에 다음 토큰을 만들어 연결에 저장하세요. 이 페이지가 14일 전에 알려 드립니다.",
         "branch": "기본 브랜치를 보호하고(force push 금지, push와 병합은 Maintainer만), 병합 전에 파이프라인 성공을 요구하며, voc-agent/* 브랜치는 보호하지 마세요."
       },
       "ci": {

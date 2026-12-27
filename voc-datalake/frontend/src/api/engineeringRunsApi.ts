@@ -118,13 +118,16 @@ const FlowOutcomeSchema = z.object({ outcome: text, at: maybeText, reason: maybe
 /** The host kinds a connection is on (`lambda/engineering/run_links.py` HOSTS). */
 const RunHostSchema = z.enum(['github', 'gitlab'])
 const LinkNumberSchema = z.number().int().positive()
+/** (8.00.00) A GitLab link's self-managed instance, as its record names it; absent for gitlab.com and GitHub. */
+const LinkInstanceSchema = maybeText.optional()
 /** The issue the run was started from, as its start recorded it (`verified` false: as given); null for none. */
 const IssueLinkSchema = z.object({
   host: RunHostSchema, number: LinkNumberSchema, url: z.string(), verified: z.boolean().catch(false),
+  instance: LinkInstanceSchema,
 }).nullable().catch(null)
 /** The run's draft pull request (a GitLab merge request) as the broker recorded the host's answer; null for none. */
 const PullRequestLinkSchema = z.object({
-  host: RunHostSchema, number: LinkNumberSchema, url: z.string(), head: text, base: text,
+  host: RunHostSchema, number: LinkNumberSchema, url: z.string(), head: text, base: text, instance: LinkInstanceSchema,
 }).nullable().catch(null)
 export type RunIssueLink = NonNullable<z.output<typeof IssueLinkSchema>>
 /**
@@ -192,6 +195,8 @@ const OverviewSchema = z.object({
     issue: IssueLinkSchema.optional().transform((issue) => issue ?? null),
     pull_request: PullRequestLinkSchema.optional().transform((pull) => pull ?? null),
     upstream_pull_request: UpstreamPullRequestSchema.optional().transform((upstream) => upstream ?? null),
+    /** (8.00.00) The run's self-managed GitLab instance, where its links and its pushed change are; null for none. */
+    gitlab_host: maybeText.optional().transform((host) => host ?? null),
     /** (7.51.00) Its cost so far (Learn's apart) against its cap, in USD; null when unsaid. */
     cost_usd: maybeCount.optional().transform((usd) => usd ?? null),
     learn_cost_usd: maybeCount.optional().transform((usd) => usd ?? null),

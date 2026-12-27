@@ -607,7 +607,7 @@ class Broker:
             # (the claim keeps what the record keeps, so a record that could not be written is read back from it:
             # run_links.py)
             return {'number': ref.number, 'url': ref.url, 'head': ref.head, 'base': ref.base, 'host': ref.host,
-                    'ci': ci, **used}
+                    **({'instance': ref.instance} if ref.instance else {}), 'ci': ci, **used}
 
         done = _pull_request(_once(connector, caller, OPEN_OR_UPDATE_DRAFT_PR, key, open_draft))
         return self._upstream_after(caller, branch, done) if fork else done
@@ -1011,7 +1011,7 @@ def _keep_pull_request(connector: Connector, caller: Caller, run: RunRecord, bra
     (``WriteClaims.record_pull_request``). Never raises: the write was made, and its answer is the agent's whatever
     becomes of the record; one that cannot be written is logged and counted (``PULL_REQUEST_UNRECORDED_METRIC``), and
     the readers take it from the write's done claim meanwhile."""
-    link = pull_request_link(ref.host, run.repository, ref.number, ref.url, ref.head, ref.base)
+    link = pull_request_link(ref.host, run.repository, ref.number, ref.url, ref.head, ref.base, ref.instance)
     why = ''
     if link is None or link.head != branch:
         why = _NOT_OURS

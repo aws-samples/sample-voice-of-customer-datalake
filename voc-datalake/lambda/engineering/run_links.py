@@ -37,13 +37,16 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
+from engineering.connectors.gitlab_instance import HostRefused, stored_host
 from engineering.connectors.identity import OPEN_OR_UPDATE_DRAFT_PR
 from engineering.rows import amount_attr
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX, run_branch
 from shared.github_rest import GITHUB_LOGIN
 from shared.logging import logger
 
-#: Each host kind's own web domain (``connectors/gitlab_api.py`` ``GITLAB_HOST`` for GitLab, held to it by a test).
+#: Each host kind's own web domain (``connectors/gitlab_api.py`` ``GITLAB_HOST`` for GitLab, held to it by a test); a
+#: GitLab link on a self-managed instance (8.00.00, G256) names that instance itself (its record's ``instance``, the
+#: connection's own as the broker or the run's start wrote it, never the host's answer).
 HOSTS: Final[Mapping[str, str]] = {'github': 'github.com', 'gitlab': 'gitlab.com'}
 LinkKind = Literal['issue', 'pull_request']
 #: Where a number sits under the repository's address, per host kind and link kind.
@@ -94,22 +97,42 @@ def _repository_ok(host: str, repository: str) -> bool:
     return pattern is not None and pattern.fullmatch(repository) is not None
 
 
-def link_url(host: str, repository: str, kind: LinkKind, number: int) -> str:
-    """The address of issue or pull request ``number`` in ``repository`` on ``host`` (a kind of ``HOSTS``)."""
-    return f'https://{HOSTS[host]}/{repository}/{_SEGMENTS[host][kind]}/{number}'
+def link_domain(host: str, instance: str = '') -> str | None:
+    """The web domain of a link on ``host``: its kind's own (``HOSTS``), or (8.00.00, G256) a GitLab link's
+    self-managed ``instance`` as its record names it (the connection's, ``gitlab_instance.py``'s rule); None for an
+    unknown kind, an instance on another kind, or one off the rule."""
+    if host not in HOSTS:
+        return None
+    if not instance:
+        return HOSTS[host]
+    if host != 'gitlab':
+        return None
+    try:
+        return stored_host(instance)
+    except HostRefused:
+        return None
 
 
-def own_url(host: str, repository: str, kind: LinkKind, number: int, url: str) -> bool:
-    """``url`` is exactly the address of ``number`` in the run's own ``repository`` on its host's own domain, over
-    https (ASCII; the host's casing of the path may differ from the stored one)."""
-    if not _repository_ok(host, repository) or not valid_number(number) or not url.isascii():
+def link_url(host: str, repository: str, kind: LinkKind, number: int, instance: str = '') -> str:
+    """The address of issue or pull request ``number`` in ``repository`` on ``host`` (a kind of ``HOSTS``; a GitLab
+    one on its self-managed ``instance`` when it names one)."""
+    return f'https://{link_domain(host, instance)}/{repository}/{_SEGMENTS[host][kind]}/{number}'
+
+
+def own_url(host: str, repository: str, kind: LinkKind, number: int, url: str, instance: str = '') -> bool:
+    """``url`` is exactly the address of ``number`` in the run's own ``repository`` on its host's own domain (a GitLab
+    link's own ``instance`` when it names one), over https (ASCII; the host's casing of the path may differ from the
+    stored one)."""
+    if not _repository_ok(host, repository) or not valid_number(number) or not url.isascii() \
+            or link_domain(host, instance) is None:
         return False
-    return url.lower() == link_url(host, repository, kind, number).lower()
+    return url.lower() == link_url(host, repository, kind, number, instance).lower()
 
 
 @dataclass(frozen=True)
 class PullRequestLink:
-    """The run's pull request as its record keeps it, with the numbers it replaced (oldest first)."""
+    """The run's pull request as its record keeps it, with the numbers it replaced (oldest first), and (8.00.00) the
+    self-managed GitLab instance it is on ('' for gitlab.com and GitHub)."""
 
     host: str
     number: int
@@ -117,6 +140,7 @@ class PullRequestLink:
     head: str
     base: str
     superseded: tuple[int, ...] = ()
+    instance: str = ''
 
     def result(self) -> str:
         """The row's ``result``: the same link always the same text."""
@@ -124,19 +148,19 @@ class PullRequestLink:
 
     def view(self) -> dict[str, Any]:
         return {'host': self.host, 'number': self.number, 'url': self.url, 'head': self.head, 'base': self.base,
-                'superseded': list(self.superseded)}
+                'superseded': list(self.superseded), **({'instance': self.instance} if self.instance else {})}
 
 
 def pull_request_link(host: str, repository: str, number: int, url: str, head: str,
-                      base: str) -> PullRequestLink | None:
-    """The link to keep of a host's answer, None when it is not the run's own (``own_url``) or a branch is off; its
-    URL rebuilt from the host, repository and number."""
-    if not own_url(host, repository, 'pull_request', number, url):
+                      base: str, instance: str = '') -> PullRequestLink | None:
+    """The link to keep of a host's answer, None when it is not the run's own (``own_url``, on its ``instance`` when
+    it names one) or a branch is off; its URL rebuilt from the host, repository and number."""
+    if not own_url(host, repository, 'pull_request', number, url, instance):
         return None
     if not (_BRANCH.fullmatch(head) and _BRANCH.fullmatch(base)):
         return None
-    return PullRequestLink(host=host, number=number, url=link_url(host, repository, 'pull_request', number),
-                           head=head, base=base)
+    return PullRequestLink(host=host, number=number, url=link_url(host, repository, 'pull_request', number, instance),
+                           head=head, base=base, instance=instance)
 
 
 def merged(current: PullRequestLink | None, new: PullRequestLink) -> PullRequestLink | None:
@@ -155,26 +179,31 @@ def merged(current: PullRequestLink | None, new: PullRequestLink) -> PullRequest
 
 @dataclass(frozen=True)
 class IssueLink:
-    """The issue the run was started from; ``verified`` False: recorded as given (nothing read the host)."""
+    """The issue the run was started from; ``verified`` False: recorded as given (nothing read the host); ``instance``
+    (8.00.00): the self-managed GitLab instance it is on ('' for gitlab.com and GitHub)."""
 
     host: str
     number: int
     url: str
     verified: bool = False
+    instance: str = ''
 
     def item(self) -> dict[str, Any]:
         """META's ``issue``, as the run's start writes it (a resource table's item)."""
-        return {'host': self.host, 'number': self.number, 'url': self.url, 'verified': self.verified}
+        return {'host': self.host, 'number': self.number, 'url': self.url, 'verified': self.verified,
+                **({'instance': self.instance} if self.instance else {})}
 
     def view(self) -> dict[str, Any]:
         return self.item()
 
 
-def issue_link(host: str, repository: str, number: int) -> IssueLink | None:
-    """The issue ``number`` of ``repository`` on ``host`` as a start records it, None when any of them is off."""
-    if not _repository_ok(host, repository) or not valid_number(number):
+def issue_link(host: str, repository: str, number: int, instance: str = '') -> IssueLink | None:
+    """The issue ``number`` of ``repository`` on ``host`` (a GitLab one on its self-managed ``instance`` when the
+    connection names one) as a start records it, None when any of them is off."""
+    if not _repository_ok(host, repository) or not valid_number(number) or link_domain(host, instance) is None:
         return None
-    return IssueLink(host=host, number=number, url=link_url(host, repository, 'issue', number))
+    return IssueLink(host=host, number=number, url=link_url(host, repository, 'issue', number, instance),
+                     instance=instance)
 
 
 @dataclass(frozen=True)
@@ -238,11 +267,13 @@ def issue_of(meta: Mapping[str, Any]) -> IssueLink | None:
     if not isinstance(fields, dict):
         return None
     host, number, url = _string(fields.get('host')), _whole(fields.get('number')), _string(fields.get('url'))
-    if not own_url(host, _string(meta.get('issue_repo')) or _string(meta.get('repo')), 'issue', number, url):
+    instance = _string(fields.get('instance'))
+    if not own_url(host, _string(meta.get('issue_repo')) or _string(meta.get('repo')), 'issue', number, url,
+                   instance):
         return None
     verified = fields.get('verified')
     return IssueLink(host=host, number=number, url=url,
-                     verified=isinstance(verified, dict) and verified.get('BOOL') is True)
+                     verified=isinstance(verified, dict) and verified.get('BOOL') is True, instance=instance)
 
 
 def _fields(text: str) -> dict[str, object]:
@@ -267,16 +298,18 @@ def stored_link(text: str) -> PullRequestLink | None:
     if not (isinstance(host, str) and isinstance(number, int) and valid_number(number) and isinstance(url, str)
             and isinstance(head, str) and isinstance(base, str)):
         return None
+    instance = fields.get('instance')
     return PullRequestLink(host=host, number=number, url=url, head=head, base=base,
-                           superseded=_superseded(fields.get('superseded')))
+                           superseded=_superseded(fields.get('superseded')),
+                           instance=instance if isinstance(instance, str) else '')
 
 
 def link_of(text: str, repository: str) -> PullRequestLink | None:
     """The pull request a ``result`` names, None when it is off its shape or not ``repository``'s own
-    (``pull_request_link``)."""
+    (``pull_request_link``, on the instance the record names)."""
     found = stored_link(text)
     checked = None if found is None else pull_request_link(found.host, repository, found.number, found.url, found.head,
-                                                            found.base)
+                                                            found.base, found.instance)
     return None if checked is None or found is None else replace(checked, superseded=found.superseded)
 
 
@@ -415,8 +448,11 @@ def run_upstream(client: Any, table: str, ws: str, run_id: str) -> dict[str, Any
 def run_links(client: Any, table: str, ws: str, run_id: str, meta: Mapping[str, Any]) -> dict[str, Any]:
     """``{issue, pull_request, upstream_pull_request}`` of the run (each its view, or None), from its low-level META,
     one consistent GetItem of the pull request's row, one bounded Query of its author's write claims and, since
-    7.57.00, one GetItem of its upstream pull request's row."""
+    7.57.00, one GetItem of its upstream pull request's row; and (8.00.00, G256) ``gitlab_host``, the run's
+    self-managed GitLab instance, only when its start recorded one (the run monitor links a pushed change there)."""
     issue, pull_request = issue_of(meta), _pull_request(client, table, ws, run_id, _string(meta.get('repo')))
+    instance = _string(meta.get('gitlab_host'))
     return {'issue': None if issue is None else issue.view(),
             'pull_request': None if pull_request is None else pull_request.view(),
-            'upstream_pull_request': run_upstream(client, table, ws, run_id)}
+            'upstream_pull_request': run_upstream(client, table, ws, run_id),
+            **({'gitlab_host': instance} if instance else {})}

@@ -1104,24 +1104,29 @@
     },
     "gitlab": {
       "keepHint": "Le jeton enregistré n’est jamais affiché. Laissez le jeton vide pour le garder ; un nouvel hébergeur ou un nouveau projet demande à nouveau un jeton.",
+      "onInstance": "sur {{host}}",
       "fields": {
         "project": "Chemin du projet",
-        "token": "Jeton d’accès au projet"
+        "token": "Jeton d’accès au projet",
+        "instance": "Instance GitLab"
       },
       "hints": {
         "project": "Le chemin du projet tel qu’il figure dans son adresse : groupe/projet ou groupe/sous-groupe/projet.",
-        "token": "Le jeton d’accès au projet (glpat-…), affiché une seule fois à sa création. Il est vérifié auprès de GitLab, envoyé une fois et jamais réaffiché."
+        "token": "Le jeton d’accès au projet (glpat-…), affiché une seule fois à sa création. Il est vérifié auprès de GitLab, envoyé une fois et jamais réaffiché.",
+        "instance": "Laissez vide pour gitlab.com. Pour un GitLab autogéré, son adresse sur internet : https://gitlab.example.com (https sur le port 443, sans chemin). Elle doit se résoudre uniquement en adresses publiques et reste fixe une fois la connexion enregistrée.",
+        "instanceFixed": "L’instance GitLab est fixée à la création de la connexion et ne change jamais : supprimez la connexion et connectez de nouveau le projet pour la déplacer."
       },
       "invalid": {
         "repository": "Saisissez le chemin du projet tel qu’il figure dans son adresse : groupe/projet ou groupe/sous-groupe/projet.",
         "tokenEmpty": "Collez le jeton d’accès au projet : une nouvelle connexion a besoin de son identifiant.",
         "tokenNeeded": "Collez à nouveau le jeton d’accès au projet : un nouvel hébergeur ou un nouveau projet est enregistré avec lui.",
-        "token": "Collez le jeton d’accès au projet en entier : il commence par glpat-."
+        "token": "Collez le jeton d’accès au projet en entier : il commence par glpat-.",
+        "gitlabHost": "Saisissez l’adresse publique de l’instance, comme https://gitlab.example.com : https sur le port 443, sans chemin, ni adresse IP ni nom privé."
       },
       "guidance": {
         "title": "Ce dont le jeton GitLab a besoin",
         "token": "Créez un jeton d’accès au projet dans ce seul projet (dans les paramètres du projet, sous Jetons d’accès) : rôle Developer, portées api, read_repository et write_repository. Jamais Maintainer ni Owner, et jamais un jeton de groupe ou personnel.",
-        "expiry": "Les jetons GitLab expirent, au plus un an après leur création. Créez le jeton suivant avant que celui-ci n’expire et enregistrez-le sur la connexion : la page vous prévient 30 jours à l’avance.",
+        "expiry": "Les jetons GitLab expirent, au plus un an après leur création. Créez le jeton suivant avant que celui-ci n’expire et enregistrez-le sur la connexion : la page vous prévient 14 jours à l’avance.",
         "branch": "Protégez la branche par défaut (pas de force push, push et merge réservés aux Maintainers), exigez la réussite des pipelines avant un merge et laissez les branches voc-agent/* non protégées."
       },
       "ci": {

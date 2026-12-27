@@ -134,6 +134,11 @@ export type ForkFacts = NonNullable<z.output<typeof ForkFactsSchema>>
 const ConnectionSchema = z.object({
   connection_id: z.string().min(1),
   host: z.enum(CONNECTION_HOSTS).catch('github'),
+  /**
+   * (8.00.00) A GitLab connection's instance: `gitlab.com`, or the self-managed GitLab's public DNS name it was created
+   * on (it never changes); null or absent on a GitHub connection (`connectionInstance` reads it).
+   */
+  gitlab_host: optionalServerText().optional(),
   repository: z.string().min(1),
   default_branch: z.string().catch('main'),
   credential: CredentialStateSchema,
@@ -167,6 +172,13 @@ export const isPublicRead = (connection: EngineeringConnection): boolean => conn
 /** (7.60.00) A connection whose final push and pull request go with a person's fine-grained token. */
 export const isTokenConnection = (connection: EngineeringConnection): boolean => connection.kind === 'fine_grained'
 
+/** The GitLab instance every connection without one of its own reaches. */
+export const DEFAULT_GITLAB_HOST = 'gitlab.com'
+
+/** (8.00.00) A GitLab connection's instance (`gitlab.com` when the answer names none); null for a GitHub connection. */
+export const connectionInstance = (connection: EngineeringConnection): string | null =>
+  connection.host === 'gitlab' ? (connection.gitlab_host ?? DEFAULT_GITLAB_HOST) : null
+
 /** Whether the connection's newest version is an attestation that holds (the only state the broker serves). */
 export const isCiAttested = (connection: EngineeringConnection): boolean => connection.ci_attestation?.state === 'attested'
 
@@ -193,10 +205,14 @@ interface ConnectionFields {
   reason?: string
 }
 
-/** A save; its credential left out to keep the stored one (the host, the repository and the App's ids unchanged). */
+/**
+ * A save; its credential left out to keep the stored one (the host, the repository and the App's ids unchanged). A
+ * GitLab connection names its self-managed instance (`gitlab_host`, 8.00.00) only when it is created: the server
+ * keeps the stored one when a save leaves it out, and refuses another (409).
+ */
 export type ConnectionRequest =
   | (ConnectionFields & { host: 'github'; credential?: AppCredentialInput })
-  | (ConnectionFields & { host: 'gitlab'; credential?: TokenCredentialInput })
+  | (ConnectionFields & { host: 'gitlab'; credential?: TokenCredentialInput; gitlab_host?: string })
 
 export interface SavedConnection {
   connection: EngineeringConnection

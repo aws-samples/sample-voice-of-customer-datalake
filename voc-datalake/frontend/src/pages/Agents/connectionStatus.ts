@@ -9,7 +9,7 @@
  * | App made, not installed | Install on GitHub | the App's header |
  * | A check finds repositories no longer covered | Reinstall on GitHub | the App's header (a warn banner) |
  * | Credential missing | Store the key | the row (its Edit dialog) |
- * | GitLab token expired or expiring | Replace token | the row (its Edit dialog) |
+ * | GitLab token expired or within 14 days of it (8.00.00: the rotation reminder; 30 before) | Replace token | the row (its Edit dialog) |
  * | Fine-grained token not set, expired or within 14 days of it | Replace token | the row (the token dialog) |
  * | CI not attested | Attest CI | the row |
  * | The `voc-agent` label couldn't be created (7.50.02) | Create label | the row (the App's check tries again) |
@@ -24,12 +24,12 @@
  *
  * Since 7.60.00 a public repository connected with a person's fine-grained token (`fine_grained`) is in a card of its
  * own too ("Fine-grained tokens"): its rows have the token's line and the CI attestation like any written-to row, and
- * Replace token from 14 days before the token expires (tokenConnectionRules.ts; a GitLab token keeps its 30).
+ * Replace token from 14 days before the token expires (tokenConnectionRules.ts; a GitLab token too since 8.00.00).
  *
  * @module pages/Agents/connectionStatus
  */
 import { isCiAttested, isPublicRead, isTokenConnection } from '../../api/engineeringConnectionsApi'
-import { tokenExpiry } from './connectionRules'
+import { EXPIRY_WARNING_DAYS, tokenExpiry } from './connectionRules'
 import { tokenState } from './tokenConnectionRules'
 import type { EngineeringConnection } from '../../api/engineeringConnectionsApi'
 import type { GitHubApp, InstallationCheck } from '../../api/githubAppsApi'
@@ -111,6 +111,20 @@ function tokenToReplace(connection: EngineeringConnection): boolean {
  *  Administration's "Needs attention" counts and its Engineering agents tab lists (7.60.00 on 7.59.00). */
 export function tokensToReplace(connections: readonly EngineeringConnection[]): EngineeringConnection[] {
   return connections.filter((connection) => isTokenConnection(connection) && tokenToReplace(connection))
+}
+
+/** A token's days left within the rotation reminder (0 or fewer: expired); never one whose expiry is not known. */
+const dueForRotation = (days: number | null): boolean => days !== null && days <= EXPIRY_WARNING_DAYS
+
+/**
+ * (8.00.00) The GitLab connections whose project access token is due for rotation: within the reminder's 14 days of its
+ * expiry, or past it (the server's `expires_in_days`, as readiness's `write_token` reads it), in their order: what
+ * Administration's "Needs attention" counts beside the fine-grained tokens. No email: this, the row and readiness say
+ * it.
+ */
+export function gitlabTokensToRotate(connections: readonly EngineeringConnection[]): EngineeringConnection[] {
+  return connections.filter((connection) => connection.host === 'gitlab' && connection.credential.set
+    && dueForRotation(connection.credential.expires_in_days))
 }
 
 /** The App's one primary: installed nowhere yet, or a check this session found repositories it no longer covers. */

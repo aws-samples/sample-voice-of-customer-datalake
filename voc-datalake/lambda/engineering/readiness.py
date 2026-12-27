@@ -473,6 +473,10 @@ TOKEN_DOCS: Final = f'{DOCS}#a-fine-grained-token-76000'
 TOKEN_WARN_DAYS: Final = 14
 REPLACE_FIX: Final = ('Its owner replaces the token under Agents → Connections → the repository → Replace token (a '
                         'fine-grained token, this repository only, 90 days or less).')
+#: (8.00.00, G256) Rotating a GitLab connection's project access token: a new one saved over the old.
+GITLAB_REPLACE_FIX: Final = ('An administrator makes a new project access token in the project\'s settings (role '
+                             'Developer; scopes api, read_repository, write_repository; an expiry) and saves it under '
+                             'Agents → Connections → the repository → Edit, then revokes the old one on GitLab.')
 
 
 @dataclass
@@ -511,7 +515,8 @@ def _connection(ctx: _Context) -> Check:
 
 
 def _token_days(ctx: _Context) -> int | None:
-    """A fine-grained connection's token's days left (0 or fewer: expired), None when the row says no usable one."""
+    """A token connection's token's days left (0 or fewer: expired), a fine-grained one's or (8.00.00) a GitLab
+    project access token's; None when the row says no usable one."""
     row = ctx.row or {}
     expires = row.get('token_expires_at')
     if row.get('credential_set') is not True or not isinstance(expires, str):
@@ -539,7 +544,10 @@ def _token_connection(ctx: _Context, where: str) -> Check:
 
 def _write_token(ctx: _Context) -> Check:
     """A fine-grained connection's token (7.60.00): its days left (a warning at ``TOKEN_WARN_DAYS`` or fewer), and that
-    its first push confirms it can write (no write probe: it would be a write, and could start CI)."""
+    its first push confirms it can write (no write probe: it would be a write, and could start CI). Since 8.00.00
+    (G256) a GitLab connection's project access token too (``_gitlab_token``): the rotation reminder."""
+    if ctx.row is not None and str(ctx.row.get('host') or 'github') == 'gitlab':
+        return _gitlab_token(ctx)
     if ctx.row is None or ctx.row.get('connection_kind') != FINE_GRAINED:
         return _not_needed('write_token', 'the connection pushes with no token of a person\'s', TOKEN_DOCS)
     left = _token_days(ctx)
@@ -554,6 +562,26 @@ def _write_token(ctx: _Context) -> Check:
     if left <= TOKEN_WARN_DAYS:
         return Check('write_token', 'warn', f'{when}. {confirm}', REPLACE_FIX, TOKEN_DOCS)
     return Check('write_token', 'pass', f'{when}. {confirm}', '', TOKEN_DOCS)
+
+
+def _gitlab_token(ctx: _Context) -> Check:
+    """(8.00.00, G256) A GitLab connection's project access token, the rotation reminder: its days left from the expiry
+    GitLab reported at its save (``gitlab_api.check_token``, the token's own ``expires_at``, stored on the row: this
+    role never reads the token, so nothing asks GitLab again here), a warning at ``TOKEN_WARN_DAYS`` or fewer, a
+    failure once expired (GitLab stops it on that day: the broker can then neither read nor write the project) or when
+    no expiry is stored. No email: Agents → Connections and Administration's Needs attention say it too."""
+    left = _token_days(ctx)
+    expires = (ctx.row or {}).get('token_expires_at')
+    if left is None:
+        return Check('write_token', 'fail', 'The connection\'s GitLab project access token is not set, or has no '
+                     'expiry stored.', GITLAB_REPLACE_FIX, CONNECTORS_DOCS)
+    if left <= 0:
+        return Check('write_token', 'fail', f'The GitLab project access token expired on {expires}: the agents can '
+                     'neither read nor write the project.', GITLAB_REPLACE_FIX, CONNECTORS_DOCS)
+    when = f'The GitLab project access token expires in {left} day{"s" if left != 1 else ""} (on {expires}).'
+    if left <= TOKEN_WARN_DAYS:
+        return Check('write_token', 'warn', f'{when} Rotate it before then.', GITLAB_REPLACE_FIX, CONNECTORS_DOCS)
+    return Check('write_token', 'pass', when, '', CONNECTORS_DOCS)
 
 
 def _repository(ctx: _Context) -> str:

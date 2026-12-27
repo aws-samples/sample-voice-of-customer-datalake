@@ -1104,24 +1104,29 @@
     },
     "gitlab": {
       "keepHint": "El token guardado nunca se muestra. Deje el token vacío para conservarlo; un host o un proyecto nuevos necesitan un token otra vez.",
+      "onInstance": "en {{host}}",
       "fields": {
         "project": "Ruta del proyecto",
-        "token": "Token de acceso de proyecto"
+        "token": "Token de acceso de proyecto",
+        "instance": "Instancia de GitLab"
       },
       "hints": {
         "project": "La ruta del proyecto tal como aparece en su dirección: grupo/proyecto o grupo/subgrupo/proyecto.",
-        "token": "El token de acceso de proyecto (glpat-…), que se muestra una vez al crearlo. Se comprueba con GitLab, se envía una vez y nunca se vuelve a mostrar."
+        "token": "El token de acceso de proyecto (glpat-…), que se muestra una vez al crearlo. Se comprueba con GitLab, se envía una vez y nunca se vuelve a mostrar.",
+        "instance": "Déjelo vacío para gitlab.com. Para un GitLab autogestionado, su dirección en internet: https://gitlab.example.com (https en el puerto 443, sin ruta). Se comprueba que solo resuelva a direcciones públicas y queda fija una vez guardada la conexión.",
+        "instanceFixed": "La instancia de GitLab se fija al crear la conexión y nunca cambia: elimine la conexión y vuelva a conectar el proyecto para moverla."
       },
       "invalid": {
         "repository": "Introduzca la ruta del proyecto tal como aparece en su dirección: grupo/proyecto o grupo/subgrupo/proyecto.",
         "tokenEmpty": "Pegue el token de acceso de proyecto: una conexión nueva necesita su credencial.",
         "tokenNeeded": "Pegue de nuevo el token de acceso de proyecto: un host o un proyecto nuevos se guardan con él.",
-        "token": "Pegue el token de acceso de proyecto completo: empieza por glpat-."
+        "token": "Pegue el token de acceso de proyecto completo: empieza por glpat-.",
+        "gitlabHost": "Introduzca la dirección pública de la instancia, como https://gitlab.example.com: https en el puerto 443, sin ruta, sin dirección IP ni nombre privado."
       },
       "guidance": {
         "title": "Lo que necesita el token de GitLab",
         "token": "Cree un token de acceso de proyecto solo en este proyecto (en la configuración del proyecto, en Tokens de acceso): rol Developer, ámbitos api, read_repository y write_repository. Nunca Maintainer ni Owner, y nunca un token de grupo ni personal.",
-        "expiry": "Los tokens de GitLab caducan, como mucho un año después de crearse. Cree el siguiente token antes de que caduque este y guárdelo en la conexión: la página le avisa con 30 días de antelación.",
+        "expiry": "Los tokens de GitLab caducan, como mucho un año después de crearse. Cree el siguiente token antes de que caduque este y guárdelo en la conexión: la página le avisa con 14 días de antelación.",
         "branch": "Proteja la rama predeterminada (sin force push, push y merge solo para Maintainers), exija que las pipelines terminen bien antes de un merge y deje sin proteger las ramas voc-agent/*."
       },
       "ci": {

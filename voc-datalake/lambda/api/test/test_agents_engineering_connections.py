@@ -251,8 +251,8 @@ GITLAB_SAVE = {'host': 'gitlab', 'repository': GITLAB_PROJECT, 'default_branch':
 
 
 def gitlab_check(api: FakeGitLab) -> Any:
-    """The save's check of a GitLab token, against ``api`` instead of gitlab.com."""
-    return lambda token, project, today: check_token(token, project, today, transport=api)
+    """The save's check of a GitLab token, against ``api`` instead of the connection's instance (``host``)."""
+    return lambda token, project, today, *, host: check_token(token, project, today, transport=api, host=host)
 
 
 def gitlab_api() -> FakeGitLab:

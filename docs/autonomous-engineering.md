@@ -129,11 +129,26 @@ session.
 | Host | Credential | Permissions | Never |
 |---|---|---|---|
 | GitHub | a GitHub App; tokens minted per repository and operation, expiring within the hour | `metadata: read`, `contents: write`, `pull_requests: write`, `issues: write` | `administration`, `workflows`, `secrets`, `actions`, `members`, any organization permission |
-| GitLab | a project access token of that project, Developer, scopes `api`, `read_repository`, `write_repository` | the Developer role's | Maintainer/Owner, personal or group tokens, self-managed |
+| GitLab | a project access token of that project, Developer, scopes `api`, `read_repository`, `write_repository` | the Developer role's | Maintainer/Owner, personal or group tokens |
 
-A GitLab save (`connectors/gitlab_api.py` `check_token`) checks on gitlab.com that the token is the project's own bot,
-a direct Developer member, with those scopes and a future expiry: 400 saying what to change, 503 when GitLab cannot
-be asked.
+A GitLab save (`connectors/gitlab_api.py` `check_token`) checks on the connection's instance that the token is the
+project's own bot, a direct Developer member, with those scopes and a future expiry: 400 saying what to change, 503
+when GitLab cannot be asked.
+
+**A self-managed GitLab (8.00.00).** A GitLab connection reaches gitlab.com, or the self-managed instance an
+administrator names when they create it (`gitlab_host`, the GitLab form's **GitLab instance**; empty for gitlab.com;
+`connectors/gitlab_instance.py`). The instance is https on port 443 and a public DNS name: no IP address, no userinfo,
+no path, no special-use or private domain (`localhost`, `local`, `internal`, `test`…) and no AWS or Kiro service domain;
+its name must resolve to public addresses only (shared/url_policy.py's rule, the scrapers' SSRF guard: private,
+loopback, link-local, shared and reserved answers refused), else 400. It is stored on the connection's row and in its
+credential, and is never taken from an agent or a later request: a save that names another instance is 409 (remove
+the connection and connect the project again). Every GitLab call of the connection goes there: the token's check, the
+broker's client (one transport per instance, each connection pinned to the vetted addresses at connect, so a name
+moved to a private address after the save is never reached), the checkout cache's fetch (its name resolved again just
+before git fetches), the run's issue, merge request and compare links, and a run's dependency step (the one host it
+gains, for that run only: [Runtime](#runtime-one-agentcore-session-per-agent), two allowlists). No VPC, NAT or fixed
+cost: the Lambdas reach it on their own internet access, as they reach gitlab.com. Its rotation reminder is the
+token's ([Readiness](#readiness-75000), `write_token`).
 
 **The broker** (`broker.py`) alone holds a host credential for a run. It takes role, run and agent from the IAM
 caller's assumed-role identity (function URL with IAM auth), the connection from the run's record (`records.py`), and
@@ -170,7 +185,7 @@ supported; the broker pins every CI file at the base (`connectors/ci_yaml.py`) a
 workspace are readable by administrators only; an engineering run's reads are 403 for anyone else. A flow can use a
 connection only when it is shared with the agent's owner, checked when the workflow is saved and when the run starts.
 Not built yet: sharing a connection with non-admins (their view of feedback-derived fields filtered by their own
-category and source access), a self-managed GitLab instance, a durable audit row per write.
+category and source access), a durable audit row per write.
 
 ### A GitHub App in two clicks (7.45.00)
 
@@ -263,7 +278,13 @@ private repository listed). `PUT /agents/engineering/connections/<id>/token` rep
 the stack's key): the Agents API puts and deletes it, **only the
 broker reads it** (`lib/stacks/engineering-write-tokens.test.ts`). It makes only `push_bundle` and
 `open_or_update_draft_pr`, after **the token owner's own** go (`POST /agents/engineering/<run_id>/go`); an expired token
-fails closed. Not built: private repositories, classic tokens, issue comments and labels, GitLab, rotation.
+fails closed. By design (least privilege): no private repository and no classic token. A classic token reaches every
+repository its user can, and a fine-grained token with a private repository in its reach could read it: a token
+connection is a fine-grained token on one public repository, nothing wider (a private repository connects through
+the GitHub App, installed on it alone). A GitLab project connects with its own project access token (the GitLab
+connection above), not here. Rotation is its owner's, reminded: readiness's `write_token` warns 14 days before the
+expiry GitHub reported at the save and fails once it passed, as do the row and Administration's **Needs attention**
+(no email); the owner replaces the token (Replace token). Not built: issue comments and labels.
 
 ## The knowledge pack
 
@@ -680,7 +701,10 @@ for [readiness](#readiness-75000)'s `sandbox` check. If the service closes user 
   group with nothing in and only TCP 443 out. `runtime/egress.py` (`egress.split`) parts the allowlist between two
   root proxies (HTTPS `CONNECT` to 443 only): the agent's (`unit`, 3128): Bedrock in its region, its two buckets' own
   S3 endpoints, the board's and broker's function URLs, never a registry; the dependency step's (`code`, 3129): its
-  language's registries and at most 10 extra hosts (never one shaped like an agent host). Each proxy resolves names
+  language's registries and at most 10 extra hosts (never one shaped like an agent host), and (8.00.00) a run on a
+  self-managed GitLab's connection, its instance, for that run's agents that run code only (`egress_allowlist`'s
+  `repository_host`, from the run's META, which its start copied from the stored connection; the agent never reaches
+  it: the broker holds the token). Each proxy resolves names
   itself and refuses link-local, loopback, metadata and IPv4-carrying IPv6 answers. Commands get `HTTPS_PROXY`.
 - **The recommended network** (the deployer's; the stack makes none, TENETS.md tenet 7; cost in
   [deployment.md](deployment.md)): private subnets, an S3 gateway endpoint, a Bedrock runtime interface endpoint
@@ -717,7 +741,8 @@ layout in `cache_layout.py`, CDK `lib/stacks/engineering-cache.ts`, a hash-pinne
   sha256) is written last. `N = floor(epoch seconds / 14 days)`; a launch uses `N`, or `N - 1` written under 28 days
   ago, else fills `N`. Entries expire 30 days after writing (S3 lifecycle).
 - *The fill.* A depth-1 fetch from `https://github.com/<owner>/<repo>.git` with a `contents: read` installation token
-  (revoked after) or `https://gitlab.com/<namespace>/<project>.git` with the connection's project access token, each
+  (revoked after) or `https://<instance>/<namespace>/<project>.git` (gitlab.com, or the connection's self-managed
+  instance, its name resolved again to public addresses first) with the connection's project access token, each
   only as an `extraHeader` in the fetch's environment, never in a URL, argument, file or log. Fills are kept apart by
   a 300 s claim, `WS#<ws>#CACHE#<connection>` / `COMMIT#<commit>#G#<N>` (`CacheBusy`). Bounds: 240 s, 2 GB memory,
   3 GB scratch, 150 s fetch, 1 GB and 1,000 files per entry. A failure a retry may pass is `CacheFailed`; one it
@@ -1094,7 +1119,6 @@ non-bot authors with write access; the coach sees labels, not handles.
   task, reactions and transcript as the evidence. Not carried: with the origin run's Learn off, or for a role its flow
   does not learn for. Grant `LearningLateReactions`: GetItem, Query, PutItem on `WS#*#REACTFAIL#*`, no update or
   delete; the board is denied every write there (`DenyLearningWrites`).
-- Not built yet: a self-managed GitLab instance.
 
 **Agent memory.** Three scopes: per repository, per agent role (lessons), per person (signed-in users only), stored in
 `voc-engineering` (`WS#<ws>#AMEM#REPO#<connection>`, `WS#<ws>#AMEM#ROLE#<connection>#<role>`,
@@ -1134,7 +1158,7 @@ fails. A flow's needs come from its template's `requires`.
 |---|---|---|
 | `connection` | yes | the stored connection ([connectors](#repository-connectors), [public](#any-public-repository-75700)) |
 | `app_installation` | | the GitHub App installation ([App](#a-github-app-in-two-clicks-74500)) |
-| `write_token` | | a fine-grained token's expiry, warns at 14 days ([token](#a-fine-grained-token-76000)) |
+| `write_token` | | a fine-grained token's expiry, warns at 14 days ([token](#a-fine-grained-token-76000)); since 8.00.00 a GitLab project access token's too, the rotation reminder (warns at 14 days, fails once expired or with no expiry stored, from the expiry GitLab reported at the save; this role never reads a token, so GitLab is not asked again; no email) |
 | `fork`, `upstream_pr` | | a fork is still its upstream's; the upstream pull request is one click away |
 | `ci_attestation` | if it pushes | the connection's CI attestation |
 | `ci_protection` | | `unknown` here: the broker reads branch rules at each push |
@@ -1324,7 +1348,15 @@ Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard 
 
 - Connections, approvals, skill versions and the CI attestation are managed through REST and the web app only, with no
   MCP tool; MCP covers runs ([MCP for runs](#mcp-for-runs)).
-- Not built yet: a self-managed GitLab instance; per-step waits in AI-assisted mode.
+- Not built yet: per-step waits in AI-assisted mode.
+- By design: a token connection takes no private repository and no classic token (least privilege: a fine-grained
+  token on one public repository, [A fine-grained token](#a-fine-grained-token-76000)).
+- Deferred: a sparse fill of the checkout cache. The agents already clone sparse and partial from it
+  (`--filter=blob:none` and a sparse checkout of their task's paths), so only the cache's one fill per commit and
+  generation fetches the commit's whole tree, at depth 1. A sparse fill would need the paths of every task of every
+  run on that commit before any task exists (the cache fills before a coordinator is launched), and a repository too
+  large for the cache is refused in its own words (1 GB and 1,000 files per entry, `cache_layout.check_size`). It
+  waits for a repository that cap refuses and a run needs.
 - The dependency caches serve npm's, pip's (hashed requirements files) and Cargo's lock files; Go has no gate pack,
   and Maven and Gradle no lock file that pins every artifact's hash, so they resolve through the dependency step's
   proxy. Whether `npm ci --offline` and Cargo's local registry install every real lock file offline is not yet
