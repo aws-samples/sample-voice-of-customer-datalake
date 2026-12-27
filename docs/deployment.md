@@ -1975,7 +1975,7 @@ the CloudFormation console) after such a deploy is a **full cleanup**: no custom
 data is left behind in the account. With the Core stack go the customer-data tables
 (`voc-feedback`, `voc-aggregates`, `voc-projects`, `voc-memory`, `voc-agents`, `voc-conversations`, `voc-radar`,
 `voc-participants`, `voc-feature-requests`, `voc-workspaces`, and with the engineering agents `voc-engineering`), the operational tables, the `voc/design-integrations` secret, every bucket and
-the KMS key:
+the KMS key, and with VocApiStack the deployment's Radar Exa key parameter (8.00.00, [radar.md](radar.md)):
 
 - **Buckets are emptied first.** The raw-data bucket (`voc-raw-data-…`) is
   versioned; its `autoDeleteObjects` custom resource deletes every object
