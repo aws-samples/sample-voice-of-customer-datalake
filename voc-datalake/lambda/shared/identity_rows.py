@@ -10,8 +10,10 @@ per account in voc-aggregates, ``IDENTITY#{sha256 of the lower-cased, trimmed ad
 (api/users_handler.py, shared/erasure_accounts.py). The erasure takes every remembered account of the address beside the
 pool's own answer, and deletes the address's rows once its accounts phase has run (jobs/retention/accounts.py).
 
-Not remembered: an account created outside the users API and deleted outside it, or whose email its owner changed in
-the user pool directly, before the deployment ran 8.01.00 (erase by the current address, or ask the operator).
+Since 8.01.00 no person can change their own address (both clients write the name only, lib/stacks/core-auth.ts
+``selfWritableAttributes``), and the accounts there at the upgrade are remembered once by
+scripts/retention/remember_identities.py. Not remembered: an account created and deleted in the Cognito console, or
+whose email an operator changed there, before that script ran (erase by the current address).
 """
 from __future__ import annotations
 

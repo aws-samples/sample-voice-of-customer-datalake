@@ -846,8 +846,9 @@ How it works:
   job row counts `engineering_rows_marked`, `agent_memory_people_erased` (rows deleted), `agent_memory_people_refused`
   (the tombstone only) and `agent_memory_accounts_not_erased` (an account holding the address unverified, which is not
   erased; the memory's counts on the deployment's job only), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not
-  say `agent_memory_complete: true`. Not reached: an account deleted, or whose email its owner changed in the user pool
-  directly, before 8.01.00 remembered it (below, "The person's accounts"); an account whose email is unverified (also
+  say `agent_memory_complete: true`. Not reached: an account deleted, or whose email an operator changed in the
+  Cognito console, before 8.01.00 or `scripts/retention/remember_identities.py` remembered it (below, "The person's
+  accounts"); an account whose email is unverified (also
   erase by the account's current, verified address); on a pool made before
   #105 an address stored in a spelling other than the typed or lower-cased one (erase with the stored spelling); the
   migrating default's own erasure before the cut-over (its id is one of the deployment's scopes, M2's copies, which the
@@ -915,8 +916,12 @@ How it works:
   account and before it deletes one, no `ttl`), so the phases that reach rows keyed by a sub or a username (the agents'
   memory, the ballots, the person's own conversations and memories, the people fields) still find a deleted account,
   or one whose email changed since it was remembered. The erasure forgets the address's rows once the accounts phase
-  has run. Not remembered: an account created and deleted, or whose email its owner changed in the user pool directly,
-  before 8.01.00.
+  has run. Since 8.01.00 a person cannot change their own address: both app clients (the app's and the boards') let a
+  signed-in person write their name only (`lib/stacks/core-auth.ts` `selfWritableAttributes`), and no route changes an
+  address. The accounts that exist when a deployment upgrades are remembered once by
+  `scripts/retention/remember_identities.py` (`--user-pool-id <the app pool> --apply`; a dry run counts them first).
+  Not remembered: an account created and deleted in the Cognito console, or whose email an operator changed there,
+  before that script ran.
 - **Room votes** (since 8.01.00, `lambda/jobs/retention/room_ballots.py`). A room vote's ballot
   (`BALLOT#<row>#anon:<ballot id>`) holds no person key; its optional `display_name` is the voter's own text. The vote
   page shows the voter the ballot's id once it is recorded, and an erasure with `field: ballot_id` and that id (32
