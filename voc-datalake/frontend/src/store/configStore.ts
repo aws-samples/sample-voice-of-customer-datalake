@@ -171,10 +171,10 @@ function storedOrDefault(persisted: unknown): Required<PersistedConfig> {
 const configStorageKeyFor = (sub: string) => userStorageName('voc-config', sub)
 
 /** The key this page load's config is saved under now: follows sign-in and sign-out ({@link useAuthStore}). */
-let currentConfigKey = configStorageKeyFor(signedInSub())
+const configKeyState = { current: configStorageKeyFor(signedInSub()) }
 
 /** The key the config is saved under now (Account → This browser's reset keeps it and this person's other records). */
-export const configStorageKey = (): string => currentConfigKey
+export const configStorageKey = (): string => configKeyState.current
 
 export const useConfigStore = create<ConfigStore>()(
   persist(
@@ -242,7 +242,7 @@ export const useConfigStore = create<ConfigStore>()(
     }),
     {
       // Per workspace inside one (workspace/workspaceStorage.ts), and per signed-in user.
-      name: currentConfigKey,
+      name: configKeyState.current,
       // The data fields only — exactly what was persisted before (functions
       // never serialise), now named so the shape can be versioned.
       partialize: (state): PersistedConfig => ({
@@ -266,12 +266,12 @@ export const useConfigStore = create<ConfigStore>()(
 useAuthStore.subscribe((state, previous) => {
   const sub = state.user?.sub ?? ''
   if (sub === (previous.user?.sub ?? '')) return
-  currentConfigKey = configStorageKeyFor(sub)
+  configKeyState.current = configStorageKeyFor(sub)
   // From a switch on, a record read starts from the defaults, never from what is in memory: the previous person's
   // choices must not show through a record that lacks a field, or holds none (localStorage is untrusted, so the
   // record is validated too). The load's first read keeps the default merge, as before.
   useConfigStore.persist.setOptions({
-    name: currentConfigKey,
+    name: configKeyState.current,
     merge: (persisted, current) => ({ ...current, ...storedOrDefault(persisted) }),
   })
   void useConfigStore.persist.rehydrate()

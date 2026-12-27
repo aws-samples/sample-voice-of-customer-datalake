@@ -155,11 +155,8 @@ function startSignOut(): Promise<void> {
 /** Whether Cognito offers (or asks to set up) an authenticator app among the MFA types it lists. */
 const offersTotp = (types: readonly string[] | undefined): boolean => types?.includes('TOTP') === true
 
-/**
- * The authenticator-app step `nextStep` asks for, as the error Login answers; 'choose' when Cognito asks which MFA to
- * use or set up and an app is among them (the app pool offers nothing else); undefined for any other step.
- */
-function totpStepOf(nextStep: SignInOutput['nextStep']): TotpChallengeError | 'choose' | undefined {
+/** The authenticator-app step `nextStep` asks for, as the error Login answers; undefined for any other step. */
+function totpStepChallenge(nextStep: SignInOutput['nextStep']): TotpChallengeError | undefined {
   if (nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_TOTP_SETUP') {
     const details = nextStep.totpSetupDetails
     return new TotpChallengeError({
@@ -167,11 +164,15 @@ function totpStepOf(nextStep: SignInOutput['nextStep']): TotpChallengeError | 'c
     })
   }
   if (nextStep.signInStep === 'CONFIRM_SIGN_IN_WITH_TOTP_CODE') return new TotpChallengeError()
-  if (nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_MFA_SETUP_SELECTION'
-    || nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_MFA_SELECTION') {
-    return offersTotp(nextStep.allowedMFATypes) ? 'choose' : undefined
-  }
   return undefined
+}
+
+/** Whether Cognito asks which MFA to use or set up and an authenticator app is among them (the app pool offers
+ *  nothing else). */
+function asksToChooseTotp(nextStep: SignInOutput['nextStep']): boolean {
+  const choosing = nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_MFA_SETUP_SELECTION'
+    || nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_MFA_SELECTION'
+  return choosing && offersTotp(nextStep.allowedMFATypes)
 }
 
 /** Turns a sign-in step into a stored session, or the error Login shows. */
@@ -180,9 +181,12 @@ async function finishSignIn(output: SignInOutput): Promise<void> {
   if (step === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
     throw new AuthChallengeError(NEW_PASSWORD_REQUIRED, 'New password required')
   }
-  const totp = totpStepOf(output.nextStep)
   // Asked which MFA to use or set up: the authenticator app, the only one the app pool turns on.
-  if (totp === 'choose') return finishSignIn(await confirmSignIn({ challengeResponse: 'TOTP' }))
+  if (asksToChooseTotp(output.nextStep)) {
+    await finishSignIn(await confirmSignIn({ challengeResponse: 'TOTP' }))
+    return
+  }
+  const totp = totpStepChallenge(output.nextStep)
   if (totp !== undefined) throw totp
   if (step !== 'DONE') {
     // SMS or email MFA, a sign-up confirmation or a reset are not offered by the app pool's sign-in page.
