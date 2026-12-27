@@ -220,7 +220,7 @@ class TestThePersonaJobs:
         filters = {
             'sources': ['web'], 'date_basis': 'imported', 'persona_count': 3,
             'custom_instructions': '', 'response_language': None, 'generate_avatars': True,
-            'keep_existing_personas': False, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'requested_by': ACTOR,
+            'keep_existing_personas': True, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'requested_by': ACTOR,
             **NO_FEATURE_REQUESTS,
         }
         assert (status, body) == (200, {'success': True, 'job_id': 'job-1', 'status': 'running',
@@ -255,6 +255,13 @@ class TestThePersonaJobs:
     def test_an_agent_can_ask_to_keep_the_existing_personas(self, world):
         world.call('POST', '/projects/p1/personas/generate', body={'keep_existing_personas': True})
         assert world.create_job.call_args.args[3]['keep_existing_personas'] is True
+
+    @pytest.mark.parametrize(('body', 'kept'), [({}, True), ({'keep_existing_personas': None}, True),
+                                                ({'keep_existing_personas': False}, False)])
+    def test_only_an_explicit_false_replaces_the_existing_personas(self, world, body, kept):
+        """8.01.00 (G186, D5): an API or script caller that names no mode adds, never silently replaces."""
+        world.call('POST', '/projects/p1/personas/generate', body=body)
+        assert world.create_job.call_args.args[3]['keep_existing_personas'] is kept
 
     def test_a_non_boolean_keep_flag_is_refused_by_name(self, world):
         status, body, _ = world.call('POST', '/projects/p1/personas/generate',

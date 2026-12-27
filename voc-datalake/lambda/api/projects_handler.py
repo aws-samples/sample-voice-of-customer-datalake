@@ -1268,9 +1268,11 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         'generate_avatars': validate_bool(
             body.get('generate_avatars'), default=True, field='generate_avatars'
         ),
-        # Append instead of replace (autonomous agents send it); validated like the avatar flag.
+        # Append instead of replace; validated like the avatar flag. Absent means keep (8.01.00, D5): a replace
+        # deletes personas someone may have reviewed, so only an explicit false asks for it. The job always gets the
+        # bool, so its own reading (projects._is_additive) never meets an absent key from this route.
         'keep_existing_personas': validate_bool(
-            body.get('keep_existing_personas'), default=False, field='keep_existing_personas'
+            body.get('keep_existing_personas'), default=True, field='keep_existing_personas'
         ),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
         # Who started it: a replace run records the personas it deletes as theirs.
