@@ -411,6 +411,10 @@ class IngestMessage(BaseModel):
     brand_handles_matched: list[str] | None = Field(None, max_length=10)
     metadata: MessageMetadata | None = None
     issue_attributes: IssueAttributes | None = None
+    # (8.00.00) An issue tracker's copy of an item that left the source's filter (a GitHub issue whose labels no
+    # longer match): it refreshes the stored item in place when there is one and is never stored as a new item
+    # (processor/handler.py ``_handled_as_existing``). Only with ``issue_attributes``.
+    refresh_only: bool | None = None
     # Dimensions and tags the producer already knows (a CSV column, a form's
     # embed option, a scraper's defaults). The processor keeps only what the
     # dimensions config admits (shared.dimension_config.resolve_dimensions).
@@ -569,6 +573,14 @@ class IngestMessage(BaseModel):
             raise ValueError("csv_replace is accepted only on a csv_upload message")
         if not self.csv_dataset or not self.csv_content_hash:
             raise ValueError("csv_replace needs csv_dataset and csv_content_hash")
+        return self
+
+    @model_validator(mode="after")
+    def refresh_only_from_an_issue_tracker(self) -> "IngestMessage":
+        """``refresh_only`` comes with an issue tracker's record (``issue_attributes``), whose stored copy it refreshes;
+        on any other record it could only mean "store nothing", a producer bug, refused."""
+        if self.refresh_only is True and self.issue_attributes is None:
+            raise ValueError("refresh_only is accepted only with issue_attributes")
         return self
 
     @model_validator(mode="after")

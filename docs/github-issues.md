@@ -319,8 +319,13 @@ so an identical resend is still answered by the idempotency store while a change
 New items are written with `attribute_not_exists(pk)`, so a replayed first copy can never overwrite
 a later refresh.
 
-Known limit: an issue that leaves the configured **Labels** filter is no longer sent at all, so its
-stored copy keeps the labels it had when it last matched.
+An issue that leaves the configured **Labels** filter still refreshes what was stored while it matched
+(8.00.00): a changed issue outside the filter is sent, with its comments, as a `refresh_only` copy, which the
+processor applies to a stored item in place (its labels, state and the rest of `issue_attributes`) and never stores
+as a new item (counted `RefreshOnlyNotStored` when nothing was stored). A webhook `issues` event for such an issue
+sends the issue's copy at once; its comments follow on the next poll. A repository's first listing stored nothing,
+so it sends no refresh and fetches no comments for an issue outside the filter. Each such issue with comments costs
+one comments request on a later poll, and its copies count toward the run's item cap.
 
 Every copy's untouched GitHub payload is archived to the raw bucket by both the ingestor and the webhook, like every
 source: `raw/github_issues/{y}/{m}/{d}/<item stem>/<sha16>.json`, dated by the item's `created_at`, one write-once

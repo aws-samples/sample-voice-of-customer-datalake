@@ -68,6 +68,7 @@ from _shared.github_mapping import (
     is_pull_request,
     issue_item,
     issue_labels,
+    refresh_only,
 )
 from shared.aws import get_dynamodb_resource, get_ssm_client
 from shared.engineering_parameters import app_parameter_under
@@ -263,7 +264,9 @@ class GitHubIssuesWebhook(BaseWebhook):
         if body.get("action") in _IGNORED_ACTIONS or is_pull_request(issue):
             return []
         if not self.config.admits_labels(issue_labels(issue)):
-            return []
+            # (8.00.00: an issue event of one that left the filter refreshes its stored copy, never stores a new one;
+            # its comments' copies on the next poll)
+            return [refresh_only(issue_item(issue, repo, self.config.product_names))] if event_name == "issues" else []
         if event_name == "issues":
             return [issue_item(issue, repo, self.config.product_names)] if self.config.admits(issue) else []
         comment = body.get("comment")

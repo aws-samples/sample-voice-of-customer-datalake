@@ -144,8 +144,19 @@ class TestEvents:
         sqs.send_message_batch.assert_not_called()
 
     def test_the_label_filter_applies(self):
+        # (8.00.00: an issue event outside the filter is sent as a refresh of its stored copy alone)
         with github_webhook(labels="feedback") as (handler, sqs, _, _audit):
             call(handler, delivery(issues_payload()))
+        [item] = enqueued(sqs)
+        assert (item["id"], item["refresh_only"], item["issue_attributes"]["labels"]) == (
+            f"{REPO}#7", True, ["bug", "area: chat"])
+
+    def test_a_comment_outside_the_label_filter_sends_nothing(self):
+        payload = {**issues_payload("created"), "comment": {"id": 70, "body": "same here", "user": {"login": "a"},
+                                                            "created_at": "2026-01-02T00:00:00Z",
+                                                            "updated_at": "2026-01-02T00:00:00Z"}}
+        with github_webhook(labels="feedback") as (handler, sqs, _, _audit):
+            call(handler, delivery(payload, "issue_comment"))
         sqs.send_message_batch.assert_not_called()
 
     def test_the_repo_name_is_matched_case_insensitively(self):
