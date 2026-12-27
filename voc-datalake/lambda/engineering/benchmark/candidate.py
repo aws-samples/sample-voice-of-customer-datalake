@@ -230,7 +230,9 @@ class SkillCandidate:
                 patches_prefix=artifact_prefix(BENCH_RUN, agent, BENCH_COMMIT, 1, 'patches'), commit=BENCH_COMMIT,
                 model=self.skill.model)
             session = AgentSession(context=context, tools=ToolBox(context, self.skill), inbox=ports, store=ports)
-            # (7.607.00: at the card's effort, as the role's sessions run it: harness_argv's --effort)
+            # (7.607.00: at the card's effort, as the role's sessions run it: harness_argv's --effort; 8.00.00:
+            # Converse without cache points or a stream, by design, unlike the agents' loop: drive.py's meter prices
+            # exactly these sends, and neither changes what the model answers: drive.py, "Converse, uncached")
             ending = ConverseAdapter(self.model_for(case), self.skill.model, max_turns=self.max_turns,
                                      effort=self.skill.effort).run(session)
             review = case.kind == 'review'

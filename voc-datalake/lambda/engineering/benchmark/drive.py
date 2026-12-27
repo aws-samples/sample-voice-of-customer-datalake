@@ -47,6 +47,16 @@ a bundle's skills) on the benchmark's cases, each session on a metered Converse 
   the spend; the unfinished; what this run can and cannot say (``limits``, from its plan and both arms' bundles).
 - **``--models fake``** answers every call at once with no tool and no tokens, and builds no Bedrock client: a $0
   rehearsal that each skill builds with its tools, each fixture copies and each check runs (no tool is called).
+- **Converse, uncached, by design (8.00.00).** The agents' sessions put prompt cache points and stream
+  (harness/main.py ``adapter_for``: ``caching.py``, ``stream.py``); the benchmark's candidate does neither
+  (``candidate.SkillCandidate`` builds the loop's ``ConverseAdapter`` with its defaults), here and in the runtime's
+  benchmark step alike, and this meter holds to it: a cache point in a request, or cache tokens in an answer, stop the
+  command, and the client has no ConverseStream, so a streamed send can never go unreserved. Why: the verdict compares
+  two skill versions on one loop, and neither a cache point nor a stream changes what the model reads or answers (a
+  stream is rebuilt into Converse's answer), so both arms are measured alike; and this meter reserves each send at its
+  worst case before botocore's Converse send and settles it at that send's one answer, which a cache write (billed
+  above the input rate) and a stream (its usage in its last event, none when it is cut) would not keep exact. Its
+  dollars are the benchmark's own bill at uncached input, then, not what a caching agent session pays for the work.
 
 **The checks run model-written code on this machine** (``runner.py``: not a sandbox; the check's environment is
 emptied, its file system and network are not, and a process of the same user can read this command's environment).

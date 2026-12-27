@@ -1431,6 +1431,14 @@ coach's proposal and ends with it). A connection adds cases of its own through
 For a real-model comparison of two skill mappings an operator also runs `python -m engineering.benchmark.drive` by hand
 (`benchmark/drive.py`): each Bedrock send is priced at its worst case first and refused past `--cap-usd`.
 
+Both the benchmark step and the driver call Converse without prompt cache points or a stream, by design
+(`benchmark/candidate.py`), where the agents' sessions cache and stream: the verdict compares two skill versions on one
+loop, and neither caching nor streaming changes what the model reads or answers, so both arms are measured alike; and
+the driver's meter reserves each send at its worst case and settles it at that send's one answer, which a cache write
+(billed above the input rate) or a stream (its usage in its last event) would not keep exact. A cache point or cache
+tokens stop the driver. Their spend is therefore the benchmark's own, at uncached input, not an estimate of what a
+caching agent session pays for the same work.
+
 ## Cost
 
 Nothing runs or is billed until a run starts, apart from the weekly Learn pass's Lambda, which asks no model for a
