@@ -10,7 +10,8 @@
         "set_by": [
           "aggregator",
           "rebuild",
-          "watermark"
+          "watermark",
+          "source_counters_from"
         ],
         "type": "string",
         "under_redact": "not_applicable",
@@ -33,19 +34,21 @@
           "METRIC#daily_profile_rating#{source}#{rating}",
           "METRIC#daily_profile_sentiment#{source}#{sentiment}",
           "METRIC#daily_profile_length#{source}#{length}",
+          "METRIC#daily_source_category_sentiment#{source}#{category}#{sentiment}",
           "METRIC#meta"
         ]
       },
       {
         "always_present": true,
         "key": true,
-        "meaning": "The day counted, `YYYY-MM-DD` (the watermark: `earliest_date`)",
+        "meaning": "The day counted, `YYYY-MM-DD` (the watermark: `earliest_date`; the per-source counters' start: `source_counters_from`)",
         "name": "sk",
         "pii": "none",
         "set_by": [
           "aggregator",
           "rebuild",
-          "watermark"
+          "watermark",
+          "source_counters_from"
         ],
         "type": "string",
         "under_redact": "not_applicable",
@@ -130,7 +133,8 @@
         "set_by": [
           "aggregator",
           "rebuild",
-          "watermark"
+          "watermark",
+          "source_counters_from"
         ],
         "type": "string",
         "under_redact": "not_applicable",
@@ -139,11 +143,12 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "`METRIC#meta` only: the earliest day with data (an all-time window starts there)",
+        "meaning": "`METRIC#meta` only: on `earliest_date` the earliest day with data (an all-time window starts there); on `source_counters_from` the day the per-source category counters are whole from (a window that starts before it is a partial count)",
         "name": "date",
         "pii": "none",
         "set_by": [
-          "watermark"
+          "watermark",
+          "source_counters_from"
         ],
         "type": "string",
         "under_redact": "not_applicable",
@@ -168,6 +173,10 @@
       {
         "meaning": "The earliest day with data, lowered by the aggregator (shared/earliest_date.py)",
         "name": "watermark"
+      },
+      {
+        "meaning": "The day the per-source category counters are whole from: set once by the aggregator, lowered by a rebuild to the newest data (shared/source_counters_from.py)",
+        "name": "source_counters_from"
       }
     ],
     "table": "voc-aggregates",
