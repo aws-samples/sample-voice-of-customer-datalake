@@ -571,7 +571,7 @@ embeddable widget calls from the customer's own site.
 >
 > | Route | Rate / burst | Why |
 > |---|---|---|
-> | `POST /submit` | **20 rps / 40** | Each submission enqueues a record that drives Comprehend, Translate and a Bedrock invocation in the processor — a per-request model call against a shared quota. The in-app micro-feedback posts here too, so its thumbs share this budget with every form's respondents; a throttled answer is a 429, listed in Administration → System → Logs (warnings) |
+> | `POST /submit` | **20 rps / 40** | Each submission enqueues a record that drives Comprehend, Translate and a Bedrock invocation in the processor — a per-request model call against a shared quota. The in-app micro-feedback posts here too, so its thumbs share this budget with every form's respondents; a throttled answer is a 429, listed in Administration → System → Logs (warnings). Each form also takes at most 10,000 responses a UTC day (`lambda/shared/form_submission_cap.py`, 429 `form_daily_limit`, which the widget shows) |
 > | `GET /config`, `GET /iframe` | **100 rps / 200** | Fetched on every page load of every embed; cheap (one `get_item`, and a static HTML render, respectively) |
 > | `POST /events` | **100 rps / 200** | The widget's funnel beacons, at most two per visit: page-view demand, one or two `UpdateItem`s each, never a model call; a 429 costs one funnel count |
 >

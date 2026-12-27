@@ -85,6 +85,7 @@ from shared.feedback_form_participants import record_form_response, resolve_form
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE, archive_submission
 from shared.feedback_partitions import source_partition
 from shared.form_contact_policy import hides_contacts, reader_rows
+from shared.form_submission_cap import count_submission
 from shared.form_test_responses import form_sk_prefix, test_response_key, test_responses_partition
 from shared.form_theme import validate_theme
 from shared.forms_v2_report import REPORT_PREFIX, ai_view, latest_report, report_sections, themes
@@ -1925,6 +1926,8 @@ def submit_form_feedback(form_id: str):
     submission = _v2_submission(form_id, form, scope, body) if v2 else _v1_submission(form, body, text)
     if test_mode is not None:
         return _record_test_response(form_id, scope, submission, test_mode, body)
+    # The form's own daily cap (shared/form_submission_cap.py): its 429 names itself to the widget.
+    count_submission(_forms_table(), form_id, datetime.now(UTC))
     return _ingest(form_id, form, routed, body, submission, widget_dimensions)
 
 

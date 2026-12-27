@@ -379,8 +379,11 @@ costs no extra secret read.
 Load: the `{ws}` route has one stage throttle for every workspace together (API Gateway keys a method
 setting by resource path, not by the path's value), so a busy or hostile sender to one workspace's
 endpoint can push other workspaces' deliveries into 429s, never the deployment's route. The plugin's
-scheduled ingestor then fills the gap. A throttle per workspace would need a usage plan or a WAF rule
-per workspace.
+scheduled ingestor then fills the gap. This stays by design (8.00.00): the throttle refuses before any
+Lambda runs, so a counter per workspace in DynamoDB could not keep one workspace's deliveries from
+another's 429s (it would only add a write to every delivery); a throttle per workspace would need a usage
+plan or a WAF rule per workspace, a fixed cost (tenet 7). A delivery's volume is the sender's own events,
+and each one is signed with the workspace's own secret.
 
 `/webhooks/<id>` stays deployment-wide; once the deployment has been moved into a workspace with the
 migration, its deliveries go to that workspace. The source card in the web app shows only

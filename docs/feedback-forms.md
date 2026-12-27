@@ -905,6 +905,18 @@ Two properties surprise people:
   the form's state; the fix is raising the number in `api-gateway.ts`, not a change
   on the page.
 
+**Each form's own daily cap (8.00.00).** The `submit` limit is a rate every form and
+every workspace share, not a bound on one form's volume (that rate, sustained, is
+about 1.7 million responses a day, each a model call). So each form also counts its
+responses of the UTC day, once each, in voc-aggregates (`FORMSUBMITS#{form id}#{day}` /
+`COUNT`, kept 2 days; `voc-datalake/lambda/shared/form_submission_cap.py`). Past
+**10,000 responses in a day** a form answers 429 `form_daily_limit`, "This form has
+taken all the answers it can today. Please try again tomorrow.", which the widget
+shows in its notice (the API's own reason), with nothing queued or kept. The count is
+the form's own, whichever workspace holds it, so one busy embed never uses up another
+form's. A test response and a prototype's pin are not counted. One conditional write a
+response, pay per use; no WAF (a fixed monthly cost).
+
 ## Processing Pipeline
 
 Submitted feedback follows the same processing pipeline as other data sources:

@@ -259,14 +259,10 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
    *  are not alike in that respect. A ballot submission has two stopping
    *  conditions beyond the rate — a room is capped at MAX_BALLOT_CAP ballots,
    *  and the session itself can be closed — so 20 rps is a backstop on a
-   *  quantity already bounded elsewhere. A feedback form has NEITHER: no cap on
-   *  submissions and no closable window, so 20 rps sustained is ~1.7M
-   *  submissions/day, indefinitely, from an anonymous caller. Closing that
-   *  needs a PER-FORM SUBMISSION CAP, which is durable per-form state rather
-   *  than a gateway setting (where the counter lives, what resets it, what the
-   *  widget shows when it trips) and so is a separate design, not a number to
-   *  tune here. Recorded because it is the one follow-up that addresses the
-   *  asymmetry this ceiling only narrows. */
+   *  quantity already bounded elsewhere. A feedback form's volume is bounded in
+   *  the handler instead (8.00.00): each form takes at most 10,000 responses a
+   *  UTC day, counted once each in voc-aggregates, its 429 named to the widget
+   *  (lambda/shared/form_submission_cap.py; docs/feedback-forms.md). */
   const publicRouteThrottle: apigateway.MethodDeploymentOptions = {
     throttlingRateLimit: 20,
     throttlingBurstLimit: 40,

@@ -296,6 +296,16 @@ class TestEveryRefusalNamesItsCause:
         table.get_item.assert_not_called()
 
 
+def _failing_only_the_anchor(error: BaseException):
+    """An ``update_item`` that raises ``error`` for every write but the form's daily count (``FORMSUBMITS#``, G25),
+    which a submit makes first."""
+    def update_item(**kwargs):
+        if not kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
+            raise error
+        return {}
+    return update_item
+
+
 @pytest.mark.usefixtures('sqs')
 class TestTheAnchorTellsItsOutcomeApart:
     # Answered already: its submit writes no has_responses mark (7.55.00), only the anchor this class is about.
@@ -326,7 +336,7 @@ class TestTheAnchorTellsItsOutcomeApart:
         assert datetime.fromisoformat(kwargs['ExpressionAttributeValues'][':now']).tzinfo == UTC
 
     def test_a_condition_that_did_not_hold_is_silent(self, table, logger, api_gateway_event, lambda_context):
-        table.update_item.side_effect = _conditional_check_failed()
+        table.update_item.side_effect = _failing_only_the_anchor(_conditional_check_failed())
         response, payload = self._submit_under_brand(table, api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         logger.warning.assert_not_called()
@@ -341,7 +351,7 @@ class TestTheAnchorTellsItsOutcomeApart:
     def test_any_other_failure_is_a_warning_that_names_the_form_and_the_error(
         self, table, logger, api_gateway_event, lambda_context, error,
     ):
-        table.update_item.side_effect = error
+        table.update_item.side_effect = _failing_only_the_anchor(error)
         response, _ = self._submit_under_brand(table, api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         logger.warning.assert_called_once_with(f'Could not anchor brand_name for form {FORM_ID}: {error}')

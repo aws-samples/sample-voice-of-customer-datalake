@@ -8,11 +8,13 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 
 from shared import forms_v2 as fv2
+from shared.form_submission_cap import FORM_DAILY_LIMIT_MESSAGE
 from shared.test.source_profile_fixtures import no_source_profiles
 
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
@@ -533,6 +535,12 @@ def _get_form_stats(feedback_form_handler, api_gateway_event, lambda_context) ->
     )
 
 
+def _writes_besides_the_daily_count(aggregates):
+    """The aggregates updates a submit made other than its form's daily count (``FORMSUBMITS#``, G25)."""
+    return [made for made in aggregates.update_item.call_args_list
+            if not str(made.kwargs.get('Key', {}).get('pk', '')).startswith('FORMSUBMITS#')]
+
+
 def _submit_to_form_123(feedback_form_handler, api_gateway_event, lambda_context, body: dict) -> dict:
     """POST /feedback-forms/form-123/submit with `body` through the handler; returns the raw response."""
     event = api_gateway_event(
@@ -542,6 +550,28 @@ def _submit_to_form_123(feedback_form_handler, api_gateway_event, lambda_context
         body=body,
     )
     return feedback_form_handler.lambda_handler(event, lambda_context)
+
+
+@patch('feedback_form_handler.PROCESSING_QUEUE_URL', 'https://sqs.example.com/queue')
+@patch('feedback_form_handler.sqs')
+@patch('feedback_form_handler.aggregates_table')
+def test_a_form_past_its_days_responses_answers_429_with_its_reason_and_queues_nothing(
+        mock_aggregates, mock_sqs, api_gateway_event, lambda_context, feedback_form_handler):
+    """G25: the form's daily count (shared/form_submission_cap.py) refuses before anything is queued or kept, and the
+    widget shows the API's own reason."""
+    mock_aggregates.get_item.return_value = {'Item': _form_with_legacy_brand()}
+
+    def update_item(**kwargs):
+        if kwargs['Key']['pk'].startswith('FORMSUBMITS#form-123#'):
+            raise ClientError({'Error': {'Code': 'ConditionalCheckFailedException', 'Message': 'at cap'}}, 'UpdateItem')
+        return {}
+
+    mock_aggregates.update_item.side_effect = update_item
+    response = _submit_to_form_123(feedback_form_handler, api_gateway_event, lambda_context, {'text': 'One more'})
+
+    assert response['statusCode'] == 429
+    assert json.loads(response['body'])['error'] == FORM_DAILY_LIMIT_MESSAGE
+    mock_sqs.send_message.assert_not_called()
 
 
 def _stored_form_123(table) -> dict:
@@ -1004,6 +1034,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         # The anchor is a real conditional write, so let it mutate the record the
         # subsequent read returns — that is the whole mechanism under test.
         def update_item(**kwargs):
+            if kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
+                return {}  # the form's daily count (shared/form_submission_cap.py)
             stored_form['brand_name'] = kwargs['ExpressionAttributeValues'][':brand']
             mock_aggregates.get_item.return_value = {'Item': dict(stored_form)}
             return {}
@@ -1133,7 +1165,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
             feedback_form_handler, api_gateway_event, lambda_context, {'text': 'Anything'},
         )
 
-        mock_aggregates.update_item.assert_not_called()
+        # (the one write is the form's daily count, shared/form_submission_cap.py)
+        assert _writes_besides_the_daily_count(mock_aggregates) == []
 
     @patch('feedback_form_handler.PROCESSING_QUEUE_URL', 'https://sqs.example.com/queue')
     @patch('feedback_form_handler.BRAND_NAME', 'Acme Original')
@@ -1149,7 +1182,13 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         mock_aggregates.get_item.return_value = {
             'Item': _form_with_legacy_brand(brand_name='')
         }
-        mock_aggregates.update_item.side_effect = Exception('Throttled')
+        def update_item(**kwargs):
+            # The form's daily count goes through (shared/form_submission_cap.py); the anchor fails.
+            if not kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
+                raise Exception('Throttled')
+            return {}
+
+        mock_aggregates.update_item.side_effect = update_item
 
         response, _ = call_route(
             feedback_form_handler.lambda_handler, api_gateway_event, lambda_context,
@@ -1189,7 +1228,7 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         )
 
         assert response['statusCode'] == 200
-        mock_aggregates.update_item.assert_not_called()
+        assert _writes_besides_the_daily_count(mock_aggregates) == []
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
         assert enqueued['brand_name'] == ''
