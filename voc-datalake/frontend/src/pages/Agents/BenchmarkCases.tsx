@@ -82,6 +82,20 @@ function CasesTable({ cases, onRetire }: Readonly<{ cases: readonly BenchCaseLin
 
 type Sheet = { readonly kind: 'add' } | { readonly kind: 'retire'; readonly line: BenchCaseLine } | null
 
+interface CaseSheetProps {
+  readonly sheet: Sheet
+  readonly connection: string
+  readonly cases: readonly BenchCaseLine[]
+  readonly onClose: () => void
+}
+
+/** The open sheet: the add-or-replace form, or a case's retirement; nothing when none is open. */
+function CaseSheet({ sheet, connection, cases, onClose }: CaseSheetProps) {
+  if (sheet === null) return null
+  if (sheet.kind === 'add') return <BenchmarkCaseForm connection={connection} cases={cases} onClose={onClose} />
+  return <RetireCase connection={connection} line={sheet.line} onClose={onClose} />
+}
+
 export function BenchmarkCases({ connection }: Readonly<{ connection: string }>) {
   const { t } = useTranslation('agents')
   const configured = useConfigStore((s) => s.config.apiEndpoint) !== ''
@@ -112,8 +126,7 @@ export function BenchmarkCases({ connection }: Readonly<{ connection: string }>)
         <p className="card p-6 text-center text-sm text-muted">{t('skills.benchCases.empty')}</p>
       )}
       {cases.length > 0 && <CasesTable cases={cases} onRetire={(line) => setSheet({ kind: 'retire', line })} />}
-      {sheet?.kind === 'add' && <BenchmarkCaseForm connection={connection} cases={cases} onClose={() => setSheet(null)} />}
-      {sheet?.kind === 'retire' && <RetireCase connection={connection} line={sheet.line} onClose={() => setSheet(null)} />}
+      <CaseSheet sheet={sheet} connection={connection} cases={cases} onClose={() => setSheet(null)} />
     </section>
   )
 }

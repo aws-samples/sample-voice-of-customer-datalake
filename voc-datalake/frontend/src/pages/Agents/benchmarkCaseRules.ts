@@ -6,6 +6,7 @@
  * @module pages/Agents/benchmarkCaseRules
  */
 import { z } from 'zod'
+import { jsonOrUndefined } from '../../assistant/parseJson'
 import type { BenchCaseBody } from '../../api/engineeringBenchCasesApi'
 
 /** A case id as the benchmark names one (lambda/engineering/benchmark/limits.py CASE_ID): lower case letters, digits
@@ -26,12 +27,9 @@ type ReadCase = { ok: true; body: BenchCaseBody } | { ok: false; problem: BenchC
 /** The form's id and JSON text as the case it sends, or the first problem with them. */
 export function readBenchCase(id: string, json: string): ReadCase {
   if (!CASE_ID.test(id)) return { ok: false, problem: 'id' }
-  let raw: unknown
-  try {
-    raw = JSON.parse(json)
-  } catch {
-    return { ok: false, problem: 'json' }
-  }
+  // JSON text never parses to undefined: undefined is text that is not JSON.
+  const raw = jsonOrUndefined(json)
+  if (raw === undefined) return { ok: false, problem: 'json' }
   const parsed = CaseBodySchema.safeParse(raw)
   const fileCount = parsed.success ? Object.keys(parsed.data.files).length : 0
   if (!parsed.success || fileCount === 0 || fileCount > MAX_CASE_FILES) return { ok: false, problem: 'shape' }
