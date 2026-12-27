@@ -84,6 +84,35 @@ describe('FeedbackTableSection', () => {
     expect(screen.getByText(/negative \(\+0\.90\)/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['positive', '#e0eee7', '#007038'],
+    ['negative', '#f8e8eb', '#bd1c3a'],
+    ['mixed', '#f0eee6', '#6b5900'],
+    ['neutral', '#f5f5f5', '#4a464f'],
+  ])('prints a %s sentiment in its own tone', (label, backgroundColor, color) => {
+    render(<FeedbackTableSection items={[makeItem({ sentiment_label: label })]} />)
+    expect(screen.getByText(new RegExp(`^${label} \\(`))).toHaveStyle({ backgroundColor, color })
+  })
+
+  it('cuts a review longer than 150 characters with an ellipsis', () => {
+    render(<FeedbackTableSection items={[makeItem({ original_text: 'a'.repeat(200) })]} />)
+    expect(screen.getByText(`${'a'.repeat(150)}…`)).toBeInTheDocument()
+  })
+
+  it('prints the problem summary, cut at 100 characters', () => {
+    render(<FeedbackTableSection items={[
+      makeItem({ feedback_id: 'a', problem_summary: 'Payment fails at the last step' }),
+      makeItem({ feedback_id: 'b', problem_summary: 'p'.repeat(120) }),
+    ]} />)
+    expect(screen.getByText('Payment fails at the last step')).toBeInTheDocument()
+    expect(screen.getByText(`${'p'.repeat(100)}…`)).toBeInTheDocument()
+  })
+
+  it('prints an em dash for an empty problem summary', () => {
+    render(<FeedbackTableSection items={[makeItem({ rating: 4, problem_summary: '' })]} />)
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
   it('falls back to 0.00 when sentiment_score is not numeric', () => {
     const badScoreItem = Object.assign(makeItem({ original_text: 'Garbage score review' }), { sentiment_score: 'not-a-number' })
     expect(() =>

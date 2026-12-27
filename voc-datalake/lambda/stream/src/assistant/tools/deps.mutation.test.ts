@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
   invoker: vi.fn(),
   runRow: vi.fn(),
   recentRuns: vi.fn(),
+  appStore: vi.fn(),
+  lookup: vi.fn(),
 }));
 
 vi.mock('@aws-sdk/client-dynamodb', () => ({ DynamoDBClient: class FakeDynamoDBClient {} }));
@@ -31,6 +33,8 @@ vi.mock('../../tools/search-feedback.js', () => ({ executeSearchFeedback: h.sear
 vi.mock('../../tools/web-search.js', () => ({ executeWebSearch: h.web }));
 vi.mock('./internal-api.js', () => ({ getInternalApiInvoker: () => h.invoker }));
 vi.mock('../../tools/source-runs.js', () => ({ readSourceRun: h.runRow, readRecentSourceRuns: h.recentRuns }));
+vi.mock('../../tools/app-store-search.js', () => ({ searchAppStore: h.appStore }));
+vi.mock('../../tools/store-app-lookup.js', () => ({ lookupStoreApp: h.lookup }));
 
 /** A fresh copy of the module, so each case starts with nothing cached. */
 async function freshDeps() {
@@ -48,6 +52,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 describe('getDefaultToolDeps', () => {
@@ -105,5 +110,35 @@ describe('getDefaultToolDeps', () => {
       [[h.documentClient, 'voc-aggregates', 's3_import', 'run_1', 'ws_1']],
       [[h.documentClient, 'voc-aggregates', 's3_import', 3, 'ws_1']],
     ]);
+  });
+
+  it('searches the App Store with the term and country it is given', async () => {
+    const apps = [{ id: '123', name: 'Example Air', developer: 'Example Air Ltd', url: 'https://apps.apple.com/app/id123' }];
+    h.appStore.mockResolvedValueOnce(apps);
+    const deps = (await freshDeps())();
+    await expect(deps.searchAppStore('example air', 'us')).resolves.toBe(apps);
+    expect(h.appStore).toHaveBeenCalledWith('example air', 'us');
+  });
+
+  it('passes the store-app lookup through', async () => {
+    const deps = (await freshDeps())();
+    expect(deps.lookupStoreApp).toBe(h.lookup);
+  });
+
+  it('tells the time from the wall clock', async () => {
+    const midnight = Date.UTC(2026, 0, 1);
+    const deps = (await freshDeps())();
+    vi.useFakeTimers({ now: midnight });
+    expect(deps.nowMs()).toBe(midnight);
+  });
+
+  it('sleeps on one timer that resolves once its time has passed', async () => {
+    const deps = (await freshDeps())();
+    vi.useFakeTimers();
+    const slept = deps.sleep(500);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(slept).resolves.toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
