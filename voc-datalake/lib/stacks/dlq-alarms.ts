@@ -25,6 +25,7 @@ import { Construct } from 'constructs';
 import type { PluginManifest } from '../plugin-loader';
 import { MEMORY_EXTRACT_DLQ_BASE_NAME } from './memory-workers';
 import { BRIEFING_DLQ_BASE_NAME } from './briefing-worker';
+import { RETENTION_FAILURES_QUEUE_BASE_NAME, RETENTION_FAILURES_SLUG } from './retention-invoke';
 import {
   AGGREGATES_CHECK_FUNCTION_BASE_NAME, GLOBAL_MCP_SERVICE_NAME, INGESTOR_SERVICE_NAME, REST_API_BASE_NAME,
   RETENTION_FUNCTION_BASE_NAME, WORKSPACE_DELETE_FUNCTION_BASE_NAME,
@@ -235,6 +236,13 @@ interface OpsAlertsWiring {
   alarmArns: string[];
 }
 
+/**
+ * (8.01.00, G119) The watched queues whose bodies are never shown on the logs page and never received by the logs API:
+ * counted only (LOCKSTEP with lambda/shared/ops_alerts.py `COUNTED_ONLY_QUEUES`). voc-retention's failure record holds
+ * an erasure's event, which carries the erased value (retention-invoke.ts).
+ */
+export const COUNTED_ONLY_QUEUE_SLUGS: readonly string[] = [RETENTION_FAILURES_SLUG];
+
 /** `slug=queueName` for every failure queue this deployment has. */
 function watchedQueues(inputs: OpsAlertsInputs): string {
   const scheduled = inputs.enabledPlugins.some((p) => p.infrastructure.ingestor?.enabled && p.infrastructure.ingestor.schedule);
@@ -248,6 +256,8 @@ function watchedQueues(inputs: OpsAlertsInputs): string {
     // Created by VocIngestionStack only when the email inbox is on.
     ...(inboundEmailConfig(inputs.stack.node) ? [['email-intake-dlq', EMAIL_INTAKE_DLQ_BASE_NAME] satisfies [string, string]] : []),
     ['api-async-failures', API_ASYNC_FAILURES_QUEUE_BASE_NAME],
+    // (8.01.00, G119) voc-retention's failure record (VocProcessingStack, every build; retention-invoke.ts).
+    [RETENTION_FAILURES_SLUG, RETENTION_FAILURES_QUEUE_BASE_NAME],
     // Created by VocProcessingStack only with the engineering agents.
     ...(engineeringAgentsEnabled(inputs.stack) ? [['engineering-dlq', ENGINEERING_DLQ_BASE_NAME] satisfies [string, string]] : []),
   ];
@@ -312,6 +322,9 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // The retention worker's service (7.93.00): one alarm on its failed runs and owed lineage passes (EMF lines,
       // lambda/jobs/retention/registries.py `emit`; shared/ops_alerts.py `_retention_alarm`).
       OPS_ALERTS_RETENTION_SERVICE: RETENTION_FUNCTION_BASE_NAME,
+      // (8.01.00, G119) and the worker itself: its Lambda Errors and AsyncEventsDropped join that alarm (a timeout, an
+      // out-of-memory, a kill or a dropped event prints no line of its own).
+      OPS_ALERTS_RETENTION_FUNCTION: uniqueName(RETENTION_FUNCTION_BASE_NAME),
       // (8.00.00, G134) the daily aggregates reconciliation's service: one alarm on its AggregatesMismatch (EMF lines,
       // lambda/shared/aggregates_check.py `emit_mismatches`; shared/ops_alerts.py `_aggregates_mismatch_alarm`).
       OPS_ALERTS_AGGREGATES_CHECK_SERVICE: AGGREGATES_CHECK_FUNCTION_BASE_NAME,

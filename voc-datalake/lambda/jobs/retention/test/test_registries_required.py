@@ -724,9 +724,11 @@ class TestTheAlarm:
         ids = [metric['Id'] for metric in alarm['Metrics'] if 'MetricStat' in metric]
         assert alarm['Metrics'][-1]['Expression'] == f"SUM([{','.join(ids)}])"
         assert ops_alerts.billed_metric_count([alarm]) == 2
-        # R2-2: it names every failure it counts, an unexpected error and the hand-over cap included; fp-4: and what it
-        # cannot count (a run the handler never sees fail); q-1: an owed row that could not be written.
-        for words in ('an unexpected error', 'too many hand-overs', 'owes its lineage marks', 'as the worker saw it',
-                      'a timeout or a killed run shows in its Lambda Errors instead', 'its owed row could not be written'):
+        # R2-2: it names every failure it counts, an unexpected error and the hand-over cap included; fp-4 (8.01.00,
+        # G119: counted now, with the worker's function named): a run the handler never sees fail; q-1: an owed row
+        # that could not be written.
+        for words in ('an unexpected error', 'too many hand-overs', 'owes its lineage marks',
+                      "the worker's Lambda Errors and AsyncEventsDropped", 'a timeout, an out-of-memory',
+                      'a dropped hand-over', 'its owed row could not be written'):
             assert words in alarm['AlarmDescription']
         assert len(alarm['AlarmDescription']) <= 1024

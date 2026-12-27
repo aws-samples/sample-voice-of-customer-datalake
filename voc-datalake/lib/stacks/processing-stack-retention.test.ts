@@ -631,9 +631,12 @@ describe('voc-retention worker', () => {
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
     // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
     // (8.00.00, W7b) voc-conversations and voc-memory only through the erased person's own partitions, the test below.
-    const offenders = statements().filter((s) => s.actions.some((a) =>
+    // (8.01.00, G119) SQS only to send its own failure record (processing-stack-retention-failures.test.ts pins it).
+    const failureRecord = (s: { actions: string[]; resource: string }) =>
+      s.actions.join() === 'sqs:SendMessage' && s.resource.includes('RetentionWorkerFailures');
+    const offenders = statements().filter((s) => !failureRecord(s) && (s.actions.some((a) =>
       a.startsWith('bedrock:') || a.startsWith('sqs:') || a.endsWith(':*'))
-      || reachesTable(s, ['Jobs']));
+      || reachesTable(s, ['Jobs'])));
     expect(offenders).toStrictEqual([]);
   });
 
