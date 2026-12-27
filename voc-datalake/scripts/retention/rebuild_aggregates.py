@@ -410,6 +410,18 @@ def _workspace(value: str) -> WorkspaceScope:
     return WorkspaceScope(value)
 
 
+def prepare_aggregator_env(aggregates_table: str, region: str | None) -> None:
+    """The environment the aggregator module reads at import, set before its first use (only its pure bucketing is
+    used). ``WORKSPACES_TABLE`` (a workspace record's status read) is never read by a rebuild, but the module reads
+    the variable at import (8.00.00: a bare run of the script stopped there with a KeyError)."""
+    os.environ['AGGREGATES_TABLE'] = aggregates_table
+    os.environ.setdefault('WORKSPACES_TABLE', 'not-read-by-a-rebuild')
+    if region:
+        os.environ['AWS_DEFAULT_REGION'] = region
+    os.environ.setdefault('POWERTOOLS_LOG_LEVEL', 'ERROR')
+    os.environ.setdefault('POWERTOOLS_METRICS_NAMESPACE', 'VoC-RebuildAggregates')
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = table_parser((__doc__ or '').split('\n\n')[0])
     parser.add_argument('--from', dest='first', type=_iso_day, help='first date to rebuild (default: oldest)')
@@ -423,13 +435,7 @@ def main(argv: list[str] | None = None) -> int:
                              "(default: the deployment's counters, from the deployment's items)")
     args = parser.parse_args(argv)
     session = resolve_tables(args)
-
-    # The aggregator module reads these at import; only its pure bucketing is used.
-    os.environ['AGGREGATES_TABLE'] = args.aggregates_table
-    if session.region_name:
-        os.environ['AWS_DEFAULT_REGION'] = session.region_name
-    os.environ.setdefault('POWERTOOLS_LOG_LEVEL', 'ERROR')
-    os.environ.setdefault('POWERTOOLS_METRICS_NAMESPACE', 'VoC-RebuildAggregates')
+    prepare_aggregator_env(args.aggregates_table, session.region_name)
 
     dynamodb = session.resource('dynamodb')
     print(f'feedback table:   {args.feedback_table}\naggregates table: {args.aggregates_table}')

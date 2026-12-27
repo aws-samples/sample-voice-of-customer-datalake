@@ -101,7 +101,9 @@ A form's test response (`is_test` on the message or its metadata) is dropped bef
 and counted in `TestResponseDropped`.
 
 The aggregator's DynamoDB stream source likewise retries a failing batch 3 times and then records
-the discarded shard range on the `voc-aggregator-stream-failures` queue instead of dropping it.
+the discarded shard range on the `voc-aggregator-stream-failures` queue instead of dropping it;
+`scripts/retention/replay_stream_failures.py` rebuilds the days those ranges touched
+([Replaying discarded stream ranges](#replaying-discarded-stream-ranges)).
 
 ## Step 3: De-duplication
 
@@ -451,6 +453,34 @@ items (not counted)"); `--workspace ws_…` rebuilds that workspace's counters (
 `metric_type` `WS#{ws}#<type>`, its own watermark `WS#{ws}#METRIC#meta`) from that workspace's items
 only, every row put through the workspace layer. An item whose key starts `WS#` but names no
 workspace is counted in neither and reported. Rebuild each workspace that needs it with its own run.
+
+## Replaying discarded stream ranges
+
+When a batch still fails after its 3 retries, the aggregator's stream source puts a pointer to it on
+`voc-aggregator-stream-failures` (its shard id and first and last sequence numbers, never the records), and the
+counters of those records were never applied. `voc-datalake/scripts/retention/replay_stream_failures.py` (8.00.00)
+repairs them with the rebuild above, never by replaying a delta:
+
+```bash
+python scripts/retention/replay_stream_failures.py                          # dry run: the days and scopes it would rebuild
+python scripts/retention/replay_stream_failures.py --apply --delete-replayed
+```
+
+- It reads every message without consuming it (each is hidden for the run and made visible again at its end).
+- A range the stream still holds (records live 24 hours) is read back from the stream, from its first sequence
+  number to its last: each record's old and new image name the day and the scope (the deployment's, or the workspace
+  of a `WS#…` key) to rebuild.
+- A range the stream has already trimmed cannot be read. Its days are derived from when its batch arrived, for the
+  deployment and each `--workspace ws_…` given, and the summary says so: an edit or a removal in it of an item dated
+  earlier is not found that way, so run `rebuild_aggregates.py` with no window as well. Its message is never deleted.
+- Each scope is rebuilt over one window, its first day to its last, with the rebuild's own guards (`--settle-hours`,
+  `--allow-recent`, conditional puts). `--delete-replayed` (with `--apply`) deletes the messages of the ranges read
+  back from the stream once every rebuild applied cleanly.
+
+The queue is found by its name (`voc-aggregator-stream-failures…`; `--queue-url` when there are several). The
+operator's role needs `sqs:ReceiveMessage`, `ChangeMessageVisibility` and `DeleteMessage` on the queue (and
+`kms:Decrypt` on its key), `dynamodb:GetShardIterator` and `GetRecords` on the feedback table's stream, and the
+rebuild's own reads and puts.
 
 ## Monitoring
 
