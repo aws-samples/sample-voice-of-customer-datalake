@@ -4,10 +4,12 @@ import { renderWithQueryClient } from '../../test/query-client'
 import { configStoreModule } from '../Categories/categories-fixtures'
 import { normalizeFeedbackCatalogue } from '../../api/feedbackCatalogueSchema'
 import enCommon from '../../../public/locales/en/common.json'
+import enDataExplorer from '../../../public/locales/en/dataExplorer.json'
 
 const api = vi.hoisted(() => ({ getFeedbackCatalogue: vi.fn() }))
 vi.mock('../../api/feedbackCatalogueApi', () => ({
-  FEEDBACK_CATALOGUE_KEY: ['feedback-catalogue'],
+  CATALOGUE_DATASETS: ['feedback', 'projects', 'documents', 'aggregates'],
+  catalogueKey: (dataset: string) => ['feedback-catalogue', dataset],
   FEEDBACK_CATALOGUE_STALE_MS: 3_600_000,
   getFeedbackCatalogue: api.getFeedbackCatalogue,
 }))
@@ -29,6 +31,16 @@ const WIRE = {
     { name: 'dimensions', type: 'map', meaning: 'Dimension values', set_by: ['classification'], pii: 'brand_new_class',
       under_redact: 'kept', under_summary_only: 'kept', builtin_dimensions: { feedback_type: ['bug', 'praise'] } },
     { type: 'string', meaning: 'no name: dropped' },
+  ],
+}
+
+const PROJECTS = {
+  version: 1, table: 'voc-projects',
+  steps: [{ name: 'create', meaning: 'POST /projects' }],
+  policy_effects: [{ name: 'not_applicable', meaning: 'no source policy runs on this dataset' }],
+  fields: [
+    { name: 'owner_email', type: 'string', meaning: 'The owner\u2019s address', set_by: ['create'], pii: 'personal',
+      under_redact: 'not_applicable', under_summary_only: 'not_applicable' },
   ],
 }
 
@@ -102,6 +114,34 @@ describe('FeedbackFieldsPanel', () => {
     renderWithQueryClient(<FeedbackFieldsPanel />)
     openPanel()
     expect(await screen.findByText('The API answered no fields.')).toBeInTheDocument()
+  })
+
+  it('reads the feedback item\u2019s catalogue first', async () => {
+    await openTable()
+    expect(api.getFeedbackCatalogue).toHaveBeenCalledWith('feedback')
+    expect(screen.getByRole('button', { name: 'Feedback' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('switches to another dataset, reading its catalogue, with no policy column where no source policy runs', async () => {
+    await openTable()
+    api.getFeedbackCatalogue.mockResolvedValue(normalizeFeedbackCatalogue(PROJECTS))
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+
+    expect(api.getFeedbackCatalogue).toHaveBeenLastCalledWith('projects')
+    expect(screen.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(enDataExplorer.fields.datasetDescriptions.projects)).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Fields of a project (voc-projects)' })
+    expect(within(table).getByRole('rowheader', { name: 'owner_email' })).toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', { name: enDataExplorer.fields.columns.policies })).not.toBeInTheDocument()
+  })
+
+  it('offers the four datasets the route describes', () => {
+    api.getFeedbackCatalogue.mockResolvedValue(normalizeFeedbackCatalogue(WIRE))
+    renderWithQueryClient(<FeedbackFieldsPanel />)
+    openPanel()
+    const group = screen.getByRole('group', { name: 'Dataset' })
+    expect(within(group).getAllByRole('button').map((button) => button.textContent))
+      .toStrictEqual(['Feedback', 'Projects', 'Documents', 'Aggregates'])
   })
 
   it('offers a retry when the read fails', async () => {

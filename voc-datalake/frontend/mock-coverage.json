@@ -6465,10 +6465,19 @@
   {
     "file": "api/feedbackCatalogueApi.ts",
     "method": "GET",
-    "call": "'/feedback/catalogue'",
+    "call": "cataloguePath(dataset)",
     "probes": [
       {
         "path": "/feedback/catalogue"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=projects"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=documents"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=aggregates"
       }
     ]
   },

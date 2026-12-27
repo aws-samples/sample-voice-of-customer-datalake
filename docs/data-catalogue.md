@@ -43,6 +43,15 @@ deployment holds; this catalogue lists what the fields are.
 The catalogue holds no data and no configuration, so it is the same for every caller and changes
 only with a release. It is revalidated by ETag like every API GET ([caching.md](caching.md)).
 
+## In the app
+
+Data Explorer → Processed Feedback → **Fields** (collapsed until opened; `pages/DataExplorer/FeedbackFieldsPanel.tsx`)
+shows this catalogue as a table: each field's type, meaning, the steps that set it (each step's meaning in its
+tooltip), its personal-data class, what the redact and summary-only policies do to it, and its allowed values. Its
+switch, **Feedback · Projects · Documents · Aggregates** (8.00.00), reads the other datasets below with `?dataset=`
+in the same table; for those the policy column is left out, since every field says `not_applicable`. Each dataset is
+read once when first shown and kept for an hour. The meanings are the server's English text.
+
 ## Every stored attribute
 
 The table below is generated from `lambda/shared/feedback_catalogue_fields.py`, the same source the
@@ -140,7 +149,8 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 document rows (a custom document, a focus group, research, a decision, and each version of a PR/FAQ, a PRD or a
 prototype), and the Gold rows of `voc-aggregates` (the daily `METRIC#` counters and the earliest-data watermark).
 `dataset=feedback`, or none, is the feedback item's catalogue above; any other value is a 400. No source's PII
-policy runs on these rows, so `under_redact` and `under_summary_only` say `not_applicable`. Each dataset's
+policy runs on these rows, so `under_redact` and `under_summary_only` say `not_applicable`. In the app they are the
+Fields panel's Projects, Documents and Aggregates ([In the app](#in-the-app)). Each dataset's
 entries are one module (`lambda/shared/catalogue_projects.py`, `catalogue_documents.py`,
 `catalogue_aggregates.py`), the one source of the served catalogue, of the tables below and of the dev mock's copy
 (`frontend/mock-data-catalogues.json`), all pinned by `lambda/shared/test/test_data_catalogues.py`. That test also
