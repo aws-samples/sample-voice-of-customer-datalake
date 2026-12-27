@@ -17,7 +17,7 @@ from moto import mock_aws
 from shared import document_share
 from shared.converse import ConverseResult
 from shared.delete_audit import DELETE_NOT_RECORDED_CODE
-from shared.test.delete_record_refusals import refusing_delete_records
+from shared.test.delete_record_refusals import delete_records, refusing_delete_records
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
@@ -195,10 +195,9 @@ def test_a_thread_whose_delete_record_cannot_be_written_is_kept_with_the_503(cal
         response, body = call('DELETE', f'{COMMENTS}/{thread["comment_id"]}', EDITOR)
     assert (response['statusCode'], body['code']) == (503, DELETE_NOT_RECORDED_CODE)
     assert [t['comment_id'] for t in call('GET', COMMENTS, OWNER)[1]['threads']] == [thread['comment_id']]
-    assert table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': 'AUDIT#delete'})['Items'] == []
+    assert delete_records(table) == []
     assert call('DELETE', f'{COMMENTS}/{thread["comment_id"]}', EDITOR)[0]['statusCode'] == 200
-    [row] = table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': 'AUDIT#delete'})['Items']
-    assert row['sk'] == f'document_comment#p1#{thread["comment_id"]}'
+    assert delete_records(table) == [('document_comment', f'document_comment#p1#{thread["comment_id"]}')]
 
 
 # ── project members: share links ────────────────────────────────────────────

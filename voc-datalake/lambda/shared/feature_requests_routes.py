@@ -33,7 +33,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared import engagement_config
-from shared.delete_audit import actor_from_event, delete_target, record_delete
+from shared.delete_audit import actor_from_event, delete_target, record_before_delete
 from shared.engagement_common import created, is_id, now_iso
 from shared.engagement_identity import BoardViewer, require_project_access
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
@@ -281,8 +281,9 @@ def remove_request(request_id: str):
     """Admin: the request and every support."""
     scope = require_board_scope_admin(app.current_event.raw_event)
     request, _ = _scoped(scope, request_id)
-    delete_request(scope.table, request, workspace=scope.workspace)
+    # Recorded before the delete (8.01.00, G115): a record that cannot be written deletes nothing (the 503).
     record_feature_request_delete(scope.table, request, _delete_actor(scope.viewer), workspace=scope.workspace)
+    delete_request(scope.table, request, workspace=scope.workspace)
     logger.info('Feature request deleted', extra={'request_id': request_id})
     return {'success': True}
 
@@ -342,9 +343,11 @@ def delete_support_route(request_id: str, support_id: str):
     scope = request_board_scope(app.current_event.raw_event, write=True, public_write=True)  # a public board page's visitor may remove their own
     board, _ = _own_support(scope, request_id, support_id)
     _unpaused_unless_admin(scope.viewer, board)
+    # Recorded before the delete, a new row each time (a +1 may be given again under its id; 8.01.00, G115): a
+    # record that cannot be written removes nothing (the 503).
+    record_before_delete(scope.table, kind='feature_request_support', actor=_delete_actor(scope.viewer),
+                         target=delete_target(scope.workspace, request_id=request_id, support_id=support_id))
     delete_support(scope.table, request_id, support_id, workspace=scope.workspace)
-    record_delete(scope.table, kind='feature_request_support', actor=_delete_actor(scope.viewer),
-                  target=delete_target(scope.workspace, request_id=request_id, support_id=support_id))
     return {'request': _recomputed(scope, request_id, board)}
 
 

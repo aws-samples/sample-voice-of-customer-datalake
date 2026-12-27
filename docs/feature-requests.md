@@ -123,8 +123,10 @@ or support.
 
 ### Deleting
 
-Every delete is recorded in the feature-requests table, one row per artifact: `pk AUDIT#delete` /
-`sk <iso time>#<uuid>` with `kind`, `target` (ids only, plus `workspace` for a workspace's delete; the row stays in
+Every delete is recorded in the feature-requests table, one row per artifact, written BEFORE the delete (8.01.00: a
+row that cannot be written deletes nothing, the `503` `delete_not_recorded`): `pk AUDIT#delete` / `sk` (a request's
+`feature_request#<id>`, once however often its delete is retried, a workspace's `feature_request#<ws>#<id>`; a +1's
+and a board's `<iso time>#<uuid>`, a new row each time) with `kind`, `target` (ids only, plus `workspace` for a workspace's delete; the row stays in
 the deployment's partition, and since 8.00.00 a copy goes to the workspace's own audit, `AUDIT#WS#{ws}` in
 voc-workspaces, which its export carries and its hard delete keeps), `actor` (`{sub, kind}`, never an email; a board-pool user is never `admin`),
 `deleted_at` and no `ttl` (`lambda/shared/delete_audit.py`, [project-workspace.md](project-workspace.md#deleting)).
@@ -355,7 +357,7 @@ Table `voc-feature-requests-<suffix>` (pk/sk, index `gsi1`, the Core KMS key, po
 | `FR#{id}` | `SUP#{id}` | email, name, the +1's field values, is_reporter, created/updated. The id is `sup_` + the first 16 hex of sha256(request id, lowercased email); supports from releases before 5.54.01 keep random ids. A +1 an erasure re-keyed has no email or name, `deidentified_at`, and an id no one can rebuild without the erasure's secret ([Erasure](#erasure)); one re-keyed by an erasure of 7.09.05 or earlier keeps its random id |
 | `FR#{id}` | `ENRICH#{enriched_at}#{text_sha16}` | one kept enrichment result ([Enrichment](#enrichment)): the `enrichment` map and the request id, no person data |
 | `RATE#{board_id}#{hash}#{day}` | `COUNT` | `requests`, `supports` counters of an `anyone` board, `ttl` |
-| `AUDIT#delete` | `{iso time}#{uuid}` | one deleted request, +1 or board ([Deleting](#deleting)) |
+| `AUDIT#delete` | `feature_request#{id}` or `{iso time}#{uuid}` | one deleted request, +1 or board, written before the delete ([Deleting](#deleting)) |
 
 The participants table holds the derived sign-up row `SETTINGS` / `board_audience` (above).
 

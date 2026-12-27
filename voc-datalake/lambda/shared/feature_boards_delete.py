@@ -8,9 +8,11 @@ remain the board is kept and the answer says how many (``done: false``); the cal
 and resumes where the last one stopped. When none remain the board itself is deleted.
 
 Each deleted request and the board itself are recorded (``shared.delete_audit``, ``AUDIT#delete`` in
-the feature-requests table) as the admin who deleted them. In a workspace (``workspace``) every row read and
-deleted is the workspace's own, and its records name it (``delete_target``: the audit partition stays the
-deployment's, kept).
+the feature-requests table) as the admin who deleted them, BEFORE each delete (8.01.00, G115): a request once
+(a delete resumed after it stopped writes no second row), the board a new row each time (the seeded board's id can
+come back); a record that cannot be written deletes nothing more (``DeleteNotRecorded``, the 503), and the call that
+repeats resumes. In a workspace (``workspace``) every row read and deleted is the workspace's own, and its records
+name it (``delete_target``: the audit partition stays the deployment's, kept).
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any, Final
 
-from shared.delete_audit import delete_target, record_delete
+from shared.delete_audit import delete_target, record_before_delete, scoped_record_id
 from shared.exceptions import ConflictError, ValidationError
 from shared.feature_boards_store import delete_board, update_board
 from shared.feature_requests_store import (
@@ -81,9 +83,9 @@ def remove_board_and_requests(table: Any, participants: Any, board: Mapping[str,
 
 def _delete_board(table: Any, participants: Any, board: Mapping[str, Any], actor: Mapping[str, str] | None,
                   workspace: WorkspaceScope | None) -> None:
+    record_before_delete(table, kind='feature_board', target=delete_target(workspace, board_id=str(board['board_id'])),
+                         actor=actor)
     delete_board(table, participants, board, workspace=workspace)
-    record_delete(table, kind='feature_board', target=delete_target(workspace, board_id=str(board['board_id'])),
-                  actor=actor)
 
 
 def _delete_requests(table: Any, participants: Any, board: Mapping[str, Any], deadline: float,
@@ -133,8 +135,8 @@ def _delete_one(table: Any, request_id: str, archive: _Archiver, actor: Mapping[
     if request is None:
         return 0
     archive()
-    delete_request(table, request, workspace=workspace)
     record_feature_request_delete(table, request, actor, reason='board deleted', workspace=workspace)
+    delete_request(table, request, workspace=workspace)
     return 1
 
 
@@ -142,8 +144,10 @@ def record_feature_request_delete(
     table: Any, request: Mapping[str, Any], actor: Mapping[str, str] | None, *, reason: str | None = None,
     workspace: WorkspaceScope | None = None,
 ) -> None:
-    """The ``AUDIT#delete`` row of one deleted request (with its supports): ids only, and the workspace's id when
-    the request was a workspace's (``delete_target``)."""
-    target = delete_target(workspace, request_id=str(request.get('request_id', '')),
-                           board_id=str(request.get('board_id') or ''))
-    record_delete(table, kind='feature_request', target=target, actor=actor, reason=reason)
+    """The ``AUDIT#delete`` row of one request about to be deleted (with its supports), written BEFORE the delete,
+    once per request (``record_before_delete``; ``DeleteNotRecorded``, the 503, when it cannot be written): ids only,
+    and the workspace's id when the request was a workspace's (``delete_target``)."""
+    request_id = str(request.get('request_id', ''))
+    target = delete_target(workspace, request_id=request_id, board_id=str(request.get('board_id') or ''))
+    record_before_delete(table, kind='feature_request', record_id=scoped_record_id(workspace, request_id),
+                         target=target, actor=actor, reason=reason)

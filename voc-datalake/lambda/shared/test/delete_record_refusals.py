@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any, Final
+from unittest.mock import patch
 
 from botocore.exceptions import ClientError
 
@@ -43,6 +44,12 @@ class RefusingDeleteRecords:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._table, name)
+
+
+def refused_delete_records() -> Any:
+    """``with refused_delete_records():`` every delete record's write is refused, whichever table object a route
+    builds for it (shared/delete_audit.py ``_put_new``, the one put of a record)."""
+    return patch('shared.delete_audit._put_new', side_effect=throttled_put())
 
 
 def delete_records(table: Any) -> list[tuple[str, str]]:
