@@ -29,10 +29,12 @@ whichever of the two its ``s3_raw_uri`` names. A raw object is deleted only
 when it is that item's OWN archive: under ``raw/``, in the configured bucket,
 outside the whole-upload archives (``csv_upload/``, ``json_upload/``, ``feedback_form/import/`` under its root),
 and named after the item's ``source_id`` the way every per-item archive is
-(``plugins/_shared/raw_archive``, ``shared/ingest_archive``). An API-side item
-received again on a later day (a new ingest-date folder) leaves its older folder
-to the whole-source erasure; a correction (CSV dataset update) writes into the
-stored item's own folder, so it goes with the item. A whole-file archive shared by many items
+(``plugins/_shared/raw_archive``, ``shared/ingest_archive``). An item received again on
+a later day (a new ingest-date folder) records that folder since 8.01.00 (``also_archived_on``,
+shared/raw_archive_links.py), and each such folder goes with it (``other_archive_folders``); past the record's cap it
+is marked ``archived_more`` and its source's folder is listed for review (``unrecorded_archives_folder``); an item
+stored before 8.01.00 leaves its later folders to the whole-source erasure; a correction (CSV dataset update)
+writes into the stored item's own folder, so it goes with the item. A whole-file archive shared by many items
 (a CSV / JSON upload, ``csv_upload/`` / ``json_upload/``, a form import's original,
 ``feedback_form/import/{form_id}/{run}.{ext}``, or a paste's ``manual_import/{y}/{m}/{d}/{job_id}.json``, in either
 scope: ``whole_upload_key``) is never an item's own archive. Every row of one deployment CSV / JSON upload is filed
@@ -133,16 +135,19 @@ __all__ = [
     'import_original_key',
     'import_originals_prefix',
     'is_deletable_upload',
+    'is_archive_place',
     'is_upload_file',
     'item_feedback_id',
     'item_scope',
     'item_source',
     'migration_copy_key',
+    'other_archive_folders',
     'raw_source_prefix',
     'retention_cutoffs',
     'retention_filter',
     'silver_source_prefix',
     'upload_folders',
+    'unrecorded_archives_folder',
     'uri_key',
     'whole_upload_key',
 ]
@@ -342,6 +347,11 @@ _WHOLE_UPLOAD_FOLDERS: Final = ('csv_upload/', 'json_upload/', 'feedback_form/im
 S3_IMPORT_LABEL_PREFIX: Final = 'S3 - '
 _IMPORT_ORIGINALS_FOLDER: Final = 's3_import/'
 _MAX_VERSIONS_PER_DELETE: Final = 1000
+#: (8.01.00, G94) The other date folders an item's raw copy was archived in (shared/raw_archive_links.py writes them):
+#: each ``{source}/{y}/{m}/{d}`` below the raw root of the item's scope; ``archived_more`` once past the cap.
+ALSO_ARCHIVED_ON: Final = 'also_archived_on'
+ARCHIVED_MORE: Final = 'archived_more'
+_ARCHIVE_PLACE_SEGMENTS: Final = 4
 
 
 def retention_cutoffs(profiles: list[dict[str, Any]], today: date) -> dict[str, str]:
@@ -635,16 +645,67 @@ def _selected(entry: Mapping[str, Any], matches: Callable[[str], bool]) -> bool:
 
 
 def _delete_own_raw_objects(s3: Any, bucket: str, item: Mapping[str, Any]) -> int:
-    """Every version of ``item``'s own raw archive, in both layouts; the files deleted."""
+    """Every version of ``item``'s own raw archive, in both layouts, and (8.01.00, G94) of each other date folder it
+    records (``other_archive_folders``); the files deleted."""
     targets = item_raw_objects(item, bucket)
-    if targets is None:
-        return 0
-    legacy = targets.key
-    objects = _delete_versions(s3, bucket, legacy, lambda key: key == legacy)
-    folder = targets.folder
-    if folder is not None:
-        objects += _delete_versions(s3, bucket, folder, lambda key: key.startswith(folder))
+    objects = 0
+    if targets is not None:
+        legacy = targets.key
+        objects += _delete_versions(s3, bucket, legacy, lambda key: key == legacy)
+        if targets.folder is not None:
+            objects += _delete_prefix(s3, bucket, targets.folder)
+    for other in other_archive_folders(item):
+        objects += _delete_prefix(s3, bucket, other.folder or '')
+        if other.key:
+            objects += delete_key_versions(s3, bucket, other.key)
     return objects
+
+
+def _delete_prefix(s3: Any, bucket: str, prefix: str) -> int:
+    return _delete_versions(s3, bucket, prefix, lambda key: key.startswith(prefix)) if prefix else 0
+
+
+def unrecorded_archives_folder(item: Mapping[str, Any], bucket: str) -> str | None:
+    """(8.01.00, G94) For an item marked ``archived_more`` (more date folders than it records), its source's raw folder
+    below its own scope's root (``{root}{source}/``: the source of its recorded folders, else of its own archive in
+    ``bucket``), to list for review; None for an unmarked item or one whose source folder cannot be told."""
+    if item.get(ARCHIVED_MORE) is not True:
+        return None
+    root = raw_root(item_scope(item))
+    places = sorted(str(entry) for entry in item.get(ALSO_ARCHIVED_ON) or () if is_archive_place(entry))
+    if places:
+        return f'{root}{places[0].split("/", 1)[0]}/'
+    archive = parse_item_key(uri_key(item.get('s3_raw_uri'), bucket) or '')
+    if archive is None or not archive.folder.startswith(root):
+        return None
+    return f'{root}{archive.folder.removeprefix(root).split("/", 1)[0]}/'
+
+
+def is_archive_place(place: object) -> bool:
+    """Whether ``place`` is one ``{source}/{y}/{m}/{d}`` (four segments, none empty, ``.`` or ``..``)."""
+    if not isinstance(place, str):
+        return False
+    parts = place.split('/')
+    return len(parts) == _ARCHIVE_PLACE_SEGMENTS and all(part not in ('', '.', '..') for part in parts)
+
+
+def other_archive_folders(item: Mapping[str, Any]) -> list[ItemRawObjects]:
+    """(8.01.00, G94) Every other date folder the item records (``also_archived_on``), below the raw root of its own
+    scope and outside the whole-file folders, each with the item's stem (from its ``source_id``): the folder and, for a
+    deployment item, the legacy ``{stem}.json`` beside it (``key``; '' in a workspace, which never wrote that layout).
+    A malformed entry, or an item with no ``source_id``, gives none."""
+    source_id = item.get('source_id')
+    places = item.get(ALSO_ARCHIVED_ON) or ()
+    if not isinstance(source_id, str) or not source_id or isinstance(places, str):
+        return []
+    scope = item_scope(item)
+    root, stem = raw_root(scope), archive_key_stem(source_id)
+    found: list[ItemRawObjects] = []
+    for place in sorted(str(entry) for entry in places if is_archive_place(entry)):
+        base = f'{root}{place}/'
+        if not _in_whole_folder(base, root):
+            found.append(ItemRawObjects(key='' if scope is not None else f'{base}{stem}.json', folder=f'{base}{stem}/'))
+    return found
 
 
 def migration_copy_key(key: str, copy: WorkspaceScope) -> str | None:
@@ -683,21 +744,23 @@ def _delete_copied_raw_objects(s3: Any, bucket: str, item: Mapping[str, Any], co
     import originals folder is not deleted (``copy_kept_by_iam``): its key or folder goes into ``kept``."""
     if copy is None or item_scope(item) is not None:
         return 0
-    targets = item_raw_objects(item, bucket)
-    if targets is None:
-        return 0
+    own = item_raw_objects(item, bucket)
+    # (8.01.00, G94) the copies of the other date folders the item records go the same way
+    every = ([] if own is None else [own]) + other_archive_folders(item)
     objects = 0
-    legacy = _copy_of(targets.key, copy)
-    if copy_kept_by_iam(legacy, copy):
-        kept.append(legacy)
-    else:
-        objects += _delete_versions(s3, bucket, legacy, lambda key: key == legacy)
-    if targets.folder is not None:
-        folder = _copy_of(targets.folder, copy)
-        if copy_kept_by_iam(folder, copy):
-            kept.append(folder)
-        else:
-            objects += _delete_versions(s3, bucket, folder, lambda key: key.startswith(folder))
+    for targets in every:
+        if targets.key:
+            legacy = _copy_of(targets.key, copy)
+            if copy_kept_by_iam(legacy, copy):
+                kept.append(legacy)
+            else:
+                objects += delete_key_versions(s3, bucket, legacy)
+        if targets.folder is not None:
+            folder = _copy_of(targets.folder, copy)
+            if copy_kept_by_iam(folder, copy):
+                kept.append(folder)
+            else:
+                objects += _delete_prefix(s3, bucket, folder)
     return objects
 
 

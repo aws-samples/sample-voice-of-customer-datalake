@@ -357,9 +357,12 @@ How it works:
 - Each deleted item's raw objects go with it, every version and delete marker, in both layouts
   ([data-lake-structure.md](data-lake-structure.md)): the legacy `…/<stem>.json` object and every
   object under the item's folder `…/<stem>/` (one per archived content version), whichever of the
-  two its `s3_raw_uri` names. `deleted_objects` counts the files removed. An API-side item received
-  again on a later day lands in a new date folder; that older folder is removed by a whole-source
-  erasure, not by the item's. Removing the item from DynamoDB moves the aggregate counters through
+  two its `s3_raw_uri` names. `deleted_objects` counts the files removed. An item received again on
+  a later day (a duplicate, an issue refreshed in place) lands in a new date folder: since 8.01.00 the processor
+  records that folder on the stored item (`also_archived_on`, up to 100, `lambda/shared/raw_archive_links.py`) and the
+  item's deletion takes each recorded folder with its own, every version; past 100 the item is marked
+  (`archived_more`) and its deletion lists its source's raw folder in `files_needing_review`. A folder written before
+  8.01.00 is recorded nowhere and is removed by a whole-source erasure only. Removing the item from DynamoDB moves the aggregate counters through
   the aggregator's REMOVE path.
 - **Silver history.** Each deleted item's kept versions go with it: every object version under
   `silver/<source>/<feedback_id>/` (the item as it was before each edit, refresh or reprocess,

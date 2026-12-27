@@ -166,6 +166,10 @@ class ItemDeleter:
             exports.note_workspace(run, scope, self._tables['aggregates'])
         self._whole_upload(item)
         self._import_originals(item)
+        # (8.01.00, G94) an item with more date folders than it records: its source's raw folder, for review
+        unrecorded = retention.unrecorded_archives_folder(item, self._bucket)
+        if unrecorded is not None:
+            self._listed_folder(unrecorded)
         if store == STORE_RADAR:
             # (W7b item 6) The assistant's Radar tool quotes another brand's reviews too: its conversations and memories
             # citing this one first, as for an item (review_reach.py).
