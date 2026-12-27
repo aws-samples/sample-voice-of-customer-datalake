@@ -550,8 +550,10 @@ is a note in the record.
     older ones kept (D1); the same statement again writes nothing (`unchanged`); a memory an administrator forgot is
     never written again by a run (`forgotten`). Unlike a learned lesson it is approved at once, by the run's step, so
     the next run on that repository recalls only the current version in its `repo` read (and its agents in their own
-    recall). The runtime's role writes it with `PutItem` and `UpdateItem` on those partitions alone
-    (`FlowRepositoryMemoryWrites`, `lib/stacks/engineering-learning-grants.ts`), never a delete.
+    recall). The runtime's role only reads those partitions (`FlowMemoryReads`); the write is the learning loop's
+    writer's, voc-engineering-proposals (op `repo_memory`, `lambda/engineering/proposals/writer.py`), whose role holds
+    `Query`, `PutItem` and `UpdateItem` on those partitions alone (`ProposalRepositoryMemory`,
+    `lib/stacks/engineering-proposals.ts`), never a delete.
   - `person`: a short note of what the run did, in the run starter's own personal memory in the VoC memory store, the
     one their AI assistant recalls ([memory.md](memory.md#who-writes-what)): the run, its repository, its goal (cut
     to 160 characters), how many of its flow's steps were done and its pull request's link when it has one, never
@@ -1217,17 +1219,19 @@ delete; (8.00.00) a Query of the repositories' and persons' agent memory for a f
 and the memory API's invoke by name for its company recall (`FlowMemoryRecall`).
 
 <a id="the-learning-loops-writer"></a>**The learning loop's writer (8.00.00).** The runtime's role only reads the
-skills', the roles' lessons' and the scorecards' partitions (`LearningCoachSkills`: GetItem; `LearningRoleLessons`:
-GetItem, Query). Every write there (the coach's proposed version and its `RUN#` guard, the version counter's `ADD`, a
-lesson's draft or confirmation, a scorecard or human edits row, from a retrospective, the reactions read and the
-cross-run pass) goes to `voc-engineering-proposals`, which the runtime invokes by name and waits for
-(`lambda/engineering/proposals/`: `stores.py` on the runtime's side, `writer.py` the writer's). The writer makes only
-those writes, with the stores' own code: it rebuilds every value through the model's types, requires the request's
-workspace to be the invocation's scope and open (the writers' fence), and the proposer or the lesson's agent to be the
-coach of the run it names. Its rows are create-only, and its one update of a skill's partition is the counter (IAM
-holds it to `versions`). So nothing the runtime runs can write over an accepted version or move a `HEAD`'s
-`current_version`. That stays an administrator's accept, through the Agents API. One pay-per-use function, no fixed
-cost (`lib/stacks/engineering-proposals.ts`).
+skills', the roles' lessons' and the repositories' memories' partitions (`LearningCoachSkills`: GetItem;
+`LearningRoleLessons`: GetItem, Query; `FlowMemoryReads`: Query), and nothing of the scorecards'. Every write there (the
+coach's proposed version and its `RUN#` guard, the version counter's `ADD`, a lesson's draft or confirmation, a
+scorecard or human edits row, from a retrospective, a flow's learning loop step, the reactions read and the cross-run
+pass, and a flow's memory write of scope `repo`, the writer's op `repo_memory`) goes to `voc-engineering-proposals`,
+which the runtime invokes by name and waits for (`lambda/engineering/proposals/`: `stores.py` on the runtime's side,
+`writer.py` the writer's). The writer makes only those writes, with the stores' own code: it rebuilds every value
+through the model's types, requires the request's workspace to be the invocation's scope and open (the writers' fence),
+and the proposer or the lesson's agent to be the coach of the run it names (a repository memory is written as the run's
+step, `engineering-run-<run>`, its run id a ULID). Its rows are create-only, and its one update of a skill's partition
+is the counter (IAM holds it to `versions`). So nothing the runtime runs can write over an accepted version or move a
+`HEAD`'s `current_version`. That stays an administrator's accept, through the Agents API. One pay-per-use function, no
+fixed cost (`lib/stacks/engineering-proposals.ts`).
 
 <a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
 request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads

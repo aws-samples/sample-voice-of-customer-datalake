@@ -10,7 +10,9 @@ understander, after the mappers and the reduce: the knowledge pack's draft is ma
 same notes, so the step reads the notes the draft will be made of. Any other flow's write takes the same sources: a
 flow whose steps before it recorded no notes and fanned out no package saves nothing, and says so.
 
-The provenance of each version: the run, the step and the run's commit. A notes object that cannot be read is named in
+The write is voc-engineering-proposals' (8.00.00, G155: its op ``repo_memory``, proposals/writer.py): the runtime's role
+reads the repositories' memories only (``FlowMemoryReads``), so nothing it runs writes them directly. The provenance of
+each version: the run, the step and the run's commit. A notes object that cannot be read is named in
 the step's record (its package's notes are left out). No repository content is logged.
 """
 from __future__ import annotations
@@ -64,11 +66,12 @@ def remember_repository(ws: str, run_id: str, step: str, facts: RunFacts, *, cli
 
 def repository_at_step(ws: str, run_id: str, step: str, facts: RunFacts, _plan: Plan) -> Written:
     """``remember_repository`` on this function's clients (voc-engineering-runtime: its table and its workspace
-    bucket): the ``repo`` writer of ``flow_steps.PlatformSteps``."""
+    bucket), its write through the proposal writer: the ``repo`` writer of ``flow_steps.PlatformSteps``."""
+    from engineering.proposals.stores import ProposingMemoryStore, proposal_writer
     from engineering.workspace.store import WorkspaceStore
     from shared.aws import get_dynamodb_client, get_s3_client
     client, table = get_dynamodb_client(), os.environ['ENGINEERING_TABLE']
     # (no ListBucket: a notes object never written answers 403, read as missing, and named)
     workspace = WorkspaceStore(get_s3_client(), os.environ['ENGINEERING_WORKSPACE_BUCKET'], denied_is_missing=True)
-    return remember_repository(ws, run_id, step, facts, client=client, table=table, workspace=workspace,
-                               store=AgentMemoryStore(client, table, is_user=lambda _user: False))
+    store = ProposingMemoryStore(client, table, is_user=lambda _user: False, writer=proposal_writer(client, table))
+    return remember_repository(ws, run_id, step, facts, client=client, table=table, workspace=workspace, store=store)

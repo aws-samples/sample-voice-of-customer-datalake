@@ -693,11 +693,13 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
     it('never lets the runtime write a person\'s memories, touch a knowledge pack or delete a learning row', () => {
       // (W7d: but the writers' fence's read of a workspace's META status in voc-workspaces, `WS#*` held to its status;
-      // 8.00.00: and a flow's memory steps' read and repo write, engineering-learning-grants.test.ts)
-      const memorySteps = ['FlowMemoryReads', 'FlowRepositoryMemoryWrites'];
+      // 8.00.00: and a flow's memory steps' read, engineering-learning-grants.test.ts; their repo write is the
+      // proposal writer's, engineering-proposals.test.ts)
+      const memorySteps = ['FlowMemoryReads'];
       const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]') && !memorySteps.includes(String(s.Sid))));
       expect(supervisor).not.toMatch(/AMEM#PERSON|AMEM#REPO|AMEM#\*|#KNOW|WS#\*"/);
-      expect(memorySteps.map((sid) => statement(sid)?.Effect)).toStrictEqual(['Allow', 'Allow']);
+      expect(memorySteps.map((sid) => statement(sid)?.Effect)).toStrictEqual(['Allow']);
+      expect(statement('FlowRepositoryMemoryWrites')).toBeUndefined();
       // (the registry's, above; the voc-agents Deny of the hard cap's rows names it too, as a Deny)
       expect(JSON.stringify(supervisorStatements().filter((found) => found.Effect !== 'Deny'))
         .match(/dynamodb:DeleteItem/g)).toHaveLength(1);

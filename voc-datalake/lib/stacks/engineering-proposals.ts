@@ -5,13 +5,14 @@
  *   voc-engineering-runtime (a retrospective, a failure's lesson and proposal, the reactions read, the cross-run pass)
  *     ──(a synchronous invoke, by name, waited for)──▶ voc-engineering-proposals {op, ws, ...}
  *
- * The runtime's role reads the skills', the roles' lessons' and the scorecards' partitions only (`LearningCoachSkills`,
- * `LearningRoleLessons`); every write there is this function's, made with the stores' own code
- * (lambda/engineering/proposals/writer.py): a coach's proposed version and its `RUN#` guard (create-only), the version
- * counter's `ADD`, a lesson's draft or confirmation, a scorecard's or a human edits' row (create-only). IAM cannot pin a
- * sort key, so the runtime's own PutItem could write over an accepted `VER#` row or `HEAD` and its UpdateItem set
- * `HEAD.current_version`: the runtime, which runs every model-written step, now holds neither, and this function's code
- * is the one place that writes those rows for it.
+ * The runtime's role reads the skills', the roles' lessons' and the repositories' memories' partitions only
+ * (`LearningCoachSkills`, `LearningRoleLessons`, `FlowMemoryReads`), and nothing of the scorecards'; every write there
+ * is this function's, made with the stores' own code (lambda/engineering/proposals/writer.py): a coach's proposed
+ * version and its `RUN#` guard (create-only), the version counter's `ADD`, a lesson's draft or confirmation, a
+ * scorecard's or a human edits' row (create-only), and (8.00.00, op `repo_memory`) a flow's memory write of scope
+ * `repo`. IAM cannot pin a sort key, so the runtime's own PutItem could write over an accepted `VER#` row or `HEAD` and
+ * its UpdateItem set `HEAD.current_version`: the runtime, which runs every model-written step, now holds neither, and
+ * this function's code is the one place that writes those rows for it.
  *
  * Its role holds exactly (beyond its own log group, lib/utils/lambda-log-grants.ts), on voc-engineering:
  * - `WS#*#SKILL#*`: GetItem (the base version and the coach's guard), PutItem (the version row and its guard, in one
@@ -20,6 +21,8 @@
  * - `WS#*#AMEM#ROLE#*`: GetItem and Query (the scope's heads, a confirmation's read-back), PutItem (a draft's head,
  *   version and confirmation rows, create-only in code) and UpdateItem (a confirmation's `ADD confirmations`);
  * - `WS#*#SCORE#*`: PutItem (create-only in code);
+ * - `WS#*#AMEM#REPO#*`: Query (the scope's heads) and PutItem and UpdateItem (a repository memory's create-only rows
+ *   and its head moved up on the revision it was read at, in one transaction; never a person's memory);
  * - the stack's key, through DynamoDB only, for voc-engineering only;
  * - a workspace's META status in voc-workspaces (`grantWorkspaceStatusRead`), the writers' fence every engineering
  *   writer reads before it writes (W7d).
@@ -45,6 +48,12 @@ import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 export const SKILL_PARTITIONS = 'WS#*#SKILL#*';
 export const ROLE_MEMORY_PARTITIONS = 'WS#*#AMEM#ROLE#*';
 export const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
+/**
+ * (8.00.00) The repositories' memories in agent memory (agent_memory/model.py: `WS#<ws>#AMEM#REPO#<connection>`): a
+ * flow's memory read recalls them, and (the owner's decision of 2026-12-26) a flow's memory write of scope `repo` saves
+ * what the run learned there (lambda/engineering/runtime/repo_memory.py), through this writer.
+ */
+export const REPOSITORY_MEMORY_PARTITIONS = 'WS#*#AMEM#REPO#*';
 /** The one attribute the writer updates on a skill's partition (its `HEAD`'s counter), with the table's keys. */
 export const SKILL_COUNTER_ATTRIBUTES = ['pk', 'sk', 'versions'];
 /** voc-engineering-proposals' name before the stack's naming, and the variable that names it on the runtime
@@ -60,7 +69,7 @@ export interface ProposalWriterProps {
   uniqueName: (baseName: string) => string;
   layer: lambda.ILayerVersion;
   kmsKey: kms.IKey;
-  /** voc-engineering: the skills', lessons' and scorecards' partitions. */
+  /** voc-engineering: the skills', lessons', scorecards' and repositories' memories' partitions. */
   engineeringTable: dynamodb.ITable;
   /** voc-workspaces: a workspace's status, the writers' fence's (W7d, lambda/engineering/workspace_fence.py). */
   workspacesTable: dynamodb.ITable;
@@ -89,6 +98,8 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
     keyed(table, 'ProposalRoleLessons',
       ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [ROLE_MEMORY_PARTITIONS]),
     keyed(table, 'ProposalScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]),
+    keyed(table, 'ProposalRepositoryMemory', ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      [REPOSITORY_MEMORY_PARTITIONS]),
   ]) role.addToPrincipalPolicy(statement);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'ProposalRowsKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.kmsKey.keyArn],

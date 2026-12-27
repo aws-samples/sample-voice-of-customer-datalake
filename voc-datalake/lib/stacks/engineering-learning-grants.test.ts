@@ -1,9 +1,9 @@
 /**
  * The runtime's grants on voc-engineering for its learning and its flows' memory steps
  * (lib/stacks/engineering-learning-grants.ts), on a stack of their own (the whole supervisor role's policy is
- * engineering-runtime.test.ts's): each statement held to its partitions, no delete, and (8.00.00, the owner's decision
- * of 2026-12-26) a flow's memory write of scope `repo` PutItem and UpdateItem on the repositories' memories alone,
- * never on a person's.
+ * engineering-runtime.test.ts's): each statement held to its partitions, no delete, reads only on the skills', the
+ * lessons' and the repositories' memories' partitions (8.00.00, G155: their writes, a flow's memory write of scope
+ * `repo` among them, are the proposal writer's, engineering-proposals.test.ts), and never a person's memory written.
  */
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
@@ -30,12 +30,9 @@ describe('the learning loop\'s and the flows\' memory steps\' grants', () => {
   const all = statements();
 
   it.each([
-    ['LearningCoachSkills', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], ['WS#*#SKILL#*']],
-    ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      ['WS#*#AMEM#ROLE#*']],
+    ['LearningCoachSkills', ['dynamodb:GetItem'], ['WS#*#SKILL#*']],
+    ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'], ['WS#*#AMEM#ROLE#*']],
     ['FlowMemoryReads', ['dynamodb:Query'], ['WS#*#AMEM#REPO#*', 'WS#*#AMEM#PERSON#*']],
-    ['FlowRepositoryMemoryWrites', ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['WS#*#AMEM#REPO#*']],
-    ['LearningScorecards', ['dynamodb:PutItem'], ['WS#*#SCORE#*']],
     ['LearningLateReactions', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], ['WS#*#REACTFAIL#*']],
   ])('grants %s on those partitions only', (sid, actions, partitions) => {
     const found = all.find((statement) => statement.Sid === sid);
@@ -43,12 +40,14 @@ describe('the learning loop\'s and the flows\' memory steps\' grants', () => {
       .toStrictEqual({ Effect: 'Allow', actions, Condition: keys(partitions) });
   });
 
-  it('writes a repository\'s memories only, never a person\'s, and deletes nothing (8.00.00)', () => {
+  it('writes no skill, lesson, scorecard or memory row, and deletes nothing (8.00.00, G155)', () => {
+    expect(all.map((statement) => statement.Sid)).toStrictEqual(
+      ['LearningCoachSkills', 'LearningRoleLessons', 'FlowMemoryReads', 'LearningLateReactions']);
     const writes = all.filter((statement) => statementActions(statement)
       .some((action) => ['dynamodb:PutItem', 'dynamodb:UpdateItem'].includes(action)));
-    expect(writes.filter((statement) => JSON.stringify(statement.Condition).includes('AMEM#PERSON'))).toStrictEqual([]);
-    expect(writes.filter((statement) => JSON.stringify(statement.Condition).includes('AMEM#REPO'))
-      .map((statement) => statement.Sid)).toStrictEqual(['FlowRepositoryMemoryWrites']);
+    // (the late reaction failures' create-only rows alone: a repository's memory is the writer's op `repo_memory`)
+    expect(writes.map((statement) => statement.Sid)).toStrictEqual(['LearningLateReactions']);
+    expect(JSON.stringify(writes)).not.toMatch(/#SKILL#|#AMEM#|#SCORE#/);
     expect(all.flatMap(statementActions).filter((action) => action.includes('Delete'))).toStrictEqual([]);
     expect(RECALL_MEMORY_PARTITIONS).toStrictEqual([REPOSITORY_MEMORY_PARTITIONS, 'WS#*#AMEM#PERSON#*']);
   });

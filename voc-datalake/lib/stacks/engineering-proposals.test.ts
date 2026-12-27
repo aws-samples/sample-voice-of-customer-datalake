@@ -1,8 +1,8 @@
 /**
  * voc-engineering-proposals, the learning loop's writer (8.00.00, G155; engineering-proposals.ts): with the module, one
- * pay-per-use function whose role writes the skills', lessons' and scorecards' partitions (a skill's update the
- * counter alone), deletes nothing, reads a workspace's status (the writers' fence) and is invoked by the runtime alone;
- * the runtime's role reads those partitions and writes none of them.
+ * pay-per-use function whose role writes the skills', lessons', scorecards' and (8.00.00) repositories' memories'
+ * partitions (a skill's update the counter alone), deletes nothing, reads a workspace's status (the writers' fence)
+ * and is invoked by the runtime alone; the runtime's role reads those partitions and writes none of them.
  */
 import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
@@ -13,8 +13,8 @@ import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import {
-  PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS, ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS,
-  SKILL_PARTITIONS,
+  PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS, REPOSITORY_MEMORY_PARTITIONS,
+  ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS, SKILL_PARTITIONS,
 } from './engineering-proposals';
 
 const StatementSchema = z.looseObject({
@@ -38,7 +38,7 @@ function statementsOf(template: Template, roleId: string): Statement[] {
 const actionsOf = (statement: Statement): string[] => [statement.Action].flat().map(String);
 const partitionsOf = (statement: Statement): string[] =>
   [statement.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys'] ?? []].flat().map(String);
-const LEARNING = [SKILL_PARTITIONS, ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS];
+const LEARNING = [SKILL_PARTITIONS, ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS, REPOSITORY_MEMORY_PARTITIONS];
 const WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'];
 
 describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
@@ -70,6 +70,9 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
       ['ProposalRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
         ROLE_MEMORY_PARTITIONS],
       ['ProposalScorecards', 'dynamodb:PutItem', SCORECARD_PARTITIONS],
+      // (8.00.00, the writer's op `repo_memory`: a flow's memory write of scope `repo`, E2c's)
+      ['ProposalRepositoryMemory', ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+        REPOSITORY_MEMORY_PARTITIONS],
     ])('grants the writer %s on those partitions only', (sid, actions, partition) => {
       expect(writer().find((statement) => statement.Sid === sid)).toMatchObject({
         Effect: 'Allow', Action: actions,
@@ -126,15 +129,18 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
       }
     });
 
-    it('leaves the runtime\'s role no write on the skills\', lessons\' or scorecards\' partitions (G155)', () => {
+    it('leaves the runtime\'s role no write on the skills\', lessons\', scorecards\' or repositories\' memories\' '
+      + 'partitions (G155)', () => {
       const runtime = statementsOf(on.template, 'EngineeringSupervisorRole')
         .filter((statement) => statement.Effect !== 'Deny');
       const learning = runtime.filter((statement) => partitionsOf(statement).some((key) => LEARNING.includes(key)));
       expect(learning.map((statement) => [statement.Sid, statement.Action])).toStrictEqual([
         ['LearningCoachSkills', 'dynamodb:GetItem'],
         ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query']],
+        // (8.00.00: a flow's memory read, the repositories' and the run starter's memories, read only)
+        ['FlowMemoryReads', 'dynamodb:Query'],
       ]);
-      // (nor through a wider pattern: no runtime Allow names a WS#*#SKILL, AMEM#ROLE or SCORE partition otherwise)
+      // (nor through a wider pattern: no runtime Allow names a WS#*#SKILL, AMEM or SCORE partition otherwise)
       const writes = runtime.filter((statement) => actionsOf(statement).some((action) => WRITES.includes(action)));
       expect(JSON.stringify(writes)).not.toMatch(/#SKILL#|#AMEM#|#SCORE#/);
     });

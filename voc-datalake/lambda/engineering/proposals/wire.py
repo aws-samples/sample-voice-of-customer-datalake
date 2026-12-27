@@ -1,12 +1,15 @@
 """The proposal writer's wire (8.00.00, G155): what voc-engineering-runtime sends voc-engineering-proposals, and back.
 
-Four operations, each one store write the learning loop makes, and nothing else:
+Five operations, each one store write the learning loop or a flow's memory step makes, and nothing else:
 
 - ``skill``: a coach's proposed version (``SkillStore.propose_version``, an agent's: create-only rows and the
   counter's ``ADD``, never ``HEAD.current_version`` or an existing version);
 - ``lesson``: a lesson draft at a role's scope, or its confirmation (``AgentMemoryStore.learn_agent_memory``);
 - ``scorecard``: a version's create-only row for a run (``ScorecardStore.write``);
-- ``scorecard_human``: a version's create-only human edits row (``ScorecardStore.write_human``).
+- ``scorecard_human``: a version's create-only human edits row (``ScorecardStore.write_human``);
+- ``repo_memory`` (8.00.00, the owner's decision of 2026-12-26): a flow's memory write of scope ``repo``, what a run
+  learned of its repository (``AgentMemoryStore.remember_repository``: each entry a new memory or its next version,
+  create-only, written as the run's step, never a person's memory or a role's).
 
 A request names its arguments as plain JSON; the writer rebuilds every value through the model's own types, so it
 checks them as a store's caller would. A store's refusal is answered ``{"ok": false, "error": {"type", "message"}}``
@@ -21,12 +24,14 @@ from typing import Any, Final
 
 from engineering.agent_memory.model import (
     MAX_FEEDBACK_IDS,
+    MAX_STATEMENT,
     AgentMemoryError,
     MemoryInput,
     Provenance,
     RunContext,
     Scope,
 )
+from engineering.agent_memory.repository import TOPICS, RepositoryEntry, RepositorySaved
 from engineering.agent_memory.store import AgentMemoryConflict, AgentMemoryForbidden, AgentMemoryNotFound
 from engineering.knowledge.store import Actor
 from engineering.learning.retrospective import ScoreLine
@@ -38,13 +43,19 @@ SKILL: Final = 'skill'
 LESSON: Final = 'lesson'
 SCORECARD: Final = 'scorecard'
 SCORECARD_HUMAN: Final = 'scorecard_human'
-OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN)
+REPO_MEMORY: Final = 'repo_memory'
+OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN, REPO_MEMORY)
 #: The longest text a request field carries (a store bounds each value more tightly itself).
 MAX_FIELD: Final = 64_000
 #: The review texts one lesson may cite, at most.
 MAX_REVIEW_TEXTS: Final = 50
 #: The scorecard row's counts (scorecard.py ``_COUNTS``), each a whole number.
 SCORE_COUNTS: Final = ('tasks_done', 'tasks_failed', 'needs_human', 'reposts', 'review_rounds', 'attempts', 'seconds')
+#: The repository memory entries one request carries, at most: one a topic (agent_memory/repository.py ``TOPICS``).
+MAX_REPO_ENTRIES: Final = len(TOPICS)
+#: A repository memory version's step id (the flow step's, ``str(event['step'])[:64]`` at the runtime) and commit.
+MAX_STEP: Final = 64
+MAX_COMMIT: Final = 64
 
 
 class ProposalRefused(ValueError):
@@ -151,6 +162,27 @@ def lesson_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def repo_memory_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
+    """A ``repo_memory`` request's ``remember_repository`` arguments: the connection, its entries (each a topic's
+    subject and a statement within an agent memory's bound), and the run, step and commit each version names."""
+    entries = request.get('entries')
+    if not isinstance(entries, list) or not 0 < len(entries) <= MAX_REPO_ENTRIES:
+        raise ProposalRefused(f'entries is a list of 1 to {MAX_REPO_ENTRIES} entries')
+    built = []
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            raise ProposalRefused('an entry is an object')
+        statement = text(entry, 'statement', empty=False)
+        if len(statement) > MAX_STATEMENT:
+            raise ProposalRefused(f"an entry's statement is at most {MAX_STATEMENT} characters")
+        built.append(RepositoryEntry(text(entry, 'subject', empty=False), statement))
+    step, commit = text(request, 'step', empty=False), text(request, 'commit', empty=False)
+    if len(step) > MAX_STEP or len(commit) > MAX_COMMIT:
+        raise ProposalRefused(f'step and commit are at most {MAX_STEP} characters')
+    return {'connection': text(request, 'connection', empty=False), 'entries': tuple(built),
+            'run_id': text(request, 'run_id', empty=False), 'step': step, 'commit': commit}
+
+
 def score_line(request: Mapping[str, Any]) -> ScoreLine:
     """A ``scorecard`` request's line."""
     line = part(request, 'line')
@@ -207,6 +239,35 @@ def lesson_request(ws: str, scope: Scope, memory: MemoryInput, *, run: RunContex
                 'role': run.role},
         'review_texts': list(review_texts),
     }
+
+
+def repo_memory_request(ws: str, connection: str, entries: Sequence[RepositoryEntry], *, run_id: str, step: str,
+                        commit: str) -> dict[str, Any]:
+    return {'op': REPO_MEMORY, 'ws': ws, 'connection': connection,
+            'entries': [{'subject': entry.subject, 'statement': entry.statement} for entry in entries],
+            'run_id': run_id, 'step': step, 'commit': commit}
+
+
+def saved_of(saved: RepositorySaved) -> dict[str, Any]:
+    return {'memory_id': saved.memory_id, 'version': saved.version, 'subject': saved.subject,
+            'outcome': saved.outcome}
+
+
+def saved_from(found: Mapping[str, Any]) -> list[RepositorySaved]:
+    """A ``repo_memory`` answer's entries, as the store answers them (``ProposalWriterFailed`` off this shape)."""
+    saved = found.get('saved')
+    if not isinstance(saved, list):
+        raise ProposalWriterFailed('the proposal writer answered no repository memory')
+    built = []
+    for item in saved:
+        if not isinstance(item, Mapping):
+            raise ProposalWriterFailed('the proposal writer answered no repository memory')
+        version = item.get('version')
+        if isinstance(version, bool) or not isinstance(version, int) or not all(
+                isinstance(item.get(name), str) for name in ('memory_id', 'subject', 'outcome')):
+            raise ProposalWriterFailed('the proposal writer answered no repository memory')
+        built.append(RepositorySaved(str(item['memory_id']), version, str(item['subject']), str(item['outcome'])))
+    return built
 
 
 def run_of(ws: str, run_id: str, connection: str, status: str, started_at: str, ended_at: str) -> dict[str, str]:

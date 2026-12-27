@@ -1,23 +1,27 @@
 """voc-engineering-proposals' one function (8.00.00, G155): a learning loop's write, made with the stores' own code.
 
 The engineering runtime holds no write on the skills' (``WS#<ws>#SKILL#…``), the roles' lessons'
-(``WS#<ws>#AMEM#ROLE#…``) or the scorecards' (``WS#<ws>#SCORE#…``) partitions: it asks this writer, which takes only
-the four operations of ``wire.OPS`` and makes each with the store's own method, so every check the store runs runs
-here, on the writer's side of the boundary. What the writer adds:
+(``WS#<ws>#AMEM#ROLE#…``), the scorecards' (``WS#<ws>#SCORE#…``) or (8.00.00) the repositories' memories
+(``WS#<ws>#AMEM#REPO#…``) partitions: it asks this writer, which takes only the operations of ``wire.OPS`` and makes
+each with the store's own method, so every check the store runs runs here, on the writer's side of the boundary. What
+the writer adds:
 
 - the request's workspace is the scope the invocation runs in (shared/engineering_scope.py), so a run in one workspace
   never writes another's rows (D8), and that workspace is open (engineering/workspace_fence.py, the writers' fence:
   nothing is written in a workspace being deleted);
 - the proposer, or the lesson's agent, is an agent (never a person: a person's writes are the Agents API's), and the
   coach of the run the request names (``coach-<run>``), so a request cannot speak as another run's coach;
-- a lesson is a role's (never a repository's or a person's memory).
+- a lesson is a role's (never a repository's or a person's memory);
+- (8.00.00) a repository memory is the request's connection's, written as the run's step (the store's
+  ``engineering-run-<run>`` author, a run id the runtime's own check takes), never a person's or a role's memory.
 
 What the writes are, in the stores' code: a skill proposal's version row and its ``RUN#`` guard, both create-only, and
 the version counter's ``ADD`` (``versions`` on ``HEAD`` alone: IAM holds that update to that attribute too); never an
 accepted version written over, never ``HEAD.current_version`` (an administrator's accept, through the Agents API); a
 lesson's draft (its head, version and confirmation rows, create-only) or a confirmation (a create-only row and the
-head's ``ADD confirmations``, never its status or statement); a scorecard's or a human edits' row, create-only. Nothing
-is ever deleted.
+head's ``ADD confirmations``, never its status or statement); a scorecard's or a human edits' row, create-only; a
+repository memory's new memory or next version (create-only rows, and the head's update on the revision it was read
+at). Nothing is ever deleted.
 """
 from __future__ import annotations
 
@@ -34,6 +38,7 @@ from engineering.proposals.wire import (
     LESSON,
     OPS,
     REFUSALS,
+    REPO_MEMORY,
     SCORECARD,
     SCORECARD_HUMAN,
     SKILL,
@@ -41,11 +46,14 @@ from engineering.proposals.wire import (
     lesson_arguments,
     part,
     refusal,
+    repo_memory_arguments,
+    saved_of,
     score_line,
     skill_arguments,
     text,
     whole,
 )
+from engineering.runtime.interface import RuntimeRefused, check_run_id
 from engineering.skills.store import SkillStore
 from engineering.workspace_fence import NOT_ACTIVE_MESSAGE, workspace_open
 
@@ -104,9 +112,24 @@ def _scorecard_human(request: Mapping[str, Any], client: Any, table: str,
     return {'ok': True, 'written': written}
 
 
+def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
+                 now: Callable[[], datetime]) -> dict[str, Any]:
+    args = repo_memory_arguments(request)
+    try:
+        check_run_id(args['run_id'])
+    except RuntimeRefused as exc:
+        raise ProposalRefused("a repository memory is written as a run's step, by its run id") from exc
+    # A repository's memories only: no person memory is written here, so no user is looked up.
+    store = AgentMemoryStore(client, table, is_user=lambda _user: False, now=now)
+    saved = store.remember_repository(text(request, 'ws'), args['connection'], args['entries'],
+                                      run_id=args['run_id'], step=args['step'], commit=args['commit'])
+    return {'ok': True, 'saved': [saved_of(item) for item in saved]}
+
+
 #: Each operation's write (test_writer.py holds its keys equal to ``wire.OPS``).
 WRITES: Final[Mapping[str, Callable[[Mapping[str, Any], Any, str, Callable[[], datetime]], dict[str, Any]]]] = {
     SKILL: _skill, LESSON: _lesson, SCORECARD: _scorecard, SCORECARD_HUMAN: _scorecard_human,
+    REPO_MEMORY: _repo_memory,
 }
 
 

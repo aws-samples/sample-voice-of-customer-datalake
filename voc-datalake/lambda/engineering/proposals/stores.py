@@ -1,8 +1,9 @@
 """The runtime's side of the proposal writer (8.00.00, G155): the three stores the learning loop uses, their reads
 direct and their writes asked of voc-engineering-proposals.
 
-``ProposingSkillStore``, ``ProposingMemoryStore`` and ``ProposingScorecardStore`` are the stores, each with its one
-learning write sent through ``ProposalWriter`` (a synchronous invoke of the writer, or, with no function named, the
+``ProposingSkillStore``, ``ProposingMemoryStore`` and ``ProposingScorecardStore`` are the stores, each with its
+learning writes sent through ``ProposalWriter`` (the memory store's two: a role's lesson, and since 8.00.00 a flow's
+memory write of scope ``repo``) (a synchronous invoke of the writer, or, with no function named, the
 writer's own ``answer`` on this process's client: a local run, the tests). A refusal comes back as the class the store
 raises, so the loop, the coach and the cross-run pass catch it as before; what the writer wrote is read back with the
 runtime's own reads (``GetItem`` and ``Query`` on those partitions), so each answers the value the store answers.
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Any, Final
@@ -19,6 +20,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.agent_memory.model import MemoryInput, RunContext, Scope
+from engineering.agent_memory.repository import RepositoryEntry, RepositorySaved
 from engineering.agent_memory.store import AgentMemoryError, AgentMemoryStore, Learned
 from engineering.knowledge.notes import CitationRules
 from engineering.knowledge.store import Actor
@@ -117,7 +119,8 @@ class ProposingSkillStore(SkillStore):
 
 @dataclass(frozen=True, kw_only=True)
 class ProposingMemoryStore(AgentMemoryStore):
-    """The agent memory store, a role's lesson written by the writer (no other memory is learned by the runtime)."""
+    """The agent memory store, a role's lesson and (8.00.00) a run's repository memory written by the writer (no other
+    memory is written by the runtime)."""
 
     writer: ProposalWriter = field(compare=False)
 
@@ -131,6 +134,13 @@ class ProposingMemoryStore(AgentMemoryStore):
             raise wire.ProposalWriterFailed('the proposal writer answered no memory')
         head = self._head(ws, scope, memory_id)
         return Learned(head, confirmed, self._proposal(ws, head) if confirmed else None)
+
+    def remember_repository(self, ws: str, connection: str, entries: Sequence[RepositoryEntry], *, run_id: str,
+                            step: str, commit: str) -> list[RepositorySaved]:
+        if not entries:
+            return []
+        return wire.saved_from(self.writer(wire.repo_memory_request(ws, connection, entries, run_id=run_id, step=step,
+                                                                    commit=commit)))
 
 
 def _written(found: Mapping[str, Any]) -> bool:
