@@ -395,6 +395,15 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable,
     });
     this.memoryExtractQueue = memoryWorkers.extractQueue;
+    // (8.01.00, G101) An erasure that took an erased review's quotes out of a memory queues its re-embedding for the
+    // extractor (lambda/shared/memory_reembed.py): the retention worker's one SQS action, SendMessage to this queue
+    // alone (the queue's key is the tables' key, which the worker's role holds already).
+    retentionWorker.addToRolePolicy(new iam.PolicyStatement({
+      sid: 'QueueMemoryReembeds',
+      actions: ['sqs:SendMessage'],
+      resources: [memoryWorkers.extractQueue.queueArn],
+    }));
+    retentionWorker.addEnvironment('MEMORY_EXTRACT_QUEUE_URL', memoryWorkers.extractQueue.queueUrl);
     grantRealtimePublish(props.realtime, 'jobs', [memoryWorkers.extractor]);
     const agentRuntime = new AgentRuntime(this, 'AgentRuntime', {
       uniqueName, layer: processingLayer, kmsKey, agentsTable: props.agentsTable, feedbackTable, aggregatesTable,

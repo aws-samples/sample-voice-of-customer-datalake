@@ -643,10 +643,18 @@ describe('voc-retention worker', () => {
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
     // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
     // (8.00.00, W7b) voc-conversations and voc-memory only through the erased person's own partitions, the test below.
+    // (8.01.00, G101) SQS only to queue a redacted memory's re-embedding, the next test.
     const offenders = statements().filter((s) => s.actions.some((a) =>
-      a.startsWith('bedrock:') || a.startsWith('sqs:') || a.endsWith(':*'))
+      a.startsWith('bedrock:') || (a.startsWith('sqs:') && !s.resource.includes('MemoryExtractQueue')) || a.endsWith(':*'))
       || reachesTable(s, ['Jobs']));
     expect(offenders).toStrictEqual([]);
+  });
+
+  it('sends to the memory-extract queue only, SendMessage alone (8.01.00, G101)', () => {
+    const onQueues = statements().filter((s) => s.actions.some((a) => a.startsWith('sqs:')));
+    expect(onQueues.map((s) => [s.effect, s.actions])).toStrictEqual([['Allow', ['sqs:SendMessage']]]);
+    expect(itemAt(onQueues, 0).resource).toContain('MemoryExtractQueue');
+    expect(worker().Environment.Variables).toHaveProperty('MEMORY_EXTRACT_QUEUE_URL');
   });
 
   it('deletes in voc-conversations and voc-memory only the erased person\'s own partitions (W7b)', () => {

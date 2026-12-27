@@ -9,9 +9,10 @@ never another person's artifact deleted; docs/source-policies.md "Erasure", docs
   by the stream or the browser is not refused, and if that client still held the review, the save is indexed again
   and meets the erasure's mark (shared/review_citations.py).
 - A memory (voc-memory, ``MEM#…`` / ``MEM#{id}``): its ``statement`` loses the review's quotes and citations; when it
-  did, ``search_text`` follows and its ``embedding`` (made from the old words) is removed, so the memory is not
-  retrieved until someone edits it (``PUT /memory/{id}`` embeds it again). Either way the memory gets
-  ``erased_evidence``: it was learned from what cited the review. Conditional on its ``statement`` as read.
+  did, ``search_text`` follows and its ``embedding`` (made from the old words) is removed, and (8.01.00, G101) its
+  re-embedding is queued (shared/memory_reembed.py: the memory extractor embeds the new words, so the memory is
+  recalled again). Either way the memory gets ``erased_evidence``: it was learned from what cited the review.
+  Conditional on its ``statement`` as read.
 
 A memory's audit events hold no words (shared/memory_store.py ``append_event``): nothing to change there.
 """
@@ -22,6 +23,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from shared import memory_reembed
 from shared import review_citations as citations
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
@@ -117,6 +119,8 @@ def redact_memory(memory: Any, key: Mapping[str, Any], review: QuoteGrams, mark:
         if hits:
             sets.update(statement=changed['statement'], search_text=str(changed['statement']).lower())
         if _write(view, key, sets, ('embedding',) if hits else (), ('statement', row['statement'])):
+            if hits:
+                memory_reembed.request(key, workspace=scope)
             return True
     raise CopyKeptChanging(f'a memory changed {MAX_ATTEMPTS} times while it was being redacted')
 

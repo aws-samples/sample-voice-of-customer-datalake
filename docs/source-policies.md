@@ -1086,8 +1086,10 @@ How it works:
     `at`), counted `conversations_redacted`. Its `revision` is kept, so the stream's or the browser's next save is not
     refused; if that client still held the review, the save is indexed again and meets the mark;
   - a memory learned from what cited the review: its statement loses the quotes and citations, and then its
-    embedding (made from the old words), so it is not retrieved until someone edits it; marked `erased_evidence` in
-    any case, counted `memories_redacted`.
+    embedding (made from the old words), which (8.01.00) the memory extractor makes again from the new statement once
+    the erasure has queued it (`lambda/shared/memory_reembed.py`: the worker's one SQS grant, SendMessage to the
+    memory-extract queue), so it is retrieved again; marked `erased_evidence` in any case, counted
+    `memories_redacted`.
   The index is kept by its writers and by voc-retention itself, with no operator step: the memory extractor indexes
   each memory it writes or reinforces by the reviews its source cites (a session's messages and tool results, an agent
   run's journal), a merge by its memories'; the `review_citations` phase (`lambda/jobs/retention/review_backfill.py`),
