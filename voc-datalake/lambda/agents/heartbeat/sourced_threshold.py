@@ -2,7 +2,8 @@
 docs/autonomous-agents.md "Triggers and budgets").
 
 Without sources a threshold reads the aggregator's daily category and subcategory counters
-(``METRIC#daily_category#…``, ``METRIC#daily_subcategory#…``), which count every source. With ``scope.sources`` it reads
+(``METRIC#daily_category#…``, ``METRIC#daily_subcategory#…``), which count every source. With ``scope.sources`` it
+reads
 the same buckets per source instead, summed day by day over the scope's sources, in the pass's own keys (a workspace's
 ``WS#{ws}#METRIC#…``, as without sources) (shared/metric_keys.py):
 

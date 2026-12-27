@@ -99,8 +99,8 @@ def test_a_threshold_with_sources_counts_subcategories_too() -> None:
     subcategory bucket: both are kept, as without sources; the refusal is gone."""
     assert _normal(scope={'sources': ['web']}, triggers=[{'kind': 'threshold', 'per': 'subcategory'}])['triggers'] == [
         {'kind': 'threshold', 'count': 10, 'per': 'subcategory', 'window_days': 7}]
-    kept = _normal(scope={'all': False, 'subcategories': [{'category': 'shipping', 'name': 'late'}], 'sources': ['web']},
-                   triggers=[{'kind': 'threshold', 'per': 'category'}])
+    late = {'all': False, 'subcategories': [{'category': 'shipping', 'name': 'late'}], 'sources': ['web']}
+    kept = _normal(scope=late, triggers=[{'kind': 'threshold', 'per': 'category'}])
     assert (kept['triggers'][0]['per'], kept['scope']['sources']) == ('category', ['web'])
     assert kept['scope']['subcategories'] == [{'category': 'shipping', 'name': 'late'}]
     assert not hasattr(store, 'THRESHOLD_SOURCES_PER_CATEGORY')
