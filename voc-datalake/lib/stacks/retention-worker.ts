@@ -238,9 +238,13 @@ const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID
  * the setup's `updated_by`) and the job's records' puts (`AUDIT#tombstone#prioritization`, the role is
  * voc-aggregates' audit writer) are the table's already.
  * IAM cannot pin the sort key: the delete reaches any row of a board (its rows, its setup, a room vote); the code
- * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps).
+ * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps). (8.01.00, G164) The ballots' own partitions
+ * (`PRIORITIZATION_BALLOTS`, `WS#{ws}#PRIORITIZATION_BALLOTS`, lambda/shared/prioritization_ballots.py), which hold
+ * ballots and the move's marker only, so the delete there reaches no row and no setup; the board's own stay in this
+ * release for the ballots scripts/projects/move_ballots.py has not moved yet, and the release after drops them.
  */
-const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`];
+const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, 'PRIORITIZATION_BALLOTS',
+  `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION_BALLOTS`];
 /** (8.01.00, G64) The accounts an address is remembered for (lambda/shared/identity_rows.py, written by the users API):
  *  deleted once an erasure by email's accounts phase ran (lambda/jobs/retention/accounts.py). */
 const IDENTITY_PARTITIONS = ['IDENTITY#*'];
