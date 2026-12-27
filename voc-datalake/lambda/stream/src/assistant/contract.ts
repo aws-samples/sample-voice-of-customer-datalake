@@ -303,11 +303,11 @@ export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = [
 ];
 
 /**
- * Read-only server tools whose route answers only an administrator OUTSIDE a workspace yet which stay offered to
- * everyone: inside one the workspace's own admins read them, decided by the API from the workspace role, never the
- * `admins` group (`list_participant_lists`: lambda/shared/participants_access.py), so the refusal is left to the API.
- * A plan think step of their pack runs with `admins` while its approver still is one (`admin_read_packs`, 8.00.00), so a
- * deployment administrator's step reads them as their chat on the page would.
+ * Read-only server tools whose route answers only an administrator: outside a workspace the `admins` group, inside one
+ * the workspace's own admins, decided by the API from the workspace role (`list_participant_lists`:
+ * lambda/shared/participants_access.py). Not in ADMIN_ONLY_SERVER_TOOLS: their pack is admin-only (ADMIN_ONLY_PACKS),
+ * which gates them. A plan think step of their pack runs with `admins` while its approver still is one
+ * (`admin_read_packs`, 8.00.00), so an administrator's step reads them as their chat on the page would.
  */
 export const ADMIN_SCOPED_SERVER_TOOLS: readonly ServerToolName[] = ['list_participant_lists'];
 

@@ -3,7 +3,7 @@
  * as the caller, list fields only), create_participant_list and add_participants
  * (card-only; since 8.00.00 an admin-only pack, offered to the scope's administrators only: its read and every
  * precheck read the lists, which only they may) — argument bounds, prechecks that refuse before any card, page
- * gating, guidance, and that neither may be a plan step nor a think-step read.
+ * gating, guidance, that neither write may be a plan step, and that the read is an admin approver's think-step read.
  */
 import { describe, expect, it } from 'vitest';
 import { ADMIN_ONLY_CLIENT_TOOLS, packsForPage } from '../../contract.js';
@@ -11,6 +11,7 @@ import { CARD_ONLY_WRITE_TOOLS, planWriteTools } from '../../plan/schema.js';
 import { thinkTools } from '../../../plan-step/think.js';
 import { buildCatalogue } from '../catalogue.js';
 import { selectToolset, toolGuidance } from '../registry.js';
+import type { AssistantToolset } from '../../types.js';
 import { clientToolLookup, fakeContext, fakeDeps, serverTool } from '../test-fixtures.js';
 import { LIST_ID_PATTERN, PARTICIPANT_LIMITS, isParticipantEmail } from './participant-schemas.js';
 
@@ -144,6 +145,11 @@ describe('create_participant_list', () => {
 
 describe('the participants page and plans', () => {
   const NAMES = ['list_participant_lists', 'create_participant_list', 'add_participants'];
+  /** `toolset` holds none of the pack's tools, and its guidance does not name them. */
+  const expectNoParticipantTools = (toolset: AssistantToolset) => {
+    expect(NAMES.filter((name) => toolset.byName.has(name))).toStrictEqual([]);
+    expect(toolGuidance(toolset)).not.toContain('add_participants');
+  };
 
   it('loads core + participants on /participants for the scope\'s administrators, with its guidance', () => {
     expect(packsForPage('participants', true)).toStrictEqual(['core', 'participants']);
@@ -162,14 +168,12 @@ describe('the participants page and plans', () => {
     const toolset = selectToolset(buildCatalogue(fakeDeps()), {
       page: { kind: 'participants', path: '/participants' }, ...rights, webSearch: false, alsoInclude: NAMES,
     });
-    expect(NAMES.filter((name) => toolset.byName.has(name))).toStrictEqual([]);
-    expect(toolGuidance(toolset)).not.toContain('add_participants');
+    expectNoParticipantTools(toolset);
   });
 
   it('is not on other pages', () => {
     const toolset = selectToolset(buildCatalogue(fakeDeps()), { page: { kind: 'project', path: '/projects/p1' }, isAdmin: true, webSearch: false });
-    expect(NAMES.filter((name) => toolset.byName.has(name))).toStrictEqual([]);
-    expect(toolGuidance(toolset)).not.toContain('add_participants');
+    expectNoParticipantTools(toolset);
   });
 
   it('keeps both writes card-only, and gives think steps the read (8.00.00: voc-plan-step reads the engagement API)', () => {
@@ -177,9 +181,9 @@ describe('the participants page and plans', () => {
     expect(CARD_ONLY_WRITE_TOOLS).toContain('add_participants');
     expect(planWriteTools('participants')).toStrictEqual([]);
     const reads = (isAdmin: boolean) => thinkTools({ catalogue: buildCatalogue(fakeDeps()) }, 'participants', isAdmin).map((t) => t.name);
-    // Offered to every approver, as in the chat: the API decides (an administrator outside a workspace, a workspace's
-    // admins inside one), and the conductor forwards `admins` for this pack while the approver still is one.
+    // As in the chat: an admin approver's step reads the lists (the conductor forwards `admins` for this pack while the
+    // approver still is one); the pack is admin-only (G5), so no one else's step is offered a read that could only 403.
     expect(reads(true)).toContain('list_participant_lists');
-    expect(reads(false)).toContain('list_participant_lists');
+    expect(reads(false)).not.toContain('list_participant_lists');
   });
 });

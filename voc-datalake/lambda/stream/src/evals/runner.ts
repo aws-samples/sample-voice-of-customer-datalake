@@ -297,8 +297,10 @@ function sessionsFor(evalCase: EvalCase): SessionPersistence | undefined {
       cancelRequested: () => Promise.resolve(false),
     },
     nowMs: () => NOW.getTime(),
-    // An eval's workspace is a member's and stays active: every tool round asks (7.615.00).
-    membership: { isMember: () => Promise.resolve(true), isActive: () => Promise.resolve(true) },
+    // An eval's workspace is a member's and stays active: every tool round asks (7.615.00). The case's admin is the
+    // workspace's own admin there (8.00.00: the scope's admin inside one is the member's role, resolveRunMember).
+    membership: { isMember: () => Promise.resolve(true), isActive: () => Promise.resolve(true),
+      memberRole: () => Promise.resolve(evalCase.admin ? 'admin' : 'editor') },
   };
 }
 
