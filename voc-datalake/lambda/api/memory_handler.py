@@ -404,6 +404,9 @@ def _run_note(caller: Caller) -> dict:
         live=live, categories=category_ids([], _categories_config(), statement), workspace=_workspace(),
         aggregates_table=aggregates, now=_now())
     return {**_view(item), 'deduplicated': deduplicated}
+
+
+@app.put('/memory/<memory_id>')
 @tracer.capture_method
 def update_memory(memory_id: str):
     caller = _caller()

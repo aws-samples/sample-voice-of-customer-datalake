@@ -34,7 +34,10 @@ READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
     'agents_handler': 'agents and workflows stamped created_by / updated_by, workflow revisions kept, runs journaled; '
                       "the engineering agents' curation writes (memory, skills, knowledge, caps, Learn: 8.00.00) "
-                      "each recorded in the scope's engineering audit (shared/engineering_audit.py)",
+                      "each recorded in the scope's engineering audit (shared/engineering_audit.py); a connection's "
+                      'own benchmark cases kept as create-only versions, each naming who, when and why (8.00.00, '
+                      'G251: engineering/benchmark/connection_cases.py); an automation on a flow that reviews a pull '
+                      'request refused before any write (8.00.00)',
     'ballots_handler': 'a room vote on a prioritization row: its session row, anonymous ballots by design; since '
                        "8.00.00 a vote's open and close each a write audit row, the actor's kind alone "
                        '(shared/write_audit.py record_scoped_write)',
