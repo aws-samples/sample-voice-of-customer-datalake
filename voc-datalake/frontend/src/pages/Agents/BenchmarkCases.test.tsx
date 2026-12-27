@@ -48,17 +48,30 @@ async function openForm(id: string, text: string) {
 
 beforeEach(() => { resetFetchApi() })
 
+/** The listed table's body rows: the live case first, then the retired one. */
+async function listedRows() {
+  renderCases({})
+  const table = await screen.findByRole('table', { name: 'Benchmark cases' })
+  const rows = within(table).getAllByRole('row')
+  return { live: at(rows, 1), retired: at(rows, 2) }
+}
+
 describe('Benchmark cases: the list', () => {
-  it('lists each case with its kind, its version or Retired, and who changed it last', async () => {
-    renderCases({})
-    const table = await screen.findByRole('table', { name: 'Benchmark cases' })
-    const rows = within(table).getAllByRole('row')
-    const [live, retired] = [at(rows, 1), at(rows, 2)]
+  it('lists a live case with its id and title', async () => {
+    const { live } = await listedRows()
     expect(live).toHaveTextContent('cart-total-bug')
     expect(live).toHaveTextContent('A cart of one item totals zero')
+  })
+
+  it('lists a live case with its kind, its version and who changed it last', async () => {
+    const { live } = await listedRows()
     expect(live).toHaveTextContent('Bug')
     expect(live).toHaveTextContent('Version 2')
     expect(live).toHaveTextContent('admin-demo')
+  })
+
+  it('lists a retired case as Retired, with its kind', async () => {
+    const { retired } = await listedRows()
     expect(within(retired).getByText('Retired')).toHaveClass('badge')
     expect(retired).toHaveTextContent('Review')
   })
