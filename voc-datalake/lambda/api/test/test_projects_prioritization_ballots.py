@@ -42,6 +42,8 @@ from botocore.exceptions import ClientError
 from shared import project_gate as _gate_module
 
 PARTITION = 'PRIORITIZATION'
+#: (8.01.00, G164) Where a ballot is written: the ballots' own partition (shared/prioritization_ballots.py).
+BALLOTS_PARTITION = 'PRIORITIZATION_BALLOTS'
 LEGACY_SK = 'SCORES'
 
 
@@ -245,7 +247,13 @@ class FakeAggregatesTable(ConditionalFakeTable):
 
     # -- helpers -----------------------------------------------------------
     def find_ballot(self, row_id, subject) -> dict | None:
-        return self.items.get((PARTITION, f'BALLOT#{row_id}#user:{subject}'))
+        """The ballot as the board reads it (8.01.00, G164): its copy in the ballots' own partition over one written
+        before in the board's (shared/prioritization_ballots.py ``merged_ballot``)."""
+        sort_key = f'BALLOT#{row_id}#user:{subject}'
+        old, new = self.items.get((PARTITION, sort_key)), self.items.get((BALLOTS_PARTITION, sort_key))
+        if old is None and new is None:
+            return None
+        return {**(old or {}), **(new or {})}
 
     def ballot(self, row_id, subject) -> dict:
         """The stored ballot; failing here names the missing record."""
@@ -255,7 +263,8 @@ class FakeAggregatesTable(ConditionalFakeTable):
 
     @property
     def ballot_keys(self):
-        return sorted(sk for (_, sk) in self.items if sk.startswith('BALLOT#'))
+        """Every ballot's sort key once, in whichever partition (a ballot in both is one ballot)."""
+        return sorted({sk for (_, sk) in self.items if sk.startswith('BALLOT#')})
 
     @property
     def row_keys(self):
@@ -518,7 +527,8 @@ class TestTwoReviewersBothPersist:
 
     def test_the_read_is_a_single_query_on_one_partition(self, api_gateway_event, lambda_context):
         """One read for the whole page, not one per document: this page already
-        fans out per project, so a per-document partition would multiply reads."""
+        fans out per project, so a per-document partition would multiply reads. Since
+        8.01.00 (G164) that is one read per partition, the board's and its ballots' own."""
         table = FakeAggregatesTable()
         for document_id in ('row-1', 'row-2', 'row-3'):
             _patch_scores(table, api_gateway_event, lambda_context,
@@ -529,7 +539,7 @@ class TestTwoReviewersBothPersist:
 
         assert status == 200
         assert len(body['scores']) == 3
-        assert len(table.query_calls) == 1
+        assert len(table.query_calls) == 2
 
     def test_the_read_follows_pagination(self, api_gateway_event, lambda_context):
         """DynamoDB caps a query page at 1MB. Without following LastEvaluatedKey a
@@ -563,7 +573,7 @@ class TestSaveIsAnAtomicUpdateOfOneKey:
         # by an update rather than by a merged whole-map put, and that is unchanged.
         assert len(table.ballot_writes) == 1
         assert table.ballot_writes[0]['Key'] == {
-            'pk': PARTITION, 'sk': 'BALLOT#row-1#user:alice',
+            'pk': BALLOTS_PARTITION, 'sk': 'BALLOT#row-1#user:alice',
         }
         assert table.ballot_writes[0]['UpdateExpression'].strip().upper().startswith('SET')
 
@@ -2152,7 +2162,7 @@ class TestTheResponseIsThreeMapsKeyedByRow:
         assert status == 200
         assert body['rows']['row-1']['project_id'] == 'proj-1'
         assert body['rows']['row-1']['document_ids'] == ['prd-1', 'prfaq-1']
-        assert len(table.query_calls) == 1
+        assert len(table.query_calls) == 2  # the board's partition and its ballots' own (8.01.00, G164)
 
     def test_a_ballot_naming_a_row_that_no_longer_resolves_is_ignored(
         self, api_gateway_event, lambda_context
