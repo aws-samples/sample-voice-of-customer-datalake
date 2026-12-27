@@ -152,7 +152,45 @@
       "ownersUnavailable": "Die Benutzerliste konnte nicht geladen werden, daher können derzeit keine Owner hinzugefügt werden.",
       "ownersHint": "Owner sehen das Feedback dieser Kategorie automatisch."
     },
+    "rebuild": {
+      "title": "Zähler neu aufbauen",
+      "description": "Die Zahlen des Dashboards werden als Zähler neben den Bewertungen geführt. Jede Nacht zählt der tägliche Abgleich der Aggregate den Vortag aus den gespeicherten Bewertungen nach und zeigt hier, ob die Zähler stimmen. Um einen Zeitraum zu reparieren, bauen Sie ihn neu auf: Die Zahlen werden aus den gespeicherten Bewertungen neu berechnet und richtig geschrieben. Nichts wird gelöscht, und die Bewertungen bleiben unverändert.",
+      "workspaceDescription": "Die Zahlen dieses Arbeitsbereichs werden als Zähler neben seinen Bewertungen geführt. Jede Nacht zählt der tägliche Abgleich der Aggregate den Vortag aus seinen gespeicherten Bewertungen nach und zeigt hier, ob die Zähler stimmen. Um einen Zeitraum zu reparieren, bauen Sie ihn neu auf: Nur die Zähler dieses Arbeitsbereichs werden aus seinen Bewertungen neu berechnet. Nichts wird gelöscht, und andere Arbeitsbereiche bleiben unberührt.",
+      "noCheck": "Es wurde noch kein täglicher Abgleich ausgeführt.",
+      "checkedDay": "Letzter Abgleich: {{day}}",
+      "mismatched": "Abweichende Zähler: {{count, number}}",
+      "check": {
+        "match": "Zähler stimmen",
+        "mismatch": "Zähler weichen ab",
+        "unsettled": "Noch im Eingang",
+        "too_large": "Tag zu groß zum Prüfen"
+      },
+      "start": "Zähler neu aufbauen",
+      "rangeHint": "Bis zu {{max, number}} Tage, keiner nach heute (UTC). Ein Tag mit Bewertungen, die in der letzten Stunde verarbeitet wurden, wird übersprungen und gezählt, da ihre Zahlen noch eintreffen können.",
+      "confirmTitle": "Zähler neu aufbauen?",
+      "confirmMessage": "Die Zähler von {{from}} bis {{to}} werden aus den gespeicherten Bewertungen neu berechnet und richtig geschrieben. Bewertungen werden nicht geändert und nichts wird gelöscht. Eine Neuverarbeitung der Kategorien kann erst danach starten.",
+      "progress": "{{from}} – {{to}} · {{done}} von {{total}} Tagen",
+      "counters": {
+        "rows_written": "Geschriebene Zähler",
+        "rows_unchanged": "Bereits richtig",
+        "rows_zeroed": "Auf null gesetzt",
+        "rows_conflicted": "Zwischenzeitlich geändert",
+        "days_unsettled": "Übersprungene Tage (neu)",
+        "days_too_large": "Zu große Tage",
+        "days_empty": "Tage ohne Bewertungen"
+      },
+      "alreadyRunning": "Ein Neuaufbau oder eine Neuverarbeitung dieser Zähler läuft bereits. Warten Sie, bis sie beendet ist.",
+      "startError": "Der Neuaufbau konnte nicht gestartet werden."
+    },
     "reprocess": {
+      "changes": {
+        "toggle": "Was sich geändert hat",
+        "loading": "Änderungen werden geladen",
+        "error": "Die Änderungen dieses Auftrags konnten nicht geladen werden.",
+        "none": "Dieser Auftrag hat keine Bewertung geändert.",
+        "truncated": "Die ersten {{shown}} von {{total}} geänderten Bewertungen werden angezeigt.",
+        "textChanged": "Text geändert (hier nicht kopiert)"
+      },
       "title": "Vorhandenes Feedback neu verarbeiten",
       "description": "Ordnen Sie nach einer Änderung der Kategorien die bereits gespeicherten Bewertungen neu zu. Bewertungen werden direkt aktualisiert – nichts wird gelöscht.",
       "workspaceDescription": "Leiten Sie nach einer Änderung der Kategorien oder Dimensionen dieses Workspace seine gespeicherten Bewertungen damit neu ab. Nur die Bewertungen dieses Workspace werden gelesen und direkt aktualisiert – nichts wird gelöscht, und andere Workspaces bleiben unberührt.",

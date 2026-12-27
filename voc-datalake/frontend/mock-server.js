@@ -25,6 +25,7 @@ import { brandFormTheme, listedForm, listedStats } from './mock-forms-v2.js';
 import { handleOnboardingRoutes } from './mock-onboarding.js';
 import { handleAppFeedbackRoutes } from './mock-app-feedback.js';
 import { handleAdoptionRoutes } from './mock-adoption.js';
+import { handleAggregatesRebuildRoutes } from './mock-aggregates-rebuild.js';
 import { handleAppearanceRoutes } from './mock-appearance.js';
 import { handleBriefingRoutes } from './mock-briefing.js';
 import { handleAlertRoutes } from './mock-alerts.js';
@@ -1547,6 +1548,8 @@ function handleDomainModules(req, res, url) {
     mockProductDocs, getProductContext, startMockProjectJob,
     // (7.104.00: a persona review of a project without personas asks the company library's, mock-document-review.js)
     companyLibraryPersonas,
+    // (8.00.00: the counters' rebuild shares the reprocess jobs' one-at-a-time lock, mock-aggregates-rebuild.js)
+    mockReprocessJobs,
   };
   // (the Documents Library first: `/projects/library…` and its upload target `/mock-upload/library/…` are its own,
   // never a project's id or a product doc's upload)
@@ -1574,6 +1577,8 @@ function handleDomainModules(req, res, url) {
     || handleOnboardingRoutes(req, res, url, send, shared)
     || handleAppFeedbackRoutes(req, res, url, send, shared)
     || handleAdoptionRoutes(req, res, url, send, shared)
+    // (8.00.00: the reprocess comparison and the counters' rebuild, before the categories' reprocess routes)
+    || handleAggregatesRebuildRoutes(req, res, url, send, shared)
     || handleAppearanceRoutes(req, res, url, send, shared)
     || handleBriefingRoutes(req, res, url, send, shared)
     || handleAlertRoutes(req, res, url, send, shared)

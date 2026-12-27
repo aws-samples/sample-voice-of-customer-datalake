@@ -152,7 +152,45 @@
       "ownersUnavailable": "The user list could not be loaded, so owners cannot be added right now.",
       "ownersHint": "Owners automatically see this category's feedback."
     },
+    "rebuild": {
+      "title": "Rebuild the counters",
+      "description": "The dashboard's counts are kept as counters beside the reviews. Each night the daily aggregates reconciliation recounts yesterday from the stored reviews and shows here whether the counters match. To repair a range, rebuild it: the counts are recomputed from the stored reviews and written as they should be. Nothing is deleted, and the reviews are not changed.",
+      "workspaceDescription": "This workspace's counts are kept as counters beside its reviews. Each night the daily aggregates reconciliation recounts yesterday from its stored reviews and shows here whether the counters match. To repair a range, rebuild it: only this workspace's counters are recomputed from its reviews. Nothing is deleted, and other workspaces are not touched.",
+      "noCheck": "No daily check has run yet.",
+      "checkedDay": "Last check: {{day}}",
+      "mismatched": "Counters that differ: {{count, number}}",
+      "check": {
+        "match": "Counters match",
+        "mismatch": "Counters differ",
+        "unsettled": "Still arriving",
+        "too_large": "Day too large to check"
+      },
+      "start": "Rebuild the counters",
+      "rangeHint": "Up to {{max, number}} days, none after today (UTC). A day with reviews processed in the last hour is skipped and counted, as their counts may still be arriving.",
+      "confirmTitle": "Rebuild the counters?",
+      "confirmMessage": "The counters from {{from}} to {{to}} are recomputed from the stored reviews and written as they should be. Reviews are not changed and nothing is deleted. A category reprocess cannot start until it ends.",
+      "progress": "{{from}} – {{to}} · {{done}} of {{total}} days",
+      "counters": {
+        "rows_written": "Counters written",
+        "rows_unchanged": "Already right",
+        "rows_zeroed": "Set to zero",
+        "rows_conflicted": "Changed meanwhile",
+        "days_unsettled": "Days skipped (recent)",
+        "days_too_large": "Days too large",
+        "days_empty": "Days with no reviews"
+      },
+      "alreadyRunning": "A rebuild or a reprocess of these counters is already running. Wait for it to finish.",
+      "startError": "The rebuild could not be started."
+    },
     "reprocess": {
+      "changes": {
+        "toggle": "What changed",
+        "loading": "Loading what changed",
+        "error": "What this job changed could not be loaded.",
+        "none": "This job changed no review.",
+        "truncated": "The first {{shown}} of {{total}} reviews changed are listed.",
+        "textChanged": "text changed (not copied here)"
+      },
       "title": "Reprocess existing feedback",
       "description": "After changing categories, re-categorise the reviews already stored. Reviews are updated in place — nothing is deleted.",
       "workspaceDescription": "After changing this workspace's categories or dimensions, re-derive its stored reviews with them. Only this workspace's reviews are read and updated in place — nothing is deleted, and other workspaces are not touched.",

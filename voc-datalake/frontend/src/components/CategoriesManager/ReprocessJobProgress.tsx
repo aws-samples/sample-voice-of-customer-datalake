@@ -11,6 +11,7 @@ import { Loader2, Play, Square } from 'lucide-react'
 import { MAX_REPROCESS_ITEMS, isTerminalJob } from '../../api/reprocessApi'
 import type { ReprocessJob, ReprocessRequest } from '../../api/reprocessApi'
 import { formatCount } from '../../utils/numberFormat'
+import ReprocessChanges from './ReprocessChanges'
 import { COUNTERS, STATUS, jobWindowLabel, modeTitleKey } from './reprocessCopy'
 
 interface JobProgressProps {
@@ -126,6 +127,7 @@ function JobProgress({ job, onCancel, cancelling, onResume, resuming }: Readonly
         ))}
       </dl>
       <RawFallbackNote job={job} />
+      {job.updated > 0 && <ReprocessChanges jobId={job.job_id} />}
       <ResumeRow job={job} onResume={onResume} resuming={resuming} />
       <ConfigLine job={job} />
       {job.error !== undefined && <p role="alert" className="text-xs text-danger">{job.error}</p>}

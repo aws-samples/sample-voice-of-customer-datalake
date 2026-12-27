@@ -1,5 +1,39 @@
 [
   {
+    "file": "api/aggregatesRebuildApi.ts",
+    "method": "GET",
+    "call": "REBUILD",
+    "probes": [
+      {
+        "path": "/settings/aggregates/rebuild"
+      }
+    ]
+  },
+  {
+    "file": "api/aggregatesRebuildApi.ts",
+    "method": "POST",
+    "call": "REBUILD",
+    "probes": [
+      {
+        "path": "/settings/aggregates/rebuild",
+        "body": {
+          "date_from": "2026-11-01",
+          "date_to": "2026-11-03"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/aggregatesRebuildApi.ts",
+    "method": "GET",
+    "call": "`/settings/categories/reprocess/${encodeURIComponent(jobId)}/changes`",
+    "probes": [
+      {
+        "path": "/settings/categories/reprocess/rp_unknown/changes"
+      }
+    ]
+  },
+  {
     "file": "api/adminEndpoints.ts",
     "method": "GET",
     "call": "'/users'",

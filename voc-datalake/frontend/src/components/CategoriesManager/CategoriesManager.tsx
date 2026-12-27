@@ -23,6 +23,7 @@ import { normalizeCategories } from './categoriesSchema'
 import CategoryRow from './CategoryRow'
 import { subcategoriesOf, toSlug } from './categoryEntries'
 import ReprocessPanel from './ReprocessPanel'
+import AggregatesRebuildPanel from './AggregatesRebuildPanel'
 import CategoryGeneratePanel from './CategoryGeneratePanel'
 import { useIsAdmin } from '../../store/authStore'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
@@ -280,6 +281,8 @@ export default function CategoriesManager() {
           own categories its own job, replaying its reviews with its categories and dimensions (7.13.00); in
           Administration the deployment's. */}
       <ReprocessPanel inWorkspace={editsWorkspace} />
+      {/* (8.00.00) The counters' rebuild of the same scope, which shares the reprocess job's one-at-a-time lock. */}
+      <AggregatesRebuildPanel inWorkspace={editsWorkspace} />
 
       <ConfirmModal
         isOpen={deleteCategoryId !== null}
