@@ -55,10 +55,16 @@ beforeEach(() => {
 
 describe('PlatformWorkspacesSection list', () => {
   it('lists every workspace with its address and status, and no credentials badge', async () => {
+    renderSection()
+    expect(await screen.findByText('/workspace/acme/')).toBeInTheDocument()
+    expect(within(listItem('Juniper Trail Co.')).getByText('Active')).toBeInTheDocument()
+  })
+
+  it('lists an older API answer that still carries secret_status the same, showing nothing of it', async () => {
     renderSection({ 'GET /platform/workspaces': () => ({ workspaces: [{ ...ACME, secret_status: 'ready' }, JUNIPER], next_cursor: null }) })
     expect(await screen.findByText('/workspace/acme/')).toBeInTheDocument()
-    expect(within(listItem('Acme Outfitters')).queryByText(/secret/i)).not.toBeInTheDocument()
-    expect(within(listItem('Juniper Trail Co.')).getByText('Active')).toBeInTheDocument()
+    expect(within(listItem('Acme Outfitters')).queryByText(/secret|^ready$/i)).not.toBeInTheDocument()
+    expect(within(listItem('Acme Outfitters')).getByText('Active')).toBeInTheDocument()
   })
 
   it('enters a workspace with a full page load, recording it for the gate first', async () => {

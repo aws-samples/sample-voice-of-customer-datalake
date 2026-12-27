@@ -34,6 +34,10 @@ brand-list check); its rules:
   brand claims, R3a: its Radar stores those reviews, and the processor would dead-letter a message stamped with any
   other key); another workspace's key, the deployment's or one listed nowhere is one 400
   (``RADAR_BRAND_NOT_IN_WORKSPACE``);
+* ``ResolvedRoutes.credentials``: on a deployment on workspaces (8.00.00, ``PROJECTS_RESOLVE`` on) there is no shared
+  plugin-credentials secret (no ``SECRETS_ARN``), so a request naming no workspace is refused, 409
+  ``workspace_required`` (``PLUGIN_SETTINGS_IN_WORKSPACES``), before anything is read; ``credentials_or_none`` answers
+  None for it, as for a store that is not configured (an empty list);
 * ``ResolvedRoutes.require_plugin_enabled``: a run in a workspace runs only a plugin the workspace enabled
   (shared/workspace_plugin_settings.py ``PLUGIN_NOT_ENABLED``, 409), before anything is read, written or invoked;
 * ``DEPLOYMENT_ONLY``: the one fixed 400 of a route that does not act in a workspace yet (the integrations API's
@@ -43,16 +47,19 @@ brand-list check); its rules:
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.api import get_caller_subject, require_admin
+from shared.deployment_freeze import WorkspaceRequired
 from shared.exceptions import ConfigurationError, ServiceError, ValidationError
 from shared.http_cache import request_header
 from shared.logging import logger
 from shared.platform_admin_gate import confirm_live_platform_admin
+from shared.project_request_scope import resolve_switch
 from shared.radar_brands import workspace_lists_brand
 from shared.tables import configured_table, get_radar_table, get_workspaces_table
 from shared.workspace import (
@@ -68,9 +75,15 @@ from shared.workspace_plugin_store import CredentialsStore, StoreClients, creden
 from shared.ws_repo import WorkspaceScope, scope_of
 
 __all__ = [
+    'PLUGIN_SETTINGS_IN_WORKSPACES',
     'RequestWorkspace',
     'ResolvedRoutes',
 ]
+
+#: The 409 ``workspace_required`` of a plugin-settings request naming no workspace on a deployment on workspaces
+#: (8.00.00): there is no shared secret to read or write.
+PLUGIN_SETTINGS_IN_WORKSPACES: Final = ('Plugin settings are kept in workspaces on this deployment: open a workspace '
+                                        'first.')
 
 #: The one answer of a route that does not act in a workspace yet to a request that sends ``X-Workspace-Id``.
 DEPLOYMENT_ONLY: Final = ('This API acts deployment-wide only, not in a workspace yet: '
@@ -210,15 +223,19 @@ class ResolvedRoutes:
         field; read only when a list is saved."""
         if self.clients is None:
             raise ConfigurationError('Secrets not configured')
+        context, clients = self.context(), self.clients()
+        if context is None and not clients.shared_secret and resolve_switch(os.environ):
+            # On workspaces (8.00.00) the deployment holds no plugin settings: the request names a workspace or nothing.
+            raise WorkspaceRequired(message=PLUGIN_SETTINGS_IN_WORKSPACES)
         event = self._resolver.current_event.raw_event
-        return credentials_store(self.context(), self.clients(), plugins, actor=lambda: get_caller_subject(event))
+        return credentials_store(context, clients, plugins, actor=lambda: get_caller_subject(event))
 
     def credentials_or_none(self, *plugins: str) -> CredentialsStore | None:
         """``credentials`` for a read route, or None where none is configured: it then answers an empty list, as
         before."""
         try:
             return self.credentials(*plugins)
-        except ConfigurationError:
+        except (ConfigurationError, WorkspaceRequired):
             return None
 
     def check_radar_brand(self, radar_brand: object) -> None:

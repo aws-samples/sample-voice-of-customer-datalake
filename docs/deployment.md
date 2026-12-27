@@ -633,7 +633,7 @@ The platform consists of 4 core stacks plus 1 AI-enablement stack.
 
 | Stack | Description | Dependencies |
 |-------|-------------|--------------|
-| `VocCoreStack` | DynamoDB tables (incl. `voc-memory`, `voc-agents`), KMS, S3 buckets, Cognito, CloudFront, the `voc/design-integrations` secret, the Bedrock model agreements (every deploy, best effort) | `VocWebSearchStack` only with the opt-in WAF (`-c enableWaf=true`: the CloudFront web ACL's ARN, a cross-region reference outside us-east-1) or when an `anthropicUseCase` form is submitted (the form goes in before the agreements) |
+| `VocCoreStack` | DynamoDB tables (incl. `voc-memory`, `voc-agents`), KMS, S3 buckets, Cognito, CloudFront, the CDN signing key pair and the design-tool tokens (SSM SecureStrings since 8.00.00; their two retired secrets one release, [Upgrading to 8.00.00](#upgrading-to-80000-secrets-to-ssm)), the Bedrock model agreements (every deploy, best effort) | `VocWebSearchStack` only with the opt-in WAF (`-c enableWaf=true`: the CloudFront web ACL's ARN, a cross-region reference outside us-east-1) or when an `anthropicUseCase` form is submitted (the form goes in before the agreements) |
 | `VocIngestionStack` | Plugin Lambdas, EventBridge schedules, SQS, Secrets | Core |
 | `VocProcessingStack` | Processor, Aggregator, Step Functions (research, `voc-agent-run`), category reprocess worker, memory workers (scanner, `voc-memory-extract` queue + extractor, retention), agent heartbeat / conductor / persona panel, Bedrock | Core, Ingestion |
 | `VocApiStack` | API Gateway, domain-specific API Lambdas (incl. `voc-memory-api`, `voc-agents-api`), Webhooks | Core, Ingestion, Processing |
@@ -1768,7 +1768,7 @@ the app creates ([TENETS.md](../TENETS.md), tenet 7). Such a feature goes behind
 A new paid feature reads `enabledByOwnFlagOrTier` (`lib/utils/performance-tier.ts`) for its own flag and the tier. Lambda reserved concurrency costs nothing
 and is allowed. The same gate counts the resources billed per resource per month (`COUNTED_FIXED_COSTS`): the default
 synth and the all-features synth each hold exactly one customer-managed KMS key (the Core key; reuse it, with a narrow
-key-policy statement for a service principal) and the known baseline of three Secrets Manager secrets. Both shapes share ONE baseline on purpose, so no context-gated feature may add a
+key-policy statement for a service principal) and the known baseline of three Secrets Manager secrets (8.00.00: two of them retired for one release, [Upgrading to 8.00.00](#upgrading-to-80000-secrets-to-ssm); the release after lowers it). Both shapes share ONE baseline on purpose, so no context-gated feature may add a
 key or a secret either. A count above its baseline fails; a count below it fails too, until the baseline is lowered.
 Keys and secrets made at RUN time are not in any template, so the gate also refuses every grant of
 `kms:CreateKey` or `secretsmanager:CreateSecret` in the app (`runtimeFixedCostFindings`, same file). A workspace's
@@ -1881,6 +1881,52 @@ deleting the stacks is the one way to remove everything:
   Only a deployment with `-c protectData=false` deletes them with the stacks: see
   [Teardown](#teardown-with--c-protectdatafalse-back-up-first).
 
+### Upgrading to 8.00.00: secrets to SSM
+
+8.00.00 moves the deployment's own credentials out of Secrets Manager (about $0.40 a month per secret) into SSM
+Parameter Store SecureStrings, standard tier (no monthly fee, 4 KB each), encrypted with the deployment's KMS key
+(`lib/utils/deployment-parameters.ts`):
+
+| What | Before | From 8.00.00 |
+|------|--------|--------------|
+| CloudFront URL-signing key pair | secret `voc-cdn-signing-key-<account>-<region>` | `/voc/cdn/signing-key` |
+| Design-tool tokens (Figma, GitHub) | secret `voc/design-integrations-<account>-<region>` | `/voc/design/integrations` |
+| Plugin credentials (deployment-wide) | secret `voc-datalake/api-credentials-<account>-<region>` | each workspace's `/voc/ws/{ws}/credentials/{plugin}` |
+
+(On a prefixed deployment each name has its prefix: `/<prefix>-voc/…`, `<prefix>-voc-cdn-signing-key-…`.)
+
+**Nothing to run.** The deploy is the upgrade step: VocCoreStack's `CdnSigningKeys` custom resource copies each old
+secret's value into its parameter once, when the parameter does not exist yet, and never overwrites one that does.
+The key pair keeps its public key, so no signed URL already handed out breaks; the tokens keep working without a
+re-save. A read of an old secret that fails (other than "not there") stops the deploy rather than mint a new key.
+
+**The plugin credentials.** A deployment not yet on workspaces (`-c workspacesNative` off: an existing deployment
+before its migration) keeps the shared secret for its deployment-wide path, as before. A deployment on workspaces
+reads every plugin's credentials from its workspaces' parameters only: no Lambda is told the secret, no role may
+read or write it, and a plugin-settings request naming no workspace is a 409 `workspace_required`. The migration
+into `default` ([multi-workspace.md](multi-workspace.md)) copies the shared secret's values into default's
+parameters before the cut-over turns the switch on.
+
+**The old secrets stay one release.** The deployed VocApiStack and VocProcessingStack import their ARNs, and
+VocCoreStack and VocIngestionStack deploy first, so CloudFormation would refuse to drop an export still in use.
+8.00.00 keeps them, retired: read by nothing but the one-time copy, their ARNs exported, and their removal policy now
+the data's (`protectData`). The release after 8.00.00 removes them from the stacks. Under `protectData` (the
+default) they then stay in the account; once you have checked the parameters, delete them (with no recovery window,
+so check first):
+
+```bash
+aws ssm get-parameter --name /voc/cdn/signing-key --with-decryption --query Parameter.Name   # present
+aws ssm get-parameter --name /voc/design/integrations --with-decryption --query Parameter.Name   # present once tokens were set
+aws secretsmanager delete-secret --secret-id voc-cdn-signing-key-<account>-<region> --force-delete-without-recovery
+aws secretsmanager delete-secret --secret-id voc/design-integrations-<account>-<region> --force-delete-without-recovery
+# on workspaces, after the migration copied it into default:
+aws secretsmanager delete-secret --secret-id voc-datalake/api-credentials-<account>-<region> --force-delete-without-recovery
+```
+
+Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day recovery window (`restore-secret` undoes
+the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
+stacks also removes the two SecureStrings (the custom resource's delete).
+
 ### Upgrading from 7.09.05 or earlier: the workspace counters' backfill
 
 Each counter the aggregator writes for a workspace carries `ws_counter`, which a keys-only index
@@ -1975,7 +2021,7 @@ Deleting the stacks (`npm run destroy`, `cdk destroy --all`, or deleting them in
 the CloudFormation console) after such a deploy is a **full cleanup**: no customer
 data is left behind in the account. With the Core stack go the customer-data tables
 (`voc-feedback`, `voc-aggregates`, `voc-projects`, `voc-memory`, `voc-agents`, `voc-conversations`, `voc-radar`,
-`voc-participants`, `voc-feature-requests`, `voc-workspaces`, and with the engineering agents `voc-engineering`), the operational tables, the `voc/design-integrations` secret, every bucket and
+`voc-participants`, `voc-feature-requests`, `voc-workspaces`, and with the engineering agents `voc-engineering`), the operational tables, the design-tool tokens and the CDN signing key pair (SSM SecureStrings, removed by the custom resource that wrote them; and in 8.00.00 their two retired secrets), every bucket and
 the KMS key:
 
 - **Buckets are emptied first.** The raw-data bucket (`voc-raw-data-…`) is
@@ -2057,8 +2103,10 @@ npm run deploy:infra -- -c protectData=false     # a demo: data is deleted with 
 
 With it on (lib/utils/data-protection.ts):
 
-- the data tables, the raw-data bucket, the KMS key, the `voc/design-integrations`
-  secret and the Cognito user pool use CloudFormation's `RetainExceptOnCreate`:
+- the data tables, the raw-data bucket, the KMS key, the secrets 8.00.00 retires
+  (`voc/design-integrations`, `voc-cdn-signing-key`, and the shared plugin-credentials secret) and the Cognito user
+  pool use CloudFormation's `RetainExceptOnCreate`; the design-tool tokens' and the CDN key pair's SecureStrings are
+  never removed with the stack:
   deleting the stacks, or a change that replaces one of them, leaves the
   resource and its data in the account (a failed FIRST deploy still cleans up);
   so does the projects' switch's record, the SSM parameter
@@ -2094,7 +2142,7 @@ always deleted with their stacks.
 **A redeploy after a protected teardown.** If the stacks were deleted while
 protected, the retained resources stay under their fixed names (tables, the
 raw-data and access-log buckets, the user pool, the KMS key alias, the
-`voc/design-integrations` secret, the log groups, and on a deployment born on
+retired secrets (above), the log groups (the two SecureStrings stay too and are reused), and on a deployment born on
 workspaces the switch's SSM parameter: a new deploy with the switch on fails on
 its fixed name ("already exists") and one with it off is refused by its read,
 so delete it with the tables, `aws ssm delete-parameter --name

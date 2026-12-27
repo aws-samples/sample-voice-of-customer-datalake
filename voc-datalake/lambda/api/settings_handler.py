@@ -80,12 +80,10 @@ from shared.aws import (
     cancelled_by_condition,
     get_dynamodb_resource,
     get_s3_client,
-    get_secrets_client,
     get_ssm_client,
     invoke_lambda_async,
     is_action_event,
     is_conditional_check_failure,
-    put_secret_json,
 )
 from shared.caller_claims import first_claim
 from shared.categories_key import CATEGORIES_SETTINGS_KEY
@@ -208,7 +206,9 @@ from shared.workspace_credentials import (
     MalformedCredentials,
     checked_credentials,
     read_design_tools,
+    read_object_parameter,
     save_design_tools,
+    save_object_parameter,
 )
 from shared.workspace_plugin_store import (
     WORKSPACE_PARAMETER_KEY_ENV,
@@ -1555,7 +1555,10 @@ def cancel_category_reprocess(job_id: str):
 # ============================================
 
 RAW_DATA_BUCKET = os.environ.get('RAW_DATA_BUCKET', '')
-DESIGN_INTEGRATIONS_SECRET_ARN = os.environ.get('DESIGN_INTEGRATIONS_SECRET_ARN', '')
+# The deployment's design-tool tokens (8.00.00, G151): the SSM SecureString `/[<prefix>-]voc/design/integrations`
+# (was the secret `voc/design-integrations`), and the key a save encrypts it with (lib/utils/deployment-parameters.ts).
+DESIGN_INTEGRATIONS_PARAMETER = os.environ.get('DESIGN_INTEGRATIONS_PARAMETER', '')
+DEPLOYMENT_PARAMETER_KEY = os.environ.get('DEPLOYMENT_PARAMETER_KEY_ARN', '')
 # Direct (non-API Gateway) invocation this Lambda sends its worker twin
 # (ASSIST_WORKER_FUNCTION) to refresh a design reference off the 29 s request path. An API Gateway event always
 # carries `httpMethod`, so it can never take this branch.
@@ -1798,35 +1801,32 @@ def put_my_brief_cards_route():
                                                                      workspace=workspace)}
 
 
-# ── Design integrations secret (write-only through the API) ──────────────────
+# ── Design-tool tokens (write-only through the API) ──────────────────────────
 
-def _read_integration_secret() -> dict:
-    """The integrations secret, read fresh (never cached: a token just saved by
-    another container must be what the next refresh uses). {} when unset."""
-    if not DESIGN_INTEGRATIONS_SECRET_ARN:
+#: What a reference records when its scope's tokens cannot be read now (an SSM fault or throttle).
+TOKENS_UNREADABLE: Final = 'The design-tool tokens could not be read; try Fetch again'
+
+
+def _read_deployment_tokens(*, strict: bool) -> dict:
+    """The deployment's tokens (its SecureString, ``DESIGN_INTEGRATIONS_PARAMETER``), read fresh (never cached: a token
+    just saved by another container must be what the next refresh uses); ``{}`` when none is saved or no name is
+    configured. One that cannot be read (logged by type) is ``{}`` for the design system's view and, ``strict``, a
+    ``design_references.DepsUnavailable`` for the worker, as a workspace's (``_workspace_tokens``)."""
+    if not DESIGN_INTEGRATIONS_PARAMETER:
         return {}
     try:
-        raw = get_secrets_client().get_secret_value(SecretId=DESIGN_INTEGRATIONS_SECRET_ARN).get('SecretString')
-        value = json.loads(raw) if raw else {}
-    except ClientError as e:
-        if _error_code(e) == 'ResourceNotFoundException':
-            return {}
-        logger.warning('Design integrations secret unreadable')
+        return read_object_parameter(get_ssm_client(), DESIGN_INTEGRATIONS_PARAMETER)
+    except (ClientError, BotoCoreError, MalformedCredentials) as e:
+        logger.warning(f"The deployment's design-tool tokens are unreadable: {type(e).__name__}")
+        if strict:
+            raise design_references.DepsUnavailable(TOKENS_UNREADABLE) from e
         return {}
-    except ValueError:
-        logger.warning('Design integrations secret is not JSON')
-        return {}
-    return value if isinstance(value, dict) else {}
 
 
 def _integrations_status(secret: dict) -> dict:
     """``{figma: bool, github: bool}`` — whether a token is set, never the token."""
     return {flag: bool(isinstance(secret.get(key), str) and secret.get(key))
             for key, flag in INTEGRATION_FIELDS.items()}
-
-
-#: What a reference records when its workspace's tokens cannot be read now (an SSM fault or throttle).
-TOKENS_UNREADABLE: Final = 'The design-tool tokens could not be read; try Fetch again'
 
 
 def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
@@ -1849,9 +1849,11 @@ def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
 
 
 def _design_tokens(workspace: WorkspaceScope | None, *, strict: bool = False) -> dict:
-    """The design-tool tokens of ``workspace``'s scope: the workspace's own (``strict`` for the worker, see
-    ``_workspace_tokens``), or the deployment's secret, never the other's."""
-    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
+    """The design-tool tokens of ``workspace``'s scope: the workspace's own or the deployment's (``strict`` for the
+    worker, see ``_workspace_tokens``), never the other's."""
+    if workspace is None:
+        return _read_deployment_tokens(strict=strict)
+    return _workspace_tokens(workspace, strict=strict)
 
 
 def _updated_tokens(stored: dict, body: dict) -> dict:
@@ -1875,21 +1877,37 @@ def _updated_tokens(stored: dict, body: dict) -> dict:
 @tracer.capture_method
 def put_design_integrations_route():
     """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only): in a workspace (its admins)
-    the workspace's own parameter, read and written fresh (a stored value that cannot be read is a 500, never
-    overwritten); without one the deployment's secret, as before. Neither ever reads or writes the other."""
+    the workspace's own parameter; without one the deployment's (its SecureString since 8.00.00). Each read and
+    written fresh: a stored value that cannot be read is a 500, never overwritten. Neither ever reads or writes the
+    other."""
     scope = _require_design_admin()
     workspace = scope.workspace
-    if workspace is None and not DESIGN_INTEGRATIONS_SECRET_ARN:
-        raise ConfigurationError('Design integrations secret not configured')
+    if workspace is None and not (DESIGN_INTEGRATIONS_PARAMETER and DEPLOYMENT_PARAMETER_KEY):
+        raise ConfigurationError('Design integrations parameter not configured')
     body = json_object_body(app)
     reject_unknown_fields(body, INTEGRATION_FIELDS)
     if workspace is None:
-        tokens = _updated_tokens(_read_integration_secret(), body)
-        put_secret_json(get_secrets_client(), DESIGN_INTEGRATIONS_SECRET_ARN, tokens)
+        tokens = _save_deployment_tokens(body)
     else:
         tokens = _save_workspace_tokens(workspace, body)
     logger.info('Design integrations updated', extra={'fields': sorted(k for k in body if k in INTEGRATION_FIELDS)})
     return {'integrations': _integrations_status(tokens)}
+
+
+def _save_deployment_tokens(body: dict) -> dict:
+    """Read the deployment's tokens, apply ``body`` and write them back (only a change is written) → the tokens now.
+    A read or write AWS refuses, or a stored value that is not a JSON object, is a ``ServiceError`` (500, the error in
+    the log), so an unreadable value is never overwritten; over 4096 bytes a 400."""
+    ssm = get_ssm_client()
+    try:
+        stored = read_object_parameter(ssm, DESIGN_INTEGRATIONS_PARAMETER)
+        tokens = _updated_tokens(stored, body)
+        save_object_parameter(ssm, DESIGN_INTEGRATIONS_PARAMETER, what=DESIGN_TOOLS_CREDENTIALS, stored=stored,
+                              values=tokens, key_id=DEPLOYMENT_PARAMETER_KEY)
+    except (ClientError, BotoCoreError, MalformedCredentials) as e:
+        logger.exception("The deployment's design-tool tokens could not be saved")
+        raise ServiceError('Could not save the design-tool tokens') from e
+    return tokens
 
 
 #: The kind of a workspace's audit row for a change of its design-tool tokens (the fields changed, never a value).

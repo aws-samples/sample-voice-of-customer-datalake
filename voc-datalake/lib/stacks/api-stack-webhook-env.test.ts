@@ -34,9 +34,8 @@ import { FunctionVariablesSchema as EnvSchema } from '../test-support/template-r
 const WEBHOOK_PLUGIN_ID = 'webhook_fixture';
 
 const ENV = { account: '111111111111', region: 'us-east-1' };
-/** The SHARED API-credentials secret — the one `base_webhook.py` reads. Named here
- *  because the IAM case below has to tell it apart from the CDN signing secret
- *  (`cdnSigningSecretArn` in the fixture), which the same stack also grants reads of. */
+/** The SHARED API-credentials secret — the one `base_webhook.py` reads on a deployment
+ *  that is not on workspaces. Named here so the IAM case below names it exactly. */
 const SHARED_SECRET_ARN = sharedSecretArn(ENV);
 
 /** A manifest declaring a webhook, which nothing on disk does. Otherwise shaped

@@ -1,7 +1,7 @@
 /**
  * The platform console's client: `GET` and `POST /platform/workspaces` as workspaces_handler.py answers them, and
- * the lenient read (a slug that could not be a base path is left out; the answers' `secret_status`, always `ready`
- * since decision 19, is not read).
+ * the lenient read (a slug that could not be a base path is left out; an older API's `secret_status`, which the
+ * server no longer answers since 8.00.00, is dropped).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLATFORM_ACME as ACME } from '../test/workspaceFixtures'
@@ -20,10 +20,17 @@ function listOf(body: unknown) {
 }
 
 describe('platformWorkspacesApi.list', () => {
-  it('keeps the readable rows, without the secret status the server still sends', async () => {
-    await expect(listOf({ workspaces: [{ ...ACME, secret_status: 'ready' }, { ...ACME, slug: 'acme-two' }], next_cursor: 'n' })).resolves.toStrictEqual({
+  it('keeps the readable rows', async () => {
+    await expect(listOf({ workspaces: [ACME, { ...ACME, slug: 'acme-two' }], next_cursor: 'n' })).resolves.toStrictEqual({
       rows: [{ ...ACME, trial: null }, { ...ACME, slug: 'acme-two', trial: null }],
       nextCursor: 'n',
+    })
+  })
+
+  it('reads an older API answer that still carries secret_status the same, without the field', async () => {
+    await expect(listOf({ workspaces: [{ ...ACME, secret_status: 'ready' }], next_cursor: null })).resolves.toStrictEqual({
+      rows: [{ ...ACME, trial: null }],
+      nextCursor: null,
     })
   })
 
@@ -40,7 +47,7 @@ describe('platformWorkspacesApi.list', () => {
 
 describe('platformWorkspacesApi.create', () => {
   it('creates one with its name and slug', async () => {
-    routeFetchApi({ 'POST /platform/workspaces': () => ({ workspace: { id: ACME.id, name: ACME.name, slug: 'acme', role: 'admin', secret_status: 'ready' } }) })
+    routeFetchApi({ 'POST /platform/workspaces': () => ({ workspace: { id: ACME.id, name: ACME.name, slug: 'acme', role: 'admin' } }) })
     await expect(platformWorkspacesApi.create('Acme Outfitters', 'acme')).resolves.toStrictEqual({
       id: ACME.id, name: 'Acme Outfitters', slug: 'acme',
     })

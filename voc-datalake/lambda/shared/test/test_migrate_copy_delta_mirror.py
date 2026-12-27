@@ -289,7 +289,7 @@ def test_credentials_changed_since_the_judge_stop_the_clear_and_are_kept(script,
 # ── the design tools' tokens ─────────────────────────────────────────────────
 
 def test_design_tokens_the_deployment_cleared_are_deleted_from_default(script, tokens_copied):  # noqa: F811
-    _set_secret('voc-design-integrations', {'unrelated_key': 'x'})
+    tools.set_design_tokens({'unrelated_key': 'x'})
 
     dry = tools._run(script, _delta(tokens_copied.store), apply=False)
     assert (dry['status'], dry.get('would_write'), dry.get('would_clear')) == ('ready', False, True)
@@ -306,7 +306,7 @@ def test_design_tokens_the_deployment_cleared_are_deleted_from_default(script, t
 def test_design_tokens_another_writer_holds_are_never_deleted(script, tokens_copied):  # noqa: F811
     tokens_copied.ssm.put_parameter(Name=f'/voc/ws/{tokens_copied.ws}/credentials/_design_tools', Overwrite=True,
                                     Value=json.dumps({'figma_token': 'written-in-default'}), Type='SecureString')
-    _set_secret('voc-design-integrations', {'unrelated_key': 'x'})
+    tools.set_design_tokens({'unrelated_key': 'x'})
 
     _design_tools_refused(script, tokens_copied, 'design_tools_differs')
     assert tools._tokens(tokens_copied) == {'figma_token': 'written-in-default'}
@@ -375,7 +375,7 @@ def test_a_credentials_clear_is_recorded_before_its_delete(script, request, step
     about to delete."""
     world = request.getfixturevalue('tokens_copied' if step == 'design-tools' else 'key_copied')
     if step == 'design-tools':
-        _set_secret('voc-design-integrations', {'unrelated_key': 'x'})
+        tools.set_design_tokens({'unrelated_key': 'x'})
         field, run, held = 'clear_design_tools', tools._run, tools.TOKENS
     else:
         _remove_deployment_key()

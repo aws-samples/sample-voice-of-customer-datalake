@@ -260,10 +260,12 @@ def test_create_default_writes_its_four_rows_migrating_backdated_and_no_member()
     assert set(rows) == {('SLUG#default', 'META'), (f'WS#{OURS}', 'META'),
                          (LISTING_PK, listing_sort_key('Default', OURS)), *audit}
     meta, listing = rows[f'WS#{OURS}', 'META'], rows[LISTING_PK, listing_sort_key('Default', OURS)]
-    assert (meta['status'], meta['created_by'], meta['created_at'], meta['slug'], meta['name'],
-            meta['secret_status']) == ('migrating', MIGRATION_ACTOR, FIRST, 'default', 'Default', 'ready')
-    assert (listing['status'], listing['created_at'], listing['workspace_id'], listing['name'],
-            listing['secret_status']) == ('migrating', FIRST, OURS, 'Default', 'ready')
+    assert (meta['status'], meta['created_by'], meta['created_at'], meta['slug'], meta['name']) == (
+        'migrating', MIGRATION_ACTOR, FIRST, 'default', 'Default')
+    assert (listing['status'], listing['created_at'], listing['workspace_id'], listing['name']) == (
+        'migrating', FIRST, OURS, 'Default')
+    # (8.00.00, G170) No `secret_status` on either.
+    assert ('secret_status' in meta, 'secret_status' in listing) == (False, False)
     made = rows['SLUG#default', 'META']['created_at']
     assert made > FIRST  # the guard and the audit row: when it was made
     assert rows[audit[0]]['at'] == made

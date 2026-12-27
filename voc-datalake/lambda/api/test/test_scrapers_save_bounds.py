@@ -59,8 +59,11 @@ def save(api_gateway_event, lambda_context):
             secrets.get_secret_value.return_value = {
                 'SecretString': json.dumps({'webscraper_configs': json.dumps(stored or [])})
             }
+            # A stored id is an update, anything else a create, as the web app sends them (`mode` required, 8.00.00).
+            known = {config.get('id') for config in stored or [] if isinstance(config, dict)}
+            mode = 'update' if isinstance(scraper, dict) and scraper.get('id') in known else 'create'
             response = lambda_handler(
-                api_gateway_event(method='POST', path='/scrapers', body={'scraper': scraper}),
+                api_gateway_event(method='POST', path='/scrapers', body={'scraper': scraper, 'mode': mode}),
                 lambda_context,
             )
         return response['statusCode'], json.loads(response['body']), put

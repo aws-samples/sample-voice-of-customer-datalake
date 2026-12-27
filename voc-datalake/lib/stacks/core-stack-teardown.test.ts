@@ -93,8 +93,17 @@ describe('-c protectData=false: customer data kept while the platform runs, dele
     expect(key.Properties.PendingWindowInDays).toBe(30);
   });
 
-  it('deletes the design-integrations secret with the stack', () => {
-    expect(byConstructId('AWS::SecretsManager::Secret', 'DesignIntegrationsSecret').DeletionPolicy).toBe('Delete');
+  it.each(['DesignIntegrationsSecret', 'CdnSigningKeySecret'])('deletes the retired %s with the stack', (id) => {
+    expect(byConstructId('AWS::SecretsManager::Secret', id).DeletionPolicy).toBe('Delete');
+  });
+
+  it('removes the design-tool tokens and the signing key pair (SSM SecureStrings, 8.00.00) with the stack', () => {
+    // CloudFormation creates no SecureString, so the custom resource that writes them removes them on its delete.
+    expect(byConstructId('Custom::CdnSigningKeys', 'CdnSigningKeys').Properties['RemoveOnDelete']).toBe('true');
+    const deletes = Object.entries(template.findResources('AWS::IAM::Policy'))
+      .filter(([logicalId]) => logicalId.startsWith('CdnSigningKeysLambdaServiceRoleDefaultPolicy'))
+      .flatMap(([, policy]) => JSON.stringify(policy).match(/ssm:DeleteParameter/g) ?? []);
+    expect(deletes).toHaveLength(1);
   });
 
   it('retains nothing in the core stack', () => {
@@ -119,10 +128,18 @@ describe('protectData (the default; -c protectData=true says the same): customer
     ['AWS::S3::Bucket', 'AccessLogsBucket'], // the audit trail of who read the data
     ['AWS::KMS::Key', 'VocKmsKey'],
     ['AWS::SecretsManager::Secret', 'DesignIntegrationsSecret'],
+    // (8.00.00: retired, its key pair copied into SSM; its policy was Delete before, so the release that removes it
+    // from the stack leaves it in the account under protectData, for an operator to delete.)
+    ['AWS::SecretsManager::Secret', 'CdnSigningKeySecret'],
     ['AWS::Cognito::UserPool', 'VocUserPool'],
   ] as const)('keeps %s %s on deletion and replacement, except a failed first create', (type, id) => {
     const resource = byConstructId(type, id);
     expect([resource.DeletionPolicy, resource.UpdateReplacePolicy]).toStrictEqual(['RetainExceptOnCreate', 'Retain']);
+  });
+
+  it('keeps the design-tool tokens and the signing key pair (SSM SecureStrings) on deletion: no parameter delete', () => {
+    expect(byConstructId('Custom::CdnSigningKeys', 'CdnSigningKeys').Properties['RemoveOnDelete']).toBe('false');
+    expect(JSON.stringify(template.findResources('AWS::IAM::Policy'))).not.toContain('ssm:DeleteParameter');
   });
 
   it.each(DATA_TABLES)('turns on deletion protection for %s, which also blocks a console or API delete', (id) => {

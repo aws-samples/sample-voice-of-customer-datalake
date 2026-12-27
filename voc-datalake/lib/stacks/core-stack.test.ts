@@ -173,11 +173,14 @@ describe('VocCoreStack synth context', () => {
       statementCount('AWS::IAM::Policy', 'ProductDocExtractorLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the doc-extractor role'),
     ).toBe(15);
-    // 2: its secret + the writes to its own log group (lib/utils/app-aspects.ts).
+    // 6 since 8.00.00 (G151): GetParameter + PutParameter on its two SecureStrings (one statement, minimized), the key
+    // through SSM for each name (two: their encryption contexts differ), the two old secrets' GetSecretValue and their
+    // key use through Secrets Manager (the one-time copy), and the writes to its own log group
+    // (lib/utils/app-aspects.ts). (With -c protectData=false a seventh: the two parameters' delete.)
     expect(
       statementCount('AWS::IAM::Policy', 'CdnSigningKeysLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the CDN signing-key role'),
-    ).toBe(2);
+    ).toBe(6);
     // 5 + the CloudWatch alarm-topic grant + the EventBridge schedule-DLQ grant (one key since 5.74.00) + EventBridge's
     // use of the key for the engineering bus's DLQ (the engineering agents deploy by default; dlq-alarms.test.ts).
     expect(statementCount('AWS::KMS::Key', 'VocKmsKey', 'KeyPolicy'), because('the KMS key')).toBe(8);
@@ -787,18 +790,27 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
     expect(rendered).not.toContain('-----BEGIN RSA PRIVATE KEY-----');
   });
 
-  it('seeds the signing secret without embedding a key, leaving the handler to populate it', () => {
-    const secrets = Object.values(synthCoreTemplate().findResources('AWS::SecretsManager::Secret'));
-    const signingSecrets = secrets.filter(
-      (s) => typeof s.Properties?.Description === 'string'
-        && s.Properties.Description.includes('signs CloudFront URLs'),
-    );
-    expect(signingSecrets).toHaveLength(1);
-
-    // Generated, not literal: a SecretString here would be the key in the template.
-    const signingSecretProps = itemAt(signingSecrets, 0).Properties;
-    expect(signingSecretProps).toHaveProperty('GenerateSecretString');
-    expect(signingSecretProps).not.toHaveProperty('SecretString');
+  it('keeps the key pair and the design tokens in SSM SecureStrings; the old secrets are retired, exported (8.00.00)', () => {
+    const template = synthCoreTemplate();
+    // Retired one release (core-cdn-signing.ts keepRetiredSecrets): their ARNs stay exported for the deployed
+    // VocApiStack, which imported them, under the names it imported (the logical ids are unchanged).
+    const retired = Object.keys(template.findResources('AWS::SecretsManager::Secret')).sort(byCodeUnit);
+    expect(retired.map((id) => id.replace(/[0-9A-F]{8}$/, ''))).toStrictEqual(['CdnSigningKeySecret', 'DesignIntegrationsSecret']);
+    const exported = JSON.stringify(template.toJSON()['Outputs']);
+    for (const id of retired) expect(exported).toContain(`ExportsOutputRef${id}`);
+    // CloudFormation creates no SecureString: the custom resource is handed the names, the key and the old secrets'
+    // ARNs to copy from once, never a value.
+    const keys = Object.values(template.findResources('Custom::CdnSigningKeys'))
+      .map((resource) => z.object({ Properties: z.record(z.string(), z.unknown()) }).parse(resource).Properties);
+    expect(keys).toHaveLength(1);
+    const props = itemAt(keys, 0);
+    expect([props['ParameterName'], props['DesignParameterName'], props['RemoveOnDelete']]).toStrictEqual(
+      ['/voc/cdn/signing-key', '/voc/design/integrations', 'false']);
+    expect(props['LegacySecretName']).toStrictEqual({ Ref: retired.find((id) => id.startsWith('CdnSigningKeySecret')) });
+    expect(props['LegacyDesignSecretName']).toStrictEqual(
+      { Ref: retired.find((id) => id.startsWith('DesignIntegrationsSecret')) });
+    expect(Object.keys(props).filter((name) => !['ServiceToken', 'ParameterName', 'KeyId', 'LegacySecretName',
+      'DesignParameterName', 'LegacyDesignSecretName', 'RemoveOnDelete'].includes(name))).toStrictEqual([]);
   });
 
   it('still synthesizes deterministically with the keypair custom resource', () => {

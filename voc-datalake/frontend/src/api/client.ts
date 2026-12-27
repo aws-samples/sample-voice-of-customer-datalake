@@ -378,7 +378,7 @@ export const api = {
   getAppConfigs: (source: string) =>
     fetchApi<{ apps: Array<Record<string, string>> }>(`/integrations/${source}/apps`),
 
-  saveAppConfig: (source: string, app: Record<string, string>, rules?: ConfigWriteRules) =>
+  saveAppConfig: (source: string, app: Record<string, string>, rules: ConfigWriteRules) =>
     fetchApi<{
       success: boolean;
       app: Record<string, string>

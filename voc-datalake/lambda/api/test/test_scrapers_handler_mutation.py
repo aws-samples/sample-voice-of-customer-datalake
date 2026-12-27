@@ -106,12 +106,24 @@ def save(api_gateway_event, lambda_context, store) -> Callable[..., tuple[int, d
     def _save(scraper: object, stored: list | None = None, claims: dict | None = None) -> tuple[int, dict]:
         if stored is not None:
             store.client.get_secret_value.return_value = _secret_answer(stored)
+        # A stored id is an update, anything else a create, as the web app sends them (`mode` required, 8.00.00).
+        known = _stored_ids(store.client.get_secret_value.return_value)
+        mode = 'update' if isinstance(scraper, dict) and scraper.get('id') in known else 'create'
         response, body = call_route(
             h.lambda_handler, api_gateway_event, lambda_context,
-            method='POST', path='/scrapers', body={'scraper': scraper}, claims=claims,
+            method='POST', path='/scrapers', body={'scraper': scraper, 'mode': mode}, claims=claims,
         )
         return response['statusCode'], body
     return _save
+
+
+def _stored_ids(answer: Any) -> set[object]:
+    """The scraper ids a `GetSecretValue` answer holds (none for an answer a test shaped otherwise)."""
+    try:
+        configs = json.loads(json.loads(answer['SecretString'])['webscraper_configs'])
+    except (KeyError, TypeError, ValueError):
+        return set()
+    return {config.get('id') for config in configs if isinstance(config, dict)} if isinstance(configs, list) else set()
 
 
 def _written_configs(put: MagicMock) -> list:

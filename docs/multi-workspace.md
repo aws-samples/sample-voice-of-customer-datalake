@@ -109,7 +109,7 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 
 | PK | SK | Holds |
 |---|---|---|
-| `WS#{ws}` | `META` | name, slug, status (`active`, `deleting`; `migrating` for default while the migration copies), created_by, created_at, `secret_status` (always `ready`, read by nothing), a trial's `trial` map ([Trial workspaces](#trial-workspaces)) |
+| `WS#{ws}` | `META` | name, slug, status (`active`, `deleting`; `migrating` for default while the migration copies), created_by, created_at (a row written before 8.00.00 may still hold `secret_status`, read and answered by nothing), a trial's `trial` map ([Trial workspaces](#trial-workspaces)) |
 | `WS#{ws}` | `MEMBER#{sub}` | role (`admin`, `editor`, `viewer`), invited_by, joined_at; the email and name Cognito had at the add (removed by an erasure by email); an optional `playbook` ([playbooks.md](playbooks.md)) |
 | `USER#{sub}` | `WS#{ws}` | the inverse row behind "my workspaces" (name, slug, role), written in the same transaction as `MEMBER#` |
 | `WS#{ws}` | `INVITE#{id}` | reserved, not written (an add is immediate): email, role, invited_by, expires_at, `ttl` |
@@ -430,16 +430,19 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
   host and are not re-checked at run time (known gap).
 - **Nothing is made with a workspace.** A missing parameter or row reads as nothing saved: an empty list,
   `WorkspaceCredentialsNotSet` for a run (not counted by the breaker), a webhook delivery refused like a bad signature.
-  `secret_status: ready` is still written on `META` but nothing reads it.
+  Since 8.00.00 no `secret_status` is written on `META` or the listing row, and the platform routes answer none; a
+  row written before keeps it, and nothing reads it.
 - **Readers.** A run reads its parameter and config row fresh each run (`plugins/_shared/base_ingestor.py`). A delivery to
   `/webhooks/{plugin}/{ws}` reads the parameter of the workspace its `META` routes to, cached 60 s, at most 256 names
   (`plugins/_shared/base_webhook.py`). The integrations and scrapers APIs read and write the resolved workspace's. A
   deployment-wide run, delivery or request uses the deployment's shared secret (`SECRETS_ARN`).
 - **IAM** (`lib/utils/workspace-secrets.ts`), each grant on one workspace id segment (`ws_` and 26 `?`): an ingestor role
-  may `ssm:GetParameter` only its plugins' names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
+  (one per plugin since 8.00.00) may `ssm:GetParameter` only its plugin's names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
   (`lib/stacks/api-stack.ts`), the integrations and scrapers roles Get/Put on `…/credentials/*` and GetParametersByPath,
-  no delete. The workspaces API holds no SSM or Secrets Manager grant. IAM never separates workspaces, and plugins on
-  `IngestionLambdaRole` can read each other's: the code, which builds each name from the verified scope, is the boundary.
+  no delete. The workspaces API holds no SSM or Secrets Manager grant. IAM separates plugins but never workspaces: the
+  code, which builds each name from the verified scope, is the boundary between workspaces. On a deployment on
+  workspaces there is no deployment-wide plugin setting at all (8.00.00): the shared secret is retired (no role reads or
+  writes it), and a plugin-settings request naming no workspace is a 409 `workspace_required`.
 - **Limits** per account and region ([deployment.md](deployment.md#ssm-parameter-store-limits-a-workspaces-credentials)):
   GetParameter about 40 TPS, 10,000 standard parameters. Runs retry throttles up to 10 attempts (`get_ssm_run_client`);
   the APIs make 2 (`get_ssm_client`), so a credentials PUT ends within 26 s, under API Gateway's 29 s.
@@ -1080,7 +1083,7 @@ workspace delete's (`jobs/workspace_delete/test/families.py`).
 | Engineering settings (8.00.00) | voc-agents | `SETTINGS#engineering` / `HARD_CAP`, `ROLE_MODELS`, `JUDGEMENT_FABLE` → `WS#{d}#SETTINGS#engineering`, its registry row `WS#{d}#AGENT_REGISTRY` / `ENGINEERING#engineering` first (default's delete and export read it); the partition's `LOG#` history and the Kiro key's rows stay the deployment's | `engineering-settings` |
 | Runs, imports and learned methods | voc-aggregates | `SOURCE_RUN#`, `SCRAPER_RUN#`, `CIRCUIT#`, `IMPORT_RUN`, `IMPORT_RUN#{id}`, `WEB_REVIEWS#METHODS` → under `WS#{d}#` | `runs` |
 | Plugins, credentials and watermarks | secret, voc-workspaces, voc-aggregates, voc-watermarks | the ceiling (`ENABLED_SOURCES`), credentials, config lists, `{plugin}#{key}` → `PLUGIN#{plugin}` / `WS#{d}`, `/voc/ws/{d}/credentials/{plugin}` (decision 19), `WS#{d}#PLUGIN_CONFIG`, `WS#{d}#{plugin}#{key}` + `WS#{d}#WATERMARK_KEYS` | `plugins`, `watermarks` |
-| Design-tool tokens; Radar Exa key | `voc/design-integrations-<account>-<region>`; SSM `/voc/radar/exa-api-key` | → SSM `/voc/ws/{d}/credentials/_design_tools`; `/voc/ws/{d}/credentials/_radar_exa` (compared by digest, never printed) | `design-tools`, `radar-exa` |
+| Design-tool tokens; Radar Exa key | SSM `/voc/design/integrations` (8.00.00; the secret `voc/design-integrations-<account>-<region>` before, copied once by the deploy); SSM `/voc/radar/exa-api-key` | → SSM `/voc/ws/{d}/credentials/_design_tools`; `/voc/ws/{d}/credentials/_radar_exa` (compared by digest, never printed) | `design-tools`, `radar-exa` |
 | Feedback forms; Prototype pins | voc-aggregates, voc-workspaces | `FEEDBACK_FORM` (`FORM#`, `FORMREV#`, `FORMSETTINGS#`, `FORMFUNNEL#`, `FORMREPORT#`), `FEEDBACK_FORM_TEST`, `PINS#{form}` / `PIN#{pin}` → `WS#{d}#…`; at M3 a `FORM#{id}` / `META` lookup naming default | `forms` |
 | Memory | voc-memory | `MEM#company`, personal, `MEMSTATUS#`, `MEMCURSOR`, `MEMIMPORT`, `MEMEVT#` → `WS#{d}#MEM…` | `memory` |
 | Conversations | voc-conversations | `USER#{sub}` / `CONV#{id}` → `WS#{d}#USER#{sub}`, owners (members only) in `WS#{d}#CONVERSANTS` | `conversations` |

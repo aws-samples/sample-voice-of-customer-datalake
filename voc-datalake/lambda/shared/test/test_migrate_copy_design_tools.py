@@ -1,8 +1,9 @@
 """``scripts/workspaces/migrate_copy.py design-tools``: 3h-M2, the design-tool tokens (docs/multi-workspace.md, the
-row families' "Design-tool tokens"), against moto (DynamoDB, KMS, SSM and Secrets Manager), through the script's own
+row families' "Design-tool tokens"), against moto (DynamoDB, KMS and SSM), through the script's own
 boto3 wiring (``store_for``).
 
-The core stack's design integrations secret (``{figma_token?, github_token?}``) is the deployment's; default's are
+The deployment's design-tool tokens (``{figma_token?, github_token?}``; its SSM SecureString
+``/voc/design/integrations`` since 8.00.00, lib/utils/deployment-parameters.ts) are the deployment's; default's are
 one SSM SecureString, ``/voc/ws/{d}/credentials/_design_tools`` (shared/workspace_credentials.py
 ``save_design_tools``). The tokens that are set are copied; a value default already holds that is not the
 deployment's stops the step, nothing overwritten. Nothing is printed: the report counts, the record keeps a keyed
@@ -21,6 +22,8 @@ from shared.test.migrate_scripts import copy_deployment, migrate_copy_script, st
 
 HOLDER = 'migration-m2-dsg123'
 FIGMA = 'example-figma-token-0123'
+#: The deployment's design-tool tokens (an unprefixed deployment's; migrate_copy.py ``design_parameter_name``).
+DESIGN_PARAMETER = '/voc/design/integrations'
 TOKENS = {'figma_token': FIGMA, 'github_token': 'example-github-token'}
 
 
@@ -29,21 +32,27 @@ def script():
     yield from migrate_copy_script()
 
 
+def set_design_tokens(tokens: dict[str, Any]) -> None:
+    """The deployment's design-tool tokens are now ``tokens`` (its SecureString, which the store's wiring reads). A
+    value past the standard tier's 4096 bytes is put on the advanced tier: a parameter edited by hand, the one way the
+    deployment's tokens could outgrow what a workspace's parameter holds."""
+    value = json.dumps(tokens)
+    boto3.client('ssm', region_name='us-east-1').put_parameter(
+        Name=DESIGN_PARAMETER, Value=value, Type='SecureString', Overwrite=True,
+        Tier='Advanced' if len(value.encode()) > 4096 else 'Standard')
+
+
 def _store(script, found, design_secret: dict[str, Any]) -> SimpleNamespace:
-    """The script's store with the core stack's key and its design integrations secret (``DesignIntegrationsSecret``,
-    lib/stacks/core-cdn.ts), over the moto tables ``copy_deployment`` made."""
+    """The script's store with the core stack's key and the deployment's design-tool tokens (its SecureString,
+    lib/utils/deployment-parameters.ts), over the moto tables ``copy_deployment`` made."""
     region = 'us-east-1'
     kms, ssm = boto3.client('kms', region_name=region), boto3.client('ssm', region_name=region)
-    secretsmanager = boto3.client('secretsmanager', region_name=region)
     key_id = kms.create_key()['KeyMetadata']['KeyId']
-    secret_arn = secretsmanager.create_secret(Name='voc-design-integrations',
-                                              SecretString=json.dumps(design_secret))['ARN']
+    set_design_tokens(design_secret)
     resources = [
         {'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey0F1E2D3C', 'PhysicalResourceId': key_id},
-        {'ResourceType': 'AWS::SecretsManager::Secret', 'LogicalResourceId': 'DesignIntegrationsSecret4B5A6978',
-         'PhysicalResourceId': secret_arn},
     ]
-    store = store_with_clients(script, resources, {'kms': kms, 'ssm': ssm, 'secretsmanager': secretsmanager})
+    store = store_with_clients(script, resources, {'kms': kms, 'ssm': ssm})
     return SimpleNamespace(store=store, ws=found.ws, workspaces=found.workspaces, aggregates=found.aggregates, ssm=ssm)
 
 
@@ -160,7 +169,7 @@ def test_more_tokens_in_default_than_the_deployment_has_stop_the_step(script, de
 
 @pytest.fixture
 def unset(script):
-    """The secret as the stack makes it before anyone set a token: empty strings, no setting."""
+    """Tokens stored empty (no setting): nothing to copy."""
     yield from _world(script, {'figma_token': '', 'github_token': ''})
 
 

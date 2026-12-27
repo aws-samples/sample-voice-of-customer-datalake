@@ -50,7 +50,7 @@ class TestSecretSizeGuardSurfacesAs400:
         response = lambda_handler(
             api_gateway_event(
                 method='POST', path='/scrapers',
-                body={'scraper': {'id': 's1', 'name': 'New'}},
+                body={'scraper': {'id': 's1', 'name': 'New'}, 'mode': 'create'},
             ),
             lambda_context,
         )
@@ -119,7 +119,7 @@ class TestSaveScraperValidatesEveryUrl:
     def _save(self, scraper, api_gateway_event, lambda_context):
         return call_route(
             lambda_handler, api_gateway_event, lambda_context,
-            method='POST', path='/scrapers', body={'scraper': scraper},
+            method='POST', path='/scrapers', body={'scraper': scraper, 'mode': 'create'},
         )
 
     @patch('scrapers_handler.secretsmanager')
@@ -172,8 +172,10 @@ class TestScraperNamesReservedAsSourceIds:
     def _save(self, scraper, stored, api_gateway_event, lambda_context):
         with patch('scrapers_handler.secretsmanager') as secrets:
             secrets.get_secret_value.return_value = {'SecretString': json.dumps({'webscraper_configs': json.dumps(stored)})}
+            # A new scraper is a create, a stored one an update, as the web app sends them (mode required, 8.00.00).
+            mode = 'update' if any(c.get('id') == scraper['id'] for c in stored) else 'create'
             response, body = call_route(lambda_handler, api_gateway_event, lambda_context,
-                                        method='POST', path='/scrapers', body={'scraper': scraper})
+                                        method='POST', path='/scrapers', body={'scraper': scraper, 'mode': mode})
         return response['statusCode'], body, secrets.put_secret_value.called
 
     def test_a_new_scraper_named_json_upload_is_a_400_that_says_to_choose_another_name(

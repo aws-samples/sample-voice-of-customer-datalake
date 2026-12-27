@@ -10,7 +10,6 @@ from moto import mock_aws
 
 from shared.exceptions import ConflictError, ValidationError
 from shared.platform_workspaces import (
-    CREDENTIALS_READY,
     DEFAULT_GUARD_ATTRIBUTES,
     LISTING_PK,
     SLUG_TAKEN,
@@ -130,7 +129,7 @@ def test_create_stores_the_workspace_its_admin_and_its_audit_row(table):
     assert sorted(_partition(table, f'WS#{ws}'), key=lambda row: row['sk']) == [
         {'pk': f'WS#{ws}', 'sk': f'MEMBER#{CREATOR}', 'role': 'admin', 'invited_by': CREATOR, 'joined_at': AT},
         {'pk': f'WS#{ws}', 'sk': 'META', 'name': 'Acme Outfitters', 'slug': 'acme', 'status': 'active',
-         'created_by': CREATOR, 'created_at': AT, 'secret_status': CREDENTIALS_READY},
+         'created_by': CREATOR, 'created_at': AT},
     ]
     assert _partition(table, f'USER#{CREATOR}') == [
         {'pk': f'USER#{CREATOR}', 'sk': f'WS#{ws}', 'name': 'Acme Outfitters', 'slug': 'acme', 'role': 'admin'}]
@@ -228,14 +227,24 @@ def test_a_collision_on_another_row_is_not_a_slug_conflict(table):
 
 
 def test_a_new_workspace_is_ready_at_once_in_one_transaction(table):
-    """Decision 19: nothing is made after the transaction (no secret), so META and the listing row say ``ready``
-    from the start, the one write; nothing updates them later."""
+    """Decision 19: nothing is made after the transaction (no secret), the one write; nothing updates the rows later.
+    Since 8.00.00 (G170) neither META nor the listing row carries ``secret_status``, and the list answers none."""
     with patch.object(table.meta.client, 'transact_write_items', wraps=table.meta.client.transact_write_items) as tx:
         ws = _create(table)
 
     [_call] = tx.call_args_list
-    assert table.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'})['Item']['secret_status'] == CREDENTIALS_READY
-    assert [w['secret_status'] for w in list_workspaces(table, limit=10, cursor=None)[0]] == [CREDENTIALS_READY]
+    assert 'secret_status' not in table.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'})['Item']
+    assert [row for row in _partition(table, LISTING_PK) if 'secret_status' in row] == []
+    assert ['secret_status' in w for w in list_workspaces(table, limit=10, cursor=None)[0]] == [False]
+
+
+def test_a_listing_row_written_before_8_00_keeps_its_secret_status_but_the_list_never_answers_it(table):
+    """Stored rows stay as they were (never rewritten for it); nothing reads the field."""
+    ws = _create(table)
+    [row] = _partition(table, LISTING_PK)
+    table.put_item(Item={**row, 'secret_status': 'ready'})
+    [listed] = list_workspaces(table, limit=10, cursor=None)[0]
+    assert (listed['id'], 'secret_status' in listed) == (ws, False)
 
 
 # ── List ─────────────────────────────────────────────────────────────────────
@@ -250,12 +259,9 @@ def test_the_list_is_every_workspace_by_name(table):
     ids = _seed(table, ['zephyr', 'Acme', 'birch'])
     workspaces, cursor = list_workspaces(table, limit=25, cursor=None)
     assert workspaces == [
-        {'id': ids['Acme'], 'name': 'Acme', 'slug': 'slug-1', 'status': 'active', 'created_at': AT,
-         'secret_status': CREDENTIALS_READY, 'trial': None},
-        {'id': ids['birch'], 'name': 'birch', 'slug': 'slug-2', 'status': 'active', 'created_at': AT,
-         'secret_status': CREDENTIALS_READY, 'trial': None},
-        {'id': ids['zephyr'], 'name': 'zephyr', 'slug': 'slug-0', 'status': 'active', 'created_at': AT,
-         'secret_status': CREDENTIALS_READY, 'trial': None},
+        {'id': ids['Acme'], 'name': 'Acme', 'slug': 'slug-1', 'status': 'active', 'created_at': AT, 'trial': None},
+        {'id': ids['birch'], 'name': 'birch', 'slug': 'slug-2', 'status': 'active', 'created_at': AT, 'trial': None},
+        {'id': ids['zephyr'], 'name': 'zephyr', 'slug': 'slug-0', 'status': 'active', 'created_at': AT, 'trial': None},
     ]
     assert cursor is None
 

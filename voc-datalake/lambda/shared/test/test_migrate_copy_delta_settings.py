@@ -448,7 +448,7 @@ def tokens_copied(script):
 
 def test_design_tokens_changed_since_m2_are_put_again(script, tokens_copied):
     new = {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}
-    _set_secret('voc-design-integrations', new)
+    tools.set_design_tokens(new)
 
     report = tools._run(script, _delta(tokens_copied.store))
 
@@ -459,7 +459,7 @@ def test_design_tokens_changed_since_m2_are_put_again(script, tokens_copied):
 
 
 def test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept(script, tokens_copied):
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'x-4567'})
+    tools.set_design_tokens({**tools.TOKENS, 'figma_token': 'x-4567'})
     tokens_copied.ssm.put_parameter(Name=f'/voc/ws/{tokens_copied.ws}/credentials/_design_tools', Overwrite=True,
                                     Value=json.dumps({'figma_token': 'written-in-default'}), Type='SecureString')
 
@@ -472,7 +472,7 @@ def test_design_tokens_someone_else_wrote_stop_the_delta_and_are_kept(script, to
 def test_a_token_the_deployment_cleared_while_another_rotated_stops_and_is_kept(script, tokens_copied):
     """One put writes the tokens whole: the cleared one would go, and the delta deletes none."""
     assert set(tools.TOKENS) == {'figma_token', 'github_token'}
-    _set_secret('voc-design-integrations', {'figma_token': 'example-figma-token-4567'})
+    tools.set_design_tokens({'figma_token': 'example-figma-token-4567'})
 
     _design_tools_refused(script, tokens_copied, 'design_tools_gone')
     assert tools._tokens(tokens_copied) == tools.TOKENS
@@ -483,13 +483,13 @@ NEWEST_TOKENS: Final = {**tools.TOKENS, 'figma_token': 'example-figma-token-8901
 
 def _tokens_rotated_again_later(script, world) -> None:
     """A token rotated once more, then a later freeze's delta: it puts the newest over the earlier pass's put."""
-    _set_secret('voc-design-integrations', NEWEST_TOKENS)
+    tools.set_design_tokens(NEWEST_TOKENS)
     report = tools._run(script, _later(world.store))
     assert (report['status'], report['copied'], tools._tokens(world)) == ('ready', True, NEWEST_TOKENS)
 
 
 def test_a_later_freezes_delta_puts_tokens_again_over_an_earlier_deltas_put(script, tokens_copied):
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
+    tools.set_design_tokens({**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
     assert tools._run(script, _delta(tokens_copied.store))['copied'] is True
     _tokens_rotated_again_later(script, tokens_copied)
     newest = NEWEST_TOKENS
@@ -501,7 +501,7 @@ def test_a_finished_pass_rerun_whose_put_fails_keeps_its_earlier_tokens_known(sc
     """A pass done putting tokens A; the same freeze's rerun for tokens B writes its pending row, then its put fails:
     default still holds A, which the row still names, so a later freeze puts its tokens over A."""
     first = {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}
-    _set_secret('voc-design-integrations', first)
+    tools.set_design_tokens(first)
     assert tools._run(script, _delta(tokens_copied.store))['copied'] is True
     _rerun_whose_put_fails(script, tokens_copied, 'example-figma-token-6789')
     assert tools._tokens(tokens_copied) == first
@@ -510,7 +510,7 @@ def test_a_finished_pass_rerun_whose_put_fails_keeps_its_earlier_tokens_known(sc
 
 
 def test_tokens_a_pass_put_before_it_stopped_are_the_migrations_for_a_later_freeze(script, tokens_copied):
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
+    tools.set_design_tokens({**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
     with pytest.raises(RuntimeError):
         tools._run(script, _stops_at_the_record(tokens_copied))
     _tokens_rotated_again_later(script, tokens_copied)
@@ -521,7 +521,7 @@ def test_a_rerun_of_an_unfinished_pass_keeps_the_tokens_its_first_attempt_put(sc
     rerun for tokens B writes its pending row, then its put fails. Default holds A, which the row still names
     (``put_before``), so a later freeze puts its tokens over A, never taking A for another writer's."""
     first = {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}
-    _set_secret('voc-design-integrations', first)
+    tools.set_design_tokens(first)
     with pytest.raises(RuntimeError):
         tools._run(script, _stops_at_the_record(tokens_copied))
     _rerun_whose_put_fails(script, tokens_copied, 'example-figma-token-6789')
@@ -540,7 +540,7 @@ def _stops_at_the_record(world) -> Any:
 def _rerun_whose_put_fails(script, world, figma_token: str) -> None:
     """The deployment's figma token changed to ``figma_token``; the same freeze's rerun writes its pending row, then its
     put of the tokens fails."""
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': figma_token})
+    tools.set_design_tokens({**tools.TOKENS, 'figma_token': figma_token})
 
     def put_fails(_ws: str, _tokens: Any) -> None:
         raise RuntimeError('an SSM fault on the put')
@@ -553,7 +553,7 @@ def test_three_attempts_of_a_pass_keep_the_first_attempts_tokens_known(script, t
     """A puts and stops; B's put fails; C's put fails: default still holds A, which the third pending row still names
     (the second's ``put_before`` carried), so a later freeze puts over A."""
     first = {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'}
-    _set_secret('voc-design-integrations', first)
+    tools.set_design_tokens(first)
     with pytest.raises(RuntimeError):
         tools._run(script, _stops_at_the_record(tokens_copied))
     for token in ('example-figma-token-6789', 'example-figma-token-7890'):
@@ -567,10 +567,10 @@ def test_a_finished_pass_rerun_that_puts_and_then_fails_its_record_keeps_both_pu
     """A done (its record's ``digest``); the same freeze's rerun puts B and fails its done record; then a third attempt
     for C fails its put: default holds B, named by the second's targets carried into the third's ``put_before``, beside
     A from the done record's ``digest``."""
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
+    tools.set_design_tokens({**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
     assert tools._run(script, _delta(tokens_copied.store))['copied'] is True
     second = {**tools.TOKENS, 'figma_token': 'example-figma-token-6789'}
-    _set_secret('voc-design-integrations', second)
+    tools.set_design_tokens(second)
     with pytest.raises(RuntimeError):
         tools._run(script, _stops_at_the_record(tokens_copied))
     _rerun_whose_put_fails(script, tokens_copied, 'example-figma-token-7890')
@@ -585,7 +585,7 @@ def test_a_finished_pass_rerun_that_puts_and_then_fails_its_record_keeps_both_pu
 def test_without_the_migrations_key_default_tokens_are_nobodys_and_stop_by_name(script, tokens_copied):
     """The key row gone (restored wrongly): no digest can be the migration's, so the dry run names the stop."""
     tokens_copied.workspaces.delete_item(Key={'pk': f'WS#{tokens_copied.ws}', 'sk': script.MIGRATION_KEY_SK})
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
+    tools.set_design_tokens({**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
 
     report = tools._run(script, _delta(tokens_copied.store), apply=False)
 
@@ -605,7 +605,7 @@ def test_no_tokens_in_the_deployment_nor_in_default_is_nothing_to_do_in_the_delt
 @pytest.mark.parametrize('apply', [True, False])
 def test_m2s_rerun_never_puts_changed_tokens_again(script, tokens_copied, apply):
     """Outside the delta the step is M2's, M2's record notwithstanding: default's tokens unlike the deployment's stop."""
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
+    tools.set_design_tokens({**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
     report = tools._run(script, tokens_copied.store, apply=apply)
     assert (report['status'], report.get('reason'), tools._tokens(tokens_copied)) == (
         'refused', 'design_tools_differs', tools.TOKENS)
@@ -617,7 +617,7 @@ def test_m2s_rerun_never_puts_changed_tokens_again(script, tokens_copied, apply)
     (dict(tools.TOKENS), ('ready', None, False)),
 ])
 def test_the_deltas_dry_run_judges_the_tokens_as_its_apply_and_writes_nothing(script, tokens_copied, secret, expected):
-    _set_secret('voc-design-integrations', secret)
+    tools.set_design_tokens(secret)
     rows = rows_by_key(tokens_copied.workspaces)
 
     report = tools._run(script, _delta(tokens_copied.store), apply=False)

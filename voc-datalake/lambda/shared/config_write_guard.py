@@ -2,14 +2,13 @@
 
 ``POST /scrapers`` and ``POST /integrations/{source}/apps`` used to be plain upserts:
 the "a create never overwrites" and "a stale update is refused" rules held only in
-the browser (the assistant's approval executors). Both routes now take, optionally:
+the browser (the assistant's approval executors). Both routes now take:
 
-* ``mode: 'create' | 'update'``: ``create`` answers 409 when the record already
-  exists; ``update`` answers 404 when it does not;
-* ``base_etag``: the record's ``etag`` as the client read it; an update whose stored
-  record now has another ``etag`` answers 409 (somebody changed it).
-
-Both absent = the upsert every older client relies on. The ``etag`` is computed,
+* ``mode: 'create' | 'update'``, REQUIRED since 8.00.00 (a major release: a save without it is a 400 naming it,
+  ``MODE_REQUIRED``, so no client upserts blind any more): ``create`` answers 409 when the record already exists;
+  ``update`` answers 404 when it does not;
+* ``base_etag``, optional: the record's ``etag`` as the client read it; an update whose stored record now has another
+  ``etag`` answers 409 (somebody changed it). The ``etag`` is computed,
 never stored: a hash of the stored record that the list routes add to every record
 they answer (``with_etag``), so nothing about the stored configs changes and a record
 sent back with its ``etag`` is stored without it (``without_etag``). See
@@ -29,6 +28,8 @@ MODE_CREATE: Final = 'create'
 MODE_UPDATE: Final = 'update'
 MODES: Final = (MODE_CREATE, MODE_UPDATE)
 MAX_ETAG_CHARS: Final = 64
+#: The 400 of a save that names no ``mode`` (or another value): required since 8.00.00.
+MODE_REQUIRED: Final = "mode is required: 'create' or 'update'"
 ETAG: Final = 'etag'
 
 
@@ -49,13 +50,11 @@ def without_etag(record: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in record.items() if k != ETAG}
 
 
-def write_mode(body: Mapping[str, Any]) -> str | None:
-    """The request's ``mode`` (None = upsert), or a 400."""
+def write_mode(body: Mapping[str, Any]) -> str:
+    """The request's ``mode``, ``create`` or ``update``; a 400 (``MODE_REQUIRED``) when it is absent or anything else."""
     mode = body.get('mode')
-    if mode is None:
-        return None
     if mode not in MODES:
-        raise ValidationError("mode must be 'create' or 'update'")
+        raise ValidationError(MODE_REQUIRED)
     return str(mode)
 
 
@@ -69,7 +68,7 @@ def _is_etag(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and len(value) <= MAX_ETAG_CHARS
 
 
-def check_write(stored: Mapping[str, Any] | None, *, mode: str | None, base: str | None, what: str) -> None:
+def check_write(stored: Mapping[str, Any] | None, *, mode: str, base: str | None, what: str) -> None:
     """Refuse the write when it would overwrite on create, or update a missing or changed record.
 
     ``stored`` is the record the write would replace (None = a create). ``what`` names

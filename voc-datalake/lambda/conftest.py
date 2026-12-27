@@ -73,7 +73,7 @@ if lambda_dir not in sys.path:
 # expect a URL therefore have to opt in via the `cdn_signing_configured`
 # fixture; tests that omit it are exercising the fail-closed path, which is the
 # behavior worth defaulting to.
-SIGNING_SECRET_ARN = 'arn:aws:secretsmanager:us-east-1:123456789012:secret:test-cdn-signing'
+SIGNING_PARAMETER = '/voc/cdn/signing-key'
 SIGNING_KEY_PAIR_ID = 'K2TESTKEYPAIRID'
 
 
@@ -301,30 +301,28 @@ def cdn_signing_keypair():
 def cdn_signing_configured(cdn_signing_keypair):
     """Configure CloudFront URL signing for the duration of one test.
 
-    Patches the Secrets Manager client rather than `shared.aws.get_secret` so
-    the caching in that function is exercised too, and clears both caches on the
-    way in and out — leaking a cached signer would let one test silently pass on
-    another's configuration.
+    Patches the SSM client the signer reads the key pair's SecureString with
+    (8.00.00; a decrypted GetParameter of exactly ``CDN_SIGNING_PARAMETER``),
+    and clears the signer's caches on the way in and out — leaking a cached
+    signer would let one test silently pass on another's configuration.
     """
-    from shared import aws as shared_aws
+    from shared import cloudfront_signing
 
-    def fake_get_secret_value(SecretId=None, **_kwargs):
-        assert SecretId == SIGNING_SECRET_ARN
-        return {'SecretString': json.dumps(cdn_signing_keypair)}
+    def fake_get_parameter(Name=None, WithDecryption=None, **_kwargs):
+        assert (Name, WithDecryption) == (SIGNING_PARAMETER, True)
+        return {'Parameter': {'Value': json.dumps(cdn_signing_keypair)}}
 
-    shared_aws.clear_secret_cache()
     _clear_signer_cache()
 
     env = {
-        'CDN_SIGNING_SECRET_ARN': SIGNING_SECRET_ARN,
+        'CDN_SIGNING_PARAMETER': SIGNING_PARAMETER,
         'CDN_SIGNING_KEY_PAIR_ID': SIGNING_KEY_PAIR_ID,
     }
     with patch.dict(os.environ, env), \
-            patch.object(shared_aws, 'get_secrets_client') as mock_client:
-        mock_client.return_value.get_secret_value.side_effect = fake_get_secret_value
+            patch.object(cloudfront_signing, 'get_ssm_client') as mock_client:
+        mock_client.return_value.get_parameter.side_effect = fake_get_parameter
         yield cdn_signing_keypair
 
-    shared_aws.clear_secret_cache()
     _clear_signer_cache()
 
 

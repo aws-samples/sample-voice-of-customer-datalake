@@ -138,10 +138,15 @@ SVG (≤ 1 MB): the browser draws it to a PNG (longest side 1024 px, transparent
 the API still never receives an SVG. The SVG is loaded into an `<img>` from a `data:image/svg+xml` URL, never a
 `blob:` one: the site's CSP allows `img-src 'self' data:` only, so a blob URL is blocked; an SVG the browser cannot convert (some browsers refuse one with a
 `<foreignObject>`, or one without a size) is explained with "export it as PNG and upload that". The deployment's Figma and GitHub tokens live
-in the Secrets Manager secret `voc/design-integrations-<account>-<region>` (Core stack, KMS, kept on stack deletion unless `-c protectData=false`), JSON
-`{figma_token?, github_token?}`; a workspace's in its own parameter (above), the same JSON.
+in the SSM SecureString `/voc/design/integrations` (`/<prefix>-voc/…` on a prefixed deployment; standard tier, no monthly fee,
+the deployment's KMS key; kept on stack deletion unless `-c protectData=false`; since 8.00.00, `lib/utils/deployment-parameters.ts`), JSON
+`{figma_token?, github_token?}`; a workspace's in its own parameter (above), the same JSON. Before 8.00.00 they lived in the
+Secrets Manager secret `voc/design-integrations-<account>-<region>`: the 8.00.00 deploy copies its value into the parameter
+once, and the secret is retired ([deployment.md](deployment.md#upgrading-to-80000-secrets-to-ssm)). A save reads the stored tokens first and
+never overwrites a value it cannot read (500).
 
-Infrastructure: the settings role gains `secretsmanager:GetSecretValue`/`PutSecretValue` on that one secret and
+Infrastructure: the settings role gains `ssm:GetParameter`/`PutParameter` on that one parameter (the deployment key's
+Decrypt and Encrypt through SSM for that name alone) and
 S3 read + put on `company-context/*`, and one delete: `s3:DeleteObject`, `s3:DeleteObjectVersion` and
 `s3:ListBucketVersions` on `company-context/design/logo_preview_*` and `company-context/design/icons_*` only (the
 archive's clean-up of the copies made at read time, every version; the icon folder is listed through the
@@ -153,7 +158,7 @@ and `icons_*` only (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern, nev
 through SSM for that name (`lib/utils/workspace-secrets.ts` `grantWorkspaceDesignToolsReadWrite`; no plugin's
 credentials, no delete). The other way round, the integrations and scrapers APIs' grant on every plugin's
 `credentials/*` reaches that name in IAM too; only their code, which builds plugin ids only, keeps them from it
-(soft isolation, as between plugins). Its environment gains `DESIGN_INTEGRATIONS_SECRET_ARN`, `DESIGN_CAPTURE_FUNCTION`,
+(soft isolation, as between plugins). Its environment gains `DESIGN_INTEGRATIONS_PARAMETER`, `DEPLOYMENT_PARAMETER_KEY_ARN`, `DESIGN_CAPTURE_FUNCTION`,
 `RAW_DATA_BUCKET`, `WORKSPACE_PARAMETER_PREFIX` and `WORKSPACE_PARAMETER_KEY_ARN`. The users Lambda's aggregates grant
 stays item-level (`GetItem`, `PutItem`, `BatchGetItem` and the cache version bump).
 

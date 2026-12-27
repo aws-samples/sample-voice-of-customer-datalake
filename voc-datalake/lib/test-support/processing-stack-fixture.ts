@@ -28,6 +28,8 @@ interface ProcessingOptions {
   withIndexes?: boolean; context?: Record<string, unknown>; deploymentPrefix?: string;
   /** The deployment's plugins (pluginStatus); none by default. */
   enabledSources?: string[];
+  /** A deployment on workspaces: VocIngestionStack hands over no shared plugin-credentials secret (8.00.00). */
+  withoutSharedSecret?: boolean;
 }
 
 /** The stack's template, synthesized once per run for these options and shared by every file (shared-template.ts). */
@@ -78,7 +80,7 @@ function buildProcessingTemplate(options: ProcessingOptions): Template {
     rawDataBucket: fixtureBucket(deps, 'RawData'),
     s3ImportBucket: fixtureBucket(deps, 'S3Import'),
     engineeringWorkspaceBucket: fixtureBucket(deps, 'EngineeringWorkspace'),
-    apiSecretsArn: 'arn:aws:secretsmanager:us-east-1:111111111111:secret:voc',
+    apiSecretsArn: options.withoutSharedSecret === true ? undefined : 'arn:aws:secretsmanager:us-east-1:111111111111:secret:voc',
     config: {
       brandName: 'TestBrand',
       primaryLanguage: 'en',
