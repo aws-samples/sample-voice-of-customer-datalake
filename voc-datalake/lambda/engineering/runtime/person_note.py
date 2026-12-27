@@ -33,9 +33,9 @@ MEMORY_PATH: Final = '/memory'
 #: The goal as the note quotes it, at most; the note itself stays within the memory layer's 500 characters.
 MAX_GOAL: Final = 160
 MAX_STATEMENT: Final = 500
-NO_STARTER: Final = ("nothing saved: the run names no person who started it (an automation's run), so there is no one's "
-                     'own memory to write')
-NOT_WIRED: Final = 'nothing saved: no memory API is wired to this runtime'
+NO_STARTER: Final = ("the run names no person who started it (an automation's run), so there is no one's own memory to "
+                     'write')
+NOT_WIRED: Final = 'no memory API is wired to this runtime'
 #: The flow's own steps a note counts (its start and its ends are not work).
 _NOT_WORK: Final = frozenset({'start', 'end'})
 
@@ -80,10 +80,10 @@ def save_person_note(ws: str, run_id: str, step: str, facts: RunFacts, plan: Pla
         result = call(request, claims=principal_claims(run_id, facts.started_by),
                       workspace=ws if is_workspace_id(ws) else None)
     except DelegationUnavailable as exc:
-        return Written(notes=(f'nothing saved: the memory API could not be asked ({str(exc)[:160]})',))
+        return Written(notes=(f'the memory API could not be asked ({str(exc)[:160]})',))
     memory_id, status = _outcome(result.payload)
     if not result.ok or not memory_id:
-        return Written(notes=(f'nothing saved: {refusal_of(result)}',))
+        return Written(notes=(refusal_of(result),))
     return Written(saved=(Saved('person', memory_id, 0, '', status),))
 
 

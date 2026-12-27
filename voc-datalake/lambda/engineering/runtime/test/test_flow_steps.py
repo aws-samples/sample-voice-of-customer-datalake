@@ -1,6 +1,7 @@
 """(8.00.00) The platform's flow steps: a memory read recalls (agent memory by its scope, company memory of the run's
-scope), a memory write and a learning loop run the run's Learn, each recorded with what it did; a step that is not a
-ready platform step of an active run is never run."""
+scope); a memory write saves by its scope (the owner's decision of 2026-12-26: ``repo`` and ``person`` with their
+writers, ``role`` the run's Learn) and a learning loop runs the run's Learn, each recorded with what it did; a step that
+is not a ready platform step of an active run is never run."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -12,11 +13,11 @@ from engineering.agent_memory.model import Scope
 from engineering.agent_memory.store import ACTIVE, AgentMemory
 from engineering.flow.conductor import BoardState, Flow, Plan, conduct
 from engineering.flow.record import DONE
-from engineering.flow.step_memory import MEMORY_ATTRIBUTE, Lesson, StepMemory, decode
+from engineering.flow.step_memory import MEMORY_ATTRIBUTE, Lesson, Saved, StepMemory, decode
 from engineering.flow.test.fixtures import STORED_7_47
 from engineering.learning.loop import StepLearned
 from engineering.runtime.company_memory import CompanyAnswer
-from engineering.runtime.flow_steps import PLATFORM_ACTOR, PlatformSteps, RunFacts
+from engineering.runtime.flow_steps import PLATFORM_ACTOR, MemoryWriter, PlatformSteps, RunFacts, Written
 
 RUN = '01J8ZQ5V9N3W7X2Y4Z6A8B0C1D'
 WORKSPACE = 'ws_01J8ZQ5V9N3W7X2Y4Z6A8B0C1E'
@@ -98,10 +99,10 @@ class World:
         self.recalls.append((run_id, ws, started_by, goal, k))
         return self.company
 
-    def steps(self) -> PlatformSteps:
+    def steps(self, writers: Mapping[str, MemoryWriter] | None = None) -> PlatformSteps:
         return PlatformSteps(plan=self.plan, facts=lambda _run: self.facts, record=self.recorder, memory=self.memory,
                              company=self.recall, learning=lambda: self.learner, hand_on=self.handed.append,
-                             now=lambda: NOW)
+                             now=lambda: NOW, writers=writers or {})
 
 
 def _flow(*steps: tuple[str, str, dict[str, Any]]) -> dict[str, Any]:
@@ -202,15 +203,61 @@ def test_learn_off_passes_and_says_so():
     assert world.handed == []
 
 
-def test_a_memory_write_runs_the_runs_learn_and_says_its_lessons_are_role_lessons():
+def test_a_role_write_runs_the_runs_learn_and_records_its_lessons():
     learned = StepLearned('remember', ('task-2#1#failed',),
                           (Lesson('task-2#1#failed', 'fixer', CONNECTION, 'amem_9', 'drafted'),))
-    world = World(_flow(('remember', 'memory', {'mode': 'write', 'scope': 'repo'})), learner=Learner(learned))
+    world = World(_flow(('remember', 'memory', {'mode': 'write', 'scope': 'role'})), learner=Learner(learned))
     world.steps().run('default', RUN, 'remember')
     recorded = world.recorder.memory('remember')
-    assert recorded is not None and recorded.mode == 'write' and world.learner.asked == ['remember']
-    assert any('role lessons' in note and '(repo)' in note for note in recorded.notes)
+    assert recorded is not None and (recorded.mode, recorded.scope) == ('write', 'role')
+    assert (recorded.lessons, recorded.saved, world.learner.asked) == (learned.lessons, (), ['remember'])
     assert world.handed == [{'action': 'retrospective', 'run_id': RUN, 'failure': 'task-2#1#failed'}]
+
+
+@dataclass
+class Writer:
+    """A memory write's save: what it answers, and what it was asked."""
+
+    written: Written
+    asked: list[tuple[str, str, str, RunFacts]] = field(default_factory=list)
+
+    def __call__(self, ws: str, run_id: str, step: str, facts: RunFacts, plan: Plan) -> Written:
+        assert step in plan.steps
+        self.asked.append((ws, run_id, step, facts))
+        return self.written
+
+
+def test_a_repo_write_saves_with_its_writer_never_runs_learn_and_records_what_it_saved_by_id():
+    repo = Writer(Written(saved=(Saved('repository', 'amem_1', 2, 'build', 'superseded'),
+                                 Saved('repository', 'amem_2', 1, 'layout', 'created'),
+                                 Saved('repository', 'amem_3', 0, 'test', 'forgotten'))))
+    world = World(_flow(('remember', 'memory', {'mode': 'write', 'scope': 'repo'})))
+    answer = world.steps(writers={'repo': repo}).run(WORKSPACE, RUN, 'remember')
+    assert answer['summary'] == 'saved 2 repository memories (1 created, 1 superseded)'
+    assert [call[:3] for call in repo.asked] == [(WORKSPACE, RUN, 'remember')]
+    recorded = world.recorder.memory('remember')
+    assert recorded is not None and (recorded.mode, recorded.scope) == ('write', 'repo')
+    assert recorded.saved == repo.written.saved   # (its evidence: every id and version, the forgotten one too)
+    assert (world.learner.asked, world.handed) == ([], [])
+
+
+def test_a_person_write_records_the_note_and_whether_it_waits_for_its_owner():
+    person = Writer(Written(saved=(Saved('person', 'mem_1', 0, '', 'proposed'),)))
+    world = World(_flow(('note', 'memory', {'mode': 'write', 'scope': 'person'})))
+    answer = world.steps(writers={'person': person}).run('default', RUN, 'note')
+    assert answer['summary'] == "saved a note to the starter's own memory (proposed, for them to confirm)"
+    recorded = world.recorder.memory('note')
+    assert recorded is not None and [item.memory_id for item in recorded.saved] == ['mem_1']
+
+
+def test_nothing_saved_passes_and_says_why():
+    nobody = Writer(Written(notes=('the run names no person who started it',)))
+    world = World(_flow(('note', 'memory', {'mode': 'write', 'scope': 'person'})))
+    assert world.steps(writers={'person': nobody}).run('default', RUN, 'note')['summary'] == (
+        'nothing saved; the run names no person who started it')
+    unwired = World(_flow(('remember', 'memory', {'mode': 'write', 'scope': 'repo'})))
+    assert unwired.steps().run('default', RUN, 'remember')['summary'] == (
+        'nothing saved; no repo memory writer is wired to this runtime')
 
 
 def test_only_a_ready_platform_step_of_an_active_run_is_run():

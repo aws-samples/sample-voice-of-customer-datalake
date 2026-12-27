@@ -15,6 +15,7 @@ from engineering.flow.step_memory import (
     AgentItem,
     CompanyItem,
     Lesson,
+    Saved,
     StepMemory,
     brief,
     decode,
@@ -76,6 +77,20 @@ def test_the_summary_says_what_the_step_did_and_what_it_could_not() -> None:
         "no lesson to draft; Learn is off for this run's flow")
     lessons = (Lesson('a', 'fixer', CONNECTION, 'amem_1', 'drafted'), Lesson('b', 'hunter', CONNECTION, '', 'not kept'))
     assert StepMemory('learn', lessons=lessons).summary() == '1 lesson from 2 failures so far'
+
+
+def test_a_writes_record_lists_what_it_saved_by_id_and_round_trips() -> None:
+    """(8.00.00, the owner's decision of 2026-12-26) A ``repo`` or ``person`` write's evidence: what it saved."""
+    repo = StepMemory('write', scope='repo', saved=(Saved('repository', 'amem_1', 2, 'build', 'superseded'),
+                                                    Saved('repository', 'amem_2', 1, 'layout', 'unchanged'),
+                                                    Saved('repository', '', 0, 'test', 'not saved: refused')))
+    person = StepMemory('write', scope='person', saved=(Saved('person', 'mem_1', 0, '', 'active'),))
+    assert (decode(repo.encode()), decode(person.encode())) == (repo, person)
+    assert repo.summary() == 'saved 2 repository memories (1 superseded, 1 unchanged)'
+    assert person.summary() == "saved a note to the starter's own memory (active)"
+    assert StepMemory('write', scope='repo', notes=('no map fanned out a package',)).summary() == (
+        'nothing saved; no map fanned out a package')
+    assert StepMemory('write', scope='role').summary() == 'no lesson to draft'
 
 
 def test_the_roles_after_a_step_are_its_later_steps_agents_each_once() -> None:

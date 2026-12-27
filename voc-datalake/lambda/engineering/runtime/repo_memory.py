@@ -28,10 +28,10 @@ from engineering.runtime.triage_end import run_tasks
 from engineering.runtime.understand_end import fanned_packages, mapped_packages, read_notes
 from engineering.workspace.layout import SHA
 
-NO_CONNECTION = 'nothing saved: the run names no repository connection'
-NO_COMMIT = "nothing saved: the run's commit is not recorded, and every version names the commit it was learned at"
-NOTHING = ('nothing to save: no step before this one recorded notes on the repository (a mapper\'s) and no map '
-           'fanned out a package')
+NO_CONNECTION = 'the run names no repository connection'
+NO_COMMIT = "the run's commit is not recorded, and every version names the commit it was learned at"
+NOTHING = ('no step before this one recorded notes on the repository (a mapper\'s) and no map fanned out a '
+           'package')
 MAX_NAMED = 5
 
 

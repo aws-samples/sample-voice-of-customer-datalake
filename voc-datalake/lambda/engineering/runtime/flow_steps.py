@@ -221,7 +221,6 @@ class PlatformSteps:
         """A memory write of scope ``repo`` or ``person``: its writer's save, what it saved and why not."""
         writer = self.writers.get(scope)
         if writer is None:
-            return StepMemory(WRITE, scope=scope, notes=(f'nothing saved: no {scope} memory writer is wired to this '
-                                                         'runtime',))
+            return StepMemory(WRITE, scope=scope, notes=(f'no {scope} memory writer is wired to this runtime',))
         written = writer(ws, run_id, step, facts, plan)
         return StepMemory(WRITE, scope=scope, saved=written.saved, notes=written.notes)
