@@ -887,7 +887,8 @@ The migration moves an existing deployment's own scope (everything it holds outs
 `default`; its people become default's members with the roles they had ([the members](#the-members)). Nothing moves
 into any other workspace. `default` is a normal workspace: an id of the one form (`ws_` and 26 characters), named
 "Default", slug `default`, keys `WS#{d}#…` and `ws/{d}/…` from the same builders (`{d}` is its id). The slug is in
-`RESERVED_WORKSPACE_SLUGS` (`admin`, `api`, `app`, `default`, `platform`, `www`), so only the migration gives it
+`RESERVED_WORKSPACE_SLUGS` (`admin`, `api`, `app`, `default`, `login`, `platform`, `www`; `login` since 8.00.00,
+the board pool's sign-in path, [feature-requests.md](feature-requests.md)), so only the migration gives it
 (`shared/platform_workspaces.py` `create_default`); a workspace that took it before it was reserved keeps it (decision
 15), and M1 refuses and names it. The deployment's administrators keep their operator powers and get no bypass into
 default (decisions 2 and 25). Deployment-wide settings (the model allowlist and the model pinned at deploy, the

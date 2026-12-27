@@ -244,8 +244,9 @@ the member path's 404).
 **The page** is `/board/{workspace slug}/{board slug}`, a request open on it
 `/board/{workspace slug}/{board slug}/{request id}`, and a request looked up `/board/{workspace slug}/requests/{id}`.
 The SPA tells it from the deployment's `/board/{slug}/{request id}` by the shape alone: a request id (`fr_…`) has an
-`_`, which no slug can (`pages/Board/boardHost.ts` `boardPlace`). `/board/login/…` is always the sign-in, so a
-workspace slugged `login` has no public page. One segment, `/board/{x}`, is always the deployment's board `x`, so a
+`_`, which no slug can (`pages/Board/boardHost.ts` `boardPlace`). `/board/login/…` is always the sign-in, so no
+workspace create takes the slug `login` (8.00.00, `lambda/shared/workspace_ids.py` `RESERVED_WORKSPACE_SLUGS`); a
+workspace that took it before keeps it and has no public page. One segment, `/board/{x}`, is always the deployment's board `x`, so a
 workspace has no public chooser. Its calls name the workspace in `X-Board-Workspace` and its query cache is its own.
 A board share link is `{frontend}/board/{workspace slug}/{board slug}`. A visitor signed in to the app is sent to the
 app's own page of that board in that workspace, whose gate decides.
@@ -274,7 +275,7 @@ app's own page of that board in that workspace, whose gate decides.
 request_count, share_url, created_at, updated_at}` (+ `paused_at` while paused; + `created_by`, `paused_by` and the
 full audience for admins; others get `audience: {mode}`). `share_url` is `{FRONTEND_URL}/board/{slug}`, a
 workspace's board's `{FRONTEND_URL}/board/{workspace slug}/{slug}`, and `''` without a front end or for a workspace
-slugged `login`. **Request** carries `board_id`, `status`, `fields` (values by key) and `totals` (the template's
+slugged `login` (one made before 8.00.00 reserved it). **Request** carries `board_id`, `status`, `fields` (values by key) and `totals` (the template's
 keys) and, once enriched, `enrichment` ([Enrichment](#enrichment)). **Support** carries its values both as `fields`
 and at the top level.
 

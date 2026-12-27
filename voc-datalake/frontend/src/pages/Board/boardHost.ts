@@ -84,8 +84,9 @@ function placeOf(segments: readonly string[]): BoardPlace {
  * | `<ws>/requests/<id>`            | workspace ws's request lookup                          |
  *
  * One segment is always a deployment board, so a workspace has no public chooser (`/board/<ws>` is the deployment's
- * board `<ws>`). A workspace slugged `login` (the slug rule allows it) has no public page: its paths are the
- * sign-in's. Anything else keeps its meaning of before (a deployment board, the API saying when it does not exist).
+ * board `<ws>`). No workspace create takes the slug `login` (8.00.00, `RESERVED_WORKSPACE_SLUGS`); one made before
+ * keeps it and has no public page: its paths are the sign-in's. Anything else keeps its meaning of before (a deployment
+ * board, the API saying when it does not exist).
  */
 export function boardPlace(pathname: string): BoardPlace {
   const segments = segmentsUnder(BOARD_PATH, pathname) ?? []

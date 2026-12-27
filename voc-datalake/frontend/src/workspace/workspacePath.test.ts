@@ -67,7 +67,7 @@ describe('suggestWorkspaceSlug', () => {
     expect(suggestWorkspaceSlug('Ab!')).toBeNull()
   })
 
-  it.each(['Admin', 'API', 'App', 'Platform', 'WWW', 'Default'])('suggests nothing for the reserved %s', (name) => {
+  it.each(['Admin', 'API', 'App', 'Platform', 'WWW', 'Default', 'Login'])('suggests nothing for the reserved %s', (name) => {
     expect(suggestWorkspaceSlug(name)).toBeNull()
   })
 
