@@ -1372,8 +1372,10 @@ approval card the person edits (its name, a question left out) before **Approve*
 (`POST /feedback-forms`, `enabled: false`); it is card-only, never a plan step. Its arguments are `{form, notes?,
 warnings?, channel?}`: the form (`name`, `language`, `languages`, `welcome`, `questions`, `hidden_fields`,
 `endings`), the model's notes and warnings (a sentence, or `{message, target?}` naming a question or ending id),
-and where it runs (`link`, `embed` or `in_app`). Its schema has no matrix question
-(`lambda/stream/src/assistant/tools/client/form-draft-schemas.ts`: the other ten types); add one in the builder.
+and where it runs (`link`, `embed` or `in_app`). Its schema takes every question type the builder and the server
+draft, the matrix included since 8.00.00 (`lambda/stream/src/assistant/tools/client/form-draft-schemas.ts`: 1-20 rows,
+2-10 columns with an optional score from -100 to 100, `display` auto, grid or stacked, `min_rows` on an optional matrix
+only; the bounds pinned against `lambda/shared/forms_v2.py`).
 
 **Where its rules hold (TENETS.md tenets 3 and 4).** No way-of-working gate applies
 to a form's AI draft, on any path: a form is not a gated document type (tenet 3's dial gates the PR/FAQ and the PRD,

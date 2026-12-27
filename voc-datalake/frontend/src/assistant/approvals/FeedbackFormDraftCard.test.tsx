@@ -134,6 +134,20 @@ describe('the draft_feedback_form args', () => {
     expect(draftFeedbackFormArgs.safeParse({ form: 'a form' }).success).toBe(false)
     expect(draftFeedbackFormArgs.safeParse({ ...RAW, extra: 1 }).success).toBe(false)
   })
+
+  it('reads a drafted matrix question (8.00.00: the assistant drafts one too), its rows and scored columns kept', () => {
+    const matrix = {
+      id: 'q_grid', type: 'matrix', headline: { en: 'How do these work for you?' }, required: false, display: 'grid',
+      rows: [{ code: 'speed', label: { en: 'Speed' } }, { code: 'price', label: { en: 'Price' } }],
+      columns: [{ code: 'bad', label: { en: 'Poorly' }, score: -1 }, { code: 'good', label: { en: 'Well' }, score: 1 }],
+      shuffle_rows: false,
+    }
+    const parsed = draftFeedbackFormArgs.safeParse({ ...RAW, form: { ...RAW.form, questions: [...RAW.form.questions, matrix] } })
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true)
+    const read = parsed.data?.form.questions.at(-1)
+    expect(read?.type === 'matrix' ? [read.rows.map((row) => row.code), read.columns.map((column) => column.score)] : null)
+      .toStrictEqual([['speed', 'price'], [-1, 1]])
+  })
 })
 
 describe('the draft_feedback_form card', () => {

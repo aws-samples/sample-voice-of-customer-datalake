@@ -35,7 +35,9 @@ describe('the bounds the form route holds (lambda/shared/forms_v2.py)', () => {
   it.each([
     ['maxQuestions', 'MAX_QUESTIONS'], ['maxOptions', 'MAX_OPTIONS'], ['maxRules', 'MAX_RULES'],
     ['maxHiddenFields', 'MAX_HIDDEN_FIELDS'], ['maxEndings', 'MAX_ENDINGS'], ['maxHeadlineChars', 'HEADLINE_CHARS'],
-    ['maxLongTextChars', 'LONG_TEXT_CHARS'],
+    ['maxLongTextChars', 'LONG_TEXT_CHARS'], ['maxMatrixRows', 'MAX_MATRIX_ROWS'],
+    ['minMatrixColumns', 'MIN_MATRIX_COLUMNS'], ['maxMatrixColumns', 'MAX_MATRIX_COLUMNS'],
+    ['matrixScoreLimit', 'MATRIX_SCORE_LIMIT'],
   ] as const)('%s is %s', (ours, theirs) => {
     expect(FORM_DRAFT_LIMITS[ours]).toBe(pythonInt(theirs));
   });
@@ -86,6 +88,37 @@ describe('draft_feedback_form arguments', () => {
   ])('refuses a form with %s', async (_what, form) => {
     const result = await tool.validate({ ...ARGS, form }, page);
     expect(result.ok).toBe(false);
+  });
+
+  // 8.00.00: the matrix question the builder and the server draft (forms_v2.py `_matrix`) is the assistant's too.
+  const MATRIX = {
+    id: 'q_grid', type: 'matrix', headline: { pl: 'Jak oceniasz?' }, required: false, display: 'grid',
+    rows: [{ code: 'speed', label: { pl: 'Szybkość' } }, { code: 'price', label: { pl: 'Cena' } }],
+    columns: [{ code: 'bad', label: { pl: 'Źle' }, score: -1 }, { code: 'good', label: { pl: 'Dobrze' }, score: 1 }],
+    shuffle_rows: true, min_rows: 1,
+  };
+  const withMatrix = (extra: Record<string, unknown>) =>
+    ({ ...ARGS, form: { ...FORM, questions: [...FORM.questions, { ...MATRIX, ...extra }] } });
+
+  it('accepts a matrix question: rows, scored columns, its display and min_rows on an optional one', async () => {
+    const result = await tool.validate(withMatrix({}), page);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect((await tool.validate(withMatrix({ required: true, min_rows: undefined, display: 'stacked' }), page)).ok).toBe(true);
+  });
+
+  it.each([
+    ['one column', { columns: [MATRIX.columns[0]] }],
+    ['no rows', { rows: [] }],
+    ['21 rows', { rows: Array.from({ length: 21 }, (_, n) => ({ code: `r${n}`, label: { pl: 'x' } })) }],
+    ['a score past 100', { columns: [MATRIX.columns[0], { ...MATRIX.columns[1], score: 101 }] }],
+    ['a row code used twice', { rows: [MATRIX.rows[0], MATRIX.rows[0]] }],
+    ['a reserved column code', { columns: [MATRIX.columns[0], { ...MATRIX.columns[1], code: '__proto__' }] }],
+    ['min_rows on a required matrix', { required: true }],
+    ['min_rows past its rows', { min_rows: 3 }],
+    ['a display of another type', { display: 'chips' }],
+    ['no columns at all', { columns: undefined }],
+  ])('refuses a matrix with %s', async (_what, extra) => {
+    expect((await tool.validate(withMatrix(extra), page)).ok).toBe(false);
   });
 
   it.each(RESERVED_HIDDEN_IDS)('refuses the reserved hidden field %s, as the form route does', async (id) => {
