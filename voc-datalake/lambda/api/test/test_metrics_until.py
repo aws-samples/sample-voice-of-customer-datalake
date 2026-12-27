@@ -13,35 +13,38 @@ from metrics_handler import lambda_handler
 from shared.exceptions import ValidationError
 from shared.window_end import ENDING_PATHS, before_end, end_moment, parse_until
 
-TODAY = datetime.now(UTC).date()
+
+def _today() -> date:
+    """The run's day, read when a test runs (never at import: a run crossing midnight UTC would split it)."""
+    return datetime.now(UTC).date()
 
 
 def _day(days_ago: int) -> str:
-    return (TODAY - timedelta(days=days_ago)).isoformat()
+    return (_today() - timedelta(days=days_ago)).isoformat()
 
 
 class TestParsing:
     def test_no_until_is_a_window_ending_today(self):
-        assert parse_until(None, TODAY, path='/feedback', review_basis=False) is None
-        assert parse_until('', TODAY, path='/feedback', review_basis=False) is None
+        assert parse_until(None, _today(), path='/feedback', review_basis=False) is None
+        assert parse_until('', _today(), path='/feedback', review_basis=False) is None
 
     def test_a_past_day_on_an_ending_route_is_that_day(self):
-        assert parse_until(_day(3), TODAY, path='/feedback/search', review_basis=False) == TODAY - timedelta(days=3)
+        assert parse_until(_day(3), _today(), path='/feedback/search', review_basis=False) == _today() - timedelta(days=3)
 
     @pytest.mark.parametrize('value', ['2026-13-01', '20260101', 'yesterday', 7])
     def test_a_malformed_day_is_a_400(self, value):
         with pytest.raises(ValidationError, match='YYYY-MM-DD'):
-            parse_until(value, TODAY, path='/feedback', review_basis=False)
+            parse_until(value, _today(), path='/feedback', review_basis=False)
 
     def test_a_future_day_is_a_400(self):
         with pytest.raises(ValidationError, match='today at the latest'):
-            parse_until((TODAY + timedelta(days=1)).isoformat(), TODAY, path='/feedback', review_basis=False)
+            parse_until(_day(-1), _today(), path='/feedback', review_basis=False)
 
     def test_another_route_and_the_review_basis_refuse_it(self):
         with pytest.raises(ValidationError, match='not supported'):
-            parse_until(_day(1), TODAY, path='/metrics/summary', review_basis=False)
+            parse_until(_day(1), _today(), path='/metrics/summary', review_basis=False)
         with pytest.raises(ValidationError, match='imported date'):
-            parse_until(_day(1), TODAY, path='/feedback', review_basis=True)
+            parse_until(_day(1), _today(), path='/feedback', review_basis=True)
 
     def test_the_ending_routes_are_the_categories_pages_reads(self):
         assert {'/feedback', '/feedback/urgent', '/feedback/search', '/feedback/entities',
@@ -77,13 +80,16 @@ class TestTheRoutes:
         partitions = [str(call.args[2]) for call in day_reads.call_args_list]
         assert partitions == [f'DATE#{_day(5)}', f'DATE#{_day(6)}']
 
-    @pytest.mark.parametrize(('path', 'query'), [
-        ('/metrics/summary', {'days': '7', 'until': _day(2)}),
-        ('/feedback', {'days': '7', 'until': _day(2), 'date_basis': 'review'}),
-        ('/feedback', {'days': '7', 'until': (TODAY + timedelta(days=2)).isoformat()}),
+    # (each window's end in days before today: -2 is two days ahead)
+    @pytest.mark.parametrize(('path', 'query', 'until_days_ago'), [
+        ('/metrics/summary', {'days': '7'}, 2),
+        ('/feedback', {'days': '7', 'date_basis': 'review'}, 2),
+        ('/feedback', {'days': '7'}, -2),
     ])
     @patch('metrics_handler.aggregates_table', new=MagicMock())
     @patch('metrics_handler.feedback_table', new=MagicMock())
-    def test_a_window_it_cannot_end_there_is_a_400(self, api_gateway_event, lambda_context, path, query):
-        response, _ = call_route(lambda_handler, api_gateway_event, lambda_context, path=path, query_params=query)
+    def test_a_window_it_cannot_end_there_is_a_400(self, api_gateway_event, lambda_context, path, query,
+                                                   until_days_ago):
+        response, _ = call_route(lambda_handler, api_gateway_event, lambda_context, path=path,
+                                 query_params={**query, 'until': _day(until_days_ago)})
         assert response['statusCode'] == 400

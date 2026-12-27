@@ -18,13 +18,13 @@ from unittest.mock import MagicMock, patch
 
 import boto3
 import pytest
-from botocore.exceptions import StubAssertionError
 from botocore.stub import Stubber
 from moto import mock_aws
 
 from shared import aws, converse, usage_meter
 from shared import workspace_token_cap as cap
 from shared.model_config import scope_bedrock_client
+from shared.test.clock import held_now
 from shared.test.moto_tables import create_pk_sk_table, item_at
 from shared.ws_repo import WorkspaceScope, token_day_pk
 
@@ -79,20 +79,19 @@ def _used(table: Any, tokens: int) -> None:
 class TestAWorkspaceCall:
     def test_under_its_cap_it_runs_and_adds_every_token_it_processed_kept_three_days(self, table, client):
         usage_meter.attribute(WS)
-        with Stubber(client) as stub:
+        with held_now() as now, Stubber(client) as stub:
             _converse(client, stub)
             _converse(client, stub)
         row = _day(table)
         assert row['tokens'] == 2 * 1540
-        expected_ttl = (datetime.now(UTC) + timedelta(days=cap.TTL_DAYS)).timestamp()
-        assert abs(int(row['ttl']) - expected_ttl) < 60
+        assert int(row['ttl']) == int((now + timedelta(days=cap.TTL_DAYS)).timestamp())
 
     def test_at_its_cap_it_is_refused_before_bedrock_with_a_429_in_the_cap_s_words(self, table, client):
         _used(table, 2000)
         usage_meter.attribute(WS)
         with Stubber(client) as stub, pytest.raises(cap.WorkspaceTokenCapReached) as refused:
             _converse(client, stub)
-        with pytest.raises(StubAssertionError):
+        with pytest.raises(AssertionError, match='1 responses remaining'):
             stub.assert_no_pending_responses()   # (the model was never asked: its answer is still queued)
         assert (refused.value.status_code, refused.value.code, str(refused.value)) == (429, 'workspace_token_cap',
                                                                                         cap.CAP_MESSAGE)

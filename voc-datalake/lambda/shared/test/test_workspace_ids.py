@@ -63,7 +63,8 @@ def test_the_middleware_serves_the_same_functions():
 
 def test_it_imports_nothing_but_the_standard_library():
     """The asynchronous workers (the ingestors, the queue schema) import it without the request path: only the
-    standard library and shared/plugin_identity.py, which imports only ``re``."""
+    standard library and shared/plugin_identity.py, which imports only ``re`` and (8.00.00, G207: the plugins'
+    capabilities read from their manifests' table) shared/plugin_capabilities.py, itself the standard library's only."""
     def imports(path: Path) -> set[str]:
         tree = ast.parse(path.read_text(encoding='utf-8'))
         names = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
@@ -71,4 +72,6 @@ def test_it_imports_nothing_but_the_standard_library():
 
     here = Path(workspace_ids.__file__)
     assert imports(here) <= {'__future__', 're', 'typing', 'shared.plugin_identity'}
-    assert imports(here.with_name('plugin_identity.py')) <= {'__future__', 're', 'typing'}
+    assert imports(here.with_name('plugin_identity.py')) <= {'__future__', 're', 'typing', 'shared.plugin_capabilities'}
+    assert imports(here.with_name('plugin_capabilities.py')) <= {
+        '__future__', 'json', 'dataclasses', 'functools', 'pathlib', 'typing'}

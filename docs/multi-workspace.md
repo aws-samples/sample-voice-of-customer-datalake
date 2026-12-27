@@ -601,10 +601,11 @@ same cap. The deployment's own calls (`DEPLOYMENT`) and unattributed ones are ne
 
 - **Where it is checked.** At each entry point that calls Bedrock for a workspace, by the call's attribution (the
   cost section above): every Python call on a scoped client (`shared/model_config.py` `scope_bedrock_client`
-  registers `shared/workspace_token_cap.py`'s `before-call` and `after-call` hooks, so `shared/converse.py` and the raw
-  `converse` / `invoke_model` callers alike), the stream Lambda's and the plan step's ConverseStream and Converse
-  (`lambda/stream/src/bedrock/converse-stream.ts`, `lambda/stream/src/lib/workspace-token-cap.ts`) and the
-  product-document extractor's image description (its stdlib mirror).
+  registers `shared/workspace_token_cap.py`'s `before-parameter-build` and `after-call` hooks, so
+  `shared/converse.py` and the raw `converse` / `invoke_model` callers alike), the stream Lambda's and the plan
+  step's ConverseStream and Converse (`lambda/stream/src/bedrock/converse-stream.ts`,
+  `lambda/stream/src/lib/workspace-token-cap.ts`) and the product-document extractor's image description (its stdlib
+  mirror).
 - **How.** Before the call, one GetItem of the workspace's row of the day, `WS#{ws}#TOKENS` / `YYYY-MM-DD` in
   voc-aggregates (`shared/ws_repo.py` `token_day_pk`); at or over the cap the call is refused before Bedrock. After a
   call that succeeded, one UpdateItem `ADD` of every token it processed (input, output, cache read and cache write)

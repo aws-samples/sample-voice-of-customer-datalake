@@ -10,7 +10,7 @@ Without them this module reads and writes nothing.
 shared/model_config.py ``scope_bedrock_client`` registers two hooks on every scoped ``bedrock-runtime`` client, so
 every Python call is held, converse.py's and the raw ``converse`` / ``invoke_model`` callers' alike:
 
-* ``refuse_over_cap`` (``before-call``): a Converse or InvokeModel call counted to a workspace (shared/usage_meter.py
+* ``refuse_over_cap`` (``before-parameter-build``): a Converse or InvokeModel call counted to a workspace (shared/usage_meter.py
   ``current_attribution``, as shared/ws_repo.py ``attributed_scope`` reads it) reads that workspace's row of the day,
   ``WS#{ws}#TOKENS`` / ``YYYY-MM-DD`` (one GetItem, through the workspace layer); at or over the cap the call is
   refused before Bedrock with ``WorkspaceTokenCapReached``, a 429 ``workspace_token_cap`` (``CAP_MESSAGE``), which
@@ -121,8 +121,8 @@ def used_today(settings: CapSettings, scope: WorkspaceScope, now: datetime) -> i
 
 
 def refuse_over_cap(model: Any = None, **_kwargs: object) -> None:
-    """botocore ``before-call.bedrock-runtime`` hook: ``WorkspaceTokenCapReached`` for a call whose workspace is at
-    or over its day's cap; nothing for any other call."""
+    """botocore ``before-parameter-build.bedrock-runtime`` hook (before the request is built or sent):
+    ``WorkspaceTokenCapReached`` for a call whose workspace is at or over its day's cap; nothing for any other call."""
     capped = _capped_scope(model)
     if capped is None:
         return

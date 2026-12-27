@@ -597,7 +597,9 @@ def scope_bedrock_client[ClientT](client: ClientT) -> ClientT:
     if events is not None:
         events.register("provide-client-params.bedrock-runtime", _scope_model_id_param,
                         unique_id="voc-inference-scope")
-        events.register("before-call.bedrock-runtime", refuse_over_cap, unique_id="voc-workspace-token-cap")
+        # (before the request is built: botocore runs before-call.*.* handlers, a Stubber's among them, ahead of a
+        # service-level before-call hook, so a stubbed call would never be held; this event runs every handler)
+        events.register("before-parameter-build.bedrock-runtime", refuse_over_cap, unique_id="voc-workspace-token-cap")
         events.register("after-call.bedrock-runtime", log_usage, unique_id="voc-bedrock-usage")
         events.register("after-call.bedrock-runtime", count_tokens, unique_id="voc-workspace-tokens")
     return client
