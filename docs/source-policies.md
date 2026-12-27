@@ -436,6 +436,11 @@ How it works:
   `ws/<ws>/`: those files are that workspace's, for that workspace's admins to review and act on (the deployment's
   admin passes them on; the panel shows the keys only, never the files).
 - The job row (`pk=JOB#erasure`, a workspace's `WS#{ws}#JOB#erasure`) stores `value_hash`, the SHA-256 of the value.
+  Since 8.01.00 an erasure by email's run and audit rows also keep `address_hash`, the SHA-256 of the address trimmed
+  and lower-cased as the erasure matches it, so an earlier erasure of the same address typed in another case is read
+  as the same person's; each claim of the job sets its `claimed_at`, and each run first writes a `started` row
+  (`AUDIT#retention_started` / `{started_at}#{run_id}`: the run, its job, the field and the hashes, never the value),
+  so a run killed before its audit row is still known (`lambda/jobs/retention/erasure_audit.py`).
   **The value itself is never stored or logged.** Each run also writes an audit row (`pk=AUDIT#retention`, no `ttl`).
   A workspace's own job (8.00.00, `lambda/jobs/retention/review_lists.py`) keeps its review lists
   (`files_needing_review`, `files_not_checked`, `engineering_runs_holding`, keys only) on its job row and in the

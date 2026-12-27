@@ -9,7 +9,9 @@ objects go before the lineage pass, the job's last phase, removes the erased ids
 
 The person's reviews are those an erasure of the same address deleted: a tombstone (copies.py ``tombstone_record``)
 names the run that wrote it (``run_id``), so an id is the person's when its tombstone's run is this run or an earlier
-erasure whose audit row (runs.py ``write_audit``) holds the same ``value_hash``. Those runs and the sources they
+erasure of the same address (8.01.00, G72: erasure_audit.py ``same_address``, its value's or its address's hash, so an
+earlier erasure typed in another case is one too) whose audit row (runs.py ``write_audit``; since 8.01.00 a run's
+``started`` row too, so one killed before its end is the person's as well) says so. Those runs and the sources they
 erased from are read once per job (``person_state``: the retention audit's one partition, as engineering_lineage.py's
 ``audited_sources`` reads it) and carried; each run's ids are then looked up by ``BatchGetItem`` of their tombstones
 under those sources (the tombstones of the run's own scope, engineering_lineage.py ``tombstone_scopes``: in the
@@ -27,19 +29,19 @@ job of the address that walks them, ``walks_engineering_runs``, completing them)
 by them once it
 ends, whatever other jobs ran between; so does a run a failed job, or an erasure that walks none, never reached.
 
-Not reached (named in D5): an earlier erasure of the address typed in another case (its ``value_hash`` differs).
+Not reached (named in D5): an erasure before 7.550.00 typed in another case, and one typed with spaces around the
+address before 8.01.00 (erasure_audit.py: neither keeps a hash of the address); the sources a run killed before its
+end deleted from (its started row names none: only its job's ``source``).
 """
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any, Final
 
-from jobs.retention import engineering_lineage, workspaces
+from jobs.retention import engineering_lineage, erasure_audit, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.lineage import TombstonesUnreadable
-from jobs.retention.runs import AUDIT_PK
 from shared.batch_get import batch_get_all
-from shared.dynamo_paging import query_all
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 
 #: The most runs of the address a job carries (each one erasure's run: far fewer exist).
@@ -48,17 +50,13 @@ _BAD: Final = 'a carried engineering citations state is not one'
 
 
 def person_state(aggregates_table: Any, run: Mapping[str, Any]) -> dict[str, list[str]]:
-    """The runs whose tombstones are the person's (this run and every audited run of the same ``value_hash``) and the
-    sources they erased from (reviews only: a board request names no review a run cites)."""
-    rows = query_all(aggregates_table, {
-        'KeyConditionExpression': '#pk = :pk', 'ProjectionExpression': '#run, #hash, #sources', 'ConsistentRead': True,
-        'ExpressionAttributeNames': {'#pk': 'pk', '#run': 'run_id', '#hash': 'value_hash', '#sources': 'erased_sources'},
-        'ExpressionAttributeValues': {':pk': AUDIT_PK}}, max_items=engineering_lineage.MAX_AUDIT_ROWS + 1)
-    if len(rows) > engineering_lineage.MAX_AUDIT_ROWS:
-        raise RuntimeError('The retention audit holds more runs than an erasure reads the citations of')
-    value_hash = run.get('value_hash')
-    theirs = [row for row in rows if isinstance(value_hash, str) and value_hash and row.get('value_hash') == value_hash]
-    runs = {str(run['run_id']), *(str(row['run_id']) for row in theirs if isinstance(row.get('run_id'), str))}
+    """The runs whose tombstones are the person's (this run and every audited run of the same address,
+    erasure_audit.py ``same_address``, a run known by its start alone included) and the sources they erased from
+    (reviews only: a board request names no review a run cites)."""
+    rows = erasure_audit.erasure_runs(aggregates_table, engineering_lineage.MAX_AUDIT_ROWS,
+                                      'The retention audit holds more runs than an erasure reads the citations of')
+    theirs = [row for row in rows.values() if erasure_audit.same_address(row, run)]
+    runs = {str(run['run_id']), *(str(row['run_id']) for row in theirs)}
     sources = {*(str(source) for source in run.get('erased_sources') or []),
                *(str(source) for row in theirs if isinstance(row.get('erased_sources'), list)
                  for source in row['erased_sources'] if isinstance(source, str))}

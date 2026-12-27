@@ -146,11 +146,15 @@ _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, _HOLDING_MORE, DEPLOYMENT
                          WORKSPACE_LINEAGE_PASSED, ENGINEERING_RUNS_WALKED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
 EMAIL_FIELD: Final = 'email'
+#: (8.01.00, G72) An erasure by email's address as it matches it, hashed (erasure_audit.py ``address_hash``): on the run
+#: from its event's value at each claim (handler.py ``_erase_setup``), and on its audit rows, never the value.
+ADDRESS_HASH: Final = 'address_hash'
 # ``workspace_id``: the one workspace a job named and walked (its row's, checked by the handler's
 # ``_named_workspace``); ``job_workspace_id`` and ``as_deployment_of`` (7.469.00): a default's job run as the
 # deployment's scope past the mark, its row default's (D4: the audit row says whose job it was).
-_AUDIT_OPTIONAL: Final = ('job_id', 'field', 'source', 'value_hash', 'cutoffs', 'legal_basis', 'legal_bases',
-                          'erased_sources', 'workspace_id', 'skipped', JOB_WORKSPACE_FIELD, 'as_deployment_of')
+_AUDIT_OPTIONAL: Final = ('job_id', 'field', 'source', 'value_hash', ADDRESS_HASH, 'cutoffs', 'legal_basis',
+                          'legal_bases', 'erased_sources', 'workspace_id', 'skipped', JOB_WORKSPACE_FIELD,
+                          'as_deployment_of')
 
 
 def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
@@ -456,14 +460,17 @@ UNFINISHED_JOB: Final = _UNFINISHED_JOB
 
 
 def claim_erasure_job(aggregates_table: Any, job_id: str, scope: WorkspaceScope | None = None) -> dict[str, Any] | None:
-    """The job ``job_id`` in ``scope``'s job partition (the deployment's ``JOB#erasure`` for None), marked running;
+    """The job ``job_id`` in ``scope``'s job partition (the deployment's ``JOB#erasure`` for None), marked running,
+    its ``claimed_at`` now (8.01.00, G73: each invocation claims before it deletes, so a run killed before its audit row
+    deletes nothing past this plus the worker's timeout, erasure_audit.py ``last_end``);
     None when it is missing or already finished. Its re-key secret is the erasure's own row's (``take_rekey_key``,
     7.538.00), never the job row's."""
     table, key = table_view(scope, aggregates_table), job_key(job_id, scope)
     try:
         response = table.update_item(
             key,
-            UpdateExpression='SET #status = :running, started_at = if_not_exists(started_at, :now)',
+            UpdateExpression=('SET #status = :running, started_at = if_not_exists(started_at, :now), '
+                              'claimed_at = :now'),
             ConditionExpression=_UNFINISHED_JOB,
             ExpressionAttributeNames={'#status': 'status'},
             ExpressionAttributeValues={':running': STATUS_RUNNING, ':queued': STATUS_QUEUED, ':now': now_iso()},

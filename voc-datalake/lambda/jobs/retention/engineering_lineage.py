@@ -38,10 +38,12 @@ Which tombstones a cited id is looked up under (``sources``):
   nothing here).
 
 Not yet (7.589.00, the engineering bucket's erasure, part B): an id whose tombstone an erasure by email wrote, while
-that erasure is not settled (``_unsettled``): its run has no audit row yet and is not this one (under way, or an
-invocation killed before it wrote one); or it did not complete the engineering runs itself and no job of its address
-(the same ``value_hash``) that walks them completed them having started once it had ended (one that started before
-may have walked before its deletes), a job that walked the tombstone's scope (8.00.00 per workspace, ``covers``: the
+that erasure is not settled (``_unsettled``): its run has no audit row and is not this one (one from before 8.01.00
+killed before its end); or (8.01.00, G73) only its ``started`` row, and it may still run (erasure_audit.py
+``effective``: until its job's last claim plus the worker's timeout; past it, read as ended then, its walk not
+complete); or it did not complete the engineering runs itself and no job of its address (8.01.00, G72: the same value
+or address hash, erasure_audit.py ``same_address``, so another case of it too) that walks them completed them having
+started once it had ended (one that started before may have walked before its deletes), a job that walked the tombstone's scope (8.00.00 per workspace, ``covers``: the
 deployment's job every scope, a workspace's own its own). Only an erasure by email without a source that walks them
 does (``walks_engineering_runs``, ``_walk_complete``: since 8.00.00 every workspace's own job walks its own); one
 limited to a source, or (7.593.00) a workspace's job whose walk never ran (no ``engineering_runs_walked``), completes
@@ -51,12 +53,13 @@ This run, not yet ended, is settled by its own walk alone. Such an id stays, so 
 them still finds the runs that cite it (engineering_actors.py: one still
 under way, one a failed job never reached, one an erasure that walks none left), whatever other jobs' lineage passes
 ran between. A retention window's tombstone, an erasure's by another field and one from before 7.84.00 (no
-``run_id``) go as before. The cost, named: the person's ids stay on the runs already reached until then, and for
-good after an invocation killed before its audit row (its retry another run), failing safe (a follow-up). Read for
-it: each id's tombstones' ``mode`` and ``run_id`` (the lookup's own ``BatchGetItem``) and, once an invocation meets
-an erasure's tombstone it cannot settle by itself, one Query of the audit partition (``run_id``, ``value_hash``,
-``field``, ``source``, ``workspace_id``, ``as_deployment_of``, its times, ``engineering_runs_complete``,
-``engineering_runs_walked``; at most ``MAX_AUDIT_ROWS``).
+``run_id``) go as before. The cost, named: the person's ids stay on the runs already reached until then; after an
+invocation killed before its audit row (8.01.00), until a job of the address completes the runs having started past
+that run's bound; only a run from before 8.01.00 killed so keeps them for good (no row names its job). Read for it:
+each id's tombstones' ``mode`` and ``run_id`` (the lookup's own ``BatchGetItem``) and, once an invocation meets an
+erasure's tombstone it cannot settle by itself, one Query of the audit partition and one of the started rows'
+(erasure_audit.py ``AUDIT_FIELDS``, ``STARTED_PK``; at most ``MAX_AUDIT_ROWS`` each) and the job rows of the runs
+known by their start alone or with no address hash (``JOB_FIELDS``, by key).
 
 An erased id is REMOVED, as from a project's artifacts (lineage.py): a run's ``feedback.ids`` keeps the others (its
 ``count`` and ``category`` are the trigger's, not ids: kept), a claim loses its ``feedback_id`` (the claim itself stays:
@@ -112,11 +115,12 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import engineering_scopes, workspaces
+from jobs.retention import engineering_scopes, erasure_audit, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.lineage import MARK_FIELD, TombstonesUnreadable, erased_mark
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.runs import (
+    ADDRESS_HASH,
     AS_DEPLOYMENT_OF,
     AUDIT_PK,
     EMAIL_FIELD,
@@ -598,7 +602,8 @@ class EngineeringLineage:
         workspace's tombstones only). This run is read by its own walk (the phase is its last), and has not ended: only
         its own completeness settles it."""
         mine = str(self._run.get('run_id'))
-        own = {'value_hash': self._run.get('value_hash'), WORKSPACE_FIELD: self._run.get(WORKSPACE_FIELD),
+        own = {'value_hash': self._run.get('value_hash'), ADDRESS_HASH: self._run.get(ADDRESS_HASH),
+               WORKSPACE_FIELD: self._run.get(WORKSPACE_FIELD),
                AS_DEPLOYMENT_OF: self._run.get(AS_DEPLOYMENT_OF), 'field': self._run.get('field'),
                'source': self._run.get('source'), 'started_at': self._run.get('started_at'),
                ENGINEERING_RUNS_COMPLETE: board_ballots_fields(self._run).get(ENGINEERING_RUNS_COMPLETE),
@@ -606,33 +611,29 @@ class EngineeringLineage:
         if not writers or (writers == {mine} and _walk_complete(own) is not False):   # (complete, or no such walk)
             return set()
         if self._audited is None:
-            rows = query_all(self._aggregates, {
-                'KeyConditionExpression': '#pk = :pk',
-                'ProjectionExpression': '#run, #hash, #complete, #walked, #ws, #as, #field, #source, #started, '
-                                        '#finished',
-                'ConsistentRead': True, 'ExpressionAttributeValues': {':pk': AUDIT_PK},
-                'ExpressionAttributeNames': {'#pk': 'pk', '#run': 'run_id', '#hash': 'value_hash',
-                                             '#complete': ENGINEERING_RUNS_COMPLETE, '#source': 'source',
-                                             '#walked': ENGINEERING_RUNS_WALKED,
-                                             '#ws': WORKSPACE_FIELD,
-                                             '#as': AS_DEPLOYMENT_OF, '#field': 'field', '#started': 'started_at',
-                                             '#finished': 'finished_at'}}, max_items=MAX_AUDIT_ROWS + 1)
-            if len(rows) > MAX_AUDIT_ROWS:
-                raise RuntimeError('The retention audit holds more runs than an erasure reads the walks of')
-            self._audited = {str(row['run_id']): row for row in rows if isinstance(row.get('run_id'), str)}
+            # (8.01.00, G72 and G73) each run's address, and a run known by its start alone with its job's last claim
+            self._audited = erasure_audit.erasure_runs(
+                self._aggregates, MAX_AUDIT_ROWS,
+                'The retention audit holds more runs than an erasure reads the walks of')
         known = {**self._audited, mine: own}
         completers = [row for row in known.values()
-                      if _walk_complete(row) is True and isinstance(row.get('value_hash'), str)
-                      and covers(row, walked)]
+                      if _walk_complete(row) is True and erasure_audit.hashes(row) and covers(row, walked)]
 
         def settled(writer: Mapping[str, Any]) -> bool:
             ended = writer.get('finished_at')
             return _walk_complete(writer) is True or (isinstance(ended, str) and any(
-                row.get('value_hash') == writer.get('value_hash') and str(row.get('started_at') or '') >= ended
+                erasure_audit.same_address(row, writer) and str(row.get('started_at') or '') >= ended
                 for row in completers))
 
+        now = self._clock()
+
+        def read(one: str) -> Mapping[str, Any] | None:
+            # (G73) None: no row (a run before 8.01.00 killed before its end), or one that may still be running
+            row = known.get(one)
+            return None if row is None else erasure_audit.effective(row, now)
+
         return {one for one in writers
-                if one not in known or (_walk_complete(known[one]) is not None and not settled(known[one]))}
+                if (row := read(one)) is None or (_walk_complete(row) is not None and not settled(row))}
 
     # ── Marks ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
