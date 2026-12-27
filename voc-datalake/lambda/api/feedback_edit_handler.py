@@ -184,9 +184,9 @@ def set_feedback_category(feedback_id: str):
     override = override_record(item, caller)
     edit = _edit(event, REASON_CATEGORY_EDIT)
     kwargs = _update_kwargs(item, category, subcategory, override, edit, workspace=workspace)
-    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
-    # once the edit landed: a refused one leaves no version
+    # The review as it was, kept first (TENETS.md D1): no edit lands without it.
     keep_before_edit(item, edit, kwargs, workspace=workspace)
+    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator.
     bump_data_version(aggregates_table, workspace)
 
@@ -235,9 +235,9 @@ def set_feedback_dimensions(feedback_id: str):
         raise ValidationError(RESERVED_MESSAGE)
     edit = _edit(event, REASON_DIMENSIONS_EDIT)
     kwargs = _dimensions_update_kwargs(item, dimensions, sources, new_tags, edit)
-    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
-    # once the edit landed: a refused one leaves no version
+    # The review as it was, kept first (TENETS.md D1): no edit lands without it.
     keep_before_edit(item, edit, kwargs, workspace=workspace)
+    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
     bump_data_version(aggregates_table, workspace)
     return {
         'success': True,

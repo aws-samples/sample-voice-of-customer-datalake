@@ -23,6 +23,7 @@ from shared.feedback_keys import feedback_item_key
 from shared.source_updates import idempotency_key_for
 from shared.test.deployment_tables import patch_built_clients
 from shared.test.moto_tables import create_pk_sk_table
+from shared.test.silver_fixtures import ensure_raw_bucket
 
 ROW_ID = csv_row_id_v2('example air q3', '4711')
 HASH_A = 'a' * 32
@@ -44,6 +45,7 @@ def csv_message(text: str = 'teh app crashes', content_hash: str = HASH_A, *, re
 def world(llm_answers: list[dict] | None = None):
     with mock_aws(), s3_client_of_this_mock():   # (the Silver write's client is this mock's: 7.205.00)
         patch_built_clients()   # (and the handler's import-time clients moto's: 7.626.00)
+        ensure_raw_bucket()  # (8.00.00: a correction is made only once the row's version is kept there)
         feedback = create_pk_sk_table('test-feedback-csv')
         llm = MagicMock(side_effect=llm_answers or [insights(), insights()])
         with patch.object(handler, 'feedback_table', feedback), \

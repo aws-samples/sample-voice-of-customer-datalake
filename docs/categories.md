@@ -318,10 +318,12 @@ slice, and a **Resume** button on a partial job.
 
 ### What a reprocess records
 
-- **The previous version.** After each in-place update that landed, the review as it was is kept
+- **The previous version.** Before each in-place update, the review as it was is kept
   under `silver/{source}/{feedback_id}/` in the raw bucket (`keep_silver_version`, reason
   `reprocess`, actor the admin who started the job); see
-  [data lake structure](data-lake-structure.md). A review the job leaves unchanged, or whose update a manual correction won, keeps no copy.
+  [data lake structure](data-lake-structure.md). A review the job leaves unchanged keeps no copy; one whose version
+  cannot be written is counted `failed` and left as it was (8.00.00); one whose update a manual correction won keeps
+  the copy as the job read it.
 - **How the review was re-derived.** The update stamps `pipeline_version`,
   `enrichment_mode` (`reprocess_processed` / `reprocess_raw` / `reprocess_dimensions`),
   `enriched_at` and `llm_metadata` with the model that ANSWERED the re-classification (after a

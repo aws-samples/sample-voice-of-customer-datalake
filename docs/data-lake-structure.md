@@ -132,10 +132,11 @@ empties the bucket (every version) and deletes it; back up first
 ### Silver history (`silver/`)
 
 A processed feedback item (`voc-feedback`, the Silver tier) changes in place when a person corrects it, a
-source sends a newer copy or a reprocess re-derives it. Once such a change has landed, the item **as it was**
-before it is written to the raw bucket (TENETS.md D1, `lambda/shared/silver_provenance.py`). A change its
-condition refused (a concurrent edit, a manual correction that won, an item gone) keeps no version, so the
-history never records a change that did not happen:
+source sends a newer copy or a reprocess re-derives it. Before such a change is written, the item **as it was**
+is written to the raw bucket (TENETS.md D1, `lambda/shared/silver_provenance.py`; since 8.00.00 first, and a change
+whose version cannot be written is not made). A change its condition then refuses (a concurrent edit, a manual
+correction that won, an item gone) leaves that version: a true copy of a state the item held, kept before a change
+that did not land; the item's own `updated_by` / `change_reason` say which change did:
 
 ```
 silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json      (ws/{ws}/silver/… in a workspace)
@@ -156,8 +157,11 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
 - **The same data protection as the item.** A kept version is a copy of the Silver row, which is already
   policy-applied: for a `redact` or `summary_only` source it holds only what the item held (redacted text,
   or the summary and no customer words), never more.
-- **Never fails the change.** A failed put is logged (no content) and counted (`SilverVersionFailures`,
-  namespace `VoC`); the change goes on.
+- **No change without it** (8.00.00). A failed put is logged (no content), counted (`SilverVersionFailures`,
+  namespace `VoC`) and the change is not made: an edit (`PUT /feedback/{id}/category`, `…/dimensions`,
+  `PUT /data-explorer/feedback`) answers its 500 ("Could not keep this review's history, so nothing was changed.
+  Please retry."), the processor's message fails and SQS retries it (then the processing DLQ), and a reprocess job
+  counts the review `failed` and leaves it as it was.
 
 Every changed item also carries who changed it: `updated_by {sub, kind}`, `updated_at`, `change_reason`.
 A client reads `updated_by.kind` only: the API's response sanitiser and the assistant's source cards drop

@@ -28,9 +28,10 @@ _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 class TestSaveFeedback:
     """Tests for PUT /data-explorer/feedback endpoint."""
 
+    @patch('data_explorer_handler.keep_before_edit')  # the version kept first (8.00.00), its own suites' subject
     @patch('data_explorer_handler.dynamodb')
     def test_lookup_queries_the_real_gsi_name(
-        self, mock_dynamodb, api_gateway_event, lambda_context
+        self, mock_dynamodb, _kept, api_gateway_event, lambda_context
     ):
         """Regression (#140): the feedback-id lookup must query the GSI that
         actually exists on the table (gsi4-by-feedback-id, core-stack.ts) —
@@ -117,10 +118,11 @@ class TestGeneratedPrototypeStorageBoundary:
         mock_s3.get_object.assert_called_once()
 
     @patch('data_explorer_handler.RAW_DATA_BUCKET', 'test-raw-data')
+    @patch('data_explorer_handler.keep_before_edit')  # the version kept first (8.00.00), its own suites' subject
     @patch('data_explorer_handler.dynamodb')
     @patch('data_explorer_handler.s3_client')
     def test_a_feedback_edit_never_writes_back_to_s3(
-        self, mock_s3, mock_dynamodb, api_gateway_event, lambda_context,
+        self, mock_s3, mock_dynamodb, _kept, api_gateway_event, lambda_context,
     ):
         """`sync_to_s3` is retired: raw data is immutable, so even a caller still
         sending it edits only the DynamoDB record."""

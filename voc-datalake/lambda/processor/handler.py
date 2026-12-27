@@ -687,13 +687,13 @@ def refresh_stored_item(stored: dict, raw_record: dict, scope: WorkspaceScope | 
         kwargs = _reenrichment_update(stored, raw_record, refreshed_at, scope)
     else:
         kwargs = attributes_update(stored, raw_record, refreshed_at)
+    _keep_previous(stored, kwargs, REASON_SOURCE_UPDATE, scope)  # first: no update lands without its version
     try:
         _update_in(scope, kwargs)
     except ClientError as e:
         if is_conditional_check_failure(e):
             raise ConcurrentSourceUpdateError(f"Feedback {stored.get('feedback_id')} changed during refresh") from e
         raise
-    _keep_previous(stored, kwargs, REASON_SOURCE_UPDATE, scope)  # once it landed: a refused one leaves no version
     logger.info(f"Refreshed stored feedback {stored.get('feedback_id')} from a newer source copy")
     count_metric("SourceUpdatesApplied")
     return decision
@@ -743,21 +743,22 @@ def refresh_csv_item(stored: dict, raw_record: dict, scope: WorkspaceScope | Non
     enrichment_failed = wants_reenrichment and reenriched is None
     kwargs = csv_update(stored, raw_record, pii_policy, now_iso(), reenriched, moves_category, enrichment_failed,
                         scope)
+    _keep_previous(stored, kwargs, REASON_CSV_CORRECTION, scope)  # first: no update lands without its version
     try:
         _update_in(scope, kwargs)
     except ClientError as e:
         if is_conditional_check_failure(e):
             raise ConcurrentSourceUpdateError(f"Feedback {stored.get('feedback_id')} changed during a CSV update") from e
         raise
-    _keep_previous(stored, kwargs, REASON_CSV_CORRECTION, scope)  # once it landed: a refused one leaves no version
     logger.info(f"Updated stored feedback {stored.get('feedback_id')} from a corrected CSV row")
     count_metric(_csv_update_metric(wants_reenrichment, enrichment_failed))
     return decision
 
 
 def _keep_previous(stored: dict, update_kwargs: dict, reason: str, scope: WorkspaceScope | None = None) -> None:
-    """Keep ``stored`` as it was before an in-place update that landed (TENETS.md D1; never fails it), under
-    ``ws/{ws}/silver/`` for an item of a workspace."""
+    """Keep ``stored`` as it was, BEFORE its in-place update (TENETS.md D1, 8.00.00), under ``ws/{ws}/silver/`` for an
+    item of a workspace. A version that cannot be kept raises ``SilverVersionNotKept``: the record fails, nothing is
+    changed, and SQS retries it."""
     keep_silver_version(stored, actor=SYSTEM_ACTOR, reason=reason, changed_fields=fields_of_update(update_kwargs),
                         scope=scope)
 

@@ -36,8 +36,9 @@ Invariants:
     after the job's first review ends it 'partial' too, in the check's words,
     with a ``resume_from`` cursor resumed the same way; one at its very first
     review ends it 'failed' (start it again).
-  * Lineage (D1, D2, D4): after each in-place update that landed, the review AS IT
+  * Lineage (D1, D2, D4): before each in-place update, the review AS IT
     WAS is kept (``shared.silver_provenance.keep_silver_version``, reason 'reprocess',
+    no update without it,
     actor the admin who started the job), and the update stamps
     ``provenance(...)`` (pipeline version, mode, the model that answered, prompt
     version), ``updated_by`` / ``updated_at`` / ``change_reason``. The job row
@@ -497,13 +498,13 @@ def reprocess_band(item: dict, reprocessed: dict) -> str:
 
 
 def keep_then_update(feedback_table: Any, item: dict, update: dict, changed: dict, actor: dict) -> None:
-    """Update the review in place, then keep it AS IT WAS (E-C1, never fails the change).
+    """Keep the review AS IT WAS, then update it in place (E-C1; 8.00.00: the version first).
 
-    The version is written only once the conditional update landed: a review a manual edit won, or one
-    gone meanwhile, raises before it and leaves no version.
+    A version that cannot be kept raises ``SilverVersionNotKept`` before any write: the review is counted ``failed``
+    and left as it was. A review a manual edit won meanwhile (or one gone) refuses the update after its version was
+    kept: a copy of the review as it was read.
     """
     changed_fields = sorted(field for field, value in changed.items() if item.get(field) != value)
-    feedback_table.update_item(**update)
     scope = partition_scope(item.get('pk'))
     if scope is None:
         silver_provenance.keep_silver_version(item, actor=actor, reason=SILVER_REASON, changed_fields=changed_fields)
@@ -511,6 +512,7 @@ def keep_then_update(feedback_table: Any, item: dict, update: dict, changed: dic
         # A workspace's review: its version under ws/{ws}/silver/ (the job admitted only its own workspace's items).
         silver_provenance.keep_silver_version(item, actor=actor, reason=SILVER_REASON, changed_fields=changed_fields,
                                               scope=scope)
+    feedback_table.update_item(**update)
 
 
 def enrichment_stamps(mode: str, actor: dict, now: str, llm_metadata: dict | None) -> dict:

@@ -48,6 +48,7 @@ from shared.model_config import surface_default as _surface_default
 from shared.test.cognito_doubles import live_cognito
 from shared.test.mcp_oauth_fixtures import CLIENTS, WEB_CALLBACK, oauth_env
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
+from shared.test.silver_fixtures import ensure_raw_bucket
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -1341,6 +1342,7 @@ def _seed_feedback_edit() -> None:
     feedback.put_item(Item=_review('', FEEDBACK_A, 'the deployment review'))
     feedback.put_item(Item=_review(f'WS#{WS_A}#', FEEDBACK_A, f'{A_MARK} parcel came late'))
     feedback.put_item(Item=_review(f'WS#{WS_B}#', FEEDBACK_B, f'{B_MARK} chain slipped'))
+    ensure_raw_bucket()  # (8.00.00: an edit is made only once the review's version is kept there)
 
 
 _FEEDBACK_EDIT_STORES = resolution_stores(_seed_feedback_edit)

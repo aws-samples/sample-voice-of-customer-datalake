@@ -23,6 +23,7 @@ from processor.test.sqs_fixtures import sqs_record
 from shared.source_updates import idempotency_key_for, update_capable_sources
 from shared.test.deployment_tables import patch_built_clients
 from shared.test.moto_tables import create_pk_sk_table
+from shared.test.silver_fixtures import ensure_raw_bucket
 
 INGESTED = "2026-01-02T00:00:00Z"
 CHANGED = "2026-02-01T00:00:00Z"
@@ -84,6 +85,7 @@ def world(llm_answers: list[dict] | None = None, *, idempotent: bool = False):
     with mock_aws(), s3_client_of_this_mock():
         # (the handler's import-time clients: made before moto when a test file imports the handler first, 7.626.00)
         patch_built_clients()
+        ensure_raw_bucket()  # (8.00.00: a refresh is made only once the item's version is kept there)
         feedback = create_pk_sk_table("test-feedback")
         llm = MagicMock(side_effect=llm_answers or [insights()])
         layer, config = None, None

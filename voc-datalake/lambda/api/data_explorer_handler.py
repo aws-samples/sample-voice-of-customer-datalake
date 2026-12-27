@@ -699,8 +699,8 @@ def save_feedback():
     ignored). Only the fields that differ from the stored record change; each is
     validated and put through the source's PII policy (`shared.feedback_field_edits`).
     A category change is validated, moves `gsi2pk` and is audited exactly as
-    `PUT /feedback/{id}/category` does (409 on a concurrent change). Once the update
-    landed, the record as it was is kept under `silver/`, and the update stamps `updated_by` (the admin),
+    `PUT /feedback/{id}/category` does (409 on a concurrent change). Before the update the record as it
+    was is kept under `silver/` (no version, no edit), and the update stamps `updated_by` (the admin),
     `updated_at` and `change_reason` (the enrichment provenance is left as it was).
 
     In a workspace (see the module docstring) the record is found in its partitions only, validated against its
@@ -742,6 +742,9 @@ def save_feedback():
     kwargs = _update_kwargs(item, key, edits, change, edit)
     # The table itself deployment-wide, the workspace's view in one (a key outside it never reaches DynamoDB).
     view = ScopedUpdates(scope, table)
+    # The review as it was before the edit (TENETS.md D1), kept first: an edit whose version cannot be kept is not
+    # made (a workspace's under its own silver tier).
+    keep_before_edit(item, edit, kwargs, workspace=scope)
     try:
         apply_conditional_update(view, kwargs)
     except ConflictError:
@@ -749,9 +752,6 @@ def save_feedback():
         if not view.get_item(Key=key, ConsistentRead=True).get('Item'):
             raise NotFoundError('Feedback not found') from None
         raise
-    # The review as it was before the edit (TENETS.md D1), kept once the edit landed, so a refused
-    # edit leaves no version; never fails the edit (a workspace's under its own silver tier).
-    keep_before_edit(item, edit, kwargs, workspace=scope)
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator (the workspace's own).
     bump_data_version(get_aggregates_table(), scope)
     return {'success': True, 'message': 'Feedback updated'}

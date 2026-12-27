@@ -43,6 +43,7 @@ from moto_helpers import CATEGORY_EDIT_ITEM as ITEM
 from moto_helpers import invoke, rest_event, seeded_category_edit_tables
 
 import data_explorer_handler as h
+from shared.exceptions import ServiceError
 from shared.test.clock import frozen_clock, held_now
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
@@ -673,7 +674,8 @@ def _stamp(at: str, kind: str = 'admin', sub: str | None = None) -> dict:
 class TestTheFeedbackWrite:
     @pytest.fixture
     def table(self):
-        with patch.object(h, 'dynamodb') as resource:
+        # The version kept before each edit stands in here (8.00.00: kept first; its own suites write it to moto).
+        with patch.object(h, 'dynamodb') as resource, patch.object(h, 'keep_before_edit'):
             table = table_behind(resource)
             table.get_item.return_value = {'Item': {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'category': 'delivery'}}
             table.update_item.return_value = {}
@@ -819,13 +821,20 @@ class TestTheFeedbackWrite:
         assert response['statusCode'] == 404
         assert body == {'success': False, 'error': 'Feedback not found'}
 
-    def test_a_change_that_landed_after_the_read_is_a_409_and_keeps_no_version(
+    def test_a_change_that_landed_after_the_read_is_a_409_after_its_version_was_kept(
             self, table, api_gateway_event, lambda_context):
+        """8.00.00: the version is kept first (no edit without it), so a refused edit leaves the copy as read."""
         table[1].update_item.side_effect = _client_error('ConditionalCheckFailedException', 'UpdateItem')
         with patch.object(h, 'keep_before_edit') as keep:
             response, _ = self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 1})
         assert response['statusCode'] == 409
-        keep.assert_not_called()
+        keep.assert_called_once()
+
+    def test_an_edit_whose_version_cannot_be_kept_is_not_made(self, table, api_gateway_event, lambda_context):
+        with patch.object(h, 'keep_before_edit', side_effect=ServiceError('no history')):
+            response, _ = self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 1})
+        assert response['statusCode'] == 500
+        table[1].update_item.assert_not_called()
 
     def test_the_condition_names_the_change_stamp_that_was_read(self, table, api_gateway_event, lambda_context):
         table[1].get_item.return_value = {'Item': {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'category': 'delivery',

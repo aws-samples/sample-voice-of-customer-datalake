@@ -11,18 +11,22 @@ Every processed feedback item (``voc-feedback``, the Silver tier) says how it wa
   error?}``: ``model_name`` is the model that ANSWERED (after a capacity fallback it differs from
   ``requested_model``).
 
-An in-place change of a stored item keeps the item AS IT WAS once the change landed (``keep_silver_version``,
-so a refused change leaves no version):
-a write-once JSON object in the raw bucket,
+An in-place change of a stored item first keeps the item AS IT WAS (``keep_silver_version``, before the change is
+written; 8.00.00): a write-once JSON object in the raw bucket,
 ``silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json`` (an item of a workspace:
-``ws/{ws}/silver/…``, docs/multi-workspace.md), holding the item, the actor ``{sub, kind}``, the reason and the changed fields. The item then carries
+``ws/{ws}/silver/…``, docs/multi-workspace.md), holding the item, the actor ``{sub, kind}``, the reason and the
+fields of the change it was kept before. The item then carries
 ``updated_by`` / ``updated_at`` / ``change_reason`` (``change_stamp``). A kept version is a copy of
 the Silver row, which is already policy-applied, and a summary-only item's version never holds the
 fields that policy drops (``_policy_safe``), even if an older item still does. Only ``voc-retention`` deletes these objects, with the item
 (``silver_item_prefix``).
 
-Keeping a version never fails the change: a failed put is logged (no content) and counted
-(``SilverVersionFailures``), and the caller goes on.
+A change is never written without its version (TENETS.md D1, 8.00.00): a failed put is logged (no content), counted
+(``SilverVersionFailures``) and raised (``SilverVersionNotKept``), and the caller leaves the item as it was (an API
+edit answers its error, the processor's message is retried by SQS, a reprocess job counts the review ``failed``).
+Because the version is written first, a change that is then refused (a 409, the item gone) leaves a version too: a
+true copy of a state the item held, of a change that did not land; the item's own ``updated_by`` / ``change_reason``
+say which change did.
 """
 
 from __future__ import annotations
@@ -54,6 +58,7 @@ __all__ = [
     'REASON_SOURCE_UPDATE',
     'SILVER_PREFIX',
     'SYSTEM_ACTOR',
+    'SilverVersionNotKept',
     'change_stamp',
     'fields_of_update',
     'keep_silver_version',
@@ -95,6 +100,10 @@ FAILURE_METRIC: Final = 'SilverVersionFailures'
 _STAMP_FIELDS: Final = frozenset({'updated_by', 'updated_at', 'change_reason'})
 #: An attribute-name placeholder in an UpdateExpression.
 _ALIAS_RE: Final = re.compile(r'#\w+')
+
+
+class SilverVersionNotKept(Exception):
+    """The item's version could not be written: the caller must not change the item (TENETS.md D1)."""
 
 
 def _now() -> datetime:
@@ -206,28 +215,22 @@ def _s3() -> Any:
 def keep_silver_version(
     item: Mapping[str, Any], *, actor: Mapping[str, str], reason: str, changed_fields: Sequence[str],
     scope: WorkspaceScope | None = None,
-) -> str | None:
-    """Write ``item`` as it was read before the caller's change write-once; its ``s3://`` URI or None.
+) -> str:
+    """Write ``item`` as it was read, write-once, BEFORE the caller's change; its ``s3://`` URI.
 
-    Callers call it once their conditional update landed, so a refused change leaves no version. An item of a
-    workspace (``scope``, its ``pk`` in it) is kept under ``ws/{ws}/silver/``; an item whose ``pk`` is not in
-    ``scope`` (or a workspace item kept without one) is not kept at all, logged and counted.
-
-    A 412 (the same version already kept) is a success. Any failure is logged, counted
-    (``SilverVersionFailures``) and returns None: it never fails the change.
+    An item of a workspace (``scope``, its ``pk`` in it) is kept under ``ws/{ws}/silver/``. An item whose ``pk`` is
+    not in ``scope`` (or a workspace item kept without one), no bucket, no feedback id, or a put that fails raises
+    ``SilverVersionNotKept`` (logged and counted, ``SilverVersionFailures``): the caller then leaves the item as it
+    was. A 412 (the same version already kept) is a success.
     """
     if reason not in CHANGE_REASONS:
         logger.warning('Silver version kept with an undeclared reason', extra={'reason': reason[:_MAX_REASON_CHARS]})
     if not _in_its_scope(item, scope):
-        logger.warning('Silver version not kept: the item is not in the scope it was kept in', extra={'reason': reason})
-        metrics.add_metric(name=FAILURE_METRIC, unit='Count', value=1)
-        return None
+        raise _not_kept(reason, 'the item is not in the scope it was kept in')
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
     prefix = silver_item_prefix(item, scope)
     if not bucket or prefix is None:
-        logger.warning('Silver version not kept: no bucket or no feedback id', extra={'reason': reason})
-        metrics.add_metric(name=FAILURE_METRIC, unit='Count', value=1)
-        return None
+        raise _not_kept(reason, 'no bucket or no feedback id')
     moment = _now()
     body = _version_body(item, actor, reason, changed_fields, moment.isoformat())
     digest = hashlib.sha256(body.encode('utf-8')).hexdigest()[:_SHA_CHARS]
@@ -237,14 +240,14 @@ def keep_silver_version(
                          ContentType='application/json', IfNoneMatch='*')
     except ClientError as exc:
         if not _is_already_kept(exc):
-            _count_failure(reason, exc)
-            return None
-    except Exception as exc:  # noqa: BLE001 - keeping a version never fails the change
-        _count_failure(reason, exc)
-        return None
+            raise _not_kept(reason, type(exc).__name__) from exc
+    except Exception as exc:  # a client that could not be built, a connection error: the change does not run
+        raise _not_kept(reason, type(exc).__name__) from exc
     return f's3://{bucket}/{key}'
 
 
-def _count_failure(reason: str, exc: BaseException) -> None:
-    logger.warning('Silver version not kept', extra={'reason': reason, 'error_type': type(exc).__name__})
+def _not_kept(reason: str, why: str) -> SilverVersionNotKept:
+    """The failure, logged (never the item's content) and counted, to raise."""
+    logger.warning('Silver version not kept', extra={'reason': reason, 'why': why})
     metrics.add_metric(name=FAILURE_METRIC, unit='Count', value=1)
+    return SilverVersionNotKept(f'the version before a {reason} could not be kept: {why}')

@@ -14,7 +14,7 @@ import pytest
 from processor import handler
 from processor.test import test_csv_updates as csv
 from processor.test import test_source_updates as issues
-from shared.silver_provenance import PIPELINE_VERSION
+from shared.silver_provenance import PIPELINE_VERSION, SilverVersionNotKept
 from shared.test.silver_fixtures import kept_versions
 
 BUCKET = 'voc-raw-test'
@@ -94,16 +94,19 @@ class TestSourceUpdates:
             issues.deliver(issues.issue_message())
             assert _kept_versions() == []
 
-    def test_a_failed_version_write_never_fails_the_refresh(self):
-        with issues.world() as (feedback, _), patch.object(handler, 'keep_silver_version', return_value=None):
+    def test_a_failed_version_write_fails_the_refresh_and_changes_nothing(self):
+        """TENETS.md D1 (8.00.00): the record fails (SQS retries it) and the item stays as it was."""
+        not_kept = SilverVersionNotKept('the version could not be kept')
+        with issues.world() as (feedback, _):
             issues.deliver(issues.issue_message())
-            result = issues.deliver(issues.issue_message(issues.CHANGED, labels=['question']))
+            with patch.object(handler, 'keep_silver_version', side_effect=not_kept), \
+                    pytest.raises(SilverVersionNotKept):
+                issues.deliver(issues.issue_message(issues.CHANGED, labels=['question']))
             labels = issues.stored(feedback)['issue_attributes']['labels']
 
-        assert result['status'] == 'skipped'
-        assert labels == ['question']
+        assert labels == ['bug']
 
-    def test_the_version_is_kept_once_the_update_landed(self):
+    def test_the_version_is_kept_before_the_update(self):
         order: list[str] = []
         with issues.world() as (feedback, _):
             issues.deliver(issues.issue_message())
@@ -117,10 +120,11 @@ class TestSourceUpdates:
                  patch.object(feedback, 'update_item', side_effect=update):
                 issues.deliver(issues.issue_message(issues.CHANGED, labels=['question']))
 
-        assert order == ['update', 'keep']
+        assert order == ['keep', 'update']
 
-    def test_a_refused_update_keeps_no_version(self):
-        """A refresh that loses its condition (the item changed meanwhile) records no change that never happened."""
+    def test_a_refused_update_keeps_the_item_as_it_was_read(self):
+        """A refresh that loses its condition (the item changed meanwhile): its version, kept first, is the item as it
+        was read; the item holds the other change only."""
         with issues.world() as (feedback, _):
             issues.deliver(issues.issue_message())
             read = issues.stored(feedback)
@@ -131,7 +135,8 @@ class TestSourceUpdates:
                  patch.object(handler, 'keep_silver_version') as keep, \
                  pytest.raises(handler.ConcurrentSourceUpdateError):
                 issues.deliver(issues.issue_message(issues.CHANGED, labels=['regression']))
-        keep.assert_not_called()
+        keep.assert_called_once()
+        assert keep.call_args.args[0] == read
 
 
 class TestCsvCorrections:
