@@ -7,7 +7,8 @@ items of voc-participants decide the boards: the boards' derived audience row (`
 company domains) and the engagement settings' ``company_domains``. Without an audience row (no
 board saved yet) the company domains alone decide, as before boards; an empty list lets nobody
 in. A review link is named by the sign-up's ``ClientMetadata.share_id`` and read from the
-projects table (``DOCSHARE#{id}`` / ``META``, ``shared.review_share_audience``; a link kept in a
+projects table by the id's hash (``DOCSHARE#{hash}`` / ``META``, a pre-8.00.00 link's ``DOCSHARE#{id}``,
+``shared.review_share_audience``; a link kept in a
 workspace, whose row only routes, is read from that workspace while its status in voc-workspaces says
 ``active``). A sign-up from a workspace's board page names that workspace by its slug
 (``ClientMetadata.board_workspace``, 7.513.00): its guard in voc-workspaces (``SLUG#{slug}`` / ``META``, not deleted)
@@ -56,11 +57,11 @@ from shared.review_share_audience import (
     WORKSPACE_ACTIVE,
     WORKSPACE_ID_RE,
     WORKSPACE_STATUS_ATTRIBUTES,
+    first_stored,
     is_share_id,
     routed_share,
     routing_of,
     share_admits,
-    share_key,
     workspace_link_key,
     workspace_meta_key,
 )
@@ -162,7 +163,9 @@ def _workspace_active(workspace_id: str) -> bool:
 def _review_link_admits(event: dict, email_lc: str) -> bool:
     """The sign-up names an active review link (``ClientMetadata.share_id``) that admits the email.
 
-    The ``DOCSHARE#{id}`` row is read, as before: a row naming no workspace is the deployment's link. For a routing
+    The id is hashed before any read (8.00.00, G78: a link is stored by its hash, shared/review_share_audience.py
+    ``first_stored``): its ``DOCSHARE#{hash}`` row is read, then, only when there is none, ``DOCSHARE#{id}``, a link
+    made before 8.00.00 (the legacy window). A row naming no workspace is the deployment's link. For a routing
     row (a link kept in a workspace, docs/multi-workspace.md 3e) the workspace's status is read first (3h-S5): only
     while it is ``active`` is the link read, from that workspace's own row, and kept only when it is that id's
     (``routed_share``); a workspace being deleted, or gone, admits nobody, as the reviewer routes answer it. A row
@@ -171,15 +174,16 @@ def _review_link_admits(event: dict, email_lc: str) -> bool:
     share_id = metadata.get('share_id') if isinstance(metadata, dict) else None
     if not is_share_id(share_id) or not os.environ.get('PROJECTS_TABLE'):
         return False
-    item = get_projects_table().get_item(Key=share_key(share_id), ConsistentRead=True).get('Item')
+    stored, item = first_stored(
+        share_id, lambda key: get_projects_table().get_item(Key=key, ConsistentRead=True).get('Item'))
     share, workspace_id = routing_of(item)
     if workspace_id is not None:
         if not _workspace_active(workspace_id):
             logger.info("Board sign-up refused: the review link's workspace is not active")
             return False
-        routed = get_projects_table().get_item(Key=workspace_link_key(share_id, workspace_id),
+        routed = get_projects_table().get_item(Key=workspace_link_key(stored, workspace_id),
                                                ConsistentRead=True).get('Item')
-        share = routed_share(share_id, routed)
+        share = routed_share(stored, routed)
     return share_admits(share, email_lc, int(time.time()))
 
 

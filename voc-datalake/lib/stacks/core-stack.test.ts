@@ -1098,8 +1098,9 @@ describe('VocCoreStack product doc extractor', () => {
  * past its expiry and its routing row (shared/document_share.py, ws_repo.py), a reviewer's daily rate row, the
  * fixture, M2's link copies and M3's routing rows — and the deployment's readers take a link missing for gone, as
  * M3-4's route and M4's rollback do since 7.552.00. Without it an expired link kept its audience's addresses and its
- * rate rows' email digests outlived a deleted workspace. Rows kept on purpose (registries, pointers, projects,
- * audit) carry no `ttl`. Before the deploy that turns it on, scripts/projects/scan_projects_ttl.py counts the live
+ * rate rows' email digests outlived a deleted workspace. Since 8.00.00 a link's registry row and its series' pointer
+ * expire too (a month after the link, and at its expiry: the pointer holds the link's id, G78). Rows kept on purpose
+ * (projects, audit) carry no `ttl`. Before the deploy that turns it on, scripts/projects/scan_projects_ttl.py counts the live
  * table's rows with a `ttl` by kind.
  */
 describe('DynamoDB TTL on the tables that expire rows', () => {

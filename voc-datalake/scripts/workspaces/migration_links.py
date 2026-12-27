@@ -34,7 +34,7 @@ from typing import Any, Final
 import migration_copy as copier
 
 from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK
-from shared.review_share_audience import SHARE_PK_PREFIX, SHARE_SK, is_share_id
+from shared.review_share_audience import SHARE_PK_PREFIX, SHARE_SK, is_stored_share_id
 
 FAMILY: Final = 'docshares'
 LINK_REGISTRY_PK: Final = DEPLOYMENT_LINK_REGISTRY_PK
@@ -68,7 +68,7 @@ class Refused(copier.ItemRefused):
 def registry(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
     """The deployment's link registry as one page reads it, by link id, the backfill's own rows left out (its marker,
     its progress: ``BACKFILL_SK_PREFIX``). Refused (``malformed_id``) for an id not shaped like a link id."""
-    return copier.rows_by_id(rows, lambda sk: None if sk.startswith(BACKFILL_SK_PREFIX) else sk, is_share_id,
+    return copier.rows_by_id(rows, lambda sk: None if sk.startswith(BACKFILL_SK_PREFIX) else sk, is_stored_share_id,
                              lambda: Refused(MALFORMED_ID))
 
 
@@ -95,7 +95,7 @@ def check_row(item: Mapping[str, Any], state: LinkState) -> None:
     if item.get('gsi1pk') is not None:
         raise Refused(UNKNOWN_LISTING_INDEX)
     share_id = link_of(item)
-    if not is_share_id(share_id):
+    if not is_stored_share_id(share_id):
         raise Refused(MALFORMED_ID)
     if share_id not in state.links:
         raise Refused(UNREGISTERED_LINK)

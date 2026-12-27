@@ -91,7 +91,7 @@ from shared.project_keys import (
 from shared.project_scope import SWITCH_KEY
 from shared.project_walk import ID_PAGE, is_project_id, is_series_ref
 from shared.review_registries import FIRST_RELEASE, marker_complete, release_of
-from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, SHARE_PK_PREFIX, SHARE_SK, is_share_id
+from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, SHARE_PK_PREFIX, SHARE_SK, is_stored_share_id
 from shared.workspace_ids import is_workspace_id
 
 #: The three passes, in this order: the links first, as the erasure reads them, then the series, then the projects
@@ -204,7 +204,7 @@ def _link_of(item: Mapping[str, Any]) -> str | None:
     if ROUTE_WORKSPACE_FIELD in item or item.get('sk') != SHARE_SK:
         return None
     share_id = str(item.get('pk') or '').removeprefix(SHARE_PK_PREFIX)
-    return share_id if is_share_id(share_id) else None
+    return share_id if is_stored_share_id(share_id) else None
 
 
 def _series_of(item: Mapping[str, Any]) -> str | None:

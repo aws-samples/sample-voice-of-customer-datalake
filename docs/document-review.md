@@ -166,6 +166,8 @@ result names no model or prompt version adds no
 - A teammate signed in to the app who opens the link reviews with their app session.
 - In the project, comments from the link are marked **Outside reviewer** with the reviewer's
   verified email address.
+- **The link's id is a password.** Since 8.00.00 the platform stores it only as a hash (below,
+  [How a link's id is stored](#how-a-links-id-is-stored)); the team can still copy the link while it is active.
 
 ### Sign-in and email
 
@@ -212,10 +214,40 @@ resource, throttled 10 rps / 20. It is served by the projects Lambda
 
 ## Storage
 
+### How a link's id is stored
+
+The id in a link's URL (`shr_` and 32 random hex characters) is what lets a reviewer in, so since 8.00.00 no row keys
+or keeps it but one:
+
+- Every row of a link is keyed by its **stored id**, `shk_` and the 64 hex characters of the id's SHA-256
+  (`lambda/shared/review_share_audience.py` `share_key_id`): the link row, a workspace link's routing row, the link
+  registries' rows, the reviewers' daily counters and a reviewer's threads (`share_id` there names the stored id).
+  SHA-256, as the platform keeps its other random bearer secrets (a global MCP token's `secret_hash`, a participant's
+  emailed `TOKEN#{sha}`), not the deployment's keyed digest, which is for addresses a reader could guess: the id is 128
+  random bits, the board pool's PreSignUp trigger computes the hash with no key to read, and no lost key could
+  orphan a live link.
+- The series' `SHARE` pointer keeps the id itself (`raw_share_id`), and only while the link is active, so
+  `GET …/share` still answers the link's `path`. **Turn off link** deletes the pointer. Once the link has expired the
+  next read of the series' link (the comments panel, `GET …/share`, a new link) removes the id from the pointer (a
+  read during the multi-workspace migration's freeze leaves that write to the next read), and
+  the pointer's `ttl` (the link's expiry, with `-c enableProjectsTtl=true`) removes it from a series no one opens
+  again. An expired id opens nothing either way.
+- The public routes (`GET /review/{share_id}`, `POST /review/{share_id}/comments` and its replies) and the board
+  pool's PreSignUp trigger hash the presented id before any read: `DOCSHARE#{stored}` is read first. A wrong id gets
+  the same 404 as an expired link, after the same two point reads; no stored value is compared but the routed link's
+  own id, in constant time. A stored hash presented as an id opens nothing (only an `shr_` id is looked up).
+- **Links made before 8.00.00 (the legacy window).** There is no migration: such a link keeps its id as its stored
+  id and works until it expires, found by the id when its hash finds no row. A link expires at most 90 days after it
+  was made (the longest expiry, `MAX_EXPIRY_DAYS` in `lambda/shared/document_share.py`), so **90 days after the 8.00.00 deploy** no raw-keyed link admits
+  anyone; its rows go with their `ttl` (30 days past expiry for the link, a month more for its registry row, with
+  `-c enableProjectsTtl=true`), its project's delete, its workspace's delete or an erasure, which all read both shapes
+  (`is_stored_share_id`). A later release can drop the raw lookup. Its reviewers' new counters and threads are keyed
+  by its hash already.
+
 All in the projects table. The keys below are the deployment's; a workspace's project prefixes them with
-`WS#{ws}#` (`WS#{ws}#DCOMMENTS#…`, `WS#{ws}#DOCSHARE#{id}`, `WS#{ws}#DCRATE#…`, its own link registry
+`WS#{ws}#` (`WS#{ws}#DCOMMENTS#…`, `WS#{ws}#DOCSHARE#{stored id}`, `WS#{ws}#DCRATE#…`, its own link registry
 `WS#{ws}#DOCSHARE_IDS`), keeps its series list in the project's partition (`WS#{ws}#PROJECT#{id}` /
-`COMMENT_SERIES#{series}`), and routes its link through a `DOCSHARE#{id}` row naming the workspace
+`COMMENT_SERIES#{series}`), and routes its link through a `DOCSHARE#{stored id}` row naming the workspace
 (`lambda/shared/project_keys.py`, `lambda/shared/document_share.py`).
 
 | Item | Key | Notes |
@@ -223,11 +255,11 @@ All in the projects table. The keys below are the deployment's; a workspace's pr
 | Thread | `DCOMMENTS#{project}#{series}` / `C#{comment_id}` | Version, anchor, author (`user` / `persona` / `reviewer`), status, replies, `addressed_history` (append-only, at most 100 entries, never trimmed: `[{version, document_id, at, by_kind, by_sub, addressed: bool}]`, one `list_append` per call so two writers never drop each other's entry; past 100 a 409), `addressed` (the newest entry when it is a mark, else null; the API shows `{version, at, by_kind}`) |
 | Revised version | `PROJECT#{project}` / the series' next row | A normal version row with `edit_kind: revise`, `edited_from_id`, `edited_by: {sub, kind}` and `llm_metadata: {model, prompt_version}` (none carried to later versions, nor to a restore): written by an applied pass (who asked) or by the person's save of a proposal (`PUT …/documents/{doc}` with `revise_job_id`, checked by the server; that row also keeps `revise_job_id`, and its `llm_metadata` comes from the pass's job result). `GET …/versions` lists each version's `llm_metadata` (null when no AI wrote it) with the model's display label, `model_label` (null for a model no longer offered); History shows "Revised from comments · <model>" |
 | Pass's series | the assist job's `config.series_id` (voc-jobs, `PROJECT#{project}` / `JOB#{job_id}`, 1-day TTL) | The series the pass read, checked when its proposal is saved |
-| Series' current link | `DCOMMENTS#{project}#{series}` / `SHARE` | Points at the link |
-| Link | `DOCSHARE#{share_id}` / `META` | Audience, expiry, revoked; `ttl` 30 days past expiry |
-| The deployment's link registry | `DOCSHARE_IDS` / `{share_id}` | Every deployment link, a revoked one too, with its `project_id`, `series_id` and `created_at`, written in the link create's transaction, so an erasure by email finds every audience. Since 8.00.00 its `ttl` is a month past the link's own (`registry_ttl`), so with `-c enableProjectsTtl=true` the link's raw id, the secret its URL carries, goes a month after the link instead of staying until its project's delete (the audit row of that delete names a digest of the id), and never before the link; a workspace's registry row the same. Rows written before 8.00.00 get theirs from `voc-datalake/scripts/workspaces/review_link_registry_ttl_backfill.py --apply`. The id is still stored as it is (in the link's own key too): storing only a digest is an open decision |
+| Series' current link | `DCOMMENTS#{project}#{series}` / `SHARE` | Points at the link: its stored id in `share_id`, the id itself in `raw_share_id` while the link is active (since 8.00.00), a `ttl` at the link's expiry |
+| Link | `DOCSHARE#{stored id}` / `META` | Audience, expiry, revoked; `ttl` 30 days past expiry; `share_id` the stored id (a link made before 8.00.00: its id) |
+| The deployment's link registry | `DOCSHARE_IDS` / `{stored id}` | Every deployment link, a revoked one too, with its `project_id`, `series_id` and `created_at`, written in the link create's transaction, so an erasure by email finds every audience. Since 8.00.00 its `ttl` is a month past the link's own (`registry_ttl`), so with `-c enableProjectsTtl=true` the row goes a month after the link instead of staying until its project's delete (the audit row of that delete names a digest of the id), and never before the link; a workspace's registry row the same. Rows written before 8.00.00 get theirs from `voc-datalake/scripts/workspaces/review_link_registry_ttl_backfill.py --apply`: such a row's key is a legacy link's id itself, the secret its URL carried, which then goes with it. A row written since holds the link's stored id, the hash (above) |
 | The deployment's series registry | `COMMENT_SERIES_IDS` / `{project}#{series}` | Every commented series (one of a project deleted on 7.09.05 or earlier too, until the one-off sweep below; a project's delete removes its threads, then this row), with its ids and `listed_at`; put if absent by the link create and a series' first thread; no `ttl` |
-| Reviewer's daily writes | `DCRATE#{share_id}#{email digest}` / `{day}` | `ttl` 2 days |
+| Reviewer's daily writes | `DCRATE#{stored id}#{email digest}` / `{day}` | `ttl` 2 days; since 8.00.00 keyed by the id's hash, a legacy link's too |
 
 Deleting a document does not delete its threads. They are unreachable once the series has no version left: every
 reviewer route, a reply too, answers the link-gone 404. A project's delete deletes its review

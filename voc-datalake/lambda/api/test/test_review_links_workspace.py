@@ -29,7 +29,7 @@ import projects_handler
 from shared import document_comments as comments
 from shared import document_review_routes, document_series, document_share, request_workspace
 from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK, review_link_key
-from shared.review_share_audience import share_key
+from shared.review_share_audience import share_key, share_key_id
 from shared.ws_repo import WorkspaceStatusCache
 
 #: test_comment_routes_workspace.py's world (the seam on, each scope's `pr1`) under the name this file's own ``world``
@@ -119,14 +119,17 @@ def test_another_workspaces_member_gets_a_missing_projects_404_for_its_link(worl
 def test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment(world):
     deployment_registry = [row for row in _rows(world.table) if row['pk'] == DEPLOYMENT_LINK_REGISTRY_PK]
     share_id = _made(world, ED, P_A, WS_A)
-    link = _row(world, review_link_key(share_id, workspace=SCOPES['A'][0]))
+    stored = share_key_id(share_id)  # every row is keyed by the id's hash (8.00.00, G78)
+    link = _row(world, review_link_key(stored, workspace=SCOPES['A'][0]))
     assert link is not None
     assert (link['project_id'], link['document_id'], link['created_by_sub']) == (P_A, 'pr1', 'sub-ed')
-    route = _row(world, share_key(share_id))
+    route = _row(world, share_key(stored))
     assert route is not None
     assert route['workspace_id'] == WS_A
     assert 'audience' not in route
-    assert _row(world, {'pk': f'WS#{WS_A}#DOCSHARE_IDS', 'sk': share_id}) is not None
+    assert _row(world, {'pk': f'WS#{WS_A}#DOCSHARE_IDS', 'sk': stored}) is not None
+    assert [row['pk'] for row in _rows(world.table) if share_id in str(row)] == [
+        comments.comments_pk(P_A, link['series_id'], workspace=SCOPES['A'][0])]
     assert [row for row in _rows(world.table) if row['pk'] == DEPLOYMENT_LINK_REGISTRY_PK] == deployment_registry
 
 
@@ -144,7 +147,7 @@ def test_a_revoke_turns_off_its_own_workspaces_link_only(world):
     b_link = _made(world, BEA, P_B, WS_B)
     a_link = _made(world, ED, P_A, WS_A)
     assert _share(world, 'DELETE', ED, P_A, WS_A) == (200, {'success': True, 'revoked': True})
-    links = [_row(world, review_link_key(share_id, workspace=SCOPES[name][0]))
+    links = [_row(world, review_link_key(share_key_id(share_id), workspace=SCOPES[name][0]))
              for share_id, name in ((a_link, 'A'), (b_link, 'B'))]
     assert [link and link['revoked'] for link in links] == [True, False]
 
@@ -172,10 +175,10 @@ def test_a_reviewer_of_a_workspaces_link_reads_its_document_and_comments_there_o
     assert _review(world, share_id, 'POST', f'/comments/{thread_id}/replies', {'text': 'One more'})[0] == 200
     mine = [row for row in _rows_of(world, 'A') if row.get('comment_id') == thread_id]
     assert [(row['share_id'], row['author']['kind'], [reply['text'] for reply in row['replies']]) for row in mine] == [
-        (share_id, comments.AUTHOR_REVIEWER, ['One more'])]
+        (share_key_id(share_id), comments.AUTHOR_REVIEWER, ['One more'])]
     counters = [row['pk'] for row in _rows(world.table) if 'DCRATE#' in row['pk']]
     assert counters
-    assert all(pk.startswith(f'WS#{WS_A}#DCRATE#{share_id}#') for pk in counters)
+    assert all(pk.startswith(f'WS#{WS_A}#DCRATE#{share_key_id(share_id)}#') for pk in counters)
     assert [_rows_of(world, name) for name in ('B', 'deployment')] == b_and_deployment
     assert [thread['comment_id'] for thread in _review(world, share_id)[1]['threads']] == [thread_id]
 
@@ -215,7 +218,7 @@ def _no_workspace_read(read: Any) -> Any:
 def test_a_routing_row_naming_a_workspace_without_that_link_admits_nobody(world):
     """A route naming B for A's link id (B holds no such link): gone, and A's link is never read through it."""
     share_id = _made(world, ED, P_A, WS_A)
-    world.table.update_item(Key=share_key(share_id), UpdateExpression='SET workspace_id = :b',
+    world.table.update_item(Key=share_key(share_key_id(share_id)), UpdateExpression='SET workspace_id = :b',
                             ExpressionAttributeValues={':b': WS_B})
     assert _review(world, share_id) == LINK_GONE
 
@@ -227,10 +230,10 @@ def test_with_the_seam_off_a_link_is_the_deployments_whatever_the_header(world, 
 
     monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
     share_id = _made(world, DAN, P_DEP, WS_A)
-    route = _row(world, share_key(share_id))
+    route = _row(world, share_key(share_key_id(share_id)))
     assert route is not None
     assert (route['project_id'], 'workspace_id' in route) == (P_DEP, False)
-    assert _row(world, review_link_key(share_id, workspace=SCOPES['A'][0])) is None
+    assert _row(world, review_link_key(share_key_id(share_id), workspace=SCOPES['A'][0])) is None
     status, answer = _review(world, share_id)
     assert (status, answer['document']['content']) == (200, 'deployment launch draft')
 

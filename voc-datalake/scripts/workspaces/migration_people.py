@@ -39,7 +39,7 @@ from shared.memory_store import scope_pk
 from shared.project_access import ADMIN_GROUP, ROLE_ADMIN, ROLE_EDITOR, is_synthetic_subject, project_members
 from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone, project_meta_key
-from shared.review_share_audience import is_active, is_share_id, routing_of, share_key
+from shared.review_share_audience import is_active, is_stored_share_id, routing_of, share_key
 
 #: How many project or form ids a detail names (the count is always whole).
 FIRST_IDS: Final = 10
@@ -288,7 +288,7 @@ def link_rows(dynamodb: Any, projects: Any, max_pages: int) -> list[dict[str, An
     """Each link the deployment's registry lists (``DOCSHARE_IDS``, its marker row left out), its ``DOCSHARE#{id}``
     row's revoked flag, expiry and workspace field alone."""
     ids = [share for share in quiet.registry_ids(projects, max_pages, DEPLOYMENT_LINK_REGISTRY_PK,
-                                                 'the review links registry') if is_share_id(share)]
+                                                 'the review links registry') if is_stored_share_id(share)]
     return _batch_items(dynamodb, projects.name, [share_key(share) for share in ids],
                         ('pk', 'revoked', 'expires_at_epoch', 'workspace_id'))
 
@@ -313,7 +313,7 @@ def deleted_project_links(dynamodb: Any, projects: Any, max_pages: int) -> dict[
         'ExpressionAttributeNames': {'#p': 'pk', '#s': 'sk', '#j': 'project_id'},
         'ExpressionAttributeValues': {':p': DEPLOYMENT_LINK_REGISTRY_PK}}, max_pages, 'the review links registry')
     links = Counter(str(row['project_id']) for row in rows
-                    if is_share_id(row.get('sk')) and _registered_project(row.get('project_id')))
+                    if is_stored_share_id(row.get('sk')) and _registered_project(row.get('project_id')))
     keys = [project_meta_key(project, workspace=None) for project in sorted(links)]
     metas = {str(item['pk']).removeprefix('PROJECT#'): item
              for item in _batch_items(dynamodb, projects.name, keys, ('pk', 'status', PROJECT_DELETION_ATTRIBUTE))}

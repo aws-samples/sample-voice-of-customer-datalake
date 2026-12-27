@@ -232,7 +232,8 @@ describe('board user pool', () => {
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-participants').id, 'Arn'] }),
         { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SETTINGS', `WS#ws_${'?'.repeat(26)}#SETTINGS`] } }],
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-projects').id, 'Arn'] }),
-        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] } }],
+        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+          'DOCSHARE#shk_*', 'DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shk_*', 'WS#ws_*#DOCSHARE#shr_*'] } }],
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),
         WORKSPACE_STATUS_READ_CONDITION],
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),

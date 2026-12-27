@@ -149,7 +149,7 @@ from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_keys import project_pk, project_registry_pk, review_link_registry_pk
 from shared.project_walk import is_project_id
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone, project_meta_key
-from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, is_share_id, share_key, workspace_link_key
+from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, is_stored_share_id, share_key, workspace_link_key
 from shared.voice_sessions import SESSION_PREFIX, session_key
 from shared.workspace_ids import WORKSPACE_FIELD
 from shared.workspace_plugin_settings import DEPLOYMENT_ONLY_PLUGINS, plugin_key
@@ -769,7 +769,7 @@ def _route_link_page(store: Store, ws: str, rows: Iterable[Row], counts: Counts,
     routed to default, or saved and routed (``_route_link``); RouteStopped for a registry row naming no link id."""
     for registry_row in rows:
         share = str(registry_row['sk'])
-        if not is_share_id(share):
+        if not is_stored_share_id(share):
             raise RouteStopped(REGISTRY_ROW_MALFORMED)
         counts['read'] += 1
         link = store.read_full(PROJECTS_TABLE, share_key(share))

@@ -30,6 +30,7 @@ from shared.project_keys import (
     deployment_link_registry_key,
     review_link_key,
 )
+from shared.review_share_audience import share_key_id
 
 __all__ = ['call', 'table']
 
@@ -45,6 +46,11 @@ def _delete_project(table: Any, project_id: str = 'p1') -> None:
 
 def _digest(share_id: str) -> str:
     return document_share.ProjectLink(share_id, 'ser_x').digest
+
+
+def _stored(share: dict) -> str:
+    """The id every row of the link is keyed by (8.00.00, G78): the hash of the id the share route answers."""
+    return share_key_id(share['share_id'])
 
 
 def _rows(table: Any, pk: str) -> list[dict]:
@@ -93,7 +99,7 @@ def test_the_delete_removes_the_link_its_pointer_and_its_registry_row_and_record
     share, thread = linked
     _delete_project(table)
     share_id = share['share_id']
-    gone = [review_link_key(share_id, workspace=None), deployment_link_registry_key(share_id)]
+    gone = [review_link_key(_stored(share), workspace=None), deployment_link_registry_key(_stored(share))]
     assert [table.get_item(Key=key, ConsistentRead=True).get('Item') for key in gone] == [None, None]
     pointers = [row for row in table.scan(ConsistentRead=True)['Items'] if row.get('sk') == 'SHARE']
     assert pointers == []
@@ -113,16 +119,16 @@ def test_a_revoked_link_of_the_project_is_deleted_too(call, table):
     assert old['share_id'] != new['share_id']
     _delete_project(table)
     for share in (old, new):
-        assert table.get_item(Key=review_link_key(share['share_id'], workspace=None),
+        assert table.get_item(Key=review_link_key(_stored(share), workspace=None),
                               ConsistentRead=True).get('Item') is None
     assert [row['sk'] for row in _rows(table, DEPLOYMENT_LINK_REGISTRY_PK)] == []
 
 
 def test_another_projects_link_is_left_alone(call, table):
     share = _share(call)
-    stored = table.get_item(Key=review_link_key(share['share_id'], workspace=None))['Item']
-    # A real link id (``new_share_id``'s shape), so only the project filter can tell the two links apart.
-    other_id = document_share.new_share_id()
+    stored = table.get_item(Key=review_link_key(_stored(share), workspace=None))['Item']
+    # A real link's stored id (``new_share_id``'s, hashed), so only the project filter can tell the two links apart.
+    other_id = share_key_id(document_share.new_share_id())
     other = {**stored, **review_link_key(other_id, workspace=None), 'share_id': other_id, 'project_id': 'p2'}
     table.put_item(Item=other)
     table.put_item(Item={**deployment_link_registry_key(other_id), 'project_id': 'p2',
@@ -137,11 +143,11 @@ def test_a_link_made_before_the_registry_is_found_through_its_series_pointer(cal
     row, its series in no ``COMMENT_SERIES_IDS`` row): the project's own PR/FAQ names its series, whose pointer names
     the link."""
     share = _share(call)
-    table.delete_item(Key=deployment_link_registry_key(share['share_id']))
+    table.delete_item(Key=deployment_link_registry_key(_stored(share)))
     for row in _rows(table, DEPLOYMENT_SERIES_REGISTRY_PK):
         table.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
     _delete_project(table)
-    assert table.get_item(Key=review_link_key(share['share_id'], workspace=None),
+    assert table.get_item(Key=review_link_key(_stored(share), workspace=None),
                           ConsistentRead=True).get('Item') is None
 
 
@@ -160,7 +166,7 @@ def test_a_link_whose_record_cannot_be_written_is_kept_for_the_retry(table, link
     with patch.object(projects, 'record_delete_once', side_effect=link_record_down), pytest.raises(RuntimeError):
         _delete_project(table)
     assert [row['kind'] for row in _rows(table, 'AUDIT#delete')] == ['project']
-    for key in (review_link_key(share['share_id'], workspace=None), deployment_link_registry_key(share['share_id'])):
+    for key in (review_link_key(_stored(share), workspace=None), deployment_link_registry_key(_stored(share))):
         assert table.get_item(Key=key, ConsistentRead=True).get('Item') is not None
     _delete_project(table)
     assert [row['target'] for row in _rows(table, 'AUDIT#delete') if row.get('kind') == 'review_link'] == \
@@ -172,7 +178,7 @@ def test_a_delete_stopped_at_a_revoked_links_row_finds_it_again_on_the_retry(cal
     delete stopped at the link row leaves it, and the retry deletes the link and records it once."""
     share = _share(call)
     assert call('DELETE', SHARE, OWNER)[0]['statusCode'] == 200
-    link_key = review_link_key(share['share_id'], workspace=None)
+    link_key = review_link_key(_stored(share), workspace=None)
     real_delete = table.delete_item
     failed: list[dict] = []
 
@@ -184,9 +190,9 @@ def test_a_delete_stopped_at_a_revoked_links_row_finds_it_again_on_the_retry(cal
 
     with patch.object(table, 'delete_item', side_effect=delete_once_failing), pytest.raises(RuntimeError):
         _delete_project(table)
-    assert table.get_item(Key=deployment_link_registry_key(share['share_id'])).get('Item') is not None
+    assert table.get_item(Key=deployment_link_registry_key(_stored(share))).get('Item') is not None
     _delete_project(table)
-    assert [table.get_item(Key=key).get('Item') for key in (link_key, deployment_link_registry_key(share['share_id']))] \
+    assert [table.get_item(Key=key).get('Item') for key in (link_key, deployment_link_registry_key(_stored(share)))] \
         == [None, None]
     audits = [row for row in _rows(table, 'AUDIT#delete') if row.get('kind') == 'review_link']
     assert [(row['target'], row['actor']) for row in audits] == \
@@ -276,7 +282,7 @@ def test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice(table
     _delete_project(table)
     audits = [row for row in _rows(table, 'AUDIT#delete') if row.get('kind') == 'review_link']
     assert [row['target']['link_digest'] for row in audits] == [_digest(share['share_id'])]
-    assert table.get_item(Key=review_link_key(share['share_id'], workspace=None)).get('Item') is None
+    assert table.get_item(Key=review_link_key(_stored(share), workspace=None)).get('Item') is None
 
 
 # ── A link outliving its document ───────────────────────────────────────────────────────────────────────────────

@@ -77,7 +77,7 @@ from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.plans_store import PLAN_PK_PREFIX
 from shared.project_keys import project_pk, project_registry_pk, review_link_registry_pk
-from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, is_share_id, share_key, workspace_link_key
+from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, is_stored_share_id, share_key, workspace_link_key
 from shared.voice_sessions import SESSION_PREFIX, session_key
 from shared.workspace_ids import WORKSPACE_FIELD
 from shared.workspace_routing import lookup_key
@@ -355,7 +355,7 @@ def unroute_review_links(walk: Walk, counts: dict[str, int]) -> None:
     def page(rows: list[Row]) -> None:
         for registry_row in rows:
             share = str(registry_row['sk'])
-            if not is_share_id(share):
+            if not is_stored_share_id(share):
                 raise routes.RouteStopped(routes.REGISTRY_ROW_MALFORMED)
             counts['read'] += 1
             routing = walk.store.routes.read_full(routes.PROJECTS_TABLE, share_key(share))

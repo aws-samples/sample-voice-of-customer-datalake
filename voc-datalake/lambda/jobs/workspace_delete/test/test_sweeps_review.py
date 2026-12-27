@@ -190,7 +190,23 @@ class TestDocshares:
         assert check(_delete(seeded), None) == (0, None)
         assert (counts['share_ids'], counts['share_routes_not_released']) == (1, 1)
 
-    @pytest.mark.parametrize('bad', ['shr_short', 'DOCSHARE#x', 'shr_' + 'A' * 32])
+    def test_a_new_link_and_a_legacy_raw_keyed_one_both_go(self, seeded):
+        """G78 (8.00.00): a link made since is keyed by its id's hash; one made before by its id (no migration). The
+        delete releases and deletes both shapes, and leaves neither the hash nor the id anywhere."""
+        hashed = _share(seeded, WS, project_id_of(WS))
+        assert hashed.startswith('shk_')
+        legacy, scope = 'shr_' + '5' * 32, WorkspaceScope(WS)
+        seeded.projects.put_item(Item={**share_key(legacy), 'workspace_id': WS, 'routed_at': 'x', 'ttl': 4_000_000_000})
+        seeded.projects.put_item(Item={**review_link_key(legacy, workspace=scope), 'share_id': legacy})
+        seeded.projects.put_item(Item={'pk': review_link_registry_pk(workspace=scope), 'sk': legacy})
+        counts = run(seeded, 'docshares')
+        assert (counts['share_ids'], counts['share_routes_released']) == (2, 2)
+        for share_id in (hashed, legacy):
+            assert (_route(seeded, share_id), seeded.projects.get_item(
+                Key=review_link_key(share_id, workspace=scope)).get('Item')) == ({}, None)
+        assert _rows(seeded, review_link_registry_pk(workspace=scope)) == []
+
+    @pytest.mark.parametrize('bad', ['shr_short', 'DOCSHARE#x', 'shr_' + 'A' * 32, 'shk_' + 'a' * 63])
     def test_a_registry_id_not_shaped_like_a_link_id_is_counted_and_its_row_deleted(self, seeded, bad):
         scope = WorkspaceScope(WS)
         seeded.projects.put_item(Item={'pk': review_link_registry_pk(workspace=scope), 'sk': bad})

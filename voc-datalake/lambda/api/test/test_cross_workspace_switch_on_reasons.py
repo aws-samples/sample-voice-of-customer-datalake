@@ -90,10 +90,11 @@ def _routes(table: str) -> list[tuple[str, str]]:
 
 
 def _a_share() -> str:
-    """A's review link, minted by the projects world (cross_workspace_switch_on_worlds.py ``_seed_shares``): the one
-    share routing row (``DOCSHARE#<id>``) stamped with A."""
-    rows = [row for rows in table_snapshot().values() for row in rows if 'DOCSHARE#shr_' in row and WS_A in row]
-    found = {match for row in rows for match in re.findall(r'DOCSHARE#(shr_[0-9a-f]{32})', row)}
+    """A's review link, minted by the projects world (cross_workspace_switch_on_worlds.py ``_seed_shares``): the id
+    itself, which since 8.00.00 (G78) only A's series pointer keeps (``raw_share_id``; every other row of the link,
+    its routing row ``DOCSHARE#<hash>`` among them, holds the id's hash)."""
+    rows = [row for rows in table_snapshot().values() for row in rows if 'raw_share_id' in row and WS_A in row]
+    found = {match for row in rows for match in re.findall(r'shr_[0-9a-f]{32}', row)}
     assert len(found) == 1, rows
     return found.pop()
 

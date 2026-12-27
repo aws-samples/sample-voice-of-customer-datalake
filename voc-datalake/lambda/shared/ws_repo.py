@@ -36,8 +36,9 @@ only ever reads and writes its own rows and objects. This module is the one plac
   transaction (``WorkspaceTable.transact_write_items``'s ``outside``), its strongly consistent read, and its
   conditional delete. One of the two keys outside a workspace the layer writes for one; as a caller's own entry,
   ``ws_table`` refuses it.
-* ``route_share_id`` / ``read_share_route`` / ``release_share_route``: the other one (since 7.37.00, 3e), a review
-  link's deployment-wide routing row ``DOCSHARE#{id}`` / ``META`` naming the workspace the link is kept in: an
+* ``route_share_id`` / ``read_share_route`` (``find_share_route``) / ``release_share_route``: the other one (since
+  7.37.00, 3e), a review link's deployment-wide routing row ``DOCSHARE#{id}`` / ``META`` (its stored id, a hash since
+  8.00.00) naming the workspace the link is kept in: an
   ``OutsideEntry`` of kind ``route`` (with the link's ``ttl``) put the same way, the one GetItem the reviewer routes
   send (a row naming no workspace is the deployment's link itself), and its conditional delete. The one ``outside``
   parameter takes one entry, so a transaction holds at most one outside its workspace.
@@ -96,8 +97,8 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
                     ``workspace_is_active``; the rows ``WorkspaceControlRows`` deletes (its docstring)
     voc-projects    pk PROJECT_ID#{project id}  sk CLAIM (deployment-wide: ``claim_project_id``, ``project_claim``,
                     ``release_project_claim``)
-                    pk DOCSHARE#{share id}  sk META (deployment-wide; a workspace's link's route: ``route_share_id``,
-                    ``read_share_route``, ``release_share_route``)
+                    pk DOCSHARE#{stored link id}  sk META (deployment-wide; a workspace's link's route:
+                    ``route_share_id``, ``read_share_route``, ``find_share_route``, ``release_share_route``)
     raw bucket      ws/{ws}/raw/{source}/{yyyy}/{mm}/{dd}/{stem}/{sha16}.json, ws/{ws}/silver/..., ws/{ws}/...,
                     ws/{ws}/exports/{export id}/… (``ExportObjects``)
     SSM parameters  {prefix}/{ws}/credentials/{plugin} (prefix /voc/ws, /<deployment prefix>-voc/ws in a prefixed
@@ -122,7 +123,15 @@ from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.aws import S3_MISSING_KEY_CODES, consistent_item, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch_get import BATCH_GET_ATTEMPTS, batch_get_all, unprocessed_backoff
 from shared.dynamo_paging import iter_query
-from shared.review_share_audience import WORKSPACE_STATUS_ATTRIBUTES, is_share_id, routing_of, share_key
+from shared.review_share_audience import (
+    WORKSPACE_STATUS_ATTRIBUTES,
+    first_stored,
+    is_share_id,
+    is_share_key_id,
+    is_stored_share_id,
+    routing_of,
+    share_key,
+)
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.trial_state import unchanged_check, unpaused_check
 from shared.workspace_ids import ACTIVE, WORKSPACE_FIELD, is_workspace_id, ws_key
@@ -172,6 +181,7 @@ __all__ = [
     'exports_prefix',
     'feedback_id_pk',
     'feedback_key',
+    'find_share_route',
     'has_plain_segments',
     'is_workspace_key',
     'memory_company_pk',
@@ -851,9 +861,10 @@ def _project_claim_key(project_id: object) -> dict[str, str]:
 
 
 def _share_route_key(share_id: object) -> dict[str, str]:
-    """``{pk, sk}`` of a review link id's routing row; the id must have the link id shape (``shr_`` + 32 hex), so the
-    key is a link's and no other row's (``OutOfScopeError`` otherwise)."""
-    if not is_share_id(share_id):
+    """``{pk, sk}`` of a review link's routing row, by its STORED id (shared/review_share_audience.py
+    ``is_stored_share_id``: ``shk_`` + 64 hex since 8.00.00, a legacy link's ``shr_`` + 32 hex), so the key is a
+    link's and no other row's (``OutOfScopeError`` otherwise)."""
+    if not is_stored_share_id(share_id):
         raise OutOfScopeError('a share route names a review link id')
     return share_key(share_id)
 
@@ -1002,7 +1013,8 @@ def _release_naming(table: Any, key_of: Callable[[object], dict[str, str]], row_
 
 
 #: A review link made in a workspace (docs/multi-workspace.md, the project plan, 3e) keeps one deployment-wide routing
-#: row, ``DOCSHARE#{share id}`` / ``META`` (shared/review_share_audience.py ``share_key``), naming its workspace
+#: row, ``DOCSHARE#{stored id}`` / ``META`` (the link id's hash since 8.00.00, G78; shared/review_share_audience.py
+#: ``share_key``), naming its workspace
 #: (``WORKSPACE_FIELD``), when (``routed_at``) and its expiry (``ttl``), nothing else: the link itself is the workspace's own row
 #: (shared/project_keys.py ``review_link_key``). The board pool's PreSignUp trigger and the reviewer routes know only
 #: the id, so they find the workspace here. A deployment's link IS its ``DOCSHARE#{id}`` row, which names no workspace,
@@ -1013,7 +1025,11 @@ def _release_naming(table: Any, key_of: Callable[[object], dict[str, str]], row_
 
 def route_share_id(share_id: str, *, workspace: WorkspaceScope, routed_at: str, ttl: int) -> OutsideEntry:
     """The route of review link ``share_id`` to ``workspace``, expiring at ``ttl`` (the link's own), to write in that
-    workspace's transaction (``outside=``)."""
+    workspace's transaction (``outside=``). Since 8.00.00 (G78) ``share_id`` is the new link's stored id, its hash
+    (shared/review_share_audience.py ``share_key_id``): a raw id is refused (``OutOfScopeError``), so no new routing
+    row's key holds a link's secret."""
+    if not is_share_key_id(share_id):
+        raise OutOfScopeError('a new share route names a review link id by its stored (hashed) id')
     return _outside('route', share_id, workspace, routed_at, ttl)
 
 
@@ -1028,23 +1044,42 @@ class SharedLink(NamedTuple):
 
 
 def read_share_route(table: Any, share_id: str) -> SharedLink:
-    """One strongly consistent GetItem of ``DOCSHARE#{share_id}`` / ``META`` in voc-projects (the request the
-    deployment's reviewer routes always sent), read as shared/review_share_audience.py ``routing_of`` reads it: a row
-    naming no workspace is the deployment's link, a routing row gives its workspace's scope (built here), and a row
-    naming anything but a workspace id gives nothing, so the caller refuses it.
+    """One strongly consistent GetItem of ``DOCSHARE#{share_id}`` / ``META`` in voc-projects, by the link's STORED id
+    (``_share_route_key``), read as shared/review_share_audience.py ``routing_of`` reads it: a row naming no workspace
+    is the deployment's link, a routing row gives its workspace's scope (built here), and a row naming anything but a
+    workspace id gives nothing, so the caller refuses it. A presented id is resolved by ``find_share_route``.
 
     A caller uses the scope only to route: it reads the link from that workspace (shared/project_keys.py
     ``review_link_key``), keeps it only when it is the link of this id (``routed_share``), and never echoes the
     workspace id it found."""
     response = table.get_item(Key=_share_route_key(share_id), ConsistentRead=True)
-    share, workspace_id = routing_of(response.get('Item'))
+    return _shared_link(response.get('Item'))
+
+
+def find_share_route(table: Any, share_id: str) -> tuple[str, SharedLink]:
+    """A PRESENTED review link id's row (the reviewer routes', 8.00.00, G78): its stored id and what its
+    ``DOCSHARE#`` row names (``read_share_route``'s answer). The hashed key is read first, then, only when it holds no
+    row, the id itself, a link made before 8.00.00 (shared/review_share_audience.py ``first_stored``, the legacy
+    window): one strongly consistent GetItem for every link made since, two for an older one or a wrong id, each the
+    same point read whatever the id. Only an ``shr_`` id is looked up (``OutOfScopeError`` otherwise), so a stored
+    hash presented as an id reads nothing."""
+    if not is_share_id(share_id):
+        raise OutOfScopeError('a presented review link id is an shr_ id')
+    stored, item = first_stored(
+        share_id, lambda key: table.get_item(Key=key, ConsistentRead=True).get('Item'))
+    return stored, _shared_link(item)
+
+
+def _shared_link(item: object) -> SharedLink:
+    """What a read ``DOCSHARE#`` row (or no row, None) names (``routing_of``), the scope built here."""
+    share, workspace_id = routing_of(item)
     return SharedLink(share, None if workspace_id is None else WorkspaceScope(workspace_id))
 
 
 def release_share_route(table: Any, share_id: str, *, workspace: WorkspaceScope) -> bool:
-    """Delete review link ``share_id``'s routing row, only while it names ``workspace`` (the workspace's delete, its
-    ``docshares`` entry). False when there is no such row (none, the deployment's own link, or another workspace's
-    route): nothing is deleted then."""
+    """Delete review link ``share_id``'s routing row (its stored id, either shape), only while it names ``workspace``
+    (the workspace's delete, its ``docshares`` entry). False when there is no such row (none, the deployment's own
+    link, or another workspace's route): nothing is deleted then."""
     return _release_naming(table, _share_route_key, share_id, workspace, _ROUTE_NOT_THE_DEPLOYMENT)
 
 

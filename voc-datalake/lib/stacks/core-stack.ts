@@ -371,8 +371,9 @@ export class VocCoreStack extends VocStack {
     // With `-c enableProjectsTtl=true` (the owner's go, after scripts/projects/scan_projects_ttl.py on the live table:
     // CHANGELOG 7.552.00's Upgrade notes) expired rows go on their `ttl`: a review link 30 days past its expiry and
     // its routing row, a reviewer's daily rate row, a verification fixture's rows (lambda/shared/document_share.py,
-    // ws_repo.py, api/verification_fixture_provider.py). Rows kept on purpose (registries, pointers, projects, audit)
-    // carry none. Read once, only `true`/'true' (CLI context arrives as a string): anything else is off, today's table.
+    // ws_repo.py, api/verification_fixture_provider.py), and since 8.00.00 a link's registry row a month after the
+    // link and its series' pointer, which holds the link's id while it is active, at its expiry (G78). Rows kept on
+    // purpose (projects, audit) carry none. Read once, only `true`/'true' (CLI context arrives as a string): anything else is off, today's table.
     // With it the table streams its keys alone (8.00.00, G123): voc-projects-ttl-audit records each TTL removal
     // (lib/stacks/projects-ttl-audit.ts); a stream has no fixed cost, and without the flag there is none.
     this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects', projectsTtlEnabled(this.node)

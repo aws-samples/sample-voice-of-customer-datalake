@@ -3,8 +3,9 @@
 
 Since 7.148.00 a project's delete removes its review links, and since 7.200.00 its comment threads
 (shared/comment_series_delete.py). A project deleted before either release left them: its links' registry rows
-(``DOCSHARE_IDS`` / ``{share id}``, no ``ttl``: each keeps the link's raw id, the secret its URL carries), any link row
-not yet expired (``DOCSHARE#{id}`` / ``META``), and each commented series' threads (``DCOMMENTS#{project}#{series}``:
+(``DOCSHARE_IDS`` / ``{share id}``, no ``ttl``: each keeps the link's raw id, the secret its URL carries; a link made
+since 8.00.00 is keyed by its id's hash, either shape found here), any link row not yet expired (``DOCSHARE#{id}`` /
+``META``), and each commented series' threads (``DCOMMENTS#{project}#{series}``:
 the reviewers' names, addresses and words) with its registry row (``COMMENT_SERIES_IDS`` / ``{project}#{series}``).
 This script, once, for one deployment:
 
@@ -77,7 +78,7 @@ from shared.project_writes import (
     is_project_tombstone,
     project_meta_key,
 )
-from shared.review_share_audience import is_share_id
+from shared.review_share_audience import is_stored_share_id
 from shared.timestamps import now_iso
 
 #: The reason every record the sweep writes gives.
@@ -112,7 +113,7 @@ def registry_projects(table: Any) -> tuple[dict[str, set[str]], set[str]]:
     for row in iter_query(table, {'KeyConditionExpression': Key('pk').eq(DEPLOYMENT_LINK_REGISTRY_PK),
                                   'ConsistentRead': True, 'ProjectionExpression': 'sk, project_id'}):
         project_id = row.get('project_id')
-        if is_share_id(row.get('sk')) and isinstance(project_id, str) and project_id and '#' not in project_id:
+        if is_stored_share_id(row.get('sk')) and isinstance(project_id, str) and project_id and '#' not in project_id:
             named.add(project_id)
     return series, named
 

@@ -46,7 +46,7 @@ import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean che
 # isort: split
 from shared.document_share import REGISTRY_KEPT_AFTER_LINK_SECONDS, registry_ttl
 from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK, review_link_key
-from shared.review_share_audience import is_share_id
+from shared.review_share_audience import is_stored_share_id
 from shared.workspace_ids import WORKSPACE_ID_TEXT
 from shared.ws_repo import WorkspaceScope
 
@@ -119,7 +119,7 @@ def run(table: Any, *, apply: bool, now: int | None = None) -> Report:
     for row in _registry_rows(table):
         registry, scope = _scope_of(str(row['pk']))
         share_id = row.get('sk')
-        if not registry or not is_share_id(share_id):
+        if not registry or not is_stored_share_id(share_id):
             continue   # (a registry's marker row, or a partition that only contains the name)
         report.rows += 1
         ttl, gone = _ttl_for(table, share_id, scope, moment)

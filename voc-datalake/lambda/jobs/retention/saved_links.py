@@ -37,14 +37,13 @@ from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.project_people import ProjectPeopleEraser
 from jobs.retention.runs import email_without_source
 from shared.aws import is_conditional_check_failure
-from shared.digests import sha256_hex
 from shared.ingest_tables import table_view
 from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import mark_names
 from shared.project_keys import review_link_registry_pk
 from shared.project_walk import ID_PAGE, checked_key, query_page
 from shared.retention import PROJECT_COUNTER
-from shared.review_share_audience import is_share_id
+from shared.review_share_audience import is_stored_share_id, link_digest
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, scope_from_message
@@ -102,7 +101,8 @@ class SavedLinkEraser:
                                  checked_key(here.get('after')), Limit=PAGE_SIZE, ConsistentRead=True,
                                  ProjectionExpression='sk')
         for share in (str(row.get('sk', '')) for row in rows):
-            if is_share_id(share):   # the registry's own other rows (a backfill's marker) name no link
+            # the registry's own other rows (a backfill's marker) name no link; an id of either stored shape (G78)
+            if is_stored_share_id(share):
                 row = self._saved({'pk': f'WS#{default}', 'sk': f'{SAVED_LINK_SK_PREFIX}{share}'})
                 if row is not None:
                     self._erase(row)
@@ -121,7 +121,7 @@ class SavedLinkEraser:
         if not key['sk'].startswith(SAVED_LINK_SK_PREFIX):
             raise ValueError('a row outside the saved links')
         job = self._run.get('job_id') or self._run['run_id']
-        record = f"link#{sha256_hex(key['sk'][len(SAVED_LINK_SK_PREFIX):])[:24]}#{job}"
+        record = f"link#{link_digest(key['sk'][len(SAVED_LINK_SK_PREFIX):])}#{job}"
         current: Mapping[str, Any] | None = row
         for _try in range(MAX_TRIES):
             if not current:

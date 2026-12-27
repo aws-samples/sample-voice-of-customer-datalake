@@ -29,7 +29,9 @@ and each link's deployment-wide routing row the workspace layer's own (shared/ws
 7.48.00 (3g-d) the deployment keeps the same two lists, each one deployment-wide partition: its links in
 ``DOCSHARE_IDS`` (``deployment_link_registry_key``) and its commented series in ``COMMENT_SERIES_IDS``
 (``deployment_series_registry_key``), not in each project's partition, which a deployment project's delete empties
-(shared/review_registries.py says why and how an erasure reads them).
+(shared/review_registries.py says why and how an erasure reads them). Every key here that names a link takes its
+STORED id (since 8.00.00, G78: the id's hash, ``shk_…``, or a link made before, keyed by its ``shr_…`` id; shared/
+review_share_audience.py ``share_key_id``), never a presented id.
 
 Every module builds these through here (but the product-doc extractor, a stdlib-only bundle with no ``shared/``,
 which spells ``PROJECT#{id}`` itself: product_doc_extractor/handler.py); shared/test/test_ws_raw_access.py counts
@@ -341,9 +343,9 @@ def comment_series_item(project_id: str, series_id: str, listed_at: str, *, work
 
 
 def review_link_key(share_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
-    """A review link's row: the deployment's ``DOCSHARE#{id}`` / ``META`` (shared/review_share_audience.py
-    ``share_key``); a workspace's ``WS#{ws}#DOCSHARE#{id}`` / ``META`` (since 7.37.00), whose deployment-wide
-    ``DOCSHARE#{id}`` row only routes to it (shared/ws_repo.py ``route_share_id``)."""
+    """A review link's row, by its stored id: the deployment's ``DOCSHARE#{id}`` / ``META``
+    (shared/review_share_audience.py ``share_key``); a workspace's ``WS#{ws}#DOCSHARE#{id}`` / ``META`` (since
+    7.37.00), whose deployment-wide ``DOCSHARE#{id}`` row only routes to it (shared/ws_repo.py ``route_share_id``)."""
     return {'pk': scoped_pk(workspace, f'{SHARE_PK_PREFIX}{share_id}'), 'sk': SHARE_SK}
 
 
@@ -366,7 +368,8 @@ def deployment_link_registry_key(share_id: str) -> dict[str, str]:
     7.48.00, projects 3g-d): written in the same transaction as the link (shared/document_share.py ``create_share``),
     and once for every link made before by the backfill (scripts/projects/backfill_review_registries.py), so an
     erasure by email finds every deployment link, a revoked one too (a revoke deletes the series' ``SHARE`` pointer),
-    by a Query. No ``ttl``: kept after the link expires and is gone, as a workspace's registry row is."""
+    by a Query. Since 8.00.00 its ``ttl`` is a month past the link's (shared/document_share.py ``registry_ttl``), as a
+    workspace's registry row's is."""
     if not share_id:
         raise ValueError('a registry row names a review link id')
     return {'pk': DEPLOYMENT_LINK_REGISTRY_PK, 'sk': share_id}

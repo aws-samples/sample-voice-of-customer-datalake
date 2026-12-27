@@ -24,19 +24,47 @@ link read, from that workspace and nothing else (``workspace_link_key``), and ke
 link of that id (``routed_share``); a workspace being deleted, or gone, admits nobody (3h-S5). A row that
 names a workspace is never itself admitted as a link.
 
+A link's id is the secret its URL carries, so since 8.00.00 (G78) it is stored only as a hash: every row of a link
+made from then on is keyed by its STORED id, ``shk_`` + the SHA-256 of the id (``share_key_id``): its
+``DOCSHARE#{stored}`` row (the link or its routing row), a workspace's ``WS#{ws}#DOCSHARE#{stored}``, the registries'
+rows, the reviewers' daily counters and a reviewer's threads; each row's own ``share_id`` field holds that stored id
+too. SHA-256, as the platform's other random bearer secrets are kept (a global MCP token's ``secret_hash``, a
+participant's ``TOKEN#{sha}``), not the deployment's keyed digest (shared/deployment_digest.py, for addresses, which a
+reader could guess): the id is 128 random bits, so no reader of the table can find it from its hash, the board pool's
+PreSignUp trigger (this stdlib bundle) computes it with no key to read, and no key's loss could orphan a live link. Only
+the series' ``SHARE`` pointer keeps the id itself (``RAW_SHARE_ID_FIELD``), and only while the link is
+active (shared/document_share.py). A link made before 8.00.00 keeps its raw id as its stored id, and works until it
+expires: a presented id is looked up by its hash first, then as itself (``first_stored``). Its longest expiry is
+shared/document_share.py ``MAX_EXPIRY_DAYS`` (90, the longest a link can be made for), so 90 days after 8.00.00 is
+deployed no raw-keyed link
+admits anyone; its rows go with their ``ttl`` (30 days past expiry, with ``-c enableProjectsTtl=true``), the project's
+delete, the workspace's delete or an erasure, which all read both shapes (``is_stored_share_id``). A presented id is
+never a stored one: only an ``shr_`` id (``is_share_id``) is ever looked up, so a hash read from the table opens
+nothing.
+
 Stdlib only: the trigger bundle ships this file beside ``shared/participants_settings.py``
 (core-board-auth.ts ``BOARD_TRIGGER_FILES``). Never logs an address.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import Any, Final, TypeGuard
 
 SHARE_PK_PREFIX: Final = 'DOCSHARE#'
 SHARE_SK: Final = 'META'
 SHARE_ID_RE: Final = re.compile(r'^shr_[0-9a-f]{32}\Z')
+#: (8.00.00, G78) A link's stored id: ``shk_`` + the 64 hex characters of the SHA-256 of its id (``share_key_id``).
+SHARE_KEY_ID_PREFIX: Final = 'shk_'
+SHARE_KEY_ID_RE: Final = re.compile(r'^shk_[0-9a-f]{64}\Z')
+#: The series' ``SHARE`` pointer's field holding the link's id itself, while the link is active (since 8.00.00); the
+#: pointer's ``share_id`` is the stored id, as every other row's.
+RAW_SHARE_ID_FIELD: Final = 'raw_share_id'
+#: How many hex characters of the id's SHA-256 name a link in an audit or erasure record (``link_digest``).
+LINK_DIGEST_CHARS: Final = 24
 MODE_ANYONE: Final = 'anyone'
 MODE_LIST: Final = 'list'
 MODES: Final = (MODE_ANYONE, MODE_LIST)
@@ -68,8 +96,47 @@ def is_share_id(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and SHARE_ID_RE.match(value) is not None
 
 
+def share_key_id(share_id: str) -> str:
+    """The stored id of the link whose id is ``share_id`` (8.00.00): ``shk_`` + the SHA-256 of the id, hex."""
+    return f'{SHARE_KEY_ID_PREFIX}{hashlib.sha256(share_id.encode("utf-8")).hexdigest()}'
+
+
+def is_share_key_id(value: object) -> TypeGuard[str]:
+    """A stored id of the hashed shape (``share_key_id``'s)."""
+    return isinstance(value, str) and SHARE_KEY_ID_RE.match(value) is not None
+
+
+def is_stored_share_id(value: object) -> TypeGuard[str]:
+    """An id a link's rows are keyed by: a hash (``shk_``, every link made since 8.00.00) or, for a link made before,
+    its raw id (``shr_``, the legacy window). For reading stored keys only: a presented id must be ``is_share_id``."""
+    return is_share_key_id(value) or is_share_id(value)
+
+
+def link_digest(stored_id: str) -> str:
+    """The link as an audit or erasure record names it: the first ``LINK_DIGEST_CHARS`` hex characters of its id's
+    SHA-256, the same for both shapes of one link (a hashed stored id holds that SHA-256 already)."""
+    if is_share_key_id(stored_id):
+        return stored_id[len(SHARE_KEY_ID_PREFIX):][:LINK_DIGEST_CHARS]
+    return hashlib.sha256(stored_id.encode('utf-8')).hexdigest()[:LINK_DIGEST_CHARS]
+
+
 def share_key(share_id: str) -> dict[str, str]:
+    """``DOCSHARE#{id}`` / ``META``, for a STORED id (``is_stored_share_id``)."""
     return {'pk': f'{SHARE_PK_PREFIX}{share_id}', 'sk': SHARE_SK}
+
+
+def first_stored(share_id: str, read: Callable[[dict[str, str]], object]) -> tuple[str, object]:
+    """The ``DOCSHARE#`` row of a presented id ``share_id`` (``is_share_id``, checked by the caller) and the stored id
+    it was found under: ``read`` of the hashed key first (every link since 8.00.00), then, only when there is no row,
+    of the id itself (a link made before: the legacy window, which ends 90 days after the 8.00.00 deploy, the longest
+    expiry, shared/document_share.py ``MAX_EXPIRY_DAYS``). ``(the hashed id, None)`` when
+    neither holds a row. Both are point reads of the key, so no stored value is compared here."""
+    hashed = share_key_id(share_id)
+    item = read(share_key(hashed))
+    if item is not None:
+        return hashed, item
+    legacy = read(share_key(share_id))
+    return (share_id, legacy) if legacy is not None else (hashed, None)
 
 
 def routing_of(item: object) -> tuple[dict[str, Any] | None, str | None]:
@@ -87,9 +154,13 @@ def routing_of(item: object) -> tuple[dict[str, Any] | None, str | None]:
 
 
 def routed_share(share_id: str, item: object) -> dict[str, Any] | None:
-    """The row read from the routing row's workspace, only when it is the link of ``share_id`` (its ``share_id``
-    field) and names no workspace itself; None otherwise (missing, another link's, or a routing row's shape)."""
-    if not isinstance(item, dict) or item.get('share_id') != share_id or ROUTE_WORKSPACE_FIELD in item:
+    """The row read from the routing row's workspace, only when it is the link of the stored id ``share_id`` (its
+    ``share_id`` field, compared in constant time) and names no workspace itself; None otherwise (missing, another
+    link's, or a routing row's shape)."""
+    if not isinstance(item, dict) or ROUTE_WORKSPACE_FIELD in item:
+        return None
+    stored = item.get('share_id')
+    if not isinstance(stored, str) or not hmac.compare_digest(stored.encode('utf-8'), share_id.encode('utf-8')):
         return None
     return item
 
