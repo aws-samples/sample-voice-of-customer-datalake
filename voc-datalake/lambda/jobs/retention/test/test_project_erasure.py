@@ -483,6 +483,21 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
             eraser._product_doc(A, LIVE, {'sk': 'PRODUCT_DOC#big', 's3_raw_key': f'{folder}raw/big.txt'})
         assert (eraser._run['review_files'], eraser._run[runs.UNCHECKED_FILES]) == ([], [f'{folder}raw/big.txt'])
 
+    def test_a_document_not_checked_closes_the_workspaces_exports(self, aws):
+        """G89 (TENETS.md D5): a document the erasure cannot judge may hold the person's data, and the workspace's
+        export copies it, so its exports are closed (and the ``exports`` phase deletes them) as for a match; a deployment
+        project's document closes none (the deployment's projects have no export)."""
+        eraser = project_people.ProjectPeopleEraser(_run(), _tables(aws), REVIEWER, aws['s3'], BUCKET)
+        folder = _docs(LIVE, A)
+        with patch.object(project_people.exports, 'note_workspace') as noted:
+            eraser._product_doc(A, LIVE, {'sk': 'PRODUCT_DOC#d1', 'filename': 'a.png', 'content_type': 'image/png',
+                                          's3_raw_key': f'{folder}raw/a.png'})
+            eraser._product_doc(None, LIVE, {'sk': 'PRODUCT_DOC#d2', 'status': 'pending',
+                                             's3_raw_key': f'projects/{LIVE}/product_docs/raw/b.pdf'})
+        assert [call.args[1] for call in noted.call_args_list] == [A]
+        assert eraser._run['review_files'] == []
+        assert eraser._run[runs.UNCHECKED_FILES] == [folder, f'projects/{LIVE}/product_docs/raw/b.pdf']
+
     def test_the_not_checked_list_keeps_its_own_cap(self):
         run = _run()
         for n in range(runs.MAX_REVIEW_FILES + 3):

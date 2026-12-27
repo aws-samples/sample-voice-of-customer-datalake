@@ -93,9 +93,9 @@ exports, which copy it. The proposals' first step judges the product context too
 shared/product_proposals.py ``forget_source``; a proposal's values, notes and sources' names stay for the team to
 review, and an erasure lists them.)
 
-Nothing there is changed or deleted: a document is the project's, and a person decides. A document not checked does
-not close the workspace's exports: if it holds the person's data, its copy in an export's zip stays until that zip
-expires (10 days), unless the erasure closed the exports for another match. A file's text is decoded strictly
+Nothing there is changed or deleted: a document is the project's, and a person decides. A document not checked
+closes the workspace's exports too (8.01.00, G89; ``_not_checked``): it may hold the person's data, and an export's zip
+copies it, so the ``exports`` phase deletes them as for a match. A file's text is decoded strictly
 (``decoded_text``: UTF-16 by its byte-order mark or a NUL byte, else UTF-8); text that decodes neither way, and any
 answer S3 gives instead of the object (a KMS refusal, an archived object), is "not checked", never "does not hold
 it"; a failure with no answer (a timeout) fails the job.
@@ -518,7 +518,7 @@ class ProjectPeopleEraser:
         project_id = self._project(at)
         for row in self._read(scope, {'pk': project_pk(project_id, workspace=scope), 'sk': 'META'}, 'project'):
             if scope is None and is_project_tombstone(row):
-                self._not_checked(product_docs_prefix(project_id, workspace=scope))
+                self._not_checked(scope, product_docs_prefix(project_id, workspace=scope))
             self._erase_row(scope, row, 'project', project_id)
         return {**at, 'part': _DOCS, 'docs_from': None}
 
@@ -641,11 +641,11 @@ class ProjectPeopleEraser:
             self._holds_it(scope, original)
             return
         if row.get('status') != _EXTRACTED:
-            self._not_checked(original)
+            self._not_checked(scope, original)
             return
         verdict = self._holds_address(library_extracted_key(item_id, workspace=scope))
         if verdict is None:
-            self._not_checked(original)
+            self._not_checked(scope, original)
         elif verdict:
             self._holds_it(scope, original)
 
@@ -711,14 +711,14 @@ class ProjectPeopleEraser:
             self._holds_it(scope, raw or folder)
             return
         if raw is None:
-            self._not_checked(folder)
+            self._not_checked(scope, folder)
             return
         key = self._text_key(scope, folder, raw, row)
         if key is None:
             return
         verdict = self._holds_address(key)
         if verdict is None:
-            self._not_checked(raw)
+            self._not_checked(scope, raw)
         elif verdict:
             self._holds_it(scope, raw)
 
@@ -737,18 +737,18 @@ class ProjectPeopleEraser:
         if scope is None:
             if ready is not None:
                 return ready
-            self._not_checked(raw)
+            self._not_checked(scope, raw)
             return None
         lowered, content_type = raw.lower(), str(row.get('content_type') or '').lower()
         if content_type.startswith('image/') or lowered.endswith(_IMAGE_SUFFIXES):
-            self._not_checked(folder)
+            self._not_checked(scope, folder)
             return None
         if ready is not None:
             return ready
         if lowered.endswith(_TEXT_SUFFIXES) and raw.startswith(f'{folder}raw/'):
             return raw
         # Neither a text upload nor its extracted text to read (another kind, or text not extracted yet).
-        self._not_checked(raw)
+        self._not_checked(scope, raw)
         return None
 
     def _holds_it(self, scope: WorkspaceScope | None, raw: str) -> None:
@@ -758,7 +758,12 @@ class ProjectPeopleEraser:
             exports.note_workspace(self._run, scope, self._aggregates)
         note_review_file(self._run, raw)
 
-    def _not_checked(self, key: str) -> None:
+    def _not_checked(self, scope: WorkspaceScope | None, key: str) -> None:
+        """A document that could not be judged: listed apart, as not checked, and (8.01.00, G89) a workspace's exports
+        closed as for one that holds the address, since an export copies it and it may hold the person's data (the
+        ``exports`` phase deletes them; the deployment has no export of its projects)."""
+        if scope is not None:
+            exports.note_workspace(self._run, scope, self._aggregates)
         workspaces.count(self._run, DOCS_NOT_CHECKED_COUNTER)
         note_unchecked_file(self._run, key)
 
