@@ -18,10 +18,18 @@
  * - `s3:GetObject` on `engineering/cache/*\/*\/*\/READY` (its HeadObject: a fill that finds READY does nothing);
  * - the connections' credentials, read as the broker reads them (engineering-broker.ts grantConnectionCredentials);
  * - its claim rows in voc-engineering (`WS#<ws>#CACHE#<connection>`: GetItem, PutItem, UpdateItem, of a row only its
- *   claim's attributes, no ReturnValues), and the stack's key only through DynamoDB, for that table.
+ *   claim's attributes, no ReturnValues), and the stack's key only through DynamoDB, for that table;
+ * - (8.00.00, the dependency caches: lambda/engineering/connectors/deps_fill.py) `s3:GetObject` on
+ *   `engineering/cache/*\/deps/*` (a stashed lock file read, an artifact's HeadObject: a fill handed on keeps what it
+ *   stored), `kms:Decrypt` on the stack's key only through S3 and only for those keys, and `lambda:InvokeFunction`
+ *   on itself, by name (a checkout fill starts a dependency fill, and a fill out of its time hands itself on, both
+ *   asynchronously). The dependency fill downloads from the public registries (connectors/registries.py
+ *   REGISTRY_HOSTS: npm, PyPI, crates.io, the Go proxy, Maven Central) over Lambda's own internet access, as the
+ *   checkout's fetch reaches the repository host: the function is in no VPC, so no NAT or endpoint is needed.
  * And it is the one writer the raw bucket lets put or delete under `engineering/cache/` (core-buckets.ts
  * denyCacheWritesButTheWriters: a bucket-policy Deny for every other principal, the role named by its fixed name).
- * Pay per use: no fixed cost (the image sits in the bootstrap's asset repository).
+ * Pay per use: no fixed cost (the image sits in the bootstrap's asset repository; the dependency caches' objects are
+ * the raw bucket's, expired with the checkouts at 30 days).
  */
 import * as path from 'path';
 
@@ -37,6 +45,7 @@ import type { Construct } from 'constructs';
 
 import { LOG_RETENTION } from '../utils/log-retention';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { grantInvokeByName } from '../utils/worker-lambda';
 import { ENGINEERING_CACHE_PREFIX, engineeringCacheWriterRoleName } from './core-buckets';
 import { type ConnectionParameters, grantConnectionCredentials } from './engineering-broker';
 
@@ -47,6 +56,8 @@ const CACHE_EPHEMERAL_MIB = 3072;
 /** The entries' keys, and their READY markers (`<connection>/<commit>/g<N>/READY`). */
 const CACHE_ENTRY_KEYS = `${ENGINEERING_CACHE_PREFIX}*`;
 export const CACHE_READY_KEYS = `${ENGINEERING_CACHE_PREFIX}*/*/*/READY`;
+/** The dependency caches' keys (`<connection>/deps/<lockfile hash>/g<N>/…`, connectors/deps_layout.py). */
+const DEPS_ENTRY_KEYS = `${ENGINEERING_CACHE_PREFIX}*/deps/*`;
 /** The claim rows' partitions (cache_layout.py CLAIM_PARTITION), a LeadingKeys pattern. */
 const CLAIM_PARTITIONS = 'WS#*#CACHE#*';
 /** A claim row's attributes, all the writer reads or writes (cache.py TableFillClaims; test_cache.py pins the row). */
@@ -100,6 +111,31 @@ function grantEntries(role: iam.Role, props: EngineeringCacheProps): void {
   }]);
 }
 
+/**
+ * The dependency caches (8.00.00): their keys read (a stashed lock file, an artifact already stored), the key through
+ * S3 for those reads only, and the function's own invoke by name (a GetAtt from its own role would be a cycle).
+ */
+function grantDependencyEntries(role: iam.Role, props: EngineeringCacheProps, functionName: string): void {
+  const deps = props.rawDataBucket.arnForObjects(DEPS_ENTRY_KEYS);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'CacheDepsReads', actions: ['s3:GetObject'], resources: [deps] }));
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'CacheDepsKey',
+    actions: ['kms:Decrypt'],
+    resources: [props.kmsKey.keyArn],
+    conditions: {
+      StringEquals: { 'kms:ViaService': `s3.${cdk.Stack.of(role).region}.amazonaws.com` },
+      StringLike: { 'kms:EncryptionContext:aws:s3:arn': deps },
+    },
+  }));
+  grantInvokeByName(cdk.Stack.of(role), role, [functionName], 'CacheDepsHandOn');
+  acknowledgeNag(role, [{
+    id: 'AwsSolutions-IAM5',
+    reason: 'The dependency caches\' entries, one per connection, lock file and generation known only at run time: '
+      + 'reads only under engineering/cache/<connection>/deps/ in the raw bucket, which only this role writes',
+    findings: [resourceFinding(deps)],
+  }]);
+}
+
 /** The claim rows: a lease per (connection, commit), in their own partitions, of a row only the claim's attributes. */
 function grantClaims(role: iam.Role, props: EngineeringCacheProps): void {
   role.addToPrincipalPolicy(new iam.PolicyStatement({
@@ -133,10 +169,11 @@ export function createEngineeringCache(scope: Construct, props: EngineeringCache
     roleName: engineeringCacheWriterRoleName(props.uniqueName),
     assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
   });
+  const functionName = props.uniqueName('voc-engineering-cache');
   grantEntries(role, props);
   grantConnectionCredentials(role, props.kmsKey, props.connectionParameters.arns);
   grantClaims(role, props);
-  const functionName = props.uniqueName('voc-engineering-cache');
+  grantDependencyEntries(role, props, functionName);
   return new lambda.DockerImageFunction(scope, 'EngineeringCache', {
     functionName,
     code: lambda.DockerImageCode.fromImageAsset(CONTEXT_DIR, {
@@ -150,7 +187,8 @@ export function createEngineeringCache(scope: Construct, props: EngineeringCache
     // git's index-pack and repack of a pack up to the cap; Lambda's network share grows with memory too.
     memorySize: 2048,
     ephemeralStorageSize: cdk.Size.mebibytes(CACHE_EPHEMERAL_MIB),
-    // Invoked and waited for by the runtime; a failure is answered to it, never retried here.
+    // Invoked and waited for by the runtime; a failure is answered to it, never retried here. A dependency fill is
+    // invoked asynchronously (by a checkout fill, or by itself): not retried either, the next checkout fill starts it.
     retryAttempts: 0,
     environment: {
       RAW_DATA_BUCKET: props.rawDataBucket.bucketName,

@@ -84,7 +84,7 @@ def test_the_two_language_ids_are_aliases_of_their_two_packs() -> None:
 
 
 @pytest.mark.parametrize(('condition', 'message'), [
-    ({'absent': 'a', 'file': 'b'}, 'exactly one of "file", "glob" and "absent"'),
+    ({'absent': 'a', 'file': 'b'}, 'exactly one of "file", "glob", "absent" and "deps_cache"'),
     ({'absent': 'a', 'contains': 'x'}, 'an "absent" condition takes no "contains"'),
     ({'absent': '../a'}, 'must be a path inside the repository'),
 ])

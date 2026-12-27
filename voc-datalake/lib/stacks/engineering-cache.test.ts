@@ -7,7 +7,7 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { ENGINEERING_OFF, functionRoleId } from '../test-support/engineering-template';
+import { ENGINEERING_OFF, functionRoleId, functionStatements } from '../test-support/engineering-template';
 import { count, functionEnv, runtimeStack } from '../test-support/engineering-runtime-fixture';
 import { fixtureBucket } from '../test-support/fixture-resources';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -141,7 +141,31 @@ describe('voc-engineering-cache with -c engineeringAgents=true', () => {
           },
         },
       },
+      // 8.00.00, the dependency caches: their keys read, the key through S3 for them only, its own invoke by name.
+      { Sid: 'CacheDepsReads', Effect: 'Allow', Action: 's3:GetObject', Resource: objects('engineering/cache/*/deps/*') },
+      {
+        Sid: 'CacheDepsKey', Effect: 'Allow', Action: 'kms:Decrypt', Resource: KEY,
+        Condition: {
+          StringEquals: { 'kms:ViaService': 's3.us-east-1.amazonaws.com' },
+          StringLike: { 'kms:EncryptionContext:aws:s3:arn': objects('engineering/cache/*/deps/*') },
+        },
+      },
+      { Sid: 'CacheDepsHandOn', Effect: 'Allow', Action: 'lambda:InvokeFunction', Resource: Match.anyValue() },
     ].map((statement) => Match.objectEquals(statement)) } })).toBe(1);
+  });
+
+  it('hands a dependency fill on to itself alone, by its name (no GetAtt of its own ARN: a cycle)', () => {
+    const statements = functionStatements(template, cacheFunctionId(template));
+    const handOn = JSON.stringify(statements.filter((statement) => JSON.stringify(statement).includes('CacheDepsHandOn')));
+    expect(handOn).toMatch(/:lambda:[^"]*:function:voc-engineering-cache"/);
+    expect(handOn).not.toContain('Fn::GetAtt');
+    // Its one invoke: no other function, no wildcard.
+    expect(JSON.stringify(statements).match(/lambda:InvokeFunction/g)).toHaveLength(1);
+  });
+
+  it('reaches the registries over Lambda\'s own internet access: in no VPC, with no host list from configuration', () => {
+    expect(count(template, 'AWS::Lambda::Function', { FunctionName: NAME, VpcConfig: Match.absent() })).toBe(1);
+    expect(JSON.stringify(functionEnv(template, NAME))).not.toMatch(/registry|pypi|crates|npmjs|HOSTS/i);
   });
 
   const invoke = (): Record<string, unknown> => ({ Sid: 'FillTheCheckoutCache', Effect: 'Allow',

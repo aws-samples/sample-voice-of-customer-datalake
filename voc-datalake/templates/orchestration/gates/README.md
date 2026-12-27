@@ -45,6 +45,15 @@ instead of setting the gates up in one:
   HOME. pip runs isolated (`-I`, `--isolated`), pnpm without the repository's pnpmfile, cargo without its rustc
   wrappers. What lives outside the checkout (a cache, the gate's virtual environments) is the sandbox's to keep
   clean between commands.
+- **Offline from the dependency caches** (8.00.00). When the connection's dependency cache holds a usable entry of a
+  root's lock file (`package-lock.json`, a requirements file pinned with `--hash`, `Cargo.lock`), the setup step
+  installs offline from it instead: a `deps_cache` condition holds (`when = [{ deps_cache = "package-lock.json" }]`)
+  and the alternative's `{deps}` is the entry's `store/` in the session's read-only mount (`npm ci --offline` from npm's
+  cache filled from it, `pip install --no-index --find-links {deps} --require-hashes`, `cargo fetch --locked --offline`
+  with crates.io replaced by the entry's local registry in cargo's home). The entry is found by the sha256 of the lock
+  file's bytes in the checkout, so a change that edits the lock file installs online, as does a root with no entry.
+  `{deps}` is allowed only in a setup step's alternative with exactly one `deps_cache` condition
+  (docs/autonomous-engineering.md → The dependency caches).
 - **Its own environment, never the image's.** Repository code cannot write the image's system locations, so no
   step installs there. The python pack makes a virtual environment per root (`py.venv`: `{base_python}
   -I -m venv --clear {venv}`, its pip the standard library's own, which reaches no registry; a setup step, since the
@@ -104,7 +113,7 @@ id = "py.test"              # "<language>.<name>": steps with the same id in two
 language = "python"
 name = "pytest"
 kind = "test"               # setup | format | lint | types | build | test (the order they run in)
-when_any = [{ glob = "test_*.py" }, { glob = "*/test_*.py" }]   # file, glob or absent; contains, npm_script
+when_any = [{ glob = "test_*.py" }, { glob = "*/test_*.py" }]   # file, glob, absent or deps_cache; contains, npm_script
 argv = ["{python}", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 timeout_s = 3600
 empty_exit_codes = [5]      # exits that mean "nothing was checked"; also expect_output, a regex
@@ -115,7 +124,7 @@ argv = ["make", "test"]
 
 A step fails on an exit code other than 0, a timeout, a missing tool, or a sign that it checked nothing; a failing
 `setup` step stops the rest of the plan; an unknown key is refused when the pack loads. `{venv}` is a root's
-virtual environment, `{base_python}` the sandbox's interpreter.
+virtual environment, `{base_python}` the sandbox's interpreter, `{deps}` a lock file's dependency cache entry.
 
 When no check judged the code, the gate STOPS rather than says NO-GO, with one of its own reasons (`packs.STOPS`,
 the bundle's `gates.stops`): `setup_failed` (a setup step failed, so nothing ran after it), `nothing_checked` (the
