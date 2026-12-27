@@ -106,6 +106,7 @@ __all__ = [
     'finish_job',
     'hard_delete_enabled',
     'parse_delete_request',
+    'read_delete',
     'record_progress',
     'request_delete',
     'require_hard_delete',
@@ -860,6 +861,15 @@ def _platform_job(workspaces: Any, ws: object) -> dict[str, Any]:
     if row is None:
         raise NotFoundError(NO_DELETE)
     return row
+
+
+def read_delete(workspaces: Any, ws: object, now: datetime) -> dict[str, Any]:
+    """``GET /platform/workspaces/{ws}/delete`` (8.01.00, G110): the workspace's delete as ``job_view`` shows it (a
+    stalled one ``failed``, with ``STALLED``), so a platform admin sees its progress once the workspace answers its one
+    404 to everyone else; the one 404 ``NO_DELETE`` for a workspace with no delete or an id that is not one. Reads
+    only: one strongly consistent GetItem of the job row, never the requester's sub, the checkpoint or the request's
+    token."""
+    return job_view(_platform_job(workspaces, ws), now)
 
 
 def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], WorkspaceTable], ws: object, actor: str,

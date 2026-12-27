@@ -716,6 +716,10 @@ of the workspace, every key the workspace's).
    - In a workspace, `set_watermark` first puts `WS#{ws}#WATERMARK_KEYS` / `{plugin}#{key}`, so the delete finds every
      watermark with one Query (`WatermarkNotListed`).
 
+   **Read:** `GET /platform/workspaces/{ws}/delete` (8.01.00; platform admin, live-checked, whatever the flag) answers
+   the job as `{delete}` shows it everywhere (status, phase, its times, counts, error; `failed` once it has not moved for
+   an hour), so the delete's progress can be followed after the workspace answers its one 404; 404 for no delete.
+
    **Cancel:** `POST /platform/workspaces/{ws}/delete/cancel` (platform admin, live-checked) while the job row is in the
    `fence` phase (the row decides, so a job that never began stays cancellable). One transaction: job → `cancelled`,
    `META` and listing row → `active`, the drop counter deleted, both audit rows (`dropped_messages`); then the locks are
