@@ -7,7 +7,8 @@ rows, shared/radar_keys.py):
 - ``SETTINGS#radar`` / ``config`` and ``brands`` (a workspace's ``WS#{ws}#SETTINGS#radar``): ``updated_by``, the
   saver's username, or their ``sub`` when the request named no username (api/radar_handler.py ``_put_signed``);
 - ``RADARSCAN`` / ``LAST`` (a workspace's ``WS#{ws}#RADARSCAN``): ``requested_by``, the ``sub`` of who asked for the
-  latest scan ("Scan now"), empty for a scheduled one (jobs/radar_scan/handler.py). ``LOCK`` names nobody.
+  latest scan ("Scan now"), empty for a scheduled one (jobs/radar_scan/handler.py); and (8.01.00, G71) ``LOCK``'s
+  ``requested_by`` while a "Scan now" runs.
 
 Nothing reads either field back (the Radar page shows neither, api/radar_handler.py ``_SCAN_TEXT_FIELDS``), so the
 erasure REMOVEs it, the row's other fields untouched, its times too (the page shows the scan's). Each REMOVE is one
@@ -20,16 +21,18 @@ the platform lists, or a workspace's own job's one): its ``sub`` (saved before a
 (carried in that walk's cursor only, never saved). Both are unique in the user pool, so a namesake is never taken for
 the person; the directory ``name`` is never compared. A row whose ``updated_by`` is the username of an account deleted
 before an erasure of this walk reached it is not reached, a rerun after the deletion included (no account, no
-username; the saved ``sub`` still matches: TENETS.md D5's gap, as for the ballots' legacy labels). Nor is a "Scan
-now" the person started that is still running when the walk passes its scope: the scan puts ``LAST`` whole when it
-ends (jobs/radar_scan/handler.py ``_record``), ``requested_by`` included, so the erasure is rerun once it has ended.
+username; the saved ``sub`` still matches: TENETS.md D5's gap, as for the ballots' legacy labels). A "Scan now" the
+person started that is still running when the walk passes its scope (8.01.00, G71): its ``LOCK`` is cleared before
+``LAST``, and the scan puts ``LAST`` with its requester only in one transaction with a check that the lock still names
+them (jobs/radar_scan/handler.py ``_put_last``), so a scan that ends after the walk writes ``LAST`` without them, and
+one that ended before it is cleared from ``LAST`` here.
 
 The audit trail (TENETS.md D4) is the walk's own: before the first REMOVE of a job, ``started`` puts the job's record
 (board_ballots.py ``_started``: one record pair per job, naming nothing but the job and its legal basis), so a job
 whose only change is a Radar field is recorded as one that changed something. The row itself keeps no marker and its
 ``updated_at`` stays: the field is gone, not replaced (D5 over D4: a marker would say that someone was erased there).
 
-A scope's Radar rows are read by their keys, strongly consistent: three GetItems per scope, never a Query or a Scan.
+A scope's Radar rows are read by their keys, strongly consistent: four GetItems per scope (since 8.01.00 its lock's too), never a Query or a Scan.
 
 Then (7.451.00, VBF-2 part b1) the scope's agents and workflows (voc-agents, in every build), one page a step
 (``agents_start`` / ``agents_step``, the walk's cursor carrying the part): the scope's agents listing and each listed
@@ -115,6 +118,9 @@ __all__ = ['agents_start', 'agents_step', 'clear_scope', 'cleared']
 _RADAR_ROWS: Final = (
     (lambda scope: radar_settings_key('config', workspace=scope), 'updated_by'),
     (lambda scope: radar_settings_key('brands', workspace=scope), 'updated_by'),
+    # (8.01.00, G71) A running "Scan now"'s lock before its outcome: the scan's outcome keeps its requester only while
+    # the lock names them (jobs/radar_scan/handler.py ``_put_last``).
+    (lambda scope: scan_key('LOCK', workspace=scope), 'requested_by'),
     (lambda scope: scan_key('LAST', workspace=scope), 'requested_by'),
 )
 
