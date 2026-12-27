@@ -63,6 +63,7 @@ from shared.enrichment_pending import (
     is_pending,
     registry_partition,
 )
+from shared.feedback_category import CATEGORY_SOURCE_MANUAL
 from shared.feedback_dimensions import category_product, reinfer_dimensions
 from shared.ingest_tables import ScopedUpdates, table_view
 from shared.jobs import has_time_left
@@ -144,6 +145,10 @@ def enriched_fields(item: Mapping[str, Any], enrichment: Enrichment, raw_record:
                     configs: Configs, at: str) -> dict[str, Any]:
     """What the pending ``item`` gets from ``enrichment`` (None REMOVEs), as the processor would have stored it."""
     attributes = {name: enrichment.attributes.get(name) for name in UNENRICHED_FIELDS}
+    if item.get('category_source') == CATEGORY_SOURCE_MANUAL:
+        # A person set its category while it waited (PUT /feedback/{id}/category): theirs is kept, as every reprocess
+        # keeps a manual correction.
+        attributes['category'], attributes['subcategory'] = item.get('category'), item.get('subcategory')
     category = str(attributes.get('category') or 'other')
     urgency = str(attributes.get('urgency') or 'low')
     processed_at = str(item.get('processed_at') or at)

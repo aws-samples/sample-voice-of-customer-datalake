@@ -297,3 +297,10 @@ def _enrichment() -> Enrichment:
     return Enrichment(attributes={'category': 'shipping', 'subcategory': None, 'urgency': 'high',
                                   'sentiment_score': Decimal('-0.7'), 'sentiment_label': 'negative'},
                       llm_result={'insights': INSIGHTS, 'metadata': {'model_name': 'test-model'}})
+
+
+def test_a_category_a_person_set_while_it_waited_is_kept():
+    item = pending_item('a', category='billing', subcategory='refund', category_source='manual')
+    fields = pending.enriched_fields(item, _enrichment(), {'text': item['original_text']}, pending.Configs([], []),
+                                     PROCESSED_AT)
+    assert (fields['category'], fields['subcategory'], fields['gsi2pk']) == ('billing', 'refund', 'CATEGORY#billing')

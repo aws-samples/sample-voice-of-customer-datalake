@@ -208,6 +208,27 @@ seedDimensionFixtures(mockFeedback);
 seedUsefulness(mockFeedback);
 stampBands(mockFeedback);
 
+// (8.01.00, G177) A review stored while Bedrock was out (`enrichment: 'pending'`, lambda/shared/enrichment_pending.py):
+// no category, sentiment, urgency or persona yet, so it counts in the summary's total and its source only (the
+// aggregator's rule), never in a category. The list, detail and review modal show "Not analysed yet".
+const MOCK_PENDING_FEEDBACK = [{
+  feedback_id: 'p1',
+  source_id: 'p1',
+  source_platform: 'manual_import',
+  source_channel: 'review',
+  original_text: 'The checkout page froze twice before my order went through.',
+  original_language: 'en',
+  enrichment: 'pending',
+  llm_metadata: { error: 'ThrottlingException' },
+  source_created_at: new Date().toISOString(),
+  processed_at: new Date().toISOString(),
+}];
+mockFeedback.push(...MOCK_PENDING_FEEDBACK);
+/** Each source's count, a pending review's included (`GET /metrics/sources`). */
+const sourceCountsWithPending = () => MOCK_PENDING_FEEDBACK.reduce(
+  (counts, item) => ({ ...counts, [item.source_platform]: (counts[item.source_platform] ?? 0) + 1 }),
+  { ...MOCK_SOURCE_COUNTS });
+
 // Mirrors the real API's date_basis semantics (see metrics_handler.py):
 // 'review' filters by source_created_at (when the customer wrote it),
 // 'imported' (default) by processed_at (when it entered the data lake).
@@ -1002,7 +1023,8 @@ const handlers = {
   },
   'GET /metrics/summary': (_body, searchParams, req) => metricOf('summary', searchParams, req) ?? ({
     period_days: 7,
-    total_feedback: MOCK_TOTAL_FEEDBACK,
+    // (a pending review counts in the day's total, not in a category: 8.01.00)
+    total_feedback: MOCK_TOTAL_FEEDBACK + MOCK_PENDING_FEEDBACK.length,
     avg_sentiment: 0.12,
     urgent_count: MOCK_URGENT_COUNT,
     daily_totals: Array.from({ length: 7 }, (_, i) => ({
@@ -1047,7 +1069,7 @@ const handlers = {
   }),
   'GET /metrics/sources': (_body, searchParams, req) => metricOf('sources', searchParams, req) ?? ({
     period_days: 7,
-    sources: { ...MOCK_SOURCE_COUNTS },
+    sources: sourceCountsWithPending(),
   }),
   // GitHub Issues per release / label (lambda/shared/github_metrics.py). One row is
   // deliberately sparse (no sentiment, no lists) so the Zod normalizer in

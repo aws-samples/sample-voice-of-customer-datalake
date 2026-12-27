@@ -30,19 +30,26 @@ function roleId(): string {
   return ids[0] ?? '';
 }
 
+function pendingRules(): Record<string, unknown>[] {
+  return Object.values(template.findResources('AWS::Events::Rule'))
+    .map((rule) => recordAt(rule, 'Properties') ?? {})
+    .filter((properties) => String(properties.Name ?? '').includes(PENDING_ENRICHMENT_SCHEDULE_BASE_NAME));
+}
+
+function onlyTarget(): Record<string, unknown> | undefined {
+  const targets = pendingRules()[0]?.Targets;
+  return Array.isArray(targets) && targets.length === 1 ? recordAt(targets[0]) : undefined;
+}
+
 describe('the re-enrich pass runs on the worker\'s own schedule', () => {
-  it('is one EventBridge rule, every hour, sending {mode: pending} to the worker', () => {
-    const rules = Object.values(template.findResources('AWS::Events::Rule'))
-      .filter((rule) => String(recordAt(rule, 'Properties')?.Name ?? '').includes(PENDING_ENRICHMENT_SCHEDULE_BASE_NAME));
-    expect(rules).toHaveLength(1);
-    const properties = recordAt(rules[0], 'Properties');
+  it('is one EventBridge rule, every hour', () => {
     expect(PENDING_ENRICHMENT_RATE.toHours()).toBe(1);
-    expect(properties?.ScheduleExpression).toBe('rate(1 hour)');
-    const targets = properties?.Targets;
-    expect(Array.isArray(targets) ? targets : []).toHaveLength(1);
-    const [target] = Array.isArray(targets) ? targets : [];
-    expect(JSON.stringify(recordAt(target, 'Arn'))).toContain(workerId());
-    expect(JSON.parse(String(recordAt(target)?.Input))).toStrictEqual(PENDING_ENRICHMENT_EVENT);
+    expect(pendingRules().map((properties) => properties.ScheduleExpression)).toStrictEqual(['rate(1 hour)']);
+  });
+
+  it('targets the worker alone, sending {mode: pending}', () => {
+    expect(JSON.stringify(onlyTarget()?.Arn)).toContain(workerId());
+    expect(JSON.parse(String(onlyTarget()?.Input))).toStrictEqual(PENDING_ENRICHMENT_EVENT);
   });
 
   it('ships the job package, so the pass is beside its handler', () => {
@@ -62,18 +69,16 @@ describe('the pass reaches the registry\'s partitions only', () => {
 
   it('deletes a registry row with a DeleteItem pinned there, and nothing else of voc-aggregates', () => {
     const deletes = statements.filter((s) => s.actions.includes('dynamodb:DeleteItem'));
-    expect(deletes).toHaveLength(1);
-    expect(deletes[0]?.actions).toStrictEqual(['dynamodb:DeleteItem']);
+    expect(deletes.map(({ actions, condition }) => ({ actions, condition })))
+      .toStrictEqual([{ actions: ['dynamodb:DeleteItem'], condition: REGISTRY }]);
     expect(deletes[0]?.resource).toContain('Aggregates');
-    expect(deletes[0]?.condition).toStrictEqual(REGISTRY);
   });
 
   it('reads the workspaces\' listing partition only', () => {
     const listing = statements.filter((s) => s.actions.includes('dynamodb:Query') && s.resource.includes('Workspaces'));
-    expect(listing).toHaveLength(1);
-    expect(listing[0]?.condition).toStrictEqual({
-      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] },
-    });
+    expect(listing.map((s) => s.condition)).toStrictEqual([
+      { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
+    ]);
   });
 
   it('holds no PutItem on voc-aggregates: rows are the processor\'s to put', () => {

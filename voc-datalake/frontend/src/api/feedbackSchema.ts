@@ -101,6 +101,8 @@ const FeedbackItemSchema = z.object({
   usefulness: z.enum(USEFULNESS_BANDS).optional().catch(undefined),
   // The last change stamp: the Data Explorer editor sends it back, and the API refuses a stale save (409).
   updated_at: optionalText,
+  // (8.01.00) Stored before its enrichment on a Bedrock outage: only the one value reads; anything else is absent.
+  enrichment: z.literal('pending').optional().catch(undefined),
 })
 
 function emptyAsUndefined(map: Record<string, string>): Record<string, string> | undefined {

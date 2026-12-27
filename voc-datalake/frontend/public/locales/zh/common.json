@@ -1,5 +1,7 @@
 {
   "categoryOther": "其他",
+  "categoryPending": "尚未分析",
+  "categoryPendingHint": "在 AI 服务不可用时保存。服务恢复后会自动分析；在此之前，它只计入其日期和来源。",
   "actions": {
     "close": "关闭",
     "more": "更多操作",

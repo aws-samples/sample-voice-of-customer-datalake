@@ -1,5 +1,7 @@
 {
   "categoryOther": "Inne",
+  "categoryPending": "Jeszcze nieprzeanalizowane",
+  "categoryPendingHint": "Zapisane, gdy usługa AI była niedostępna. Zostanie przeanalizowane automatycznie, gdy usługa wróci; do tego czasu liczy się tylko w swoim dniu i źródle.",
   "actions": {
     "close": "Zamknij",
     "more": "Więcej akcji",

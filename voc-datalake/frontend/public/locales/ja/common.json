@@ -1,5 +1,7 @@
 {
   "categoryOther": "その他",
+  "categoryPending": "未分析",
+  "categoryPendingHint": "AIサービスが利用できない間に保存されました。サービスが復旧すると自動的に分析されます。それまでは、その日とソースの件数にのみ含まれます。",
   "actions": {
     "close": "閉じる",
     "more": "その他の操作",
