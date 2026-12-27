@@ -64,8 +64,9 @@ def is_retry_event(event: object) -> bool:
     return isinstance(event, dict) and is_action_event(event, RETRY_ACTION)
 
 
-def _left(refused: Mapping[str, int]) -> dict[str, int]:
-    return {kind: int(count) for kind, count in refused.items() if int(count) > 0}
+def _left(refused: Mapping[str, int] | None) -> dict[str, int]:
+    """The kinds with objects left, by count (a sweep that ran nothing answers none)."""
+    return {kind: int(count) for kind, count in (refused or {}).items() if int(count) > 0}
 
 
 def _record(table: Any, project_id: str, left: Mapping[str, int], at_field: str,

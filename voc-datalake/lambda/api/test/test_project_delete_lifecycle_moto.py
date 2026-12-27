@@ -157,16 +157,32 @@ class TestRowsAndTombstone:
         seen: list[bool] = []
         real = projects._sweep_project_objects
 
-        def noted(project_id: str, persona_ids: list[str], *, workspace: Any) -> None:
+        def noted(project_id: str, persona_ids: list[str], *, workspace: Any) -> dict[str, int]:
             seen.append('Item' in world.projects.get_item(Key={'pk': 'PROJECT#proj-1', 'sk': 'PRODUCT_DOC#d1'}))
             assert (persona_ids, workspace) == (['persona_1'], None)
-            real(project_id, persona_ids, workspace=workspace)
+            return real(project_id, persona_ids, workspace=workspace)
 
         with patch.object(projects, '_sweep_project_objects', noted):
             _delete('proj-1')
 
         assert seen == [True]
         assert world.stored_keys() == set()
+
+    def test_objects_s3_refused_are_recorded_on_the_tombstone_and_retried_on_the_twin(self, world, monkeypatch):
+        """8.01.00 (G100): the delete still finishes; its META says what is left, and the twin is asked to sweep
+        again (shared/project_object_retry.py)."""
+        import projects
+
+        world.seed_project('proj-1', ('persona_1',))
+        monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'voc-projects-assist')
+        with patch.object(projects, '_sweep_project_objects', return_value={'product_docs': 2, 'avatars': 0}), \
+                patch.object(projects.project_object_retry, 'invoke_lambda_async') as invoked:
+            assert _delete('proj-1') == {'success': True}
+
+        meta = world.projects.get_item(Key={'pk': 'PROJECT#proj-1', 'sk': 'META'})['Item']
+        assert (meta['status'], meta['objects_left']) == ('deleted', {'product_docs': 2})
+        invoked.assert_called_once_with('voc-projects-assist', {
+            'action': 'project_objects_retry', 'project_id': 'proj-1', 'persona_ids': ['persona_1']})
 
     def test_the_delete_takes_the_project_off_the_index_and_keeps_its_registry_row(self, world):
         """7.48.00 (3g-d): the tombstoned META leaves ``gsi1-by-type`` (the fence removes its index keys), so the
