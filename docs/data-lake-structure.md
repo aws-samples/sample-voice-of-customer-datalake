@@ -129,6 +129,25 @@ when the stacks are deleted (`protectData`, the default); under `-c protectData=
 empties the bucket (every version) and deletes it; back up first
 ([Deployment → Teardown](deployment.md#teardown-with--c-protectdatafalse-back-up-first)).
 
+### Quarantine (`quarantine/`, 8.00.00)
+
+A plugin ingestor drops a message SQS keeps refusing as malformed on its third refused run in a row when its source
+keeps no raw copy ([Plugin architecture](plugin-architecture.md)). A **redact** source's message is first kept here,
+as the source policy left it (already redacted: the only copy that ever existed); a **summary-only** source's never
+is (that policy stores derived fields only). `lambda/shared/quarantine.py`:
+
+```
+quarantine/{source stem}/{YYYY}/{MM}/{DD}/{item stem}/{sha16}.json      (ws/{ws}/quarantine/… for a run in a workspace)
+  {version, quarantined_at, source_platform, item_id, refused_code, message}
+```
+
+The stems are the collision-free ones of `lambda/shared/archive_keys.py`, the day the day it was kept. Write-once (the
+bucket's policy refuses a write without `If-None-Match`, as under `raw/` and `silver/`), never expired by a lifecycle
+rule, read-only in Data explorer. Deleted only by voc-retention's `quarantine` phase
+(`lambda/jobs/retention/quarantine.py`: a source's retention window by the key's day, an erasure by any field, a
+whole-source erasure, every version) and, under a deleted workspace's `ws/{ws}/`, by its hard delete. A workspace's
+export carries its own.
+
 ### Silver history (`silver/`)
 
 A processed feedback item (`voc-feedback`, the Silver tier) changes in place when a person corrects it, a
@@ -562,7 +581,8 @@ existing deployments: [Deployment → Data Retention](deployment.md#data-retenti
 
 - **S3 raw data:** kept under `raw/` while the platform runs, with every version, unless a source's
   retention or an erasure removes it (nothing there is overwritten or expires); the same holds for the
-  Silver history under `silver/` and a workspace's `ws/<ws>/raw/` and `ws/<ws>/silver/`. Only `scratch/`, voice
+  Silver history under `silver/` and a workspace's `ws/<ws>/raw/` and `ws/<ws>/silver/`, and the quarantine
+  (`quarantine/`, `ws/<ws>/quarantine/`, [above](#quarantine-quarantine-80000)). Only `scratch/`, voice
   scratch, workspace exports and the engineering caches expire ([above](#s3-raw-data-structure)); other
   prefixes keep their old versions. The bucket is deleted with the stack only under `-c protectData=false`.
   Project assets in the same bucket are managed by the project APIs.

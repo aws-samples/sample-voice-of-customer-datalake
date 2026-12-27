@@ -418,7 +418,11 @@ describe('cdk-nag acknowledgements', () => {
       // 214 -> 212 (8.00.00 per workspace, G27, the all-features shape's voice personas): the relay's role reads no
       // evidence (voice-relay.ts: the presigned GET its session row holds), so its two findings of
       // `scratch/voice/*/evidence.json` and `ws/{one id}/scratch/voice/*/evidence.json` are gone.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 212, used: 212 });
+      // 214 -> 220 (8.00.00, G210, the quarantine: lambda/shared/quarantine.py): the plugin ingestors' write-once Puts
+      // of `quarantine/*` and `ws/{one id}/quarantine/*` (two findings of VocIngestionStack's objects' acknowledgement),
+      // and voc-retention's deletes of both (the role's) and its reads there (the listings policy's), four findings
+      // (retention-quarantine.ts).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 220, used: 220 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

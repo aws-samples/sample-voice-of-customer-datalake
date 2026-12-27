@@ -187,7 +187,8 @@ def test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar(wo
                         lambda store: retention.erase_filter('email', 'x', None, store), None,
                         handler._lambda_clock(worker_context))
     with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
-        assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS, handler.PHASE_RADAR,
+        assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS, handler.PHASE_QUARANTINE,
+                                         handler.PHASE_RADAR,
                                          handler.PHASE_BOARDS, handler.PHASE_WORKSPACE_PROJECTS,
                                          handler.PHASE_BOARD_BALLOTS, handler.PHASE_EXPORTS,
                                          handler.PHASE_WORKSPACE_LINEAGE]

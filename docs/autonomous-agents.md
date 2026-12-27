@@ -408,7 +408,9 @@ with `trusted_authors`, an issue by the repository's `OWNER`, a `MEMBER` or a `C
 issue. **One run per issue, ever**: the run takes the issue's claim (`ISSUE_RUN#default` / `<owner/name>#<n>`, for every
 agent) in its start's own transaction, so two ticks or two agents never start the same issue; a start refused later
 keeps the claim (it is never retried), and only an administrator's Run now `{issue}` reruns one. The oldest unclaimed
-issue starts first. A label added after the look-back has passed is missed: the item's time is its first ingest.
+issue starts first. A label added after the look-back has passed is not picked up (the item's time is its first
+ingest), by design (the owner's decision of 2026-12-26): an administrator starts that issue's run with Run now
+`{issue}`.
 
 **Stages and the triage**: a `github_issue` trigger may also say `stage` (`act`, the default, or `triage`)
 and, on an act trigger, `requires_triage` (`bug` for an agent of `feedback_type` `bug`, `feature` for one of

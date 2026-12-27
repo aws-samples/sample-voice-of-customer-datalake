@@ -18,7 +18,7 @@ import {
   WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DESIGN_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_LIBRARY_PREFIX,
   WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_OBJECTS_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
   WORKSPACE_PROTOTYPE_OBJECTS, WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS, WORKSPACE_RAW_LAYER_PREFIX,
-  WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_VOICE_SCRATCH_PREFIX,
+  WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_VOICE_SCRATCH_PREFIX, QUARANTINE_PREFIX, WORKSPACE_QUARANTINE_PREFIX,
 } from '../stacks/core-buckets';
 import { DESIGN_ICONS_NAME, LOGO_PREVIEW_NAME } from '../stacks/design-capture';
 import { DEPLOYMENT_PRODUCT_DOC_READS, LIBRARY_TEXT_READS, WORKSPACE_PRODUCT_DOC_READS } from '../stacks/retention-worker';
@@ -43,6 +43,9 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
     // reference's preview and icons (company context per workspace, part 2b), as the deployment's prefixes below.
     ...s3ObjectSuppressions([
       raw.arnForObjects('raw/*'), raw.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}*`), ingestion.s3ImportBucket.arnForObjects('*'),
+      // (8.00.00, G210) quarantine/* and ws/{one id}/quarantine/*: a redact source's message kept before its drop
+      // (write-once Puts; lambda/shared/quarantine.py).
+      raw.arnForObjects(`${QUARANTINE_PREFIX}*`), raw.arnForObjects(`${WORKSPACE_QUARANTINE_PREFIX}*`),
       raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`),
       raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`),
       // (E2, 7.331.00) a workspace's email: the email inbox's write-once Put of its raw copy under ws/{one id}/raw/email_intake/

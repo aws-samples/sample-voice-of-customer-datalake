@@ -120,6 +120,15 @@ export const WORKSPACE_PROTOTYPE_OBJECTS = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_
 /** A tenant workspace's Silver history, `ws/{ws}/silver/`: as `silver/` (the processor writes it for a workspace's messages, 7.00.00). */
 export const WORKSPACE_SILVER_HISTORY_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${SILVER_HISTORY_PREFIX}`;
 /**
+ * The quarantine (8.00.00, G210; lambda/shared/quarantine.py `QUARANTINE_PREFIX`, LOCKSTEP:
+ * retention-quarantine.test.ts): a redact source's message a plugin ingestor kept before it dropped it, write-once,
+ * never expired; only voc-retention deletes it (lambda/jobs/retention/quarantine.py), and voc-workspace-delete a
+ * deleted workspace's `ws/{ws}/quarantine/`.
+ */
+export const QUARANTINE_PREFIX = 'quarantine/';
+/** A tenant workspace's quarantine, `ws/{ws}/quarantine/`: as `quarantine/`, one workspace id per pattern. */
+export const WORKSPACE_QUARANTINE_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${QUARANTINE_PREFIX}`;
+/**
  * The append-only layers of the raw data bucket: write-once, kept forever (only voc-retention deletes, and
  * voc-workspace-delete a deleted workspace's whole `ws/{ws}/`), at the
  * bucket's root and in every workspace (D1 holds per workspace too). IAM resource patterns, so
@@ -128,6 +137,7 @@ export const WORKSPACE_SILVER_HISTORY_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSP
  */
 export const APPEND_ONLY_PREFIXES = [
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX,
+  QUARANTINE_PREFIX, WORKSPACE_QUARANTINE_PREFIX,
 ] as const;
 /**
  * A tenant workspace's exports, `ws/{ws}/exports/` (docs/multi-workspace.md "Export and delete", the export job

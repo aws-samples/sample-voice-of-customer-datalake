@@ -103,6 +103,7 @@ from shared.queued_stamp import stamped
 from shared.raw_object_summary import add_summaries
 from shared.raw_versions import app_connector, raw_root
 from shared.request_body import json_object_body
+from shared.quarantine import QUARANTINE_PREFIX
 from shared.retention import RAW_PREFIX
 from shared.scoped_keys import link_seconds
 from shared.scoped_query import query_partition
@@ -199,6 +200,10 @@ def _reject_read_only_prefix(key: str) -> None:
     # file planted there would stand for a repository's code at a commit (the bucket policy refuses the put too).
     if key.startswith(ENGINEERING_PREFIX):
         raise ValidationError('Engineering files (engineering/) are read-only in Data Explorer')
+    # (8.00.00, G210) A message a plugin ingestor kept before it dropped it (shared/quarantine.py): a file written here
+    # by hand would read as one the platform kept (and the bucket policy refuses a put without If-None-Match).
+    if key.startswith(QUARANTINE_PREFIX):
+        raise ValidationError('Quarantined messages (quarantine/) are read-only in Data Explorer')
 
 
 def _is_raw_key(key: str) -> bool:

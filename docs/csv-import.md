@@ -38,7 +38,8 @@ because two people can upload `reviews.csv`.
 - Scoped to the source profile the rows are filed under (the item key includes the source):
   the same dataset name under another source is a different set of rows.
 - Not available together with a Radar brand (`radar_brand`): Radar rows have no update path,
-  so the API answers 400 and the form turns the field off.
+  so the API answers 400 and the form turns the field off. By design (the owner's decision of 2026-12-26): another
+  brand's reviews are read, never corrected.
 
 ## Preview, then confirm
 
@@ -156,5 +157,7 @@ deterministic pattern set (`shared/pii_redaction.py`).
 ## Not covered
 
 - JSON upload (`/scrapers/manual/json-upload`, also the assistant's `import_reviews` tool) is
-  unchanged: its items carry their own ids and an existing id is a duplicate.
+  unchanged: its items carry their own ids and an existing id is a duplicate. JSON corrections are not built (the
+  owner's decision of 2026-12-26): a corrected JSON item is imported under a new id, or its review corrected on its
+  page.
 - Deleting rows that are missing from the corrected file: an upload never deletes.

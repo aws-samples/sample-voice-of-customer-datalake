@@ -151,7 +151,12 @@ explorer. This is `shared/source_policy.apply_source_policy`.
 
 - **`allow`**: nothing changes.
 - **`redact`**:
-  - `text`, `title` and every string `metadata` value are redacted, and `author` is dropped.
+  - `text`, `title` and every string `metadata` value are redacted, and `author` is dropped. Since 8.00.00 a top-level
+    field the queue's schema does not declare is first folded into `metadata` (`lambda/shared/message_fold.py`, under
+    every policy: at most 20 flat values, 16 KiB), so it is redacted with the rest.
+  - A message SQS keeps refusing is kept in quarantine before a plugin ingestor drops it (a `redact` source's only;
+    never a `summary_only` one's): [Data lake structure → Quarantine](data-lake-structure.md#quarantine-quarantine-80000).
+    Retention windows and every erasure reach it.
   - Regex rules replace email addresses, phone numbers (E.164 and common EU/US formats),
     IBANs, payment cards (Luhn-checked, with an issuer prefix that issues that length, so a 13-digit timestamp or order id is kept) and IPv4/IPv6 addresses with `[EMAIL]`, `[PHONE]`,
     `[IBAN]`, `[CARD]` and `[IP]`.

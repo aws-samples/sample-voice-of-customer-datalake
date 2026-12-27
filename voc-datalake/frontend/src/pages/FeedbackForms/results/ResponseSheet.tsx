@@ -16,6 +16,7 @@ import { formatDateTime } from '../../../utils/dateUtils'
 import type { FormV2, Question } from '../model/formsV2'
 import { headlineShown } from '../model/recall'
 import { answerText, endingTitle, hiddenValues, matrixLines } from './answers'
+import { useFormReviewPath } from './useFormReviewPath'
 
 /** One answer: a matrix's rows each on a line, any other answer as one text. */
 function AnswerValueText({ form, question, value }: Readonly<{ form: FormV2; question: Question; value: AnswerValue }>) {
@@ -81,6 +82,7 @@ export interface ResponseSheetProps {
 
 export default function ResponseSheet({ form, response, onClose, onPrevious, onNext }: ResponseSheetProps) {
   const { t, i18n } = useTranslation('feedbackForms')
+  const reviewPath = useFormReviewPath()
   if (response === null) return null
   const footer = (
     <>
@@ -93,7 +95,7 @@ export default function ResponseSheet({ form, response, onClose, onPrevious, onN
         </button>
       </div>
       {response.feedback_id !== undefined && (
-        <Link to={`/feedback/${encodeURIComponent(response.feedback_id)}`} className="btn btn-secondary btn-sm">
+        <Link to={reviewPath(response.feedback_id)} className="btn btn-secondary btn-sm">
           {t('results.openInFeedback')}<ExternalLink size={14} aria-hidden="true" />
         </Link>
       )}

@@ -83,7 +83,9 @@ import {
 import { grantWorkspaceParameterRead } from '../utils/workspace-secrets';
 import { mantleInferenceStatement, WEB_SEARCH_REGION } from '../utils/web-search-models';
 import { APP_TOKENS_FUNCTION_ENV, GITHUB_APP_SIGN_IN_PLUGIN, engineeringAppTokens } from './engineering-app-tokens';
-import { RAW_LAYER_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
+import {
+  QUARANTINE_PREFIX, RAW_LAYER_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_QUARANTINE_PREFIX, WORKSPACE_RAW_LAYER_PREFIX,
+} from './core-buckets';
 
 /**
  * The circuit breaker's own rows, which it deletes when it closes (plugins/_shared/circuit_breaker.py): the
@@ -370,6 +372,10 @@ export class IngestorRoles {
     // (WORKSPACE_ID_PATTERN: IAM's `*` would also match `/`, reaching e.g. `ws/{ws}/silver/raw/…`).
     rawDataBucket.grantPut(role, `${RAW_LAYER_PREFIX}*`);
     rawDataBucket.grantPut(role, `${WORKSPACE_RAW_LAYER_PREFIX}*`);
+    // (8.00.00, G210) A redact source's message SQS keeps refusing is kept in the run's scope's quarantine before it is
+    // dropped (lambda/shared/quarantine.py), write-once: quarantine/* and ws/{one workspace id}/quarantine/*, no read.
+    rawDataBucket.grantPut(role, `${QUARANTINE_PREFIX}*`);
+    rawDataBucket.grantPut(role, `${WORKSPACE_QUARANTINE_PREFIX}*`);
     kmsKey.grantEncryptDecrypt(role);
     // The deployment-wide run's shared secret, kept for a deployment not on workspaces yet (not migrated): a
     // deployment born on workspaces refuses that run (plugins/_shared/base_ingestor.py, 8.00.00). A run in a

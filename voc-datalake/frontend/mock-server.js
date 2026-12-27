@@ -4457,7 +4457,12 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname.startsWith('/feedback/') && url.pathname !== '/feedback/urgent' && url.pathname !== '/feedback/problems' && url.pathname !== '/feedback/entities' && url.pathname !== '/feedback/access') {
     const id = url.pathname.split('/')[2];
     const item = mockFeedback.find(f => f.feedback_id === id && scopeAdmits(f.category));
-    if (item) {
+    // 8.00.00 (G215, lambda/shared/app_feedback_tag.py readable_by_id): an in-app micro-feedback answer only from its
+    // own form's pages (?form=<form id>, its source_channel form_<id>); else the 404 of an item the caller cannot see.
+    const form = url.searchParams.get('form') ?? '';
+    const microFeedback = (item?.tags ?? []).some((tag) => String(tag).trim().toLowerCase() === 'voc_app');
+    if (item && (!microFeedback || item.source_platform !== 'feedback_form'
+      || (form !== '' && item.source_channel === `form_${form}`))) {
       sendJson(res, 200, item);
     } else {
       sendJson(res, 404, { error: 'Not found' });

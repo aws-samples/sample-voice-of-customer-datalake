@@ -54,6 +54,7 @@ from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
 from shared.plugin_configs import read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
+from shared.quarantine import quarantine_message
 from shared.run_rows import scraper_run_partition, source_run_partition
 from shared.timestamps import now_iso
 from shared.workspace_credentials import MalformedCredentials
@@ -75,10 +76,10 @@ from .audit import emit_audit_event
 from .circuit_breaker import CircuitBreaker
 from .normalized_item import normalized_item_fields
 from .plugin_secrets import filter_plugin_secrets, load_plugin_secrets, plugin_secret_prefix
-from .raw_archive import archive_raw_item
+from .raw_archive import archive_raw_item, plugin_connector
 from .raw_source import pop_raw_source
 from .self_invoke import invoke_self
-from .source_policy_gate import policy_messages, raw_archive_permitted
+from .source_policy_gate import keeps_redacted_messages, policy_messages, raw_archive_permitted
 from .sqs_utils import MessagesSetAside, send_messages_to_queue
 
 # The ingestor handlers import the Powertools singletons from here.
@@ -786,7 +787,9 @@ class BaseIngestor(ABC):
         (``_count_refused_runs``) and, until each such item reaches ``MAX_REFUSED_RUNS``, a plain ``RuntimeError``
         fails the run and its watermarks stay back. On its ``MAX_REFUSED_RUNS``-th it is dropped: counted
         (``IngestSetAside`` with ``outcome=dropped``), named in the run's errors with its source and code, and the run
-        goes on. Any other refused message with no raw object (no raw bucket, a raw write that failed, an item with
+        goes on. A ``redact`` source's message (8.00.00, G210) is first kept in quarantine as the policy left it
+        (``_quarantine``, shared/quarantine.py), its key on the line; a ``summary_only`` source's never is. Any other
+        refused message with no raw object (no raw bucket, a raw write that failed, an item with
         no id, a profile or a count that cannot be read) and any other failure raise as before: the run fails and
         counts it no refused run.
 
@@ -810,9 +813,11 @@ class BaseIngestor(ABC):
                                  f"and its watermarks stay back (one whose source keeps no raw copy is dropped on "
                                  f"refused run {MAX_REFUSED_RUNS} in a row, of the item or of its source); ids={ids}")
                 raise RuntimeError(str(refused)) from refused
+            # Kept before any is dropped: a quarantine write that fails raises, so the run fails and nothing goes.
+            kept_at = self._quarantine(unkept)
             self._source_dropped = self._source_dropped or by_source
             self._report_kept(kept)
-            first_drops = self._report_drops(unkept, runs)
+            first_drops = self._report_drops(unkept, runs, kept_at)
             if kept:
                 self._count_set_aside(len(kept))
             if first_drops:
@@ -844,10 +849,25 @@ class BaseIngestor(ABC):
             logger.warning(f"Set aside: SQS refused {item_id} ({code}); its raw object is {key}")
             self.report_set_aside(f"{item_id}: set aside, SQS refused it ({code}); its raw object: {key}")
 
-    def _report_drops(self, unkept: list[tuple[dict, str]], runs: dict[str, int]) -> int:
+    def _quarantine(self, unkept: list[tuple[dict, str]]) -> dict[str, str]:
+        """Each refused message about to be dropped whose source's policy in the run's scope is ``redact``, kept in
+        that scope's quarantine first (shared/quarantine.py: write-once, so one dropped again writes nothing), by item
+        id: its key. A ``summary_only`` source's is never kept. No raw bucket, or a write that fails, raises: the run
+        fails and its watermarks stay back, so no such message is dropped unkept (the next run tries again)."""
+        kept_at: dict[str, str] = {}
+        for message, code in unkept:
+            if not keeps_redacted_messages(self._source_of(message), self.scope):
+                continue
+            if not RAW_DATA_BUCKET:
+                raise RuntimeError("A redacted message cannot be kept in quarantine: RAW_DATA_BUCKET not configured")
+            kept_at[str(message.get("id"))] = quarantine_message(
+                self._s3, RAW_DATA_BUCKET, message, code, plugin_connector(), self.scope)
+        return kept_at
+
+    def _report_drops(self, unkept: list[tuple[dict, str]], runs: dict[str, int], kept_at: dict[str, str]) -> int:
         """Each item dropped with no raw copy, logged and named on the run's row (one a completed run dropped
         before only logged): how many were dropped for the first time. An item below its own bound was dropped by its
-        source's (its id changes each run), and its line says so."""
+        source's (its id changes each run), and its line says so; one kept in quarantine (``kept_at``) names its key."""
         first_drops = 0
         for message, code in unkept:
             item_id = str(message.get("id"))
@@ -858,9 +878,10 @@ class BaseIngestor(ABC):
             first_drops += 1
             why = (f"on {runs[item_id]} runs in a row" if runs[item_id] >= MAX_REFUSED_RUNS else
                    f"while its source was held back {MAX_REFUSED_RUNS - 1} runs in a row by refused items")
-            logger.exception(f"Dropped: SQS refused {item_id} ({code}) {why}; its source keeps no raw copy")
+            kept = f"; its redacted message is kept at {kept_at[item_id]}" if item_id in kept_at else ""
+            logger.exception(f"Dropped: SQS refused {item_id} ({code}) {why}; its source keeps no raw copy{kept}")
             self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) {why}; "
-                                  f"no raw copy was kept by the source's policy ({self._source_of(message)})")
+                                  f"no raw copy was kept by the source's policy ({self._source_of(message)}){kept}")
         return first_drops
 
     def _source_of(self, message: dict) -> str:

@@ -166,11 +166,14 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
             second = run(ingestor_aws, store, reviews(3), send=send)
             third, [row], counted, _ = run(ingestor_aws, store, reviews(3), send=send)
         assert [type(outcome) for outcome, *_ in (first, second)] == [RuntimeError, RuntimeError]
-        assert (third, row['errors'], counted) == (
+        [line] = row['errors']
+        assert (third, line.split('; its redacted message is kept at ')[0], counted) == (
             {'status': 'success', 'items_processed': 2},
-            [('r1: dropped, SQS refused it (InvalidMessageContents) on 3 runs in a row; no raw copy was kept by the '
-              "source's policy (test_source)")],
+            ('r1: dropped, SQS refused it (InvalidMessageContents) on 3 runs in a row; no raw copy was kept by the '
+             "source's policy (test_source)"),
             [('source=test_source', 1), ('outcome=dropped', 1)])
+        # (8.00.00, G210) a redact source's message is kept in quarantine before the drop, its key on the line
+        assert line.split('; its redacted message is kept at ')[1].startswith('quarantine/test_source/')
         assert (store.values['test_source#newest'], store.values[REFUSED]) == ('2025-01-01T00:02:00Z', '{"r1": 4}')
 
     def test_read_again_after_its_drop_it_is_dropped_at_once_and_only_logged(self, ingestor_aws, store):

@@ -92,7 +92,10 @@ customer metric and never stand as a customer's evidence:
   routes, the Data Explorer's processed view, MCP `feedback_search` and the assistant's `search_feedback` tool,
   `lambda/stream/src/tools/search-feedback.ts`), a review's similar reviews (`/feedback/{id}/similar`), and the urgent
   list (once a scope chose an in-app feedback form its pages are read in full, because the urgency index holds no
-  tags and its count would include these items).
+  tags and its count would include these items). A sparse urgency index without micro-feedback is later work, decided
+  by the owner on 2026-12-26: a new index attribute written by the processor on every other item, a backfill of the
+  stored items that sets a done marker per scope (the deployment's and each workspace's), and `/feedback/urgent`
+  reading the index only in a scope whose marker exists.
 - **Every evidence read**: persona generation and its pre-check, research, PR/FAQ and PRD generation and the
   document merger (`lambda/shared/feedback.py`), the persona focus groups' evidence packs, freshness counts and
   Refresh evidence (`lambda/shared/persona_grounding.py`), Revise from comments' evidence, the morning brief's
@@ -100,8 +103,11 @@ customer metric and never stand as a customer's evidence:
 
 No request reads them through those filters, not even one filtered on the tag (`tag=voc_app` finds nothing). The
 ways to see them read around them: the form's own Results, Report, responses and CSV (the form's own source
-partition), a review opened by its id (its page `/feedback/<id>`, `GET /feedback/{id}`, MCP `feedback_get`), the Data
-Explorer's raw view (the stored objects), and a workspace's export and delete, which read every item.
+partition), the Data Explorer's raw view (the stored objects), and a workspace's export and delete, which read every item.
+Since 8.00.00 (the owner's decision of 2026-12-26) a read by id refuses an answer with the 404 of a review the caller
+cannot see (`GET /feedback/{id}` and `/feedback/{id}/similar`, so MCP `feedback_get` and the assistant's lookup by id
+too), unless the request comes from the form's own pages: their **Open** links add `?form=<form id>`, and the API
+answers only that form's response (`lambda/shared/app_feedback_tag.py` `readable_by_id`).
 
 **The tag is reserved.** Only a form made from the In-app micro-feedback template carries `voc_app`: any other form,
 a scraper's or connector's saved labels and a source profile refuse it (400), a manual tag edit never gives it to a

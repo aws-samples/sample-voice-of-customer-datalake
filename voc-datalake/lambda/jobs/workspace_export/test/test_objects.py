@@ -593,6 +593,18 @@ def test_the_layer_reads_only_the_workspaces_own_objects():
     assert s3.listings[-1] == {'Prefix': f'{PREFIX}raw/gone.json', 'StartAfter': '', 'MaxKeys': 1}
 
 
+def test_the_quarantine_is_listed_and_read_as_the_workspaces_own_objects():
+    """8.00.00, G210: a redact source's message kept before its drop (shared/quarantine.py) is the workspace's data,
+    exported with the rest (its export carries every object under ws/{ws}/ but its exports and scratch)."""
+    s3 = ExportS3('raw-bucket')
+    reader = WorkspaceObjects(WorkspaceScope(WS), s3, 'raw-bucket')
+    key = f'{PREFIX}quarantine/web/2026/01/01/f1/0123456789abcdef.json'
+    s3.seed(key, b'{"message": {}}')
+    page = reader.list_page(None)
+    assert [listed.key for listed in page.objects] == [key]
+    assert reader.open(key) is not None
+
+
 def test_a_listing_that_returns_another_workspaces_key_is_refused():
     class Leaky(ExportS3):
         def list_objects_v2(self, *, Bucket: str, Prefix: str, MaxKeys: int, StartAfter: str = '') -> dict[str, Any]:

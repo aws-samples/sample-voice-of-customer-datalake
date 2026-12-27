@@ -110,7 +110,9 @@ an installation saves its connections, and on **Check installation**, the Agents
   `{issues: write}` for that one repository, revoked at once. It creates no other label and never answers the token.
 
 Only a connection made through one of the deployment's GitHub Apps, or a public repository read through one (below),
-is followed: a fork, a connection made with a fine-grained token and a GitLab connection are not.
+is followed: a fork, a connection made with a fine-grained token and a GitLab connection are not. This is by design
+(the owner's decision of 2026-12-26): the source reads issues with the App's read-only installation tokens, which the
+token function mints and revokes per run; a token or GitLab connection is the engineering agents' own, for their runs.
 
 Each step is an audit row of the connections' partition (`issues_source_added`, `issues_source_removed`,
 `issues_schedule_enabled`, `issues_read_on` / `issues_read_off`, `issues_label_created`). The rules merge, they never
@@ -349,7 +351,7 @@ two reports of one bug produce the same values and cluster. Validated by
 | `plus_one`, `reactions_total` | 👍 count and all reactions; the UI's **reach** is `1 + plus_one` |
 | `author_association` | `OWNER`, `MEMBER`, `CONTRIBUTOR`, `NONE`, … |
 | `comment_count`, `updated_at` | issue only / as on GitHub for an issue; for a comment, the later of its own and its issue's (it carries the issue's thread fields), which is what orders an in-place refresh |
-| `linked_prs` | PR numbers the text links (`github.com/<repo>/pull/N`, `PR #N`); a bare `#N` is not counted, because it may be an issue. GitHub's own linked-PR relation lives in the timeline API (one extra request per issue) and is not read |
+| `linked_prs` | PR numbers the text links (`github.com/<repo>/pull/N`, `PR #N`); a bare `#N` is not counted, because it may be an issue. GitHub's own linked-PR relation lives in the timeline API (one extra request per issue) and is not read, by design (the owner's decision of 2026-12-26: one request per issue per run for a field nothing decides on) |
 | `software_version`, `version_source` | see below |
 | `component` | an `area:` / `component:` / `comp:` / `scope:` / `module:` / `feature:` label (`:` or `/`), else an issue-form *Component* / *Area* / *Feature* / *Module* field; a comment takes its issue's |
 | `error_signature` | the first error line (code blocks first), lower-cased, with numbers, quoted strings, paths, URLs, hex and UUIDs masked: `TypeError: Cannot read properties of undefined (reading 'id')` → `typeerror: cannot read properties of undefined (reading <str>)` |
@@ -444,7 +446,8 @@ trends. PR numbers an issue links are kept in `linked_prs`.
   sign in with that App ([above](#signing-in-with-a-github-app-74500)) in place of a fine-grained token
   ([autonomous-agents.md, "To enable Bug fixer"](autonomous-agents.md#default-agents)). Labels are read from the
   stored item, which a refresh keeps current, so the label may be added after the issue was ingested, within the
-  look-back: a label added later than that is missed. One run per issue and stage, ever (its `ISSUE_RUN#` claim). The
+  look-back: a label added later than that is not picked up by the trigger, by design (the owner's decision of
+  2026-12-26): an administrator starts the run with Run now `{issue}` on the agent (`POST /agents/{id}/run`, [autonomous-agents.md](autonomous-agents.md#triggers-and-budgets)). One run per issue and stage, ever (its `ISSUE_RUN#` claim). The
   run is told the issue's number and repository only, never its text, and its pull request says `Fixes #N`. Only
   items of the engineering agents' scope start a run: the deployment's own, or, with `-c engineeringWorkspace=<id>`,
   that workspace's (`lambda/agents/heartbeat/issues.py`); no other workspace's items do.

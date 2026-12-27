@@ -49,6 +49,16 @@ export function builderPath(formId: string | null, tab: BuilderTab, ...rest: rea
   return `/feedback-forms/${ref}/${tab}${tail}`
 }
 
+/**
+ * A review opened from a form's own pages (8.00.00, G215): `/feedback/<id>?form=<form id>`, so its review page reads
+ * an in-app micro-feedback answer too (refused by id anywhere else: lambda/shared/app_feedback_tag.py
+ * `readable_by_id`); without a saved form, the plain `/feedback/<id>`.
+ */
+export function formReviewPath(feedbackId: string, formId: string | null): string {
+  const path = `/feedback/${encodeURIComponent(feedbackId)}`
+  return formId === null ? path : `${path}?${new URLSearchParams({ form: formId }).toString()}`
+}
+
 /** The card a Questions path selects (null: none). */
 export function selectedCard(rest: readonly string[]): { readonly kind: 'question' | 'ending' | 'welcome'; readonly id: string } | null {
   const [first, second] = rest

@@ -241,6 +241,18 @@ interface CategoryConfigEntry {
 /** The item filters a metrics route takes, the facet lists included. */
 type MetricFilterParams = ItemFilterParams & FacetQueryParams
 
+/** `params` with the review's opening form (a read by id's `form`, 8.00.00 G215) when there is one. */
+function withForm(params: URLSearchParams, form: string | undefined): URLSearchParams {
+  if (form !== undefined && form !== '') params.set('form', form)
+  return params
+}
+
+/** `?form=<id>` for a review opened from its form's own pages, else nothing. */
+function formQuery(form: string | undefined): string {
+  const query = withForm(new URLSearchParams(), form).toString()
+  return query === '' ? '' : `?${query}`
+}
+
 export const api = {
   // Feedback
   getFeedback: async (params: FeedbackListParams) => {
@@ -249,7 +261,10 @@ export const api = {
     return { ...res, items: normalizeFeedbackItems(res.items) }
   },
   
-  getFeedbackById: async (id: string) => normalizeFeedbackItem(await fetchApi<FeedbackItem>(`/feedback/${id}`)),
+  // `form`: the form whose own pages opened the review (8.00.00, G215): the API answers an in-app micro-feedback answer
+  // by its id only then (lambda/shared/app_feedback_tag.py `readable_by_id`).
+  getFeedbackById: async (id: string, form?: string) =>
+    normalizeFeedbackItem(await fetchApi<FeedbackItem>(`/feedback/${id}${formQuery(form)}`)),
   
   getUrgentFeedback: async (params: CursorListParams) => {
     const searchParams = buildSearchParams(params)
@@ -288,9 +303,10 @@ export const api = {
     return { ...res, ...cursorFieldsOf(res), items: normalizeFeedbackItems(res.items) }
   },
   
-  getSimilarFeedback: async (id: string, limit?: number) => {
+  getSimilarFeedback: async (id: string, limit?: number, form?: string) => {
     const searchParams = new URLSearchParams()
     if (limit) searchParams.set('limit', String(limit))
+    withForm(searchParams, form)
     const res = await fetchApi<{ source_feedback_id: string; count: number; items: FeedbackItem[] }>(`/feedback/${id}/similar?${searchParams}`)
     return { ...res, items: normalizeFeedbackItems(res.items) }
   },
