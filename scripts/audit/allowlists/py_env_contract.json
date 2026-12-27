@@ -202,14 +202,9 @@
       "reason": "A voice interview's transcript (shared/voice_transcripts.py, 7.69.00) redacts the person's turns with patterns only (docs/voice-personas.md: e-mail addresses, phone and card numbers, IBANs): the projects API and its assist worker hold no DetectPiiEntities grant and are given no PII_COMPREHEND, so Comprehend never runs there."
     },
     {
-      "key": "VocApiStack/PersonaGeneratorJob*::WORKSPACES_TABLE",
-      "kind": "read-never-set",
-      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). 3g3-r is built (since 7.617.00 a workspace's agents run in it), so the 7.392.00 reason no longer holds and this entry is under review (G278): the integrator re-runs py_env_contract and either sets WORKSPACES_TABLE with the workspace-resolution grant on this function or removes the entry."
-    },
-    {
       "key": "VocProcessingStack/ResearchStepLambda*::WORKSPACES_TABLE",
       "kind": "read-never-set",
-      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). 3g3-r is built (since 7.617.00 a workspace's agents run in it), so the 7.392.00 reason no longer holds and this entry is under review (G278): the integrator re-runs py_env_contract and either sets WORKSPACES_TABLE with the workspace-resolution grant on this function or removes the entry."
+      "reason": "Reached by import only: research_step_handler -> shared/job_knowledge.py -> grounding.py -> memory_store.py, which reads shared/project_request_scope.py's RESOLVE switch alone; that module's request_workspace imports are its routes' (current_members, current_role, request_workspace), which no research step calls. Each step works in its run's scope (shared/ws_repo.py event_scope, 3h-S8 part 5) and resolves no request, so none of request_workspace.py's voc-workspaces reads runs here and the function needs no WORKSPACES_TABLE or workspace-resolution grant (G278, decided from the code at 8.00.00)."
     },
     {
       "key": "VocApiStack/AgentsApi*::ENGINEERING_WORKSPACE",
