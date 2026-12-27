@@ -1991,6 +1991,39 @@ Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day reco
 the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
 stacks also removes the two SecureStrings (the custom resource's delete).
 
+### Move the prioritization ballots (8.01)
+
+Since 8.01.00 every prioritization ballot is written to its board's own ballot partition (`PRIORITIZATION_BALLOTS`, a
+workspace's `WS#{ws}#PRIORITIZATION_BALLOTS`), so voc-retention's and the row delete's grants there reach no row and
+no scoring setup ([prioritization.md](prioritization.md#storage), TENETS.md tenet 6). The ballots written before
+stay readable where they are until you move them; every reader and deleter reaches both partitions until a board's
+done marker exists. **Move every board before you deploy the release after 8.01.00**: it drops the deletes on the
+boards' own partitions and the readers' second partition, and a ballot left there would no longer be read, erased or
+deleted with its row.
+
+After the 8.01.00 deploy, from `voc-datalake/` with the operator's credentials (the core stack's
+`AggregatesTableName` names voc-aggregates; voc-workspaces has no output: its name is the core stack's
+`WorkspacesTable…` resource):
+
+```bash
+# 1. The dry run: how many ballots each board still holds in its own partition. Writes nothing.
+.venv/bin/python scripts/projects/move_ballots.py --all --workspaces-table <prefix->voc-workspaces-<account>-<region>
+# 2. The move: each ballot copied, read back, its removal recorded (AUDIT#delete, kind prioritization_ballot,
+#    reason "moved: copy verified"; a workspace's record also in its AUDIT#WS#{ws}), the old one deleted only if
+#    unchanged; then each board marked moved.
+.venv/bin/python scripts/projects/move_ballots.py --all --workspaces-table <prefix->voc-workspaces-<account>-<region> \
+  --apply --operator <your role name or user sub>
+# 3. Again, until every board says "already moved" (a ballot saved or erased between the steps is left for the next run).
+```
+
+`--workspace ws_…` moves one workspace's board, and no option the deployment's alone. The run reads each board
+strongly consistent and makes about six requests per ballot (three strongly consistent reads: the copy, its row and
+the copy read back; then the copy's conditional put in a transaction with its row, the record and its workspace copy,
+and the conditional delete): a few thousand ballots take minutes and cost cents. A row delete or a ballot saved during the run is safe (the copy moves the row's fence, and a changed ballot
+is left), so the app may stay up; do not run it while the workspace migration's board step runs
+(`scripts/workspaces/migrate_copy.py board`). The point-in-time recovery of voc-aggregates keeps the removed copies for
+up to 35 days, as for every delete.
+
 ### Upgrading from 7.09.05 or earlier: the workspace counters' backfill
 
 Each counter the aggregator writes for a workspace carries `ws_counter`, which a keys-only index
