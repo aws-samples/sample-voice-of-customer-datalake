@@ -221,7 +221,7 @@ function releaseParts(version: string): number[] {
 function releaseIsAfter(a: string, b: string): boolean {
   const [left, right] = [releaseParts(a), releaseParts(b)];
   const differs = left.findIndex((part, index) => part !== right[index]);
-  return differs !== -1 && left[differs] > right[differs];
+  return differs !== -1 && (left[differs] ?? 0) > (right[differs] ?? 0);
 }
 
 /** The refusal of a manifest that needs a later platform than this one, or undefined when it fits. The platform's
