@@ -78,13 +78,6 @@ def partition_rows(client: Any, table: str, pk: str, prefix: str, *, max_items: 
     return query_all(client, _query(table, pk, prefix), max_items=max_items)
 
 
-def whole_partition(client: Any, table: str, pk: str) -> list[dict[str, Any]]:
-    """Every row of the partition ``pk``, in key order, read consistently, page by page (unbounded: for an erasure,
-    which must reach every row)."""
-    return query_all(client, {'TableName': table, 'ConsistentRead': True, 'KeyConditionExpression': 'pk = :pk',
-                              'ExpressionAttributeValues': {':pk': {'S': pk}}})
-
-
 def run_rows(client: Any, table: str, ws: str, run_id: str, prefix: str) -> list[dict[str, Any]]:
     """Every row of the run whose sort key starts with ``prefix``, in key order (a low-level client's items)."""
     return partition_rows(client, table, run_pk(ws, run_id), prefix)

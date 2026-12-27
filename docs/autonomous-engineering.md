@@ -432,7 +432,10 @@ with the engineering agents, by default (`-c engineeringAgents=false` leaves the
 - **The workspace**: the `voc-eng-workspace` bucket (private, KMS, versioned, kept under `-c protectData`), keys
   `ws/<ws>/runs/<run>/<agent>/commits/<full sha>/<package | _kind>/attempt-<n>/<name>` and reports
   `ws/<ws>/reports/<run>/<level>/<subject>/v<nnnn>.json`, create-only. Denied reads count in
-  `EngineeringWorkspaceDeniedReads` (alarm `engineering-denied-reads`). Not built: a retention; nothing expires yet.
+  `EngineeringWorkspaceDeniedReads` (alarm `engineering-denied-reads`). Since 8.01.00 the agents' transcripts
+  (`…/_transcripts/…`) of an ended run expire after 365 days (`-c engineeringTranscriptDays=<n>` sets another lifetime):
+  once a day voc-retention deletes every version past it, each page's `AUDIT#delete` row in `voc-engineering` first
+  (`lambda/jobs/retention/engineering_transcripts.py`), never by S3's lifecycle. Nothing else of a run expires.
 - **The reads**: `GET /agents/engineering/<run_id>/board`, `…/conversation`, `…/reports`,
   `…/reports/<level>/<subject>`, administrators only (404 with `-c engineeringAgents=false`; no MCP tool).
 
@@ -1301,6 +1304,16 @@ deployment's scope and then of every workspace the platform lists, each once (`l
 the runs' starters and actors set to `erased:person`, a reached run's transcripts, reports and seeds deleted, the
 erased reviews' ids out of the runs and issue claims (each looked up under the run's own workspace's tombstones), the
 person's memories erased. A workspace's own erasure walks that workspace's engineering data only.
+
+**Knowledge packs and erasure (8.01.00).** A knowledge pack's version and log rows keep who authored, approved or
+rejected a version as their Cognito sub (`author`, `approved_by`, `rejected_by`, a log row's `by`), and the tenets' and
+agent docs' rows beside them who decided, accepted or approved theirs. An erasure by email writes `erased:person` in
+place of each that is the person's sub (`lambda/jobs/retention/engineering_knowledge.py`, every connection the scope
+lists, a removed one too), counted in `engineering_actors_cleared`. By the owner's decision it publishes no new version
+and writes no object: the pack's JSON keeps the sub of a claim a person edited, and the person's account is removed
+by the erasure of the accounts. Two gaps are named in [source-policies.md](source-policies.md): the learn records built
+from manifests hold no sub, so they are left; and runs started before the runs list existed (7.47.00 to 7.50.00) are
+not reached, but those builds were pre-release and never published, so no public deployment has them.
 
 ## Readiness (7.50.00)
 

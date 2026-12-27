@@ -802,7 +802,8 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
     // (8.00.00: and the role's Denies, `<role>DeniesPolicy`: the guards' and the import originals', no Allow.)
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit),
       `the role's own policy needs ${inline} of 10240 characters`).toStrictEqual([
-      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionListingsPolicy',
+      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionKnowledgePolicy',
+      'RetentionWorkerRetentionListingsPolicy',
       'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
       'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionRoleDeniesPolicy',

@@ -5,7 +5,9 @@ walk, each scope's part carrying the current one): the scope's agents and workfl
 in the deployment's scope only, plan mode's approvers (``plans``), then (8.00.00, W7b) the person's own
 conversations and personal memories, deleted (``own``: person_own_data.py), and (7.499.00, with voc-engineering) the ended
 engineering runs' starters and actors, set to the erased marker (``engineering``: engineering_actors.py, the owner's
-decision of 2026-12-08; a run still under way left and counted), where the job walks engineering runs
+decision of 2026-12-08; a run still under way left and counted), then (8.01.00, G70, with voc-engineering and
+voc-agents) the knowledge packs' people, the same marker in place (``knowledge``: engineering_knowledge.py), where the
+job walks engineering runs
 (engineering_actors.py ``actor_scopes``: the job's own scope, and, 8.00.00 per workspace, for the deployment's job each
 listed workspace's own). The engineering walk is here, not in
 engineering_lineage.py's phase, because it needs the person's subs, which only this walk carries (resolved and saved
@@ -47,7 +49,8 @@ The audit trail is board_ballots.py's: ``started`` puts the job's record before 
 
 The cursor: a scope's part is ``{fields: …}``, ``{personas: {from, listed, ids, at, library}}``, ``{plans: {person,
 from}}`` (``person``: the index of the sub being walked among the person's subs, sorted) or ``{engineering: …}``
-(engineering_actors.py's part); one of the wrong shape fails the job (ValueError).
+(engineering_actors.py's part) or ``{knowledge: …}`` (engineering_knowledge.py's); one of the wrong shape fails the
+job (ValueError).
 """
 from __future__ import annotations
 
@@ -55,11 +58,19 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from typing import Any, Final, TypeGuard
 
-from jobs.retention import engineering_actors, engineering_objects, person_fields, person_own_data, workspaces
+from jobs.retention import (
+    engineering_actors,
+    engineering_knowledge,
+    engineering_objects,
+    person_fields,
+    person_own_data,
+    workspaces,
+)
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared.agents_store import AGENTS_INDEX, META_SK
 from shared.aws import update_unless_condition_fails
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
+from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.plan_schema import is_plan_id
 from shared.plans_store import CALLER_INDEX_PREFIX, PLAN_PK_PREFIX
@@ -80,7 +91,9 @@ PLANS_PART: Final = 'plans'
 #: (8.00.00, W7b) the person's own conversations and personal memories, deleted (person_own_data.py)
 OWN_PART: Final = 'own'
 ENGINEERING_PART: Final = 'engineering'
-_ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, OWN_PART, ENGINEERING_PART)
+#: (8.01.00, G70) the knowledge packs' people, last, so a part carried from before keeps its place
+KNOWLEDGE_PART: Final = 'knowledge'
+_ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, OWN_PART, ENGINEERING_PART, KNOWLEDGE_PART)
 #: voc-projects in the walk's tables (handler.py ``_tables``, which names it by this literal; project_people.py's
 #: ``STORE_PROJECTS`` is its phase's name, ``workspace_projects``, not this key).
 STORE_PROJECTS: Final = 'projects'
@@ -96,11 +109,11 @@ _PLAN_PREFIX: Final = PLAN_PK_PREFIX
 _BAD_PART: Final = 'a carried person walk is not one'
 
 
-def scope_start(run: Mapping[str, Any], tables: Mapping[str, Any],
-                scope: WorkspaceScope | None) -> dict[str, Any] | None:
+def scope_start(run: Mapping[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None,
+                clock: Callable[[], datetime] = workspaces.utc_now) -> dict[str, Any] | None:
     """A scope's first part once its Radar rows are done; None when none of its walks applies (the engineering runs'
     only where the run walks them: engineering_actors.py ``walks_here``)."""
-    return _following(run, tables, scope, -1)
+    return _following(run, tables, scope, -1, clock)
 
 
 def carries(carried: object) -> TypeGuard[Mapping[str, Any]]:
@@ -111,10 +124,12 @@ def carries(carried: object) -> TypeGuard[Mapping[str, Any]]:
 def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: Mapping[str, Any],
                people: Collection[str], usernames: Collection[str], started: Callable[[], None],
                clock: Callable[[], datetime] = workspaces.utc_now,
-               objects: engineering_objects.EngineeringObjects | None = None) -> dict[str, Any] | None:
+               objects: engineering_objects.EngineeringObjects | None = None,
+               text: LiteralRedactor | None = None) -> dict[str, Any] | None:
     """One step of the scope's current walk (``carried``: one part, ``carries``); the scope's next part, None once its
     last walk is done. ``clock``: the wall clock the engineering runs' last month is read from; ``objects``: the
-    engineering runs' object erasure (engineering_actors.py). A part of the wrong shape fails the job (ValueError)."""
+    engineering runs' object erasure (engineering_actors.py); ``text`` (8.01.00, G70): the erased address's free-text
+    rule, for the engineering runs' conversations. A part of the wrong shape fails the job (ValueError)."""
     name, part = next(iter(carried.items()), ('', None))
     if len(carried) != 1 or name not in _ORDER:
         raise ValueError(_BAD_PART)
@@ -126,20 +141,23 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
         moved = _plans_step(run, tables, scope, part, people, started)
     elif name == OWN_PART:
         moved = person_own_data.own_step(run, tables, scope, part, people, started)
+    elif name == ENGINEERING_PART:
+        moved = engineering_actors.actors_step(run, tables, scope, part, people, started, clock, objects, text)
     else:
-        moved = engineering_actors.actors_step(run, tables, scope, part, people, started, clock, objects)
+        moved = engineering_knowledge.knowledge_step(run, tables, scope, part, people, started)
     return ({name: moved} if moved is not None
-            else _following(run, tables, scope, _ORDER.index(name)))
+            else _following(run, tables, scope, _ORDER.index(name), clock))
 
 
 def _following(run: Mapping[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None,
-               after: int) -> dict[str, Any] | None:
+               after: int, clock: Callable[[], datetime] = workspaces.utc_now) -> dict[str, Any] | None:
     """The first walk after the ``after``-th that applies to the scope, as its part; None when none does (the
     engineering runs' only where the run walks them, engineering_actors.py ``walks_here``: its own scope, and for the
     deployment's job each listed workspace's, 8.00.00 per workspace)."""
     starts = (lambda: person_fields.agents_start(tables), lambda: _personas_start(tables),
               lambda: _plans_start(tables, scope), lambda: person_own_data.own_start(tables),
-              lambda: engineering_actors.actors_start(run, tables, scope))
+              lambda: engineering_actors.actors_start(run, tables, scope, clock),
+              lambda: engineering_knowledge.knowledge_start(run, tables, scope))
     for index in range(after + 1, len(_ORDER)):
         start = starts[index]()
         if start is not None:

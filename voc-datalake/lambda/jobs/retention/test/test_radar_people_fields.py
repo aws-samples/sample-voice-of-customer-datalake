@@ -110,6 +110,21 @@ class TestTheDeploymentsErasure:
 
         assert named(aws, None) == NOBODY
 
+    def test_a_running_scan_now_s_lock_loses_its_requester(self, aws, pool, worker_context):
+        """(8.01.00, G71) A "Scan now" still running names its requester on the lock; the erasure removes them there
+        before ``LAST``, so the scan's outcome is then written without them (jobs/radar_scan/handler.py
+        ``_put_last``)."""
+        avery = _account(pool, ADDRESS, username=USERNAME)
+        held_until = 4_102_444_800   # (2100-01-01: a lock still held)
+        lock = {'pk': scan_pk(None), 'sk': 'LOCK', 'expires_at': held_until, 'requested_by': avery}
+        aws['radar'].put_item(Item=lock)
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        found = aws['radar'].get_item(Key={'pk': scan_pk(None), 'sk': 'LOCK'}, ConsistentRead=True)['Item']
+        assert found == {key: value for key, value in lock.items() if key != 'requested_by'}
+        assert _job(aws).get(CLEARED) == 1
+
     def test_it_reaches_every_listed_workspace_default_s_copies_included(self, aws, pool, worker_context):
         avery = _account(pool, ADDRESS, username=USERNAME)
         for ws, name in ((WS, 'Acme'), (DEFAULT_WS, 'Default')):

@@ -42,8 +42,11 @@ who started the job, ``kind`` ``erasure``, the job id; a rerun keeps the first) 
 then every row naming them in another scope de-identified, then their partition deleted. The tombstone also refuses
 the person to the memory from then on (store.py ``_erased``), a lasting refusal even for a person the memory never
 held (no delete record is written then: nothing was deleted); an operator lifts it only by deleting that one
-tombstone row with the account's own credentials (no role of the app may: the audit-row guard). One person a step; a
-step cut short is finished by the next (the erasure reads what is left). Counted (on the deployment's job only:
+tombstone row with the account's own credentials (no role of the app may: the audit-row guard). (8.01.00, G74) One
+page of one person's erasure in one scope a step (erasure.py ``erase_person_page``: the tombstone, a page of the count,
+of one partition's de-identification or of the deletes), its position carried in the cursor (``page``), so a person
+with a large memory is erased across hand-overs; a job cut short is finished by the next (the erasure reads what is
+left). Counted (on the deployment's job only:
 default's own counts none of these, 3g3-c part 4, so its admins learn nothing of the deployment's accounts):
 ``agent_memory_people_erased`` (rows of theirs deleted) and ``agent_memory_people_refused`` (the tombstone only),
 and an account held unverified. The job and audit rows say ``agent_memory_walked`` (the phase ended) and
@@ -63,8 +66,9 @@ one scope a step; a workspace's own job in its own scope only, its tombstone key
 them everywhere).
 
 The cursor: ``{resolved: true, pending: [sub, …]}``, and while the first is being erased, ``scopes`` (its position,
-engineering_scopes.py) and ``deleted`` (whether a scope walked so far deleted a row of theirs); one of the wrong shape
-fails the job (ValueError).
+engineering_scopes.py), ``deleted`` (whether a scope walked so far deleted a row of theirs) and (8.01.00) ``page``
+(where their erasure in that scope resumes, erasure.py ``checked_position``); one of the wrong shape fails the job
+(ValueError).
 """
 from __future__ import annotations
 
@@ -72,7 +76,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from engineering.agent_memory.erasure import erase_person_rows
+from engineering.agent_memory.erasure import checked_position, erase_person_page
 from jobs.retention import engineering_lineage, engineering_scopes, workspaces
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_lineage import STORE_ENGINEERING
@@ -98,7 +102,9 @@ _BAD_STATE: Final = 'a carried agent memory person is not one'
 #: any scope walked so far deleted a row of theirs.
 SCOPES: Final = 'scopes'
 DELETED: Final = 'deleted'
-_CURSOR_KEYS: Final = frozenset({'resolved', 'pending', SCOPES, DELETED})
+#: (8.01.00, G74) Where the first pending person's erasure in the current scope resumes (erasure.py).
+PAGE: Final = 'page'
+_CURSOR_KEYS: Final = frozenset({'resolved', 'pending', SCOPES, DELETED, PAGE})
 
 
 def applies(run: Mapping[str, Any], tables: Mapping[str, Any], directory_configured: bool) -> bool:
@@ -137,8 +143,11 @@ class AgentMemoryEraser(PersonPhase):
             raise ValueError(_BAD_STATE)
         pending = self._saved.checked(cursor.get('pending'))
         if pending:
-            return self._erase(pending, cursor.get(SCOPES), cursor.get(DELETED) is True)
-        if SCOPES in cursor:
+            page = None if cursor.get(PAGE) is None else checked_position(cursor[PAGE])
+            if page is not None and SCOPES not in cursor:
+                raise ValueError(_BAD_STATE)   # (a page is of one scope's erasure: its position is carried with it)
+            return self._erase(pending, cursor.get(SCOPES), cursor.get(DELETED) is True, page)
+        if SCOPES in cursor or PAGE in cursor:
             raise ValueError(_BAD_STATE)   # (a scope position names the person being erased: none is left)
         # The emptied saved row's ``ttl`` ``EMPTIED_FOR`` ahead (a row naming someone again keeps its own).
         self._saved.expire(EMPTIED_FOR)
@@ -168,7 +177,8 @@ class AgentMemoryEraser(PersonPhase):
 
     # ── Erase ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    def _erase(self, pending: list[str], position: object, deleted: bool) -> dict[str, Any]:
+    def _erase(self, pending: list[str], position: object, deleted: bool,
+               page: dict[str, Any] | None = None) -> dict[str, Any]:
         """The first pending person erased from the memory of the next scope the job walks (``position``, absent: its
         first; engineering_scopes.py: the deployment's scopes, ``default`` and the id once the scope is default's, then
         for the deployment's job every listed workspace's; a workspace's own job its own), each erasure its tombstone and
@@ -176,17 +186,20 @@ class AgentMemoryEraser(PersonPhase):
         is taken off the saved row, counted erased when any row of theirs was deleted in any scope (``deleted``, carried
         between scopes), else refused (the tombstone only), on the deployment's job only (a workspace's own job counts
         neither: whether the deployment's directory holds the person is not its admins' to learn). A step cut short is
-        finished by the next: each erasure reads what is left."""
+        finished by the next: each erasure reads what is left. (8.01.00, G74) One page a step (``page``: where the
+        person's erasure in the scope resumes): the scope is left once its last page is done."""
         sub = pending[0]
         fixed = engineering_lineage.fixed_scopes(self._run)
         here = engineering_scopes.first(fixed) if position is None else position
         if not isinstance(here, Mapping):
             raise ValueError(_BAD_STATE)
         walked = engineering_scopes.current(self._run, fixed, here, erasure=True)
-        done = erase_person_rows(self._client, self._table, walked, sub, actor=erasure_actor(self._run),
+        done = erase_person_page(self._client, self._table, walked, sub, actor=erasure_actor(self._run),
                                  legal_basis=str(self._run.get('legal_basis') or ''), now=self._clock(),
-                                 everywhere=engineering_lineage.deployment_walk(self._run))
-        deleted = deleted or done.deleted > 0
+                                 everywhere=engineering_lineage.deployment_walk(self._run), position=page)
+        deleted = deleted or done.erasure.deleted > 0
+        if done.position is not None:
+            return {'resolved': True, 'pending': pending, SCOPES: dict(here), DELETED: deleted, PAGE: done.position}
         moved = engineering_scopes.following(self._run, fixed, here, self._workspaces, self._clock, erasure=True)
         if moved is not None:
             return {'resolved': True, 'pending': pending, SCOPES: moved, DELETED: deleted}

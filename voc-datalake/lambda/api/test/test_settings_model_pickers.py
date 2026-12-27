@@ -159,7 +159,7 @@ def test_any_reader_starts_a_stale_check_with_a_worker_to_hand_it_to(route, tabl
     with patch.object(model_check, 'start_if_stale', return_value=(None, model_check.STARTED)) as stale:
         route('GET', '/settings/model', claims=MEMBER)
     assert stale.call_args is not None
-    assert stale.call_args.kwargs['by'] == 'sub-mo'
+    assert stale.call_args.kwargs['by'] == model_check.BY_MEMBER  # (a member's kind, never their sub: G86)
 
 
 def test_without_a_worker_the_read_only_reads(route, table):

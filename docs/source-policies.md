@@ -514,6 +514,11 @@ How it works:
   `ws/<ws>/`: those files are that workspace's, for that workspace's admins to review and act on (the deployment's
   admin passes them on; the panel shows the keys only, never the files).
 - The job row (`pk=JOB#erasure`, a workspace's `WS#{ws}#JOB#erasure`) stores `value_hash`, the SHA-256 of the value.
+  Since 8.01.00 an erasure by email's run and audit rows also keep `address_hash`, the SHA-256 of the address trimmed
+  and lower-cased as the erasure matches it, so an earlier erasure of the same address typed in another case is read
+  as the same person's; each claim of the job sets its `claimed_at`, and each run first writes a `started` row
+  (`AUDIT#retention_started` / `{started_at}#{run_id}`: the run, its job, the field and the hashes, never the value),
+  so a run killed before its audit row is still known (`lambda/jobs/retention/erasure_audit.py`).
   **The value itself is never stored or logged.** Each run also writes an audit row (`pk=AUDIT#retention`, no `ttl`).
   A workspace's own job (8.00.00, `lambda/jobs/retention/review_lists.py`) keeps its review lists
   (`files_needing_review`, `files_not_checked`, `engineering_runs_holding`, keys only) on its job row and in the
@@ -1082,35 +1087,65 @@ How it works:
   cite its reviews); in a workspace's own erasure that workspace's runs only. They are found by the months' runs lists as the
   lineage pass finds them: each run's `META`
   is read for its `status`, `started_by`, `stop_requested_by` and `parent.by` (a child run's restarter), then, an ended
-  run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#` and `REACTIONS_ASK`
-  rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`, `lease_agent` and `by` only (never its
-  conversation, records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
+  run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#`, `REACTIONS_ASK`,
+  (since 8.01.00) `REACTIONS#` and `MSG#` rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`,
+  `lease_agent`, `by`, `asked_by` and a conversation row's `message` only (never its records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
   `erased:person` (`human:erased:person` where the board writes `human:<sub>`), in an update held to the value read, a
   child run's runs list row's `parent.by` with its META's; the statuses, times, order and every other actor stay: the
   run's history still says that a person started it, sent a signal, took a task, restarted or stopped it, and when,
   never who (D5's exception over D4's history for the person's id only). The marker is no person's subject (the
-  broker's dial reads it as Human-driven, without a read). The job counts `engineering_actors_cleared`.
+  broker's dial reads it as Human-driven, without a read). The job counts `engineering_actors_cleared`. A message in
+  the run's conversation (`MSG#`, `lambda/jobs/retention/engineering_messages.py`) the person sent gets the marker as
+  its sender's id, and the erased address in any message's summary becomes `[removed]` (the shared free-text rule:
+  the rest of the words stay), counted in `free_text_redacted`; a reactions read the person asked for by hand
+  (`REACTIONS#`) gets `human:erased:person` as its `asked_by`.
   **The run's objects.** An ended run that names the person, or whose `META` cites one of the reviews an erasure of
   the same address deleted (`engineering_citations.py`), is reached: before any of its values is cleared, every
   version of its objects in the engineering workspace bucket (voc-eng-workspace) is deleted
   (`engineering_objects.py`): everything under `ws/<scope>/runs/<run>/` but its `_manifest/`, everything under
   `ws/<scope>/reports/<run>/`, and each ended child run's `_seed/`. Counted in `engineering_objects_erased`; a child
-  still under way keeps its seeds, and its parent is then counted under way. Not reached there: a knowledge pack's
-  `author` (a sub) and the learn records built from manifests.
+  still under way keeps its seeds, and its parent is then counted under way.
+  **The knowledge packs** (8.01.00, `lambda/jobs/retention/engineering_knowledge.py`, after the runs in each scope the
+  runs are walked in): every connection the scope's `CONNECTIONS#<scope>` partition in voc-agents lists (a removed one
+  too: its row stays), read for its keys alone, then its partition in voc-engineering (`WS#<scope>#REPO#<connection>`)
+  a page a step, for the keys and the attributes that name a person only. A knowledge pack's version row keeps its
+  author (an administrator's edit), approver and rejecter (`author`, `approved_by`, `rejected_by`) and its log rows
+  who approved or rejected it (`by`); beside them the tenets' rows who decided or accepted a version (`decided_by`,
+  `accepted_by`, `by`) and the agent docs' rendering rows who approved it (`approved_by`). Each of those values that is
+  one of the person's subs becomes `erased:person` in place, in an update held to the value read, as the runs'
+  actors walk writes it; counted in `engineering_actors_cleared`. The owner's decision (2026-12-27): no new pack
+  version is published and no object is written: the pack's JSON in voc-eng-workspace (`…/pack.json`, written once,
+  D1) keeps the sub of a claim a person edited (its `author`), and the person's account is removed by the erasure of
+  the accounts (G120), so that sub names no one the deployment can still reach. Every status, time, digest and sort
+  key stays. The grants: `RetentionKnowledgePolicy` (`lib/stacks/retention-engineering-knowledge.ts`), a policy of
+  its own attached to the retention role alone. Cost: per scope one Query of its connections per 100, and per
+  connection one Query per 100 rows of its partition, billed on each row's whole size, plus one UpdateItem per value
+  changed. Not reached, named: the learn records built from manifests hold no sub, so they are left; and a run started
+  before the runs list existed (7.47.00 to 7.50.00) has no list row and is not reached, but those builds were
+  pre-release and never published, so no public deployment has such a run.
   A run still under way is left as it is, every row of it, and counted in `engineering_runs_under_way` when it
   names the person (the runtime still reads its starter and its Stop's asker): its META and walked rows
-  are read, never written, until one names them, so another person's live run is not counted. Not counted:
-  a live run read clean on which the person then acts on rows the walk has passed, before the job ends (as a run they
-  start after the walk has passed its month), and one naming them only in `MSG#` or `REACTIONS#` rows. How long a run stays under way has no bound of its own: it waits at a
+  are read, never written, until one names them, so another person's live run is not counted. Since 8.01.00 each
+  scope's walk ends with a late pass (`lambda/jobs/retention/engineering_late.py`): it reads again, the same way, each
+  run under way it read clean (on which the person may since have acted on rows the walk had passed) and every run
+  started since the walk began there (one the person started after the walk had listed its month), and counts each
+  that names the person under way (one run counts once). More than 100 runs under way read clean in one scope count
+  as one more run under way, so the job asks for a rerun rather than leave them unread. How long a run stays under way has no bound of its own: it waits at a
   person's decision point (a spent budget, a coordinator that did not launch, a failed checkout, a flow step) until
   someone decides, and 30 days after its start it is held at the `thirty_days` point, which only a Stop ends. While
   `engineering_runs_under_way` is above 0 the erasure is not complete for that person: the job's row says
   `engineering_runs_complete: false` (a flag of its own), the erasure panel asks for those runs to be stopped or
   finished and the erasure submitted again, and the job's details show the count. Stop or let those runs end (the run
   monitor's Stop ends a run at any decision point), then run the erasure again; its row then says
-  `engineering_runs_complete: true`. Not reached: the person's
-  messages in a run's conversation (`MSG#`) and a reactions read's `asked_by` (`REACTIONS#`). Cost: per listed run, one
-  Query of its `META` and at least one of each of the seven prefixes, billed on each row's whole size.
+  `engineering_runs_complete: true`. Cost: per listed run, one
+  Query of its `META` and at least one of each of the nine prefixes, billed on each row's whole size; the late pass
+  adds the same per run it reads again and one runs list Query per month since the walk began.
+- **A running Radar "Scan now"** (8.01.00): the scan names its requester on the scope's `RADARSCAN` / `LOCK` row while
+  it runs; the erasure removes them from the lock before `LAST`, and the scan writes `LAST` with its requester only in
+  one transaction that checks the lock still names them (`lambda/jobs/radar_scan/handler.py` `_put_last`), so a scan
+  that ends after the erasure passed never writes the person back. A plain agent run under way writes no person back:
+  its `RUN#` row is put once at its start (the erasure REMOVEs its `requested_by`, and later writes update other
+  fields), and its notices go only to the subs its rows still name.
 - **The email inbox's sender rows** (`lambda/jobs/retention/email_senders.py`, the `email_senders`
   phase, after the participants). The inbox counts each authenticated sender per UTC day in voc-watermarks, keyed on a
   hash of the address (docs/email-intake.md#erasure-of-the-state-rows). An erasure by email without a source reads the

@@ -178,7 +178,8 @@ import {
 import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
-import { engineeringObjectEnvironment, grantEngineeringObjects } from './retention-engineering-objects';
+import { knowledgePackPolicy } from './retention-engineering-knowledge';
+import { engineeringObjectEnvironment, grantEngineeringObjects, scheduleEngineeringTranscripts } from './retention-engineering-objects';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
@@ -535,6 +536,8 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
   // (7.499.00, TENETS.md D5) An erasure by email's marker on an ended run's actors: retention-engineering-actors.ts.
   walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads));
+  // (8.01.00, G70) The knowledge packs' people, in place, in a policy of its own: retention-engineering-knowledge.ts.
+  knowledgePackPolicy(worker, role, engineeringTable, agentsTable, partitions);
   walks.addStatements(new iam.PolicyStatement({
     sid: 'QueryAgentMemory',
     actions: ['dynamodb:Query'],
@@ -937,7 +940,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
       ...emailCopiesEnvironment,   // (8.01.00, G66) the inbox's originals, with the email inbox only
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
-      ...engineeringObjectEnvironment(props.engineering?.workspaceBucket),   // (7.582.00) its runs' objects
+      // (7.582.00) its runs' objects; (8.01.00, G124) the transcripts' lifetime (-c engineeringTranscriptDays)
+      ...engineeringObjectEnvironment(props.engineering?.workspaceBucket, worker),
       ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with the voice personas
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // (8.01.00, G120 and G79) the users API, by name: the erased person's accounts (accounts.py)
@@ -963,5 +967,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     // 04:15 UTC — after the memory retention run (03:15), off the quarter-hour ticks.
     events.Schedule.cron({ hour: '4', minute: '15' }),
     events.RuleTargetInput.fromObject({ mode: 'retention' }));
+  // (8.01.00, G124) the engineering transcripts' daily expiry, its deletes recorded first (no fixed cost).
+  scheduleEngineeringTranscripts(worker, fn, uniqueName, props.engineering?.workspaceBucket);
   return fn;
 }

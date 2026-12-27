@@ -113,6 +113,7 @@ from jobs.retention.project_people import DEPLOYMENT
 from jobs.retention.runs import BOARD_BALLOTS_WALKED, email_without_source, job_scope, note_review_file, walk_scope
 from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
+from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.prioritization_axes import CONFIG_SK, EDITOR_SUB_FIELD
 from shared.prioritization_ballots import ballots_pk
@@ -215,6 +216,8 @@ class BoardBallotEraser(PersonPhase):
         self._recorded = False
         # (7.582.00) The engineering runs' object erasure, for the actors walk (engineering_actors.py).
         self._objects = objects
+        # (8.01.00, G70) The address in the engineering runs' conversations (engineering_messages.py), the shared rule.
+        self._text = LiteralRedactor(value)
 
     # ── The walk ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -252,7 +255,7 @@ class BoardBallotEraser(PersonPhase):
         (8.00.00 per workspace) the deployment's job in every listed workspace's (``CITED_LISTED``); a job, or a build,
         that walks no engineering run ends the phase here."""
         own = walk_scope(self._run)   # (the scope ``walks_here`` reads)
-        start = engineering_actors.actors_start(self._run, self._tables, own)   # (None in a scope that walks no run)
+        start = engineering_actors.actors_start(self._run, self._tables, own, self._clock)   # (None in a scope that walks no run)
         base = {'resolved': True, 'people': [], 'labels': [], USERNAMES: [], CITED_ONLY: True}
         if start is None:
             return self._cited_listing(base, walked=False)
@@ -284,7 +287,7 @@ class BoardBallotEraser(PersonPhase):
         if not isinstance(here.get('at'), dict) or not engineering_actors.walks_here(self._run, own):
             raise ValueError(_BAD_STATE)   # (a job's own scope walks its own runs only)
         moved = person_walks.scope_step(self._run, self._tables, own, here['at'], self._people, self._usernames,
-                                        self._started, self._clock, self._objects)
+                                        self._started, self._clock, self._objects, self._text)
         if moved is None:
             listed = self._cited_listing({name: value for name, value in here.items() if name != 'at'}, walked=True)
             return None if listed is None else {**listed, **recorded}
@@ -310,14 +313,14 @@ class BoardBallotEraser(PersonPhase):
     def _cited_scope_step(self, scope: WorkspaceScope | None, at: object) -> dict[str, Any] | None:
         """One step of a listed workspace's engineering runs, its part started first (None where it walks none)."""
         if not at:
-            start = engineering_actors.actors_start(self._run, self._tables, scope)
+            start = engineering_actors.actors_start(self._run, self._tables, scope, self._clock)
             if start is None:
                 return None
             at = {person_walks.ENGINEERING_PART: start}
         if not isinstance(at, Mapping):
             raise ValueError(_BAD_STATE)
         return person_walks.scope_step(self._run, self._tables, scope, at, self._people, self._usernames,
-                                       self._started, self._clock, self._objects)
+                                       self._started, self._clock, self._objects, self._text)
 
     def _walk(self, here: dict[str, Any], only: str | None, people: list[str]) -> dict[str, Any] | None:
         if DEPLOYMENT in here:
@@ -364,12 +367,12 @@ class BoardBallotEraser(PersonPhase):
         change. None once the scope is done."""
         if person_walks.carries(carried):
             return person_walks.scope_step(self._run, self._tables, scope, carried, self._people, self._usernames,
-                                           self._started, self._clock, self._objects)
+                                           self._started, self._clock, self._objects, self._text)
         moved = self._board_page(scope, _board_part(carried))
         if moved is not None:
             return moved
         person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
-        return person_walks.scope_start(self._run, self._tables, scope)
+        return person_walks.scope_start(self._run, self._tables, scope, self._clock)
 
     def _judge(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
         sk = str(item.get('sk') or '')

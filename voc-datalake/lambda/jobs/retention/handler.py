@@ -25,6 +25,9 @@ what and how), and only for a legal obligation (TENETS.md D5). Two modes:
   since 7.615.00); and frees
   the workspace's one-erasure lock when it ends.
 
+(8.01.00, G124) A third, ``{"mode": "engineering_transcripts"}``, once a day with the engineering agents: the
+engineering agents' transcripts past their lifetime (365 days, ``-c engineeringTranscriptDays``) deleted, each page's
+``AUDIT#delete`` row first (engineering_transcripts.py).
 A run walks its PHASES in order, each paged and time-budgeted:
 
 1. ``items`` — voc-feedback. An erasure by email and a retention window reach every workspace's items too
@@ -187,6 +190,8 @@ from jobs.retention import (
     engineering_actors,
     engineering_lineage,
     engineering_objects,
+    engineering_transcripts,
+    erasure_audit,
     exports,
     form_tests,
     gone_copies,
@@ -607,6 +612,11 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
                started_by_sub=job.get('started_by_sub'))
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
+    # (8.01.00, G72) the address as the erasure matches it, hashed: an earlier erasure of it typed in another case is the
+    # same person's (erasure_audit.py); kept on the audit rows, never the value
+    address = erasure_audit.address_hash(job.get('field'), value)
+    if address is not None:
+        run[erasure_audit.ADDRESS_HASH] = address
     scope = _named_workspace(job, workspaces, aggregates_table)
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
@@ -1692,6 +1702,11 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
                                           'workspaces': tables.get(members.STORE_MEMBERS)},
                                   get_s3_client(), RAW_DATA_BUCKET, _lambda_clock(context),
                                   lambda payload: invoke_lambda_async(context.function_name, payload))
+    if mode == engineering_transcripts.MODE:   # (8.01.00, G124) the engineering transcripts' daily expiry
+        return engineering_transcripts.handle(
+            event, _tables(), get_s3_client(), ENGINEERING_WORKSPACE_BUCKET,
+            engineering_transcripts.lifetime_days(os.environ), _lambda_clock(context),
+            lambda payload: invoke_lambda_async(context.function_name, payload), workspaces.utc_now)
     if mode not in (MODE_RETENTION, MODE_ERASE):
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}
@@ -1871,6 +1886,10 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         # 7.461.00: past the opening of writes the deployment has moved into default, whose partitions hold its own
         # data too (D8). Checked here, at each invocation (a run, each resume), whenever the job was queued.
         _refuse_past_the_move(tables, state)
+        if mode == MODE_ERASE and state['generation'] == 0:
+            # (8.01.00, G73) its started row before its first phase, so before any tombstone: a run killed before its
+            # end's audit row is still known, and its ids settle once it can no longer run (erasure_audit.py)
+            erasure_audit.write_started(aggregates_table, state)
         # 7.93.00: a window that retains nothing still replays the lineage an earlier run owed (its registries and
         # lineage phases only; retention is opt-in, so a deployment may never run a window that deletes).
         handed_over = _walk_phases(Walk(tables, context, event, state, filters, get_s3_client(),
