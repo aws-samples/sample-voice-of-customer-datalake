@@ -70,6 +70,7 @@ import { handleProjectActionRoutes, pinFormView, startMockProjectJob, startProje
 import { humanMethodology, projectMethodology, workflowMethodologyWarnings } from './mock-methodology.js';
 import { companyLibraryPersonas, handleCompanyPersonaRoutes } from './mock-company-personas.js';
 import { handleDocumentReviewRoutes } from './mock-document-review.js';
+import { handleDocumentLineageRoutes } from './mock-document-lineage.js';
 import { handleLibraryRoutes } from './mock-library.js';
 import { handleAssistJobRoutes, startOwnerAssistJob } from './mock-assist-jobs.js';
 
@@ -1562,6 +1563,8 @@ function handleDomainModules(req, res, url) {
     || handleSourceRoutes(req, res, url, send, shared)
     || handleFormRoutes(req, res, url, send, shared)
     || handleDocumentReviewRoutes(req, res, url, send, shared)
+    // (8.00.00: a document's lineage, docs/project-workspace.md → Lineage)
+    || handleDocumentLineageRoutes(req, res, url, send, shared)
     || handleCompanyPersonaRoutes(req, res, url, send, shared)
     // (7.69.00: voice sessions and `/projects/voice/usage`, before the persona routes and any project-id route)
     || handleVoiceRoutes(req, res, url, send, shared)

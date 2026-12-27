@@ -79,6 +79,37 @@
     "titleHint": "Kliknij, aby zmienić nazwę. Enter zapisuje, Escape anuluje.",
     "titleRequired": "Dokument musi mieć nazwę."
   },
+  "lineage": {
+    "open": "Pochodzenie",
+    "openHint": "Prześledź każde zdanie z cytatem do jego opinii i do miejsca, w którym przechowuje je data lake",
+    "title": "Pochodzenie",
+    "hint": "Każde zdanie, które cytuje opinie, wraz z cytowanymi opiniami. Opinia, której nie możesz zobaczyć lub która została później usunięta, jest oznaczona jako niedostępna.",
+    "loading": "Śledzenie dokumentu…",
+    "empty": "Ten dokument nie cytuje opinii i nie zapisuje żadnych, na podstawie których powstał.",
+    "sentencesHeading": "Zdania z cytatami",
+    "sentence": "Zdanie {{n, number}}",
+    "cites": "Cytowane opinie",
+    "sentencesTruncated": "Wyświetlane jest tylko pierwsze 300 zdań z cytatami.",
+    "evidenceHeading": "Opinie, na podstawie których powstał",
+    "evidenceNote": "Ten dokument nie cytuje opinii w tekście, więc jest śledzony przez opinie, na podstawie których powstał (liczba: {{n, number}}).",
+    "openReview": "Otwórz opinię",
+    "unavailable": "Niedostępna",
+    "notTraced": "Jeszcze nie prześledzono: użyj opcji Wczytaj więcej.",
+    "left": "Do prześledzenia: {{n, number}}",
+    "moreFailed": "Nie udało się wczytać więcej. Spróbuj ponownie.",
+    "loadMore": "Wczytaj więcej",
+    "loadingMore": "Wczytywanie…",
+    "unlisted": "Kolejnych opinii jest zbyt wiele, by je tu wymienić (liczba: {{n, number}}).",
+    "keys": {
+      "summary": "Gdzie przechowuje ją lake",
+      "bronze": "Brąz (surowe wersje)",
+      "silver": "Historia Silver",
+      "current": "bieżąca",
+      "notArchived": "Nie zarchiwizowano: zasady źródła nie przechowują surowej kopii.",
+      "noHistory": "Brak wcześniejszych wersji.",
+      "truncated": "Zapisano więcej niż wymieniono tutaj."
+    }
+  },
   "comments": {
     "hint": "Aby skomentować fragment, zaznacz go i naciśnij Skomentuj albo naciśnij Ctrl+Alt+M (⌘⌥M na Macu).",
     "draftOpen": "Najpierw dokończ lub anuluj komentarz, który piszesz.",

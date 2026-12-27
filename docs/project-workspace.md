@@ -633,6 +633,18 @@ exists; its keys are listed only under the review's own scope (`raw/` and `silve
 rest are `pending_ids` (at most 500, with `pending_count`), to ask for with `?ids=a,b` (each one the document cites or
 was written from, else a 400). Load per resolved review: one by-id Query and at most two one-page ListObjectsV2.
 
+**In the app** (8.00.00): a document's page has **Lineage** on its evidence rail, beside "Show all" (for a PR/FAQ or
+PRD, in the comments panel's Evidence tab), for every reader of a document that cites reviews (`[fb:<id>]`) or records
+the reviews it was written from (`components/DocumentCanvas/lineage/`). It opens a side sheet: each cited sentence with
+the reviews it cites (a document that cites nothing inline: the reviews it was written from). A resolved review shows
+its source, date, category and sentiment, **Open review** (the review modal), and, under "Where the lake keeps it", its
+Bronze versions (the current one marked) and its Silver history. A review the reader may not see, or one erased
+since, reads "Unavailable", with no link and nothing else, as the route answers it. The keys are shown to every reader
+the route resolves a review for, admins or not: the route gives them to anyone with view access who may see that
+review, and the sheet keeps that rule rather than one of its own. A review left for later reads "Not traced yet"; the
+sheet's **Load more** asks for the `pending_ids`, 25 at a time, until none is left. The dev mock serves the route
+(`frontend/mock-document-lineage.js`).
+
 ## Prioritization rows
 
 A Prioritization row is a concrete set of scorable documents from one project, not a moving pointer to "the latest"

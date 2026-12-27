@@ -6482,6 +6482,19 @@
     ]
   },
   {
+    "file": "api/sentenceLineageApi.ts",
+    "method": "GET",
+    "call": "lineagePath(projectId, documentId, ids)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/documents/prd_1/lineage"
+      },
+      {
+        "path": "/projects/proj_1/documents/prd_1/lineage?ids=1%2C3"
+      }
+    ]
+  },
+  {
     "file": "api/flowSetupApi.ts",
     "method": "GET",
     "call": "scoped(REGISTRY, connection)",

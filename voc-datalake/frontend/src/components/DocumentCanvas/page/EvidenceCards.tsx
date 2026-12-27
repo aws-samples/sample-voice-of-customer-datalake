@@ -3,11 +3,14 @@
  * FeedbackCorpus counts) as compact cards, and the feedback-board requests it read as links. The first few reviews
  * are read one at a time through `GET /feedback/{id}` (the review modal's query key, so an opened review is not
  * fetched twice); "Show all" opens the corpus modal, which pages through every one. A review that was erased, deleted
- * or is outside the reader's access reads as unavailable; the erased-evidence count stays under the list.
+ * or is outside the reader's access reads as unavailable; the erased-evidence count stays under the list. Beside
+ * "Show all", the page may put "Lineage" (components/DocumentCanvas/lineage/LineageDoor): each cited sentence traced to
+ * its reviews and their keys in the lake.
  *
  * @module components/DocumentCanvas/page/EvidenceCards
  */
 import { useId, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import RatingStars from '../../RatingStars'
 import ReviewLink from '../../ReviewLink/ReviewLink'
@@ -34,6 +37,8 @@ interface EvidenceCardsProps {
   readonly erasedEvidence: ErasedEvidence | undefined
   /** False inside a tab panel, which the tab already names. */
   readonly titled?: boolean
+  /** The "Lineage" button (LineageDoor), beside "Show all"; null when the document has nothing to trace. */
+  readonly lineage?: ReactNode
 }
 
 function ReviewCard({ feedback }: Readonly<{ feedback: FeedbackItem }>) {
@@ -64,7 +69,9 @@ function EvidenceItem({ feedbackId }: Readonly<{ feedbackId: string }>) {
   return <CorpusReview feedbackId={feedbackId} textSize="text-xs" loading={loading} render={(feedback) => <ReviewCard feedback={feedback} />} />
 }
 
-export default function EvidenceCards({ feedbackIds, featureRequestIds, erasedEvidence, titled = true }: EvidenceCardsProps) {
+export default function EvidenceCards({
+  feedbackIds, featureRequestIds, erasedEvidence, titled = true, lineage = null,
+}: EvidenceCardsProps) {
   const { t } = useTranslation('projectDetail')
   const ids = useMemo(() => corpusIds(feedbackIds), [feedbackIds])
   const requests = useMemo(() => corpusIds(featureRequestIds), [featureRequestIds])
@@ -82,12 +89,18 @@ export default function EvidenceCards({ feedbackIds, featureRequestIds, erasedEv
           <ul className="space-y-2" aria-label={t('corpus.title')}>
             {ids.slice(0, EVIDENCE_CARD_LIMIT).map((id) => <li key={id}><EvidenceItem feedbackId={id} /></li>)}
           </ul>
+        </>
+      ) : null}
+      {/* At most two buttons in the row (design rule 10): "Show all" and "Lineage". */}
+      {ids.length > EVIDENCE_CARD_LIMIT || lineage !== null ? (
+        <div className="flex flex-wrap gap-2">
           {ids.length > EVIDENCE_CARD_LIMIT ? (
             <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="dialog" onClick={() => setShowingAll(true)}>
               {t('documents:page.showAll', { n: ids.length })}
             </button>
           ) : null}
-        </>
+          {lineage}
+        </div>
       ) : null}
       {requests.length > 0 ? (
         <div>
