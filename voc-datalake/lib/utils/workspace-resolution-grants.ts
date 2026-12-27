@@ -106,6 +106,17 @@ export function grantWorkspaceStatusRead(role: iam.IRole, workspacesTable: dynam
   grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_STATUS_ATTRIBUTES);
 }
 
+/** What the engineering broker reads of a workspace's `META` to address a run's page in the web app (8.00.00, G246;
+ *  LOCKSTEP with lambda/shared/ws_repo.py `SLUG_READ_ATTRIBUTES`): the keys and the slug. Never its name or
+ *  members. */
+const WORKSPACE_SLUG_ATTRIBUTES = ['pk', 'sk', 'slug'] as const;
+
+/** GetItem on voc-workspaces' `WS#*` rows held to {@link WORKSPACE_SLUG_ATTRIBUTES}, a projection required: the
+ *  slug a run's pull request report address names (lambda/engineering/run_pages.py). */
+export function grantWorkspaceSlugRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
+  grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_SLUG_ATTRIBUTES);
+}
+
 /** What a reader of a workspace's slug guard `SLUG#{slug}` / `META` reads to find the workspace a slug names: the
  *  board pool's PreSignUp trigger (LOCKSTEP with lambda/auth/board_triggers.py `SLUG_GUARD_ATTRIBUTES`, 7.513.00) and
  *  the engagement Lambda's public board page (lambda/shared/ws_repo.py `SLUG_GUARD_READ_ATTRIBUTES`, 7.514.00): its

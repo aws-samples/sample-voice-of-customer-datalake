@@ -5,8 +5,9 @@
  * - `auto`: Kiro chooses per task (`auto`); Kiro only, so on the native harness the role's default model;
  * - `opus`, `sonnet`, `haiku`: Claude Opus, Sonnet or Haiku 5.5 (Kiro's `claude-<family>-5.5`, Bedrock's
  *   `global.anthropic.claude-<family>-5-5`);
- * - (7.607.00) `fable`: Claude Fable 5.2, on the native harness only (`global.anthropic.claude-fable-5-2`, offered on a
- *   native role only where this deployment enables it); `sol`, `terra`, `luna`: GPT 5.6 on Kiro only (`gpt-5.6-<name>`);
+ * - (7.607.00) `fable`: Claude Fable 5.2, a native choice (`global.anthropic.claude-fable-5-2`, offered on a
+ *   native role only where this deployment enables it; a judgement seat on Kiro runs the Fable its key lists through
+ *   the seats' setting instead); `sol`, `terra`, `luna`: GPT 5.6 on Kiro only (`gpt-5.6-<name>`);
  * - any other model id ("Other model…"): typed by a person, used as it is on the harness the role runs on (a Kiro model
  *   id, or a Bedrock model or inference profile id this deployment enables); on Kiro a Claude Bedrock id by Kiro's name.
  *
@@ -22,7 +23,7 @@
  * @module pages/Agents/modelChoice
  */
 
-/** The named choices, in the order a select offers them. (7.607.00) `fable`: Fable 5.2, on the native harness only;
+/** The named choices, in the order a select offers them. (7.607.00) `fable`: Fable 5.2, a native choice;
  * `sol`, `terra`, `luna`: GPT 5.6 through kiro-cli, on Kiro only (the backend refuses each on the other harness). */
 export const NAMED_MODEL_CHOICES = ['auto', 'opus', 'sonnet', 'haiku', 'fable', 'sol', 'terra', 'luna'] as const
 export type NamedModelChoice = (typeof NAMED_MODEL_CHOICES)[number]
@@ -35,7 +36,8 @@ const NATIVE_ONLY: ReadonlySet<NamedModelChoice> = new Set(['fable'])
 export type KiroChoice = Exclude<NamedModelChoice, 'fable'>
 export type BedrockChoice = Exclude<NamedModelChoice, 'auto' | 'sol' | 'terra' | 'luna'>
 
-/** Each named choice's Kiro model id (Fable has none: never run on Kiro). */
+/** Each named choice's Kiro model id (Fable has none: a role's or run's Fable runs natively; a judgement seat on Kiro
+ * runs the Fable its key lists through the seats' setting). */
 export const KIRO_MODELS: Readonly<Record<KiroChoice, string>> = {
   auto: 'auto', opus: 'claude-opus-5.5', sonnet: 'claude-sonnet-5.5', haiku: 'claude-haiku-5.5',
   sol: 'gpt-5.6-sol', terra: 'gpt-5.6-terra', luna: 'gpt-5.6-luna',

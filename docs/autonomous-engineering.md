@@ -842,15 +842,18 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
 launch an agent on the run's own connection and commit, report, save, finish).
 
 - **The harness.** voc-datalake/lambda/engineering/runtime/harness, run as `/usr/bin/python3 -I /opt/voc/harness.py
-  run --adapter converse|cli --model <id>` from root-owned `/opt/voc`. Board and inbox via `harness/board_client.py`
+  run --adapter converse|kiro --model <id>` from root-owned `/opt/voc`. Board and inbox via `harness/board_client.py`
   (`VOC_BOARD_URL`), broker via `harness/broker_client.py` (`VOC_BROKER_URL`), signed as the agent's session; refusals
   are results the model reads, writes are never retried. A fresh start claims its task; a continuation keeps its lease
   epoch. A session ending without its finish sends its task to a person. Tools: the checkout's files (no links, no
   `.git`), repository commands, the dependency step, progress, checkpoint, submit (a patch up to 50 MB, to the broker),
   finish, plus its skill's tools within its role's ([the agent catalog](#the-agent-catalog)). Everything from the
-  repository, pack, memory or a checkpoint is fenced as data. Converse pauses after 150 turns or 120,000 input tokens.
-  Every skill runs on Converse; the CLI adapter is built but no image installs a CLI, and CLI tokens are not counted
-  yet; kiro-cli has its own adapter ([The Kiro harness](#the-kiro-harness-75300)). Python 3.11, boto3 `BOTO3_VERSION`.
+  repository, pack, memory or a checkpoint is fenced as data. Converse pauses after 150 turns, or once a call's prompt
+  passes 120,000 tokens, its cached part included; since 8.00.00 it first compacts the conversation at 100,000
+  ([Compaction inside a session](#compaction-inside-a-session-80000)), so the pause is the fallback.
+  Every skill runs on Converse; kiro-cli has its own adapter, for the roles a deployment moves to it with
+  `-c engineeringHarness` ([The Kiro harness](#the-kiro-harness-75300)). 8.00.00 removed the CLI adapter
+  (`--adapter cli`), which no image ever installed a CLI for. Python 3.11, boto3 `BOTO3_VERSION`.
 - **Images.** python, node, rust and java on one base (Mountpoint pinned by `MOUNTPOINT_VERSION` and
   `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. The stack makes one ECR repository per language,
   `[<prefix>-]voc-eng-<language>-<account>-<region>` (immutable tags, scanned on push, its URI the output
@@ -948,6 +951,32 @@ and `engineering_run_request`. Only a write token of a current administrator; th
 a request an administrator confirms in Agents → Runs (pending 24 hours, at most 3 per token); acting tools are held to
 20 an hour per token.
 
+### Compaction inside a session (8.00.00)
+
+The native harness's conversation grows with every turn. Once a call's whole prompt (its input and its prompt cache's
+reads and writes) reaches 100,000 tokens, the loop compacts it in place before the next call
+(`lambda/engineering/runtime/harness/compaction.py`, `converse_loop.py` `_compact`):
+
+- its work is checkpointed first; the older part is summarised by the session's own model in a fixed format (`## Goal`,
+  `## Decisions`, `## Open items`), and the harness adds `## Files read` and `## Files changed` from the tool calls
+  themselves (`read_file`, `list_files`; `write_file`, `edit_file`), over every compaction of the session, never from
+  the model's words;
+- about the last 20,000 tokens are kept as they were, cut at an assistant reply so no tool result is kept without its
+  call, and rendered as text: the replies' reasoning is never sent again under a changed conversation (reasoning blocks
+  are bound to the prefix that produced them, the Fable 5.2 model card's "Preserved thinking"), so the new conversation
+  is one message, as a model fallback's is;
+- the summary and the kept part go back fenced as data with the session's fence, below the task's opening, the agent's
+  notes and the messages it had since its last save;
+- the transcript records a `compaction` event (why, the prompt's size, how many messages were summarised and kept, the
+  files, the summary) and the summary call as a `model_call` with `purpose: compaction`; its tokens are on the status
+  report, so the session's spend prices them like any turn. The run's thread shows one line for it.
+
+A call Bedrock refuses for its context (a `ValidationException` about the input's length) is compacted and made once
+more. The pause at 120,000 tokens, with a continuation in a new session from the agent's notes, stays the fallback:
+when the summary call fails, is cut or refused, or leaves out a section (a `compaction_failed` event, and no further
+compaction in that session), after four compactions in one session, when the conversation after its opening is too
+short to summarise, and when a compacted conversation still overflows. Kiro is not changed.
+
 ### The Kiro harness (7.53.00)
 
 Off by default (`lambda/engineering/runtime/harness/kiro.py`); no live session has run on the pinned kiro-cli yet.
@@ -1002,7 +1031,14 @@ final go's gate record) and the goal report; and the goal report again, a new ve
 loop learned from. The goal report says **what the agents learned** (the run's `LEARNED#` rows: the version the coach
 proposed or why not, the lesson drafted; both wait for an administrator) and **what improved since the last run** (each
 skill version's scorecard row against the role's newest earlier run: the same version's, else the previous version's;
-`reports/learning.py`). The pull request's description stays the pr-author's.
+`reports/learning.py`). The pull request's description stays the pr-author's, and the broker adds one line below it
+naming the run's PR report in the web app (`engineering/run_pages.py`, 8.00.00): the run's page with `?report=pr`,
+`https://<app>/agents/engineering/<run>?report=pr` (inside a workspace `/workspace/<slug>/…`, the slug read from its
+`META`), which opens the inspector's Reports tab on the PR report once the run's end has built it, for a person signed
+in. A pull request names no other address of the web app: an agent's description that names it is refused, and a line
+it writes in the broker's form is dropped for the broker's own. No line where the broker is told no `FRONTEND_URL`, or
+where the slug cannot be read (logged; the pull request opens without it). The grants: the broker's `FRONTEND_URL`
+and a GetItem of a workspace's `META` held to `pk`, `sk` and `slug` (`grantWorkspaceSlugRead`).
 
 ## Getting better: skills, the coach, the learning loop, memory
 
@@ -1013,7 +1049,7 @@ Agents' skills are versioned in the skills store (`voc-datalake/lambda/engineeri
 skill.
 
 **Skills, visibly and reversibly.** A `voc-skill/1` record (`skills/model.py`, stored as `runtime/harness/skills.py`
-reads it) holds the role, an allowlisted model, the `converse` or `cli` harness, tool names, at most 500 instruction
+reads it) holds the role, an allowlisted model, the `converse` harness, tool names, at most 500 instruction
 lines and examples; never a budget, cap, the dial, permissions or safety. Rows in `voc-engineering`:
 `WS#<ws>#SKILL#<connection>#<role>` (empty connection: the shared skill) with `HEAD`, one `VER#<version>` per version
 (record, base, rule-made diff from `skills/diff.py`, why, claimed rates, `expected_case`, status; at most 256 KB) and
@@ -1077,7 +1113,9 @@ narrowed to `events:PutEvents`, from its run-scoped source (`runtime/coach_voice
 bounded, redacted evidence (`coach/failure.py`, 40,000 characters; over-long text refused), a prompt where every block
 is fenced data (`coach/prompt.py`) and one Converse call (`coach/model.py`: 200 s read timeout, one attempt). Its
 answer is read strictly (`coach/answer.py`); `coach/proposer.py` proposes once per run and failure kind, for the run's
-connection only. Review and the benchmark are the gate. **Never changed by an agent, only by a person:** permissions
+connection only. Review and the benchmark are the gate. A version that passes its benchmark still waits for an
+administrator's accept, in every way of working, AI-driven included: by design, a passing version never applies itself
+(tenet 3: a person decides what the agents are told; `skills/store.py` `accept_version` takes a person's accept only). **Never changed by an agent, only by a person:** permissions
 and credential scopes, the harness, its tool policy and model, budgets and caps, the dial, the
 stop-at-the-pull-request rule, the safety and prompt-injection instructions, the gate's bar.
 
@@ -1200,7 +1238,10 @@ the change that uses it.
 **Use Fable for the judgement seats** (Agents → Registry; `GET`/`PUT /agents/engineering/judgement-fable` `{on}`,
 `engineering/judgement_fable.py`): off by default. On, the six judgement seats (coordinator, hunter, plan, commit and
 pull request reviewers, final go) run Fable 5.2 natively where the deployment runs Fable, and on Kiro the Fable model
-the stored key's listing names; elsewhere a seat keeps its model and the answer says why. A role's own choice and a
+the stored key's listing names (the owner's decision of 2026-12-26: Kiro lists Fable, so a seat there runs it);
+elsewhere a seat keeps its model and the answer says why. A native seat calls Fable on Bedrock directly, under the
+account's data retention mode ([below](#fable-52-and-the-data-retention-761400)); a seat on Kiro calls it through Kiro,
+under Kiro's terms, outside that mode. A role's own choice and a
 run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
 `AUDIT#engineering`, read at a run's first start; inside a workspace (8.00.00) the workspace's own
 `WS#<ws>#SETTINGS#engineering` / `JUDGEMENT_FABLE`, set by its admins and read by its runs (off until set there).
@@ -1209,7 +1250,8 @@ run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEM
 
 A run may name one model for all its roles, and an administrator one per role
 (`lambda/engineering/runtime/harness/model_choice.py`, `kiro_pin.py`). The choices: Auto (Kiro's own, per task; on the
-native harness the role's default), Opus, Sonnet or Haiku 5.5 (on both harnesses), Fable 5.2 (native only), GPT 5.6
+native harness the role's default), Opus, Sonnet or Haiku 5.5 (on both harnesses), Fable 5.2 (on the native harness; on
+Kiro a judgement seat runs Fable through **Use Fable for the judgement seats**, above), GPT 5.6
 Sol, Terra and Luna (Kiro only, billed in Kiro credits), or Other model… (on Kiro the id as typed; natively a model the
 deployment grants and prices). An Other id is letters, digits and `._:/-`, at most 128 characters, never a URL.
 **Fable 5.2** is the agents' own model (`shared/model_config.py` `AGENT_ONLY_MODELS`): never on a Settings surface,
@@ -1232,8 +1274,25 @@ they did not pick. Readiness's `bedrock_models` fails on a native choice not gra
 
 **Effort, output cap and wait** (`lambda/engineering/runtime/harness/effort.py`): Opus 5.5 `medium`, Sonnet 5.5 `high`,
 Haiku 5.5 `medium`, Fable 5.2 `high`, unless the card names its own. Output cap 32,000 tokens (a cut reply asked again
-once, then `OutputCut`); Bedrock read timeout 600 s, never resent (`ModelTimedOut`). A call in flight after a minute
-reports "waiting on the model" once (`harness/model_wait.py`), so the stall rule does not stop a busy agent.
+once, then `OutputCut`). (8.00.00) Each call streams (ConverseStream, `harness/stream.py`): the answer is rebuilt
+from its events (text, tool calls, reasoning, stop reason, usage with its cache counts), and the call ends only when
+no event comes for 300 s (the client's read timeout too) or after 30 minutes in all, as `ModelTimedOut`, never resent;
+a stream that ends before its stop reason and usage is a crash, never a reply counted as no tokens. A call in flight
+after a minute reports "waiting on the model" (`harness/model_wait.py`), and again each minute while its reply
+streams, so the stall rule does not stop a busy agent. Before 8.00.00 a Converse call waited 600 s for its whole reply,
+so a long healthy reply ended as `ModelTimedOut`. The agents' roles hold `bedrock:InvokeModelWithResponseStream` beside
+`bedrock:InvokeModel` on the same model ARNs (`lib/stacks/engineering-runtime.ts`); the coach keeps `InvokeModel`.
+
+**Prompt caching (8.00.00)** (`lambda/engineering/runtime/harness/caching.py`): each native call puts a Converse cache
+point after the system prompt (it caches the tool specs with it: a request reads tools, then system, then messages)
+and at the end of the conversation's last two user messages, so each turn reads the conversation so far from the cache
+and writes only what the last turn added; a one-message conversation gets no message point (its write, about 1.25 times
+the input price, would be read by nothing). The 5-minute TTL; a prefix under its model's minimum (512 tokens for the
+5.5 models, Opus 5 and Fable 5.2, 1,024 for Opus 4.8, Sonnet 5 and Sonnet 4.6, 4,096 for Haiku 4.5) is not cached and
+costs nothing more. Only a model whose Amazon Bedrock model card says it supports explicit prompt caching gets points
+(the table in `caching.py`, read 2026-12-26: every Claude model the agents may run, Fable 5.2 included); any other goes
+uncached. The input budget (`MAX_INPUT_TOKENS`) judges a call's whole prompt, its cached part too, and so does the run's
+token cap (a session row's `input_tokens`). Kiro is not changed.
 
 ### Fable 5.2 and the data retention (7.614.00)
 
@@ -1242,6 +1301,11 @@ sets it, on by default (`-c engineeringFableRetention`). Under it AWS keeps Fabl
 up to 30 days and may review flagged traffic; nothing goes to the provider. It is account-wide in the region, and
 Bedrock then invokes only models that support the mode, for every application. A person's erasure here cannot reach
 AWS's copy of what the agents sent Fable.
+
+**Fable through Kiro.** The mode holds the native harness's Fable calls, which go to Bedrock in this account. A
+judgement seat on Kiro (the setting above) calls the Fable model the Kiro key lists through Kiro's service: that call
+runs under Kiro's terms, outside this account's Bedrock data retention mode, and its retention and review are Kiro's
+(as for every model a session on Kiro calls). An erasure here reaches neither copy.
 
 The Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web
 search surface's GPT models were checked in us-west-2 on 2026-12-23; Nova Sonic (the voice personas) was checked in
@@ -1279,7 +1343,8 @@ price record, in `AgentsApiEngineeringPolicy`, the Agents API role's managed pol
 name at the save, the start and each launch. Readiness's `fable_retention` warns until then.
 
 **Its price.** $8 in, $40 out, $0.20 cache read, $10 cache write per million tokens (the Price List's global standard
-tier), the dearest the runtime lists, so an unpriced model counts at it. Its price is also read at deploy
+tier), the dearest input, output and cache write the runtime lists (an unpriced model counts at the dearest figure of
+each part: these three, and Opus 5's $0.50 cache read). Its price is also read at deploy
 (`lib/stacks/engineering-fable-price.ts`, `lambda/custom_resources/fable_price/fable_price.py`: one `GetProducts`):
 a higher read raises the default, a `-c engineeringModelPrices` row wins, a failed read keeps the last good one.
 
@@ -1336,7 +1401,21 @@ For a real-model comparison of two skill mappings an operator also runs `python 
 Nothing runs or is billed until a run starts, apart from the weekly Learn pass's Lambda, which asks no model for a
 flow with fewer than two runs; no fixed cost by default. Per use: Bedrock tokens, AgentCore sessions
 (standard about $0.39 an hour running, `-c engineeringSessionRates`), DynamoDB, S3, ECR, EventBridge. Tokens are priced
-per model (Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50 per million; `-c engineeringModelPrices`),
+per model at the AWS Price List's figures (`lambda/engineering/runtime/caps.py` `DEFAULT_TOKEN_PRICES`, built since
+8.00.00 from `lambda/shared/model_prices.py`, the cost estimate's one table, so every model it prices is priced here:
+Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50, Opus 5 and Opus 4.8 $5 / $25, Sonnet 5 $2 / $10,
+Sonnet 4.6 $3 / $15, Haiku 4.5 $1 / $5, Fable 5.2 $8 / $40 per million, with their cache prices; a model with no price,
+such as an `eu.` profile's id, at the dearest figure of each part among them, an upper bound; (8.00.00) a call past a
+model's long-context threshold at its long-context figures: a Haiku 5.5 call of more than 100,000 input tokens at
+$0.50 / $2.50 (its Amazon Bedrock model card), judged call by call: the native harness reports, beside each model's
+tokens, those of its calls within the threshold (`standard_in`, `standard_out`), priced at the standard figures, and
+the rest at the long-context ones, so twenty 10,000-token calls cost the standard figures; a harness that does not
+report them (Kiro, whose turns report credits, or an older harness) has each session write's summed tokens judged
+together, an upper bound; (8.00.00) the prompt cache's reads and writes of the native harness's calls
+([Prompt caching](#choosing-the-model-75800)) at the cache figures, their long-context split by call as the input's, and a
+`-c engineeringModelPrices` row that names no cache part has its cache read priced at its input and its write at 1.25
+times it (the ratio of every row of the price list), never at nothing;
+`-c engineeringModelPrices`),
 Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engineeringRunCapUsd` (50 USD).
 
 **The spend ledger** (`voc-datalake/lambda/engineering/spend.py`): `WS#<ws>#SPEND#<yyyy-mm>` rows per day, flow, run,
@@ -1361,7 +1440,15 @@ Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard 
   and Maven and Gradle no lock file that pins every artifact's hash, so they resolve through the dependency step's
   proxy. Whether `npm ci --offline` and Cargo's local registry install every real lock file offline is not yet
   checked on a live run.
-- Open decision: whether a passing skill version may apply itself in AI-driven mode.
 - The coach's benchmark step has not been run against a deployment yet: no measured benchmark on a real model.
-- The ledger does not count the coach's calls; the run monitor has no live cost line.
+- Every model call a run makes is in its spend and the ledger (8.00.00 settles what the earlier text called a gap: the
+  coach's calls were booked since 7.50.00): each native turn's tokens and prompt cache reads and writes (the session
+  row, `runtime/sessions.py`), each in-session compaction's summary call ([Compaction](#compaction-inside-a-session-80000)),
+  a Kiro turn's credits, the coach's and the cross-run pass's calls (agent `learn`, `learning/budget.py`,
+  `learning/cross_run.py`), the coach's benchmark step's sessions (in the run's Learn spend,
+  `runtime/benchmark_run.py`), a restart's history summary (charged to the child), and since 8.00.00 a coach's reply
+  cut at its cap too (refused, never read, but billed: `coach.model.CutReply`). By design outside the ledger, since no
+  run makes them: `python -m engineering.quality_gate` run by hand, and `benchmark.drive` run by hand (its own ledger
+  file and cap). A call whose answer never came (a read timeout) has no usage to book. The run monitor has no live
+  cost line.
 - Under `aws_review`, unchecked models may be refused; whether kiro-cli 3.12.0 lists GPT 5.6 is not checked.

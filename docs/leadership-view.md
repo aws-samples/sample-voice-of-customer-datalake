@@ -100,10 +100,13 @@ VocProcessingStack, `lambda/jobs/adoption_rollup/handler.py`, 512 MB, at most 15
 no async retry. An EventBridge rule runs it at **03:05 UTC** (pay per use: no fixed cost); an operator's async invoke
 does the same. Each run rebuilds the last 24 months for the deployment and every active workspace and overwrites the
 scope's one item: the rebuild is idempotent. A scope whose reads AWS refuses is not written (the others are) and the
-run fails after them; the next day rebuilds it. The run has one deadline (its 15 minutes less a minute for the writes):
-the deployment comes first and may take all of it, and no scope is given a share of the time. A scope cut short is
-written with `complete: false` only where no complete item is stored; otherwise the last complete figures stay, and
-the page shows their `as_of`. While the migration into `default` holds its freeze, or once the deployment's scope has
+run fails after them; the next day rebuilds it. Each invocation has one deadline (its 15 minutes less a minute for the
+writes); once it is reached the invocation hands the day's remaining scopes over to a new invocation of itself
+(8.00.00: `{"mode": "continue", "from": <workspace id>, "hand_overs": n}`, the deployment first, then the active
+workspaces by id; at most 200 a day, and its role may invoke itself only), so the deployment, which may take a whole
+invocation, never leaves the workspaces unrolled. A scope cut short is rolled up again, whole, by the next invocation;
+only one that was the first of its invocation is written with `complete: false`, and only where no complete item is
+stored; otherwise the last complete figures stay, and the page shows their `as_of`. While the migration into `default` holds its freeze, or once the deployment's scope has
 moved into `default`, the deployment's figures are left and only the workspaces' are rolled up.
 
 **It never Scans**, reads no feedback and calls no model. Every read but two GetItems (below) is a Query

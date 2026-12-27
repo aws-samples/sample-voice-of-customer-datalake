@@ -13,9 +13,12 @@ person typed ("Other model…", ``MODEL_ID``: letters, digits and ``._:/-``, at 
   the launch refuses unless the deployment both grants it (the agents' Claude allowlist) and prices it
   (``runtime/caps.py`` ``DEFAULT_TOKEN_PRICES`` and ``-c engineeringModelPrices``): least privilege, never a wider
   grant.
-- (7.607.00) ``fable`` (Fable 5.2) is the native harness's alone, the agents' own model (granted only under the global
-  inference scope; ``native_only``, ``not_on_kiro``); ``sol``, ``terra`` and ``luna`` (GPT 5.6 by Kiro's names) are
-  Kiro's alone (``KIRO_ONLY``; ``not_enabled`` says so on the native harness).
+- (7.607.00) ``fable`` (Fable 5.2), the agents' own model (granted only under the global inference scope), is a
+  native choice: a person's choice of it, or of any id naming it, runs on the native harness, and a role on Kiro is
+  refused it (``native_only``, ``not_on_kiro``). Kiro runs Fable too (7.616.00, settled 2026-12-26): a judgement seat
+  on Kiro runs the Fable model its key's listing names, under "Use Fable for the judgement seats" (``KIRO_FABLE``,
+  engineering/judgement_fable.py), as a call through Kiro, under Kiro's terms. ``sol``, ``terra`` and ``luna`` (GPT
+  5.6 by Kiro's names) are Kiro's alone (``KIRO_ONLY``; ``not_enabled`` says so on the native harness).
 - (7.614.00) Fable is priced by default, and runs only where the account's Bedrock data retention reads ``aws_review``
   (``needs_retention``; ``harness_switch.native_models``): until then ``not_enabled`` says ``FABLE_RETENTION``.
 
@@ -55,9 +58,11 @@ KIRO_ONLY: Final[Mapping[str, str]] = {'sol': 'gpt-5.6-sol', 'terra': 'gpt-5.6-t
 MODEL_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\Z')
 SHAPE: Final = ('a model is auto, opus, sonnet, haiku, fable, sol, terra or luna, or a model id (letters, digits and '
                 '._:/-, at most 128 characters, no spaces, no URL)')
-#: (7.607.00) Fable on Kiro: never (the owner's plan: native harness only), by the named choice or by any id naming it.
-#: (7.616.00) A judgement seat's Fable on Kiro, the listed Kiro name after it (engineering/judgement_fable.py): applied at
-#: a start, never stored as a choice, and the one choice ``native_only`` is lifted for (harness_switch.py ``with_model``).
+#: (7.616.00) A judgement seat's Fable on Kiro, the listed Kiro name after it (engineering/judgement_fable.py):
+#: applied at a start, never stored as a choice, and the one choice ``native_only`` is lifted for (harness_switch.py
+#: ``with_model``): the way Kiro runs Fable (the owner's decision of 2026-12-26: Kiro lists Fable, so a seat runs it
+#: there). A person's Fable choice, by the named choice or by any id naming it, stays the native harness's
+#: (``not_on_kiro``).
 KIRO_FABLE: Final = 'kiro-fable:'
 #: (7.616.00) The judgement seats, the only roles the mark is lifted for (engineering/judgement_fable.py ``SEATS``).
 JUDGEMENT_SEATS: Final = frozenset({'commit-reviewer', 'coordinator', 'final-go', 'hunter', 'plan-reviewer',
@@ -68,6 +73,8 @@ def seat_kiro_fable(role: str, choice: str) -> bool:
     """(7.616.00) Whether ``choice`` is the judgement seats' setting's Fable on Kiro for ``role``: the mark, a name after
     it, and a judgement seat. Every other use of the mark is refused (``checked``; harness_switch.py ``with_model``)."""
     return role in JUDGEMENT_SEATS and choice.startswith(KIRO_FABLE) and len(choice) > len(KIRO_FABLE)
+
+
 _FABLE = re.compile(r'(?:\A|[^a-z])fable(?:[^a-z]|\Z)')
 #: (7.614.00) The account's Bedrock data retention mode Fable 5.2 runs only at (the design note's section 7: the
 #: retention resource sets ``aws_review`` from ``inherit`` or ``default`` and records what it read back,
@@ -204,15 +211,17 @@ def not_enabled(model: str, *, granted: bool = True, mode: str = '', held: bool 
 
 
 def native_only(choice: str) -> bool:
-    """(7.607.00) ``choice`` names Fable (``fable``, or an id with a ``fable`` token: ``claude-fable-5.2``, ``fable-5.2``): never run on
-    Kiro."""
+    """(7.607.00) ``choice`` names Fable (``fable``, or an id with a ``fable`` token: ``claude-fable-5.2``, ``fable-5.2``): as a
+    person's choice, run on the native harness, refused for a role on Kiro (``not_on_kiro``). Kiro's Fable is a judgement
+    seat's, through ``KIRO_FABLE`` (7.616.00)."""
     return choice == 'fable' or _FABLE.search(choice.lower()) is not None
 
 
 def not_on_kiro(choice: str) -> str:
-    """Why a role on Kiro cannot run ``choice`` (``native_only``), as a person reads it."""
-    return (f'{choice} runs only on the native harness: Kiro does not run it here. Choose it for a role on the '
-            'native harness, or choose another model.')
+    """Why a role on Kiro cannot run ``choice`` (``native_only``) as a person's choice, as a person reads it."""
+    return (f'{choice} names Fable, which a role on Kiro runs only through "Use Fable for the judgement seats" (a '
+            "judgement seat, on the Fable model the Kiro key's listing names). Choose it for a role on the native "
+            'harness, or choose another model.')
 
 
 def chosen(run_choice: str, role_choice: str) -> str:

@@ -3,15 +3,33 @@
  * `/agents/engineering/<run>`, and one of its agents open in it `/agents/engineering/<run>/a/<agent>` (inside a
  * workspace, `/workspace/<slug>/…`: the router's basename). The orchestrator's thread is the run's own address. The
  * Runs list is `/agents/runs`, a view of the Agents list (agentsPaths.ts), whose filters stay in the query
- * (`?month=&flow=&status=`, runsFilters.ts).
+ * (`?month=&flow=&status=`, runsFilters.ts). (8.00.00) `?report=<level>` opens the inspector's Reports tab on the
+ * run's report of that level (`reportAsked`): the address the run's pull request names for its pull request report,
+ * `?report=pr` (lambda/engineering/run_pages.py).
  *
  * @module pages/Agents/RunWorkspace/runWorkspacePaths
  */
+import { REPORT_LEVELS } from '../../../api/engineeringRunsApi'
 import { pathOf, segmentsUnder } from '../../../utils/pathPlace'
 import type { Address, PlaceRead } from '../../../utils/pathPlace'
 
 const RUNS_BASE = '/agents/engineering'
 const AGENT_SEGMENT = 'a'
+/** The query's name for the report a link opens (lambda/engineering/run_pages.py `REPORT_QUERY`). */
+const REPORT_QUERY_PARAM = 'report'
+
+/** A report level, as the report builder names them (`REPORT_LEVELS`). */
+export type ReportLevel = (typeof REPORT_LEVELS)[number]
+
+function isReportLevel(value: string | null): value is ReportLevel {
+  return REPORT_LEVELS.some((level) => level === value)
+}
+
+/** The report level an address's query asks the Reports tab to open on (`?report=pr`); null for none or another. */
+export function reportAsked(search: string): ReportLevel | null {
+  const asked = new URLSearchParams(search).get(REPORT_QUERY_PARAM)
+  return isReportLevel(asked) ? asked : null
+}
 
 /** Where the workspace is: the agent open in it (null: the orchestrator); the run is the route's own `:runId`. */
 export interface RunPlace {

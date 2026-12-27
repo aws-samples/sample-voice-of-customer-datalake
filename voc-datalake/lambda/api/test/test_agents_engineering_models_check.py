@@ -13,10 +13,10 @@ from agents_handler_fixtures import call as _call
 from engineering_skills_fixtures import engineering_skills
 
 from engineering.model_choices import check_refusal
+from engineering.runtime.test.unpriced import UNPRICED, unprice
 
 REGISTRY = '/agents/engineering/registry'
 OPUS, SONNET = 'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5'
-UNPRICED = 'global.anthropic.claude-opus-5'
 
 
 @pytest.fixture(autouse=True)
@@ -54,8 +54,10 @@ def test_a_run_naming_a_model_the_check_fails_is_refused_in_its_words() -> None:
     assert str(refused.value) == check_refusal(OPUS)
 
 
-def test_a_model_not_granted_and_priced_is_refused_for_that_first(lambda_context: Any) -> None:
+def test_a_model_not_granted_and_priced_is_refused_for_that_first(lambda_context: Any,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
     # (the grant's words, never the check's, for a model this deployment does not price)
+    unprice(monkeypatch)   # (granted, its price taken out: every granted model is priced since 8.00.00)
     with _checked({UNPRICED: False}):
         status, body = _call(lambda_context, 'PUT', f'{REGISTRY}/fixer/model', body={'model': UNPRICED})
     assert (status, 'check' in body.get('error', '')) == (400, False)

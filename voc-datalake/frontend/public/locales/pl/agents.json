@@ -3322,7 +3322,7 @@
       "opus": "Opus 5.5 (Kiro i natywny)",
       "sonnet": "Sonnet 5.5 (Kiro i natywny)",
       "haiku": "Haiku 5.5 (Kiro i natywny)",
-      "fable": "Fable 5.2 (tylko natywny)",
+      "fable": "Fable 5.2 (natywny)",
       "sol": "GPT 5.6 Sol (tylko Kiro)",
       "terra": "GPT 5.6 Terra (tylko Kiro)",
       "luna": "GPT 5.6 Luna (tylko Kiro)",
@@ -3333,7 +3333,7 @@
       "named": "{{model}} na obu harnessach: {{kiro}} w Kiro, {{bedrock}} na natywnym harnessie (Amazon Bedrock).",
       "other": "Wpisany identyfikator modelu, użyty bez zmian na harnessie, na którym działa rola.",
       "otherNative": "Inny model Bedrock, który to wdrożenie udostępnia i wycenia, wybrany z listy.",
-      "nativeOnly": "{{model}} tylko na natywnym harnessie ({{bedrock}}, Amazon Bedrock): Kiro go nie uruchamia. Wymaga 30-dniowego przechowywania danych konta w Bedrock i działa tylko tam, gdzie to wdrożenie go udostępnia i wycenia.",
+      "nativeOnly": "{{model}} jako model roli lub przebiegu działa na natywnym harnessie ({{bedrock}}, Amazon Bedrock). Wymaga 30-dniowego przechowywania danych konta w Bedrock i działa tylko tam, gdzie to wdrożenie go udostępnia i wycenia. Na Kiro role oceniające uruchamiają Fable przez „Używaj Fable dla ról oceniających”, na modelu Fable, który wymienia klucz Kiro.",
       "kiroOnly": "{{model}} tylko w Kiro ({{kiro}}): natywny harness uruchamia wyłącznie Claude. Kiro rozlicza go w kredytach według własnej stawki."
     },
     "other": {

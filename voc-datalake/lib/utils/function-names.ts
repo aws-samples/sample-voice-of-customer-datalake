@@ -18,6 +18,10 @@ export const METRICS_API_FUNCTION_BASE_NAME = 'voc-metrics-api';
  * VocApiStack starts erasure jobs by async invoke of this name (RETENTION_FUNCTION).
  */
 export const RETENTION_FUNCTION_BASE_NAME = 'voc-retention';
+/** Every plugin ingestor's one Powertools service (ingestion-stack.ts); alerting's plugin-secrets alarm reads it. */
+export const INGESTOR_SERVICE_NAME = 'voc-ingestion';
+/** The REST API's base name (api-gateway.ts, its `uniqueName`): alerting's 4XX alarm reads its metrics by it. */
+export const REST_API_BASE_NAME = 'voc-analytics-api';
 /**
  * A workspace's export job (VocProcessingStack, lib/stacks/workspace-export-worker.ts). The workspaces API in
  * VocApiStack starts it by async invoke of this name (EXPORT_FUNCTION).
@@ -45,6 +49,12 @@ export const DESIGN_CAPTURE_FUNCTION_BASE_NAME = 'voc-design-capture';
  * (ENGINEERING_BOARD_FUNCTION): the board's own role writes it, the API's role writes no board row.
  */
 export const ENGINEERING_BOARD_FUNCTION_BASE_NAME = 'voc-engineering-board';
+/**
+ * The engineering inbox router (VocProcessingStack, lib/stacks/engineering-bus.ts; with the engineering agents).
+ * (8.00.00) The runtime invokes it by name when a Kiro models listing ended (engineering-kiro.ts; lambda/engineering/
+ * runtime/handler.py ROUTER_BASE_NAME, the same name), and it tells the listing's starter (bus/notices.py).
+ */
+export const ENGINEERING_ROUTER_FUNCTION_BASE_NAME = 'voc-engineering-router';
 /**
  * The engineering runs' start function (VocProcessingStack, lib/stacks/engineering-runtime.ts; with
  * the engineering agents): the runtime's code with a role of its own, entered at `start_handler`, which takes

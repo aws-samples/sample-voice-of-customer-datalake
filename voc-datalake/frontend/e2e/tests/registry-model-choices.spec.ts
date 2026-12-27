@@ -34,7 +34,7 @@ test.describe('the Registry: a role\'s model choices follow its harness', () => 
     const kiro = await modelOptions(page, 'Feature builder')
     await assertStep(page, role, 'registry-model-choices-01-kiro', async () => {
       expect(kiro).toContain('GPT 5.6 Sol (Kiro only)')
-      expect(kiro).not.toContain('Fable 5.2 (native only)')
+      expect(kiro).not.toContain('Fable 5.2 (native)')
     })
     const native = await modelOptions(page, 'Fixer')
     await assertStep(page, role, 'registry-model-choices-02-native', async () => {
@@ -42,7 +42,7 @@ test.describe('the Registry: a role\'s model choices follow its harness', () => 
       expect(native.filter((text) => /GPT 5\.6/.test(text))).toStrictEqual([])
       // (7.614.00: Fable is shown there only greyed, never offered, while the mock's recorded retention holds it back:
       // each Fable option present is disabled, or there is none)
-      const fable = page.getByLabel('The model this role runs on').locator('option', { hasText: 'Fable 5.2 (native only)' })
+      const fable = page.getByLabel('The model this role runs on').locator('option', { hasText: 'Fable 5.2 (native)' })
       const enabled = await fable.evaluateAll((options) => options.filter((option) => !(option as HTMLOptionElement).disabled).length)
       expect(enabled).toBe(0)
     })

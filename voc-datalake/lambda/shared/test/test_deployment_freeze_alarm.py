@@ -14,7 +14,8 @@ from shared import ops_alerts
 from shared.logging import metrics
 
 TOPIC = 'arn:aws:sns:eu-west-1:210987654321:voc-ops-alarms-b'
-BASE = {'OPS_ALERTS_ALARM_PREFIX': 'voc-alerts-b', 'OPS_ALERTS_TOPIC_ARN': TOPIC}
+DEPLOYMENT = 'b-voc-aggregates-210987654321-eu-west-1'
+BASE = {'OPS_ALERTS_ALARM_PREFIX': 'voc-alerts-b', 'OPS_ALERTS_TOPIC_ARN': TOPIC, 'AGGREGATES_TABLE': DEPLOYMENT}
 
 
 def _alarms(env: dict[str, str]) -> dict[str, dict[str, Any]]:
@@ -34,8 +35,9 @@ def test_one_alarm_sums_the_unreadable_freeze_over_each_service_above_zero() -> 
     stats = [metric['MetricStat'] for metric in alarm['Metrics'] if 'MetricStat' in metric]
     assert {(stat['Metric']['Namespace'], stat['Metric']['MetricName']) for stat in stats} == {
         (metrics.namespace, 'DeploymentFreezeUnreadable')}
+    by_deployment = {'Name': 'Deployment', 'Value': DEPLOYMENT}
     assert [stat['Metric']['Dimensions'] for stat in stats] == [
-        [{'Name': 'service', 'Value': 'voc-a'}], [{'Name': 'service', 'Value': 'voc-b'}]]
+        [by_deployment, {'Name': 'service', 'Value': 'voc-a'}], [by_deployment, {'Name': 'service', 'Value': 'voc-b'}]]
     assert (alarm['Metrics'][-1]['Expression'], alarm['Threshold'], alarm['EvaluationPeriods'],
             alarm['AlarmActions'], alarm['TreatMissingData']) == ('SUM([m0,m1])', 0, 1, [TOPIC], 'notBreaching')
     assert 'WORKSPACES_TABLE' in alarm['AlarmDescription']

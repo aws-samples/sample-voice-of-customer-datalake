@@ -176,6 +176,26 @@ describe('a run under way', () => {
       await userEvent.click(inspector.getByRole('tab', { name: 'Memory and Learn' }))
       expect(await inspector.findByText('A fixer that stalls on paging: read the helper before the tests.')).toBeInTheDocument()
     })
+
+    it('opens on Reports, the pull request report shown, from the address the run\'s pull request names (8.00.00)', async () => {
+      workspaceRoutes({
+        [`GET ${RUN_PATH}/reports`]: () => ({ items: [
+          { level: 'goal', subject: 'goal', latest_version: 1 }, { level: 'pr', subject: '7', latest_version: 2 }] }),
+        [`GET ${RUN_PATH}/reports/pr/7?version=2`]: () => ({
+          report: { built_at: '2026-12-26T10:00:00+00:00' }, markdown: 'The pull request report body.' }),
+      })
+      renderWorkspace(`${RUN_PATH}?report=pr`)
+      const inspector = await inspectorOf()
+      expect(inspector.getByRole('tab', { name: 'Reports' })).toHaveAttribute('aria-selected', 'true')
+      expect(await inspector.findByRole('region', { name: 'Report: 7' })).toBeInTheDocument()
+      expect(await inspector.findByText('The pull request report body.')).toBeInTheDocument()
+    })
+
+    it('opens on Changes when the address asks for no report, or for one that is no report level', async () => {
+      renderWorkspace(`${RUN_PATH}?report=everything`)
+      const inspector = await inspectorOf()
+      expect(inspector.getByRole('tab', { name: 'Changes' })).toHaveAttribute('aria-selected', 'true')
+    })
   })
 
   describe('the sessions', () => {

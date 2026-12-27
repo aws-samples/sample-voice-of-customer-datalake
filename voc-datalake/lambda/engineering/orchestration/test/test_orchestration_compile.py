@@ -24,9 +24,9 @@ from engineering.orchestration.compile import (
     skill_ref,
 )
 from engineering.orchestration.schema import ROOT
-from engineering.runtime.harness.cli import TOOL_SERVER
 from engineering.runtime.harness.converse_loop import system_prompt
 from engineering.runtime.harness.skills import Skill, platform_rules, skill_label
+from engineering.runtime.harness.tool_server import TOOL_SERVER
 from engineering.runtime.harness.tools import AgentContext, role_specs
 from shared import engineering_templates
 from shared.workflow_engineering import flow_settings, step_assertions

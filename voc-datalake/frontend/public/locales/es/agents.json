@@ -3243,7 +3243,7 @@
       "opus": "Opus 5.5 (Kiro y nativo)",
       "sonnet": "Sonnet 5.5 (Kiro y nativo)",
       "haiku": "Haiku 5.5 (Kiro y nativo)",
-      "fable": "Fable 5.2 (solo nativo)",
+      "fable": "Fable 5.2 (nativo)",
       "sol": "GPT 5.6 Sol (solo Kiro)",
       "terra": "GPT 5.6 Terra (solo Kiro)",
       "luna": "GPT 5.6 Luna (solo Kiro)",
@@ -3254,7 +3254,7 @@
       "named": "{{model}} en ambos harness: {{kiro}} en Kiro, {{bedrock}} en el harness nativo (Amazon Bedrock).",
       "other": "Un ID de modelo que escribes, usado tal cual en el harness donde se ejecuta el rol.",
       "otherNative": "Otro modelo de Bedrock que esta implementación habilita y tarifica, de su lista.",
-      "nativeOnly": "{{model}} solo en el harness nativo ({{bedrock}}, Amazon Bedrock): Kiro no lo ejecuta. Necesita la retención de datos de 30 días de la cuenta en Bedrock y solo se ejecuta donde esta implementación lo habilita y tarifica.",
+      "nativeOnly": "{{model}} como modelo de un rol o de una ejecución se ejecuta en el harness nativo ({{bedrock}}, Amazon Bedrock). Necesita la retención de datos de 30 días de la cuenta en Bedrock y solo se ejecuta donde esta implementación lo habilita y tarifica. En Kiro, los puestos de juicio ejecutan Fable mediante «Usar Fable para los puestos de juicio», con el modelo Fable que lista la clave de Kiro.",
       "kiroOnly": "{{model}} solo en Kiro ({{kiro}}): el harness nativo ejecuta solo Claude. Kiro lo cobra en créditos a su propia tarifa."
     },
     "other": {

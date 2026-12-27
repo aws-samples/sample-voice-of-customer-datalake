@@ -123,6 +123,19 @@ def fallback_text(event: Mapping[str, Any]) -> str:
     return f'{declined} declined this task at {at} (stop reason {event.get("stop_reason", "")}), {on}'
 
 
+def compaction_text(event: Mapping[str, Any]) -> str:
+    """(8.00.00) A ``compaction`` or ``compaction_failed`` event (harness/converse_loop.py ``_compact``) as one line:
+    at which turn, why (near the input budget, or Bedrock refused the conversation's length), and how many messages
+    were summarised and kept, or that the session goes on and pauses at its input budget as before."""
+    at = f'turn {event.get("turn", "?")}'
+    why = 'Bedrock refused its length' if event.get('why') == 'overflow' else 'it neared the input budget'
+    if event.get('kind') == 'compaction_failed':
+        return (f'The conversation could not be compacted at {at} ({why}): {event.get("error", "")}. The session '
+                'pauses at its input budget and continues from its notes.')
+    return (f'The conversation was compacted at {at} ({why}): {event.get("summarised_messages", "?")} older messages '
+            f'summarised, the latest {event.get("kept_messages", "?")} kept.')
+
+
 def cleaned(value: Any, limit: int = MAX_EVENT_TEXT) -> Any:
     """``value`` with every text in it ``display``-ed and cut to ``limit`` characters (an event's whole answer)."""
     if isinstance(value, str):
@@ -445,6 +458,8 @@ class _Transcript:
             return [thread_item(ref=ref, at=at, kind='end', sender=HARNESS, text=f'Session ended: {data.get("ending", "")}')]
         if kind == 'model_fallback':
             return [thread_item(ref=ref, at=at, kind='fallback', sender=HARNESS, text=display(fallback_text(data)))]
+        if kind in ('compaction', 'compaction_failed'):   # (8.00.00: harness/compaction.py)
+            return [thread_item(ref=ref, at=at, kind='checkpoint', sender=HARNESS, text=display(compaction_text(data)))]
         if kind == 'steer':   # (the steering the harness rendered for the model: relayed by the orchestrator)
             return [thread_item(ref=ref, at=at, kind='steer', sender={'kind': 'conductor', 'id': str(data.get('by', ''))},
                                 text=display(str(data.get('text', ''))))]

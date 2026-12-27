@@ -2,7 +2,9 @@
  * VocProcessingStack's push notices (docs/realtime.md): the Event API is VocCoreStack's (core-realtime.ts), so
  * each publisher (the agent conductor on `runs`, the job workers on `jobs`) gets the host as a stack reference and
  * its role carries exactly its namespace's managed publish policy, with no appsync or ssm statement of its own.
- * No other Lambda of this stack can publish.
+ * (8.00.00) The engineering inbox router tells a run's starter that the run changed, on `runs`
+ * (lambda/engineering/bus/notices.py); the engineering runtime's own functions are never told the host (their 4 KB
+ * environments). No other Lambda of this stack can publish.
  */
 import { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -25,6 +27,8 @@ const PUBLISHERS: Record<string, [string, RealtimeNamespace]> = {
   'voc-workspace-export': ['WorkspaceExportWorkerExportRole', 'jobs'],
   'voc-memory-extractor': ['MemoryWorkersMemoryExtractorRole', 'jobs'],
   'voc-briefing': ['BriefingWorkerBriefingRole', 'jobs'],
+  // (8.00.00) The run monitor's push: every message of a run passes the router (engineering-bus.ts).
+  'voc-engineering-router': ['EngineeringBusRouterRole', 'runs'],
 };
 
 let template: Template;

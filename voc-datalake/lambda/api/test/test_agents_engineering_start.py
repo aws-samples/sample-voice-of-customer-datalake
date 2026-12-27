@@ -27,6 +27,7 @@ from test_agents_engineering_agents import START_FUNCTION, Start, wire_start
 
 import agents_handler
 from engineering.flow.test.fixtures import STORED_7_47
+from engineering.runtime.test.unpriced import unprice
 from engineering.test.run_fixture import LambdaClient
 from shared import engineering_agent_runs as eng_runs
 from shared.exceptions import ConflictError
@@ -215,7 +216,8 @@ def test_a_run_naming_no_model_sends_none(lambda_context: Any, start: tuple[Star
     ('global.anthropic.claude-opus-5', "global.anthropic.claude-opus-5 isn't enabled in this deployment"),
 ])
 def test_a_model_off_its_shape_or_not_enabled_is_400_and_nothing_is_started(
-        lambda_context: Any, start: tuple[Start, str], model: str, said: str) -> None:
+        lambda_context: Any, start: tuple[Start, str], model: str, said: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    unprice(monkeypatch)   # (Opus 5 granted, its price taken out: every granted model is priced since 8.00.00)
     client, workflow_id = start
     status, body = _call(lambda_context, 'POST', PATH, body=_body(workflow_id, model=model))
     assert (status, said in body['error'], client.requests) == (400, True, [])

@@ -1,15 +1,19 @@
-"""The platform's tools for a coding-agent CLI: a Model Context Protocol server on stdin/stdout.
+"""The platform's tools for kiro-cli: a Model Context Protocol server on stdin/stdout.
 
-The CLI starts this server itself (``cli.ClaudeCli`` hands it the platform's own server config and no
-other), with every built-in tool of its own off, so these are the only tools it has. Messages are JSON-RPC
-2.0, one per line: ``initialize``, ``tools/list``, ``tools/call``, ``ping``; notifications get no answer.
+kiro-cli starts this server itself (the Kiro adapter, ``kiro.py``, hands it the platform's own server config and no
+other, ``TOOL_SERVER``), with none of Kiro's own tools offered, so these are the only tools it has. Messages are
+JSON-RPC 2.0, one per line: ``initialize``, ``tools/list``, ``tools/call``, ``ping``; notifications get no answer.
 What ``finish`` and ``save_checkpoint`` return is handed back to the harness through ``SessionFiles`` in the
-agent's home (the CLI is the harness's child; the server is the CLI's).
+agent's home (kiro-cli is the harness's child; the server is kiro-cli's), and the harness takes it into the session
+with ``sync_notes`` (and ``crash_checkpoint`` before a crash is raised).
 
 The harness reads the inbox and leaves its messages here in batches, which reach the model with the next tool result;
 the run coordinator's ``wait_for_agents`` (7.54.00) takes them while it waits (``waiter``), and a wake the Kiro
 adapter leaves when it sends a person's steering as a prompt ends that wait too. A pause is the harness's: it ends
-this server with its CLI.
+this server with kiro-cli.
+
+8.00.00: the CLI adapter (``cli.py``, a coding-agent CLI in its headless mode, which no image ever installed) was
+removed; this server, its ``TOOL_SERVER`` and the harness's read of what it recorded are the Kiro adapter's.
 """
 from __future__ import annotations
 
@@ -21,13 +25,17 @@ import time
 from collections.abc import Mapping
 from typing import IO, Any, Final
 
-from engineering.runtime.harness.gate_tools import reads_state
+from engineering.runtime.harness.gate_tools import reads_state, take_reads
+from engineering.runtime.harness.interface import AgentSession
 from engineering.runtime.harness.ports import InboxMessage
+from engineering.runtime.harness.review_tools import WRITE_TOOLS
 from engineering.runtime.harness.tools import AgentContext, ToolBox, ToolResult
 from engineering.runtime.harness.waiting import News, Waiter
 
 PROTOCOL_VERSION: Final = '2025-06-18'
 SERVER_NAME: Final = 'voc'
+#: The harness's own tool server, as kiro-cli starts it (the image's copy of this package; ``-I``: isolated).
+TOOL_SERVER: Final = ('/usr/bin/python3', '-I', '/opt/voc/harness.py', 'tool-server')
 _METHOD_NOT_FOUND: Final = -32601
 _INVALID: Final = -32602
 _INTERNAL: Final = -32603
@@ -129,6 +137,43 @@ class SessionFiles:
                              'reads': reads_state(context)})
 
 
+def _take_state(session: AgentSession, files: SessionFiles) -> None:
+    """What the tool server recorded: its step, since 7.71.03 the host writes it made and since 7.610.00 a final go's
+    reads (gate_tools ``take_reads``: a refusal is never cleared), kept with the session's own for its next
+    checkpoint."""
+    state = files.read('state')
+    if state is not None:
+        session.context.status.step = str(state.get('step', ''))
+        writes = state.get('writes')
+        if isinstance(writes, list):
+            session.context.host_writes |= {name for name in writes if name in WRITE_TOOLS}
+        take_reads(session.context, state.get('reads'))
+
+
+def crash_checkpoint(session: AgentSession, files: SessionFiles) -> str | None:
+    """The checkpoint a crash saves, once kiro-cli is ended (Q6, 7.71.04), and its key (None when it could not be
+    saved): with the tool server's last host writes taken first, so a continued writer that pushed or opened its pull
+    request just before the crash keeps them. Best effort, each part: the crash is raised after it either way."""
+    with contextlib.suppress(Exception):
+        _take_state(session, files)
+    with contextlib.suppress(Exception):
+        return session.checkpoint(turn=-1)
+    return None
+
+
+def sync_notes(session: AgentSession, files: SessionFiles, seen: dict[str, Any] | None,
+               turn: int) -> dict[str, Any] | None:
+    """Take what the tool server recorded (``_take_state``); a new ``save_checkpoint`` is saved at once (the Kiro
+    adapter hears its tool server through ``SessionFiles``)."""
+    _take_state(session, files)
+    notes = files.read('checkpoint')
+    if notes is not None and notes != seen:
+        session.remember(notes)
+        session.checkpoint(turn=turn)
+        return notes
+    return seen
+
+
 def _taken(files: SessionFiles) -> tuple[InboxMessage, ...]:
     """The inbox's messages the harness left, as the session's inbox gives them (each taken once)."""
     return tuple(InboxMessage(kind=str(item.get('kind', '')), summary=str(item.get('summary', '')),
@@ -173,7 +218,7 @@ def answer(toolbox: ToolBox, files: SessionFiles, request: Mapping[str, Any]) ->
             outcome = toolbox.call(params['name'], arguments or {})
         except Exception as error:  # noqa: BLE001 - said to the harness, which crashes the session from it
             # A port failing (the board, the broker): the session crashes and is continued from its checkpoint,
-            # never ends as done because the CLI went on without its tools.
+            # never ends as done because kiro-cli went on without its tools.
             files.write('crashed', {'error': f'{type(error).__name__}: {error}'[:300]})
             return {'jsonrpc': '2.0', 'id': ident, 'error': {'code': _INTERNAL, 'message': 'the tool failed'}}
         files.record(outcome, toolbox.context)

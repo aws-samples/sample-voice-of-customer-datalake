@@ -15,13 +15,13 @@ from engineering.runtime.harness.skills import SKILLS, harness_argv
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import RunStore, run_pk
 from engineering.runtime.test.conftest import COMMIT, TABLE
+from engineering.runtime.test.unpriced import UNPRICED, unprice
 from engineering.settings import read_role_models, save_role_model
 
 RUN_ID = '01JD3R4NZXQ7Y2W8K4M6P9T0GH'
 LAUNCH = {'action': 'launch', 'run_id': RUN_ID, 'agent_id': 'fixer-1', 'role': 'fixer', 'task_id': 'task-1',
           'language': 'python', 'connection': 'conn-1', 'commit': COMMIT, 'paths': ['src']}
 OPUS = 'global.anthropic.claude-opus-5-5'
-UNPRICED = 'global.anthropic.claude-opus-5'   # (one of the agents' Claude models, not in DEFAULT_TOKEN_PRICES)
 KIRO = {'ENGINEERING_HARNESS': 'kiro', 'ENGINEERING_KIRO_KEY_PARAMETER': '/voc/engineering-kiro/api-key'}
 
 
@@ -82,6 +82,7 @@ def test_a_start_with_a_model_off_its_shape_is_refused_before_anything_is_writte
 
 @pytest.mark.usefixtures('wired')
 def test_a_native_start_on_a_model_the_deployment_does_not_price_is_refused_and_one_it_prices_starts(monkeypatch):
+    unprice(monkeypatch)
     with pytest.raises(RuntimeRefused, match=rf"{UNPRICED} isn't enabled in this deployment\. An admin adds it with "
                                              r'-c engineeringModelPrices'):
         _start(model_choice=UNPRICED)
@@ -156,6 +157,7 @@ def test_a_restart_that_names_a_model_runs_its_child_on_it_for_every_role(monkey
                                              (UNPRICED, r"runs on the native harness: global\.anthropic\.claude-opus-5 isn't")])
 def test_a_restarts_model_off_its_shape_or_not_enabled_writes_no_child(monkeypatch, model: str, said: str):
     from engineering.runtime.test.test_engineering_child_run import CHILD, RESUME, _parent
+    unprice(monkeypatch)
     _parent(monkeypatch)
     with pytest.raises(RuntimeRefused, match=said):
         handler.start_handler({**RESUME, 'model_choice': model}, None)

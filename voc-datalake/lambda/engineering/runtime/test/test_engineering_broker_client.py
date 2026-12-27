@@ -53,7 +53,7 @@ from engineering.runtime.harness.broker_client import (
     BrokerHttp,
     SignedBroker,
 )
-from engineering.runtime.harness.cli import ClaudeCli
+from engineering.runtime.harness.kiro import KiroAcp
 from engineering.runtime.harness.ports import (
     OUTCOME_UNKNOWN,
     BrokerRefused,
@@ -563,12 +563,13 @@ def test_the_harness_wires_its_broker_on_the_brokers_url_and_refuses_without_it(
         harness_main.default_ports({**ENV, 'VOC_BROKER_URL': 'https://broker.example.org/'}, Credentials())
 
 
-def test_the_clis_tool_server_is_handed_the_brokers_url_too(tmp_path):
-    args = harness_main._parser().parse_args(['run', '--adapter', 'cli', '--model', 'model-a'])
+def test_kiros_tool_server_is_handed_the_brokers_url_too(tmp_path):
+    args = harness_main._parser().parse_args(['run', '--adapter', 'kiro', '--model', 'model-a', '--kiro-version',
+                                              '3.12.0', '--kiro-key-parameter', '/voc/engineering-kiro/api-key'])
     env = {**ENV, 'HOME': str(tmp_path), 'AWS_CONFIG_FILE': str(tmp_path / 'config'), 'VOC_ROLE': 'committer'}
-    cli = harness_main.adapter_for(args, env, lambda: None)
-    assert isinstance(cli, ClaudeCli)
-    assert cli._tool_env['VOC_BROKER_URL'] == URL
+    kiro = harness_main.adapter_for(args, env, lambda: None)
+    assert isinstance(kiro, KiroAcp)
+    assert kiro.tool_env['VOC_BROKER_URL'] == URL
 
 
 def test_the_agent_is_handed_the_brokers_url_and_the_runner_passes_it_on():

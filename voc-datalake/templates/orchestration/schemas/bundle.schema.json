@@ -153,7 +153,7 @@
         }},
         "tool_policy": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
         "model": {"type": "string"},
-        "harness": {"enum": ["converse", "cli"]},
+        "harness": {"enum": ["converse"]},
         "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]}
       }
     },
@@ -176,7 +176,7 @@
         "digest": {"description": "sha256 of the card and the skill record: the template_digest a skill version keeps.",
                    "$ref": "#/$defs/digest"},
         "purpose": {"type": "string"},
-        "harness": {"enum": ["converse", "cli", "learn"]},
+        "harness": {"enum": ["converse", "learn"]},
         "model": {"type": "string"},
         "tools": {"type": "array", "items": {"type": "string"}},
         "pending_tools": {"type": "array", "items": {"type": "string"}},

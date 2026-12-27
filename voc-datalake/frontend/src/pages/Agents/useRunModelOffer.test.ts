@@ -34,7 +34,7 @@ describe('useRunModelOffer', () => {
     expect([blocksStart({ pick: 'sol', other: '' }, native), blocksStart({ pick: 'fable', other: '' }, native),
       blocksStart({ pick: 'opus', other: '' }, native), blocksStart({ pick: 'other', other: 'global.anthropic.claude-opus-5' }, native),
       blocksStart({ pick: 'other', other: 'vendor.model-x' }, native)]).toStrictEqual([true, true, false, false, true])
-    // (Auto runs as the role's default natively; an Other id naming Fable never runs on Kiro)
+    // (Auto runs as the role's default natively; an Other id naming Fable is no role's or run's choice on Kiro)
     expect(blocksStart({ pick: 'auto', other: '' }, native)).toBe(false)
     const kiro = { harness: 'kiro', enabled: [], check: null, refused: {} } as const
     expect([blocksStart({ pick: 'other', other: 'claude-fable-5.2' }, kiro), blocksStart({ pick: 'other', other: 'gpt-5.6-sol' }, kiro)])

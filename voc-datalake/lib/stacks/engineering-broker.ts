@@ -69,7 +69,9 @@ import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { engineeringGrantScopesOf, engineeringKeysOf, engineeringObjectArns } from './core-buckets';
 import { grantRunScopeRead } from './engineering-run-scopes';
-import { grantFreezeRefusalReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import {
+  grantFreezeRefusalReads, grantWorkspaceSlugRead, grantWorkspaceStatusRead,
+} from '../utils/workspace-resolution-grants';
 
 /** The CDK context key that deploys the engineering agents (on by default; `false` leaves them out). */
 const ENGINEERING_AGENTS_CONTEXT_KEY = 'engineeringAgents';
@@ -202,6 +204,9 @@ export interface EngineeringBrokerProps {
   /** voc-workspaces (VocCoreStack): M3's freeze row, the cut-over's mark and the default slug's guard, read only,
    *  so its writes are refused under the freeze and after the move (engineering/freeze.py). */
   workspacesTable: dynamodb.ITable;
+  /** (8.00.00, G246) The web app's domain (VocCoreStack's distribution): the run's pull request names the address of
+   *  its pull request report there (lambda/engineering/run_pages.py). */
+  frontendDomainName: string;
 }
 
 export class EngineeringBroker extends Construct {
@@ -242,6 +247,8 @@ export class EngineeringBroker extends Construct {
         AGGREGATES_TABLE: props.aggregatesTable.tableName,
         ENGINEERING_CONNECTIONS_TABLE: props.agentsTable.tableName,
         WORKSPACES_TABLE: props.workspacesTable.tableName,
+        // (8.00.00, G246) the origin of the run's pull request report address (lambda/engineering/run_pages.py)
+        FRONTEND_URL: `https://${props.frontendDomainName}`,
       },
       serviceName: 'voc-engineering-broker',
     });
@@ -261,6 +268,8 @@ export class EngineeringBroker extends Construct {
     grantFreezeRefusalReads(role, props.workspacesTable);
     // (8.00.00, W7d) the writers' fence: a workspace's META status (lambda/engineering/workspace_fence.py)
     grantWorkspaceStatusRead(role, props.workspacesTable);
+    // (8.00.00, G246) a workspace's slug: the run page's address, /workspace/<slug> (lambda/engineering/run_pages.py)
+    grantWorkspaceSlugRead(role, props.workspacesTable);
     this.url = broker.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.AWS_IAM }).url;
     this.function = broker;
     this.brokerFunction = broker;

@@ -3223,7 +3223,7 @@
       "opus": "Opus 5.5（Kiro とネイティブ）",
       "sonnet": "Sonnet 5.5（Kiro とネイティブ）",
       "haiku": "Haiku 5.5（Kiro とネイティブ）",
-      "fable": "Fable 5.2（ネイティブのみ）",
+      "fable": "Fable 5.2（ネイティブ）",
       "sol": "GPT 5.6 Sol（Kiro のみ）",
       "terra": "GPT 5.6 Terra（Kiro のみ）",
       "luna": "GPT 5.6 Luna（Kiro のみ）",
@@ -3234,7 +3234,7 @@
       "named": "両方のハーネスで {{model}}: Kiro では {{kiro}}、ネイティブハーネス（Amazon Bedrock）では {{bedrock}}。",
       "other": "入力したモデル ID を、ロールが動くハーネスでそのまま使います。",
       "otherNative": "このデプロイが有効にし料金を設定している、ほかの Bedrock モデル（一覧から選択）。",
-      "nativeOnly": "ネイティブハーネスのみで {{model}}（{{bedrock}}、Amazon Bedrock）。Kiro では動きません。アカウントの Bedrock での 30 日間のデータ保持が必要で、このデプロイが有効にし料金を設定している場合にのみ動きます。",
+      "nativeOnly": "ロールまたは実行のモデルとしての {{model}} はネイティブハーネスで動きます（{{bedrock}}、Amazon Bedrock）。アカウントの Bedrock での 30 日間のデータ保持が必要で、このデプロイが有効にし料金を設定している場合にのみ動きます。Kiro では、判断ロールが「判断ロールに Fable を使用」により、Kiro キーの一覧にある Fable モデルで Fable を実行します。",
       "kiroOnly": "Kiro のみで {{model}}（{{kiro}}）。ネイティブハーネスは Claude だけを動かします。Kiro が自身のレートでクレジットとして課金します。"
     },
     "other": {

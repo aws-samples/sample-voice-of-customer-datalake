@@ -79,7 +79,7 @@ a role uses them as Agent Skills are used, by progressive disclosure:
   of its reference files, fenced as data like every tool result, at most 40,000 characters. Another role's skill, a
   name that is no skill or a reference the skill has not are refused, naming the ones there are. It is in the
   harness's tool registry (`role_tools.ROLE_TOOLS`, offered to every launchable role; the card decides), so the
-  Converse loop, the CLI adapter and Kiro all get it. What a skill says is guidance for the task: it never changes the
+  Converse loop and Kiro both get it. What a skill says is guidance for the task: it never changes the
   task, the tools, the gates or the platform rules, and the list says so.
 - **The coach.** Learn's card names the coach's skills (`retrospective`, `skill-builder`, `skill-audit`). The coach
   makes one model call with no tools, so its system prompt carries their bodies whole, below its rules
@@ -176,8 +176,8 @@ skill (`compile.py` `kiro_agent`). Do not edit them.
   role's compiled skill (its instructions, then its examples), then the list of its library skills when it has
   `read_skill`, as the harness builds its system prompt. The session's fence line is left out: each session draws
   its own, and the session's copy has the prompt of the skill the board served it.
-- `tools` is `["@voc"]` and nothing else: the platform's tool server, started as the CLI adapter starts it
-  (`mcpServers`, from `TOOL_SERVER` in `lambda/engineering/runtime/harness/cli.py`). No Kiro builtin is offered (no
+- `tools` is `["@voc"]` and nothing else: the platform's tool server, started as the harness starts it
+  (`mcpServers`, from `TOOL_SERVER` in `lambda/engineering/runtime/harness/tool_server.py`). No Kiro builtin is offered (no
   `read`, `write`, `shell`, `grep`, `glob`, web tool, `subagent` or `@builtin`): a read is the checkout's
   `read_file`, a write the walled `write_file`, a command the sandbox runner's `run`, as on every harness. The
   reasons: kiro-cli's V3 engine reads and writes outside its workspace without asking even when a deny rule matches

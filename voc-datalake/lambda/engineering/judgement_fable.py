@@ -10,6 +10,9 @@ final go) run Opus 5.5 by their cards, natively and on Kiro (Opus main, Sonnet b
 - **A seat on Kiro** runs Fable only once the stored key's listing names a Fable model: that listed name, as its Kiro
   model (``KIRO_FABLE`` + the name: the one choice ``model_choice.native_only`` is lifted for,
   ``harness_switch.with_model``). Without one it keeps its Kiro pick, and the reason says the list names no Fable.
+  Settled (the owner's decision of 2026-12-26: Kiro lists Fable, so a seat runs it there). Such a call goes through
+  Kiro, under Kiro's terms, outside the account's Bedrock data retention mode; a native seat calls Bedrock directly,
+  under that mode (``model_choice.RETENTION_MODE``).
 - **A role's own choice wins** (the Registry's per-role model), and a run's choice for every role wins over both, as
   before: the setting is the seats' default only.
 

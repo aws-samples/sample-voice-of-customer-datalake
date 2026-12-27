@@ -213,6 +213,14 @@ MAX_MODELS: Final = 20
 MICRO_CREDITS: Final = 'micro_credits'
 #: The most millionths of a credit one session reports (a billion credits): past it, a count is off its shape.
 MAX_MICRO_CREDITS: Final = 10**15
+#: (8.00.00) Of a model's counts, the tokens of its calls within its long-context threshold (``interface.STANDARD_IN``
+#: and ``STANDARD_OUT``: this file ships alone, so it names them itself; a test keeps them equal), kept when whole
+#: numbers of 0 or more.
+STANDARD_COUNTS: Final = ('standard_in', 'standard_out')
+#: (8.00.00) The prompt cache's counts (``interface.CACHE_COUNTS``, named here for the same reason, a test keeps them
+#: equal): the tokens read from and written to the cache, and their parts within the long-context threshold, kept as
+#: the standard counts are.
+CACHE_COUNTS: Final = ('cache_read', 'cache_write', 'standard_cache_read', 'standard_cache_write')
 #: (7.616.00) Why a session's model fell back (harness/converse_loop.py ``_fall_back``): Fable 5.2 declined the task
 #: (``refusal``), or Bedrock refused it for the account's data retention (``retention_mode``). This file ships alone,
 #: so it names them itself (``harness/model_choice.py`` ``FALLBACK_WHYS``: a test keeps the two equal).
@@ -387,6 +395,10 @@ def bounded_status(raw: object) -> dict[str, Any]:
             micro = counts.get(MICRO_CREDITS)
             if isinstance(micro, int) and not isinstance(micro, bool) and 0 <= micro <= MAX_MICRO_CREDITS:
                 kept[MICRO_CREDITS] = micro
+            for kind in (*STANDARD_COUNTS, *CACHE_COUNTS):
+                standard = counts.get(kind)
+                if isinstance(standard, int) and not isinstance(standard, bool) and standard >= 0:
+                    kept[kind] = standard
             tokens[str(model)[:100]] = kept
     fallback = bounded_fallback(report.get('model_fallback'))
     return {'step': scrub_text(str(report.get('step', '')))[:MAX_STEP_CHARACTERS],

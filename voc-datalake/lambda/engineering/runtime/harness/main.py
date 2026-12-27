@@ -1,12 +1,13 @@
 """The harness's entry point in the image: ``/usr/bin/python3 -I /opt/voc/harness.py <command> ...``.
 
-- ``run --adapter converse|cli|kiro --model <model id> [--cli claude --cli-binary <path> --cli-version <v>]
-  [--kiro-version <v> --kiro-key-parameter <name> [--kiro-model <id>]]``: run the agent's session (its skill picks the
-  model and the converse or cli adapter, and since 7.58.00 its run or its role may choose another model; a deployment
+- ``run --adapter converse|kiro --model <model id> [--kiro-version <v> --kiro-key-parameter <name>
+  [--kiro-model <id>]]``: run the agent's session (its skill picks the model and the converse adapter, and since
+  7.58.00 its run or its role may choose another model; a deployment
   that runs the role on Kiro, ``-c engineeringHarness``, has its launch name ``kiro``: runtime/harness_switch.py; the
   launch request carries this argv) and exit with the runtime's code: 0 done, 75 paused after its checkpoint, 1
   (Python's, on anything raised) a crash.
-- ``tool-server``: the platform's tools for a CLI (``tool_server``), started by that CLI.
+- ``tool-server``: the platform's tools for kiro-cli (``tool_server``), started by kiro-cli. (8.00.00: the CLI
+  adapter, ``--adapter cli``, which no image ever installed a CLI for, was removed.)
 
 Everything else comes from the agent's own environment (``unit_runner.AGENT_ENV``: its ids, its region, the
 bucket its session was handed with, the board's and the broker's function URLs) and its role session
@@ -40,8 +41,8 @@ request opens (``TaskBrief.issue``, ``pull_request``: the board's claim), which 
 writes made (a writer's finish reads them, ``review_tools.ending``), and the tool server takes the pull request's
 mode (``PULL_REQUEST_ENV``).
 
-7.71.03: on the CLI and Kiro, whose tool server makes the writes, the harness takes them from the server's state
-(``SessionFiles.record``, ``cli.sync_notes``) before each checkpoint, and a continuation's tool server is handed the
+7.71.03: on Kiro, whose tool server makes the writes, the harness takes them from the server's state
+(``SessionFiles.record``, ``tool_server.sync_notes``) before each checkpoint, and a continuation's tool server is handed the
 ones its checkpoint names (``HOST_WRITES_ENV``), so a continued writer that pushed or opened its pull request before
 finishes done.
 """
@@ -75,7 +76,6 @@ from engineering.runtime.harness.board_client import (
     task_shard,
 )
 from engineering.runtime.harness.broker_client import BrokerHttp, SignedBroker
-from engineering.runtime.harness.cli import CLAUDE, ClaudeCli, choose_cli
 from engineering.runtime.harness.converse_loop import ConverseAdapter, ModelTimedOut
 from engineering.runtime.harness.benchmark_cmd import run_benchmark
 from engineering.runtime.harness.effort import EFFORT_LEVELS
@@ -101,6 +101,7 @@ from engineering.runtime.harness.seed import MAX_SEED_BYTES, SeedError, check_se
 from engineering.runtime.harness.seed import parse as parse_seed
 from engineering.runtime.harness.skills import Skill
 from engineering.runtime.harness.status import StatusReport
+from engineering.runtime.harness.stream import STREAM_IDLE_SECONDS
 from engineering.runtime.harness.tool_server import SessionFiles, serve, waiter
 from engineering.runtime.harness.tools import MAX_CHECKS, MAX_PATCH_BYTES, AgentContext, Runs, ToolBox, progress_line
 from engineering.runtime.harness.transcript import FLUSH_SECONDS, Transcript
@@ -109,12 +110,12 @@ from engineering.runtime.interface import check_id
 from engineering.runtime.outputs import PATCH_READERS, is_submitted_patch
 
 CHECKOUT_ROOT: Final = '/work/repo'
-#: The tree a gate's harness hashed, handed to the CLI's tool server (which shares its checkout) in its environment.
+#: The tree a gate's harness hashed, handed to kiro-cli's tool server (which shares its checkout) in its environment.
 GATE_TREE_ENV: Final = 'VOC_GATE_TREE'
-#: The session's fence, handed to the CLI's tool server the same way, so one session fences with one nonce.
+#: The session's fence, handed to kiro-cli's tool server the same way, so one session fences with one nonce.
 FENCE_ENV: Final = 'VOC_FENCE'
-#: The submitted patch a patch reader's task names (7.54.00: ``read_patch``), handed to the CLI's tool server the same
-#: way (it reads no brief), taken only as a submitted patch of the session's run at its commit.
+#: The submitted patch a patch reader's task names (7.54.00: ``read_patch``), handed to kiro-cli's tool server the
+#: same way (it reads no brief), taken only as a submitted patch of the session's run at its commit.
 PATCH_KEY_ENV: Final = 'VOC_PATCH_KEY'
 #: (7.71.02) The roles whose tool server is handed that key: the patch readers, and the committer, which pushes it.
 PATCH_HANDED: Final = PATCH_READERS | {'committer'}
@@ -126,10 +127,10 @@ PULL_REQUEST_ENV: Final = 'VOC_PULL_REQUEST'
 REVIEW_ENV: Final = 'VOC_REVIEW'
 _HANDED_NUMBER: Final = re.compile(r'[1-9][0-9]{0,9}')
 #: (7.71.03) The host writes the session made before (its checkpoint's), handed to the tool server the same way
-#: (comma-separated, ``review_tools.WRITE_TOOLS`` only), so a continued writer's finish on the CLI or Kiro counts them.
+#: (comma-separated, ``review_tools.WRITE_TOOLS`` only), so a continued writer's finish on Kiro counts them.
 HOST_WRITES_ENV: Final = 'VOC_HOST_WRITES'
 #: (7.610.00) A final go's reads before (its checkpoint's: gate_tools ``reads_state``, JSON), handed to the tool server
-#: the same way, so a refusal and the findings' pages read hold on the CLI or Kiro too.
+#: the same way, so a refusal and the findings' pages read hold on Kiro too.
 READS_ENV: Final = 'VOC_GATE_READS'
 #: (7.216.00) The map's shard the brief names (``TaskBrief.shard``: a mapper's package), handed to the tool server the
 #: same way, for ``write_notes``.
@@ -249,13 +250,13 @@ def build_session(env: Mapping[str, str], *, s3: Any, ports: Ports, runner: Runs
     if context.role in JUDGED_ROLES:
         # A gate judges the submitted patch its task names: applied and hashed by the harness before anything runs
         # (a continuation's working tree is a patch on that tree, so it goes back on after); so does (7.71.02) the
-        # committer, whose push names that tree. The CLI's tool server shares the checkout the harness set up and
+        # committer, whose push names that tree. kiro-cli's tool server shares the checkout the harness set up and
         # takes the tree the harness hashed (``VOC_GATE_TREE``).
         tree = env.get(GATE_TREE_ENV, '')
         context.gate_tree = judge_submitted_patch(context, store) if restore else tree if SHA.fullmatch(tree) else ''
     elif restore:
         # A reviewer's checkout has the submitted patch its task names applied (7.54.00), so read_file shows the changed
-        # files; one that cannot be applied is said to the model, never a crash (the CLI's tool server shares it).
+        # files; one that cannot be applied is said to the model, never a crash (kiro-cli's tool server shares it).
         show_submitted_patch(context)
     if restored is not None:
         _restore(session, store, *restored)
@@ -484,31 +485,36 @@ def beat(board: Board, ids: Mapping[str, str], wait: ModelWait | None) -> None:
         sys.stderr.write(f'harness: the model wait was not reported ({type(error).__name__}); trying again\n')
 
 
-def bedrock_client(region: str | None, wait: ModelWait) -> Any:
+def bedrock_client(region: str | None, wait: ModelWait, read_timeout: int | None = None) -> Any:
     """The Converse loop's Bedrock client: throttling and transient errors retried by botocore itself, backing off,
     and each request it sends (a resend after a throttle or a server error too) handed to ``wait`` (``before-send``),
     so the heartbeat reports each one that runs long. A read timeout is never sent again (7.63.00,
-    ``no_resend_after_a_read_timeout``): it ends the session as ``ModelTimedOut``."""
+    ``no_resend_after_a_read_timeout``): it ends the session as ``ModelTimedOut``. (8.00.00) The same for ConverseStream,
+    the agents' calls, whose ``read_timeout`` is the stream's silence (``STREAM_READ_TIMEOUT``: no byte for that long, at
+    the reply's start or between its events, and the read ends); a Converse caller (the benchmark's driver) keeps
+    ``BEDROCK_READ_TIMEOUT``, its whole reply's."""
     import boto3
     from botocore.config import Config
     client = boto3.client('bedrock-runtime', region_name=region,
                           config=Config(retries={'mode': 'adaptive', 'max_attempts': 8},
-                                        connect_timeout=BEDROCK_CONNECT_TIMEOUT, read_timeout=BEDROCK_READ_TIMEOUT))
-    client.meta.events.register('before-send.bedrock-runtime.Converse', wait.sent)
-    # (first: botocore's own retry handler, which would send it again, answers after)
-    client.meta.events.register_first('needs-retry.bedrock-runtime.Converse', no_resend_after_a_read_timeout)
+                                        connect_timeout=BEDROCK_CONNECT_TIMEOUT,
+                                        read_timeout=BEDROCK_READ_TIMEOUT if read_timeout is None else read_timeout))
+    for operation in ('Converse', 'ConverseStream'):
+        client.meta.events.register(f'before-send.bedrock-runtime.{operation}', wait.sent)
+        # (first: botocore's own retry handler, which would send it again, answers after)
+        client.meta.events.register_first(f'needs-retry.bedrock-runtime.{operation}', no_resend_after_a_read_timeout)
     return client
 
 
 def no_resend_after_a_read_timeout(caught_exception: BaseException | None = None, **_: Any) -> None:
-    """botocore's ``needs-retry`` for Converse: a request that outlasted the read timeout (``BEDROCK_READ_TIMEOUT``)
-    is ``ModelTimedOut``, never sent again. botocore would send it up to 8 times, each one reported as the session's
-    liveness (``model_wait.py``), for more than 80 minutes before the session crashed all the same; one timed-out
-    request is already as long as a reply of ``converse_loop.MAX_TOKENS`` takes. Anything else: botocore's own
-    retries."""
+    """botocore's ``needs-retry`` for Converse and ConverseStream: a request that outlasted the read timeout
+    (``BEDROCK_READ_TIMEOUT``; a stream's start, ``STREAM_READ_TIMEOUT``) is ``ModelTimedOut``, never sent again.
+    botocore would send it up to 8 times, each one reported as the session's liveness (``model_wait.py``), for more
+    than 80 minutes before the session crashed all the same; one timed-out request is already as long as a reply of
+    ``converse_loop.MAX_TOKENS`` takes. Anything else: botocore's own retries."""
     from botocore.exceptions import ReadTimeoutError
     if isinstance(caught_exception, ReadTimeoutError):
-        raise ModelTimedOut(f'the model did not answer within {BEDROCK_READ_TIMEOUT} s, the client\'s read timeout: '
+        raise ModelTimedOut('the model did not answer within the client\'s read timeout: '
                             'the request was not sent again') from caught_exception
 
 
@@ -548,14 +554,14 @@ def default_ports(env: Mapping[str, str], credentials: Any = None) -> Ports:
     if not board:
         return Ports(board=pending, inbox=pending, broker=writes)
     transport = SignedTransport(board_url(board), env['AWS_REGION'], credentials)
-    # The lease's epoch is the task's attempt (the board's claim sets it so): the harness, a continuation and the CLI's
+    # The lease's epoch is the task's attempt (the board's claim sets it so): the harness, a continuation and kiro-cli's
     # tool server renew, report and move on it without claiming.
     return Ports(board=BoardHttp(transport, run_id, task_id, epoch=int(env.get('VOC_ATTEMPT', '1'))),
                  inbox=InboxHttp(transport, run_id, agent_id), broker=writes,
                  planner=BoardPlanner(transport, run_id), knowledge=BoardKnowledge(transport, run_id, task_id))
 
 
-#: What the tool server a CLI or kiro-cli starts gets of the harness's environment (its ids, its session, its fence).
+#: What the tool server kiro-cli starts gets of the harness's environment (its ids, its session, its fence).
 TOOL_ENV: Final = ('VOC_RUN_ID', 'VOC_AGENT_ID', 'VOC_TASK_ID', 'VOC_ROLE', 'VOC_WORKSPACE_BUCKET', 'VOC_COMMIT',
                    'VOC_ATTEMPT', 'VOC_BOARD_URL', 'VOC_BROKER_URL', 'VOC_MODEL', GATE_TREE_ENV, FENCE_ENV,
                    PATCH_KEY_ENV, PULL_REQUEST_ENV, REVIEW_ENV, HOST_WRITES_ENV, READS_ENV, SHARD_ENV, 'VOC_GATES_DIR',
@@ -569,6 +575,11 @@ TOOL_ENV: Final = ('VOC_RUN_ID', 'VOC_AGENT_ID', 'VOC_TASK_ID', 'VOC_ROLE', 'VOC
 #: holds both at the supervisor's default timings, the ones the stack runs (its ``ENGINEERING_TIMINGS`` is ``{}``): a
 #: ``stall_after`` of 9 minutes or less could ask a long request for its state, one of 8½ or less stop it.
 BEDROCK_READ_TIMEOUT: Final = 600
+#: (8.00.00) The agents' client's read timeout: their calls stream (``stream.py``), so this bounds a silence, never a
+#: whole reply: the reply's start, or the gap between two of its events, past ``stream.STREAM_IDLE_SECONDS`` ends the
+#: read (the stream's own reader ends the call at the same bound). A request then runs at most this long after its
+#: last event, and its line comes again every ``HEARTBEAT_SECONDS`` while it streams (``ModelWait.streamed``).
+STREAM_READ_TIMEOUT: Final = STREAM_IDLE_SECONDS
 BEDROCK_CONNECT_TIMEOUT: Final = 10
 #: Beside them, for kiro-cli's tool server: the agent's proxy (its boto3 reaches S3, the board and the broker through
 #: it, as the harness's own does).
@@ -576,29 +587,22 @@ KIRO_TOOL_ENV: Final = ('HTTPS_PROXY', 'https_proxy', 'NO_PROXY', 'no_proxy', 'A
 
 
 def adapter_for(args: argparse.Namespace, env: Mapping[str, str], bedrock: Callable[[], Any]) -> Adapter:
+    """The session's adapter: the Converse loop, or (``--adapter kiro``, the parser's only other choice) Kiro. (8.00.00)
+    An agent's Converse loop sends prompt cache points (``caching.py``) and streams (``stream.py``)."""
     if args.adapter == 'converse':
-        return ConverseAdapter(bedrock(), args.model, effort=args.effort or None)
-    if args.adapter == 'kiro':
-        return KiroAcp(binary=args.kiro_binary, version=args.kiro_version, agent_home=env['HOME'], environment=env,
-                       tool_env={name: env[name] for name in (*TOOL_ENV, *KIRO_TOOL_ENV) if name in env},
-                       key=ssm_key(args.kiro_key_parameter, env['AWS_REGION']), model=args.kiro_model,
-                       effort=args.effort)
-    choose_cli(args.cli)
-    tool_env = {name: env[name] for name in TOOL_ENV if name in env}
-    return ClaudeCli(binary=args.cli_binary, version=args.cli_version, model_id=args.model,
-                     home_root=os.path.join(env['HOME'], '.voc', 'cli'), region=env['AWS_REGION'],
-                     aws_config=env['AWS_CONFIG_FILE'], tool_env=tool_env)
+        return ConverseAdapter(bedrock(), args.model, effort=args.effort or None, cache=True, stream=True)
+    return KiroAcp(binary=args.kiro_binary, version=args.kiro_version, agent_home=env['HOME'], environment=env,
+                   tool_env={name: env[name] for name in (*TOOL_ENV, *KIRO_TOOL_ENV) if name in env},
+                   key=ssm_key(args.kiro_key_parameter, env['AWS_REGION']), model=args.kiro_model,
+                   effort=args.effort)
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog='harness')
     commands = parser.add_subparsers(dest='command', required=True)
     run = commands.add_parser('run')
-    run.add_argument('--adapter', choices=('converse', 'cli', 'kiro'), required=True)
+    run.add_argument('--adapter', choices=('converse', 'kiro'), required=True)
     run.add_argument('--model', required=True)
-    run.add_argument('--cli', default=CLAUDE)
-    run.add_argument('--cli-binary', default='/usr/local/bin/claude')
-    run.add_argument('--cli-version', default='')
     run.add_argument('--kiro-binary', default=KIRO_BINARY)
     run.add_argument('--kiro-version', default='')
     run.add_argument('--kiro-key-parameter', default='')
@@ -649,7 +653,7 @@ def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any =
     if args.command == 'benchmark':
         return _benchmark(args, env, s3=s3, bedrock=bedrock, runner=runner)
     if args.command == 'run':
-        # The model the session runs on, as its argv names it (a final go's record names it; the CLI's tool server
+        # The model the session runs on, as its argv names it (a final go's record names it; kiro-cli's tool server
         # reads it from its environment): on Kiro, the Kiro model its launch chose (7.58.00), when it chose one.
         env = {**env, 'VOC_MODEL': session_model(args)}
     ports = ports or default_ports(env)
@@ -671,7 +675,7 @@ def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any =
     wait = ModelWait(after=HEARTBEAT_SECONDS)
 
     def _bedrock() -> Any:
-        return bedrock_client(env.get('AWS_REGION'), wait)
+        return bedrock_client(env.get('AWS_REGION'), wait, STREAM_READ_TIMEOUT)
 
     # A session restored from a checkpoint renews its lease first (the supervisor refreshed it when the harness
     # started), then every minute through the restore (a working tree to put back may take minutes) and the session.
@@ -772,9 +776,9 @@ def _ended(session: AgentSession, ending: str) -> None:
 
 
 def _finished(session: AgentSession) -> None:
-    """A session that ended without its ``finish`` (two answers without a tool; a CLI ending cleanly) never leaves
+    """A session that ended without its ``finish`` (two answers without a tool; kiro-cli ending cleanly) never leaves
     its task in progress, nor calls it done: the task goes to a person (``needs_human``), since an agent that stops
-    without saying it is done may have given up. The CLI's ``finish`` runs in its tool server: its ``finished``
+    without saying it is done may have given up. On Kiro, ``finish`` runs in its tool server: its ``finished``
     file says it ran, so its task is done already. Its last progress report says why first, so the person sees it
     on the task. Any refusal (the lease not this agent's, run out, the task unable to move) is raised: a crash,
     which the supervisor continues or ends.

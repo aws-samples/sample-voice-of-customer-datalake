@@ -32,7 +32,10 @@ from engineering.runtime.harness.effort import EFFORT_LEVELS
 
 #: The record's shape version (a change of the fields is a new one).
 RECORD_SCHEMA: Final = 'voc-skill/1'
-HARNESSES: Final = frozenset({'converse', 'cli'})
+#: The adapter a skill names (``--adapter``): the Converse loop. A deployment runs a role on Kiro by its own switch
+#: (``-c engineeringHarness``, runtime/harness_switch.py), never by a skill; 8.00.00 removed ``cli`` (no image ever
+#: installed a CLI for it).
+HARNESSES: Final = frozenset({'converse'})
 MAX_INSTRUCTIONS: Final = 20_000
 
 

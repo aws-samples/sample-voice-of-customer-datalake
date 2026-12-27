@@ -218,12 +218,16 @@ def test_a_scope_aws_refuses_is_not_written_and_the_run_raises_after_the_others(
     assert 'ADOPTION#ROLLUP' in _written(tables)
 
 
-def test_out_of_time_a_scope_is_written_partial(tables):
+def test_out_of_time_the_first_scope_is_written_partial_and_the_rest_handed_over(tables):
+    """(8.00.00) The deployment had the whole invocation: it is written partial; the workspaces are not left to the
+    next day, they are handed over to a new invocation, from the first of them."""
+    handed: list[dict[str, Any]] = []
     with patch.object(handler, 'RESERVE_SECONDS', 0.0):
-        handle_event({}, _rollup(tables, remaining=lambda: 0.0))
+        outcome = handle_event({}, _rollup(tables, remaining=lambda: 0.0, hand_over=handed.append))
     complete = {item['pk']: item['complete'] for item in _written(tables).values()}
-    assert complete == {'ADOPTION#ROLLUP': False, f'WS#{ACME}#ADOPTION#ROLLUP': False,
-                        f'WS#{BIRCH}#ADOPTION#ROLLUP': True}
+    assert complete == {'ADOPTION#ROLLUP': False}
+    assert handed == [{'mode': 'continue', 'from': ACME, 'hand_overs': 1}]
+    assert outcome['handed_over'] == ACME
 
 
 def test_a_run_cut_short_keeps_the_last_complete_figures(tables):
@@ -231,16 +235,16 @@ def test_a_run_cut_short_keeps_the_last_complete_figures(tables):
     handle_event({}, _rollup(tables))
     before = _written(tables)
     with patch.object(handler, 'RESERVE_SECONDS', 0.0):
-        outcome = handle_event({}, _rollup(tables, remaining=lambda: 0.0))
-    assert (outcome['kept'], outcome['written']) == (2, 1)
+        outcome = handle_event({}, _rollup(tables, remaining=lambda: 0.0, hand_over=lambda event: None))
+    assert (outcome['kept'], outcome['written'], outcome['handed_over']) == (1, 0, ACME)
     after = _written(tables)
     assert after['ADOPTION#ROLLUP'] == before['ADOPTION#ROLLUP']
     assert after['ADOPTION#ROLLUP']['complete'] is True
 
 
-def test_the_run_has_one_deadline_which_the_deployment_may_take_whole():
-    """F9 (7.71.01), F2 (7.71.03): no per-scope share of the time; the deployment, the only scope with projects until
-    they move into workspaces, may use the run's whole time, and the run's own deadline still stops it."""
+def test_an_invocation_has_one_deadline():
+    """F9 (7.71.01), F2 (7.71.03): no per-scope share of the time; a scope may use its invocation's whole time, and
+    the deadline still stops it (since 8.00.00 the scopes after it are handed over: test_adoption_rollup_hand_over.py)."""
     ticks = iter([0.0, 150.0, 181.0])
     rollup = Rollup(aggregates=None, projects=None, workspaces=None, conversations=None, agents=None,
                     remaining=lambda: 180.0 + handler.RESERVE_SECONDS, monotonic=lambda: next(ticks))

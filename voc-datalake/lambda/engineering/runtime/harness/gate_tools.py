@@ -16,7 +16,7 @@
   to the end; past a cap they refuse by name (``ReadRefused``), never an older record, nor a part of the findings read
   as the whole. The blocking findings come a page at a time, the should-fix ones and nits counted. The task keeps a
   refusal, the gate runner's GO record read (its key) and the pages read with their digest (``reads_state``: in its
-  checkpoints, and between the harness and a CLI's tool server). A final go's GO is refused (role_tools
+  checkpoints, and between the harness and kiro-cli's tool server). A final go's GO is refused (role_tools
   ``_go_read_all``) after a refusal; before its task read a gate runner's GO record (``go_record``), or the findings;
   while a page is unread; when the tree's records, read again with no key at the GO, have another newest than the
   record read (a NO-GO, STOPPED or unreadable one, one in the same second that is not a GO, one written since); or
@@ -448,7 +448,7 @@ def go_record(views: list[dict[str, Any]]) -> str:
 def reads_state(context: Built) -> dict[str, Any]:
     """(7.610.00) What a final go's reads leave for the rest of its task: a refusal kept, the gate runner's GO record of
     the judged tree read, and the findings' digest, pages and pages read. The harness's checkpoints keep it
-    (``AgentSession.checkpoint``), a CLI's tool server hands it back to the harness (``SessionFiles.record``), and the
+    (``AgentSession.checkpoint``), kiro-cli's tool server hands it back to the harness (``SessionFiles.record``), and the
     harness hands it to its tool server (main ``READS_ENV``)."""
     return {'refused': context.gate_read_refused, 'record': context.gate_record_go, 'digest': context.findings_digest,
             'pages': context.findings_pages, 'read': sorted(context.findings_pages_read)}

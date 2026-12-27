@@ -92,9 +92,11 @@ describe('the engineering broker', () => {
     // (3g3-c, slice 2: three more GetItems, the freeze row, the mark and the guard: FREEZE_REFUSAL_READS)
     // (8.00.00: one more GetItem, a run's routing row RUN_SCOPE#<run>: engineering-run-scopes.ts)
     // (8.00.00, W7d: one more GetItem, a workspace's META status, the writers' fence: grantWorkspaceStatusRead)
+    // (8.00.00, G246: one more GetItem, a workspace's META slug, the run's report address: grantWorkspaceSlugRead)
     expect(actions).toStrictEqual([
       'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem',
-      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
+      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem',
+      'dynamodb:PutItem',
       'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem',
       'kms:Decrypt', 'kms:Decrypt', 'kms:Decrypt', 'kms:GenerateDataKey', 'logs:CreateLogStream', 'logs:PutLogEvents',
       's3:GetObject', 's3:GetObject', 'ssm:GetParameter', 'ssm:GetParameter',
@@ -304,6 +306,25 @@ describe('the engineering broker', () => {
   it('puts a deployment prefix on the voc segment of the parameters\' path', () => {
     expect(engineeringParameterPrefix(undefined)).toBe('/voc/engineering/');
     expect(engineeringParameterPrefix('qa')).toBe('/qa-voc/engineering/');
+  });
+});
+
+describe("the engineering broker's link to a run's pull request report (8.00.00, G246)", () => {
+  it('is told the web app\'s origin and reads a workspace\'s META slug, and only that, of voc-workspaces', () => {
+    const on = template('on');
+    const slug = brokerStatements(on).filter((statement) => JSON.stringify(statement.Condition ?? {})
+      .includes('["pk","sk","slug"]'));
+    expect(slug.map((statement) => ({ action: statement.Action, condition: statement.Condition }))).toStrictEqual([{
+      action: 'dynamodb:GetItem',
+      condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'slug'] },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      },
+    }]);
+    expect(on.findResources('AWS::Lambda::Function')[brokerId(on)]?.Properties?.Environment?.Variables?.FRONTEND_URL)
+      .toBe('https://app.example.invalid');
   });
 });
 

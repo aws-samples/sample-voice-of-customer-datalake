@@ -103,6 +103,7 @@ from engineering.connectors.router import HostRouter
 from engineering.connectors.upstream_records import UpstreamRecords
 from engineering.connectors.write_policy import WriteRefused
 from engineering.freeze import write_refusal
+from engineering.run_pages import FRONTEND_URL_ENV, RunPages
 from engineering.runtime.interface import MAX_ATTEMPT
 from engineering.workspace.store import WorkspaceStore
 from shared.engineering_agents import ENGINEERING_TABLE_ENV
@@ -483,13 +484,14 @@ def host_router(parameter_prefix: str) -> HostRouter:
 
 @lru_cache(maxsize=1)
 def broker_for(parameter_prefix: str, table: str = '', bucket: str = '', aggregates: str = '',
-               agents: str = '', token_prefix: str = '') -> Broker:
+               agents: str = '', token_prefix: str = '', frontend_url: str = '') -> Broker:
     """The container's broker (one, so its credentials and tokens stay warm): the GitHub client over the
     connections under ``parameter_prefix``, and the run's records, the patches and the dial in ``table``, ``bucket``
     and ``aggregates`` (``UNCONNECTED`` while any is unnamed), the CI attestations in ``agents`` (none attested while
     it is unnamed); no connector without a prefix. Since 7.57.00 every connection's kind and a fork's upstream (the
     credentials), and the upstream pull requests' records; since 7.60.00 the fine-grained connections' write tokens
-    under ``token_prefix`` ('' for none: their pushes and pull requests are refused)."""
+    under ``token_prefix`` ('' for none: their pushes and pull requests are refused); since 8.00.00 the web app at
+    ``frontend_url``, whose run page the run's pull request names for its report ('' for none: it names none)."""
     if not parameter_prefix:
         return Broker(None)
     host = host_router(parameter_prefix)
@@ -509,7 +511,8 @@ def broker_for(parameter_prefix: str, table: str = '', bucket: str = '', aggrega
                             docs=ApprovedDocsRecords(approved_docs(get_dynamodb_client(), table, workspace)),
                             docs_writes=DocsClaims(get_dynamodb_client(), table), upstream=upstream,
                             upstream_ledger=UpstreamRecords(get_dynamodb_client(), table), write_tokens=tokens,
-                            token_writes=host if tokens is not None else None))
+                            token_writes=host if tokens is not None else None,
+                            run_pages=RunPages(frontend_url) if frontend_url else None))
 
 
 def approved_docs(client: Any, table: str, workspace: WorkspaceStore) -> Any:
@@ -531,7 +534,8 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         return handle(event, environ.get(ROLE_NAME_PATTERN_ENV, ''), account,
                       broker_for(environ.get(PARAMETER_PREFIX_ENV, ''), environ.get(TABLE_ENV, ''),
                                  environ.get(BUCKET_ENV, ''), environ.get(AGGREGATES_ENV, ''),
-                                 environ.get(CONNECTIONS_TABLE_ENV, ''), environ.get(WRITE_TOKENS_PREFIX_ENV, '')),
+                                 environ.get(CONNECTIONS_TABLE_ENV, ''), environ.get(WRITE_TOKENS_PREFIX_ENV, ''),
+                                 environ.get(FRONTEND_URL_ENV, '')),
                       (environ.get(RUNTIME_ROLE_NAME_ENV, ''), environ.get(RUNTIME_FUNCTION_ENV, '')),
                       (environ.get(START_ROLE_NAME_ENV, ''), environ.get(START_FUNCTION_ENV, '')),
                       scope_of_run_here if environ.get(TABLE_ENV) else None)

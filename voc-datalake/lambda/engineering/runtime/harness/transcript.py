@@ -39,7 +39,7 @@ FLUSH_BYTES: Final = 512 * 1024
 FLUSH_SECONDS: Final = 15.0
 #: One text of an event at most (a file read whole, a long command output): its start and its end are kept.
 MAX_TEXT: Final = 20_000
-#: The chunk numbers a session tries past a taken one (a continuation's, the CLI's tool server's).
+#: The chunk numbers a session tries past a taken one (a continuation's, kiro-cli's tool server's).
 MAX_SKIPS: Final = 200
 MAX_CHUNK: Final = 9_999
 #: Each platform tool's kind as ACP names a tool call's (7.51.00; ``session/update`` ``tool_call``'s ``kind``: read, edit,
@@ -154,7 +154,7 @@ class Transcript:
                 except Exception as error:
                     if not already_written(error):
                         raise
-                    self._chunk += 1   # (written by an earlier session of this attempt, or the CLI's tool server)
+                    self._chunk += 1   # (written by an earlier session of this attempt, or kiro-cli's tool server)
                     continue
                 self._chunk += 1
                 self._drop(len(lines))

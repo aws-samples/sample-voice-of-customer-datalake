@@ -37,7 +37,8 @@ import { BackToAgents } from '../BackToAgents'
 import { EngineeringRunReactions } from '../EngineeringRunReactions'
 import { useEngineeringOverview } from '../useEngineeringRun'
 import { isStopping } from '../engineeringRunText'
-import { readRunAddress } from './runWorkspacePaths'
+import { readRunAddress, reportAsked } from './runWorkspacePaths'
+import type { ReportLevel } from './runWorkspacePaths'
 import { useSessionLayout } from './useSessionLayout'
 import { RunHeader } from './RunHeader'
 import { RunControlBar } from './RunControlBar'
@@ -64,8 +65,9 @@ function sessionActions(isAdmin: boolean, live: boolean, overview: EngineeringOv
   return { steer: overview.steer_available, signals: overview.signals_available }
 }
 
-function Workspace({ runId, agentInPath, overview, live, readAt, refresh }: Readonly<{
-  runId: string; agentInPath: string | null; overview: EngineeringOverview; live: boolean; readAt: number
+function Workspace({ runId, agentInPath, openReport, overview, live, readAt, refresh }: Readonly<{
+  runId: string; agentInPath: string | null; openReport: ReportLevel | null; overview: EngineeringOverview; live: boolean
+  readAt: number
   /** The last read of the run failed (the one shown is the last good one), and its retry. */
   refresh: { failed: boolean; retry: () => void }
 }>) {
@@ -101,7 +103,7 @@ function Workspace({ runId, agentInPath, overview, live, readAt, refresh }: Read
         </div>
         <div className="order-3 min-w-0 lg:col-span-2 2xl:col-span-1">
           <Inspector runId={runId} overview={overview} agent={shown} live={live} readAt={readAt} onOpen={openSession}
-            step={step} onCloseStep={() => setStep(null)} />
+            step={step} onCloseStep={() => setStep(null)} openReport={openReport} />
         </div>
       </div>
       <EngineeringRunReactions runId={runId} status={overview.run.status} reactions={overview.reactions} isAdmin={isAdmin} />
@@ -143,7 +145,8 @@ export default function RunWorkspace() {
       {isLoading && <div className="skeleton h-40" />}
       {isError && data === undefined && <NotRead error={error} retry={() => { void refetch() }} retrying={isFetching} />}
       {data !== undefined && (
-        <Workspace runId={runId} agentInPath={read?.place.agent ?? null} overview={data} live={live} readAt={dataUpdatedAt}
+        <Workspace runId={runId} agentInPath={read?.place.agent ?? null} openReport={reportAsked(location.search)}
+          overview={data} live={live} readAt={dataUpdatedAt}
           refresh={{ failed: refreshFailed, retry: () => { void refetch() } }} />
       )}
     </div>

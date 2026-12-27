@@ -18,12 +18,18 @@ The agents API takes the listing's lock and asks the start function, whose ``lis
    failed write, a failed hand-on. Only a hand-on that went through leaves it running, for the next step. The VM's
    own one-hour idle timeout is the backstop only, should every terminate fail.
 
+(8.00.00) 5. **Tells whoever asked** (the listing's ``started_by``, the agents API's verified caller) once it ended,
+listed, unread, capped or failed (never on a hand-on): ``Ports.ended``, the inbox router's notice on their ``runs``
+channel (engineering/bus/notices.py; this function holds no Event API host, its environment's 4 KB are spent). Best
+effort: a notice that cannot be handed over is logged, the listing's outcome stands.
+
 Nothing is scheduled and nothing stays on: one short VM per store or refresh. ``step`` never raises once a VM may exist
 (an async invoke's retry would start a second one): it answers its outcome. The runtime, the sessions, the writer, the
 hand-on and the clock are passed in (``Ports``), so each way out has its test (test/test_kiro_models_run.py).
 """
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -69,12 +75,16 @@ EXEC_SECONDS: Final = 300
 TASK_ID: Final = 'kiro-models'
 CONNECTION: Final = 'kiro-listing'
 CAPPED: Final = 'the listing took longer than 15 minutes'
+#: (8.00.00) Who asked for the listing, as its event names them: a Cognito sub's characters (anything else names no
+#: one, so no one is told).
+_STARTER: Final = re.compile(r'[A-Za-z0-9-]{1,128}\Z')
 NOT_RUN: Final = 'the listing could not run'
 
 
 @dataclass(frozen=True)
 class State:
-    """What one step hands the next: the listing's id and start, its role, and its VM and exec once started."""
+    """What one step hands the next: the listing's id and start, its role, its VM and exec once started, and (8.00.00)
+    who asked for it (``started_by``; '' for no one)."""
 
     id: str
     started_at: int
@@ -82,6 +92,7 @@ class State:
     vm_id: str = ''
     endpoint: str = ''
     exec_id: str = ''
+    started_by: str = ''
 
     @classmethod
     def from_event(cls, event: Mapping[str, Any], kiro_roles: frozenset[str]) -> State:
@@ -101,11 +112,16 @@ class State:
         fields = {name: str(listing.get(name) or '') for name in ('vm_id', 'endpoint', 'exec_id')}
         if fields['vm_id']:
             check_id('vm_id', fields['vm_id'])
-        return cls(id=check_run_id(str(listing.get('id', ''))), started_at=started, role=role, **fields)
+        starter = str(listing.get('started_by') or '')
+        return cls(id=check_run_id(str(listing.get('id', ''))), started_at=started, role=role, **fields,
+                   started_by=starter if _STARTER.fullmatch(starter) else '')
 
     def to_event(self) -> dict[str, Any]:
-        return {'action': ACTION, 'listing': {'id': self.id, 'started_at': self.started_at, 'role': self.role,
-                                              'vm_id': self.vm_id, 'endpoint': self.endpoint, 'exec_id': self.exec_id}}
+        listing: dict[str, Any] = {'id': self.id, 'started_at': self.started_at, 'role': self.role,
+                                   'vm_id': self.vm_id, 'endpoint': self.endpoint, 'exec_id': self.exec_id}
+        if self.started_by:
+            listing['started_by'] = self.started_by
+        return {'action': ACTION, 'listing': listing}
 
     @property
     def agent_id(self) -> str:
@@ -127,6 +143,8 @@ class Ports:
     sleep: Callable[[float], None] = time.sleep
     #: The seconds left in the function (Lambda's context), None where nothing bounds it (a local run).
     time_left: Callable[[], float] | None = None
+    #: (8.00.00) Tells the listing's starter its outcome once it ended (step 5); None tells no one.
+    ended: Callable[[State, str], None] | None = None
 
     def deadline(self) -> float:
         """When this step stops polling: ``STEP_SECONDS`` from now, or sooner, so its last call, the VM's end or the
@@ -216,7 +234,20 @@ def step(state: State, ports: Ports) -> dict[str, str]:
     finally:
         if held.vm is not None and not held.handed:
             _terminate(ports.runtime, held.vm, state.id)
+    if not held.handed:   # (a failure after a hand-on went through: the next step goes on with the listing)
+        _tell_ended(held.state, outcome, ports)
     return {'outcome': outcome}
+
+
+def _tell_ended(state: State, outcome: str, ports: Ports) -> None:
+    """Step 5: the listing's starter told it ended (``Ports.ended``); never raised."""
+    if ports.ended is None or not state.started_by:
+        return
+    try:
+        ports.ended(state, outcome)
+    except Exception as error:  # noqa: BLE001 - the listing's outcome stands; the card's poll sees it
+        logger.info('engineering: a Kiro models listing\'s end could not be told',
+                    extra={'listing': state.id, 'error_type': type(error).__name__})
 
 
 def _write_failed(state: State, ports: Ports) -> None:

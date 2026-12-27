@@ -279,6 +279,31 @@ class FakeBedrock:
                 'stopReason': 'tool_use' if any('toolUse' in block for block in content) else 'end_turn',
                 'usage': {'inputTokens': self._tokens[0], 'outputTokens': self._tokens[1]}}
 
+    def converse_stream(self, **request: Any) -> dict[str, Any]:
+        """(8.00.00) ``converse``'s answer (a subclass's too) sent as ConverseStream's events (``as_stream``)."""
+        return {'stream': as_stream(self.converse(**request))}
+
+
+def as_stream(answer: dict[str, Any]) -> list[dict[str, Any]]:
+    """A Converse answer as the events ConverseStream sends for it: each block started, its content in one delta (a
+    tool's input as its JSON), stopped; then the stop reason and the usage."""
+    message = answer['output']['message']
+    events: list[dict[str, Any]] = [{'messageStart': {'role': message['role']}}]
+    for index, block in enumerate(message['content']):
+        if 'toolUse' in block:
+            tool = block['toolUse']
+            events.append({'contentBlockStart': {'contentBlockIndex': index, 'start': {
+                'toolUse': {'toolUseId': tool['toolUseId'], 'name': tool['name']}}}})
+            delta: dict[str, Any] = {'toolUse': {'input': json.dumps(tool['input'])}}
+        elif 'reasoningContent' in block:
+            delta = {'reasoningContent': dict(block['reasoningContent'].get('reasoningText', {}))}
+        else:
+            delta = {'text': block.get('text', '')}
+        events += [{'contentBlockDelta': {'contentBlockIndex': index, 'delta': delta}},
+                   {'contentBlockStop': {'contentBlockIndex': index}}]
+    return [*events, {'messageStop': {'stopReason': answer['stopReason']}},
+            {'metadata': {'usage': dict(answer.get('usage', {})), 'metrics': {'latencyMs': 1}}}]
+
 
 def opened(source: str, fence: str) -> str:
     """A DATA block's first line (``tools.as_data``), as a session with ``fence`` writes it."""

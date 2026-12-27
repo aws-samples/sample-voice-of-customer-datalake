@@ -165,7 +165,7 @@ class TestReferences:
             'kind': 'figma', 'title': 'Kit', 'url': 'https://www.figma.com/file/AbCdEfGhIj12/x'})
         assert response['statusCode'] == 201
         invoke.assert_called_once_with('voc-settings-api', {
-            'action': 'design_reference_refresh', 'ref_id': body['reference']['id']})
+            'action': 'design_reference_refresh', 'ref_id': body['reference']['id'], 'started_by': 'admin-sub'})
 
     @pytest.mark.usefixtures('table')
     def test_failure_to_start_is_recorded_not_500(self, api_gateway_event, lambda_context, invoke):

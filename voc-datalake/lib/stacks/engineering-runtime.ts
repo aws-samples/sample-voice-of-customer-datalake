@@ -186,7 +186,8 @@ class EngineeringRuntime extends Construct {
     const deliveryRole = workerRole(this, 'EngineeringDeliveryRole');
     const agentRoles = new Map(AGENT_ROLES.map((agentRole) => [agentRole, this.createAgentRole(props, agentRole,
       [supervisorRole, deliveryRole])]));
-    const kiro = wireKiroHarness(this, agentRoles, props.kmsKey, props.peers.connectionParameters.prefix);
+    const kiro = wireKiroHarness(this, agentRoles, props.kmsKey, props.peers.connectionParameters.prefix,
+      { role: supervisorRole, uniqueName: props.uniqueName });
     for (const [id, role] of [['Supervisor', supervisorRole], ['Delivery', deliveryRole]] as const) {
       this.grantSupervisorVoice(props, id, role);
     }
@@ -481,7 +482,9 @@ class EngineeringRuntime extends Construct {
     // The Claude allowlist only: the native harness runs Claude's adaptive thinking (Q17), never a -c customModels model;
     // (7.607.00) and the agents' own models (Fable 5.2) the deployment prices (-c engineeringModelPrices), where its
     // inference scope has their profile; never to a role on Kiro, which never runs one (model_choice.native_only).
-    grantClaudeModels(role, 'invoke', { customModels: false, agentModels: agentModelsOf(this, agentRole, AGENT_ROLES) });
+    // (8.00.00) InvokeModel and InvokeModelWithResponseStream on the same model ARNs: the native harness's calls are
+    // ConverseStream (runtime/harness/stream.py), the benchmark's and a Converse fallback InvokeModel.
+    grantClaudeModels(role, 'stream', { customModels: false, agentModels: agentModelsOf(this, agentRole, AGENT_ROLES) });
     return role;
   }
 

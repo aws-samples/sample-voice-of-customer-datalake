@@ -1176,7 +1176,8 @@ def _checked_choice(event: Mapping[str, Any]) -> str:
 def _refuse_native(choice: str, roles: Mapping[str, str], definition: str) -> None:
     """Refused (``RuntimeRefused``) when a role of the flow ``definition`` (every role without one it can read) would
     run on the native harness on a model this deployment does not grant and price, with ``choice`` for every role over
-    ``roles``' own; (7.607.00) or when a role on Kiro would run Fable (``model_choice.native_only``)."""
+    ``roles``' own; (7.607.00) or when a role on Kiro would run Fable by a person's choice
+    (``model_choice.native_only``; a judgement seat's listed Fable, 7.616.00, is Kiro's one Fable)."""
     launched = _flow_roles(definition)
     kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
     for role in sorted(launched & kiro):
@@ -2706,7 +2707,32 @@ def kiro_models_action(event: Mapping[str, Any]) -> dict[str, Any]:
     return kiro_models_run.step(state, kiro_models_run.Ports(
         runtime=_listing_runtime(), kiro_session=kiro_session, spec=_kiro_listing_spec, write=_write_kiro_listing,
         hand_on=hand_on, argv=argv, clock=clock, sleep=_kiro_sleep,
-        time_left=(lambda: left() / 1000) if left is not None else None))
+        time_left=(lambda: left() / 1000) if left is not None else None, ended=_tell_kiro_listing_ended))
+
+
+#: (8.00.00) This function's base name and the inbox router's (the stack's naming: ``[<prefix>-]<base>-<account>-
+#: <region>``, lib/utils/naming.ts; lib/utils/function-names.ts ENGINEERING_ROUTER_FUNCTION_BASE_NAME).
+RUNTIME_BASE_NAME: Final = 'voc-engineering-runtime'
+ROUTER_BASE_NAME: Final = 'voc-engineering-router'
+
+
+def router_function_name(function_name: str) -> str:
+    """The inbox router beside ``function_name`` (this runtime's: the same prefix, account and region), '' when that
+    is not the runtime's name."""
+    head, base, tail = function_name.partition(RUNTIME_BASE_NAME)
+    return f'{head}{ROUTER_BASE_NAME}{tail}' if base else ''
+
+
+def _tell_kiro_listing_ended(state: kiro_models_run.State, outcome: str) -> None:
+    """A listing ended (kiro_models_run.py step 5): the inbox router, by its name beside this function's (its role may
+    invoke it alone: engineering-kiro.ts), tells the listing's starter (engineering/bus/notices.py); this function's
+    own environment holds no Event API host. Asynchronous, so the step never waits on it."""
+    router = router_function_name(_function_name)
+    if not router:
+        raise RuntimeRefused('a listing\'s end is told only from the runtime function')
+    from engineering.bus.notices import kiro_listing_event
+    from shared.aws import invoke_lambda_async
+    invoke_lambda_async(router, kiro_listing_event(state.id, state.started_by, outcome))
 
 
 @cache
