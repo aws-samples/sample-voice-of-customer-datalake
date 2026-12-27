@@ -584,7 +584,11 @@ way (`shared/engineering_agent_runs.py` `reviews_pull_request`), and so does a P
   head is refused (start a new review for a newer head). An engineering agent never starts such a flow (409).
 - **Map.** `map` by `pr_files` (cap 50): the coordinator counts the changed files' pages and records them.
 - **Review.** One PR reviewer per group: it reads its group with `read_pull_request_files` (its own page only) and the
-  whole files with `read_file` (the checkout is the pull request's head), writes its findings and its verdict.
+  whole files with `read_file` (the checkout is the pull request's head), writes its findings and its verdict. A
+  launch on a page (`pr_files/<n>`, and a mapper's `history/<n>` or `pr_pages/<n>`) whose skill has not that page's
+  tool, a version of the skills store a person accepted before the tool existed, is refused with how to fix it (accept
+  a version with it, or pin one; the role's template has it): only a person changes a version's tools
+  (`runtime/outputs.py` `missing_page_tool`).
 - **Reduce** brings the groups' findings together; **Comment**: a PR reviewer posts one review comment with
   `post_comment`, giving only the text. The harness names the pull request from the brief (the board's claim reads
   META's `review`), and the broker comments on the number the run's record holds, for a review role alone

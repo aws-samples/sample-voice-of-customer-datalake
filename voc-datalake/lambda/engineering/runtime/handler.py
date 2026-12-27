@@ -154,6 +154,7 @@ from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERS
 from engineering.runtime.harness.skills import HARNESS_ENTRY, harness_argv
 from engineering.runtime.interface import AgentRuntime, AgentSpec, RuntimeRefused, RuntimeSession, check_run_id
 from engineering.runtime.launcher import Launcher, agent_role_arns
+from engineering.runtime.outputs import missing_page_tool
 from engineering.runtime.runs import (
     ENDED,
     STOP,
@@ -845,6 +846,7 @@ def _harness(event: Mapping[str, Any]) -> tuple[tuple[str, ...], dict[str, str]]
     resolved, card = _resolved_skill(event)
     given = event.get('harness')
     if resolved is not None:
+        _check_page_tool(resolved, str(event.get('shard') or ''))
         argv = harness_argv(resolved.skill)
         if given is not None and (not _strings(given) or tuple(given) != argv):
             raise RuntimeRefused(f'a {resolved.skill.name} runs its skill\'s harness ({resolved.label}), not another')
@@ -854,6 +856,18 @@ def _harness(event: Mapping[str, Any]) -> tuple[tuple[str, ...], dict[str, str]]
         raise RuntimeRefused(f'harness must be an argv of 1-{MAX_HARNESS_ARGS} strings (the role has no skill yet)')
     return tuple(given), {'model': str(event.get('model', ''))[:200],
                           'skill_version': str(event.get('skill_version', ''))[:200]}
+
+
+def _check_page_tool(resolved: Resolved, shard: str) -> None:
+    """(8.00.00) A task on a page shard (``history/<n>``, ``pr_pages/<n>``, ``pr_files/<n>``, as the board's launch
+    names it) is read with its source's page tool: a launch whose skill has not that tool (a store version accepted
+    before the tool existed: only a person changes a version's tools) is refused, saying how to fix it, before anything
+    starts, never a session that cannot read its page."""
+    missing = missing_page_tool(resolved.skill.name, shard, resolved.skill.tool_policy)
+    if missing:
+        raise RuntimeRefused(f'the {resolved.skill.name} cannot read its task\'s page {shard}: its skill '
+                             f'{resolved.label} has no {missing}. An administrator accepts a version of the role\'s '
+                             'skill with it (the role\'s current template has it), or the flow\'s step pins one')
 
 
 def _launch_model(argv: tuple[str, ...], labels: dict[str, str], role: str,

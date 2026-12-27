@@ -13,7 +13,7 @@ beside it) only.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Final
 
 from engineering.connectors.identity import current_ws
@@ -202,6 +202,10 @@ MAX_FILE_PATCH: Final = 12_000
 #: a map by pages only when every step after it is one of its readers'.
 PAGE_READERS: Final[Mapping[str, frozenset[str]]] = {
     'history': frozenset({'mapper'}), 'pr_pages': frozenset({'mapper'}), 'pr_files': frozenset({'pr-reviewer'})}
+#: (8.00.00) The harness's tool that reads a page of each source (harness/page_tools.py takes its names from here): a
+#: page reader's skill needs it for a task on that source's page (``missing_page_tool``).
+PAGE_TOOLS: Final[Mapping[str, str]] = {'history': 'read_history_page', 'pr_pages': 'read_pull_requests',
+                                        'pr_files': 'read_pull_request_files'}
 #: The repository's root as a package path (knowledge/workspaces.py ``ROOT``; this module imports no reader's).
 REPOSITORY_ROOT: Final = '.'
 _PAGE_SHARD: Final = re.compile(rf'({"|".join(PAGE_SOURCES)})/([1-9][0-9]{{0,2}})\Z')
@@ -212,6 +216,17 @@ def page_shard(shard: str) -> tuple[str, int] | None:
     ``pr_files/<n>``, ``n`` a whole number from 1 to 999 with no leading zero), else None."""
     match = _PAGE_SHARD.fullmatch(shard)
     return None if match is None else (match[1], int(match[2]))
+
+
+def missing_page_tool(role: str, shard: str, tools: Iterable[str]) -> str:
+    """(8.00.00) The page tool a task of ``role`` on ``shard`` reads its page with and its skill's ``tools`` lack (''
+    when it has it, or needs none: a shard that is no page, or a role that is not that source's reader). A skill
+    version accepted before the tool existed (a store version, which only a person changes) has none of it."""
+    page = page_shard(shard)
+    if page is None or role not in PAGE_READERS[page[0]]:
+        return ''
+    tool = PAGE_TOOLS[page[0]]
+    return '' if tool in tools else tool
 
 
 def shard_package(shard: str) -> str:

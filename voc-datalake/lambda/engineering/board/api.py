@@ -530,8 +530,9 @@ class BoardApi:
                 'run_id': caller.run_id, 'agent_id': task.launched_agent, 'role': role, 'task_id': task.task_id,
                 'attempt': task.attempt, 'language': task.launched_language or language,
                 'paths': list(task.launched_paths), 'commit': commit, 'connection': connection,
-                # (the step it was posted for: an agent step's skill pin, which the runtime resolves)
-                'step': task.flow_step})
+                # (the step it was posted for: an agent step's skill pin, which the runtime resolves; 8.00.00: its
+                # shard, a page's reader's skill needing that page's tool: runtime/outputs.py missing_page_tool)
+                'step': task.flow_step, 'shard': task.shard})
         except LaunchRefused as refused:
             # The runtime answers a repeat with its session, and one while the first still starts as busy, before any
             # other check: these refusals so mean no session and no launch of the agent exist, even on a retry.

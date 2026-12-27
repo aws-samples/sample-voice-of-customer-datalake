@@ -37,14 +37,15 @@ from engineering.runtime.outputs import (
     HISTORY_PAGE_COMMITS,
     MAX_FILE_PATCH,
     PAGE_READERS,
+    PAGE_TOOLS,
     PULL_REQUEST_FILES_PAGE,
     PULL_REQUEST_PAGE,
     page_shard,
 )
 
-HISTORY: Final = 'read_history_page'
-PULL_REQUESTS: Final = 'read_pull_requests'
-PULL_REQUEST_FILES: Final = 'read_pull_request_files'
+HISTORY: Final = PAGE_TOOLS['history']
+PULL_REQUESTS: Final = PAGE_TOOLS['pr_pages']
+PULL_REQUEST_FILES: Final = PAGE_TOOLS['pr_files']
 #: Each tool's map source (``shard_by``), the broker's read kind of its page and what a page lists.
 SOURCES: Final[Mapping[str, tuple[str, str, str]]] = {
     HISTORY: ('history', 'history', 'commits'), PULL_REQUESTS: ('pr_pages', 'pull_requests', 'pull_requests'),
