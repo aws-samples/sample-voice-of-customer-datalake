@@ -39,6 +39,7 @@ from typing import Any, Final
 from boto3.dynamodb.types import TypeDeserializer
 
 from engineering.board.model import PERSON_PREFIX, Task
+from engineering.flow.conductor import AT_A_PERSON, AWAITING_GO, Plan
 from engineering.rows import amount_attr, string_attr
 from engineering.run_objects import RunObjects
 from engineering.runtime.harness_switch import is_kiro
@@ -110,6 +111,13 @@ def last_exit(inspect: Mapping[str, Any]) -> dict[str, Any] | None:
     return {'exit_code': _whole(raw.get('exit_code')), 'timed_out': raw.get('timed_out') is True,
             'duration_seconds': _whole(raw.get('duration_seconds')),
             'stderr_tail': shown(raw.get('stderr_tail'), MAX_STDERR) or ''}
+
+
+def awaiting_go(plan: Plan) -> str | None:
+    """(8.01.00, G173/G174) The committing step the run's flow waits at for a person's go (``conductor.AWAITING_GO``,
+    an AI-assisted run: ``flow/dial_steps.py``), None when it waits for none."""
+    state = plan.steps.get(plan.at) if plan.outcome == AT_A_PERSON else None
+    return plan.at if state is not None and state.status == AWAITING_GO else None
 
 
 def waiting_detail(meta: Mapping[str, Any]) -> str | None:

@@ -3245,13 +3245,42 @@ def _invoke_board(function: str, payload: dict) -> dict:
 @app.post('/agents/engineering/<run_id>/go')
 @tracer.capture_method
 def give_engineering_go(run_id: str):
-    """``{}`` → ``{go: {by, at, created}}``: an administrator's go on the run (admin acting for themselves), which an
-    AI-assisted run's push and pull request wait for (TENETS.md tenet 3; engineering/connectors/broker.py). Written
-    once, create-only, by the board function (``GO#person``, board/store.py person_go); a go already given is
-    answered as it is. No bus needed: the row is the record (who and when, D4)."""
+    """``{reason?, step?}`` → ``{go: {by, at, created, reason, step}, resumed?}``: an administrator's go on the run,
+    which an AI-assisted run's push and pull request wait for (TENETS.md tenet 3; engineering/connectors/broker.py).
+    Written once, create-only, by the board function (``GO#person``, board/store.py person_go); a go already given is
+    answered as it is. No bus needed: the row is the record (who and when, D4). (8.01.00, G173) With ``step``: the go
+    on that committing step of an AI-assisted run, which waits for it (``STEP#<step>#go``, board/step_go.py: 409 when
+    the step does not wait for one), then the run's Resume from that step's decision point, so one go goes on
+    (``resumed``: false when the run did not wait there, or the Resume could not be handed on; the person resumes)."""
     answer = _person_go(run_id)
-    logger.info('Engineering run given a go', extra={'run_id': run_id, 'go_written': answer.get('go', {}).get('created')})
+    go = answer.get('go')
+    step = go.get('step') if isinstance(go, dict) else None
+    if isinstance(step, str) and step:
+        answer['resumed'] = _resume_after_go(run_id, step)
+    written = go.get('created') if isinstance(go, dict) else None
+    logger.info('Engineering run given a go', extra={'run_id': run_id, 'go_written': written, 'step': step or None,
+                                                     'resumed': answer.get('resumed')})
     return answer
+
+
+def _resume_after_go(run_id: str, step: str) -> bool:
+    """(8.01.00, G173) After a go on a committing step, the run's Resume from that step's decision point, as a person's
+    Resume (voc-engineering-start checks, records and hands it on): False when the run does not wait there, or the
+    Resume could not be handed on (logged: the go is recorded either way, and the person resumes the run)."""
+    monitor, caller = _acting_monitor(run_id)
+    from engineering.flow.conductor import DECISION_PREFIX
+    from engineering.monitor import Actor, MonitorError, parse_signal
+
+    if monitor.waiting_at(run_id) != f'{DECISION_PREFIX}{step}':
+        return False
+    actor = Actor(caller.subject, caller.username or caller.subject)
+    try:
+        monitor.signal(run_id, parse_signal({'signal': 'resume'}), actor)
+    except (MonitorError, ClientError, BotoCoreError):
+        logger.exception('engineering: the go was recorded, but the run\'s Resume was not handed on',
+                         extra={'run_id': run_id, 'step': step})
+        return False
+    return True
 
 
 @app.post('/agents/engineering/<run_id>/reactions')

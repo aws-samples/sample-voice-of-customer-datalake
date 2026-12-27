@@ -16,10 +16,12 @@
   (``#<task>``: a quality gate's verdict as the board read it in the deciding final-go task's gate record, for the
   readers that read no gate record), ``inherited`` (7.51.00: a child run's step its parent had done, written by
   the child's start, ``runtime/restart.py``: done without a task here) and ``plan_round`` (7.608.00, ``#<task>``: a
-  plan check round's verdict as read from its reviewer's own review, for the readers that read no review).
+  plan check round's verdict as read from its reviewer's own review, for the readers that read no review) and (8.01.00,
+  G173) ``go`` (a person's go on a committing step of an AI-assisted run, ``board/step_go.py``: the step runs once it
+  is there, ``dial_steps.py``).
 
-The tasks the board holds for each step (their ``step`` and ``shard``) and these rows are all the conductor reads
-(``conductor.conduct``).
+The tasks the board holds for each step (their ``step`` and ``shard``), these rows and META's ``dial`` (the way of
+working the run started with) are all the conductor reads (``conductor.conduct``).
 """
 from __future__ import annotations
 
@@ -46,6 +48,7 @@ from engineering.flow.conductor import (
     conduct,
     decided_until,
 )
+from engineering.flow.dial_steps import LEGACY, run_dial
 from engineering.flow.ledger import ReadRecord, newest_final_go, verdict
 from engineering.rows import get_row, number_value, run_pk, run_rows, string_attr
 from engineering.run_links import review_of
@@ -73,7 +76,10 @@ PLAN_ROUND: Final = 'plan_round'
 #: those the connection already had a pack for (board/flow_guard.py ``_with_packaged``).
 ADDED: Final = 'added'
 INHERITED: Final = 'inherited'
-KINDS: Final = frozenset({FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT, INHERITED, PLAN_ROUND})
+#: (8.01.00, G173) A person's go on a committing step of an AI-assisted run (``STEP#<step>#go``: by, at, reason),
+#: written by the board (``board/step_go.py``), create-only: the step runs once it is there (``dial_steps.py``).
+GO_KIND: Final = 'go'
+KINDS: Final = frozenset({FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT, INHERITED, PLAN_ROUND, GO_KIND})
 #: The flows kept per warm container (a run's copy never changes once written, so a found one is kept).
 CACHED_FLOWS: Final = 64
 
@@ -228,7 +234,8 @@ def _latest(*moments: datetime | None) -> datetime | None:
 
 def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap_reached: bool,
                 verdicts: Mapping[str, str] | None = None, draft_pr: bool = False,
-                plan_rounds: Mapping[str, tuple[str, ...]] | None = None, review: bool = False) -> BoardState:
+                plan_rounds: Mapping[str, tuple[str, ...]] | None = None, review: bool = False,
+                dial: str = LEGACY) -> BoardState:
     """The conductor's view of a run: its tasks (each with its step), its step rows and its gates' verdicts; and
     (7.71.04) whether its pull request opens as a draft (``draft_pull_request``); (8.00.00) whether it was started on
     a pull request it reviews (``started_on_pull_request``). A step's decisions are what its latest one covers
@@ -237,6 +244,7 @@ def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap
     done: set[str] = set()
     inherited: set[str] = set()
     unrun: set[str] = set()
+    gos: set[str] = set()
     decisions: dict[str, datetime | None] = {}
     for row in rows:
         step, kind = string_attr(row, 'step'), string_attr(row, 'record')
@@ -250,10 +258,13 @@ def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap
             inherited.add(step)
         elif kind == NOT_YET_RUN:
             unrun.add(step)
+        elif kind == GO_KIND:
+            gos.add(step)
     return BoardState(tasks=tuple(step_task(task) for task in tasks if task.flow_step), fanned_out=fanned,
                       completed=frozenset(done), decisions=decisions, cap_reached=cap_reached,
                       verdicts=dict(verdicts or {}), inherited=frozenset(inherited), draft_pr=draft_pr,
-                      plan_rounds=dict(plan_rounds or {}), not_yet_run=frozenset(unrun), review=review)
+                      plan_rounds=dict(plan_rounds or {}), not_yet_run=frozenset(unrun), review=review,
+                      dial=dial, gos=frozenset(gos))
 
 
 def draft_pull_request(meta: Mapping[str, Any] | None) -> bool:
@@ -373,6 +384,7 @@ class FlowRecord:
         verdicts = gate_verdicts(flow, tasks, ws, run_id, read, recorded_verdicts(rows))
         return conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(meta), verdicts=verdicts,
                                          draft_pr=draft_pull_request(meta), review=started_on_pull_request(meta),
+                                         dial=run_dial(meta),
                                          plan_rounds=plan_rounds(flow, tasks, ws, run_id, reviews,
                                                                  recorded_plan_rounds(rows))))
 
