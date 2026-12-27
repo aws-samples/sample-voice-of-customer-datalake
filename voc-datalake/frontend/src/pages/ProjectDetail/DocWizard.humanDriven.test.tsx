@@ -12,7 +12,9 @@ import { wizardApiClientMock, wizardConfigStoreMock } from '../../components/Dat
 import type { AiMode } from '../../api/aiModeApi'
 import type { DocToolConfig } from './types'
 
-interface HandWritten { readonly document_type: string; readonly title: string; readonly create_id: string }
+interface HandWritten {
+  readonly document_type: string; readonly title: string; readonly create_id: string; readonly content?: string
+}
 const startHandWrittenDocument = vi.fn<(projectId: string, data: HandWritten) => Promise<unknown>>()
 const aiMode: { current: AiMode } = vi.hoisted(() => ({ current: { mode: 'ai_driven', ai_writing_prfaq: false, ai_writing_prd: false } }))
 
@@ -77,6 +79,8 @@ describe('DocWizard, Human-driven', () => {
       (ids: string[]) => ids.length === 2 && ids[0] === ids[1] && /^[0-9a-f]{32}$/.test(ids[0] ?? ''),
     )
     expect([props.onSubmit.mock.calls.length, props.onClose.mock.calls.length]).toStrictEqual([0, 1])
+    // Each with its outline in the reader's language (G188), never left to the server's English one.
+    expect(sent.map((call) => call.content?.split('\n')[0])).toStrictEqual(['# Press release', '# Overview'])
   })
 
   it('needs a title before it can start', async () => {

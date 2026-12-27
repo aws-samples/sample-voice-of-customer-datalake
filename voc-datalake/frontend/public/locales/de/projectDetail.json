@@ -238,7 +238,49 @@
       "creating": "Wird erstellt…",
       "startWriting": "Mit dem Schreiben beginnen",
       "cancel": "Abbrechen",
-      "outlineNote": "Das {{type}} öffnet sich hier mit seiner Gliederung, damit Sie hineinschreiben können."
+      "outlineNote": "Das {{type}} öffnet sich hier mit seiner Gliederung, damit Sie hineinschreiben können.",
+      "template": {
+        "question": "F:",
+        "answer": "A:",
+        "prfaq": {
+          "pressRelease": "Pressemitteilung",
+          "headline": "Schlagzeile",
+          "headlineHint": "Ein Satz, den ein Kunde verstehen würde.",
+          "subheading": "Unterzeile",
+          "subheadingHint": "Wer der Kunde ist und welchen Nutzen er hat.",
+          "summary": "Zusammenfassung",
+          "summaryHint": "Das Produkt und der Nutzen in einem Absatz.",
+          "problem": "Problem",
+          "problemHint": "Das Problem in den Worten des Kunden, mit Belegen.",
+          "solution": "Lösung",
+          "solutionHint": "Wie das Produkt es löst.",
+          "ourQuote": "Zitat von uns",
+          "ourQuoteHint": "Warum wir es gebaut haben.",
+          "gettingStarted": "So geht es los",
+          "gettingStartedHint": "Was der Kunde zuerst tut.",
+          "customerQuote": "Kundenzitat",
+          "customerQuoteHint": "Was ein Kunde nach der Nutzung sagen würde.",
+          "faq": "FAQ",
+          "externalFaq": "Externe FAQ",
+          "internalFaq": "Interne FAQ"
+        },
+        "prd": {
+          "overview": "Überblick",
+          "overviewHint": "Was wir bauen und warum jetzt.",
+          "problem": "Problem und Belege",
+          "problemHint": "Das Problem des Kunden, mit dem Feedback dahinter.",
+          "goals": "Ziele und Nicht-Ziele",
+          "goal": "Ziel:",
+          "nonGoal": "Nicht-Ziel:",
+          "users": "Nutzer und Personas",
+          "usersHint": "Für wen es ist.",
+          "requirements": "Anforderungen",
+          "requirement": "Anforderung",
+          "priority": "Priorität",
+          "metrics": "Erfolgskennzahlen",
+          "risks": "Risiken und offene Fragen"
+        }
+      }
     },
     "syntheticRunNotice": "Ein synthetischer Validierungslauf: Personas haben die Bildschirme des Prototyps ausprobiert. Ihre Urteile sind Hypothesen, die mit echten Testern zu prüfen sind, nie Kundenfeedback, und zählen nie dafür, dass ein Kriterium erfüllt ist.",
     "interviewSyntheticNotice": "Ein Sprachinterview mit einer synthetischen Persona: Ihre Antworten sind Hypothesen zum Prüfen, nie Kundenfeedback oder Belege. Nur die zitierten Bewertungen sind echt, und die Audioaufnahme wurde nie gespeichert."

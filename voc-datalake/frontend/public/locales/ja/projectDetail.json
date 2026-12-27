@@ -238,7 +238,49 @@
       "creating": "作成中…",
       "startWriting": "書き始める",
       "cancel": "キャンセル",
-      "outlineNote": "{{type}}はここにアウトライン付きで開き、そのまま書き込めます。"
+      "outlineNote": "{{type}}はここにアウトライン付きで開き、そのまま書き込めます。",
+      "template": {
+        "question": "Q:",
+        "answer": "A:",
+        "prfaq": {
+          "pressRelease": "プレスリリース",
+          "headline": "見出し",
+          "headlineHint": "顧客が理解できる一文。",
+          "subheading": "サブ見出し",
+          "subheadingHint": "顧客は誰で、どんなメリットを得るのか。",
+          "summary": "概要",
+          "summaryHint": "製品とそのメリットを一段落で。",
+          "problem": "課題",
+          "problemHint": "顧客の言葉で表した課題と、その根拠。",
+          "solution": "解決策",
+          "solutionHint": "製品がどのように解決するか。",
+          "ourQuote": "私たちのコメント",
+          "ourQuoteHint": "なぜこれを作ったのか。",
+          "gettingStarted": "始め方",
+          "gettingStartedHint": "顧客が最初に行うこと。",
+          "customerQuote": "顧客の声",
+          "customerQuoteHint": "使った後に顧客が言いそうなこと。",
+          "faq": "FAQ",
+          "externalFaq": "社外向け FAQ",
+          "internalFaq": "社内向け FAQ"
+        },
+        "prd": {
+          "overview": "概要",
+          "overviewHint": "何を作るのか、なぜ今なのか。",
+          "problem": "課題と根拠",
+          "problemHint": "顧客の課題と、その裏付けとなるフィードバック。",
+          "goals": "目標と対象外",
+          "goal": "目標:",
+          "nonGoal": "対象外:",
+          "users": "ユーザーとペルソナ",
+          "usersHint": "誰のためのものか。",
+          "requirements": "要件",
+          "requirement": "要件",
+          "priority": "優先度",
+          "metrics": "成功指標",
+          "risks": "リスクと未解決の質問"
+        }
+      }
     },
     "syntheticRunNotice": "合成の検証実行: ペルソナがプロトタイプの画面を試しました。その判定は実際のテスターで確かめる仮説であり、顧客フィードバックではなく、基準の達成には一切数えられません。",
     "interviewSyntheticNotice": "合成ペルソナとの音声インタビューです。回答は検証すべき仮説であり、顧客フィードバックやエビデンスではありません。実在するのは引用されたレビューだけで、音声は保存されていません。"

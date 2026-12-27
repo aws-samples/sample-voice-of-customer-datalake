@@ -6,8 +6,10 @@ generated one, so editing, versions, compare, review and export all work the sam
 It is marked ``origin: 'human'`` with the creator's ``created_by_sub``; nothing
 here calls a model. Allowed in every way of working: the person writes.
 
-``content`` is optional: without it the document starts from ``TEMPLATES`` (the
-SPA normally sends the template in the reader's language). ``create_id`` is the
+``content`` is optional: without it (an API or MCP caller) the document starts from the English ``TEMPLATES``. The
+SPA sends the outline in the reader's language (frontend/src/pages/ProjectDetail/blankTemplates.ts, since 8.01.00),
+whose English build is pinned equal to ``TEMPLATES`` (both sides: blankTemplates.test.ts and
+shared/test/test_human_documents.py). ``create_id`` is the
 caller's idempotency key for one click, so a retried request is one document.
 """
 from __future__ import annotations

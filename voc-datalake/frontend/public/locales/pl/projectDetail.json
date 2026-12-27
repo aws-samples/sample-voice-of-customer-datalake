@@ -262,7 +262,49 @@
       "creating": "Tworzenie…",
       "startWriting": "Zacznij pisać",
       "cancel": "Anuluj",
-      "outlineNote": "{{type}} otworzy się tutaj ze swoim konspektem, abyś mógł w nim pisać."
+      "outlineNote": "{{type}} otworzy się tutaj ze swoim konspektem, abyś mógł w nim pisać.",
+      "template": {
+        "question": "P:",
+        "answer": "O:",
+        "prfaq": {
+          "pressRelease": "Informacja prasowa",
+          "headline": "Nagłówek",
+          "headlineHint": "Jedno zdanie, które klient by zrozumiał.",
+          "subheading": "Podtytuł",
+          "subheadingHint": "Kim jest klient i jaką korzyść otrzymuje.",
+          "summary": "Podsumowanie",
+          "summaryHint": "Produkt i korzyść w jednym akapicie.",
+          "problem": "Problem",
+          "problemHint": "Problem słowami klienta, z dowodami.",
+          "solution": "Rozwiązanie",
+          "solutionHint": "Jak produkt go rozwiązuje.",
+          "ourQuote": "Nasz cytat",
+          "ourQuoteHint": "Dlaczego go stworzyliśmy.",
+          "gettingStarted": "Jak zacząć",
+          "gettingStartedHint": "Co klient robi najpierw.",
+          "customerQuote": "Cytat klienta",
+          "customerQuoteHint": "Co powiedziałby klient po użyciu.",
+          "faq": "FAQ",
+          "externalFaq": "FAQ zewnętrzne",
+          "internalFaq": "FAQ wewnętrzne"
+        },
+        "prd": {
+          "overview": "Przegląd",
+          "overviewHint": "Co budujemy i dlaczego teraz.",
+          "problem": "Problem i dowody",
+          "problemHint": "Problem klienta wraz z opiniami, które go potwierdzają.",
+          "goals": "Cele i poza zakresem",
+          "goal": "Cel:",
+          "nonGoal": "Poza zakresem:",
+          "users": "Użytkownicy i persony",
+          "usersHint": "Dla kogo to jest.",
+          "requirements": "Wymagania",
+          "requirement": "Wymaganie",
+          "priority": "Priorytet",
+          "metrics": "Wskaźniki sukcesu",
+          "risks": "Ryzyka i otwarte pytania"
+        }
+      }
     },
     "syntheticRunNotice": "Syntetyczny przebieg walidacji: persony wypróbowały ekrany prototypu. Ich werdykty to hipotezy do sprawdzenia z prawdziwymi testerami, nigdy opinie klientów, i nigdy nie liczą się do spełnienia kryterium.",
     "interviewSyntheticNotice": "Wywiad głosowy z syntetyczną personą: jej odpowiedzi to hipotezy do sprawdzenia, nigdy opinie klientów ani dowody. Prawdziwe są tylko cytowane opinie, a dźwięk nigdy nie był przechowywany."

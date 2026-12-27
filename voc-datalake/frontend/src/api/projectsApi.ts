@@ -336,6 +336,8 @@ export const projectsApi = {
     document_type: 'prfaq' | 'prd';
     title: string;
     create_id: string;
+    /** The blank outline in the reader's language (G188); absent, the server's English one. */
+    content?: string;
   }) =>
     fetchApi<{
       success: boolean;
