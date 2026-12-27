@@ -103,6 +103,7 @@
     "deleteForbidden": "Ten element może usunąć tylko administrator lub osoba, która go przesłała.",
     "notFound": "Ten element biblioteki już nie istnieje.",
     "notFailed": "Ponownie odczytać można tylko element z błędem.",
+    "linkUnavailable": "W tym obszarze roboczym nie można jeszcze powiązać tego elementu z projektem. Zapisz go bez projektu.",
     "uploadRefused": "Nie udało się przesłać pliku. Spróbuj ponownie.",
     "network": "Przesyłanie zostało przerwane: sprawdź połączenie i spróbuj ponownie.",
     "other": "Coś poszło nie tak. Spróbuj ponownie."

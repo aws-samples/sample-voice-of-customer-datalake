@@ -103,6 +103,7 @@
     "deleteForbidden": "Nur Administratoren oder die Person, die ihn hochgeladen hat, können diesen Eintrag löschen.",
     "notFound": "Dieser Eintrag der Bibliothek existiert nicht mehr.",
     "notFailed": "Nur ein fehlgeschlagener Eintrag kann erneut gelesen werden.",
+    "linkUnavailable": "Dieser Eintrag kann in diesem Arbeitsbereich noch nicht mit einem Projekt verknüpft werden. Speichern Sie ihn ohne Projekt.",
     "uploadRefused": "Die Datei konnte nicht hochgeladen werden. Versuchen Sie es erneut.",
     "network": "Das Hochladen wurde unterbrochen: Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "other": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."

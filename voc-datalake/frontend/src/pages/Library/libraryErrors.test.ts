@@ -18,6 +18,7 @@ describe('libraryFailure', () => {
     [new ApiError(409, 'gone', 'not_uploaded'), 'notUploaded'],
     [new ApiError(409, 'other', 'upload_mismatch'), 'uploadMismatch'],
     [new ApiError(409, 'ready', 'not_failed'), 'notFailed'],
+    [new ApiError(400, 'not here', 'project_link_unavailable'), 'linkUnavailable'],
     [new ApiError(403, 'no'), 'forbidden'],
     [new ApiError(404, 'gone'), 'notFound'],
     [new ApiError(500), 'other'],
@@ -36,9 +37,11 @@ describe('libraryFailure', () => {
 describe('libraryFailureText', () => {
   it('says each failure in the page\'s words', () => {
     const t = i18n.getFixedT('en', 'library')
-    expect([libraryFailureText(t, 'slugTaken'), libraryFailureText(t, 'deleteForbidden')]).toStrictEqual([
+    expect([libraryFailureText(t, 'slugTaken'), libraryFailureText(t, 'deleteForbidden'),
+      libraryFailureText(t, 'linkUnavailable')]).toStrictEqual([
       'Another library item already has this short name. Choose another.',
       'Only an admin or the person who uploaded it can delete this item.',
+      'This item cannot be linked to a project in this workspace yet. Save it without a project.',
     ])
   })
 })
