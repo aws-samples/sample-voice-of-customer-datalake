@@ -36,6 +36,11 @@ TAG_PREFIX: Final = 'METRIC#daily_tag#'
 # sentiment pair per source, so a reader that may not see every source can sum only the sources it may (the Radar
 # comparison's "us" side, shared/radar_ours.py). No ``metric_type``: its readers name each partition.
 SOURCE_CATEGORY_SENTIMENT_PREFIX: Final = 'METRIC#daily_source_category_sentiment#'
+# ``METRIC#daily_source_subcategory#<source_platform>#<category>#<subcategory>`` (8.00.00, the owner's decision of
+# 2026-12-27): the per-subcategory count per source, one row per review with a key-safe subcategory and no sentiment
+# split, so a threshold trigger over ``scope.sources`` counts per subcategory (agents/heartbeat/sourced_threshold.py).
+# No ``metric_type``: its readers name each partition.
+SOURCE_SUBCATEGORY_PREFIX: Final = 'METRIC#daily_source_subcategory#'
 CHANNEL_PREFIX: Final = 'METRIC#daily_channel#'
 # ``METRIC#daily_usefulness#<source_platform>#<band>`` (``shared.usefulness`` bands; unrated items
 # have no row: a reader takes them as the source's ``SOURCE_PREFIX`` total minus its banded rows).
@@ -58,6 +63,12 @@ def source_category_sentiment_pk(source: str, category: str, label: str) -> str:
     """The deployment-wide partition of one source's category and sentiment pair (``SOURCE_CATEGORY_SENTIMENT_PREFIX``);
     ``metric_partition`` names a workspace's."""
     return f'{SOURCE_CATEGORY_SENTIMENT_PREFIX}{source}#{category}#{label}'
+
+
+def source_subcategory_pk(source: str, category: str, subcategory: str) -> str:
+    """The deployment-wide partition of one source's subcategory count (``SOURCE_SUBCATEGORY_PREFIX``);
+    ``metric_partition`` names a workspace's."""
+    return f'{SOURCE_SUBCATEGORY_PREFIX}{source}#{category}#{subcategory}'
 
 
 def metric_partition(scope: WorkspaceScope | None, pk: str) -> str:

@@ -35,6 +35,7 @@
           "METRIC#daily_profile_sentiment#{source}#{sentiment}",
           "METRIC#daily_profile_length#{source}#{length}",
           "METRIC#daily_source_category_sentiment#{source}#{category}#{sentiment}",
+          "METRIC#daily_source_subcategory#{source}#{category}#{subcategory}",
           "METRIC#meta"
         ]
       },
@@ -143,7 +144,7 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "`METRIC#meta` only: on `earliest_date` the earliest day with data (an all-time window starts there); on `source_counters_from` the day the per-source category counters are whole from (a window that starts before it is a partial count)",
+        "meaning": "`METRIC#meta` only: on `earliest_date` the earliest day with data (an all-time window starts there); on `source_counters_from` the day the per-source category and subcategory counters are whole from (a window that starts before it is a partial count)",
         "name": "date",
         "pii": "none",
         "set_by": [
@@ -175,7 +176,7 @@
         "name": "watermark"
       },
       {
-        "meaning": "The day the per-source category counters are whole from: set once by the aggregator, lowered by a rebuild to the newest data (shared/source_counters_from.py)",
+        "meaning": "The day the per-source category and subcategory counters are whole from: set once by the aggregator, lowered by a rebuild to the newest data (shared/source_counters_from.py)",
         "name": "source_counters_from"
       }
     ],

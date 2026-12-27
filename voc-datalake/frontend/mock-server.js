@@ -4021,21 +4021,6 @@ function engineeringSettingsError(engineering) {
   return null;
 }
 
-// agents_store.py `THRESHOLD_SOURCES_PER_CATEGORY` (8.00.00): a threshold beside scope.sources sums the sources'
-// per-source category counters, which have no subcategory, so it is taken per category with no scope subcategory.
-const THRESHOLD_SOURCES_PER_CATEGORY = 'a threshold trigger with scope.sources counts per category (the per-source '
-  + 'counters have no subcategory): set per to category and leave scope.subcategories empty, or use a new_reviews trigger';
-
-function thresholdSourcesError(body, agent) {
-  const scope = 'scope' in body ? body.scope : agent?.scope;
-  const triggers = 'triggers' in body ? body.triggers : agent?.triggers;
-  if (!isPlainObject(scope) || !Array.isArray(scope.sources) || scope.sources.length === 0 || !Array.isArray(triggers)) return null;
-  const subcategories = Array.isArray(scope.subcategories) && scope.subcategories.length > 0;
-  const counted = triggers.some((trigger) => isPlainObject(trigger) && trigger.kind === 'threshold'
-    && ((trigger.per ?? 'category') !== 'category' || subcategories));
-  return counted ? THRESHOLD_SOURCES_PER_CATEGORY : null;
-}
-
 function agentFieldsError(body, agent = null) {
   if (!isPlainObject(body)) return 'Request body must be a JSON object';
   const unknown = Object.keys(body).filter((key) => !AGENT_EDITABLE_FIELDS.includes(key));
@@ -4049,7 +4034,7 @@ function agentFieldsError(body, agent = null) {
     if (!v2 && engineering) return 'an engineering agent runs an engineering flow: pick one';
   }
   if (engineering && 'owner_sub' in body) return 'an engineering agent runs as the administrator who enabled it: owner_sub is not set by hand';
-  return thresholdSourcesError(body, agent) ?? engineeringSettingsError(body.engineering);
+  return engineeringSettingsError(body.engineering);
 }
 
 // (8.00.00) An engineering automation on a flow that reviews a pull request (its inputs take a pull_request_ref, as

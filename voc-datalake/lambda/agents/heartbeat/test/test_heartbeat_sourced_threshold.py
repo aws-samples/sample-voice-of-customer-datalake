@@ -1,10 +1,12 @@
-"""A ``threshold`` trigger over ``scope.sources`` (8.00.00, the owner's decision of 2026-12-26).
+"""A ``threshold`` trigger over ``scope.sources`` (8.00.00, the owner's decisions of 2026-12-26 and 2026-12-27).
 
 With sources the heartbeat sums each category's per-source counters
 (``METRIC#daily_source_category_sentiment#<source>#<category>#<label>``) over the scope's sources and the four
-sentiment labels, in the pass's own keys; without sources it reads the category counter as before. A count that reads
-a day before the scope's ``source_counters_from`` row still fires, and says ``counts_start`` (tenet 2). moto tables,
-``evaluate`` on a frozen clock, and one whole tick for the run's recorded ``trigger_detail``.
+sentiment labels, and each subcategory's (``METRIC#daily_source_subcategory#<source>#<category>#<subcategory>``, no
+label) over the scope's sources, in the pass's own keys; without sources it reads the category or subcategory counter
+as before. A count that reads a day before the scope's ``source_counters_from`` row still fires, and says
+``counts_start`` (tenet 2). moto tables, ``evaluate`` on a frozen clock, and one whole tick for the run's recorded
+``trigger_detail``.
 """
 from __future__ import annotations
 
@@ -29,14 +31,14 @@ SCOPE = WorkspaceScope(WS)
 SOURCES = ['web', 'app_store']
 
 
-def _threshold(count: int) -> dict[str, Any]:
-    return {'kind': 'threshold', 'count': count, 'per': 'category', 'window_days': 7}
+def _threshold(count: int, per: str = 'category') -> dict[str, Any]:
+    return {'kind': 'threshold', 'count': count, 'per': per, 'window_days': 7}
 
 
-def _agent(*, count: int = 5, sources: list[str] | None = None, **scope: Any) -> dict[str, Any]:
+def _agent(*, count: int = 5, sources: list[str] | None = None, per: str = 'category', **scope: Any) -> dict[str, Any]:
     """An agent as stored (the store's own validation), watching ``shipping`` unless ``scope`` says otherwise."""
     body_scope = {'all': False, 'categories': ['shipping'], **scope, **({'sources': sources} if sources else {})}
-    fields = store.normalize_agent(agent_body(scope=body_scope, triggers=[_threshold(count)]), CATEGORIES)
+    fields = store.normalize_agent(agent_body(scope=body_scope, triggers=[_threshold(count, per)]), CATEGORIES)
     return {**fields, 'agent_id': 'ag_0123456789ab', 'created_at': store.iso(CREATED)}
 
 
@@ -52,6 +54,12 @@ def _pk(name: str, workspace: WorkspaceScope | None) -> str:
 def _per_source(env: AgentsEnv, source: str, label: str, day: str, count: int, *, category: str = 'shipping',
                 workspace: WorkspaceScope | None = None) -> None:
     pk = _pk(f'METRIC#daily_source_category_sentiment#{source}#{category}#{label}', workspace)
+    env.aggregates.put_item(Item={'pk': pk, 'sk': day, 'count': Decimal(count)})
+
+
+def _per_source_sub(env: AgentsEnv, source: str, subcategory: str, day: str, count: int, *,
+                    workspace: WorkspaceScope | None = None) -> None:
+    pk = _pk(f'METRIC#daily_source_subcategory#{source}#shipping#{subcategory}', workspace)
     env.aggregates.put_item(Item={'pk': pk, 'sk': day, 'count': Decimal(count)})
 
 
@@ -100,17 +108,55 @@ class TestTheCount:
             decision = hb.evaluate(_agent(sources=SOURCES), _ctx(env, SCOPE))
             assert decision.detail == {'bucket': 'shipping', 'count': 5, 'sources': SOURCES}
 
-    def test_a_subcategory_bucket_is_never_read_per_source(self):
-        """A stored scope naming a subcategory beside sources (the store refuses it since 8.00.00) reads its
-        categories only: the per-source counters have no subcategory."""
-        agent = {**_agent(sources=SOURCES), 'scope': {'all': False, 'categories': ['shipping'], 'sources': ['web'],
-                                                      'subcategories': [{'category': 'billing', 'name': 'refund'}]}}
+    def test_a_scope_subcategory_beside_sources_reads_its_per_source_count(self):
+        """(8.00.00, the owner's decision of 2026-12-27) A scope subcategory beside sources is read from the
+        per-source subcategory counters, one partition per source and no sentiment split, after the categories."""
+        agent = _agent(sources=SOURCES, subcategories=[{'category': 'billing', 'name': 'refund'}])
         read = MagicMock(return_value={})
         with agents_env() as env, patch.object(hb, 'daily_counts', read):
             assert hb.evaluate(agent, _ctx(env)).trigger is None
         assert [call.args[1] for call in read.call_args_list] == [
-            f'METRIC#daily_source_category_sentiment#web#shipping#{label}'
-            for label in ('positive', 'negative', 'neutral', 'mixed')]
+            *(f'METRIC#daily_source_category_sentiment#{source}#shipping#{label}'
+              for source in SOURCES for label in ('positive', 'negative', 'neutral', 'mixed')),
+            'METRIC#daily_source_subcategory#web#billing#refund',
+            'METRIC#daily_source_subcategory#app_store#billing#refund']
+
+
+class TestPerSubcategory:
+    """(8.00.00, the owner's decision of 2026-12-27) ``per: subcategory`` beside sources: each configured subcategory
+    of the scope's categories counts its per-source rows over the scope's sources only."""
+
+    def test_sums_the_scopes_sources_of_one_subcategory(self):
+        with agents_env() as env:
+            _world(env)
+            _per_source_sub(env, 'web', 'late', TODAY, 2)
+            _per_source_sub(env, 'app_store', 'late', YESTERDAY, 1)
+            _per_source_sub(env, 'email', 'late', TODAY, 30)      # not a scope source
+            _per_source_sub(env, 'web', 'damaged', TODAY, 1)
+            env.aggregates.put_item(Item={'pk': 'METRIC#daily_subcategory#shipping#late', 'sk': TODAY,
+                                          'count': Decimal(40)})   # every source's: not read with sources
+            decision = hb.evaluate(_agent(count=3, sources=SOURCES, per='subcategory'), _ctx(env))
+            assert (decision.trigger, decision.detail) == ('threshold', {'bucket': 'shipping#late', 'count': 3,
+                                                                         'sources': SOURCES})
+            assert decision.agent_sets['threshold_baseline'] == {'shipping#late': 2, 'shipping#damaged': 1}
+            assert hb.evaluate(_agent(count=4, sources=SOURCES, per='subcategory'), _ctx(env)).trigger is None
+
+    def test_in_a_workspace_only_its_own_rows_are_read(self):
+        with agents_env() as env:
+            _world(env, SCOPE)
+            _per_source_sub(env, 'web', 'late', TODAY, 3, workspace=SCOPE)
+            _per_source_sub(env, 'web', 'late', TODAY, 50)   # the deployment's: never this workspace's
+            decision = hb.evaluate(_agent(count=3, sources=SOURCES, per='subcategory'), _ctx(env, SCOPE))
+            assert decision.detail == {'bucket': 'shipping#late', 'count': 3, 'sources': SOURCES}
+            assert hb.evaluate(_agent(count=4, sources=SOURCES, per='subcategory'), _ctx(env, SCOPE)).trigger is None
+
+    def test_a_partial_count_says_so(self):
+        with agents_env() as env:
+            _world(env)
+            _counts_from(env, YESTERDAY)
+            _per_source_sub(env, 'web', 'late', TODAY, 3)
+            assert hb.evaluate(_agent(count=3, sources=SOURCES, per='subcategory'), _ctx(env)).detail == {
+                'bucket': 'shipping#late', 'count': 3, 'sources': SOURCES, 'counts_start': YESTERDAY}
 
 
 class TestAPartialWindow:
@@ -150,11 +196,24 @@ class TestAPartialWindow:
 
 
 class TestTheReadCap:
-    def test_the_buckets_that_fit_the_reads(self):
-        assert sourced.bucket_cap(['web']) == 200
-        assert sourced.bucket_cap([f's{n}' for n in range(20)]) == 10
-        assert sourced.bucket_cap([f's{n}' for n in range(21)]) == 9
-        assert sourced.bucket_cap([]) == 200
+    def test_a_category_costs_four_reads_per_source_and_a_subcategory_one(self):
+        assert sourced.bucket_reads('shipping', ['web', 'app_store']) == 8
+        assert sourced.bucket_reads('shipping#late', ['web', 'app_store']) == 2
+        twenty = [f's{n}' for n in range(20)]
+        categories = [f'c{n}' for n in range(11)]
+        assert sourced.capped(categories, twenty) == (categories[:10], 1)
+        subcategories = [f'c#{n}' for n in range(41)]
+        assert sourced.capped(subcategories, twenty) == (subcategories[:40], 1)
+        assert sourced.capped(['a', 'a#b', 'b'], ['web']) == (['a', 'a#b', 'b'], 0)
+
+    def test_the_first_bucket_is_read_even_past_the_cap(self):
+        with patch.object(sourced, 'MAX_SOURCED_READS', 1):
+            assert sourced.capped(['shipping', 'billing'], ['web']) == (['shipping'], 1)
+
+    def test_reading_stops_at_the_first_bucket_that_does_not_fit(self):
+        """Buckets are read in their order: a cheaper subcategory after an unread category stays unread too."""
+        with patch.object(sourced, 'MAX_SOURCED_READS', 5):
+            assert sourced.capped(['shipping', 'billing', 'shipping#late'], ['web']) == (['shipping'], 2)
 
     def test_the_buckets_past_the_cap_are_named_on_the_fire(self):
         with agents_env() as env, patch.object(sourced, 'MAX_SOURCED_READS', 4), \

@@ -167,7 +167,7 @@
     "all": "Todas las categorías",
     "some": "Vigila: {{list}}",
     "sources": "Solo estas fuentes",
-    "sourcesHint": "No marques ninguna para vigilar todas las fuentes. Un disparador de umbral cuenta entonces solo estas fuentes, por categoría."
+    "sourcesHint": "No marques ninguna para vigilar todas las fuentes. Un disparador de umbral cuenta entonces solo estas fuentes."
   },
   "list": {
     "createHint": "Se crea desactivado con su propia copia editable del flujo de trabajo “Reseñas → Prototipo”. Configura los disparadores y el flujo de trabajo y, después, actívalo.",
@@ -314,7 +314,6 @@
       "subcategory": "Subcategoría"
     },
     "engineeringHint": "Lo que activa al agente de ingeniería. Una ejecución a la vez y nunca dos ejecuciones para la misma incidencia.",
-    "thresholdSourcesPerCategory": "Con fuentes, un umbral cuenta por categoría: elige Categoría en Por y quita las subcategorías del ámbito en la pestaña Configuración, o usa el disparador Reseñas nuevas.",
     "label": "Etiqueta",
     "labelHint": "En un repositorio público, una incidencia solo inicia una ejecución con esta etiqueta, que añade un responsable del repositorio.",
     "lookbackDays": "Periodo (días)",

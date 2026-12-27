@@ -88,22 +88,11 @@ export function checkUpdate(changes: Partial<AgentDraft>, engineering = false):
   return { errors: [...new Set(problems)] }
 }
 
-/** Whether a draft's scope names sources. */
-const scopesSources = (draft: Pick<AgentDraft, 'scope'>): boolean => (draft.scope.sources ?? []).length > 0
-
 /**
- * Whether a threshold trigger would count subcategories beside the scope's sources (8.00.00): with sources it sums
- * the per-source category counters, which have no subcategory, so the API takes it per category only and with no
- * scope subcategory (shared/agents_store.py `THRESHOLD_SOURCES_PER_CATEGORY`).
+ * The trigger kinds an agent may add: an engineering agent's, with one GitHub issue trigger at most. A threshold is
+ * offered beside the scope's sources too (8.00.00): it then counts only those sources, per category or subcategory.
  */
-export function thresholdNeedsCategories(draft: Pick<AgentDraft, 'scope' | 'triggers'>): boolean {
-  if (!scopesSources(draft)) return false
-  return draft.triggers.some((trigger) => trigger.kind === 'threshold'
-    && (trigger.per !== 'category' || draft.scope.subcategories.length > 0))
-}
-
-/** The trigger kinds an agent may add: an engineering agent's, with one GitHub issue trigger at most. */
-export function addableKinds(draft: Pick<AgentDraft, 'scope' | 'triggers'>, engineering: boolean):
+export function addableKinds(draft: Pick<AgentDraft, 'triggers'>, engineering: boolean):
   readonly AgentTrigger['kind'][] {
   const kinds: readonly AgentTrigger['kind'][] = engineering ? ENGINEERING_TRIGGER_KINDS : TRIGGER_KINDS
   const hasIssue = draft.triggers.some((trigger) => trigger.kind === 'github_issue')

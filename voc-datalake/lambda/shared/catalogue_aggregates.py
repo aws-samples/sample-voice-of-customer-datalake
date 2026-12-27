@@ -3,7 +3,8 @@
 The Gold tier is the ``METRIC#`` rows (a workspace's: ``WS#{ws}#METRIC#``): one row per counter family, value and day
 (``sk`` = ``YYYY-MM-DD``), written by the aggregator from the feedback table's stream and rebuilt from Silver by
 ``scripts/retention/rebuild_aggregates.py``; and the earliest-data watermark, ``METRIC#meta`` / ``earliest_date``, and
-(8.00.00) the day the per-source category counters are whole from, ``METRIC#meta`` / ``source_counters_from``.
+(8.00.00) the day the per-source category and subcategory counters are whole from, ``METRIC#meta`` /
+``source_counters_from``.
 The table's other rows (settings, jobs, audit, plugin configuration) are configuration, not Gold, and are not
 described here. ``FAMILIES`` names every counter partition a feedback item moves, from shared/metric_keys.py:
 shared/test/test_data_catalogues.py runs the aggregator's ``counter_dimensions`` and its two update builders and
@@ -31,6 +32,7 @@ from shared.metric_keys import (
     SENTIMENT_PREFIX,
     SOURCE_CATEGORY_SENTIMENT_PREFIX,
     SOURCE_PREFIX,
+    SOURCE_SUBCATEGORY_PREFIX,
     SUBCATEGORY_PREFIX,
     TAG_PREFIX,
     URGENT_PK,
@@ -63,6 +65,7 @@ FAMILIES: Final = (
     f'{PROFILE_SENTIMENT_PREFIX}{{source}}#{{sentiment}}',
     f'{PROFILE_LENGTH_PREFIX}{{source}}#{{length}}',
     f'{SOURCE_CATEGORY_SENTIMENT_PREFIX}{{source}}#{{category}}#{{sentiment}}',
+    f'{SOURCE_SUBCATEGORY_PREFIX}{{source}}#{{category}}#{{subcategory}}',
     METRIC_META_PK,
 )
 
@@ -72,8 +75,8 @@ STEPS: Final[dict[str, str]] = {
                   'or a removal moves them back (lambda/aggregator/handler.py)',
     'rebuild': "An operator's rebuild of a scope's counters from Silver (scripts/retention/rebuild_aggregates.py)",
     'watermark': 'The earliest day with data, lowered by the aggregator (shared/earliest_date.py)',
-    'source_counters_from': 'The day the per-source category counters are whole from: set once by the aggregator, '
-                            'lowered by a rebuild to the newest data (shared/source_counters_from.py)',
+    'source_counters_from': 'The day the per-source category and subcategory counters are whole from: set once by '
+                            'the aggregator, lowered by a rebuild to the newest data (shared/source_counters_from.py)',
 }
 
 _A: Final = ('aggregator', 'rebuild')
@@ -98,7 +101,7 @@ FIELDS: Final = (
     # The two METRIC#meta rows store their day under one name (shared/earliest_date.py, source_counters_from.py).
     field(EARLIEST_DATE_ATTRIBUTE, 'string', _META, f'`{METRIC_META_PK}` only: on `{EARLIEST_DATE_SK}` the earliest '
           f'day with data (an all-time window starts there); on `{SOURCE_COUNTERS_FROM_SK}` the day the per-source '
-          'category counters are whole from (a window that starts before it is a partial count)'),
+          'category and subcategory counters are whole from (a window that starts before it is a partial count)'),
 )
 
 DATASET: Final = Dataset('aggregates', 'voc-aggregates', STEPS, FIELDS)

@@ -23,12 +23,15 @@ def test_an_uncategorised_item_counts_under_other():
 
 def test_both_directions_name_the_same_row():
     """A rebucket is the symmetric difference of two images' keys, so moving the
-    subcategory decrements the old row and increments the new one, and nothing else."""
+    subcategory decrements the old row and increments the new one (each with its per-source row, 8.00.00), and
+    nothing else."""
     old = {'category': 'shipping', 'subcategory': 'late'}
     new = {'category': 'shipping', 'subcategory': 'damaged'}
     old_keys, new_keys = counter_keys(old, '2026-10-04'), counter_keys(new, '2026-10-04')
-    assert old_keys - new_keys == {('METRIC#daily_subcategory#shipping#late', '2026-10-04', 'count')}
-    assert new_keys - old_keys == {('METRIC#daily_subcategory#shipping#damaged', '2026-10-04', 'count')}
+    assert old_keys - new_keys == {('METRIC#daily_subcategory#shipping#late', '2026-10-04', 'count'),
+                                   ('METRIC#daily_source_subcategory#unknown#shipping#late', '2026-10-04', 'count')}
+    assert new_keys - old_keys == {('METRIC#daily_subcategory#shipping#damaged', '2026-10-04', 'count'),
+                                   ('METRIC#daily_source_subcategory#unknown#shipping#damaged', '2026-10-04', 'count')}
 
 
 def test_the_new_row_never_shares_a_pk_with_another_dimension():

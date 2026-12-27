@@ -121,6 +121,15 @@ def test_every_counter_partition_the_aggregator_moves_is_a_catalogued_family():
                                                             catalogue_aggregates.METRIC_META_PK}
 
 
+def test_the_per_source_subcategory_family_is_catalogued_and_written_for_a_subcategory():
+    """(8.00.00, the owner's decision of 2026-12-27) The threshold trigger over sources reads it per subcategory."""
+    family = 'METRIC#daily_source_subcategory#{source}#{category}#{subcategory}'
+    assert family in catalogue_aggregates.FAMILIES
+    pks = {pk for pk, _field in aggregator.counter_dimensions(dict(FULL_ITEM))}
+    assert {pk for pk in pks if FAMILY_PATTERNS[family].fullmatch(pk)} == {
+        'METRIC#daily_source_subcategory#web#delivery#late'}
+
+
 def test_every_counter_field_and_update_attribute_is_catalogued():
     names = _names('aggregates')
     fields = {field for _pk, field in aggregator.counter_dimensions(dict(FULL_ITEM))}

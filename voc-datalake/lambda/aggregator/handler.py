@@ -244,6 +244,7 @@ from shared.metric_keys import (
     metric_partition,
     metric_type_partition,
     source_category_sentiment_pk,
+    source_subcategory_pk,
     workspace_counter_partition,
 )
 from shared.migration_writes import is_migration_write
@@ -1136,6 +1137,10 @@ def counter_dimensions(item: dict) -> list[tuple[str, str]]:
     # row, in either direction — the same function decides both, so it cannot drift.
     subcategory = subcategory_bucket(item)
     if subcategory is not None:
+        # The same count per source (8.00.00, the owner's decision of 2026-12-27): a threshold trigger over
+        # scope.sources sums it per subcategory (agents/heartbeat/sourced_threshold.py). One row, no sentiment split;
+        # days before it have none, and a decrement of such an item is refused like any absent row.
+        dimensions.append((source_subcategory_pk(source_platform, category, subcategory), 'count'))
         dimensions.append((f'{SUBCATEGORY_PREFIX}{category}#{subcategory}', 'count'))
 
     # Admin-defined dimensions and tags (docs/dimensions.md): one pk per entry,
@@ -1785,10 +1790,10 @@ _known_source_counters_from: set[str | None] = set()
 
 
 def mark_source_counters_from() -> None:
-    """Record once per scope, create-only, the first day the per-source category counters
-    (`source_category_sentiment_pk`) are whole: the day after today, as today's items counted before this release
-    have no such rows. A refusal (the row already stored) is the common outcome; any other failure propagates before
-    the counters, like the watermark's, so the record is retried."""
+    """Record once per scope, create-only, the first day the per-source category and subcategory counters
+    (`source_category_sentiment_pk`, `source_subcategory_pk`) are whole: the day after today, as today's items counted
+    before this release have no such rows. A refusal (the row already stored) is the common outcome; any other failure
+    propagates before the counters, like the watermark's, so the record is retried."""
     scope = _scope()
     known = None if scope is None else scope.ws
     if known in _known_source_counters_from:

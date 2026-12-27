@@ -5,8 +5,7 @@
  * engineering agent (7.47.00) also a labelled GitHub issue of its repository.
  * The heartbeat checks them every 15 minutes; "Run now" is separate and
  * unlimited. With sources on the scope (8.00.00) a threshold counts only
- * those sources, per category (their counters have no subcategory), and the
- * warning says so when it would count subcategories.
+ * those sources, per category or per subcategory (their per-source counters).
  *
  * @module pages/Agents/AgentTriggers
  */
@@ -17,7 +16,7 @@ import { API_AGENT_LIMITS, API_ENGINEERING_LIMITS } from '../../api/agentsApi'
 import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { EnumSelectField } from '../../components/LabeledField/EnumSelectField'
 import { ClampedNumberField } from './ClampedNumberField'
-import { addableKinds, thresholdNeedsCategories } from './agentDraft'
+import { addableKinds } from './agentDraft'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
 import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
 import type { AgentTrigger } from '../../api/agentsApi'
@@ -122,11 +121,9 @@ export function TriggersSection({ draft, readOnly, onChange, engineering = false
   const { t } = useTranslation('agents')
   const set = (triggers: AgentTrigger[]) => onChange({ ...draft, triggers })
   const kinds = addableKinds(draft, engineering)
-  const needsCategories = thresholdNeedsCategories(draft)
   return (
     <div className="space-y-3">
       <p className="text-[12px] text-muted">{engineering ? t('triggers.engineeringHint') : t('triggers.hint')}</p>
-      {needsCategories && <p role="alert" className="text-[12px] text-danger">{t('triggers.thresholdSourcesPerCategory')}</p>}
       {draft.triggers.length === 0 && <p className="text-sm text-muted italic">{t('triggers.none')}</p>}
       <ul className="space-y-3">
         {draft.triggers.map((trigger, index) => (

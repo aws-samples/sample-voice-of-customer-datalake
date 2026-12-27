@@ -1,14 +1,14 @@
 /**
  * @fileoverview The Triggers tab of an engineering agent (7.47.00): the GitHub issue trigger's fields, offered only
- * to an engineering agent and at most once; a threshold beside the scope's sources (8.00.00), per category only; and the
- * draft's check against the engineering agent's own bounds.
+ * to an engineering agent and at most once; a threshold beside the scope's sources (8.00.00), per category or
+ * subcategory with no warning; and the draft's check against the engineering agent's own bounds.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { TriggersSection } from './AgentTriggers'
-import { addableKinds, checkUpdate, thresholdNeedsCategories } from './agentDraft'
+import { addableKinds, checkUpdate } from './agentDraft'
 import type { AgentDraft } from './agentDraft'
 
 const ISSUE = { kind: 'github_issue', label: 'voc-agent', trusted_authors: false, lookback_days: 7 } as const
@@ -37,23 +37,6 @@ describe('the triggers an agent may add', () => {
   it('offers a threshold while the scope names sources (it counts only those sources)', () => {
     const sourced = draft({ scope: { all: true, categories: [], subcategories: [], sources: ['github_issues'] } })
     expect(addableKinds(sourced, false)).toStrictEqual(['new_reviews', 'schedule', 'threshold'])
-  })
-
-  const sources = ['webscraper']
-  const perCategory = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
-  const perSubcategory = [{ kind: 'threshold', count: 10, per: 'subcategory', window_days: 7 } as const]
-  const scope = { all: true, categories: [], subcategories: [] }
-  const withSub = { all: false, categories: [], subcategories: [{ category: 'shipping', name: 'late' }] }
-
-  // A threshold beside sources must count per category, with no scope subcategory.
-  it.each([
-    { when: 'a per-category threshold beside sources', extra: { triggers: perCategory, scope: { ...scope, sources } }, needs: false },
-    { when: 'a per-subcategory threshold beside sources', extra: { triggers: perSubcategory, scope: { ...scope, sources } }, needs: true },
-    { when: 'a per-category threshold beside sources and a scope subcategory', extra: { triggers: perCategory, scope: { ...withSub, sources } }, needs: true },
-    { when: 'a per-subcategory threshold without sources', extra: { triggers: perSubcategory, scope }, needs: false },
-    { when: 'a per-subcategory threshold with an empty source list', extra: { triggers: perSubcategory, scope: { ...scope, sources: [] } }, needs: false },
-  ])('needs categories ($needs) for $when', ({ extra, needs }) => {
-    expect(thresholdNeedsCategories(draft(extra))).toBe(needs)
   })
 })
 
@@ -90,12 +73,23 @@ describe('TriggersSection for an engineering agent', () => {
     expect(screen.getByRole('menuitem', { name: 'Threshold' })).toBeInTheDocument()
   })
 
-  it('warns about a threshold per subcategory with sources and says what to change', () => {
+  it('offers per subcategory beside sources and a scope subcategory, with no warning (8.00.00: per-source subcategory counters)', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const triggers = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
+    const scope = { all: false, categories: [], subcategories: [{ category: 'shipping', name: 'late' }], sources: ['webscraper'] }
+    renderWithQueryClient(<TriggersSection readOnly={false} onChange={onChange} draft={draft({ triggers, scope })} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Per'), 'subcategory')
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ triggers: [{ ...triggers[0], per: 'subcategory' }] }))
+  })
+
+  it('shows a per-subcategory threshold beside sources with no warning', () => {
     const triggers = [{ kind: 'threshold', count: 10, per: 'subcategory', window_days: 7 } as const]
     renderWithQueryClient(<TriggersSection readOnly={false} onChange={vi.fn()}
       draft={draft({ triggers, scope: { all: true, categories: [], subcategories: [], sources: ['webscraper'] } })} />)
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'With sources, a threshold counts per category: set Per to Category and remove the subcategories from the scope on the Settings tab, or use a New reviews trigger.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Per')).toHaveValue('subcategory')
   })
 })
 

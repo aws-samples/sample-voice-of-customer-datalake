@@ -177,7 +177,7 @@
     "all": "Wszystkie kategorie",
     "some": "Obserwuje: {{list}}",
     "sources": "Tylko te źródła",
-    "sourcesHint": "Nie zaznaczaj żadnego, aby obserwować wszystkie źródła. Wyzwalacz progowy liczy wtedy tylko te źródła, według kategorii."
+    "sourcesHint": "Nie zaznaczaj żadnego, aby obserwować wszystkie źródła. Wyzwalacz progowy liczy wtedy tylko te źródła."
   },
   "list": {
     "createHint": "Agent jest tworzony wyłączony, z własną edytowalną kopią przepływu „Recenzje → Prototyp”. Skonfiguruj wyzwalacze i przepływ, a następnie go włącz.",
@@ -327,7 +327,6 @@
     "per": "Na",
     "windowDays": "W ciągu (dni)",
     "engineeringHint": "Co budzi agenta inżynieryjnego. Jeden przebieg naraz i nigdy dwa przebiegi dla tego samego zgłoszenia.",
-    "thresholdSourcesPerCategory": "Przy wybranych źródłach próg liczy według kategorii: ustaw „Na” na „Kategoria” i usuń podkategorie z zakresu na karcie Ustawienia albo użyj wyzwalacza Nowe recenzje.",
     "label": "Etykieta",
     "labelHint": "W publicznym repozytorium zgłoszenie uruchamia przebieg tylko z tą etykietą, którą dodaje opiekun.",
     "lookbackDays": "Okres wstecz (dni)",

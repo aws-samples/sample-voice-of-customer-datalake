@@ -363,7 +363,13 @@ but names no workspace is left out of every counter (`AggregatorWorkspaceRecords
 
 The aggregator applies one counter update per dimension (`counter_dimensions` in
 `voc-datalake/lambda/aggregator/handler.py`; the number varies with the item and the list is
-designed to be extended) plus a running average per feedback record. Its event source is
+designed to be extended) plus a running average per feedback record. Two families count per source (8.00.00):
+`METRIC#daily_source_category_sentiment#{source}#{cat}#{label}`, each category and sentiment pair (the Radar
+comparison's "us" side, and a threshold trigger over `scope.sources` per category), and
+`METRIC#daily_source_subcategory#{source}#{cat}#{sub}`, one row per review with a key-safe subcategory and no sentiment
+split (a threshold trigger over `scope.sources` per subcategory, the owner's decision of 2026-12-27). Like every
+counter they move when an edit changes the item's source, category or subcategory, and a removal takes them back down;
+a day before 8.00.00 has none until a [rebuild](#rebuilding-aggregates-for-a-window). Its event source is
 configured with `retryAttempts: 3` and `reportBatchItemFailures: true`, so a batch that partially
 fails re-presents records whose writes already landed. Because these counters are only ever
 incremented, that divergence would be permanent.
@@ -485,7 +491,8 @@ For each date `D` in the window:
 
 1. **Recompute from source.** Query the feedback table for the items of `D` and count them per
    dimension: total, `source_platform`, `category`, `sentiment_label`, `persona_type` bucket,
-   `urgency == 'high'`, the category+sentiment pair and the other entries of `counter_dimensions`
+   `urgency == 'high'`, the category+sentiment pair, the per-source category+sentiment and subcategory
+   rows (8.00.00) and the other entries of `counter_dimensions`
    in `voc-datalake/lambda/aggregator/handler.py`. Read the dimensions and their pk spellings from
    there rather than re-deriving them: a rebuild that buckets differently from the writer produces
    rows the read path cannot find.
@@ -516,7 +523,8 @@ by design, and they are the only steps that do.
 It is a dry run unless `--apply` is passed, and prints a per-dimension summary, including whether
 the sum of the daily totals equals the dated items. It also lowers the earliest-data watermark
 (`METRIC#meta` / `earliest_date`) to the oldest rebuilt date, and (8.00.00), when the window runs to the newest data
-(no `--to`), the day the per-source category counters are whole from (`METRIC#meta` / `source_counters_from`,
+(no `--to`), the day the per-source category and subcategory counters are whole from (`METRIC#meta` /
+`source_counters_from`, one row for both families, which started together in 8.00.00;
 `lambda/shared/source_counters_from.py`, which the aggregator first sets to the day after its first count since the
 deploy) to the window's first day: a threshold trigger over `scope.sources` then stops reporting `counts_start`
 ([autonomous-agents.md](autonomous-agents.md#triggers-and-budgets)). Two guards make it safe beside the
@@ -540,7 +548,8 @@ workspace is counted in neither and reported. Rebuild each workspace that needs 
 `voc-aggregates-check` (VocProcessingStack, `lambda/jobs/aggregates_check/handler.py`, 8.00.00) runs at
 04:20 UTC from an EventBridge rule: on by default, pay per use, no fixed cost. For the deployment and
 every active workspace it recounts **yesterday** (UTC) from that day's stored items, with the same
-bucketing as the rebuild (`lambda/shared/aggregate_rebuild.py`, which the script imports), and
+bucketing as the rebuild (`lambda/shared/aggregate_rebuild.py`, which the script imports; both per-source families
+included), and
 compares the result with the stored counter rows. **It never rewrites a counter.**
 
 - **Reads.** A scope's day partition of `gsi1-by-date` (`DATE#{day}`, `WS#{ws}#DATE#{day}`), never a
