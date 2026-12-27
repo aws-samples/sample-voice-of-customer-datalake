@@ -8,6 +8,7 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ONE_WORKSPACE as ONE } from '../test-support/iam-conditions';
+import { globMatches } from '../test-support/iam-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction, pinnedStatements, ScheduleSchema } from '../test-support/worker-function';
@@ -35,6 +36,15 @@ describe('the partitions, one workspace id per pattern', () => {
     ['version meta', META_PARTITIONS, ['METRIC#meta', `WS#${ONE}#METRIC#meta`]],
   ])('names the %s family the code writes and reads, the deployment\'s and one workspace\'s', (_family, partitions, expected) => {
     expect(partitions).toStrictEqual(expected);
+  });
+
+  // (8.00.00, the owner's decision of 2026-12-27) The per-source subcategory counters are counter rows: both workers'
+  // counter grants reach them, the deployment's and a workspace's, and no new grant was needed.
+  it.each([
+    'METRIC#daily_source_subcategory#webscraper#shipping#late',
+    'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#METRIC#daily_source_subcategory#webscraper#shipping#late',
+  ])('covers the per-source subcategory counter %s', (partition) => {
+    expect(COUNTER_PARTITIONS.some((pattern) => globMatches(pattern, partition))).toBe(true);
   });
 });
 
