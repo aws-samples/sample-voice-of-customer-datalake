@@ -155,7 +155,7 @@ app = create_api_resolver()
 # the stored scraper configs (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
-_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, get_aggregates_table)
+_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, _aggregates)
 #: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`): the one whose manifest declares
 #: `capabilities.scraperConfigs` (shared/plugin_capabilities.py: never its id, TENETS.md tenet 5); '' without one.
 WEBSCRAPER_PLUGIN: Final = scraper_configs_plugin() or ''
@@ -601,7 +601,8 @@ def _with_last_import(views: list[Any], configs: list[tuple[str, Any]], field: s
 
 def _aggregates() -> Any:
     """voc-aggregates (None when the Lambda has none), the one handle of this module: a scraper's labels, its run rows,
-    the web_reviews learned methods; each caller sees it through the request's scope (``table_view``)."""
+    the web_reviews learned methods, the shared secret's lease (the request's store clients); each caller sees it
+    through the request's scope (``table_view``)."""
     return get_aggregates_table()
 
 

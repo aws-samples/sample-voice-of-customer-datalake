@@ -334,8 +334,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (lambda/api/test/cross_workspace_worlds.py CASES), and every use of `_aggregates()` passes the request's
     # scope on (table_view, run_status and normalise_label_fields with the scope); no raw call on it.
     # (3h-S1b's 3 accessor calls, the URL analysis assist's start and poll: the request's scope since 8.00.00.)
-    # 8.00.00 (G157): +1, the shared secret's lease table handed to the request's store clients (StoreClients).
-    'lambda/api/scrapers_handler.py': (0, {'get_aggregates_table': 2}),
+    # (8.00.00, G157: the shared secret's lease table is the same handle, ``_aggregates``, handed to the request's
+    # store clients.)
+    'lambda/api/scrapers_handler.py': (0, {'get_aggregates_table': 1}),
     # (3h-S1b's 3 accessor calls, the categories assist's start and poll: the request's scope since 8.00.00.)
     'lambda/api/settings_handler.py': (3, {'Table': 1, 'generate_presigned_url': 3, 'put_object': 1}),
     'lambda/api/users_handler.py': (3, {'Table': 2}),
