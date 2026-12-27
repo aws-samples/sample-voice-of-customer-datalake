@@ -23,7 +23,8 @@ import { AssistantToolError } from '../errors.js';
 import { readWorkspaceOf } from '../read-scope.js';
 import { clip, jsonResult } from '../format.js';
 import { idSchema, parseToolInput, toolSpec } from '../spec.js';
-import { RUN_SOURCE_IDS, isPackageName } from '../client/scraper-schemas.js';
+import { RUN_SOURCE_IDS } from '../../../plugin-capabilities.js';
+import { isPackageName } from '../client/scraper-schemas.js';
 import { serverTool } from './common.js';
 
 const MAX_ERRORS_SHOWN = 5;

@@ -63,9 +63,12 @@ describe('packsForPage by the scope\'s admin', () => {
     expect(ADMIN_ONLY_PACKS).toStrictEqual(['settings', 'participants']);
   });
 
-  it('gives a workspace admin every admin pack, a viewer none, a deployment admin viewer only the user directory\'s', () => {
+  it('gives a workspace admin every admin pack', () => {
     expect(packsForPage('settings', true, false)).toStrictEqual(['core', 'settings', 'company']);
     expect(packsForPage('participants', true, false)).toStrictEqual(['core', 'participants']);
+  });
+
+  it('gives a viewer none, a deployment admin viewer only the user directory\'s', () => {
     expect(packsForPage('settings', false, false)).toStrictEqual(['core', 'company']);
     expect(packsForPage('settings', false, true)).toStrictEqual(['core', 'settings', 'company']);
     expect(packsForPage('participants', false, true)).toStrictEqual(['core']);
@@ -73,11 +76,14 @@ describe('packsForPage by the scope\'s admin', () => {
 });
 
 describe('the toolset of a workspace admin outside the `admins` group', () => {
-  it('offers the scope\'s admin tools: categories, data sources, settings, agents, participants', () => {
+  it('offers the scope\'s admin tools: categories, data sources', () => {
     expect(offered('dashboard', WORKSPACE_ADMIN).byName.has('save_categories')).toBe(true);
     const scrapers = offered('scrapers', WORKSPACE_ADMIN);
     expect(DATA_SOURCE_WRITES.filter((name) => !scrapers.byName.has(name))).toStrictEqual([]);
     expect(scrapers.byName.has('analyze_scraper_url')).toBe(true);
+  });
+
+  it('offers the scope\'s admin tools: settings, agents, participants', () => {
     const settings = offered('settings', WORKSPACE_ADMIN);
     expect(SCOPE_SETTINGS.filter((name) => !settings.byName.has(name))).toStrictEqual([]);
     expect(settings.byName.has('update_company_context')).toBe(true);

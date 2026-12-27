@@ -36,7 +36,11 @@ const USAGE = { inputTokens: 120, outputTokens: 30 };
 const command = (): ConverseCommand => new ConverseCommand({ modelId: 'global.anthropic.claude-haiku-5-5', messages: HI });
 
 async function drain(stream: AsyncIterable<unknown>): Promise<void> {
-  for await (const _event of stream) { /* drained */ }
+  const iterator = stream[Symbol.asyncIterator]();
+  let result = await iterator.next();
+  while (!result.done) {
+    result = await iterator.next();
+  }
 }
 
 /** A refusal as the real module throws it (the mock replaces the module, so the class is built here). */

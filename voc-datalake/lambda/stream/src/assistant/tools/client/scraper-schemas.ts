@@ -229,22 +229,3 @@ export const createAppConnectorArgsSchema = z.object({
     ctx.addIssue({ code: 'custom', path: ['sort_by'], message: `one of ${sortOrders.join(', ')}` });
   }
 });
-
-// ── Source runs (run_source / get_source_run) ───────────────────────────────
-
-/**
- * Plugins whose ingestor `POST /sources/{source}/run` starts by hand: every
- * plugin with an ingestor except the scraper list's, whose runs are per
- * scraper (`run_scraper`): from the manifests (plugin-capabilities.ts, 8.00.00). Pinned against `plugins/*` by
- * server/source-tools.test.ts.
- */
-export { RUN_SOURCE_IDS } from '../../../plugin-capabilities.js';
-
-/**
- * Plugins with an EventBridge schedule that `PUT /sources/{source}/enable|disable`
- * turns on or off (`set_source_enabled`): the manifests whose
- * `infrastructure.ingestor.schedule` is set (an S3-triggered or a manual-only plugin has no rule to toggle).
- * Pinned against `plugins/*` by server/source-tools.test.ts. The route also refuses a plugin
- * this deployment did not enable.
- */
-export { SCHEDULED_SOURCE_IDS } from '../../../plugin-capabilities.js';

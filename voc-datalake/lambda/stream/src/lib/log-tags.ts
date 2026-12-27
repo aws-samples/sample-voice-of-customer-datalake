@@ -68,7 +68,7 @@ function userAgents(event: unknown): string[] {
   if (!parsed.success) return [];
   const named = (map: Record<string, unknown> | null | undefined): unknown[] =>
     Object.entries(map ?? {}).filter(([name]) => name.toLowerCase() === 'user-agent').map(([, value]) => value);
-  const multi = named(parsed.data.multiValueHeaders).flatMap((values) => (Array.isArray(values) ? values : []));
+  const multi = named(parsed.data.multiValueHeaders).flatMap((values) => (Array.isArray(values) ? Array.from<unknown>(values) : []));
   return [...named(parsed.data.headers), ...multi].filter((value): value is string => typeof value === 'string');
 }
 

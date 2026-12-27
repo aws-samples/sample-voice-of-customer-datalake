@@ -70,9 +70,11 @@ const updatePrototypePin = () => defineClientTool({
   projectScoped: true,
   documentScoped: true,
   schema: pinSchema,
-  summarize: (args) => (args.action === 'reply'
-    ? `Reply ${q(args.text)} to pin ${args.pin_id} on prototype ${args.document_id}.`
-    : `${args.action === 'resolve' ? 'Resolve' : 'Reopen'} pin ${args.pin_id} on prototype ${args.document_id}.`),
+  summarize: (args) => {
+    if (args.action === 'reply') return `Reply ${q(args.text)} to pin ${args.pin_id} on prototype ${args.document_id}.`;
+    const verb = args.action === 'resolve' ? 'Resolve' : 'Reopen';
+    return `${verb} pin ${args.pin_id} on prototype ${args.document_id}.`;
+  },
 });
 
 export function createDocumentVersionClientTools(): ClientToolDefinition[] {

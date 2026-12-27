@@ -10,8 +10,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LONG_CONTEXT_PRICES, pastThreshold, type TokenPrice } from '../bedrock/token-prices.js';
-import { MODEL_PRICES, costOf } from './prices.js';
+import { LONG_CONTEXT_PRICES, MODEL_PRICES, pastThreshold, type TokenPrice } from '../bedrock/token-prices.js';
+import { costOf } from './prices.js';
 import type { ModelUsage } from './runner.js';
 
 const PYTHON = join(import.meta.dirname, '..', '..', '..', 'shared', 'model_prices.py');

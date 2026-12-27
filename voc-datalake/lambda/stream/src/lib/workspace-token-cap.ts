@@ -66,12 +66,13 @@ export function dayKey(workspace: string, now: Date): Record<string, string> {
   return { pk: tokenDayPartition(workspace), sk: now.toISOString().slice(0, 10) };
 }
 
-let defaultStore: TokenCapStore | undefined;
+/** The container's one real store, once made. */
+const made: { store: TokenCapStore | undefined } = { store: undefined };
 
 /** The real store, made on first use (a Lambda without the cap never makes it). */
 function awsStore(): TokenCapStore {
-  defaultStore ??= dynamoStore(DynamoDBDocumentClient.from(new DynamoDBClient({})));
-  return defaultStore;
+  made.store ??= dynamoStore(DynamoDBDocumentClient.from(new DynamoDBClient({})));
+  return made.store;
 }
 
 function dynamoStore(client: DynamoDBDocumentClient): TokenCapStore {

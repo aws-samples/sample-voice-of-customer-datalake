@@ -93,9 +93,12 @@ class ParameterReadError extends Error {
   }
 }
 
+/** A refusal whose body is not JSON names no error type: the HTTP status says why instead. */
+const noErrorBody = (): undefined => undefined;
+
 /** The error type of a refused GetParameter (`ParameterNotFound`, `AccessDeniedException`, …), else its HTTP status. */
 async function errorName(response: Response): Promise<string> {
-  const parsed = ssmErrorSchema.safeParse(await response.json().catch(() => undefined));
+  const parsed = ssmErrorSchema.safeParse(await response.json().catch(noErrorBody));
   return parsed.success ? (parsed.data.__type.split('#').pop() ?? parsed.data.__type) : `HTTP${response.status}`;
 }
 

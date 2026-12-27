@@ -23,7 +23,7 @@ import { format } from 'node:util';
 import { loadCases } from './case.js';
 import { compare, report, type Comparison } from './compare.js';
 import { EvalError } from './eval-error.js';
-import { MODEL_PRICES } from './prices.js';
+import { MODEL_PRICES } from '../bedrock/token-prices.js';
 import { runCase, type ModelSource } from './runner.js';
 
 export const DEFAULT_MODEL = 'global.anthropic.claude-sonnet-5-5';

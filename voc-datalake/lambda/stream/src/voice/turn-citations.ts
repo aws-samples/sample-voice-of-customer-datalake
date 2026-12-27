@@ -108,10 +108,10 @@ function loggedFailure(sessionId: string, error: unknown): string[] {
 
 /** A call's cost settled once: its real tokens when it answers first, its worst case when it fails or times out. */
 function oneCharge(budget: CitationBudget | undefined, worstMicroUsd: number): (microUsd: number) => void {
-  let charged = false;
+  const state = { charged: false };
   return (microUsd) => {
-    if (charged) return;
-    charged = true;
+    if (state.charged) return;
+    state.charged = true;
     budget?.spent(worstMicroUsd, microUsd);
   };
 }

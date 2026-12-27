@@ -20,6 +20,8 @@ import type { WorkspaceMembership } from './workspace-member.js';
 
 silenceConsole();
 
+const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+
 interface Put { item: Record<string, unknown> }
 
 /** A store whose Stop marker appears once `stopNow()` is called. */
@@ -108,12 +110,15 @@ describe('Stop on a running answer', () => {
     expect(store.checks.at(0)).toStrictEqual(['USER#user-sub-1', 'RUNCANCEL#thread-1', 'run-1']);
   });
 
-  it("stops an entered platform admin's run, which saves nothing, through the marker in their own partition (G36)", async () => {
-    const ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
-    const { store, events, converse } = await runStopped({ ws });
-    expect(store.checks.at(0)).toStrictEqual(['USER#user-sub-1', `RUNCANCEL#${ws}#thread-1`, 'run-1']);
+  it("stops an entered platform admin's run through the marker in their own partition (G36)", async () => {
+    const { store, events } = await runStopped({ ws: WS });
+    expect(store.checks.at(0)).toStrictEqual(['USER#user-sub-1', `RUNCANCEL#${WS}#thread-1`, 'run-1']);
     expect(types(events)).toContain('CUSTOM:assistant.stopped');
     expect(types(events).at(-1)).toBe('RUN_FINISHED');
+  });
+
+  it("an entered platform admin's stopped run calls the model once and saves nothing (G36)", async () => {
+    const { store, converse } = await runStopped({ ws: WS });
     expect(converse).toHaveBeenCalledTimes(1);
     expect(store.puts).toStrictEqual([]);
   });
@@ -136,8 +141,6 @@ describe('the Stop marker read', () => {
 });
 
 describe('stopKeyFor', () => {
-  const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
-
   it("polls a saving run's owner's marker, inside a workspace theirs there", () => {
     expect(stopKeyFor({ sub: 'sub-1' }, { sub: 'sub-1' }, 't1')).toStrictEqual({ pk: 'USER#sub-1', sk: 'RUNCANCEL#t1' });
     expect(stopKeyFor({ sub: 'sub-1', workspace: WS }, { sub: 'sub-1', 'voc:workspace': WS }, 't1'))

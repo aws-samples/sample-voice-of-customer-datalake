@@ -28,13 +28,28 @@ export type BoardIdentity = (claims: CallerClaims) => Promise<BoardClaims | unde
 /** One AdminGetUser answer's JSON, or undefined when Cognito refused or could not answer. */
 export type AdminGetUser = (userPoolId: string, username: string) => Promise<unknown>;
 
-/** A Cognito user pool id, `<region>_<id>`. */
-const USER_POOL_ID_RE = /^([a-z]{2}(?:-[a-z]+)+-\d+)_[0-9A-Za-z]+$/;
+/** A Cognito user pool id is `<region>_<id>`; a region is two letters, one or more dashed words and a number
+ *  (`us-east-1`, `us-gov-west-1`). Read part by part with flat expressions, never a nested repetition. */
+const POOL_SUFFIX_RE = /^[0-9A-Za-z]+$/;
+const COUNTRY_RE = /^[a-z]{2}$/;
+const WORD_RE = /^[a-z]+$/;
+const NUMBER_RE = /^\d+$/;
 const COGNITO_TIMEOUT_MS = 5000;
+
+/** Whether `region` reads as an AWS region: two letters, one or more words, a number, joined by `-`. */
+function isRegion(region: string): boolean {
+  const parts = region.split('-');
+  const words = parts.slice(1, -1);
+  return COUNTRY_RE.test(parts[0] ?? '') && NUMBER_RE.test(parts.at(-1) ?? '') && words.length > 0
+    && words.every((word) => WORD_RE.test(word));
+}
 
 /** The region of a user pool id, or undefined when it is not one. */
 function poolRegion(userPoolId: string): string | undefined {
-  return USER_POOL_ID_RE.exec(userPoolId)?.[1];
+  const parts = userPoolId.split('_');
+  const [region, suffix] = parts;
+  if (parts.length !== 2 || region === undefined || suffix === undefined) return undefined;
+  return isRegion(region) && POOL_SUFFIX_RE.test(suffix) ? region : undefined;
 }
 
 /** Cognito's regional endpoint, also the root of its token issuers. */
@@ -89,6 +104,9 @@ export async function cognitoAdminGetUser(userPoolId: string, username: string):
   return response.ok ? parseJson(await response.text()) : undefined;
 }
 
+/** Cognito could not answer: no identity is admitted (the step then acts as no board user), never a thrown step. */
+const cognitoUnanswered = (): undefined => undefined;
+
 /**
  * The step's board identity over `adminGetUser` (handler.ts wires {@link cognitoAdminGetUser}): the account named by
  * the step's username (the conductor's, re-checked before this step), or by its sub when the claims carry none,
@@ -99,7 +117,7 @@ export function createBoardIdentity(userPoolId: string, adminGetUser: AdminGetUs
   return async (claims) => {
     if (issuer === undefined) return undefined;
     const answer = await adminGetUser(userPoolId, claims['cognito:username'] ?? claims.sub)
-      .catch(() => undefined);
+      .catch(cognitoUnanswered);
     const user = adminGetUserSchema.safeParse(answer);
     const email = user.success ? admittedEmail(user.data, claims.sub) : '';
     return email === '' ? undefined : { iss: issuer, email, email_verified: 'true' };

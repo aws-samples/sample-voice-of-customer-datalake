@@ -66,9 +66,12 @@ describe('e2eRunId (the cases of lambda/shared/test/test_e2e_tag.py)', () => {
     expect(e2eRunId(uaEvent(userAgent))).toBeUndefined();
   });
 
-  it('reads the header by any case and in multiValueHeaders, and nothing from an event without headers', () => {
+  it('reads the header by any case and in multiValueHeaders', () => {
     expect(e2eRunId({ headers: { 'user-agent': 'voc-e2e/abc' } })).toBe('abc');
     expect(e2eRunId({ headers: null, multiValueHeaders: { 'USER-AGENT': ['voc-e2e/abc'] } })).toBe('abc');
+  });
+
+  it('reads nothing from an event without headers or with a header that is not text', () => {
     expect(e2eRunId({ plan_id: 'pl_0123456789ab' })).toBeUndefined();
     expect(e2eRunId('not an event')).toBeUndefined();
     expect(e2eRunId({ headers: { 'User-Agent': 7 } })).toBeUndefined();

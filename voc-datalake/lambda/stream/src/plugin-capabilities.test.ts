@@ -1,14 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   CONNECTOR_PLUGINS, ISSUE_ANALYTICS_PLUGIN, RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS, connectorPluginOf, connectorsOf,
 } from './plugin-capabilities.js';
 
-// The manifests themselves (read at run time: outside this package's rootDir). lambda/stream/src -> voc-datalake/plugins.
-const PLUGINS = join(dirname(fileURLToPath(import.meta.url)), '../../../plugins');
+// The manifests themselves (vitest resolves the glob at build time). lambda/stream/src -> voc-datalake/plugins.
+const RAW_MANIFESTS = import.meta.glob<string>('../../../plugins/*/manifest.json', { eager: true, query: '?raw', import: 'default' });
 const manifestSchema = z.object({
   id: z.string(),
   infrastructure: z.object({
@@ -21,8 +18,9 @@ const manifestSchema = z.object({
   }).loose().optional(),
 }).loose();
 // (the plugin folders, as the loader finds them: not `_`-prefixed, with a manifest; a malformed one fails here)
-const MANIFESTS = readdirSync(PLUGINS).filter((name) => !name.startsWith('_') && existsSync(join(PLUGINS, name, 'manifest.json')))
-  .map((name) => manifestSchema.parse(JSON.parse(readFileSync(join(PLUGINS, name, 'manifest.json'), 'utf8'))));
+const MANIFESTS = Object.entries(RAW_MANIFESTS)
+  .filter(([file]) => !(file.split('/').at(-2) ?? '_').startsWith('_'))
+  .map(([, raw]) => manifestSchema.parse(JSON.parse(raw)));
 const byId = (ids: Iterable<string>) => [...ids].sort((a, b) => (a < b ? -1 : Number(a > b)));
 
 describe('the assistant finds each plugin by what its manifest declares (TENETS.md tenet 5)', () => {

@@ -7,7 +7,7 @@
  * Pure (zod only): it runs in the browser bundle (eslint `browser-safe` block).
  */
 import { z } from 'zod';
-import { RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS } from './scraper-schemas.js';
+import { RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS } from '../../../plugin-capabilities.js';
 import { nonEmpty } from './text-schemas.js';
 
 /** Bounds of build_prototype's free-text fields (FREE_TEXT_FIELDS `build_prototype`: title, feedback). */

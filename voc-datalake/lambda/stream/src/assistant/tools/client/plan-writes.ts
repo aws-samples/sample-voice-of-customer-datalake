@@ -18,7 +18,7 @@ import { defineClientTool, presentParts, q, stringProperty } from './define.js';
 import {
   PROTOTYPE_LIMITS, buildPrototypeArgsSchema, runSourceArgsSchema, setSourceEnabledArgsSchema,
 } from './plan-write-schemas.js';
-import { RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS } from './scraper-schemas.js';
+import { RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS } from '../../../plugin-capabilities.js';
 
 const runSource = defineClientTool({
   name: 'run_source',

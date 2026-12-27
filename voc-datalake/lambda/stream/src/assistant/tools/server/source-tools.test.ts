@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeContext, fakeDeps, serverTool, UNSET_ROW } from '../test-fixtures.js';
-import { RUN_SOURCE_IDS } from '../client/scraper-schemas.js';
+import { RUN_SOURCE_IDS } from '../../../plugin-capabilities.js';
 import { androidCandidates, sourceRunView } from './source-tools.js';
 
 /** Plugin ids that ship an ingestor handler (paths only; vitest resolves the glob). */

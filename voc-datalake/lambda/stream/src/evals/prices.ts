@@ -7,11 +7,9 @@
  *
  * @module evals/prices
  */
-import { MODEL_PRICES, priceForCall } from '../bedrock/token-prices.js';
+import { priceForCall } from '../bedrock/token-prices.js';
 import { EvalError } from './eval-error.js';
 import type { ModelUsage } from './runner.js';
-
-export { MODEL_PRICES };
 
 /** The USD a run's tokens cost, each entry one call (runner.ts `metered` records one a call) priced by its own tier; a
  *  model with no price throws (a cost cap must never read an unpriced run as free). */
