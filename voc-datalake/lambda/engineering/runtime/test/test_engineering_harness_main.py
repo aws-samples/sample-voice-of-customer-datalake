@@ -735,7 +735,7 @@ def test_a_model_call_longer_than_the_stall_rule_does_not_get_its_task_stopped(t
     client.meta.events.register('before-send.bedrock-runtime.Converse', send)
     w = world(tmp_path)
     w.session.context.model_wait = wait
-    with pytest.raises(ModelTimedOut, match='did not answer within 600 s'):
+    with pytest.raises(ModelTimedOut, match="did not answer within the client's read timeout"):
         harness_main.ConverseAdapter(client, 'model-a').run(w.session)
     assert sends == [0, LONGEST_REQUEST]   # (the cut reply's call again, and no request after its timeout)
     assert now[0] == 2 * LONGEST_REQUEST   # (bounded: two requests, 20 minutes 20 seconds)
@@ -790,6 +790,9 @@ def test_the_bedrock_client_hands_each_request_it_sends_to_the_model_wait(monkey
     wait = ModelWait(after=60, clock=lambda: now[0])
     client = harness_main.bedrock_client('us-east-1', wait)
     assert (client.meta.config.connect_timeout, client.meta.config.read_timeout) == (10, 600)
+    # (8.00.00: the agents' client streams, its read timeout a silence's bound)
+    streaming = harness_main.bedrock_client('us-east-1', wait, harness_main.STREAM_READ_TIMEOUT)
+    assert streaming.meta.config.read_timeout == harness_main.STREAM_READ_TIMEOUT == 300
     answer = {'output': {'message': {'role': 'assistant', 'content': [{'text': 'done'}]}}, 'stopReason': 'end_turn',
               'usage': {'inputTokens': 1, 'outputTokens': 1, 'totalTokens': 2}, 'metrics': {'latencyMs': 1}}
     answers = [AWSResponse('https://bedrock.example.org', 503, HTTPHeaders(), _Raw(b'{"message": "busy"}')),

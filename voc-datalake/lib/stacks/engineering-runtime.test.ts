@@ -745,7 +745,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
     const agentModelPolicies = (template: Template) => Object.values(template.findResources('AWS::IAM::ManagedPolicy', {
       Properties: { PolicyDocument: Match.objectLike({ Statement: Match.arrayWith([Match.objectLike({
-        Sid: 'AgentClaudeProfiles', Action: 'bedrock:InvokeModel',
+        Sid: 'AgentClaudeProfiles', Action: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
       })]) }) },
     }));
     const FABLE_PRICE = JSON.stringify({ 'global.anthropic.claude-fable-5-2': { input: '8', output: '40' } });

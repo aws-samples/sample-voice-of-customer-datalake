@@ -1051,8 +1051,14 @@ they did not pick. Readiness's `bedrock_models` fails on a native choice not gra
 
 **Effort, output cap and wait** (`lambda/engineering/runtime/harness/effort.py`): Opus 5.5 `medium`, Sonnet 5.5 `high`,
 Haiku 5.5 `medium`, Fable 5.2 `high`, unless the card names its own. Output cap 32,000 tokens (a cut reply asked again
-once, then `OutputCut`); Bedrock read timeout 600 s, never resent (`ModelTimedOut`). A call in flight after a minute
-reports "waiting on the model" once (`harness/model_wait.py`), so the stall rule does not stop a busy agent.
+once, then `OutputCut`). (8.00.00) Each call streams (ConverseStream, `harness/stream.py`): the answer is rebuilt
+from its events (text, tool calls, reasoning, stop reason, usage with its cache counts), and the call ends only when
+no event comes for 300 s (the client's read timeout too) or after 30 minutes in all, as `ModelTimedOut`, never resent;
+a stream that ends before its stop reason and usage is a crash, never a reply counted as no tokens. A call in flight
+after a minute reports "waiting on the model" (`harness/model_wait.py`), and again each minute while its reply
+streams, so the stall rule does not stop a busy agent. Before 8.00.00 a Converse call waited 600 s for its whole reply,
+so a long healthy reply ended as `ModelTimedOut`. The agents' roles hold `bedrock:InvokeModelWithResponseStream` beside
+`bedrock:InvokeModel` on the same model ARNs (`lib/stacks/engineering-runtime.ts`); the coach keeps `InvokeModel`.
 
 **Prompt caching (8.00.00)** (`lambda/engineering/runtime/harness/caching.py`): each native call puts a Converse cache
 point after the system prompt (it caches the tool specs with it: a request reads tools, then system, then messages)

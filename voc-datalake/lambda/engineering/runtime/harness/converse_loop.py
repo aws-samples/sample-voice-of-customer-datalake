@@ -44,13 +44,16 @@ from engineering.runtime.harness.model_choice import (
 from engineering.runtime.harness.review_tools import opening_parts
 from engineering.runtime.harness.role_tools import mapper_parts, writer_parts
 from engineering.runtime.harness.skills import SKILLS, Skill, platform_rules
+from engineering.runtime.harness.stream import STREAM_IDLE_SECONDS, StreamTimedOut, converse_streamed
 from engineering.runtime.harness.tools import AgentContext, bedrock_tools
 
 MAX_TURNS: Final = 150
 #: A call's output cap, thinking included (Claude 5.5 thinks adaptively, and its thinking counts toward the cap): room
-#: for a turn that thinks at length and writes a whole file. Converse answers once the whole reply is written, so a
-#: call can take minutes: the harness's client waits ``main.BEDROCK_READ_TIMEOUT`` for it, and (7.58.01) its heartbeat
-#: reports a request still in flight (``model_wait.py``), so the stall rule never stops a task mid-call.
+#: for a turn that thinks at length and writes a whole file. A call can take minutes: (8.00.00) an agent's streams
+#: (``stream.py``), each event liveness, ended only by ``stream.STREAM_IDLE_SECONDS`` without one or
+#: ``stream.STREAM_MAX_SECONDS`` in all; a Converse call (streaming off) waits ``main.BEDROCK_READ_TIMEOUT`` for its
+#: whole reply. (7.58.01) The harness's heartbeat reports a request still in flight (``model_wait.py``), so the stall
+#: rule never stops a task mid-call.
 MAX_TOKENS: Final = 32_000
 #: A call that stops at ``MAX_TOKENS`` (its reply cut short, a tool call perhaps lost) is made again, once; a second
 #: one is a crash (``OutputCut``), never a reply taken as it is.
@@ -133,7 +136,8 @@ class _Declined(Exception):
 
 
 class ModelTimedOut(RuntimeError):
-    """A model request outlasted the harness's read timeout (``main.BEDROCK_READ_TIMEOUT``): a crash, as
+    """A model request outlasted the harness's read timeout (``main.BEDROCK_READ_TIMEOUT``), or (8.00.00) a streaming
+    one sent nothing for ``stream.STREAM_IDLE_SECONDS`` or ran past ``stream.STREAM_MAX_SECONDS``: a crash, as
     ``OutputCut``, never the request sent again (7.63.00: ``main.no_resend_after_a_read_timeout``)."""
 
 
@@ -191,14 +195,17 @@ class ConverseAdapter:
     """``Adapter`` on Bedrock's Converse API (``client`` is a ``bedrock-runtime`` client)."""
 
     def __init__(self, client: Any, model_id: str, *, max_turns: int = MAX_TURNS, effort: str | None = None,
-                 cache: bool = False) -> None:
+                 cache: bool = False, stream: bool = False, idle: float = STREAM_IDLE_SECONDS) -> None:
         self._client = client
         self._model_id = model_id
         self._max_turns = max_turns
         self._effort = effort   # (7.607.00: the card's effort, --effort; None: the model's own level)
-        # (8.00.00: Converse cache points on a model whose card says it takes them, caching.py; the agents' sessions
-        # send them, main.adapter_for; off by default, so a caller that meters only uncached input keeps its requests)
+        # (8.00.00: Converse cache points on a model whose card says it takes them, caching.py, and ConverseStream with
+        # an idle bound, stream.py; the agents' sessions use both, main.adapter_for; off by default, so a caller that
+        # meters Converse's sends and uncached input only, the benchmark's driver, keeps its requests)
         self._cache = cache
+        self._stream = stream
+        self._idle = idle
 
     def run(self, session: AgentSession) -> Ending:
         turn = [0]
@@ -330,11 +337,9 @@ class ConverseAdapter:
         system = [{'text': system_prompt(session.context, session.tools.skill)}]
         if self._cache and caches(self._model_id):
             system, messages = cached_system(system), cached_messages(messages)
-        # (7.58.01: the call in flight, which the harness's heartbeat reports when it runs long: model_wait.py)
-        with session.context.model_wait.calling():
-            answer = self._client.converse(modelId=self._model_id, messages=messages, system=system,
-                                           toolConfig=tools, inferenceConfig={'maxTokens': MAX_TOKENS},
-                                           **model_request_fields(self._model_id, self._effort))
+        answer = self._call(session, {'modelId': self._model_id, 'messages': messages, 'system': system,
+                                      'toolConfig': tools, 'inferenceConfig': {'maxTokens': MAX_TOKENS},
+                                      **model_request_fields(self._model_id, self._effort)})
         usage = answer.get('usage', {})
         tokens_in, tokens_out = int(usage.get('inputTokens', 0)), int(usage.get('outputTokens', 0))
         # (8.00.00: the call's whole prompt judges its long-context tier, status.within_standard; its cache tokens are
@@ -350,6 +355,20 @@ class ConverseAdapter:
                               ms=int((time.monotonic() - started) * 1000))
         _said(session, 'assistant', message.get('content', []))
         return usage, message, str(answer.get('stopReason', ''))
+
+    def _call(self, session: AgentSession, request: dict[str, Any]) -> dict[str, Any]:
+        """One request to the model, held as the call in flight (7.58.01: the harness's heartbeat reports one that runs
+        long, model_wait.py): Converse, or (8.00.00) with streaming on ConverseStream, its answer rebuilt in
+        Converse's shape (``stream.converse_streamed``), each of its events liveness, ended only by a silence of
+        ``stream.STREAM_IDLE_SECONDS`` or ``STREAM_MAX_SECONDS`` in all (``ModelTimedOut``)."""
+        wait = session.context.model_wait
+        with wait.calling():
+            if not self._stream:
+                return self._client.converse(**request)
+            try:
+                return converse_streamed(self._client, request, on_event=wait.streamed, idle=self._idle)
+            except StreamTimedOut as silent:
+                raise ModelTimedOut(f'{silent}: the request was not sent again') from silent
 
 
 def _call_tools(session: AgentSession, calls: list[dict[str, Any]], turn: int) -> tuple[list[dict[str, Any]], bool, bool]:
