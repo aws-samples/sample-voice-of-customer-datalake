@@ -104,7 +104,8 @@ The `voc-radar` table is in VocCoreStack: on demand, KMS, point-in-time recovery
 The counters only ever go up with a stored review: an erasure that deletes a review (`voc-retention`'s `radar` phase)
 leaves its counts behind. `voc-datalake/scripts/retention/rebuild_radar_counters.py` (8.00.00) rebuilds them from the
 reviews that are stored, with the store's own bucketing (`radar_store.py` `counter_day`, `counter_metrics`,
-`counter_score`), as absolute values:
+`counter_score`), as absolute values. A second stored copy of a review, which the store counted nowhere, carries
+`radar_not_counted: true` on its row (`NOT_COUNTED_FIELD`), and the rebuild skips it too:
 
 ```bash
 python scripts/retention/rebuild_radar_counters.py                    # dry run: what it would write

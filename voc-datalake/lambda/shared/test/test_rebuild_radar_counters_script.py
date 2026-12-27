@@ -105,6 +105,20 @@ def test_counters_the_store_kept_right_are_left_as_they_are(rebuild, table):
     assert not plan.version_bumped
 
 
+def test_a_second_stored_copy_of_a_review_is_counted_once_as_the_store_did(rebuild, table):
+    """G227 x G130 (8.00.00): the store keeps a file imported twice as two reviews and counts the second copy
+    nowhere, marking its row; the rebuild skips that row, so it writes nothing and the counters stay one copy's."""
+    copy = {**REVIEWS[0], 'feedback_id': 'f1-again'}
+    _store(table, copy)
+    rows = [row for row in table.scan()['Items'] if '#ITEMS#' in str(row['pk'])]
+    assert [row['feedback_id'] for row in rows if row.get(rebuild.NOT_COUNTED_FIELD) is True] == ['f1-again']
+
+    plan = rebuild.run(table, True)
+
+    assert (plan.reviews, plan.copies, sum(plan.written.values())) == (len(REVIEWS) + 1, 1, 0)
+    assert _counters(table) == _fresh(REVIEWS)
+
+
 def test_an_erased_review_no_longer_counts(rebuild, table):
     _erase(table, REVIEWS[1])
     assert _counters(table) != _fresh([REVIEWS[0], REVIEWS[2], REVIEWS[3]])  # the erasure left its counts

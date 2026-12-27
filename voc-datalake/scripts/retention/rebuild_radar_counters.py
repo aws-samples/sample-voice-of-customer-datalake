@@ -8,7 +8,8 @@ wrong. This is their repair, the Radar twin of ``rebuild_aggregates.py`` (docs/r
 
 1. RECOMPUTE FROM THE REVIEWS. Every stored review (``RADAR#{brand}#ITEMS#{YYYY-MM}`` / ``{day}#{id}``) is bucketed
    by the store's own rules, imported, never re-derived (``counter_day``, ``counter_metrics``, ``counter_score``): one
-   count on ``daily_total`` (with its ``sentiment_sum``), its sentiment, its category and its category+sentiment row.
+   count on ``daily_total`` (with its ``sentiment_sum``), its sentiment, its category and its category+sentiment row;
+   a second stored copy of one review, which the store counted nowhere (its ``NOT_COUNTED_FIELD``, G227), none.
    ONE SCOPE PER RUN: by default the deployment's Radar; with ``--workspace ws_…`` that workspace's
    (``WS#{ws}#RADAR#…``), every write through the workspace layer (``ws_table``), each partition first named in the
    workspace's owner list (``owned_row``, as the store does), so its hard delete still finds it. ``--brand`` limits
@@ -50,6 +51,7 @@ from shared.radar_keys import owned_row
 from shared.radar_store import (
     DAILY_TOTAL_METRIC,
     ITEMS_METRIC_PREFIX,
+    NOT_COUNTED_FIELD,
     counter_day,
     counter_metrics,
     counter_pk,
@@ -75,6 +77,8 @@ class RadarPlan:
     reviews: int = 0
     #: Reviews that name no day (no ``radar_day`` and no ``date``): counted nowhere.
     undated: int = 0
+    #: (8.00.00) A second stored copy of one review, which the store counted nowhere (``NOT_COUNTED_FIELD``, G227).
+    copies: int = 0
     targets: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
     existing: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
     written: Counter = field(default_factory=Counter)
@@ -125,6 +129,9 @@ def _add(plan: RadarPlan, pk: str, day: str, score: Decimal | None = None) -> No
 def _bucket(plan: RadarPlan, brand: str, review: dict[str, Any]) -> None:
     """One review into the targets, exactly as ``radar_store.store_item`` counted it."""
     plan.reviews += 1
+    if review.get(NOT_COUNTED_FIELD) is True:
+        plan.copies += 1
+        return
     if not (review.get('radar_day') or review.get('date')):
         plan.undated += 1
         return
@@ -236,6 +243,7 @@ def summary_lines(plan: RadarPlan, apply: bool) -> list[str]:
         + (f' (brand {plan.brand})' if plan.brand else ''),
         f'  reviews read:                  {plan.reviews}',
         f'  reviews naming no day:         {plan.undated}',
+        f'  copies never counted:          {plan.copies}',
         f'  existing counter rows:         {len(plan.existing)}',
         f'  rows written (dry run: would): {sum(plan.written.values())}',
         f'  rows already correct:          {sum(plan.unchanged.values())}',

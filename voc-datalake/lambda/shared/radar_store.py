@@ -24,7 +24,9 @@ never exists. G227: the transaction also puts the review's content marker (its b
 whitespace- and case-folded text, ``review_text``: the list's "same review" rule) only if absent; a second stored copy
 of one review (a file imported twice) fails it and is written again without the content marker and the counters, so
 the daily counters count each review once, as the list does (a review with no text has no content marker and is
-always counted; a copy stored before 8.00.00 has none, so a later copy of it still counts once more).
+always counted; a copy stored before 8.00.00 has none, so a later copy of it still counts once more). The copy's review
+row says so (``NOT_COUNTED_FIELD``), so the counters' rebuild (scripts/retention/rebuild_radar_counters.py) counts the
+stored reviews exactly as the store did.
 
 A workspace's review (a message its own sources stamped with one of its own brands, processor/handler.py) is
 written the same way under the workspace's keys (``WS#{ws}#RADAR…``, ``scoped_pk``), through the workspace's view
@@ -59,6 +61,7 @@ __all__ = [
     'THEME_POLARITIES',
     'DAILY_TOTAL_METRIC',
     'ITEMS_METRIC_PREFIX',
+    'NOT_COUNTED_FIELD',
     'counter_day',
     'counter_metrics',
     'counter_pk',
@@ -85,6 +88,9 @@ TRANSACT_ATTEMPTS: Final = 3
 CONTENT_ENTRY: Final = 2
 #: The daily counter every review moves, with its ``sentiment_sum``.
 DAILY_TOTAL_METRIC: Final = 'daily_total'
+#: On a stored review that moved no counter (a second stored copy of one review, G227): True. The counters' rebuild
+#: skips it, as the store did.
+NOT_COUNTED_FIELD: Final = 'radar_not_counted'
 #: What follows the brand in a review month's partition (``RADAR#{brand}#ITEMS#{YYYY-MM}``): never a counter.
 ITEMS_METRIC_PREFIX: Final = 'ITEMS#'
 # The GSI keys of a feedback item: the radar table has no index, so they are dropped.
@@ -221,8 +227,9 @@ def _transaction(brand: str, stored: Mapping[str, Any], workspace: WorkspaceScop
     day = counter_day(stored)
     marker = {**_scoped_marker(brand, str(stored['feedback_id']), workspace), 'item_pk': stored['pk'],
               'item_sk': stored['sk']}
+    review = dict(stored) if counted else {**stored, NOT_COUNTED_FIELD: True}
     written = [{'Put': {'Item': marker, 'ConditionExpression': 'attribute_not_exists(pk)'}},
-               {'Put': {'Item': dict(stored)}}]
+               {'Put': {'Item': review}}]
     if not counted:
         return written
     content = content_key(brand, stored, workspace=workspace)
