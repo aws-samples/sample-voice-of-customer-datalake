@@ -24,7 +24,7 @@ from email_intake.intake import MAX_WORKSPACES_PER_EMAIL, targets
 from email_intake.test.conftest import DAY, DOMAIN, WS_A, WS_B, mail, put_email, queued
 from shared import email_intake_settings as inbox
 from shared.workspace_routing import inbox_claim_key
-from shared.ws_repo import WATERMARK_DIRECTORY, WorkspaceScope
+from shared.ws_repo import SENDER_DIRECTORY, WATERMARK_DIRECTORY, WorkspaceScope
 
 #: The raw lake of the raw-copy cases (``raw_copies``).
 RAW_LAKE = 'test-raw-lake'
@@ -79,9 +79,13 @@ def test_a_workspaces_dedupe_rows_are_its_own_and_listed_for_its_delete(aws, rou
     sources = {item['source'] for item in aws['watermarks'].scan()['Items']}
     assert sources
     assert all(source.startswith(f'WS#{WS_A}#email_intake#') for source in sources)
-    listed = aws['aggregates'].query(
-        KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': f'WS#{WS_A}#{WATERMARK_DIRECTORY}'})['Items']
+    listed = [row for listing in (WATERMARK_DIRECTORY, SENDER_DIRECTORY) for row in aws['aggregates'].query(
+        KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': f'WS#{WS_A}#{listing}'})['Items']]
     assert {f'WS#{WS_A}#{row["sk"]}' for row in listed} == sources
+    # (8.00.00, G164) The sender's counter row is listed in the senders' own partition, and only there.
+    assert {row['pk'] for row in listed if row['sk'].startswith('email_intake#sender#')} == \
+        {f'WS#{WS_A}#{SENDER_DIRECTORY}'}
+    assert any(row['pk'] == f'WS#{WS_A}#{WATERMARK_DIRECTORY}' for row in listed)
     # (each directory row outlives its dedupe row by the margin, so the hard delete reaches every live one)
     rows = {item['source']: int(item['ttl']) for item in aws['watermarks'].scan()['Items']}
     from email_intake.state import DIRECTORY_MARGIN

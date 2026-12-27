@@ -76,6 +76,9 @@ const RAW_EMAIL_PREFIX = 'raw/email_intake/';
 /** A workspace's watermark directory rows in voc-aggregates (E2, lambda/shared/ws_repo.py watermark_directory_key): its
  *  hard delete's way to its email dedupe rows. */
 export const WATERMARK_DIRECTORY_PARTITION = 'WS#*#WATERMARK_KEYS';
+/** A workspace's senders' own listing in voc-aggregates (8.00.00, G164; lambda/shared/ws_repo.py
+ *  sender_directory_row_key): where a per-sender counter row is listed, apart from every other watermark. */
+export const SENDER_DIRECTORY_PARTITION = 'WS#*#EMAIL_SENDER_KEYS';
 /** A workspace's raw copy of its email (E2, shared/raw_copy.py RawTarget with a scope): ws/{ws}/raw/email_intake/. */
 export const WORKSPACE_RAW_EMAIL_PREFIX = 'ws/*/raw/email_intake/';
 const HANDLER = 'email_intake/handler.lambda_handler';
@@ -187,8 +190,9 @@ function intakeRole(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucket
   // (lambda/shared/workspace_routing.py route_marked).
   grantMigrationMarkRead(role, props.workspacesTable);
   grantMigrationFreezeRead(role, props.workspacesTable);
-  // (E2) a workspace's dedupe row is listed first in its watermark directory (a PutItem held to that partition)
-  grantKeyScopedWrites(props.aggregatesTable, role, ['PutItem'], [WATERMARK_DIRECTORY_PARTITION]);
+  // (E2) a workspace's dedupe row is listed first in its watermark directory (a PutItem held to that partition), and
+  // (8.00.00) a sender's counter row in the senders' own listing
+  grantKeyScopedWrites(props.aggregatesTable, role, ['PutItem'], [WATERMARK_DIRECTORY_PARTITION, SENDER_DIRECTORY_PARTITION]);
   props.watermarksTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem');
   // Caps row, the day's counters, the source profiles and the model picker's settings.
   props.aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:UpdateItem');

@@ -107,6 +107,15 @@ voc-aggregates, partition `PRIORITIZATION`:
   acknowledged_by}`: "Keep both versions", below. `acknowledged_by` is never published.
 - A workspace's board is the same rows under `WS#{ws}#PRIORITIZATION`.
 
+**Why the ballots share the board's partition (8.00.00).** IAM pins a delete to a partition, never to a sort key, so
+voc-retention's delete of an erased person's ballot reaches every row of the board in IAM (its rows, its setup, every
+ballot); only the code, which deletes that person's ballots one by one, holds it to them. Moving new ballots to a
+partition of their own would not change that while the earlier ones stay where they are: a copy into the new partition
+deletes nothing (TENETS.md D1), so every earlier ballot would then exist twice, and an erasure, a row's delete and the
+workspace's hard delete would have to reach both copies, the board's partition included. The move is built only with
+a way to remove each earlier copy once its new one is in place (recorded, as a workspace artifact's removal is): the
+owner's decision.
+
 **What an erasure does to a ballot** ([source-policies.md](source-policies.md#retention-and-erasure)):
 an erasure by email without a source resolves the address to the person's account (a verified email only) and
 **deletes each of their ballots** (`sk=BALLOT#{row}#user:{sub}`), one conditioned delete each. **The team's scores

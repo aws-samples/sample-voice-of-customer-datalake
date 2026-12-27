@@ -35,10 +35,11 @@ describe('voc-retention reaches the email inbox\'s sender rows', () => {
     }).slice(0, -1));
   });
 
-  it('deletes in a workspace\'s watermark directory with the aggregates\' one key-pinned delete', () => {
+  it('deletes in a workspace\'s senders\' listing (8.00.00) and, for the rows of before it, its watermark directory, with the aggregates\' one key-pinned delete', () => {
     const json = JSON.stringify(template.toJSON());
     expect(json).toContain(JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
-      'FEEDBACK_FORM_TEST', `${ONE_WORKSPACE}#FEEDBACK_FORM_TEST`, `${ONE_WORKSPACE}#WATERMARK_KEYS`, 'PRIORITIZATION',
-      `${ONE_WORKSPACE}#PRIORITIZATION`] } }));
+      'BRIEFCITE', `${ONE_WORKSPACE}#BRIEFCITE`,
+      'FEEDBACK_FORM_TEST', `${ONE_WORKSPACE}#FEEDBACK_FORM_TEST`, `${ONE_WORKSPACE}#EMAIL_SENDER_KEYS`,
+      `${ONE_WORKSPACE}#WATERMARK_KEYS`, 'PRIORITIZATION', `${ONE_WORKSPACE}#PRIORITIZATION`] } }));
   });
 });
