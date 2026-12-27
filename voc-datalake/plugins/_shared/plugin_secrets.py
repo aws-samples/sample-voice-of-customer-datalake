@@ -7,18 +7,18 @@ that imports it — six modules in this tree do.
 
 Which secret: this module reads the deployment's SHARED secret, which a
 deployment-wide run (an event that names no workspace) and a delivery to
-`/webhooks/{plugin}` use. A run or a delivery in a workspace does not come here:
-it reads that workspace's own SSM parameter of its plugin only
-(docs/multi-workspace.md, decision 19, `shared/workspace_credentials.py`), one per
-plugin. There IAM is the boundary between plugins only for a plugin with a role of
-its own (each role may read only its plugins' parameter names,
-lib/stacks/ingestion-roles.ts); the plugins that share `IngestionLambdaRole` may
-each read the others' parameters, so between them the boundary is the name the code
-builds from the plugin's own identity, as it is in the shared secret. In the shared secret the
-keys are namespaced `<plugin_id>_<key>` (the API's writers, `integrations_handler`
-and `scrapers_handler`, always prefix), and inside it the namespace prefix is the
-entire isolation boundary between plugins: the ingestors share a role and the
-secret is one resource, so IAM cannot provide a second layer there (issue #251).
+`/webhooks/{plugin}` use, on a deployment NOT on workspaces only (an existing one
+before its migration): on workspaces there is no shared secret, no SECRETS_ARN and
+no grant on it (8.00.00), and a run naming no workspace is refused before it gets
+here. A run or a delivery in a workspace does not come here: it reads that
+workspace's own SSM parameter of its plugin only (docs/multi-workspace.md, decision
+19, `shared/workspace_credentials.py`), one per plugin, and there IAM is the
+boundary between plugins: every plugin's ingestor has a role of its own, which may
+read only its plugin's parameter names (lib/stacks/ingestion-roles.ts, 8.00.00). In
+the shared secret the keys are namespaced `<plugin_id>_<key>` (the API's writers,
+`integrations_handler` and `scrapers_handler`, always prefix), and inside it the
+namespace prefix is the entire isolation boundary between plugins: every ingestor
+role may read the one secret, so IAM cannot provide a second layer there (issue #251).
 
 Two rules follow from that, and this module is the single choke point for both,
 so neither base class can drift from the other:

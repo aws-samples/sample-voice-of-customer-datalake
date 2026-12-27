@@ -322,6 +322,25 @@ class TestAnUnconfiguredSecretIsNamed:
         assert route(method, path, **kwargs) == (500, {'success': False, 'error': 'Secrets not configured'})
 
 
+class TestOnWorkspacesTheDeploymentHoldsNoPluginSettings:
+    """8.00.00 (G149/G151): a deployment on workspaces (``PROJECTS_RESOLVE`` on) has no shared secret (CDK hands no
+    ``SECRETS_ARN``), so a request naming no workspace is a 409 ``workspace_required``, never a read of a secret."""
+
+    @pytest.mark.parametrize(('method', 'path', 'kwargs'), [
+        ('GET', '/integrations/status', {}),
+        ('GET', '/integrations/webscraper/credentials', {'query_params': {'keys': 'configs'}}),
+        ('PUT', '/integrations/webscraper/credentials', {'body': {'configs': 'x'}}),
+    ])
+    @pytest.mark.usefixtures('no_secrets_arn')
+    def test_a_request_naming_no_workspace_is_refused(self, route, monkeypatch, secrets, method, path, kwargs):
+        monkeypatch.setenv('PROJECTS_RESOLVE', 'true')
+        status, body = route(method, path, **kwargs)
+        assert (status, body['code'], body['error']) == (
+            409, 'workspace_required', 'Plugin settings are kept in workspaces on this deployment: open a workspace first.')
+        secrets.get_secret_value.assert_not_called()
+        secrets.put_secret_value.assert_not_called()
+
+
 # ============================================
 # /integrations/<source>/credentials
 # ============================================

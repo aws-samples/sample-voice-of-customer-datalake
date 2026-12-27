@@ -230,7 +230,7 @@ describe('VocIngestionStack scheduled ingestion dead-letter queue', () => {
 // PLUGIN#{plugin}) and invokes its OWN function once per workspace
 // (plugins/_shared/base_ingestor.py fan_out_once), then runs its deployment-wide run.
 // So a scheduled role may put only its own claim keys, Query only the PLUGIN#
-// partitions and invoke only its own function, never on the shared role. A
+// partitions and invoke only its own function, on its own role (every plugin has one since 8.00.00). A
 // workspace's tripped breaker stops that workspace's runs and disables no rule; a
 // deployment-wide trip still disables the plugin's own rule (and with it every
 // workspace's scheduled runs), so each scheduled role keeps events:DisableRule on
@@ -410,7 +410,7 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
 
   it('grants each scheduled ingestor DisableRule on exactly its own rule ARN, on its own role, and no other', () => {
     // A deployment-wide run's breaker disables the plugin's own schedule (plugins/_shared/circuit_breaker.py); a
-    // grant on the shared role, or a wildcard, would let a plugin switch off a sibling's ingestion.
+    // grant on another plugin's role, or a wildcard, would let a plugin switch off a sibling's ingestion.
     const grants = grantsOf(template, 'events:DisableRule');
     const scheduled = scheduledIngestors();
     expect(grants.map((grant) => ({ roles: grant.roles, resource: flattenJoin(grant.resource) })))
@@ -434,7 +434,7 @@ describe('VocIngestionStack ingestor roles: the migration\'s rows', () => {
 
   it('lets every ingestor role GetItem the migration\'s freeze row and the cut-over\'s mark, their keys only', () => {
     // The synth's three ingestors each have a role of their own: webscraper's and app_reviews_ios' (scheduled) and
-    // s3_import's (unscheduled, its own for its job notices); no plugin here uses the shared IngestionLambdaRole, and
+    // s3_import's (unscheduled; every plugin has a role of its own since 8.00.00, ingestion-shared-secret.test.ts), and
     // synthetic_reviews (unscheduled, its own role for Bedrock) is not in this synth: newRole gives its role the same.
     const roleOf = (resource: unknown) => IngestorFunctionSchema.parse(resource).Properties.Role['Fn::GetAtt'][0];
     const roles = [...new Set(Object.entries(template.findResources('AWS::Lambda::Function'))
@@ -464,7 +464,7 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
     .filter(([id]) => id.startsWith('Ingestor'))
     .map(([, resource]) => IngestorFunctionSchema.parse(resource).Properties);
 
-  /** Each ingestor role and the plugins whose functions run as it (the shared role may serve several). */
+  /** Each ingestor role and the plugins whose functions run as it (one each since 8.00.00). */
   const pluginsByRole = (): Map<string, string[]> => {
     const functions = Object.entries(template.findResources('AWS::Lambda::Function'));
     const byRole = new Map<string, string[]>();

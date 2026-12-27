@@ -129,7 +129,9 @@ export interface VocApiStackProps extends VocStackProps {
   // Ingestion stack resources
   processingQueueUrl: string;
   processingQueueArn: string;
-  secretsArn: string;
+  /** The shared plugin-credentials secret (VocIngestionStack): on a deployment NOT on workspaces only; undefined on
+   *  workspaces (8.00.00), where no Lambda of this stack is told it or granted it. */
+  secretsArn?: string;
   s3ImportBucket: s3.Bucket;
 
   // Processing stack resources
@@ -336,7 +338,10 @@ export class VocApiStack extends VocStack {
     // No feedback-table grant: a webhook only archives to raw/ and queues to SQS.
     kmsKey.grantEncryptDecrypt(webhookRole);
     webhookRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [processingQueueArn] }));
-    webhookRole.addToPolicy(new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [secretsArn] }));
+    // The shared secret, for a delivery to /webhooks/{plugin} (no workspace): off workspaces only (8.00.00).
+    if (secretsArn !== undefined) {
+      webhookRole.addToPolicy(new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [secretsArn] }));
+    }
     // A delivery gets its source's PII policy (profile row in aggregates) before archive + queue.
     aggregatesTable.grant(webhookRole, 'dynamodb:GetItem');
     webhookRole.addToPolicy(piiDetectionStatement());
@@ -571,7 +576,7 @@ export class VocApiStack extends VocStack {
     apiLayer: lambda.LayerVersion,
     env: {
       processingQueueUrl: string;
-      secretsArn: string;
+      secretsArn: string | undefined;
       brandName: string;
       rawDataBucketName: string;
       aggregatesTableName: string;
@@ -612,7 +617,9 @@ export class VocApiStack extends VocStack {
       memorySize: plugin.infrastructure.webhook?.memory ?? DEFAULT_WEBHOOK_MEMORY_MB,
       environment: {
         PROCESSING_QUEUE_URL: processingQueueUrl,
-        SECRETS_ARN: secretsArn,
+        // The shared secret, for a delivery to /webhooks/{plugin}: off workspaces only (8.00.00; on workspaces such a
+        // delivery finds no secret to verify it with and is refused, plugins/_shared/base_webhook.py).
+        ...(secretsArn === undefined ? {} : { SECRETS_ARN: secretsArn }),
         BRAND_NAME: brandName,
         // The plugin identity `base_webhook.py` scopes the shared secret by (an
         // empty one is a hard ConfigurationError since issue #251). It once got

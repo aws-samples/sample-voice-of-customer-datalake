@@ -97,8 +97,8 @@ const IngestorInfraSchema = z.object({
   // AWS-managed tool — a web_reviews target whose method is `bedrock_web_search` or `auto`. See ingestion-roles.ts.
   webSearch: z.boolean().optional().default(false),
   // Opt-in capability: when true, a run the API started tells its starter when it ends (shared/job_notices.py,
-  // docs/realtime.md), so the plugin gets a DEDICATED role carrying VocCoreStack's `jobs` publish policy and
-  // the Event API's host in its environment. Never the shared role.
+  // docs/realtime.md), so the plugin's role (its own, as every plugin's since 8.00.00) carries VocCoreStack's `jobs`
+  // publish policy and its function the Event API's host in its environment.
   jobNotices: z.boolean().optional().default(false),
   // Gone (docs/multi-workspace.md): every scheduled role may invoke its own function (the tick's fan-out, the
   // continuation parts) and an unscheduled one may not, so the opt-in decides nothing any more. Refused rather

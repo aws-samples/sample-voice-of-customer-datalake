@@ -33,7 +33,8 @@ export interface ProcessingEngineeringProps {
   workspacesTable: dynamodb.ITable;
   /** The deployment's plugins (pluginStatus): the GitHub Issues settings function exists only with github_issues. */
   enabledSources: readonly string[];
-  /** The shared API-credentials secret (VocIngestionStack), for the GitHub Issues settings function. */
+  /** The shared API-credentials secret (VocIngestionStack), for the GitHub Issues settings function's follow of the
+   *  deployment's own source; undefined on workspaces (8.00.00), where it follows workspaces' sources only. */
   apiSecretsArn?: string;
   /** (8.00.00) The workspaces' parameters' prefixed base path (lib/utils/workspace-secrets.ts): the GitHub Issues
    *  settings function's follow of a workspace's own source. */
@@ -63,7 +64,6 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
     });
     // The GitHub Issues source's settings for the connections (7.50.02, engineering-issues-config.ts), with that plugin.
     if (issuesConfigDeployed(scope, props.enabledSources)) {
-      if (!props.apiSecretsArn) throw new Error('the GitHub Issues settings function needs VocIngestionStack\'s secretsArn');
       createEngineeringIssuesConfig(scope, { uniqueName, layer, secretsArn: props.apiSecretsArn,
         parameterBasePath: props.parameterBasePath, kmsKey });
     }
