@@ -11,7 +11,14 @@ from engineering.codekb.test import repo
 def test_every_file_but_a_secret_suspect_has_a_summary_naming_what_it_defines(tmp_path):
     out, _ = repo.build_named(tmp_path, 'py_app')
     summaries = dict(repo.rows(out, 'SELECT path, summary FROM files'))
-    assert summaries['.env'] is None   # secret_suspect: never summarised
+    assert summaries['.env'] is None   # secret_suspect by its name: never summarised
+    assert summaries['calc/ops.py'] is None   # secret_suspect by its fake access key (files.py _holds_secret)
+    # The same module without its key is a source file, summarised by what it defines and the test that uses it.
+    files = dict(repo.manifest('py_app')['files'])
+    files['calc/ops.py'] = files['calc/ops.py'].replace(', key AKIAIOSFODNN7EXAMPLE', '')
+    assert 'AKIA' not in files['calc/ops.py']   # (the fixture's key is gone, so this file is a source file)
+    out, _ = repo.build(tmp_path / 'keyless', files)
+    summaries = dict(repo.rows(out, 'SELECT path, summary FROM files'))
     ops = summaries['calc/ops.py']
     assert ops.startswith('A source file (python, ')
     assert 'defining' in ops

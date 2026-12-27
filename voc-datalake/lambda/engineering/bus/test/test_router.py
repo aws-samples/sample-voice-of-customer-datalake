@@ -236,7 +236,8 @@ def test_an_event_whose_detail_type_is_not_its_messages_type_is_dropped(client, 
     assert (_rows(client), sinks.pushed) == ([], [])
 
 
-@pytest.mark.parametrize('kind', ['task.posted', 'signal.pause', 'signal.restart', 'skill.accepted', 'msg.question'])
+# (8.00.00: skill.accepted and skill.rolled_back are the API's, an administrator's decisions; a proposal is not)
+@pytest.mark.parametrize('kind', ['task.posted', 'signal.pause', 'signal.restart', 'skill.proposed', 'msg.question'])
 def test_any_other_type_from_the_api_is_dropped_under_its_own_detail_type_too(client, kind):
     sinks = Sinks()
     fields = {**TASK, 'from': HUMAN} if kind == 'task.posted' else {

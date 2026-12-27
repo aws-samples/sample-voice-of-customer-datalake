@@ -122,7 +122,7 @@ def test_a_save_that_names_no_instance_keeps_the_connection_s_own(saves: Saves) 
     assert stored.host == INSTANCE
 
 
-@pytest.mark.parametrize('other', ['gitlab.other.example', 'gitlab.com'])
+@pytest.mark.parametrize('other', ['gitlab.example.org', 'gitlab.com'])   # (another public name: .example is reserved)
 def test_a_save_never_moves_a_connection_to_another_instance(saves: Saves, other: str) -> None:
     saves.save(gitlab_host=INSTANCE)
     with pytest.raises(ConnectionRefused, match='never changes') as refused:

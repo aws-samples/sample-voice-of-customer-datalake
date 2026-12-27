@@ -74,9 +74,10 @@ def test_allowed(changes, source):
     # ... no signal: a person's signals and Stop are recorded on the run's RUNLOG# rows by voc-engineering-start.
     ({'type': 'signal.stop_now', 'from': {'kind': 'human', 'id': 'user-1'}, 'to': {'kind': 'run', 'id': RUN}},
      'voc.engineering/api', 'api may not send signal.stop_now'),
-    # ... and no skill decision (kept on the skills' log rows).
-    *(({'type': kind, 'from': {'kind': 'human', 'id': 'user-1'}, 'refs': {'s3': []}}, 'voc.engineering/api',
-       f'api may not send {kind}') for kind in ('skill.proposed', 'skill.accepted', 'skill.rolled_back')),
+    # ... and no skill proposal (the coach's, from its own source; since 8.00.00 an administrator's acceptance and
+    # rollback are the API's, test_a_skill_decision_comes_from_the_api_as_a_person_only).
+    ({'type': 'skill.proposed', 'from': {'kind': 'human', 'id': 'user-1'}, 'refs': {'s3': []}},
+     'voc.engineering/api', 'api may not send skill.proposed'),
     # The board's never speaks for a person.
     ({**TASK, 'from': {'kind': 'human', 'id': 'user-1'}}, 'voc.engineering/board',
      'from.kind human is not what the source board proves'),

@@ -810,7 +810,9 @@ def test_the_handler_answers_the_fills_status_and_raises_its_refusals_by_type(mo
 
 def test_the_handlers_filler_is_wired_from_its_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     for name, value in {'ENGINEERING_PARAMETER_PREFIX': '/voc/engineering/', 'RAW_DATA_BUCKET': BUCKET,
-                        'ENGINEERING_TABLE': TABLE, 'AWS_DEFAULT_REGION': 'us-east-1'}.items():
+                        'ENGINEERING_TABLE': TABLE, 'AWS_DEFAULT_REGION': 'us-east-1',
+                        # (Lambda sets its own name: the dependency fills a checkout fill starts hand on to it)
+                        'AWS_LAMBDA_FUNCTION_NAME': 'voc-engineering-cache'}.items():
         monkeypatch.setenv(name, value)
     cache._filler.cache_clear()
     built = cache._filler()

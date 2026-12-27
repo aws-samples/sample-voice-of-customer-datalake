@@ -147,7 +147,7 @@ def test_a_token_is_minted_with_the_app_jwt_for_one_repository() -> None:
 def every_route(api: FakeGitHub) -> FakeGitHub:
     """Answers for every operation of ``scoped_operations``."""
     return (api.on('GET', f'{REPO}/contents/a.py', Response(200, {}, b'x'))
-            .on('GET', f'{REPO}/commits?per_page=30&page=1&path=a.py', answer(200, []))
+            .on('GET', f'{REPO}/commits?per_page=50&page=1&path=a.py', answer(200, []))
             .on('GET', f'{REPO}/issues/42', answer(200, {'number': 42}))
             .on('GET', f'{REPO}/pulls/7', answer(200, {'number': 7}))
             .on('GET', f'{REPO}/issues/42/comments?per_page=30&page=1', answer(200, []))
@@ -866,7 +866,9 @@ def test_the_client_has_no_merge_approve_settings_or_revoke_method() -> None:
                       'revoke_fetch_token', 'reactions', 'head_commit', 'issue_state', 'label_issue', 'tree_with',
                       'public_get',   # (7.58.00: no upstream pull request is opened through it)
                       # (7.60.00: a fine-grained connection's push and pull request, made with its own token)
-                      'push_bundle_as', 'open_or_update_pr_as'}
+                      'push_bundle_as', 'open_or_update_pr_as',
+                      # (8.00.00: a reviewed pull request's state, head and base, a read: pull_requests read)
+                      'pull_request_state'}
 
 
 def test_a_revoked_fetch_token_is_deleted_once_and_never_reused() -> None:

@@ -101,12 +101,13 @@ def parse_host(value: object) -> str:
     name = _address_of(value.strip().lower())
     if _is_ip_address(name):
         raise _refused('is an IP address')
+    # (a special-use name is named so even with one label: ``localhost``)
+    if any(name == suffix or name.endswith(f'.{suffix}') for suffix in RESERVED_SUFFIXES):
+        raise _refused('is under a reserved, private or service domain')
     labels = name.split('.')
     if not name.isascii() or len(name) > MAX_HOST or len(labels) < 2 \
             or not all(_LABEL.fullmatch(label) for label in labels) or not _TOP_LABEL.fullmatch(labels[-1]):
         raise _refused('is not a DNS name')
-    if any(name == suffix or name.endswith(f'.{suffix}') for suffix in RESERVED_SUFFIXES):
-        raise _refused('is under a reserved, private or service domain')
     return name
 
 

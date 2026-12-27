@@ -19,7 +19,7 @@ from engineering.flow.test.test_conductor_review_rule import SAVED_V2
 from engineering.rows import get_row, run_pk, run_rows
 from engineering.runtime.runs import RunCaps, RunStore
 from shared.review_flows import PR_PAGES_REVIEW, PR_PAGES_REVIEW_REASON
-from shared.workflow_schema import encode_definition
+from shared.workflow_schema import encode_definition, validate_definition
 
 COMMIT = 'a' * 40
 REVIEW = {'host': 'github', 'number': 7, 'commit': COMMIT, 'base': 'main'}
@@ -54,10 +54,12 @@ def test_a_saved_pr_review_maps_the_reviewed_pull_requests_files_and_its_record_
         spec = {'title': 'Review each page', 'spec': {'instructions': 'Review your group of files.'}}
         status, body = post(board, role='pr-reviewer', flow_step='review', shard='pr_files/1', **spec)
         assert (status, body['task']['shard']) == (200, 'pr_files/1')
-        # (the run's copy of its flow is as it was saved: the rule is the conductor's read, never a rewrite, D1)
+        # (the run's copy of its flow is as it was saved: the rule is the conductor's read, never a rewrite, D1; the
+        # start writes the stored form of what the server's rules passed, runs._flow_copy, so the saved flow as
+        # validated is what the copy holds)
         copy = get_row(board.client, TABLE, {'pk': {'S': run_pk(WS, RUN)}, 'sk': {'S': FLOW_SK}})
         assert copy is not None
-        assert copied_definition(copy) == SAVED_V2
+        assert copied_definition(copy) == validate_definition(SAVED_V2).definition
 
 
 def test_the_same_flow_started_on_a_commit_stops_at_its_map_as_y11_built_it() -> None:
