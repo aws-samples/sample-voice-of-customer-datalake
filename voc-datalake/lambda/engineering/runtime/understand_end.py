@@ -3,7 +3,9 @@ version (``knowledge/store.py``), for an administrator to approve on the setup g
 
 At an ended run's retrospective (``handler._retrospect``, after the tenets' draft), for a run whose META names its
 connection and its commit: the packages its map step fanned out (its ``STEP#<map>#fan_out`` rows, as the conductor
-reads them), and for each the done ``mapper`` tasks of that shard. A task's recorded notes keys are read only when they
+reads them; since 8.00.00 a page shard of the history or the pull requests, ``history/<n>`` or ``pr_pages/<n>``, as the
+repository's root ``.``, where its mapper wrote its notes: ``outputs.shard_package``), and for each the done ``mapper``
+tasks of that shard. A task's recorded notes keys are read only when they
 are its own (``own_notes_agent``: the workspace's, the run's, the task's mapper agent's, the run's commit's and the
 shard's package, ``<name>.jsonl``; a key the task recorded, never a listing). Each object is read and its notes parsed
 again (what an agent wrote is data: ``notes.parse_notes`` against the package alone, a note about another package
@@ -51,7 +53,7 @@ from engineering.knowledge.workspaces import ROOT, Package
 from engineering.rows import get_row, run_pk, run_rows, string_attr
 from engineering.run_overview import MAX_REASON, NEEDS_HUMAN_DETAIL
 from engineering.runtime.listing import LISTING_FILE, MAX_LISTING_BYTES, Listing, read_listing
-from engineering.runtime.outputs import is_repository_level
+from engineering.runtime.outputs import is_repository_level, shard_package
 from engineering.runtime.runs import flow_step
 from engineering.runtime.triage_end import FAILED, ended_meta, on_run_end_stores, run_tasks
 from engineering.workspace.layout import SHA, AgentKey, parse_agent_key
@@ -114,9 +116,12 @@ def added_packages(client: Any, table: str, run_id: str) -> frozenset[str]:
 
 
 def fanned_packages(client: Any, table: str, run_id: str) -> tuple[str, ...]:
-    """The packages the run's map steps fanned out (``board_state``'s reading of the step rows), each once."""
+    """The packages the run's map steps fanned out (``board_state``'s reading of the step rows), each once; a page shard
+    (8.00.00, G248: ``history/<n>``, ``pr_pages/<n>``) as the repository's root, whose notes its mapper wrote
+    (``outputs.shard_package``), never as a package of that name."""
     state = board_state((), run_rows(client, table, current_ws(), run_id, STEP_PREFIX), cap_reached=False)
-    return tuple(dict.fromkeys(shard for shards in state.fanned_out.values() for shard in shards if shard))
+    return tuple(dict.fromkeys(shard_package(shard) for shards in state.fanned_out.values() for shard in shards
+                               if shard))
 
 
 def own_notes_agent(key: str, task: Task, run_id: str, commit: str) -> str | None:
@@ -136,8 +141,9 @@ def _tasks_own(parsed: AgentKey, task: Task, run_id: str, commit: str) -> bool:
     """A parsed agent key is under the task's mapper agent (a ``mapper-`` agent when the board recorded none), in the
     workspace's run, at the run's commit and under the task's package."""
     agent_ok = parsed.agent == task.launched_agent if task.launched_agent else parsed.agent.startswith(f'{MAPPER}-')
-    return agent_ok and (parsed.ws, parsed.run_id, parsed.sha, parsed.package) == (current_ws(), run_id, commit,
-                                                                                    task.shard)
+    own = (parsed.ws, parsed.run_id, parsed.sha, parsed.package) == (current_ws(), run_id, commit,
+                                                                     shard_package(task.shard))
+    return agent_ok and own
 
 
 def own_listing(key: str, task: Task, run_id: str, commit: str) -> bool:
@@ -149,19 +155,20 @@ def own_listing(key: str, task: Task, run_id: str, commit: str) -> bool:
 
 
 def mapped_packages(tasks: Sequence[Task], packages: Sequence[str], run_id: str, commit: str) -> dict[str, _Mapped]:
-    """Each fanned-out package's own notes keys, from its done mapper tasks (in the fan-out's order). A done mapper
-    task's notes key that is not its package's own is never read, and is logged by the task and its package
-    (7.216.00: never silent)."""
+    """Each fanned-out package's own notes keys, from its done mapper tasks (in the fan-out's order; a page shard's
+    under the root, ``outputs.shard_package``). A done mapper task's notes key that is not its package's own is never
+    read, and is logged by the task and its package (7.216.00: never silent)."""
     found: dict[str, _Mapped] = {}
     for task in sorted(tasks, key=lambda t: t.task_id):
-        if task.role != MAPPER or task.state != 'done' or task.shard not in packages:
+        package = shard_package(task.shard)
+        if task.role != MAPPER or task.state != 'done' or package not in packages:
             continue
         refused = 0
         for key in sorted(task.result_keys):
             if own_listing(key, task, run_id, commit):
-                found.setdefault(task.shard, _Mapped()).listings.append(key)
+                found.setdefault(package, _Mapped()).listings.append(key)
             elif (agent := own_notes_agent(key, task, run_id, commit)) is not None:
-                mapped = found.setdefault(task.shard, _Mapped())
+                mapped = found.setdefault(package, _Mapped())
                 mapped.keys.append(key)
                 mapped.agents.add(agent)
                 mapped.tasks.add(task.task_id)
@@ -169,7 +176,7 @@ def mapped_packages(tasks: Sequence[Task], packages: Sequence[str], run_id: str,
                 refused += 1
         if refused:
             logger.warning('engineering pack: a mapper\'s notes are not under its package\'s own key; not read',
-                           extra={'run_id': run_id, 'task_id': task.task_id, 'package': task.shard,
+                           extra={'run_id': run_id, 'task_id': task.task_id, 'package': package,
                                   'refused': refused})
     return {package: found[package] for package in packages if package in found and found[package].keys}
 

@@ -24,13 +24,16 @@ from typing import Any, Final
 
 from engineering.knowledge.shards import Budget
 
+from engineering.runtime.harness import page_tools
 from engineering.runtime.harness.board_client import BoardRefused
 from engineering.runtime.harness.coordinator import Built, Tool, offered
 from engineering.runtime.harness.ports import HarnessPortNotWired
 
 #: The role whose shards are timed, the reads its budget closes, and the budget.
 MAPPER: Final = 'mapper'
-SHARD_READS: Final = ('read_file', 'list_files', 'kb_query', 'kb_changed_since', 'read_skill')
+SHARD_READS: Final = ('read_file', 'list_files', 'kb_query', 'kb_changed_since', 'read_skill',
+                      # (8.00.00, G248: a page shard's reads)
+                      page_tools.HISTORY, page_tools.PULL_REQUESTS)
 SHARD_SECONDS: Final = Budget().max_seconds
 SHARD_SPENT: Final = (f'this shard\'s time ({SHARD_SECONDS // 60} minutes) is spent: write the notes you have with '
                       'write_notes now, then finish')

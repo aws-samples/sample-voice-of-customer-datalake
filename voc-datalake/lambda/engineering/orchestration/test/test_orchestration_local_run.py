@@ -126,7 +126,8 @@ def test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_tha
 
 def test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of() -> None:
     """(7.608.00 E2) The compiled PR review flow on its eval case, on the local fake runtime: its map stops at a person
-    (no shard source for a pull request's pages yet); after their Resume a new coordinator runs the comment step, whose
+    (8.00.00, G248: pr_pages is a shard source now, but its pages are read by the mapper alone, and the step after the
+    map is the pr-reviewer's); after their Resume a new coordinator runs the comment step, whose
     pr-reviewer reads the change and writes the case's three known findings (their round trip through the record
     judged by the benchmark's own rule), then asks
     to comment on the run's pull request: the broker refuses, since a run carries no pull request yet (its start takes
@@ -135,8 +136,8 @@ def test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_
     lines: list[str] = []
     code = cli.main(['run', '--flow', 'pr-review', '--repo', str(PAGINATION), '--models', 'fake'], lines.append)
     text = '\n'.join(lines)
-    assert ('step map: stopped: no shard source for pr_pages yet (the runtime lists only a repository\'s packages): a '
-            'person decides') in lines, text
+    assert ('step map: stopped: a map by pr_pages gives each shard a page, which only a mapper task reads, and step '
+            'review after it is not one: a person decides') in lines, text
     assert '    the run is needs_human at flow:map; a person resumes it' in lines, text
     assert '  coordinator-2 waited for pr-reviewer-3: news (task.done)' in lines, text
     assert ("    the recorded findings, by the benchmark's rule: pass (every expected finding reported (3), 0 "

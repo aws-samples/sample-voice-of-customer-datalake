@@ -182,6 +182,37 @@ def encode_package(package: str) -> str:
                    else f'={byte:02X}' for i, byte in enumerate(package.encode()))
 
 
+#: (8.00.00, G248) A map's page shards, by its ``shard_by``: ``history/<n>``, page ``n`` of the repository's history on
+#: its default branch (``HISTORY_PAGE_COMMITS`` commits a page, newest first), and ``pr_pages/<n>``, page ``n`` of its
+#: pull requests (``PULL_REQUEST_PAGE`` a page, oldest first), as the broker reads them (connectors/github.py,
+#: gitlab.py). The run coordinator lists them (``fan_out``), the conductor holds them to their map
+#: (flow/conductor.py ``fan_out_refusal``), a mapper on one reads its page alone (harness/page_tools.py) and writes its
+#: notes under the repository's root: a page is the repository's, no package's (``shard_package``; the run's end
+#: drafts them into the root's pack, runtime/understand_end.py).
+PAGE_SOURCES: Final = ('history', 'pr_pages')
+HISTORY_PAGE_COMMITS: Final = 50
+PULL_REQUEST_PAGE: Final = 20
+#: The roles whose task on a page shard reads its page (harness/page_tools.py): the conductor runs a map by pages only
+#: when every step after it is one of theirs.
+PAGE_READERS: Final = frozenset({'mapper'})
+#: The repository's root as a package path (knowledge/workspaces.py ``ROOT``; this module imports no reader's).
+REPOSITORY_ROOT: Final = '.'
+_PAGE_SHARD: Final = re.compile(rf'({"|".join(PAGE_SOURCES)})/([1-9][0-9]{{0,2}})\Z')
+
+
+def page_shard(shard: str) -> tuple[str, int] | None:
+    """``shard``'s source and page number when it is a page shard (``history/<n>`` or ``pr_pages/<n>``, ``n`` a whole
+    number from 1 to 999 with no leading zero), else None."""
+    match = _PAGE_SHARD.fullmatch(shard)
+    return None if match is None else (match[1], int(match[2]))
+
+
+def shard_package(shard: str) -> str:
+    """The package a map shard's notes are written under: the repository's root (``REPOSITORY_ROOT``) for a page
+    shard, the shard itself (a package's path) for any other."""
+    return REPOSITORY_ROOT if page_shard(shard) is not None else shard
+
+
 #: An issue's triage (7.50.00): the understander's ``write_triage`` record, under its own keys
 #: (``ws/<ws>/runs/<run>/<agent>/commits/<sha>/_triage/attempt-<n>/triage.json``), which a triage run's end copies to
 #: the issue's trusted row (``ISSUE_TRIAGE#<ws>`` / ``<owner/name>#<n>`` in voc-agents), the row a Bug fixer's or

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Protocol
 from urllib.parse import urlencode
 
-from engineering.connectors.hosts import HostBusy, HostError, ReadPage, repository_path
+from engineering.connectors.hosts import PAGE_NUMBER, HostBusy, HostError, ReadPage, repository_path
 
 #: The most of one response a client reads (a Lambda function URL answers at most 6 MB).
 MAX_RESPONSE_BYTES: Final = 5 * 1024 * 1024
@@ -173,9 +173,47 @@ def history_query(page: str, per_page: int, branch_field: str, branch: str, targ
     return urlencode(fields)
 
 
-def commits_page(commits: list[dict[str, object]], next_cursor: str | None) -> ReadPage:
-    """A history read's page: its commits, and the cursor of the next page (None at the last)."""
-    return ReadPage(content=json.dumps({'commits': commits}), next_cursor=next_cursor)
+def last_page(page: str, next_cursor: str | None, stated: str | None) -> int | None:
+    """(8.00.00, G248) A paged read's last page: the host's own word for it (``stated``: GitHub's ``Link`` rel="last",
+    GitLab's ``X-Total-Pages``, a page number), else this page when there is no next one; None when the host does not
+    say (GitLab leaves its totals out past 10,000 items), so a reader walks on by the next cursor."""
+    if stated is not None and PAGE_NUMBER.fullmatch(stated):
+        return int(stated)
+    return int(page) if next_cursor is None else None
+
+
+def _paged(name: str, items: list[dict[str, object]], page: str, next_cursor: str | None,
+           stated_last: str | None) -> ReadPage:
+    """A paged read's page: ``items`` under ``name``, the page's number and the last page's (``last_page``)."""
+    return ReadPage(content=json.dumps({name: items, 'page': int(page),
+                                        'last_page': last_page(page, next_cursor, stated_last)}),
+                    next_cursor=next_cursor)
+
+
+def commits_page(commits: list[dict[str, object]], page: str, next_cursor: str | None,
+                 stated_last: str | None) -> ReadPage:
+    """A history read's page: its commits, its number and the last page's (``last_page``: None when the host does not
+    say), and the cursor of the next page (None at the last)."""
+    return _paged('commits', commits, page, next_cursor, stated_last)
+
+
+#: (8.00.00, G248) The most of a pull request's description a page of pull requests carries: a page holds twenty, and
+#: a description is read whole with its thread (the ``pull_request`` read) when a reader needs it.
+MAX_PULL_REQUEST_BODY: Final = 2_000
+
+
+def _cut_body(pull: dict[str, object]) -> dict[str, object]:
+    """``pull`` with its description cut to ``MAX_PULL_REQUEST_BODY`` characters, ``body_cut`` saying when."""
+    body = pull.get('body')
+    text = body if isinstance(body, str) else ''
+    return {**pull, 'body': text[:MAX_PULL_REQUEST_BODY], 'body_cut': len(text) > MAX_PULL_REQUEST_BODY}
+
+
+def pull_requests_page(pulls: list[dict[str, object]], page: str, next_cursor: str | None,
+                       stated_last: str | None) -> ReadPage:
+    """(8.00.00, G248) A page of the repository's pull requests: each one's fields as the client picked them, its
+    description cut (``_cut_body``), the page's number and the last page's, and the cursor of the next page."""
+    return _paged('pull_requests', [_cut_body(pull) for pull in pulls], page, next_cursor, stated_last)
 
 
 #: (7.71.03) How many pages of an issue's comments, and how many to a page, a look for the run's own comment reads

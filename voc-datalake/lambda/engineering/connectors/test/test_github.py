@@ -272,15 +272,17 @@ def test_history_follows_the_link_header_by_page_number() -> None:
             f'<https://{API_HOST}/repositories/1/commits?path=a.py&page=9>; rel="last"')
     commit = {'sha': COMMIT, 'commit': {'message': 'Fix', 'committer': {'date': '2026-11-01T00:00:00Z'},
                                         'author': {'email': 'casey@mail-host.net'}}}
-    api = (FakeGitHub().on('GET', f'{REPO}/commits?per_page=30&page=2&path=a.py', answer(200, [commit], {'link': link}))
-           .on('GET', f'{REPO}/commits?per_page=30&page=1', answer(200, {'not': 'a list'})))
+    # (8.00.00, G248: 50 commits a page, the page and its last named)
+    api = (FakeGitHub().on('GET', f'{REPO}/commits?per_page=50&page=2&path=a.py', answer(200, [commit], {'link': link}))
+           .on('GET', f'{REPO}/commits?per_page=50&page=1', answer(200, {'not': 'a list'})))
     host = client(api)
     page = host.read('c', 'history', 'a.py', '2')
     assert page.next_cursor == '3'
-    assert json.loads(page.content) == {'commits': [{'sha': COMMIT, 'date': '2026-11-01T00:00:00Z', 'message': 'Fix'}]}
+    assert json.loads(page.content) == {'commits': [{'sha': COMMIT, 'date': '2026-11-01T00:00:00Z', 'message': 'Fix'}],
+                                        'page': 2, 'last_page': 9}
     assert 'casey@' not in page.content   # no author address is handed to an agent
     whole = host.read('c', 'history', '.', None)   # "." is the whole repository
-    assert (whole.content, whole.next_cursor) == ('{"commits": []}', None)
+    assert (json.loads(whole.content), whole.next_cursor) == ({'commits': [], 'page': 1, 'last_page': 1}, None)
 
 
 @pytest.mark.parametrize(('link', 'expected'), [
@@ -968,10 +970,10 @@ def test_a_stored_default_branch_the_host_does_not_have_is_refused_and_not_kept(
 
 def test_a_file_and_history_are_read_on_the_branch_the_broker_hands_on() -> None:
     api = (FakeGitHub().on('GET', f'{REPO}/contents/a.py?ref=release%2F2026', Response(200, {}, b'on release\n'))
-           .on('GET', f'{REPO}/commits?per_page=30&page=1&sha=release%2F2026&path=a.py', answer(200, [])))
+           .on('GET', f'{REPO}/commits?per_page=50&page=1&sha=release%2F2026&path=a.py', answer(200, [])))
     host = client(api)
     assert host.read('c', 'file', 'a.py', None, 'release/2026').content == 'on release\n'
-    assert host.read('c', 'history', 'a.py', None, 'release/2026').content == '{"commits": []}'
+    assert json.loads(host.read('c', 'history', 'a.py', None, 'release/2026').content)['commits'] == []
     # (with no branch, the repository's own default branch: no ref at all)
     api.on('GET', f'{REPO}/contents/a.py', Response(200, {}, b'on its own\n'))
     assert host.read('c', 'file', 'a.py', None).content == 'on its own\n'
