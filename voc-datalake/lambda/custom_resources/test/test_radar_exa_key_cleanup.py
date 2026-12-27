@@ -1,4 +1,4 @@
-"""The deployment's Radar Exa key on VocApiStack's delete (8.00.00; custom_resources/radar_exa_key_cleanup.py,
+"""The deployment's Radar Exa key on VocProcessingStack's delete (8.00.00; custom_resources/radar_exa_key_cleanup.py,
 lib/stacks/radar-exa-key-cleanup.ts). Only a Delete under ``DeleteOnStackDelete: 'true'`` (``-c protectData=false``)
 deletes the parameter; a key already gone is fine. In moto, one case per test.
 """

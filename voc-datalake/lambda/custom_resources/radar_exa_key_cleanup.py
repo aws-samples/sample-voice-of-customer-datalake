@@ -1,4 +1,4 @@
-"""The deployment's Radar Exa key, deleted with VocApiStack under ``-c protectData=false`` (8.00.00;
+"""The deployment's Radar Exa key, deleted with VocProcessingStack under ``-c protectData=false`` (8.00.00;
 lib/stacks/radar-exa-key-cleanup.ts, docs/radar.md "Exa").
 
 The key is an SSM SecureString the Radar API writes on an admin's save (``/[<prefix>-]voc/radar/exa-api-key``), so
