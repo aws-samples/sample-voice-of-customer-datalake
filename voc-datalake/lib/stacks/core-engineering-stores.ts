@@ -26,7 +26,7 @@ import { booleanContextFlag } from '../utils/context-flag';
 import { engineeringWorkspaceCreateOnly } from './core-buckets';
 
 /** `-c engineeringKeptStores`: import the kept engineering table and bucket rather than create them. */
-export const KEPT_STORES_CONTEXT = 'engineeringKeptStores';
+const KEPT_STORES_CONTEXT = 'engineeringKeptStores';
 
 /** Whether this deployment takes its kept engineering stores back (`-c engineeringKeptStores`, off by default). */
 export function engineeringKeptStores(scope: Construct): boolean {

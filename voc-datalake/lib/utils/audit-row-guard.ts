@@ -112,7 +112,7 @@ export interface AuditGuardOptions {
 }
 
 /** An id replacement on one table, by a part of its holders' construct paths. */
-export interface GuardIdReplacer {
+interface GuardIdReplacer {
   readonly table: dynamodb.ITable;
   readonly holderPathPart: string;
   readonly partitionKey: string;

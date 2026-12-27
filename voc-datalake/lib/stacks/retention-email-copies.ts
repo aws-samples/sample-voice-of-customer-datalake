@@ -33,7 +33,7 @@ const INDEX_KINDS = ['copies', 'rawcopies'] as const;
 const rowPatterns = (kinds: readonly string[]) => kinds.flatMap((kind) => [`email_intake#${kind}#*`,
   `WS#${WORKSPACE_ID_PATTERN}#email_intake#${kind}#*`]);
 /** The copies rows (lambda/shared/email_intake_keys.py `copies_tail`, `raw_copies_tail`), the BatchGetItem's only. */
-export const EMAIL_COPIES_INDEX_PARTITIONS = rowPatterns(INDEX_KINDS);
+const EMAIL_COPIES_INDEX_PARTITIONS = rowPatterns(INDEX_KINDS);
 /** The rows the worker deletes beside the sender rows: the content rows (`content_tail`) and the copies rows. */
 export const EMAIL_COPY_PARTITIONS = rowPatterns(['content', ...INDEX_KINDS]);
 
@@ -63,5 +63,5 @@ export function grantEmailCopies(role: iam.Role, listings: iam.ManagedPolicy, wa
   const reason = 'An erasure deletes every version of an email original it reaches (its item, or the copies rows of '
     + 'the erased address): the originals\' folder inbound-raw/ of the inbox bucket only';
   acknowledgeNag(role, [{ id: 'AwsSolutions-IAM5', reason, findings: [resourceFinding(originals)] }]);
-  return { [INBOUND_BUCKET_ENV]: inboundBucketName };
+  return Object.fromEntries([[INBOUND_BUCKET_ENV, inboundBucketName]]);
 }

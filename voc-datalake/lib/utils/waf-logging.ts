@@ -26,10 +26,10 @@ import { logGroupArn } from './lambda-log-grants';
 import { LOG_RETENTION } from './log-retention';
 
 /** The name every WAF log group must start with. */
-export const WAF_LOG_GROUP_PREFIX = 'aws-waf-logs-';
+const WAF_LOG_GROUP_PREFIX = 'aws-waf-logs-';
 
 /** The request headers that carry credentials (case-insensitive in WAF): never written to a WAF log. */
-export const WAF_REDACTED_HEADERS = ['authorization', 'cookie'] as const;
+const WAF_REDACTED_HEADERS = ['authorization', 'cookie'] as const;
 
 /** A WAF log group's name: {@link WAF_LOG_GROUP_PREFIX} then a stack's `uniqueName(...)`. */
 export function wafLogGroupName(uniqueName: string): string {

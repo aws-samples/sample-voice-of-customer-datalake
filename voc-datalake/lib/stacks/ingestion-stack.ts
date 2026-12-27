@@ -319,7 +319,7 @@ export class VocIngestionStack extends VocStack {
           // A workspace's archive (`ws/{ws}/processed/`): no prefix rule can name every workspace, so its copies
           // carry the tag and move on the same day.
           id: 'move-tagged-archive-to-glacier',
-          tagFilters: { [IMPORT_ARCHIVED_TAG]: 'true' },
+          tagFilters: Object.fromEntries([[IMPORT_ARCHIVED_TAG, 'true']]),
           transitions: [
             { storageClass: s3.StorageClass.GLACIER, transitionAfter: cdk.Duration.days(IMPORT_ARCHIVE_GLACIER_DAYS) },
           ],

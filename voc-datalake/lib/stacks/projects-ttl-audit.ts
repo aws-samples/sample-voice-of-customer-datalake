@@ -30,12 +30,12 @@ import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { jobLambdaCode, processingLayerOf, workerRole } from '../utils/worker-lambda';
 
 /** The function's and its failure queue's base names. */
-export const PROJECTS_TTL_AUDIT_FUNCTION_BASE_NAME = 'voc-projects-ttl-audit';
+const PROJECTS_TTL_AUDIT_FUNCTION_BASE_NAME = 'voc-projects-ttl-audit';
 const PROJECTS_TTL_AUDIT_FAILURES_BASE_NAME = 'voc-projects-ttl-audit-failures';
 /** The construct id under the stack (the audit-row guard names the role by its path: `/ProjectsTtlAudit/Role`). */
-export const PROJECTS_TTL_AUDIT_ID = 'ProjectsTtlAudit';
+const PROJECTS_TTL_AUDIT_ID = 'ProjectsTtlAudit';
 /** The one partition the role puts (lambda/shared/delete_audit.py AUDIT_PK). */
-export const PROJECTS_TTL_AUDIT_PARTITION = 'AUDIT#delete';
+const PROJECTS_TTL_AUDIT_PARTITION = 'AUDIT#delete';
 /** The identity a TTL removal carries in its stream record (the event filter's, and the handler's own check). */
 export const TTL_USER_IDENTITY: Readonly<{ type: string; principalId: string }> = {
   type: 'Service', principalId: 'dynamodb.amazonaws.com',

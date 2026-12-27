@@ -17,8 +17,8 @@ import { grantReviewCopiesAccess } from './retention-review-copies';
 /** The erased person's own partitions (person_own_data.py): their conversations (`USER#{sub}`, one workspace id's
  *  `WS#{ws}#USER#{sub}`) and their personal memories (`MEM#user#{sub}`, a workspace's). IAM cannot pin the sub: the code
  *  reaches only the subs the user directory resolves for the address (verified, exact). */
-export const PERSON_CONVERSATION_PARTITIONS = ['USER#*', `WS#${WORKSPACE_ID_PATTERN}#USER#*`] as const;
-export const PERSON_MEMORY_PARTITIONS = ['MEM#user#*', `WS#${WORKSPACE_ID_PATTERN}#MEM#user#*`] as const;
+const PERSON_CONVERSATION_PARTITIONS = ['USER#*', `WS#${WORKSPACE_ID_PATTERN}#USER#*`] as const;
+const PERSON_MEMORY_PARTITIONS = ['MEM#user#*', `WS#${WORKSPACE_ID_PATTERN}#MEM#user#*`] as const;
 
 /** A Query of `partitions` of `table` that names what it reads (`dynamodb:Select` `SPECIFIC_ATTRIBUTES`): the person's
  *  own partitions' walk (person_own_data.py: the keys and what names the reviews a row cites), never a whole row. */

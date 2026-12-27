@@ -51,8 +51,8 @@ const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
  * lambda/shared/feature_boards_audience.py `write_derived_row`), read then rewritten of `emails` alone, conditioned on
  * the list as read (lambda/jobs/retention/board_audiences.py): its keys and that attribute only, nothing returned, so no
  * other settings row's field (the company domains, the engagement settings) can be read or written. */
-export const PARTICIPANT_SIGNUP_PARTITIONS = ['SETTINGS', `WS#${WORKSPACE_ID_PATTERN}#SETTINGS`];
-export const PARTICIPANT_SIGNUP_ATTRIBUTES = ['pk', 'sk', 'emails'];
+const PARTICIPANT_SIGNUP_PARTITIONS = ['SETTINGS', `WS#${WORKSPACE_ID_PATTERN}#SETTINGS`];
+const PARTICIPANT_SIGNUP_ATTRIBUTES = ['pk', 'sk', 'emails'];
 /** The participants' people index (core-stack.ts `gsi1`, lambda/shared/indexes.py `PARTICIPANTS_LISTING_INDEX`) and its
  * partitions the erasure reads in each scope (`PEOPLE`, `WS#{one id}#PEOPLE`, the lower-cased address the sort key): a
  * person whose erasure was cut after its guard went is still found. `dynamodb:Attributes` names every key attribute of

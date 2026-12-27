@@ -10,7 +10,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 /** The listing's partition. */
 const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
 /** (8.00.00, W7b) The listing by workspace id (lib/stacks/core-stack.ts; lambda/shared/indexes.py, LOCKSTEP). */
-export const WORKSPACES_LISTING_BY_ID_INDEX = 'gsi1-listing-by-id';
+const WORKSPACES_LISTING_BY_ID_INDEX = 'gsi1-listing-by-id';
 
 /** A Query of the listing's partition only, under `sid` when one is given. */
 export function workspaceListingQueryStatement(workspacesTable: dynamodb.ITable, sid?: string): iam.PolicyStatement {

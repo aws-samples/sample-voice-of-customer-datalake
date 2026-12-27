@@ -26,15 +26,15 @@ import type { IConstruct } from 'constructs';
 
 import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
 
-export const WORKSPACE_DAILY_TOKENS_CONTEXT_KEY = 'workspaceDailyTokens';
+const WORKSPACE_DAILY_TOKENS_CONTEXT_KEY = 'workspaceDailyTokens';
 /** LOCKSTEP with lambda/shared/workspace_token_cap.py `CAP_ENV` / `TABLE_ENV`. */
 export const WORKSPACE_DAILY_TOKENS_ENV = 'WORKSPACE_DAILY_TOKENS';
 export const WORKSPACE_TOKENS_TABLE_ENV = 'WORKSPACE_TOKENS_TABLE';
 /** The flag's range: below 1,000 tokens a day no call would pass; above a trillion it caps nothing. */
-export const MIN_DAILY_TOKENS = 1_000;
-export const MAX_DAILY_TOKENS = 1_000_000_000_000;
+const MIN_DAILY_TOKENS = 1_000;
+const MAX_DAILY_TOKENS = 1_000_000_000_000;
 /** The day rows' partitions (lambda/shared/ws_repo.py `token_day_pk`) and the attributes the grant allows. */
-export const TOKEN_DAY_PARTITIONS = `WS#${WORKSPACE_ID_PATTERN}#TOKENS`;
+const TOKEN_DAY_PARTITIONS = `WS#${WORKSPACE_ID_PATTERN}#TOKENS`;
 export const TOKEN_DAY_ATTRIBUTES = ['pk', 'sk', 'tokens', 'ttl'] as const;
 const POLICY_ID = 'WorkspaceTokenCapPolicy';
 

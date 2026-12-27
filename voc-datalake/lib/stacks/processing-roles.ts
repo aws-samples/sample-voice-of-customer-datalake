@@ -201,7 +201,7 @@ export const STALE_DAY_ATTRIBUTES = ['pk', 'sk', 'stale_days'];
  * in the delete rows' partition `WSDELETE` (IAM cannot pin the sort key: the code writes `{ws}#STALE` rows only, and a
  * job row it reached would only gain day strings). On every deployment (a cancel works whatever the hard delete flag);
  * pay per use, one write per new day per container. */
-export function grantStaleDayRecord(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
+function grantStaleDayRecord(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
   role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
     actions: ['dynamodb:UpdateItem'],
     resources: [workspacesTable.tableArn],

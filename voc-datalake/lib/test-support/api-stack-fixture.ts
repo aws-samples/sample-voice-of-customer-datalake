@@ -32,9 +32,9 @@ export function sharedSecretArn(env: ApiStackEnv): string {
 }
 
 /** The CDN signing key pair's SSM SecureString (8.00.00, VocCoreStack's name for an unprefixed deployment). */
-export const CDN_SIGNING_PARAMETER_NAME = '/voc/cdn/signing-key';
+const CDN_SIGNING_PARAMETER_NAME = '/voc/cdn/signing-key';
 /** The deployment's design-tool tokens' SSM SecureString (8.00.00). */
-export const DESIGN_INTEGRATIONS_PARAMETER_NAME = '/voc/design/integrations';
+const DESIGN_INTEGRATIONS_PARAMETER_NAME = '/voc/design/integrations';
 
 /** A table keyed `pk`/`sk` (both strings) — the shape every VoC table shares. */
 export function pkSkTable(scope: cdk.Stack, id: string): dynamodb.Table {

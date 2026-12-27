@@ -33,7 +33,7 @@ import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
-export const DECISION_MAIL_FUNCTION_BASE_NAME = 'voc-agent-decision-mail';
+const DECISION_MAIL_FUNCTION_BASE_NAME = 'voc-agent-decision-mail';
 /** The conductor's variable naming the worker (lambda/agents/decision_mail/request.py `FUNCTION_ENV`). */
 export const DECISION_MAIL_FUNCTION_ENV = 'DECISION_MAIL_FUNCTION';
 /** The settings API's switch (lambda/shared/agent_decision_mail.py `ENABLED_ENV`, `ENABLED_VALUE`). */

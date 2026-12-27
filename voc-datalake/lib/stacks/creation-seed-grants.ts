@@ -17,7 +17,7 @@ import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { createInlineSeed } from './core-auth';
 
 /** The one handler of every backfill mark's seed (`createBornMarkSeed`). */
-export const BORN_MARK_SOURCE_FILE = 'born_mark.py';
+const BORN_MARK_SOURCE_FILE = 'born_mark.py';
 
 /** Grant `seed` DescribeStacks on its own stack and DescribeTable on `table`, nothing more. */
 function grantCreationReads(seed: lambda.IFunction, table: dynamodb.ITable): void {

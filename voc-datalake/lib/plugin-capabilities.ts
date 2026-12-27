@@ -111,13 +111,6 @@ export function githubAppSignInPlugin(plugins: readonly PluginManifest[] = bundl
   return declaring[0]?.id;
 }
 
-/** {@link githubAppSignInPlugin}, where the caller needs one (it builds the plugin's resources' names). */
-export function requiredGithubAppSignInPlugin(plugins: readonly PluginManifest[] = bundledPlugins()): string {
-  const plugin = githubAppSignInPlugin(plugins);
-  if (plugin === undefined) throw new Error('No bundled plugin declares infrastructure.ingestor.githubAppSignIn');
-  return plugin;
-}
-
 /**
  * The S3 import plugin: the one the import bucket's object-created events run (`infrastructure.s3Trigger`). The S3
  * import API invokes it and pins its run rows; two would share one bucket's events, so a second is refused.

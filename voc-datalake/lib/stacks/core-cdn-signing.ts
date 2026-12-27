@@ -51,8 +51,8 @@ import { cdkCustomResourceSuppressions, retiredSecretSuppressions } from '../uti
 import type { CoreBuildContext } from './core-cdn';
 
 /** The old secrets' base names (before 8.00.00: core-cdn.ts `CdnSigningKeySecret`, `DesignIntegrationsSecret`). */
-export const LEGACY_CDN_SIGNING_SECRET_BASE_NAME = 'voc-cdn-signing-key';
-export const LEGACY_DESIGN_INTEGRATIONS_SECRET_BASE_NAME = 'voc/design-integrations';
+const LEGACY_CDN_SIGNING_SECRET_BASE_NAME = 'voc-cdn-signing-key';
+const LEGACY_DESIGN_INTEGRATIONS_SECRET_BASE_NAME = 'voc/design-integrations';
 
 /** The deployment's SecureStrings' names (`/voc/…`, or `/<prefix>-voc/…`). */
 export interface DeploymentParameterNames {

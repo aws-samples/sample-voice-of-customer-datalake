@@ -46,7 +46,7 @@ const COST_ROLLUP_FUNCTION_BASE_NAME = 'voc-cost-rollup';
 export const COST_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#COST`, 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'];
 /** What the rollup reads of them (8.00.00), one GetItem at a time: a workspace's day, and the deployment's
  *  `DAYS_LEFT` row (lambda/jobs/cost_rollup/days_left.py). */
-export const COST_READ_PARTITIONS = COST_PARTITIONS.slice(0, 2);
+const COST_READ_PARTITIONS = COST_PARTITIONS.slice(0, 2);
 const COST_ROLLUP_MEMORY_MB = 256;
 
 export interface CostRollupWorkerProps {
@@ -62,7 +62,7 @@ export interface CostRollupWorkerProps {
 /** The product-document extractor's log group, which CloudFormation names after VocCoreStack (the stack that holds
  *  voc-aggregates): its `bedrock_usage` lines are counted too (8.00.00), as the System logs search reads them
  *  (api-logs-diagnostics.ts `CORE_LAMBDA_LOG_GROUPS`). A name prefix: the generated tail is unknown at synth. */
-export function extractorLogGroupPrefix(aggregatesTable: dynamodb.ITable): string {
+function extractorLogGroupPrefix(aggregatesTable: dynamodb.ITable): string {
   return `${cdk.Stack.of(aggregatesTable).stackName}-${CORE_LAMBDA_LOG_GROUPS['product-doc-extractor']}`;
 }
 

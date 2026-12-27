@@ -43,7 +43,7 @@ export const CDN_SIGNING_PARAMETER_ENV = 'CDN_SIGNING_PARAMETER';
 /** The environment variable the settings API reads the tokens' name from (api/settings_handler.py). */
 export const DESIGN_INTEGRATIONS_PARAMETER_ENV = 'DESIGN_INTEGRATIONS_PARAMETER';
 /** The environment variable a writer takes the key it encrypts with from (the settings API). */
-export const DEPLOYMENT_PARAMETER_KEY_ENV = 'DEPLOYMENT_PARAMETER_KEY_ARN';
+const DEPLOYMENT_PARAMETER_KEY_ENV = 'DEPLOYMENT_PARAMETER_KEY_ARN';
 
 /** `/<prefixed path>`: the name from the path `prefixed` gives (`voc/…`, or `<prefix>-voc/…`). */
 export function deploymentParameterName(prefixedPath: string): string {

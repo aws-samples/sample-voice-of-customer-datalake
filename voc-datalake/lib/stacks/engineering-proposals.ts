@@ -60,9 +60,9 @@ export const REPOSITORY_MEMORY_PARTITIONS = 'WS#*#AMEM#REPO#*';
 /** (8.00.00) The runs' partitions (runtime/runs.py: `WS#<ws>#RUN#<run>`), whose `META` a `repo_memory` write reads first,
  *  and the only attributes it reads there, with the table's keys (writer.py RUN_META_ATTRIBUTES). */
 export const RUN_PARTITIONS = 'WS#*#RUN#*';
-export const RUN_CONNECTION_ATTRIBUTES = ['pk', 'sk', 'run_id', 'connection'];
+const RUN_CONNECTION_ATTRIBUTES = ['pk', 'sk', 'run_id', 'connection'];
 /** The one attribute the writer updates on a skill's partition (its `HEAD`'s counter), with the table's keys. */
-export const SKILL_COUNTER_ATTRIBUTES = ['pk', 'sk', 'versions'];
+const SKILL_COUNTER_ATTRIBUTES = ['pk', 'sk', 'versions'];
 /** voc-engineering-proposals' name before the stack's naming, and the variable that names it on the runtime
  *  (lambda/engineering/proposals/stores.py FUNCTION_ENV). */
 export const PROPOSALS_FUNCTION = 'voc-engineering-proposals';

@@ -3,7 +3,8 @@
  * (lambda/shared/review_citations.py) and of an erasure's reach into them (lambda/jobs/retention/review_reach.py,
  * review_backfill.py; TENETS.md D5: another person's artifact is never deleted).
  *
- * The index lives in voc-aggregates, one partition a scope a family (`CONVCITE_PARTITIONS`, `MEMCITE_PARTITIONS`: one
+ * The index lives in voc-aggregates, one partition a scope a family (`CONVCITE` and `WS#{ws}#CONVCITE`,
+ * `MEMCITE_PARTITIONS`: one
  * workspace id a pattern, `?` a character, since IAM's `*` would also match `#`). No role deletes there: a row is
  * unlinked by a put (lambda/shared/review_citations.py `unlink`), voc-retention's with its table-wide aggregates grant
  * (retention-worker.ts), the extractor's pinned to `MEMCITE_PARTITIONS`.
@@ -39,7 +40,6 @@ const CONVERSANTS_PARTITIONS = [`${ONE_WORKSPACE}CONVERSANTS`];
 const JOB_PARTITIONS = ['PROJECT#*', `${ONE_WORKSPACE}PROJECT#*`];
 /** What the lineage reads and rewrites of a job row (lambda/jobs/retention/lineage_jobs.py `JOB_ATTRIBUTES`). */
 const JOB_RESULT_ATTRIBUTES = ['pk', 'sk', 'result'];
-export const CONVCITE_PARTITIONS = ['CONVCITE', `${ONE_WORKSPACE}CONVCITE`] as const;
 export const MEMCITE_PARTITIONS = ['MEMCITE', `${ONE_WORKSPACE}MEMCITE`] as const;
 
 /** lambda/shared/conversations.py `CONVERSATION_KINDS` (the kind index's partitions). */

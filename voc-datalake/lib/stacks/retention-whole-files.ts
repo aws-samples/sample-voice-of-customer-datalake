@@ -23,12 +23,12 @@ import { RAW_LAYER_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 
 /** The whole-file folders below either scope's raw root (LOCKSTEP: lambda/shared/retention.py `_WHOLE_UPLOAD_FOLDERS`,
  *  and the paste confirm's `manual_import/`). */
-export const WHOLE_FILE_FOLDERS = ['csv_upload/', 'json_upload/', 'feedback_form/import/', 'manual_import/'] as const;
+const WHOLE_FILE_FOLDERS = ['csv_upload/', 'json_upload/', 'feedback_form/import/', 'manual_import/'] as const;
 /** The deployment's S3 import originals (plugins/_shared/raw_original.py). */
-export const DEPLOYMENT_IMPORT_ORIGINALS = `${RAW_LAYER_PREFIX}s3_import/`;
+const DEPLOYMENT_IMPORT_ORIGINALS = `${RAW_LAYER_PREFIX}s3_import/`;
 
 /** Every place a whole file the worker may rewrite is under (the module docstring). */
-export function wholeFilePlaces(): string[] {
+function wholeFilePlaces(): string[] {
   return [
     ...WHOLE_FILE_FOLDERS.map((folder) => `${RAW_LAYER_PREFIX}${folder}`),
     DEPLOYMENT_IMPORT_ORIGINALS,

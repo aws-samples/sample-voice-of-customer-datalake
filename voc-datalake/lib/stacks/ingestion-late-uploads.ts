@@ -21,7 +21,7 @@ import { workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 /** The env var naming the delete job on an S3-triggered ingestor (plugins/_shared/late_uploads.py DELETE_FUNCTION). */
 export const LATE_UPLOAD_DELETE_ENV = 'DELETE_FUNCTION';
 /** The invoke statement's sid. */
-export const LATE_UPLOAD_HAND_OFF_SID = 'HandLateUploadsToWorkspaceDelete';
+const LATE_UPLOAD_HAND_OFF_SID = 'HandLateUploadsToWorkspaceDelete';
 
 /** Let `fn`, an S3-triggered ingestor, hand a late upload to the workspace's delete (with the hard delete only). */
 export function grantLateUploadHandOff(stack: cdk.Stack, fn: lambda.Function,

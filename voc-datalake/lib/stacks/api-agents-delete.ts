@@ -21,7 +21,7 @@ import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** The partitions a workspace's delete for good removes rows of (one workspace id each, never `ws/*`-wide). */
-export const AGENTS_DELETE_PARTITIONS: readonly string[] = ['AGENT', 'RUN', 'WORKFLOW']
+const AGENTS_DELETE_PARTITIONS: readonly string[] = ['AGENT', 'RUN', 'WORKFLOW']
   .map((kind) => `WS#${WORKSPACE_ID_PATTERN}#${kind}#*`);
 /** The workspace audit partition its record goes in. */
 const AGENTS_DELETE_AUDIT_PARTITION = 'AUDIT#WS#*';
