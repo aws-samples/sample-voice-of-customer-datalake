@@ -32,7 +32,6 @@ import re
 import shutil
 import sys
 import tempfile
-import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -73,7 +72,7 @@ from engineering.learning import reactions_broker
 from engineering.orchestration import assertions
 from engineering.orchestration.assertions import Recorded, Result
 from engineering.quality_gate import packs
-from engineering.runtime import delivery, handler
+from engineering.runtime import handler
 from engineering.runtime.broker_head import Head
 from engineering.runtime.harness import gate_tools
 from engineering.runtime.harness import main as harness_main
@@ -695,12 +694,11 @@ def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest
                    # (8.00.00, the board's own wiring: the agents' memory its memory op reads, and a ready memory or
                    # learning loop step run by the runtime's own flow_step, in process as the launches are)
                    memory=AgentMemoryStore(client, runtime_world.TABLE, is_user=lambda _user: False), steps=_run_step)
-    table = boto3.resource('dynamodb', region_name='us-east-1').Table(runtime_world.TABLE)
 
     def deliver(message: Message, seq: int) -> None:
-        """The delivery function, handed what the router's Lambda invokes it with."""
-        delivery.deliver({'message': message.to_dict(), 'seq': seq}, table=table, supervisor=handler._supervisor(),
-                         now=int(time.time()))
+        """The delivery function, handed what the router's Lambda invokes it with: its own entry point, so its calls
+        are its role's (voc-engineering-delivery's), never the router's, which only invokes it."""
+        handler.delivery_handler({'message': message.to_dict(), 'seq': seq}, None)
 
     # The inbox router on the run's conversation.
     router = Router(ConversationStore(client, runtime_world.TABLE), deliver=deliver)
