@@ -1,16 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // The files the bundler starts from: index.html is read for its <script> tags (src/main.tsx).
+  // The bundler's pages (index.html, form-preview.html) are found by knip's Vite plugin, so they need no entry.
   // The two scripts are run by hand, not imported: fix-i18n.mjs is the Bedrock translation tool
   // (src/i18n/options.test.ts parses it) and i18n-check.test.mjs, set-nested.test.mjs, fix-i18n-helpers.test.mjs, check-mock-coverage.test.mjs and the mock-*.test.mjs files are run by validate.sh with node.
   // noCollaboration.ts is reached only through canvasResolve.ts's alias (vite.config.ts and vitest.config.ts: the drag
   // handle's Yjs imports bind to it in dev, tests and the bundle). knip sees the file but not the package imports the
   // alias maps to it, so it would report all four exports unused: it is an entry of its own (exports public).
   "entry": [
-    "index.html!",
-    // The builder's preview window, the build's second page (vite.config.ts): its <script> is
-    // src/pages/FeedbackForms/preview/window/main.ts.
-    "form-preview.html!",
     "src/components/Document/edit/editor/noCollaboration.ts!",
     // FeedbackFormConfig, the public widget's wire shape (schema version 2 since 7.55.00): nothing imports it; it is
     // read as text by lambda/api/test/test_widget_config_type_lockstep.py and feedbackFormTypes.test.ts.

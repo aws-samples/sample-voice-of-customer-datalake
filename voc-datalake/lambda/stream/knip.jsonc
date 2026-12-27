@@ -10,8 +10,6 @@
     "src/plan-step/handler.ts!",
     "src/voice/main.ts!",
     "src/assistant/plan/contract-json.ts!",
-    // The assistant evals' command ((B) slice 8): run by hand (`npm run evals`), never bundled.
-    "src/evals/cli.ts!",
     "scripts/write-plan-contract.mjs"
   ],
   "project": [
@@ -33,6 +31,9 @@
     "src/assistant/contract.ts": ["exports"],
     // The voice personas' wire contract (7.69.00), shared with the SPA the same way: the catalogue (VOICES,
     // DEFAULT_VOICE_PAIR, the languages) and the message schemas only the SPA reads stay exported here.
-    "src/voice/protocol.ts": ["exports", "types"]
+    "src/voice/protocol.ts": ["exports", "types"],
+    // The plugin capabilities (8.00.00), shared with the SPA the same way: pluginSchema, which only the SPA reads
+    // (frontend/src/plugins/types.ts parses its manifests.json with a `.pick` of it), stays exported here.
+    "src/plugin-capabilities.ts": ["exports"]
   }
 }

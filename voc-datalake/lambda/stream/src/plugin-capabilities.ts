@@ -2,7 +2,7 @@
  * What the platform does for each bundled plugin, as its manifest declares it (TENETS.md tenet 5, 8.00.00): the
  * assistant and the web app's assistant cards (through `@stream/plugin-capabilities`) never name a plugin id, they ask
  * here which plugin has a capability (the web app's own pages read the same flags from its manifests.json,
- * frontend/src/plugins/capabilities.ts). The table is `plugin-capabilities.json` beside this file, written by the manifest generator
+ * frontend/src/plugins/capabilities.ts, validated by this module's `pluginSchema`). The table is `plugin-capabilities.json` beside this file, written by the manifest generator
  * (scripts/generate-manifests.ts, lib/plugin-capabilities.ts) from `plugins/*\/manifest.json` and held equal to them
  * by lib/plugin-capabilities.test.ts; `lambda/shared/plugin_capabilities.py` reads its twin. It lists every bundled
  * plugin, deployed or not. Browser-safe: no imports but zod and the JSON.
@@ -21,7 +21,9 @@ const connectorsSchema = z.object({
 });
 type Connectors = z.infer<typeof connectorsSchema>;
 
-const pluginSchema = z.object({
+/** One plugin's capabilities, as the table and each manifest's `capabilities` carry them. Shared with the web app,
+ *  which reads its manifests.json through it (frontend/src/plugins/types.ts, a `.pick` of the flags its pages read). */
+export const pluginSchema = z.object({
   ingestor: z.boolean(),
   scheduled: z.boolean(),
   s3Trigger: z.boolean(),
