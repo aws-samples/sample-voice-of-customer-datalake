@@ -228,7 +228,8 @@ or keeps it but one:
   orphan a live link.
 - The series' `SHARE` pointer keeps the id itself (`raw_share_id`), and only while the link is active, so
   `GET …/share` still answers the link's `path`. **Turn off link** deletes the pointer. Once the link has expired the
-  next read of the series' link (the comments panel, `GET …/share`, a new link) removes the id from the pointer, and
+  next read of the series' link (the comments panel, `GET …/share`, a new link) removes the id from the pointer (a
+  read during the multi-workspace migration's freeze leaves that write to the next read), and
   the pointer's `ttl` (the link's expiry, with `-c enableProjectsTtl=true`) removes it from a series no one opens
   again. An expired id opens nothing either way.
 - The public routes (`GET /review/{share_id}`, `POST /review/{share_id}/comments` and its replies) and the board

@@ -335,6 +335,15 @@ def test_the_first_read_after_expiry_takes_the_id_off_the_pointer(table, clock):
     assert RAW not in pointer
 
 
+def test_under_m3s_freeze_the_read_answers_and_leaves_the_pointer_as_it_is(table, clock, monkeypatch):
+    """A read's own write waits while the freeze holds the scope's rows (``read_may_write``); the link is still gone."""
+    share, _ = _create(table, expires_in_days=1)
+    clock['now'] = NOW + 86_400
+    monkeypatch.setattr(ds.deployment_freeze, 'read_may_write', lambda _workspace: False)
+    assert ds.current_share(table, 'p1', SERIES['series_id'], workspace=None) is None
+    assert table.get_item(Key=_index_key())['Item'][RAW] == share[RAW]
+
+
 def test_an_expired_pointer_replaced_by_a_new_link_keeps_the_new_id(table, clock):
     old, _ = _create(table, expires_in_days=1)
     clock['now'] = NOW + 86_400

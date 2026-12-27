@@ -47,6 +47,7 @@ from typing import Any, Final
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
+from shared import deployment_freeze
 from shared.aws import cancelled_by_condition, is_conditional_check_failure
 from shared.deployment_digest import address_digest
 from shared.dynamo_paging import iter_query
@@ -201,8 +202,11 @@ def _forget_raw_id(table: Any, pointer: Mapping[str, str], index: Mapping[str, A
                    workspace: WorkspaceScope | None) -> None:
     """Remove the id from the pointer ``index`` (at ``pointer``) whose link is no longer active (expired; a revoke
     deletes the pointer), only while it still names that link and holds it: a new link's pointer, put meanwhile, is left
-    alone. A legacy pointer holds no ``RAW_SHARE_ID_FIELD`` (its link's rows keep the id in their keys until they go)."""
-    if RAW_SHARE_ID_FIELD not in index:
+    alone. A legacy pointer holds no ``RAW_SHARE_ID_FIELD`` (its link's rows keep the id in their keys until they go).
+    A read's own write (shared/deployment_freeze.py ``read_may_write``): skipped while M3's freeze holds the scope's
+    rows, so a copy made then still equals its source; a read after the freeze, or the pointer's ``ttl``, removes it."""
+    if RAW_SHARE_ID_FIELD not in index or not deployment_freeze.read_may_write(
+            None if workspace is None else workspace.ws):
         return
     try:
         scoped_calls(table, workspace).update_item(
