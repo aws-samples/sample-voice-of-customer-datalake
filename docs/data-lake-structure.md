@@ -546,7 +546,9 @@ reads the workspace from the key (only this API, for the workspace's admins, and
 write there; the presigned PUT is for one exact key), a workspace that is not active is refused, and a key under
 `ws/` whose id is malformed is refused unread. Its raw copy is under `ws/{ws}/raw/s3_import/…`, its import history
 in `WS#{ws}#IMPORT_RUN`. The workspace's hard delete removes every version, delete marker and open upload under its
-`ws/{ws}/` of this bucket (the `import_objects` sweep). A workspace's staged files are not in its export: the export
+`ws/{ws}/` of this bucket (the `import_objects` sweep), and a file that lands there after that sweep (an upload begun
+just before the delete) is handed to the delete by the trigger and removed too (8.01.00, docs/multi-workspace.md
+"Export and delete", step 4). A workspace's staged files are not in its export: the export
 holds the raw copy when the source keeps whole files, as the bucket is an inbox.
 
 ### Reprocessing a file

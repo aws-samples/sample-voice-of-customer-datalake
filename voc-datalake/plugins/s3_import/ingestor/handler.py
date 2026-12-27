@@ -12,7 +12,8 @@ workspace (an event of its records plus ``workspace_id``, through ``run_in_works
 deployment-wide run as before. The key is trusted for this because only the S3 import API (for a member of the
 workspace: a presigned, create-only PUT for one exact key it built from the resolved membership) and the
 deployment's own IAM principals write under ``ws/{ws}/``. An event that carries ``workspace_id``, ``execution_id`` or
-``reprocess`` is never routed by its keys.
+``reprocess`` is never routed by its keys. A workspace's records refused because it is not active are handed to its
+hard delete when it is deleting or gone (8.01.00, G108: ``_run_place``, _shared/late_uploads.py), which removes them.
 A workspace's files sit under its own ``ws/{ws}/`` in the import bucket (``ws/{ws}/{folder}/file.csv``, the folder
 rule read after that prefix); a run in a workspace refuses any other key unread, and any key with an empty, ``.`` or
 ``..`` segment after the prefix (``process_file``). A deployment-wide run refuses unread any key of three or more

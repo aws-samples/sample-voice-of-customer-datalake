@@ -751,6 +751,18 @@ of the workspace, every key the workspace's).
    - **Verify.** Every listed and fixed partition, owner list, version, upload, the credentials path and `WS#{ws}` must
      hold nothing. Anything found reruns the sweeps once, then fails the job, naming the families (never a key). Then the
      platform's `completed` audit row (counts, no content) and the job ends `completed`.
+   - **A late upload** (8.01.00): an S3 import link minted just before the delete lives 15 minutes, and S3 checks its
+     expiry when the PUT starts, so a long upload can land after the import bucket's sweep and the verify. The import
+     trigger refuses to ingest it (the workspace is not active) and, when the workspace's `META` reads `deleting` or is
+     gone, invokes the delete by name with `{workspace_id, late_uploads: <count>}` (never a key;
+     `voc-datalake/plugins/_shared/late_uploads.py`, its role's only new grant; with the hard delete only). The job
+     claims no generation for it: once its row reads `running`, `failed` or `completed` in the `import_objects` phase
+     or a later one (not a discard), it adds 1 to `late_upload_sweeps`, sweeps `ws/{ws}/` of the import bucket again
+     (open uploads aborted, every version deleted), adds `late_objects_deleted` and `late_uploads_aborted`, and writes
+     an `AUDIT#workspace-deletes` row of kind `late_uploads_removed` (counts, whether it left the prefix empty).
+     Earlier, it deletes nothing: in the fence a cancel can still win, and before its import sweep the job takes the
+     file itself (`voc-datalake/lambda/jobs/workspace_delete/late_uploads.py`). A hand-over that fails is raised, so
+     Lambda retries the S3 event; one that fails every try leaves the file to the bucket's 90-day expiry.
    - **Kept:** `AUDIT#WS#{ws}`, the workspace's own audit partitions, the tombstones, `AUDIT#workspace-deletes`, the job
      row, the slug guard; until they expire, idempotency claims (two days), backups and logs. MCP tokens and grants
      pinned to the workspace are not swept (a reserved sweep); with the workspace gone they are refused
