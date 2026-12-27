@@ -120,8 +120,13 @@ Home's Settings button links to `/account/briefing`. The "Go to settings" button
 turn a non-admin away.
 
 Language, theme, the assistant settings and `voc-config` (the API endpoint, the header's time range and date basis)
-live in this browser's local storage. They do not follow a user to another device, and `voc-config` is shared by
-everyone who uses the same browser.
+live in this browser's local storage. They do not follow a user to another device. Since 8.00.00 `voc-config` is
+each signed-in person's own (`voc-config:u/{sub}`, inside a workspace `voc-config:w/{slug}:u/{sub}`,
+`frontend/src/store/configStore.ts`): a second person on the same browser starts from the defaults and never sees or
+changes the first one's time range, date basis or cached brand, and "Reset local settings" leaves another person's
+records alone. The shared record of earlier releases (`voc-config`) is read only while signed out and is not carried
+into anyone's: it held UI preferences only, so each person picks their time range once more. Nothing on the server
+changes.
 
 ## Where each setting lives
 
