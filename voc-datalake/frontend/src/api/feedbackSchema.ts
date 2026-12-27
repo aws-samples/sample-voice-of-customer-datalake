@@ -33,6 +33,11 @@ function toFiniteNumberOrZero(value: unknown): number {
 // currently-rendering response into a hard failure.
 const lenientString = z.string().catch('')
 
+/**
+ * An optional text attribute: present only when it applies (shared/feedback_catalogue_fields.py, not `always`). The
+ * API answers the stored item as DynamoDB holds it, so an older item can carry the attribute as a NULL, which arrives
+ * as `null`: that, like junk, reads as absent, so one such attribute never fails the whole item ("Feedback not found").
+ */
 const optionalText = z.string().optional().catch(undefined)
 
 /**
@@ -61,28 +66,28 @@ const FeedbackItemSchema = z.object({
   source_id: lenientString,
   source_platform: lenientString,
   source_channel: lenientString,
-  ingestion_method: z.string().optional(),
-  source_url: z.string().optional(),
+  ingestion_method: optionalText,
+  source_url: optionalText,
   brand_name: lenientString,
   source_created_at: lenientString,
   processed_at: lenientString,
   original_text: lenientString,
   original_language: lenientString,
-  normalized_text: z.string().optional(),
+  normalized_text: optionalText,
   rating: z.preprocess(toOptionalFiniteNumber, z.number().optional()),
   category: lenientString,
-  subcategory: z.string().optional(),
+  subcategory: optionalText,
   journey_stage: lenientString,
   sentiment_label: lenientString,
   sentiment_score: z.preprocess(toFiniteNumberOrZero, z.number()),
   urgency: lenientString,
   impact_area: lenientString,
-  problem_summary: z.string().optional(),
-  problem_root_cause_hypothesis: z.string().optional(),
-  direct_customer_quote: z.string().optional(),
-  persona_name: z.string().optional(),
-  persona_type: z.string().optional(),
-  category_source: z.string().optional().catch(undefined),
+  problem_summary: optionalText,
+  problem_root_cause_hypothesis: optionalText,
+  direct_customer_quote: optionalText,
+  persona_name: optionalText,
+  persona_type: optionalText,
+  category_source: optionalText,
   category_override: CategoryOverrideSchema.optional().catch(undefined),
   author: optionalText,
   title: optionalText,
