@@ -411,7 +411,8 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // nothing else, and makes no model call (the assistant itself is voc-chat-stream).
   const chatRole = ctx.role('ChatLambdaRole');
   // The caller's own conversations: save (Put), rename (Update), DELETE /chat/conversations/{id} (Delete). No batch.
-  grantReadAndWrites(conversationsTable, chatRole, ['PutItem', 'UpdateItem', 'DeleteItem']);
+  // (8.00.00, G148) Its reads exactly: a conversation's GetItem and the list's Query (chat_handler.py); no Scan.
+  grantExactReads(conversationsTable, chatRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem', 'DeleteItem']);
   kmsKey.grantEncryptDecrypt(chatRole);
   // Inside a workspace the caller's conversations are theirs there: the routes resolve the caller's own membership
   // (no platform-admin entry, as the stream Lambda: no Cognito look-up and no audit row, so only the membership reads).

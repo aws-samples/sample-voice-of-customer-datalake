@@ -100,18 +100,18 @@ describe('voc-engagement-api IAM', () => {
   const onTable = (template: Template, tableId: string) => statements(template)
     .filter((s) => s.resource.includes(exportOf(tableId))).flatMap((s) => s.actions).sort(byCodeUnit);
 
-  it('reads and writes its own two tables (index included)', () => {
+  it('reads and writes its own two tables (index included), with exactly the reads its code makes (G148)', () => {
     for (const table of ['Participants', 'FeatureRequests']) {
-      expect(onTable(apiTemplate(), table), table).toStrictEqual([
+      // (no Scan, no stream read, no DescribeTable: 8.00.00, G148)
+      expect([...new Set(onTable(apiTemplate(), table))], table).toStrictEqual([
         'dynamodb:BatchGetItem', 'dynamodb:BatchWriteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:DeleteItem',
-        'dynamodb:DescribeTable', 'dynamodb:GetItem', 'dynamodb:GetRecords', 'dynamodb:GetShardIterator',
-        'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
+        'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem',
       ]);
     }
   });
 
-  it('only reads projects, and only GetItems the aggregates table itself', () => {
-    expect(onTable(apiTemplate(), 'Projects')).not.toContain('dynamodb:PutItem');
+  it('only GetItems a project\'s META in voc-projects, and only GetItems the aggregates table itself', () => {
+    expect([...new Set(onTable(apiTemplate(), 'Projects'))]).toStrictEqual(['dynamodb:GetItem']);
     const aggregates = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Aggregates')));
     expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false]]);
   });

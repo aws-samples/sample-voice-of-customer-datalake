@@ -12,7 +12,9 @@
  * - the four project job Lambdas and voc-research-step: voc-feedback and voc-aggregates GetItem, Query, BatchGetItem
  *   (a window's Query, a sample's BatchGetItem, a review's or a settings row's GetItem: shared/feedback.py,
  *   shared/feedback_sampling.py); their voc-projects and voc-jobs grants are unchanged (their transactions condition
- *   on a project's META: ConditionCheckItem).
+ *   on a project's META: ConditionCheckItem);
+ * - voc-chat-api: voc-conversations GetItem, Query (beside its writes);
+ * - voc-engagement-api: api-stack-engagement.test.ts (its two tables without Scan; voc-projects GetItem alone).
  */
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -49,6 +51,7 @@ const API_CASES: ReadCase[] = [
   ['MetricsLambdaRole', 'Aggregates', JOB_READS],
   ['DataExplorerLambdaRole', 'Feedback', ['dynamodb:GetItem', 'dynamodb:Query']],
   ['FeedbackFormLambdaRole', 'Feedback', ['dynamodb:Query']],
+  ['ChatLambdaRole', 'Conversations', ['dynamodb:GetItem', 'dynamodb:Query']],
   ...['PersonaGeneratorRole', 'DocumentGeneratorRole', 'DocumentMergerRole']
     .map((role): ReadCase => [role, 'Feedback', JOB_READS]),
   ...['PersonaGeneratorRole', 'DocumentGeneratorRole', 'DocumentMergerRole', 'PersonaImporterRole']
