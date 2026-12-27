@@ -183,7 +183,8 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['members'] if STORE_MEMBERS in stores and erase and field == 'author' and not source else []),
                     *(['workspace_projects'] if walks_projects else []), *ballots,
                     *(['raw', 'orphan_uploads'] if field == 'source' else []),
-                    *(['exports'] if erase else []), *(['workspace_lineage'] if projects else [])]
+                    # 8.01.00 (G87): the exports phase in every run (a window's too): it decides what it reaches.
+                    'exports', *(['workspace_lineage'] if projects else [])]
     else:
         # 7.93.00 (3g-d2): a run naming no workspace first checks the deployment's review registries.
         # 8.00.00 (W7b): then indexes the briefs written before 8.00.00 (brief_backfill.py).
@@ -194,7 +195,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['workspace_projects'] if walks_projects else []),
                     # 7.539.00: default's saved review link rows (the deployment's erasure by email), after them
                     *(['saved_links'] if walks_projects and STORE_MEMBERS in stores else []), *ballots,
-                    *(['raw', 'orphan_uploads'] if field == 'source' else []), *(['exports'] if erase else []),
+                    *(['raw', 'orphan_uploads'] if field == 'source' else []), 'exports',
                     *(['lineage', 'workspace_lineage'] if projects else [])]
     with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
         assert handler._phases(walk) == expected

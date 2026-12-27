@@ -83,6 +83,10 @@ MAX_AUDIENCE_EMAILS: Final = 200
 # A reviewer's new threads + replies per UTC day on one link (an `anyone` link is open to the world).
 MAX_REVIEWER_WRITES_PER_DAY: Final = 40
 KEPT_AFTER_EXPIRY_SECONDS: Final = 30 * 86_400
+#: (8.01.00, G78) How long a link's registry row outlives the link's own ``ttl``: DynamoDB's TTL removes each row on
+#: its own, within days, so the registry row (an erasure's and the hard delete's way to the link) is never removed
+#: before the link it names, and the link's id (its URL's secret) is not kept for good once the link is gone.
+REGISTRY_KEPT_AFTER_LINK_SECONDS: Final = 30 * 86_400
 SHARE_INDEX_SK: Final = 'SHARE'
 LINK_GONE: Final = 'This review link has expired or was turned off'
 PROJECT_BEING_DELETED: Final = 'This project is being deleted; no review link can be made for it'
@@ -183,9 +187,11 @@ def create_share(table: Any, *, project_id: str, series: Mapping[str, str], docu
     route = None
     if workspace is not None:
         route = route_share_id(share_id, workspace=workspace, routed_at=now.isoformat(), ttl=item['ttl'])
-        entries += _workspace_rows(table, project_id, series['series_id'], share_id, now.isoformat(), workspace)
+        entries += _workspace_rows(table, project_id, series['series_id'], share_id, now.isoformat(), workspace,
+                                   registry_ttl(item['ttl']))
     else:
-        entries += _deployment_rows(table, project_id, series['series_id'], share_id, now.isoformat())
+        entries += _deployment_rows(table, project_id, series['series_id'], share_id, now.isoformat(),
+                                    registry_ttl(item['ttl']))
     # The project's delete fence: a link made once the delete began, after its review links' sweep had run, would
     # outlive the project.
     entries.append(not_being_deleted(projects_table_name(table), project_id, workspace=workspace))
@@ -202,27 +208,35 @@ def create_share(table: Any, *, project_id: str, series: Mapping[str, str], docu
     return item, True
 
 
+def registry_ttl(link_ttl: int) -> int:
+    """A link's registry row's ``ttl`` (8.01.00, G78): ``REGISTRY_KEPT_AFTER_LINK_SECONDS`` past the link's own."""
+    return int(link_ttl) + REGISTRY_KEPT_AFTER_LINK_SECONDS
+
+
 def _workspace_rows(table: Any, project_id: str, series_id: str, share_id: str, at: str,
-                    workspace: WorkspaceScope) -> list[dict[str, Any]]:
+                    workspace: WorkspaceScope, ttl: int) -> list[dict[str, Any]]:
     """A workspace link's other two rows: its series among the project's commented ones (shared/project_keys.py
     ``comment_series_item``, which says why this put is unconditioned) and the link in the workspace's registry (only
     if new), naming the link's project and series, so the per-project delete (3h) reaches a project's links, revoked
-    ones too, and prunes their registry rows. No ``ttl``: the registry row stays until the workspace's delete, so that
-    delete always finds the link, whose routing row alone expires with it, leaving an expired link dark."""
+    ones too, and prunes their registry rows. Its ``ttl`` (8.01.00, G78: ``registry_ttl``) is a month past the link's
+    own, so the workspace's delete and an erasure always find the link while any row of it is left, and its id goes
+    once the link has gone (with ``-c enableProjectsTtl=true``; without it no row of the link expires)."""
     listing = comment_series_item(project_id, series_id, at, workspace=workspace)
     registry = {**review_link_registry_key(share_id, workspace=workspace), 'created_at': at, 'project_id': project_id,
-                'series_id': series_id}
+                'series_id': series_id, 'ttl': ttl}
     return [{'Put': {'TableName': table.name, 'Item': listing}},
             {'Put': {'TableName': table.name, 'Item': registry, 'ConditionExpression': 'attribute_not_exists(pk)'}}]
 
 
-def _deployment_rows(table: Any, project_id: str, series_id: str, share_id: str, at: str) -> list[dict[str, Any]]:
+def _deployment_rows(table: Any, project_id: str, series_id: str, share_id: str, at: str,
+                     ttl: int) -> list[dict[str, Any]]:
     """A deployment link's other two rows (since 7.48.00, projects 3g-d), as a workspace's: its series in the
     deployment's series registry (unconditioned, for ``comment_series_item``'s reason) and the link in the
     deployment's link registry (only if new), naming its project and series. An erasure by email finds every link of
-    the deployment there, a revoked one too, whose series' pointer the revoke deleted; no ``ttl``, as a workspace's."""
+    the deployment there, a revoked one too, whose series' pointer the revoke deleted; its ``ttl`` a workspace's
+    (``registry_ttl``, 8.01.00)."""
     registry = {**deployment_link_registry_key(share_id), 'created_at': at, 'project_id': project_id,
-                'series_id': series_id}
+                'series_id': series_id, 'ttl': ttl}
     return [{'Put': {'TableName': table.name, 'Item': deployment_series_item(project_id, series_id, at)}},
             {'Put': {'TableName': table.name, 'Item': registry, 'ConditionExpression': 'attribute_not_exists(pk)'}}]
 

@@ -57,6 +57,16 @@ def _row(sub: str, **flags: bool) -> dict:
     return {**_key(sub), **ALL_FALSE, **flags, 'updated_at': NOW, 'updated_by': 'admin'}
 
 
+def _editor(sub: str) -> dict:
+    """The row that says ``admin`` edited ``sub``'s flags (8.01.00, G69)."""
+    return {'pk': 'USERFLAGS#admin', 'sk': f'EDITED#{sub}#config', 'at': NOW}
+
+
+def _puts(sub: str, **flags: bool) -> list[Any]:
+    """A plain change's two puts: who edited the row, then the row."""
+    return [call(Item=_editor(sub)), call(Item=_row(sub, **flags))]
+
+
 def _set(table: MagicMock, sub: str, **changes: bool) -> dict[str, bool]:
     with patch.object(user_flags, 'now_iso', return_value=NOW):
         return user_flags.set_flags(table, sub=sub, username=f'user-{sub}', changes=changes, actor_sub='admin')
@@ -195,7 +205,7 @@ class TestPlainChangesAreOnePut:
     def test_memory_reviewer_change_writes_the_full_row(self):
         table = _fake_table({})
         assert _set(table, 's1', memory_reviewer=True) == {'fallback_owner': False, 'memory_reviewer': True}
-        table.put_item.assert_called_once_with(Item=_row('s1', memory_reviewer=True))
+        assert table.put_item.call_args_list == _puts('s1', memory_reviewer=True)
         table.meta.client.transact_write_items.assert_not_called()
 
     def test_unknown_flags_are_ignored(self):
@@ -203,18 +213,18 @@ class TestPlainChangesAreOnePut:
         changes: Any = {'admin': True, 'memory_reviewer': True}
         with patch.object(user_flags, 'now_iso', return_value=NOW):
             user_flags.set_flags(table, sub='s1', username='u', changes=changes, actor_sub='admin')
-        table.put_item.assert_called_once_with(Item=_row('s1', memory_reviewer=True))
+        assert table.put_item.call_args_list == _puts('s1', memory_reviewer=True)
 
     def test_the_pointer_holder_keeps_the_flag_despite_a_stale_mirror(self):
         table = _fake_table(_pointer('s1'))
         assert _set(table, 's1', fallback_owner=True) == {'fallback_owner': True, 'memory_reviewer': False}
-        table.put_item.assert_called_once_with(Item=_row('s1', fallback_owner=True))
+        assert table.put_item.call_args_list == _puts('s1', fallback_owner=True)
         table.meta.client.transact_write_items.assert_not_called()
 
     def test_a_stale_mirror_does_not_make_an_owner(self):
         table = _fake_table({**_pointer('other'), 'USERFLAGS#s1': {'fallback_owner': True}})
         assert _set(table, 's1') == ALL_FALSE
-        table.put_item.assert_called_once_with(Item=_row('s1'))
+        assert table.put_item.call_args_list == _puts('s1')
 
 
 class TestFallbackOwnerChangesAreOneTransaction:
@@ -229,6 +239,7 @@ class TestFallbackOwnerChangesAreOneTransaction:
                 'ExpressionAttributeNames': {'#s': 'sub'},
             }},
             {'Put': {'TableName': TABLE, 'Item': _row('s1', fallback_owner=True)}},
+            {'Put': {'TableName': TABLE, 'Item': _editor('s1')}},
         ]
         table.put_item.assert_not_called()
 
@@ -245,6 +256,8 @@ class TestFallbackOwnerChangesAreOneTransaction:
             }},
             {'Put': {'TableName': TABLE, 'Item': _row('s1', fallback_owner=True)}},
             {'Put': {'TableName': TABLE, 'Item': _row('p0', memory_reviewer=True)}},
+            {'Put': {'TableName': TABLE, 'Item': _editor('s1')}},
+            {'Put': {'TableName': TABLE, 'Item': _editor('p0')}},
         ]
 
     def test_clearing_keeps_a_pointer_row_without_a_sub(self):
@@ -259,6 +272,7 @@ class TestFallbackOwnerChangesAreOneTransaction:
                 'ExpressionAttributeValues': {':prev': 's1'},
             }},
             {'Put': {'TableName': TABLE, 'Item': _row('s1')}},
+            {'Put': {'TableName': TABLE, 'Item': _editor('s1')}},
         ]
 
     def test_a_cancelled_transaction_is_a_conflict(self):
@@ -293,4 +307,5 @@ class TestClearFallbackOwnerIf:
         items = _transact_items(table)
         assert items[0]['Put']['Item'] == {**POINTER_KEY, 'updated_at': NOW}
         assert items[1]['Put']['Item'] == _row('s1')
-        assert len(items) == 2
+        assert items[2]['Put']['Item'] == _editor('s1')
+        assert len(items) == 3

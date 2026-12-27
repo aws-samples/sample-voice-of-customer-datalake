@@ -35,13 +35,19 @@ its cursor):
   3h-S7, else ``pin_form_id(document)``), then that form's pins, a page at a time (``PIN_PAGE``);
 - the scope's pin forms (``FORM#pf_…`` of its forms partition, ``FEEDBACK_FORM`` / ``WS#{ws}#FEEDBACK_FORM``, keys only),
   after its projects: a project's or a prototype's delete leaves its pin form and its pins (only the forms page's delete
-  removes a form, and it leaves the pins). A live prototype's form is reached both ways and its pins read twice; the
-  second walk finds nothing left to change (3g-pin-once).
+  removes a form, and it leaves the pins);
+- (8.01.00, G77) the scope's pin form registry (``PIN_FORM_IDS`` / ``WS#{ws}#PIN_FORM_IDS``, shared/prototype_pins.py
+  ``list_pin_form``: every form that ever held a pin, put before its first pin), last: the forms whose prototype row
+  AND form row are both gone, which nothing else names.
 
-What it cannot reach: a pin whose prototype row is gone AND whose form was deleted from the forms page (3g-pin2: since
-7.55.00 that delete's ``AUDIT#delete`` row, ``feedback_form#{form}``, still names it, which the walk does not read yet).
-Since 8.01.00 (G90) a reply's text loses the address itself (the literal, case-insensitive), counted in
-``free_text_redacted``; a name in it stays.
+Each form's pins are read once (8.01.00, G77): a prototype's form is walked there only while the forms partition and
+the registry hold no row of it (one GetItem each), and a registry entry only while the forms partition holds none (it
+was walked there). A form deleted from the forms page between two passes may be walked twice (nothing left to change
+the second time); one made after the forms pass holds pins written since 7.48.00, whose replies never name an address.
+
+What it cannot reach: a pin written before 8.01.00 whose prototype row and form are both gone, until
+``voc-datalake/scripts/workspaces/pin_form_ids_backfill.py --apply`` has listed its form. Since 8.01.00 (G90) a reply's
+text loses the address itself (the literal, case-insensitive), counted in ``free_text_redacted``; a name in it stays.
 """
 from __future__ import annotations
 
@@ -67,6 +73,8 @@ from shared.prototype_pins import (
     form_id_of,
     is_pin_form_id,
     is_pin_id,
+    pin_form_ids_key,
+    pin_form_ids_pk,
     pin_forms_pk,
     pins_pk,
 )
@@ -144,7 +152,9 @@ class PinReplyEraser:
         shaped, following = id_rows_page(view, project_pk(project_id, workspace=scope), at.get('prototypes_from'),
                                          PROTOTYPE_SK_PREFIX, is_project_id, self.run,
                                          KEY_ONLY if scope is None else _PROTOTYPE_PROJECTION)
-        kept = [form_id_of({**row, 'document_id': document}) for document, row in shaped]
+        named = [form_id_of({**row, 'document_id': document}) for document, row in shaped]
+        # (G77) a form the forms pass or the registry pass walks later is not walked here too.
+        kept = [form for form in named if not self._listed(scope, form)]
         return {**at, 'prototypes': kept, 'prototypes_from': following,
                 'prototypes_listed': following is None, 'prototype_pins_from': None}
 
@@ -158,6 +168,32 @@ class PinReplyEraser:
         # A hand-made form id that only starts like a pin form's is no pin form: skipped, not counted.
         return {**at, 'pin_forms': [form for form in forms if is_pin_form_id(form)], 'pin_forms_from': following,
                 'pin_forms_done': following is None, 'pins_from': None}
+
+    def registry_page(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """(8.01.00, G77) The next page of the scope's pin form registry (``PIN_FORM_IDS``, keys only), each form the
+        forms partition no longer holds to walk (one it holds was walked by the forms pass)."""
+        rows, following = query_page(table_view(scope, self._aggregates), pin_form_ids_pk(workspace=scope),
+                                     checked_key(at.get('pin_form_ids_from')), Limit=ID_PAGE, ConsistentRead=True,
+                                     ProjectionExpression='#sk', ExpressionAttributeNames={'#sk': 'sk'})
+        forms = [str(row.get('sk', '')) for row in rows]
+        orphans = [form for form in forms if is_pin_form_id(form) and not self._form_row(scope, form)]
+        return {**at, 'pin_form_ids': orphans, 'pin_form_ids_from': following,
+                'pin_form_ids_done': following is None, 'pins_from': None}
+
+    def _listed(self, scope: WorkspaceScope | None, form_id: str) -> bool:
+        """Whether a later pass walks the form: the forms partition or the registry holds a row of it."""
+        if self._form_row(scope, form_id):
+            return True
+        return self._exists(scope, pin_form_ids_key(form_id, workspace=scope))
+
+    def _form_row(self, scope: WorkspaceScope | None, form_id: str) -> bool:
+        return self._exists(scope, {'pk': pin_forms_pk(workspace=scope), 'sk': f'{FORM_LOOKUP_PREFIX}{form_id}'})
+
+    def _exists(self, scope: WorkspaceScope | None, key: dict[str, str]) -> bool:
+        """One strongly consistent GetItem of the row's key alone."""
+        found = table_view(scope, self._aggregates).get_item(key, ConsistentRead=True, ProjectionExpression='#pk',
+                                                             ExpressionAttributeNames={'#pk': 'pk'})
+        return bool(found.get('Item'))
 
     def pins_step(self, scope: WorkspaceScope | None, at: dict[str, Any], listed: str,
                   start: str) -> dict[str, Any]:

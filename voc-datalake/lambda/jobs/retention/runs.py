@@ -15,14 +15,14 @@ import re
 import secrets
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
 from jobs.retention import registries, review_lists
-from jobs.retention.exports import ERASED_WORKSPACES
+from jobs.retention.exports import ERASED_WORKSPACES, MARKED_AT, checked_marked_at
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
 from shared.brief_redaction import MARK_FIELD
@@ -184,6 +184,10 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
     waits = carried.get(LOCK_WAITS)
     if isinstance(waits, int) and not isinstance(waits, bool) and waits > 0:
         run[LOCK_WAITS] = waits
+    marked = checked_marked_at(carried.get(MARKED_AT))
+    if marked is not None:
+        # (8.01.00, G88) when the run last first-closed a workspace's exports: its late sweep waits on it (exports.py)
+        run[MARKED_AT] = marked
     moved = carried.get(AS_DEPLOYMENT_OF)
     if isinstance(moved, str) and is_workspace_id(moved):
         # 7.469.00: checked again at setup against the job's workspace and the mark (handler.py _as_the_deployment)
@@ -228,6 +232,7 @@ def carried_state(run: Mapping[str, Any]) -> dict[str, Any]:
         **{name: run[name] for name in _REGISTRIES_CARRIED if name in run},
         **({LOCK_WAITS: run[LOCK_WAITS]} if run.get(LOCK_WAITS) else {}),
         **({AS_DEPLOYMENT_OF: run[AS_DEPLOYMENT_OF]} if run.get(AS_DEPLOYMENT_OF) else {}),
+        **({MARKED_AT: run[MARKED_AT]} if run.get(MARKED_AT) else {}),
     }
 
 
@@ -718,12 +723,23 @@ def note_waiting(aggregates_table: Any, run: Mapping[str, Any], *, waiting: bool
             raise
 
 
-def erased_mark(row: Mapping[str, Any], removed: int, run: Mapping[str, Any]) -> dict[str, Any]:
+#: An erasure job's id (one home since 8.01.00: handler.py ``JOB_ID_RE``, lineage_reowe.py).
+ERASURE_JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
+#: At most this many earlier runs a replayed mark names (``erased_mark``'s ``owed_by``).
+MAX_MARK_OWERS: Final = 20
+
+
+def erased_mark(row: Mapping[str, Any], removed: int, run: Mapping[str, Any], *,
+                erased_by: Iterable[str] = ()) -> dict[str, Any]:
     """The row's ``erased_evidence`` once ``removed`` more of its ids went (``count`` adds up over runs): this run's
-    job (or run) id, its mode and the time; lineage.py, engineering_lineage.py and briefs.py mark with it."""
+    job (or run) id, its mode and the time; lineage.py, engineering_lineage.py and briefs.py mark with it. A replay of
+    owed lineage (8.01.00, G76) also names the earlier jobs (or runs) whose deletions it records (``erased_by``, the
+    tombstones' makers other than this run: ``owed_by``, sorted, at most ``MAX_MARK_OWERS``)."""
     previous = row.get(MARK_FIELD)
     before = previous.get('count') if isinstance(previous, Mapping) else 0
+    maker = run.get('job_id') or run['run_id']
+    owers = sorted({one for one in erased_by if one and one != maker})[:MAX_MARK_OWERS]
     return {
-        'count': int(before or 0) + removed, 'job_id': run.get('job_id') or run['run_id'],
-        'mode': run['mode'], 'at': now_iso(),
+        'count': int(before or 0) + removed, 'job_id': maker,
+        'mode': run['mode'], 'at': now_iso(), **({'owed_by': owers} if owers else {}),
     }

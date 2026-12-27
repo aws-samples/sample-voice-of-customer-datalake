@@ -52,32 +52,36 @@ A persona's evidence refreshes (``evidence_updates``, 7.64.00: ``{at, by, reason
 marked the same way: an erased review leaves an entry's ``feedback_ids`` (the entry, its actor and time, stays), and
 counts in the mark like a listed id.
 
-What neither pass reads (follow-ups): an id cited inside a document's ``derivation`` (its
-``input_feature_request_ids`` there, beside the top-level list this pass filters on), and a persona job's ``result``
-in voc-jobs, which holds the persona's lineage ids until the job row's 7-day ``ttl`` deletes it.
+Since 8.01.00 (G75) both passes also read the board requests a document's ``derivation`` names
+(``derivation.input_feature_request_ids``, beside the top-level list: the document generator writes both), dropped and
+counted in the mark like a listed id, and, after each project's own partition, its jobs partition in voc-jobs
+(``lineage_jobs.py``: a persona job's ``result`` holds its personas' id lists until the row's 7-day ``ttl``), each
+result rewritten without the erased ids and counted in ``job_results_filtered``. A job row's partition key is its
+project's (``project_pk``), so the same cursor walks both.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from functools import partial
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import voice_scratch, workspaces
+from jobs.retention import lineage_jobs, voice_scratch, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.registries import OWED_SOURCES
 from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES, erased_mark
 from shared.aws import is_conditional_check_failure
 from shared.batch_get import batch_get_all
 from shared.brief_redaction import MARK_FIELD
+from shared.derivation import DERIVATION_FIELD
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
-from shared.feedback_sampling import INPUT_FEATURE_REQUEST_IDS_FIELD, INPUT_FEEDBACK_IDS_FIELD
+from shared.feedback_sampling import INPUT_FEATURE_REQUEST_IDS_FIELD
 from shared.ingest_tables import table_view
 from shared.logging import logger
-from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, listed_ids
+from shared.persona_evidence import listed_ids
 from shared.persona_grounding import EVIDENCE_UPDATES_FIELD, evidence_update_entries
 from shared.project_keys import project_partitions
 from shared.project_walk import checked_ids, checked_key, is_project_id, query_page
@@ -86,34 +90,48 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, 
 
 # The board requests a document / persona / research result read (written by the generators, C5 of 6.01.00);
 # a request whose reporter an erasure de-identified has a tombstone under ``feature_requests`` (boards.py).
-ID_FIELDS: Final = (INPUT_FEEDBACK_IDS_FIELD, EVIDENCE_FEEDBACK_IDS_FIELD, INPUT_FEATURE_REQUEST_IDS_FIELD)
+ID_FIELDS: Final = lineage_jobs.ID_FIELDS
 PAGE_SIZE: Final = 100
+#: The cursor's mark that the first project's own partition is done and its jobs are being read (8.01.00, G75).
+_JOBS_PART: Final = 'jobs'
 #: The attributes a mark's UpdateItem names, with the key: lib/stacks/retention-worker.ts grants them on the
 #: deployment's and one workspace id's ``PROJECT#*`` partitions only (since 7.48.00: no pass Scans any more), in a
-#: statement of their own (a test holds the two to each other).
-LINEAGE_UPDATE_ATTRIBUTES: Final = ('pk', 'sk', *ID_FIELDS, EVIDENCE_UPDATES_FIELD, MARK_FIELD)
+#: statement of their own (a test holds the two to each other). ``derivation`` (8.01.00, G75): its board requests only
+#: (``derivation.input_feature_request_ids``; IAM names the top-level attribute).
+LINEAGE_UPDATE_ATTRIBUTES: Final = ('pk', 'sk', *ID_FIELDS, EVIDENCE_UPDATES_FIELD, MARK_FIELD, DERIVATION_FIELD)
 #: What both passes read of a row, and the names they read it by.
-_PROJECTION: Final = '#pk, #sk, #ids, #cited, #requests, #updates, #mark'
+_PROJECTION: Final = '#pk, #sk, #ids, #cited, #requests, #updates, #mark, #der.#requests'
 _NAMES: Final = {'#pk': 'pk', '#sk': 'sk', '#ids': ID_FIELDS[0], '#cited': ID_FIELDS[1], '#requests': ID_FIELDS[2],
-                 '#updates': EVIDENCE_UPDATES_FIELD, '#mark': MARK_FIELD}
+                 '#updates': EVIDENCE_UPDATES_FIELD, '#mark': MARK_FIELD, '#der': DERIVATION_FIELD}
 #: Both passes' filter: the rows that carry a list.
 _CARRIES_A_LIST: Final = ('attribute_exists(#ids) OR attribute_exists(#cited) OR attribute_exists(#requests) '
-                          'OR attribute_exists(#updates)')
+                          'OR attribute_exists(#updates) OR attribute_exists(#der.#requests)')
 
 
 class TombstonesUnreadable(RuntimeError):
     """The tombstone lookup left keys unprocessed (the run fails and says so; nothing is half-marked)."""
 
 
+def _derivation_requests(row: Mapping[str, Any]) -> list[Any] | None:
+    """The board requests the row's ``derivation`` names (``input_feature_request_ids`` there), as stored; None when
+    it names none."""
+    derivation = row.get(DERIVATION_FIELD)
+    listed = derivation.get(INPUT_FEATURE_REQUEST_IDS_FIELD) if isinstance(derivation, Mapping) else None
+    return listed if isinstance(listed, list) else None
+
+
 def _listed_ids(row: Mapping[str, Any], fields: Sequence[str] = ID_FIELDS, *, refreshed: bool = True) -> list[str]:
-    """The ids the row's ``fields`` list, then (``refreshed``) those its evidence refreshes added."""
+    """The ids the row's ``fields`` list (a board request field with its ``derivation``'s), then (``refreshed``)
+    those its evidence refreshes added."""
     ids = [value for field in fields for value in listed_ids(row.get(field))]
+    if INPUT_FEATURE_REQUEST_IDS_FIELD in fields:
+        ids.extend(listed_ids(_derivation_requests(row)))
     if refreshed:
         ids.extend(value for entry in evidence_update_entries(row) for value in listed_ids(entry.get('feedback_ids')))
     return list(dict.fromkeys(ids))
 
 
-def _kept_updates(row: Mapping[str, Any], erased: set[str]) -> tuple[list[Any], int]:
+def _kept_updates(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[Any], int]:
     """``evidence_updates`` without ``erased`` in any entry's ``feedback_ids`` (every entry kept), and how many went."""
     kept: list[Any] = []
     removed = 0
@@ -128,22 +146,29 @@ def _kept_updates(row: Mapping[str, Any], erased: set[str]) -> tuple[list[Any], 
     return kept, removed
 
 
-def erased_ids(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str],
-               scope: WorkspaceScope | None = None) -> set[str]:
-    """The ``ids`` that have a tombstone under one of ``sources``: the deployment's (``{id}``), or, given a workspace,
-    that workspace's (``{ws}#{id}``, copies.py ``tombstone_key``)."""
+def erased_makers(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str],
+                   scope: WorkspaceScope | None = None) -> dict[str, str]:
+    """The ``ids`` that have a tombstone under one of ``sources`` (the deployment's ``{id}``, or, given a workspace,
+    that workspace's ``{ws}#{id}``, copies.py ``tombstone_key``), each with the job (or run) whose deletion wrote it
+    (8.01.00, G76: a replayed mark names the run that owed it)."""
     wanted = list(dict.fromkeys(ids))
     keys = [tombstone_key(source, feedback_id, scope) for source in sources for feedback_id in wanted]
     if not keys:
-        return set()
+        return {}
     rows = batch_get_all(aggregates_table, keys, failure=TombstonesUnreadable('Tombstones could not be read'),
-                         read_options={'ProjectionExpression': 'sk'})
+                         read_options={'ProjectionExpression': 'sk, job_id, run_id'})
     prefix = '' if scope is None else f'{scope.ws}#'
-    return {str(row['sk']).removeprefix(prefix) for row in rows}
+    return {str(row['sk']).removeprefix(prefix): str(row.get('job_id') or row.get('run_id') or '') for row in rows}
 
 
-def _list_update(row: Mapping[str, Any], erased: set[str]) -> tuple[list[str], list[str], dict[str, str],
-                                                                 dict[str, Any], int]:
+def erased_ids(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str],
+               scope: WorkspaceScope | None = None) -> set[str]:
+    """The ``ids`` that have a tombstone under one of ``sources`` (``erased_makers``' ids)."""
+    return set(erased_makers(aggregates_table, sources, ids, scope))
+
+
+def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[str], list[str], dict[str, str],
+                                                                        dict[str, Any], int]:
     """``(sets, conditions, names, values, removed)`` that drop ``erased`` from the row's id lists."""
     sets: list[str] = []
     conditions: list[str] = []
@@ -165,19 +190,31 @@ def _list_update(row: Mapping[str, Any], erased: set[str]) -> tuple[list[str], l
         values.update({':oldu': row[EVIDENCE_UPDATES_FIELD], ':newu': kept})
         sets.append('#fu = :newu')
         conditions.append('#fu = :oldu')
+    requests = _derivation_requests(row)
+    if requests is not None:
+        # The same request listed at the top too is counted once (the mark counts the ids erased, not the copies).
+        counted = set(listed_ids(row.get(INPUT_FEATURE_REQUEST_IDS_FIELD)))
+        removed += sum(1 for value in requests if value in erased and value not in counted)
+        names.update({'#fd': DERIVATION_FIELD, '#fr': INPUT_FEATURE_REQUEST_IDS_FIELD})
+        values.update({':oldd': requests, ':newd': [value for value in requests if value not in erased]})
+        sets.append('#fd.#fr = :newd')
+        conditions.append('#fd.#fr = :oldd')
     return sets, conditions, names, values, removed
 
 
-def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: set[str], run: Mapping[str, Any],
+def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collection[str], run: Mapping[str, Any],
                   scope: WorkspaceScope | None = None) -> bool:
     """Drop ``erased`` from the row's lists and mark it; False when it changed since it was read. A workspace's row
-    (``scope``) is written through the workspace layer (its key checked to be that workspace's first)."""
+    (``scope``) is written through the workspace layer (its key checked to be that workspace's first). ``erased`` may
+    map each id to the job whose deletion erased it (``erased_makers``): a replay of owed lineage then names those
+    jobs on the mark (runs.py ``erased_mark``, ``owed_by``)."""
     sets, conditions, names, values, removed = _list_update(row, erased)
+    makers = list(erased.values()) if isinstance(erased, Mapping) else []
     update = {
         'UpdateExpression': f"SET {', '.join(sets)}, #mark = :mark",
         'ConditionExpression': ' AND '.join(conditions),
         'ExpressionAttributeNames': {**names, '#mark': MARK_FIELD},
-        'ExpressionAttributeValues': {**values, ':mark': erased_mark(row, removed, run)},
+        'ExpressionAttributeValues': {**values, ':mark': erased_mark(row, removed, run, erased_by=makers)},
     }
     if not set(update['ExpressionAttributeNames'].values()) <= set(LINEAGE_UPDATE_ATTRIBUTES):
         # IAM refuses any other (dynamodb:Attributes): fail here, saying so, rather than as AccessDenied.
@@ -207,20 +244,26 @@ def mark_rows(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
     those an earlier run owed (``lineage_sources``, at most ``MAX_OWED_SOURCES`` more), so a replay of many owed
     sources costs that many more keys a page, never more requests than its keys need.
     """
-    if scope is None:
-        listed = [_listed_ids(row) for row in rows]
-        erased = erased_ids(aggregates_table, lineage_sources(run),
-                            (feedback_id for ids in listed for feedback_id in ids))
-        hits_of = [erased.intersection(ids) for ids in listed]
-    else:
-        hits_of = _workspace_hits(aggregates_table, run, rows, scope)
-    for row, hits in zip(rows, hits_of, strict=True):
+    for row, hits in zip(rows, _hits(aggregates_table, run, rows, scope), strict=True):
         if hits and mark_artifact(projects_table, row, hits, run, scope):
             run['artifacts_marked'] += 1
 
 
+def _hits(aggregates_table: Any, run: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
+          scope: WorkspaceScope | None = None) -> list[Collection[str]]:
+    """Each row's erased ids: the deployment's against its pass's sources (``lineage_sources``), each with the job
+    whose deletion erased it (a replayed one: an earlier run's, ``erased_makers``); a workspace's against its own
+    tombstones (``_workspace_hits``: a workspace's job owes nothing, so it replays none)."""
+    if scope is not None:
+        return _workspace_hits(aggregates_table, run, rows, scope)
+    listed = [_listed_ids(row) for row in rows]
+    makers = erased_makers(aggregates_table, lineage_sources(run),
+                           (feedback_id for ids in listed for feedback_id in ids))
+    return [{one: makers[one] for one in ids if one in makers} for ids in listed]
+
+
 def _workspace_hits(aggregates_table: Any, run: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
-                    scope: WorkspaceScope) -> list[set[str]]:
+                    scope: WorkspaceScope) -> list[Collection[str]]:
     """Each workspace row's erased ids: its reviews and cited reviews by that workspace's tombstones
     (``{ws}#{id}``), its board requests by the deployment's (``feature_requests`` / ``{id}``)."""
     sources = list(run['erased_sources'])
@@ -279,21 +322,24 @@ def lineage_sources(run: Mapping[str, Any]) -> list[str]:
 
 def deployment_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
                     cursor: Mapping[str, Any] | None,
-                    voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
+                    voice: voice_scratch.VoiceScratch | None = None,
+                    jobs_table: Any = None) -> dict[str, Any] | None:
     """One step of the deployment's pass (``lineage``, by Query since 7.48.00: the module docstring; the handler runs
     it only once the run's registries are complete, 7.93.00): a filtered page of the first project's own partition
     and its marks; or the next page of the deployment's projects; or its persona library; None once all are done. A
     cursor that names none of these steps (a row's key of the Scan before 7.48.00) or that found the projects by Scan
-    (7.84.00's ``found``: ``scan``) starts the pass again from the top, every mark being idempotent."""
+    (7.84.00's ``found``: ``scan``) starts the pass again from the top, every mark being idempotent. ``jobs_table``:
+    voc-jobs, whose persona job results each project's jobs part rewrites (lineage_jobs.py)."""
     if (cursor or {}).get('found') == workspaces.LEGACY_FOUND_SCAN:
         cursor = None
-    known = ('ids', 'start', 'library', *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS)
+    known = ('ids', 'start', 'library', _JOBS_PART, *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS)
     at = {name: value for name, value in (cursor or {}).items() if name in known}
-    return _projects_step(projects_table, aggregates_table, run, None, at, voice)
+    return _projects_step(projects_table, aggregates_table, run, None, at, voice, jobs_table)
 
 
 def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any], scope: WorkspaceScope | None,
-                   at: dict[str, Any], voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
+                   at: dict[str, Any], voice: voice_scratch.VoiceScratch | None = None,
+                   jobs_table: Any = None) -> dict[str, Any] | None:
     """One step of a scope's projects, as both passes walk them: first (with ``voice``, the voice personas) a page of
     the scope's voice scratch, its sessions citing an erased id deleted (voice_scratch.py); then a filtered page of
     the first project's own partition and its marks; or the scope's next page of projects (workspaces.py
@@ -303,7 +349,7 @@ def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, An
         return voice.step(run, scope, at, partial(_erased_in_scope, aggregates_table, run, scope))
     ids = checked_ids(at.get('ids'), is_project_id, 'ids')
     if ids:
-        return _partition_step(projects_table, aggregates_table, run, scope, ids, at)
+        return _partition_step(projects_table, aggregates_table, run, scope, ids, at, jobs_table)
     if not at.get(workspaces.projects_keys(scope)[1]):
         return workspaces.registry_step(projects_table, run, scope, at, start=None)
     if not at.get('library'):
@@ -360,7 +406,8 @@ def _workspace_done(run: dict[str, Any], here: dict[str, Any], page: list[str]) 
 def workspace_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any], cursor: Mapping[str, Any] | None,
                    workspaces_table: Any = None,
                    clock: Callable[[], datetime] = workspaces.utc_now,
-                   voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
+                   voice: voice_scratch.VoiceScratch | None = None,
+                   jobs_table: Any = None) -> dict[str, Any] | None:
     """One step of the phase (the module docstring): the listing's next page (or a re-walk pass's: workspaces.py,
     ``clock`` its wall clock); or, in the first workspace still to walk, a page of a project's partition and its marks,
     the registry's next page of ids, or the persona library; or that workspace is done. None once every workspace is
@@ -374,16 +421,27 @@ def workspace_step(projects_table: Any, aggregates_table: Any, run: dict[str, An
         return None
     scope = scope_from_message({WORKSPACE_FIELD: page[0]})
     with workspaces.inside(scope):  # (7.84.00: its lines are that workspace's)
-        moved = _projects_step(projects_table, aggregates_table, run, scope, dict(here.get('at') or {}), voice)
+        moved = _projects_step(projects_table, aggregates_table, run, scope, dict(here.get('at') or {}), voice,
+                               jobs_table)
     return _workspace_done(run, here, page) if moved is None else {**here, 'at': moved}
 
 
 def _partition_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any], scope: WorkspaceScope | None,
-                    ids: list[str], at: dict[str, Any]) -> dict[str, Any]:
+                    ids: list[str], at: dict[str, Any], jobs_table: Any = None) -> dict[str, Any]:
     """One filtered page of the first project's own partition (a workspace's through the layer, the deployment's,
-    ``scope`` None, on the table), and its marks."""
-    rows, following = query_page(table_view(scope, projects_table), _own_partition(ids[0], scope),
-                                 checked_key(at.get('start')), Limit=PAGE_SIZE, FilterExpression=_CARRIES_A_LIST,
+    ``scope`` None, on the table), and its marks; once it is done (with voc-jobs), one filtered page of the project's
+    jobs, each persona job's result rewritten (lineage_jobs.py)."""
+    start = checked_key(at.get('start'))
+    if at.get(_JOBS_PART):
+        following = None if jobs_table is None else lineage_jobs.page(
+            jobs_table, run, scope, ids[0], start, partial(_hits, aggregates_table, run, scope=scope))
+        return {**at, 'start': following} if following else {**at, 'ids': ids[1:], 'start': None, _JOBS_PART: False}
+    rows, following = query_page(table_view(scope, projects_table), _own_partition(ids[0], scope), start,
+                                 Limit=PAGE_SIZE, FilterExpression=_CARRIES_A_LIST,
                                  ProjectionExpression=_PROJECTION, ExpressionAttributeNames=dict(_NAMES))
     mark_rows(projects_table, aggregates_table, run, rows, scope)
-    return {**at, 'start': following} if following else {**at, 'ids': ids[1:], 'start': None}
+    if following:
+        return {**at, 'start': following}
+    if jobs_table is not None:
+        return {**at, 'start': None, _JOBS_PART: True}
+    return {**at, 'ids': ids[1:], 'start': None}

@@ -163,8 +163,9 @@ class ItemDeleter:
         """The item's whole-file upload (see the module docstring), then the item with its own archive."""
         run = self._run
         scope = retention.item_scope(item)
-        if scope is not None and run.get('mode') == MODE_ERASE:
-            # Its exports hold a copy of the item: closed before any of it goes, cleared by the `exports` phase.
+        if scope is not None:
+            # Its exports hold a copy of the item: closed before any of it goes, cleared by the `exports` phase, in an
+            # erasure and (8.01.00, G87) a retention window alike: a window's deleted item stays in no export.
             exports.note_workspace(run, scope, self._tables['aggregates'])
         self._whole_upload(item)
         self._import_originals(item)

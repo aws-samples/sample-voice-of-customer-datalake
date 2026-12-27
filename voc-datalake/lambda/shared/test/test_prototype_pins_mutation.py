@@ -20,7 +20,7 @@ redaction rules. A mutation run over the module found what it cannot see:
 """
 from datetime import UTC, datetime
 from decimal import Decimal
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
@@ -514,10 +514,33 @@ class TestThePinRow:
         assert (item['pin_id'], item['created_at'], item['project_id'], item['document_id'], item['flagged']) == (
             PIN_ID, NOW_ISO, '', '', True)
 
-    def test_put_is_conditional(self):
+    def test_put_is_conditional_and_lists_the_form_first(self):
+        """8.01.00 (G77): the form's registry row, put if absent, then the pin."""
         table = MagicMock()
-        pins.put_pin(table, {'pk': 'a'})
-        table.put_item.assert_called_once_with(Item={'pk': 'a'}, ConditionExpression='attribute_not_exists(sk)')
+        item = {'pk': 'a', 'form_id': FORM, 'created_at': NOW_ISO}
+        pins.put_pin(table, item, workspace=None)
+        assert table.put_item.call_args_list == [
+            call(Item={'pk': 'PIN_FORM_IDS', 'sk': FORM, 'first_at': NOW_ISO},
+                 ConditionExpression='attribute_not_exists(sk)'),
+            call(Item=item, ConditionExpression='attribute_not_exists(sk)')]
+
+    def test_a_listed_form_is_not_listed_again_and_its_pin_is_put(self):
+        table = MagicMock()
+        table.put_item.side_effect = [ClientError({'Error': {'Code': 'ConditionalCheckFailedException'}}, 'PutItem'),
+                                      None]
+        item = {'pk': 'a', 'form_id': FORM, 'created_at': NOW_ISO}
+        pins.put_pin(table, item, workspace=WorkspaceScope('ws_' + 'a' * 26))
+        first, second = table.put_item.call_args_list
+        assert first.kwargs['Item']['pk'] == f"WS#ws_{'a' * 26}#PIN_FORM_IDS"
+        assert second == call(Item=item, ConditionExpression='attribute_not_exists(sk)')
+
+    def test_another_failure_of_the_listing_stores_no_pin(self):
+        table = MagicMock()
+        table.put_item.side_effect = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}},
+                                                 'PutItem')
+        with pytest.raises(ClientError):
+            pins.put_pin(table, {'pk': 'a', 'form_id': FORM}, workspace=None)
+        assert table.put_item.call_count == 1
 
 
 # ---------------------------------------------------------------------------

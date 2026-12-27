@@ -182,8 +182,9 @@ describe('voc-retention worker', () => {
         'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#EMAIL_SENDER_KEYS`,
         `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
         'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`,
-        // (8.01.00, G164) the ballots' own partitions; (8.01.00, G64) the remembered accounts' rows
-        'PRIORITIZATION_BALLOTS', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION_BALLOTS`, 'IDENTITY#*'] } }],
+        // (8.01.00, G164) the ballots' own partitions; (8.01.00, G64) the remembered accounts' rows; (8.01.00, G69)
+        // the erased person's editor rows of other people's flags (flag_editors.py)
+        'PRIORITIZATION_BALLOTS', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION_BALLOTS`, 'IDENTITY#*', 'USERFLAGS#*'] } }],
     ]);
   });
 
@@ -592,12 +593,13 @@ describe('voc-retention worker', () => {
         'library/*/extracted', `ws/ws_${'?'.repeat(26)}/library/*/extracted`]]]);
   });
 
-  it('updates projects in two statements, each on the deployment\'s and one workspace\'s partitions of its rows only', () => {
+  it('updates projects in its statements, each on the deployment\'s and one workspace\'s partitions of its rows only', () => {
     const updates = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Projects')
       && s.actions.includes('dynamodb:UpdateItem'));
-    // (7.498.00: a third, a persona's copier, pinned by retention-people-fields.test.ts.)
+    // (7.498.00: a third, a persona's copier, pinned by retention-people-fields.test.ts; 8.01.00, G99: a fourth, the
+    // product rows' text, below.)
     expect(updates.map((s) => s.actions)).toStrictEqual([['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'],
-      ['dynamodb:UpdateItem']]);
+      ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']]);
     const json = templateJson();
     // 7.48.00: no lineage pass Scans, so the marks are pinned to the project partitions (no longer any partition).
     expect(json).toContain(JSON.stringify({
@@ -611,6 +613,15 @@ describe('voc-retention worker', () => {
         `${WS}#DCOMMENTS#*`, `${WS}#DOCSHARE#*`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'audience',
         'created_by_name', 'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'] },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    }));
+    // (8.01.00, G99) the product rows' text (lambda/jobs/retention/product_text.py), the projects' partitions only.
+    expect(json).toContain(JSON.stringify({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', `${WS}#PROJECT#*`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'filename', 'url', 'final_url', 'title',
+        'fields', 'questions', 'sources', 'skipped_sources', 'product_name', 'one_liner', 'product_summary',
+        'target_users', 'problem_solved', 'key_features', 'differentiators', 'known_limitations', 'non_goals',
+        'success_metrics', 'free_form_notes'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));
   });
@@ -640,10 +651,18 @@ describe('voc-retention worker', () => {
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
     // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
     // (8.00.00, W7b) voc-conversations and voc-memory only through the erased person's own partitions, the test below.
+    // (8.01.00, G101) SQS only to queue a redacted memory's re-embedding, the next test.
     const offenders = statements().filter((s) => s.actions.some((a) =>
-      a.startsWith('bedrock:') || a.startsWith('sqs:') || a.endsWith(':*'))
+      a.startsWith('bedrock:') || (a.startsWith('sqs:') && !s.resource.includes('MemoryExtractQueue')) || a.endsWith(':*'))
       || reachesTable(s, ['Jobs']));
     expect(offenders).toStrictEqual([]);
+  });
+
+  it('sends to the memory-extract queue only, SendMessage alone (8.01.00, G101)', () => {
+    const onQueues = statements().filter((s) => s.actions.some((a) => a.startsWith('sqs:')));
+    expect(onQueues.map((s) => [s.effect, s.actions])).toStrictEqual([['Allow', ['sqs:SendMessage']]]);
+    expect(itemAt(onQueues, 0).resource).toContain('MemoryExtractQueue');
+    expect(worker().Environment.Variables).toHaveProperty('MEMORY_EXTRACT_QUEUE_URL');
   });
 
   it('deletes in voc-conversations and voc-memory only the erased person\'s own partitions (W7b)', () => {

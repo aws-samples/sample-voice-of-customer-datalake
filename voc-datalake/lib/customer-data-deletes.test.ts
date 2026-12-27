@@ -100,13 +100,15 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         'FEEDBACK_FORM_TEST', 'WS#ws_??????????????????????????#FEEDBACK_FORM_TEST',
         'WS#ws_??????????????????????????#EMAIL_SENDER_KEYS', 'WS#ws_??????????????????????????#WATERMARK_KEYS',
         'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION',
-        // (8.01.00, G164) the ballots' own partitions; (8.01.00, G64) the remembered accounts' rows
-        'PRIORITIZATION_BALLOTS', 'WS#ws_??????????????????????????#PRIORITIZATION_BALLOTS', 'IDENTITY#*'],
+        // (8.01.00, G164) the ballots' own partitions; (8.01.00, G64) the remembered accounts' rows; (8.01.00, G69)
+        // the erased person's editor rows of other people's flags
+        'PRIORITIZATION_BALLOTS', 'WS#ws_??????????????????????????#PRIORITIZATION_BALLOTS', 'IDENTITY#*', 'USERFLAGS#*'],
       why: 'erasure requests and the feedback_form retention window reach the forms\' test responses (the '
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
         + '(lambda/jobs/retention/board_ballots.py) and a workspace\'s directory rows of its email inbox\'s sender '
         + 'rows (lambda/jobs/retention/email_senders.py); and (8.00.00, W7b) an erased review\'s rows of the morning '
-        + 'brief\'s citation index (keys and ids, no content: lambda/jobs/retention/briefs.py)',
+        + 'brief\'s citation index (keys and ids, no content: lambda/jobs/retention/briefs.py); and (8.01.00) the '
+        + 'erased person\'s editor rows of other people\'s flags (lambda/jobs/retention/flag_editors.py)',
     },
     // (8.00.00, W7b) The brief worker: the citation index rows of the reviews a rebuilt brief no longer cites (keys
     // and review ids, no content; lambda/shared/briefing_citations.py), the deployment's or one workspace's.
@@ -248,6 +250,8 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
       why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, (W6b) the plans approved in it, and (8.00.00) its engineering connections, issue claims and triage, and (W7d) its Kiro key\'s models listings',
     },
+    // (8.01.00, G69) an erasure by email: the approver's plan cap row (a count, no content), after its tombstone.
+    [RETENTION_ROLE]: { scope: ['PLANCAP#*'], why: 'an erasure by email deletes the person\'s plan cap row (lambda/jobs/retention/plan_approvers.py)' },
   },
   RadarTable: {
     [RETENTION_ROLE]: { scope: WHOLE_TABLE, why: 'erasure and retention reach Radar reviews and their dedupe markers (docs/radar.md)' },

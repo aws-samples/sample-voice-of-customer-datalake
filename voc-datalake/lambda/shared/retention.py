@@ -319,6 +319,16 @@ ACCOUNTS_REFUSED_COUNTER: Final = 'accounts_refused'
 # (8.01.00, G104) The +1 delete records whose email-derived id an erasure by email replaced (a workspace's copy of one
 # counted with it; jobs/retention/support_audit_ids.py).
 AUDIT_IDS_REPLACED_COUNTER: Final = 'audit_ids_replaced'
+# (8.01.00, G75) The persona jobs' results in voc-jobs an erasure took an erased id out of (jobs/retention/
+# lineage_jobs.py).
+JOB_RESULTS_COUNTER: Final = 'job_results_filtered'
+# (8.01.00, G69) The plan approvers' cap rows an erasure by email deleted (jobs/retention/plan_approvers.py).
+PLAN_CAPS_COUNTER: Final = 'plan_caps_deleted'
+# (8.01.00, G69) The flag rows whose ``updated_by`` an erasure by email took off (jobs/retention/flag_editors.py).
+FLAG_EDITORS_COUNTER: Final = 'flag_editors_cleared'
+# (8.01.00, G99) The product rows (a document's record, a proposal, the product context) an erasure by email took the
+# address out of (jobs/retention/product_text.py), a row once.
+PRODUCT_TEXT_COUNTER: Final = 'product_texts_redacted'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -335,7 +345,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
                                     MEMORIES_REDACTED_COUNTER, FREE_TEXT_COUNTER, SILVER_VERSIONS_COUNTER,
                                     ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER, AUDIT_IDS_REPLACED_COUNTER,
-                                    EMAIL_COPIES_COUNTER, EMAIL_CONTENT_ROW_COUNTER, FILES_REWRITTEN_COUNTER)
+                                    EMAIL_COPIES_COUNTER, EMAIL_CONTENT_ROW_COUNTER, FILES_REWRITTEN_COUNTER,
+                                    JOB_RESULTS_COUNTER, PLAN_CAPS_COUNTER, FLAG_EDITORS_COUNTER, PRODUCT_TEXT_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

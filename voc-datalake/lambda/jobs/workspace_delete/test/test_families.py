@@ -54,7 +54,7 @@ from shared.project_keys import (
     review_link_registry_key,
     version_partition_key,
 )
-from shared.prototype_pins import pin_forms_pk, pins_pk
+from shared.prototype_pins import pin_form_ids_pk, pin_forms_pk, pins_pk
 from shared.radar_keys import owned_row, radar_settings_key, scan_key
 from shared.scoped_keys import scoped_pk
 from shared.web_review_methods import methods_partition
@@ -410,6 +410,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # A pin form (in the forms partition) and a pin of it, in the pin form's own partition (7.98.00, 3g-pin).
     'pin_forms_pk': lambda w: _aggregate(w, pin_forms_pk(workspace=SCOPE), f'FORM#{PIN_FORM}', form_id=PIN_FORM),
     'pins_pk': _pin,
+    # (8.01.00, G77) the pin form's registry row.
+    'pin_form_ids_pk': lambda w: _aggregate(w, pin_form_ids_pk(workspace=SCOPE), PIN_FORM, first_at='2026-11-01'),
     LIST_PK: lambda w: _aggregate(w, SCOPE.key(LIST_PK), '2026-11-02T00:00:00+00:00#runfam', run_id='runfam'),
     MANUAL_IMPORT_JOBS_PK: lambda w: _aggregate(w, SCOPE.key(MANUAL_IMPORT_JOBS_PK), 'JOB#job-fam', status='completed',
                                                  raw_text='Great product'),

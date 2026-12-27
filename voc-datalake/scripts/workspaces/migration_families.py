@@ -152,6 +152,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMDRAFT#', personal=True),
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMREPORTRATE#', personal=True),
     *_forms(_AGG, MOVES, 'prototype_pins', 'PINS#', personal=True),
+    # (8.01.00, G77) the deployment's pin form registry (shared/prototype_pins.py ``list_pin_form``): form ids alone,
+    # moved with the pins as default's ``WS#{d}#PIN_FORM_IDS``.
+    *_forms(_AGG, MOVES, 'prototype_pins', 'PIN_FORM_IDS'),
     # A person's own objectives move (``config``); the rest of their ``USERCTX#{sub}`` (the onboarding checklist, the
     # briefing preferences) stays theirs, deployment-wide (shared/company_context.py ``my_context_key``).
     *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True, sk='config'),

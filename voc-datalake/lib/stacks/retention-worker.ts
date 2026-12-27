@@ -304,6 +304,8 @@ const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by
   'deleted_at', 'deletion_started_at', 'completed_at', 'release',
   'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
   'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
+  // (8.01.00, G75) a document's derivation, of which the lineage reads its board requests only (lineage.py).
+  'derivation',
   // The provenance of a copied persona, of which the people fields walk reads `copied_by` (7.498.00, person_walks.py).
   'copied_from'];
 /**
@@ -372,12 +374,22 @@ const PROJECT_REGISTRY_KEYS = ['pk', 'sk'];
  * `LINEAGE_UPDATE_ATTRIBUTES` and `PEOPLE_UPDATE_ATTRIBUTES` and to every update the job sends.
  */
 const LINEAGE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'input_feedback_ids', 'evidence_feedback_ids',
-  'input_feature_request_ids', 'evidence_updates', 'erased_evidence'];
+  'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation'];
 // (8.01.00, G90) a thread's `text`: the erased address taken out of it (lambda/shared/erasure_redact.py).
 const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience', 'created_by_name',
   'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];
+/** (8.01.00, G99) The product rows' text an erasure by email takes the address out of (a document's record, a proposal,
+ * the product context: lambda/jobs/retention/product_text.py ``PRODUCT_TEXT_UPDATE_ATTRIBUTES``, which a test holds equal),
+ * on the deployment's and one workspace id's `PROJECT#*` partitions only. */
+const PRODUCT_TEXT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'filename', 'url', 'final_url', 'title', 'fields', 'questions',
+  'sources', 'skipped_sources', 'product_name', 'one_liner', 'product_summary', 'target_users', 'problem_solved',
+  'key_features', 'differentiators', 'known_limitations', 'non_goals', 'success_metrics', 'free_form_notes'];
 /** The partitions the lineage marks write: the deployment's and one workspace id's projects (their libraries too). */
 const LINEAGE_UPDATE_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
+/** (8.01.00, G69) The plan approvers' cap rows an erasure by email deletes (voc-agents, lambda/shared/plans_store.py). */
+const PLAN_CAP_PARTITIONS = ['PLANCAP#*'];
+/** (8.01.00, G69) The flag rows' partitions, whose editor rows an erasure by email deletes (lambda/shared/user_flags.py). */
+const FLAG_EDITOR_PARTITIONS = ['USERFLAGS#*'];
 /** The partitions the de-identification writes: the deployment's and one workspace id's projects, comment threads and
  * review links. */
 const PEOPLE_UPDATE_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`,
@@ -492,6 +504,9 @@ export interface RetentionWorkerProps {
   /** (8.01.00, G66) The email inbox's bucket, by name, only with `-c inboundEmailDomain`: an erasure deletes the
    *  originals it reaches under `inbound-raw/` (retention-email-copies.ts). */
   inboundEmailBucketName?: string;
+  /** (8.01.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id
+   *  (lambda/jobs/retention/lineage_jobs.py; retention-review-copies.ts holds the grants). */
+  jobsTable: dynamodb.ITable;
 }
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
@@ -598,7 +613,8 @@ function grantProjectsAccess(walk: iam.ManagedPolicy, projectsTable: dynamodb.IT
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   }));
-  // UpdateItem in two statements (7.43.00; jobs/retention/project_people.py, which a test holds to both): the
+  // UpdateItem in two statements (7.43.00; jobs/retention/project_people.py, which a test holds to both; a third since
+  // 8.01.00, product_text.py): the
   // lineage marks and the de-identification, each on the deployment's and one workspace id's partitions of its rows
   // only (7.48.00); no other attribute of a project row can be rewritten.
   // Neither asks for returned values (`dynamodb:ReturnValues` `NONE`), so neither reads a row back beyond its attributes.
@@ -607,6 +623,9 @@ function grantProjectsAccess(walk: iam.ManagedPolicy, projectsTable: dynamodb.IT
     LINEAGE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], PEOPLE_UPDATE_PARTITIONS,
     PEOPLE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
+  // (8.01.00, G99) and the product rows' text, a third statement on the projects' partitions alone.
+  walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], LINEAGE_UPDATE_PARTITIONS,
+    PRODUCT_TEXT_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   // 7.43.00 (projects 3g-b): a workspace's projects are read by Query only, of that workspace's partitions on the
   // table (no index, no Scan): the lineage marks of its erased items and an erasure by email's addresses; the code
   // writes a workspace's rows through the workspace layer only.
@@ -693,8 +712,12 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only);
   // since 8.00.00 (G164) the senders' own listing (`SENDER_DIRECTORY_PARTITIONS`), the watermarks' one kept for the
   // rows of before the upgrade until they expire.
+  // (8.01.00, G69) and the erased person's editor rows of other people's flags (`USERFLAGS#{sub}` / `EDITED#…`,
+  // lambda/jobs/retention/flag_editors.py): IAM cannot pin the sort key, the code deletes `EDITED#` rows only, never a
+  // flag row (the person's way of working stays: tenet 3).
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
-    ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS, ...IDENTITY_PARTITIONS]);
+    ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS, ...IDENTITY_PARTITIONS,
+    ...FLAG_EDITOR_PARTITIONS]);
   // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (`ONE_WORKSPACE_AUDIT_PARTITION`): an
   // audit put, so in this inline policy with every other (the managed ones read and update only). The role holds the
   // table key's actions already (kmsKey above is the tables' key), so the bare statement, with no key grant of its own.
@@ -704,6 +727,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (8.01.00, G66, G67) and the content rows and copies rows an erasure reaches (retention-email-copies.ts)
   grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'],
     [...EMAIL_SENDER_PARTITIONS, ...EMAIL_COPY_PARTITIONS]);
+  // (8.01.00, G69) An erasure by email deletes the approver's plan cap row (voc-agents `PLANCAP#{sub}` / `META`, a count
+  // of their active plans, after its tombstone: lambda/jobs/retention/plan_approvers.py), by key, on those partitions
+  // only (shared/plans_store.py takes and gives back a slot on no row safely).
+  grantKeyScopedWrites(props.agentsTable, role, ['DeleteItem'], PLAN_CAP_PARTITIONS);
   // voc-radar: its DeleteItem here, with every delete; its Scan (8.00.00, W7b) in the listings policy below, the inline
   // policy's margin under CDK's split.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [radarTable.tableArn] }));
@@ -926,6 +953,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       AGGREGATES_TABLE: aggregatesTable.tableName,
       // (8.00.00, W7b) the person's own conversations and personal memories (person_own_data.py)
       CONVERSATIONS_TABLE: props.conversationsTable.tableName, MEMORY_TABLE: props.memoryTable.tableName,
+      // (8.01.00, G75) the persona jobs' results the lineage passes rewrite (lineage_jobs.py)
+      JOBS_TABLE: props.jobsTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       RADAR_TABLE: radarTable.tableName,
       PROJECTS_TABLE: projectsTable.tableName,

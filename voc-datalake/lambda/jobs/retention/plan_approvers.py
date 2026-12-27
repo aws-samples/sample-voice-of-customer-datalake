@@ -1,0 +1,190 @@
+"""voc-retention: an erasure by email takes the person off plan mode's plans (7.498.00, VBF-2; 8.01.00, G68 and G69;
+TENETS.md D5, D8), the ``plans`` part of person_walks.py's walk, a page a step.
+
+The rows (voc-agents, shared/plans_store.py): an approved plan's ``PLAN#{plan}`` / ``META`` keeps its approver
+(``approver_sub``, ``approver_username``, never returned by a view) and lists it by ``gsi1pk`` ``PLANS#{sub}``; since
+8.01.00 a plan taken off its list keeps ``gsi1pk`` ``PLANSHIDDEN#{sub}`` (``hide_plan``) and who took it off
+(``hidden_by``); the approver's cap row ``PLANCAP#{sub}`` / ``META`` counts their active plans; a plan approved in a
+workspace names it (``workspace_id``) and is listed in that workspace's agents registry (``WS#{ws}#AGENT_REGISTRY`` /
+``PLAN#{plan}``).
+
+The deployment's job, for each of the person's subs (sorted): its listing ``PLANS#{sub}`` a page a step, then its hidden
+listing ``PLANSHIDDEN#{sub}`` (a plan of any scope: the deployment's erasure reaches every workspace), each plan on them
+losing ``approver_sub``, ``approver_username`` and ``gsi1pk`` in one update while ``approver_sub`` is still that sub,
+and its ``hidden_by`` in another while it is that sub; then (G69) its cap row, tombstoned
+(``AUDIT#tombstone#agent_plan_caps`` / ``{sha256 of the sub}#META``, no content) and deleted: the person may approve
+again after the erasure and starts at one (plans_store.py ``_take_slot``), and a plan of theirs that ends meanwhile
+gives its slot back to no row and ends all the same (``_release_slot``, conditioned on the row). An active plan whose
+approver went stops at its next step: the conductor refuses a plan with no approver (agents/plan_identity.py
+``require_approver``) and its end gives no slot back.
+
+A workspace's own job (G68): its agents registry's ``PLAN#`` rows a page a step, each plan's ``META`` read strongly
+consistent only once it names that workspace (plans_store.py ``workspace_plan``: a row naming another workspace's plan,
+or one naming none, leaves that plan unread), and taken off the person the same way (its hidden ones too: the registry
+keeps them). Its cap row is not the workspace's (it counts the person's plans in every scope): the deployment's
+erasure deletes it.
+
+Counted: a plan changed once in ``agent_people_fields_cleared``; a cap row deleted in ``plan_caps_deleted``. Not
+reached: a plan an admin took off someone else's list keeps that admin's ``hidden_by`` until the approver's own erasure
+(no listing names the admin; TENETS.md D5's gap); a plan's goal and steps, the person's own words (as a board request's
+text).
+
+The cursor: the deployment's ``{person, from, listing}`` (``listing`` ``live``, ``hidden`` or ``cap``; a part carried
+from 8.00.00 has none, read as ``live``), a workspace's ``{from, listed, ids}``; another shape fails the job (ValueError).
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Collection, Mapping
+from typing import Any, Final
+
+from jobs.retention import workspaces
+from jobs.retention.copies import tombstone_record
+from jobs.retention.engineering_lineage import STORE_AGENTS
+from shared import plans_store
+from shared.agents_store import AGENTS_INDEX, META_SK
+from shared.digests import sha256_hex
+from shared.ingest_tables import table_view
+from shared.plan_schema import is_plan_id
+from shared.project_walk import checked_ids, checked_key, merged, query_page, sort_key
+from shared.retention import AGENT_PEOPLE_FIELDS_COUNTER, PLAN_CAPS_COUNTER
+from shared.scoped_query import SK_BEGINS
+from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope, agent_registry_pk
+
+__all__ = ['plans_start', 'plans_step']
+
+PLANS_PAGE: Final = 100
+#: The tombstone source of a deleted cap row (no content: the key's sub hashed).
+PLAN_CAP_SOURCE: Final = 'agent_plan_caps'
+_LIVE: Final = 'live'
+_HIDDEN: Final = 'hidden'
+_CAP: Final = 'cap'
+_LISTINGS: Final = {_LIVE: plans_store.CALLER_INDEX_PREFIX, _HIDDEN: plans_store.HIDDEN_INDEX_PREFIX}
+_NEXT: Final = {_LIVE: _HIDDEN, _HIDDEN: _CAP}
+_KEYS: Final = {'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
+_REGISTRY_READ: Final = {'ProjectionExpression': '#rk, #rs', 'ExpressionAttributeNames': {'#rk': 'pk', '#rs': 'sk'}}
+_BAD_PART: Final = 'a carried plans walk is not one'
+
+
+def plans_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dict[str, Any] | None:
+    """The plans walk's first part, with voc-agents: the deployment's by the person's listings, a workspace's by its
+    registry."""
+    if tables.get(STORE_AGENTS) is None:
+        return None
+    if scope is None:
+        return {'person': 0, 'from': None, 'listing': _LIVE}
+    return {'from': None, 'listed': False, 'ids': []}
+
+
+def plans_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
+               people: Collection[str], started: Callable[[], None]) -> dict[str, Any] | None:
+    """One step of the plans walk (the module docstring); its next part, None once it is done."""
+    if scope is None:
+        return _deployment_step(run, tables, scope, carried, people, started)
+    return _workspace_step(run, tables, scope, carried, people, started)
+
+
+# ── The deployment's: the person's listings, then their cap row ────────────────────────────────────────────────────
+
+def _deployment_step(run: dict[str, Any], tables: Mapping[str, Any], scope: None, carried: object,
+                     people: Collection[str], started: Callable[[], None]) -> dict[str, Any] | None:
+    subs = sorted(people)
+    part = _checked_deployment_part(carried, len(subs))
+    if part['person'] == len(subs):
+        return None
+    sub = subs[part['person']]
+    agents = tables[STORE_AGENTS]
+    if part['listing'] == _CAP:
+        _delete_cap(run, tables['aggregates'], agents, sub, started)
+        return {'person': part['person'] + 1, 'from': None, 'listing': _LIVE}
+    # The deployment's view (``scope`` is None here): a plan's rows are keyed alike in every scope.
+    rows, following = query_page(table_view(scope, agents), f"{_LISTINGS[part['listing']]}{sub}", part['from'],
+                                 partition_attribute='gsi1pk', IndexName=AGENTS_INDEX, Limit=PLANS_PAGE, **_KEYS)
+    for row in rows:
+        plan_id = _plan_id_of(str(row.get('pk') or ''))
+        if row.get('sk') == META_SK and plan_id is not None:
+            _take_off(run, agents, plan_id, {'approver_sub': sub, 'hidden_by': sub}, people, started)
+    if following is not None:
+        return {**part, 'from': following}
+    return {**part, 'from': None, 'listing': _NEXT[part['listing']]}
+
+
+def _delete_cap(run: dict[str, Any], aggregates: Any, agents: Any, sub: str, started: Callable[[], None]) -> None:
+    """The person's cap row tombstoned, then deleted (counted); nothing for a row that is not there."""
+    if not plans_store.has_cap(agents, sub):
+        return
+    started()
+    aggregates.put_item(Item=tombstone_record(run, PLAN_CAP_SOURCE, f'{sha256_hex(sub)}#{META_SK}', STORE_AGENTS,
+                                              now_iso()))
+    plans_store.delete_cap(agents, sub)
+    workspaces.count(run, PLAN_CAPS_COUNTER)
+
+
+# ── A workspace's: its registry's plans ───────────────────────────────────────────────────────────────────────────
+
+def _workspace_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope, carried: object,
+                    people: Collection[str], started: Callable[[], None]) -> dict[str, Any] | None:
+    part = _checked_workspace_part(carried)
+    agents = tables[STORE_AGENTS]
+    if part['ids']:
+        plan_id = part['ids'][0]
+        meta = plans_store.workspace_plan(agents, scope.ws, plan_id)
+        if meta is not None:
+            read = {name: str(meta[name]) for name in ('approver_sub', 'hidden_by') if meta.get(name) in people}
+            if read:
+                _take_off(run, agents, plan_id, read, people, started)
+        return {**part, 'ids': part['ids'][1:]}
+    if part['listed']:
+        return None
+    rows, following = query_page(table_view(scope, agents), agent_registry_pk(scope), part['from'], Limit=PLANS_PAGE,
+                                 ConsistentRead=True,
+                                 **merged(sort_key(SK_BEGINS, {':sk': plans_store.REGISTRY_SK_PREFIX}), _REGISTRY_READ))
+    ids = [plan_id for plan_id in (_plan_id_of(str(row.get('sk') or '')) for row in rows) if plan_id is not None]
+    return {'from': following, 'listed': following is None, 'ids': ids}
+
+
+# ── The writes ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _take_off(run: dict[str, Any], agents: Any, plan_id: str, read: Mapping[str, str], people: Collection[str],
+              started: Callable[[], None]) -> None:
+    """The plan's approver (and its listing key) REMOVEd while ``approver_sub`` is the sub read, and its ``hidden_by``
+    while it is (shared/plans_store.py ``erase_approver``, ``erase_hider``); counted once when either changed."""
+    changed = False
+    approver, hider = read.get('approver_sub'), read.get('hidden_by')
+    if approver is not None and approver in people:
+        started()
+        changed = plans_store.erase_approver(agents, plan_id, approver)
+    if hider is not None and hider in people:
+        started()
+        changed = plans_store.erase_hider(agents, plan_id, hider) or changed
+    if changed:
+        workspaces.count(run, AGENT_PEOPLE_FIELDS_COUNTER)
+
+
+def _plan_id_of(key: str) -> str | None:
+    """The plan id a ``PLAN#{id}`` key names, None for any other."""
+    plan_id = key.removeprefix(plans_store.PLAN_PK_PREFIX)
+    return plan_id if key.startswith(plans_store.PLAN_PK_PREFIX) and is_plan_id(plan_id) else None
+
+
+def _checked_deployment_part(carried: object, subs: int) -> dict[str, Any]:
+    """A carried deployment plans part, checked: the sub being walked (at most ``subs``, the end), its listing (``live``
+    for a part carried from 8.00.00) and where its next page starts."""
+    if not isinstance(carried, Mapping) or not {'person', 'from'} <= set(carried) <= {'person', 'from', 'listing'}:
+        raise ValueError(_BAD_PART)
+    person, listing = carried['person'], carried.get('listing', _LIVE)
+    if (not isinstance(person, int) or isinstance(person, bool) or not 0 <= person <= subs
+            or listing not in (_LIVE, _HIDDEN, _CAP)):
+        raise ValueError(_BAD_PART)
+    return {'person': person, 'from': checked_key(carried['from']), 'listing': listing}
+
+
+def _checked_workspace_part(carried: object) -> dict[str, Any]:
+    """A carried workspace plans part, checked: its registry's next page, whether it is listed, the plan ids still to
+    read."""
+    if not isinstance(carried, Mapping) or set(carried) != {'from', 'listed', 'ids'}:
+        raise ValueError(_BAD_PART)
+    if not isinstance(carried['listed'], bool):
+        raise ValueError(_BAD_PART)
+    return {'from': checked_key(carried['from']), 'listed': carried['listed'],
+            'ids': checked_ids(carried['ids'], is_plan_id, 'a carried plans walk')}

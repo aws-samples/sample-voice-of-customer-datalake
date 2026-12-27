@@ -1,6 +1,7 @@
 """voc-retention reaches a workspace's exports (TENETS.md D5; jobs/retention/exports.py): an erasure that deleted any
 item of a workspace, or de-identified one of its memberships, marks its exports erased, aborts its open export upload and deletes every version of every
-object under ``ws/{ws}/exports/``; a workspace it did not reach, and a daily retention run, keep theirs."""
+object under ``ws/{ws}/exports/``; a workspace it did not reach keeps theirs. Since 8.01.00 (G87) a daily retention
+window clears the exports of each workspace whose item it deleted, and keeps every other's."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -103,13 +104,37 @@ def test_an_erasure_that_reaches_no_workspace_item_touches_no_export(aws, worker
     assert _versions(aws, f'ws/{WS}/exports/') != []
 
 
-def test_a_daily_retention_run_keeps_the_exports(aws, worker_context):
-    put_workspace_feedback(aws, WS, 'f1')
-    _seed_exports(aws, WS)
+def _window_run(aws: dict[str, Any], worker_context: Any) -> dict[str, Any]:
+    """A daily retention window whose period has passed for every ``web`` item."""
     windows = {'web': {'id': 'web', 'retention_days': 0, 'retention_legal_basis': 'contract'}}
     with patch.object(handler, 'load_windows', return_value=windows), \
             patch.object(handler.retention, 'retention_cutoffs', return_value={'web': '2999-01-01'}):
-        handler.handle_event({'mode': 'retention'}, worker_context)
+        return handler.handle_event({'mode': 'retention'}, worker_context)
+
+
+def test_a_daily_retention_window_clears_the_exports_of_a_workspace_whose_item_it_deleted(aws, worker_context):
+    """G87 (TENETS.md D5): the window's deleted item stays in no export; the workspace it deleted nothing of keeps
+    its exports."""
+    put_workspace_feedback(aws, WS, 'f1')
+    _seed_exports(aws, WS)
+    _seed_exports(aws, WS_TWO)
+
+    result = _window_run(aws, worker_context)
+
+    assert result['status'] == 'completed'
+    assert _statuses(aws, WS) == {DONE: 'erased', RUNNING: 'erased'}
+    assert (_versions(aws, f'ws/{WS}/exports/'), _uploads(aws, f'ws/{WS}/exports/')) == ([], [])
+    assert result['deleted_export_objects'] == 2
+    assert _statuses(aws, WS_TWO) == {DONE: 'completed', RUNNING: 'running'}
+    assert _versions(aws, f'ws/{WS_TWO}/exports/') != []
+
+
+def test_a_daily_retention_window_that_deletes_nothing_keeps_the_exports(aws, worker_context):
+    _seed_exports(aws, WS)
+
+    result = _window_run(aws, worker_context)
+
+    assert 'deleted_export_objects' not in result
     assert _statuses(aws, WS) == {DONE: 'completed', RUNNING: 'running'}
     assert _versions(aws, f'ws/{WS}/exports/') != []
 
@@ -360,3 +385,116 @@ def test_the_exports_phase_hands_over_when_the_time_runs_low_and_resumes(aws, wo
         assert payload['run']['erased_workspaces'] == [WS]
         assert handler.handle_event(payload, worker_context)['status'] == 'completed'
     assert clear.call_count == 2
+
+
+# ── (8.01.00, G88) The late sweep ──────────────────────────────────────────────────────────────────────────────────
+
+def _race_leftovers(aws: dict[str, Any]) -> None:
+    """What an export invocation running at the close may leave after the first sweep: a part of a killed export's
+    open upload, a work object it deleted itself (a noncurrent version and a delete marker), and a large zip whose
+    completion ran past the first sweep."""
+    prefix = f'ws/{WS}/exports/{RUNNING}/'
+    upload = aws['s3'].create_multipart_upload(Bucket=BUCKET, Key=f'{prefix}killed.zip')
+    aws['s3'].upload_part(Bucket=BUCKET, Key=f'{prefix}killed.zip', UploadId=upload['UploadId'], PartNumber=1,
+                          Body=b'PK jane@')
+    aws['s3'].put_object(Bucket=BUCKET, Key=f'{prefix}work/tail-1', Body=b'jane@example.com')
+    aws['s3'].delete_object(Bucket=BUCKET, Key=f'{prefix}work/tail-1')
+    aws['s3'].put_object(Bucket=BUCKET, Key=f'{prefix}workspace-export.zip', Body=b'PK jane@ late')
+
+
+def _marked(run: dict[str, Any], minutes_ago: int) -> None:
+    run[exports.MARKED_AT] = (datetime.now(UTC) - timedelta(minutes=minutes_ago)).isoformat()
+
+
+@pytest.fixture
+def late_wait(monkeypatch):
+    """The real 16 minutes, and a sleep that moves the clock (time_machine) instead of waiting."""
+    import time_machine
+
+    monkeypatch.setattr(exports, 'LATE_SWEEP_SECONDS', 16 * 60)
+    with time_machine.travel(datetime.now(UTC), tick=True) as traveller:
+        slept: list[float] = []
+
+        def sleep(seconds: float) -> None:
+            slept.append(seconds)
+            traveller.shift(timedelta(seconds=seconds))
+
+        monkeypatch.setattr(exports, '_sleep', sleep)
+        yield slept
+
+
+def test_the_last_sweep_waits_past_an_export_s_timeout_and_removes_what_the_race_left(aws, late_wait):
+    """Closed 10 minutes ago: the phase sweeps, sleeps the 6 minutes left in steps of at most 30 seconds (an export
+    invocation writes its leftovers meanwhile), then sweeps every version and open upload once more; the lock is
+    freed only after it."""
+    _seed_exports(aws, WS)
+    run = runs.new_run({}, 'erase')
+    run['erased_workspaces'] = [WS]
+    _marked(run, 10)
+    real_sleep = exports._sleep
+
+    def write_then_sleep(seconds: float) -> None:
+        if not late_wait:
+            _race_leftovers(aws)
+        real_sleep(seconds)
+
+    with patch.object(exports, '_sleep', write_then_sleep):
+        assert exports.clear(run, aws['s3'], BUCKET, aws['aggregates'], lambda: True) is True
+
+    assert max(late_wait) <= 30
+    assert 5.5 * 60 <= sum(late_wait) <= 6 * 60 + 1
+    assert _versions(aws, f'ws/{WS}/exports/') == []
+    assert _uploads(aws, f'ws/{WS}/exports/') == []
+    lock = aws['aggregates'].get_item(Key={'pk': f'WS#{WS}#JOB#export', 'sk': 'LOCK'})['Item']
+    assert 'released_at' in lock
+
+
+def test_a_close_older_than_the_wait_sweeps_at_once(aws, late_wait):
+    _seed_exports(aws, WS)
+    run = runs.new_run({}, 'erase')
+    run['erased_workspaces'] = [WS]
+    _marked(run, 20)
+    assert exports.clear(run, aws['s3'], BUCKET, aws['aggregates'], lambda: True) is True
+    assert late_wait == []
+    assert _versions(aws, f'ws/{WS}/exports/') == []
+
+
+def test_a_wait_past_the_budget_hands_over_holding_the_lock_and_the_next_invocation_finishes(aws, late_wait):
+    """The time runs low mid-wait: the phase hands over, the workspace still pending and the lock still the
+    erasure's (no export starts whose objects the last sweep would take); the carried run keeps its close time and
+    the next invocation, once the 16 minutes have passed, sweeps and frees the lock."""
+    _seed_exports(aws, WS)
+    run = runs.new_run({}, 'erase')
+    run['erased_workspaces'] = [WS]
+    _marked(run, 1)
+    budget = iter([True] * 6)
+    assert exports.clear(run, aws['s3'], BUCKET, aws['aggregates'], lambda: next(budget, False)) is False
+    assert exports.pending(run) == [WS]
+    lock = aws['aggregates'].get_item(Key={'pk': f'WS#{WS}#JOB#export', 'sk': 'LOCK'})['Item']
+    assert 'released_at' not in lock
+
+    carried = runs.new_run({'run': runs.carried_state(run)}, 'erase')
+    assert carried[exports.MARKED_AT] == run[exports.MARKED_AT]
+    _race_leftovers(aws)
+    assert exports.clear(carried, aws['s3'], BUCKET, aws['aggregates'], lambda: True) is True
+    assert _versions(aws, f'ws/{WS}/exports/') == []
+    assert exports.pending(carried) == []
+
+
+def test_the_first_close_of_each_workspace_moves_the_wait(aws):
+    """``note_workspace`` stamps the run's close time at each workspace's first close, never at a repeat."""
+    for ws in (WS, WS_TWO):
+        aws['workspaces'].put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'status': 'active'})
+    run = runs.new_run({}, 'erase')
+    exports.note_workspace(run, WorkspaceScope(WS), aws['aggregates'])
+    first = run[exports.MARKED_AT]
+    exports.note_workspace(run, WorkspaceScope(WS), aws['aggregates'])
+    assert run[exports.MARKED_AT] == first
+    exports.note_workspace(run, WorkspaceScope(WS_TWO), aws['aggregates'])
+    assert run[exports.MARKED_AT] >= first
+
+
+@pytest.mark.parametrize('value', [None, 7, 'yesterday', ''])
+def test_a_carried_close_time_of_another_shape_is_dropped(value):
+    carried = runs.new_run({'run': {'run_id': 'r1', exports.MARKED_AT: value}}, 'erase')
+    assert exports.MARKED_AT not in carried

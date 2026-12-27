@@ -445,8 +445,9 @@ class TestEndPlan:
                                                       ':w0': 'approved', ':w1': 'running'}}},
             {'Update': {'TableName': 'mocked-agents', 'Key': {'pk': 'PLANCAP#u', 'sk': 'META'},
                         'UpdateExpression': 'ADD #active :minus SET #updated = :now',
+                        'ConditionExpression': 'attribute_exists(#active) AND #active > :zero',
                         'ExpressionAttributeNames': {'#active': 'active', '#updated': 'updated_at'},
-                        'ExpressionAttributeValues': {':minus': -1, ':now': STAMP}}},
+                        'ExpressionAttributeValues': {':minus': -1, ':now': STAMP, ':zero': 0}}},
         ]
 
 

@@ -110,6 +110,7 @@ from shared import (
     product_source_worker,
     project_access,
     project_gate,
+    project_object_retry,
     project_request_scope,
     project_validation_routes,
     prototype_draft_discard,
@@ -1079,8 +1080,9 @@ def api_update_project(project_id: str):
 @tracer.capture_method
 def api_delete_project(project_id: str):
     """Delete the project in the request's scope (``delete_project``; a workspace's since 3h-S4 part 2)."""
-    workspace = _request_scope().workspace
-    result = delete_project(project_id, workspace=workspace, actor=_delete_actor())
+    scope = _request_scope()
+    workspace = scope.workspace
+    result = delete_project(project_id, workspace=workspace, actor=_delete_actor(), source=scope.context)
     if result.get('recorded') is False:
         # A finished delete whose audit row is there: nothing was written, and the project is gone (7.199.00).
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
@@ -6233,6 +6235,11 @@ def lambda_handler(event: dict, context: Any) -> dict:
         return library_worker.run(event)
     if product_source_worker.is_extract_event(event):
         return product_source_worker.run(event)
+    if project_object_retry.is_retry_event(event):
+        # (8.01.00, G100) a deleted project's objects S3 refused to delete, swept again on the twin.
+        return project_object_retry.run(
+            event, lambda project_id, persona_ids, workspace: projects._sweep_project_objects(
+                project_id, persona_ids, workspace=workspace), get_projects_table())
     try:
         # Never log the raw event or the resolved result here (issue #245).
         # The event carries the caller's Authorization header (Cognito bearer

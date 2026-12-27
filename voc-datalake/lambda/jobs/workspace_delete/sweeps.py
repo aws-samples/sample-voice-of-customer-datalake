@@ -146,6 +146,7 @@ from shared.prototype_pins import (
     PIN_FORM_FIELD,
     PIN_FORM_SK_PREFIX,
     is_pin_form_id,
+    pin_form_ids_pk,
     pin_forms_pk,
     pins_pk,
     prototype_row_form,
@@ -895,14 +896,20 @@ def _pin_partitions(ctx: Context) -> list[str]:
     their own, which no other row names), found two ways, before either goes: the forms partition's ``FORM#pf_…`` rows
     (before ``feedback_forms``, after this family), and the pin form each prototype row names (``_prototype_forms``,
     before ``projects``). The forms page's delete removes a form's row and keeps its pins, and a project's or a
-    prototype's delete keeps its form and pins, so either way alone leaves some behind (VBF-4). Still out of reach:
-    the pins of a form deleted from the forms page whose prototype row is gone too (the erasure's own gap, 3g-pin2)."""
+    prototype's delete keeps its form and pins, so either way alone leaves some behind (VBF-4). (8.01.00, G77) and
+    every form the workspace's pin form registry lists (``WS#{ws}#PIN_FORM_IDS``, shared/prototype_pins.py
+    ``list_pin_form``: put before a form's first pin), which reaches the pins of a form deleted from the forms page
+    whose prototype row is gone too; the registry's own partition is the family's last, so a retried listing still
+    finds every form. A pin written before 8.01.00 under such a form is reached once
+    scripts/workspaces/pin_form_ids_backfill.py has listed it."""
     forms = (str(row.get('sk') or '').removeprefix('FORM#')
              for row in ctx.aggregates.iter_query('pk', pin_forms_pk(workspace=ctx.scope), **KEYS_ONLY)
              if str(row.get('sk') or '').startswith(PIN_FORM_SK_PREFIX))
+    registry = pin_form_ids_pk(workspace=ctx.scope)
+    listed = (str(row.get('sk') or '') for row in ctx.aggregates.iter_query('pk', registry, **KEYS_ONLY))
     # Only a pin form's id (the erasure's rule, jobs/retention/pins.py): a hand-made form id is no pin form.
-    found = {*forms, *_prototype_forms(ctx)}
-    return [pins_pk(form, workspace=ctx.scope) for form in sorted(found) if is_pin_form_id(form)]
+    found = {*forms, *listed, *_prototype_forms(ctx)}
+    return [*(pins_pk(form, workspace=ctx.scope) for form in sorted(found) if is_pin_form_id(form)), registry]
 
 
 def _import_run_list(scope: WorkspaceScope) -> str:

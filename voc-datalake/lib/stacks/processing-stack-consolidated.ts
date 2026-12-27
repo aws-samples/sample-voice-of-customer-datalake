@@ -339,8 +339,9 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, agentsTable: props.agentsTable,
       // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).
       rawDataBucket, userPool: props.userPool, engineering: retentionEngineeringOf(this, props),
-      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories.
-      conversationsTable: props.conversationsTable, memoryTable: props.memoryTable,
+      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories; (8.01.00,
+      // G75) the lineage passes rewrite a persona job's result in voc-jobs.
+      conversationsTable: props.conversationsTable, memoryTable: props.memoryTable, jobsTable,
       // (8.01.00, G66) the email inbox's originals, by the bucket's deterministic name, only with the inbox
       inboundEmailBucketName: inboundEmailConfig(this.node) === undefined
         ? undefined : this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),
@@ -404,6 +405,15 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable,
     });
     this.memoryExtractQueue = memoryWorkers.extractQueue;
+    // (8.01.00, G101) An erasure that took an erased review's quotes out of a memory queues its re-embedding for the
+    // extractor (lambda/shared/memory_reembed.py): the retention worker's one SQS action, SendMessage to this queue
+    // alone (the queue's key is the tables' key, which the worker's role holds already).
+    retentionWorker.addToRolePolicy(new iam.PolicyStatement({
+      sid: 'QueueMemoryReembeds',
+      actions: ['sqs:SendMessage'],
+      resources: [memoryWorkers.extractQueue.queueArn],
+    }));
+    retentionWorker.addEnvironment('MEMORY_EXTRACT_QUEUE_URL', memoryWorkers.extractQueue.queueUrl);
     grantRealtimePublish(props.realtime, 'jobs', [memoryWorkers.extractor]);
     const agentRuntime = new AgentRuntime(this, 'AgentRuntime', {
       uniqueName, layer: processingLayer, kmsKey, agentsTable: props.agentsTable, feedbackTable, aggregatesTable,
