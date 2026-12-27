@@ -23,9 +23,9 @@ def table():
     table = MagicMock()
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, 'projects_table_name', return_value='projects-table'), \
-            patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
-            patch.object(projects, '_delete_persona_revisions'):
-        table.sweep = sweep
+            patch.object(projects, 'delete_persona_objects') as objects, \
+            patch.object(projects, 'mark_persona_threads') as marks:
+        table.objects, table.marks = objects, marks
         yield table
 
 
@@ -48,7 +48,9 @@ def test_a_counter_at_zero_still_deletes_the_persona_and_pins_the_counter_at_zer
         'AND (attribute_not_exists(persona_count) OR persona_count < :one)')
     assert floor['ExpressionAttributeValues'][':zero'] == 0
     assert projects.PROJECT_WRITABLE_CONDITION in floor['ConditionExpression']
-    table.sweep.assert_called_once_with('p1', ['per_1'], workspace=None)
+    # Its objects before its rows (8.01.00, G117), its threads marked after.
+    table.objects.assert_called_once_with(table, 'p1', 'per_1', s3=projects.get_s3_client, workspace=None)
+    table.marks.assert_called_once()
 
 
 def test_no_write_ever_subtracts_without_the_non_negative_guard(table):
@@ -73,7 +75,7 @@ def test_any_other_refusal_is_reported_without_a_floor_retry(table, error):
     with pytest.raises(ServiceError, match=r'^Failed to delete persona$'):
         projects.delete_persona('p1', 'per_1', workspace=None)
     assert table.meta.client.transact_write_items.call_count == 1
-    table.sweep.assert_not_called()
+    table.marks.assert_not_called()  # the objects went first; no thread is marked for a persona kept
 
 
 def test_a_refused_floor_write_is_reported(table):
@@ -82,4 +84,4 @@ def test_a_refused_floor_write_is_reported(table):
     ]
     with pytest.raises(ServiceError, match=r'^Failed to delete persona$'):
         projects.delete_persona('p1', 'per_1', workspace=None)
-    table.sweep.assert_not_called()
+    table.marks.assert_not_called()  # the objects went first; no thread is marked for a persona kept

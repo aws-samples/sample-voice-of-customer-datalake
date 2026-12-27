@@ -41,7 +41,7 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import { DeploymentNaming } from '../utils/naming';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
-import { scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { processingLayerOf, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** The job's and its hourly rule's base names. */
@@ -59,8 +59,6 @@ export const TRIAL_FORM_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`
 export const TRIAL_FORM_ATTRIBUTES = ['enabled', 'pk', 'sk', 'updated_at', 'updated_by', 'write_count'];
 /** What a trial write touches on META and the listing row (lambda/shared/trials.py save_trial), with the key. */
 export const TRIAL_ATTRIBUTES = ['pk', 'sk', 'trial'];
-/** The VocProcessingStack layer the job runs on (processing-stack-consolidated.ts `dependencyLayer`). */
-const PROCESSING_LAYER_ID = 'ProcessingDepsLayer';
 const TRIAL_EXPIRY_MEMORY_MB = 256;
 const PLUGINS_DIR = path.join(__dirname, '../../plugins');
 
@@ -125,14 +123,6 @@ function grantPause(role: iam.Role, props: TrialExpiryProps): void {
   props.kmsKey.grantEncryptDecrypt(role);
 }
 
-/** The stack's processing layer (or the one given). */
-function layerOf(stack: cdk.Stack, given: lambda.ILayerVersion | undefined): lambda.ILayerVersion {
-  if (given !== undefined) return given;
-  const found = stack.node.tryFindChild(PROCESSING_LAYER_ID);
-  if (!(found instanceof lambda.LayerVersion)) throw new Error(`${stack.stackName} has no ${PROCESSING_LAYER_ID} to run voc-trial-expiry on`);
-  return found;
-}
-
 /** The trial expiry (see the module's doc) on `stack`; the job. */
 export function addTrialExpiry(stack: cdk.Stack, props: TrialExpiryProps): lambda.Function {
   const scope = new Construct(stack, TRIAL_EXPIRY_ID);
@@ -162,7 +152,7 @@ export function addTrialExpiry(stack: cdk.Stack, props: TrialExpiryProps): lambd
       POWERTOOLS_SERVICE_NAME: TRIAL_EXPIRY_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',
     },
-    layers: [layerOf(stack, props.layer)],
+    layers: [processingLayerOf(stack, props.layer, TRIAL_EXPIRY_FUNCTION_BASE_NAME)],
     logGroup: new logs.LogGroup(scope, 'Logs', {
       logGroupName: `/aws/lambda/${functionName}`,
       retention: LOG_RETENTION,

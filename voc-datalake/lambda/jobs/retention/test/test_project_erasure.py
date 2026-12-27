@@ -674,6 +674,7 @@ class TestTheWrites:
             'added_by': "the sub of who added a member", 'members.added_by': "the sub of who added the member",
             'edited_by': "a revision's {sub, kind}, never an address",
             'thread.replies': 'each reply author is erased (replies.author.*)',
+            'thread.author_deleted_at': "when the thread's persona was deleted (8.01.00): a time, no person's",
             'link.created_by_sub': "the creator's sub",
         }
         wanted = {aliases.get(name, name) for name in carried if personal.search(name.rsplit('.', 1)[-1])}

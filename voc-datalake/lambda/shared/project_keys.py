@@ -53,7 +53,8 @@ __all__ = ['ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 'COMMENT_SERIES_PREF
            'PRODUCT_DOC_SK_PREFIX', 'PRODUCT_EXTRACT_SK', 'PRODUCT_PROPOSAL_SK_PREFIX',
            'PROJECT_GATE_STORE', 'PROJECT_JOB_WORK_STORE',
            'PROJECT_TYPE_PK', 'PROTOTYPE_SK_PREFIX',
-           'REVIEW_REGISTRIES_MARKER_KEY', 'REVIEW_REGISTRIES_MARKER_SK', 'SERIES_ID_RE', 'NotPerWorkspaceError',
+           'REVIEW_REGISTRIES_MARKER_KEY', 'REVIEW_REGISTRIES_MARKER_SK', 'SERIES_ID_RE', 'TTL_ROW_FAMILIES',
+           'NotPerWorkspaceError',
            'ProjectPartition', 'comment_partition_ids', 'comment_series_item', 'comments_pk',
            'deployment_link_registry_key', 'deployment_project_item', 'deployment_series_item',
            'document_keys', 'document_listing', 'document_revision_key',
@@ -90,6 +91,12 @@ COMMENT_PARTITION_PREFIX: Final = _COMMENTS_PREFIX
 COMMENT_SERIES_PREFIX: Final = 'COMMENT_SERIES#'
 #: A reviewer's writes on one review link in one UTC day (shared/document_share.py ``count_reviewer_write``).
 _REVIEWER_RATE_PREFIX: Final = 'DCRATE#'
+#: The kinds of voc-projects row a ``ttl`` expires (with ``-c enableProjectsTtl=true``, lib/stacks/core-stack.ts), by
+#: their partition's start once a workspace's ``WS#{ws}#`` is taken off: a review link's (its routing row shares the
+#: deployment link's key), a reviewer's rate row, a verification fixture's project row. The names the TTL removals'
+#: audit records give (lambda/jobs/projects_ttl_audit/handler.py, 8.01.00); any other row is ``other``.
+TTL_ROW_FAMILIES: Final = ((SHARE_PK_PREFIX, 'review_link'), (_REVIEWER_RATE_PREFIX, 'reviewer_rate'),
+                           (PROJECT_PREFIX, 'project_row'))
 #: A workspace's registry of its review link ids, one row per link, ``WS#{ws}#DOCSHARE_IDS`` / ``{share id}``.
 _REVIEW_LINK_REGISTRY: Final = 'DOCSHARE_IDS'
 #: The deployment's own registries (since 7.48.00, projects 3g-d): its review links, ``DOCSHARE_IDS`` / ``{share id}``

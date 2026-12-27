@@ -9,8 +9,8 @@ the request's ``list_id``), which is linked to the project. The request records
 in the board's first status or ``under_review``.
 
 Every row is the board's scope's (8.00.00, ``workspace``): a workspace's board request promotes into that workspace's
-people and list, linked to that workspace's project (shared/participants_lists.py ``link_while_project_stands``, read
-again by shared/engagement_identity.py ``project_stands``); the deployment's, as before, when None. Nothing here reads
+people and list, linked to that workspace's project (shared/participants_lists.py ``link_while_project_stands``, its
+transaction checking the project's ``META``); the deployment's, as before, when None. Nothing here reads
 or writes another scope.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from shared.engagement_identity import project_stands
+from shared.engagement_identity import link_projects_table
 from shared.exceptions import NotFoundError
 from shared.feature_board_fields import status_keys
 from shared.feature_requests_store import supports_of, update_request
@@ -97,11 +97,10 @@ def promote(requests_table: Any, participants: Any, request: Mapping[str, Any], 
     list_id = str(the_list['list_id'])
     added, skipped = _add_supporters(requests_table, participants, request_id, list_id, settings, created_by,
                                      workspace=workspace)
-    # Read again after the put (7.558.00): a delete begun since the route's gate takes no link it did not read. Taken
-    # back, the requesters' list and its members stay (people, as after any promote), linked to no project.
+    # The link checks the project in its own transaction (8.01.00): a delete begun since the route's gate refuses it.
+    # Refused, the requesters' list and its members stay (people, as after any promote), linked to no project.
     if not link_while_project_stands(participants, project_id, [('LIST', list_id)], created_by,
-                                     stands=lambda: project_stands(project_id, workspace=workspace),
-                                     workspace=workspace):
+                                     projects=link_projects_table(), workspace=workspace):
         raise NotFoundError(PROJECT_NOT_FOUND)
     changes: dict[str, Any] = {'project_id': project_id, 'list_id': list_id}
     if _moves_to_planned(board, request.get('status')):

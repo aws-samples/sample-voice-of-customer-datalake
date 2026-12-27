@@ -12,9 +12,9 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
-import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { dependencyLayer } from '../utils/dependency-layers';
+import { retriedStreamSource, streamFailureQueue } from '../utils/stream-source';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { VocStack, VocStackProps } from '../utils/voc-stack';
@@ -270,42 +270,11 @@ export class VocProcessingStack extends VocStack {
       }),
     });
 
-    // Records the stream source gives up on (#253): after `retryAttempts` the
-    // batch's failed range is otherwise DROPPED, and a feedback item's counters
-    // then never reach the aggregates table. The on-failure destination keeps a
-    // pointer to each discarded shard range (shard id + sequence numbers, not the
-    // record bodies) so the gap is visible and can be replayed from the stream
-    // within its 24 h retention. CMK-encrypted, TLS-only, 14 days like the app's
-    // other terminal-failure queues; nothing consumes it, hence no DLQ of its own.
-    const aggregatorFailureQueueName = this.uniqueName(AGGREGATOR_STREAM_FAILURES_BASE_NAME);
-    const aggregatorFailureQueue = new sqs.Queue(this, 'AggregatorStreamFailures', {
-      queueName: aggregatorFailureQueueName,
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: kmsKey,
-      retentionPeriod: cdk.Duration.days(14),
-      enforceSSL: true,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-    acknowledgeNagOnResource(aggregatorFailureQueue, [{
-      id: 'AwsSolutions-SQS3',
-      reason: 'This queue IS the terminal failure record (a DynamoDB stream event source on-failure destination); nothing consumes it, so it has no DLQ of its own',
-    }]);
-
-    this.aggregationLambda.addEventSource(new lambdaEventSources.DynamoEventSource(feedbackTable, {
-      startingPosition: lambda.StartingPosition.TRIM_HORIZON,
-      batchSize: 100,
-      maxBatchingWindow: cdk.Duration.seconds(30),
-      retryAttempts: 3,
-      reportBatchItemFailures: true,
-      // A FUNCTION error (timeout, crash, or Powertools raising because every
-      // record failed) has no partial response to checkpoint on, so without
-      // bisection one poison record retries — and finally discards — its whole
-      // batch of up to 100 valid records. Bisecting halves the batch on each
-      // error until the poison record is isolated; only its range reaches the
-      // failure queue. Partial responses still checkpoint as before (#253).
-      bisectBatchOnError: true,
-      onFailure: new lambdaEventSources.SqsDlq(aggregatorFailureQueue),
-    }));
+    // Records the stream source gives up on (#253) go to a failure queue, and a poison record retries alone: the
+    // shared stream consumer's shape (lib/utils/stream-source.ts, also voc-projects' TTL audit's since 8.01.00).
+    const aggregatorFailureQueue = streamFailureQueue(this, 'AggregatorStreamFailures',
+      this.uniqueName(AGGREGATOR_STREAM_FAILURES_BASE_NAME), kmsKey);
+    this.aggregationLambda.addEventSource(retriedStreamSource(feedbackTable, aggregatorFailureQueue));
 
     // ============================================
     // CATEGORY REPROCESS WORKER (category-reprocess-worker.ts)

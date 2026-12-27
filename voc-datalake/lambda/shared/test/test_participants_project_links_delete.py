@@ -1,4 +1,5 @@
-"""A project's delete takes its links to lists and people in voc-participants (7.558.00, TENETS.md D5).
+"""A project's delete takes its links to lists and people in voc-participants (7.558.00, TENETS.md D5), and since
+8.01.00 (G116) a link route puts each link in one transaction with its project's check, so no link outlives it.
 
 shared/participants_lists.py ``delete_project_links``: every row of the project's partition (``PROJECT#{p}``, or
 ``WS#{ws}#PROJECT#{p}`` in a workspace) that is a link, its list's or person's ``project_ids`` first, then the link;
@@ -13,6 +14,7 @@ from unittest.mock import MagicMock, patch
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from shared.indexes import PARTICIPANTS_LISTING_INDEX
@@ -158,32 +160,6 @@ def test_every_request_fits_the_grant(scope):
         assert not set(delete) & {*_NOTHING_BACK, 'ConditionExpression'}
 
 
-def test_a_link_put_after_the_delete_began_is_taken_back(table):
-    """The delete reads the links after its fence; a writer whose gate passed before it reads the project again after
-    its puts (``link_while_project_stands``) and takes them back, list's and person's ``project_ids`` too."""
-    targets = [('LIST', LIST_ID), ('PERSON', PERSON_ID)]
-    assert delete_project_links(table, PROJECT, workspace=None) == 2
-
-    assert link_while_project_stands(table, PROJECT, targets, 'sub-ada', stands=lambda: False, workspace=None) is False
-
-    assert project_links(table, PROJECT, workspace=None) == ([], [])
-    assert _projects_of(table, list_key(LIST_ID, workspace=None)) == {OTHER}
-    assert _projects_of(table, person_key(PERSON_ID, workspace=None)) == set()
-
-
-def test_a_link_to_a_standing_project_stays_and_the_check_comes_after_the_puts(table):
-    seen: list[tuple[list[str], list[str]]] = []
-
-    def stands() -> bool:
-        seen.append(project_links(table, 'proj_new', workspace=None))
-        return True
-
-    assert link_while_project_stands(table, 'proj_new', [('LIST', LIST_ID)], 'sub-ada', stands=stands, workspace=None) is True
-
-    assert seen == [([LIST_ID], [])]
-    assert project_links(table, 'proj_new', workspace=None) == ([LIST_ID], [])
-
-
 @pytest.mark.parametrize(('meta', 'stands'), [
     ({'status': 'active'}, True),
     ({'status': 'active', 'deletion_started_at': '2026-12-10T10:00:00+00:00'}, False),
@@ -191,8 +167,8 @@ def test_a_link_to_a_standing_project_stays_and_the_check_comes_after_the_puts(t
     (None, False),
 ], ids=['live', 'fenced', 'deleted', 'no-meta'])
 def test_the_writers_read_again_whether_the_project_stands(meta, stands):
-    """``project_stands`` (the deployment's scope): the project's ``META`` read strongly consistent; its delete's fence, its
-    tombstone or no row means the links just put are taken back."""
+    """``project_stands`` (the deployment's scope, the link route's read before its intake): the project's ``META``
+    read strongly consistent; its delete's fence, its tombstone or no row means no person is created."""
     from shared import engagement_identity
     from shared.project_writes import project_meta_key
     from shared.test.moto_tables import create_pk_sk_table
@@ -205,96 +181,182 @@ def test_the_writers_read_again_whether_the_project_stands(meta, stands):
             assert engagement_identity.project_stands(PROJECT, workspace=None) is stands
 
 
-class _Recording:
-    """The table, recording each write's kind in order."""
-
-    def __init__(self, table: Any, fail_on_put: int | None = None) -> None:
-        self._table = table
-        self.writes: list[str] = []
-        self._fail_on_put = fail_on_put
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._table, name)
-
-    def put_item(self, **request: Any) -> Any:
-        if self._fail_on_put is not None and sum(1 for w in self.writes if w == 'put') == self._fail_on_put:
-            raise RuntimeError('put failed')
-        self.writes.append('put')
-        return self._table.put_item(**request)
-
-    def update_item(self, **request: Any) -> Any:
-        self.writes.append('update')
-        return self._table.update_item(**request)
-
-    def delete_item(self, **request: Any) -> Any:
-        self.writes.append('delete')
-        return self._table.delete_item(**request)
+#: The project's META as each test puts it: live, fenced by its delete, deleted, or none at all.
+_LIVE = {'status': 'active'}
+_FENCED = {'status': 'active', 'deletion_started_at': '2026-12-10T10:00:00+00:00'}
+_DELETED = {'status': 'deleted', 'deletion_started_at': '2026-12-10T10:00:00+00:00'}
+NEW = 'proj_new'
 
 
-def test_a_failed_check_takes_back_only_the_links_this_call_made(table):
-    """The project may have gone meanwhile, so the links this call created go; one its key already held when this
-    call put it (the list, linked to ``PROJECT`` in the fixture, as by another request) stays: a failure never
-    removes a link that stood when it was put."""
-    def stands() -> bool:
-        raise RuntimeError('the read failed')
+@pytest.fixture
+def projects(table) -> Any:
+    """voc-projects beside ``table`` (the same mock, its region): the link's transaction checks its project's
+    ``META`` there."""
+    from shared.test.moto_tables import create_pk_sk_table
 
-    with pytest.raises(RuntimeError, match='the read failed'):
-        link_while_project_stands(table, PROJECT, [('LIST', LIST_ID), ('PERSON', 'per_ffffffffffffffff')], 'sub-ada',
-                        stands=stands, workspace=None)
-
-    assert project_links(table, PROJECT, workspace=None) == ([LIST_ID], [PERSON_ID])
-    assert _projects_of(table, list_key(LIST_ID, workspace=None)) == {PROJECT, OTHER}
+    region = table.meta.client.meta.region_name
+    return create_pk_sk_table('test-projects', boto3.resource('dynamodb', region_name=region))
 
 
-def test_a_put_that_fails_part_way_takes_back_the_links_already_put(table):
-    recording = _Recording(table, fail_on_put=1)
+def _put_meta(projects: Any, project_id: str, meta: dict[str, str] | None, scope: WorkspaceScope | None) -> None:
+    from shared.project_writes import project_meta_key
 
-    with pytest.raises(RuntimeError, match='put failed'):
-        link_while_project_stands(recording, 'proj_new', [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
-                        stands=lambda: True, workspace=None)
-
-    assert project_links(table, 'proj_new', workspace=None) == ([], [])
-    assert 'proj_new' not in _projects_of(table, list_key(LIST_ID, workspace=None))
+    if meta is not None:
+        projects.put_item(Item={**project_meta_key(project_id, workspace=scope), 'project_id': project_id, **meta})
 
 
-def test_a_take_back_goes_in_the_deletes_order(table):
-    """``project_ids`` first, then the link: a stop between them leaves the link, which a rerun reads again."""
-    recording = _Recording(table)
+def _fence(projects: Any, project_id: str, scope: WorkspaceScope | None) -> None:
+    """The delete's fence (api/projects.py ``delete_project``): its deletion mark on the project's ``META``."""
+    from shared.project_writes import project_meta_key
 
-    assert link_while_project_stands(recording, 'proj_new', [('LIST', LIST_ID)], 'sub-ada', stands=lambda: False, workspace=None) is False
-
-    assert recording.writes == ['put', 'update', 'update', 'delete']
-
-
-def test_a_link_the_delete_removed_and_this_call_put_again_counts_as_created(table):
-    """The delete read and removed the list's link; this call puts it again, then its check fails: the put created
-    it, so it is taken back, and the deleted project keeps no link."""
-    assert delete_project_links(table, PROJECT, workspace=None) == 2
-
-    def stands() -> bool:
-        raise RuntimeError('the read failed')
-
-    with pytest.raises(RuntimeError, match='the read failed'):
-        link_while_project_stands(table, PROJECT, [('LIST', LIST_ID)], 'sub-ada', stands=stands, workspace=None)
-
-    assert project_links(table, PROJECT, workspace=None) == ([], [])
-    assert _projects_of(table, list_key(LIST_ID, workspace=None)) == {OTHER}
+    projects.update_item(Key=project_meta_key(project_id, workspace=scope), UpdateExpression='SET #d = :d',
+                         ExpressionAttributeNames={'#d': 'deletion_started_at'},
+                         ExpressionAttributeValues={':d': '2026-12-10T10:00:00+00:00'})
 
 
-class _FirstTakeBackFails(_Recording):
-    def delete_item(self, **request: Any) -> Any:
-        if 'failed' not in self.writes:
-            self.writes.append('failed')
-            raise RuntimeError('take-back failed')
-        return super().delete_item(**request)
+@pytest.mark.parametrize('scope', [None, A], ids=['deployment', 'workspace'])
+def test_a_link_to_a_standing_project_is_put_with_its_list_and_persons_project_ids(table, projects, scope):
+    _put_meta(projects, NEW, _LIVE, scope)
+
+    assert link_while_project_stands(table, NEW, [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
+                                     projects=projects, workspace=scope) is True
+
+    assert project_links(table, NEW, workspace=scope) == ([LIST_ID], [PERSON_ID])
+    assert _projects_of(table, list_key(LIST_ID, workspace=scope)) == {PROJECT, OTHER, NEW}
+    assert _projects_of(table, person_key(PERSON_ID, workspace=scope)) == {PROJECT, NEW}
 
 
-def test_a_take_back_that_fails_does_not_stop_the_others(table):
-    """Every take-back is tried, then the first error is raised: the person's link goes though the list's failed."""
-    recording = _FirstTakeBackFails(table)
+@pytest.mark.parametrize('meta', [_FENCED, _DELETED, None], ids=['fenced', 'deleted', 'no-meta'])
+@pytest.mark.parametrize('scope', [None, A], ids=['deployment', 'workspace'])
+def test_a_link_to_a_project_its_delete_fenced_writes_nothing(table, projects, scope, meta):
+    """8.01.00 (G116): the project's check is in the link's own transaction, so a delete's fence, its tombstone or no
+    row refuses the whole link: no row put, no ``project_ids`` moved, nothing for a later sweep to find."""
+    _put_meta(projects, NEW, meta, scope)
+    before = _rows(table, scope)
 
-    with pytest.raises(RuntimeError, match='take-back failed'):
-        link_while_project_stands(recording, 'proj_new', [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
-                        stands=lambda: False, workspace=None)
+    assert link_while_project_stands(table, NEW, [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
+                                     projects=projects, workspace=scope) is False
 
-    assert project_links(table, 'proj_new', workspace=None) == ([LIST_ID], [])
+    assert _rows(table, scope) == before
+    assert project_links(table, NEW, workspace=scope) == ([], [])
+
+
+def test_a_workspaces_link_checks_its_own_workspaces_project(table, projects):
+    """The view names the project's key from its own scope: a live project of the same id in the deployment or in
+    another workspace never lets a link of workspace A land."""
+    _put_meta(projects, NEW, _LIVE, None)
+    _put_meta(projects, NEW, _LIVE, B)
+    _put_meta(projects, NEW, _FENCED, A)
+
+    assert link_while_project_stands(table, NEW, [('LIST', LIST_ID)], 'sub-ada', projects=projects, workspace=A) is False
+
+    assert project_links(table, NEW, workspace=A) == ([], [])
+
+
+def test_a_fence_between_two_links_refuses_the_second_and_the_delete_reads_the_first(table, projects):
+    """The first link committed before the fence, so the delete, which reads the links after its fence, removes it; the
+    second is refused whole. No link outlives the project, whatever happens to the writer after either transaction."""
+    from shared import participants_lists
+
+    _put_meta(projects, NEW, _LIVE, None)
+    real = participants_lists._link_while_standing
+    sent: list[str] = []
+
+    def fence_after_the_first(*args: Any, **kwargs: Any) -> bool:
+        if sent:
+            _fence(projects, NEW, None)
+        sent.append(args[4])
+        return real(*args, **kwargs)
+
+    with patch.object(participants_lists, '_link_while_standing', side_effect=fence_after_the_first):
+        assert link_while_project_stands(table, NEW, [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
+                                         projects=projects, workspace=None) is False
+
+    assert project_links(table, NEW, workspace=None) == ([LIST_ID], [])
+    assert delete_project_links(table, NEW, workspace=None) == 1
+    assert project_links(table, NEW, workspace=None) == ([], [])
+    assert NEW not in _projects_of(table, list_key(LIST_ID, workspace=None))
+
+
+def test_a_list_or_person_gone_meanwhile_is_not_linked_and_the_rest_are(table, projects):
+    _put_meta(projects, NEW, _LIVE, None)
+    gone = 'per_ffffffffffffffff'
+
+    assert link_while_project_stands(table, NEW, [('PERSON', gone), ('LIST', LIST_ID)], 'sub-ada',
+                                     projects=projects, workspace=None) is True
+
+    assert project_links(table, NEW, workspace=None) == ([LIST_ID], [])
+    assert table.get_item(Key=person_key(gone, workspace=None)).get('Item') is None
+
+
+def _recording(transact: Any = None) -> MagicMock:
+    recording = MagicMock()
+    recording.name = 'test-participants'
+    if transact is not None:
+        recording.meta.client.transact_write_items.side_effect = transact
+    return recording
+
+
+def test_each_link_is_one_transaction_with_its_projects_check_last_and_nothing_else_is_written():
+    """The writer a timeout kills mid-call leaves nothing (the gap before 8.01.00: puts, then a second read and a
+    take-back): the link row, its list's ``project_ids`` and the project's check go in one TransactWriteItems, and no
+    single-item write is sent."""
+    from shared.project_writes import PROJECT_WRITABLE_CONDITION
+
+    recording, projects = _recording(), MagicMock()
+    projects.name = 'test-projects'
+
+    assert link_while_project_stands(recording, NEW, [('LIST', LIST_ID)], 'sub-ada', projects=projects,
+                                     workspace=None) is True
+
+    (call,) = recording.meta.client.transact_write_items.call_args_list
+    put, update, check = call.kwargs['TransactItems']
+    assert put['Put']['TableName'] == 'test-participants'
+    assert {name: put['Put']['Item'][name] for name in ('pk', 'sk', 'target_id', 'added_by')} == {
+        **project_link_key(NEW, 'LIST', LIST_ID, workspace=None), 'target_id': LIST_ID, 'added_by': 'sub-ada'}
+    assert update['Update'] == {'TableName': 'test-participants', 'Key': list_key(LIST_ID, workspace=None),
+                                'UpdateExpression': 'ADD project_ids :p', 'ConditionExpression': 'attribute_exists(pk)',
+                                'ExpressionAttributeValues': {':p': {NEW}}}
+    assert check['ConditionCheck']['TableName'] == 'test-projects'
+    assert check['ConditionCheck']['Key'] == {'pk': project_pk(NEW, workspace=None), 'sk': 'META'}
+    assert check['ConditionCheck']['ConditionExpression'] == PROJECT_WRITABLE_CONDITION
+    assert recording.put_item.call_args_list == []
+    assert recording.update_item.call_args_list == []
+    assert recording.delete_item.call_args_list == []
+
+
+def _cancelled(*codes: str) -> ClientError:
+    return ClientError({'Error': {'Code': 'TransactionCanceledException', 'Message': 'cancelled'},
+                        'CancellationReasons': [{'Code': code} for code in codes]}, 'TransactWriteItems')
+
+
+def test_a_transaction_a_concurrent_write_cancelled_is_sent_again():
+    recording = _recording([_cancelled('TransactionConflict', 'None', 'None'), {}])
+    projects = MagicMock()
+    projects.name = 'test-projects'
+
+    assert link_while_project_stands(recording, NEW, [('LIST', LIST_ID)], 'sub-ada', projects=projects,
+                                     workspace=None) is True
+
+    assert recording.meta.client.transact_write_items.call_count == 2
+
+
+def test_a_conflict_on_every_try_is_raised_after_the_last():
+    recording = _recording([_cancelled('TransactionConflict', 'None', 'None')] * 3)
+    projects = MagicMock()
+    projects.name = 'test-projects'
+
+    with pytest.raises(ClientError):
+        link_while_project_stands(recording, NEW, [('LIST', LIST_ID)], 'sub-ada', projects=projects, workspace=None)
+
+    assert recording.meta.client.transact_write_items.call_count == 3
+
+
+def test_the_projects_refusal_wins_over_a_gone_list():
+    """Both checks failed: the project is gone, so the route answers its 404 (False), not a skipped list."""
+    recording = _recording([_cancelled('None', 'ConditionalCheckFailed', 'ConditionalCheckFailed')])
+    projects = MagicMock()
+    projects.name = 'test-projects'
+
+    assert link_while_project_stands(recording, NEW, [('LIST', LIST_ID)], 'sub-ada', projects=projects,
+                                     workspace=None) is False

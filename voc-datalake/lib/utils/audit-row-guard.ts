@@ -140,6 +140,9 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // a replace regeneration's removed personas (the persona generator).
   { table: 'projectsTable', rolePathSuffix: '/ProjectsLambdaRole' },
   { table: 'projectsTable', rolePathSuffix: '/PersonaGeneratorRole' },
+  // (8.01.00, G123) voc-projects' TTL removals, each recorded (kind ttl_expired, put only if new): its AUDIT#delete
+  // only, built only with -c enableProjectsTtl=true (lib/stacks/projects-ttl-audit.ts).
+  { table: 'projectsTable', rolePathSuffix: '/ProjectsTtlAudit/Role', partitionKey: 'AUDIT#delete' },
   // Lists, people (participant erasure tombstones too), boards, requests and +1s.
   { table: 'participantsTable', rolePathSuffix: '/EngagementLambdaRole' },
   // voc-retention (7.72.00, projects 3g2): an erasure by email's participant erasure writes the person's tombstone
