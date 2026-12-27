@@ -122,7 +122,8 @@ export const PLAN_GRANTS: readonly (readonly [readonly string[], readonly string
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
   credentials: ['credentials', 'aggregates'],
   feedback: ['feedback', 'aggregates', 'tombstones'],
-  counters: ['aggregates', 'metricTypeIndex', 'workspaceCounterIndex'],
+  // (8.01.00, G113) plans: the counters backfill's mark, read in the plans' key space (shared/plans_store.py).
+  counters: ['aggregates', 'metricTypeIndex', 'workspaceCounterIndex', 'plans'],
   source_runs: ['aggregates'],
   failures: ['aggregates'],
   circuits: ['aggregates'],

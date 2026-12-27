@@ -18,6 +18,14 @@ The lock helpers (``acquire_lock``, ``refresh_lock``, ``release_lock``, ``releas
 partition and, for a start, the exception a held lock raises: a workspace's erasure (``WS#{ws}#JOB#erasure``,
 ``WorkspaceErasureRunning``) and its export (``WS#{ws}#JOB#export``, shared/export_jobs.py ``ExportRunning``) share
 them.
+
+A stalled job (8.01.00, G80): a queued or running job row that has not moved (``progress_at``, else ``created_at``)
+for ``STALE_AFTER`` (``job_stalled``, the rule of shared/source_erasure.py ``blocking_job`` and of the export's
+``progress_stalled``). voc-retention moves the row at every hand-over and drops an event older than its
+``maxEventAge`` (40 minutes, lib/stacks/retention-worker.ts), so an hour without a move means its invocation died or
+its hand-over was dropped: its locks are stale, and the settings API shows it ``failed`` (``STALLED_ERROR``, or
+``NOT_STARTED_ERROR`` for a job the worker never claimed). A late invocation of such a job runs nothing and ends it
+failed (jobs/retention/handler.py ``JobStalled``).
 """
 from __future__ import annotations
 
@@ -29,24 +37,57 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.logging import logger
 from shared.retention import ERASURE_JOB_PK
-from shared.source_erasure import LockWrite, put_free_lock, stamp_own_lock
+from shared.source_erasure import STALE_AFTER, LockWrite, last_moved, put_free_lock, stamp_own_lock
 from shared.ws_repo import WorkspaceScope, WorkspaceTable, erasure_job_pk, ws_table
 
 __all__ = [
+    'NOT_STARTED_ERROR',
+    'STALLED_ERROR',
     'WorkspaceErasureRunning',
     'acquire_lock',
     'acquire_workspace_lock',
     'job_key',
     'job_partition',
+    'job_stalled',
     'lock_holder',
     'refresh_lock',
     'refresh_workspace_lock',
     'release_lock',
     'release_quietly',
     'release_workspace_lock',
+    'stalled_error',
 ]
 
 WORKSPACE_LOCK_SK: Final = 'LOCK'
+_QUEUED: Final = 'queued'
+#: The statuses of a job that has not ended.
+UNFINISHED_STATUSES: Final = (_QUEUED, 'running')
+#: A running erasure job that has not moved for ``STALE_AFTER`` (its invocation died, its hand-over was dropped), as
+#: the settings API shows it and as the worker ends it when a late invocation finds it.
+STALLED_ERROR: Final = 'The erasure stopped before it finished. Start it again.'
+#: A queued erasure job the worker never claimed within ``STALE_AFTER`` (its start was throttled past the worker's
+#: ``maxEventAge`` and dropped unrun).
+NOT_STARTED_ERROR: Final = 'The erasure did not start. Start it again.'
+
+
+def job_stalled(row: Mapping[str, Any], now: datetime, *, undated_stalled: bool = True) -> bool:
+    """Whether an erasure job row is queued or running and has not moved (``progress_at``, else ``created_at``) for
+    ``STALE_AFTER``. A row with neither readable reads stalled, as ``blocking_job`` counts it, unless
+    ``undated_stalled`` is False: the worker never ends a job on a missing stamp alone (the route writes
+    ``created_at``, every hand-over ``progress_at``), only on one it reads as an hour old."""
+    if row.get('status') not in UNFINISHED_STATUSES:
+        return False
+    moved = last_moved(row)
+    if moved is None:
+        return undated_stalled
+    return now - moved > STALE_AFTER
+
+
+def stalled_error(row: Mapping[str, Any]) -> str:
+    """What a stalled job's view says: ``NOT_STARTED_ERROR`` for one the worker never claimed (still ``queued``, no
+    ``started_at``), else ``STALLED_ERROR``."""
+    never_started = row.get('status') == _QUEUED and not row.get('started_at')
+    return NOT_STARTED_ERROR if never_started else STALLED_ERROR
 
 
 class WorkspaceErasureRunning(Exception):

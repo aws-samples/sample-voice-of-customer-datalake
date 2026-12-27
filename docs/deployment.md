@@ -1381,9 +1381,11 @@ or failed agreement shows there as a warning.
   `log-group:*`; `logs:StartQuery` on the three name patterns above (+ `:*`) and the
   VocCoreStack name prefixes only; `logs:GetQueryResults` / `logs:StopQuery` and
   `cloudwatch:GetMetricData` on `*` (no resource type); `sqs:GetQueueUrl`,
-  `sqs:GetQueueAttributes`, `sqs:ReceiveMessage` on exactly the failure queues (no delete);
+  `sqs:GetQueueAttributes`, `sqs:ReceiveMessage` on exactly the failure queues (no delete), but for
+  `voc-retention-failures`, counted only (8.01.00: `sqs:GetQueueUrl` and `sqs:GetQueueAttributes`, never a receive:
+  its records may hold an erased value);
   `kms:Decrypt` conditioned on `kms:ViaService` = SQS and the SQS encryption context of
-  exactly those queues (every queue uses the Core key, the deployment's one customer-managed key;
+  exactly the queues it receives from (every queue uses the Core key, the deployment's one customer-managed key;
   no key ARN crosses a stack). No new resource and no cross-stack export.
 - **Cost:** Logs Insights bills per GB scanned (check CloudWatch pricing); each page load
   or refresh runs one search over the chosen window (30 days on a busy deployment scans
@@ -1414,6 +1416,7 @@ missing, the alarms themselves say whether alerting is on.
 | `aggregator-stream-failures` | `voc-aggregator-stream-failures` (Processing): stream ranges the aggregator gave up on | same |
 | `memory-extract-dlq` | `voc-memory-extract-dlq` (Processing): memory-extraction messages that failed 3 times | same |
 | `api-async-failures` | `voc-api-async-failures` (Core): failed/expired async invocations of API-stack Lambdas | same |
+| `retention-failures` (8.01.00) | `voc-retention-failures` (Processing): voc-retention's invocations that died (a timeout, an out-of-memory, a kill) or events it dropped past its 40-minute `maxEventAge`. A record holds the failed event, and an erasure's event carries the erased value, so the queue keeps it one hour only and Administration → System → Logs counts its messages, never shows one (the logs API may not receive from it); read the erasure job and the worker's logs instead | same |
 | `briefing-dlq` | `voc-briefing-dlq` (Processing): morning-brief builds that failed 3 times ([docs/briefing.md](briefing.md)) | same |
 | `email-intake-dlq` | `voc-email-intake-dlq` (Ingestion, only with `-c inboundEmailDomain`): received emails that failed 9 times ([docs/email-intake.md](email-intake.md)) | same |
 | `email-intake-age` (only with `-c inboundEmailDomain`; one more alarm metric) | `voc-email-intake` (Ingestion): the intake queue's oldest message | Max of `ApproximateAgeOfOldestMessage` > 36 hours over one 5-minute period: mail waiting past a day, as an intake consumer that no longer receives (its event source mapping disabled or deleted, as M3's manual hold leaves it if not resumed) leaves it; check the mapping is `Enabled`. SQS leaves out a message received three times or more, so mail the intake receives and fails, or defers (a spent model budget; M3's freeze), drops out of it; `email-intake-dlq` covers that path. Like every alert it exists only while alerting is on |
@@ -1427,7 +1430,7 @@ missing, the alarms themselves say whether alerting is on.
 | `engineering-denied-reads` (only with the engineering agents) | `VoC` `EngineeringWorkspaceDeniedReads` of the engineering workspace's readers (`voc-agents-api`, `voc-engineering-board`, `voc-engineering-reports`, `voc-engineering-runtime`: a run's retrospective reading its gate records), one metric-math `SUM`: reads S3 denied that they took as missing | Sum over 5 minutes > 20 (a plain missing object counts too; a broken bucket or KMS key policy shows well above that) |
 | `workspace-delete-needs-operator` (with the hard delete, on by default; one more alarm metric) | `VoC` `WorkspaceDeleteNeedsOperator` of `voc-workspace-delete`: a workspace's hard delete with no resume left (10 resumes used), M4's discard of the migration's default among them: printed by the job when it ends `failed`, and by the resume route when it refuses a stopped delete (one that died without ending failed is seen there) or its last resume's invoke fails | Sum > 0 over 5 minutes; then [A delete that needs an operator](#a-delete-that-needs-an-operator) |
 | `migration-hold-past-max` (with the retention worker's; one more alarm metric) | `VoC` `MigrationHoldPastMax` of `voc-retention`: M3's hold past its end (the migration into default, stopped at step 6 with its freeze and mark standing), printed by the worker's check that the hold's one-time schedule invokes at its end, only while that hold still stands; `error_type` `hold_unread` when the check could not read it. Also `freeze_left_standing`: M3's freeze standing with no hold recorded and no run holding the migration lock, printed by the freeze check a cut-over run pushes forward while it renews its hold (it fires once a dead run's lock has gone stale: docs/multi-workspace.md (j)); `freeze_unread` when that check could not read it | Sum > 0 over 5 minutes; then [A hold past its end](#a-hold-past-its-end) or [A freeze left standing](#a-freeze-left-standing) |
-| `retention-runs` (two alarm metrics) | `VoC` `RetentionRunFailed` and `RetentionLineageOwed` of `voc-retention`, one metric-math `SUM`: a retention window or an erasure that failed as the worker saw it (a timeout or a killed run shows in its Lambda `Errors` instead), or that owes its lineage marks | Sum > 0 over 5 minutes; the erasure job or `AUDIT#retention` row's `error` or `incomplete_reason` says what to run |
+| `retention-runs` (four alarm metrics; two before 8.01.00) | `VoC` `RetentionRunFailed` and `RetentionLineageOwed` of `voc-retention`, and (8.01.00) the worker's own `AWS/Lambda` `Errors` and `AsyncEventsDropped`, one metric-math `SUM`: a retention window or an erasure that failed (a named failure, an unexpected error, too many hand-overs, or one that printed nothing: a timeout, an out-of-memory, a killed run, a dropped hand-over), or that owes its lineage marks | Sum > 0 over 5 minutes; the erasure job or `AUDIT#retention` row's `error` or `incomplete_reason` says what to run; a job that stopped moving reads failed, and starting it again continues it |
 | `deployment-freeze-unreadable` (one metric per function, more than 10 split into `-2`, …) | `VoC` `DeploymentFreezeUnreadable` of every function that refuses a write under M3's freeze (the API Lambdas, the enabled plugins' webhooks and, with the engineering agents, the board and the broker), one metric-math `SUM`: the freeze row, the cut-over's mark or the default slug's guard could not be read, so writes answered 503 `deployment_moving`; also a mark that names no workspace | Sum > 0 over 5 minutes. Outside a migration it is a fault: check the function's `WORKSPACES_TABLE` and its GetItems of `MIGRATION#freeze`, `MIGRATION#mark` and `SLUG#default` in voc-workspaces |
 | `engineering-pull-request-unrecorded` (8.00.00, only with the engineering agents; one more alarm metric) | `VoC` `EngineeringPullRequestUnrecorded` of `voc-engineering-broker`: a run's pull request the broker could not record on the run (the readers take it from the write's done claim meanwhile, [docs/autonomous-engineering.md](autonomous-engineering.md), "The run's issue and pull request") | Sum > 0 over 5 minutes; the broker's log line "broker pull request not recorded" names the run and the number |
 | `plugin-secrets-refused` (8.00.00, with any enabled ingestor; one more alarm metric) | `VoC` `PluginSecretsRefused` of `voc-ingestion`: a run that could not read or use its plugin's credentials (a scheduled run leaves no run row, [docs/plugin-architecture.md](plugin-architecture.md)); a workspace's nothing-saved is not counted | Sum > 0 over 5 minutes; search the ingestor's logs for "Refusing to load plugin secrets" |
@@ -1974,47 +1977,48 @@ Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day reco
 the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
 stacks also removes the two SecureStrings (the custom resource's delete).
 
-### Upgrading from 7.09.05 or earlier: the workspace counters' backfill
+### Upgrading from 7.09.05 or earlier: the workspace counters' and the plans' registry backfills
 
-Each counter the aggregator writes for a workspace carries `ws_counter`, which a keys-only index
-(`gsi2-by-workspace-counter`) lists, so a workspace's hard delete removes every counter of it whatever its items.
-Rows written before the upgrade carry none: until the backfill has run, a workspace deleted keeps such an older
-counter that no stored item, setting or metric type names any more (at 0). Run it once after
-deploying (from `voc-datalake/`, with credentials for the target account). It costs one keys-only Scan of
-voc-aggregates and one UpdateItem per row it sets:
+Since 8.01.00 no operator step is needed: voc-retention runs both backfills itself
+(`lambda/jobs/retention/layout_backfills.py`). Every daily retention window starts them, in their own invocation,
+while a mark is missing:
+
+- **The counters' `ws_counter`.** Each counter the aggregator writes for a workspace carries `ws_counter`, which a
+  keys-only index (`gsi2-by-workspace-counter`) lists, so a workspace's hard delete removes every counter of it
+  whatever its items. Rows written before 7.616.00 carry none: the step sets it on each (one keys-only Scan of
+  voc-aggregates, one conditional UpdateItem per row it sets; a deployment's own `METRIC#…` rows and every other row
+  are left as they are).
+- **The plans' registry.** A plan approved in a workspace is listed in that workspace's agents registry, where the
+  workspace's export and hard delete find it. Plans approved before 7.617.00 are listed nowhere: the step lists each
+  (one Scan of voc-agents for the plans' `META` rows, three attributes read, one create-only PutItem per plan).
+
+Each step writes its mark (voc-agents, `PLAN#registry_backfill` / `WS_COUNTER` and `MARK`,
+`shared/plans_store.py`) only after a full pass that started at least 12 hours after its first: the first pass fixes
+what is there, the second, a later day's, what code older than the release (still running while it deployed) wrote
+meanwhile. So both marks are written within a day or two of the upgrade. Until then a workspace's export and hard
+delete refuse by name instead of missing rows: the export fails with "Plans approved in this workspace before
+7.617.00 are not all listed yet…" (export again later), the delete fails resumable in its counters or plans sweep
+(`CountersBackfillPending`, `PlansBackfillPending`; resume it once the mark is there). A deployment born on
+workspaces has the plans' mark from its creation (`born`), which stands for the counters' too. Progress is one row per
+step in voc-aggregates, `LAYOUTBACKFILL` / `ws_counter` and `plans_registry`. New grants: the retention role's Scan
+of voc-agents (the plans' keys and `workspace_id` alone, in its migration policy) and its PutItem there, held to a
+workspace's agents registry and the marks' partition (`lib/stacks/retention-layout-backfills.ts`); no fixed cost.
+
+The scripts stay as a manual fallback (from `voc-datalake/`, with credentials for the target account), for an
+operator who wants the marks before the job has written them; a mark they write is taken as done:
 
 ```bash
-# Dry run (default): counts the workspace counter rows without ws_counter. Writes nothing.
+# Dry runs (default): count the rows still in the old layout. Write nothing.
 .venv/bin/python scripts/retention/backfill_ws_counter.py --stack VocCoreStack --region us-east-1
-
-# Apply: set ws_counter on each of them (conditional: a row gone or already set is skipped).
-.venv/bin/python scripts/retention/backfill_ws_counter.py --stack VocCoreStack --region us-east-1 --apply
-```
-
-A deployment's own `METRIC#…` rows and every other row are left as they are. Every write is conditional and
-idempotent, so the script is safe to re-run or interrupt.
-
-### Upgrading from 7.09.05 or earlier: the plans' registry backfill
-
-A plan approved in a workspace is listed in that workspace's agents registry when it is approved, and
-the workspace's export and hard delete find its plans there. Plans approved before the upgrade are listed nowhere:
-until the backfill has run, a workspace's export may leave them out and its hard delete may keep them, and both say so
-(the export's manifest, `plans.backfill_note`; the delete's `plans_backfill_pending` count). Run it once, right after
-deploying (from `voc-datalake/`, with credentials for the target account). It costs one Scan of voc-agents, filtered
-to the plans' rows and read for three attributes, and one PutItem per plan it lists:
-
-```bash
-# Dry run (default): counts the plans approved in a workspace. Writes nothing.
 .venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table <voc-agents table> --region us-east-1
 
-# Apply: list each in its workspace's registry (conditional: one already listed is skipped), then write the mark.
+# Apply: fix them (conditional and create-only, so safe to re-run or interrupt).
+.venv/bin/python scripts/retention/backfill_ws_counter.py --stack VocCoreStack --region us-east-1 --apply
 .venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table <voc-agents table> --region us-east-1 --apply
 ```
 
-Run the dry run first: it prints the count. The script never deletes or updates a row: every put, the mark's too, is
-create-only, so a row already there stays as it is, the deployment's own plans and every other row are only read, and
-a second `--apply` writes nothing. It is safe to re-run or interrupt; the mark is written at the end of the first
-full `--apply`.
+The plans script writes its mark at the end of its first full `--apply`; the counters script writes none (the job's
+counters step marks after its own passes).
 
 ### Upgrading from a release with a 90-day TTL (before 2.03.00)
 

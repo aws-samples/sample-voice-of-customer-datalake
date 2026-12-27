@@ -31,6 +31,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import boards, boards_rekey, exports, handler, participants, runs, workspaces
 from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, put_feedback
+from jobs.retention.test.export_lists import noted_workspaces
 from jobs.retention.test.test_export_erasure import DONE, RUNNING, _seed_exports, _uploads
 from jobs.retention.test.test_export_erasure import _statuses as _export_statuses
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
@@ -1090,7 +1091,7 @@ class TestExports:
                  'to_erase': [f'{WS}#{ids[WS]}']})
 
         assert order[:2] == ['exports', 'erase']
-        assert WS in run[exports.ERASED_WORKSPACES]
+        assert WS in noted_workspaces(aws['aggregates'], run)
 
 
 class TestAcrossScopes:

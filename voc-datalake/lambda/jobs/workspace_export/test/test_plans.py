@@ -12,10 +12,14 @@ from typing import Any
 from unittest.mock import patch
 
 from jobs.workspace_export import plans
-from jobs.workspace_export.test.conftest import OTHER, WS, World, seed
+from jobs.workspace_export.refusals import PLANS_BACKFILL_PENDING
+from jobs.workspace_export.test.conftest import OTHER, WS, World, queue, seed
 from jobs.workspace_export.test.test_handler import _jsonl, _unzip
+from jobs.workspace_export.test.test_handler import _row as export_row
+from jobs.workspace_export.test.test_handler import _run as run_export
 from jobs.workspace_export.test.test_memory import _run
 from shared import plans_store as ps
+from shared.test.layout_marks import remove_layout_mark
 from shared.test.plan_fixture_plans import fixture_plan
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
@@ -133,23 +137,20 @@ def test_a_registry_row_naming_another_workspaces_plan_or_none_leaves_that_plan_
     assert manifest['plans']['not_this_workspaces'] == 2
 
 
-def test_until_the_backfill_has_run_the_manifest_says_plans_may_be_missing(world):
+def test_until_the_backfill_has_run_the_export_refuses_by_name(world):
+    """(8.01.00, G113) Without the plans backfill's mark the export stops, with the sentence that says what to do,
+    instead of leaving out a plan approved before 7.617.00 that no registry lists yet."""
     seed(world)
+    remove_layout_mark(world.agents, ps.BACKFILL_MARK)
     _approve(world, WS)
-    _rows_before, manifest = _rows(world)
-    assert (manifest['plans']['backfill_pending'], manifest['plans']['backfill_note']) == (
-        True, entities_backfill_note())
+    results = run_export(world, queue(world))
+    assert results[-1]['status'] == 'failed'
+    assert export_row(world)['error'] == PLANS_BACKFILL_PENDING
 
 
-def test_once_the_backfill_has_run_the_manifest_says_nothing_of_it(world):
-    seed(world)
-    world.agents.put_item(Item={**ps.BACKFILL_MARK, 'at': NOW.isoformat()})
+def test_once_the_backfill_has_run_the_manifest_reports_nothing_pending(world):
+    seed(world)   # the conftest's world holds both layout marks (shared/test/layout_marks.py)
     _approve(world, WS)
     _rows_after, manifest = _rows(world)
     assert manifest['plans']['backfill_pending'] is False
     assert 'backfill_note' not in manifest['plans']
-
-
-def entities_backfill_note() -> str:
-    from jobs.workspace_export.entities import PLANS_BACKFILL_PENDING
-    return PLANS_BACKFILL_PENDING

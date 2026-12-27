@@ -181,6 +181,7 @@ import {
 } from '../utils/migration-default';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { RETENTION_HANDLER, retentionCode } from './retention-bundle';
+import { createRetentionFailureRecord, retentionInvokeSettings } from './retention-invoke';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
@@ -190,6 +191,7 @@ import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, SENDER_DIRECTORY_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
 import { grantQuarantineErasure } from './retention-quarantine';
+import { grantLayoutBackfills } from './retention-layout-backfills';
 import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -759,6 +761,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of
   // its own (the walks' and reads' policies are at their quota): lib/stacks/retention-people-fields.ts.
   const peopleFields = peopleFieldsPolicy(worker, role, radarTable, props.agentsTable, projectsTable);
+  // (8.01.00, G113) The layout backfills' plans step: its Scan in the migration policy, its put inline.
+  grantLayoutBackfills(role, migration, props.agentsTable);
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
   grantParticipantsAccess(role, walks, reads, participantsTable);
   // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'
@@ -867,9 +871,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     role,
     timeout: cdk.Duration.minutes(15),
     memorySize: 512,
-    // A hidden re-drive would race the job row's checkpoint; the job/audit
-    // rows record failures, and the next daily tick catches up.
-    retryAttempts: 0,
+    // No hidden re-drive, no event older than 40 minutes, a failure record of an invocation that died or an event
+    // dropped late, its send in the migration policy (8.01.00, G80, G119: retention-invoke.ts).
+    ...retentionInvokeSettings(createRetentionFailureRecord(worker, migration, uniqueName, kmsKey)),
     environment: {
       FEEDBACK_TABLE: feedbackTable.tableName,
       AGGREGATES_TABLE: aggregatesTable.tableName,

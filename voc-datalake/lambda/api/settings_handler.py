@@ -103,6 +103,7 @@ from shared.dimension_config import (
     with_builtin_dimensions,
 )
 from shared.engagement_config import BRAND_KEY
+from shared.erasure_jobs import job_stalled, stalled_error
 from shared.erasure_lift import lift_requested
 from shared.erasure_listing import erasure_page, parse_cursor
 from shared.erasure_resolution import resolve_participants
@@ -3280,6 +3281,10 @@ def erasure_job_view(item: dict) -> dict:
     code = _owed_code(item)
     if code is not None:
         view[lineage_owed.OWED_REASON] = code
+    # (8.01.00, G80) A queued or running job that has not moved for an hour stopped (its invocation died, its hand-over
+    # was dropped past the worker's maxEventAge): shown failed, with why, as an export is (shared/erasure_jobs.py).
+    if job_stalled(item, datetime.now(UTC)):
+        view.update(status='failed', error=stalled_error(item))
     return view
 
 
@@ -3300,7 +3305,8 @@ def _restart_hash(field: str, value: str) -> str:
 
 def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None) -> str | None:
     """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
-    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
+    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed (or, 8.01.00, G80,
+    stalled: ``erasure_job_view`` shows it failed), its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
     None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
     job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py
     ``listed_jobs``)."""
@@ -3315,7 +3321,7 @@ def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None
         if not same_value or (job.get('field'), _restart_source(job.get('field'), job.get('source'))) != (
                 request.field, source):
             continue
-        if job.get('status') != 'failed':
+        if job.get('status') != 'failed' and not job_stalled(job, datetime.now(UTC)):
             return None
         carried = job.get('erasure_id') or job.get('job_id')
         return carried if isinstance(carried, str) and ERASURE_ID_RE.match(carried) else None

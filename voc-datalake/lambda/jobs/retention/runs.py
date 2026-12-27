@@ -22,7 +22,12 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import registries, review_lists
-from jobs.retention.exports import ERASED_WORKSPACES
+from jobs.retention.exports import (
+    CARRIED_CURSORS as EXPORTS_CURSORS,
+    CARRIED_FLAGS as EXPORTS_FLAGS,
+    ERASED_WORKSPACES,
+)
+from jobs.retention.run_lists import job_scope
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
 from shared.brief_redaction import MARK_FIELD
@@ -68,11 +73,17 @@ _CARRIED_LISTS: Final = ('erased_sources', 'review_files')
 #: The counters the job and audit rows carry once above 0, the ones the settings API's job view reads (shared/
 #: retention.py ``ERASURE_OPTIONAL_COUNTERS``, the briefs redacted among them since 8.00.00).
 OPTIONAL_COUNTERS: Final = ERASURE_OPTIONAL_COUNTERS
-# ``ERASED_WORKSPACES`` (jobs/retention/exports.py), the workspaces whose exports an erasure still has to clear, and
-# ``LINEAGE_WORKSPACES``, the workspaces whose items the run deleted or whose board rows it de-identified (7.512.00)
+# ``ERASED_WORKSPACES`` (jobs/retention/exports.py): carried by a hand-over from before 8.01.00 only, the workspaces
+# whose exports that run still had to clear; since then the list is rows of the run's own job partition (exports.py,
+# run_lists.py: G81, a list of thousands of workspaces passed the invoke payload's 256 KB), the run carries only its
+# flags and cursors (``EXPORTS_FLAGS``, ``EXPORTS_CURSORS``), and the first read of the list moves a carried one into
+# rows. ``LINEAGE_WORKSPACES``, the workspaces whose items the run deleted or whose board rows it de-identified (7.512.00)
 # and whose projects the ``workspace_lineage``
 # phase still has to mark (jobs/retention/lineage.py), are each carried only while they hold one (a run that reached
-# no workspace reads as before).
+# no workspace reads as before). Every other carried list is bounded (``MAX_LINEAGE_WORKSPACES``, ``MAX_REVIEW_FILES``,
+# ``MAX_HOLDING_RUNS``, registries.py ``MAX_OWED_SOURCES``, which also bounds the sources a run that owes may carry; a
+# phase cursor's participants.py ``MAX_SAVED``), so a hand-over's payload stays below the cap, about 200 KB with every
+# one full (test_run_lists.py ``test_a_hand_over_payload_stays_bounded_with_every_carried_list_full``).
 #: The workspaces whose deleted items or de-identified board rows the run's ``workspace_lineage`` phase still has to
 #: look up in their projects.
 LINEAGE_WORKSPACES: Final = 'lineage_workspaces'
@@ -143,7 +154,7 @@ ENGINEERING_RUNS_WALKED: Final = 'engineering_runs_walked'
 WORKSPACE_LINEAGE_PASSED: Final = 'workspace_lineage_passed'
 _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, _HOLDING_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
                          AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED,
-                         WORKSPACE_LINEAGE_PASSED, ENGINEERING_RUNS_WALKED)
+                         WORKSPACE_LINEAGE_PASSED, ENGINEERING_RUNS_WALKED, *EXPORTS_FLAGS)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
 EMAIL_FIELD: Final = 'email'
 # ``workspace_id``: the one workspace a job named and walked (its row's, checked by the handler's
@@ -175,6 +186,7 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
     for flag in _CARRIED_FLAGS:
         if carried.get(flag) is True:
             run[flag] = True
+    _carry_export_cursors(carried, run)
     if carried.get(DEPLOYMENT_FOUND) in ('registry', 'scan'):
         run[DEPLOYMENT_FOUND] = carried[DEPLOYMENT_FOUND]
     waits = carried.get(LOCK_WAITS)
@@ -186,6 +198,14 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
         run[AS_DEPLOYMENT_OF] = moved
     _carry_registries(carried, run)
     return run
+
+
+def _carry_export_cursors(carried: Mapping[str, Any], run: dict[str, Any]) -> None:
+    """(8.01.00, G81) The cursors into the run's exports list (exports.py ``CARRIED_CURSORS``), each a workspace id;
+    anything else is not carried (the list is then read from its start, every step of it idempotent)."""
+    for name in EXPORTS_CURSORS:
+        if is_workspace_id(carried.get(name)):
+            run[name] = carried[name]
 
 
 def _carry_registries(carried: Mapping[str, Any], run: dict[str, Any]) -> None:
@@ -220,6 +240,7 @@ def carried_state(run: Mapping[str, Any]) -> dict[str, Any]:
         'review_files_more': run['review_files_more'],
         **{name: list(run[name]) for name in _CARRIED_WORKSPACE_LISTS if run.get(name)},
         **{flag: True for flag in _CARRIED_FLAGS if run.get(flag) is True},
+        **{name: run[name] for name in EXPORTS_CURSORS if run.get(name)},
         **({DEPLOYMENT_FOUND: run[DEPLOYMENT_FOUND]} if run.get(DEPLOYMENT_FOUND) else {}),
         **{name: run[name] for name in _REGISTRIES_CARRIED if name in run},
         **({LOCK_WAITS: run[LOCK_WAITS]} if run.get(LOCK_WAITS) else {}),
@@ -420,15 +441,6 @@ def write_audit(aggregates_table: Any, run: Mapping[str, Any], status: str, erro
 #: shared/retention.py's), and carried at each hand-over: the marked default it runs for, reached as the deployment's
 #: copy.
 AS_DEPLOYMENT_OF: Final = 'as_deployment_of'
-
-
-def job_scope(run: Mapping[str, Any]) -> WorkspaceScope | None:
-    """The workspace whose partition holds the run's job row (``run['workspace_id']``, set by the handler from its
-    invoke event before the claim; ``job_workspace_id`` for a default's job run as the deployment's scope), or None
-    for the deployment's ``JOB#erasure``."""
-    if run.get(JOB_WORKSPACE_FIELD):
-        return scope_from_message({WORKSPACE_FIELD: run[JOB_WORKSPACE_FIELD]})
-    return scope_from_message(run) if run.get(WORKSPACE_FIELD) else None
 
 
 def walk_scope(run: Mapping[str, Any]) -> WorkspaceScope | None:
@@ -652,19 +664,21 @@ def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: st
     return True
 
 
-def record_progress(aggregates_table: Any, run: dict[str, Any], phase: str) -> None:
+def record_progress(aggregates_table: Any, run: dict[str, Any], phase: str, *, force: bool = False) -> None:
     """Write a running erasure job's counts and phase (no-op for retention runs).
 
     Throttled: only when the counts moved since the last write or
     ``PROGRESS_EVERY_SECONDS`` passed, so a long scan with few matches still
-    shows it is alive without one write per page.
+    shows it is alive without one write per page. ``force`` (8.01.00, G80: every hand-over, handler.py
+    ``_hand_over``): written whatever the throttle says, so the next generation, which may start up to the worker's
+    ``maxEventAge`` later, finds a row that moved at the hand-over (``erasure_jobs.job_stalled``).
     """
     if not run.get('job_id'):
         return
     counts = (*(run[counter] for counter in ERASURE_JOB_COUNTERS),
               *(run.get(counter) for counter in OPTIONAL_COUNTERS), phase)
     last = run.get('_progress')
-    if isinstance(last, tuple) and last[0] == counts \
+    if not force and isinstance(last, tuple) and last[0] == counts \
             and time.monotonic() - last[1] < PROGRESS_EVERY_SECONDS:
         return
     clauses, values = _counter_sets(run)
@@ -706,6 +720,23 @@ def note_waiting(aggregates_table: Any, run: Mapping[str, Any], *, waiting: bool
     try:
         table.update_item(key, UpdateExpression=update, ConditionExpression='#status = :running',
                           ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues=values)
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise
+
+
+def note_moved(aggregates_table: Any, run: Mapping[str, Any]) -> None:
+    """(8.01.00, G80) Move a running erasure job's ``progress_at`` alone: a hand-over that carries the run on unchanged
+    without waiting (handler.py ``_hand_over_unchanged``, the migration lock taken too late in the invocation), so its
+    next generation never reads the row stale. A no-op for a retention run (no job row); a row gone or no longer
+    running is left as it is."""
+    if not run.get('job_id'):
+        return
+    table, key = _job_row(aggregates_table, run)
+    try:
+        table.update_item(key, UpdateExpression='SET progress_at = :now', ConditionExpression='#status = :running',
+                          ExpressionAttributeNames={'#status': 'status'},
+                          ExpressionAttributeValues={':now': now_iso(), ':running': STATUS_RUNNING})
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
