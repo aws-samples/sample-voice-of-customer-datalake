@@ -30,8 +30,8 @@ from shared.aws import (
     cancelled_by_condition,
     is_conditional_check_failure,
 )
-from shared.dynamo_paging import count_query, query_all
 from shared.deployment_digest import keyed_digest
+from shared.dynamo_paging import count_query, query_all
 from shared.dynamo_values import as_count
 from shared.engagement_common import (
     ID_HEX_BYTES,

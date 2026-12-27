@@ -8,9 +8,8 @@ from boto3.dynamodb.conditions import Key
 from engagement_fixtures import ADMIN, BOARD, BOARD_2, USER, boards_world, call, ok
 
 from shared.delete_audit import DELETE_NOT_RECORDED_CODE
-from shared.test.delete_record_refusals import refused_delete_records
-
 from shared.feature_requests_store import support_ref
+from shared.test.delete_record_refusals import refused_delete_records
 
 ADMIN_ACTOR = {'sub': 'admin-sub', 'kind': 'admin'}
 

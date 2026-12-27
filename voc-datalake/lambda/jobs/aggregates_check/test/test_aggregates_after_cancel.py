@@ -17,9 +17,8 @@ from botocore.exceptions import ClientError
 from jobs.aggregates_check import after_cancel, rebuild
 from jobs.aggregates_check.test.conftest import ACME, BIRCH, DAY, GONE, NOW
 from shared import aggregates_rebuild_jobs as rebuild_jobs
-from shared import reprocess_jobs
+from shared import reprocess_jobs, workspace_deletes
 from shared import stale_counter_days as stale
-from shared import workspace_deletes
 from shared.ws_repo import WorkspaceScope
 
 TODAY = NOW.date().isoformat()

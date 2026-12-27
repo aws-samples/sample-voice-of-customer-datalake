@@ -32,7 +32,7 @@ def test_it_adds_no_score_to_the_average():
 def test_an_enriched_item_is_counted_as_before():
     pks = {pk for pk, _ in counter_dimensions(ENRICHED)}
     assert {'METRIC#daily_total', 'METRIC#daily_category#billing', 'METRIC#daily_sentiment#negative'} <= pks
-    assert COUNTED <= counter_keys(ENRICHED, DAY)
+    assert counter_keys(ENRICHED, DAY) >= COUNTED
 
 
 def test_its_enrichment_adds_the_rows_it_lacked_and_moves_neither_it_held():

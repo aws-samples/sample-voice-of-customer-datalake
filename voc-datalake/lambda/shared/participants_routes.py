@@ -28,6 +28,7 @@ from shared.exceptions import NotFoundError, ValidationError
 from shared.ingest_tables import scoped_calls
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
+from shared.participant_supports import start_supports_erasure, stored_address
 from shared.participants_access import (
     FAILED_PARTICIPANTS_WORKSPACE,
     ParticipantsScope,
@@ -38,7 +39,6 @@ from shared.participants_access import (
     require_participants_reader,
 )
 from shared.participants_asks import asks_of_person
-from shared.participant_supports import start_supports_erasure, stored_address
 from shared.participants_erasure import erase_person
 from shared.participants_intake import branded_scope_settings, collect_people
 from shared.participants_keys import member_key

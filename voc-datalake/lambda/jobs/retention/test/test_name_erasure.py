@@ -86,7 +86,8 @@ def test_the_deployments_erasure_by_name_deidentifies_its_own_board_rows_only(aw
     supports = {row['support_id']: row for row in _supports(table, None, 'fr_0000000000000ab1')}
     # The +1 of that name is re-keyed without its address and name; another person's stays as it was.
     assert old not in supports
-    assert kept in supports and supports[kept]['name'] == JOHN
+    assert kept in supports
+    assert supports[kept]['name'] == JOHN
     [rekeyed] = [row for key, row in supports.items() if key != kept]
     assert (rekeyed.get('email'), rekeyed.get('name')) == (None, None)
     # A workspace's request of the same name is that workspace's own: the deployment's erasure by name leaves it.

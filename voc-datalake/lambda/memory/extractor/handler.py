@@ -46,9 +46,8 @@ from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType, pro
 from aws_lambda_powertools.utilities.batch.types import PartialItemFailureResponse
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 
-from shared import job_notices
+from shared import job_notices, memory_reembed
 from shared import memory_policy as policy
-from shared import memory_reembed
 from shared import memory_store as store
 from shared.api import get_raw_categories_config
 from shared.aws import get_dynamodb_resource, get_s3_client, get_sqs_client

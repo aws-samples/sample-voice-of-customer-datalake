@@ -22,8 +22,8 @@ from jobs.workspace_delete.test.conftest import (
     seed_project,
     seed_workspace,
 )
-from shared.project_keys import project_pk
 from shared import workspace_deletes
+from shared.project_keys import project_pk
 from shared.prototype_pins import pin_form_id, pin_form_ids_key, pin_form_ids_pk, pins_pk
 from shared.ws_repo import WorkspaceScope, ws_table
 

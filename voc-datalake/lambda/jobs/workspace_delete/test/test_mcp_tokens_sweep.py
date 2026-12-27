@@ -131,7 +131,8 @@ def test_a_page_reads_no_secret_hash_and_only_what_the_role_may_read(world):
     with patch.object(world.projects, 'query', recorded):
         rows, _following = mcp_tokens.token_page(world.projects, WS, None, 100)
 
-    assert all('secret_hash' not in row for row in rows) and rows
+    assert all('secret_hash' not in row for row in rows)
+    assert rows
     read = {seen[0]['ExpressionAttributeNames'][name.strip()] for name in seen[0]['ProjectionExpression'].split(',')}
     assert read == set(mcp_tokens.TOKEN_FIELDS)
     block = re.search(r'MCP_TOKEN_ATTRIBUTES[^=]*=\s*\[(.*?)\]', GRANTS.read_text(encoding='utf-8'), re.DOTALL)

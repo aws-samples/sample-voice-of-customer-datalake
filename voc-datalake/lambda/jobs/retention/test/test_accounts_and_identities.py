@@ -58,7 +58,8 @@ def test_the_users_api_deletes_the_accounts_and_the_address_is_forgotten(aws):
     assert identity_rows.remembered(aggregates, ADDRESS) == []
     [record] = aggregates.query(KeyConditionExpression=Key('pk').eq('AUDIT#tombstone#accounts'))['Items']
     assert record['sk'] == JOB_ID
-    assert ADDRESS not in str(record) and SUB not in str(record)
+    assert ADDRESS not in str(record)
+    assert SUB not in str(record)
 
 
 def test_a_refused_request_fails_the_job_and_forgets_nothing(aws):

@@ -90,7 +90,8 @@ def test_the_persons_app_and_board_accounts_are_deleted_and_remembered_first(agg
     assert set(pools.users[APP]) == {'u-kai'}
     assert pools.users[BOARD] == {}
     assert identity_rows.remembered(aggregates, ADDRESS) == [{'sub': SUB, 'username': 'u-rhea'}]
-    assert 'u-rhea' not in str(answer) and SUB not in str(answer)
+    assert 'u-rhea' not in str(answer)
+    assert SUB not in str(answer)
 
 
 def test_the_last_administrator_is_kept_and_counted(aggregates):

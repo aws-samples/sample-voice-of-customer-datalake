@@ -36,9 +36,8 @@ from handler_log import handler_info
 from moto_helpers import rest_event
 
 import mcp_tokens_handler as h
-from shared import mcp_creator_index
+from shared import mcp_creator_index, mcp_workspace_pin
 from shared import mcp_global_tokens as gt
-from shared import mcp_workspace_pin
 from shared.project_access import Caller
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 

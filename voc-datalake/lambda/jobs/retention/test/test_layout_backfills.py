@@ -93,7 +93,8 @@ class TestOrderAndMarks:
         tables['aggregates'].put_item(Item=COUNTER)
         plan_id = _old_plan(tables)
         assert _run(tables, T0 + lb.SETTLE)[0] == {'status': 'completed', 'pending': []}
-        assert ps.backfill_done(tables['agents']) and ps.counters_backfill_done(tables['agents'])
+        assert ps.backfill_done(tables['agents'])
+        assert ps.counters_backfill_done(tables['agents'])
         assert _counter(tables)[WORKSPACE_COUNTER_ATTRIBUTE] == f'WS#{WS}#COUNTERS'
         assert _registry(tables) == [f'PLAN#{plan_id}']
         for name in lb.STEPS:

@@ -170,7 +170,8 @@ class TestTheDeploymentsErasure:
                     if '#REPO#' in str(request) and '#AMEM#' not in str(request)]
         on_connections = [(op, request) for op, request in [*raw_agents, *agents] if 'CONNECTIONS#' in str(request)]
         assert {op for op, _ in on_repos} == {'Query', 'UpdateItem'}
-        assert [op for op, _ in on_connections] and {op for op, _ in on_connections} == {'Query'}
+        assert [op for op, _ in on_connections]
+        assert {op for op, _ in on_connections} == {'Query'}
         for op, request in on_repos:
             assert matches(_partition(request), repos), request
             assert named(request) <= person_attributes, named(request)

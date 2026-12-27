@@ -63,7 +63,8 @@ def test_a_steps_go_is_written_once_beside_the_runs_own_and_the_step_then_runs()
     # Answered as it stands, whoever asks again (create-only, D1).
     assert (again['answer']['go']['by'], again['answer']['go']['created'], again['answer']['go']['at']) == (
         'human:admin-sub', False, go['at'])
-    assert step_row is not None and run_row is not None
+    assert step_row is not None
+    assert run_row is not None
     assert (step_row['record'], step_row['step'], step_row['by'], step_row['reason']) == (
         {'S': 'go'}, {'S': 'commit'}, {'S': 'human:admin-sub'}, {'S': 'Patch read'})
     # The broker's check (defence in depth) has the run's own go, by the same person.

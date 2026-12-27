@@ -16,7 +16,13 @@ import pytest
 
 from shared import model_pick
 
-from .conftest import DOCUMENTS_DEFAULT_MODEL, OTHER_ALLOWED_MODEL, TEST_AGGREGATES_TABLE, png_header, written_attributes
+from .conftest import (
+    DOCUMENTS_DEFAULT_MODEL,
+    OTHER_ALLOWED_MODEL,
+    TEST_AGGREGATES_TABLE,
+    png_header,
+    written_attributes,
+)
 
 RAW_KEY = 'projects/proj_1/product_docs/raw/abc123'
 RELEASE = '8.0.0'

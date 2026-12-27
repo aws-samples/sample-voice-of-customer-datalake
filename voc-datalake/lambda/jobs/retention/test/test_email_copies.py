@@ -175,7 +175,8 @@ class TestTheIndexPath:
         assert _sources(stores) == set()
         tombstone = stores['aggregates'].get_item(
             Key={'pk': 'AUDIT#tombstone#email_intake', 'sk': f'original#{ITEM_ID}'})['Item']
-        assert tombstone['job_id'] == JOB_ID and tombstone['legal_basis'] == BASIS
+        assert tombstone['job_id'] == JOB_ID
+        assert tombstone['legal_basis'] == BASIS
         assert ADDRESS not in str(tombstone)
 
     def test_a_filtered_emails_raw_copy_is_reached_by_the_address(self, stores, worker_context):

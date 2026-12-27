@@ -20,7 +20,7 @@ import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any, Final, NamedTuple
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from test_job_work_routes_workspace import world as job_work_world

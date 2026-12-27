@@ -72,7 +72,8 @@ class TestARunReadClean:
 
         assert run.get(UNDER_WAY) == 1
         noted = [part for part in parts if engineering_late.RECHECK in part]
-        assert noted and noted[-1][engineering_late.RECHECK] == [f'RUN#2026-11-21T09:00:00Z#{RUN_LIVE}']
+        assert noted
+        assert noted[-1][engineering_late.RECHECK] == [f'RUN#2026-11-21T09:00:00Z#{RUN_LIVE}']
 
     def test_nothing_raced_counts_nothing(self, engineering):
         _start(_store(engineering), RUN_LIVE, OTHER, NOVEMBER)

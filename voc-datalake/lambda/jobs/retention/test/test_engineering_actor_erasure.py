@@ -298,8 +298,10 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     from engineering.board.model import PERSON_PREFIX
     from engineering.board.store import PERSON_GO_SK
     from engineering.learning.reactions import ASK_SK, READ_PREFIX
-    from jobs.retention import engineering_actors  # (imported here: the walk's module, once it exists)
-    from jobs.retention import engineering_messages
+    from jobs.retention import (
+        engineering_actors,  # (imported here: the walk's module, once it exists)
+        engineering_messages,
+    )
 
     writes = {'pk', 'sk', *(path[0] for path in engineering_actors.META_PATHS), *engineering_actors.ROW_FIELDS,
               engineering_messages.MESSAGE}   # (8.00.00, G70: the conversation's messages)

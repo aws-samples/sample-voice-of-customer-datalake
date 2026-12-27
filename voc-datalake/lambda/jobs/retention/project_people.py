@@ -224,7 +224,6 @@ from shared.project_walk import (
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
 from shared.retention import DOCS_NOT_CHECKED_COUNTER, FREE_TEXT_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
 from shared.review_share_audience import MODE_LIST, is_stored_share_id, link_digest
-from shared.scoped_keys import scoped_object_key
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
 from shared.timestamps import now_iso
 from shared.ws_repo import (

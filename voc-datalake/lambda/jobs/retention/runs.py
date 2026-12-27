@@ -22,9 +22,9 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import registries, review_lists
+from jobs.retention.exports import CARRIED_CURSORS as EXPORTS_CURSORS
+from jobs.retention.exports import CARRIED_FLAGS as EXPORTS_FLAGS
 from jobs.retention.exports import (
-    CARRIED_CURSORS as EXPORTS_CURSORS,
-    CARRIED_FLAGS as EXPORTS_FLAGS,
     ERASED_WORKSPACES,
     MARKED_AT,
     checked_marked_at,

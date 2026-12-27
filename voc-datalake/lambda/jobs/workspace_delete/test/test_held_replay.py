@@ -131,7 +131,8 @@ def test_a_failed_send_keeps_the_rows_and_says_how_to_resume(world):
         assert handler.handle_event(dict(EVENT), _context())['status'] == 'failed'
     replay = _job(world)['held_replay']
     assert replay['status'] == 'failed'
-    assert 'arn:' not in replay['error'] and 'cancel the delete again' in replay['error']
+    assert 'arn:' not in replay['error']
+    assert 'cancel the delete again' in replay['error']
     assert len(_held(world)) == 1
 
 

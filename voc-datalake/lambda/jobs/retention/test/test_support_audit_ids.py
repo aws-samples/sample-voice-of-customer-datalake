@@ -64,7 +64,8 @@ def test_the_deployments_erasure_replaces_the_derived_id_in_every_scopes_record_
     old = support_id_for(REQUEST, ERASED)
     for row in (_stored(aws, deployment), _stored(aws, workspace), _twin(aws, workspace)):
         assert 'support_id' not in row['target']
-        assert row['target']['support_ref'].startswith('sup_') and row['target']['support_ref'] != old
+        assert row['target']['support_ref'].startswith('sup_')
+        assert row['target']['support_ref'] != old
         assert (row['id_replaced_by'], row['kind']) == (JOB_ID, 'feature_request_support')
         assert old not in str(row)
     # The same reference in a record and its copy; the other address's record as it was.
@@ -72,7 +73,8 @@ def test_the_deployments_erasure_replaces_the_derived_id_in_every_scopes_record_
     assert _stored(aws, other) == other
     # A tombstone per replaced record, first, naming the request and the new reference only.
     stones = _tombstones(aws)
-    assert len(stones) == 2 and all(old not in str(stone) for stone in stones)
+    assert len(stones) == 2
+    assert all(old not in str(stone) for stone in stones)
     assert {stone['feature_request_id'] for stone in stones} == {REQUEST}
     job, audit = erasure_rows(aws, JOB_ID)
     assert (job['audit_ids_replaced'], audit['audit_ids_replaced']) == (2, 2)

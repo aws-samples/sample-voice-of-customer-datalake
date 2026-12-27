@@ -38,9 +38,8 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from shared import mcp_creator_index
+from shared import mcp_creator_index, mcp_oauth_consent_routes, mcp_oauth_routes, mcp_tokens, project_gate
 from shared import mcp_global_tokens as gt
-from shared import mcp_oauth_consent_routes, mcp_oauth_routes, mcp_tokens, project_gate
 from shared.api import api_handler, create_api_resolver
 from shared.batch_get import batch_get_all
 from shared.dynamo_paging import query_all

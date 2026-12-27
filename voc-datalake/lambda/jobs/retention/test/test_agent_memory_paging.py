@@ -81,7 +81,8 @@ def _erased(eng: Mapping[str, Any], own: str, person: str) -> None:
     assert person not in json.dumps(shared, default=str)
     aliases = {str(row.get('author') or row.get('approved_by') or row.get('source', '').removeprefix('person:'))
                for row in shared if row['sk'] != 'MEM#s2'}
-    assert len(aliases) == 1 and next(iter(aliases)).startswith('erased-')
+    assert len(aliases) == 1
+    assert next(iter(aliases)).startswith('erased-')
     assert [row['author'] for row in shared if row['sk'] == 'MEM#s2'] == ['someone-else'] * 2
     [record] = _rows(eng, AUDIT_PK)
     assert (record['target']['rows'], record['target']['partitions']) == ('6', '2')

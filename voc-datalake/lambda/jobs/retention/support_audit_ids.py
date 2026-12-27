@@ -42,7 +42,8 @@ from boto3.dynamodb.conditions import Attr
 from botocore.exceptions import ClientError
 
 from jobs.retention import exports, workspaces
-from jobs.retention.boards import BOARDS_SOURCE, ERASE_FIELD, STORE_BOARDS, applies as boards_apply, erasure_key_id
+from jobs.retention.boards import BOARDS_SOURCE, ERASE_FIELD, STORE_BOARDS, erasure_key_id
+from jobs.retention.boards import applies as boards_apply
 from jobs.retention.copies import tombstone_record
 from jobs.retention.members import STORE_MEMBERS
 from shared.aws import is_conditional_check_failure

@@ -56,12 +56,14 @@ def test_the_upload_is_rewritten_without_the_erased_row_and_every_old_version_go
     assert _body(aws, UPLOAD) == b'id,author,text\n2,Ann,Fine\n'
     assert len(_versions(aws, UPLOAD)) == 1
     head = aws['s3'].head_object(Bucket=BUCKET, Key=UPLOAD)
-    assert head['Metadata']['source_id'] == 'csv_reviews' and head['ContentType'] == 'text/csv'
+    assert head['Metadata']['source_id'] == 'csv_reviews'
+    assert head['ContentType'] == 'text/csv'
     assert job['files_rewritten'] == 1
     assert 'files_needing_review' not in job
     [record] = _records(aws)
     assert (record['state'], record['rows_removed'], record['key']) == ('rewritten', 1, UPLOAD)
-    assert record['legal_basis'] == BASIS and 'Pat' not in str(record)
+    assert record['legal_basis'] == BASIS
+    assert 'Pat' not in str(record)
     assert not _versions(aws, file_rewrite.work_key(UPLOAD, record['run_id']))
 
 

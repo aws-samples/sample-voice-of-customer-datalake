@@ -66,7 +66,8 @@ class TestTheRecord:
         assert link_archive(view, _uri('2026/12/02'), KEY, BUCKET, 'rev-1') == 'past_the_cap'
         assert link_archive(view, _uri('2026/12/03'), KEY, BUCKET, 'rev-1') == 'already'
         stored = table.get_item(Key=KEY)['Item']
-        assert stored[ARCHIVED_MORE] is True and stored[ALSO_ARCHIVED_ON] == full
+        assert stored[ARCHIVED_MORE] is True
+        assert stored[ALSO_ARCHIVED_ON] == full
 
 
 class TestWhatTheErasureDeletes:

@@ -248,9 +248,9 @@ from jobs.retention.runs import (
 from shared import retention
 from shared.aws import (
     get_cognito_idp_client,
-    get_lambda_client,
     get_dynamodb_client,
     get_dynamodb_resource,
+    get_lambda_client,
     get_s3_client,
     invoke_lambda_async,
 )

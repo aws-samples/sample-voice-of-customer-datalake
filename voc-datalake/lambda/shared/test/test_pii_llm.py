@@ -48,7 +48,8 @@ class TestTheModelsAnswer:
         entities = model_entities([GERMAN], 'de', call=call)
         assert entities == Entities(('Max Mustermann',), ('Hauptstraße 5, 10115 Berlin',))
         prompt, system = call.call_args.args
-        assert prompt.startswith('Language: de\n<feedback>\n') and system == pii_llm.SYSTEM_PROMPT
+        assert prompt.startswith('Language: de\n<feedback>\n')
+        assert system == pii_llm.SYSTEM_PROMPT
 
     def test_the_text_is_data_its_tags_defanged(self):
         call = _answer([])
@@ -100,7 +101,7 @@ class _Table:
     def __init__(self, item: dict[str, Any]) -> None:
         self.item, self.updates = item, []
 
-    def get_item(self, Key: dict[str, Any], ConsistentRead: bool) -> dict[str, Any]:  # noqa: N803
+    def get_item(self, Key: dict[str, Any], ConsistentRead: bool) -> dict[str, Any]:
         return {'Item': self.item}
 
     def update_item(self, **kwargs: Any) -> dict[str, Any]:

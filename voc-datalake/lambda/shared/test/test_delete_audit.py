@@ -137,7 +137,8 @@ class TestRecordBeforeDelete:
             'AUDIT#delete', 'feature_request_support', {'request_id': 'r1', 'support_id': 's1'},
             {'sub': 'u-1', 'kind': 'user'}, 'removed')
         assert item['sk'].startswith(item['deleted_at'] + '#')
-        assert 'ttl' not in item and 'count' not in item
+        assert 'ttl' not in item
+        assert 'count' not in item
 
     def test_with_a_record_id_writes_one_row_however_often_the_delete_is_retried(self):
         with mock_aws():

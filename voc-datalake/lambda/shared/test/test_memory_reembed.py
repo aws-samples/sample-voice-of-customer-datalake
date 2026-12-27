@@ -2,8 +2,8 @@
 memory extractor, so recall finds it with its new words (moto: the memory world's table, queue and embedder)."""
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from unittest.mock import MagicMock, patch
 

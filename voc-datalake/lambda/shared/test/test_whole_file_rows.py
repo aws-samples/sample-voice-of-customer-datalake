@@ -14,7 +14,7 @@ def test_a_csv_keeps_its_header_and_every_row_but_the_matching_ones() -> None:
 
 
 def test_an_email_matches_case_insensitively_and_a_part_of_a_value_never() -> None:
-    body = 'email;text\nPAT@Example.com;a\npat@example.com.au;b\nann@example.com;Pat@example.com wrote\n'.encode()
+    body = b'email;text\nPAT@Example.com;a\npat@example.com.au;b\nann@example.com;Pat@example.com wrote\n'
     out, removed = without_rows(body, '.csv', 'pat@example.com', 'email')
     assert removed == 1
     assert out.decode() == 'email;text\npat@example.com.au;b\nann@example.com;Pat@example.com wrote\n'

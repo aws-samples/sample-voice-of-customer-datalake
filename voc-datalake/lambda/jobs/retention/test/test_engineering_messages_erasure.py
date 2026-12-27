@@ -127,7 +127,8 @@ def test_the_message_rule_alone():
     body = json.dumps({'from': {'kind': 'human', 'id': 'sub-1'}, 'summary': 'mail an@example.com, not jan@example.com',
                        'type': 'msg.steer'})
     change = engineering_messages.rewrite({'message': body}, {'sub-1'}, LiteralRedactor('an@example.com'), ERASED)
-    assert change is not None and (change.sender, change.summary) == (True, True)
+    assert change is not None
+    assert (change.sender, change.summary) == (True, True)
     assert json.loads(change.body) == {'from': {'kind': 'human', 'id': ERASED}, 'type': 'msg.steer',
                                        'summary': 'mail [removed], not jan@example.com'}
     agent = json.dumps({'from': {'kind': 'agent', 'id': 'sub-1'}, 'summary': 'done'})

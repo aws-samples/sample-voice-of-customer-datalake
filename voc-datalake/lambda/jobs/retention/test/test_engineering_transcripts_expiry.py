@@ -162,7 +162,8 @@ def test_a_hand_over_carries_the_cursor_and_finishes(aws, engineering):
         event = json.loads(json.dumps(handed[-1]))
 
     assert outcome['status'] == 'completed'
-    assert len(handed) > 2 and handed[-1]['generation'] == len(handed)
+    assert len(handed) > 2
+    assert handed[-1]['generation'] == len(handed)
     assert _versions(engineering, keys['chunk']) == 0
 
 

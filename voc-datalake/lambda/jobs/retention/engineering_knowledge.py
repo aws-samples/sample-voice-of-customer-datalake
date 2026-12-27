@@ -52,9 +52,9 @@ from jobs.retention.engineering_lineage import STORE_AGENTS, STORE_ENGINEERING
 from shared.agents_store import CONNECTION_ID_RE
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
 from shared.engineering_agents_partitions import connections_pk
+from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.project_walk import checked_key, merged, query_page, sort_key
-from shared.erasure_redact import LiteralRedactor
 from shared.retention import ENGINEERING_ACTORS_COUNTER, FREE_TEXT_COUNTER
 from shared.scoped_query import SK_BEGINS
 from shared.ws_repo import WorkspaceScope

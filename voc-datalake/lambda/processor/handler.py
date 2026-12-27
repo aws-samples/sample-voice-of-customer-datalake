@@ -165,6 +165,7 @@ from shared.silver_provenance import (
     keep_silver_version,
     provenance,
 )
+from shared.source_policy import recheck_message_entities
 from shared.source_profiles import (
     NO_SOURCE_SETTINGS,
     PII_ALLOW,
@@ -175,7 +176,6 @@ from shared.source_profiles import (
     load_source_settings,
     profile_for,
 )
-from shared.source_policy import recheck_message_entities
 from shared.source_updates import (
     UPDATE_APPLY,
     UPDATE_STALE,

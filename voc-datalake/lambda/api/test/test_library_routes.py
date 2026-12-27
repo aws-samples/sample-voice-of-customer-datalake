@@ -19,9 +19,9 @@ from moto_helpers import invoke, pk_sk_table, rest_event
 
 from shared import library_index, library_objects, library_routes, library_store, library_worker
 from shared.delete_audit import DELETE_NOT_RECORDED, DELETE_NOT_RECORDED_CODE
-from shared.test.delete_record_refusals import refusing_delete_records
 from shared.library_keys import chunks_pk, item_key, slug_key
 from shared.model_pick import NO_MODEL, NoModelAvailable
+from shared.test.delete_record_refusals import refusing_delete_records
 from shared.test.library_fixtures import docx, pdf
 from shared.test.memory_fixtures import fake_vector
 

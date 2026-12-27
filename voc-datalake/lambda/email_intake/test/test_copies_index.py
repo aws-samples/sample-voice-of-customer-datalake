@@ -95,7 +95,8 @@ def test_a_filtered_emails_raw_copy_is_named_in_the_months_row(aws, ctx):
     assert outcome.reason == 'seen_in_thread'
 
     row = _row(aws, f'email_intake#rawcopies#{_h(SENDER)}#{DAY[:7]}')
-    assert row is not None and 'ttl' not in row
+    assert row is not None
+    assert 'ttl' not in row
     kept = {o['Key'] for o in aws['s3'].list_objects_v2(Bucket=RAW).get('Contents', [])}
     assert set(row['keys']) == kept
 

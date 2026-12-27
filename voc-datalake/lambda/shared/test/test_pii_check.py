@@ -110,7 +110,7 @@ class _Table:
     def __init__(self, item: dict[str, Any] | None, *, refuse: bool = False) -> None:
         self.item, self.refuse, self.updates = item, refuse, []
 
-    def get_item(self, Key: dict[str, Any], ConsistentRead: bool) -> dict[str, Any]:  # noqa: N803
+    def get_item(self, Key: dict[str, Any], ConsistentRead: bool) -> dict[str, Any]:
         assert (Key, ConsistentRead) == (KEY, True)
         return {'Item': self.item} if self.item else {}
 
@@ -163,7 +163,8 @@ class TestTheStoredItemsRecheck:
         assert written['problem_summary'] == '[NAME] waits'
         assert written['metadata'] == {'note': 'ask [NAME]', 'seats': 5}
         assert (written['change_reason'], written['updated_by']) == ('pii_check', {'sub': 'system', 'kind': 'system'})
-        assert kwargs['UpdateExpression'].endswith('REMOVE #piicheck') and names['#piicheck'] == 'pii_check'
+        assert kwargs['UpdateExpression'].endswith('REMOVE #piicheck')
+        assert names['#piicheck'] == 'pii_check'
         assert 'sentiment_label' not in written
 
     def test_the_version_is_given_the_stricter_texts_and_the_updates_own_stamp(self, comprehend_on):

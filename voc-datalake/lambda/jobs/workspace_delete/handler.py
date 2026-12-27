@@ -106,9 +106,9 @@ from shared.aws import get_dynamodb_resource, get_s3_client, get_ssm_run_client,
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.dynamo_paging import KEYS_ONLY
 from shared.export_jobs import export_lock_key
+from shared.indexes import AGGREGATES_BY_WORKSPACE_COUNTER_INDEX
 from shared.ingest_tables import ingest_table
 from shared.invocation_cost import instrumented_handler
-from shared.indexes import AGGREGATES_BY_WORKSPACE_COUNTER_INDEX
 from shared.jobs import has_time_left
 from shared.late_uploads import late_upload_count
 from shared.logging import logger

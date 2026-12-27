@@ -31,7 +31,8 @@ def _started_config(api_gateway_event, lambda_context, path: str, body: dict[str
     assert response['statusCode'] in (200, 202), json.loads(response['body'])
     config = create_job.call_args.args[3] if create_job.call_args else None
     # The worker gets the same config the job row holds.
-    assert config is not None and config in [value for value in invoke.call_args.args[1].values()]
+    assert config is not None
+    assert config in [value for value in invoke.call_args.args[1].values()]
     return config
 
 
@@ -40,7 +41,8 @@ def test_a_persona_job_records_the_caller_s_way_of_working(api_gateway_event, la
     stored = ai_mode.AiMode(mode=mode, unlocked=frozenset(), saved=True)
     with patch('shared.ai_mode.get_ai_mode', return_value=stored):
         config = _started_config(api_gateway_event, lambda_context, '/projects/p1/personas/generate', {})
-    assert config is not None and config['ai_mode'] == mode
+    assert config is not None
+    assert config['ai_mode'] == mode
 
 
 def test_a_client_sent_way_of_working_is_replaced_by_the_server_s(api_gateway_event, lambda_context):
@@ -48,7 +50,8 @@ def test_a_client_sent_way_of_working_is_replaced_by_the_server_s(api_gateway_ev
     with patch('shared.ai_mode.get_ai_mode', return_value=stored):
         config = _started_config(api_gateway_event, lambda_context, '/projects/p1/document',
                                  {'doc_type': 'prd', 'ai_mode': 'ai_driven'})
-    assert config is not None and config['ai_mode'] == 'ai_assisted'
+    assert config is not None
+    assert config['ai_mode'] == 'ai_assisted'
 
 
 def test_a_failed_read_records_none_and_still_starts_the_job(api_gateway_event, lambda_context):
@@ -57,4 +60,5 @@ def test_a_failed_read_records_none_and_still_starts_the_job(api_gateway_event, 
     with patch('shared.ai_mode.get_ai_mode', side_effect=refused):
         config = _started_config(api_gateway_event, lambda_context, '/projects/p1/personas/generate',
                                  {'ai_mode': 'ai_driven'})
-    assert config is not None and 'ai_mode' not in config
+    assert config is not None
+    assert 'ai_mode' not in config

@@ -167,4 +167,5 @@ def test_a_legacy_link_keyed_by_its_id_keeps_working_through_the_routes(call, ta
     response, body = call('POST', f'/review/{LEGACY_ID}/comments', _reviewer(), {'text': 'Still works'})
     assert response['statusCode'] == 200, body
     rates = [row['pk'] for row in table.scan()['Items'] if str(row['pk']).startswith('DCRATE#')]
-    assert rates and all(str(pk).startswith(f'DCRATE#{share_key_id(LEGACY_ID)}#') for pk in rates)
+    assert rates
+    assert all(str(pk).startswith(f'DCRATE#{share_key_id(LEGACY_ID)}#') for pk in rates)

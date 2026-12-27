@@ -226,7 +226,7 @@ def refuse_unrecorded_delete(kind: str, error: Exception) -> NoReturn:
     logger.warning('A delete was refused: its record could not be written',
                    extra={'kind': kind, 'error_type': type(error).__name__})
     metrics.add_metric(name='DeleteRecordFailures', unit='Count', value=1)
-    raise DeleteNotRecorded() from error
+    raise DeleteNotRecorded from error
 
 
 #: The fields every ``AUDIT#delete`` row has or may have; a ``counts`` name is never one of them.

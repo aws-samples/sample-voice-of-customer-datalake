@@ -31,8 +31,8 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import exports, workspaces
 from jobs.retention.board_partitions import BALLOTS, next_part, start_part
-from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.copies import tombstone_record
+from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.runs import MODE_ERASE, job_scope
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view

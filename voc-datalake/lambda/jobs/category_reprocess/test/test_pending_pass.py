@@ -17,8 +17,8 @@ import boto3
 import pytest
 
 from jobs.category_reprocess import handler, pending
-from jobs.category_reprocess.test.conftest import CATEGORIES
 from jobs.category_reprocess.pending import claim_lease, run_pass
+from jobs.category_reprocess.test.conftest import CATEGORIES
 from shared.categorization import Enrichment
 from shared.converse import BedrockThrottlingError, ConverseResult
 from shared.enrichment_pending import registry_key, registry_row

@@ -63,6 +63,7 @@ from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS, _tombs
 from shared import document_comments as comments
 from shared import document_share as ds
 from shared import project_walk
+from shared.product_fields import STRING_FIELDS
 from shared.project_keys import (
     comments_pk,
     deployment_link_registry_key,
@@ -70,7 +71,6 @@ from shared.project_keys import (
     project_type_pk,
     review_link_key,
 )
-from shared.product_fields import STRING_FIELDS
 from shared.retention import DOCS_NOT_CHECKED_COUNTER, MALFORMED_ID_COUNTER, PRODUCT_TEXT_COUNTER, PROJECT_COUNTER
 from shared.test.repo_paths import load_module_from_path, repo_root
 from shared.ws_repo import OutOfScopeError

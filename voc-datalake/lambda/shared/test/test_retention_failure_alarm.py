@@ -64,7 +64,7 @@ def test_the_counted_only_queues_are_lockstepped_with_the_stack():
     """lib/stacks/dlq-alarms.ts ``COUNTED_ONLY_QUEUE_SLUGS`` names the slug retention-invoke.ts exports."""
     slug = re.search(r"RETENTION_FAILURES_SLUG = '([a-z-]+)'", RETENTION_INVOKE.read_text(encoding='utf-8'))
     assert slug is not None
-    assert ops_alerts.COUNTED_ONLY_QUEUES == frozenset({slug.group(1)})
+    assert frozenset({slug.group(1)}) == ops_alerts.COUNTED_ONLY_QUEUES
     listed = re.search(r'COUNTED_ONLY_QUEUE_SLUGS: readonly string\[\] = \[([^\]]*)\]',
                        DLQ_ALARMS.read_text(encoding='utf-8'))
     assert listed is not None

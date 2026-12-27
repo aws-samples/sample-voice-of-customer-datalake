@@ -16,8 +16,8 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from jobs.retention.test.people_records_support import partition_of, recorded
 from jobs.retention.test import test_board_ballots as ballots
+from jobs.retention.test.people_records_support import partition_of, recorded
 from jobs.retention.test.test_board_ballots import ADDRESS, OTHER_ADDRESS, SECOND_JOB, _account, _erase
 from jobs.retention.test.test_radar_people_fields import _job, erase_in_ws
 from shared import ai_mode, user_flags

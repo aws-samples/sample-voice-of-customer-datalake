@@ -61,7 +61,8 @@ def world():
 
 def test_a_new_version_is_born_with_the_card_and_the_old_one_stops_offering_it(world: World):
     card = carry_mod.card_to_carry(world.projects, PROJECT, workspace=None)
-    assert card is not None and (card.previous_form_id, card.open) == (OLD_FORM, True)
+    assert card is not None
+    assert (card.previous_form_id, card.open) == (OLD_FORM, True)
 
     assert world.build(card) is True
 
@@ -81,7 +82,8 @@ def test_a_new_version_is_born_with_the_card_and_the_old_one_stops_offering_it(w
 def test_a_closed_card_is_carried_closed(world: World):
     world.save_block({'form_open': False})
     card = carry_mod.card_to_carry(world.projects, PROJECT, workspace=None)
-    assert card is not None and world.build(card) is True
+    assert card is not None
+    assert world.build(card) is True
     assert world.form(NEW_FORM)[proto.OPEN_FIELD] is False
     assert not proto.asks_questions(world.form(NEW_FORM))
 

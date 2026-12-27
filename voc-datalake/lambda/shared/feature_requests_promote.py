@@ -32,8 +32,8 @@ from shared.engagement_identity import link_projects_table
 from shared.exceptions import NotFoundError
 from shared.feature_board_fields import status_keys
 from shared.feature_requests_store import get_support, supports_of, update_request
-from shared.participants_erasure import erase_person
 from shared.logging import logger
+from shared.participants_erasure import erase_person
 from shared.participants_lists import (
     MAX_LIST_NAME,
     add_member,
