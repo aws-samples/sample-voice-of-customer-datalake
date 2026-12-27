@@ -16,7 +16,8 @@ the run's issue and pull request).
   start (only the broker holds the connection's credential), so it is shown as given, not checked.
 - **The pull request a review run reviews** (8.00.00), META's ``review`` (``runtime/runs.py``, written once by the
   run's start, after the broker read it open on the host): ``{host, number, url, commit, base}`` (``ReviewLink``),
-  the broker's ``RunRecord.pull_request_number``: the one pull request the review roles comment on.
+  and ``instance`` on a self-managed GitLab (META's ``gitlab_host``, the connection's own), the broker's
+  ``RunRecord.pull_request_number``: the one pull request the review roles comment on.
 
 Each holds the host kind, the number, the URL and (the pull request) its head and base branches; never a token, a
 title, a body or any other text of the host's. A URL is kept, and read back, only when it is exactly the address of
@@ -211,42 +212,49 @@ class ReviewLink:
     """(8.00.00) The pull request a review run was started on (META's ``review``, written once by its start, after the
     broker read it open on the host): its host, number and address, the head commit the run reviews (the run's
     ``commit``) and its base branch. The broker lets the review roles comment on this one pull request alone
-    (``connectors/records.py``), and a ``pr_files`` map reads its changed files."""
+    (``connectors/records.py``), and a ``pr_files`` map reads its changed files. ``instance``: the self-managed GitLab
+    instance it is on (the run's ``gitlab_host``, the connection's own; '' for gitlab.com and GitHub)."""
 
     host: str
     number: int
     url: str
     commit: str
     base: str
+    instance: str = ''
 
     def item(self) -> dict[str, Any]:
         """META's ``review``, as the run's start writes it (a resource table's item)."""
-        return {'host': self.host, 'number': self.number, 'url': self.url, 'commit': self.commit, 'base': self.base}
+        return {'host': self.host, 'number': self.number, 'url': self.url, 'commit': self.commit, 'base': self.base,
+                **({'instance': self.instance} if self.instance else {})}
 
 
-def review_link(host: str, repository: str, number: int, commit: str, base: str) -> ReviewLink | None:
-    """Pull request ``number`` of ``repository`` on ``host`` as a review run's start records it, None when any of them
-    is off (a commit that is no full object id, a base branch off the rule)."""
-    if not _repository_ok(host, repository) or not valid_number(number):
+def review_link(host: str, repository: str, number: int, commit: str, base: str,
+                instance: str = '') -> ReviewLink | None:
+    """Pull request ``number`` of ``repository`` on ``host`` (a GitLab one on its self-managed ``instance`` when the
+    connection names one) as a review run's start records it, None when any of them is off (a commit that is no full
+    object id, a base branch off the rule, an instance on GitHub or off ``gitlab_instance.py``'s rule)."""
+    if not _repository_ok(host, repository) or not valid_number(number) or link_domain(host, instance) is None:
         return None
     if not (_COMMIT.fullmatch(commit) and _BRANCH.fullmatch(base)):
         return None
-    return ReviewLink(host=host, number=number, url=link_url(host, repository, 'pull_request', number), commit=commit,
-                      base=base)
+    return ReviewLink(host=host, number=number, url=link_url(host, repository, 'pull_request', number, instance),
+                      commit=commit, base=base, instance=instance)
 
 
 def review_of(meta: Mapping[str, Any]) -> ReviewLink | None:
     """META's ``review`` (a low-level item), None when there is none or it is not the run's own repository's (its
-    address is not exactly that number's in META's ``repo``)."""
+    address is not exactly that number's in META's ``repo``, on META's ``gitlab_host`` when the run names one, the
+    connection's self-managed GitLab, else on its host's own domain), or it names another instance than the run's."""
     raw = meta.get('review')
     fields = raw.get('M') if isinstance(raw, dict) else None
     if not isinstance(fields, dict):
         return None
     host, number, url = _string(fields.get('host')), _whole(fields.get('number')), _string(fields.get('url'))
-    repository = _string(meta.get('repo'))
-    if not own_url(host, repository, 'pull_request', number, url):
+    repository, instance = _string(meta.get('repo')), _string(meta.get('gitlab_host'))
+    if _string(fields.get('instance')) != instance or not own_url(host, repository, 'pull_request', number, url,
+                                                                  instance):
         return None
-    return review_link(host, repository, number, _string(fields.get('commit')), _string(fields.get('base')))
+    return review_link(host, repository, number, _string(fields.get('commit')), _string(fields.get('base')), instance)
 
 
 def _string(value: object) -> str:

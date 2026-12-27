@@ -578,7 +578,8 @@ way (`shared/engineering_agent_runs.py` `reviews_pull_request`), and so does a P
   issue beside it, for no number on such a flow, and for a number on any other flow). voc-engineering-start then reads
   it through the broker's `head` (its own role's operation, `pull_request` beside the branch): 409 in its words for a
   number that is no pull request of the repository, and for one that is closed or merged. The run starts on the pull
-  request's head commit and records it on META's `review` (`{host, number, url, commit, base}`,
+  request's head commit and records it on META's `review` (`{host, number, url, commit, base}`, and `instance` on a
+  self-managed GitLab, whose merge request address is then on that instance, the run's `gitlab_host`;
   `engineering/run_links.py` `ReviewLink`). A Restart keeps the review on the same commit; a Restart on the branch's
   head is refused (start a new review for a newer head). An engineering agent never starts such a flow (409).
 - **Map.** `map` by `pr_files` (cap 50): the coordinator counts the changed files' pages and records them.

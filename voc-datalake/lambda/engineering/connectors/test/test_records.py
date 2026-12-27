@@ -140,6 +140,19 @@ def test_the_pull_request_a_review_run_was_started_on_is_the_one_its_review_role
     assert _run_of(stores, item).pull_request_number is None
 
 
+def test_a_review_run_on_a_self_managed_gitlab_comments_on_its_merge_request_there(stores: tuple[Any, Any]) -> None:
+    # (8.00.00, G256: META's review on the run's own gitlab_host, the connection's instance)
+    url = 'https://gitlab.example.com/example-org/refund-service/-/merge_requests/7'
+    item = _active_meta(repo={'S': 'example-org/refund-service'}, gitlab_host={'S': 'gitlab.example.com'},
+                        review={'M': {'host': {'S': 'gitlab'}, 'number': {'N': '7'}, 'commit': {'S': BASE},
+                                      'base': {'S': 'main'}, 'url': {'S': url},
+                                      'instance': {'S': 'gitlab.example.com'}}})
+    assert _run_of(stores, item).pull_request_number == 7
+    # The same review on a run that names no instance is none: its address is not gitlab.com's.
+    del item['gitlab_host']
+    assert _run_of(stores, item).pull_request_number is None
+
+
 @pytest.mark.parametrize(('stored', 'draft'), [({'S': 'draft'}, True), ({'S': 'ready'}, False), (None, False)],
                          ids=['flow-says-draft', 'ready', 'before-7.50'])
 def test_the_run_opens_its_pull_request_ready_unless_its_flow_said_draft(stores: tuple[Any, Any],

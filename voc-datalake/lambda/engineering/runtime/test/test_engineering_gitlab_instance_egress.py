@@ -1,17 +1,20 @@
 """A run on a self-managed GitLab instance (8.00.00, G256): its start copies the connection's instance onto META from
-the stored row alone (shared/engineering_agent_runs.py ``run_connection``), its issue link is on that instance, and its
-agents' sessions gain the instance on the dependency step's proxy only, for the agents that run code, for that run
-only (runtime/egress.py ``repository_host``); an instance shaped like a host only the agent reaches is never on it."""
+the stored row alone (shared/engineering_agent_runs.py ``run_connection``), its issue and review links are on that
+instance, and its agents' sessions gain the instance on the dependency step's proxy only, for the agents that run code,
+for that run only (runtime/egress.py ``repository_host``); an instance shaped like a host only the agent reaches is
+never on it."""
 from __future__ import annotations
 
 from typing import Any
 
+import boto3
 import pytest
 
+from engineering.run_links import review_of
 from engineering.runtime import egress, handler
 from engineering.runtime.interface import AgentSpec, RuntimeRefused
 from engineering.runtime.runs import RunCaps, RunStore
-from engineering.runtime.test.conftest import RUN
+from engineering.runtime.test.conftest import RUN, TABLE
 from engineering.runtime.test.test_engineering_runs import META
 from shared import engineering_agent_runs as eng_runs
 
@@ -76,6 +79,37 @@ def test_a_run_without_an_instance_records_none(aws: Any) -> None:
         False, f'https://gitlab.com/{PROJECT}/-/issues/7', False)
     found = runs.get(RUN)
     assert found is not None and found.gitlab_host == ''
+
+
+REVIEWED = '3f786850e387550fdab836ed7e6dc881de23001b'
+REVIEW = {'host': 'gitlab', 'number': 7, 'commit': REVIEWED, 'base': 'main'}
+
+
+def _low_level_meta() -> dict[str, Any]:
+    key = {name: {'S': value} for name, value in META.items()}
+    return boto3.client('dynamodb', region_name='us-east-1').get_item(TableName=TABLE, Key=key)['Item']
+
+
+def test_a_review_run_on_the_instance_records_its_merge_request_there(aws: Any) -> None:
+    # (8.00.00: META's review on the run's own instance, read back as the broker and the board read it)
+    runs = RunStore(aws[1])
+    runs.start(RUN, caps=RunCaps(max_tasks=5), now=0, repo=PROJECT, host='gitlab', commit=REVIEWED, review=REVIEW,
+               gitlab_host=INSTANCE)
+    url = f'https://{INSTANCE}/{PROJECT}/-/merge_requests/7'
+    assert aws[1].get_item(Key=META)['Item']['review'] == {**REVIEW, 'url': url, 'instance': INSTANCE}
+    found = review_of(_low_level_meta())
+    assert found is not None and (found.number, found.url, found.instance) == (7, url, INSTANCE)
+
+
+def test_a_review_run_on_gitlab_com_records_it_there_whatever_the_review_names(aws: Any) -> None:
+    # (a restart copies META's review: its address is rebuilt on the run's own instance, never the copy's)
+    runs = RunStore(aws[1])
+    copied = {**REVIEW, 'instance': INSTANCE, 'url': f'https://{INSTANCE}/{PROJECT}/-/merge_requests/7'}
+    runs.start(RUN, caps=RunCaps(max_tasks=5), now=0, repo=PROJECT, host='gitlab', commit=REVIEWED, review=copied)
+    url = f'https://gitlab.com/{PROJECT}/-/merge_requests/7'
+    assert aws[1].get_item(Key=META)['Item']['review'] == {**REVIEW, 'url': url}
+    found = review_of(_low_level_meta())
+    assert found is not None and (found.url, found.instance) == (url, '')
 
 
 @pytest.mark.parametrize('instance', ['gitlab.com', '10.0.0.5', 'https://gitlab.example.com', 'GitLab.Example.com'])

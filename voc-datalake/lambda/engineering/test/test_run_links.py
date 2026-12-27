@@ -129,6 +129,56 @@ def test_a_review_off_its_shape_or_not_the_runs_reads_as_none(fields: dict[str, 
     assert review_of(_review_meta(**fields)) is None
 
 
+INSTANCE = 'gitlab.example.com'
+PROJECT = 'example-org/payments/shop'
+INSTANCE_MR = f'https://{INSTANCE}/{PROJECT}/-/merge_requests/7'
+GITLAB_MR = f'https://gitlab.com/{PROJECT}/-/merge_requests/7'
+
+
+def _gitlab_review_meta(url: str, instance: str = INSTANCE, gitlab_host: str = INSTANCE) -> dict[str, Any]:
+    """A GitLab review run's low-level META: its review on ``url``, naming ``instance``, the run's ``gitlab_host``."""
+    review = {'host': {'S': 'gitlab'}, 'number': {'N': '7'}, 'url': {'S': url}, 'commit': {'S': HEAD},
+              'base': {'S': 'main'}, **({'instance': {'S': instance}} if instance else {})}
+    return {'repo': {'S': PROJECT}, 'review': {'M': review},
+            **({'gitlab_host': {'S': gitlab_host}} if gitlab_host else {})}
+
+
+def test_a_review_on_a_self_managed_gitlab_is_linked_and_read_back_on_its_instance() -> None:
+    # (8.00.00, G256: the merge request's address on the connection's own instance, never gitlab.com's)
+    link = review_link('gitlab', PROJECT, 7, HEAD, 'main', INSTANCE)
+    assert link == ReviewLink(host='gitlab', number=7, url=INSTANCE_MR, commit=HEAD, base='main', instance=INSTANCE)
+    assert link is not None and link.item() == {'host': 'gitlab', 'number': 7, 'url': INSTANCE_MR, 'commit': HEAD,
+                                                'base': 'main', 'instance': INSTANCE}
+    assert review_of(_gitlab_review_meta(INSTANCE_MR)) == link
+
+
+@pytest.mark.parametrize('meta', [
+    _gitlab_review_meta(GITLAB_MR),                                       # (gitlab.com's address on an instance run)
+    _gitlab_review_meta(INSTANCE_MR, instance=''),                        # (a review naming no instance)
+    _gitlab_review_meta(INSTANCE_MR, gitlab_host=''),                     # (a run naming none)
+    _gitlab_review_meta(INSTANCE_MR.replace(INSTANCE, 'gitlab.example.org'), instance='gitlab.example.org'),
+], ids=['gitlab-com-address', 'review-names-none', 'run-names-none', 'another-instance'])
+def test_a_review_off_the_runs_own_instance_reads_as_none(meta: dict[str, Any]) -> None:
+    assert review_of(meta) is None
+
+
+def test_a_review_on_gitlab_com_is_linked_there_when_the_run_names_no_instance() -> None:
+    link = review_link('gitlab', PROJECT, 7, HEAD, 'main')
+    assert link == ReviewLink(host='gitlab', number=7, url=GITLAB_MR, commit=HEAD, base='main')
+    assert link is not None and 'instance' not in link.item()
+    assert review_of(_gitlab_review_meta(GITLAB_MR, instance='', gitlab_host='')) == link
+    # (an instance's address on a run that names none is no address of the run's)
+    assert review_of(_gitlab_review_meta(INSTANCE_MR, instance='', gitlab_host='')) is None
+
+
+def test_a_github_review_is_unchanged_and_never_on_an_instance() -> None:
+    link = review_link('github', REPO, 7, HEAD, 'main')
+    assert link is not None and (link.url, link.instance) == (PULL, '')
+    assert review_link('github', REPO, 7, HEAD, 'main', INSTANCE) is None
+    assert review_link('gitlab', PROJECT, 7, HEAD, 'main', '10.0.0.5') is None   # (an instance off the rule)
+    assert review_of({**_review_meta(), 'gitlab_host': {'S': INSTANCE}}) is None
+
+
 def test_a_fork_runs_issue_is_read_on_its_upstream() -> None:
     # (7.57.00: META's issue_repo, the fork's upstream, names the repository the issue's address is of)
     url = 'https://github.com/upstream-org/shop/issues/7'

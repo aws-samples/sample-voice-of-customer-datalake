@@ -389,17 +389,19 @@ def _issue_item(issue: int, host: str, repo: str, verified: bool = False, instan
     return replace(link, verified=verified).item()
 
 
-def _review_item(review: Mapping[str, Any] | None, repo: str, commit: str) -> dict[str, Any] | None:
+def _review_item(review: Mapping[str, Any] | None, repo: str, commit: str,
+                 instance: str = '') -> dict[str, Any] | None:
     """(8.00.00) META's ``review`` for the pull request a review run was started on (``run_links.ReviewLink``: its
-    host, number, head commit and base branch, as the start read them through the broker, or a restart copied them),
-    None for none; ``RuntimeRefused``, before anything is written, for one off the rule, on another repository's
-    address, or whose head is not the run's commit (a review runs on its pull request's head)."""
+    host, number, head commit and base branch, as the start read them through the broker, or a restart copied them;
+    its address rebuilt on the connection's self-managed GitLab ``instance`` when the run names one, never one the
+    review itself names), None for none; ``RuntimeRefused``, before anything is written, for one off the rule, on
+    another repository's address, or whose head is not the run's commit (a review runs on its pull request's head)."""
     if not review:
         return None
     number = review.get('number')
     whole = int(number) if isinstance(number, int | Decimal) and not isinstance(number, bool) else 0
     link = review_link(str(review.get('host', '')), repo, whole, str(review.get('commit', '')),
-                       str(review.get('base', '')))
+                       str(review.get('base', '')), instance)
     if link is None or link.commit != commit:
         raise RuntimeRefused('a review is a pull request of the run\'s repository on a known host, its head commit '
                              'the run\'s commit')
@@ -517,13 +519,14 @@ class RunStore:
         ``role_models`` (7.58.00, checked by the caller: ``harness/model_choice.py``): the model chosen for every role
         of the run, and each role's choice the Registry held, on META as given (none: nothing written). ``gitlab_host``
         (8.00.00, G256): the connection's self-managed GitLab instance, as its stored row names it ('' for gitlab.com
-        and GitHub), on META: the run's issue link and its dependency step's egress (``Run.gitlab_host``) are there."""
+        and GitHub), on META: the run's issue and review links and its dependency step's egress (``Run.gitlab_host``)
+        are there."""
         if connection:
             check_id('connection', connection)
         if gitlab_host:
             _check_gitlab_host(gitlab_host)
         issue_item = _issue_item(issue, host, issue_repo or repo, issue_verified, gitlab_host)
-        review_item = _review_item(review, repo, commit)
+        review_item = _review_item(review, repo, commit, gitlab_host)
         origin = origin or RunOrigin()
         if commit and not COMMIT_RE.match(commit):
             raise RuntimeRefused('a commit is a full hexadecimal object id')
