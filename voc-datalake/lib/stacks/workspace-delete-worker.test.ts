@@ -18,7 +18,8 @@ import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support
 import { expectSelfInvokeOnly, findWorkerFunction, workerSettings } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
 import {
-  AGENTS_ON_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS, REQUIRED_DELETE_SWEEPS, WORKSPACE_DELETE_GRANTS, deleteGrants, requireDeleteSweeps,
+  AGENTS_ON_PARTITIONS, MCP_TOKEN_ATTRIBUTES, MCP_TOKEN_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS,
+  REQUIRED_DELETE_SWEEPS, WORKSPACE_DELETE_GRANTS, deleteGrants, requireDeleteSweeps,
 } from '../utils/workspace-delete-grants';
 import { WORKSPACE_HARD_DELETE_CONTEXT, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { MIGRATION_LOCK_PARTITION } from '../utils/migration-lock-grant';
@@ -214,7 +215,7 @@ describe('the voc-workspace-delete job', () => {
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('category_access');
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'agentsOn', 'aggregates', 'controlRows', 'conversations',
       'credentials', 'docshares', 'engineering', 'engineeringAgents', 'exportJobs', 'featureRequests', 'feedback',
-      'importObjects', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'plans', 'projects',
+      'importObjects', 'mcpTokens', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'plans', 'projects',
       'radar', 'tombstones', 'watermarks', 'workspaceCounterIndex']);
   });
 
@@ -271,7 +272,15 @@ describe('the voc-workspace-delete job', () => {
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['DOCSHARE#*']) },
       // Deployment-wide keys: the code deletes a row only while it names the workspace and its project; no read.
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['VOICE#*']) },
+      // (8.01.00, G111) the MCP credentials acting in the workspace: their one partition read for five attributes,
+      // never a secret_hash, and DeleteItem alone there (the code's condition keeps it to the workspace's rows).
+      { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['MCPGTOKEN']) },
+      { actions: ['dynamodb:Query'], index: null, condition: { ...keys(['MCPGTOKEN']),
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace', 'token_id', 'created_by'] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } } },
     ]));
+    expect([MCP_TOKEN_PARTITIONS, MCP_TOKEN_ATTRIBUTES]).toStrictEqual([['MCPGTOKEN'],
+      ['pk', 'sk', 'workspace', 'token_id', 'created_by']]);
   });
 
   it('voc-jobs: Query and BatchWriteItem of one workspace\'s project partitions only', () => {

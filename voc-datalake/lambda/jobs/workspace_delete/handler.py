@@ -19,13 +19,18 @@ request's resolved membership only; resumed by ``POST /platform/workspaces/{ws}/
    less than ``TIME_RESERVE_MS`` left it records its checkpoint on the row and re-invokes itself, the event carrying
    the next generation only (the next invocation reads the checkpoint from the row). Every invocation past the fence
    first reads the workspace's ``META``: one that reads ``active`` stops the job (``failed``), whatever the phase;
-4. **verifies** (``verify``): every partition the inventory lists, each fixed partition, the workspace's versions and
-   open uploads (in the raw bucket and the import bucket), its credentials path, its project and review link
-   registries and its control partition must hold nothing (a re-check of what the job can list, not a proof that
-   nothing of the workspace is left anywhere: TENETS.md D5's gaps); anything found sends the job back to the first sweep once (every sweep is idempotent), then fails it naming the families left (never a
-   key), checkpointed at the first sweep with its rounds reset, so a resume sweeps and verifies again;
+4. **verifies** (``verify``; 8.01.00, G109: at least one check for every sweep of ``SWEEPS``, ``VERIFY_CHECKS``):
+   each prefix and partition a sweep named must hold nothing, checked positively one by one: every partition the
+   inventory lists (each partition family's, the counters' with the workspace's every-counter index, each owner
+   list's named partitions with the list, each listed project's partitions with the registry), each fixed partition,
+   the workspace's versions and open uploads (in the raw bucket and the import bucket), its credentials path, its MCP
+   credentials, its review link registry and its control partition. What a pass found left is kept per sweep
+   (``verified``: every sweep named, 0 for one found empty; counts, never a key) on the job row and, on a completion,
+   the completed audit row. A key no sweep names is beyond it (TENETS.md D5's gaps). Anything found sends the job back
+   to the first sweep once (every sweep is idempotent), then fails it naming the checks left (never a key),
+   checkpointed at the first sweep with its rounds reset, so a resume sweeps and verifies again;
 5. deletes its inventory and the export LOCK it held to the end, writes the platform's ``completed`` audit row
-   (counts, never a row's content) and ends the job
+   (counts and the verify pass's report, never a row's content) and ends the job
    ``completed``. Kept: ``AUDIT#WS#{ws}``, the tombstones, ``AUDIT#workspace-deletes``, the job row, ``SLUG#{slug}``
    (marked ``deleted_at``, reserved for good; a discard's ``default`` is released instead) and, until their TTL, the idempotency claims; backups and logs until
    they expire (TENETS.md D5's gaps).
@@ -66,6 +71,8 @@ from jobs.workspace_delete.sweeps import (
     OWNER_LISTS,
     PARTITION_FAMILIES,
     PARTITION_FAMILY_TABLES,
+    PIN_FAMILY,
+    PROJECTS_KIND,
     SWEEPS,
     WORK_PARTITION,
     Context,
@@ -80,6 +87,7 @@ from jobs.workspace_delete.sweeps import (
     fixed_engineering_agents_partitions,
     inventory_page,
     listed_left,
+    mcp_tokens_left,
     memory_pages,
     partition_has_rows,
     plans_left,
@@ -87,14 +95,18 @@ from jobs.workspace_delete.sweeps import (
     watermark_listings,
 )
 from jobs.workspace_export.pages import items
-from shared import workspace_deletes
+from shared import agents_on, workspace_deletes
 from shared.aws import get_dynamodb_resource, get_s3_client, get_ssm_run_client, invoke_lambda_async
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
+from shared.dynamo_paging import KEYS_ONLY
 from shared.export_jobs import export_lock_key
 from shared.ingest_tables import ingest_table
 from shared.invocation_cost import instrumented_handler
+from shared.indexes import AGGREGATES_BY_WORKSPACE_COUNTER_INDEX
 from shared.jobs import has_time_left
 from shared.logging import logger
+from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, workspace_counter_partition
+from shared.participants_keys import TOKEN_INDEX_PREFIX, participants_index_pk
 from shared.project_keys import project_partitions, project_registry_pk, review_link_registry_pk
 from shared.tables import get_workspaces_table
 from shared.timestamps import now_iso, parse_iso
@@ -170,6 +182,8 @@ KEPT: Final = {
     'inbox_claim': 'EMAIL_INBOX#{slug} in voc-aggregates (when its address was on), naming the workspace, kept with '
                    'the slug guard: it routes nothing to a workspace that is not active',
     'idempotency': 'the processing claims in voc-idempotency (no content) until their TTL, at most two days',
+    'mcp_audit': 'MCPAUDIT#{{token id}} in voc-jobs, each deleted MCP token\'s or grant\'s audit trail (tool, time, '
+                 'project, outcome; never an argument), for good',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',
 }
 #: What a discard's completed audit row says instead (sweeps.py ``_end_slug``).
@@ -217,8 +231,11 @@ class RunState:
     cursor: dict[str, Any] | None = None
     #: Per sweep, the rows or objects it deleted; the tombstones written and kept.
     counts: dict[str, int] = field(default_factory=dict)
-    #: What the verify pass under way found left, per family (a count, never a key).
+    #: What the verify pass under way found left, per check (a count, never a key).
     leftovers: dict[str, int] = field(default_factory=dict)
+    #: (8.01.00, G109) What the last finished verify pass found left, per sweep (every sweep named, 0 for one found
+    #: empty; a count, never a key): on the job row and the platform's completed audit row.
+    verified: dict[str, int] = field(default_factory=dict)
 
     @classmethod
     def from_row(cls, row: Mapping[str, Any], generation: int) -> RunState:
@@ -230,12 +247,14 @@ class RunState:
         return cls(phase=phase_of(carried.get('phase', PHASE_FENCE)), generation=generation,
                    verify_rounds=int(carried.get('verify_rounds') or 0),
                    cursor=dict(cursor) if isinstance(cursor, Mapping) else None,
-                   counts=_counts(carried.get('counts')), leftovers=_counts(carried.get('leftovers')))
+                   counts=_counts(carried.get('counts')), leftovers=_counts(carried.get('leftovers')),
+                   verified=_counts(carried.get('verified')))
 
     def checkpoint(self) -> dict[str, Any]:
         """What the row records for the next invocation (everything but the generation, which the event carries)."""
         return {'phase': self.phase, 'cursor': self.cursor, 'counts': dict(self.counts),
-                'verify_rounds': self.verify_rounds, 'leftovers': dict(self.leftovers)}
+                'verify_rounds': self.verify_rounds, 'leftovers': dict(self.leftovers),
+                'verified': dict(self.verified)}
 
 
 class _HandOver(OutOfTime):
@@ -262,6 +281,8 @@ class DeleteRun:
         self.workspaces = get_workspaces_table()
         resource = get_dynamodb_resource()
         s3 = get_s3_client()
+        # voc-projects itself: the project claims and routes, and (8.01.00, G111) the MCP credentials' partition.
+        projects_itself = resource.Table(PROJECTS_TABLE)
         self.ctx = Context(
             scope=scope, feedback=ingest_table(scope, resource, FEEDBACK_TABLE),
             aggregates=ingest_table(scope, resource, AGGREGATES_TABLE),
@@ -277,7 +298,9 @@ class DeleteRun:
             projects=ingest_table(scope, resource, PROJECTS_TABLE), jobs=ingest_table(scope, resource, JOBS_TABLE),
             participants=ingest_table(scope, resource, PARTICIPANTS_TABLE),
             # The registry's read and the ids' claims, each built by the layer (sweeps.py Context.project_claims).
-            project_claims=resource.Table(PROJECTS_TABLE),
+            project_claims=projects_itself,
+            # The MCP tokens and OAuth grants acting in the workspace (sweeps.py Context.mcp_tokens).
+            mcp_tokens=projects_itself,
             # A workspace's tokens' own rows, each released by the layer's condition (sweeps.py Context.participant_tokens).
             participant_tokens=resource.Table(PARTICIPANTS_TABLE),
             conversations=ingest_table(scope, resource, CONVERSATIONS_TABLE),
@@ -433,24 +456,27 @@ class DeleteRun:
             self._check_time()
             name, check = VERIFY_CHECKS[index]
             found, following = check(self, cursor.get('start'))
-            if found:
-                self.run.leftovers[name] = self.run.leftovers.get(name, 0) + found
+            # Every check is recorded, a 0 too: the pass's report names each sweep it checked (G109).
+            self.run.leftovers[name] = self.run.leftovers.get(name, 0) + found
             self.run.cursor = {'check': index, 'start': following} if following else {'check': index + 1,
                                                                                          'start': None}
         leftovers, self.run.leftovers = dict(self.run.leftovers), {}
-        if not leftovers:
+        self.run.verified = verified_by_sweep(leftovers)
+        left = sorted(name for name, found in leftovers.items() if found)
+        if not left:
             self._advance()
             return
         self.run.verify_rounds += 1
         logger.warning('Workspace delete verify found rows left', extra={'workspace_id': self.scope.ws,
-                                                                         'families': sorted(leftovers)})
+                                                                         'families': left,
+                                                                         'verified': dict(self.run.verified)})
         exhausted = self.run.verify_rounds >= VERIFY_ROUNDS
         # Every sweep is idempotent: once more, from the first. A job that fails here is checkpointed there too, its
         # rounds reset, so its resume sweeps again and verifies again, never completes past what was left.
         self.run.phase, self.run.cursor = SWEEP_NAMES[0], None
         if exhausted:
             self.run.verify_rounds = 0
-            raise _VerifyFailed(f'The verify pass found rows left in {", ".join(sorted(leftovers))}')
+            raise _VerifyFailed(f'The verify pass found rows left in {", ".join(left)}')
 
     # ── Hand-over and the end ───────────────────────────────────────────────────────────────────────────────
 
@@ -502,11 +528,13 @@ class DeleteRun:
         texts = {**KEPT, **DISCARD_KEPT} if workspace_deletes.is_discard(self.row) else KEPT
         kept = {name: text.format(ws=self.scope.ws, slug=self.row.get('slug') or '') for name, text in texts.items()}
         workspace_deletes.audit_completed(self.workspaces, self.row, self.run.counts, kept, now.isoformat(),
-                                          dropped=self.run.counts.get(DROPPED_MESSAGES, 0))
+                                          dropped=self.run.counts.get(DROPPED_MESSAGES, 0),
+                                          verified=self.run.verified)
         written = workspace_deletes.finish_job(self.workspaces, self.scope.ws, self.run.generation,
                                                workspace_deletes.COMPLETED,
                                                {'completed_at': now.isoformat(), 'phase': COMPLETE,
-                                                'counts': dict(self.run.counts), 'checkpoint': self._checkpoint()})
+                                                'counts': dict(self.run.counts), 'verified': dict(self.run.verified),
+                                                'checkpoint': self._checkpoint()})
         logger.info('Workspace deleted', extra={'workspace_id': self.scope.ws, 'counts': dict(self.run.counts)})
         return {'status': workspace_deletes.COMPLETED if written else 'stopped', 'workspace_id': self.scope.ws}
 
@@ -518,7 +546,9 @@ class DeleteRun:
                                                workspace_deletes.FAILED,
                                                {'error': error, 'progress_at': now_iso(),
                                                 'phase': self.run.phase, 'checkpoint': self._checkpoint(),
-                                                'counts': dict(self.run.counts)})
+                                                'counts': dict(self.run.counts),
+                                                # (G109) what the last verify pass found left, per sweep ({}: none ran)
+                                                'verified': dict(self.run.verified)})
         if written and int(self.row.get('resumes') or 0) >= workspace_deletes.MAX_RESUMES:
             workspace_deletes.needs_operator(self.scope.ws, discard=workspace_deletes.is_discard(self.row))
         return {'status': workspace_deletes.FAILED if written else 'stopped', 'workspace_id': self.scope.ws}
@@ -549,10 +579,49 @@ def _watermark_listings_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
     return left, None
 
 
-def _owner_list_left(owners: OwnerList) -> Check:
-    """An owner-list entry's list is deleted last, so a list still there means its sweep did not finish."""
-    return lambda run, _start: (int(partition_has_rows(owners.view_of(run.ctx), owners.list_partition(run.scope))),
-                                None)
+def _owner_list_left(name: str, owners: OwnerList) -> Check:
+    """(8.01.00, G109) Each partition an owner-list entry named (listed in the inventory under its name), one inventory
+    page a step, then with the last page its list itself (deleted last, so a list still there means its sweep did
+    not finish)."""
+    def check(run: DeleteRun, start: Any) -> tuple[int, Any]:
+        view = owners.view_of(run.ctx)
+        left, following = listed_left(run.ctx, view, name, start)
+        if following is None:
+            left += int(partition_has_rows(view, owners.list_partition(run.scope)))
+        return left, following
+    return check
+
+
+def _counters_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
+    """Each counter partition the sweep listed, one inventory page a step; with the last page (8.01.00, G109) any row
+    still on the workspace's every-counter index (``WS#{ws}#COUNTERS``, keys only: one row is enough), the rows no
+    item, setting or metric type named."""
+    left, following = listed_left(run.ctx, run.ctx.aggregates, 'counter', start)
+    if following is None:
+        page = run.ctx.aggregates.query(WORKSPACE_COUNTER_ATTRIBUTE, workspace_counter_partition(run.scope),
+                                        IndexName=AGGREGATES_BY_WORKSPACE_COUNTER_INDEX, Limit=1)
+        left += len(items(page))
+    return left, following
+
+
+def _participant_tokens_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
+    """(8.01.00, G109) An index row still naming a token (``WS#{ws}#PARTICIPANTS`` / ``TOKEN#…``, keys only): the
+    entry deletes each only once its token is released. A token's own row (``TOKEN#{sha}``) the role may delete but
+    never read, so its release's condition is what holds it."""
+    page = run.ctx.participants.query('pk', participants_index_pk(workspace=run.scope), Limit=1, ConsistentRead=True,
+                                      sort_condition='begins_with(#sk, :token)',
+                                      ExpressionAttributeValues={':token': TOKEN_INDEX_PREFIX}, **KEYS_ONLY)
+    return len(items(page)), None
+
+
+def _agents_on_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
+    """(8.01.00, G109) The heartbeat's registry row of the workspace, checked by the one call the role holds on it: a
+    delete conditional on the row naming this workspace (``agents_on.release``), which removes one found (counted
+    left, so the sweeps run again) and changes nothing otherwise; nothing without the table."""
+    table = run.ctx.agents_on
+    if table is None:
+        return 0, None
+    return int(bool(unthrottled(lambda: agents_on.release(table, run.scope.ws)))), None
 
 
 def _memory_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
@@ -623,10 +692,17 @@ def _credentials_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
     return len(list_parameter_names(run.ctx.ssm, run.ctx.parameter_prefix, run.scope.ws)), None
 
 
-def _projects_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
-    """The registry's rows go last, each after its project's partitions and its claim, so a registry still holding
-    a row means the projects sweep did not finish."""
-    return int(partition_has_rows(run.ctx.projects, project_registry_pk(workspace=run.scope))), None
+def _projects_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
+    """(8.01.00, G109) Each project the sweep listed (its id, in the inventory): every partition ``project_partitions``
+    names for it in its table, one inventory page a step; with the last page the registry (its rows go last, each
+    after its project's partitions and its claim, so a registry still holding a row means the sweep did not
+    finish)."""
+    listed, following = inventory_page(run.ctx, PROJECTS_KIND, start)
+    left = sum(partition_has_rows(run.ctx.project_table(part.table_env), part.partition)
+               for project_id in listed for part in project_partitions(project_id, workspace=run.scope))
+    if following is None:
+        left += int(partition_has_rows(run.ctx.projects, project_registry_pk(workspace=run.scope)))
+    return left, following
 
 
 def _review_links_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
@@ -646,13 +722,16 @@ def _control_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
     return len(items(control_query(run.scope, run.workspaces, 'meta', Limit=1, ConsistentRead=True))), None
 
 
-#: The verify pass's checks, in order.
+#: The verify pass's checks, in order (8.01.00, G109: at least one for every sweep, by its name; test_verify.py holds
+#: them to ``SWEEPS``).
 VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('credentials', _credentials_left),
     ('feedback', _listed('feedback', 'feedback')),
-    ('counters', _listed('counter', 'aggregates')),
+    ('counters', _counters_left),
+    # (8.01.00, G112) the pins' own entry, its listing paged: each pin partition it listed
+    (PIN_FAMILY, _listed(PIN_FAMILY, 'aggregates')),
     *((name, _listed(name, PARTITION_FAMILY_TABLES.get(name, 'aggregates'))) for name in PARTITION_FAMILIES),
-    *((name, _owner_list_left(owners)) for name, owners in OWNER_LISTS.items()),
+    *((name, _owner_list_left(name, owners)) for name, owners in OWNER_LISTS.items()),
     ('watermarks', _watermark_listings_left),
     ('memory', _memory_left),
     ('exports', _exports_left),
@@ -664,8 +743,25 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('docshares', _review_links_left),
     ('projects', _projects_left),
     ('persona_library', _library_left),
+    ('participant_tokens', _participant_tokens_left),
+    ('agents_on', _agents_on_left),
+    # (8.01.00, G111) the MCP credentials still naming the workspace, one page a step
+    ('mcp_tokens', lambda run, start: mcp_tokens_left(run.ctx, start)),
     ('control_rows', _control_left),
 )
+#: A check that is part of a sweep's own, by the sweep it reports under (the company persona library is the projects
+#: entry's last stage).
+VERIFY_PART_OF: Final = {'persona_library': 'projects'}
+
+
+def verified_by_sweep(found: Mapping[str, int]) -> dict[str, int]:
+    """What one verify pass found left (``found``: per check), per sweep of ``SWEEPS``, every sweep named (0: checked
+    and found empty). Counts only, never a key."""
+    report = dict.fromkeys(SWEEP_NAMES, 0)
+    for name, left in found.items():
+        sweep = VERIFY_PART_OF.get(name, name)
+        report[sweep] = report.get(sweep, 0) + int(left)
+    return report
 
 
 def handle_event(event: dict[str, Any], context: Any, *,

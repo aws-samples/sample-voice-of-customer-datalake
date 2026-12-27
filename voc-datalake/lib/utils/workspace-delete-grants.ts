@@ -93,7 +93,12 @@
  *     `pk`, `sk`, the index's own keys and `slug`, then GetItem, Query and BatchWriteItem of `WS#{id}#*` partitions (its boards, slug guards,
  *     seed marker and requests; the statement Radar's shares), never the deployment's boards (sweeps.py
  *     `feedback_boards`).
- * Reserved: MCP tokens, once phase 3 pins one to a workspace (sweeps.py says so).
+ *   - `mcpTokens` (the `mcp_tokens` sweep, 8.01.00, G111, before `controlRows`): in voc-projects, a Query of the global
+ *     MCP credentials' one partition `MCPGTOKEN` (every token's and OAuth grant's row, the deployment's and every
+ *     workspace's: keyed by no workspace), held to the attributes `pk`, `sk`, `token_id`, `created_by` and `workspace`
+ *     (never a `secret_hash`), filtered by the code to the rows naming the workspace; DeleteItem (no other write) in
+ *     that partition: the code deletes a token's creator pointer by the key its row gives, and the row only while it
+ *     names this workspace (lambda/jobs/workspace_delete/mcp_tokens.py release_tokens' condition).
  */
 export type DeleteGrant =
   | 'aggregates' | 'metricTypeIndex' | 'workspaceCounterIndex' | 'tombstones' | 'exportJobs' | 'feedback'
@@ -101,11 +106,17 @@ export type DeleteGrant =
   | 'docshares' | 'participants' | 'participantTokens' | 'conversations' | 'agents' | 'agentsOn' | 'plans'
   | 'engineering'
   | 'engineeringAgents'
-  | 'featureRequests';
+  | 'featureRequests'
+  | 'mcpTokens';
 
 /** (W6, 7.617.00) The `agentsOn` grant's one partition, the heartbeat's registry of workspaces with an agent on
  *  (lambda/shared/agents_on.py): DeleteItem alone there, the code's condition keeping it to the workspace's own row. */
 export const AGENTS_ON_PARTITIONS: readonly string[] = ['AGENTS_ON'];
+
+/** (8.01.00, G111) The `mcpTokens` grant's one partition, the global MCP credentials' (lambda/shared/mcp_global_tokens.py
+ *  GLOBAL_TOKEN_PK), and the only attributes its Query reads (lambda/jobs/workspace_delete/mcp_tokens.py TOKEN_FIELDS). */
+export const MCP_TOKEN_PARTITIONS: readonly string[] = ['MCPGTOKEN'];
+export const MCP_TOKEN_ATTRIBUTES: readonly string[] = ['pk', 'sk', 'workspace', 'token_id', 'created_by'];
 
 /** (W6b, 7.617.00) The `plans` grant's partitions: every plan's (its META, steps and journal) and every approver's
  *  slot counter (lambda/shared/plans_store.py), the code's META check keeping them to the workspace's own plans. */
@@ -118,7 +129,9 @@ export const PLAN_GRANTS: readonly (readonly [readonly string[], readonly string
   [['dynamodb:UpdateItem'], PLAN_SLOT_PARTITIONS],
 ];
 
-/** Each sweep (SWEEPS' names, in order) and the grants it needs. */
+/** Each sweep (SWEEPS' names, in order) and the grants it needs. Since 8.01.00 (G109) every owner-list entry and the
+ *  projects entry also list what they reach in the inventory (voc-aggregates' `WS#{id}#DELETE#PARTITIONS`, the
+ *  `aggregates` grant), so the verify pass checks each of those partitions is empty. */
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
   credentials: ['credentials', 'aggregates'],
   feedback: ['feedback', 'aggregates', 'tombstones'],
@@ -149,17 +162,18 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   category_access: ['aggregates'],
   user_contexts: ['aggregates'],
   docshares: ['docshares'],
-  projects: ['projects'],
+  projects: ['projects', 'aggregates'],
   participant_tokens: ['participants', 'participantTokens'],
-  participants: ['participants'],
+  participants: ['participants', 'aggregates'],
   participant_settings: ['participants', 'aggregates'],
-  library: ['projects'],
+  library: ['projects', 'aggregates'],
   plans: ['agents', 'aggregates', 'plans'],
-  agents: ['agents'],
+  agents: ['agents', 'aggregates'],
   agents_on: ['agents', 'agentsOn'],
   engineering: ['engineering'],
   engineering_agents: ['engineeringAgents', 'aggregates'],
-  conversations: ['conversations'],
+  conversations: ['conversations', 'aggregates'],
+  mcp_tokens: ['mcpTokens'],
   control_rows: ['controlRows', 'aggregates'],
 };
 
@@ -176,7 +190,7 @@ export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
   'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
   'category_access', 'user_contexts', 'docshares', 'projects', 'participant_tokens', 'participants',
   'participant_settings', 'library', 'plans', 'agents', 'agents_on', 'engineering', 'engineering_agents', 'conversations',
-  'control_rows',
+  'mcp_tokens', 'control_rows',
 ];
 
 /** Throws, naming them, when `registry` lacks any of `REQUIRED_DELETE_SWEEPS`. */

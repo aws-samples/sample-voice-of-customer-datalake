@@ -745,25 +745,33 @@ of the workspace, every key the workspace's).
      `WS#{ws}#PROJECT_IDS`, `release_project_claim`) and the company persona library; participants; the Documents
      Library; plans; agents and workflows; the `AGENTS_ON` row; members' conversations (every owner listed in
      `WS#{ws}#CONVERSANTS`); the engineering
-     scope's data when it is that workspace (the delete's one Scan, keys only, checked inside `WS#{ws}#`); last the
+     scope's data when it is that workspace (the delete's one Scan, keys only, checked inside `WS#{ws}#`); the MCP
+     tokens and OAuth grants acting in it (8.01.00: the `MCPGTOKEN` partition read a page at a time for rows naming the
+     workspace, their keys, id, creator and workspace alone, never a `secret_hash`; a token's creator pointer, then its
+     row, only while it names the workspace; `jobs/workspace_delete/mcp_tokens.py`); last the
      control-plane rows, `META` last. `SLUG#{slug}` is marked `deleted_at` and kept, so a slug is never reused. Registries
      and owner lists go last in each sweep, so a stopped delete resumes from them; `WS#{ws}#DELETE#PARTITIONS` carries
      what one sweep found to a later one.
-   - **Verify.** Every listed and fixed partition, owner list, version, upload, the credentials path and `WS#{ws}` must
-     hold nothing. Anything found reruns the sweeps once, then fails the job, naming the families (never a key). Then the
-     platform's `completed` audit row (counts, no content) and the job ends `completed`.
+   - **Verify.** Every sweep has its check (8.01.00): each prefix and partition a sweep named must hold nothing, read
+     one by one, strongly consistent where the table allows (the every-counter index cannot be): every listed and
+     fixed partition, each partition an owner list named and the list, each listed project's partitions and the
+     registry, every version and upload, the credentials path, the MCP credentials and `WS#{ws}`. What the pass found
+     is reported per sweep, counts only (`verified` on the job row; on a completion, every sweep at 0 on the
+     `completed` audit row). Anything found reruns the sweeps once, then fails the job, naming the checks (never a key).
+     Then the platform's `completed` audit row (counts, no content) and the job ends `completed`. A key no sweep names
+     (a writer that lists nothing) stays beyond it.
    - **Kept:** `AUDIT#WS#{ws}`, the workspace's own audit partitions, the tombstones, `AUDIT#workspace-deletes`, the job
-     row, the slug guard; until they expire, idempotency claims (two days), backups and logs. MCP tokens and grants
-     pinned to the workspace are not swept (a reserved sweep); with the workspace gone they are refused
-     (`WORKSPACE_NOT_OPEN`). Copies other workspaces imported stay theirs (D8).
+     row, the slug guard, the MCP credentials' audit trails (`MCPAUDIT#{id}` in voc-jobs: tool, time, project and
+     outcome, never an argument); until they expire, idempotency claims (two days), backups and logs. Copies other
+     workspaces imported stay theirs (D8).
    - **When it fails.** The job ends `failed` with its error type and checkpoint. A platform admin runs
      `POST /platform/workspaces/{ws}/delete/resume` (audited `resumed`; 403 with the hard delete off): it invokes a failed job,
      or one idle for an hour, from its checkpoint; a moving or finished job answers 409. Limits: 600 generations,
      reserved concurrency 2, no async retry, events older than 40 minutes dropped (more deletes at once need a resume).
    - **IAM** (`lib/stacks/workspace-delete-worker.ts`; the API's in `lib/stacks/api-workspace-delete.ts`): every key held
      to one workspace id; batch writes only on `WS#{id}#*`; puts only `AUDIT#tombstone#*` and `AUDIT#workspace-deletes`.
-     Keys that name no workspace (`PROJECT_ID#*`, `DOCSHARE#*`, `VOICE#*`) are kept to the workspace by the code's
-     conditions. Cost: about $22–44 per 5 million items on demand.
+     Keys that name no workspace (`PROJECT_ID#*`, `DOCSHARE#*`, `VOICE#*`, and since 8.01.00 `MCPGTOKEN`, whose Query
+     is held to five attributes) are kept to the workspace by the code's conditions. Cost: about $22–44 per 5 million items on demand.
 5. With `protectData` the tables stay protected; this is item-level deletion, so it still works.
 
 ## Trial workspaces

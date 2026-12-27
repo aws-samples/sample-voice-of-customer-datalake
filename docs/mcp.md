@@ -115,7 +115,9 @@ subject `mcp:{token_id}` acting for the minter, so the route's own rules apply:
   `default`, or it was deleted), its calls (tools, prompts and resources) are refused before any route ("This
   token's workspace is not open…"), the reason logged with the token and a tool call audited as denied; a workspace
   leaving `active` stops them within 300 s (the status cache every writer's check uses, which the hard delete's fence
-  waits out). A credential made outside any workspace pins a deployment project.
+  waits out). A workspace's hard delete then deletes its credentials, tokens and OAuth grants alike (8.01.00,
+  [multi-workspace.md](multi-workspace.md) "Export and delete"; their audit trails are kept), so they leave the
+  owner's Connect list and free their slots. A credential made outside any workspace pins a deployment project.
 
 On every authenticated request the handler also re-checks the minter in Cognito
 (`AdminGetUser`): a disabled or deleted user's tokens stop working immediately.

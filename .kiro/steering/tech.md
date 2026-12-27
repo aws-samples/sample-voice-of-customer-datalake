@@ -165,7 +165,9 @@ resumed, completed: counts, never a row's content), beside the workspace's own `
 generation on its job row, deletes nothing before the row's `fence_at` (21 minutes after `deleting`; the row's status
 and phase, not the event, decide), then runs the registry `SWEEPS` (`sweeps.py`) a page at a time, one tombstone per
 item and per memory before its delete (a conditional put of a new key, near 800 a second; throttled writes back off
-and retry), a verify pass (re-checks what it can list, not that nothing is left anywhere), the inventory and the
+and retry), a verify pass (8.01.00: every sweep's prefixes and partitions checked empty one by one, what is left
+reported per sweep, counts only, on the job row and the `completed` row, `verified`; a key no sweep names is beyond
+it), the inventory and the
 export `LOCK` last, and the platform's `completed` audit row. 1,024 MB, reserved concurrency 2, no async retry, events
 older than 40 minutes dropped, at most 600 generations. Permissions (each delete and data read on keys of one
 workspace id's shape): BatchWriteItem only on `WS#{one id}#*` (voc-feedback `WS#{one id}#SOURCE#*`), Query of its
@@ -189,7 +191,10 @@ workflows Query (keys only) and BatchWriteItem on `WS#{one id}#AGENT_REGISTRY`, 
 and `#RUN#*` in voc-agents (load: one keys-only Query a page per listed partition, then the registry); its feedback
 boards, Radar rows, library, plans and the S3 import bucket's staged files under `ws/{one id}/` by their own sweeps
 (the grants by sweep in `lib/utils/workspace-delete-grants.ts`); GetItem and UpdateItem of the migration lock's row
-(`MIGRATION#lock`); KMS; invoke itself. No Scan, with one exception: with the engineering agents (on unless
+(`MIGRATION#lock`); for its MCP tokens and OAuth grants (8.01.00) a Query of voc-projects' `MCPGTOKEN` held to `pk`,
+`sk`, `workspace`, `token_id` and `created_by` (never a `secret_hash`) and DeleteItem there, each row deleted only
+while it names this workspace (`jobs/workspace_delete/mcp_tokens.py`; load: one pass of that partition per delete);
+KMS; invoke itself. No Scan, with one exception: with the engineering agents (on unless
 `-c engineeringAgents=false`; every workspace has its own since 8.00.00, `lambda/shared/engineering_scope.py`
 `scope_of`), a keys-only Scan of voc-engineering and BatchWriteItem of `WS#{one id}#*` (LeadingKeys binds the write,
 not the Scan; the code's prefix filter and per-key check hold it to the deleted workspace's keys), the version deletes
