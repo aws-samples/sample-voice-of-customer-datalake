@@ -1,8 +1,8 @@
 /**
  * (7.615.00, slice D2b-2) The runtime role's grants for a Kiro key's models listing, out of
  * engineering-runtime.test.ts by concern: its one create-only result row in voc-agents (`KIRO_LISTING#*`, PutItem
- * alone), nothing else there, and the hard cap's Deny on `SETTINGS#engineering` as it was (the listing's lock is the
- * Agents API's).
+ * alone), (8.00.00) a GetItem there for a launch's listed Fable, nothing else, and the hard cap's Deny on
+ * `SETTINGS#engineering` as it was (the listing's lock is the Agents API's).
  */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -44,10 +44,11 @@ describe('a Kiro key\'s models listing, on the runtime\'s role', { timeout: SYNT
     expect(policyText(on.template, 'EngineeringDeliveryRole')).not.toMatch(/KIRO_LISTING/);
   });
 
-  it('holds nothing else on KIRO_LISTING#*: no update, delete or read, the hard cap\'s Deny as it was (voc-lead 09:52)', () => {
+  it('holds nothing else on KIRO_LISTING#*: no update or delete; (8.00.00) a GetItem for a launch\'s listed Fable', () => {
     const onListings = supervisorStatements().filter((found) => /KIRO_LISTING/.test(JSON.stringify(found.Condition ?? {})));
     expect(onListings.map((found) => [found.Sid, found.Effect, found.Action])).toStrictEqual([
-      ['KiroListingRows', 'Allow', 'dynamodb:PutItem']]);
+      ['KiroListingRows', 'Allow', 'dynamodb:PutItem'], ['KiroListingReads', 'Allow', 'dynamodb:GetItem']]);
+    expect(JSON.stringify(statement('KiroListingReads')?.Resource)).toMatch(AGENTS_TABLE);
     expect(statement('DenyHardCapWrites')).toMatchObject({
       Effect: 'Deny', Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
     });
