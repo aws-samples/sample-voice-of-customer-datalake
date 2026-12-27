@@ -7,8 +7,9 @@
  *     PutItem reaches the partition's config rows too; the code puts the guard row only (`_guard_item`).
  *   - The scrapers and integrations APIs check it in a source save's transaction ({@link grantBrandGuardCheck}).
  *
- * Both pinned by `dynamodb:LeadingKeys` to that partition of one workspace id (`WORKSPACE_ID_PATTERN`), so they hold
- * whatever the roles' table-wide reads become (lib/utils/table-write-grants.ts `TABLE_READS`).
+ * Both pinned by `dynamodb:LeadingKeys` to that partition of one workspace id (`WORKSPACE_ID_PATTERN`), apart from the
+ * roles' exact table reads (lib/utils/table-write-grants.ts `grantExactReads`, 8.00.00 G148), which hold no
+ * ConditionCheckItem: the guard's check is this statement alone.
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
