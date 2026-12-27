@@ -63,7 +63,7 @@ from shared.model_config import surface_default
 from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING
 from shared.pii_llm import ModelCall, enrichment_model_call
 from shared.pii_recheck import rechecked_fields
-from shared.pii_redaction import EntityModelFailed
+from shared.pii_redaction import EntityModelFailed, entity_pass_on
 from shared.pii_silver_rewrite import MAX_TRIES, MODE, SilverRewrite, parse_rewrite, rewrite_event
 from shared.silver_provenance import (
     REASON_PII_CHECK,
@@ -90,9 +90,6 @@ _ALREADY_THERE: Final = ('PreconditionFailed', '412')
 #: The opt-in model pass's surface: its built-in model, pinned (LOCKSTEP lib/stacks/retention-silver-pii.ts
 #: ``SILVER_PII_MODEL_IDS``, its first; pinned by lib/stacks/retention-silver-pii.test.ts).
 MODEL_SURFACE: Final = 'enrichment'
-#: Comprehend's name and address pass is on only with this (shared/pii_redaction.py); without it a strict pass would
-#: be the patterns' alone, so no version is rewritten.
-ENTITY_PASS_ENV: Final = 'PII_COMPREHEND'
 _DEFAULT_PRIMARY_LANGUAGE: Final = 'en'
 
 #: One owed version's rewrite: its key, its new body and the fields its own pass changed.
@@ -231,7 +228,8 @@ def _run(request: SilverRewrite, scope: WorkspaceScope | None, s3: Any, bucket: 
     owed = {key: body for key, body in bodies.items() if _owed(key, body, window)}
     if not owed:
         return {'status': 'nothing_owed', 'versions_rewritten': 0}
-    if os.environ.get(ENTITY_PASS_ENV) != '1':
+    # Without Comprehend's name and address pass a strict pass would be the patterns' alone: no version is rewritten.
+    if not entity_pass_on():
         raise SilverPassOwed('the entity pass is off: no version is rewritten from the patterns alone')
     rewrites, left = _plan(owed, stamp, primary_language, _model_for(aggregates, request, scope))
     if rewrites:
@@ -253,7 +251,7 @@ def handle(event: Mapping[str, Any], s3: Any, bucket: str, aggregates: Any,
     try:
         request, scope = parse_rewrite(event)
     except ValueError as error:
-        logger.error('A Silver rewrite request is malformed', extra={'error': str(error)[:200]})
+        logger.exception('A Silver rewrite request is malformed', extra={'error': str(error)[:200]})
         return {'status': 'ignored'}
     language = primary_language or os.environ.get('PRIMARY_LANGUAGE') or _DEFAULT_PRIMARY_LANGUAGE
     try:

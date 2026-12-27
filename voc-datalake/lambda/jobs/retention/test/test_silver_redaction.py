@@ -55,7 +55,7 @@ def _failing_on(client: MagicMock, marker: str) -> None:
     """``client`` fails as a throttled call does on a text holding ``marker``, and answers the rest as before."""
     healthy = client.detect_pii_entities.side_effect
 
-    def detect(Text: str, LanguageCode: str) -> dict[str, Any]:  # noqa: N803 - boto3's argument names
+    def detect(Text: str, LanguageCode: str) -> dict[str, Any]:
         if marker in Text:
             raise RuntimeError('throttled')
         return healthy(Text=Text, LanguageCode=LanguageCode)
@@ -153,7 +153,8 @@ class TestEachVersionIsCheckedOnItsOwnText:
 
         # The two in-window versions are gone, every version of them; one redacted version stands in for each, under
         # the same time as the version it replaces (the history keeps its order).
-        assert keys['category'] not in _versioned(aws) and keys['reprocess'] not in _versioned(aws)
+        assert keys['category'] not in _versioned(aws)
+        assert keys['reprocess'] not in _versioned(aws)
         rewritten = _rewritten(aws, keys)
         assert sorted(rewritten) == ['category_edit', 'reprocess']
         assert rewritten['category_edit'][0].startswith(f'{FOLDER}20261211T000000000000Z-')
@@ -204,7 +205,8 @@ class TestEachVersionIsCheckedOnItsOwnText:
     def test_without_a_start_every_marked_version_before_the_recheck_counts(self, aws):
         keys = _history(aws)
         assert _run(aws, _event(since=None))['versions_rewritten'] == 2
-        assert keys['before'] in _current(aws) and keys['marking'] in _current(aws)
+        assert keys['before'] in _current(aws)
+        assert keys['marking'] in _current(aws)
 
 
 class TestTheRecord:
@@ -217,7 +219,8 @@ class TestTheRecord:
             2, 0, ['original_text', 'problem_summary', 'title'], list(FIELDS))
         assert (record['window_from'], record['window_to'], record['mode'], record['try']) == (SINCE, UNTIL, MODE, 0)
         assert record['actor'] == {'sub': 'voc-retention', 'kind': 'system'}
-        assert 'Jane' not in json.dumps(record, default=str) and '[NAME]' not in json.dumps(record, default=str)
+        assert 'Jane' not in json.dumps(record, default=str)
+        assert '[NAME]' not in json.dumps(record, default=str)
 
     def test_it_comes_before_any_rewrite(self, aws):
         _history(aws)
@@ -340,7 +343,8 @@ class TestIdempotence:
         # The first redacted version is written, its old one still there: the retry finds both.
         assert keys['category'] in _current(aws)
         assert _run(aws, retry)['versions_rewritten'] == 2
-        assert keys['category'] not in _versioned(aws) and keys['reprocess'] not in _versioned(aws)
+        assert keys['category'] not in _versioned(aws)
+        assert keys['reprocess'] not in _versioned(aws)
         assert sorted(body['reason'] for body in _current(aws).values()) == [
             'category_edit', 'category_edit', 'category_edit', 'data_explorer_edit', 'pii_check', 'reprocess']
         # One record per try that rewrote: the first's, then the retry's.

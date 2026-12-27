@@ -234,17 +234,22 @@ def _comprehend() -> Any:
     return _comprehend_client[0]
 
 
+def entity_pass_on() -> bool:
+    """Whether Comprehend's name and address pass is on (``PII_COMPREHEND=1``)."""
+    return os.environ.get('PII_COMPREHEND') == '1'
+
+
 def prepare_comprehend() -> None:
     """Build the Comprehend client now when the entity pass is on (``PII_COMPREHEND=1``): before a pool of redacting
     threads, so they share one client instead of building it at once."""
-    if os.environ.get('PII_COMPREHEND') == '1':
+    if entity_pass_on():
         _comprehend()
 
 
 def comprehend_language(language: str | None) -> str | None:
     """The Comprehend PII language code for ``language`` ('en-US' -> 'en'), or None when no text in it reaches
     Comprehend (the entity pass off, or a language it does not take for PII)."""
-    if os.environ.get('PII_COMPREHEND') != '1' or not language:
+    if not entity_pass_on() or not language:
         return None
     code = language.partition('-')[0].lower()
     return code if code in COMPREHEND_PII_LANGUAGES else None

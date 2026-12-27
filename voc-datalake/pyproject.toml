@@ -52,6 +52,9 @@ ignore_names = [
     "csv_dataset", "csv_replace",
     # Set by ingestion (shared/source_policy.py) in the queued JSON, read by key.
     "pii_policy_applied",
+    # Same wire shape (8.00.00): an S3 import row's run and file (G93), set by the s3_import ingestor, and the source
+    # policy's `pii_check` mark (G121, shared/pii_check.py), each read by key from the queued JSON.
+    "import_run_id", "import_file_uri", "pii_check",
     # lambda/shared/ingest_schemas.py IssueAttributes fields (github_issues): same extra='forbid' wire
     # shape, read back as the DynamoDB `issue_attributes` map by metrics_handler, never by attribute.
     "parent_id", "state_reason", "author_association", "linked_prs", "comment_count",

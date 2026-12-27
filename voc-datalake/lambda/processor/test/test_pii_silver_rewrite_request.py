@@ -76,13 +76,16 @@ def test_a_recheck_that_redacts_more_asks_retention_to_redact_the_window_and_rem
     assert event['mode'] == MODE
     assert (request['source_platform'], request['feedback_id']) == ('feedback_form', item['feedback_id'])
     assert request['since'] == marked['pii_pending_since']
-    assert 'original_text' in request['fields'] and set(request['fields']) <= REWRITABLE_FIELDS
+    assert 'original_text' in request['fields']
+    assert set(request['fields']) <= REWRITABLE_FIELDS
     # The recheck's stamp names its own version, whose stricter texts voc-retention copies: no text travels.
     assert request['stamp_at'] == item['updated_at']
     assert request['until'] >= request['stamp_at']
-    assert 'Jane Doe' not in json.dumps(event) and '[NAME]' not in json.dumps(event)
+    assert 'Jane Doe' not in json.dumps(event)
+    assert '[NAME]' not in json.dumps(event)
     assert 'workspace_id' not in event
-    assert 'pii_check' not in item and 'pii_pending_since' not in item
+    assert 'pii_check' not in item
+    assert 'pii_pending_since' not in item
 
 
 def test_a_recheck_that_finds_nothing_new_asks_nothing() -> None:
@@ -94,7 +97,8 @@ def test_a_recheck_that_finds_nothing_new_asks_nothing() -> None:
             assert deliver(_recheck_body(sqs))['status'] == 'pii_check_passed'
         (item,) = items(feedback)
     invoke.assert_not_called()
-    assert 'pii_check' not in item and 'pii_pending_since' not in item
+    assert 'pii_check' not in item
+    assert 'pii_pending_since' not in item
 
 
 def test_a_request_that_cannot_be_sent_changes_nothing() -> None:

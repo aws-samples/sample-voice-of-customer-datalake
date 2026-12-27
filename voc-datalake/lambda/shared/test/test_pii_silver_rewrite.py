@@ -4,7 +4,7 @@ body voc-retention writes (shared/silver_provenance.py ``redacted_version_body``
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import patch
 
 import pytest
@@ -67,7 +67,7 @@ class TestTheRequest:
         {**rewrite_event(REQUEST, None)['rewrite'], 'feedback_id': ''},
     ])
     def test_a_malformed_one_is_refused(self, raw):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r'^a Silver rewrite '):
             parse_rewrite({'mode': MODE, 'rewrite': raw})
 
     def test_the_fields_are_those_a_recheck_reads(self):
@@ -95,7 +95,8 @@ class TestTheRecheckAsks:
             pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps)
         return order, asked, table
 
-    def test_after_its_version_and_before_its_update_naming_the_updates_stamp(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_after_its_version_and_before_its_update_naming_the_updates_stamp(self):
         order, asked, table = self._run(_item(pii_pending_since=SINCE))
         assert order == ['version', 'request', 'update']
         (rewrite,) = asked
@@ -106,20 +107,22 @@ class TestTheRecheckAsks:
         assert rewrite.fields == ('metadata', 'original_text', 'problem_summary')
         assert rewrite.until >= rewrite.stamp_at
 
-    def test_none_when_the_check_finds_nothing_new(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_none_when_the_check_finds_nothing_new(self):
         clean = _item(original_text='[NAME] says hi, [EMAIL]', problem_summary='[NAME] waits',
                       metadata={'note': 'ask [NAME]', 'seats': 5})
         order, asked, _table = self._run(clean)
         assert (order, asked) == (['version', 'update'], [])
 
-    def test_a_refused_update_still_asked_once_and_retries(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_refused_update_still_asked_once_and_retries(self):
         order, asked, _table = self._run(_item(), refuse=True)
         assert order == ['version', 'request', 'update']
         assert len(asked) == 1
 
 
 class TestTheRedactedBody:
-    BODY: dict[str, Any] = {'item': {'feedback_id': 'fb1', 'original_text': 'Jane Doe here', 'pii_check': 'pending'},
+    BODY: ClassVar[dict[str, Any]] = {'item': {'feedback_id': 'fb1', 'original_text': 'Jane Doe here', 'pii_check': 'pending'},
                             'actor': {'sub': 'u1', 'kind': 'user'}, 'reason': 'category_edit',
                             'changed_fields': ['category'], 'kept_at': '2026-12-11T00:00:00+00:00'}
 

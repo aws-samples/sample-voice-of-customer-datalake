@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import ClientError
@@ -45,7 +45,9 @@ class TestTheSourcePolicyMarksTheMessage:
             out = apply_source_policy(_message(), REDACT)
         assert out is not None
         assert (out['text'], out['pii_check']) == ('Jane Doe here, write to [EMAIL]', 'pending')
-        add_metric.assert_called_once_with(name='PiiCheckPending', unit='Count', value=1)
+        # shared.logging's one Metrics: the entity pass counts its own failures beside this.
+        assert [c for c in add_metric.call_args_list if c.kwargs.get('name') == 'PiiCheckPending'] == [
+            call(name='PiiCheckPending', unit='Count', value=1)]
 
     @pytest.mark.usefixtures('comprehend_on')
     def test_a_passed_entity_pass_marks_nothing(self):
@@ -254,7 +256,9 @@ class TestTheStoredItemsRecheck:
                 patch.object(pii_recheck.metrics, 'add_metric') as add_metric:
             outcome = pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1', MAX_RECHECK_ATTEMPTS - 1), deps)
         assert (outcome, sent, table.updates) == ('expired', [], [])
-        add_metric.assert_called_once_with(name='PiiCheckExpired', unit='Count', value=1)
+        # shared.logging's one Metrics: the entity pass counts its own failures beside this.
+        assert [c for c in add_metric.call_args_list if c.kwargs.get('name') == 'PiiCheckExpired'] == [
+            call(name='PiiCheckExpired', unit='Count', value=1)]
 
     @pytest.mark.parametrize(('item', 'outcome'), [(None, 'gone'), (_item(pii_check=None), 'clear')])
     def test_an_item_gone_or_clear_ends_the_check(self, item, outcome):
@@ -307,7 +311,8 @@ def test_a_data_explorer_edit_the_model_could_not_read_marks_the_item():
                           'pii_pending_since': MARKED_AT}
 
 
-def test_a_data_explorer_edit_of_an_item_already_marked_keeps_its_windows_start(comprehend_on):
+@pytest.mark.usefixtures('comprehend_on')
+def test_a_data_explorer_edit_of_an_item_already_marked_keeps_its_windows_start():
     item = _item(original_text='Old text', pii_pending_since='2026-12-20T00:00:00+00:00')
     with patch.object(feedback_field_edits, 'cached_source_profile_strict', return_value=REDACT), \
             patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)):
