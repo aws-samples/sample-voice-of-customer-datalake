@@ -557,7 +557,12 @@ kept as "no card", and removed when the card is saved: the route's throttle is e
 (once a page load: a sandboxed prototype has no storage). The form id does not change, so the prototype's
 CSP keeps its single `connect-src`, its own submit URL: neither the prototype's object nor its metadata is written. The
 card targets the newest prototype version when saved, and the version it leaves stops offering it (its
-`validation_open` turned off); a version made before the Validate step (in a deployment upgraded from 7.09.05 or earlier) carries the earlier widget, which draws no card
+`validation_open` turned off). Since 8.01.00 the card also carries forward by itself to every new version (a build, a
+feedback revision, Back to vN, a walkthrough save, an applied draft; never a duplicate into another project): the new
+version's pin form is born with it (`lambda/shared/validation_card_carry.py`), and once the version is saved the block
+moves to it (`reason: card_carried`, only while the block still names the form the card was read from) and the version
+it left stops offering it. Best effort, like the pin widget: a version built without its card is still built, and the
+tab still names it as `form.newer_version`. A version made before the Validate step (in a deployment upgraded from 7.09.05 or earlier) carries the earlier widget, which draws no card
 (`card_in_prototype: false`, and the tab says to save its walkthrough or build it again). The save writes the project's
 block first, conditional on the revision it read (`expected_revision`: 409 `validation_changed` for any write in
 between) and with the card checked against the pin form, then the pin form, so the two never disagree unseen (a failed
@@ -572,8 +577,8 @@ source access, each scored against the revision it answered (shared/forms_v2_res
 success rate, the testers' CES, per criterion the real average and its status, **met** or **not met** against its target
 once at least 5 testers rated it, **not enough data** before, and "What was missing?" read live (never copied into a
 document). The latest synthetic run's figures sit beside them, labelled. `form.stale` says the criteria or tasks changed
-since the card was saved; `form.newer_version` names a prototype version made since, whose testers see no card until
-the card is saved again.
+since the card was saved; `form.newer_version` names a prototype version made since that does not carry the card (one
+whose carry failed, or made before 8.01.00), whose testers see no card until the card is saved again.
 
 **The report** (`POST …/validation/report`, a `validation_report` document): the same figures, read with the starter's
 category and source access (stored in the job's config), with a short summary (one model call; the computed tables stand

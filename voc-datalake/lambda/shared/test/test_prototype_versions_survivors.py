@@ -149,8 +149,9 @@ class _Captured:
         self.persisted.append((args, kwargs))
         return {'document_id': 'new', **args[5]}
 
-    def form(self, *args: Any, workspace: Any) -> str:
+    def form(self, *args: Any, workspace: Any, shape: Any = None) -> str:
         assert workspace is None  # the store's own scope (``_store``'s), passed on
+        assert shape is None  # no Validate card on these projects (G185: ``card_to_carry`` answers None)
         self.forms.append(args)
         return pin_form_id(args[2])
 
@@ -164,6 +165,7 @@ def _version_from_html(source: dict, captured: _Captured, **kwargs: Any) -> dict
     with patch.object(pv, 'get_versioned_document_by_allocation', return_value=None), \
             patch.object(pv, 'persist_versioned_document', captured.persist), \
             patch.object(pv, 'ensure_pin_form', captured.form), \
+            patch.object(pv, 'card_to_carry', return_value=None), \
             patch.object(pv, 'series_head_version', return_value=4):
         return pv.version_from_html(_store(FakeS3(put={'ETag': '"e"', 'VersionId': 'v1'})), PROJECT, source, HTML,
                                     allocation_id='restore:a:b', now=NOW, provenance={'edit_kind': 'restore'},

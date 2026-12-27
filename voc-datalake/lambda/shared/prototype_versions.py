@@ -18,7 +18,9 @@ later — goes through ``version_from_html`` here, so each new version gets:
   conditional conflict means an earlier attempt of the SAME allocation wrote it: the
   key is a pure function of the allocation id, so a retry after the row write failed
   finds its own object and finishes the row (``put_prototype_html``);
-* one row through ``persist_versioned_document``, idempotent on the allocation id.
+* one row through ``persist_versioned_document``, idempotent on the allocation id;
+* the project's Validate card, carried with it (8.01.00, G185: shared/validation_card_carry.py): the new form is born
+  with it, and once the row is written the card moves there and the version it left stops offering it.
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
+from shared.actor_stamp import stored_actor
 from shared.aws import S3_CONDITIONAL_WRITE_CONFLICTS, is_missing_s3_object
 from shared.document_history import (
     EDIT_KIND_EDIT,
@@ -57,6 +60,7 @@ from shared.prototype_pins import (
 )
 from shared.prototype_walkthrough import extract_steps, inject_walkthrough
 from shared.prototypes import prototype_s3_key
+from shared.validation_card_carry import CarriedCard, card_to_carry, carry
 from shared.workspace_routing import Unroutable, hold_lookup
 from shared.ws_repo import WorkspaceScope
 
@@ -165,19 +169,24 @@ def version_from_html(store: PrototypeStore, project_id: str, source: Mapping[st
             series_head_version(store.table, project_id, PROTOTYPE_TYPE, base, workspace=store.workspace) != expected_last_version:
         raise ConflictError(STALE_SERIES_MESSAGE)
     doc_id = versioned_document_id(project_id, PROTOTYPE_TYPE, allocation_id)
-    own = page_with_own_form(store, project_id, doc_id, base, html, now=now, steps=steps)
+    card = card_to_carry(store.table, project_id, workspace=store.workspace)
+    own = page_with_own_form(store, project_id, doc_id, base, html, now=now, steps=steps, card=card)
     fields = {key: value for key, value in source.items() if key not in _PROTOTYPE_ROW_FIELDS}
     fields.update({
         **own, 'content': '', 'prototype_format': 'html',
         **document_listing(project_id, now, workspace=store.workspace),
         'created_at': now, 'updated_at': now, **provenance,
     })
-    return persist_versioned_document(store.table, project_id, PROTOTYPE_TYPE, base, allocation_id, fields,
+    item = persist_versioned_document(store.table, project_id, PROTOTYPE_TYPE, base, allocation_id, fields,
                                       expected_last_version=expected_last_version, workspace=store.workspace)
+    carry(card, project_id, tables=(store.table, store.pins_table), document_id=str(item['document_id']),
+          form_id=scoped_pin_form_id(doc_id, workspace=store.workspace),
+          actor=stored_actor(provenance.get('edited_by')) or {}, workspace=store.workspace)
+    return item
 
 
 def page_with_own_form(store: PrototypeStore, project_id: str, doc_id: str, title: str, html: str, *, now: str,
-                       steps: list[dict] | None = None) -> dict[str, str]:
+                       steps: list[dict] | None = None, card: CarriedCard | None = None) -> dict[str, str]:
     """``html`` written as document ``doc_id``'s own page, and the row fields that name it: its S3 identity and, in a
     workspace, its own pin form (``PIN_FORM_FIELD``; a deployment row keeps none and is read with the deployment's
     formula, ``form_id_of``).
@@ -187,13 +196,15 @@ def page_with_own_form(store: PrototypeStore, project_id: str, doc_id: str, titl
     carried (which names the form it came from), its walkthrough re-validated (``steps`` None keeps the one it holds,
     a list replaces it), the widget for THIS form with its standalone submit URL, and the write-once object with its
     ``pin-submit-url`` metadata (``put_prototype_html``). A new version and a duplicated prototype (G234: projects.py
-    ``duplicate_document``) both go through here, so no copy's pins reach its source's form."""
+    ``duplicate_document``) both go through here, so no copy's pins reach its source's form. ``card``: a new version's
+    form is born carrying the project's Validate card (G185); a duplicate passes none."""
     if store.workspace is not None:
         try:
             hold_lookup(store.lookups, scoped_pin_form_id(doc_id, workspace=store.workspace), store.workspace, now)
         except Unroutable as error:
             raise ConflictError(PIN_FORM_TAKEN_MESSAGE) from error
-    form_id = ensure_pin_form(store.pins_table, project_id, doc_id, title, workspace=store.workspace)
+    form_id = ensure_pin_form(store.pins_table, project_id, doc_id, title, workspace=store.workspace,
+                              shape=card.born_with if card is not None else None)
     body = strip_pin_widget(html)
     body = inject_walkthrough(body, extract_steps(body) if steps is None else steps)
     page = inject_pin_widget(body, form_id, pin_submit_url(form_id, store.api_base))

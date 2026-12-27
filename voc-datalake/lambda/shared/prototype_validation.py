@@ -59,6 +59,9 @@ MISSING_ID: Final = 'q_v_missing'
 ENDING_ID: Final = fv2.V1_ENDING_ID   # (the forms' one thank-you ending)
 #: Whether the card is offered and its answers taken (a form attribute beside the definition).
 OPEN_FIELD: Final = 'validation_open'
+#: Every attribute ``close_card`` names (its key, its condition and its writes): LOCKSTEP with the document
+#: generator's UpdateItem grant on voc-aggregates (lib/stacks/api-job-lambdas.ts ``CLOSE_CARD_ATTRIBUTES``).
+CLOSE_CARD_ATTRIBUTES: Final = ('form_type', 'pk', 'sk', 'updated_at', 'updated_by', OPEN_FIELD, 'write_count')
 CLOSED_CODE: Final = 'validation_closed'
 CLOSED_MESSAGE: Final = 'This prototype asks no validation questions'
 #: Real responses one read scores (newest first): far above a prototype test's testers.
@@ -269,7 +272,8 @@ def save_questions(table: Any, form_id: str, proposed: Mapping[str, Any], *, ope
 
 def close_card(table: Any, form_id: str, *, actor_sub: str, workspace: WorkspaceScope | None) -> None:
     """Stop offering the card on ``form_id`` (``validation_open`` false, a save counted; its questions and answers
-    stay): the card moved to a newer prototype version, whose testers answer there. A form gone since is left alone."""
+    stay): the card moved to a newer prototype version, whose testers answer there. A form gone since is left alone.
+    Its attributes are exactly ``CLOSE_CARD_ATTRIBUTES`` (the document generator's grant, G185)."""
     try:
         table.update_item(
             Key=form_key(form_id, workspace=workspace), ConditionExpression='attribute_exists(sk) AND #type = :pin',
@@ -278,7 +282,9 @@ def close_card(table: Any, form_id: str, *, actor_sub: str, workspace: Workspace
             ExpressionAttributeNames={'#type': 'form_type', '#open': OPEN_FIELD, '#updated_at': 'updated_at',
                                       '#updated_by': 'updated_by', '#write_count': 'write_count'},
             ExpressionAttributeValues={':pin': FORM_TYPE_PROTOTYPE_PIN, ':closed': False, ':now': now_iso(),
-                                       ':by': actor_sub, ':zero': 0, ':one': 1})
+                                       ':by': actor_sub, ':zero': 0, ':one': 1},
+            # (said, not left to the default: the document generator's grant is held to no returned values, G185)
+            ReturnValues='NONE')
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise

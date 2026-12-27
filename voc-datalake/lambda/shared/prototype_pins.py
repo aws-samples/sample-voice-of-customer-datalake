@@ -31,7 +31,7 @@ import json
 import math
 import re
 import secrets
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import lru_cache
@@ -228,14 +228,19 @@ def pin_form_item(project_id: str, document_id: str, title: str, now: str, *,
 
 
 def ensure_pin_form(table: Any, project_id: str, document_id: str, title: str, *,
-                    workspace: WorkspaceScope | None) -> str:
+                    workspace: WorkspaceScope | None,
+                    shape: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> str:
     """Create the document's pin form in ``workspace`` if it does not exist yet; return its id.
 
     Conditional put, so a replayed build (same document id) neither duplicates
     nor overwrites the record — and nothing here ever deletes one. A workspace's form is found by the public submit
     through its lookup row, which its version claims first (shared/prototype_versions.py ``version_from_html``).
+    ``shape``: the form as it is born (the Validate step's card carried to a new version, shared/validation_card_carry.py
+    ``CarriedCard.born_with``; G185); its id and key never change.
     """
     item = pin_form_item(project_id, document_id, title, now_iso(), workspace=workspace)
+    if shape is not None:
+        item = shape(item)
     try:
         table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
     except ClientError as error:
