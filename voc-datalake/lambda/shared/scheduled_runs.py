@@ -8,15 +8,17 @@ does its work and, at the end, whatever happened, writes the row again as ended.
 frozen" is so already recorded when the freeze is set, and M3 (and M1's ``--wait``) will wait until ``live_runs``
 counts none (M1's reader: scripts/workspaces/migration_quiet.py ``job_runs_live``, the work ``job_runs``).
 
-The row is ``MIGRATION#job_runs`` / ``{job}#{run_id}#{nonce}`` in voc-aggregates (beside the migration's lock and its
-runs' record, ``MIGRATION#lock`` and ``MIGRATION#runs``: an operational row of the deployment's, never a workspace's
-``WS#…``, no person's data), with the job, when it started and ``ends_by``: when it can no longer be running (the
+The row is ``MIGRATION#job_runs#{job}`` / ``{job}#{run_id}#{nonce}`` in voc-aggregates, one partition per job (8.00.00:
+so IAM holds each job's puts to its own rows, ``runs_partition``; before, every job's rows shared ``MIGRATION#job_runs``
+and one job's role could overwrite another's live row), beside the migration's lock and its runs' record
+(``MIGRATION#lock`` and ``MIGRATION#runs``: an operational row of the deployment's, never a workspace's ``WS#…``, no
+person's data), with the job, when it started and ``ends_by``: when it can no longer be running (the
 invocation's deadline). Ended, it also holds ``ended_at`` and is no longer counted; nor while its run only waits for the
 migration lock (``WAITING``, 7.612.00: a daily window's tries, ``RunRow.waiting``), holding nothing. A run that died
 with its row live stops counting at ``ends_by``; no row counts past its start plus Lambda's 15 minutes (``MAX_RUN``).
 ``ttl`` lets DynamoDB remove a row later (soon after an end, a day after ``ends_by`` for a row never ended;
 voc-aggregates keeps TTL for its operational rows, voc-workspaces only for invites), so the job needs no delete: it
-holds PutItem on this partition only, a run row's fields only (lib/utils/scheduled-run-grant.ts
+holds PutItem on its own partition only, a run row's fields only (lib/utils/scheduled-run-grant.ts
 ``grantScheduledRunRecord``). A failed first put raises (the job fails, never runs the deployment's branch unseen;
 the retention window instead returns failed and audited, jobs/retention/handler.py ``_not_recorded``), and so does a
 job with no table to record in; a failed end is logged and the run's own outcome stands (its row then counts until
@@ -35,8 +37,12 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.dynamo_paging import query_all
 from shared.logging import logger
 
-#: The runs' partition in voc-aggregates.
-RUNS_PARTITION: Final = 'MIGRATION#job_runs'
+#: The head of each job's runs' partition in voc-aggregates (``runs_partition``; LOCKSTEP with
+#: lib/utils/scheduled-run-grant.ts ``SCHEDULED_RUNS_PARTITION_PREFIX``).
+RUNS_PARTITION_PREFIX: Final = 'MIGRATION#job_runs#'
+#: Every job's runs' one partition before 8.00.00. ``live_runs`` still reads it: an earlier release's row lives at most
+#: ``MAX_RUN``, so a migration started just after the upgrade still sees a run that release recorded.
+LEGACY_RUNS_PARTITION: Final = 'MIGRATION#job_runs'
 #: How long after its ``ends_by`` DynamoDB may remove a row never ended (it no longer counts from ``ends_by``).
 TTL_MARGIN_SECONDS: Final = 24 * 3600
 #: How long after its end an ended row is kept (it no longer counts): enough to read what ran last.
@@ -93,11 +99,16 @@ class RunRow:
             logger.exception("The run's waiting mark could not be written", extra={'job': self.item.get('job')})
 
 
+def runs_partition(job: str) -> str:
+    """``job``'s runs' partition: its rows alone, so its role's PutItem is held to it (``dynamodb:LeadingKeys``)."""
+    return f'{RUNS_PARTITION_PREFIX}{job}'
+
+
 def run_key(job: str, run_id: str, nonce: str) -> dict[str, str]:
-    """A run's key in voc-aggregates: its job, its invocation's id and a random part of its own (an asynchronous retry
-    reuses a Lambda request id, so two invocations that overlap are still two rows, and one's end never ends the
-    other's)."""
-    return {'pk': RUNS_PARTITION, 'sk': f'{job}#{run_id}#{nonce}'}
+    """A run's key in voc-aggregates: its job's partition, and its job, its invocation's id and a random part of its own
+    (an asynchronous retry reuses a Lambda request id, so two invocations that overlap are still two rows, and one's
+    end never ends the other's)."""
+    return {'pk': runs_partition(job), 'sk': f'{job}#{run_id}#{nonce}'}
 
 
 @contextmanager
@@ -142,15 +153,19 @@ def recorded_run(aggregates: Any | None, job: str, context: Any, now: datetime) 
 
 def live_runs(aggregates: Any, now: datetime, max_rows: int) -> dict[str, int]:
     """Each job's runs still live (not ended, not marked waiting for the migration lock (``WAITING``), ``ends_by``
-    after ``now`` and within ``MAX_RUN`` of its start), from a strongly consistent Query of the partition that reads at
-    most ``max_rows`` rows (more there: RowsExceeded, never a partial count); a job with none is left out."""
-    rows = query_all(aggregates, {
-        'KeyConditionExpression': 'pk = :p', 'ExpressionAttributeValues': {':p': RUNS_PARTITION}, 'ConsistentRead': True,
-        'ProjectionExpression': '#job, #started, #ends, #ended, #waiting',
-        'ExpressionAttributeNames': {'#job': 'job', '#started': 'started_at', '#ends': 'ends_by',
-                                     '#ended': 'ended_at', '#waiting': WAITING}}, max_items=max_rows + 1)
-    if len(rows) > max_rows:
-        raise RowsExceeded(f'more than {max_rows} rows of {RUNS_PARTITION}')
+    after ``now`` and within ``MAX_RUN`` of its start), from a strongly consistent Query of each recorded job's
+    partition and of ``LEGACY_RUNS_PARTITION`` (one per partition, ``len(RECORDED_JOBS) + 1``), which together read at
+    most ``max_rows`` rows (more: RowsExceeded, never a partial count); a job with none is left out."""
+    rows: list[Mapping[str, Any]] = []
+    for partition in (*(runs_partition(job) for job in RECORDED_JOBS), LEGACY_RUNS_PARTITION):
+        rows += query_all(aggregates, {
+            'KeyConditionExpression': 'pk = :p', 'ExpressionAttributeValues': {':p': partition}, 'ConsistentRead': True,
+            'ProjectionExpression': '#job, #started, #ends, #ended, #waiting',
+            'ExpressionAttributeNames': {'#job': 'job', '#started': 'started_at', '#ends': 'ends_by',
+                                         '#ended': 'ended_at', '#waiting': WAITING},
+        }, max_items=max_rows + 1 - len(rows))
+        if len(rows) > max_rows:
+            raise RowsExceeded(f'more than {max_rows} rows of the scheduled jobs\' runs')
     counted: dict[str, int] = {}
     for item in rows:
         if 'ended_at' not in item and WAITING not in item and _live_until(item) > now:

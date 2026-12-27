@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import boto3
 from moto import mock_aws
 
-from shared.scheduled_runs import RUNS_PARTITION
+from shared.scheduled_runs import LEGACY_RUNS_PARTITION, RECORDED_JOBS, runs_partition
 from shared.test.moto_tables import create_pk_sk_table
 
 REQUEST_ID = 'req-scheduled-1'
@@ -27,9 +27,12 @@ def lambda_context(request_id: str = REQUEST_ID, remaining_ms: int = 60_000) -> 
 
 
 def run_rows(aggregates: Any) -> list[dict[str, Any]]:
-    """The run rows voc-aggregates holds, read strongly consistent."""
-    return aggregates.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': RUNS_PARTITION},
-                            ConsistentRead=True)['Items']
+    """The run rows voc-aggregates holds, in every recorded job's partition (8.00.00) and the shared one of before,
+    read strongly consistent."""
+    partitions = (*(runs_partition(job) for job in RECORDED_JOBS), LEGACY_RUNS_PARTITION)
+    return [row for partition in partitions
+            for row in aggregates.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': partition},
+                                        ConsistentRead=True)['Items']]
 
 
 def shown(rows: list[dict[str, Any]]) -> list[tuple[str, bool]]:

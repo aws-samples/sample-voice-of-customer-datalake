@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
 } from '../test-support/iam-statements';
-import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
+import { scheduledRunRecordCondition } from '../test-support/scheduled-run-statements';
 import { itemAt } from '../test-support/guards';
 import { ONE_WORKSPACE as ONE } from '../test-support/iam-conditions';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -86,7 +86,7 @@ describe('the voc-cost-rollup job', () => {
     dynamodb.sort((a, b) => byCodeUnit(a.table, b.table));
     expect(dynamodb).toStrictEqual([
       // Its run's row (3h-M1 item 6, shared/scheduled_runs.py): a run row's put only.
-      { actions: ['dynamodb:PutItem'], condition: SCHEDULED_RUN_RECORD_CONDITION, table: 'Aggregates' },
+      { actions: ['dynamodb:PutItem'], condition: scheduledRunRecordCondition('cost_rollup'), table: 'Aggregates' },
       { actions: ['dynamodb:PutItem'], condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': COST_PARTITIONS } },
         table: 'Aggregates' },
       { actions: ['dynamodb:GetItem'], condition: WORKSPACE_STATUS_READ_CONDITION, table: 'Workspaces' },

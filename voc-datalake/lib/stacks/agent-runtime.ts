@@ -335,7 +335,7 @@ export class AgentRuntime extends Construct {
     // shared/agents_on.py; with -c engineeringWorkspace default's too, 3g3-r2b), each run acting as its owner: their
     // membership in that workspace is read first (heartbeat `_owner_left`), the resolver's projections only.
     grantWorkspaceMembershipReads(this.props.workspacesTable, role);
-    grantScheduledRunRecord(role, aggregatesTable);
+    grantScheduledRunRecord(role, aggregatesTable, 'agent_heartbeat');
     // The engineering agents' runs (7.47.00), with the engineering agents (agent-heartbeat-engineering.ts).
     const engineering = grantHeartbeatEngineering(this, role, {
       uniqueName, engineeringTable: this.props.engineeringTable, userPool: this.props.userPool,

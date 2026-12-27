@@ -80,7 +80,7 @@ export function createCostRollupWorker(scope: Construct, id: string, props: Cost
       // kept DEPLOYMENT#COST, so no mark read (handler.py `handle_event`, 7.581.00); the run is recorded first and
       // ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
       grantMigrationFreezeRead(role, props.workspacesTable);
-      grantScheduledRunRecord(role, props.aggregatesTable);
+      grantScheduledRunRecord(role, props.aggregatesTable, 'cost_rollup');
     },
     environment: {
       AGGREGATES_TABLE: props.aggregatesTable.tableName,

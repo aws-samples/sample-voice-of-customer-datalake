@@ -21,7 +21,7 @@
  *     and the cut-over's mark's, its keys and `migrated_to` (`grantMigrationMarkRead`: and once moved, 7.581.00);
  *   - lambda:InvokeFunction on this function only (the tick's per-workspace runs);
  *   - aggregates: GetItem (source profiles, our brand name, the model picker), and PutItem of the deployment's scan's
- *     run row in `MIGRATION#job_runs` only (`grantScheduledRunRecord`: the migration sees a scan under way);
+ *     run row in its own `MIGRATION#job_runs#radar_scan` only (`grantScheduledRunRecord`: the migration sees a scan under way);
  *   - Bedrock: the allowlisted text models ('utility' surface) + the Titan embedder;
  *   - bedrock-agentcore:InvokeGateway on the web-search gateway, when deployed;
  *   - ssm:GetParameter on exactly the Exa key parameter (`lib/utils/radar-exa-parameter.ts`), read
@@ -123,8 +123,8 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   }));
   aggregatesTable.grant(role, 'dynamodb:GetItem');
   // The deployment's scan records its run for the migration before it reads the freeze (handler.py `handle_event`,
-  // lambda/shared/scheduled_runs.py: 3h-M1 item 6): PutItem of a run row in `MIGRATION#job_runs` only.
-  grantScheduledRunRecord(role, aggregatesTable);
+  // lambda/shared/scheduled_runs.py: 3h-M1 item 6): PutItem of a run row in its own `MIGRATION#job_runs#radar_scan` only.
+  grantScheduledRunRecord(role, aggregatesTable, 'radar_scan');
   kmsKey.grantEncryptDecrypt(role);
   role.addToPolicy(radarExaParameterStatement(cdk.Stack.of(worker), props.deploymentPrefix, ['ssm:GetParameter']));
   // A workspace's scan reads its own Exa key (lambda/shared/radar_exa_key.py `load_workspace_exa_key`): that one name

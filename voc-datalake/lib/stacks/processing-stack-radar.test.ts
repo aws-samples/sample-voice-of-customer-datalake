@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
 
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
-import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
+import { scheduledRunRecordCondition } from '../test-support/scheduled-run-statements';
 import { allowedActions, allowedWithConditions, roleStatements } from '../test-support/iam-statements';
 import { ScheduleSchema, findWorkerFunction, reachesTable } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -39,12 +39,12 @@ describe('voc-radar-scan worker', () => {
     expect(allowedActions(scannerStatements(), 'dynamodb:', 'Aggregates')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
   });
 
-  it('puts on aggregates only its run row in MIGRATION#job_runs, its fields only (3h-M1 item 6, scheduled_runs.py)', () => {
+  it('puts on aggregates only its run row in its own MIGRATION#job_runs#radar_scan, its fields only (3h-M1 item 6, scheduled_runs.py)', () => {
     const puts = allowedWithConditions(template, scanner().Role['Fn::GetAtt'][0])
       .filter((s) => s.resource.includes('Aggregates') && s.actions.includes('dynamodb:PutItem'));
     expect(puts.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([{
       actions: ['dynamodb:PutItem'],
-      condition: SCHEDULED_RUN_RECORD_CONDITION,   // the run row's fields only (the one pinned list)
+      condition: scheduledRunRecordCondition('radar_scan'),   // its own partition, the run row's fields only
     }]);
   });
 

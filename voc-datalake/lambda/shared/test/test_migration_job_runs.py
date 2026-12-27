@@ -32,7 +32,7 @@ def table():
 
 def _row(table, sk: str, started: datetime, ends_by: datetime, *, ended: datetime | None = None,
          job: str = 'memory_scanner') -> None:
-    table.put_item(Item={'pk': runs.RUNS_PARTITION, 'sk': sk, 'job': job, 'started_at': started.isoformat(),
+    table.put_item(Item={'pk': runs.runs_partition(job), 'sk': sk, 'job': job, 'started_at': started.isoformat(),
                          'ends_by': ends_by.isoformat(), **({'ended_at': ended.isoformat()} if ended else {})})
 
 

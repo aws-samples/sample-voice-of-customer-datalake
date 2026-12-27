@@ -29,7 +29,8 @@ import {
   allowedActions, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, roleStatements,
   type NormalizedStatement,
 } from '../test-support/iam-statements';
-import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
+import { scheduledRunRecordCondition } from '../test-support/scheduled-run-statements';
+import type { ScheduledJob } from '../utils/scheduled-run-grant';
 import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { applyAppAspects } from '../utils/app-aspects';
 import { EMBEDDING_MODEL_ID } from '../utils/model-allowlist';
@@ -243,7 +244,7 @@ describe('memory workers (VocProcessingStack)', () => {
   /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only, one of the
    *  cut-over's mark, its keys and `migrated_to` (7.581.00: the job leaves the deployment's branch once moved), and
    *  the put of its scheduled run's row in voc-aggregates (3h-M1 item 6, shared/scheduled_runs.py). */
-  function expectFreezeReadOnly(rolePrefix: string): void {
+  function expectFreezeReadOnly(rolePrefix: string, job: ScheduledJob): void {
     const roleId = logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix);
     const freezeReads = Object.values(template.findResources('AWS::IAM::Policy'))
       .map((resource) => z.object({ Properties: z.object({
@@ -256,7 +257,7 @@ describe('memory workers (VocProcessingStack)', () => {
     expect(freezeReads).toStrictEqual([
       { Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION },
       { Action: 'dynamodb:GetItem', Condition: MIGRATION_MARK_READ_CONDITION },
-      { Action: 'dynamodb:PutItem', Condition: SCHEDULED_RUN_RECORD_CONDITION },
+      { Action: 'dynamodb:PutItem', Condition: scheduledRunRecordCondition(job) },
     ]);
     // ... and the function names the table it reads it from.
     const env = functionProps(template, rolePrefix.replace(/Role$/, '')).Environment.Variables;
@@ -265,15 +266,15 @@ describe('memory workers (VocProcessingStack)', () => {
 
   // One test per role, each with its own title.
   it("scanner: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
-    expectFreezeReadOnly('MemoryWorkersMemoryScannerRole');
+    expectFreezeReadOnly('MemoryWorkersMemoryScannerRole', 'memory_scanner');
   });
 
   it("retention: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
-    expectFreezeReadOnly('MemoryWorkersMemoryRetentionRole');
+    expectFreezeReadOnly('MemoryWorkersMemoryRetentionRole', 'memory_retention');
   });
 
   it("the agents' heartbeat (3h-M3s-5): reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
-    expectFreezeReadOnly('AgentRuntimeAgentHeartbeatRole');
+    expectFreezeReadOnly('AgentRuntimeAgentHeartbeatRole', 'agent_heartbeat');
   });
 
   it('names its schedules as the migration\'s dry run counts their deployment skips', () => {

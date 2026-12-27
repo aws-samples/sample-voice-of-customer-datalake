@@ -1263,9 +1263,10 @@ reader `migration_quiet.py`) refuses and exits 1 naming what runs:
 judged. A stream's backlog and Lambda's async queue are not read; M3's freeze settles them.
 
 **Run rows.** A scheduled ingestor run records `SCHEDULED_RUN#{plugin}` / `{started_at}#{run id}` before it fetches
-(M1 counts a `running` row started within 30 minutes). Every other scheduled job writes `MIGRATION#job_runs` /
+(M1 counts a `running` row started within 30 minutes). Every other scheduled job writes `MIGRATION#job_runs#{job}` /
 `{job}#{request id}#{random}` in voc-aggregates before it reads the freeze and marks it ended after
-(`lambda/shared/scheduled_runs.py`). A row counts while not ended, before `ends_by`, never past start plus `MAX_RUN` (15
+(`lambda/shared/scheduled_runs.py`): one partition per job since 8.00.00, so IAM holds each job's put to its own rows
+(M1 still reads the shared `MIGRATION#job_runs` of before, whose rows count 15 minutes at most). A row counts while not ended, before `ends_by`, never past start plus `MAX_RUN` (15
 minutes), and not while a retention window marks it `waiting_since` (sleeping for the lock).
 
 **The email intake under the freeze.** Under M3's own freeze an intake that reports 7.595.0 or later decides no

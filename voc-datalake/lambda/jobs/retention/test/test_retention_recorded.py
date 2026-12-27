@@ -18,13 +18,17 @@ from jobs.retention import handler
 from jobs.retention.test.conftest import erasure_job, put_feedback
 from shared import migration_lock
 from shared import scheduled_runs as runs_waiting
-from shared.scheduled_runs import RUNS_PARTITION, live_runs
+from shared.scheduled_runs import live_runs, runs_partition
 from shared.test.repo_paths import load_module_from_path, repo_root
+
+
+#: The daily window's own runs' partition (8.00.00: one per job).
+WINDOW_RUNS = runs_partition('retention_window')
 
 
 def _rows(aws: dict[str, Any]) -> list[dict]:
     return aws['aggregates'].query(KeyConditionExpression='pk = :p',
-                                   ExpressionAttributeValues={':p': RUNS_PARTITION})['Items']
+                                   ExpressionAttributeValues={':p': WINDOW_RUNS})['Items']
 
 
 def _live(aws: dict[str, Any]) -> dict[str, int]:
@@ -161,7 +165,7 @@ def test_a_window_whose_row_cannot_be_written_runs_nothing_and_fails_named(aws, 
     throttled = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem')
 
     def put(**kwargs):  # the real helper's first put of the run row is refused; every other put goes through
-        if kwargs['Item']['pk'] == RUNS_PARTITION:
+        if kwargs['Item']['pk'] == WINDOW_RUNS:
             raise throttled
         return real_put(**kwargs)
 

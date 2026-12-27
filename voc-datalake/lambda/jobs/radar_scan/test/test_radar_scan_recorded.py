@@ -13,7 +13,10 @@ from botocore.exceptions import ClientError
 from jobs.radar_scan import handler
 from jobs.radar_scan.test.test_radar_scan_freeze import FROZEN, TICK, A, _freeze, world  # noqa: F401 (the fixture)
 from jobs.radar_scan.test.test_radar_scan_workspace import _context
-from shared.scheduled_runs import RUNS_PARTITION, live_runs
+from shared.scheduled_runs import live_runs, runs_partition
+
+#: The scan's own runs' partition (8.00.00: one per job).
+SCAN_RUNS = runs_partition('radar_scan')
 
 
 @pytest.fixture
@@ -23,7 +26,7 @@ def scan(request: pytest.FixtureRequest) -> Any:
 
 
 def _rows(aggregates) -> list[dict]:
-    return aggregates.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': RUNS_PARTITION})['Items']
+    return aggregates.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': SCAN_RUNS})['Items']
 
 
 def _aggregates():
@@ -111,7 +114,7 @@ def test_a_tick_whose_row_cannot_be_written_scans_nothing_and_reads_no_freeze(sc
             real_put = table.put_item
 
             def put(**kwargs):
-                if kwargs['Item']['pk'] == RUNS_PARTITION:
+                if kwargs['Item']['pk'] == SCAN_RUNS:
                     raise throttled
                 return real_put(**kwargs)
             table.put_item = put

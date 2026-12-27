@@ -123,7 +123,7 @@ statement and what is refused):
 - voc-agents: each scope's agents' listing (`AGENTS`, `WS#{ws}#AGENTS`: keys) and each agent's runs' `started_at` (`AGENT#*`, `WS#{ws}#AGENT#*`).
 
 It writes only `ADOPTION#ROLLUP` and `WS#{ws}#ADOPTION#ROLLUP` (PutItem, by `dynamodb:LeadingKeys`), and its run's
-row in `MIGRATION#job_runs` (an operational row with a `ttl`, so the migration sees a run under way).
+row in its own `MIGRATION#job_runs#adoption_rollup` (an operational row with a `ttl`, so the migration sees a run under way).
 
 The deployment's registry `PROJECT_IDS` lists every project made since the registry exists; on a deployment upgraded
 from 7.09.05 or earlier it lists the older ones only once the review registries'
