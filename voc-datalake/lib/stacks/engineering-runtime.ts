@@ -65,21 +65,19 @@ import { grantBenchmark } from './engineering-benchmark-grants';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { booleanContextFlag } from '../utils/context-flag';
 import { type ConnectionParameters, engineeringAgentsEnabled } from './engineering-broker';
-import { ENGINEERING_REPORTS_FUNCTION_BASE_NAME } from './engineering-bus';
 import { eventSource, publishAgentRole, tagAgentRole } from './engineering-bus-source';
-import { createEngineeringCache } from './engineering-cache';
-import { PROPOSALS_FUNCTION_ENV, createProposalWriter } from './engineering-proposals';
+import { grantCheckoutCacheFill } from './engineering-cache';
+import { PROPOSALS_FUNCTION_ENV, grantProposalWriter } from './engineering-proposals';
 import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createEngineeringStart } from './engineering-start';
-import { grantLearningTables } from './engineering-learning-grants';
+import { grantLearningTables, grantRunEndInvokes } from './engineering-learning-grants';
 import { RUN_SCOPES_PARTITION, grantRunScopeRuntime } from './engineering-run-scopes';
 import { addFablePrice } from './engineering-fable-price';
 import { addFableRetention } from './engineering-fable-retention';
 import { wireKiroHarness } from './engineering-kiro';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
-import { MEMORY_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 
 /** A fixed monthly cost, so an opt-in of its own (lib/test-support/fixed-cost-rules.ts OPT_IN_FIXED_COSTS). */
 export const SUPERVISOR_ALARM_FLAG = 'engineeringSupervisorAlarm';
@@ -204,26 +202,27 @@ class EngineeringRuntime extends Construct {
     const environment = { ...this.environment(props, agentRoles, ruleName, sessions), ...kiro, ...fableEnv };
     // The checkout cache's writer: the supervisor fills a run's commit before its coordinator's launch (only it: the
     // start and the delivery never launch an agent).
-    const cacheWriter = this.grantCheckoutCache(props, supervisorRole);
+    const cacheWriter = grantCheckoutCacheFill(this, supervisorRole, {
+      uniqueName: props.uniqueName, kmsKey: props.kmsKey, engineeringTable: props.engineeringTable,
+      rawDataBucket: props.rawDataBucket, connectionParameters: props.peers.connectionParameters,
+    });
+    grantCacheReadyReads(supervisorRole, props.rawDataBucket);
     // People's reactions on the host (7.10.00): the broker's read, the one schedule per run and its role.
     const reactions = grantReactions(this, {
       uniqueName: props.uniqueName, runtimeRole: supervisorRole, runtimeFunctionName: props.uniqueName(RUNTIME_FUNCTION),
       broker: props.peers.broker, admitRuntime: props.peers.admitRuntime, engineeringTable: props.engineeringTable,
     });
-    // (8.00.00, G155) The learning loop's writer: the supervisor's only way to write a skill, a lesson or a scorecard.
-    const proposals = this.grantProposalWriter(props, supervisorRole);
-    // (8.00.00) The report builder, asked at a run's end and after each lesson (lambda/engineering/reports/requests.py)
-    const reports = props.uniqueName(ENGINEERING_REPORTS_FUNCTION_BASE_NAME);
-    grantInvokeByName(cdk.Stack.of(this), supervisorRole, [reports], 'AskTheReportBuilder');
-    // (8.00.00) A flow's memory step's company recall, and (the owner's decision of 2026-12-26) a memory write's note
-    // in the run starter's own memory: the memory API's `POST /memory/retrieve` and `POST /memory`, invoked by name as
-    // the run's agent principal (lambda/engineering/runtime/company_memory.py, person_note.py), as voc-agent-nodes recall
-    const memoryApi = props.uniqueName(MEMORY_API_FUNCTION_BASE_NAME);
-    grantInvokeByName(cdk.Stack.of(this), supervisorRole, [memoryApi], 'FlowMemoryRecall');
+    // (8.00.00, G155) The learning loop's writer: the supervisor's only way to write a skill, a lesson, a scorecard
+    // or a repository's memory (engineering-proposals.ts).
+    const proposals = grantProposalWriter(this, supervisorRole, {
+      uniqueName: props.uniqueName, layer: props.layer, kmsKey: props.kmsKey, engineeringTable: props.engineeringTable,
+      workspacesTable: props.workspacesTable,
+    });
     const fn = this.createSupervisor(props, supervisorRole, agentRoles, ruleName, {
       ...environment, ENGINEERING_CACHE_FUNCTION: cacheWriter.functionName,
       [PROPOSALS_FUNCTION_ENV]: proposals.functionName, ...reactions,
-      ENGINEERING_REPORTS_FUNCTION: reports, MEMORY_FUNCTION: memoryApi,
+      // (8.00.00) the report builder and the memory API, each invoked by name (engineering-learning-grants.ts)
+      ...grantRunEndInvokes(supervisorRole, props.uniqueName),
     });
     createEngineeringStart(this, { ...props, ...props.peers, ruleName, environment, runtime: fn });
     this.createRule(props.peers.deadLetterQueue, fn, ruleName);
@@ -233,48 +232,6 @@ class EngineeringRuntime extends Construct {
     grantCacheReadyReads(deliveryRole, props.rawDataBucket);
     this.createDelivery(props, deliveryRole, agentRoles, environment);
     if (flag(this, SUPERVISOR_ALARM_FLAG)) this.createAlarms(fn);
-  }
-
-  /**
-   * voc-engineering-cache (engineering-cache.ts), and the supervisor's two grants on it: the invoke of that one
-   * function (a coordinator's launch waits for the fill), and `s3:GetObject` on the entries' READY markers only (their
-   * manifests: a launch is refused while the run's commit has none for the run's repository; lambda/engineering/runtime/checkout_cache.py).
-   */
-  private grantCheckoutCache(props: WiredProps, role: iam.Role): lambda.IFunction {
-    const writer = createEngineeringCache(this, {
-      uniqueName: props.uniqueName, kmsKey: props.kmsKey, engineeringTable: props.engineeringTable,
-      rawDataBucket: props.rawDataBucket, connectionParameters: props.peers.connectionParameters,
-    });
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'FillTheCheckoutCache', actions: ['lambda:InvokeFunction'], resources: [writer.functionArn],
-    }));
-    // A fill's claim read (its lease's end only), so a burst of board launches hands one fill on, not many.
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'CheckoutCacheClaims', actions: ['dynamodb:GetItem'], resources: [props.engineeringTable.tableArn],
-      conditions: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#CACHE#*'] },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'expires_at'] },
-        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      },
-    }));
-    grantCacheReadyReads(role, props.rawDataBucket);
-    return writer;
-  }
-
-  /**
-   * voc-engineering-proposals (engineering-proposals.ts) and the supervisor's invoke of that one function: a
-   * retrospective's scorecards, a failure's lesson and the coach's proposal, the reactions read's human edits and the
-   * cross-run pass's lessons and proposals are written there, waited for.
-   */
-  private grantProposalWriter(props: WiredProps, role: iam.Role): lambda.IFunction {
-    const writer = createProposalWriter(this, {
-      uniqueName: props.uniqueName, layer: props.layer, kmsKey: props.kmsKey, engineeringTable: props.engineeringTable,
-      workspacesTable: props.workspacesTable,
-    });
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'LearningWritesThroughTheWriter', actions: ['lambda:InvokeFunction'], resources: [writer.functionArn],
-    }));
-    return writer;
   }
 
   /** Read only, the agents' checkpoints in the workspace bucket: a continuation restores from the latest one. */

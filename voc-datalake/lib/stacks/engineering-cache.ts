@@ -204,3 +204,27 @@ export function createEngineeringCache(scope: Construct, props: EngineeringCache
     }),
   });
 }
+
+/**
+ * voc-engineering-cache, and the supervisor's two grants on it (8.00.00: out of engineering-runtime.ts): the invoke of
+ * that one function (a coordinator's launch waits for the fill), and a fill's claim read (its lease's end only), so a
+ * burst of board launches hands one fill on, not many. The caller grants the READY markers' reads
+ * (engineering-runtime-grants.ts `grantCacheReadyReads`: a launch is refused while the run's commit has none for the
+ * run's repository; lambda/engineering/runtime/checkout_cache.py).
+ */
+export function grantCheckoutCacheFill(scope: Construct, role: iam.IRole,
+  props: EngineeringCacheProps): lambda.DockerImageFunction {
+  const writer = createEngineeringCache(scope, props);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'FillTheCheckoutCache', actions: ['lambda:InvokeFunction'], resources: [writer.functionArn],
+  }));
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'CheckoutCacheClaims', actions: ['dynamodb:GetItem'], resources: [props.engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#CACHE#*'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'expires_at'] },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  }));
+  return writer;
+}

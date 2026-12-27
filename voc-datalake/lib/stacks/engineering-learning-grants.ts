@@ -6,9 +6,13 @@
  * memories' rows is voc-engineering-proposals' (G155, engineering-proposals.ts), which the runtime invokes: this role
  * only reads them.
  */
+import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 
+import { MEMORY_API_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { grantInvokeByName } from '../utils/worker-lambda';
+import { ENGINEERING_REPORTS_FUNCTION_BASE_NAME } from './engineering-bus';
 import { REPOSITORY_MEMORY_PARTITIONS, ROLE_MEMORY_PARTITIONS, SKILL_PARTITIONS } from './engineering-proposals';
 
 /**
@@ -44,4 +48,22 @@ export function grantLearningTables(role: iam.Role, engineeringTable: dynamodb.I
   role.addToPrincipalPolicy(keyed('FlowMemoryReads', ['dynamodb:Query'], RECALL_MEMORY_PARTITIONS));
   role.addToPrincipalPolicy(keyed('LearningLateReactions',
     ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], [LATE_REACTION_PARTITIONS]));
+}
+
+/**
+ * (8.00.00) The runtime role's two invokes by name at a run's end and in its flow's memory steps, and the variables
+ * that name them:
+ * - the report builder (`AskTheReportBuilder`), asked at a run's end and after each lesson
+ *   (lambda/engineering/reports/requests.py);
+ * - the memory API (`FlowMemoryRecall`): a flow's memory step's company recall, and (the owner's decision of
+ *   2026-12-26) a memory write's note in the run starter's own memory, its `POST /memory/retrieve` and `POST /memory`
+ *   invoked as the run's agent principal (lambda/engineering/runtime/company_memory.py, person_note.py), as
+ *   voc-agent-nodes recall.
+ */
+export function grantRunEndInvokes(role: iam.IRole, uniqueName: (baseName: string) => string): Record<string, string> {
+  const reports = uniqueName(ENGINEERING_REPORTS_FUNCTION_BASE_NAME);
+  grantInvokeByName(cdk.Stack.of(role), role, [reports], 'AskTheReportBuilder');
+  const memoryApi = uniqueName(MEMORY_API_FUNCTION_BASE_NAME);
+  grantInvokeByName(cdk.Stack.of(role), role, [memoryApi], 'FlowMemoryRecall');
+  return { ENGINEERING_REPORTS_FUNCTION: reports, MEMORY_FUNCTION: memoryApi };
 }

@@ -112,8 +112,23 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
   }));
 }
 
-/** voc-engineering-proposals and its role; the caller grants the runtime's invoke of it (by name) and its name. */
-export function createProposalWriter(scope: Construct, props: ProposalWriterProps): lambda.Function {
+/**
+ * voc-engineering-proposals and the runtime role's invoke of that one function (`LearningWritesThroughTheWriter`): a
+ * retrospective's scorecards, a failure's lesson and the coach's proposal, a flow's learning loop step's, the reactions
+ * read's human edits, the cross-run pass's lessons and proposals and a flow's `repo` memory write are written there,
+ * waited for. The caller passes the function's name to the runtime (`PROPOSALS_FUNCTION_ENV`).
+ */
+export function grantProposalWriter(scope: Construct, runtimeRole: iam.IRole,
+  props: ProposalWriterProps): lambda.Function {
+  const writer = createProposalWriter(scope, props);
+  runtimeRole.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'LearningWritesThroughTheWriter', actions: ['lambda:InvokeFunction'], resources: [writer.functionArn],
+  }));
+  return writer;
+}
+
+/** voc-engineering-proposals and its role (`grantProposalWriter` grants the runtime's invoke of it). */
+function createProposalWriter(scope: Construct, props: ProposalWriterProps): lambda.Function {
   const role = workerRole(scope, 'EngineeringProposalsRole');
   writerGrants(role, props);
   grantWorkspaceStatusRead(role, props.workspacesTable);
