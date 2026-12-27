@@ -1317,7 +1317,8 @@ def check_missing_header(world: World, case: RouteCase, route: str, caller: dict
     route that keeps the deployment's row without a workspace, its normal status (403 for a caller outside the
     deployment's ``admins`` when the case says the route is theirs without a workspace), no row of A or B changed,
     nothing of A's or B's answered; for one that refuses a workspace's ids there (``deployment_ids``), that request
-    names the deployment's own row, and A's ids are refused exactly as unknown ones, nothing changed."""
+    names the deployment's own row, and A's ids are refused exactly as unknown ones, nothing changed (or, for a route
+    that ``accepts_any_id``, act in the deployment's own scope: ``_a_ids_act_in_the_deployment``)."""
     if not case.without_a_workspace:
         answer = _refused(world, case, route, ws=None, ids=case.ids.get('A', {}), caller=caller)
         assert answer == (400, {'success': False, 'error': MISSING_HEADER}), f'{route}: {answer}'
@@ -1343,8 +1344,9 @@ def check_missing_header(world: World, case: RouteCase, route: str, caller: dict
     assert _workspace_rows() == before, f'{route} without a workspace changed a workspace row'
     assert not _holds_b(body), f'{route} answered with B data without a workspace: {body}'
     assert not _holds_a(body), f'{route} answered with A data without a workspace: {body}'
-    if case.deployment_ids is not None:
-        # A route that refuses a workspace's ids deployment-wide: A's are refused there exactly as unknown ones.
+    if case.deployment_ids is not None and case.accepts_any_id:
+        _a_ids_act_in_the_deployment(world, case, route, caller, expected)
+    elif case.deployment_ids is not None:
         answer = _refused(world, case, route, ws=None, ids=case.ids['A'], caller=caller)
         assert not _holds_a(answer[1]), f"{route} answered A's ids with A data without a workspace: {answer}"
         unknown = _refused(world, case, route, ws=None, ids=case.ids[UNKNOWN], caller=caller)
@@ -1357,6 +1359,18 @@ def check_missing_header(world: World, case: RouteCase, route: str, caller: dict
             assert answer == unknown, f"{route} without a workspace tells A's ids from unknown ones: {answer}"
             if answer[0] == 404:
                 _check_still_echoes(world, case, route, ws=None, ids=case.ids['A'], caller=caller)
+
+
+def _a_ids_act_in_the_deployment(world: World, case: RouteCase, route: str, caller: dict, expected: int) -> None:
+    """For a route that works with any id where the request acts (``accepts_any_id``), check 3 with A's ids: they act
+    in the deployment's own scope, as an unknown one would, changing no workspace's row and answering nothing of A's
+    (the ids it sent, which the answer may name back, read as their ``{name}``: ``_unechoed``)."""
+    before = _workspace_rows()
+    status, body = _send(world, case, route, ws=None, ids=case.ids['A'], caller=caller)
+    assert status == expected, f"{route} without a workspace, with A's ids: {status} {body}"
+    assert _workspace_rows() == before, f"{route} without a workspace, with A's ids, changed a workspace row"
+    assert not _holds_a(_unechoed(body, case.ids['A'])), (
+        f"{route} answered A's ids with A data without a workspace: {body}")
 
 
 def check_inside_a(world: World, case: RouteCase, route: str, caller: dict = ADA) -> None:
