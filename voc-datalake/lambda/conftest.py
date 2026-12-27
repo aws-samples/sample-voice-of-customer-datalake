@@ -218,6 +218,27 @@ def _clear_source_profiles() -> None:
         module.clear_source_profiles_cache()
 
 
+def _clear_env_tables() -> None:
+    module: Any = sys.modules.get('shared.tables')  # its attributes are the module's, not ModuleType's
+    if module is not None:
+        module._cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_env_tables():
+    """Forget shared.tables' warm-container ``Table`` per env var between tests.
+
+    The first ``get_*_table()`` of a worker keeps the table its env var named then: a test that set
+    ``WORKSPACES_TABLE=workspaces`` left that table for the next test on the same pytest-xdist worker, whose moto
+    table has another name (the retention worker's export close, jobs/retention/exports.py, read a voc-workspaces
+    that was not there: ResourceNotFoundException). Cleared before and after each test (only when the module is
+    loaded), like the memos above.
+    """
+    _clear_env_tables()
+    yield
+    _clear_env_tables()
+
+
 @pytest.fixture(autouse=True)
 def _reset_source_profiles():
     """Forget shared.source_profiles' warm-container cache of the source profiles.

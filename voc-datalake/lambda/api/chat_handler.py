@@ -232,7 +232,7 @@ def _entered_workspace(event: dict) -> str | None:
     return None
 
 
-def _reading_caller() -> _Caller | None:
+def _reading_caller(*, fresh: bool = False) -> _Caller | None:
     """The caller of a read, as ``_caller``, except a platform admin (the token's ``platform-admins`` group) inside a
     well-formed workspace they are not a member of: None, nothing of theirs is there. The stream Lambda, the other
     writer of these rows, answers that caller's runs and saves nothing for them (session/workspace-member.ts
@@ -240,9 +240,9 @@ def _reading_caller() -> _Caller | None:
     workspace, by the console or a direct link, reads its pages without an error). A malformed id, a workspace that is
     deleted, being deleted or unknown (its ``META``'s status, 7.614.00), a service subject and anyone else stay the one
     404, as the stream's ``resolveSessionOwner`` answers that caller's run there; writes keep ``_caller``'s membership
-    rule."""
+    rule (``fresh`` as there: a write's read of the membership, Stop's)."""
     try:
-        return _caller()
+        return _caller(fresh=fresh)
     except WorkspaceNotFoundError:
         if _entered_workspace(app.current_event.raw_event) is not None:
             return None
@@ -260,17 +260,18 @@ def _stop_marker(conversation_id: str) -> tuple[_Caller, str]:
     """Where Stop writes its marker, and its sort key: the caller's own partition (inside a workspace, theirs there,
     ``_caller``) at ``RUNCANCEL#{id}``. For a platform admin who entered a workspace they are not a member of, whose
     run saves nothing there, ``entered_cancel_key``: the marker names only their own run, so no row of theirs is
-    written inside a workspace they do not belong to."""
-    try:
-        return _caller(fresh=True), f'{CANCEL_SK_PREFIX}{conversation_id}'
-    except WorkspaceNotFoundError:
-        event = app.current_event.raw_event
-        entered = _entered_workspace(event)
-        if entered is None:
-            raise
-        sub = get_caller_subject(event)
-        key = entered_cancel_key(sub, entered, conversation_id)
-        return _Caller(pk=key['pk'], workspace=None, sub=sub), key['sk']
+    written inside a workspace they do not belong to. The workspace is resolved first (``_reading_caller``, the
+    membership read fresh), so anyone else gets the one 404 before anything is written."""
+    caller = _reading_caller(fresh=True)
+    if caller is not None:
+        return caller, f'{CANCEL_SK_PREFIX}{conversation_id}'
+    event = app.current_event.raw_event
+    entered = _entered_workspace(event)
+    if entered is None:   # (the workspace stopped being live between the two reads: the one 404, as for anyone)
+        raise WorkspaceNotFoundError(WORKSPACE_NOT_FOUND)
+    sub = get_caller_subject(event)
+    key = entered_cancel_key(sub, entered, conversation_id)
+    return _Caller(pk=key['pk'], workspace=None, sub=sub), key['sk']
 
 
 def _conversation_key(caller: _Caller, conversation_id: str) -> dict[str, str]:

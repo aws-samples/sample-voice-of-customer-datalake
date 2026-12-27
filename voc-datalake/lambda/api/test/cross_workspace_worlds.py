@@ -2206,6 +2206,10 @@ WORLDS: dict[str, Callable[[Any], Any]] = {
     # Included by the settings handler (the leadership view's baselines, 7.70.00) and by the metrics handler (its read).
     'adoption_routes.py': settings_world,
     'adoption_metrics_routes.py': metrics_world,
+    # Included by the settings handler (8.00.00: a person's agent decision email, G258; the aggregates check and its
+    # rebuild, with a reprocess job's changes, S4d).
+    'agent_decision_mail_routes.py': settings_world,
+    'aggregates_rebuild_routes.py': settings_world,
     # Included by the projects handler (the Documents Library, 7.62.00).
     'library_routes.py': library_world,
     # Included by the engagement handler (the feedback boards and their requests, B2a).

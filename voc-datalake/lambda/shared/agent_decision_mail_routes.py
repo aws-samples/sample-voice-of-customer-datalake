@@ -44,9 +44,9 @@ app = Router()
 def get_my_decision_email():
     """The caller's own choice in the request's scope (no row: off)."""
     event = app.current_event.raw_event
-    workspace = optional_scope(request_workspace(event, FAILED_READ))
+    context = request_workspace(event, FAILED_READ)
     caller = require_person(event, DELEGATED)
-    row = mail.get_preference(aggregates(), caller.subject, workspace=workspace)
+    row = mail.get_preference(aggregates(), caller.subject, workspace=optional_scope(context))
     return mail.preference_view(row, is_available=mail.available())
 
 
