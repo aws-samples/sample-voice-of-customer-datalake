@@ -67,11 +67,9 @@ class Written:
     notes: tuple[str, ...] = ()
 
 
-class MemoryWriter(Protocol):
-    """(8.00.00) A memory write's save for its scope (``runtime/repo_memory.py``, ``runtime/person_note.py``):
-    ``(ws, run_id, step, facts, plan) -> Written``, called by position."""
-
-    def __call__(self, ws: str, run_id: str, step: str, facts: RunFacts, plan: Plan, /) -> Written: ...
+#: (8.00.00) A memory write's save for its scope (``runtime/repo_memory.py``, ``runtime/person_note.py``):
+#: ``(ws, run_id, step, facts, plan) -> Written``, called by position.
+type MemoryWriter = Callable[[str, str, str, RunFacts, Plan], Written]
 
 
 class StepRecorder(Protocol):

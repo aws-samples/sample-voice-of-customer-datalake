@@ -7,9 +7,8 @@ from __future__ import annotations
 import pytest
 
 from engineering.knowledge import understand
-from engineering.knowledge.shards import Entry
 from engineering.knowledge.test.fixtures import MANIFESTS, PATHS, SHA_A
-from engineering.knowledge.understand import Sources, citation_check
+from engineering.knowledge.understand import ListedFile, Sources, citation_check
 from engineering.knowledge.workspaces import detect
 
 LAYOUT = detect(PATHS, MANIFESTS)
@@ -21,7 +20,7 @@ def _sources(texts: dict[str, str | None], reads: list[str]) -> Sources:
     def read(ref: str) -> str | None:
         reads.append(ref)
         return texts.get(ref)
-    return Sources(files=[Entry(p, 1) for p in texts], commits_newest_first=[], pull_requests=[], read=read)
+    return Sources(files=[ListedFile(p, 1) for p in texts], read=read)
 
 
 def test_the_check_knows_paths_and_lines_only_and_reads_each_file_once() -> None:
@@ -60,7 +59,7 @@ def test_the_check_never_reads_a_file_past_its_byte_bounds(monkeypatch: pytest.M
     monkeypatch.setattr(understand, 'MAX_CHECKED_BYTES', 15)
     reads: list[str] = []
     sizes = {APP: 11, HOME: 8, 'packages/web/b.ts': 8}
-    sources = Sources(files=[Entry(p, n) for p, n in sizes.items()], commits_newest_first=[], pull_requests=[],
+    sources = Sources(files=[ListedFile(p, n) for p, n in sizes.items()],
                       read=lambda ref: reads.append(ref) or 'x\n')
     check = understand.citation_check(sources)
     assert [check(f'{APP}:1'), check(f'{HOME}:1'), check('packages/web/b.ts:1')] == [None, True, None]
@@ -70,7 +69,7 @@ def test_the_check_never_reads_a_file_past_its_byte_bounds(monkeypatch: pytest.M
 def test_line_counts_a_listing_gives_are_used_and_never_read_again() -> None:
     # (8.00.00) a mapper's listing names each file's line count: the run's end reads no repository file
     reads: list[str] = []
-    sources = Sources(files=[Entry(APP, 40), Entry(HOME, 90)], commits_newest_first=[], pull_requests=[],
+    sources = Sources(files=[ListedFile(APP, 40), ListedFile(HOME, 90)],
                       read=lambda ref: reads.append(ref) or None, lines={APP: 2})
     check = citation_check(sources, WEB.path, [p.path for p in LAYOUT.packages])
     assert [check(f'{APP}:2'), check(f'{APP}:1-3'), check(f'{HOME}:1')] == [True, False, None]
@@ -78,9 +77,9 @@ def test_line_counts_a_listing_gives_are_used_and_never_read_again() -> None:
 
 
 def test_a_listing_that_is_not_complete_never_says_a_path_is_gone() -> None:
-    whole = Sources(files=[Entry(APP, 40)], commits_newest_first=[], pull_requests=[], read=lambda _ref: None,
+    whole = Sources(files=[ListedFile(APP, 40)], read=lambda _ref: None,
                     lines={APP: 2})
-    cut = Sources(files=[Entry(APP, 40)], commits_newest_first=[], pull_requests=[], read=lambda _ref: None,
+    cut = Sources(files=[ListedFile(APP, 40)], read=lambda _ref: None,
                   lines={APP: 2}, complete=False)
     packages = [p.path for p in LAYOUT.packages]
     assert citation_check(whole, WEB.path, packages)('packages/web/gone.ts:1') is False

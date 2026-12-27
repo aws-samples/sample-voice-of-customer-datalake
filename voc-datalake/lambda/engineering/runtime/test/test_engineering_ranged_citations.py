@@ -15,8 +15,7 @@ from pathlib import Path
 import pytest
 
 from engineering.knowledge.notes import CitationRules, Note
-from engineering.knowledge.shards import Entry
-from engineering.knowledge.understand import Sources, citation_check
+from engineering.knowledge.understand import ListedFile, Sources, citation_check
 from engineering.runtime.outputs import cited_span
 from engineering.runtime.test.test_engineering_citations import LONG, _mapper, _note, _write
 from engineering.runtime.test.test_engineering_thinned_claims import _tests_pack
@@ -67,7 +66,7 @@ def test_the_run_s_end_keeps_a_span_with_both_ends_in_what_was_shown(citation: s
     ('src/a.py:1-3', True), ('src/a.py:2-4', False), ('src/a.py:0-2', None),
 ], ids=['inside', 'past-the-end', 'line-zero'])
 def test_the_refresh_checks_a_spans_last_line(citation: str, held: bool | None) -> None:
-    check = citation_check(Sources(files=[Entry('src/a.py', 6)], commits_newest_first=[], pull_requests=[],
+    check = citation_check(Sources(files=[ListedFile('src/a.py', 6)],
                                    read=lambda _ref: 'a\nb\nc\n'))
     assert check(citation) is held
 

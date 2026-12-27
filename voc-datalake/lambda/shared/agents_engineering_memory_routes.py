@@ -138,7 +138,9 @@ def version_view(version: Any) -> dict[str, Any]:
     return {'version': version.version, 'status': version.status, 'statement': version.statement,
             'confidence': version.confidence, 'review_by': version.review_by or None,
             'provenance': {'run_id': provenance.run_id or None, 'task_id': provenance.task_id or None,
-                           'comment_url': provenance.comment_url or None, 'person': provenance.person or None},
+                           'comment_url': provenance.comment_url or None, 'person': provenance.person or None,
+                           # (8.00.00) a run's repository memory's version: the step that wrote it and its commit
+                           'step': version.prov_step or None, 'commit': version.prov_commit or None},
             'feedback_ids': list(version.feedback_ids), 'author': version.author, 'author_kind': version.author_kind,
             'base_version': version.base_version, 'created_at': version.created_at,
             'approved_by': version.approved_by or None, 'approved_at': version.approved_at or None}

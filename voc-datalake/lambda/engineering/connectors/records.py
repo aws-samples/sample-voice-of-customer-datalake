@@ -244,13 +244,13 @@ class WriteClaims(WritesPartition):
         written."""
         now = self._clock()
         sk = f'{HOSTWRITE_PREFIX}{int(now * 1000):013d}#{operation}#{secrets.token_hex(4)}'
+        # (the row's attributes named by HOSTWRITE_ATTRIBUTES, in its order: the grant's list and the put are one)
+        values = ({'S': self._partition(run_id)}, {'S': sk}, {'S': operation}, {'N': str(int(now))},
+                  {'S': json.dumps(dict(actor), sort_keys=True)},
+                  {'S': json.dumps(dict(target), sort_keys=True, default=str)})
         try:
-            self._client.put_item(
-                TableName=self._table,
-                Item={'pk': {'S': self._partition(run_id)}, 'sk': {'S': sk}, 'op': {'S': operation},
-                      'at': {'N': str(int(now))}, 'actor': {'S': json.dumps(dict(actor), sort_keys=True)},
-                      'target': {'S': json.dumps(dict(target), sort_keys=True, default=str)}},
-                ConditionExpression='attribute_not_exists(pk)')
+            self._client.put_item(TableName=self._table, Item=dict(zip(HOSTWRITE_ATTRIBUTES, values, strict=True)),
+                                  ConditionExpression='attribute_not_exists(pk)')
         except (ClientError, BotoCoreError) as exc:
             raise Unavailable("The write's audit row could not be written.") from exc
 

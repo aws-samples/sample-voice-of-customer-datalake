@@ -24,7 +24,6 @@ board will, and prints them. The run is test support (moto, the runtime's test d
 """
 from __future__ import annotations
 
-import dataclasses
 import functools
 import itertools
 import json
@@ -48,7 +47,7 @@ from engineering.benchmark import cases as bench_cases
 from engineering.benchmark.runner import ReportedFinding, score_review
 from engineering.board.api import BoardApi
 from engineering.board.inbox import Inbox
-from engineering.board.store import COORDINATE_TASK, BoardStore
+from engineering.board.store import BoardStore
 from engineering.bus.publish import EventBridgePublisher
 from engineering.bus.router import Router
 from engineering.bus.schema import Message
@@ -414,23 +413,6 @@ class LocalRun:
     def plan(self) -> dict[str, Any]:
         """The flow as the run's current coordinator reads it (a Resume's own, after one)."""
         return self.world.plan(self.coordinator.context.agent_id if self.coordinator else 'coordinator-1')
-
-    def resumed_by_a_person(self) -> None:
-        """(7.608.00 E2) A person's Resume at the run's decision point: every session ended (the supervisor ends each
-        as its harness exits), the next tick puts the run at the person, their Resume reopens the coordinate task for
-        a new coordinator, whose session this run's coordinator becomes."""
-        sessions = handler._supervisor().sessions
-        for agent_id in ['coordinator-1', *self.world.launcher.launched]:
-            session = sessions.get(RUN, agent_id)
-            if session is not None:
-                sessions.save(dataclasses.replace(session, status='done', exec_id=None))
-        handler.lambda_handler({'action': 'tick'}, None)
-        run = handler._runs().get(RUN)
-        self.out(f'    the run is {run.status if run else "(none)"} at {run.waiting_at if run else "(none)"}; a person '
-                 'resumes it')
-        handler.lambda_handler({'action': 'signal', 'run_id': RUN, 'signal': 'resume', 'actor': bug_hunt.STARTER}, None)
-        task = self.world.api.store.task('default', RUN, COORDINATE_TASK)
-        self.coordinator = self.world.coordinator(task.launched_agent, attempt=task.attempt)
 
     def step_done(self, step: str) -> None:
         """The step's state as the conductor says, then its assertions on what it recorded."""

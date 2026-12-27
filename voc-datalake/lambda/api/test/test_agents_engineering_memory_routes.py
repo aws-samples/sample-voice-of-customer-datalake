@@ -18,6 +18,7 @@ from agents_handler_fixtures import call as _call
 from engineering_skills_fixtures import DELEGATED_ADMIN, engineering_skills
 
 from engineering.agent_memory.model import MemoryInput, Provenance, Scope
+from engineering.agent_memory.repository import RepositoryEntry
 from engineering.agent_memory.store import AgentMemoryStore
 from engineering.board.test.table import TABLE
 from engineering.knowledge.store import Actor
@@ -99,6 +100,21 @@ def test_a_draft_is_approved_and_an_edit_is_a_new_version_the_old_one_kept(lambd
     assert status == 200, detail
     assert [(v['version'], v['statement']) for v in detail['versions']] == [
         (1, 'Reviewers want short commits.'), (2, 'Reviewers want one commit.')]
+    # (a person's versions name no run step or commit)
+    assert {(v['provenance']['step'], v['provenance']['commit']) for v in detail['versions']} == {(None, None)}
+
+
+def test_a_runs_repository_memory_shows_the_step_and_the_commit_that_wrote_it(lambda_context: Any,
+                                                                              client: Any) -> None:
+    # (8.00.00: a flow's memory write of scope repo records its run, step and commit on the version)
+    run_id, commit = '01JD0000000000000000000000', 'a1' * 20
+    (saved,) = _store(client, 'amem_0000000000000003').remember_repository(
+        WS, CONN, [RepositoryEntry('build', 'The build is make.')], run_id=run_id, step='memory', commit=commit)
+    status, detail = _call(lambda_context, 'GET', f'{MEMORY}/{saved.memory_id}', query={'scope': 'repository'})
+    assert status == 200, detail
+    (version,) = detail['versions']
+    assert version['provenance'] == {'run_id': run_id, 'task_id': None, 'comment_url': None, 'person': None,
+                                     'step': 'memory', 'commit': commit}
 
 
 def test_forget_and_restore_archive_and_bring_back_never_delete(lambda_context: Any, client: Any) -> None:

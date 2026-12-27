@@ -32,7 +32,7 @@ them (no attribute of the service holds a context size, and its rows and usage t
 documentation does: Haiku 5.5's Amazon Bedrock model card (``LONG_CONTEXT_SOURCE``, its Pricing section, read
 2026-12-26) says prompts of 100,000 tokens or fewer are billed at the standard per-token rates and prompts that exceed
 100,000 tokens at the higher rates of its "Claude Haiku 5.5 - Long Context" row, for input, output, and cache read and
-write. So Haiku 5.5's ``from_tokens`` is 100,000, recorded with that source (``LongContext.threshold_source``). A tier
+write. So Haiku 5.5's ``from_tokens`` is 100,000, that source recorded in the price list's basis. A tier
 whose threshold AWS names nowhere (``from_tokens`` None; none today) prices every call at its long-context figures, an
 upper bound. A figure or threshold is never taken from anywhere but AWS's data and documentation.
 
@@ -96,12 +96,11 @@ class TokenPrices:
 class LongContext:
     """(8.00.00) A model's long-context tier: a call whose input (``call_input_tokens``) exceeds ``from_tokens`` is
     priced at ``prices`` (by service tier, as ``PriceList.prices``); ``from_tokens`` None: AWS's data names no
-    threshold, so every call is (an upper bound: the module docstring). ``threshold_source``: where AWS names the
-    threshold and when it was read ('' with none)."""
+    threshold, so every call is (an upper bound: the module docstring). Where AWS names a threshold is recorded in
+    ``PriceList.basis`` (``LONG_CONTEXT_SOURCE``)."""
 
     from_tokens: int | None
     prices: Mapping[str, TokenPrices]
-    threshold_source: str = ''
 
 
 @dataclass(frozen=True)
@@ -176,7 +175,7 @@ LONG_CONTEXT_SOURCE: Final = ('https://docs.aws.amazon.com/bedrock/latest/usergu
 #: 5.5's ``input_tokens_long_ctx``, ``output_tokens_long_ctx``, ``cache_read_tokens_long_ctx`` and
 #: ``cache_write_tokens_long_ctx`` usage types, each ``*_global_standard`` (the 5-minute cache write, as every row).
 _LONG_CONTEXT_PRICES: Final = {
-    'global.anthropic.claude-haiku-5-5': (100_000, LONG_CONTEXT_SOURCE, TokenPrices(
+    'global.anthropic.claude-haiku-5-5': (100_000, TokenPrices(
         Decimal('0.5000000000'), Decimal('2.5000000000'), Decimal('0.0500000000'), Decimal('0.6250000000'))),
 }
 #: The service tier the read figures are for (the ``bedrock_usage`` line's ``default``: no flex tier is sent); the
@@ -192,14 +191,14 @@ PRICE_LIST: Final = PriceList(
            'Haiku, Sonnet and Opus 5.5 read on 2026-11-16, Fable 5.2 on 2026-12-17, Opus 5, Opus 4.8, Sonnet 5, '
            'Sonnet 4.6 and Haiku 4.5 on 2026-12-26; the Stability image models per image, Comprehend per unit and '
            'Translate per character on 2026-12-26 (the first tier, no free tier); Haiku 5.5\'s long-context threshold '
-           '(prompts over 100,000 tokens) from its Amazon Bedrock model card, read 2026-12-26'),
+           f'(prompts over 100,000 tokens) from its Amazon Bedrock model card ({LONG_CONTEXT_SOURCE})'),
     prices=MappingProxyType({model_id: MappingProxyType({STANDARD_TIER: prices})
                              for model_id, prices in _READ_PRICES.items()}),
     unpriced=MappingProxyType(dict.fromkeys(sorted(set(ALLOWED_MODEL_IDS) - set(_READ_PRICES)), _NOT_READ)),
     image_prices=MappingProxyType(_IMAGE_PRICES),
     service_prices=MappingProxyType(_SERVICE_PRICES),
-    long_context=MappingProxyType({model_id: LongContext(from_tokens, MappingProxyType({STANDARD_TIER: prices}), source)
-                                   for model_id, (from_tokens, source, prices) in _LONG_CONTEXT_PRICES.items()}),
+    long_context=MappingProxyType({model_id: LongContext(from_tokens, MappingProxyType({STANDARD_TIER: prices}))
+                                   for model_id, (from_tokens, prices) in _LONG_CONTEXT_PRICES.items()}),
 )
 
 

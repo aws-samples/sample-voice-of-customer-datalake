@@ -26,7 +26,6 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from engineering.knowledge.workspaces import ROOT
 from engineering.quality_gate.text import redact
 from engineering.runtime.outputs import NOTE_KINDS as KINDS
 from engineering.runtime.outputs import NOTE_SCHEMA as SCHEMA
@@ -87,13 +86,6 @@ class CitationRules:
                 and (self.paths is None or path in self.paths)
                 and (shown is None or (shown[0] <= first and last <= shown[1])))
 
-    def comment_urls(self, text: str) -> set[str]:
-        """The review comment URLs of the connection's repository that ``text`` (a pull request read) holds."""
-        tail = (r'/pull/[1-9][0-9]{0,9}#(?:discussion_r|issuecomment-|pullrequestreview-)[1-9][0-9]{0,19}'
-                if self.host == 'github' else r'/-/merge_requests/[1-9][0-9]{0,9}#note_[1-9][0-9]{0,19}')
-        found = re.findall(re.escape(self.web_url) + tail + r'(?![0-9])', text)
-        return {url for url in found if self.valid(url)}
-
 
 @dataclass(frozen=True)
 class Note:
@@ -117,10 +109,6 @@ class Note:
     @property
     def id(self) -> str:
         return hashlib.sha256(json.dumps([self.package, self.kind, self.key]).encode()).hexdigest()[:16]
-
-    def to_line(self) -> str:
-        return json.dumps({'schema': SCHEMA, 'kind': self.kind, 'package': self.package, 'subject': self.subject,
-                           'claim': self.claim, 'citations': list(self.citations)}, sort_keys=True)
 
 
 @dataclass(frozen=True)
@@ -163,15 +151,13 @@ def _drop(dropped: dict[str, int], reason: str) -> None:
     dropped[reason] = dropped.get(reason, 0) + 1
 
 
-def parse_notes(text: str, package: str, rules: CitationRules, packages: Collection[str], *,
-                root_is_own: bool = False) -> NoteBatch:
+def parse_notes(text: str, package: str, rules: CitationRules, packages: Collection[str]) -> NoteBatch:
     """The notes of a shard of ``package``: a note names its package (one of ``packages``), the shard's by default.
 
-    ``root_is_own`` (7.216.00): the text is a shard of ``package`` the model just answered (``mapper.map_shard``), so
-    a note naming the root ``.`` is attributed to ``package``: a model labels a shard's notes ``.`` when unsure. Only
-    the root label is taken so; any other name is kept to ``packages`` as without it. What the note may cite is
-    ``rules``' own: with the shard's reads as its rules, a note citing only code outside the shard keeps no citation
-    and is dropped."""
+    What the note may cite is ``rules``' own: with the shard's reads as its rules, a note citing only code outside the
+    shard keeps no citation and is dropped. (8.00.00: ``root_is_own``, which took a root ``.`` label as the shard's
+    package, left with the one-call map step, its only user; the run's end relabels a mapper's root notes itself,
+    runtime/understand_end.py.)"""
     notes: list[Note] = []
     dropped: dict[str, int] = {}
     subjects: list[tuple[str, str]] = []
@@ -183,8 +169,6 @@ def parse_notes(text: str, package: str, rules: CitationRules, packages: Collect
                 _drop(dropped, 'schema')
             continue
         named = data.get('package', package)
-        if root_is_own and named == ROOT:
-            named = package
         reason = ''
         kept: tuple[str, ...] = ()
         if not isinstance(named, str) or named not in packages:

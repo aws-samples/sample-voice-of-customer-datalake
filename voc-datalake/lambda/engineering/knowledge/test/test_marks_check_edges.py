@@ -5,12 +5,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from engineering.knowledge.mapper import line_count
 from engineering.knowledge.notes import Note
 from engineering.knowledge.reduce import Origin, reduce_package
-from engineering.knowledge.shards import Entry
 from engineering.knowledge.test.fixtures import SHA_A, SHA_B
-from engineering.knowledge.understand import Sources, citation_check
+from engineering.knowledge.understand import ListedFile, Sources, citation_check
+from engineering.runtime.outputs import lines_of
+
+
+def line_count(text: str) -> int:
+    """How many lines ``text`` has as a citation of it counts them (``outputs.lines_of``, the one rule)."""
+    return len(lines_of(text))
 
 WEB = 'packages/web'
 APP = 'packages/web/src/app.ts'
@@ -25,7 +29,7 @@ def _answer(check: Callable[[str], bool | None], citation: str) -> object:
 
 
 def test_a_line_number_that_is_not_an_ascii_number_of_at_least_one_is_not_known() -> None:
-    check = citation_check(Sources(files=[Entry(APP, 4)], commits_newest_first=[], pull_requests=[],
+    check = citation_check(Sources(files=[ListedFile(APP, 4)],
                                    read=lambda _ref: 'a\nb\n'))
     assert [_answer(check, f'{APP}:{line}') for line in ('²', '0', '٣', '1')] == [None, None, None, True]
 

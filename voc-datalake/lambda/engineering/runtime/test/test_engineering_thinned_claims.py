@@ -12,6 +12,7 @@ import pytest
 
 from engineering.knowledge.notes import MAX_CITATIONS, CitationRules, Note, parse_notes
 from engineering.knowledge.reduce import MAX_REFUSED, from_json, reduce_package, render, to_json
+from engineering.knowledge.test.fixtures import note_line
 from engineering.runtime.test.test_engineering_understand_end import CONN, World, _draft, _key, _meta, _notes, _task
 from engineering.runtime.test.test_engineering_understand_end import world as world  # (the moto world, a fixture)
 from engineering.runtime.test.test_engineering_understand_routing import _fan_out
@@ -49,7 +50,7 @@ def test_the_agents_read_carries_no_mark(world: World) -> None:
 
 def test_a_claim_with_every_citation_kept_is_not_marked() -> None:
     rules = CitationRules('github', 'https://github.com/example/app')
-    line = TESTED.to_line().replace('docs/testing.md:4', 'tests/test_ops.py:4').replace('docs/testing.md:9',
+    line = note_line(TESTED).replace('docs/testing.md:4', 'tests/test_ops.py:4').replace('docs/testing.md:9',
                                                                                         'tests/test_ops.py:9')
     (note,) = parse_notes(line, TESTS, rules, {TESTS}).notes
     assert note.refused == 0
@@ -57,7 +58,7 @@ def test_a_claim_with_every_citation_kept_is_not_marked() -> None:
 
 def test_the_mark_is_counted_once_per_refused_citation() -> None:
     rules = CitationRules('github', 'https://github.com/example/app', paths=frozenset({'tests/test_ops.py'}))
-    line = TESTED.to_line().replace('"docs/testing.md:9"', '"docs/testing.md:9", "docs/testing.md:9"')
+    line = note_line(TESTED).replace('"docs/testing.md:9"', '"docs/testing.md:9", "docs/testing.md:9"')
     (note,) = parse_notes(line, TESTS, rules, {TESTS}).notes
     assert (note.citations, note.refused) == (('tests/test_ops.py:3',), 2)
 
@@ -93,7 +94,7 @@ def test_citations_the_cap_leaves_out_are_not_refused() -> None:
     rules = CitationRules('github', 'https://github.com/example/app')
     many = Note('convention', TESTS, 'Every operation is tested.',
                 tuple(f'tests/test_ops.py:{n}' for n in range(1, MAX_CITATIONS + 3)), 'coverage')
-    (note,) = parse_notes(many.to_line(), TESTS, rules, {TESTS}).notes
+    (note,) = parse_notes(note_line(many), TESTS, rules, {TESTS}).notes
     assert (len(note.citations), note.refused) == (MAX_CITATIONS, 0)
 
 

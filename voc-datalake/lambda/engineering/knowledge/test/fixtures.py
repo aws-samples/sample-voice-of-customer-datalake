@@ -1,6 +1,7 @@
 """Test support: a fictional monorepo (npm workspaces, a Python package, a Cargo crate) as the host would list it."""
 from __future__ import annotations
 
+import json
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
 from typing import Any
@@ -8,12 +9,19 @@ from typing import Any
 import boto3
 
 from engineering.board.test.table import engineering_table
-from engineering.knowledge.notes import CitationRules, Note
+from engineering.knowledge.notes import SCHEMA, CitationRules, Note
 from engineering.workspace.store import WorkspaceStore
 
 BUCKET = 'voc-eng-workspace'
 #: The package the reduce suites' notes are about.
 WEB = 'packages/web'
+
+
+def note_line(note: Note) -> str:
+    """``note`` as one ``voc-note/1`` line, as a mapper's ``write_notes`` writes it (runtime/harness/role_tools.py):
+    the suites' notes objects are built of these."""
+    return json.dumps({'schema': SCHEMA, 'kind': note.kind, 'package': note.package, 'subject': note.subject,
+                       'claim': note.claim, 'citations': list(note.citations)}, sort_keys=True)
 
 WEB_URL = 'https://github.com/lumen-fixtures/harbor'
 SHA_A, SHA_B, SHA_C = 'a' * 40, 'b1' * 20, 'c2' * 20

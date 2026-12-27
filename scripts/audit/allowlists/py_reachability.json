@@ -133,10 +133,6 @@
       "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
-      "key": "lambda/engineering/runtime/outputs.py::lines_of",
-      "reason": "Lines as git numbers them (7.225.00): used by the harness's citation check (harness/role_tools.py write_notes) inside each agent's MicroVM (templates/orchestration/images/), and by the session mapper (knowledge/mapper.py), which no Lambda invokes yet; never reached from a Lambda's handler."
-    },
-    {
       "key": "lambda/engineering/runtime/outputs.py::numbered",
       "reason": "A file shown as numbered lines (7.225.00): the harness's read_file (harness/tools.py) uses it inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda."
     },
@@ -393,16 +389,12 @@
       "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
     },
     {
-      "key": "lambda/engineering/knowledge/mapper.py",
-      "reason": "The map step as one model call per shard (map_shard on the mapper agent's own model, 8.00.00 G252): no Lambda runs it, since the Understand flow's mapper agent maps in its own session with its tools (write_notes) and the run's end drafts the packs (runtime/understand_end.py); knowledge/understand.py's understand_package, its last caller, is gone (8.00.00). lambda/engineering/knowledge/test runs it."
-    },
-    {
       "key": "lambda/engineering/knowledge/notes.py::*",
       "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."
     },
     {
-      "key": "lambda/engineering/knowledge/shards.py",
-      "reason": "The map step's shards and their budget: shipped in the agents' images, where the harness holds a mapper to its shard's time (runtime/harness/knowledge_tools.py), and imported by knowledge/mapper.py; no Lambda loads it (knowledge/understand.py names its Entry for the type checker only). lambda/engineering/knowledge/test runs it."
+      "key": "lambda/engineering/knowledge/shards.py::Budget",
+      "reason": "A map step's shard budget: shipped in the agents' images, where the harness holds a mapper to its shard's time (runtime/harness/knowledge_tools.py shard_timed); no Lambda reads it (knowledge/understand.py, which a Lambda reaches, takes the module's Entry only). lambda/engineering/knowledge/test and runtime/test/test_shard_budget.py run it."
     },
     {
       "key": "lambda/engineering/knowledge/workspaces.py::*",
@@ -447,10 +439,6 @@
     {
       "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.erase_person_memories",
       "reason": "An administrator's erasure of a person for a legal obligation (phase 5's routes; since 7.84.00 voc-retention's erasure by email erases through agent_memory/erasure.py, which this calls; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
-      "key": "lambda/engineering/workspace/layout.py::agent_shard_key",
-      "reason": "A mapper's notes key as the layout builds it: the harness writes them in the agent's MicroVM (runtime/harness/role_tools.py shard_key, the image's own copy of the rule), and the run end's tests build their fixtures' keys with it; knowledge/understand.py's understand_package, its last production caller, is gone (8.00.00)."
     },
     {
       "key": "lambda/engineering/quality_gate/review.py::MAX_REASONS",

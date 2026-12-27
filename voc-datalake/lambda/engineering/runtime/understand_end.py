@@ -350,10 +350,15 @@ def read_notes(workspace: Any, mapped: Mapping[str, _Mapped], run_id: str = '',
             _log_drops(run_id, package, mapped[package], batch, said)
             for reason, count in batch.dropped.items():
                 dropped[reason] = dropped.get(reason, 0) + count
+        removed = sum(batch.citations_removed for batch in batches)
+        if removed and notes[package]:
+            # (a kept claim stands on fewer citations than its mapper gave: said, never silent; tenet 2)
+            said.append(('engineering pack: citations were removed from kept notes',
+                         {'run_id': run_id, 'package': package, 'count': removed}))
         if not notes[package]:
             said.append(('engineering pack: a package left with no notes is not drafted',
                          {'run_id': run_id, 'package': package, 'objects': len(texts[package]),
-                          'dropped': dropped, 'added_for_its_pack': package in added}))
+                          'dropped': dropped, 'citations_removed': removed, 'added_for_its_pack': package in added}))
     return notes, unreadable, said
 
 

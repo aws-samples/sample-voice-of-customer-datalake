@@ -2,8 +2,8 @@
 publishes it from its mappers' notes, its kept citations checked when they listed their package (8.00.00,
 ``knowledge/understand.py`` ``citation_check``).
 
-Kept apart from the map step (``knowledge/mapper.py``, ``shards.py``) so the runtime's Lambda never imports the map
-step's model call or the shard cutter.
+Kept apart from the map step (the mapper agents' sessions, ``runtime/harness/role_tools.py`` ``write_notes``) and
+from the run's end (``runtime/understand_end.py``), which calls it.
 """
 from __future__ import annotations
 

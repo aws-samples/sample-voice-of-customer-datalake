@@ -75,8 +75,8 @@ from engineering.knowledge.workspaces import ROOT, Package
 from engineering.runtime.outputs import CAMEL, cited_span
 from engineering.workspace.layout import SHA
 
-#: (7.218.00) What tells an opposing claim from a rewording (``opposes``). English only: the claims a mapper writes
-#: are English (mapper.SYSTEM), and a claim in another language opposes nothing it does not share a value with.
+#: (7.218.00) What tells an opposing claim from a rewording (``opposes``). English only: a claim in another language
+#: opposes nothing it does not share a value with.
 #: (a) Negations, counted per clause.
 NEGATIONS: Final = frozenset({'not', 'no', 'never', 'none', 'nothing', 'neither', 'nor', 'without', 'cannot'})
 #: (b) Quantifiers by class; a quantifier governs the next content word.

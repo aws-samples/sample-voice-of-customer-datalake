@@ -7,8 +7,8 @@ cites the commit that version was built from: ``citation_check`` tells the reduc
 whether the refresh's commit still holds each such ``path:line``, so one it no longer holds is marked stale for the
 draft's approver.
 
-``Sources`` is what the check reads: the package's files and their sizes, and how to read one (the commits and pull
-requests a shard may cite too, for a caller that lists them). Since 8.00.00 the run's end builds it from the mapper's
+``Sources`` is what the check reads: the package's files and their sizes, and how to read one. Since 8.00.00 the run's
+end builds it from the mapper's
 listing of its package (runtime/listing.py: the files, their sizes and their line counts as the mapper numbers lines,
 ``lines``), and a listing that is not ``complete`` never says a path is gone.
 
@@ -20,19 +20,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from engineering.knowledge.workspaces import ROOT
 from engineering.runtime.outputs import cited_span, lines_of
 
-if TYPE_CHECKING:   # (the map step's shards: the run's end, a Lambda, never loads them)
-    from engineering.knowledge.shards import Entry
-
 
 @dataclass(frozen=True)
 class ListedFile:
-    """(8.00.00) A file a mapper's listing names: its repository path and its size in bytes (``shards.Entry``'s
-    shape)."""
+    """(8.00.00) A file a mapper's listing names: its repository path and its size in bytes."""
 
     ref: str
     size: int
@@ -40,11 +35,9 @@ class ListedFile:
 
 @dataclass(frozen=True)
 class Sources:
-    """What was listed for the package, and how to read one item's text (None: gone)."""
+    """What was listed for the package, and how to read one file's text (None: gone)."""
 
-    files: Sequence[ListedFile | Entry]
-    commits_newest_first: Sequence[ListedFile | Entry]
-    pull_requests: Sequence[ListedFile | Entry]
+    files: Sequence[ListedFile]
     read: Callable[[str], str | None]
     #: (8.00.00) The files' line counts as the mapper numbers them, where known (a mapper's listing,
     #: runtime/listing.py): a file named here is never read.
@@ -62,8 +55,8 @@ def listing_sources(files: Mapping[str, tuple[int, int | None]], *, complete: bo
     """(8.00.00) The sources of a mapper's listing (runtime/listing.py: path -> its size and line count, or None),
     as an Understand run's end checks its draft's kept citations against them: no file is read."""
     counted = {path: lines for path, (_size, lines) in files.items() if lines is not None}
-    return Sources(files=[ListedFile(path, size) for path, (size, _lines) in files.items()], commits_newest_first=(),
-                   pull_requests=(), read=_unread, lines=counted, complete=complete)
+    return Sources(files=[ListedFile(path, size) for path, (size, _lines) in files.items()], read=_unread,
+                   lines=counted, complete=complete)
 
 
 #: (7.210.00) What checking a refresh's kept citations may read: at most this many files, each at most this big, and

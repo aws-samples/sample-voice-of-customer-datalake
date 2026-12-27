@@ -18,10 +18,10 @@ from engineering.board.test.table import TABLE
 from engineering.knowledge.notes import Note
 from engineering.knowledge.reduce import Pack
 from engineering.knowledge.store import Actor, PackError, PackStore, PackVersion
-from engineering.knowledge.test.fixtures import BUCKET, pack_tables
+from engineering.knowledge.test.fixtures import BUCKET, note_line, pack_tables
 from engineering.runtime import handler, triage_end
-from engineering.workspace.layout import agent_shard_key
 from engineering.workspace.store import WorkspaceStore
+from engineering.workspace.test.agent_keys import agent_shard_key
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0AB'
 LATER_RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0AC'
@@ -85,7 +85,7 @@ def _key(package: str, agent: str, *, run_id: str = RUN, sha: str = SHA, shard: 
 
 
 def _notes(world: World, key: str, *notes: Note) -> None:
-    world.s3.put_object(Bucket=BUCKET, Key=key, Body=''.join(f'{note.to_line()}\n' for note in notes).encode())
+    world.s3.put_object(Bucket=BUCKET, Key=key, Body=''.join(f'{note_line(note)}\n' for note in notes).encode())
 
 
 WEB_NOTE = Note('convention', WEB, 'Routes live under src/routes.', (f'{WEB}/src/routes/home.ts:3',), 'routing')
@@ -492,7 +492,7 @@ def test_a_package_left_with_no_notes_is_not_drafted_over_its_approved_version(w
 
 
 def _object_of(size: int) -> bytes:
-    line = f'{WEB_NOTE.to_line()}\n'.encode()
+    line = f'{note_line(WEB_NOTE)}\n'.encode()
     return line + b'\n' * (size - len(line))
 
 

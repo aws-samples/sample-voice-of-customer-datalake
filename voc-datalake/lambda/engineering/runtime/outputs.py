@@ -120,8 +120,8 @@ def lines_of(text: str) -> list[str]:
     """``text``'s lines as git and editors number them (a note's ``path:line`` names one of them, counted from 1):
     split at ``\\n`` only (a form feed, a lone ``\\r`` or a Unicode line separator stays inside its line;
     ``str.splitlines`` would split there), a CRLF's ``\\r`` dropped, and no empty line after a final newline. The one
-    rule of the harness's numbered read (``read_file``), its notes' citation check (``write_notes``) and the session's
-    mapper (knowledge/mapper.py)."""
+    rule of the harness's numbered read (``read_file``), its notes' citation check (``write_notes``) and the run end's
+    citation check of a mapper's listing (runtime/listing.py, knowledge/understand.py)."""
     lines = text.split('\n')
     if lines and lines[-1] == '':
         lines.pop()

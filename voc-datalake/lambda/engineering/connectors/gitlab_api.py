@@ -28,7 +28,7 @@ from datetime import date
 from typing import Final, Literal
 from urllib.parse import quote
 
-from engineering.connectors.gitlab_instance import DEFAULT_HOST, PinnedHTTPSConnection, web_url
+from engineering.connectors.gitlab_instance import DEFAULT_HOST, PinnedHTTPSConnection
 from engineering.connectors.hosts import PAGE_NUMBER, HostBusy, HostError
 from engineering.connectors.transport import (
     DEFAULT_RETRY_SECONDS,
@@ -43,9 +43,6 @@ from engineering.connectors.transport import (
 
 #: The instance a connection that names none reaches (``gitlab_instance.DEFAULT_HOST``).
 GITLAB_HOST: Final = DEFAULT_HOST
-#: Its web address, where projects are: the checkout cache's fetch URL and a comment's link start at an instance's own
-#: (``gitlab_instance.web_url``).
-GITLAB_URL: Final = web_url(GITLAB_HOST)
 API_PREFIX: Final = '/api/v4'
 #: How many times a read is sent in all when it is lost or answered 502, 503 or 504.
 READ_TRIES: Final = 2

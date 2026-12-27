@@ -315,12 +315,14 @@ replaces?}]}` (8.00.00, `shared/agents_engineering_curation_routes.py`, the Know
 draft whose author is the administrator, built from the same commit, approved as any draft (grant `KnowledgePackEdits`:
 PutObject on a version's objects only, create-only). Not built yet: several runs resuming one map.
 
-**Map.** Each package is cut into shards for one cheap-model call each (`shards.py`, `mapper.py`): files within a 48 KB
-budget, history in windows of 50 commits, pull requests in pages of 20 (in a run, a map by `history` or `pr_pages`, and
-a review run's `pr_files`:
-[A map by pages](#the-flow-a-run-follows)). Each shard, fenced as DATA and redacted, yields
-`voc-note/1` lines whose citations must name what it read (a `path:line`, a full sha, a review comment URL); others are
-removed, uncited notes dropped, claims cut to 400 characters. The reduce reads notes only from this refresh's own keys.
+**Map.** A map step fans out into shards, each mapped by one mapper agent in its own session (the coordinator's
+`fan_out`: by package, or by pages of the history and the pull requests, 50 commits and 20 pull requests a page,
+`knowledge/shards.py` `Budget`; in a run, a map by `history` or `pr_pages`, and a review run's `pr_files`:
+[A map by pages](#the-flow-a-run-follows)). The mapper reads its shard through its tools (repository text is DATA,
+redacted) and writes `voc-note/1` lines with `write_notes`, whose citations must name what it read (a `path:line`, a
+full sha, a review comment URL); others are removed, uncited notes dropped, claims cut to 400 characters. The run's
+end reads the notes again (`runtime/understand_end.py`, `notes.parse_notes`) and logs every note dropped and every
+citation removed. The reduce reads notes only from this refresh's own keys.
 
 **Reduce.** The notes become seven cited documents per package (`reduce.py`, `store.py`):
 

@@ -20,6 +20,7 @@ from engineering.flow.record import flow_item
 from engineering.flow.test.fixtures import TEMPLATES
 from engineering.knowledge.notes import Note
 from engineering.knowledge.store import PackStore
+from engineering.knowledge.test.fixtures import note_line
 from engineering.runtime import handler
 from engineering.runtime.runs import run_pk
 from engineering.runtime.test.conftest import COMMIT, TABLE, WORKSPACE_BUCKET
@@ -31,8 +32,8 @@ from engineering.runtime.test.test_engineering_runtime_handler import (
     _runs,
 )
 from engineering.runtime.test.test_engineering_supervisor_ends import _coordinator_finished_through_the_handler
-from engineering.workspace.layout import agent_shard_key
 from engineering.workspace.store import WorkspaceStore
+from engineering.workspace.test.agent_keys import agent_shard_key
 from shared.workflow_schema import encode_definition
 
 CONN = 'conn-1'
@@ -77,7 +78,7 @@ def _at_its_approval_step(monkeypatch: pytest.MonkeyPatch) -> None:
                          'record': 'fan_out', 'shards': [PACKAGE], 'by': COORDINATOR_AGENT, 'at': 'now'})
     key = agent_shard_key(WORKSPACE, OTHER_RUN, MAPPER, COMMIT, PACKAGE, 1, 's1.jsonl')
     boto3.client('s3', region_name='us-east-1').put_object(
-        Bucket=WORKSPACE_BUCKET, Key=key, Body=f'{NOTE.to_line()}\n'.encode())
+        Bucket=WORKSPACE_BUCKET, Key=key, Body=f'{note_line(NOTE)}\n'.encode())
     _done_task('task-map', 'mapper', shard=PACKAGE, agent=MAPPER, keys=(key,))
     _done_task('task-und', 'understander')
 

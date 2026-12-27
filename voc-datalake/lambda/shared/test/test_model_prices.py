@@ -211,11 +211,10 @@ class TestLongContext:
         tier = PRICE_LIST.long_context[HAIKU_55]
         long = tier.prices[STANDARD_TIER]
         assert tier.from_tokens == 100_000
-        assert tier.threshold_source == LONG_CONTEXT_SOURCE
         assert LONG_CONTEXT_SOURCE.startswith('https://docs.aws.amazon.com/bedrock/latest/userguide/'
                                               'model-card-anthropic-claude-haiku-5-5.html')
         assert '2026-12-26' in LONG_CONTEXT_SOURCE
-        assert 'model card' in PRICE_LIST.basis
+        assert f'model card ({LONG_CONTEXT_SOURCE})' in PRICE_LIST.basis
         assert (long.input, long.output, long.cache_read, long.cache_write) == tuple(map(Decimal, (
             '0.5000000000', '2.5000000000', '0.0500000000', '0.6250000000')))
 

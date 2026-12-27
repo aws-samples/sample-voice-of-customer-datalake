@@ -547,7 +547,7 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   (read 2026-12-26) says prompts of 100,000 tokens or fewer are billed at the standard rates and prompts over 100,000
   tokens at the "Claude Haiku 5.5 - Long Context" row's, for input, output, and cache read and write. So a Haiku 5.5
   call of up to 100,000 input tokens is priced at its standard figures, and one over 100,000 at its long-context
-  figures (`from_tokens` 100,000, `threshold_source` the model card). The rollup reads each day twice: every call, then
+  figures (`from_tokens` 100,000, the model card recorded in the price list's `basis`). The rollup reads each day twice: every call, then
   only the lines over their model's threshold (Logs Insights, line by line; a line without a cache count is judged on
   the counts it has). It prices that part at the tier's figures and the rest at the standard ones. If the two reads
   disagree, the day is not written. A tier whose threshold AWS names nowhere (none today) would price every call at

@@ -90,19 +90,6 @@ def knowledge_key(ws: str, connection: str, package: str, version: int, name: st
             f'{encode_package(package)}/v{version:06d}/{_check(_NAME, name, "name")}')
 
 
-def agent_shard_key(ws: str, run_id: str, agent: str, sha: str, package: str, attempt: int, name: str) -> str:
-    """An agent's object for one shard of ``package`` (a finding shard, a mapper's notes): ``parse_agent_key``'s
-    shape."""
-    if not 0 < attempt < 10_000:
-        raise LayoutError('an attempt is 1 to 9999')
-    key = (f'ws/{_check(_WS, ws, "workspace")}/runs/{_check(ID, run_id, "run id")}/{_check(ID, agent, "agent id")}/'
-           f'commits/{_check(SHA, sha, "commit sha")}/{encode_package(package)}/attempt-{attempt}/'
-           f'{_check(_NAME, name, "name")}')
-    if parse_agent_key(key) is None:
-        raise LayoutError(f'not a shard key: {name[:80]!r}')
-    return key
-
-
 def report_key(ws: str, run_id: str, level: str, subject: str, version: int, suffix: str = 'json') -> str:
     if level not in REPORT_LEVELS:
         raise LayoutError(f'a report is one of {sorted(REPORT_LEVELS)}')

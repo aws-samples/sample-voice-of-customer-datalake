@@ -42,6 +42,7 @@ from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeB
 from engineering.runtime.test.test_engineering_coordinator import FakePlanner
 from engineering.skills import model as store_model
 from engineering.workspace import findings, layout
+from engineering.workspace.test.agent_keys import agent_shard_key
 from shared.model_config import ALLOWED_MODEL_IDS
 
 LAUNCHABLE = sorted(AGENT_ROLES - {'coach'})
@@ -217,7 +218,7 @@ def test_the_harness_keeps_its_readers_values():
         poster: roles for poster, roles in POSTERS.items() if poster != 'coordinator'}
     # The layout's encoding is the harness's, checked: each package round-trips through a shard key.
     for package in ('.', 'crates/core', '_private', 'packages/web-app', 'src/ü'):
-        key = layout.agent_shard_key('default', RUN_ID, 'hunter-2', HARNESS_COMMIT, package, 1, 's.jsonl')
+        key = agent_shard_key('default', RUN_ID, 'hunter-2', HARNESS_COMMIT, package, 1, 's.jsonl')
         parsed = layout.parse_agent_key(key)
         assert parsed is not None
         assert (parsed.package, layout.encode_package(package)) == (package, outputs.encode_package(package))
