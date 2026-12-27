@@ -106,7 +106,7 @@ export function gitlabInstance(text: string): string | null {
 /** Whether a save names the GitLab instance: a new connection, or one that becomes a GitLab one (8.00.00); a stored
  *  GitLab connection's instance never changes. */
 export const instanceEditable = (existing: EngineeringConnection | null): boolean =>
-  existing === null || existing.host !== 'gitlab'
+  existing?.host !== 'gitlab'
 
 /** `owner/name` as GitHub names a repository. */
 export function isRepository(text: string): boolean {

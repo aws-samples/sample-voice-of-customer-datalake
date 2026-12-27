@@ -49,11 +49,11 @@ export function useEngineeringRunNotices(runId: string, live: boolean): void {
   const queryClient = useQueryClient()
   const enabled = live && runId !== ''
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
+    const pending: { timer: ReturnType<typeof setTimeout> | undefined } = { timer: undefined }
     const reread = () => {
-      if (timer !== undefined) return
-      timer = setTimeout(() => {
-        timer = undefined
+      if (pending.timer !== undefined) return
+      pending.timer = setTimeout(() => {
+        pending.timer = undefined
         for (const queryKey of noticeKeys(runId)) void queryClient.invalidateQueries({ queryKey })
       }, NOTICE_COALESCE_MS)
     }
@@ -68,7 +68,7 @@ export function useEngineeringRunNotices(runId: string, live: boolean): void {
         ]
       : []
     return () => {
-      clearTimeout(timer)
+      clearTimeout(pending.timer)
       for (const stop of stops) stop()
     }
   }, [enabled, queryClient, runId])

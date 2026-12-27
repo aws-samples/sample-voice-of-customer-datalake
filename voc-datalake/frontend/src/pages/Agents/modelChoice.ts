@@ -210,11 +210,18 @@ export function modelOn(choice: string | null, harness: ModelHarness, roleDefaul
   kiroFable: string | null = null): string {
   const named = isNamedChoice(choice) ? choice : null
   const given = choice === null || choice === '' ? null : choice
-  if (harness === 'kiro') {
-    if (named !== null) return isKiroChoice(named) ? KIRO_MODELS[named] : kiroFable ?? named
-    if (given !== null && namesFable(given)) return kiroFable ?? given
-    return kiroName(given ?? roleDefault)
-  }
+  return harness === 'kiro' ? kiroModelOn(named, given, roleDefault, kiroFable) : nativeModelOn(named, given, roleDefault)
+}
+
+/** {@link modelOn} on Kiro: a named choice's Kiro id, Fable's listed one, else the id by Kiro's name. */
+function kiroModelOn(named: NamedModelChoice | null, given: string | null, roleDefault: string, kiroFable: string | null): string {
+  if (named !== null) return isKiroChoice(named) ? KIRO_MODELS[named] : kiroFable ?? named
+  if (given !== null && namesFable(given)) return kiroFable ?? given
+  return kiroName(given ?? roleDefault)
+}
+
+/** {@link modelOn} on the native harness: a named choice's Bedrock id, the role's default for none and for Auto. */
+function nativeModelOn(named: NamedModelChoice | null, given: string | null, roleDefault: string): string {
   if (named === null) return given ?? roleDefault
   if (named === 'auto') return roleDefault
   // (a GPT choice on the native harness is refused there: shown as it is)
