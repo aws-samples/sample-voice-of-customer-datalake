@@ -70,8 +70,8 @@ from shared.source_profiles import PII_SUMMARY_ONLY
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['Outcome', 'RecheckDeps', 'marked_update', 'recheck_stamp', 'recheck_update', 'rechecked_fields',
-           'run_recheck', 'send_recheck']
+__all__ = ['RECHECKED_FIELDS', 'Outcome', 'RecheckDeps', 'marked_update', 'recheck_stamp', 'recheck_update',
+           'rechecked_fields', 'run_recheck', 'send_recheck']
 
 Outcome = Literal['gone', 'clear', 'passed', 'retry', 'expired']
 
@@ -88,6 +88,9 @@ _DERIVED_TEXTS: Final[dict[str, int]] = {
 }
 EXPIRED_METRIC: Final = 'PiiCheckExpired'
 PASSED_METRIC: Final = 'PiiCheckPassed'
+#: Every field a recheck may change (LOCKSTEP shared/pii_silver_rewrite.py ``REWRITABLE_FIELDS``, pinned equal by
+#: shared/test/test_pii_silver_rewrite.py).
+RECHECKED_FIELDS: Final = frozenset({*_CUSTOMER_TEXTS, *_DERIVED_TEXTS, 'metadata'})
 
 
 @dataclass(frozen=True)

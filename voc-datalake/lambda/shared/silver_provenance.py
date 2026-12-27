@@ -61,6 +61,7 @@ from shared.ws_repo import WorkspaceScope, is_workspace_key, s3_key
 # Also part of the contract, imported by name (the reprocess worker, tests): PIPELINE_VERSION,
 # REASON_REPROCESS, EnrichmentMode, contract_llm_metadata.
 __all__ = [
+    'KEY_TIME_FORMAT',
     'REASON_CATEGORY_EDIT',
     'REASON_CSV_CORRECTION',
     'REASON_DATA_EXPLORER_EDIT',
@@ -71,9 +72,9 @@ __all__ = [
     'SYSTEM_ACTOR',
     'SilverRedaction',
     'SilverVersionNotKept',
+    'as_key_time',
     'change_stamp',
     'fields_of_update',
-    'as_key_time',
     'keep_silver_version',
     'key_time',
     'provenance',
