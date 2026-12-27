@@ -1,6 +1,6 @@
 /**
  * VocApiStack's memory and agents APIs, the streaming AI assistant, S3 import (api-s3-import-lambda.ts)
- * and the data explorer. Resources are created on the stack itself — see api-context.ts.
+ * and the data explorer (api-data-explorer-lambda.ts). Resources are created on the stack itself — see api-context.ts.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -15,19 +15,15 @@ import {
   MEMORY_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
 import { snapStartFunctionProps } from '../utils/snapstart';
-import {
-  AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump,
-} from '../utils/cache-version-grants';
-import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
-import { appVersion } from '../utils/connector-version';
 import { CDN_SIGNING_PARAMETER_ENV, grantDeploymentParameter } from '../utils/deployment-parameters';
 import {
-  grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipWithFreezeRead, grantWorkspaceResolution,
+  grantFreezeRefusalReads, grantWorkspaceMembershipWithFreezeRead, grantWorkspaceResolution,
   grantWorkspaceRoleAndStatusReads,
 } from '../utils/workspace-resolution-grants';
 import type { ApiStackContext } from './api-context';
-import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
+import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
 import { createS3ImportLambda } from './api-s3-import-lambda';
+import { createDataExplorerLambda } from './api-data-explorer-lambda';
 import { coreStackOf, corePolicyFor } from './api-core-policies';
 import { engineeringKeysOf, engineeringObjectArns } from './core-buckets';
 import { grantInvokeByName } from '../utils/worker-lambda';
@@ -310,7 +306,7 @@ export function createAssistantLambdas(
   } = delegates;
   const {
     feedbackTable, aggregatesTable, memoryTable, agentsTable, conversationsTable, kmsKey, rawDataBucket,
-    processingQueueUrl, processingQueueArn, memoryExtractQueueUrl, memoryExtractQueueArn, agentRunStateMachine,
+    memoryExtractQueueUrl, memoryExtractQueueArn, agentRunStateMachine,
     avatarsCdnUrl, cdnSigningParameterName, cdnSigningKeyPairId, webSearchGatewayUrl, webSearchGatewayArn, webSearchToolName,
   } = ctx.props;
 
@@ -534,8 +530,9 @@ export function createAssistantLambdas(
   // Signs the persona avatar URLs emitted in the persona_turn SSE event: the key pair's SSM SecureString (8.00.00),
   // read with a SigV4-signed GetParameter (lambda/stream/src/lib/cloudfront-signing.ts). Exact statements, not a
   // construct grant — same cycle reason as the projects role.
-  if (chatStreamLambda.role === undefined) throw new Error('the assistant stream has a role of its own');
-  grantDeploymentParameter(ctx.stack, chatStreamLambda.role, kmsKey, cdnSigningParameterName, 'read');
+  const chatStreamRole = chatStreamLambda.role;
+  if (chatStreamRole === undefined) throw new Error('the assistant stream has a role of its own');
+  grantDeploymentParameter(ctx.stack, chatStreamRole, kmsKey, cdnSigningParameterName, 'read');
 
   // DynamoDB permissions
   // (8.00.00, G148) exactly the reads the stream's code makes (lambda/stream/src: Get and Query commands only, no Scan
@@ -570,13 +567,12 @@ export function createAssistantLambdas(
   // its META's status again (session/workspace-status.ts: a deleting workspace gets no row). Held to the role and
   // the status. Never a name, a slug or a member's email (8.00.00: no workspace shares the deployment's data, so its
   // slug is never read).
-  if (chatStreamLambda.role === undefined) throw new Error('The chat stream Lambda has no role');
-  const streamWorkspaceEnv = grantWorkspaceRoleAndStatusReads(ctx.props.workspacesTable, chatStreamLambda.role);
+  const streamWorkspaceEnv = grantWorkspaceRoleAndStatusReads(ctx.props.workspacesTable, chatStreamRole);
   for (const [name, value] of Object.entries(streamWorkspaceEnv)) chatStreamLambda.addEnvironment(name, value);
   // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2,
   // lambda/stream/src/assistant/runtime/deployment-freeze.ts): a run outside a workspace is refused while the freeze
   // stands, and so is a run in default's workspace (the one the mark or the guard names).
-  grantFreezeRefusalReads(chatStreamLambda.role, ctx.props.workspacesTable);
+  grantFreezeRefusalReads(chatStreamRole, ctx.props.workspacesTable);
   // No projects-table grant: the assistant is read-only server-side and
   // reaches project data only through the Projects API below.
   // Read-only server tools delegate to the canonical domain APIs (internal
@@ -614,67 +610,8 @@ export function createAssistantLambdas(
   // S3 Import API (api-s3-import-lambda.ts)
   const s3ImportLambda = createS3ImportLambda(ctx, options.s3ImportIngestorDeployed);
 
-  // Data Explorer API
-  // Raw data is immutable and customer data is never deleted: read + put
-  // (new objects; the handler refuses to overwrite raw/), no s3:DeleteObject*,
-  // and no dynamodb:DeleteItem — only the in-place UpdateItem edit.
-  // On both paths (lambda/api/data_explorer_handler.py): with X-Workspace-Id it acts in that workspace, its objects
-  // the bucket's ws/{ws}/… and its reviews in its partitions. The S3 grant stays bucket-wide (the deployment's path
-  // needs the root keys, and IAM's `*` matches `/`): the handler builds the workspace's root from the resolved scope
-  // only, and refuses ws/ deployment-wide (decision 1's soft isolation, as the S3 import API's).
-  const dataExplorerRole = ctx.role('DataExplorerLambdaRole');
-  rawDataBucket.grantRead(dataExplorerRole);
-  rawDataBucket.grantPut(dataExplorerRole);
-  // No prototype is ever its to write or delete: the deployment's, and since 3h-S7 a workspace's (ws/{one id}/
-  // prototypes/*, HTML a distribution serves), refused by IAM too, not only by the handler's workspace root.
-  dataExplorerRole.addToPolicy(new iam.PolicyStatement({
-    effect: iam.Effect.DENY,
-    actions: ['s3:PutObject', 's3:DeleteObject'],
-    resources: [rawDataBucket.arnForObjects('prototypes/*'), rawDataBucket.arnForObjects(WORKSPACE_PROTOTYPE_OBJECTS)],
-  }));
-  // (8.00.00, G148) Its reads of a record exactly: the by-id index's Query and the record's GetItem (an edit's read
-  // and read-back, data_explorer_handler.py), beside the in-place UpdateItem; no Scan, no batch read.
-  grantExactReads(feedbackTable, dataExplorerRole, ['GetItem', 'Query'], ['UpdateItem']);
-  // Read-only: the categories config a category edit is validated against
-  // (shared/feedback_category.py, the same rules as FeedbackEditApi) and the source profiles, the deployment's
-  // SETTINGS#… rows or, in a workspace, its own WS#{ws}#SETTINGS#… rows (GetItem only, table-wide).
-  aggregatesTable.grant(dataExplorerRole, 'dynamodb:GetItem');
-  // The data_version bump after a feedback edit (docs/caching.md); an edit in a workspace bumps the workspace's own
-  // (`WS#{one id}#METRIC#meta`).
-  grantCacheVersionBump(aggregatesTable, dataExplorerRole, AGGREGATES_VERSION_PARTITION);
-  grantWorkspaceCacheVersionBump(aggregatesTable, dataExplorerRole);
-  kmsKey.grantEncryptDecrypt(dataExplorerRole);
-  dataExplorerRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [processingQueueArn] }));
-  // A put to raw/ that is re-queued gets its source's PII policy first.
-  dataExplorerRole.addToPolicy(piiDetectionStatement());
-  // A request's X-Workspace-Id, as the S3 import API resolves it (lib/utils/workspace-resolution-grants.ts).
-  const dataExplorerWorkspaceEnv = grantRequestWorkspace(ctx.props.workspacesTable, dataExplorerRole, ctx.props.userPool);
-
-  const dataExplorerLambda = new lambda.Function(stack, 'DataExplorerApi', {
-    functionName: ctx.uniqueName('voc-data-explorer-api'),
-    runtime: lambda.Runtime.PYTHON_3_15,
-    architecture: lambda.Architecture.ARM_64,
-    handler: 'data_explorer_handler.lambda_handler',
-    code: createApiLambdaCode('data_explorer_handler.py'),
-    role: dataExplorerRole,
-    timeout: cdk.Duration.seconds(30),
-    memorySize: 1024, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
-    environment: {
-      RAW_DATA_BUCKET: rawDataBucket.bucketName,
-      // The connector-version of a raw object it creates (connector `data_explorer`, lambda/shared/raw_versions.py).
-      APP_VERSION: appVersion(),
-      FEEDBACK_TABLE: feedbackTable.tableName,
-      AGGREGATES_TABLE: aggregatesTable.tableName,
-      PROCESSING_QUEUE_URL: processingQueueUrl,
-      ...PII_REDACTION_ENV,
-      ...dataExplorerWorkspaceEnv,
-      ALLOWED_ORIGIN: allowedOrigin,
-      POWERTOOLS_SERVICE_NAME: 'voc-data-explorer-api',
-      LOG_LEVEL: 'INFO',
-    },
-    layers: [apiLayer],
-    logGroup: ctx.logGroup('DataExplorerApiLogs', ctx.uniqueName('voc-data-explorer-api')),
-  });
+  // Data Explorer API (api-data-explorer-lambda.ts)
+  const dataExplorerLambda = createDataExplorerLambda(ctx);
 
   return { memoryLambda, agentsLambda, chatStreamLambda, s3ImportLambda, dataExplorerLambda, webSearch };
 }

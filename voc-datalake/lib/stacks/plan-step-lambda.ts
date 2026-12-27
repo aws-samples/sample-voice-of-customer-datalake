@@ -150,7 +150,6 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
         '@aws-sdk/client-lambda',
         '@smithy/protocol-http',
         '@smithy/signature-v4',
-        '@aws-sdk/client-secrets-manager',
       ],
     },
     logGroup: new logs.LogGroup(scope, 'PlanStepLogs', {
