@@ -9,8 +9,8 @@
 
 Everything reads ``voc-radar`` (read-only) and, for "us", our aggregates; nothing calls a model.
 Visibility is the Radar API's: a brand is shown only when the scope may see EVERY source tracking
-it, themes and comparisons only name categories the scope may see, and the "us" side is left out
-when the scope's source rule hides one of our sources (``ours_visible``). A deployment without a
+it, themes and comparisons only name categories the scope may see, and the "us" side counts only the sources
+the scope may see when its source rule hides one of ours (8.00.00, shared/radar_ours.py). A deployment without a
 Radar table, or without brands, gets no card.
 """
 from __future__ import annotations
@@ -33,6 +33,7 @@ from shared.memory_policy import parse_datetime
 from shared.radar_brands import RadarBrand, load_brand_list
 from shared.radar_brands import effective_brands as merged_brands
 from shared.radar_releases import list_releases
+from shared.radar_ours import visible_own_sources
 from shared.radar_store import counter_pk, sum_counter
 from shared.radar_views import compare, configured_category_names, ours_visible, themes
 from shared.source_profiles import load_source_profiles
@@ -296,16 +297,19 @@ def _beats_fact(row: Mapping[str, Any], config: Sequence[Mapping[str, Any]]) -> 
 def beats_us_cards(ctx: BriefContext) -> list[BriefCard]:
     """One card: the brand with the biggest lead over us in a category we may compare."""
     read = radar_read(ctx)
-    if read is None or not read.brands or not ours_visible(ctx.scope, read.radar_sources):
+    if read is None or not read.brands:
         return []
     today = _today(ctx)
     start = today - timedelta(days=COMPARE_DAYS - 1)
+    # A scope whose source rule hides one of our sources: "ours" over the sources it may see (8.00.00, G226).
+    sources = None if ours_visible(ctx.scope, read.radar_sources) else visible_own_sources(
+        ctx.aggregates_table, ctx.scope, read.radar_sources, start, today, workspace=ctx.workspace)
     config = get_raw_categories_config(ctx.aggregates_table, workspace=ctx.workspace)
     categories = configured_category_names(config)
     best: tuple[Decimal, RadarBrand, list[Mapping[str, Any]]] | None = None
     for brand in _busiest(read, start, today):
         result = compare(read.table, ctx.aggregates_table, brand.key, categories, start, today, ctx.scope,
-                         ours_available=True, workspace=ctx.workspace)
+                         ours_available=True, workspace=ctx.workspace, ours_sources=sources)
         wins = beats_us_rows(result['categories'])
         if wins and (best is None or _lead(wins[0]) > best[0]):
             best = (_lead(wins[0]), brand, wins)

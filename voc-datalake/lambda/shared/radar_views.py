@@ -3,9 +3,8 @@
 Every view is computed from the ``voc-radar`` table, except the "us" side of
 the comparison, which comes from OUR aggregates (``METRIC#category_sentiment#…`` per
 category, ``METRIC#daily_sentiment#…`` for the overall row) and only for categories
-the caller may see. A caller whose source access hides
-one of OUR sources gets no "us" side at all (``ours_visible``): the aggregates
-are not split by source, so they could not be narrowed honestly.
+the caller may see. A caller whose source access hides one of OUR sources (``ours_visible`` false) gets the side
+summed over the sources it may see instead (8.00.00, G226: the per-source counters, shared/radar_ours.py).
 
 Quotes are PII-redacted again on the way out (pattern redaction) and clipped.
 """
@@ -23,6 +22,7 @@ from shared.category_access import CategoryScope
 from shared.metric_keys import SENTIMENT_PREFIX
 from shared.pii_redaction import redact_text
 from shared.radar_counts import ReviewCounts, review_counts, side_view
+from shared.radar_ours import sourced_category_sides, sourced_overall
 from shared.radar_reviews import same_review_key
 from shared.radar_store import (
     SENTIMENT_LABELS,
@@ -211,7 +211,7 @@ def _their_sides(radar_table: Any, brand: str, categories: list[str], start: dat
 
 def compare(radar_table: Any, aggregates_table: Any, brand: str, categories: Iterable[str],
             start: date, end: date, scope: CategoryScope, *, ours_available: bool,
-            workspace: WorkspaceScope | None) -> dict[str, Any]:
+            workspace: WorkspaceScope | None, ours_sources: tuple[str, ...] | None = None) -> dict[str, Any]:
     """Per category, their sentiment and volume against ours: ``{categories: [...], ours_available, overall}``.
 
     Only the categories the brand has reviews in (at most ``MAX_COMPARE_CATEGORIES``,
@@ -223,7 +223,9 @@ def compare(radar_table: Any, aggregates_table: Any, brand: str, categories: Ite
     to walk, or a walk that found no stored review (counters older than the review
     rows), keeps the counters. ``overall`` is ``{theirs, ours}``: the whole window as
     one side each (same counting as the rows; ``ours`` None without ``ours_available``). ``workspace``: both sides
-    are its own, its Radar rows and its own feedback's counters (shared/radar_reads.py).
+    are its own, its Radar rows and its own feedback's counters (shared/radar_reads.py). ``ours_sources``: the only
+    sources "ours" may count (shared/radar_ours.py ``visible_own_sources``, for a caller whose source rule hides one
+    of ours), summed from the per-source counters; None: every source, from the plain counters.
     """
     counts = review_counts(radar_table, brand, start, end, scope, workspace=workspace)
     counted = counts if counts.complete and counts.items else None
@@ -234,18 +236,36 @@ def compare(radar_table: Any, aggregates_table: Any, brand: str, categories: Ite
         if side['volume']
     }
     busiest = sorted(theirs_by_category, key=lambda c: theirs_by_category[c]['volume'], reverse=True)
+    sourced = (sourced_category_sides(aggregates_table, visible, ours_sources, start, end, workspace=workspace)
+               if ours_available and ours_sources is not None else None)
     rows = []
     for category in busiest[:MAX_COMPARE_CATEGORIES]:
         theirs = theirs_by_category[category]
-        ours = _side(aggregates_table, lambda label, c=category: _our_category_pk(c, label),
-                     start, end, workspace) if ours_available else None
+        ours = _our_row(aggregates_table, category, sourced, start, end, workspace) if ours_available else None
         too_few = int(theirs['volume']) < MIN_COMPARE_REVIEWS
         rows.append({'category': category, 'theirs': theirs, 'ours': ours, 'too_few': too_few,
                      'verdict': None if too_few else _verdict(theirs, ours)})
     overall = {'theirs': _their_overall(radar_table, brand, visible, start, end, scope, counted, workspace),
-               'ours': _our_overall(aggregates_table, visible, start, end, scope, workspace) if ours_available
-               else None}
+               'ours': _our_whole(aggregates_table, visible, start, end, scope, sourced, workspace)
+               if ours_available else None}
     return {'categories': rows, 'ours_available': ours_available, 'overall': overall}
+
+
+def _our_row(aggregates_table: Any, category: str, sourced: dict[str, dict[str, int]] | None, start: date, end: date,
+             workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """Our side of one category: from the visible sources' counts when ``sourced`` (``ours_sources``), else the plain
+    per-category counters."""
+    if sourced is not None:
+        return side_view(sourced.get(category, {}))
+    return _side(aggregates_table, lambda label: _our_category_pk(category, label), start, end, workspace)
+
+
+def _our_whole(aggregates_table: Any, visible: list[str], start: date, end: date, scope: CategoryScope,
+               sourced: dict[str, dict[str, int]] | None, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """Our whole window as one side: the visible sources' counts summed when ``sourced``, else ``_our_overall``."""
+    if sourced is not None:
+        return sourced_overall(sourced)
+    return _our_overall(aggregates_table, visible, start, end, scope, workspace)
 
 
 def _our_category_pk(category: str, label: str) -> str:

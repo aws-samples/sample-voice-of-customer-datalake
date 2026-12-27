@@ -292,6 +292,7 @@ from shared.metric_keys import (
     WORKSPACE_COUNTER_ATTRIBUTE,
     metric_partition,
     metric_type_partition,
+    source_category_sentiment_pk,
     workspace_counter_partition,
 )
 from shared.migration_writes import is_migration_write
@@ -1271,6 +1272,10 @@ def counter_dimensions(item: dict) -> list[tuple[str, str]]:
 
     # Category + sentiment combo
     dimensions.append((f'METRIC#category_sentiment#{category}#{sentiment_label}', 'count'))
+    # The same pair per source (8.00.00, G226): the Radar comparison's "us" side for a reader who may not see every
+    # source sums only the sources it may (shared/radar_ours.py). Days before it have no row; a decrement of such an
+    # item is refused like any absent row (`update_counter`), so no counter goes negative.
+    dimensions.append((source_category_sentiment_pk(source_platform, category, sentiment_label), 'count'))
     # The per-source profile (shared/source_profile.py): rating, sentiment and text-length
     # rows, one each, for every item. Days before these rows existed have none; a decrement
     # for such an item is refused like any absent row, so no counter goes negative.

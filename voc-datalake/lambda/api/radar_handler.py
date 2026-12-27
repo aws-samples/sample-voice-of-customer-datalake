@@ -68,6 +68,7 @@ from shared.radar_brands import (
 )
 from shared.radar_exa_routes import FAILED_WORKSPACE, settings_view
 from shared.radar_keys import radar_settings_key, scan_key
+from shared.radar_ours import visible_own_sources
 from shared.radar_releases import list_releases
 from shared.radar_reviews import review_detail_view, reviews_page, stored_review
 from shared.radar_settings import validate_settings
@@ -348,9 +349,12 @@ def _compare_body(scope: CategoryScope, brands: list[RadarBrand], brand: RadarBr
     raw = get_raw_categories_config(aggregates, workspace=workspace)
     categories = configured_category_names(raw)
     radar_sources = [source for each in brands for source in each.sources]
+    # A caller whose source rule hides one of our sources: "ours" over the sources it may see (8.00.00, G226).
+    sources = None if ours_visible(scope, radar_sources) else visible_own_sources(
+        aggregates, scope, radar_sources, start, end, workspace=workspace)
     return {'brand': brand_view(brand), 'days': days,
             **compare(get_radar_table(), aggregates, brand.key, categories, start, end, scope,
-                      ours_available=ours_visible(scope, radar_sources), workspace=_workspace())}
+                      ours_available=True, workspace=workspace, ours_sources=sources)}
 
 
 @app.get('/radar/brands/<brand_key>')

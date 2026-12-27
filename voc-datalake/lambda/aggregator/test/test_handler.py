@@ -1064,6 +1064,8 @@ class TestAnEditMovesAnItemBetweenBuckets:
             'METRIC#daily_category#billing',
             'METRIC#category_sentiment#product_quality#positive',
             'METRIC#category_sentiment#billing#positive',
+            'METRIC#daily_source_category_sentiment#webscraper#product_quality#positive',
+            'METRIC#daily_source_category_sentiment#webscraper#billing#positive',
         }
 
     def test_an_edit_touching_no_dimension_writes_nothing(self, live_day_table, sample_feedback_item):
