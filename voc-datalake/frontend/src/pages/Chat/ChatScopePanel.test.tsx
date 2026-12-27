@@ -93,6 +93,19 @@ describe('ChatScopePanel', () => {
     await waitFor(() => expect(getSentiment).toHaveBeenCalledWith(expect.anything(), undefined, {}, undefined))
   })
 
+  it('checks usefulness bands, not scored included, and counts them as the route takes them', async () => {
+    const user = userEvent.setup()
+    render(<ChatScopePanel threadId={THREAD} />)
+    await user.click(header())
+    await user.click(await screen.findByRole('checkbox', { name: 'High usefulness' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Not scored' }))
+    expect(useChatScopeStore.getState().byThread[THREAD]).toStrictEqual({ usefulness: 'high,unrated' })
+    await waitFor(() => expect(getSentiment).toHaveBeenLastCalledWith(expect.anything(), undefined,
+      { usefulness: 'high,unrated' }, undefined))
+    await user.click(screen.getByRole('checkbox', { name: 'High usefulness' }))
+    expect(useChatScopeStore.getState().byThread[THREAD]).toStrictEqual({ usefulness: 'unrated' })
+  })
+
   it('checks categories and clears every filter', async () => {
     const user = userEvent.setup()
     render(<ChatScopePanel threadId={THREAD} />)
