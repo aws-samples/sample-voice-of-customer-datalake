@@ -8,7 +8,8 @@
  * `github_issues_github_app_id`, and answers no secret.
  *
  * Its own role holds exactly `secretsmanager:GetSecretValue` and `secretsmanager:PutSecretValue` on that one secret's
- * ARN (encrypted with Secrets Manager's own key: no KMS grant) and `events:DescribeRule` and `events:EnableRule` on the
+ * ARN (encrypted with the deployment key since 8.00.00: its `kms:Decrypt` and `kms:GenerateDataKey` through Secrets
+ * Manager for that one secret only, `kms:EncryptionContext:SecretARN`) and `events:DescribeRule` and `events:EnableRule` on the
  * github_issues schedule rule alone (never DisableRule); and since 8.00.00 (a workspace's connections follow that
  * workspace's own source) `ssm:GetParameter` and `ssm:PutParameter` on the github_issues credentials parameter of any
  * one workspace (`{prefix}/ws_<id>/credentials/github_issues`) with the deployment key through SSM, never a delete: no
@@ -71,6 +72,17 @@ function issuesConfigRole(scope: Construct, props: IssuesConfigProps, rule: stri
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'IssuesSourceSettings', actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
     resources: [props.secretsArn],
+  }));
+  // (8.00.00) The secret is encrypted with the deployment key: a read decrypts it and a write asks for a data key,
+  // through Secrets Manager and for this secret alone (Secrets Manager's encryption context names its ARN).
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'IssuesSourceSettingsKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.kmsKey.keyArn],
+    conditions: {
+      StringEquals: {
+        'kms:ViaService': `secretsmanager.${cdk.Stack.of(scope).region}.amazonaws.com`,
+        'kms:EncryptionContext:SecretARN': props.secretsArn,
+      },
+    },
   }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'IssuesSourceSchedule', actions: ['events:DescribeRule', 'events:EnableRule'],

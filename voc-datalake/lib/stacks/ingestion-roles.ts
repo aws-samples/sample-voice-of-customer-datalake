@@ -372,8 +372,12 @@ export class IngestorRoles {
     rawDataBucket.grantPut(role, `${WORKSPACE_RAW_LAYER_PREFIX}*`);
     kmsKey.grantEncryptDecrypt(role);
     // The deployment-wide run's shared secret, until phase 2's last slice removes that path. (A run in a workspace
-    // reads its own plugin's parameters: grantOwnParameters, per plugin.)
-    apiSecrets.grantRead(role);
+    // reads its own plugin's parameters: grantOwnParameters, per plugin.) GetSecretValue alone (the code's one call,
+    // plugins/_shared/plugin_secrets.py), decrypted with the key's grant above: never `grantRead`, which on the
+    // CMK-encrypted secret (8.00.00) would name this role in VocCoreStack's key policy, a cross-stack cycle.
+    role.addToPolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'], resources: [apiSecrets.secretArn],
+    }));
     role.addToPolicy(piiDetectionStatement()); // source PII policy (docs/source-policies.md)
 
     return role;
