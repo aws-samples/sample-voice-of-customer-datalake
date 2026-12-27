@@ -16,9 +16,6 @@ import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { engineeringTranscriptEnvironment } from './retention-engineering-transcripts';
 
-/** (8.00.00, G124) The transcripts' daily expiry, wired by retention-worker.ts with the bucket only. */
-export { scheduleEngineeringTranscripts } from './retention-engineering-transcripts';
-
 /** The prefixes of one engineering scope the erasure lists and deletes in (engineering_objects.py `run_prefix`,
  *  `reports_prefix`; a child's seeds are under its own run prefix). */
 export function engineeringObjectPrefixes(scope: string): string[] {

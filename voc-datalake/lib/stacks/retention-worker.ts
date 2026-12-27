@@ -165,8 +165,6 @@ import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as logs from 'aws-cdk-lib/aws-logs';
-import { LOG_RETENTION } from '../utils/log-retention';
 import { AUDIT_ID_REPLACEMENT_ATTRIBUTES, guardDeniesIn } from '../utils/audit-row-guard';
 import { createHoldAlarmSchedules } from './retention-hold-alarm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -179,17 +177,16 @@ import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
 import { knowledgePackPolicy } from './retention-engineering-knowledge';
-import { engineeringObjectEnvironment, grantEngineeringObjects, scheduleEngineeringTranscripts } from './retention-engineering-objects';
+import { grantEngineeringObjects } from './retention-engineering-objects';
+import { scheduleEngineeringTranscripts } from './retention-engineering-transcripts';
+import { createRetentionFunction } from './retention-function';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from './core-buckets';
-import {
-  engineeringErasurePartitionsOf, erasureScopesOf, migrationDefaultEnvironment,
-} from '../utils/migration-default';
+import { engineeringErasurePartitionsOf, erasureScopesOf } from '../utils/migration-default';
 import { RETENTION_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
-import { RETENTION_HANDLER, retentionCode } from './retention-bundle';
-import { createRetentionFailureRecord, retentionInvokeSettings } from './retention-invoke';
+import { retentionCode } from './retention-bundle';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
@@ -203,7 +200,7 @@ import { EMAIL_COPY_PARTITIONS, grantEmailCopies } from './retention-email-copie
 import { grantQuarantineErasure } from './retention-quarantine';
 import { grantLayoutBackfills } from './retention-layout-backfills';
 import { grantWholeFileRewrites } from './retention-whole-files';
-import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
+import { grantVoiceScratchErasure } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
   WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement, goneReadStatement,
@@ -945,56 +942,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   const usersFunctionName = uniqueName(USERS_API_FUNCTION_BASE_NAME);
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [usersFunctionName], 'InvokeUsersForAccounts'));
 
-  const fn = new lambda.Function(worker, 'Retention', {
-    functionName,
-    runtime: lambda.Runtime.PYTHON_3_15,
-    architecture: lambda.Architecture.ARM_64,
-    handler: RETENTION_HANDLER,
-    code: retentionCode(RETENTION_ENGINEERING_FILES),
-    role,
-    timeout: cdk.Duration.minutes(15),
-    memorySize: 512,
-    // No hidden re-drive, no event older than 40 minutes, a failure record of an invocation that died or an event
-    // dropped late, its send in the migration policy (8.00.00, G80, G119: retention-invoke.ts).
-    ...retentionInvokeSettings(createRetentionFailureRecord(worker, migration, uniqueName, kmsKey)),
-    environment: {
-      FEEDBACK_TABLE: feedbackTable.tableName,
-      AGGREGATES_TABLE: aggregatesTable.tableName,
-      // (8.00.00, W7b) the person's own conversations and personal memories (person_own_data.py)
-      CONVERSATIONS_TABLE: props.conversationsTable.tableName, MEMORY_TABLE: props.memoryTable.tableName,
-      // (8.00.00, G75) the persona jobs' results the lineage passes rewrite (lineage_jobs.py)
-      JOBS_TABLE: props.jobsTable.tableName,
-      RAW_DATA_BUCKET: rawDataBucket.bucketName,
-      RADAR_TABLE: radarTable.tableName,
-      PROJECTS_TABLE: projectsTable.tableName,
-      FEATURE_REQUESTS_TABLE: featureRequestsTable.tableName,
-      WORKSPACES_TABLE: workspacesTable.tableName,
-      PARTICIPANTS_TABLE: participantsTable.tableName,
-      // 7.170.00: in every build (the prioritization ballots' person; before it, with the engineering agents only).
-      USER_POOL_ID: props.userPool.userPoolId,
-      // VBF-2 part b: in every build (the engineering phases still need ENGINEERING_TABLE too).
-      AGENTS_TABLE: props.agentsTable.tableName,
-      // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
-      EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
-      ...emailCopiesEnvironment,   // (8.00.00, G66) the inbox's originals, with the email inbox only
-      ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
-      // (7.582.00) its runs' objects; (8.00.00, G124) the transcripts' lifetime (-c engineeringTranscriptDays)
-      ...engineeringObjectEnvironment(props.engineering?.workspaceBucket, worker),
-      ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with the voice personas
-      ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
-      // (8.00.00, G120 and G79) the users API, by name: the erased person's accounts (accounts.py)
-      USERS_FUNCTION: usersFunctionName,
-      // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
-      POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
-      LOG_LEVEL: 'INFO',
-    },
-    layers: [props.layer],
-    logGroup: new logs.LogGroup(worker, 'RetentionLogs', {
-      logGroupName: `/aws/lambda/${functionName}`,
-      retention: LOG_RETENTION,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    }),
-  });
+  const fn = createRetentionFunction(worker, props, { functionName, usersFunctionName, role, migration,
+    code: retentionCode(RETENTION_ENGINEERING_FILES), emailCopiesEnvironment });
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
   fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies);
