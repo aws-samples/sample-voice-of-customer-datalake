@@ -169,6 +169,12 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('llm_metadata', 'map', ('provenance',),
        '`{model_name, requested_model, prompt_version, latency_ms, error?}`: `model_name` answered, '
        '`requested_model` was asked (they differ after a capacity fallback)', always=True),
+    # (8.01.00, G177) shared/enrichment_pending.py
+    _f('enrichment', 'string', ('processor', 'reprocess'),
+       "`pending`: stored while Bedrock was out, before its enrichment: no category, sentiment, urgency or persona "
+       "yet, counted in its day's total and its source only; the hourly re-enrich pass "
+       '(jobs/category_reprocess/pending.py) fills them and removes it. Absent = enriched '
+       '(docs/processing-pipeline.md)'),
     _f('pii_policy', 'string', ('storage_policy', 'source_update'),
        'The PII policy the item was stored under; absent = `allow`'),
     _f('updated_by', 'map', ('source_update', 'edit'), '`{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`)',

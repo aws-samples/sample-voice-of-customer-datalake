@@ -130,10 +130,11 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `enrichment_mode` | string | How the enriched fields were made; absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2) | provenance | none | kept / kept | `llm`, `defaults`, `reprocess_processed`, `reprocess_raw`, `reprocess_dimensions`, `source_update` | always |
 | `enriched_at` | string | When the enriched fields were made (ISO 8601 UTC) | provenance | none | kept / kept |  | always |
 | `llm_metadata` | map | `{model_name, requested_model, prompt_version, latency_ms, error?}`: `model_name` answered, `requested_model` was asked (they differ after a capacity fallback) | provenance | none | kept / kept |  | always |
+| `enrichment` | string | `pending`: stored while Bedrock was out, before its enrichment: no category, sentiment, urgency or persona yet, counted in its day's total and its source only; the hourly re-enrich pass (jobs/category_reprocess/pending.py) fills them and removes it. Absent = enriched (docs/processing-pipeline.md) | processor, reprocess | none | kept / kept | `pending` |  |
 | `pii_policy` | string | The PII policy the item was stored under; absent = `allow` | storage_policy, source_update | none | kept / kept | `allow`, `redact`, `summary_only` |  |
 | `updated_by` | map | `{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`) | source_update, edit | personal | kept / kept |  |  |
 | `updated_at` | string | When the item last changed in place (ISO 8601 UTC) | source_update, edit | none | kept / kept |  |  |
-| `change_reason` | string | Why it last changed in place | source_update, reprocess, edit | none | kept / kept | `category_edit`, `csv_correction`, `data_explorer_edit`, `dimensions_edit`, `reprocess`, `source_update` |  |
+| `change_reason` | string | Why it last changed in place | source_update, reprocess, edit | none | kept / kept | `category_edit`, `csv_correction`, `data_explorer_edit`, `dimensions_edit`, `enrichment_retry`, `reprocess`, `source_update` |  |
 <!-- catalogue:end -->
 
 ## Adding a stored attribute
