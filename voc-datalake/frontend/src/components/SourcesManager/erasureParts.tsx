@@ -18,6 +18,7 @@ import { ERASURE_OUTCOME_COUNTERS, WAITING_FOR_MIGRATION } from '../../api/sourc
 import type { ErasureJob, ErasureOutcomeCounter } from '../../api/sourceProfilesApi'
 import type { Tone } from '../../theme/tones'
 import { agentMemoryReachNote, rerunAdvice, reviewGroups } from './erasureOutcome'
+import { ParticipantsResolution } from './erasureResolution'
 import type { FollowUp, JobOutcome, JobReport } from './erasureOutcome'
 
 const STATUS: Record<JobOutcome, { tone: Tone; labelKey: string }> = {
@@ -318,6 +319,7 @@ export function ErasureJobDetails({ job, report }: Readonly<{ job: ErasureJob; r
       <OutcomeCounters job={job} />
       <Notes job={job} report={report} />
       <FollowUps job={job} steps={report.steps} />
+      <ParticipantsResolution job={job} />
       <ReviewLists job={job} />
       <NotCheckedList job={job} />
     </>

@@ -864,7 +864,16 @@
     "notCheckedMore_one": "只列出了前 {{count, number}} 个未检查的文档：作业中还有更多。请手动检查其余文档。",
     "notCheckedMore_other": "只列出了前 {{count, number}} 个未检查的文档：作业中还有更多。请手动检查其余文档。",
     "lineageMadeLaterFailed": "之后的一次运行完成了此次运行欠下的沿袭标记；删除本身仍然失败：请查看其错误。",
-    "waitingForMigration": "正在等待迁移到默认工作区完成一个步骤。删除会自动继续。"
+    "waitingForMigration": "正在等待迁移到默认工作区完成一个步骤。删除会自动继续。",
+    "resolution": {
+      "open": "填写原因后标记为已解决",
+      "reasonLabel": "此参与者部分已解决的原因",
+      "reasonHint": "将与法律依据一起永久保存在任务及其审计记录中。请填写工单或已修正的内容，切勿填写此人的姓名或电子邮件。",
+      "submit": "标记为已解决",
+      "cancel": "取消",
+      "failed": "未能解决。{{reason}}",
+      "resolved": "参与者部分已于 {{at}} 由管理员标记为已解决：{{reason}}"
+    }
   },
   "legalBasis": {
     "label": "法律依据",

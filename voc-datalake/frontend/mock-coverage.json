@@ -5311,6 +5311,19 @@
     ]
   },
   {
+    "file": "api/erasureResolutionApi.ts",
+    "method": "POST",
+    "call": "`/settings/erasure/${encodeURIComponent(jobId)}/resolve-participants`",
+    "probes": [
+      {
+        "path": "/settings/erasure/er_mockrefuse01/resolve-participants",
+        "body": {
+          "reason": "Ticket SEC-42: the operator mended the kept row"
+        }
+      }
+    ]
+  },
+  {
     "file": "api/plansApi.ts",
     "method": "POST",
     "call": "'/agents/plans'",

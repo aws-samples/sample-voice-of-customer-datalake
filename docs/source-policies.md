@@ -740,14 +740,26 @@ How it works:
   guard's index row, unlisted while no guard of the address is back). An emptied row's `ttl` is brought to a day
   ahead. A person the participant erasure refuses (one a consistent read still finds after the erasure answered "not
   found" twice: a refusal that does not clear within the run), and a guard's index row every try to unlist conflicted on with no guard back, are saved again,
-  counted (`participants_not_erased`, `participant_index_rows_kept`), and do not stop the job, whose row then says
-  `participants_complete: false`; every later erasure of the address tries them again. Any other error fails the job,
+  counted (`participants_not_erased`, `participant_index_rows_kept`), and do not stop the job. Since 8.00.00 the
+  worker tries them again itself once its walk has ended, at most two more passes (`RETRY_ROUNDS`,
+  `lambda/jobs/retention/participants.py`; the counts are those its last pass left, so one that clears leaves the job
+  complete). Still refused after them, the job's row says `participants_complete: false`; every later erasure of the
+  address tries them again, and an admin of the job's scope may resolve the job instead, with a reason
+  (Administration → Privacy & access, the job's "Resolve with a reason", or
+  `POST /settings/erasure/{job_id}/resolve-participants {reason}`; `lambda/shared/erasure_resolution.py`): the
+  resolution is recorded first (the deployment's `AUDIT#erasure_resolutions` / `{job_id}` in voc-aggregates, a
+  workspace's own `AUDIT#WS#{ws}`, kind `erasure_participants_resolved`: the job, its field, its legal basis as the
+  job states it, the reason, who, when and the participants' counts, never the address), then the job row gets
+  `participants_resolution` `{by, at, reason}`, and the panel asks for no participants rerun. The reason follows the
+  legal basis's rules (at most 300 characters, no personal data). `participants_complete` stays false beside it: it
+  says what the worker did, the resolution what the admin decided. A completed job only, never one resolved already
+  (409); in a workspace its member admins, never a delegated caller. Any other error fails the job,
   the ids still saved. The job also counts `participants_erased` and `participant_guards_malformed` (a guard, index
   or saved row naming no person, skipped; a non-zero count also leaves `participants_complete: false`,
   as a skipped saved row may still name a person whose tail stays), and every email
   erasure without a source says `participants_walked` (false for the deployment's erasure without voc-workspaces) and
   `participants_complete` (the job's API view returns them). Run again every erasure by email without a source whose
-  row does not say `participants_complete: true`; that field speaks for voc-participants only, and the deployment's own projects'
+  row does not say `participants_complete: true` and holds no `participants_resolution`; that field speaks for voc-participants only, and the deployment's own projects'
   rule (`deployment_projects_walked`) still applies beside it. A workspace's own erasure is run again by that workspace's
   admin; the deployment's erasure only where the deployment has its own request for the address. Malformed, an
   operator first: a non-zero `participant_guards_malformed` needs an operator to inspect the guard, index or saved row

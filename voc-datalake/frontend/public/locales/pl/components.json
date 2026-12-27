@@ -936,7 +936,16 @@
     "notCheckedMore_many": "Wymieniono tylko pierwszych {{count, number}} niesprawdzonych dokumentów: zadanie zawiera więcej. Resztę sprawdź ręcznie.",
     "notCheckedMore_other": "Wymieniono tylko pierwsze {{count, number}} niesprawdzonego dokumentu: zadanie zawiera więcej. Resztę sprawdź ręcznie.",
     "lineageMadeLaterFailed": "Późniejsze uruchomienie wykonało oznaczenia pochodzenia zaległe po tym uruchomieniu; samo usunięcie nadal się nie powiodło: zobacz jego błąd.",
-    "waitingForMigration": "Oczekiwanie, aż przenoszenie do domyślnego obszaru roboczego zakończy etap. Usuwanie wznowi się samo."
+    "waitingForMigration": "Oczekiwanie, aż przenoszenie do domyślnego obszaru roboczego zakończy etap. Usuwanie wznowi się samo.",
+    "resolution": {
+      "open": "Rozwiąż z podaniem powodu",
+      "reasonLabel": "Dlaczego ta część uczestników jest rozwiązana",
+      "reasonHint": "Zapisywane na stałe w zadaniu i jego rekordzie audytu, obok podstawy prawnej. Podaj zgłoszenie lub to, co poprawiono, nigdy imienia ani adresu e-mail osoby.",
+      "submit": "Oznacz jako rozwiązane",
+      "cancel": "Anuluj",
+      "failed": "Nie rozwiązano. {{reason}}",
+      "resolved": "Część uczestników rozwiązana przez administratora {{at}}: {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Podstawa prawna",

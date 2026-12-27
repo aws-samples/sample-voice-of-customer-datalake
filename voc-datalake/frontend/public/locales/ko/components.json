@@ -864,7 +864,16 @@
     "notCheckedMore_one": "확인하지 못한 문서는 처음 {{count, number}}개만 표시됩니다. 작업에 더 있습니다. 나머지는 직접 확인하세요.",
     "notCheckedMore_other": "확인하지 못한 문서는 처음 {{count, number}}개만 표시됩니다. 작업에 더 있습니다. 나머지는 직접 확인하세요.",
     "lineageMadeLaterFailed": "이후 실행이 이 실행이 보류한 계보 표시를 처리했습니다. 삭제 자체는 여전히 실패 상태이니 오류를 확인하세요.",
-    "waitingForMigration": "기본 작업 공간으로의 이전이 한 단계를 마치는 동안 기다리는 중입니다. 삭제는 자동으로 계속됩니다."
+    "waitingForMigration": "기본 작업 공간으로의 이전이 한 단계를 마치는 동안 기다리는 중입니다. 삭제는 자동으로 계속됩니다.",
+    "resolution": {
+      "open": "사유를 적어 해결",
+      "reasonLabel": "이 참여자 부분을 해결 처리하는 이유",
+      "reasonHint": "작업과 감사 기록에 법적 근거와 함께 영구 보관됩니다. 티켓이나 수정한 내용을 적고, 당사자의 이름이나 이메일은 적지 마세요.",
+      "submit": "해결됨으로 표시",
+      "cancel": "취소",
+      "failed": "해결하지 못했습니다. {{reason}}",
+      "resolved": "참여자 부분을 {{at}}에 관리자가 해결함: {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "법적 근거",

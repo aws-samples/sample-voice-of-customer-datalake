@@ -10,7 +10,8 @@
  *   malformed project id (`project_ids_malformed`, whatever the field), and owed lineage whose code (or, without one,
  *   its registries check) says the registries are not complete or its owe could not be recorded;
  * - submit again when `participants_complete` is not true (every one that finished before 7.72.00 too; a kept index
- *   row needs only this), and, the deployment's only, when `deployment_projects_walked` is not true (7.48.00) or the
+ *   row needs only this), unless an admin resolved the participants part with a reason (`participants_resolution`,
+ *   8.00.00: erasureResolution.tsx), and, the deployment's only, when `deployment_projects_walked` is not true (7.48.00) or the
  *   agents' memory was not walked (7.84.00); only the participants rerun of the deployment's own erasure carries the
  *   condition that the deployment has its own request for the address;
  * - an agents' memory account holding the address unverified (`agent_memory_accounts_not_erased`) is not a rerun: the
@@ -184,6 +185,8 @@ function keptAgain(job: ErasureJob, jobs: readonly ErasureJob[]): boolean {
 }
 
 function participantSteps(job: ErasureJob, jobs: readonly ErasureJob[]): FollowUp[] {
+  // (8.00.00) An admin resolved what the worker could not finish, with a recorded reason: nothing is asked of it.
+  if (job.participants_resolution !== undefined) return []
   if (job.participant_guards_malformed > 0) return [{ kind: 'malformedRows', malformed: job.participant_guards_malformed }]
   if (keptAgain(job, jobs)) return [{ kind: 'indexRowsKeptAgain', kept: job.participant_index_rows_kept }]
   return job.participants_complete === true ? [] : [{ kind: 'participants', kept: job.participant_index_rows_kept }]

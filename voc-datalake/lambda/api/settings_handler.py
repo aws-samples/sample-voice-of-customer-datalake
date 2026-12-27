@@ -101,6 +101,7 @@ from shared.dimension_config import (
     with_builtin_dimensions,
 )
 from shared.engagement_config import BRAND_KEY
+from shared.erasure_resolution import resolve_participants
 from shared.erasure_scope import (
     fail_unstarted_job,
     job_event,
@@ -2989,6 +2990,9 @@ ERASURE_VIEW_FIELDS = (
     # and, since 7.72.03, no malformed guard, index or saved row skipped (`participant_guards_malformed` 0), the field
     # the rerun rule reads.
     'participants_walked', 'participants_complete',
+    # 8.00.00: an admin's resolution of a participants part the worker could not finish (`{by, at, reason}`,
+    # shared/erasure_resolution.py); `participants_complete` stays false beside it.
+    'participants_resolution',
     # 7.84.00 (3g3-b, with the engineering agents): whether the deployment's erasure by email without a source walked
     # the engineering agents' memory (jobs/retention/runs.py `agent_memory_fields`) and left no account holding the
     # address unverified (`agent_memory_accounts_not_erased` 0): `agent_memory_complete`, the field its rerun rule reads.
@@ -3337,6 +3341,27 @@ def start_erasure_route():
         content_type=content_types.APPLICATION_JSON,
         body=json.dumps({'job': erasure_job_view(job)}),
     )
+
+
+@app.post("/settings/erasure/<job_id>/resolve-participants")
+@tracer.capture_method
+def resolve_erasure_participants_route(job_id: str):
+    """Resolve a completed erasure's unfinished participants part with a reason (admin): ``{success, job_id,
+    participants_resolution}`` (shared/erasure_resolution.py: recorded first, the legal basis kept; 404 for a job not
+    in the request's scope, 409 ``already_resolved`` / ``not_resolvable``, 400 for a reason the legal basis's rules
+    refuse). In a workspace its member admins, never a delegated caller, as for a start."""
+    context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event, write=True)
+    body = json_object_body(app)
+    try:
+        reason = required_legal_basis(body.get('reason'), 'reason')
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    scope = scope_of(context) if context is not None else None
+    resolution = resolve_participants(
+        _configured_table(), get_workspaces_table() if scope is not None else None, job_id, scope=scope,
+        by_sub=get_caller_subject(app.current_event.raw_event), reason=reason, now=now_iso())
+    logger.info('Erasure participants resolved', extra={'job_id': job_id})
+    return {'success': True, 'job_id': job_id, 'participants_resolution': resolution}
 
 
 @app.get("/settings/erasure")
