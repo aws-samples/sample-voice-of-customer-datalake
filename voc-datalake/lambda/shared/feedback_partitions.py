@@ -6,8 +6,8 @@
 * Deployment-wide (``scope`` None): the keys the deployment always had, ``SOURCE#{source}`` / ``FEEDBACK#{id}``,
   ``DATE#``, ``CATEGORY#``, ``URGENCY#``, and the two index partitions written since gsi4 and gsi5 were re-keyed off
   the raw ``feedback_id`` and ``source_channel``: ``gsi4pk`` ``FEEDBACK#{feedback_id}`` and ``gsi5pk``
-  ``CHANNEL#{channel}``. The deployment-wide path stays until phase 2's last slice moves the API and the processor
-  onto workspaces, and is then removed.
+  ``CHANNEL#{channel}``. The deployment-wide path is kept for a deployment not on workspaces yet (not migrated): a
+  deployment born on workspaces, or one that moved into default, writes none of it (8.00.00).
 
 One place for both, so the processor, the in-place refreshes (shared/source_updates.py) and the readers of gsi4 and
 gsi5 build the same partition (shared/test/test_ws_raw_access.py counts this module's deployment-wide keys).

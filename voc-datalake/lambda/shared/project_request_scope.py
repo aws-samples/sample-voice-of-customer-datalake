@@ -50,6 +50,7 @@ from shared.project_access import WorkspaceMembership
 from shared.request_workspace import current_members, current_role, request_workspace
 from shared.workspace import WORKSPACE_FAULT, WorkspaceContext, membership_of
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
+from shared.workspaces_native import resolve_switch
 from shared.ws_repo import WorkspaceScope, scope_of
 
 __all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY',
@@ -62,16 +63,6 @@ NOT_PER_WORKSPACE_YET_CODE: Final = 'not_per_workspace_yet'
 
 #: Where the projects API's middleware keeps the request's ``ProjectScope`` in the resolver's context.
 SCOPE_CONTEXT_KEY: Final = 'project_scope'
-
-#: The deployment's switch (lib/utils/workspaces-native.ts ``PROJECTS_RESOLVE_ENV`` and its one value, LOCKSTEP).
-RESOLVE_ENV: Final = 'PROJECTS_RESOLVE'
-RESOLVE_ON: Final = 'true'
-
-
-def resolve_switch(env: Mapping[str, str]) -> bool:
-    """Whether ``env`` turns the projects seam on: ``PROJECTS_RESOLVE`` exactly ``true``; anything else is off."""
-    return env.get(RESOLVE_ENV) == RESOLVE_ON
-
 
 #: Whether the projects API resolves ``X-Workspace-Id`` at all: the deployment's switch, read once at start (off in
 #: every deployment today). Never set anywhere else in production code; tests turn it on.

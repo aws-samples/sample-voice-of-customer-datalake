@@ -78,8 +78,8 @@ def _workspace_rows(view: WorkspaceTable, keys: list[dict[str, str]]) -> list[di
 def _rows(table: Any, keys: list[dict[str, str]]) -> list[dict]:
     if isinstance(table, WorkspaceTable):
         return _workspace_rows(table, keys)
-    # The deployment-wide path (shared/ingest_tables.py DeploymentTable), raw until phase 2 moves it, as every
-    # deployment-wide data-path read (shared/test/test_ws_raw_access.py ALLOWED).
+    # The deployment-wide path (shared/ingest_tables.py DeploymentTable), kept for a deployment not on workspaces yet,
+    # raw as every deployment-wide data-path read (shared/test/test_ws_raw_access.py ALLOWED).
     return table.batch_get_item(keys, **_READ)
 
 

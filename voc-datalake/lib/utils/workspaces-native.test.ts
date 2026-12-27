@@ -1,6 +1,6 @@
 /**
  * lib/utils/workspaces-native.ts (3h-S12a-1): `-c workspacesNative` parsed strictly, and with it on every Lambda gets
- * `PROJECTS_RESOLVE=true`, the value lambda/shared/project_request_scope.py reads (LOCKSTEP). The whole app's synth:
+ * `PROJECTS_RESOLVE=true`, the value lambda/shared/workspaces_native.py reads (LOCKSTEP). The whole app's synth:
  * app-workspaces-native.test.ts.
  */
 import { readFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ describe('the projects switch on every Lambda', () => {
   });
 
   it('names the variable and its one value as the Python runtime reads them (LOCKSTEP)', () => {
-    const python = readFileSync(join(LAMBDA, 'shared', 'project_request_scope.py'), 'utf8');
+    const python = readFileSync(join(LAMBDA, 'shared', 'workspaces_native.py'), 'utf8');
     expect(python).toMatch(new RegExp(`^RESOLVE_ENV: Final = '${PROJECTS_RESOLVE_ENV}'$`, 'm'));
     expect(python).toMatch(new RegExp(`^RESOLVE_ON: Final = '${PROJECTS_RESOLVE_ON}'$`, 'm'));
   });

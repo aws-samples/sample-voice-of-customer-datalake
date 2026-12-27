@@ -440,7 +440,10 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
 - **Readers.** A run reads its parameter and config row fresh each run (`plugins/_shared/base_ingestor.py`). A delivery to
   `/webhooks/{plugin}/{ws}` reads the parameter of the workspace its `META` routes to, cached 60 s, at most 256 names
   (`plugins/_shared/base_webhook.py`). The integrations and scrapers APIs read and write the resolved workspace's. A
-  deployment-wide run, delivery or request uses the deployment's shared secret (`SECRETS_ARN`).
+  deployment-wide run, delivery or request uses the deployment's shared secret (`SECRETS_ARN`). That path is kept only
+  for a deployment not on workspaces yet (not migrated): a deployment born on workspaces refuses an ingestor run that
+  names no workspace, before any read, and its tick skips the deployment's run (`workspaces_native`,
+  `IngestorDeploymentNative`; `shared/workspaces_native.py`, 8.00.00), as a moved one does (`deployment_moved`).
 - **IAM** (`lib/utils/workspace-secrets.ts`), each grant on one workspace id segment (`ws_` and 26 `?`): an ingestor role
   may `ssm:GetParameter` only its plugins' names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
   (`lib/stacks/api-stack.ts`), the integrations and scrapers roles Get/Put on `…/credentials/*` and GetParametersByPath,

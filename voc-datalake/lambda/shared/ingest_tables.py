@@ -4,8 +4,8 @@
   ``shared/ws_repo.py`` ``ws_table``: a key outside the workspace is refused before any call.
 * A run without one (the API's Run now and reprocess, an S3 upload's trigger, the scheduled tick's own run) keeps
   the deployment-wide path it always had: the same calls on the table itself (``DeploymentTable``), with the
-  deployment-wide keys the caller builds. That path stays until phase 2's last slice moves the API, the S3 trigger
-  and the processor onto workspaces, and is then removed.
+  deployment-wide keys the caller builds. That path is kept for a deployment not on workspaces yet (not migrated); a
+  deployment born on workspaces or moved into default refuses such a run (plugins/_shared/base_ingestor.py, 8.00.00).
 
 ``DeploymentTable`` has ``WorkspaceTable``'s call shape (a key or item positional, the rest as boto3 keywords, and
 ``query`` building the key condition), so one ingestor body serves both paths. The one place either path opens a

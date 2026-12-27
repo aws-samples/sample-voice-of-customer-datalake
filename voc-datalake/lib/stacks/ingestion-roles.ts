@@ -371,8 +371,9 @@ export class IngestorRoles {
     rawDataBucket.grantPut(role, `${RAW_LAYER_PREFIX}*`);
     rawDataBucket.grantPut(role, `${WORKSPACE_RAW_LAYER_PREFIX}*`);
     kmsKey.grantEncryptDecrypt(role);
-    // The deployment-wide run's shared secret, until phase 2's last slice removes that path. (A run in a workspace
-    // reads its own plugin's parameters: grantOwnParameters, per plugin.)
+    // The deployment-wide run's shared secret, kept for a deployment not on workspaces yet (not migrated): a
+    // deployment born on workspaces refuses that run (plugins/_shared/base_ingestor.py, 8.00.00). A run in a
+    // workspace reads its own plugin's parameters: grantOwnParameters, per plugin.
     apiSecrets.grantRead(role);
     role.addToPolicy(piiDetectionStatement()); // source PII policy (docs/source-policies.md)
 

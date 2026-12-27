@@ -58,6 +58,7 @@ from shared.run_rows import scraper_run_partition, source_run_partition
 from shared.timestamps import now_iso
 from shared.workspace_credentials import MalformedCredentials
 from shared.workspace_plugins import workspaces_with_plugin
+from shared.workspaces_native import workspaces_native
 from shared.ws_repo import (
     WATERMARK_PARTITION,
     WORKSPACE_FIELD,
@@ -109,6 +110,9 @@ AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
 # one the Scrapers page and ``run_source`` read. Kept a day (``ttl``); a run lasts at most Lambda's cap.
 SCHEDULED_RUN_PREFIX = "SCHEDULED_RUN#"
 SCHEDULED_RUN_TTL_SECONDS = 24 * 3600
+
+# The reason a deployment born on workspaces answers a run that names no workspace (G32, shared/workspaces_native.py).
+WORKSPACES_NATIVE_REASON = "workspaces_native"
 
 # voc-idempotency: the scheduled tick's claim, so a retried delivery fans out no second time.
 IDEMPOTENCY_TABLE = os.environ.get("IDEMPOTENCY_TABLE", "")
@@ -255,7 +259,11 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
       reprocess, an S3 upload outside any ``ws/{ws}/`` folder) runs ``run(None)``: the deployment-wide path, exactly
       as before workspaces, until the deployment moved (below). An upload under ``ws/{ws}/`` names its workspace
       through its key: s3_import's ``lambda_handler`` calls this with its records plus ``workspace_id``. The
-      deployment-wide path stays; its removal is a later owner decision.
+      deployment-wide path is kept only for a deployment not on workspaces yet (not migrated): a deployment born on
+      workspaces (``-c workspacesNative=true``, shared/workspaces_native.py, 8.00.00, G32) refuses every run that
+      names no workspace before anything is built, read or written (``IngestorDeploymentNative``, ``{"status":
+      "refused", "reason": "workspaces_native"}``), and its tick, once fanned out, skips the deployment-wide run
+      (``{"status": "skipped", "reason": "workspaces_native"}``).
     * The scheduled tick first fans out to the workspaces that enabled the plugin (``fan_out_tick``, each its own
       invoke), at most once per tick (``fan_out_once``), then runs the deployment-wide run as before, unless the
       migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, M3's cut-over): then that run is
@@ -291,20 +299,11 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
         return {"status": "refused", "reason": "workspace_not_active"}
     if is_scheduled_tick(event):
         fan_out_once(SOURCE_PLATFORM, event)
-        # After the fan-out, so the workspaces still run: a read that fails raises (Lambda's retry finds the claim
-        # and reads the freeze again), never read as not frozen.
-        if closed := _deployment_frozen():
-            logger.info(f"Scheduled tick's deployment-wide run skipped: {branch_closed_because(closed)}",
-                        extra={"plugin_id": SOURCE_PLATFORM})
-            metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
-            return {"status": "skipped", "reason": branch_skip(closed)}
-    elif scope is None and _deployment_frozen() == "moved":
-        # 7.585.00 (Q10): nothing else is built, read or written; a read that fails raises (Lambda's retry reads again).
-        logger.warning(
-            "Deployment-wide run refused: the deployment moved into default; nothing else was read or written",
-            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
-        metrics.add_metric(name="IngestorDeploymentMoved", unit="Count", value=1)
-        return {"status": "refused", "reason": "deployment_moved"}
+        # After the fan-out, so the workspaces still run.
+        if (skipped := _tick_skip()) is not None:
+            return skipped
+    elif scope is None and (refused := _deployment_wide_refusal(event)) is not None:
+        return refused
     try:
         return run(scope)
     except WorkspaceCredentialsNotSet:
@@ -321,6 +320,42 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
 #: At most this many object keys on a refusal's log line (an S3 notification holds one record in practice); the rest
 #: are counted on it (``objects_not_named``).
 _REFUSED_OBJECTS_CAP = 50
+
+
+def _tick_skip() -> dict | None:
+    """Why the scheduled tick's deployment-wide run is skipped, after its fan-out, else None: a deployment born on
+    workspaces has no deployment-wide data path (G32: nothing read), else the migration's freeze or mark (a read that
+    fails raises: Lambda's retry finds the claim and reads the freeze again, never read as not frozen)."""
+    if workspaces_native():
+        logger.info("Scheduled tick's deployment-wide run skipped: the deployment is on workspaces",
+                    extra={"plugin_id": SOURCE_PLATFORM})
+        metrics.add_metric(name="IngestorDeploymentNative", unit="Count", value=1)
+        return {"status": "skipped", "reason": WORKSPACES_NATIVE_REASON}
+    if closed := _deployment_frozen():
+        logger.info(f"Scheduled tick's deployment-wide run skipped: {branch_closed_because(closed)}",
+                    extra={"plugin_id": SOURCE_PLATFORM})
+        metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
+        return {"status": "skipped", "reason": branch_skip(closed)}
+    return None
+
+
+def _deployment_wide_refusal(event: object) -> dict | None:
+    """The refusal of a run naming no workspace that is not the tick, before anything else is built, read or written,
+    else None: a deployment born on workspaces (G32), or one that moved into default (7.585.00, Q10; a read that fails
+    raises, and Lambda's retry reads again)."""
+    if workspaces_native():
+        logger.warning(
+            "Deployment-wide run refused: the deployment is on workspaces; nothing else was read or written",
+            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
+        metrics.add_metric(name="IngestorDeploymentNative", unit="Count", value=1)
+        return {"status": "refused", "reason": WORKSPACES_NATIVE_REASON}
+    if _deployment_frozen() == "moved":
+        logger.warning(
+            "Deployment-wide run refused: the deployment moved into default; nothing else was read or written",
+            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
+        metrics.add_metric(name="IngestorDeploymentMoved", unit="Count", value=1)
+        return {"status": "refused", "reason": "deployment_moved"}
+    return None
 
 
 def _refused_run_names(event: object) -> dict:
