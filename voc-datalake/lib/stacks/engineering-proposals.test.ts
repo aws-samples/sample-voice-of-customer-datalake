@@ -14,7 +14,7 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import {
   PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS, REPOSITORY_MEMORY_PARTITIONS,
-  ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS, SKILL_PARTITIONS,
+  ROLE_MEMORY_PARTITIONS, RUN_PARTITIONS, SCORECARD_PARTITIONS, SKILL_PARTITIONS,
 } from './engineering-proposals';
 
 const StatementSchema = z.looseObject({
@@ -89,6 +89,19 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
       const skillUpdates = writer().filter((statement) => actionsOf(statement).includes('dynamodb:UpdateItem')
         && partitionsOf(statement).includes(SKILL_PARTITIONS));
       expect(skillUpdates.map((statement) => statement.Sid)).toStrictEqual(['ProposalSkillCounter']);
+    });
+
+    it('reads a run\'s META only in its run_id and connection, the repo_memory write\'s ownership check', () => {
+      const reads = writer().filter((statement) => partitionsOf(statement).includes(RUN_PARTITIONS));
+      expect(reads).toStrictEqual([{
+        Sid: 'ProposalRunConnection', Effect: 'Allow', Action: 'dynamodb:GetItem',
+        Resource: expect.anything(),
+        Condition: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_PARTITIONS] },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'run_id', 'connection'] },
+          StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        },
+      }]);
     });
 
     it('deletes nothing, and writes no partition but the learning loop\'s', () => {

@@ -23,6 +23,9 @@
  * - `WS#*#SCORE#*`: PutItem (create-only in code);
  * - `WS#*#AMEM#REPO#*`: Query (the scope's heads) and PutItem and UpdateItem (a repository memory's create-only rows
  *   and its head moved up on the revision it was read at, in one transaction; never a person's memory);
+ * - `WS#*#RUN#*`: GetItem of `run_id` and `connection` alone (`ProposalRunConnection`: `dynamodb:Attributes`, a named
+ *   projection), the run's own `META` a `repo_memory` write is refused without: the run must be the request's and of
+ *   the request's connection (writer.py `_run_connection`);
  * - the stack's key, through DynamoDB only, for voc-engineering only;
  * - a workspace's META status in voc-workspaces (`grantWorkspaceStatusRead`), the writers' fence every engineering
  *   writer reads before it writes (W7d).
@@ -54,6 +57,10 @@ export const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
  * what the run learned there (lambda/engineering/runtime/repo_memory.py), through this writer.
  */
 export const REPOSITORY_MEMORY_PARTITIONS = 'WS#*#AMEM#REPO#*';
+/** (8.00.00) The runs' partitions (runtime/runs.py: `WS#<ws>#RUN#<run>`), whose `META` a `repo_memory` write reads first,
+ *  and the only attributes it reads there, with the table's keys (writer.py RUN_META_ATTRIBUTES). */
+export const RUN_PARTITIONS = 'WS#*#RUN#*';
+export const RUN_CONNECTION_ATTRIBUTES = ['pk', 'sk', 'run_id', 'connection'];
 /** The one attribute the writer updates on a skill's partition (its `HEAD`'s counter), with the table's keys. */
 export const SKILL_COUNTER_ATTRIBUTES = ['pk', 'sk', 'versions'];
 /** voc-engineering-proposals' name before the stack's naming, and the variable that names it on the runtime
@@ -78,7 +85,7 @@ export interface ProposalWriterProps {
 /** An Allow of `actions` on the table, for items whose partition key matches `partitions` only. */
 function keyed(
   table: dynamodb.ITable, sid: string, actions: string[], partitions: string[],
-  extra: Record<string, Record<string, string[]>> = {},
+  extra: Record<string, Record<string, string | string[]>> = {},
 ): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid, actions, resources: [table.tableArn],
@@ -100,6 +107,10 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
     keyed(table, 'ProposalScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]),
     keyed(table, 'ProposalRepositoryMemory', ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
       [REPOSITORY_MEMORY_PARTITIONS]),
+    keyed(table, 'ProposalRunConnection', ['dynamodb:GetItem'], [RUN_PARTITIONS], {
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': RUN_CONNECTION_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    }),
   ]) role.addToPrincipalPolicy(statement);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'ProposalRowsKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.kmsKey.keyArn],
