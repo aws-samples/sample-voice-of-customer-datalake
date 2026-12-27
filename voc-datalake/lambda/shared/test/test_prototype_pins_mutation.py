@@ -536,7 +536,8 @@ class TestPublicPin:
 
 
 def _rows(start: int, count: int, status: str = 'open') -> list[dict]:
-    return [{'pk': 'p', 'sk': f'PIN#{i}', 'n': i, 'status': status} for i in range(start, start + count)]
+    return [{'pk': 'p', 'sk': f'PIN#{i}', 'pin_id': f'pin-{i}', 'n': i, 'status': status}
+            for i in range(start, start + count)]
 
 
 def _query_kwargs(**extra) -> dict:
@@ -552,7 +553,7 @@ class TestListPins:
             {'Items': _rows(3, 1)},
         ]
         assert pins.list_pins(table, FORM, 'open', workspace=None) == [
-            {'n': 0, 'status': 'open'}, {'n': 1, 'status': 'open'}, {'n': 3, 'status': 'open'}]
+            {'pin_id': f'pin-{n}', 'n': n, 'status': 'open'} for n in (0, 1, 3)]
         assert [c.kwargs for c in table.query.call_args_list] == [
             _query_kwargs(), _query_kwargs(ExclusiveStartKey={'k': 1})]
 
@@ -580,11 +581,18 @@ class TestListPins:
         assert len(pins.list_pins(table, FORM, workspace=None)) == 200
         assert table.query.call_count == 2
 
-    def test_exactly_200_stops(self):
+    def test_exactly_200_reads_on_for_one_more(self):
+        # (8.00.00, G233: one more pin is read, so a cut list says so: none follows here, so no cursor)
         table = MagicMock()
-        table.query.side_effect = [{'Items': _rows(0, 200), 'LastEvaluatedKey': {'k': 1}}]
-        assert len(pins.list_pins(table, FORM, workspace=None)) == 200
-        assert table.query.call_count == 1
+        table.query.side_effect = [{'Items': _rows(0, 200), 'LastEvaluatedKey': {'k': 1}}, {'Items': []}]
+        listed, cursor = pins.list_pins_page(table, FORM, workspace=None)
+        assert (len(listed), cursor, table.query.call_count) == (200, None, 2)
+
+    def test_a_201st_pin_names_the_cursor(self):
+        table = MagicMock()
+        table.query.side_effect = [{'Items': _rows(0, 201)}]
+        listed, cursor = pins.list_pins_page(table, FORM, workspace=None)
+        assert (len(listed), cursor, table.query.call_count) == (200, 'pin-199', 1)
 
 
 # ---------------------------------------------------------------------------

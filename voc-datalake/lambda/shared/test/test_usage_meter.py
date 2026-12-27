@@ -419,7 +419,10 @@ def test_a_resolved_request_is_its_workspace_and_a_failed_resolve_leaves_unattri
 
 #: The names production may import from shared.usage_meter by name: never ``attribute`` or ``_attribution``, so
 #: every attribution reads ``usage_meter.attribute(`` and the pin below sees it.
-IMPORTABLE_NAMES = frozenset({'log_usage', 'remember_request', 'DEPLOYMENT', 'UNATTRIBUTED', 'USAGE_FIELDS'})
+#: The names a module may import by name: none sets the attribution (8.00.00: the metered AWS services' client hook,
+#: an image call's line and a call's tokens, which the workspace token cap counts, read it or log only).
+IMPORTABLE_NAMES = frozenset({'log_usage', 'remember_request', 'DEPLOYMENT', 'UNATTRIBUTED', 'USAGE_FIELDS',
+                              'meter_service_client', 'log_image_usage', 'call_tokens'})
 
 
 class _AttributeCalls(ast.NodeVisitor):

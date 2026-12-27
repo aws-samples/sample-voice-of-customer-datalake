@@ -21,7 +21,9 @@ class TestStampedActor:
         stamped = stamped_actor({'sub': 'u' * 500, 'kind': 'plan', 'plan_id': 'p' * 500, 'email': 'a@example.com'},
                                 fallback=SYSTEM_ACTOR)
         assert set(stamped) == {'sub', 'kind', 'plan_id'}
-        assert all(len(value) == MAX_ACTOR_CHARS for value in stamped.values())
+        # (each long field cut to the bound; the kind, short, kept as it is)
+        assert (len(stamped['sub']), stamped['kind'], len(stamped['plan_id'])) == (
+            MAX_ACTOR_CHARS, 'plan', MAX_ACTOR_CHARS)
 
     @pytest.mark.parametrize('actor', [{}, {'sub': '  ', 'kind': 7}, {'sub': None, 'kind': ''}])
     def test_a_missing_field_is_the_fallbacks(self, actor):

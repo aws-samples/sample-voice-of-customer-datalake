@@ -60,4 +60,5 @@ def test_field_annotations_resolve():
         'sentiments': tuple[str, ...],
         'usefulness': tuple[str, ...],
         'configured_categories': frozenset[str] | None,
+        'subcategory_pairs': tuple[tuple[str, str], ...],
     }

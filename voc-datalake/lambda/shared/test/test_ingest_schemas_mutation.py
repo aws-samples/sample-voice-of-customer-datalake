@@ -141,7 +141,7 @@ class TestEveryStringBoundIsExact:
             'dimensions': None, 'tags': None, 'pii_policy_applied': None, 'radar_brand_key': None,
             'issue_attributes': None, 'ingested_at': None, 's3_raw_uri': None, 'raw_data': None,
             'is_webhook': None, 'is_update': None, 'is_deleted': None, 'model_profile': None,
-            'workspace_id': None,
+            'workspace_id': None, 'refresh_only': None,
         }
 
     def test_a_workspace_id_is_kept_as_sent_when_well_formed(self):

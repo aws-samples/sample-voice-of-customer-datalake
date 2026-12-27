@@ -238,6 +238,9 @@ MODULE_FLOORS: dict[str, int] = {
     'test_mcp_product_tools': 25,
     # 6.04.00: a feature request or +1 over MCP is recorded under the person (the minter).
     'test_mcp_feature_request_person': 3,
+    # 8.00.00 (G193): the reads folded into existing tools to stay under the tools/list budget (the focus-group reads,
+    # Refresh evidence and restore), each through its tool's own arguments and route.
+    'test_mcp_global_tools_folds': 45,
     # 7.53.00 (MCP for runs): the five engineering tools, their gates, claims, act budget, answers and skill.
     'test_mcp_global_engineering_tools': 53,
     'test_mcp_global_prompts': 35,

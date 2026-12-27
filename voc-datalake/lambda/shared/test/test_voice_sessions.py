@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import boto3
 import pytest
+from botocore.config import Config
 from botocore.credentials import Credentials
 from moto import mock_aws
 
@@ -55,7 +56,8 @@ def stores():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         projects = create_pk_sk_table('voc-projects', resource)
         aggregates = create_pk_sk_table('voc-aggregates', resource)
-        s3 = boto3.client('s3', region_name='us-east-1')
+        # (SigV4, as shared/aws.py ``get_s3_client`` makes it: the evidence link's query is a SigV4 presign's)
+        s3 = boto3.client('s3', region_name='us-east-1', config=Config(signature_version='s3v4'))
         s3.create_bucket(Bucket='raw')
         projects.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'Checkout'})
         projects.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'PERSONA#persona_1', 'persona_id': 'persona_1',

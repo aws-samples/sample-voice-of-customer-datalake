@@ -174,7 +174,7 @@ def _day_keys(table: Any, scope: WorkspaceScope | None, day: str, budget: WalkBu
             response = query_partition(scope, table, REVIEW_DATE_INDEX_PARTITION, review_date_partition(scope, day),
                                        **request)
         except ClientError as error:
-            if error.response.get('Error', {}).get('Code') == 'ValidationException':
+            if _index_missing(error):
                 raise ReviewIndexUnavailable(str(error)) from error
             raise
         keys.extend({name: row[name] for name in _TABLE_KEYS} for row in response.get('Items', [])
@@ -185,6 +185,15 @@ def _day_keys(table: Any, scope: WorkspaceScope | None, day: str, budget: WalkBu
         if len(keys) >= room or budget.exhausted():
             return keys[:room], True
         request['ExclusiveStartKey'] = last_key
+
+
+def _index_missing(error: ClientError) -> bool:
+    """Whether ``error`` says the table has no review-date index: DynamoDB's ``ValidationException``, or a
+    ``ResourceNotFoundException`` that names the index (moto's answer; one naming no index is a missing table, raised)."""
+    details = error.response.get('Error', {})
+    code = details.get('Code')
+    return code == 'ValidationException' or (
+        code == 'ResourceNotFoundException' and FEEDBACK_BY_REVIEW_DATE_INDEX in str(details.get('Message', '')))
 
 
 def _window_keys(table: Any, scope: WorkspaceScope | None, days: Sequence[str], budget: WalkBudget,
