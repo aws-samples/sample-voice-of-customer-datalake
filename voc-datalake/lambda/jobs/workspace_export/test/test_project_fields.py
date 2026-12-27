@@ -44,6 +44,8 @@ WRITERS: Final = frozenset({
     'lambda/shared/product_proposals.py', 'lambda/shared/product_extract.py',
     # 7.104.00: a product source's row (a link's and a claim's on the routes, a read's result on the assist twin).
     'lambda/shared/product_source_routes.py', 'lambda/shared/product_source_worker.py',
+    # 8.00.00 (G224): the version of a project's product sources, moved on its META in each add's transaction.
+    'lambda/shared/product_sources.py',
     # 8.00.00: a persona's saved revision (in the version partition) and its edit's next revision.
     'lambda/shared/persona_history.py',
 })

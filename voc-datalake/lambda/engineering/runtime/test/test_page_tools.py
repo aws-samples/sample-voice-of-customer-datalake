@@ -77,7 +77,8 @@ def test_the_coordinator_reads_any_history_page_fenced_with_its_place(tmp_path: 
 
 @pytest.mark.parametrize(('data', 'tail'), [
     (_history(4, 4), 'page 4 of 4 (the last page)'),
-    (_history(4, None), 'more pages follow (the host does not say how many): read_history_page with page 5'),
+    (_history(4, None), ('more pages follow (the host does not say how many): read_history_page with page 5 reads '
+                         'the next')),
     (_history(4, 4, shas=0), 'page 4 holds no commits: the repository has fewer pages'),
 ])
 def test_a_page_says_whether_it_is_the_last_and_where_the_next_is(tmp_path: Any, data: dict[str, Any],

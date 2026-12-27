@@ -199,7 +199,10 @@ class PlatformSteps:
             return (), f'no agent memory recalled: {str(refused)[:200]}'
 
     def _agent_items(self, ws: str, scopes: Sequence[Scope], limit: int) -> tuple[AgentItem, ...]:
-        """The approved memories of ``scopes`` a recall keeps (``assemble``'s rank and bounds), by scope and id."""
+        """The approved memories of ``scopes`` a recall keeps (``assemble``'s rank and bounds), by scope and id; none,
+        and no read, for a recall that names no scope."""
+        if not scopes:
+            return ()
         heads: dict[str, AgentMemory] = {head.memory_id: head for head in self.memory.approved_heads(ws, scopes)}
         candidates = [Candidate(head.memory_id, head.approved_version, head.scope.label, head.kind, head.subject,
                                 head.statement, head.confidence, head.confirmations, head.review_by)

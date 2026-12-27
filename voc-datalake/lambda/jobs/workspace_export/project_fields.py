@@ -59,6 +59,11 @@ test/test_project_fields.py ``RUN_TIME_TESTED_WRITERS`` names each such writer w
   ``type``, ``properties``, ``required``, ``items``), which the static view reads as names and no row stores;
 * a product source's read in flight (7.104.00, shared/product_source_routes.py): ``extract_token`` (the claim a read
   holds) and ``claimed_at`` (its time), meaningless outside that read;
+* ``rev`` (8.00.00): the product sources' version placeholder (``#rev`` in shared/product_sources.py, for
+  ``product_sources_rev``, excluded below), which the static view reads as a name; no row stores it;
+* ``s3_key``, ``tokens`` (8.00.00): what the product document extractor (lambda/product_doc_extractor/handler.py)
+  stores beside a project's rows that is no project row's: its log context's object key, which the static view reads
+  as stored, and the workspace's daily token count on its voc-aggregates row (shared/workspace_token_cap.py);
 * the verification fixtures' plumbing (``verification_*``, ``fixture_id``, ``baseline_row``, ``capability``,
   ``operation``, ``row_ids``, ``schema``, ``scorable_prd``, ``slot``, ``tested_sha``: lambda/api/
   verification_fixture_provider.py, the deployment's own test fixtures, never in a workspace).
@@ -94,6 +99,8 @@ EXCLUDED: Final = frozenset({
     'extract_token', 'claimed_at',
     # The version of a project's set of product sources on its META (8.00.00, shared/product_sources.py).
     'product_sources_rev',
+    # Its update-expression placeholder, and the extractor's log context key and token count (8.00.00, no project row).
+    'rev', 's3_key', 'tokens',
 })
 
 EXPORTED: Final = frozenset({

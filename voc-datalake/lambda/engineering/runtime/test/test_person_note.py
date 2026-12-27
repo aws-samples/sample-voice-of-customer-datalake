@@ -4,7 +4,7 @@ agent principal acting for the person who started it, in the run's scope; what t
 no starter, no API and a refusal each pass and say so."""
 from __future__ import annotations
 
-from engineering.flow.conductor import BoardState, Flow, Plan, conduct
+from engineering.flow.conductor import TASK_DONE, BoardState, Flow, Plan, StepTask, conduct
 from engineering.flow.test.fixtures import STORED_7_47
 from engineering.runtime.flow_steps import RunFacts, Written
 from engineering.runtime.person_note import MEMORY_PATH, NO_STARTER, NOT_WIRED, note_statement, save_person_note
@@ -20,7 +20,11 @@ SAVED = DomainResult(200, {'memory': {'memory_id': 'mem_0123456789abcdef', 'stat
 
 
 def plan(*done: str) -> Plan:
-    return conduct(Flow.from_definition(STORED_7_47['bug-hunt-and-fix']), BoardState(completed=frozenset(done)))
+    """The stored bug hunt's plan with ``done`` done: its hunter step by a done task (an agent step is done by its
+    task), its board as the coordinator recorded it."""
+    tasks = tuple(StepTask(f'task-{step}', step, 'hunter', TASK_DONE) for step in done if step == 'hunt')
+    return conduct(Flow.from_definition(STORED_7_47['bug-hunt-and-fix']),
+                   BoardState(tasks=tasks, completed=frozenset(done) - {'hunt'}))
 
 
 def save(api: Api, facts: RunFacts = FACTS, ws: str = 'default', *, function_name: str = 'voc-memory-api',

@@ -83,7 +83,8 @@ def test_an_ended_run_keeps_the_caps_it_ran_with(aws: tuple[Any, Any]) -> None:
 
 def test_with_the_hard_cap_on_a_raise_never_passes_what_the_flow_has_left_this_month(aws: tuple[Any, Any]) -> None:
     table = aws[1]
-    runs = _runs(table, budget=40.0)
+    # (a run whose cost cap is $2, so $6 is a raise: at the default $10 it would be refused as a lowering first)
+    runs = _runs(table, cost=2.0, budget=40.0)
     # (the flow spent $35 of its $40 this month, this run included: $5 is left beyond what the run spent)
     table.meta.client.transact_write_items(TransactItems=ledger_updates(
         table.name, datetime.fromtimestamp(NOW, UTC), Where('01JD3R4NZXQ7Y2W8K4M6P9T0ZZ', 'fixer-1', FLOW),

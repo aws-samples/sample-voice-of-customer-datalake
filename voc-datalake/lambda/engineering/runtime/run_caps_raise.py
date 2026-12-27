@@ -139,19 +139,14 @@ def _write(table: Any, run_id: str, log: Mapping[str, Any], changes: Mapping[str
         conditions.append(f'{name} = :was_{name}')
         values |= {f':{name}': new, f':was_{name}': old}
     try:
+        # (the resource's client serialises plain values itself, boto3's DynamoDB transformation, as runs.py's own
+        # transactions on it: a value in the low-level form would be written as a map)
         table.meta.client.transact_write_items(TransactItems=[
-            {'Put': {'TableName': table.name, 'Item': _low(log), 'ConditionExpression': 'attribute_not_exists(sk)'}},
-            {'Update': {'TableName': table.name, 'Key': _low(meta_key(run_id)),
+            {'Put': {'TableName': table.name, 'Item': dict(log), 'ConditionExpression': 'attribute_not_exists(sk)'}},
+            {'Update': {'TableName': table.name, 'Key': meta_key(run_id),
                         'UpdateExpression': 'SET ' + ', '.join(sets), 'ConditionExpression': ' AND '.join(conditions),
-                        'ExpressionAttributeNames': {'#status': 'status'}, 'ExpressionAttributeValues': _low(values)}}])
+                        'ExpressionAttributeNames': {'#status': 'status'}, 'ExpressionAttributeValues': values}}])
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
             raise RuntimeRefused('the run\'s caps or state changed meanwhile: read it again') from error
         raise
-
-
-def _low(item: Mapping[str, Any]) -> dict[str, Any]:
-    """``item`` in DynamoDB's low-level form (the transaction is the client's)."""
-    from boto3.dynamodb.types import TypeSerializer
-    serializer = TypeSerializer()
-    return {key: serializer.serialize(value) for key, value in item.items()}

@@ -112,9 +112,9 @@ class State:
         fields = {name: str(listing.get(name) or '') for name in ('vm_id', 'endpoint', 'exec_id')}
         if fields['vm_id']:
             check_id('vm_id', fields['vm_id'])
-        starter = str(listing.get('started_by') or '')
+        starter = listing.get('started_by')   # (text of a sub's shape only: a number names no one)
         return cls(id=check_run_id(str(listing.get('id', ''))), started_at=started, role=role, **fields,
-                   started_by=starter if _STARTER.fullmatch(starter) else '')
+                   started_by=starter if isinstance(starter, str) and _STARTER.fullmatch(starter) else '')
 
     def to_event(self) -> dict[str, Any]:
         listing: dict[str, Any] = {'id': self.id, 'started_at': self.started_at, 'role': self.role,
