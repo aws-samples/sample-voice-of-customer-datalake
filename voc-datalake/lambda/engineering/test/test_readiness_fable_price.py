@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -38,6 +39,7 @@ from engineering.readiness import (
     evaluate,
 )
 from engineering.readiness_aws import settings_from_environment
+from engineering.runtime.caps import CACHE_WRITE_PER_INPUT
 from engineering.runtime.harness.model_choice import FABLE_NOT_OFFERED, unreadable
 from engineering.runtime.harness.retention_record import PRICE_RECORD, RetentionRecords
 from engineering.test.test_readiness import SETTINGS, SUBJECT, Ports, checks
@@ -187,7 +189,7 @@ def test_a_lasting_failure_off_its_shape_asks_for_a_report_first() -> None:
 def test_a_row_set_after_a_lasting_shape_failure_still_asks_for_the_report() -> None:
     # (PRICE_LASTING itself offers the row: following it must not drop ruling 3's report)
     shape = 'two rows for output (USW2-MP:USW2_output_tokens_global_standard-Units)'
-    said = ROW_SAID.format(input=9, output=45) + f' The last Price List read failed ({shape});'
+    said = _row_said(price_in=9, price_out=45) + f' The last Price List read failed ({shape});'
     alone = _row_check({'input': '9', 'output': '45'}, _record('failed', {}, shape, True))
     assert (getattr(alone, 'status', alone), getattr(alone, 'fix', None)) == ('pass', '')
     assert getattr(alone, 'detail', alone) == f'{said} no good read is kept to compare the row with. {PRICE_REPORT}'
@@ -203,7 +205,7 @@ def test_a_row_set_after_a_lasting_no_rows_or_partition_failure_asks_for_no_repo
     # (the row's pass says the failure as the warning would: the two exclusions hold there too)
     check = _row_check({'input': '9', 'output': '45'}, _record('failed', {}, why, True))
     assert (getattr(check, 'status', check), getattr(check, 'detail', None)) == (
-        'pass', ROW_SAID.format(input=9, output=45) + f' The last Price List read failed ({why}); no good read is kept '
+        'pass', _row_said(price_in=9, price_out=45) + f' The last Price List read failed ({why}); no good read is kept '
         'to compare the row with.')
 
 
@@ -233,7 +235,7 @@ def test_the_operators_row_wins_and_passes() -> None:
     assert (check.status, check.fix) == ('pass', '')
     # (after a good read the row is not below: when it can go is said)
     assert check.detail == ("-c engineeringModelPrices sets Fable 5.2's price here: the runtime prices it at that "
-                            '(input 9, output 45, cache read 0, cache write 0 USD per million tokens), not at the '
+                            '(input 9, output 45, cache read 9, cache write 11.25 USD per million tokens), not at the '
                             "Price List's. The row is not below the Price List's read (published "
                             f'2026-12-18T21:30:14Z) on input or output. {ROW_KEEP_SAID}')
     # (and what the runtime counts then: the floor, ruling 4)
@@ -241,8 +243,14 @@ def test_the_operators_row_wins_and_passes() -> None:
                              "now: remove it, and the runtime counts the higher of the read and the release's default.")
 
 
-ROW_SAID = ("-c engineeringModelPrices sets Fable 5.2's price here: the runtime prices it at that (input {input}, "
-            "output {output}, cache read 0, cache write 0 USD per million tokens), not at the Price List's.")
+def _row_said(*, price_in: int, price_out: int) -> str:
+    """What readiness says of a ``-c engineeringModelPrices`` row for Fable naming its input and output only: since
+    8.00.00 the runtime prices its cache read at its input and its cache write at ``CACHE_WRITE_PER_INPUT`` times it
+    (runtime/caps.py ``override_row``)."""
+    cache_write = Decimal(price_in) * CACHE_WRITE_PER_INPUT
+    return (f"-c engineeringModelPrices sets Fable 5.2's price here: the runtime prices it at that (input {price_in}, "
+            f"output {price_out}, cache read {price_in}, cache write {cache_write} USD per million tokens), not at the "
+            "Price List's.")
 
 
 def _row_check(row: dict[str, str], record: str) -> Any:
@@ -267,7 +275,7 @@ def test_a_row_below_a_kept_read_wins_and_passes_naming_the_list_price() -> None
                        _record('failed', {'input': '9', 'output': '45'}, 'GetProducts: Throttling'))
     assert (getattr(check, 'status', check), getattr(check, 'fix', None)) == ('pass', '')
     # (the failed read is said, and that the row is compared with the last good one)
-    assert check.detail == (ROW_SAID.format(input=7, output=45) + ' The last Price List read failed (GetProducts: '
+    assert check.detail == (_row_said(price_in=7, price_out=45) + ' The last Price List read failed (GetProducts: '
                             'Throttling); the row is compared with the last good read.' + _below('input 9'))
     assert ROW_BELOW_SAID == ('That is right for a price the account pays (a private or discounted one); if it pays '
                               'the list price, raise the row to it or remove it.')
@@ -277,17 +285,17 @@ def test_a_row_below_a_read_on_output_or_on_both_parts_names_each() -> None:
     read = _record(parts={'input': '9', 'output': '45'})
     output = _row_check({'input': '9', 'output': '40'}, read)
     assert (getattr(output, 'status', output), getattr(output, 'detail', None)) == (
-        'pass', ROW_SAID.format(input=9, output=40) + _below('output 45'))
+        'pass', _row_said(price_in=9, price_out=40) + _below('output 45'))
     both = _row_check({'input': '7', 'output': '40'}, read)
     assert (getattr(both, 'status', both), getattr(both, 'detail', None)) == (
-        'pass', ROW_SAID.format(input=7, output=40) + _below('input 9, output 45'))
+        'pass', _row_said(price_in=7, price_out=40) + _below('input 9, output 45'))
 
 
 def test_a_row_at_a_kept_read_passes_saying_the_failed_read_and_not_below() -> None:
     check = _row_check({'input': '9', 'output': '45'},
                        _record('failed', {'input': '9', 'output': '45'}, 'GetProducts: Throttling'))
     assert (getattr(check, 'status', check), getattr(check, 'detail', None)) == (
-        'pass', ROW_SAID.format(input=9, output=45) + ' The last Price List read failed (GetProducts: Throttling); the '
+        'pass', _row_said(price_in=9, price_out=45) + ' The last Price List read failed (GetProducts: Throttling); the '
         "row is compared with the last good read. The row is not below the Price List's read (published "
         '2026-12-18T21:30:14Z) on input or output.')
 
@@ -296,7 +304,7 @@ def test_a_row_with_a_read_that_holds_no_fable_price_passes_saying_so() -> None:
     # (a hand edit that keeps the shape: no comparison, and no removal cue, on a read that holds no Fable price)
     check = _row_check({'input': '7', 'output': '35'}, _record(parts={}))
     assert (getattr(check, 'status', check), getattr(check, 'detail', None)) == (
-        'pass', ROW_SAID.format(input=7, output=35) + ' The Price List read (published 2026-12-18T21:30:14Z) holds no '
+        'pass', _row_said(price_in=7, price_out=35) + ' The Price List read (published 2026-12-18T21:30:14Z) holds no '
         'Fable 5.2 price to compare the row with.')
 
 
@@ -308,7 +316,7 @@ def test_the_re_read_and_the_agreement_fixes_share_one_how_to() -> None:
 def test_a_row_with_no_fable_read_kept_passes_saying_the_failed_read_and_no_kept_one() -> None:
     check = _row_check({'input': '7', 'output': '35'}, _record('failed', {}, 'GetProducts: Throttling'))
     assert (getattr(check, 'status', check), getattr(check, 'detail', None)) == (
-        'pass', ROW_SAID.format(input=7, output=35) + ' The last Price List read failed (GetProducts: Throttling); '
+        'pass', _row_said(price_in=7, price_out=35) + ' The last Price List read failed (GetProducts: Throttling); '
         'no good read is kept to compare the row with.')
 
 
@@ -352,8 +360,8 @@ def test_a_record_off_its_shape_with_the_operators_row_says_that_row() -> None:
     setting = json.dumps({FABLE: {'input': '7', 'output': '35'}})
     check = _check(fable_price='{"status": "read"}', model_prices=setting)
     assert check.status == 'warn'
-    assert check.detail.endswith('; the runtime prices Fable 5.2 at that row (input 7, output 35, cache read 0, '
-                                 'cache write 0 USD per million tokens).')
+    assert check.detail.endswith('; the runtime prices Fable 5.2 at that row (input 7, output 35, cache read 7, '
+                                 'cache write 8.75 USD per million tokens).')   # (its cache parts from its input)
 
 
 def test_an_operators_row_off_its_shape_is_named_not_the_record() -> None:
