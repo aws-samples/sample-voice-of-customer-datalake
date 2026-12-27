@@ -797,7 +797,7 @@ How it works:
   (since 8.01.00, [feature-requests.md](feature-requests.md)).
   A board supporter, or a +1's customer contact, promoted to a list is a participant too: the `boards` phase first
   re-keys the person's +1s without the address and removes a matching `contact_email` from a +1 or a request, so a
-  later promote cannot make them a participant again. A person erased by id keeps their +1s (erase them by email).
+  later promote cannot make them a participant again. A person erased by id (since 8.01.00) starts the boards erasure of their stored address first, so their +1s are re-keyed too ([participants.md](participants.md)).
   An ask's sender: the deployment's erasure, once its people are walked, reads the asks' listing (one Query page of
   100 asks a step, their keys and `created_by_email` only, never a Scan) and, for each ask whose sender's address is
   the erased one (any case), writes the job's record first (`AUDIT#tombstone#asks` / the ask id: the job, its legal

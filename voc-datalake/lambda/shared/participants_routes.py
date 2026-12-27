@@ -20,6 +20,8 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared import engagement_config
 from shared.api import get_caller_subject
+from shared.aws import invoke_lambda_async
+from shared.caller_claims import first_claim
 from shared.delete_audit import actor_from_event, delete_target, record_delete
 from shared.engagement_common import created, id_list, is_id, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
@@ -36,6 +38,7 @@ from shared.participants_access import (
     require_participants_reader,
 )
 from shared.participants_asks import asks_of_person
+from shared.participant_supports import start_supports_erasure, stored_address
 from shared.participants_erasure import erase_person
 from shared.participants_intake import branded_scope_settings, collect_people
 from shared.participants_lists import (
@@ -62,6 +65,7 @@ from shared.participants_store import (
     REASON_EXTERNAL,
     create_person,
     get_people,
+    get_person,
     list_people,
     matches_query,
     person_fields,
@@ -72,6 +76,7 @@ from shared.participants_store import (
 )
 from shared.request_body import json_body_value, json_object_body
 from shared.request_workspace import request_workspace
+from shared.tables import get_aggregates_table
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope, optional_scope
 
@@ -335,13 +340,24 @@ def put_person(person_id: str):
 @app.delete('/participants/people/<person_id>')
 @tracer.capture_method
 def erase_person_route(person_id: str):
-    """Admin: erase the scope's person under the body's ``legal_basis`` (docs/participants.md -> Erasure)."""
+    """Admin: erase the scope's person under the body's ``legal_basis`` (docs/participants.md -> Erasure). First
+    (8.01.00, G103) the erasure of their stored address on the scope's feedback boards starts, under the same basis
+    (shared/participant_supports.py: voc-retention re-keys their +1s), so a later promote finds no address to make a
+    participant of again; a person already gone (a cut erasure's tail) starts none."""
     event = _event()
     scope = require_participants_reader(event, write=True)
     try:
         legal_basis = required_legal_basis(json_object_body(app).get('legal_basis'))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    erase_person(_table(), _person_id(person_id), legal_basis=legal_basis, actor=actor_from_event(event),
+    erased_id = _person_id(person_id)
+    person = get_person(_table(), erased_id, workspace=scope.workspace)
+    address = stored_address(person) if person is not None else None
+    if address is not None:
+        start_supports_erasure(
+            get_aggregates_table(), address, legal_basis=legal_basis,
+            started_by=first_claim(event, ('cognito:username', 'username', 'email')) or _sub(), started_by_sub=_sub(),
+            context=scope.context, invoke=invoke_lambda_async)
+    erase_person(_table(), erased_id, legal_basis=legal_basis, actor=actor_from_event(event),
                  workspace=scope.workspace)
     return {'success': True}
