@@ -87,15 +87,16 @@ ELSEWHERE: Final = {
                'assist in a project\'s partition',
     **{head: _AGGREGATES for head in (
         'PRIORITIZATION', 'VOTING_SESSION', 'VOTING_SESSION_ROW', 'VOTE#', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST',
-        'PINS#', 'PRODUCTFILE#USER#', 'PRODUCTURL#PROJECT#', 'PRODUCTURL#USER#', 'PRODUCTX#PROJECT#', 'PRODUCTX#USER#',
+        'PINS#', 'PRODUCTURL#PROJECT#', 'PRODUCTX#PROJECT#', 'PRODUCTX#USER#',
         'VOICEDAY#', 'VOICERATE#', 'VOICEUSE#DEPLOYMENT#', 'VOICEUSE#LIVE', 'USERFLAGS#', 'CATEGORY_ACCESS',
         'METRIC', 'METRIC#meta', 'COUNTERS', 'JOB', 'DELETE', 'SOURCE_RUN', 'SCRAPER_RUN', 'PLUGIN_CONFIG',
-        'WATERMARK_KEYS', 'USERCTX_SUBS', 'EMAIL_INBOX#', 'PLATFORM#retention', 'AUDIT#tombstone#',
+        'REVIEW_INDEX', 'SCHEDULED_RUN', 'TOKENS', 'USERCTX_SUBS', 'EMAIL_INBOX#', 'PLATFORM#retention',
+        'AUDIT#tombstone#',
         'SETTINGS#alerts', 'SETTINGS#brand', 'SETTINGS#categories', 'SETTINGS#company_context',
         'SETTINGS#design_system', 'SETTINGS#dimensions', 'SETTINGS#fallback_owner', 'SETTINGS#model',
         'SETTINGS#model_check', 'SETTINGS#model_default', 'SETTINGS#sources')},
     **{head: f'voc-feedback: {_OTHER_API}'
-       for head in ('SOURCE', 'DATE', 'CATEGORY', 'URGENCY', 'FEEDBACK', 'CHANNEL')},
+       for head in ('SOURCE', 'DATE', 'CATEGORY', 'URGENCY', 'FEEDBACK', 'CHANNEL', 'RDATE')},
     **{head: f'voc-memory: {_OTHER_API}' for head in (
         'MEM', 'MEM#company', 'MEM#user#', 'MEMCURSOR', 'MEMEVT', 'MEMEVT#', 'MEMIMPORT', 'MEMSTATUS', 'MEMSTATUS#')},
     **{head: f'voc-agents: {_OTHER_API}' for head in ('AGENT', 'AGENT_REGISTRY', 'AGENTS_ON', 'RUN', 'WORKFLOW')},
