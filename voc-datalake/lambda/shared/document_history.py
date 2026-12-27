@@ -42,6 +42,7 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
+from shared import artifact_ai_mode
 from shared.document_versions import (
     STALE_SERIES_MESSAGE,
     managed_document_type,
@@ -297,6 +298,9 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
                       'revise_job_id': str(revise['revise_job_id'])}
         if isinstance(revise.get('llm_metadata'), Mapping):
             provenance['llm_metadata'] = dict(revise['llm_metadata'])
+        # Its starter's way of working, never the revised version's (8.01.00, shared/artifact_ai_mode.py).
+        provenance.update(artifact_ai_mode.revision_fields(revise.get(artifact_ai_mode.FIELD)))
+        document = artifact_ai_mode.without_mode(document)
     document_type = managed_document_type(document)
     if document_type is not None:
         allocation_id = f"edit:{document['document_id']}:{validated_edit_id(body.get('edit_id'), content)}"
@@ -402,7 +406,7 @@ def require_series_head(table: Any, project_id: str, document: dict, *,
 
 def revise_document(table: Any, project_id: str, document: dict, content: str, *, revise_id: str, now: str,
                     actor: dict[str, str], llm_metadata: Mapping[str, str],
-                    workspace: WorkspaceScope | None) -> dict:
+                    workspace: WorkspaceScope | None, requester_mode: object = None) -> dict:
     """The revised ``content`` of a PR/FAQ / PRD as the NEXT version of its series (never an overwrite).
 
     Conditioned on ``document`` still being the series head (409 otherwise: someone saved since the
@@ -414,8 +418,8 @@ def revise_document(table: Any, project_id: str, document: dict, content: str, *
     """
     document_type = _revised_type(document)
     provenance = {'edit_kind': EDIT_KIND_REVISE, 'edited_from_id': document['document_id'], 'edited_by': dict(actor),
-                  'llm_metadata': dict(llm_metadata)}
-    return _new_managed_version(table, project_id, document_type, document, content,
+                  'llm_metadata': dict(llm_metadata), **artifact_ai_mode.revision_fields(requester_mode)}
+    return _new_managed_version(table, project_id, document_type, artifact_ai_mode.without_mode(document), content,
                                 allocation_id=_revise_allocation_id(document, revise_id), now=now,
                                 provenance=provenance, expected_last_version=int(document['version']),
                                 workspace=workspace)

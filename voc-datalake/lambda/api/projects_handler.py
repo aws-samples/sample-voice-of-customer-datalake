@@ -83,6 +83,7 @@ from projects import (
 from shared import (
     ai_mode,
     ai_writing,
+    artifact_ai_mode,
     assist_jobs,
     category_access,
     category_gate,
@@ -918,6 +919,7 @@ def _started_job(
     # The job config carries the starter's model profile (and never a client-sent one), so the job
     # Lambda / every Step Functions step runs on the same models as the request (shared/model_profile.py).
     model_profile.stamp_config(config)
+    _stamp_requester_mode(config)
     # The request's scope's job row, as `_job_event` names the same workspace.
     job_id, _ = create_job(
         project_id, job_type, config_key, config,
@@ -937,6 +939,13 @@ def _job_event(fields: dict[str, Any]) -> dict[str, Any]:
     return workspace_payload(fields, _request_scope().context)
 
 
+def _stamp_requester_mode(config: dict) -> None:
+    """(8.01.00, G179) The caller's way of working on a job's config (shared/artifact_ai_mode.py): what the job makes
+    with AI records it, for the leadership view's With AI split. A client-sent value is dropped."""
+    artifact_ai_mode.stamp_config(config, artifact_ai_mode.requester_mode(
+        get_aggregates_table(), _request_caller().subject, ai_writing.writing_kind(app.current_event.raw_event)))
+
+
 def _started_assist(project_id: str, job_type: str, config: dict) -> Response:
     """Start a project assist job (shared/assist_jobs.py) and answer 202 ``{success, job_id, status}``.
 
@@ -949,6 +958,8 @@ def _started_assist(project_id: str, job_type: str, config: dict) -> Response:
     """
     scope = _request_scope()
     _require_project_exists(project_id, scope.workspace)
+    # A revision the pass applies, or a proposal its starter saves, records the starter's way of working (8.01.00).
+    _stamp_requester_mode(config)
     started = assist_jobs.start(
         project_pk(project_id, workspace=scope.workspace), job_type, config,
         worker_function=assist_jobs.worker_function(),
@@ -6055,7 +6066,8 @@ def _revise_work(config: dict, workspace: WorkspaceScope | None) -> dict:
         table, project_id=project_id, series_id=series['series_id'], document=document,
         document_type=series['document_type'], wanted=_assist_body(config).get('thread_ids'),
         outcome=str(config.get('outcome')), revise_id=str(config['revise_id']),
-        actor=dict(config.get('actor') or {}), evidence=evidence, workspace=workspace)
+        actor=dict(config.get('actor') or {}), evidence=evidence, workspace=workspace,
+        requester_mode=config.get(artifact_ai_mode.FIELD))
 
 
 ASSIST_WORK = {

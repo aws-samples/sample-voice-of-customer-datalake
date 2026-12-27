@@ -86,13 +86,24 @@ function median(histogram) {
   return values.length % 2 ? values[Math.floor(middle)] : (values[middle - 1] + values[middle]) / 2;
 }
 
+/** The With AI split of `ai` AI-made artifacts (8.01.00, lambda/shared/adoption_view.py): a steady share per way of
+ *  working, the rest unknown (made before the way of working was recorded). */
+function withAiSplit(ai) {
+  const driven = Math.floor(ai / 2);
+  const assisted = Math.floor(ai / 4);
+  const human = Math.floor(ai / 8);
+  return { human_driven: human, ai_assisted: assisted, ai_driven: driven, unknown: ai - driven - assisted - human };
+}
+
 function periodView(period, months, { settings, monthAt }) {
   const buckets = months.map(monthAt);
   const sum = (pick) => buckets.reduce((total, bucket) => total + pick(bucket), 0);
   const started = sum((b) => b.projects_started);
   const withSteps = Object.fromEntries(STEPS.map((step) => [step, sum((b) => b.with[step])]));
-  const artifacts = Object.fromEntries(TYPES.map((type) => [type,
-    { ai: sum((b) => b.artifacts[type].ai), human: sum((b) => b.artifacts[type].human) }]));
+  const artifacts = Object.fromEntries(TYPES.map((type) => {
+    const ai = sum((b) => b.artifacts[type].ai);
+    return [type, { ai, human: sum((b) => b.artifacts[type].human), with_ai: withAiSplit(ai) }];
+  }));
   const decisions = { pursue: sum((b) => b.decisions.pursue), park: sum((b) => b.decisions.park), reject: sum((b) => b.decisions.reject) };
   const hours = hoursOf(settings);
   const cycles = Object.fromEntries(CYCLES.map((cycle) => {

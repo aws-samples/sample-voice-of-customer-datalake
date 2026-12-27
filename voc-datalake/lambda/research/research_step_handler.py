@@ -12,7 +12,7 @@ from typing import Any
 
 from boto3.dynamodb.conditions import Key
 
-from shared import category_access
+from shared import artifact_ai_mode, category_access
 from shared.agentic_search import run_agentic_web_search
 from shared.api import RESEARCH_FEEDBACK_DAYS, api_handler, validate_string_list
 from shared.aws import get_s3_client
@@ -845,6 +845,8 @@ Public-web grounding for this report came from the following searches:
                 **_document_usage_fields(feedback_usage),
                 'date_basis': date_basis,
                 'job_id': job_id,
+                # The way of working its requester asked in (8.01.00, the leadership view's With AI split).
+                **artifact_ai_mode.artifact_fields(config),
                 # Built by step_initialize and threaded through the state machine.
                 # The .get() default covers the rollout skew where an in-flight
                 # execution is still pinned to a definition that does not forward it

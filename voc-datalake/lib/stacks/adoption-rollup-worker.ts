@@ -56,7 +56,7 @@ export const PROJECT_QUERY_PARTITIONS = ['PROJECT_IDS', `WS#${WORKSPACE_ID_PATTE
 /** What a project Query may read: a registry row's id and delete mark (shared/project_tables.py `REGISTRY_PROJECTION`)
  *  and lambda/shared/adoption_rollup.py `PROJECT_ATTRIBUTES` (the test holds the two lists equal). */
 export const PROJECT_QUERY_ATTRIBUTES = ['pk', 'sk', 'deleted_at', 'document_type', 'document_id', 'created_at',
-  'origin', 'edit_kind', 'imported_from', 'copied_from', 'synthetic', 'decision', 'validation', 'results'];
+  'origin', 'edit_kind', 'imported_from', 'copied_from', 'ai_mode', 'synthetic', 'decision', 'validation', 'results'];
 /** The agents listing index (lambda/shared/indexes.py `AGENTS_LISTING_INDEX`, core-stack.ts). */
 const AGENTS_LISTING_INDEX = 'gsi1-by-agents-listing';
 /** The agents listing partitions it Queries (shared/agents_store.py `AGENTS_GSI_PK`, shared/ws_repo.py

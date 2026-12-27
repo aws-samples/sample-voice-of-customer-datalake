@@ -177,6 +177,11 @@ for the run (assistant). There is no mode row = AI-driven.
   uses to shape the editor. `PUT /users/me/ai-mode` `{ai_mode}` (admins only, never a delegated credential) saves
   an administrator's own mode and keeps the stored unlocks.
 - The assistant (`voc-chat-stream`) reads the caller's row once per run with its aggregates read access.
+- (8.01.00) What the AI makes records the way of working it was asked in: a job the projects API starts reads the
+  caller's mode once and stamps it on the job's config, and the persona, research report, PR/FAQ, PRD, prototype,
+  merged document or AI revision it writes stores it as `ai_mode` (an agent, plan step or MCP client: `ai_driven`).
+  The leadership view splits its "With AI" count by it ([leadership-view.md](leadership-view.md)); an artifact made
+  before 8.01.00 counts as unknown. A failed read records nothing and never refuses the job.
 
 ## Limits
 

@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from shared import category_access, methodology, product_extract
+from shared import artifact_ai_mode, category_access, methodology, product_extract
 from shared.actor_stamp import REQUESTED_BY_CONFIG, stored_actor
 from shared.api import validate_date_basis
 from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client, is_unlisted_missing_s3_object
@@ -900,13 +900,16 @@ def _without_corpus_ids(feedback_fields: dict) -> dict:
 
 
 def _date_basis_fields(doc_config: dict) -> dict:
-    """Which dates the feedback window applied to, stored on the document (#258).
+    """Which dates the feedback window applied to, stored on the document (#258), and (8.01.00) the way of working
+    its requester asked in (shared/artifact_ai_mode.py: the leadership view's With AI split).
 
     Validated like the query's own argument, so the stored value is always the
     basis the feedback was actually read with — and two generations that differ
-    only by basis can be told apart, as for personas and research.
+    only by basis can be told apart, as for personas and research. The Step Functions path stashes and reads back
+    these same fields (``_read_date_basis``).
     """
-    return {'date_basis': validate_date_basis(doc_config.get('date_basis'))}
+    return {'date_basis': validate_date_basis(doc_config.get('date_basis')),
+            **artifact_ai_mode.artifact_fields(doc_config)}
 
 
 def _document_item_fields(project_id: str, job_id: str, feature_idea: str,
@@ -1760,6 +1763,7 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         item_fields['revision_feedback'] = feedback[:2000]
     # Who asked (D4): the job row that also names them expires, the version does not.
     item_fields.update(_requested_by_fields(doc_config, revision=bool(feedback)))
+    item_fields.update(artifact_ai_mode.artifact_fields(doc_config))
     # The source the build read without: a PRD or a PR/FAQ it could not find (tenet 2).
     item_fields['methodology'] = methodology.build('prototype', [
         {'step': step, 'reason': methodology.REASON_MISSING}

@@ -56,7 +56,7 @@ from typing import Any, Final
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from shared import ai_mode, category_access, custom_models
+from shared import ai_mode, artifact_ai_mode, category_access, custom_models
 from shared import document_comments as comments
 from shared.assist_jobs import COMPLETED
 from shared.converse import ConverseResult, answering_model, converse_detailed
@@ -406,7 +406,7 @@ def _result(outcome: str, document: Mapping[str, Any], recommendations: list, ch
 def run_revision(table: Any, *, project_id: str, series_id: str, document: Mapping[str, Any], document_type: str,
                  wanted: list[str] | None, outcome: str, revise_id: str, actor: Mapping[str, str],
                  evidence: Sequence[Mapping[str, Any]], invoke: Invoke = _default_invoke,
-                 workspace: WorkspaceScope | None) -> dict[str, Any]:
+                 workspace: WorkspaceScope | None, requester_mode: object = None) -> dict[str, Any]:
     """One pass over ``document``; the job's ``result`` (shape in docs/document-review.md).
 
     In ``workspace`` (the deployment's when None; since 3h-S8 part 3): every store below is passed it, the threads,
@@ -438,7 +438,7 @@ def run_revision(table: Any, *, project_id: str, series_id: str, document: Mappi
     answered = list(dict.fromkeys(tid for change in changes for tid in change['thread_ids']))
     item = revise_document(table, project_id, dict(document), apply_changes(markdown, changes), revise_id=revise_id,
                            now=now_iso(), actor=dict(actor), llm_metadata=pass_llm_metadata(model_id),
-                           workspace=workspace)
+                           workspace=workspace, requester_mode=requester_mode)
     version = int(item['version'])
     entry = comments.addressed_entry(version=version, document_id=str(item['document_id']),
                                      by_kind=comments.ADDRESSED_BY_AI, by_sub=str(actor.get('sub') or ''))
@@ -591,7 +591,9 @@ def verify_saved_proposal(save: ProposalSave, *, project_id: str, document: Mapp
         raise _refused(REVISION_OF_ANOTHER_DOCUMENT)
     if not holds_a_change(content, str(document.get('content') or ''), result.get('changes')):
         raise _refused(SAVE_WITHOUT_CHANGE)
-    revise: dict[str, Any] = {'edited_by': dict(save.actor), 'revise_job_id': save.job_id}
+    revise: dict[str, Any] = {'edited_by': dict(save.actor), 'revise_job_id': save.job_id,
+                              # The way of working its starter asked in, as its start recorded it (8.01.00).
+                              **artifact_ai_mode.artifact_fields(job.get('config'))}
     model_id, prompt_version = result.get('model_id'), result.get('prompt_version')
     if not isinstance(model_id, str) or not model_id or not isinstance(prompt_version, str) or not prompt_version:
         return revise

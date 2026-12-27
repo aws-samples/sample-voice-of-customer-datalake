@@ -50,9 +50,16 @@
     },
     "ways": {
       "title": "Artifacts by way of working",
-      "subtitle": "Made with AI (AI-assisted or AI-driven) or by hand, in the period.",
+      "subtitle": "Made with AI or by hand, in the period.",
       "ai": "With AI",
-      "human": "By hand"
+      "human": "By hand",
+      "split": {
+        "title": "With AI, by the way of working it was asked in",
+        "human_driven": "Human-driven",
+        "ai_assisted": "AI-assisted",
+        "ai_driven": "AI-driven",
+        "unknown": "Not recorded (made before 8.01.00)"
+      }
     }
   },
   "artifacts": {

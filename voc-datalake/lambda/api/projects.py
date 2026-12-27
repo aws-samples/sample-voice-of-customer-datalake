@@ -18,6 +18,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared import (
+    artifact_ai_mode,
     category_access,
     custom_models,
     document_series,
@@ -3180,6 +3181,8 @@ def generate_personas(
         for _pid, _persona, persona_item in persona_items:
             persona_item.update(persona_knowledge_fields(knowledge, feedback_items_used))
             persona_item.update(input_feature_request_fields(feature_requests.ids))
+            # The way of working its requester asked in (8.01.00, the leadership view's With AI split).
+            persona_item.update(artifact_ai_mode.artifact_fields(filters))
 
         if generate_avatars and persona_items:
             # The avatars are the billed tail: none for a project deleted during the model calls.

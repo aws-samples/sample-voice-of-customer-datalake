@@ -73,6 +73,26 @@ def test_periods_carry_counts_rates_medians_and_the_estimate():
     assert november['prototype_rate'] is None
 
 
+def test_the_with_ai_split_counts_what_records_no_way_of_working_as_unknown():
+    """8.01.00 (G179): a rollup written before 8.01.00 holds no split, so all its AI-made artifacts are unknown; the
+    four buckets always add up to ``ai``."""
+    item = {'months': {
+        '2026-10': {'artifacts': {'prd': {'ai': 2}}},
+        '2026-11': {'artifacts': {'prd': {'ai': 3, 'human': 1, 'ai_assisted': 1, 'ai_driven': 1},
+                                  'personas': {'ai': 1, 'human_driven': 5}}},
+    }}
+    view = adoption_view(item, {}, parse_range({'from': '2026-10', 'to': '2026-11'}, TODAY), scope='deployment')
+    october, november = view['periods']
+    assert october['artifacts']['prd'] == {'ai': 2, 'human': 0, 'with_ai': {
+        'human_driven': 0, 'ai_assisted': 0, 'ai_driven': 0, 'unknown': 2}}
+    assert november['artifacts']['prd']['with_ai'] == {'human_driven': 0, 'ai_assisted': 1, 'ai_driven': 1,
+                                                       'unknown': 1}
+    # A drifted count never makes the split pass the AI-made total.
+    assert november['artifacts']['personas']['with_ai'] == {'human_driven': 1, 'ai_assisted': 0, 'ai_driven': 0,
+                                                            'unknown': 0}
+    assert view['totals']['artifacts']['prd']['with_ai']['unknown'] == 3
+
+
 def test_totals_merge_the_months_exactly():
     totals = adoption_view(ITEM, {}, parse_range({'from': '2026-09', 'to': '2026-11'}, TODAY), scope='workspace')[
         'totals']

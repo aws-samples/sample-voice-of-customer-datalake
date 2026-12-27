@@ -11,7 +11,16 @@ def test_every_field_a_generated_document_gets_is_exported_or_excluded():
     feedback = H._stashed_feedback_fields(H.FeedbackSample('FB', 2, False, ('fb-1', 'fb-2')))
     fields = H._document_item_fields(
         'proj-1', 'job-1', 'A checkout that remembers the cart', 'C', {'sources': []},
-        {'problem': 'P', 'solution': 'S'}, feedback, H._date_basis_fields({}), {'step': 'prd'}, workspace=None,
+        {'problem': 'P', 'solution': 'S'}, feedback, H._date_basis_fields({'ai_mode': 'ai_assisted'}), {'step': 'prd'},
+        workspace=None,
     )
-    assert {'feature_idea', 'analysis', 'methodology', 'input_feedback_ids'} <= set(fields)
+    assert {'feature_idea', 'analysis', 'methodology', 'input_feedback_ids', 'ai_mode'} <= set(fields)
     assert sorted(set(fields) - EXPORTED - EXCLUDED) == []
+
+
+def test_both_save_paths_record_the_requester_s_way_of_working():
+    """8.01.00 (G179): the single-shot path's fields and the Step Functions path's stash are this one function's, so
+    both carry a known ``ai_mode`` from the job's config, and never an unknown one."""
+    assert H._date_basis_fields({'date_basis': 'review', 'ai_mode': 'ai_assisted'}) == {
+        'date_basis': 'review', 'ai_mode': 'ai_assisted'}
+    assert 'ai_mode' not in H._date_basis_fields({'ai_mode': 'robot'})

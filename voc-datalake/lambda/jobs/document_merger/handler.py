@@ -10,7 +10,7 @@ from typing import Any
 
 from boto3.dynamodb.conditions import Key
 
-from shared import category_access
+from shared import artifact_ai_mode, category_access
 from shared.api import validate_days
 from shared.aws import get_dynamodb_resource
 from shared.converse import converse
@@ -267,6 +267,8 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
         'created_at': now,
         # The reviews the merge prompt held (#236); ids only, no review text.
         **input_feedback_fields(input_feedback_ids(used_reviews)),
+        # The way of working its requester asked in (8.01.00, the leadership view's With AI split).
+        **artifact_ai_mode.artifact_fields(merge_config),
     }
     item = _save_merged_document(projects_table, project_id, document_type, title, job_id, item_fields,
                                  workspace=workspace)

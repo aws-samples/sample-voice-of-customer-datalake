@@ -50,9 +50,16 @@
     },
     "ways": {
       "title": "Artefatos por forma de trabalho",
-      "subtitle": "Feitos com IA (assistida ou conduzida por IA) ou à mão, no período.",
+      "subtitle": "Feitos com IA ou à mão, no período.",
       "ai": "Com IA",
-      "human": "À mão"
+      "human": "À mão",
+      "split": {
+        "title": "Com IA, pela forma de trabalho em que foi pedido",
+        "human_driven": "Conduzido por pessoas",
+        "ai_assisted": "Assistido por IA",
+        "ai_driven": "Conduzido por IA",
+        "unknown": "Não registrado (feito antes da 8.01.00)"
+      }
     }
   },
   "artifacts": {

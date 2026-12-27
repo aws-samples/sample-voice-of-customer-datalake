@@ -133,6 +133,8 @@ EXPORTED: Final = frozenset({
     # document's source, its project and document ids (api/projects.py ``duplicate_document``, as a persona's
     # ``copied_from``).
     'feature_idea', 'analysis', 'pin_form_id', 'duplicated_from',
+    # 8.01.00: the way of working an AI-made artifact was asked in (shared/artifact_ai_mode.py), how it was made.
+    'ai_mode',
     # 7.619.00: a research report the synchronous fallback wrote (7.619.00 to 8.00.00; removed in 8.01.00) says the
     # feature requests it was asked for were not read: its own provenance, still on the reports it saved.
     'feature_requests_skipped',

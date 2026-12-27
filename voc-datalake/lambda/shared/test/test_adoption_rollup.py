@@ -85,6 +85,30 @@ def test_artifacts_tell_ai_made_from_hand_written_and_skip_edits_and_copies():
                                               'research': {'ai': 1}}
 
 
+def test_ai_made_artifacts_count_the_way_of_working_they_were_asked_in():
+    """8.01.00 (G179): an AI-made artifact's ``ai_mode`` is counted beside ``ai``; one with none (made before
+    8.01.00) adds nothing there, and the view counts it unknown. A hand-written one is never split."""
+    months = folded([
+        meta('2026-11-01T00:00:00+00:00'),
+        doc('PRD#a', 'prd', '2026-11-02T00:00:00+00:00', ai_mode='ai_assisted'),
+        doc('PRD#b', 'prd', '2026-11-03T00:00:00+00:00', ai_mode='ai_driven'),
+        doc('PRD#c', 'prd', '2026-11-04T00:00:00+00:00'),
+        doc('PRD#d', 'prd', '2026-11-05T00:00:00+00:00', origin='human', ai_mode='ai_driven'),
+        doc('PERSONA#e', None, '2026-11-02T00:00:00+00:00', ai_mode='human_driven'),
+        doc('RESEARCH#f', 'research', '2026-11-02T00:00:00+00:00', ai_mode='robot'),
+    ])
+    assert months['2026-11']['artifacts'] == {
+        'prd': {'ai': 3, 'human': 1, 'ai_assisted': 1, 'ai_driven': 1}, 'personas': {'ai': 1, 'human_driven': 1},
+        'research': {'ai': 1}}
+
+
+def test_the_projection_reads_the_way_of_working():
+    projection, names = project_projection()
+    assert '#mode' in projection.split(', ')
+    assert names['#mode'] == 'ai_mode'
+    assert 'ai_mode' in ar.PROJECT_ATTRIBUTES
+
+
 @pytest.mark.parametrize('edit_kind', ['edit', 'restore'])
 def test_a_research_document_or_persona_edited_in_place_is_still_counted_once(edit_kind):
     """Review round 1 (Q5): an edit or a restore is no new artifact only on a versioned series' version row; an
