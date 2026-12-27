@@ -20,7 +20,9 @@ Any signed-in user can approve a plan. Every existing permission check still app
 3. **Plan card.** The assistant shows the plan as a checklist. Each write is a fixed field table built from its
    arguments, with no model prose. A value that comes from an earlier step reads "← output of step 2". The buttons
    are **Approve and run**, **Change** (you say what to change, the assistant proposes a revised plan, and you
-   approve that one again) and **Decline**. A plan card that is not approved within 30 minutes expires.
+   approve that one again) and **Decline**. A plan card that is not approved within 30 minutes expires: the card's
+   rule, by design, since approval validates the whole plan again on the server and every write is checked by its
+   route when it runs ([autonomous-agents.md](autonomous-agents.md), "Expiry").
 4. **Run.** On approval the plan starts. The assistant bubble shows each step as pending, running, waiting, done,
    failed, skipped or needs approval, and notifies you when the plan finishes. The Agents page (`/agents`) lists
    your plans under Runs, or under Automations if you have no Runs tab.
@@ -490,4 +492,8 @@ tests.
 
 **Literal check.** Placeholders are replaced by the dummy `"x"`, the arguments are parsed with the tool's own schema,
 and only issues at or under a placeholder are ignored (those values are checked at run time). The Python validator
-skips this check; the REST route still validates every write when it runs.
+skips this check, by design (8.00.00): it holds the plan's structure, packs, admin rights, placeholders and the
+fields' limits (`plan_contract.json`), and each tool's own argument schema is the TypeScript catalogue's, which the
+stream and the SPA check before the card; the REST route of every write then validates its arguments when it runs, as
+the approver, so a literal the Python side did not parse is refused there and changes nothing. Porting every tool's
+zod schema to Python would be a second copy to keep in step for no check the route does not already make.

@@ -1041,8 +1041,12 @@ checks in the handler, classified open in `test_route_admin_gates.py`):
 | POST | `/agents/plans/{plan_id}/cancel` | the approver, admins (403 for a delegated credential) | `{plan}`; 409 once finished. No new step starts, a running write finishes; open steps → `cancelled` |
 | POST | `/agents/plans/{plan_id}/steps/{step_id}/approve` `{fingerprint}` \| `decline` | the approver only (an admin or a delegated credential gets 403) | `{plan}`; 409 unless the step is `needs_approval` and the plan running. Approve REQUIRES the `fingerprint` of the `pending` the card showed (400 without a 64-hex one) and is a conditional update on the stored `pending_fingerprint`: a different paused write is 409 "This step changed; review it again". It re-runs the step with exactly those arguments; decline fails it and skips its dependents |
 
-Expiry: a proposal's 30-minute approval window is client-side (the plan card expires; nothing is stored before
-approval). An approved plan that has not started within 24 h is `expired` — written by the next read or decide.
+Expiry: a proposal's 30-minute approval window is the plan card's, by design (8.00.00): nothing is stored before
+approval, so there is no proposal row for the server to expire, and none is needed. `POST /agents/plans` validates the
+whole plan again when it is approved (`shared/plan_schema.validate_plan`, with the approver's packs and admin rights
+as they are then), the conductor re-checks the approver in Cognito before every step, and each write is checked by
+its own REST route when it runs, as the approver. The window only keeps a person from approving a view that has gone
+stale. An approved plan that has not started within 24 h is `expired` — written by the next read or decide.
 
 ## Infrastructure and IAM
 

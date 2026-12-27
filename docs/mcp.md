@@ -504,6 +504,13 @@ legacy `2025-11-25`, `2025-06-18` and `2024-11-05` (`lambda/shared/mcp_protocol.
 - **`GET` and `DELETE`** on the endpoint answer `405 Method Not Allowed` with
   `Allow: POST, OPTIONS` (an API Gateway mock behind the same token authorizer, no Lambda).
 
+**No retries, by design.** A tool call is one synchronous invoke of its domain Lambda
+(`lambda/shared/mcp_delegate.py`: one attempt, a 20-second read timeout inside the function's
+30 seconds), never retried by the server: a write the domain Lambda applied but whose answer was
+lost would be applied twice by a retry. A timeout or fault answers the JSON-RPC error `-32603`, and
+the client decides whether to call again, with the person in the loop. Idempotency keys on every
+write route would have to come first; they are added only if delegated timeouts are ever seen.
+
 **Upgrading from a release before 3.00.00.** The per-project MCP server (`POST {api}/mcp`, the
 `/projects/{id}/api-tokens` routes and `GET /projects/{id}/autoseed`) no longer exists. Per-project tokens
 stay in the projects table's `MCPTOKEN` partition, unused, and the global server, whose role can read only

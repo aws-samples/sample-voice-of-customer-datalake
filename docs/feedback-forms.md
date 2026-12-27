@@ -1386,10 +1386,14 @@ result; the job row and the hourly counter are their only writes), they are for 
 codes and reserved names are made there (`sanitize`), and
 every save of a draft, the builder's, the assistant card's Approve or a script's, is `POST /feedback-forms` or `PUT
 /feedback-forms/{id}`, validated whole as any form (`shared/forms_v2.py` `validate_definition`, the lock of an
-answered form). What it does not hold: that an AI draft starts Off. The builder's Save and the assistant card's
-Approve send `enabled: false`, but the server keeps no draft's provenance and creates a form live for any
-caller who manages forms (as the builder's Publish does a new form's), so a direct REST caller can publish a drafted
-form in the call that creates it, with no review in between: a recorded gap of tenet 4 (TENETS.md, its row).
+answered form). That an AI draft starts Off is its clients' rule, by design (8.00.00): the builder's Save and the
+assistant card's Approve send `enabled: false`, and `POST /feedback-forms` keeps its stated default, creating a form
+live for any caller who manages forms (as the builder's Publish does a new form's). Two reasons. The server cannot
+tell AI text from typed text: a draft's questions reach it as an ordinary form definition, so a provenance flag would
+be the caller's own claim, and a check on it would hold back only the callers who tell the truth. And making every
+create start Off, published by a second `PUT`, would change a public route's contract for every script and
+integration that creates forms today. A person who manages forms may publish what they create, by hand or by script;
+the draft routes themselves save nothing, so an AI draft reaches customers only through a save that person makes.
 
 ## Custom Fields
 
