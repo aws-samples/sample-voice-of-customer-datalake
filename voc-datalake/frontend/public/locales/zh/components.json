@@ -732,6 +732,8 @@
     },
     "restrictedLabel": "受限",
     "restrictedHint": "仅管理员和获授此来源的用户(用户 → 某位用户的访问权限)可以看到其评价。",
+    "modelPassLabel": "在其他语言中查找姓名和地址",
+    "modelPassHint": "Comprehend 仅能在英语和西班牙语中查找姓名和地址。开启后,增强模型也会读取此来源其他语言(或未知语言)的评价,并遮盖找到的姓名和地址。每条此类评价需要调用一次模型。",
     "defaultsTitle": "此来源每条评价的维度值",
     "noDefault": "无默认值",
     "defaultPii": {

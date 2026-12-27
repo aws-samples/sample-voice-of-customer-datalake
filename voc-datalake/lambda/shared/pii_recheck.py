@@ -8,7 +8,8 @@ The processor runs one ``pii_recheck`` message (processor/handler.py ``_pii_rech
    title, every string of its metadata, and the enrichment's text derived from it: the translation, the summary, the
    hypothesis, the quote and the persona's name) goes through the redaction again, strictly: the patterns find
    nothing new in their own placeholders, and the entity model reads what it owed (the customer's own words in the
-   item's ``original_language``, the enrichment's in the deployment's primary language);
+   item's ``original_language``, the enrichment's in the deployment's primary language), and, for a source that opted
+   in (``pii_llm``, shared/pii_llm.py), the enrichment model reads the texts in a language Comprehend does not;
 3. the model failing again is the next try (``requeue``, ``attempt`` + 1; ``retry``), until ``MAX_RECHECK_ATTEMPTS``
    (``expired``, counted ``PiiCheckExpired``: the item keeps its mark);
 4. the model passing goes through the in-place update path (TENETS.md D1, D4): the item as it was kept under Silver
@@ -44,6 +45,7 @@ from shared.pii_check import (
     is_pending,
     recheck_message,
 )
+from shared.pii_llm import ModelCall, model_entities, needs_model, redact_entities, texts_of
 from shared.pii_redaction import EntityModelFailed, redact_text
 from shared.silver_provenance import REASON_PII_CHECK, SYSTEM_ACTOR, change_stamp, fields_of_update
 from shared.source_profiles import PII_SUMMARY_ONLY
@@ -80,6 +82,9 @@ class RecheckDeps:
     keep_version: Callable[[Mapping[str, Any], Mapping[str, Any]], None]
     requeue: Callable[[Recheck], None]
     primary_language: str
+    #: The model's name and address pass for an item whose source opted in (``pii_llm``), else None (Comprehend
+    #: only): read from the item's own source profile.
+    model_for: Callable[[Mapping[str, Any]], ModelCall | None] = lambda _item: None
 
 
 def send_recheck(sqs: Any, queue_url: str, recheck: Recheck, scope: WorkspaceScope | None) -> None:
@@ -113,9 +118,12 @@ def _redacted(value: object, language: str | None, limit: int) -> object:
     return value
 
 
-def rechecked_fields(item: Mapping[str, Any], primary_language: str) -> dict[str, Any]:
+def rechecked_fields(item: Mapping[str, Any], primary_language: str,
+                     model_call: ModelCall | None = None) -> dict[str, Any]:
     """The item's texts whose strict redaction differs from what it stores (only those); ``EntityModelFailed`` when
-    the entity model fails again. A summary-only item's ``original_text`` is the enrichment's summary (derived)."""
+    the entity model fails again. A summary-only item's ``original_text`` is the enrichment's summary (derived).
+    With ``model_call`` (its source opted in, ``pii_llm``: shared/pii_llm.py) the texts in a language Comprehend does
+    not read also go through the model's pass, one call per language."""
     raw = item.get('original_language') or item.get('language')
     own = raw if isinstance(raw, str) and raw else None
     summary_only = item.get('pii_policy') == PII_SUMMARY_ONLY
@@ -123,14 +131,15 @@ def rechecked_fields(item: Mapping[str, Any], primary_language: str) -> dict[str
             for name, limit in _CUSTOMER_TEXTS.items()]
     plan += [(name, limit, primary_language) for name, limit in _DERIVED_TEXTS.items()]
     plan.append(('metadata', MAX_METADATA_VALUE_LENGTH, own))
-    changed: dict[str, Any] = {}
-    for name, limit, language in plan:
-        if name not in item:
-            continue
-        rewritten = _redacted(item[name], language, limit)
-        if rewritten != item[name]:
-            changed[name] = rewritten
-    return changed
+    present = [(name, limit, language) for name, limit, language in plan if name in item]
+    current = {name: _redacted(item[name], language, limit) for name, limit, language in present}
+    if model_call is not None:
+        for language in dict.fromkeys(language for _name, _limit, language in present if needs_model(language)):
+            fields = [(name, limit) for name, limit, lang in present if lang == language]
+            entities = model_entities([text for name, _limit in fields for text in texts_of(current[name])],
+                                      language, call=model_call)
+            current.update({name: redact_entities(current[name], entities, limit) for name, limit in fields})
+    return {name: value for name, value in current.items() if value != item[name]}
 
 
 def _unchanged_since_read(item: Mapping[str, Any]) -> ConditionBase:
@@ -179,7 +188,7 @@ def run_recheck(key: Mapping[str, Any], recheck: Recheck, deps: RecheckDeps) -> 
     if not is_pending(item):
         return 'clear'
     try:
-        changed = rechecked_fields(item, deps.primary_language)
+        changed = rechecked_fields(item, deps.primary_language, deps.model_for(item))
     except EntityModelFailed:
         return _next_try(recheck, deps)
     kwargs = recheck_update(key, item, changed)

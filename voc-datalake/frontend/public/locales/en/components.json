@@ -732,6 +732,8 @@
     },
     "restrictedLabel": "Restricted",
     "restrictedHint": "Only admins and the people granted this source (Users → a person's access) see its reviews.",
+    "modelPassLabel": "Find names and addresses in other languages",
+    "modelPassHint": "Comprehend finds names and addresses in English and Spanish only. On, the enrichment model also reads this source's reviews in other languages (or an unknown one) and redacts the names and addresses it finds. Each such review costs one model call.",
     "defaultsTitle": "Dimension values for every review from this source",
     "noDefault": "No default",
     "defaultPii": {

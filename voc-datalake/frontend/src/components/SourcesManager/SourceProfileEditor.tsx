@@ -1,7 +1,8 @@
 /**
  * @fileoverview One source profile: label, PII policy, retention (with its legal
  * basis, flagged when a period saved before 6.00.00 has none), whether it is
- * restricted, and the dimension values and tags every review from it gets.
+ * restricted, the enrichment model's name and address pass for other languages (8.01.00, a redacting policy only),
+ * and the dimension values and tags every review from it gets.
  * A workspace's own profile (its settings page, since 7.08.00) offers no
  * retention or Radar field: the platform's window applies to its items (7.133.00). While the platform's windows
  * cannot be loaded (`windowsUnavailable`), the deployment's profile shows why instead of its retention field.
@@ -21,7 +22,7 @@ import SwitchField from '../SwitchField/SwitchField'
 import RadarSourceField from './RadarSourceField'
 import type { Dimension } from '../../api/dimensionsSchema'
 import type { SourceProfile } from '../../api/sourceProfilesApi'
-import { PII_COPY, isPiiPolicy } from './piiPolicy'
+import { PII_COPY, isPiiPolicy, withModelPass } from './piiPolicy'
 import { sourceLabel } from '../../utils/displayLabels'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useConfigScope } from '../../workspace/configScope'
@@ -149,6 +150,11 @@ export default function SourceProfileEditor({
         </RetentionField>
       )}
       <SwitchField checked={profile.restricted} onChange={(restricted) => onChange({ ...profile, restricted })} label={t('restrictedLabel')} hint={t('restrictedHint')} />
+      {/* (8.01.00) Only a redacting policy redacts: under `allow` the pass has nothing to do. */}
+      {profile.pii !== 'allow' && (
+        <SwitchField checked={profile.pii_llm === true} onChange={(on) => onChange(withModelPass(profile, on))}
+          label={t('modelPassLabel')} hint={t('modelPassHint')} />
+      )}
       {!inWorkspace && <RadarSourceField profile={profile} />}
       {dimensions.length > 0 && (
         <div>

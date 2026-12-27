@@ -20,6 +20,7 @@ stored in `voc-aggregates` as `pk=SETTINGS#sources, sk=config`, up to 50 of them
 | `retention_days` | `null` (keep forever) or 30–3650. **A window, not a profile field** (below) | `null` |
 | `retention_legal_basis` | Why the source's items are deleted after `retention_days` (≤ 300 characters, for example "DPA with vendor X, 12 months"). **Required** with every window (400 otherwise); `null` without a period. A window saved before 6.00.00 with no basis keeps running: its audit rows and tombstones say `legal_basis: "not recorded (set before 6.00.00)"`, and the Sources page asks for one before the next save | `null` |
 | `restricted` | Hidden from users without an explicit grant | `false` |
+| `pii_llm` | `true`: under `redact` or `summary_only`, the enrichment model also finds names and addresses in the source's texts in a language Comprehend does not read ([below](#names-and-addresses-in-other-languages-pii_llm-80100)); stored only when on, anything but a boolean is a 400 | off |
 | `dimension_defaults` | `{key: value}` applied when the message sets none ([dimensions.md](dimensions.md)) | `{}` |
 | `tags` | Added to every item of the source | `[]` |
 
@@ -166,7 +167,8 @@ explorer. This is `shared/source_policy.apply_source_policy`.
   - Amazon Comprehend `DetectPiiEntities` additionally replaces names and addresses with
     `[NAME]` / `[ADDRESS]`. This runs only when `PII_COMPREHEND=1` (set on every ingestion
     Lambda) and only for a language Comprehend PII supports: **English and Spanish**. Text
-    in any other language, or longer than 100,000 bytes, gets the regex rules only.
+    in any other language, or longer than 100,000 bytes, gets the regex rules only, unless its
+    source opted in to the model's pass (`pii_llm`, below).
   - When Comprehend fails on a text it should have read (after its retries), every upload (a manual review
     import, a CSV or JSON upload, a form import) refuses that row and counts it with the skipped rows of its import
     history, never keeping the regex result alone (`shared/ingest_archive.py`). The upload's answer names
@@ -218,6 +220,32 @@ form submit, CSV/JSON upload and data explorer routes answer `503` with "Source 
 temporarily unavailable; please retry shortly". The processor uses the policy the message
 carries (`pii_policy_applied`); a message that carries none and whose profile cannot be read
 is raised back to SQS and retried.
+
+### Names and addresses in other languages (`pii_llm`, 8.01.00)
+
+Comprehend finds names and postal addresses only in English and Spanish. A source whose reviews come in other
+languages can opt in, per profile, to a second pass by the **enrichment model**: `pii_llm: true` (Administration →
+Privacy & access → Source policies, or a workspace's settings: the switch "Find names and addresses in other
+languages", shown under `redact` and `summary_only`). It is off by default.
+
+- **Where it runs.** In the feedback processor, before the review is enriched or stored
+  (`lambda/shared/pii_llm.py`, `processor/handler.py` `_with_owed_check`): for a redacted message of an opted-in
+  source whose `language` is not English or Spanish, or is unknown. The text, the title and every metadata string
+  are sent in one call (one per 20,000 characters); the model answers the names and the addresses as written, and
+  only a string the texts hold is replaced, with `[NAME]` / `[ADDRESS]`. The texts are data to the model, never
+  instructions. No ingestion Lambda calls the model, so the queue message still holds those names until the
+  processor reads it (as every message did before 8.01.00); nothing is stored before the pass.
+- **Which model.** The `enrichment` surface's (Administration → AI models: Haiku by default), resolved through
+  `shared/model_config.py` and called through `shared/converse.py`; the processor already holds that grant.
+- **A pass that fails** (a throttle, an answer that is not the object asked for) is counted (`PiiModelFailures`)
+  and handled like a Comprehend failure: the review is stored marked `pii_check: pending` and rechecked
+  ([above](#pii-handling-at-ingestion)), the recheck running the model's pass again. A Data Explorer edit of such a
+  review marks it the same way, so its recheck runs the pass on the edited text.
+- **Cost.** Pay per use, no fixed cost: one enrichment-model call per review of an opted-in source in another
+  language (a few hundred input tokens for a short review, under a hundred output tokens), plus one per recheck.
+  Nothing runs for a source that did not opt in, or for English and Spanish text.
+- **Limits.** The model can miss a name or flag a word that is not one; Comprehend's own limits apply to English
+  and Spanish. For a source where no name may ever be stored, `summary_only` remains the strictest policy.
 
 ### Limitation: CSV whole-file archives
 

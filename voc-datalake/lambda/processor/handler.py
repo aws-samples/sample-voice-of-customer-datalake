@@ -38,6 +38,7 @@ import json
 import os
 import re
 import threading
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -123,7 +124,16 @@ from shared.ingest_tables import ScopedUpdates, table_view, update_with_key
 from shared.logging import logger, metrics, tracer
 from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.model_profile import PAYLOAD_KEY, model_profile_scope, profile_from_payload
-from shared.pii_check import PII_CHECK_FIELD, PII_RECHECK, Recheck, is_pending, item_source, parse_recheck
+from shared.pii_check import (
+    PII_CHECK_FIELD,
+    PII_CHECK_PENDING,
+    PII_RECHECK,
+    Recheck,
+    is_pending,
+    item_source,
+    parse_recheck,
+)
+from shared.pii_llm import ModelCall, enrichment_model_call, model_redacted_message, needs_model
 from shared.pii_recheck import RecheckDeps, marked_update, run_recheck, send_recheck
 from shared.pii_redaction import EntityModelFailed
 from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
@@ -230,20 +240,52 @@ def _queue_recheck(item: dict, scope: WorkspaceScope | None, attempt: int = 0) -
                  Recheck(item_source(item), str(item['feedback_id']), attempt), scope)
 
 
-def _with_owed_check(raw_record: dict) -> dict:
-    """A message the source policy marked ``pii_check: pending`` read again by the entity model before anything else
-    reads it (shared/source_policy.py ``recheck_message_entities``): a passing fault leaves no pattern-only item. The
-    model failing again keeps the mark (the item is stored marked and its check queued). An ``allow`` message carries
-    no mark (the policy drops one a payload sent)."""
-    if not is_pending(raw_record) or raw_record.get('pii_policy_applied') in (None, PII_ALLOW):
-        return {key: value for key, value in raw_record.items() if key != PII_CHECK_FIELD}
+def _model_pass_wanted(source_platform: object, language: object, scope: WorkspaceScope | None) -> bool:
+    """(8.01.00, G122) Whether a redacted record's texts also go through the enrichment model's name and address
+    pass (shared/pii_llm.py): its language is one Comprehend does not read (unknown included) and its source's
+    profile in ``scope`` opted in (``pii_llm``). FAILS CLOSED like ``pii_policy_for``: unreadable profiles raise
+    ``SourceProfilesUnavailable`` (SQS retries), never a pass skipped by default."""
+    if not needs_model(language if isinstance(language, str) else None):
+        return False
+    settings = source_settings(scope)
+    if _sources_failed(scope):
+        raise SourceProfilesUnavailable
+    profile = profile_for(settings.profiles, str(source_platform or 'unknown'), default_pii=settings.default_pii,
+                          workspace=scope is not None)
+    return profile.get('pii_llm') is True
+
+
+def _with_owed_check(raw_record: dict, scope: WorkspaceScope | None) -> dict:
+    """A redacted message read again before anything else reads it: by Comprehend when the source policy marked it
+    ``pii_check: pending`` (shared/source_policy.py ``recheck_message_entities``), and by the enrichment model when
+    its source opted in for its language (``_model_pass_wanted``). A passing fault leaves no pattern-only item; a pass
+    that fails again keeps (or sets) the mark: the item is stored marked and its check queued. An ``allow`` message
+    carries no mark (the policy drops one a payload sent) and is never read again."""
+    unmarked = {key: value for key, value in raw_record.items() if key != PII_CHECK_FIELD}
+    if raw_record.get('pii_policy_applied') in (None, PII_ALLOW):
+        return unmarked
+    pending = is_pending(raw_record)
+    model = _model_pass_wanted(raw_record.get('source_platform'), raw_record.get('language'), scope)
+    if not pending and not model:
+        return unmarked
     try:
-        checked = recheck_message_entities(raw_record)
+        checked = recheck_message_entities(raw_record) if pending else unmarked
+        if model:
+            checked = model_redacted_message(checked)
     except EntityModelFailed:
         count_metric('PiiCheckStillPending')
-        return raw_record
+        return {**unmarked, PII_CHECK_FIELD: PII_CHECK_PENDING}
     count_metric('PiiCheckPassed')
     return checked
+
+
+def _model_for(scope: WorkspaceScope | None) -> Callable[[Mapping[str, Any]], ModelCall | None]:
+    """A stored item's model pass (shared/pii_recheck.py ``RecheckDeps.model_for``): the enrichment model when the
+    item's source opted in for its language in ``scope``, else None."""
+    def model_for(item: Mapping[str, Any]) -> ModelCall | None:
+        language = item.get('original_language') or item.get('language')
+        return enrichment_model_call if _model_pass_wanted(item.get('source_platform'), language, scope) else None
+    return model_for
 
 
 def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
@@ -264,7 +306,8 @@ def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
         if PROCESSING_QUEUE_URL:
             send_recheck(get_sqs_client(), PROCESSING_QUEUE_URL, next_try, scope)
 
-    deps = RecheckDeps(ScopedUpdates(scope, feedback_table), keep_version, requeue, PRIMARY_LANGUAGE)
+    deps = RecheckDeps(ScopedUpdates(scope, feedback_table), keep_version, requeue, PRIMARY_LANGUAGE,
+                       _model_for(scope))
     outcome = run_recheck(item_key(scope, recheck.source, recheck.feedback_id), recheck, deps)
     return {"status": f"pii_check_{outcome}", "feedback_id": recheck.feedback_id}
 # Idempotency configuration - prevents duplicate processing on SQS retries
@@ -1457,7 +1500,7 @@ def _process_record(raw_record: dict) -> dict:
         raise MessageRejectedError(source_platform, source_id, validation_errors or ['message did not validate'])
 
     # Use validated record for processing; a message whose name and address check is owed is read again first.
-    raw_record = _with_owed_check(validated_record)
+    raw_record = _with_owed_check(validated_record, scope)
 
     # Create idempotency key from source + id (+ a content fingerprint for issues,
     # so a genuinely newer copy is not answered by the first copy's record).

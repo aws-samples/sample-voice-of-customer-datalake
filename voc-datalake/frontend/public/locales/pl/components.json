@@ -778,6 +778,8 @@
     },
     "restrictedLabel": "Ograniczone",
     "restrictedHint": "Opinie widzą wyłącznie administratorzy oraz osoby, którym przyznano to źródło (Użytkownicy → dostęp danej osoby).",
+    "modelPassLabel": "Wykrywaj imiona i adresy w innych językach",
+    "modelPassHint": "Comprehend wykrywa imiona i adresy tylko po angielsku i hiszpańsku. Po włączeniu model wzbogacania czyta też opinie z tego źródła w innych językach (lub w nieznanym) i ukrywa znalezione imiona i adresy. Każda taka opinia to jedno wywołanie modelu.",
     "defaultsTitle": "Wartości wymiarów dla każdej opinii z tego źródła",
     "noDefault": "Brak domyślnej",
     "defaultPii": {

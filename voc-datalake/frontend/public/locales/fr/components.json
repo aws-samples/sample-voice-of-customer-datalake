@@ -756,6 +756,8 @@
     },
     "restrictedLabel": "Restreinte",
     "restrictedHint": "Seuls les administrateurs et les personnes ayant accès à cette source (Utilisateurs → accès d’une personne) voient ses avis.",
+    "modelPassLabel": "Trouver les noms et adresses dans d’autres langues",
+    "modelPassHint": "Comprehend ne trouve les noms et adresses qu’en anglais et en espagnol. Activé, le modèle d’enrichissement lit aussi les avis de cette source dans d’autres langues (ou une langue inconnue) et masque les noms et adresses qu’il trouve. Chacun de ces avis coûte un appel au modèle.",
     "defaultsTitle": "Valeurs de dimension pour chaque avis de cette source",
     "noDefault": "Aucune valeur par défaut",
     "defaultPii": {

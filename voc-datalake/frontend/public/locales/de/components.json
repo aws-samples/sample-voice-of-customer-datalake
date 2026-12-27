@@ -732,6 +732,8 @@
     },
     "restrictedLabel": "Eingeschränkt",
     "restrictedHint": "Nur Admins und Personen, denen diese Quelle gewährt wurde (Benutzer → Zugriff einer Person), sehen ihre Bewertungen.",
+    "modelPassLabel": "Namen und Adressen in anderen Sprachen finden",
+    "modelPassHint": "Comprehend findet Namen und Adressen nur auf Englisch und Spanisch. Eingeschaltet liest das Anreicherungsmodell auch die Bewertungen dieser Quelle in anderen (oder unbekannten) Sprachen und schwärzt die Namen und Adressen, die es findet. Jede solche Bewertung kostet einen Modellaufruf.",
     "defaultsTitle": "Dimensionswerte für jede Bewertung aus dieser Quelle",
     "noDefault": "Kein Standard",
     "defaultPii": {

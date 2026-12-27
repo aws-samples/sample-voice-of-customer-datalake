@@ -119,6 +119,18 @@ class TestSources:
         response, body = route('PUT', '/settings/sources', body={'sources': [{'id': 'csv_upload'}, {'id': 'web'}]})
         assert (response['statusCode'], [source['id'] for source in body['sources']]) == (200, ['csv_upload', 'web'])
 
+    def test_the_model_pass_is_stored_only_when_on_and_only_as_a_boolean(self, route):
+        """(8.01.00, G122) ``pii_llm``: opt-in, kept only when true; anything but a boolean is a 400."""
+        response, body = route('PUT', '/settings/sources', body={'sources': [
+            {'id': 'de_reviews', 'pii': 'redact', 'pii_llm': True}, {'id': 'web', 'pii': 'redact', 'pii_llm': False}]})
+        assert response['statusCode'] == 200
+        assert [source.get('pii_llm') for source in body['sources']] == [True, None]
+        assert 'pii_llm' not in body['sources'][1]
+        _, public = route('GET', '/settings/sources', claims=USER_CLAIMS)
+        assert all('pii_llm' not in source for source in public['sources'])
+        response, body = route('PUT', '/settings/sources', body={'sources': [{'id': 'web', 'pii_llm': 'yes'}]})
+        assert (response['statusCode'], body['error']) == (400, 'Source "web" pii_llm must be true or false')
+
 
 @pytest.mark.usefixtures('table')
 class TestErasure:

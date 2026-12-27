@@ -756,6 +756,8 @@
     },
     "restrictedLabel": "Restrita",
     "restrictedHint": "Somente administradores e as pessoas com acesso a esta fonte (Usuários → acesso de uma pessoa) veem suas avaliações.",
+    "modelPassLabel": "Encontrar nomes e endereços em outros idiomas",
+    "modelPassHint": "O Comprehend encontra nomes e endereços apenas em inglês e espanhol. Ativado, o modelo de enriquecimento também lê as avaliações desta fonte em outros idiomas (ou em um desconhecido) e oculta os nomes e endereços que encontrar. Cada uma dessas avaliações custa uma chamada ao modelo.",
     "defaultsTitle": "Valores de dimensão para cada avaliação desta fonte",
     "noDefault": "Sem padrão",
     "defaultPii": {

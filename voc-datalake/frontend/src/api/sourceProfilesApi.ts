@@ -55,6 +55,8 @@ export interface SourceProfile {
   restricted: boolean
   dimension_defaults: Record<string, string>
   tags: string[]
+  /** (8.01.00) The enrichment model's name and address pass for languages Comprehend does not read; absent = off. */
+  pii_llm?: boolean
   /** Radar source (docs/radar.md): the OTHER brand it tracks; absent on an ordinary source. */
   radar_brand?: string
   /** The tracked brand's own website domains (release search, official links). */
@@ -81,11 +83,13 @@ const SourceProfileSchema = z.object({
   restricted: z.boolean().catch(false),
   dimension_defaults: StringMapSchema,
   tags: TagsSchema,
+  pii_llm: z.literal(true).optional().catch(undefined),
   radar_brand: z.string().trim().min(1).optional().catch(undefined),
   radar_domains: z.array(z.string()).catch([]).optional(),
-}).transform(({ radar_brand: brand, radar_domains: domains, ...profile }): SourceProfile => ({
+}).transform(({ radar_brand: brand, radar_domains: domains, pii_llm: modelPass, ...profile }): SourceProfile => ({
   ...profile,
   label: profile.label === '' ? profile.id : profile.label,
+  ...(modelPass === true ? { pii_llm: true } : {}),
   ...radarFields(brand, domains ?? []),
 }))
 

@@ -756,6 +756,8 @@
     },
     "restrictedLabel": "Restringida",
     "restrictedHint": "Solo los administradores y las personas con acceso a esta fuente (Usuarios → acceso de una persona) ven sus opiniones.",
+    "modelPassLabel": "Buscar nombres y direcciones en otros idiomas",
+    "modelPassHint": "Comprehend solo encuentra nombres y direcciones en inglés y español. Activado, el modelo de enriquecimiento también lee las opiniones de esta fuente en otros idiomas (o en uno desconocido) y oculta los nombres y direcciones que encuentra. Cada una de esas opiniones cuesta una llamada al modelo.",
     "defaultsTitle": "Valores de dimensión para cada opinión de esta fuente",
     "noDefault": "Sin valor predeterminado",
     "defaultPii": {

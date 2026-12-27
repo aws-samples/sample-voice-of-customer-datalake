@@ -14,6 +14,7 @@ from processor import handler
 from processor.test.test_csv_updates import deliver, items, world
 from shared import pii_redaction
 from shared.pii_check import PII_RECHECK
+from shared.source_profiles import SourceSettings
 from shared.test.pii_fixtures import comprehend_client as comprehend
 from shared.test.silver_fixtures import kept_versions
 
@@ -122,3 +123,44 @@ def test_an_allow_message_is_never_read_again_whatever_it_carries() -> None:
 def test_a_malformed_recheck_is_rejected(body: dict[str, Any]) -> None:
     with world(), pytest.raises(handler.MessageRejectedError):
         deliver(body)
+
+
+GERMAN = 'Max Mustermann wartet seit Tagen auf die Lieferung'
+
+
+@pytest.fixture
+def opted_in() -> None:
+    """(8.01.00, G122) The forms source redacts and opted in to the model's pass (``pii_llm``)."""
+    profile = {'id': 'feedback_form', 'label': 'Forms', 'pii': 'redact', 'pii_llm': True}
+    handler._settings_cache['sources'] = (float('inf'), SourceSettings([profile], None))
+
+
+@pytest.mark.usefixtures('opted_in')
+def test_an_opted_in_sources_german_message_is_read_by_the_model_before_it_is_enriched() -> None:
+    sqs = MagicMock()
+    answer = json.dumps({'names': ['Max Mustermann'], 'addresses': []})
+    with world() as (feedback, llm), _queue(sqs), patch('shared.converse.converse', return_value=answer) as model:
+        deliver(message(language='de', text=GERMAN, pii_check=None))
+        (item,) = items(feedback)
+    assert (item['original_text'], 'pii_check' in item) == ('[NAME] wartet seit Tagen auf die Lieferung', False)
+    assert model.call_args.kwargs['surface'] == 'enrichment'
+    assert 'Max Mustermann' not in json.dumps([call.args for call in llm.call_args_list], default=str)
+    assert _sent(sqs) == []
+
+
+@pytest.mark.usefixtures('opted_in')
+def test_a_failed_model_pass_stores_the_item_marked_and_queues_its_recheck() -> None:
+    sqs = MagicMock()
+    with world() as (feedback, _llm), _queue(sqs), patch('shared.converse.converse', side_effect=RuntimeError('x')):
+        deliver(message(language='de', text=GERMAN, pii_check=None))
+        (item,) = items(feedback)
+    assert (item['original_text'], item['pii_check']) == (GERMAN, 'pending')
+    assert [sent['body'][PII_RECHECK]['attempt'] for sent in _sent(sqs)] == [0]
+
+
+def test_a_source_that_did_not_opt_in_never_calls_the_model() -> None:
+    with world() as (feedback, _llm), _queue(MagicMock()), patch('shared.converse.converse') as model:
+        deliver(message(language='de', text=GERMAN, pii_check=None))
+        (item,) = items(feedback)
+    assert item['original_text'] == GERMAN
+    model.assert_not_called()

@@ -78,9 +78,12 @@ Source-policy redaction ([source-policies.md](source-policies.md)) works in two 
 - The regex rules (email, phone, IBAN, card, IP) apply to text in every language.
 - Comprehend `DetectPiiEntities`, which detects names and addresses, supports only
   **English and Spanish**. German, French, Italian and other EU-language text therefore gets
-  regex redaction only.
+  regex redaction only, unless its source opts in to the enrichment model's pass (`pii_llm: true`,
+  [source-policies.md → Names and addresses in other languages](source-policies.md#names-and-addresses-in-other-languages-pii_llm-80100),
+  8.01.00): off by default, pay per use, and with `-c inferenceScope=eu` its calls go through the `eu.` profiles
+  like every other enrichment call.
 
-For sources where names in free text matter, use `pii: summary_only`.
+For sources where no name may ever be stored, use `pii: summary_only`.
 
 ## Bedrock IAM grant and destination Regions
 

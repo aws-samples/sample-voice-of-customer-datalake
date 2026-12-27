@@ -212,6 +212,10 @@ function validateProfile(profile, ids) {
   const defaults = profile.dimension_defaults ?? {};
   if (Object.entries(defaults).some(([key, value]) => !resolves(key, value))) return `Unknown dimension default on "${profile.id}"`;
   if (!validTags(profile.tags ?? [])) return `Invalid tags on "${profile.id}"`;
+  // (8.01.00) The model's name and address pass: a real boolean or absent (shared/dimension_config.py strict_bool).
+  if (profile.pii_llm !== undefined && profile.pii_llm !== null && typeof profile.pii_llm !== 'boolean') {
+    return `Source "${profile.id}" pii_llm must be true or false`;
+  }
   return null;
 }
 
@@ -265,6 +269,8 @@ function normalizedProfile(p) {
     pii: p.pii ?? 'allow',
     restricted: p.restricted === true,
     dimension_defaults: { ...(p.dimension_defaults ?? {}) }, tags: [...(p.tags ?? [])],
+    // (8.01.00) Stored only when on, like shared/source_profiles.py.
+    ...(p.pii_llm === true ? { pii_llm: true } : {}),
     // Radar fields only on a Radar source, like shared/radar_brands.radar_profile_fields.
     ...(brand ? { radar_brand: brand, radar_domains: [...(p.radar_domains ?? [])] } : {}),
   };
