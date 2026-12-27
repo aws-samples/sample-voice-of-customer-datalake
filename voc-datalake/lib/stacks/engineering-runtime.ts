@@ -8,6 +8,7 @@
  *   the Agents API (POST /agents/engineering/runs) ────────▶ voc-engineering-start {action: start_run} (only that)
  *   a run's start / its end ──────────────▶ voc-engineering-runtime {action: start_run / end_run} (and the rule)
  *   a coordinator's launch (waited for) ──▶ voc-engineering-cache {connection, commit, generation} (the cache's writer)
+ *   a learning write (waited for) ───────▶ voc-engineering-proposals {op, ws, ...} (the learning loop's writer, G155)
  *   a run's one reactions schedule ───────▶ voc-engineering-runtime {action: reactions} (engineering-reactions.ts)
  *   the weekly cross-run Learn schedule ──▶ voc-engineering-runtime {action: learn_cross_run} (engineering-cross-run.ts,
  *                                           ENABLED unless -c engineeringCrossRunLearn=off)
@@ -65,6 +66,9 @@ import { booleanContextFlag } from '../utils/context-flag';
 import { type ConnectionParameters, engineeringAgentsEnabled } from './engineering-broker';
 import { eventSource, publishAgentRole, tagAgentRole } from './engineering-bus-source';
 import { createEngineeringCache } from './engineering-cache';
+import {
+  PROPOSALS_FUNCTION_ENV, ROLE_MEMORY_PARTITIONS, SKILL_PARTITIONS, createProposalWriter,
+} from './engineering-proposals';
 import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
@@ -95,15 +99,6 @@ const SESSION_TAGS = ['ws', 'run', 'agent', 'connection'];
  */
 const RUN_PARTITIONS = 'WS#*#RUN#*';
 const RUN_REGISTRY = 'WS#*#RUNS';
-/**
- * The learning loop's keys (lambda/engineering/learning/): the skills' partitions, which the coach reads and proposes
- * a version in (skills/store.py: `WS#<ws>#SKILL#<connection>#<role>`), the roles' lessons in agent memory, where it
- * drafts one (agent_memory/model.py: `WS#<ws>#AMEM#ROLE#<connection>#<role>`), and the scorecards, one create-only
- * row per version per run (learning/scorecard.py: `WS#<ws>#SCORE#<connection>#<role>#<version>`).
- */
-export const SKILL_PARTITIONS = 'WS#*#SKILL#*';
-const ROLE_MEMORY_PARTITIONS = 'WS#*#AMEM#ROLE#*';
-const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
 /**
  * The agent roles of lambda/engineering/runtime/interface.py ROLES, which is the broker's connectors/identity.py
  * AGENT_ROLES (one execution role each); a Python test keeps this list and ROLES equal.
@@ -212,8 +207,12 @@ class EngineeringRuntime extends Construct {
       uniqueName: props.uniqueName, runtimeRole: supervisorRole, runtimeFunctionName: props.uniqueName(RUNTIME_FUNCTION),
       broker: props.peers.broker, admitRuntime: props.peers.admitRuntime, engineeringTable: props.engineeringTable,
     });
-    const fn = this.createSupervisor(props, supervisorRole, agentRoles, ruleName,
-      { ...environment, ENGINEERING_CACHE_FUNCTION: cacheWriter.functionName, ...reactions });
+    // (8.00.00, G155) The learning loop's writer: the supervisor's only way to write a skill, a lesson or a scorecard.
+    const proposals = this.grantProposalWriter(props, supervisorRole);
+    const fn = this.createSupervisor(props, supervisorRole, agentRoles, ruleName, {
+      ...environment, ENGINEERING_CACHE_FUNCTION: cacheWriter.functionName,
+      [PROPOSALS_FUNCTION_ENV]: proposals.functionName, ...reactions,
+    });
     createEngineeringStart(this, { ...props, ...props.peers, ruleName, environment, runtime: fn });
     this.createRule(props.peers.deadLetterQueue, fn, ruleName);
     // The scheduled cross-run Learn pass (7.53.00): its weekly schedule, DISABLED unless asked for, and its grants.
@@ -247,6 +246,22 @@ class EngineeringRuntime extends Construct {
       },
     }));
     grantCacheReadyReads(role, props.rawDataBucket);
+    return writer;
+  }
+
+  /**
+   * voc-engineering-proposals (engineering-proposals.ts) and the supervisor's invoke of that one function: a
+   * retrospective's scorecards, a failure's lesson and the coach's proposal, the reactions read's human edits and the
+   * cross-run pass's lessons and proposals are written there, waited for.
+   */
+  private grantProposalWriter(props: WiredProps, role: iam.Role): lambda.IFunction {
+    const writer = createProposalWriter(this, {
+      uniqueName: props.uniqueName, layer: props.layer, kmsKey: props.kmsKey, engineeringTable: props.engineeringTable,
+      workspacesTable: props.workspacesTable,
+    });
+    role.addToPrincipalPolicy(new iam.PolicyStatement({
+      sid: 'LearningWritesThroughTheWriter', actions: ['lambda:InvokeFunction'], resources: [writer.functionArn],
+    }));
     return writer;
   }
 
@@ -561,11 +576,12 @@ class EngineeringRuntime extends Construct {
    * action a run's end hands on): the run's own rows it already reads and writes (its board, agents and gate-record
    * keys; its `LEARN#` claims, create-only), plus only what the loop adds:
    * - the gate records the final-go tasks named, read only (`GetObject`, no listing);
-   * - the skills' partitions: the coach's reads (`GetItem`) and its proposal (`UpdateItem` of the version counter,
-   *   `PutItem` of the create-only version and its `RUN#` guard); never a delete;
-   * - the roles' lessons in agent memory: the scope's bounded read (`Query`, `GetItem`) and the draft or its
-   *   confirmation (`PutItem`, `UpdateItem` of the memory's count); never a person's memories, never a delete;
-   * - the scorecards: `PutItem` only (each row is create-only; nothing here reads them back);
+   * - the skills' partitions: the coach's reads (`GetItem`), never a write (8.00.00, G155: its proposal, the
+   *   version counter's `ADD` and the create-only version and `RUN#` guard, is voc-engineering-proposals', which the
+   *   role invokes: `grantProposalWriter`), so nothing it runs can write over an accepted version or `HEAD`;
+   * - the roles' lessons in agent memory: the scope's bounded read (`Query`, `GetItem`), never a write (the draft or
+   *   its confirmation is the writer's too); never a person's memories;
+   * - the scorecards: nothing (their create-only rows are the writer's; nothing here reads them back);
    * - Converse on the allowlisted Claude models (one call per failure, at most three per run);
    * - an asynchronous invoke of this function itself, by name (a reference to it would be a cycle), so the
    *   retrospective and each failure run in invocations of their own.
@@ -585,11 +601,9 @@ class EngineeringRuntime extends Construct {
       sid, actions, resources: [engineeringTable.tableArn],
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } },
     });
-    role.addToPrincipalPolicy(keyed('LearningCoachSkills',
-      ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [SKILL_PARTITIONS]));
-    role.addToPrincipalPolicy(keyed('LearningRoleLessons',
-      ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [ROLE_MEMORY_PARTITIONS]));
-    role.addToPrincipalPolicy(keyed('LearningScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]));
+    role.addToPrincipalPolicy(keyed('LearningCoachSkills', ['dynamodb:GetItem'], [SKILL_PARTITIONS]));
+    role.addToPrincipalPolicy(keyed('LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'],
+      [ROLE_MEMORY_PARTITIONS]));
     grantClaudeModels(role, 'invoke', { customModels: false });   // the coach asks Claude only (coach/model.py)
     grantInvokeByName(cdk.Stack.of(this), role, [functionName], 'LearningHandsOnToItself');
   }

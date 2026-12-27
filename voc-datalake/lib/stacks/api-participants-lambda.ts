@@ -17,6 +17,7 @@ import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { grantExactReads } from '../utils/table-write-grants';
 import { emailSenderOf, sesSendStatement } from '../utils/email-sender';
 import { appVersion } from '../utils/connector-version';
 import type { ApiStackContext } from './api-context';
@@ -48,11 +49,17 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   const functionName = ctx.uniqueName(ENGAGEMENT_API_FUNCTION_BASE_NAME);
 
   const role = ctx.role('EngagementLambdaRole');
-  // Its own two tables, read and written (the gsi1 listings included).
-  participantsTable.grantReadWriteData(role);
-  featureRequestsTable.grantReadWriteData(role);
-  // shared/project_access.py: the project META and its members (view / edit checks).
-  projectsTable.grantReadData(role);
+  // Its own two tables, read and written (the gsi1 listings included). (8.00.00, G148) Their reads exactly: GetItem,
+  // Query, BatchGetItem (a list's people, shared/participants_tables.py) and ConditionCheckItem (a transaction's
+  // checks, participants_tables.py, feature_requests_store.py); no Scan, no stream read, no DescribeTable. Every
+  // write as before (grantReadWriteData's four).
+  for (const table of [participantsTable, featureRequestsTable]) {
+    grantExactReads(table, role, ['GetItem', 'Query', 'BatchGetItem', 'ConditionCheckItem'],
+      ['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem']);
+  }
+  // shared/project_access.py: the project's META, which holds its owner and members (view / edit checks:
+  // shared/project_gate.py read_gate_meta, shared/project_writes.py project_live): GetItem alone (G148).
+  grantExactReads(projectsTable, role, ['GetItem']);
   // The brand name (default sender name), the categories config and the model picker (the board requests'
   // enrichment, lambda/shared/feature_requests_enrich.py): single items, no index.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn] }));

@@ -856,6 +856,19 @@ coach, drafts one rule-made lesson each in agent memory (`learning/loop.py`), an
 per skill version, `WS#<ws>#SCORE#<connection>#<role>#<version>` / `RUN#<run>` (`learning/scorecard.py`). Grants:
 `grantLearning` in `lib/stacks/engineering-runtime.ts`, no delete.
 
+<a id="the-learning-loops-writer"></a>**The learning loop's writer (8.00.00).** The runtime's role only reads the
+skills', the roles' lessons' and the scorecards' partitions (`LearningCoachSkills`: GetItem; `LearningRoleLessons`:
+GetItem, Query). Every write there (the coach's proposed version and its `RUN#` guard, the version counter's `ADD`, a
+lesson's draft or confirmation, a scorecard or human edits row, from a retrospective, the reactions read and the
+cross-run pass) goes to `voc-engineering-proposals`, which the runtime invokes by name and waits for
+(`lambda/engineering/proposals/`: `stores.py` on the runtime's side, `writer.py` the writer's). The writer makes only
+those writes, with the stores' own code: it rebuilds every value through the model's types, requires the request's
+workspace to be the invocation's scope and open (the writers' fence), and the proposer or the lesson's agent to be the
+coach of the run it names. Its rows are create-only, and its one update of a skill's partition is the counter (IAM
+holds it to `versions`). So nothing the runtime runs can write over an accepted version or move a `HEAD`'s
+`current_version`. That stays an administrator's accept, through the Agents API. One pay-per-use function, no fixed
+cost (`lib/stacks/engineering-proposals.ts`).
+
 <a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
 request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads
 the state, up to 50 reviews and comments, a revert, and people's commits within 14 days of the merge, keeping only

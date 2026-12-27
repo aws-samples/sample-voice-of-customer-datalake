@@ -20,6 +20,8 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 
 /** The DynamoDB item writes a role can be granted. */
 export type TableWrite = 'PutItem' | 'UpdateItem' | 'DeleteItem' | 'BatchWriteItem';
+/** The DynamoDB reads a role can be granted one by one (8.00.00, G148): the ones its code calls on that table. */
+export type TableRead = 'GetItem' | 'Query' | 'BatchGetItem' | 'ConditionCheckItem' | 'Scan' | 'DescribeTable';
 
 /** What `grantReadWriteData` adds on the table's KMS key for a write (aws-dynamodb perms.ts KEY_WRITE_ACTIONS). */
 const KEY_WRITE_ACTIONS = ['kms:Encrypt', 'kms:ReEncrypt*', 'kms:GenerateDataKey*'] as const;
@@ -37,6 +39,23 @@ export const KEY_ACTIONS_FOR_WRITE_ONLY_GRANT = [...KEY_WRITE_ACTIONS, 'kms:Decr
  *  `table.grant(role, ...TABLE_READS)` brings no key actions: the caller grants the table key's itself. */
 export const TABLE_READS = ['dynamodb:BatchGetItem', 'dynamodb:Query', 'dynamodb:GetItem', 'dynamodb:Scan',
   'dynamodb:ConditionCheckItem', 'dynamodb:DescribeTable'] as const;
+
+/**
+ * Grant `grantee` exactly `reads` on the table and its indexes, plus exactly `writes` (8.00.00, G148), instead of
+ * `grantReadData`'s every read: a role whose code never scans holds no Scan (a whole table's read), none holds the
+ * stream reads (they act on a stream's ARN only: {@link TABLE_READS}) or a DescribeTable it
+ * never calls. `table.grant` names the table and each of its indexes (lib/utils/exact-grants.ts makes `/index/*` one
+ * ARN per index), so policy minimization folds a table's reads and writes into one statement. The table key's
+ * `kms:Decrypt` (what `grantReadData` adds; its `kms:DescribeKey` no read calls) and, with writes, CDK's write key
+ * actions.
+ */
+export function grantExactReads(
+  table: dynamodb.ITable, grantee: iam.IGrantable, reads: readonly TableRead[], writes: readonly TableWrite[] = [],
+): void {
+  if (reads.length === 0) throw new Error('grantExactReads: name at least one read (a write-only role: grantWrites)');
+  table.grant(grantee, ...reads.map((read) => `dynamodb:${read}`), ...writes.map((write) => `dynamodb:${write}`));
+  table.encryptionKey?.grant(grantee, 'kms:Decrypt', ...(writes.length > 0 ? KEY_WRITE_ACTIONS : []));
+}
 
 /** One Allow of `writes` on the table itself (never its indexes: a write names the table), plus the key actions. */
 function addWriteStatement(

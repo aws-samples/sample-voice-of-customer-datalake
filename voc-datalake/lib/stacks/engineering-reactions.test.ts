@@ -92,10 +92,12 @@ describe('people\'s reactions on the host', () => {
       ]);
     });
 
-    it('writes the reactions rows with the grants it holds already: the run\'s partition and the scorecards\' PutItem', () => {
+    it('writes the reactions rows with the grants it holds already: the run\'s partition, and the human edits through the writer', () => {
       const runRows = statements(on.template, 'EngineeringSupervisorRole').filter((found) => JSON.stringify(found).includes('"WS#*#RUN#*"'));
       expect(runRows.flatMap((found) => [found.Action].flat())).toContain('dynamodb:PutItem');
-      expect(sid(on.template, 'LearningScorecards')).toMatchObject({ Action: 'dynamodb:PutItem' });
+      // (8.00.00, G155) no scorecard write of its own: voc-engineering-proposals writes them (engineering-proposals.test.ts)
+      expect(sid(on.template, 'LearningScorecards')).toBeUndefined();
+      expect(sid(on.template, 'LearningWritesThroughTheWriter')).toMatchObject({ Action: 'lambda:InvokeFunction' });
       expect(policyText(on.template, 'EngineeringSupervisorRole')).not.toMatch(/dynamodb:DeleteItem[^}]*WS#\*#RUN#\*/);
     });
 

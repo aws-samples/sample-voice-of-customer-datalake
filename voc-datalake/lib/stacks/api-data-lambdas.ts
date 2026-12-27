@@ -33,7 +33,7 @@ import {
   WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceDesignToolsReadWrite, grantWorkspaceParametersReadWrite,
 } from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
-import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
@@ -94,9 +94,11 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
 
   // Metrics API
   const metricsRole = ctx.role('MetricsLambdaRole');
-  feedbackTable.grantReadData(metricsRole);
-  // Read-only: the metrics routes never write (lib/customer-data-deletes.test.ts).
-  aggregatesTable.grantReadData(metricsRole);
+  // Read-only: the metrics routes never write (lib/customer-data-deletes.test.ts). (8.00.00, G148) Exactly the reads
+  // they make, on both tables: GetItem, Query (the date windows and the indexes) and BatchGetItem (the urgent and
+  // sampled items' hydration, metrics_handler.py; the cache versions, shared/data_version.py); never a Scan.
+  grantExactReads(feedbackTable, metricsRole, ['GetItem', 'Query', 'BatchGetItem']);
+  grantExactReads(aggregatesTable, metricsRole, ['GetItem', 'Query', 'BatchGetItem']);
   kmsKey.grantEncryptDecrypt(metricsRole);
   // A request's X-Workspace-Id (docs/multi-workspace.md): its membership read in voc-workspaces, a platform admin's
   // entry audited (AUDIT#WS#* puts only) and live-checked in Cognito, through the stack's one workspace-resolution

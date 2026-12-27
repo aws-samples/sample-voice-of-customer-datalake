@@ -1612,17 +1612,22 @@ def _learning() -> LearningLoop:
     """The learning loop on this function's clients (built once per container)."""
     global _learning_cache
     if _learning_cache is None:
-        from engineering.agent_memory.store import AgentMemoryStore
         from engineering.coach.model import BedrockCoachModel
         from engineering.coach.proposer import Coach
         from engineering.learning.loop import LearningLoop
         from engineering.learning.records import RunRecordReader
-        from engineering.learning.scorecard import ScorecardStore
-        from engineering.skills.store import SkillStore
+        from engineering.proposals.stores import (
+            ProposingMemoryStore,
+            ProposingScorecardStore,
+            ProposingSkillStore,
+            proposal_writer,
+        )
         from engineering.workspace.store import WorkspaceStore
         from shared.aws import get_dynamodb_client, get_s3_client
         client, table = get_dynamodb_client(), os.environ['ENGINEERING_TABLE']
-        skills = SkillStore(client, table)
+        # (8.00.00, G155) the learning writes through voc-engineering-proposals: this role only reads those rows
+        writer = proposal_writer(client, table)
+        skills = ProposingSkillStore(client, table, writer=writer)
         # No ListBucket: a gate record never written answers 403, read as missing (and counted).
         workspace = WorkspaceStore(get_s3_client(), os.environ['ENGINEERING_WORKSPACE_BUCKET'], denied_is_missing=True)
         from engineering.learning.reactions import ReactionsStore, host_reactions
@@ -1642,9 +1647,10 @@ def _learning() -> LearningLoop:
                 run_id, reply.model_id, reply.tokens_in, reply.tokens_out)))
 
         _learning_cache = LearningLoop(
-            reader=RunRecordReader(client, table, workspace), scorecards=ScorecardStore(client, table),
+            reader=RunRecordReader(client, table, workspace),
+            scorecards=ProposingScorecardStore(client, table, writer=writer),
             # A role's lessons only: no person memory is learned here, so no user is looked up.
-            memory=AgentMemoryStore(client, table, is_user=lambda _user: False),
+            memory=ProposingMemoryStore(client, table, is_user=lambda _user: False, writer=writer),
             coach=lambda: Coach(skills, BedrockCoachModel()),
             cases=tuple(str(case) for case in cases) if isinstance(cases, list) else (),
             # (7.10.00: the HostReactions port answers the run's latest recorded read, one Query of one row)
@@ -1740,11 +1746,11 @@ def _broker_reactions(run_id: str) -> object:
 def _reactions_read() -> ReactionsRead:
     from engineering.learning.reactions import ReactionsStore
     from engineering.learning.reactions_read import ReactionsRead
-    from engineering.learning.scorecard import ScorecardStore
+    from engineering.proposals.stores import ProposingScorecardStore, proposal_writer
     from shared.aws import get_dynamodb_client
     client, table = get_dynamodb_client(), os.environ['ENGINEERING_TABLE']
     return ReactionsRead(client=client, table=table, broker=_broker_reactions, store=ReactionsStore(client, table),
-                         scorecards=ScorecardStore(client, table))
+                         scorecards=ProposingScorecardStore(client, table, writer=proposal_writer(client, table)))
 
 
 def _asked_by(event: Mapping[str, Any]) -> str:
@@ -1868,12 +1874,11 @@ def _cross_run() -> CrossRunLearn:
     """The cross-run Learn pass on this function's clients (7.53.00): the index listed and the manifests read through
     its grants on them alone (``CrossRunListsIndex``, ``CrossRunReadsManifests``), its model the coach's bounded
     client on Learn's model, every reply's tokens booked first (learning/cross_run.py ``CrossRunBudget``)."""
-    from engineering.agent_memory.store import AgentMemoryStore
     from engineering.coach.model import BedrockCoachModel
     from engineering.learning.budget import MeteredCoachModel
     from engineering.learning.cross_run import CrossRunBudget, CrossRunLearn
     from engineering.learning.cross_run_input import RunInputReader, s3_lister
-    from engineering.skills.store import SkillStore
+    from engineering.proposals.stores import ProposingMemoryStore, ProposingSkillStore, proposal_writer
     from engineering.workspace.store import WorkspaceStore
     from shared.aws import get_dynamodb_client, get_s3_client
     client, table = get_dynamodb_client(), os.environ['ENGINEERING_TABLE']
@@ -1881,9 +1886,11 @@ def _cross_run() -> CrossRunLearn:
     # (a manifest never written answers 403 without ListBucket on its prefix: read as missing, and counted)
     workspace, runs = WorkspaceStore(s3, bucket, denied_is_missing=True), _runs()
     cases = json.loads(os.environ['ENGINEERING_BENCHMARK_CASES'])
+    writer = proposal_writer(client, table)   # (8.00.00, G155: the proposals through voc-engineering-proposals)
     return CrossRunLearn(
         lister=s3_lister(s3, bucket), reader=RunInputReader(runs.table, workspace.read_text), runs=runs,
-        skills=SkillStore(client, table), memory=AgentMemoryStore(client, table, is_user=lambda _user: False),
+        skills=ProposingSkillStore(client, table, writer=writer),
+        memory=ProposingMemoryStore(client, table, is_user=lambda _user: False, writer=writer),
         budget=CrossRunBudget(runs.table, _token_price),
         model_for=lambda model, on_reply: MeteredCoachModel(BedrockCoachModel(model), on_reply),
         put_once=workspace.put_once, cases=tuple(str(case) for case in cases) if isinstance(cases, list) else ())

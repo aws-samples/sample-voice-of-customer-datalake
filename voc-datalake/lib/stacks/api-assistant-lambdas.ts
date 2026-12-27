@@ -40,9 +40,10 @@ import { grantEngineeringRunReads } from './api-engineering-run-reads';
 import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
 import { grantEngineeringCredentialWrites } from './api-engineering-credential-writes';
 import { engineeringRunCaps } from './engineering-start';
-import { SKILL_PARTITIONS } from './engineering-runtime';
+import { SKILL_PARTITIONS } from './engineering-proposals';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
+import { grantExactReads } from '../utils/table-write-grants';
 
 /** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#default#RUNREQ#queue`). */
 export const RUN_REQUEST_PARTITIONS = 'WS#*#RUNREQ#*';
@@ -524,8 +525,11 @@ export function createAssistantLambdas(
   }));
 
   // DynamoDB permissions
-  feedbackTable.grantReadData(chatStreamLambda);
-  aggregatesTable.grantReadData(chatStreamLambda);
+  // (8.00.00, G148) exactly the reads the stream's code makes (lambda/stream/src: Get and Query commands only, no Scan
+  // or BatchGet): voc-feedback by Query alone (tools/feedback-scan.ts, by its indexes and partitions), voc-aggregates
+  // by GetItem (settings rows, a source run) and Query (a source's runs, tools/source-runs.ts).
+  grantExactReads(feedbackTable, chatStreamLambda, ['Query']);
+  grantExactReads(aggregatesTable, chatStreamLambda, ['GetItem', 'Query']);
   // Two statements on the conversations table itself (explicit, rather than table.grant(), which adds
   // `<table>/index/*`), and nothing else on it (no Query, no Delete, no Update):
   // 1. GetItem + conditional PutItem of the caller's own conversation, saved while the run streams (GetItem also
@@ -615,8 +619,9 @@ export function createAssistantLambdas(
     actions: ['s3:PutObject', 's3:DeleteObject'],
     resources: [rawDataBucket.arnForObjects('prototypes/*'), rawDataBucket.arnForObjects(WORKSPACE_PROTOTYPE_OBJECTS)],
   }));
-  feedbackTable.grantReadData(dataExplorerRole);
-  feedbackTable.grant(dataExplorerRole, 'dynamodb:UpdateItem');
+  // (8.00.00, G148) Its reads of a record exactly: the by-id index's Query and the record's GetItem (an edit's read
+  // and read-back, data_explorer_handler.py), beside the in-place UpdateItem; no Scan, no batch read.
+  grantExactReads(feedbackTable, dataExplorerRole, ['GetItem', 'Query'], ['UpdateItem']);
   // Read-only: the categories config a category edit is validated against
   // (shared/feedback_category.py, the same rules as FeedbackEditApi) and the source profiles, the deployment's
   // SETTINGS#… rows or, in a workspace, its own WS#{ws}#SETTINGS#… rows (GetItem only, table-wide).

@@ -540,11 +540,12 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     });
   });
 
-  it('lets the launch read the skills\' rows (the coach\'s statement), never delete one (7.50.00)', () => {
-    // The skills' rows: the launch's resolution reads them (GetItem), the coach's proposal writes them.
+  it('lets the launch read the skills\' rows (the coach\'s statement), never write or delete one (7.50.00, G155)', () => {
+    // The skills' rows: the launch's resolution reads them (GetItem); the coach's proposal is the writer's
+    // (voc-engineering-proposals, engineering-proposals.test.ts).
     expect(JSON.stringify(on.template.toJSON())).not.toMatch(/"dynamodb:DeleteItem"[^\]]*WS#\*#SKILL#\*/);
     expect(policiesWithStatement(on.template, 'EngineeringSupervisorRole', {
-      Sid: 'LearningCoachSkills', Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      Sid: 'LearningCoachSkills', Action: 'dynamodb:GetItem',
       Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*'] } },
     })).toHaveLength(1);
   });
@@ -681,11 +682,9 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     }
 
     it.each([
-      ['LearningCoachSkills', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], 'WS#*#SKILL#*'],
-      ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-        'WS#*#AMEM#ROLE#*'],
-      ['LearningScorecards', 'dynamodb:PutItem', 'WS#*#SCORE#*'],
-    ])('grants the runtime %s on those partitions only, never a delete', (sid, actions, partition) => {
+      ['LearningCoachSkills', 'dynamodb:GetItem', 'WS#*#SKILL#*'],
+      ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'], 'WS#*#AMEM#ROLE#*'],
+    ])('grants the runtime %s on those partitions only, reads only (G155: the writes are the writer\'s)', (sid, actions, partition) => {
       expect(statement(sid)).toMatchObject({
         Effect: 'Allow', Action: actions,
         Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] } },
@@ -729,8 +728,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(invoke).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
       expect(JSON.stringify(invoke?.Resource)).toMatch(/:function:voc-engineering-runtime"\]\]\}$/);
       // (the others: the checkout cache's writer, engineering-cache.test.ts; the broker, only through its function URL,
-      // for the reactions read, engineering-reactions.test.ts)
-      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(3);
+      // for the reactions read, engineering-reactions.test.ts; the learning loop's writer, engineering-proposals.test.ts)
+      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(4);
     });
 
     it('lets the runtime call the allowlisted Claude models (the coach), and the delivery none', () => {
