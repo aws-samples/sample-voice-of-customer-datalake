@@ -228,9 +228,9 @@
         "jsonld": "JSON-LD (ustrukturyzowane dane opinii)"
       },
       "store": {
-        "web_reviews": "Strona z opiniami",
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)"
+        "review_page": "Strona z opiniami",
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)"
       },
       "sort": {
         "most_recent": "Najnowsze",

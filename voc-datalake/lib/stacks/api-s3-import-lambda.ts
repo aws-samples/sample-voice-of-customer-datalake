@@ -17,6 +17,7 @@
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { s3ImportPlugin } from '../plugin-capabilities';
 import { getPluginsWithIngestor, type PluginManifest } from '../plugin-loader';
 import { ingestorFunctionBaseName } from './dlq-alarms';
 import { functionArnByName } from './api-assist-workers';
@@ -25,7 +26,8 @@ import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { IMPORT_STAGED_EXPIRATION_DAYS } from './ingestion-stack';
 import { grantRequestWorkspace } from '../utils/workspace-resolution-grants';
 
-const S3_IMPORT_PLUGIN_ID = 's3_import';
+/** The S3 import plugin (`infrastructure.s3Trigger`, lib/plugin-capabilities.ts: never its id, TENETS.md tenet 5). */
+const S3_IMPORT_PLUGIN_ID = s3ImportPlugin();
 /** The reprocess run rows (`SOURCE_RUN#s3_import` / `<run id>`, lambda/shared/s3_import_runs.py SOURCE_RUN_PK). */
 export const S3_IMPORT_RUN_PARTITION = `SOURCE_RUN#${S3_IMPORT_PLUGIN_ID}`;
 /** A workspace's reprocess run rows (`WS#{ws}#SOURCE_RUN#s3_import`, shared/run_rows.py source_run_partition): ONE

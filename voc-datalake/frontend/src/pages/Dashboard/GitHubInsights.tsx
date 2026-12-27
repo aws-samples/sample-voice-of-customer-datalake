@@ -8,6 +8,7 @@
  *
  * @module pages/Dashboard/GitHubInsights
  */
+import { ISSUE_ANALYTICS_PLUGIN } from '../../plugins/capabilities'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -154,8 +155,9 @@ function RepoPicker({ repos, value, onChange }: Readonly<{ repos: string[]; valu
   )
 }
 
-/** The plugin id GitHub Issues feedback is stored under (plugins/github_issues). */
-const GITHUB_SOURCE = 'github_issues'
+/** The source issue feedback is stored under: the plugin whose manifest declares `capabilities.issueAnalytics`
+ *  (its manifest (plugins/capabilities.ts), never a spelled id: TENETS.md tenet 5); '' without one, which no breakdown counts. */
+const GITHUB_SOURCE = ISSUE_ANALYTICS_PLUGIN ?? ''
 
 export default function GitHubInsights({ dateParams, sources }: Readonly<{ dateParams: DateRangeParams; sources: SourceBreakdown | undefined }>) {
   const { t } = useTranslation(['dashboard', 'common', 'decisions'])

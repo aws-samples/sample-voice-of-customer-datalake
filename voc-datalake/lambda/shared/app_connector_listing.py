@@ -18,10 +18,13 @@ import json
 from collections.abc import Mapping
 from typing import Any, Final
 
+from shared.plugin_capabilities import connector_plugins
+
 __all__ = ['connector_configs', 'connector_view']
 
-#: The multi-instance plugins (integrations_handler.APP_CONFIG_PLUGINS), in the order the list shows them.
-CONNECTOR_SOURCES: Final = ('app_reviews_ios', 'app_reviews_android', 'web_reviews')
+#: The multi-instance plugins (``capabilities.connectors``, shared/plugin_capabilities.py), in the order the list shows
+#: them.
+CONNECTOR_SOURCES: Final = connector_plugins()
 #: What each connector shows: no credential exists on these configs today, and none would pass.
 CONNECTOR_FIELDS: Final = (
     'id', 'app_name', 'app_id', 'package_name', 'url', 'enabled', 'frequency_minutes', 'source_id', 'radar_brand',

@@ -3,6 +3,7 @@
  */
 import { EventType, type CustomEvent } from '@ag-ui/core';
 import { z } from 'zod';
+import { ISSUE_ANALYTICS_PLUGIN } from '../../../plugin-capabilities.js';
 import { CUSTOM_EVENTS, DEFAULT_WINDOW_DAYS } from '../../contract.js';
 import type { AssistantRunContext, ServerToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
@@ -42,11 +43,13 @@ type MetricsArgs = z.infer<typeof metricsInput>;
 /** What every metric route filters on besides the window; `sentiment` also takes one category. */
 const METRIC_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set(['source', 'usefulness', 'channel', 'tag', 'dims', 'rating', 'urgent']);
 const SENTIMENT_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set([...METRIC_FLOOR_FIELDS, 'category']);
-const GITHUB_SOURCE = 'github_issues';
+/** The issue-analytics source (its manifest's `capabilities.issueAnalytics`, never a spelled id: TENETS.md tenet 5);
+ *  '' without one, which a floor never admits. */
+const GITHUB_SOURCE = ISSUE_ANALYTICS_PLUGIN ?? '';
 
 /**
- * The metric's filters under the user's floor (floor-args.ts). github reads GitHub Issues only, so it
- * is checked as `source=github_issues` (a floor without that source matches nothing) and sends none.
+ * The metric's filters under the user's floor (floor-args.ts). github reads the issue-analytics source only, so it
+ * is checked as `source=<that plugin>` (a floor without that source matches nothing) and sends none.
  */
 function metricsFloor(ctx: AssistantRunContext, args: MetricsArgs) {
   const unsourced = UNSOURCED_METRICS.has(args.metric);

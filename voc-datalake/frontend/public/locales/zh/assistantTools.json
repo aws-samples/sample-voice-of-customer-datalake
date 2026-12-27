@@ -242,9 +242,9 @@
         "jsonld": "JSON-LD（结构化评论数据）"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store（iOS）",
-        "app_reviews_android": "Google Play（Android）",
-        "web_reviews": "网页评论页面"
+        "app_store": "Apple App Store（iOS）",
+        "google_play": "Google Play（Android）",
+        "review_page": "网页评论页面"
       },
       "sort": {
         "most_recent": "最新",

@@ -40,6 +40,7 @@ from engineering.runtime.harness_switch import (
 )
 from engineering.runtime.interface import RuntimeRefused
 from shared.model_config import inference_scope
+from shared.plugin_capabilities import github_app_sign_in_plugin
 
 #: AgentCore Runtime's "Active Session Workloads per Account" (its service code is bedrock-agentcore; 5,000 in
 #: us-east-1 and us-west-2, read 2026-11-16 with service-quotas list-service-quotas).
@@ -58,9 +59,9 @@ def _repo_partition() -> str:
     return f'WS#{current_ws()}#REPO#'
 
 
-#: The deployment-wide Issues source's watermark of a repository (plugins/github_issues: ``repo#<owner/name>``, under
-#: the plugin's id, base_ingestor.py ``_watermark_source``).
-ISSUES_WATERMARK_PREFIX: Final = 'github_issues#repo#'
+#: The deployment-wide Issues source's watermark of a repository (``repo#<owner/name>``, under the id of the plugin
+#: that signs in with a GitHub App, shared/plugin_capabilities.py; base_ingestor.py ``_watermark_source``).
+ISSUES_WATERMARK_PREFIX: Final = f'{github_app_sign_in_plugin() or ""}#repo#'
 #: The Agents API's environment for the checks (api-assistant-lambdas.ts).
 IMAGE_LANGUAGES_ENV: Final = 'ENGINEERING_IMAGE_LANGUAGES'
 NETWORK_ENV: Final = 'ENGINEERING_AGENT_NETWORK'

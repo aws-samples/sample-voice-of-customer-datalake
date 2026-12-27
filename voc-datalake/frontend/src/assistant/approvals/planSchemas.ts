@@ -13,21 +13,12 @@ import { z } from 'zod'
 import { PLAN_ID_RE, planSchema } from '@stream/assistant/plan/schema'
 import { idSchema } from './schemas'
 import { nonEmpty } from '@stream/assistant/tools/client/text-schemas'
+import { RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS } from '@stream/plugin-capabilities'
 
-/**
- * The plugins whose ingestor `POST /sources/{source}/run` starts by hand (every
- * plugin with an ingestor except `webscraper`, which runs per scraper through
- * `run_scraper`).
- */
-const RUN_SOURCE_IDS = ['app_reviews_ios', 'app_reviews_android', 'github_issues', 's3_import', 'synthetic_reviews', 'web_reviews'] as const
-
+// The plugins whose ingestor `POST /sources/{source}/run` starts by hand (every plugin with an ingestor except the
+// scraper list's, which runs per scraper through `run_scraper`), and those with an EventBridge schedule
+// `PUT /sources/{source}/enable|disable` toggles: the stream's own lists, from the manifests (8.00.00).
 export const runSourceArgs = z.strictObject({ source: z.enum(RUN_SOURCE_IDS) })
-
-/**
- * The plugins with an EventBridge schedule `PUT /sources/{source}/enable|disable`
- * toggles (`set_source_enabled`; the stream's `SCHEDULED_SOURCE_IDS`).
- */
-const SCHEDULED_SOURCE_IDS = ['app_reviews_ios', 'app_reviews_android', 'github_issues', 'web_reviews', 'webscraper'] as const
 
 export const setSourceEnabledArgs = z.strictObject({ source: z.enum(SCHEDULED_SOURCE_IDS), enabled: z.boolean() })
 

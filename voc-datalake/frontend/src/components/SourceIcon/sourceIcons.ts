@@ -4,7 +4,8 @@
  * Feedback items carry a `source_platform` (and sometimes a `source_channel`);
  * plugin manifests carry a plain `icon` word. Both resolve to a lucide glyph
  * here (the same icon set as the navigation), so no source is ever shown as an
- * emoji, and a new source needs one line in one map.
+ * emoji. A plugin's own source takes its manifest's icon (never its id spelled
+ * here, TENETS.md tenet 5); any other source needs one line in one map.
  *
  * @module components/SourceIcon/sourceIcons
  */
@@ -12,19 +13,13 @@ import {
   CircleDot, FlaskConical, Globe, MessageSquare, MessageSquareText, Package, PenLine, Plug, Smartphone,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { bundledPlugin } from '../../plugins/capabilities'
 
-/** Feedback `source_platform` / `source_channel` values → icon. */
+/** Feedback `source_platform` / `source_channel` values that are no plugin's own id → icon. */
 const PLATFORM_ICONS: Readonly<Record<string, LucideIcon>> = {
-  webscraper: Globe,
   web_scrape: Globe,
   web_scrape_jsonld: Globe,
   manual_import: PenLine,
-  s3_import: Package,
-  // An issue tracker: lucide's brand logos are deprecated, so the "issue" glyph.
-  github_issues: CircleDot,
-  app_reviews_ios: Smartphone,
-  app_reviews_android: Smartphone,
-  synthetic_reviews: FlaskConical,
   feedback_form: MessageSquareText,
   prototype_feedback: MessageSquareText,
 }
@@ -34,6 +29,7 @@ const MANIFEST_ICONS: Readonly<Record<string, LucideIcon>> = {
   Web: Globe,
   iOS: Smartphone,
   Android: Smartphone,
+  // An issue tracker: lucide's brand logos are deprecated, so the "issue" glyph.
   GitHub: CircleDot,
   Package,
   Synthetic: FlaskConical,
@@ -47,6 +43,8 @@ function lookup(map: Readonly<Record<string, LucideIcon>>, key: string | undefin
 
 /** The icon for a feedback item's source; scrapers (`scraper_*`) and web-review sites (`web_*`) are web sources. */
 export function sourceIcon(platform: string, channel?: string): LucideIcon {
+  const plugin = bundledPlugin(platform)
+  if (plugin !== undefined) return manifestIcon(plugin.icon, plugin.category)
   if (platform.startsWith('scraper_') || platform.startsWith('web_')) return Globe
   return lookup(PLATFORM_ICONS, platform) ?? lookup(PLATFORM_ICONS, channel) ?? MessageSquare
 }

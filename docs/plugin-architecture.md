@@ -186,10 +186,18 @@ The trigger needs an enabled ingestor. The ingestor gets read access to the impo
 
 ### Capabilities
 
-Platform code should not branch on a plugin id (TENETS.md tenet 5): a source that needs different
-handling declares it in its manifest, and the stacks render the declaration into what the platform
-reads. The one grant still keyed on an id is the `github_issues` GitHub App sign-in
-([Roles](#ingestor-vocingestionstack)).
+Platform code never branches on a plugin id (TENETS.md tenet 5): a source that needs different
+handling declares it in its manifest, and the platform finds the plugin by the declaration. Since
+8.00.00 the manifest generator (`npm run generate:manifests`, `scripts/generate-manifests.ts`) writes
+every plugin's capabilities (`lib/plugin-capabilities.ts`) to `lambda/shared/plugin_capabilities.json`
+(the Python Lambdas, `lambda/shared/plugin_capabilities.py`), `lambda/stream/src/plugin-capabilities.json`
+(the assistant, and the web app's assistant cards through `@stream/plugin-capabilities`) and each entry's
+`capabilities` in `frontend/src/plugins/manifests.json` (`frontend/src/plugins/capabilities.ts`);
+`lib/plugin-capabilities.test.ts` fails when one differs from the manifests (regenerate and commit). The
+stacks read the manifests themselves. Two guards fail on a string literal whose whole text is a bundled
+plugin's id anywhere in deployed code: `lib/no-plugin-id-branches.test.ts` (the stacks, the CDK app, the
+web app, the assistant) and `lambda/shared/test/test_no_plugin_id_branches.py` (`lambda/` and
+`plugins/_shared/`). A plugin's own folder and tests may name ids.
 
 | Declaration | Read by | Effect | Declared by |
 |-------------|---------|--------|-------------|
@@ -197,6 +205,12 @@ reads. The one grant still keyed on an id is the `github_issues` GitHub App sign
 | `infrastructure.ingestor.jobNotices` | `ingestion-stack.ts`, `ingestion-roles.ts` | Dedicated role + the `jobs` publish policy and host; a reprocess run's end reaches its starter (docs/realtime.md) | `s3_import` |
 | `infrastructure.ingestor.bedrock` / `browser` / `webSearch` | `ingestion-roles.ts` | Dedicated role with the Bedrock / browser / web search grants | `bedrock`: `web_reviews`, `synthetic_reviews`; `browser`, `webSearch`: `web_reviews` |
 | `infrastructure.webhook.memory` | `api-stack.ts` | Receiver MemorySize | `github_issues` (512) |
+| `capabilities.issueAnalytics` | `GET /metrics/github` (`lambda/shared/github_metrics.py` `ISSUE_SOURCE`), the release watch, the engineering agents' issue triggers, the assistant's `get_metrics` issues metric, the dashboard's issues panel | Its records are issues with releases and labels (`issue_attributes`), which the issue analytics read | `github_issues` |
+| `capabilities.scraperConfigs` | the scrapers and integrations APIs (`/scrapers`, the `configs` checks), the Source policies page, the source picker | Its settings are a list of scrapers, each checked by the scraper rules and the URL policy; its reviews carry each scraper's name, never the plugin's id | `webscraper` |
+| `capabilities.connectors` `{identityField, kind, sourceSuffix?}` | `/integrations/{source}/apps` and `GET /scrapers/connectors`, the assistant's `create_app_connector`, the Data sources page | A multi-instance plugin: `kind` `app_store` / `google_play` (an app, its reviews under `<app_name><sourceSuffix>`) or `review_page` (a target the route checks and mints a source id for); `identityField` names the same app or page twice | `app_reviews_ios` (`app_id`, `app_store`, `_iOS`), `app_reviews_android` (`package_name`, `google_play`, `_Android`), `web_reviews` (`url`, `review_page`) |
+| `infrastructure.ingestor.githubAppSignIn` | `ingestion-roles.ts`, `engineering-app-tokens.ts`, the engineering agents' issues source | With the engineering agents on: a dedicated role that may invoke the GitHub App token function, its name in `ENGINEERING_APP_TOKENS_FUNCTION`, the webhook's App secrets; one plugin at most | `github_issues` |
+| `infrastructure.s3Trigger` | the S3 import API (`lib/stacks/api-s3-import-lambda.ts`), the integrations API (Run now refused in a workspace), the source picker (admin-only) | The S3 import: one plugin exactly | `s3_import` |
+| `infrastructure.ingestor.browser` | the design capture (`lib/stacks/design-capture.ts`), which reuses its browser modules | One plugin exactly | `web_reviews` |
 
 Every declaration is off by default. `updatesItems` is read from every loaded plugin, enabled or
 not (`processing-stack-consolidated.ts`).
@@ -315,10 +329,11 @@ Plugins that need nothing else share one role. A plugin gets its own role when i
   under every inference scope;
 - `jobNotices: true`: the `jobs` publish policy.
 
-One grant is keyed on a plugin id rather than a manifest declaration: with the engineering agents on
-(the default; `-c engineeringAgents=false` opts out), `github_issues` gets its own role with
-`lambda:InvokeFunction` on the GitHub App token function (`voc-engineering-app-tokens`) and its name in
-`ENGINEERING_APP_TOKENS_FUNCTION` ([github-issues.md](github-issues.md)).
+- `githubAppSignIn: true` (since 8.00.00 a declaration, no longer keyed on the plugin's id): with the
+  engineering agents on (the default; `-c engineeringAgents=false` opts out), its own role with
+  `lambda:InvokeFunction` on the GitHub App token function (`voc-engineering-app-tokens`) and its name in
+  `ENGINEERING_APP_TOKENS_FUNCTION` ([github-issues.md](github-issues.md)); the same grant as before, for
+  `github_issues`.
 
 An app-review run (`app_reviews_ios`, `app_reviews_android`) continues a long run in a new invocation
 of its own function, with the grant its schedule brings; each part of a run in a workspace carries its
@@ -858,9 +873,9 @@ offers `synthetic` plugins as generators.
 
 The card shows the plugin's name and description from the locale files, not the manifest. Add
 `pluginCopy.<camelCaseId>.name` and `.description` to `frontend/public/locales/<lang>/settings.json`
-in all nine locales (`de`, `en`, `es`, `fr`, `ja`, `ko`, `pl`, `pt`, `zh`), and the id to
-`PLUGIN_COPY_KEYS` in `frontend/src/plugins/pluginCopy.ts`. `pluginCopy.test.tsx` fails for a
-manifest without them.
+in all nine locales (`de`, `en`, `es`, `fr`, `ja`, `ko`, `pl`, `pt`, `zh`): `frontend/src/plugins/pluginCopy.ts`
+builds the key from the id (since 8.00.00 no table lists the ids). `pluginCopy.test.tsx` fails for a
+manifest without them. A plugin's own source (`source_platform` equal to its id) takes its manifest's icon.
 
 ## Tooling
 

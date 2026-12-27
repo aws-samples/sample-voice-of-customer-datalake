@@ -14,6 +14,7 @@
  */
 import { z } from 'zod'
 import { dimensionDefaultsSchema, labelTagsSchema } from '@stream/assistant/tools/client/allowlists'
+import { CONNECTOR_PLUGINS, connectorsOf, type ConnectorKind } from '@stream/plugin-capabilities'
 import type { ScraperConfig } from '../../api/types'
 
 export const SPA_SCRAPER_LIMITS = {
@@ -160,13 +161,15 @@ export function scraperFingerprint(record: unknown): string {
 
 // ── App-review connectors ───────────────────────────────────────────────────
 
-export const APP_SOURCES = ['app_reviews_ios', 'app_reviews_android', 'web_reviews'] as const
-export type AppSource = (typeof APP_SOURCES)[number]
-export const SORT_ORDERS_BY_SOURCE = {
-  app_reviews_ios: ['most_recent'],
-  app_reviews_android: ['newest', 'rating'],
-  web_reviews: [],
-} as const satisfies Record<AppSource, readonly string[]>
+/** The multi-instance plugins (their manifests' `capabilities.connectors`, `@stream/plugin-capabilities`: never their
+ *  ids, TENETS.md tenet 5). */
+export const APP_SOURCES = CONNECTOR_PLUGINS
+/** Each kind's `sort_by` options, as its manifest lists them. */
+export const SORT_ORDERS_BY_KIND = {
+  app_store: ['most_recent'],
+  google_play: ['newest', 'rating'],
+  review_page: [],
+} as const satisfies Record<ConnectorKind, readonly string[]>
 export const APP_FREQUENCIES = [0, 15, 30, 60, 180, 360, 720, 1440] as const
 export const SPA_APP_LIMITS = { maxAppName: 100, maxPackageName: 255, maxReviewsPerRun: 5000, maxAppIdLength: 15 } as const
 export const SPA_APP_DEFAULTS = { maxReviewsPerRun: 500, frequencyMinutes: 0 } as const
@@ -174,17 +177,25 @@ export const SPA_APP_DEFAULTS = { maxReviewsPerRun: 500, frequencyMinutes: 0 } a
 export const SPA_WEB_PAGES = { min: 0, max: 100, default: 10 } as const
 /** web_reviews `max_reviews` (lambda/shared/web_review_targets.py); 0 = no review limit. */
 export const SPA_WEB_REVIEWS = { min: 0, max: 5000, default: 0 } as const
-/** The field each source names its target by. */
-export const APP_ID_FIELD = {
-  app_reviews_ios: 'app_id', app_reviews_android: 'package_name', web_reviews: 'url',
-} as const satisfies Record<AppSource, string>
-/** The fields only that source takes. */
-const FIELDS_BY_SOURCE = {
-  app_reviews_ios: ['app_id', 'sort_by', 'max_reviews_per_run'],
-  app_reviews_android: ['package_name', 'sort_by', 'max_reviews_per_run'],
-  web_reviews: ['url', 'max_pages', 'max_reviews'],
-} as const satisfies Record<AppSource, readonly string[]>
-const SOURCE_ONLY_FIELDS = [...new Set(Object.values(FIELDS_BY_SOURCE).flat())]
+/** The field each kind names its target by (a manifest's `connectors.identityField`). */
+const ID_FIELD_BY_KIND = { app_store: 'app_id', google_play: 'package_name', review_page: 'url' } as const satisfies Record<ConnectorKind, string>
+/** The fields only that kind takes. */
+const FIELDS_BY_KIND = {
+  app_store: ['app_id', 'sort_by', 'max_reviews_per_run'],
+  google_play: ['package_name', 'sort_by', 'max_reviews_per_run'],
+  review_page: ['url', 'max_pages', 'max_reviews'],
+} as const satisfies Record<ConnectorKind, readonly string[]>
+const SOURCE_ONLY_FIELDS = [...new Set(Object.values(FIELDS_BY_KIND).flat())]
+
+/** What `source`'s connectors read; `review_page` for any other source, which the schema's enum already refused. */
+export function connectorKind(source: string): ConnectorKind {
+  return connectorsOf(source)?.kind ?? 'review_page'
+}
+
+/** The field `source`'s connectors name their app or page by. */
+export function appIdField(source: string): (typeof ID_FIELD_BY_KIND)[ConnectorKind] {
+  return ID_FIELD_BY_KIND[connectorKind(source)]
+}
 
 const APP_LABEL_RULE = /^[A-Za-z0-9][\w .-]*$/
 const JAVA_SEGMENT = /^[A-Za-z]\w*$/
@@ -207,13 +218,14 @@ export const createAppConnectorArgs = z.strictObject({
   radar_brand: radarBrandArg.optional(),
 }).check((ctx) => {
   const args = ctx.value
-  const wanted = APP_ID_FIELD[args.source]
-  const own: readonly string[] = FIELDS_BY_SOURCE[args.source]
+  const kind = connectorKind(args.source)
+  const wanted = ID_FIELD_BY_KIND[kind]
+  const own: readonly string[] = FIELDS_BY_KIND[kind]
   const issue = (path: string, message: string) => ctx.issues.push({ code: 'custom', path: [path], message, input: args })
   if (args[wanted] === undefined) issue(wanted, `${args.source} needs ${wanted}`)
   SOURCE_ONLY_FIELDS.filter((field) => !own.includes(field) && args[field] !== undefined)
     .forEach((field) => issue(field, `${args.source} does not take ${field}`))
-  const orders: readonly string[] = SORT_ORDERS_BY_SOURCE[args.source]
+  const orders: readonly string[] = SORT_ORDERS_BY_KIND[kind]
   if (args.sort_by !== undefined && orders.length > 0 && !orders.includes(args.sort_by)) issue('sort_by', `one of ${orders.join(', ')}`)
 })
 
@@ -224,7 +236,8 @@ export function appConnectorRecord(args: CreateAppConnectorArgs): Record<string,
   const frequency = String(args.frequency_minutes ?? SPA_APP_DEFAULTS.frequencyMinutes)
   // Absent = an ordinary source; the card's "Radar source" row reads it from here.
   const radar: Record<string, string> = args.radar_brand === undefined ? {} : { radar_brand: args.radar_brand }
-  if (args.source === 'web_reviews') {
+  const kind = connectorKind(args.source)
+  if (kind === 'review_page') {
     return {
       app_name: args.app_name,
       url: args.url ?? '',
@@ -234,11 +247,12 @@ export function appConnectorRecord(args: CreateAppConnectorArgs): Record<string,
       ...radar,
     }
   }
-  const idField = APP_ID_FIELD[args.source]
+  const idField = ID_FIELD_BY_KIND[kind]
+  const orders: readonly string[] = SORT_ORDERS_BY_KIND[kind]
   return {
     app_name: args.app_name,
     [idField]: args[idField] ?? '',
-    sort_by: args.sort_by ?? SORT_ORDERS_BY_SOURCE[args.source][0],
+    sort_by: args.sort_by ?? orders[0] ?? '',
     max_reviews_per_run: String(args.max_reviews_per_run ?? SPA_APP_DEFAULTS.maxReviewsPerRun),
     frequency_minutes: frequency,
     ...radar,

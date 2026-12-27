@@ -103,5 +103,9 @@
     "sort_by": "newest",
     "max_reviews_per_run": "500",
     "frequency_minutes": "1440"
+  },
+
+  "capabilities": {
+    "connectors": { "identityField": "package_name", "kind": "google_play", "sourceSuffix": "_Android" }
   }
 }

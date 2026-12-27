@@ -101,6 +101,10 @@ const IngestorInfraSchema = z.object({
   // docs/realtime.md), so the plugin gets a DEDICATED role carrying VocCoreStack's `jobs` publish policy and
   // the Event API's host in its environment. Never the shared role.
   jobNotices: z.boolean().optional().default(false),
+  // Opt-in capability (8.00.00): the ingestor signs in with a GitHub App, so its role may invoke the engineering
+  // agents' token function (the function's name in its environment) and its webhook's deliveries are checked with an
+  // App's secret. One plugin at most may declare it (lib/plugin-capabilities.ts). See ingestion-roles.ts.
+  githubAppSignIn: z.boolean().optional().default(false),
   // Gone (docs/multi-workspace.md): every scheduled role may invoke its own function (the tick's fan-out, the
   // continuation parts) and an unscheduled one may not, so the opt-in decides nothing any more. Refused rather
   // than ignored, so a manifest still relying on it fails its load instead of silently losing the grant.
@@ -138,11 +142,32 @@ const InfrastructureSchema = z.object({
  * What the PLATFORM does differently for this source's records, declared by the plugin instead of
  * the platform naming plugin ids (TENETS.md tenet 5). Strict: a misspelt capability fails the load.
  */
+/** A multi-instance plugin's connectors (`<id>_configs`, `/integrations/{source}/apps`): what names one, and how. */
+const ConnectorsSchema = z.strictObject({
+  // The config field that names the same app or page twice (a create refuses a second one).
+  identityField: ConfigKeySchema,
+  // What one connector reads: an App Store app, a Google Play app, or a review web page (a target the route checks
+  // and mints a source id for, lambda/shared/web_review_targets.py).
+  kind: z.enum(['app_store', 'google_play', 'review_page']),
+  // An app connector's reviews are stored under `<app_name><sourceSuffix>` (lambda/shared/source_platforms.py); a
+  // review page's under the source id the route mints, so it names none.
+  sourceSuffix: z.string().regex(/^_[A-Za-z]{1,16}$/).optional(),
+});
+
 const CapabilitiesSchema = z.strictObject({
   // The source sends an item again whenever it changes (an issue tracker), and the processor
   // refreshes the stored item in place instead of skipping it as a duplicate
   // (lambda/shared/source_updates.py; the records must carry `issue_attributes`).
   updatesItems: z.boolean().optional().default(false),
+  // (8.00.00) Its records are issues with releases and labels (`issue_attributes`): the issue analytics read them
+  // (`GET /metrics/github`, the release watch, the dashboard's issues panel, the assistant's issue metrics, the
+  // engineering agents' issue triggers).
+  issueAnalytics: z.boolean().optional().default(false),
+  // (8.00.00) Its settings are a list of scrapers (`configs`, saved through `/scrapers`, each checked by the scraper
+  // rules and the URL policy), and each scraper's reviews carry the scraper's own name, never the plugin's id.
+  scraperConfigs: z.boolean().optional().default(false),
+  // (8.00.00) A multi-instance plugin: its connectors, one per app or page.
+  connectors: ConnectorsSchema.optional(),
 });
 
 const IntegritySchema = z.object({
@@ -514,8 +539,9 @@ export function secretConfigKeysByPlugin(plugins: PluginManifest[]): Record<stri
 /** A capability a plugin declares in its manifest's `capabilities` block. */
 export type PluginCapability = keyof z.infer<typeof CapabilitiesSchema>;
 
-/** The ids of the plugins declaring `capability`, sorted (an env value must not churn with disk order). */
-export function pluginIdsWithCapability(plugins: readonly PluginManifest[], capability: PluginCapability): string[] {
+/** The ids of the plugins declaring the boolean `capability`, sorted (an env value must not churn with disk order). */
+export function pluginIdsWithCapability(plugins: readonly PluginManifest[],
+  capability: Exclude<PluginCapability, 'connectors'>): string[] {
   return plugins.filter((plugin) => plugin.capabilities?.[capability] === true).map((plugin) => plugin.id).sort(byCodeUnit);
 }
 

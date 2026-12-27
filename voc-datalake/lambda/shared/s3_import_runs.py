@@ -40,6 +40,7 @@ from shared.exceptions import ConflictError, ServiceError
 from shared.ids import STAMP_FORMAT, timestamped_id
 from shared.ingest_tables import table_view
 from shared.logging import logger
+from shared.plugin_identity import S3_IMPORT_SOURCE
 from shared.run_rows import source_run_partition
 from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import now_iso, parse_iso
@@ -47,7 +48,8 @@ from shared.workspace import WorkspaceContext
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import WorkspaceScope, optional_scope
 
-SOURCE = 's3_import'
+#: The S3 import plugin (shared/plugin_identity.py ``S3_IMPORT_SOURCE``, from its manifest's ``s3Trigger``).
+SOURCE = S3_IMPORT_SOURCE
 #: The deployment's run partition, `run_partition(None)`'s answer (spelled out: lib/stacks/api-s3-import-lambda.test.ts
 #: reads it here to pin the role's `dynamodb:LeadingKeys`).
 SOURCE_RUN_PK = 'SOURCE_RUN#s3_import'

@@ -37,6 +37,7 @@ import { grantClaudeModels } from '../utils/claude-model-grant';
 import { rootPluginAssetExcludes } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { DESIGN_CAPTURE_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { browserPlugin } from '../plugin-capabilities';
 import { BROWSER_STREAM_SUPPRESSION, managedBrowserStatements } from './ingestion-roles';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
@@ -59,10 +60,12 @@ export const DESIGN_ICONS_PREFIX = `company-context/design/${DESIGN_ICONS_NAME}`
 /** One page and one vision call; the browser session itself is capped at 120 s in the worker. */
 export const DESIGN_CAPTURE_TIMEOUT = cdk.Duration.minutes(5);
 export const DESIGN_CAPTURE_MEMORY_MB = 512;
-/** The web_reviews modules the worker reuses (copied flat beside it). */
+/** The browser plugin's modules the worker reuses (copied flat beside it). */
 const REUSED_BROWSER_MODULES = ['agentcore_browser.py', 'cdp_client.py', 'block_detection.py'];
 const OWN_TREE_EXCLUDE = '/lambda/design_capture/';
-const BROWSER_PLUGIN = 'web_reviews';
+/** The plugin whose ingestor drives the AgentCore browser (`infrastructure.ingestor.browser`, lib/plugin-capabilities.ts:
+ *  never its id, TENETS.md tenet 5). */
+const BROWSER_PLUGIN = browserPlugin();
 
 export interface DesignCaptureProps {
   aggregatesTable: dynamodb.ITable;

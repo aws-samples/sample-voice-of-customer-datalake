@@ -119,7 +119,23 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false,
+      "connectors": {
+        "identityField": "package_name",
+        "kind": "google_play",
+        "sourceSuffix": "_Android"
+      }
+    }
   },
   {
     "id": "app_reviews_ios",
@@ -221,7 +237,23 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false,
+      "connectors": {
+        "identityField": "app_id",
+        "kind": "app_store",
+        "sourceSuffix": "_iOS"
+      }
+    }
   },
   {
     "id": "github_issues",
@@ -321,7 +353,18 @@
     "hasWebhook": true,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": true,
+      "issueAnalytics": true,
+      "scraperConfigs": false,
+      "githubAppSignIn": true,
+      "browser": false,
+      "webSearch": false
+    }
   },
   {
     "id": "s3_import",
@@ -370,7 +413,18 @@
     "hasWebhook": false,
     "hasS3Trigger": true,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": false,
+      "s3Trigger": true,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false
+    }
   },
   {
     "id": "synthetic_reviews",
@@ -493,7 +547,18 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": false,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false
+    }
   },
   {
     "id": "web_reviews",
@@ -613,7 +678,22 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": true,
+      "webSearch": true,
+      "connectors": {
+        "identityField": "url",
+        "kind": "review_page"
+      }
+    }
   },
   {
     "id": "webscraper",
@@ -646,6 +726,17 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": true,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false
+    }
   }
 ]

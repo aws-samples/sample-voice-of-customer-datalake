@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import {
-  APP_FREQUENCIES, APP_SOURCES, SCRAPER_ID_RULE, SCRAPER_METHODS, SELECTOR_KEYS, SORT_ORDERS_BY_SOURCE, SPA_APP_DEFAULTS,
+  APP_FREQUENCIES, APP_SOURCES, SCRAPER_ID_RULE, SCRAPER_METHODS, SELECTOR_KEYS, SORT_ORDERS_BY_KIND, SPA_APP_DEFAULTS,
   SPA_APP_LIMITS, SPA_SCRAPER_LIMITS, SPA_WEB_PAGES, SPA_WEB_REVIEWS, createAppConnectorArgs, createScraperShape, updateScraperArgs,
 } from './scraperSchemas'
 import { at } from '@test/defined'
@@ -96,17 +96,22 @@ describe('scraper bounds: stream ⇄ SPA ⇄ scrapers_handler.py', () => {
 })
 
 describe('app connector bounds: stream ⇄ SPA ⇄ integrations_handler.py ⇄ manifests', () => {
-  it('the same sources, and they are the route\u2019s APP_CONFIG_PLUGINS', () => {
-    expect(streamList('APP_CONNECTOR_SOURCES')).toStrictEqual([...APP_SOURCES])
-    const plugins = /APP_CONFIG_PLUGINS = \{([^}]*)\}/.exec(integrations)?.[1] ?? ''
-    expect(sorted([...plugins.matchAll(/'([^']+)'/g)].map((m) => at(m, 1)))).toStrictEqual(sorted(APP_SOURCES))
+  // (8.00.00: the sources come from the manifests' `capabilities.connectors`, on every side: never spelled out)
+  it('the same sources, the manifests\u2019 connector plugins, and they are the route\u2019s APP_CONFIG_PLUGINS', () => {
+    expect(stream).toContain('const APP_CONNECTOR_SOURCES = CONNECTOR_PLUGINS;')
+    expect(integrations).toContain('APP_CONFIG_PLUGINS: Final = frozenset(connector_plugins())')
+    const declaring = ['app_reviews_ios', 'app_reviews_android', 'web_reviews']
+      .filter((id) => z.object({ capabilities: z.object({ connectors: z.object({}).loose() }).loose() }).loose()
+        .safeParse(JSON.parse(read(`plugins/${id}/manifest.json`))).success)
+    expect(sorted(APP_SOURCES)).toStrictEqual(sorted(declaring))
+    expect(APP_SOURCES).toStrictEqual(['app_reviews_ios', 'app_reviews_android', 'web_reviews'])
   })
 
   it('the same sort orders per store, as the manifests list them', () => {
-    expect(streamList('IOS_SORT_ORDERS')).toStrictEqual([...SORT_ORDERS_BY_SOURCE.app_reviews_ios])
-    expect(streamList('ANDROID_SORT_ORDERS')).toStrictEqual([...SORT_ORDERS_BY_SOURCE.app_reviews_android])
-    expect(options('app_reviews_ios', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_SOURCE.app_reviews_ios])
-    expect(options('app_reviews_android', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_SOURCE.app_reviews_android])
+    expect(streamList('IOS_SORT_ORDERS')).toStrictEqual([...SORT_ORDERS_BY_KIND.app_store])
+    expect(streamList('ANDROID_SORT_ORDERS')).toStrictEqual([...SORT_ORDERS_BY_KIND.google_play])
+    expect(options('app_reviews_ios', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_KIND.app_store])
+    expect(options('app_reviews_android', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_KIND.google_play])
   })
 
   it('the same frequencies, as both manifests offer them', () => {

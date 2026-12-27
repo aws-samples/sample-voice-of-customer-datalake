@@ -10,6 +10,7 @@
 import {
   MANUAL_IMPORT_SOURCE, MAX_RETENTION_DAYS, MAX_SOURCE_PROFILES, MIN_RETENTION_DAYS, SOURCE_ID_RE, defaultSourceProfile,
 } from '../../api/sourceProfilesApi'
+import { SCRAPER_CONFIGS_PLUGIN } from '../../plugins/capabilities'
 import { sourceKey } from '@stream/tools/source-key'
 import { isLegalBasis } from '../../utils/legalBasis'
 import { DEFAULT_RETENTION_DAYS } from './piiPolicy'
@@ -57,10 +58,11 @@ export function toWire(draft: readonly DraftProfile[]): SourceProfile[] {
 }
 
 /**
- * The web scraper plugin's id is never an item's source: each scraper's reviews
- * carry the SCRAPER'S NAME as `source_platform` (docs/source-policies.md).
+ * The scraper list's plugin's id (its manifest's `capabilities.scraperConfigs`, `@stream/plugin-capabilities`: never a
+ * spelled id) is never an item's source: each scraper's reviews carry the SCRAPER'S NAME as `source_platform`
+ * (docs/source-policies.md).
  */
-const WEB_SCRAPER_PLUGIN_ID = 'webscraper'
+const WEB_SCRAPER_PLUGIN_ID = SCRAPER_CONFIGS_PLUGIN
 
 /**
  * Source ids items really carry: every enabled plugin except the web scraper,

@@ -39,13 +39,17 @@ use `re.fullmatch`, so no anchors are needed in the pattern.
 """
 
 import re
+from typing import Final
+
+from shared.plugin_capabilities import s3_trigger_plugins
 
 __all__ = ["PLUGIN_IDENTIFIER_RULES", "S3_IMPORT_SOURCE", "is_valid_plugin_identifier"]
 
-#: The S3 import plugin's id: its whole-file originals (plugins/_shared/raw_original.py) and the integrations API's
-#: refusal of its Run now in a workspace (a workspace's S3 import runs from its upload or reprocess, through the S3
-#: import API) name it.
-S3_IMPORT_SOURCE = "s3_import"
+#: The S3 import plugin's id: the plugin the import bucket's object-created events run (``infrastructure.s3Trigger``,
+#: shared/plugin_capabilities.py: never spelled here, TENETS.md tenet 5; '' without one). Its whole-file originals
+#: (plugins/_shared/raw_original.py), the S3 import API's runs and the integrations API's refusal of its Run now in a
+#: workspace (a workspace's S3 import runs from its upload or reprocess, through the S3 import API) name it.
+S3_IMPORT_SOURCE: Final = next(iter(s3_trigger_plugins()), '')
 
 PLUGIN_IDENTIFIER_RE = re.compile(r'[a-z0-9](?:[a-z0-9_]{0,62}[a-z0-9])?')
 

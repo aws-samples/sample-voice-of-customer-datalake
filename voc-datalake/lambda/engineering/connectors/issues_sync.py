@@ -70,15 +70,17 @@ from engineering.connectors.connections import (
 from engineering.connectors.connections import utc_iso as _iso
 from shared.concurrency import ordered_map
 from shared.engineering_scope import current_scope, workspace_id_of_scope
-from shared.github_metrics import GITHUB_SOURCE
 from shared.github_rest import GITHUB_NUMBER, parse_repo
 from shared.github_rest import setting_app_id as _app_id
 from shared.github_rest import setting_entries as _entries
 from shared.logging import logger
 from shared.model_fallback import error_code
+from shared.plugin_capabilities import github_app_sign_in_plugin
 from shared.workspace_ids import WORKSPACE_FIELD
 
-PLUGIN: Final = GITHUB_SOURCE
+#: The engineering agents' issues source: the plugin whose ingestor signs in with a GitHub App
+#: (``infrastructure.ingestor.githubAppSignIn``, shared/plugin_capabilities.py, TENETS.md tenet 5); '' without one.
+PLUGIN: Final = github_app_sign_in_plugin() or ''
 #: The plugin's keys in the shared secret (``<plugin>_<key>``: integrations_handler.py's namespace).
 REPOS_KEY: Final = f'{PLUGIN}_repos'
 APP_KEY: Final = f'{PLUGIN}_github_app_id'
@@ -95,7 +97,7 @@ LABEL: Final = ISSUE_LABEL
 LABEL_STATES: Final = ('created', 'present', 'failed')
 #: How many labels are ensured at once (each one token function call of four GitHub requests at most).
 LABEL_WORKERS: Final = 8
-NOT_DEPLOYED: Final = 'the GitHub Issues source is not deployed here (pluginStatus.github_issues)'
+NOT_DEPLOYED: Final = f'the GitHub Issues source is not deployed here (pluginStatus.{PLUGIN})'
 NOT_APP: Final = ('only a connection made through the deployment\'s GitHub App (Connect GitHub) can read its issues '
                   'automatically: add its repository under Administration → Sources → Source settings → GitHub Issues instead')
 _AWS_ERRORS: Final = (ClientError, BotoCoreError)

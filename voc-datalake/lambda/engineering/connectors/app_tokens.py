@@ -106,6 +106,7 @@ from engineering.connectors.upstream import (
 from shared.engineering_scope import ENGINEERING_SCOPE, SCOPE_FIELD, scope_of_event, use_scope
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger
+from shared.plugin_capabilities import github_app_sign_in_plugin
 from shared.workspace_ids import WORKSPACE_FIELD, is_workspace_id
 
 INSPECT: Final = 'inspect_installation'
@@ -119,11 +120,11 @@ FORK_ACTION: Final = 'inspect_fork'
 HOOK_ACTION: Final = 'move_hook'
 ACTIONS: Final = frozenset({INSPECT, ISSUES_ACTION, LABEL_ACTION, SEARCH_ACTION, REPOSITORY_ACTION, FORK_ACTION,
                             HOOK_ACTION})
-#: The only address ``move_hook`` sets: an https URL whose path ends in the github_issues webhook of a workspace
-#: (github_apps.py ``hook_url``); the last segment must be a workspace id (``is_workspace_id``) and the request's own
-#: scope (``_act``).
-HOOK_PATH: Final = re.compile(r'https://[A-Za-z0-9.-]+(?::\d+)?(?:/[A-Za-z0-9._-]+)*/webhooks/github_issues/'
-                              r'(?P<ws>[A-Za-z0-9_]+)')
+#: The only address ``move_hook`` sets: an https URL whose path ends in the webhook of a workspace of the plugin that
+#: signs in with a GitHub App (shared/plugin_capabilities.py; github_apps.py ``hook_url``); the last segment must be
+#: a workspace id (``is_workspace_id``) and the request's own scope (``_act``).
+HOOK_PATH: Final = re.compile(r'https://[A-Za-z0-9.-]+(?::\d+)?(?:/[A-Za-z0-9._-]+)*/webhooks/'
+                              + re.escape(github_app_sign_in_plugin() or '') + r'/(?P<ws>[A-Za-z0-9_]+)')
 MAX_HOOK_URL_CHARS: Final = 512
 _HOOK_FIELDS: Final = frozenset({'action', 'app_id', 'url'})
 #: What a public repository's token may do (7.57.00): read what is public; it names no repository.

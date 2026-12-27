@@ -249,9 +249,9 @@
         "jsonld": "JSON-LD (données d’avis structurées)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)",
-        "web_reviews": "Page d'avis web"
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)",
+        "review_page": "Page d'avis web"
       },
       "sort": {
         "most_recent": "Plus récents",

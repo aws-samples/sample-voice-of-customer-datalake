@@ -303,12 +303,12 @@ they are in place.
 2. **Translate its name and description.** The settings card reads them from the locale files.
    Add `pluginCopy.myReviews.name` and `pluginCopy.myReviews.description` to
    `voc-datalake/frontend/public/locales/<lang>/settings.json` for all nine locales (`de`, `en`,
-   `es`, `fr`, `ja`, `ko`, `pl`, `pt`, `zh`), and add the id to `PLUGIN_COPY_KEYS` in
-   `voc-datalake/frontend/src/plugins/pluginCopy.ts`:
-
-   ```ts
-   my_reviews: { nameKey: 'settings:pluginCopy.myReviews.name', descriptionKey: 'settings:pluginCopy.myReviews.description' },
-   ```
+   `es`, `fr`, `ja`, `ko`, `pl`, `pt`, `zh`). The key is the plugin's id in camel case
+   (`voc-datalake/frontend/src/plugins/pluginCopy.ts` builds it; since 8.00.00 no table lists the ids),
+   and `pluginCopy.test.tsx` fails for a bundled plugin without both in every locale. Then run
+   `npm run generate:manifests` and commit what it writes (the web app's `manifests.json` and the two
+   capability tables, `lambda/shared/plugin_capabilities.json` and `lambda/stream/src/plugin-capabilities.json`):
+   `lib/plugin-capabilities.test.ts` fails while they differ from the manifests.
 
 3. **Size its Lambda.** `voc-datalake/lib/lambda-memory.test.ts` pins the memory of every
    function the app synthesizes. Add `'voc-ingestor-my_reviews': 256` (the manifest's `memory`) to

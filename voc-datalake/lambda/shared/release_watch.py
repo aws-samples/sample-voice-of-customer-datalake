@@ -39,7 +39,7 @@ from shared import category_access
 from shared.brief_cards import BriefCard, BriefContext, CardAction, card_id
 from shared.dynamo_paging import iter_query
 from shared.feedback import DATE_BASIS_REVIEW, basis_date
-from shared.github_metrics import GITHUB_SOURCE, item_version, version_sort_key
+from shared.github_metrics import ISSUE_SOURCE, item_version, version_sort_key
 from shared.indexes import FEEDBACK_BY_DATE_INDEX
 from shared.item_filters import NO_ITEM_FILTERS
 from shared.time_budget import WalkBudget, budgeted_days
@@ -111,7 +111,7 @@ def github_releases(items: Iterable[Mapping[str, Any]], *, since: str, limit: in
     """The latest ``limit`` GitHub versions first seen on or after ``since``, in release order."""
     first_seen: dict[str, str] = {}
     for item in items:
-        if item.get('source_platform') != GITHUB_SOURCE:
+        if item.get('source_platform') != ISSUE_SOURCE:
             continue
         version = item_version(dict(item))
         day = item_day(item)

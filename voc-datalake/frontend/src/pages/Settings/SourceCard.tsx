@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, useId, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { usePluginCopy } from '../../plugins/pluginCopy'
+import { SCRAPER_CONFIGS_PLUGIN } from '../../plugins/capabilities'
 import {
   Loader2, CheckCircle2, ChevronDown,
 } from 'lucide-react'
@@ -60,11 +61,11 @@ interface SourceCardProps {
 }
 
 /**
- * Sources whose settings ARE a raw technical configuration (the web scraper's
- * JSON list, which the Data sources page edits for you): shown collapsed under
+ * Sources whose settings ARE a raw technical configuration (the scraper list's plugin, its manifest's
+ * `capabilities.scraperConfigs`: its JSON list, which the Data sources page edits for you): shown collapsed under
  * "Advanced", never deleted. Every other source's token stays in view.
  */
-const RAW_CONFIG_SOURCES: ReadonlySet<string> = new Set(['webscraper'])
+const RAW_CONFIG_SOURCES: ReadonlySet<string> = new Set(SCRAPER_CONFIGS_PLUGIN === undefined ? [] : [SCRAPER_CONFIGS_PLUGIN])
 
 /** Which sources have credentials set (`GET /integrations/status`), scoped per request scope (`scopedKey`). */
 const INTEGRATION_STATUS_KEY = ['integration-status'] as const
@@ -177,7 +178,7 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
             <SetupInstructionsSection setup={manifest.setup} />
           )}
 
-          {manifest.id === 's3_import' && apiEndpoint && <S3ImportSection isDeploymentAdmin={isAdmin} />}
+          {manifest.hasS3Trigger && apiEndpoint && <S3ImportSection isDeploymentAdmin={isAdmin} />}
         </div>
       )}
     </div>

@@ -242,9 +242,9 @@
         "jsonld": "JSON-LD (structured review data)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)",
-        "web_reviews": "Web review page"
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)",
+        "review_page": "Web review page"
       },
       "sort": {
         "most_recent": "Most recent",

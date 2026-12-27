@@ -22,14 +22,16 @@
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { GITHUB_APP_SIGN_IN_PLUGIN } from '../../plugins/capabilities'
 import { api } from '../../api/client'
 import { githubAppsApi, githubAppsKeys } from '../../api/githubAppsApi'
 import { scopedKey, useConfigScope } from '../../workspace/configScope'
 import type { GitHubApp } from '../../api/githubAppsApi'
 import type { ConfigField, PluginManifest } from '../../plugins/types'
 
-/** The plugin whose card offers the choice. */
-const GITHUB_ISSUES_PLUGIN = 'github_issues'
+/** The plugin whose card offers the choice: the one whose ingestor signs in with a GitHub App (its manifest's
+ *  `infrastructure.ingestor.githubAppSignIn`, plugins/capabilities.ts: never a spelled id, TENETS.md tenet 5). */
+const GITHUB_ISSUES_PLUGIN = GITHUB_APP_SIGN_IN_PLUGIN ?? ''
 /** The keys of the App's id, the token and the repositories in the plugin's credentials. */
 const APP_ID_KEY = 'github_app_id'
 const TOKEN_KEY = 'token'
@@ -132,7 +134,7 @@ function hiddenFields(method: SignInMethod, appsFailed: boolean): ReadonlySet<st
 /** The card's sign-in for a GitHub Issues source (the deployment's or a workspace's), or null for any other card. */
 export function useGitHubSignIn(manifest: PluginManifest, { enabled, credentials, onCredentialsChange }: SignInInputs): GitHubSignIn | null {
   const scope = useConfigScope()
-  const applies = manifest.id === GITHUB_ISSUES_PLUGIN && manifest.config.some((field) => field.key === APP_ID_KEY)
+  const applies = GITHUB_ISSUES_PLUGIN !== '' && manifest.id === GITHUB_ISSUES_PLUGIN && manifest.config.some((field) => field.key === APP_ID_KEY)
   const [chosen, setChosen] = useState<SignInMethod | null>(null)
   const stored = useQuery({
     queryKey: scopedKey(STORED_KEY, scope),

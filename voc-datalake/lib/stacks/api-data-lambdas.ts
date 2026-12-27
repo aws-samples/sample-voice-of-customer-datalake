@@ -271,7 +271,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // "Re-check methods" (DELETE /integrations/web_reviews/methods/{domain}): one site's learned-methods row, in the
   // deployment's WEB_REVIEWS#METHODS or the request's workspace's WS#{ws}#WEB_REVIEWS#METHODS only; while the plugin is
   // enabled. Its listing reads with the table's read grant above.
-  if (enabledPlugins.some((plugin) => plugin.id === 'web_reviews')) {
+  // (the review-page plugin, `capabilities.connectors.kind`, never its id: TENETS.md tenet 5)
+  if (enabledPlugins.some((plugin) => plugin.capabilities?.connectors?.kind === 'review_page')) {
     grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], WEB_REVIEW_METHOD_PARTITIONS);
   }
 

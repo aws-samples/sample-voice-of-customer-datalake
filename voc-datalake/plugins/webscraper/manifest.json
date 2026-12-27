@@ -36,5 +36,8 @@
   },
   "secrets": {
     "configs": "[]"
+  },
+  "capabilities": {
+    "scraperConfigs": true
   }
 }
