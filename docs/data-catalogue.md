@@ -27,8 +27,11 @@ deployment holds; this catalogue lists what the fields are.
 ```
 
 - `set_by`: the pipeline steps that write the field, in `steps` order.
-- `always_present`: on every stored item; otherwise present only when it applies (the processor
-  never stores a null).
+- `always_present`: on every item the processor stores; otherwise present only when it applies (the
+  processor never stores a null). An item stored before an attribute existed lacks it, and the
+  attribute's meaning says so: `pipeline_version` and `enrichment_mode` absent mean the item was
+  stored before 6.03.00. That is by design: those items are kept as stored, never backfilled
+  (TENETS.md D1, D2).
 - `key`: a table or index key (how an item is found, not what it says).
 - `pii`: `customer_text` (the customer's words or a translation of them), `personal` (data about a
   person), `derived_text` (model-written text that may quote the customer), `none`.
@@ -112,8 +115,8 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `category_override` | map | Audit of the last manual category change `{previous_category, previous_subcategory, by_sub, by_username, at}` | edit | personal | kept / kept |  |  |
 | `category_reprocessed_at` | string | When a reprocess job last re-categorised it | reprocess | none | kept / kept |  |  |
 | `dimensions_reprocessed_at` | string | When a dimensions reprocess job last re-ran it | reprocess | none | kept / kept |  |  |
-| `pipeline_version` | string | App release that enriched it (`unknown` when unset) | provenance | none | kept / kept |  | always |
-| `enrichment_mode` | string | How the enriched fields were made | provenance | none | kept / kept | `llm`, `defaults`, `reprocess_processed`, `reprocess_raw`, `reprocess_dimensions`, `source_update` | always |
+| `pipeline_version` | string | App release that enriched it (`unknown` when unset); absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2) | provenance | none | kept / kept |  | always |
+| `enrichment_mode` | string | How the enriched fields were made; absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2) | provenance | none | kept / kept | `llm`, `defaults`, `reprocess_processed`, `reprocess_raw`, `reprocess_dimensions`, `source_update` | always |
 | `enriched_at` | string | When the enriched fields were made (ISO 8601 UTC) | provenance | none | kept / kept |  | always |
 | `llm_metadata` | map | `{model_name, requested_model, prompt_version, latency_ms, error?}`: `model_name` answered, `requested_model` was asked (they differ after a capacity fallback) | provenance | none | kept / kept |  | always |
 | `pii_policy` | string | The PII policy the item was stored under; absent = `allow` | storage_policy, source_update | none | kept / kept | `allow`, `redact`, `summary_only` |  |

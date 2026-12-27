@@ -176,6 +176,9 @@ latency_ms, error?}`. `model_name` is the model that answered (after a capacity 
 (`shared/test/test_prompt_version_pin.py`): a prompt change without a bump fails the tests. A person's edit leaves these as they were and stamps `updated_by` / `updated_at` / `change_reason`
 instead (which values a person set is `category_source` / `dimension_sources`). Items stored
 before 6.03.00 have no `pipeline_version` / `enrichment_mode`, and their `prompt_version` reads `1.0.0`.
+That is by design (8.00.00): they are kept as stored, never backfilled (D1), and an absent
+`pipeline_version` or `enrichment_mode` means "stored before 6.03.00". The catalogue says so
+(`GET /feedback/catalogue`, [data-catalogue.md](data-catalogue.md)).
 
 Other prefixes in the same bucket (`RAW_BUCKET_WORKSPACE_PREFIXES`, `lib/stacks/core-buckets.ts`) hold persona
 avatars (`avatars/<persona_id>/<digest>.<ext>`, new per image; older ones `avatars/<persona_id>.<ext>`;
