@@ -63,6 +63,25 @@ beforeEach(() => {
 })
 
 describe('ErasurePanel', () => {
+  it('shows older erasures a page at a time, on asking, until the last page (8.00.00)', async () => {
+    const user = userEvent.setup()
+    routeFetchApi({
+      'GET /settings/erasure': () => ({ jobs: [done], sources: [], next_cursor: 'er_00000000abcd' }),
+      'GET /settings/erasure?cursor=er_00000000abcd': () => ({ jobs: [rerun], sources: [], next_cursor: null }),
+    })
+    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
+    const region = await panel()
+    expect(within(region).queryByText('a'.repeat(12))).not.toBeInTheDocument()
+    await user.click(await within(region).findByRole('button', { name: 'Show older erasures' }))
+    expect(await within(region).findByText('a'.repeat(12))).toBeInTheDocument()
+    expect(within(region).queryByRole('button', { name: 'Show older erasures' })).not.toBeInTheDocument()
+  })
+
+  it('offers no older erasures when the list is the last page', async () => {
+    const region = await panelListing([done])
+    await within(region).findByText('f'.repeat(12))
+    expect(within(region).queryByRole('button', { name: 'Show older erasures' })).not.toBeInTheDocument()
+  })
   it("shows a job's deleted reviews in workspaces in its row", async () => {
     renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
     const region = await panel()

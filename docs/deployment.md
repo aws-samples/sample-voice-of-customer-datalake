@@ -762,8 +762,12 @@ registries are not complete (or the owe could not be recorded) the job's badge r
 **Completed: lineage owed** (a failed job keeps **Failed**), and its follow-up list says why, in the admin's
 language, from the rows' `lineage_owed_reason` code (with the operator's command). A later run that replayed the
 marks says so, and an older job's owed lineage then reads as made by that later run, only when its code is not `owe_failed` and the later run is a completed one of the same scope started
-after it ended. The panel infers this from the newest 20 jobs only; a daily retention window's replay writes no
-erasure job, so the panel cannot see it. Owed lineage also shows in
+after it ended. Since 8.00.00 the API decides it (`GET /settings/erasure`, each job's `report`,
+`lambda/shared/erasure_outcome.py`) over the page and up to 50 jobs either side of it, and also from the deployment's
+owed lineage row (`JOB#retention` / `LINEAGE_OWED`): a deployment job the row no longer lists had its marks made, a
+daily retention window's replay included, which writes no erasure job (while the row keeps every run it lists; past
+its 50 it says `runs_more` and proves nothing). The answer's `lineage` says what the row owes now. Owed lineage also
+shows in
 the `retention-runs` alarm (when alerting is on), the job row (`GET /settings/erasure`) and the `AUDIT#retention`
 rows in voc-aggregates.
 

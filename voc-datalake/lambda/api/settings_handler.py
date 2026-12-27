@@ -101,6 +101,7 @@ from shared.dimension_config import (
     with_builtin_dimensions,
 )
 from shared.engagement_config import BRAND_KEY
+from shared.erasure_listing import erasure_page, parse_cursor
 from shared.erasure_scope import (
     fail_unstarted_job,
     job_event,
@@ -3342,8 +3343,10 @@ def start_erasure_route():
 @app.get("/settings/erasure")
 @tracer.capture_method
 def list_erasure_route():
-    """The newest erasure jobs (admin), at most 20, the sources a whole-source erasure may name, and the sources a
-    person's erasure by source id or CSV row id may name.
+    """The newest erasure jobs (admin), 20 a page (``?cursor=``: the page after that job id; ``next_cursor``, the next
+    page's, null at the last), each with its ``report`` (8.00.00, shared/erasure_listing.py: what it still needs, what
+    a later job or the deployment's owed row resolved, its outcome; ``lineage``, the deployment's owed lineage), the
+    sources a whole-source erasure may name, and the sources a person's erasure by source id or CSV row id may name.
 
     With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and its own sources (default's
     since 7.475.00, any other's since 7.615.00; none in one that only holds the ``default`` slug); without it the
@@ -3355,10 +3358,12 @@ def list_erasure_route():
     whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_whole_sources``), so
     the panel says so; the jobs and ``person_sources`` still answer."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
-    jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
+    cursor = parse_cursor((app.current_event.query_string_parameters or {}).get('cursor'))
+    page = erasure_page(_configured_table(), context, limit=MAX_LISTED_ERASURE_JOBS, cursor=cursor,
+                        view_of=erasure_job_view)
     scope = scope_of(context) if context is not None else None
     profile_ids = _listed_profile_ids(scope)
-    return {'jobs': [erasure_job_view(item) for item in jobs],
+    return {**page,
             'sources': _whole_sources(scope, profile_ids) if whole_source_in(context, _configured_table()) else [],
             'person_sources': _listed_person_sources(scope, profile_ids)}
 

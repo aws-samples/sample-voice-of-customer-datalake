@@ -847,7 +847,7 @@ credentials.
 | 3g-lin1, 3g-lin2 | Ids inside a document's `derivation`; a persona job's `result` until its 7-day `ttl` | open |
 | 3g-pin, 3g-pin2, 3g-pin-once | Pin replies de-identified; pins with no prototype row or form left; pins read twice | built; open; open (scale) |
 | 3g-bundle | Exported project bundles on an operator's machine | open |
-| 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`); follow-ups computed by the server (includes 3g-ui-owed) | built; open; open |
+| 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`: 8.00.00, `GET /settings/erasure?cursor=` and the panel's Show older erasures); follow-ups computed by the server (8.00.00, each job's `report`, `shared/erasure_outcome.py`, includes 3g-ui-owed: the deployment's owed row proves a daily window's replay) | built; built; built |
 | 3g-r, 3g-s | Board-pool accounts not erased; the retention hand-over has no `maxEventAge` | open |
 | 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory (8.00.00: every workspace's engineering runs, objects, claims and memory, `engineering_scopes.py`) | built |
 | 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |

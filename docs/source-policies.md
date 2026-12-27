@@ -385,7 +385,12 @@ How it works:
   and a daily window that cannot take it in its first invocation completes having run nothing
   (`skipped: migration_lock` on its audit row).
 - `POST /settings/erasure` answers 202 `{job}`. `GET /settings/erasure` lists the newest 20
-  jobs, `sources` (the sources a whole-source erasure may name, the scope's own: in the deployment, default and
+  jobs (`?cursor=<job id>`: the 20 older than that job; `next_cursor`, the next page's, null at the last; 8.00.00),
+  each with its `report` (`{steps, resolved, rerun_done, outcome}`: what it still needs, what a later job or the
+  deployment's owed lineage row resolved, and its badge's outcome, computed by the API with the web app's rules,
+  `lambda/shared/erasure_outcome.py`, over the page and up to 50 jobs either side of it), `lineage` (the
+  deployment's owed lineage: `{owing, sources, runs, runs_more, updated_at}`, null in a workspace or when its row
+  cannot be read), `sources` (the sources a whole-source erasure may name, the scope's own: in the deployment, default and
   any other workspace, none in one that only holds the `default` slug;
   `null` when they could not be read, never a shorter list) and `person_sources` (the sources a
   person's erasure by source or CSV row id may name, in every scope: its profiles and its counted sources, its own
@@ -593,7 +598,8 @@ How it works:
   started, and a workspace whose `META` names no `created_at` (no first day; or voc-workspaces not configured: each
   logged with its own warning, and the job and audit rows say `workspace_item_scans: 1`). The deployment's
   erasures, an erasure by email that reaches every workspace included, and the retention window Scan the table.
-  `GET /settings/erasure` with the header lists that workspace's newest 20 jobs (one Query of its partition)
+  `GET /settings/erasure` with the header lists that workspace's newest 20 jobs, and older ones by `cursor` (a Query
+  of its partition, one more for a later page's newer neighbours)
   and its own sources; without it, the deployment's jobs. Inside a workspace, Administration sends the header for an
   erasure by author, source id or CSV row, and for one by email until the deployment has moved into default (once
   moved, an erasure by email is sent as the deployment's, which reaches every workspace), and lists that workspace's

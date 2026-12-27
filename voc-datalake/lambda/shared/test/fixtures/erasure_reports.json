@@ -1,0 +1,607 @@
+{
+  "about": "The erasure reports both implementations answer alike (lambda/shared/erasure_outcome.py job_report, frontend/src/components/SourcesManager/erasureOutcome.ts jobReport): each case lists its jobs, one scope's list, and the report of each job named in reports.",
+  "cases": [
+    {
+      "name": "a clean erasure by email asks nothing",
+      "jobs": [
+        {
+          "job_id": "er_000000000001",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true
+        }
+      ],
+      "reports": {
+        "er_000000000001": {
+          "steps": [],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "completed"
+        }
+      }
+    },
+    {
+      "name": "participants not complete: a rerun",
+      "jobs": [
+        {
+          "job_id": "er_000000000002",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": false,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "participant_index_rows_kept": 2
+        }
+      ],
+      "reports": {
+        "er_000000000002": {
+          "steps": [
+            {
+              "kind": "participants",
+              "kept": 2
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "rerun"
+        }
+      }
+    },
+    {
+      "name": "a malformed participant row: the operator first",
+      "jobs": [
+        {
+          "job_id": "er_000000000003",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": false,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "participant_guards_malformed": 1
+        }
+      ],
+      "reports": {
+        "er_000000000003": {
+          "steps": [
+            {
+              "kind": "malformedRows",
+              "malformed": 1
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "operator"
+        }
+      }
+    },
+    {
+      "name": "the deployment's projects not walked to every pin: a rerun; a workspace's job is never asked",
+      "jobs": [
+        {
+          "job_id": "er_000000000004",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true
+        },
+        {
+          "job_id": "er_000000000005",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "workspace_id": "ws_a"
+        }
+      ],
+      "reports": {
+        "er_000000000004": {
+          "steps": [
+            {
+              "kind": "deploymentProjects"
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "rerun"
+        },
+        "er_000000000005": {
+          "steps": [],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "completed"
+        }
+      }
+    },
+    {
+      "name": "one account held the address unverified for both stores: one step",
+      "jobs": [
+        {
+          "job_id": "er_000000000006",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "agent_memory_walked": true,
+          "agent_memory_complete": false,
+          "agent_memory_accounts_not_erased": 2,
+          "board_ballots_walked": true,
+          "board_ballots_complete": false,
+          "board_ballots_accounts_not_erased": 1
+        }
+      ],
+      "reports": {
+        "er_000000000006": {
+          "steps": [
+            {
+              "kind": "unverifiedAccounts",
+              "accounts": 2
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "verifiedAddress"
+        }
+      }
+    },
+    {
+      "name": "the agents' memory not walked: a rerun",
+      "jobs": [
+        {
+          "job_id": "er_000000000007",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "agent_memory_complete": false
+        }
+      ],
+      "reports": {
+        "er_000000000007": {
+          "steps": [
+            {
+              "kind": "agentMemory"
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "rerun"
+        }
+      }
+    },
+    {
+      "name": "engineering runs under way and held by a child",
+      "jobs": [
+        {
+          "job_id": "er_000000000008",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "engineering_runs_complete": false,
+          "engineering_runs_under_way": 1,
+          "engineering_runs_held_by_child": 2,
+          "engineering_runs_holding": {
+            "count": 1,
+            "keys": [
+              "run_a"
+            ],
+            "more": true
+          }
+        }
+      ],
+      "reports": {
+        "er_000000000008": {
+          "steps": [
+            {
+              "kind": "engineeringRuns",
+              "runs": 1
+            },
+            {
+              "kind": "engineeringRunsHeld",
+              "runs": 2,
+              "holding": [
+                "run_a"
+              ],
+              "more": true
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "rerun"
+        }
+      }
+    },
+    {
+      "name": "files to review, and malformed project ids before them",
+      "jobs": [
+        {
+          "job_id": "er_000000000009",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "files_needing_review": {
+            "count": 1,
+            "keys": [
+              "raw/csv_upload/a.csv"
+            ],
+            "more": false
+          }
+        },
+        {
+          "job_id": "er_000000000010",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "files_needing_review": {
+            "count": 1,
+            "keys": [
+              "raw/csv_upload/a.csv"
+            ],
+            "more": false
+          },
+          "project_ids_malformed": 3
+        }
+      ],
+      "reports": {
+        "er_000000000009": {
+          "steps": [
+            {
+              "kind": "filesToReview"
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "filesToReview"
+        },
+        "er_000000000010": {
+          "steps": [
+            {
+              "kind": "malformedProjectIds",
+              "ids": 3
+            },
+            {
+              "kind": "filesToReview"
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "operator"
+        }
+      }
+    },
+    {
+      "name": "owed lineage made by a later run of the scope",
+      "jobs": [
+        {
+          "job_id": "er_000000000011",
+          "status": "completed",
+          "field": "author",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "lineage_owed": true,
+          "lineage_owed_reason": "not_backfilled",
+          "incomplete_reason": "x",
+          "review_registries": "not_backfilled"
+        },
+        {
+          "job_id": "er_000000000012",
+          "status": "completed",
+          "field": "author",
+          "value_hash": "h2",
+          "created_at": "2026-12-01T11:00:00Z",
+          "finished_at": "2026-12-01T11:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "review_registries": "complete"
+        }
+      ],
+      "reports": {
+        "er_000000000011": {
+          "steps": [],
+          "resolved": [
+            "lineage"
+          ],
+          "rerun_done": false,
+          "outcome": "completed"
+        },
+        "er_000000000012": {
+          "steps": [],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "completed"
+        }
+      }
+    },
+    {
+      "name": "owed lineage on its own waits for the operator, a failed-before-marks one for a later run",
+      "jobs": [
+        {
+          "job_id": "er_000000000013",
+          "status": "completed",
+          "field": "author",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "lineage_owed": true,
+          "lineage_owed_reason": "incomplete",
+          "incomplete_reason": "registries",
+          "review_registries": "incomplete"
+        },
+        {
+          "job_id": "er_000000000014",
+          "status": "completed",
+          "field": "author",
+          "value_hash": "h3",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "lineage_owed": true,
+          "lineage_owed_reason": "failed_before_marks",
+          "review_registries": "complete",
+          "files_needing_review": {
+            "count": 1,
+            "keys": [
+              "raw/csv_upload/a.csv"
+            ],
+            "more": false
+          }
+        }
+      ],
+      "reports": {
+        "er_000000000013": {
+          "steps": [
+            {
+              "kind": "lineageOwed",
+              "code": "incomplete",
+              "reason": "registries"
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "operator"
+        },
+        "er_000000000014": {
+          "steps": [
+            {
+              "kind": "filesToReview"
+            },
+            {
+              "kind": "lineageOwed",
+              "code": "failed_before_marks",
+              "reason": ""
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "filesToReview"
+        }
+      }
+    },
+    {
+      "name": "a rerun resolved by a later run of the same erasure",
+      "jobs": [
+        {
+          "job_id": "er_000000000015",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": false,
+          "deployment_projects_walked": true,
+          "pins_walked": true
+        },
+        {
+          "job_id": "er_000000000016",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T11:00:00Z",
+          "finished_at": "2026-12-01T11:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true
+        }
+      ],
+      "reports": {
+        "er_000000000015": {
+          "steps": [],
+          "resolved": [
+            "participants"
+          ],
+          "rerun_done": true,
+          "outcome": "completed"
+        },
+        "er_000000000016": {
+          "steps": [],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "completed"
+        }
+      }
+    },
+    {
+      "name": "an index row kept again after a run that kept it",
+      "jobs": [
+        {
+          "job_id": "er_000000000017",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T08:00:00Z",
+          "finished_at": "2026-12-01T09:00:00Z",
+          "participants_complete": false,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "participant_index_rows_kept": 1
+        },
+        {
+          "job_id": "er_000000000018",
+          "status": "completed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": false,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "participant_index_rows_kept": 1
+        }
+      ],
+      "reports": {
+        "er_000000000017": {
+          "steps": [
+            {
+              "kind": "participants",
+              "kept": 1
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "rerun"
+        },
+        "er_000000000018": {
+          "steps": [
+            {
+              "kind": "indexRowsKeptAgain",
+              "kept": 1
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "operator"
+        }
+      }
+    },
+    {
+      "name": "a live job asks nothing yet",
+      "jobs": [
+        {
+          "job_id": "er_000000000019",
+          "status": "running",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": false,
+          "deployment_projects_walked": true,
+          "pins_walked": true
+        }
+      ],
+      "reports": {
+        "er_000000000019": {
+          "steps": [],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "running"
+        }
+      }
+    },
+    {
+      "name": "a failed job whose owe could not be recorded",
+      "jobs": [
+        {
+          "job_id": "er_000000000020",
+          "status": "failed",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "lineage_owed": true,
+          "lineage_owed_reason": "owe_failed"
+        }
+      ],
+      "reports": {
+        "er_000000000020": {
+          "steps": [
+            {
+              "kind": "lineageOwed",
+              "code": "owe_failed",
+              "reason": ""
+            }
+          ],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "failed"
+        }
+      }
+    },
+    {
+      "name": "an unknown status reads failed, a malformed counter 0",
+      "jobs": [
+        {
+          "job_id": "er_000000000021",
+          "status": "paused",
+          "field": "email",
+          "value_hash": "h1",
+          "created_at": "2026-12-01T10:00:00Z",
+          "finished_at": "2026-12-01T10:05:00Z",
+          "participants_complete": true,
+          "deployment_projects_walked": true,
+          "pins_walked": true,
+          "participant_guards_malformed": "3"
+        }
+      ],
+      "reports": {
+        "er_000000000021": {
+          "steps": [],
+          "resolved": [],
+          "rerun_done": false,
+          "outcome": "failed"
+        }
+      }
+    }
+  ]
+}
