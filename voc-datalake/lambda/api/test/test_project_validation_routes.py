@@ -4,6 +4,7 @@ synthetic run (labelled, stored synthetic, never "met"), the testers' card on th
 revision, the CSP untouched) and the report with its decision prefill; every route an edit, the GET too."""
 from __future__ import annotations
 
+import itertools
 import json
 from typing import Any
 from unittest.mock import patch
@@ -90,8 +91,13 @@ def tables(monkeypatch):
         yield world
 
 
+_DOCUMENT_NUMBERS = itertools.count()
+
+
 def _put_document(table, _project_id, _prefix, build, **_kwargs):
-    item = build(f'doc_{len(list(table.scan()["Items"]))}')
+    """The counted child's stand-in: a fresh id from a counter (a Scan to count the rows would be judged as the
+    projects role's, which holds none), then the put the real one makes."""
+    item = build(f'doc_{next(_DOCUMENT_NUMBERS)}')
     table.put_item(Item=item)
     return item
 

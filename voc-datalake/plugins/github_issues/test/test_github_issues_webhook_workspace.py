@@ -230,6 +230,9 @@ def test_a_routed_workspace_computes_the_one_hmac_too(hook):
     handler, _sqs, _secrets, _archive = hook
 
     assert _hmac_keys_over_the_body(handler, _delivery(WS_B, SECRET_A)) == [SECRET_B.encode()]
+
+
+@pytest.mark.parametrize('ws', [WS_A, WS_UNKNOWN, WS_NO_HOOK])
 def test_the_body_checks_come_first_so_they_confirm_no_workspace(hook, ws):
     handler, _sqs, _secrets, _archive = hook
     big = b'{"x": "' + b'a' * 1_000_001 + b'"}'

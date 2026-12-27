@@ -80,10 +80,14 @@ OTHER_TABLES: Final = {
                                               'out, W6c; read)',
     'lambda/jobs/workspace_export/plans.py': "voc-agents (LEFT_OUT: a plan's listing index keys the export leaves out, "
                                              'W6b; read)',
+    'lambda/jobs/workspace_export/participants.py': "voc-participants (LEFT_OUT: a person's, list's and ask's "
+                                                    'listing index keys the export leaves out; read)',
     'lambda/jobs/workspace_export/project_fields.py': 'names an export leaves out (read)',
     'lambda/shared/agent_run_resume.py': 'voc-agents (a resumed run back on RUNS_ACTIVE)',
     'lambda/shared/agents_store.py': 'voc-agents (agents, workflows, runs)',
     'lambda/shared/assist_jobs.py': 'voc-jobs (an assist job by status)',
+    'lambda/shared/catalogue_projects.py': "voc-projects (the data catalogue's text describing a project's gsi1-by-type "
+                                           'keys; read)',
     'lambda/shared/feature_boards_store.py': 'voc-feature-requests (boards)',
     'lambda/shared/feature_request_evidence.py': 'voc-feature-requests (its listing index read)',
     'lambda/shared/feature_requests_promote.py': 'voc-feature-requests (requests listed)',
@@ -95,6 +99,8 @@ OTHER_TABLES: Final = {
     'lambda/shared/participants_lists.py': 'voc-participants (lists)',
     'lambda/shared/participants_store.py': 'voc-participants (people)',
     'lambda/shared/persona_copy.py': 'voc-projects (a copied persona)',
+    'lambda/shared/persona_history.py': "voc-projects (_ROW_FIELDS: a persona row's index keys, never its content; "
+                                        'read)',
     'lambda/shared/plans_store.py': 'voc-agents (plans, on gsi1-by-agents-listing)',
     'lambda/shared/project_keys.py': 'voc-projects (a project\'s documents and personas listed; persona_keys, used by '
                                      'the personas\' save and the persona importer since 7.99.00)',
