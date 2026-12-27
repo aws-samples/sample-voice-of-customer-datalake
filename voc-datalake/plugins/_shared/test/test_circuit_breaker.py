@@ -5,7 +5,6 @@ The exact rows, query, audit event and log lines are pinned in
 "no table configured" short-circuits, and the workspace boundary: one breaker per
 plugin AND workspace, and a trip that stops only that workspace's runs.
 """
-import os
 import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -125,11 +124,10 @@ class TestATripStopsOnlyThatWorkspace:
     never disable it: one workspace's failing credentials would stop every other workspace's ingestion. The trip
     is the workspace's TRIPPED row, which its own runs check (``is_open``)."""
 
-    @patch.dict(os.environ, {'INGEST_SCHEDULE_RULE_NAME': 'voc-ingest-webscraper-schedule'})
     @patch('_shared.audit.emit_audit_event')
-    @patch('_shared.circuit_breaker.get_eventbridge_client')
+    @patch('shared.aws.get_eventbridge_client')
     @patch('_shared.circuit_breaker.get_dynamodb_resource')
-    def test_a_trip_writes_the_workspaces_row_and_disables_no_rule_even_with_one_named(
+    def test_a_trip_writes_the_workspaces_row_and_disables_no_rule(
         self, mock_get_dynamo, mock_events, mock_emit
     ):
         from _shared.circuit_breaker import CircuitBreaker
@@ -145,18 +143,16 @@ class TestATripStopsOnlyThatWorkspace:
         assert mock_emit.call_args.args[3]['workspace_id'] == WS
 
 
-class TestTheDeploymentWideBreakerIsUnchanged:
-    """A run whose event names no workspace keeps the breaker it always had (until phase 2's last slice): the
-    deployment-wide rows, which the integrations API reads and resets, and the schedule disable on a trip."""
+class TestTheDeploymentWideBreaker:
+    """A run whose event names no workspace keeps its deployment-wide rows, which the integrations API reads and
+    resets. Since 8.00.00 its trip disables no schedule rule either: that rule also fans the tick out to every
+    workspace, so a trip of the deployment's own runs must not stop theirs."""
 
-    RULE = 'voc-ingest-webscraper-schedule-123456789012-us-east-1'
-
-    @patch.dict(os.environ, {'INGEST_SCHEDULE_RULE_NAME': RULE})
     @patch('_shared.audit.emit_audit_event')
     @patch('shared.aws._eventbridge_client', None)
     @patch('shared.aws.boto3.client')
     @patch('_shared.circuit_breaker.get_dynamodb_resource')
-    def test_a_trip_writes_the_api_s_row_and_disables_the_rule_cdk_named(
+    def test_a_trip_writes_the_api_s_row_and_builds_no_eventbridge_client(
         self, mock_get_dynamo, mock_boto_client, mock_emit
     ):
         from _shared.circuit_breaker import CircuitBreaker
@@ -166,8 +162,7 @@ class TestTheDeploymentWideBreakerIsUnchanged:
 
         CircuitBreaker('webscraper')._trip_breaker(5, 'boom')
 
-        mock_boto_client.assert_called_once_with('events')
-        mock_boto_client.return_value.disable_rule.assert_called_once_with(Name=self.RULE)
+        mock_boto_client.assert_not_called()
         assert mock_table.put_item.call_args.kwargs['Item']['pk'] == 'CIRCUIT#webscraper'
         mock_emit.assert_called_once_with('plugin.disabled', 'webscraper', True, {
             'reason': 'circuit_breaker', 'failure_count': 5, 'last_error': 'boom'})

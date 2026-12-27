@@ -8,20 +8,19 @@ State lives in the AGGREGATES table (``pk``/``sk``, TTL attribute ``ttl``):
 
 Those are the deployment-wide rows, of a run whose event names no workspace (the API's
 Run now without ``X-Workspace-Id`` and the S3 import reprocess, an S3 upload, the scheduled
-tick's own run). A trip there also disables the plugin's EventBridge schedule, as it always
-did; that one rule is also what fans out to every workspace (base_ingestor.py
-``fan_out_once``), so a deployment-wide trip (like ``PUT /sources/{source}/disable``) stops
-every workspace's scheduled runs too, until the source is enabled again. The integrations
+tick's own run). A trip there stops only the deployment-wide runs (``is_open``): since 8.00.00
+it disables no schedule. The plugin's one EventBridge rule is also what fans out to every
+workspace (base_ingestor.py ``fan_out_once``, which runs before the deployment-wide run checks
+its breaker), so disabling it would stop every workspace's scheduled runs for a failure of the
+deployment's alone; only ``PUT /sources/{source}/disable`` turns the rule off. The integrations
 API reads and clears the ``TRIPPED`` row (``lambda/shared/plugin_circuit.py`` — same key,
 pinned in lockstep by its tests): enabling a source or ``POST /sources/{source}/reset``
-closes the breaker again. That path stays until phase 2's last slice moves the S3 import
-and its trigger onto workspaces (docs/multi-workspace.md).
+closes the breaker again.
 
 A run in a workspace keeps its own rows, ``WS#{ws}#FAILURES#<plugin>`` and
 ``WS#{ws}#CIRCUIT#<plugin>`` / ``TRIPPED`` (``plugin_circuit.workspace_tripped_key``). Its
-trip stops that workspace's runs (``is_open``) and disables no schedule: the plugin's one
-rule serves every workspace (the tick fans out), so one workspace's failing credentials
-must not stop the others. The integrations API reads that row for ``GET /sources/status``
+trip stops that workspace's runs (``is_open``), and nothing else: one workspace's failing
+credentials must not stop the others. The integrations API reads that row for ``GET /sources/status``
 and clears it for ``POST /sources/{source}/reset`` when the request sends that workspace's
 ``X-Workspace-Id`` (its admins); enable and disable are deployment-wide only.
 
@@ -38,7 +37,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared.aws import get_dynamodb_resource, get_eventbridge_client
+from shared.aws import get_dynamodb_resource
 from shared.ingest_tables import ingest_table
 from shared.logging import logger, metrics
 from shared.plugin_circuit import circuit_key
@@ -117,28 +116,21 @@ class CircuitBreaker:
             logger.warning(f"Failed to record failure in circuit breaker: {e}", exc_info=True)
 
     def _trip_breaker(self, failure_count: int, last_error: str) -> None:
-        """Record the trip, disable the plugin schedule (deployment-wide only), emit the audit event.
+        """Record the trip and emit the audit event.
 
         INDEPENDENT steps, the row first: the row is what stops every later run
-        (``is_open``) and what Settings shows and resets, so it must not depend on
-        EventBridge. A failure of one step is logged and metered and never skips
-        the others (it used to: a failing ``disable_rule`` aborted the trip before
-        the row was written).
+        (``is_open``) and what Settings shows and resets. A failure of the row's
+        write is logged and metered and never skips the audit event.
 
-        INGEST_SCHEDULE_RULE_NAME is the plugin's own schedule rule, set by CDK
-        (lib/stacks/ingestion-stack.ts) from the same string that names the rule
-        and scopes this role's events:DisableRule grant. It is absent for an
-        unscheduled plugin (no rule exists), which still records the trip so
-        later runs stop at `is_open`. A run in a workspace never disables it: the
-        rule serves every workspace, which is also why a deployment-wide trip's
-        disable stops every workspace's ticks (module doc).
+        No step touches the plugin's schedule rule (8.00.00): the rule serves every
+        workspace (the tick fans out before the deployment-wide run checks its
+        breaker), so a trip, the deployment's or a workspace's, stops only its own
+        runs. Turning the rule off is ``PUT /sources/{source}/disable``'s alone.
         """
         self._record_trip(failure_count, last_error)
-        if self.scope is None:
-            self._disable_schedule()
         self._emit_trip_audit(failure_count, last_error)
         if self.scope is None:
-            logger.warning(f"CIRCUIT BREAKER: Disabled {self.plugin_id} after {failure_count} failures")
+            logger.warning(f"CIRCUIT BREAKER: {self.plugin_id} stopped deployment-wide after {failure_count} failures")
         else:
             logger.warning(
                 f"CIRCUIT BREAKER: {self.plugin_id} stopped in workspace {self.scope.ws} after {failure_count} failures"
@@ -158,16 +150,6 @@ class CircuitBreaker:
         except Exception as e:
             logger.exception(f"Failed to record circuit breaker trip: {e}")
             metrics.add_metric(name="CircuitBreakerTripRecordFailed", unit="Count", value=1)
-
-    def _disable_schedule(self) -> None:
-        rule_name = os.environ.get("INGEST_SCHEDULE_RULE_NAME", "")
-        if not rule_name:
-            return
-        try:
-            get_eventbridge_client().disable_rule(Name=rule_name)
-        except Exception as e:
-            logger.exception(f"Failed to disable the schedule for a tripped circuit breaker: {e}")
-            metrics.add_metric(name="CircuitBreakerScheduleDisableFailed", unit="Count", value=1)
 
     def _emit_trip_audit(self, failure_count: int, last_error: str) -> None:
         try:

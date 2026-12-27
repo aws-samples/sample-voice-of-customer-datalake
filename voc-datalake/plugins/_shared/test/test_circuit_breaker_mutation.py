@@ -17,9 +17,8 @@ happened":
   (cut at 500), the ``plugin.disabled`` audit event with ``success=True`` and its
   four details (the workspace included), the ``CIRCUIT BREAKER:`` warning, and
   that no schedule rule is disabled (the plugin's one rule serves every workspace);
-  and a deployment-wide trip's: the ``CIRCUIT#`` row first, then the rule CDK named
-  (read at trip time) disabled, a failing disable logged and metered without
-  costing the row or the audit event, nothing disabled for an unscheduled plugin;
+  and a deployment-wide trip's: the ``CIRCUIT#`` row first, then the audit event,
+  and (8.00.00) no rule disabled either, so the tick still fans out to every workspace;
 * every FAILURE LOG: the exact text and ``exc_info=True`` for a failing
   query, delete and get, plus ``is_open`` answering ``False`` on a failure;
 * the IMPORT-TIME contract: the threshold (default 5), window (default 15)
@@ -106,15 +105,13 @@ def _breaker(plugin_id: str = 'webscraper') -> CircuitBreaker:
 
 @pytest.fixture
 def trip_world() -> Iterator[SimpleNamespace]:
-    """The EventBridge client accessor the breaker resolves (``get_events``; its client ``events``) and the audit
-    emitter doubled, with the plugin's schedule rule named as CDK names it. A workspace's trip must never build or
-    use the client; a deployment-wide trip disables that rule."""
+    """The EventBridge client accessor (``get_events``, shared/aws.py's) and the audit emitter doubled. No trip, a
+    workspace's or the deployment's, may build or use the client (8.00.00: the breaker disables no rule)."""
     with (
-        patch('_shared.circuit_breaker.get_eventbridge_client') as get_events,
+        patch('shared.aws.get_eventbridge_client') as get_events,
         patch('_shared.audit.emit_audit_event') as emit,
-        patch.dict(os.environ, {'INGEST_SCHEDULE_RULE_NAME': 'rule-cdk-resolved'}),
     ):
-        yield SimpleNamespace(get_events=get_events, events=get_events.return_value, emit=emit)
+        yield SimpleNamespace(get_events=get_events, emit=emit)
 
 
 class TestTheImportTimeContract:
@@ -209,22 +206,19 @@ class TestRecordingAFailure:
 
 @pytest.mark.usefixtures('fixed_clock')
 class TestTrippingTheBreaker:
-    def test_a_trip_disables_no_schedule_rule_even_with_one_named(self, table, trip_world):
+    def test_a_trip_disables_no_schedule_rule(self, table, trip_world):
         """The plugin's one rule serves every workspace (the tick fans out): a trip that disabled it would stop
         every other workspace's ingestion. Only the workspace's TRIPPED row stops its runs."""
         _breaker()._trip_breaker(5, 'boom')
 
         trip_world.get_events.assert_not_called()
-        assert trip_world.events.mock_calls == []
         assert table.put_item.call_args.kwargs['Item']['pk'] == TRIPPED_PK
         trip_world.emit.assert_called_once()
 
     def test_an_unscheduled_plugin_records_the_trip_in_its_workspace(self, table, trip_world):
-        with patch.dict(os.environ):
-            os.environ.pop('INGEST_SCHEDULE_RULE_NAME', None)
-            _breaker('s3_import')._trip_breaker(5, 'boom')
+        _breaker('s3_import')._trip_breaker(5, 'boom')
 
-        trip_world.events.disable_rule.assert_not_called()
+        trip_world.get_events.assert_not_called()
         assert table.put_item.call_args.kwargs['Item']['pk'] == f'WS#{WS}#CIRCUIT#s3_import'
         trip_world.emit.assert_called_once()
 
@@ -279,7 +273,7 @@ class TestTrippingTheBreaker:
 
         breaker_logger.exception.assert_called_once_with(f'Failed to record circuit breaker trip: {THROTTLED}')
         metrics.add_metric.assert_called_once_with(name='CircuitBreakerTripRecordFailed', unit='Count', value=1)
-        trip_world.events.disable_rule.assert_not_called()
+        trip_world.get_events.assert_not_called()
         trip_world.emit.assert_called_once()
 
     @pytest.mark.usefixtures('table')
@@ -308,27 +302,19 @@ def _deployment_breaker(plugin_id: str = 'webscraper') -> CircuitBreaker:
 
 @pytest.mark.usefixtures('fixed_clock')
 class TestTrippingTheDeploymentWideBreaker:
-    """A deployment-wide run's trip (no scope) is the one it always was: the API's ``CIRCUIT#`` row, the plugin's
-    own schedule rule disabled (which, since the rule's tick fans out, stops every workspace's ticks too), the
-    ``plugin.disabled`` audit event without a workspace, each step independent of the others."""
+    """A deployment-wide run's trip (no scope): the API's ``CIRCUIT#`` row, then the ``plugin.disabled`` audit event
+    without a workspace, each step independent of the other. Since 8.00.00 it disables no schedule rule: the rule's
+    tick fans out to every workspace, so the deployment's failures must not stop theirs
+    (test_base_ingestor_scheduled_run.py pins that a tripped deployment still fans out)."""
 
-    @pytest.mark.usefixtures('table')
-    def test_disables_the_rule_cdk_named_read_at_trip_time(self, trip_world):
-        breaker = _deployment_breaker()
-        with patch.dict(os.environ, {'INGEST_SCHEDULE_RULE_NAME': 'rule-renamed-after-construction'}):
-            breaker._trip_breaker(5, 'boom')
-
-        trip_world.events.disable_rule.assert_called_once_with(Name='rule-renamed-after-construction')
-
-    def test_the_row_is_written_before_the_rule_is_disabled_and_then_audited(self, table, trip_world):
+    def test_the_row_is_written_then_audited_and_no_rule_is_touched(self, table, trip_world):
         order = MagicMock()
         order.attach_mock(table.put_item, 'put_item')
-        order.attach_mock(trip_world.events.disable_rule, 'disable_rule')
         order.attach_mock(trip_world.emit, 'emit')
 
         _deployment_breaker()._trip_breaker(5, LONG_ERROR)
 
-        assert [c[0] for c in order.mock_calls] == ['put_item', 'disable_rule', 'emit']
+        assert [c[0] for c in order.mock_calls] == ['put_item', 'emit']
         table.put_item.assert_called_once_with(Item={
             'pk': DEPLOYMENT_TRIPPED_PK, 'sk': 'TRIPPED', 'tripped_at': NOW_ISO, 'failure_count': 5,
             'last_error': 'x' * 499 + 'Y',
@@ -336,36 +322,34 @@ class TestTrippingTheDeploymentWideBreaker:
         trip_world.emit.assert_called_once_with('plugin.disabled', 'webscraper', True, {
             'reason': 'circuit_breaker', 'failure_count': 5, 'last_error': LONG_ERROR,
         })
+        trip_world.get_events.assert_not_called()
 
-    def test_a_failing_disable_still_writes_the_row_audits_and_meters_it(self, table, trip_world, breaker_logger):
-        failure = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}}, 'DisableRule')
-        trip_world.events.disable_rule.side_effect = failure
+    def test_a_failing_row_write_still_audits_and_meters_only_the_row(self, table, trip_world, breaker_logger):
+        table.put_item.side_effect = THROTTLED
 
         with patch('_shared.circuit_breaker.metrics') as metrics:
             _deployment_breaker()._trip_breaker(5, 'boom')
 
-        assert table.put_item.call_args.kwargs['Item']['pk'] == DEPLOYMENT_TRIPPED_PK
         trip_world.emit.assert_called_once_with('plugin.disabled', 'webscraper', True, {
             'reason': 'circuit_breaker', 'failure_count': 5, 'last_error': 'boom',
         })
-        metrics.add_metric.assert_called_once_with(name='CircuitBreakerScheduleDisableFailed', unit='Count', value=1)
-        breaker_logger.exception.assert_called_once_with(
-            f'Failed to disable the schedule for a tripped circuit breaker: {failure}')
+        metrics.add_metric.assert_called_once_with(name='CircuitBreakerTripRecordFailed', unit='Count', value=1)
+        breaker_logger.exception.assert_called_once_with(f'Failed to record circuit breaker trip: {THROTTLED}')
+        trip_world.get_events.assert_not_called()
 
-    def test_an_unscheduled_plugin_records_the_trip_and_disables_nothing(self, table, trip_world):
-        with patch.dict(os.environ):
-            os.environ.pop('INGEST_SCHEDULE_RULE_NAME', None)
-            _deployment_breaker('s3_import')._trip_breaker(5, 'boom')
+    def test_an_unscheduled_plugin_records_the_trip(self, table, trip_world):
+        _deployment_breaker('s3_import')._trip_breaker(5, 'boom')
 
         trip_world.get_events.assert_not_called()
         assert table.put_item.call_args.kwargs['Item']['pk'] == 'CIRCUIT#s3_import'
         trip_world.emit.assert_called_once()
 
     @pytest.mark.usefixtures('table', 'trip_world')
-    def test_warns_which_plugin_it_disabled_after_how_many_failures(self, breaker_logger):
+    def test_warns_which_plugin_stopped_deployment_wide_after_how_many_failures(self, breaker_logger):
         _deployment_breaker()._trip_breaker(5, 'boom')
 
-        breaker_logger.warning.assert_called_once_with('CIRCUIT BREAKER: Disabled webscraper after 5 failures')
+        breaker_logger.warning.assert_called_once_with(
+            'CIRCUIT BREAKER: webscraper stopped deployment-wide after 5 failures')
         breaker_logger.exception.assert_not_called()
 
 

@@ -295,11 +295,10 @@ the run.
 
 Plugins that need nothing else share one role. A plugin gets its own role when it has:
 
-- a schedule: `events:DisableRule` on exactly its own rule, for the circuit breaker of its
-  deployment-wide runs; and, for the tick's fan-out, `dynamodb:PutItem` on `voc-idempotency` for its own
+- a schedule: for the tick's fan-out, `dynamodb:PutItem` on `voc-idempotency` for its own
   claim keys (`ingestor#fanout#<id>#*`) only, `dynamodb:Query` on `voc-workspaces` for its own
   `PLUGIN#<id>` partition only, and `lambda:InvokeFunction` on its own function (which the app-review
-  continuation parts use too);
+  continuation parts use too); no `events:` action (since 8.00.00 the circuit breaker disables no rule);
 - `bedrock: true`: `bedrock:InvokeModel` on the allowlisted models (call them through
   `shared/converse.py`, which resolves the model per surface);
 - `browser: true`: `bedrock-agentcore:StartBrowserSession` / `StopBrowserSession` /
@@ -369,8 +368,11 @@ A verified delivery is archived under `ws/{ws}/raw/<id>/` and queued with that w
 Every failure gets the same answer as a bad signature (`github_issues`: 401, after the body checks), so
 the answer does not say whether a workspace exists or uses the plugin: a malformed or unknown id, a
 workspace being deleted, a workspace that has not enabled the plugin, a parameter that is missing or
-holds no webhook secret, a signature made with another workspace's secret and an unsigned delivery. The
-time the answer takes can still differ (a workspace that routes nowhere costs no secret read).
+holds no webhook secret, a signature made with another workspace's secret and an unsigned delivery. Since
+8.00.00 the signature check does the same work on every path: with no secret to check, the HMAC over the body is
+still computed (with a random key of the container's) and compared, then refused, so a large body costs the same
+whether the workspace routes or not. What still differs is the stored reads: a workspace that routes also costs
+its plugin row and, at most once a minute per container, its parameter.
 
 A warm Lambda container keeps a workspace's secret for 60 seconds and then reads it again, so a
 rotated webhook secret takes effect in every container within 60 s, and a flood of forged deliveries
@@ -472,11 +474,13 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
 `run()` does the following:
 
 1. Returns `{"status": "skipped", "reason": "circuit_breaker_open"}` when the breaker is open.
-2. On a deployment-wide scheduled run (no execution id, no workspace), records the run first: it puts
-   `SCHEDULED_RUN#<id>` / `<started_at>#<run id>` (`running`, a day's `ttl`) in the aggregates table, so the
-   migration into a workspace can see a run under way. If that put fails, the run returns
-   `{"status": "skipped", "reason": "run_not_recorded"}` with the `IngestorRunNotRecorded` metric and a
-   `plugin.skipped` audit event, fetching nothing; the next tick runs it.
+2. On a scheduled run (no execution id), records the run first: it puts `SCHEDULED_RUN#<id>` /
+   `<started_at>#<run id>` (`running`, a day's `ttl`) in the aggregates table, `WS#{ws}#SCHEDULED_RUN#<id>` in a
+   workspace (since 8.00.00). The deployment's row lets the migration into a workspace see a run under way: if that
+   put fails, the run returns `{"status": "skipped", "reason": "run_not_recorded"}` with the
+   `IngestorRunNotRecorded` metric and a `plugin.skipped` audit event, fetching nothing; the next tick runs it. A
+   workspace's row is what `GET /sources/status` answers its admins (`scheduled_run`, with the run's `errors`): if
+   that put fails, the run goes on and counts `ScheduledRunNotRecorded`.
 3. On a manual run, writes `status: running` to the `SOURCE_RUN#<id>` row (`WS#{ws}#SOURCE_RUN#<id>` in a workspace).
    The steps below write the run's end to that row, or to the scheduled run's own.
 4. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items. Every
@@ -707,7 +711,7 @@ admin-only because they change a shared secret, spend a third-party API's quota 
 | `GET /integrations/web_reviews/methods` | No | The web_reviews plugin's learned method per review site, the request's workspace's ([web-reviews.md](web-reviews.md#learning-which-method-works)) |
 | `DELETE /integrations/web_reviews/methods/<domain>` | Yes | "Re-check methods": clear one site's learned record (audited in a workspace) |
 | `POST /sources/<source>/run` | Yes | **Run now**: async invoke with `{execution_id}` (and `app_id` when given) |
-| `GET /sources/status` | No | Schedule state and `circuit` per source (`last_error` for admins only); `?run_status=<source>` its latest run, with `&app_id=` one app's newest run, with `&execution_id=` one run |
+| `GET /sources/status` | No | Schedule state and `circuit` per source (`last_error` for admins only), and in a workspace `scheduled_run` (its newest scheduled run there); `?run_status=<source>` its latest run, with `&app_id=` one app's newest run, with `&execution_id=` one run |
 | `PUT /sources/<source>/enable` | Yes | Close a tripped breaker, then enable the schedule (400 for a plugin without a schedule) |
 | `PUT /sources/<source>/disable` | Yes | Disable the schedule (400 for a plugin without a schedule) |
 | `POST /sources/<source>/reset` | Yes | Close a tripped breaker without enabling the schedule |
@@ -738,8 +742,10 @@ workspace admin, or a platform admin who entered; an editor or a viewer gets 403
   field), and writes and reads `WS#{ws}#SOURCE_RUN#<source>`. A **Run now** with nothing saved for the
   plugin ends `error` on its run row, naming `WorkspaceCredentialsNotSet`, and does not count against
   the workspace's [circuit breaker](#circuit-breaker).
-- `GET /sources/status` reports the shared schedule rule and the workspace's breaker; **Reset** clears
-  the workspace's breaker only.
+- `GET /sources/status` reports the shared schedule rule, the workspace's breaker and, as `scheduled_run`, each
+  plugin's newest scheduled run there (since 8.00.00: its status, times, count and `errors`, from
+  `WS#{ws}#SCHEDULED_RUN#<id>`, one Query per source asked; `never_run` without one in the last day); **Reset**
+  clears the workspace's breaker only.
 - **enable** and **disable** answer 400, because the schedule rule serves every workspace. Which
   plugins a workspace runs is set by its `PLUGIN#` rows, which its admins turn on and off in
   **Workspace settings → Plugins**.
@@ -761,14 +767,13 @@ event names no workspace, and per workspace for a run in one ([multi-workspace.m
   `CIRCUIT#<id>` / `TRIPPED` with `tripped_at`, `failure_count` and `last_error` (≤ 500 chars); a
   run in a workspace keeps its own, `WS#{ws}#FAILURES#<id>` and `WS#{ws}#CIRCUIT#<id>`.
 - **On trip,** independent steps run, each logged and metered on failure without skipping the
-  others: write the `TRIPPED` row, call `events:DisableRule` on the plugin's own schedule (a
-  deployment-wide run of a scheduled plugin only: a run in a workspace never disables the one rule
-  that serves every workspace), emit a `plugin.disabled` audit event (naming the workspace for a run
-  in one). Failure metrics: `CircuitBreakerTripRecordFailed`, `CircuitBreakerScheduleDisableFailed`.
+  other: write the `TRIPPED` row, emit a `plugin.disabled` audit event (naming the workspace for a run
+  in one). Failure metric: `CircuitBreakerTripRecordFailed`.
 - **One rule, every workspace:** the plugin's schedule rule is also what fans its tick out to every
-  workspace, so a deployment-wide trip's disable (like `PUT /sources/<source>/disable`) stops every
-  workspace's scheduled runs too, until the source is turned back on. A workspace's own trip stops
-  only that workspace's runs.
+  workspace, so no trip touches it (since 8.00.00, the deployment-wide one included): the tick fans out
+  before the deployment-wide run reads its breaker, so a deployment-wide trip stops only the
+  deployment-wide runs and a workspace's trip only that workspace's. Only `PUT /sources/<source>/disable`
+  turns the rule off.
 - **While tripped,** every run of that breaker returns `skipped` at once. A successful run deletes the row.
 - **Recovery:** the source card in **Administration → Sources → Source settings** (paused cards first) shows "Paused
   after repeated failures" with the time, count and reason. Turning the source back on
@@ -874,7 +879,7 @@ variables and blocks real AWS calls. Run one plugin's tests with
 | Layer | Control |
 |-------|---------|
 | Manifest | Zod schema with identifier, path and string allowlists; timeout ≤ 900 s, memory ≤ 1,024 MB; schedule not more often than once a minute; id prefix collisions refused |
-| IAM | Base grants only; Bedrock, browser, web search, `DisableRule` and the fan-out's Query and self-invoke only on a dedicated role; raw bucket write-only under `raw/` and `ws/{one workspace id}/raw/` |
+| IAM | Base grants only; Bedrock, browser, web search and the fan-out's Query and self-invoke only on a dedicated role; raw bucket write-only under `raw/` and `ws/{one workspace id}/raw/` |
 | Secrets | `<id>_` namespace, fail-closed filter, admin-only writes, `secret` fields write-only |
 | Webhooks | Public route with a 10 rps / 20 burst throttle; signature verified in the handler before parsing |
 | Queue | Pydantic validation of every message; invalid messages logged and dead-lettered |

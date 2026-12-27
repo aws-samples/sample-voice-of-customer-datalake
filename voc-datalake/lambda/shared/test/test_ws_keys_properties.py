@@ -55,6 +55,7 @@ from shared.ws_repo import (
     scope_from_key,
     scope_from_lookup,
     scope_from_message,
+    scheduled_run_pk,
     scraper_run_pk,
     source_run_pk,
     urgency_pk,
@@ -65,6 +66,7 @@ from shared.ws_repo import (
 PARTITION_BUILDERS = (
     lambda scope, part: feedback_key(scope, part, part)['pk'],
     date_pk, category_pk, urgency_pk, feedback_id_pk, channel_pk, source_run_pk, scraper_run_pk, memory_event_pk,
+    scheduled_run_pk,
     lambda scope, part: metric_pk(scope, part, part),
     metric_type,
     lambda scope, part: memory_status_pk(scope, part, part),
@@ -157,6 +159,7 @@ def test_each_key_is_the_documented_layout(ws, a, b, c):
     assert metric_type(scope, a) == f'{p}{a}'
     assert source_run_pk(scope, a) == f'{p}SOURCE_RUN#{a}'
     assert scraper_run_pk(scope, a) == f'{p}SCRAPER_RUN#{a}'
+    assert scheduled_run_pk(scope, a) == f'{p}SCHEDULED_RUN#{a}'
     assert erasure_job_pk(scope) == f'{p}JOB#erasure'
     assert reprocess_job_pk(scope) == f'{p}JOB#category_reprocess'
     assert export_job_pk(scope) == f'{p}JOB#export'

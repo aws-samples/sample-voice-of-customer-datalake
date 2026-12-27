@@ -256,23 +256,20 @@ describe('a prefixed deployment', () => {
     }
   });
 
-  it('tells each ingestor the schedule rule its circuit breaker must disable', () => {
-    // A deployment-wide run's breaker disables the plugin's own schedule after repeated failures,
-    // using the name CDK hands it. Under a prefix a name built any other way
-    // would not exist, so a failing plugin would keep hammering the source —
-    // the exact thing the breaker exists to stop. (The unprefixed half, and the
-    // matching DisableRule grant, are pinned in lib/stacks/ingestion-stack.test.ts.)
+  it('names each schedule rule under the prefix and hands no ingestor a rule name to disable', () => {
+    // 8.00.00: the circuit breaker disables no rule (the rule fans the tick out to every workspace), so no ingestor
+    // is told a rule's name; the integrations API's PUT /sources/{source}/disable builds it from
+    // INGEST_SCHEDULE_RULE_NAME_PATTERN (above). (The unprefixed half, with no DisableRule grant on any ingestor
+    // role, is pinned in lib/stacks/ingestion-stack.test.ts.)
     const template = prefixed.template(`${PREFIX}-VocIngestionStack`);
     const ruleNames = nameInventory(template).physicalNames
       .filter((name) => name.startsWith('AWS::Events::Rule Name = '))
       .map((name) => name.slice('AWS::Events::Rule Name = '.length));
     expect(ruleNames.length).toBeGreaterThan(0);
+    for (const ruleName of ruleNames) expect(ruleName).toContain(`${PREFIX}-voc-ingest-`);
 
-    const declared = nameInventory(template).environmentNames
-      .filter((entry) => entry.startsWith('INGEST_SCHEDULE_RULE_NAME = '))
-      .map((entry) => entry.slice('INGEST_SCHEDULE_RULE_NAME = '.length));
-    // One per scheduled plugin, and each one an actual rule in this template.
-    expect(new Set(declared)).toStrictEqual(new Set(ruleNames));
+    expect(nameInventory(template).environmentNames
+      .filter((entry) => entry.startsWith('INGEST_SCHEDULE_RULE_NAME = '))).toStrictEqual([]);
   });
 
   it('hands each ingestor this deployment\'s workspace parameters, and names no other copy\'s', () => {

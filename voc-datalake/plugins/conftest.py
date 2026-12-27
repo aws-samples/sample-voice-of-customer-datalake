@@ -78,7 +78,7 @@ def no_real_aws_calls():
     the runner was credentialed for, invisibly. `AccessDeniedException` is the
     BENIGN outcome; a laptop or a CI role that does grant DynamoDB gets a genuine
     query and `put_item` against a live `test-watermarks`, and at the breaker's
-    threshold a genuine `events:DisableRule`.
+    threshold a genuine `TRIPPED` row put.
 
     Enforced at `botocore`'s single choke point rather than by patching each
     `get_*_client` accessor, because the accessors are what a test forgets to patch

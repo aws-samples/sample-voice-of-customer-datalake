@@ -3,7 +3,8 @@ API-side view of a plugin's circuit breaker (``plugins/_shared/circuit_breaker.p
 
 The breaker writes a ``TRIPPED`` row in the AGGREGATES table when a plugin fails too
 often: ``CIRCUIT#<plugin>`` (``tripped_key``) for its deployment-wide runs (an event that
-names no workspace; the trip also disables the plugin's schedule), and
+names no workspace; since 8.00.00 no trip disables the plugin's schedule, which fans the tick out to every
+workspace), and
 ``WS#{ws}#CIRCUIT#<plugin>`` (``workspace_tripped_key``) for its runs in one workspace.
 Every later run on the same path is skipped while its row exists. This module reads
 the TRIPPED row for ``GET /sources/status`` and deletes it for

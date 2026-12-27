@@ -39,7 +39,7 @@ _FACTORY_SENTINELS = [
     ('get_ssm_run_client', '_ssm_run_client', 'client', 'ssm'),
     ('get_bedrock_client', '_bedrock_client', 'client', 'bedrock-runtime'),
     ('get_lambda_client', '_lambda_client', 'client', 'lambda'),
-    # The plugin circuit breaker's DisableRule (its deployment-wide runs) goes through this one.
+    # The engineering API and runtime publish to their event bus and toggle the supervisor's rule through this one.
     ('get_eventbridge_client', '_eventbridge_client', 'client', 'events'),
     # The engineering stores write typed items, so a plain client (no resource serializer).
     ('get_dynamodb_client', '_dynamodb_client', 'client', 'dynamodb'),

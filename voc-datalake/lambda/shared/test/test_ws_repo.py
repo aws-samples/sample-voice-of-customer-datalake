@@ -41,6 +41,7 @@ from shared.ws_repo import (
     scope_from_key,
     scope_from_message,
     scope_of,
+    scheduled_run_pk,
     scraper_run_pk,
     source_run_pk,
     urgency_pk,
@@ -128,6 +129,7 @@ class TestKeys:
         assert metric_type(A, 'source') == f'WS#{WS}#source'
         assert source_run_pk(A, 'webscraper') == f'WS#{WS}#SOURCE_RUN#webscraper'
         assert scraper_run_pk(A, 'shop') == f'WS#{WS}#SCRAPER_RUN#shop'
+        assert scheduled_run_pk(A, 'webscraper') == f'WS#{WS}#SCHEDULED_RUN#webscraper'
         assert watermark_key(A, 'webscraper', 'last_id') == f'WS#{WS}#webscraper#last_id'
 
     def test_plugin_config_rows_and_their_history(self):

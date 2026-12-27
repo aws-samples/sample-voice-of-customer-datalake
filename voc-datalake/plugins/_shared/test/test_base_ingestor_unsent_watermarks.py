@@ -68,7 +68,13 @@ def listed_in_a_workspace(ingestor_aws, monkeypatch, items: list[dict], *, send)
         original(**kw)
 
     store.put_item = put
-    ingestor_aws.table.put_item.side_effect = lambda **kw: events.append('list ' + kw['Item']['sk'])
+
+    def listed(**kw) -> None:
+        # (the directory rows only: the run's own scheduled-run row goes to voc-aggregates too, 8.00.00)
+        if kw['Item'].get('pk') == f'WS#{WS}#WATERMARK_KEYS':
+            events.append('list ' + kw['Item']['sk'])
+
+    ingestor_aws.table.put_item.side_effect = listed
     ingestor_aws.sqs.send_message_batch.side_effect = send
     ingestor = with_mock_circuit_breaker(watermarked_in(SCOPE, items))
     ingestor.watermarks_table = ws_table(SCOPE, store, key='source')

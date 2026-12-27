@@ -19,6 +19,8 @@ FAMILIES: Final = {
     'metric_pk': 'counters', 'metric_type': 'counters',
     'COUNTERS': 'counters',  # (7.616.00) the counters index's partition, ws_counter: it goes with the rows
     'source_run_pk': 'source_runs', 'scraper_run_pk': 'scraper_runs',
+    # A plugin's scheduled runs in the workspace (8.00.00, WS#{ws}#SCHEDULED_RUN#{plugin}): swept with its run rows.
+    'scheduled_run_pk': 'source_runs',
     'FAILURES': 'failures', 'CIRCUIT': 'circuits', 'LOGS': 'logs',
     'erasure_job_pk': 'erasure_jobs', 'reprocess_job_pk': 'reprocess_jobs', 'export_job_pk': 'exports',
     # What the workspace's web_reviews runs learned of each site (WS#{ws}#WEB_REVIEWS#METHODS, 7.44.00).

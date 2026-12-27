@@ -191,6 +191,7 @@ from shared.ws_repo import (
     release_project_claim,
     release_share_route,
     reprocess_job_pk,
+    scheduled_run_pk,
     scraper_run_pk,
     source_run_pk,
     user_context_owners_pk,
@@ -821,7 +822,12 @@ def _counter_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
 # ── the other aggregates families ──────────────────────────────────────────────────────────────────────────────
 
 def _source_runs(ctx: Context) -> list[str]:
-    return [source_run_pk(ctx.scope, source) for source in _sources(ctx)]
+    """Each source's manual run rows and (since 8.00.00) its scheduled run rows, ``WS#{ws}#SCHEDULED_RUN#``
+    (base_ingestor.py ``_record_scheduled_run``: kept a day by their ``ttl``, gone at once here). A source that is no
+    plugin has no scheduled rows: its partition is one empty Query."""
+    sources = _sources(ctx)
+    return [*(source_run_pk(ctx.scope, source) for source in sources),
+            *(scheduled_run_pk(ctx.scope, source) for source in sources)]
 
 
 def _failures(ctx: Context) -> list[str]:

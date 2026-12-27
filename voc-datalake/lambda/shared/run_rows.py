@@ -25,10 +25,17 @@ from typing import Any, Final
 
 from shared.ingest_tables import table_view
 from shared.scoped_query import iter_partition, query_partition
-from shared.ws_repo import WorkspaceScope, scraper_run_pk, source_run_pk
+from shared.ws_repo import WorkspaceScope, scheduled_run_pk, scraper_run_pk, source_run_pk
 
-__all__ = ['run_app_id_error', 'run_execution_id_error', 'run_status',
-           'scraper_run_partition', 'source_run_partition']
+__all__ = ['SCHEDULED_RUN_PREFIX', 'run_app_id_error', 'run_execution_id_error', 'run_status',
+           'scheduled_run_partition', 'scraper_run_partition', 'source_run_partition']
+
+#: A scheduled ingestor run's own rows (plugins/_shared/base_ingestor.py ``_record_scheduled_run``): one row per run,
+#: ``{started_at}#{run id}`` newest last, ``running`` from before its fetch to its end. The deployment's,
+#: ``SCHEDULED_RUN#{plugin}``, are what the migration's dry run counts (scripts/workspaces/migration_quiet.py,
+#: LOCKSTEP); a workspace's, ``WS#{ws}#SCHEDULED_RUN#{plugin}`` (8.00.00), are what ``GET /sources/status`` answers
+#: there.
+SCHEDULED_RUN_PREFIX: Final = 'SCHEDULED_RUN#'
 
 #: The longest app a run names: a review page's URL (shared/web_review_targets.py ``MAX_URL_CHARS``; the web_reviews
 #: ingestor takes a target's id or URL), an App Store id or an Android package name being far shorter.
@@ -53,6 +60,12 @@ def source_run_partition(scope: WorkspaceScope | None, source: str) -> str:
 def scraper_run_partition(scope: WorkspaceScope | None, scraper_id: str) -> str:
     """A scraper's run partition: ``SCRAPER_RUN#{id}``, or ``WS#{ws}#SCRAPER_RUN#{id}`` in ``scope``."""
     return f'SCRAPER_RUN#{scraper_id}' if scope is None else scraper_run_pk(scope, scraper_id)
+
+
+def scheduled_run_partition(scope: WorkspaceScope | None, plugin: str) -> str:
+    """A plugin's scheduled run partition: ``SCHEDULED_RUN#{plugin}``, or ``WS#{ws}#SCHEDULED_RUN#{plugin}`` in
+    ``scope``."""
+    return f'{SCHEDULED_RUN_PREFIX}{plugin}' if scope is None else scheduled_run_pk(scope, plugin)
 
 
 def run_app_id_error(value: object) -> str | None:

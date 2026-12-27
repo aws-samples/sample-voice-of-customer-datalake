@@ -221,7 +221,7 @@ function filterByDateBasis(items, searchParams) {
 // answers (integrations_handler: {enabled, schedule, rule_name, exists, circuit}
 // keyed by source; a source with no rule is {enabled:false, exists:false}).
 // `circuit` is the plugin circuit breaker (shared/plugin_circuit.py).
-// app_reviews_android is TRIPPED (paused after repeated failures, schedule off);
+// app_reviews_android is TRIPPED (paused after repeated failures; its schedule was turned off by hand);
 // the other entries deliberately omit `circuit` (a pre-circuit backend's shape),
 // so the lenient sourcesStatusSchema default stays exercised.
 const mockSourcesStatus = {

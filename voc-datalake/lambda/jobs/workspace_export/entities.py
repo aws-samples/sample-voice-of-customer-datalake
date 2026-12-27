@@ -157,7 +157,7 @@ NOT_EXPORTED: Final = {
     'metrics': 'Derived: the METRIC# counters are rebuilt from the feedback (scripts/retention/rebuild_aggregates.py).',
     'adoption': ("Derived: the leadership view's daily rollup items (ADOPTION#ROLLUP, counts only) are rebuilt from the "
                  'projects by voc-adoption-rollup; its time-saved baselines are a settings row (settings).'),
-    'runs': 'Operational: the source and scraper run records (SOURCE_RUN#, SCRAPER_RUN#).',
+    'runs': 'Operational: the source, scraper and scheduled run records (SOURCE_RUN#, SCRAPER_RUN#, SCHEDULED_RUN#).',
     'circuit_breaker': "Operational: the plugins' failure counts and breaker rows (FAILURES#, CIRCUIT#).",
     'logs': 'Operational: the validation and processing logs (LOGS#).',
     'watermarks': "Operational: each plugin's ingestion watermarks (voc-watermarks).",
