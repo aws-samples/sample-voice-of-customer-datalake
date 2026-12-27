@@ -218,25 +218,24 @@ def _clear_source_profiles() -> None:
         module.clear_source_profiles_cache()
 
 
-def _clear_env_tables() -> None:
-    module: Any = sys.modules.get('shared.tables')  # its attributes are the module's, not ModuleType's
-    if module is not None:
-        module._cache.clear()
-
-
 @pytest.fixture(autouse=True)
 def _reset_env_tables():
-    """Forget shared.tables' warm-container ``Table`` per env var between tests.
+    """Forget the ``Table``s a test added to shared.tables' warm-container cache (one per env var) when it ends.
 
     The first ``get_*_table()`` of a worker keeps the table its env var named then: a test that set
     ``WORKSPACES_TABLE=workspaces`` left that table for the next test on the same pytest-xdist worker, whose moto
     table has another name (the retention worker's export close, jobs/retention/exports.py, read a voc-workspaces
-    that was not there: ResourceNotFoundException). Cleared before and after each test (only when the module is
-    loaded), like the memos above.
+    that was not there: ResourceNotFoundException). The entries the test found are kept and put back, so a module that
+    bound its table at import still sees the object the accessor answers (test_projects_mutation_1_1265.py
+    ``TestModuleWiring``), as shared/test/conftest.py's ``reset_table_cache`` does. Only when the module is loaded.
     """
-    _clear_env_tables()
+    module: Any = sys.modules.get('shared.tables')  # its attributes are the module's, not ModuleType's
+    saved = dict(module._cache) if module is not None else None
     yield
-    _clear_env_tables()
+    module = sys.modules.get('shared.tables')
+    if module is not None:
+        module._cache.clear()
+        module._cache.update(saved or {})
 
 
 @pytest.fixture(autouse=True)
