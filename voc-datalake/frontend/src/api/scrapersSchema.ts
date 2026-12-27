@@ -80,6 +80,8 @@ const ScraperConfigSchema = z.looseObject({
   tags: OptionalTagsSchema,
   // A Radar source names its brand by key (absent on an ordinary scraper).
   radar_brand: optionalString,
+  // An admin's opt-out of the site's robots.txt (absent = the scraper honours it); a malformed value reads as absent.
+  ignore_robots_txt: z.boolean().optional().catch(undefined),
   // The stored record's version, computed by GET /scrapers (a save's `base_etag`).
   etag: optionalString,
 })
@@ -121,6 +123,9 @@ const ScraperRunStatusSchema = z
     pages_scraped: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
     items_found: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
     errors: stringArraySchema,
+    // The pages the site's robots.txt disallowed, not fetched (only on a run that skipped any; at most 50 listed).
+    skipped_by_robots: stringArraySchema,
+    skipped_by_robots_count: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
   })
   .catch(() => ({
     scraper_id: undefined,
@@ -131,6 +136,8 @@ const ScraperRunStatusSchema = z
     pages_scraped: 0,
     items_found: 0,
     errors: [],
+    skipped_by_robots: [],
+    skipped_by_robots_count: 0,
   }))
 
 export type ScraperRunStatus = z.infer<typeof ScraperRunStatusSchema>

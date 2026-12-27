@@ -20,12 +20,16 @@ import { normalizedBaseUrl, scraperDomainLabel } from './scraperUrl'
 import { CardActions, CardStat, RadarBadge, RunOutcomeBadge, RunStartedNotice, type RunOutcome } from './SourceCardParts'
 import { ToneTile } from './SourceDialogHeader'
 import { noCleanup } from '../../hooks/noCleanup'
+import { RobotsIgnoredBadge, RobotsSkippedNote } from './ScraperRobotsParts'
 
 interface RunStatus {
   status: string
   pages_scraped: number
   items_found: number
   errors: string[]
+  /** The pages the site's robots.txt disallowed (not fetched); empty / 0 / absent on a run that skipped none. */
+  skipped_by_robots?: string[]
+  skipped_by_robots_count?: number
   started_at?: string
 }
 
@@ -95,6 +99,7 @@ function ScraperRunStatus({
         <div>{t('status.reviewsFound')} <span className="font-mono font-semibold text-text-strong">{status.items_found}</span></div>
       </div>
       {status.status === 'running' ? <RunStartedNotice /> : null}
+      <RobotsSkippedNote urls={status.skipped_by_robots} count={status.skipped_by_robots_count} />
       {hasErrors ? <div className="mt-2 text-xs text-danger">
         {status.errors.slice(0, 2).map((err) => <div key={err.slice(0, 50)} className="break-words [overflow-wrap:anywhere]">{err}</div>)}
         {status.errors.length > 2 && <div>{t('status.moreErrors', { count: status.errors.length - 2 })}</div>}
@@ -121,6 +126,7 @@ function LastRunSummary({ lastRunInfo }: { readonly lastRunInfo: RunStatus }) {
         <RunOutcomeBadge outcome={lastRunOutcome(lastRunInfo.status)} />
       </div>
       {lastRunInfo.errors.length > 0 && <p className="text-danger break-words [overflow-wrap:anywhere] mt-1">{lastRunInfo.errors[0]}</p>}
+      <RobotsSkippedNote urls={lastRunInfo.skipped_by_robots} count={lastRunInfo.skipped_by_robots_count} />
     </div>
   )
 }
@@ -151,6 +157,7 @@ function ScraperCardHeader({
             {t(SCHEDULE_STATE_KEYS[state])}
           </span>
           <RadarBadge brandLabel={radarBrandLabel} />
+          <RobotsIgnoredBadge ignored={scraper.ignore_robots_txt} />
         </div>
         <p className="text-sm text-muted break-all">{domain}</p>
       </div>

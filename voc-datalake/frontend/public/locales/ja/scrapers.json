@@ -7,6 +7,7 @@
     "lastSummary": "前回: {{pages, number}}ページ、{{reviews, number}}件のレビュー",
     "never": "なし",
     "notConfigured": "未設定",
+    "robotsIgnoredBadge": "robots.txt を無視",
     "radarBadge": "レーダー: {{brand}}",
     "runConfirmTitle": "今すぐレビューを取得しますか？",
     "runConfirmMessage": "{{site}} にアクセスし、見つかった新しいレビューを追加します。数分かかる場合があります。",
@@ -171,6 +172,8 @@
     "warnings": "警告:",
     "websiteUrl": "WebサイトURL",
     "websiteUrlPlaceholder": "https://example.com/reviews",
+    "ignoreRobotsTxt": "サイトの robots.txt を無視する",
+    "ignoreRobotsTxtHint": "自分が所有するサイト、または robots.txt に関係なくスクレイプが許可されているサイトにのみ使用してください。それ以外の場合、スクレイパーはサイトの robots.txt が禁止するページをすべてスキップします。",
     "adminOnlyNotice": "Web スクレイパーの作成と変更は管理者のみが行えます。この設定は閲覧できます。"
   },
   "empty": {
@@ -298,6 +301,8 @@
     "moreErrors_one": "...他{{count, number}}個のエラー",
     "moreErrors_other": "...他{{count, number}}個のエラー",
     "pagesScraped": "スクレイプしたページ:",
+    "skippedByRobots": "robots.txt によりスキップ:",
+    "skippedByRobotsHint": "サイトの robots.txt がこれらのページを禁止しているため、取得しませんでした。",
     "reviewsFound": "見つかったレビュー:",
     "running": "実行中...",
     "blockedHint": "このサイトは自動ブラウザーを拒否するため、レビューを読み取れませんでした。データソースのドキュメント（docs/web-reviews.md）の「Blocked sites」を参照してください。",

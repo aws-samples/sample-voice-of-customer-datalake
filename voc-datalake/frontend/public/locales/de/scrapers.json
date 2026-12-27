@@ -7,6 +7,7 @@
     "lastSummary": "Letzter: {{pages, number}} Seiten, {{reviews, number}} Bewertungen",
     "never": "Nie",
     "notConfigured": "Nicht konfiguriert",
+    "robotsIgnoredBadge": "Ignoriert robots.txt",
     "radarBadge": "Radar: {{brand}}",
     "runConfirmTitle": "Bewertungen jetzt abrufen?",
     "runConfirmMessage": "Dabei wird {{site}} kontaktiert, und neu gefundene Bewertungen werden hinzugefügt. Das kann einige Minuten dauern.",
@@ -171,6 +172,8 @@
     "warnings": "Warnungen:",
     "websiteUrl": "Website-URL",
     "websiteUrlPlaceholder": "https://beispiel.de/bewertungen",
+    "ignoreRobotsTxt": "robots.txt der Website ignorieren",
+    "ignoreRobotsTxtHint": "Nur für eine Website, die Ihnen gehört oder die Sie unabhängig von ihrer robots.txt scrapen dürfen. Sonst überspringt der Scraper jede Seite, die die robots.txt der Website verbietet.",
     "adminOnlyNotice": "Nur Administratoren können Web-Scraper erstellen oder ändern. Sie können diese Konfiguration ansehen."
   },
   "empty": {
@@ -298,6 +301,8 @@
     "moreErrors_one": "...und {{count, number}} weiterer Fehler",
     "moreErrors_other": "...und {{count, number}} weitere Fehler",
     "pagesScraped": "Seiten gescrapt:",
+    "skippedByRobots": "Wegen robots.txt übersprungen:",
+    "skippedByRobotsHint": "Die robots.txt der Website verbietet diese Seiten, daher wurden sie nicht abgerufen.",
     "reviewsFound": "Bewertungen gefunden:",
     "running": "Läuft...",
     "blockedHint": "Die Website lehnt automatisierte Browser ab, daher konnten ihre Bewertungen nicht gelesen werden. Siehe „Blocked sites“ in der Dokumentation zu Datenquellen (docs/web-reviews.md).",
