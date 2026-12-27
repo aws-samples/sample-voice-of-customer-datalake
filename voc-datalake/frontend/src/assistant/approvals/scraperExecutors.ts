@@ -15,7 +15,7 @@ import { scrapersApi } from '../../api/scrapersApi'
 import { invalidateKeys, keysFor } from './invalidation'
 import { StaleApprovalError, requireUnchangedSinceShown, shownOf } from './shown'
 import {
-  APP_ID_FIELD, appConnectorRecord, createdScraperRecord, mergedScraperRecord, scraperFingerprint, scraperRecordProblem,
+  appConnectorRecord, appIdField, connectorKind, createdScraperRecord, mergedScraperRecord, scraperFingerprint, scraperRecordProblem,
 } from './scraperSchemas'
 import type { ScraperConfig } from '../../api/types'
 import type { WriteToolExecutionContext } from '../types'
@@ -80,14 +80,14 @@ function webReach(record: Record<string, string>): string {
 
 export async function createAppConnector(args: CreateAppConnectorArgs, ctx: WriteToolExecutionContext) {
   const record = appConnectorRecord(args)
-  const idField = APP_ID_FIELD[args.source]
+  const idField = appIdField(args.source)
   const { apps } = await api.getAppConfigs(args.source)
   const duplicate = apps.some((app) => sameText(app.app_name, record.app_name) || sameText(app[idField], record[idField]))
   if (duplicate) throw new StaleApprovalError(appExistsMessage(record.app_name ?? ''))
   const res = await api.saveAppConfig(args.source, record, { mode: 'create' })
   void invalidateKeys(ctx.queryClient, keysFor.appConfigs(args.source))
   const cadence = record.frequency_minutes === '0' ? 'on manual runs only' : `every ${record.frequency_minutes ?? ''} minutes`
-  const web = args.source === 'web_reviews'
+  const web = connectorKind(args.source) === 'review_page'
   const reads = web ? `reads reviews from that page (${webReach(record)})` : 'collects reviews'
   // A web_reviews target's source label, minted by the route (absent for the app-review connectors).
   const sourceId = res.app.source_id

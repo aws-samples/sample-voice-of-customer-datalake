@@ -50,6 +50,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import config_write_guard, deployment_freeze
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin
+from shared.app_review_locale import with_review_locale
 from shared.audit_rows import put_new_audit_row
 from shared.aws import get_dynamodb_resource, get_secrets_client, get_ssm_client, put_secret_json
 from shared.enabled_sources import default_source_ids
@@ -64,6 +65,7 @@ from shared.ingest_schemas import MAX_SOURCE_PLATFORM_LENGTH
 from shared.ingest_tables import table_view
 from shared.logging import logger, metrics, tracer
 from shared.model_config import inference_scope
+from shared.plugin_capabilities import connector_of, connector_plugins, scraper_configs_plugin
 from shared.plugin_circuit import clear_circuit, closed_circuit, read_circuits
 from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, S3_IMPORT_SOURCE, is_valid_plugin_identifier
 from shared.radar_brands import radar_brand_setting
@@ -76,7 +78,6 @@ from shared.timestamps import now_iso
 from shared.url_policy import scraper_url_error, validate_url
 from shared.warm_init import warm_at_init
 from shared.web_review_methods import clear_record, is_site_domain, methods_answer
-from shared.web_review_targets import PLUGIN_ID as WEB_REVIEWS_PLUGIN
 from shared.web_review_targets import TargetError, check_method_offered, target_source_id, validated_target
 from shared.workspace import audit_key, audit_sort_key, is_workspace_admin
 from shared.workspace_plugin_store import CredentialsStore, StoreClients
@@ -206,7 +207,9 @@ def _validate_credential_key(key: object) -> None:
         )
 
 
-WEBSCRAPER_SOURCE = 'webscraper'
+#: The plugin whose settings are a list of scrapers (``capabilities.scraperConfigs``, shared/plugin_capabilities.py:
+#: never its id, TENETS.md tenet 5); '' without one.
+WEBSCRAPER_SOURCE: Final = scraper_configs_plugin() or ''
 #: The credentials key the webscraper ingestor reads its scraper list from (``webscraper_configs``), and the app
 #: plugins their connector lists (``<source>_configs``, ``_get_app_configs_key``).
 WEBSCRAPER_CONFIGS_KEY = 'configs'
@@ -223,7 +226,7 @@ def _validate_webscraper_configs(source: str, body: dict) -> None:
     at fetch time. An empty value is skipped below, like any other key. ``source`` has already
     passed ``_validate_source_parameter`` (lowercase only).
     """
-    raw = body.get(WEBSCRAPER_CONFIGS_KEY) if source == WEBSCRAPER_SOURCE else None
+    raw = body.get(WEBSCRAPER_CONFIGS_KEY) if WEBSCRAPER_SOURCE and source == WEBSCRAPER_SOURCE else None
     if not raw:
         return
     try:
@@ -245,7 +248,7 @@ def _refuse_reserved_scraper_names(source: str, body: dict, secrets: dict) -> No
     scraper with the same id (``secrets``' ``webscraper_configs``, as read) already had it. Runs after
     ``_validate_webscraper_configs``, so the value is a bounded list of scrapers. A config with no id, and any config
     over a stored value that cannot be read, keeps no name (the safe side)."""
-    raw = body.get(WEBSCRAPER_CONFIGS_KEY) if source == WEBSCRAPER_SOURCE else None
+    raw = body.get(WEBSCRAPER_CONFIGS_KEY) if WEBSCRAPER_SOURCE and source == WEBSCRAPER_SOURCE else None
     if not raw:
         return
     try:
@@ -746,23 +749,40 @@ def update_credentials(source: str):
 # App Config CRUD (multi-instance plugins)
 # ============================================
 
-APP_CONFIG_PLUGINS = {'app_reviews_ios', 'app_reviews_android', 'web_reviews'}
+#: The multi-instance plugins: those whose manifest declares ``capabilities.connectors`` (shared/plugin_capabilities.py).
+APP_CONFIG_PLUGINS: Final = frozenset(connector_plugins())
+
+
+def _is_review_page(source: str) -> bool:
+    """Whether ``source``'s connectors are review pages (``connectors.kind``), checked and minted as targets."""
+    connectors = connector_of(source)
+    return connectors is not None and connectors.kind == 'review_page'
 
 
 def _validated_app_config(source: str, app_config: dict) -> dict:
     """The config as stored. A web_reviews target is checked in full (https, public host, bounds —
-    `shared.web_review_targets`); the app-review connectors keep their app_name-only check.
+    `shared.web_review_targets`); an app-review connector's optional review locale (`lang`, `country`) is checked
+    and its Radar brand too.
 
     A client's `source_id` is dropped: the route mints it (`_with_source_id`). A method this deployment cannot run
     (Bedrock web search under the EU inference scope) is a 400."""
-    if source == WEB_REVIEWS_PLUGIN:
+    if _is_review_page(source):
         try:
             cleaned = validated_target({k: v for k, v in app_config.items() if k != 'source_id'})
             check_method_offered(cleaned['method'], inference_scope())
         except TargetError as error:
             raise ValidationError(str(error)) from error
         return cleaned
-    return _with_radar_brand(app_config)
+    return _with_radar_brand(_with_locale(app_config))
+
+
+def _with_locale(app_config: dict) -> dict:
+    """An app-review connector with its optional review locale (`lang`, `country`) checked: kept when set, dropped
+    when blank, a 400 when malformed (shared/app_review_locale.py)."""
+    try:
+        return with_review_locale(app_config)
+    except ValueError as error:
+        raise ValidationError(str(error)) from error
 
 
 def _check_app_review_name(source: str, app_config: dict) -> None:
@@ -791,7 +811,7 @@ def _with_source_id(source: str, app_config: dict, stored: dict | None) -> dict:
     """A web_reviews target with its source label: minted on create, the stored one on update
     (a rename does not move its reviews), minted from the stored values for a target saved before
     `source_id` existed. Other connectors are returned unchanged."""
-    if source != WEB_REVIEWS_PLUGIN:
+    if not _is_review_page(source):
         return app_config
     return {**app_config, 'source_id': target_source_id(app_config if stored is None else stored)}
 
@@ -918,8 +938,10 @@ def save_app_config(source: str):
         return {'success': True, 'app': app_config, 'source_platform': app_source_platform(source, app_config)}
 
 
-#: The field that names the same app / page twice, per connector (frontend APP_ID_FIELD).
-APP_IDENTITY_FIELD = {'app_reviews_ios': 'app_id', 'app_reviews_android': 'package_name', 'web_reviews': 'url'}
+#: The field that names the same app / page twice, per connector (its manifest's ``connectors.identityField``; the
+#: web app's APP_ID_FIELD).
+APP_IDENTITY_FIELD: Final = {plugin: connectors.identity_field for plugin in APP_CONFIG_PLUGINS
+                              if (connectors := connector_of(plugin)) is not None}
 
 
 def _same_text(a: object, b: object) -> bool:
@@ -929,7 +951,7 @@ def _same_text(a: object, b: object) -> bool:
 def _app_described(source: str, record: Mapping[str, Any]) -> str:
     """How a refusal names a connector's record: the review page or app connector, its name and its page / app
     (``The review page "Trustpilot - Acme" (https://…)``)."""
-    kind = 'The review page' if source == WEB_REVIEWS_PLUGIN else 'The app connector'
+    kind = 'The review page' if _is_review_page(source) else 'The app connector'
     named = f'{kind} "{record.get("app_name") or ""}"'
     field = APP_IDENTITY_FIELD.get(source)
     identity = record.get(field) if field is not None else None
@@ -1305,8 +1327,9 @@ WEB_REVIEW_METHODS_CLEARED: Final = 'web_review_methods_cleared'
 
 
 def _web_reviews_only(source: str) -> None:
-    """A validated ``<source>`` (``_validate_source_parameter``) that is not web_reviews has no learned methods (400)."""
-    if source != WEB_REVIEWS_PLUGIN:
+    """A validated ``<source>`` (``_validate_source_parameter``) whose connectors are not review pages (web reviews) has
+    no learned methods (400)."""
+    if not _is_review_page(source):
         raise ValidationError(f'Source {source} has no learned reading methods')
 
 

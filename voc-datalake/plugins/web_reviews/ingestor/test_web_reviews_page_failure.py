@@ -308,8 +308,18 @@ class TestTheCursorOfAFailedRead:
         assert next_cursor(ResumeCursor(PAGE_2, 1, 3, runs), self.failed(1), target_limit_left=None) == ResumeCursor(
             PAGE_2, 1, 3, kept)
 
-    def test_the_last_failed_run_gives_the_place_up(self):
+    def test_the_last_failed_run_steps_over_the_page_of_a_numbered_listing(self):
+        # (8.00.00: the pages after a page that always fails are still read; its reviews are not taken again)
         assert next_cursor(ResumeCursor(PAGE_2, 1, 3, MAX_FAILED_RUNS - 1), self.failed(1),
+                           target_limit_left=None) == ResumeCursor(f'{URL}?page=3', 2, 3)
+
+    def test_the_last_failed_run_gives_the_place_up_when_the_next_page_is_past_the_targets_pages(self):
+        assert next_cursor(ResumeCursor(PAGE_2, 1, 3, MAX_FAILED_RUNS - 1), self.failed(1),
+                           target_limit_left=None, page_limit=2) is None
+
+    def test_the_last_failed_run_gives_the_place_up_when_the_listing_only_links_its_next_page(self):
+        linked = replace(self.failed(1), resume_url=f'{URL}/next-reviews')
+        assert next_cursor(ResumeCursor(f'{URL}/next-reviews', 1, 3, MAX_FAILED_RUNS - 1), linked,
                            target_limit_left=None) is None
 
     def test_the_count_is_stored_only_above_zero_and_read_back(self):

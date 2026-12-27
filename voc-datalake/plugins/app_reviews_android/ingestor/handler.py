@@ -7,6 +7,8 @@ yields to the base ingestor pipeline.
 """
 
 import random
+from collections.abc import Mapping
+from typing import Any, NamedTuple
 
 from countries import ANDROID_COUNTRIES
 from models import AndroidAppConfig
@@ -73,7 +75,11 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
 
         It stops when its part runs out of time (``RunBudget.has_time_to_collect``,
         before each storefront and between paging rounds): what it got comes back
-        as ``StoppedForTime``, which moves none of the app's watermarks.
+        as ``StoppedForTime``, which moves none of the app's dated watermarks.
+        Since 8.00.00 a collection stopped between its pages says where
+        (``StoppedForTime.resume``: its locale, the next page's continuation
+        token and the reviews still due), which the app's backfill cursor keeps;
+        the app's next collection goes on from that page (``backfill_place``).
 
         Google Play filters reviews BY LANGUAGE (lang="en" returns only
         English-written reviews). When the app config sets lang/country
@@ -81,13 +87,18 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
         the full review set. Otherwise we fall back to the country sweep with
         the default lang.
         """
-        if app.lang or app.country:
+        place = _resumed_place(self.backfill_place(app))
+        if place is not None:
+            # (a backfill: the locale and page its cut collection stopped at, for the reviews still due)
+            locales = [place.locale]
+        elif app.lang or app.country:
             # Targeted single-locale fetch — paginates fully via play_client.
             locales = [(app.lang or "en", app.country or "us")]
         else:
             countries = list(ANDROID_COUNTRIES)
             random.shuffle(countries)
             locales = [("en", c) for c in countries[: self.max_countries]]
+        count = app.max_reviews_per_run if place is None else min(place.remaining, app.max_reviews_per_run)
 
         all_reviews: dict[str, dict] = {}
 
@@ -99,9 +110,10 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
 
         tally = self.new_tally(app)
         # (each check of the part's time; refused once one said no: the collection is cut short)
-        has_time = self.budget.collection_time(app.max_reviews_per_run, lambda: len(all_reviews))
+        has_time = self.budget.collection_time(count, lambda: len(all_reviews))
 
         started = 0
+        resume = None
         for lang, country in locales:
             if not has_time():  # (the part's time: the rest wait for the app's next run)
                 break
@@ -109,23 +121,30 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
             fetch = fetch_reviews_for_country(
                 package_name=app.package_name,
                 country=country,
-                count=app.max_reviews_per_run,
+                count=count,
                 sort_by=self.sort_by_for(app),
                 lang=lang,
                 # (between its paging rounds too; a part with no deadline has nothing to check)
                 **({"has_time": has_time} if self.budget.limited else {}),
+                **({"resume_token": place.token} if place is not None else {}),
             )
             tally.record(f"{lang}-{country}", fetch)
             merge_reviews_by_composite_id(
                 all_reviews, fetch.reviews, country=country, composite_id_for=composite_id_for
             )
+            if isinstance(fetch.resume, str):
+                # (stopped between its pages: the reviews still due, from the next page's token)
+                resume = {"locale": [lang, country], "token": fetch.resume, "remaining": count - len(fetch.reviews)}
+                break
 
         self.report_storefronts(tally)
         collected = newest_first(
-            all_reviews.values(), date_field="at", cap=app.max_reviews_per_run
+            all_reviews.values(), date_field="at", cap=count
         )
-        # (a storefront left, or its paging cut, for time: the app moves no watermark)
-        return StoppedForTime(collected, started=started, total=len(locales)) if has_time.refused else collected
+        if not has_time.refused:
+            return collected
+        # (a storefront left, or its paging cut, for time: the app moves no dated watermark, its place is kept)
+        return StoppedForTime(collected, started=started, total=len(locales), resume=resume)
 
     def _format_review(self, review: dict, app: AndroidAppConfig) -> dict:
         """Format a raw review into the VoC pipeline schema."""
@@ -160,6 +179,27 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
             # (_shared/raw_source.py). Our own merge keys are left out.
             RAW_SOURCE_KEY: {key: value for key, value in review.items() if key not in ("composite_id", "country")},
         }
+
+
+class _Place(NamedTuple):
+    """A backfill cursor's place: the locale its collection read, the next page's token and the reviews still due."""
+
+    locale: tuple[str, str]
+    token: str
+    remaining: int
+
+
+def _resumed_place(stored: Mapping[str, Any] | None) -> _Place | None:
+    """The place a backfill cursor stores (``{locale: [lang, country], token, remaining}``), or None to read from the
+    newest: no cursor, or one that does not read as a place."""
+    if stored is None:
+        return None
+    locale, token, remaining = stored.get("locale"), stored.get("token"), stored.get("remaining")
+    if not (isinstance(locale, list) and len(locale) == 2 and all(isinstance(part, str) and part for part in locale)):
+        return None
+    if not isinstance(token, str) or not token or type(remaining) is not int or remaining < 1:
+        return None
+    return _Place((locale[0], locale[1]), token, remaining)
 
 
 @logger.inject_lambda_context

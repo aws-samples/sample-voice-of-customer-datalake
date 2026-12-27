@@ -450,6 +450,11 @@ MAX_REFUSED_IDS = 200
 #: a count stops at ``MAX_REFUSED_RUNS``.
 DROPPED_RUNS = MAX_REFUSED_RUNS + 1
 
+#: The watermark key holding the source's runs in a row held back by refused items that keep no raw copy (an int, as
+#: text): an item whose id changes every run never reaches its own bound, so this one decides then. ``DROPPED_RUNS``
+#: marks a source a completed run dropped such items of: the next run drops them at once.
+HELD_RUNS_KEY = "refused_held_runs"
+
 
 def raw_object_key(uri: str) -> str:
     """The raw object's key as Data explorer shows it: the bucket's name left out, and a workspace's own root too
@@ -490,6 +495,10 @@ class BaseIngestor(ABC):
         #: (``_count_refused_runs``): a completed run marks the first ``DROPPED_RUNS`` (``_clear_refused_runs``).
         self._dropped_ids: set[str] = set()
         self._dropped_before: set[str] = set()
+        #: The source's held-back runs in a row as this run counted them (``_source_held_runs``, once a run; None
+        #: until then), and whether this run dropped items by that bound (a completed run then marks the source).
+        self._source_held: int | None = None
+        self._source_dropped = False
         if execution_id:
             clear_secret_cache()
         self.source_platform = SOURCE_PLATFORM
@@ -779,52 +788,80 @@ class BaseIngestor(ABC):
         (``IngestSetAside`` with ``outcome=dropped``), named in the run's errors with its source and code, and the run
         goes on. Any other refused message with no raw object (no raw bucket, a raw write that failed, an item with
         no id, a profile or a count that cannot be read) and any other failure raise as before: the run fails and
-        counts it no refused run."""
+        counts it no refused run.
+
+        An item whose id changes every run (a source that mints one per read) never reaches its own bound, so its
+        source's runs in a row held back by such items are counted too (``_source_held_runs``): on the source's
+        ``MAX_REFUSED_RUNS``-th the run drops every such item it holds back, named and counted the same way, and a
+        completed run that did so marks the source, so the next one drops at once (``_clear_refused_runs``)."""
         self._run_item_ids.update(str(item.get("id")) for item in items)
         try:
             return self.send_to_queue(items)
         except MessagesSetAside as refused:
-            kept: list[tuple[dict, str, str]] = []
-            unkept: list[tuple[dict, str]] = []
-            held = False
-            for message, code in refused.refused:
-                uri = message.get("s3_raw_uri")
-                if isinstance(uri, str) and uri:
-                    kept.append((message, code, uri))
-                elif self._keeps_no_raw_copy(message):
-                    unkept.append((message, code))
-                else:
-                    held = True
+            kept, unkept, held = self._sorted_refusals(refused.refused)
             runs = self._count_refused_runs([message for message, _code in unkept])
-            if held or runs is None or any(runs[str(message.get("id"))] < MAX_REFUSED_RUNS
-                                           for message, _code in unkept):
+            below = runs is not None and any(runs[str(message.get("id"))] < MAX_REFUSED_RUNS
+                                             for message, _code in unkept)
+            source_runs = self._source_held_runs() if below and not held else None
+            by_source = source_runs is not None and source_runs >= MAX_REFUSED_RUNS
+            if held or runs is None or (below and not by_source):
                 ids = [str(message.get("id")) for message, _code in refused.refused]
                 logger.exception(f"{len(ids)} item(s) refused by SQS as malformed, not all set aside: the run fails "
                                  f"and its watermarks stay back (one whose source keeps no raw copy is dropped on "
-                                 f"refused run {MAX_REFUSED_RUNS} in a row); ids={ids}")
+                                 f"refused run {MAX_REFUSED_RUNS} in a row, of the item or of its source); ids={ids}")
                 raise RuntimeError(str(refused)) from refused
-            for message, code, uri in kept:
-                key = raw_object_key(uri)
-                item_id = str(message.get("id"))
-                logger.warning(f"Set aside: SQS refused {item_id} ({code}); its raw object is {key}")
-                self.report_set_aside(f"{item_id}: set aside, SQS refused it ({code}); its raw object: {key}")
-            first_drops = 0
-            for message, code in unkept:
-                item_id = str(message.get("id"))
-                self._dropped_ids.add(item_id)
-                if item_id in self._dropped_before:  # (named and counted on the run that dropped it)
-                    logger.warning(f"Dropped again: SQS refused {item_id} ({code}); a completed run dropped it before")
-                    continue
-                first_drops += 1
-                logger.exception(f"Dropped: SQS refused {item_id} ({code}) on {runs[item_id]} runs in a row; its "
-                                 "source keeps no raw copy")
-                self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) on {runs[item_id]} runs in a row; "
-                                      f"no raw copy was kept by the source's policy ({self._source_of(message)})")
+            self._source_dropped = self._source_dropped or by_source
+            self._report_kept(kept)
+            first_drops = self._report_drops(unkept, runs)
             if kept:
                 self._count_set_aside(len(kept))
             if first_drops:
                 self._count_set_aside(first_drops, dropped=True)
             return refused.sent
+
+    def _sorted_refusals(self, refused: list[tuple[dict, str]]
+                         ) -> tuple[list[tuple[dict, str, str]], list[tuple[dict, str]], bool]:
+        """The refused messages as ``(kept, unkept, held)``: those that name their raw object (with it), those whose
+        source keeps no raw copy, and whether any other has no raw object (the run is then held back)."""
+        kept: list[tuple[dict, str, str]] = []
+        unkept: list[tuple[dict, str]] = []
+        held = False
+        for message, code in refused:
+            uri = message.get("s3_raw_uri")
+            if isinstance(uri, str) and uri:
+                kept.append((message, code, uri))
+            elif self._keeps_no_raw_copy(message):
+                unkept.append((message, code))
+            else:
+                held = True
+        return kept, unkept, held
+
+    def _report_kept(self, kept: list[tuple[dict, str, str]]) -> None:
+        """Each item set aside with its raw object, logged and named on the run's row."""
+        for message, code, uri in kept:
+            key = raw_object_key(uri)
+            item_id = str(message.get("id"))
+            logger.warning(f"Set aside: SQS refused {item_id} ({code}); its raw object is {key}")
+            self.report_set_aside(f"{item_id}: set aside, SQS refused it ({code}); its raw object: {key}")
+
+    def _report_drops(self, unkept: list[tuple[dict, str]], runs: dict[str, int]) -> int:
+        """Each item dropped with no raw copy, logged and named on the run's row (one a completed run dropped
+        before only logged): how many were dropped for the first time. An item below its own bound was dropped by its
+        source's (its id changes each run), and its line says so."""
+        first_drops = 0
+        for message, code in unkept:
+            item_id = str(message.get("id"))
+            self._dropped_ids.add(item_id)
+            if item_id in self._dropped_before:  # (named and counted on the run that dropped it)
+                logger.warning(f"Dropped again: SQS refused {item_id} ({code}); a completed run dropped it before")
+                continue
+            first_drops += 1
+            why = (f"on {runs[item_id]} runs in a row" if runs[item_id] >= MAX_REFUSED_RUNS else
+                   f"while its source was held back {MAX_REFUSED_RUNS - 1} runs in a row by refused items")
+            logger.exception(f"Dropped: SQS refused {item_id} ({code}) {why}; its source keeps no raw copy")
+            self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) {why}; "
+                                  f"no raw copy was kept by the source's policy ({self._source_of(message)})")
+        return first_drops
 
     def _source_of(self, message: dict) -> str:
         """The source a message is under (its own ``source_platform``, an override's included), else the run's."""
@@ -877,18 +914,54 @@ class BaseIngestor(ABC):
         self._put_watermark(REFUSED_RUNS_KEY, json.dumps(runs))
         return runs
 
+    def _stored_held_runs(self) -> int | None:
+        """The source's held-back runs in a row as stored (``HELD_RUNS_KEY``; 0 when absent or not a count), None when
+        the read fails."""
+        try:
+            response = self.watermarks_table.get_item({"source": self._watermark_source(HELD_RUNS_KEY)})
+        except (BotoCoreError, ClientError):
+            logger.exception("The source's held-back runs in a row could not be read")
+            return None
+        value = response.get("Item", {}).get("value")
+        return int(value) if isinstance(value, str) and value.isdigit() else 0
+
+    def _source_held_runs(self) -> int | None:
+        """This run counted among its source's runs in a row held back by refused items that keep no raw copy, once a
+        run, written at once (a failed run keeps it): the stored count plus one, up to ``MAX_REFUSED_RUNS``, or the
+        mark ``DROPPED_RUNS`` as it stands. None when the count cannot be read (nothing written; the run is held)."""
+        if self._source_held is None:
+            stored = self._stored_held_runs()
+            if stored is None:
+                return None
+            self._source_held = DROPPED_RUNS if stored >= DROPPED_RUNS else min(stored + 1, MAX_REFUSED_RUNS)
+            if self._source_held != stored:
+                self._put_watermark(HELD_RUNS_KEY, str(self._source_held))
+        return self._source_held
+
     def _clear_refused_runs(self) -> None:
         """A run that completed ends the refused runs in a row of the items it handed on, and only theirs (staged with
         the run's other watermarks), but for the items it dropped: each is marked ``DROPPED_RUNS``, so one read again
         is dropped at once. A mark ends on a run that sends the item, or when ``MAX_REFUSED_IDS`` newer ids push it
-        out."""
+        out. The source's held-back runs in a row are settled beside them (``_settle_source_held``)."""
         runs = self._refused_runs()
         if not runs:
             return
+        self._settle_source_held()
         left = {item_id: DROPPED_RUNS if item_id in self._dropped_ids else count for item_id, count in runs.items()
                 if item_id not in self._run_item_ids or item_id in self._dropped_ids}
         if left != runs:
             self.set_watermark(REFUSED_RUNS_KEY, json.dumps(left))
+
+    def _settle_source_held(self) -> None:
+        """A completed run that dropped items by its source's bound marks the source ``DROPPED_RUNS`` (the next run
+        drops such items at once); any other ends the source's count (staged with the run's watermarks). Read only
+        for a source with refused items on record (``_clear_refused_runs``): no other can hold a count."""
+        if self._source_dropped:
+            if self._source_held != DROPPED_RUNS:
+                self.set_watermark(HELD_RUNS_KEY, str(DROPPED_RUNS))
+            return
+        if self._stored_held_runs():
+            self.set_watermark(HELD_RUNS_KEY, "0")
 
     def report_set_aside(self, line: str) -> None:
         """Say on the run's row that an item was set aside (``_send_or_set_aside``): with the base's own lines on the
@@ -1076,6 +1149,8 @@ class BaseIngestor(ABC):
         self._run_item_ids = set()
         self._dropped_ids = set()
         self._dropped_before = set()
+        self._source_held = None
+        self._source_dropped = False
 
         try:
             for item in self.fetch_new_items():

@@ -97,5 +97,9 @@
 
   "secrets": {
     "configs": "[]"
+  },
+
+  "capabilities": {
+    "connectors": { "identityField": "url", "kind": "review_page" }
   }
 }

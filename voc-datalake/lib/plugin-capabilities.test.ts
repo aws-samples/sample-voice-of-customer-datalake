@@ -4,9 +4,16 @@
  *
  *   - `capabilities.updatesItems` → the processor's UPDATE_CAPABLE_SOURCES (lambda/shared/source_updates.py)
  *   - `infrastructure.webhook.memory` → the webhook receiver's MemorySize (api-stack.ts)
+ *   - (8.00.00) every capability → the generated tables the Lambdas, the assistant and the web app read
+ *     (lib/plugin-capabilities.ts `pluginCapabilityTable`), held equal to the manifests here
  */
+import { readFileSync } from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+
+import {
+  CAPABILITY_TABLE_FILES, browserPlugin, githubAppSignInPlugin, pluginCapabilityTable, s3ImportPlugin,
+} from './plugin-capabilities';
 
 import {
   DEFAULT_WEBHOOK_MEMORY_MB, ManifestSchema, loadPlugins, pluginIdsWithCapability, type PluginManifest,
@@ -86,4 +93,65 @@ describe('the processor reads the update-capable sources from the manifests', ()
     expect(variables).toHaveLength(1);
     expect(variables[0]).toContain(`"${UPDATE_CAPABLE_SOURCES_ENV}":"[\\"github_issues\\"]"`);
   }, SYNTH_TIMEOUT_MS);
+});
+
+describe('the generated capability tables (8.00.00)', () => {
+  const generated = JSON.stringify(pluginCapabilityTable(PLUGINS), null, 2);
+
+  it.each(CAPABILITY_TABLE_FILES)('%s is what the generator writes from the manifests (npm run generate:manifests)', (file) => {
+    expect(readFileSync(path.join(__dirname, '..', file), 'utf8')).toBe(generated);
+  });
+
+  it('names each capability where the plugins declare it', () => {
+    const { plugins } = pluginCapabilityTable(PLUGINS);
+    const declaring = (flag: 'issueAnalytics' | 'scraperConfigs' | 'githubAppSignIn' | 's3Trigger' | 'browser') =>
+      Object.entries(plugins).filter(([, entry]) => entry[flag]).map(([id]) => id);
+    expect(declaring('issueAnalytics')).toStrictEqual(['github_issues']);
+    expect(declaring('githubAppSignIn')).toStrictEqual(['github_issues']);
+    expect(declaring('scraperConfigs')).toStrictEqual(['webscraper']);
+    expect(declaring('s3Trigger')).toStrictEqual(['s3_import']);
+    expect(declaring('browser')).toStrictEqual(['web_reviews']);
+    const connectors = Object.entries(plugins)
+      .flatMap(([id, entry]): Array<[string, unknown]> => (entry.connectors ? [[id, entry.connectors]] : []));
+    expect(Object.fromEntries(connectors))
+      .toStrictEqual({
+        app_reviews_android: { identityField: 'package_name', kind: 'google_play', sourceSuffix: '_Android' },
+        app_reviews_ios: { identityField: 'app_id', kind: 'app_store', sourceSuffix: '_iOS' },
+        web_reviews: { identityField: 'url', kind: 'review_page' },
+      });
+  });
+
+  it('lists the plugins in code-unit order, whatever their order on disk', () => {
+    const plugins = [manifest({ id: 'zeta' }), manifest({ id: 'alpha' })];
+    expect(Object.keys(pluginCapabilityTable(plugins).plugins)).toStrictEqual(['alpha', 'zeta']);
+  });
+});
+
+describe('the one-plugin capabilities', () => {
+  const signingIn = (id: string) => manifest({ id, infrastructure: { ingestor: { enabled: true, githubAppSignIn: true } } });
+
+  it('finds the bundled plugins by what they declare, never by their ids', () => {
+    expect([githubAppSignInPlugin(PLUGINS), s3ImportPlugin(PLUGINS), browserPlugin(PLUGINS)])
+      .toStrictEqual(['github_issues', 's3_import', 'web_reviews']);
+  });
+
+  it('refuses a second plugin signing in with a GitHub App, and answers none without one', () => {
+    expect(() => githubAppSignInPlugin([signingIn('one'), signingIn('two')])).toThrow(/one plugin at most/);
+    expect(githubAppSignInPlugin([manifest({ id: 'other' })])).toBeUndefined();
+  });
+
+  it('refuses no S3 import, or two', () => {
+    const s3 = (id: string) => manifest({ id, infrastructure: { s3Trigger: { enabled: true, suffixes: ['.csv'] } } });
+    expect(() => s3ImportPlugin([])).toThrow(/infrastructure.s3Trigger/);
+    expect(() => s3ImportPlugin([s3('one'), s3('two')])).toThrow(/not 2/);
+  });
+
+  it.each([
+    [{ connectors: { identityField: 'url', kind: 'forum' } }],
+    [{ connectors: { identityField: 'url', kind: 'review_page', extra: true } }],
+    [{ connectors: { kind: 'app_store' } }],
+    [{ connectors: { identityField: 'app_id', kind: 'app_store', sourceSuffix: 'iOS' } }],
+  ])('refuses a malformed connectors capability (%j)', (capabilities) => {
+    expect(ManifestSchema.safeParse({ ...BASE, capabilities }).success).toBe(false);
+  });
 });

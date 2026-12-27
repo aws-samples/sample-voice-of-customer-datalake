@@ -4,7 +4,7 @@ Per-release and per-label breakdown of GitHub Issues feedback (``GET /metrics/gi
 Pure functions over feedback items the metrics handler has already windowed and
 filtered by the caller's category access, so this module never decides who sees
 what. Every GitHub field is read from the item's ``issue_attributes`` map, which
-the github_issues plugin computes deterministically (``plugins/_shared/github_text.py``):
+the issue-analytics plugin computes deterministically (``plugins/_shared/github_text.py``):
 ``software_version``, ``labels``, ``error_signature``, ``component``, ``plus_one``.
 
 "New since last version" compares the LATEST release in the window with every
@@ -15,9 +15,13 @@ the window there is nothing to compare against, so nothing is reported as new.
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Final
 
-GITHUB_SOURCE = 'github_issues'
+from shared.plugin_capabilities import issue_analytics_plugin
+
+#: The source the issue analytics read: the plugin whose manifest declares ``capabilities.issueAnalytics``
+#: (shared/plugin_capabilities.py, TENETS.md tenet 5), '' without one, which no item's source is.
+ISSUE_SOURCE: Final = issue_analytics_plugin() or ''
 MAX_VERSIONS = 15
 MAX_LABELS = 20
 TOP_N = 3

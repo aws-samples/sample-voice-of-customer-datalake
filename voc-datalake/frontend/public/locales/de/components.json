@@ -716,7 +716,8 @@
     "addLabel": "Quellprofil hinzufügen",
     "add": "Hinzufügen",
     "addHint": "Wählen Sie ein Plugin, feedback_form oder manual_import oder geben Sie eine Import-Quell-ID wie sales_csv ein.",
-    "scraperHint": "Die Bewertungen eines Web-Scrapers tragen den Namen des Scrapers als Quell-ID. Nur ein Scraper mit einem Namen in diesem Format (Kleinbuchstaben, Ziffern, _ oder -, zum Beispiel trustpilot_reviews) kann ein Profil erhalten.",
+    "scraperHint": "Die Bewertungen eines Web-Scrapers tragen den Namen des Scrapers als Quelle. Ein Name außerhalb des ID-Formats wird über seinen Schlüssel zugeordnet: Shop Reviews zu shop_reviews, www.example.com zu www_example_com. Ein unter dieser ID gespeichertes Profil gilt also für den Scraper.",
+    "savedAs": "Gespeichert als {{id}}: Die Bewertungen einer Quelle mit diesem Namen erhalten dieses Profil.",
     "problems": {
       "tooMany": "Höchstens {{max, number}} Quellprofile.",
       "tooManyWindows": "Höchstens {{max, number}} Aufbewahrungsfristen.",

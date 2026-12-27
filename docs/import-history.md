@@ -33,7 +33,10 @@ line and column. Rows are numbered the same way everywhere: data rows from 1, th
 A request refused with a 400 (no `text` column, a JSON item without an id, a file over the size
 limit on the REST routes) imports nothing and writes no record: the response is the whole outcome.
 An S3 file that is empty, over 50 MB, or cannot be parsed at all writes a `failed` record with the
-reason, because nobody sees a response for it. A file with an unsupported extension writes nothing.
+reason, because nobody sees a response for it. A file with another extension than `.csv`, `.json` or `.jsonl` is
+never handed to the import: the bucket notifies it of those three alone, and the S3 import explorer refuses any other
+upload or reprocess. One that reaches it anyway (an event made by hand) writes a `failed` record, "unsupported file
+type", unread (8.00.00).
 
 ## The record
 

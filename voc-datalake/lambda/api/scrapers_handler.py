@@ -73,7 +73,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -91,6 +91,7 @@ from shared.http_utils import MAX_PAGE_BYTES
 from shared.ids import timestamped_id
 from shared.ingest_tables import ingest_table, table_view
 from shared.logging import logger, tracer
+from shared.plugin_capabilities import scraper_configs_plugin
 from shared.producer_labels import normalise_label_fields
 from shared.radar_brands import radar_brand_setting
 from shared.request_body import json_object_body
@@ -155,8 +156,9 @@ app = create_api_resolver()
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
 _request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json)
-#: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`).
-WEBSCRAPER_PLUGIN = 'webscraper'
+#: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`): the one whose manifest declares
+#: `capabilities.scraperConfigs` (shared/plugin_capabilities.py: never its id, TENETS.md tenet 5); '' without one.
+WEBSCRAPER_PLUGIN: Final = scraper_configs_plugin() or ''
 
 
 # The URL policy itself (scheme, userinfo, resolve-and-check every address) is

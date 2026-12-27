@@ -4,7 +4,7 @@
  * `manifests.json` is generated from each plugin's `manifest.json`, which is English
  * (5.35.03, e2e 5.35.02: in Spanish, Administration → Sources → Source settings still read "Android App
  * Reviews … Collect customer reviews from the Google Play Store"). The copy shown in the
- * app comes from the locale files instead, keyed by plugin id; the manifest's own text is
+ * app comes from the locale files instead, under a key derived from the plugin's id; the manifest's own text is
  * the fallback for a plugin added without keys (pluginCopy.test.tsx fails for one).
  *
  * @module plugins/pluginCopy
@@ -17,20 +17,17 @@ interface PluginCopyKeys {
   descriptionKey: string
 }
 
-/** Literal namespace-qualified keys, so the i18n audit sees every one of them. */
-const PLUGIN_COPY_KEYS: Readonly<Record<string, PluginCopyKeys>> = {
-  app_reviews_android: { nameKey: 'settings:pluginCopy.appReviewsAndroid.name', descriptionKey: 'settings:pluginCopy.appReviewsAndroid.description' },
-  app_reviews_ios: { nameKey: 'settings:pluginCopy.appReviewsIos.name', descriptionKey: 'settings:pluginCopy.appReviewsIos.description' },
-  github_issues: { nameKey: 'settings:pluginCopy.githubIssues.name', descriptionKey: 'settings:pluginCopy.githubIssues.description' },
-  s3_import: { nameKey: 'settings:pluginCopy.s3Import.name', descriptionKey: 'settings:pluginCopy.s3Import.description' },
-  synthetic_reviews: { nameKey: 'settings:pluginCopy.syntheticReviews.name', descriptionKey: 'settings:pluginCopy.syntheticReviews.description' },
-  web_reviews: { nameKey: 'settings:pluginCopy.webReviews.name', descriptionKey: 'settings:pluginCopy.webReviews.description' },
-  webscraper: { nameKey: 'settings:pluginCopy.webscraper.name', descriptionKey: 'settings:pluginCopy.webscraper.description' },
+/** A plugin id as its locale keys spell it (`app_reviews_ios` → `appReviewsIos`). */
+function copyKeyOf(pluginId: string): string {
+  return pluginId.replace(/_([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase())
 }
 
-/** The locale keys of a plugin's copy, or undefined for a plugin without any. */
-export function pluginCopyKeys(pluginId: string): PluginCopyKeys | undefined {
-  return Object.hasOwn(PLUGIN_COPY_KEYS, pluginId) ? PLUGIN_COPY_KEYS[pluginId] : undefined
+/** The locale keys of a plugin's copy, derived from its id (never a table of spelled ids, TENETS.md tenet 5): the
+ *  template below is the one the i18n audit reads them through. pluginCopy.test.tsx holds every bundled plugin to
+ *  have both in every locale. */
+export function pluginCopyKeys(pluginId: string): PluginCopyKeys {
+  const key = copyKeyOf(pluginId)
+  return { nameKey: `settings:pluginCopy.${key}.name`, descriptionKey: `settings:pluginCopy.${key}.description` }
 }
 
 export interface PluginCopy {
@@ -42,10 +39,11 @@ type PluginCopyFields = Pick<PluginManifest, 'id' | 'name' | 'description'>
 
 /** `(plugin) => { name, description }` in the UI language. */
 export function usePluginCopy(): (plugin: PluginCopyFields) => PluginCopy {
-  const { t } = useTranslation('settings')
+  const { t, i18n } = useTranslation('settings')
   return (plugin) => {
     const keys = pluginCopyKeys(plugin.id)
-    if (keys === undefined) return { name: plugin.name, description: plugin.description }
+    // (a plugin added without keys reads its manifest's own text)
+    if (!i18n.exists(keys.nameKey)) return { name: plugin.name, description: plugin.description }
     return { name: t(keys.nameKey), description: t(keys.descriptionKey) }
   }
 }

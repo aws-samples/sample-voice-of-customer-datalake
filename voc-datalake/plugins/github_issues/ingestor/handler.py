@@ -51,7 +51,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
 from _shared.github_api import GITHUB_API, GitHubClient, GitHubNotFound, StopRun, revoke_token
 from _shared.github_config import GitHubSourceConfig
-from _shared.github_mapping import comment_item, is_bot, is_pull_request, issue_item
+from _shared.github_mapping import comment_item, is_bot, is_pull_request, issue_item, refresh_only
 from shared.engineering_agents import APP_TOKENS_FUNCTION_ENV
 from shared.invocation_cost import measure_invocation_cost
 from shared.ws_repo import WorkspaceScope
@@ -263,7 +263,9 @@ class GitHubIssuesIngestor(BaseIngestor):
                 if index == 0:
                     first_etag = page.etag
                 for issue in page.body if isinstance(page.body, list) else []:
-                    yield from self._issue_with_comments(client, repo, issue, state)
+                    # (a first listing of the repo stored nothing yet, so an issue outside the filter has no copy)
+                    yield from self._issue_with_comments(client, repo, issue, state,
+                                                         refresh_dropped=start_since is not None)
             if state.since == start_since and first_etag:
                 # Nothing moved the watermark, so the next listing has this same
                 # URL and this ETag will answer it with a free 304.
@@ -273,7 +275,7 @@ class GitHubIssuesIngestor(BaseIngestor):
             self._staged[repo] = state.serialize()
 
     def _issue_with_comments(
-        self, client: GitHubClient, repo: str, issue: object, state: _RepoState,
+        self, client: GitHubClient, repo: str, issue: object, state: _RepoState, *, refresh_dropped: bool = False,
     ) -> Generator[dict, None, None]:
         if not isinstance(issue, dict) or not isinstance(issue.get("number"), int):
             return
@@ -290,18 +292,28 @@ class GitHubIssuesIngestor(BaseIngestor):
                 yield item
             if issue.get("comments"):
                 yield from self._comments(client, repo, issue)
+        elif item and refresh_dropped:
+            # (8.00.00) An issue that changed and no longer matches the Labels filter: the copies stored while it
+            # matched (the issue and its comments) are refreshed, its new labels and state, and nothing new stored.
+            self._count()
+            yield refresh_only(item)
+            if issue.get("comments"):
+                yield from (refresh_only(comment) for comment in self._comments(client, repo, issue, every=True))
         # Pull requests and filtered-out issues advance the watermark too.
         state.advance(updated_at, number)
 
-    def _comments(self, client: GitHubClient, repo: str, issue: dict) -> Generator[dict, None, None]:
+    def _comments(self, client: GitHubClient, repo: str, issue: dict, *, every: bool = False,
+                  ) -> Generator[dict, None, None]:
         # Every comment, not only those changed since the watermark: each comment
         # item carries its issue's labels / state / milestone, so a label change or
         # a close must reach the comments already stored too (the processor
-        # refreshes them in place; an unchanged one is a no-op there).
+        # refreshes them in place; an unchanged one is a no-op there). *every*: the author and date filters left out
+        # (a refresh of what is stored: a comment they refuse was never stored, and its refresh changes nothing).
         params: dict = {"per_page": PER_PAGE}
         for page in client.paginate(_repo_url(repo, f"issues/{issue['number']}/comments"), params):
             for comment in page.body if isinstance(page.body, list) else []:
-                if isinstance(comment, dict) and "id" in comment and not is_bot(comment) and self.config.admits(comment):
+                if (isinstance(comment, dict) and "id" in comment and not is_bot(comment)
+                        and (every or self.config.admits(comment))):
                     self._count()
                     yield comment_item(comment, repo, issue, self.config.product_names)
 

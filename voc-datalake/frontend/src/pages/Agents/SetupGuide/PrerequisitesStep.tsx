@@ -31,11 +31,12 @@ import {
 } from './setupGuideRules'
 import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
+import { GITHUB_APP_SIGN_IN_PLUGIN } from '../../../plugins/capabilities'
 import type { IssuesSourceView } from '../../../api/issuesSourceApi'
 import type { AutoTick, GuideFacts } from './setupGuideRules'
 
 /** The deployment's GitHub Issues card (platform administrators; docs/multi-workspace.md "The deployment's Data sources"). */
-const DEPLOYMENT_SOURCES_PATH = deploymentSourcePath('github_issues')
+const DEPLOYMENT_SOURCES_PATH = deploymentSourcePath(GITHUB_APP_SIGN_IN_PLUGIN ?? '')
 
 type ItemState = AutoTick
 

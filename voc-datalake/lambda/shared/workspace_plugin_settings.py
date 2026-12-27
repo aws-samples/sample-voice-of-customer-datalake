@@ -45,7 +45,8 @@ from botocore.exceptions import ClientError
 from shared.audit_rows import put_new_audit_row
 from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
-from shared.plugin_identity import S3_IMPORT_SOURCE, is_valid_plugin_identifier
+from shared.plugin_capabilities import s3_trigger_plugins
+from shared.plugin_identity import is_valid_plugin_identifier
 from shared.request_body import reject_unknown_fields
 from shared.timestamps import now_iso
 from shared.trial_state import (
@@ -71,7 +72,7 @@ PLUGIN_NOT_ENABLED: Final = 'Enable this plugin for the workspace first'
 #: The plugins of the ceiling a workspace is neither shown nor allowed to enable, as they have no scheduled or Run now
 #: run there: the S3 import (it runs on an upload, not a schedule: a workspace's runs come from its uploads under
 #: ``ws/{ws}/`` of the import bucket and its reprocesses, through the S3 import API, lambda/api/s3_import_handler.py).
-DEPLOYMENT_ONLY_PLUGINS: Final = frozenset({S3_IMPORT_SOURCE})
+DEPLOYMENT_ONLY_PLUGINS: Final = frozenset(s3_trigger_plugins())
 #: One answer for a plugin outside the ceiling and an id that is not a plugin's.
 PLUGIN_NOT_FOUND: Final = 'Plugin not found'
 CHANGED_MEANWHILE: Final = "The workspace's plugins changed meanwhile: reload them and try again"

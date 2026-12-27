@@ -295,8 +295,9 @@ class TestManualRun:
         ]
         run = _pipeline(obs, reviews, execution_id="exec-1", frequency=0, stored=stored)
         assert [i["id"] for i in run.items] == ["a", "b"]
-        # Only the review-count watermark is read: no frequency, no date filter.
-        run.get_wm.assert_called_once_with("MyApp_last_count")
+        # No frequency, no date filter: only the backfill cursor (cleared once a manual pass ends, 8.00.00) and the
+        # review count are read.
+        assert run.get_wm.call_args_list == [call("MyApp_backfill"), call("MyApp_last_count")]
         assert run.set_wm.call_args_list == [
             call("MyApp_last_count", "2"),
             call("MyApp_last_published_at", "2026-03-27T00:00:00+00:00"),

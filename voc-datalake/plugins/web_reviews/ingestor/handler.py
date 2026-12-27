@@ -364,12 +364,14 @@ class WebReviewsIngestor(BaseIngestor):
         ``auto`` target's next browser read may be a later run's: its learned plan decides)."""
         metrics.add_metric(name='WebReviewsPageFailed', unit='Count', value=1)
         page = result.resume_page + 1
-        if resume_at is None and result.session_lost:
-            self._report(f'{target.name}: page {page} of a resumed read lost the browser {MAX_LOST_RUNS} times in a '
-                         'row; its place is given up, and the next read starts at the first page')
-        elif resume_at is None:
-            self._report(f'{target.name}: page {page} of a resumed read failed {MAX_FAILED_RUNS} times in a row; its '
-                         'place is given up, and the next read starts at the first page')
+        given_up = (f'lost the browser {MAX_LOST_RUNS} times' if result.session_lost
+                    else f'failed {MAX_FAILED_RUNS} times')
+        if resume_at is None:
+            self._report(f'{target.name}: page {page} of a resumed read {given_up} in a row; its place is given up, '
+                         'and the next read starts at the first page')
+        elif resume_at.page > result.resume_page:
+            self._report(f'{target.name}: page {page} of a resumed read {given_up} in a row; it is given up, and the '
+                         f'next browser read goes on at page {resume_at.page + 1}')
         elif result.session_lost and resume_at.lost_runs:
             self._report(f'{target.name}: page {page} of a resumed read lost the browser ({result.failure}); the next '
                          f'browser read tries it again ({resume_at.lost_runs} of {MAX_LOST_RUNS} lost reads)')
@@ -396,7 +398,7 @@ class WebReviewsIngestor(BaseIngestor):
             logger.exception(f'web_reviews target {target.host} failed')
             self._resume.save(target, None)
             return StepReport(STEP_BROWSER, STEP_ERROR, detail=f'failed ({type(error).__name__})')
-        return result, cursor, next_cursor(cursor, result, target_limit_left=target_left)
+        return result, cursor, next_cursor(cursor, result, target_limit_left=target_left, page_limit=target.page_limit)
 
     def _read_target(self, tab: BrowserTab, target: WebTarget) -> Generator[dict, None, None]:
         """A ``browser`` target's read: its reviews, or the reason there are none in the run's errors."""

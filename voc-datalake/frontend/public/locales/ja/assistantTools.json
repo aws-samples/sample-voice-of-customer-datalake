@@ -242,9 +242,9 @@
         "jsonld": "JSON-LD（構造化レビューデータ）"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store（iOS）",
-        "app_reviews_android": "Google Play（Android）",
-        "web_reviews": "Web のレビューページ"
+        "app_store": "Apple App Store（iOS）",
+        "google_play": "Google Play（Android）",
+        "review_page": "Web のレビューページ"
       },
       "sort": {
         "most_recent": "最新順",

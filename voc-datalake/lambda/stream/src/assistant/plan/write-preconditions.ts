@@ -13,7 +13,7 @@
  * that client-safe sentence; nothing was written).
  */
 import type { ApiCall } from '../tools/internal-api.js';
-import { APP_ID_FIELD } from '../tools/client/scraper-schemas.js';
+import { connectorIdField } from '../tools/client/scraper-schemas.js';
 import { isRecord } from '../../lib/is-record.js';
 import { recordsAt } from '../tools/server/feedback-shape.js';
 import { appConnectorSource, storedScraperRecord } from './scraper-records.js';
@@ -63,7 +63,7 @@ function scraperOutcome(tool: string, args: Args, body: unknown): PreconditionOu
 }
 
 function appOutcome(args: Args, body: unknown): PreconditionOutcome {
-  const idField = APP_ID_FIELD[appConnectorSource(args)];
+  const idField = connectorIdField(appConnectorSource(args));
   const name = text(args, 'app_name');
   const duplicate = recordsAt(body, 'apps').some((app) => sameText(app.app_name, name) || sameText(app[idField], args[idField]));
   return duplicate ? { ok: false, refusal: `An app connector for "${name}" is already configured; nothing was saved.` } : { ok: true };

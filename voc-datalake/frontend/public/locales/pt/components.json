@@ -740,7 +740,8 @@
     "addLabel": "Adicionar um perfil de fonte",
     "add": "Adicionar",
     "addHint": "Escolha um plugin, feedback_form ou manual_import, ou digite um id de fonte de importação como sales_csv.",
-    "scraperHint": "As avaliações de um web scraper levam o nome do scraper como id de fonte, então só um scraper com nome neste formato (minúsculas, dígitos, _ ou -, por exemplo trustpilot_reviews) pode ter um perfil.",
+    "scraperHint": "As avaliações de um web scraper levam o nome do scraper como fonte. Um nome fora do formato de id é associado pela sua chave: Shop Reviews a shop_reviews, www.example.com a www_example_com, então um perfil salvo com esse id se aplica ao scraper.",
+    "savedAs": "Salvo como {{id}}: as avaliações de uma fonte com este nome recebem este perfil.",
     "problems": {
       "tooMany": "No máximo {{max, number}} perfis de fonte.",
       "tooManyWindows": "No máximo {{max, number}} períodos de retenção.",

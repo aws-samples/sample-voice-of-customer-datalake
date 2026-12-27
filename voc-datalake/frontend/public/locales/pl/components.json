@@ -762,7 +762,8 @@
     "addLabel": "Dodaj profil źródła",
     "add": "Dodaj",
     "addHint": "Wybierz plugin, feedback_form lub manual_import albo wpisz identyfikator źródła importu, np. sales_csv.",
-    "scraperHint": "Opinie z web scrapera mają jako identyfikator źródła nazwę scrapera, więc profil może mieć tylko scraper o nazwie w tym formacie (małe litery, cyfry, _ lub -, np. trustpilot_reviews).",
+    "scraperHint": "Opinie z web scrapera mają jako źródło nazwę scrapera. Nazwa spoza formatu identyfikatora jest wiązana przez swój klucz: Shop Reviews z shop_reviews, www.example.com z www_example_com, więc profil zapisany pod tym identyfikatorem dotyczy scrapera.",
+    "savedAs": "Zapisano jako {{id}}: opinie ze źródła o tej nazwie otrzymają ten profil.",
     "problems": {
       "tooMany": "Można utworzyć maksymalnie {{max, number}} profili źródeł.",
       "tooManyWindows": "Najwyżej {{max, number}} okresów przechowywania.",

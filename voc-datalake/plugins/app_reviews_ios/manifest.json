@@ -86,5 +86,9 @@
     "sort_by": "most_recent",
     "max_reviews_per_run": "500",
     "frequency_minutes": "1440"
+  },
+
+  "capabilities": {
+    "connectors": { "identityField": "app_id", "kind": "app_store", "sourceSuffix": "_iOS" }
   }
 }

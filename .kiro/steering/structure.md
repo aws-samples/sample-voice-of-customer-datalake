@@ -947,10 +947,12 @@ The full walkthrough is `docs/getting-started-plugins.md`; in short:
 2. Implement `ingestor/handler.py` (`BaseIngestor.fetch_new_items`) and/or `webhook/handler.py`; run
    `npm run validate:plugins`.
 3. Register it: `pluginStatus.{source}: true` in `cdk.context.json`; its name + description in all nine
-   `frontend/public/locales/*/settings.json` (`pluginCopy.*`) and `PLUGIN_COPY_KEYS` in
-   `frontend/src/plugins/pluginCopy.ts` (`pluginCopy.test.tsx` fails without them); its Lambda memory in
+   `frontend/public/locales/*/settings.json` (`pluginCopy.<camelCaseId>.*`, `pluginCopy.test.tsx` fails without them);
+   any platform behaviour it needs as a manifest capability (docs/plugin-architecture.md → Capabilities; platform code
+   never names its id, `lib/no-plugin-id-branches.test.ts`); its Lambda memory in
    `lib/sizing/policy.ts` (`lib/lambda-memory.test.ts`).
-4. `npm run generate:config` (frontend manifests + menu), then deploy (`npm run deploy:infra`, `npm run deploy:frontend`).
+4. `npm run generate:config` (frontend manifests + menu, and the capability tables
+   `lambda/shared/plugin_capabilities.json` / `lambda/stream/src/plugin-capabilities.json`; commit them), then deploy (`npm run deploy:infra`, `npm run deploy:frontend`).
    No stack edit: `ingestion-stack.ts` / `api-stack.ts` create the Lambdas, schedules, webhook routes and secret keys
    from the manifest.
 

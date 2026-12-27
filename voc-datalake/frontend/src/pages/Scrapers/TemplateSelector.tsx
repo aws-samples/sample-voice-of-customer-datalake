@@ -6,6 +6,7 @@
  * so users can configure all data sources from the Scrapers page.
  */
 
+import { SCRAPER_CONFIGS_PLUGIN } from '../../plugins/capabilities'
 import { useQuery } from '@tanstack/react-query'
 import { FileJson, ClipboardPaste, Upload, FlaskConical, FileText, Code2, Plus, Search, type LucideIcon } from 'lucide-react'
 import { manifestIcon } from '../../components/SourceIcon/sourceIcons'
@@ -153,14 +154,14 @@ function TileSection({ title, note, children }: Readonly<{ title: string; note?:
 
 /**
  * Get auto-discovered plugins that should appear in the template selector.
- * Excludes the webscraper plugin (it has its own templates), synthetic generators
+ * Excludes the scraper list's plugin (its manifest's `capabilities.scraperConfigs`: it has its own templates), synthetic generators
  * (shown in their own section), and only includes plugins with an ingestor.
  * Enabled only: a disabled plugin (`pluginStatus` false) has no deployed
  * ingestor, so offering it as a source to configure leads nowhere.
  */
 function getDiscoverablePlugins(): PluginManifest[] {
   return getPluginManifests().filter(
-    (p) => p.enabled && p.id !== 'webscraper' && p.category !== 'synthetic' && p.hasIngestor,
+    (p) => p.enabled && p.id !== SCRAPER_CONFIGS_PLUGIN && p.category !== 'synthetic' && p.hasIngestor,
   )
 }
 

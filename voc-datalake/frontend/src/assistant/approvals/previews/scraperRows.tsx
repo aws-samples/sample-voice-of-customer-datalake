@@ -6,7 +6,7 @@
  * @module assistant/approvals/previews/scraperRows
  */
 import type { ReactNode } from 'react'
-import { APP_ID_FIELD, SELECTOR_KEYS, appConnectorRecord, scraperFingerprint } from '../scraperSchemas'
+import { SELECTOR_KEYS, appConnectorRecord, appIdField, connectorKind, scraperFingerprint } from '../scraperSchemas'
 import type { CreateAppConnectorArgs } from '../scraperSchemas'
 import type { ScraperConfig } from '../../../api/types'
 import type { FieldRow } from './FieldDiff'
@@ -91,16 +91,16 @@ function webBoundRows(record: Record<string, string>, t: Translate): FieldRow[] 
 /** Every field an app-connector save writes (`appConnectorRecord`), in a fixed order. */
 export function appRows(args: CreateAppConnectorArgs, t: Translate, radarLabels: RadarLabels = NO_LABELS): FieldRow[] {
   const record = appConnectorRecord(args)
-  const idField = APP_ID_FIELD[args.source]
+  const idField = appIdField(args.source)
   const identifier = record[idField] ?? ''
-  const bound = args.source === 'web_reviews'
+  const bound = connectorKind(args.source) === 'review_page'
     ? webBoundRows(record, t)
     : [
         fingerprintRow('sort_by', t(`${K}.fields.sort_by`), t(`${K}.sort.${record.sort_by ?? ''}`), record.sort_by),
         fingerprintRow('max_reviews_per_run', t(`${K}.fields.max_reviews_per_run`), record.max_reviews_per_run, record.max_reviews_per_run),
       ]
   return [
-    fingerprintRow('source', t(`${K}.fields.store`), t(`${K}.store.${args.source}`), args.source),
+    fingerprintRow('source', t(`${K}.fields.store`), t(`${K}.store.${connectorKind(args.source)}`), args.source),
     fingerprintRow('app_name', t(`${K}.fields.app_name`), record.app_name, record.app_name),
     technicalRow(idField, t(`${K}.fields.${idField}`), <Code text={identifier} />, identifier),
     ...bound,

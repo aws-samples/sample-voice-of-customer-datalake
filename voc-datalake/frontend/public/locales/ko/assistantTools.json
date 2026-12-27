@@ -242,9 +242,9 @@
         "jsonld": "JSON-LD(구조화된 리뷰 데이터)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store(iOS)",
-        "app_reviews_android": "Google Play(Android)",
-        "web_reviews": "웹 리뷰 페이지"
+        "app_store": "Apple App Store(iOS)",
+        "google_play": "Google Play(Android)",
+        "review_page": "웹 리뷰 페이지"
       },
       "sort": {
         "most_recent": "최신순",

@@ -9,7 +9,9 @@ the cap (and ``max_matched``) counting only rows the caller may see.
 
 The expression is an optimisation of what is READ, never the policy: every caller
 still runs ``category_access.filter_items`` on the result, so a row the expression
-lets through (or a scope too large to express) is dropped there.
+lets through (or a scope too large to express) is dropped there. It admits at least
+what the policy admits, never less: an explicit source grant is therefore not pushed
+down, since it also admits a source by its name's key (``_source_condition``).
 """
 
 from __future__ import annotations
@@ -42,9 +44,12 @@ def _category_condition(scope: CategoryScope) -> ConditionBase | None:
 
 
 def _source_condition(scope: CategoryScope) -> ConditionBase | None:
+    # An explicit grant is never pushed down (8.00.00): it admits a source by its name's key as well
+    # (shared/source_keys.py, a scraper's `Shop Reviews` under the grant `shop_reviews`), which no IN of the granted ids
+    # can name, so pushing it would hide rows the policy shows. A restriction is pushed: what its IN lets through
+    # under another form of a restricted name, `filter_items` drops.
     if scope.source_allow is not None:
-        allow = sorted(scope.source_allow)
-        return Attr('source_platform').is_in(allow) if 0 < len(allow) <= MAX_IN_OPERANDS else None
+        return None
     deny = sorted(scope.source_deny)
     return ~Attr('source_platform').is_in(deny) if 0 < len(deny) <= MAX_IN_OPERANDS else None
 

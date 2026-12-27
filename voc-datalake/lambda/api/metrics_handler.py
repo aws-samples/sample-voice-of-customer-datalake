@@ -77,7 +77,7 @@ from shared.feedback_partitions import (
 )
 from shared.feedback_similarity import rank_similar
 from shared.feedback_types import FEEDBACK_TYPE_KEY
-from shared.github_metrics import GITHUB_SOURCE, github_breakdown, issue_attributes, matches_issue_filters
+from shared.github_metrics import ISSUE_SOURCE, github_breakdown, issue_attributes, matches_issue_filters
 from shared.indexes import (
     AGGREGATES_BY_METRIC_TYPE_INDEX,
     FEEDBACK_BY_CATEGORY_INDEX,
@@ -2182,7 +2182,7 @@ def get_github_metrics():
     """
     params, days, date_basis = _metrics_window()
     repo = params.get('repo')
-    extra = replace(_extra_filters(params), sources=(GITHUB_SOURCE,))
+    extra = replace(_extra_filters(params), sources=(ISSUE_SOURCE,))
     items, is_partial = _scoped_window_items(days, date_basis, _caller_scope(), extra=extra)
     if repo:
         items = [i for i in items if issue_attributes(i).get('repo') == repo]

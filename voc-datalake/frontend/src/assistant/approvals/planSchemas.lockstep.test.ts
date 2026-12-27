@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { constNumberRecord, constStringList } from '@test/sourceLiterals'
+import { constNumberRecord } from '@test/sourceLiterals'
+import { RUN_SOURCE_IDS as STREAM_RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS as STREAM_SCHEDULED_SOURCE_IDS } from '@stream/assistant/tools/client/scraper-schemas'
 import { buildPrototypeArgs, runSourceArgs, setSourceEnabledArgs } from './planSchemas'
 
 const ROOT = join(__dirname, '../../../..')
@@ -20,16 +21,15 @@ const streamSources = read('lambda/stream/src/assistant/tools/client/scraper-sch
 const streamPlanWrites = read('lambda/stream/src/assistant/tools/client/plan-writes.ts')
 
 describe('plan-mode tool bounds: stream ⇄ SPA', () => {
+  // (8.00.00: both sides take the lists from the manifests, @stream/plugin-capabilities, never spelled out)
   it('run_source accepts exactly the stream\u2019s sources, in the same order', () => {
-    const stream = constStringList(streamSources, 'RUN_SOURCE_IDS')
-    expect(constStringList(spa, 'RUN_SOURCE_IDS')).toStrictEqual(stream)
-    expect(runSourceArgs.shape.source.options).toStrictEqual(stream)
+    expect(streamSources).toContain("export { RUN_SOURCE_IDS } from '../../../plugin-capabilities.js'")
+    expect(runSourceArgs.shape.source.options).toStrictEqual([...STREAM_RUN_SOURCE_IDS])
   })
 
   it('set_source_enabled accepts exactly the stream\u2019s scheduled sources, in the same order', () => {
-    const stream = constStringList(streamSources, 'SCHEDULED_SOURCE_IDS')
-    expect(constStringList(spa, 'SCHEDULED_SOURCE_IDS')).toStrictEqual(stream)
-    expect(setSourceEnabledArgs.shape.source.options).toStrictEqual(stream)
+    expect(streamSources).toContain("export { SCHEDULED_SOURCE_IDS } from '../../../plugin-capabilities.js'")
+    expect(setSourceEnabledArgs.shape.source.options).toStrictEqual([...STREAM_SCHEDULED_SOURCE_IDS])
   })
 
   it('build_prototype has the stream\u2019s title and feedback bounds', () => {

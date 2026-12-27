@@ -40,9 +40,8 @@ export interface Config {
   brandHandles: string[]
   hashtags: string[]
   urlsToTrack: string[]
-  sources: {
-    webscraper: SourceConfig
-  }
+  /** Per-source settings kept in the browser, by source id (none by default: no source is named here). */
+  sources: Record<string, SourceConfig>
 }
 
 interface ConfigStore {
@@ -60,12 +59,6 @@ interface ConfigStore {
   setCustomDays: (days: number | null) => void
   setDateBasis: (basis: DateBasis) => void
   syncWithRuntimeConfig: () => void
-}
-
-const defaultSourceConfig: SourceConfig = {
-  enabled: false,
-  schedule: 'rate(5 minutes)',
-  credentials: {}
 }
 
 /** The default before 5.47.00 (persisted version 3), moved once to the new default. */
@@ -111,13 +104,11 @@ const PersistedConfigSchema = z.object({
     brandHandles: z.array(z.string()),
     hashtags: z.array(z.string()),
     urlsToTrack: z.array(z.string()),
-    sources: z.object({
-      webscraper: z.object({
-        enabled: z.boolean(),
-        schedule: z.string(),
-        credentials: z.record(z.string(), z.string()),
-      }),
-    }),
+    sources: z.record(z.string(), z.object({
+      enabled: z.boolean(),
+      schedule: z.string(),
+      credentials: z.record(z.string(), z.string()),
+    })),
   }),
   timeRange: z.enum(TIME_RANGES),
   customDays: z.number().nullable(),
@@ -142,9 +133,7 @@ export const useConfigStore = create<ConfigStore>()(
         brandHandles: [],
         hashtags: [],
         urlsToTrack: [],
-        sources: {
-          webscraper: { ...defaultSourceConfig },
-        }
+        sources: {},
       },
       timeRange: DEFAULT_TIME_RANGE,
       customDays: null,

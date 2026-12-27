@@ -51,10 +51,13 @@ def _country_list(countries: list[str]) -> str:
 
 @dataclass
 class StorefrontFetch:
-    """One storefront's answer: its reviews, and the cause when it failed."""
+    """One storefront's answer: its reviews, the cause when it failed, and where its read goes on when its part's time
+    stopped it (``resume``: the next RSS page on iOS, the Google Play continuation token on Android; None when it read
+    to its end or failed), for the app's backfill cursor (_shared/backfill_cursor.py)."""
 
     reviews: list[dict]
     failure: str | None = None
+    resume: int | str | None = None
 
 
 @dataclass

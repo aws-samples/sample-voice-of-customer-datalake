@@ -23,16 +23,18 @@ import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import { formatTimestamp } from './logsFormat'
 import { LogsEmptyState, LogsLoadingState } from './SourceLogList'
 import { scrapersKey, sourceRunStatusKey } from '../../api/queryKeys'
+import { connectorsOf, type ConnectorKind } from '@stream/plugin-capabilities'
 
 /** The deployed connectors whose runs are per source, not per scraper. */
 function connectorPlugins(): PluginManifest[] {
   return getPluginManifests().filter((plugin) => plugin.enabled && supportsAppConfigs(plugin.id))
 }
 
-const CONNECTOR_KEYS: Readonly<Record<string, string>> = {
-  [WEB_REVIEWS_PLUGIN_ID]: 'logs.connector.webReviews',
-  app_reviews_ios: 'logs.connector.ios',
-  app_reviews_android: 'logs.connector.android',
+/** Each connector kind's label (its manifest's `connectors.kind`, never the plugin's id: TENETS.md tenet 5). */
+const CONNECTOR_KEYS: Readonly<Record<ConnectorKind, string>> = {
+  review_page: 'logs.connector.webReviews',
+  app_store: 'logs.connector.ios',
+  google_play: 'logs.connector.android',
 }
 
 export default function ScraperLogsPanel({ days }: { readonly days: number }) {
@@ -75,8 +77,8 @@ function ConnectorRunCard({ plugin }: Readonly<{ plugin: PluginManifest }>) {
     queryKey: sourceRunStatusKey(plugin.id),
     queryFn: () => api.getSourceRunStatus(plugin.id),
   })
-  const key = CONNECTOR_KEYS[plugin.id]
-  const name = key === undefined ? plugin.name : t(key)
+  const kind = connectorsOf(plugin.id)?.kind
+  const name = kind === undefined ? plugin.name : t(CONNECTOR_KEYS[kind])
   const Icon = plugin.id === WEB_REVIEWS_PLUGIN_ID ? Globe : Smartphone
   const ran = data?.started_at !== undefined && data.started_at !== ''
   return (

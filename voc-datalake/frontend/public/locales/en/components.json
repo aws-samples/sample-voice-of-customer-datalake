@@ -716,7 +716,8 @@
     "addLabel": "Add a source profile",
     "add": "Add",
     "addHint": "Pick a plugin, feedback_form or manual_import, or type an import source id such as sales_csv.",
-    "scraperHint": "A web scraper's reviews carry the scraper's name as their source id, so only a scraper named in this format (lowercase letters, digits, _ or -, for example trustpilot_reviews) can have a profile.",
+    "scraperHint": "A web scraper's reviews carry the scraper's name as their source. A name outside the id format binds to its key: Shop Reviews to shop_reviews, www.example.com to www_example_com, so a profile saved under that id applies to the scraper.",
+    "savedAs": "Saved as {{id}}: the reviews of a source with this name take its profile.",
     "problems": {
       "tooMany": "At most {{max, number}} source profiles.",
       "tooManyWindows": "At most {{max, number}} retention windows.",

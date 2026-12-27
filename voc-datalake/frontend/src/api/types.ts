@@ -230,13 +230,8 @@ export interface SourceBreakdown {
   sources: Record<string, number>
 }
 
+/** `GET /integrations/status`: each plugin's status, by its id. */
 export interface IntegrationStatus {
-  webscraper: {
-    configured: boolean
-    webhook_url: string
-    last_webhook_received?: string
-    credentials_set: string[]
-  }
   [key: string]: {
     configured: boolean
     webhook_url?: string

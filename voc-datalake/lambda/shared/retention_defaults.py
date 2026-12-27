@@ -35,7 +35,6 @@ Until the migration's mark the windows are set by the deployment's admins (``GET
 from __future__ import annotations
 
 import os
-import re
 import time
 from collections.abc import Collection, Mapping
 from decimal import Decimal
@@ -45,6 +44,7 @@ from shared.aws import get_dynamodb_resource
 from shared.exceptions import ServiceUnavailableError
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, metrics
+from shared.source_keys import SOURCE_ID_RE
 
 #: The names production code imports (the tests and scripts/retention/move_windows.py also read the row's key, its
 #: states, the wait, ``stored_windows`` and ``holding_windows``).
@@ -79,8 +79,6 @@ _STATES: Final = (STATE_WRITTEN, STATE_STRIPPED)
 #: Radar's profile fields, never part of a workspace's profile (shared/source_profiles.py).
 _RADAR_FIELDS: Final = ('radar_brand', 'radar_domains')
 
-# `\Z`, not `$` (see shared.dimension_config.DIMENSION_KEY_RE): a source id, the one rule shared/source_profiles.py uses.
-SOURCE_ID_RE: Final = re.compile(r'^[a-z0-9][a-z0-9_-]{0,47}\Z')
 MIN_RETENTION_DAYS: Final = 30
 MAX_RETENTION_DAYS: Final = 3650
 #: At most one window per source profile the deployment may hold (shared/source_profiles.py ``MAX_SOURCE_PROFILES``).

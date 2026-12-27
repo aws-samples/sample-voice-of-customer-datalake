@@ -28,11 +28,12 @@ import { isPublicRead } from '../../api/engineeringConnectionsApi'
 import { deploymentSourcePath } from '../Settings/adminPaths'
 import { ConnectionChangeError } from './ConnectionChangeError'
 import { issuesOf, viaApp } from './connectionStatus'
+import { GITHUB_APP_SIGN_IN_PLUGIN } from '../../plugins/capabilities'
 import type { ConnectionIssues as Issues, IssuesFollow, IssuesSkipReason, IssuesSourceView } from '../../api/issuesSourceApi'
 import type { EngineeringConnection } from '../../api/engineeringConnectionsApi'
 
 /** The deployment's GitHub Issues card (Administration → Sources → Source settings), where a token-signed source is managed. */
-const ISSUES_CARD = deploymentSourcePath('github_issues')
+const ISSUES_CARD = deploymentSourcePath(GITHUB_APP_SIGN_IN_PLUGIN ?? '')
 /** The most repositories the source reads (plugins/_shared/github_config.py MAX_REPOS). */
 const MAX_REPOSITORIES = 20
 /** The `switch` recipe's track, as components/Switch draws it. */

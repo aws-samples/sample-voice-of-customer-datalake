@@ -46,7 +46,7 @@ from shared.dynamo_paging import iter_query
 from shared.engineering_agent_runs import IssueRef
 from shared.feedback_partitions import channel_partition
 from shared.feedback_types import FEEDBACK_TYPE_KEY
-from shared.github_metrics import GITHUB_SOURCE
+from shared.github_metrics import ISSUE_SOURCE
 from shared.indexes import FEEDBACK_BY_CHANNEL_INDEX
 from shared.ws_repo import WorkspaceScope
 
@@ -99,7 +99,7 @@ def matching(item: Mapping[str, Any], *, repository: str, feedback_type: str | N
     None: any kind of issue (a triage trigger's, or one whose kind its trusted triage decides)."""
     attributes = item.get('issue_attributes')
     dimensions = item.get('dimensions')
-    if item.get('source_platform') != GITHUB_SOURCE or not isinstance(attributes, Mapping):
+    if not ISSUE_SOURCE or item.get('source_platform') != ISSUE_SOURCE or not isinstance(attributes, Mapping):
         return None
     if attributes.get('kind') != 'issue' or attributes.get('state') != 'open':
         return None

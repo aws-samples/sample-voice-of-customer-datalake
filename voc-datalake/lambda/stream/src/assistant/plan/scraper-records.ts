@@ -4,8 +4,9 @@
  * (`createdScraperRecord`, `mergedScraperRecord`, `scraperRecordProblem`,
  * `appConnectorRecord`), so a plan step saves what the approval card would.
  */
+import { CONNECTOR_PLUGINS, connectorPluginOf } from '../../plugin-capabilities.js';
 import {
-  APP_CONNECTOR_DEFAULTS, APP_ID_FIELD, type AppConnectorSource, SCRAPER_LIMITS, WEB_REVIEW_PAGES, WEB_REVIEW_REVIEWS,
+  APP_CONNECTOR_DEFAULTS, SCRAPER_LIMITS, WEB_REVIEW_PAGES, WEB_REVIEW_REVIEWS, connectorIdField, connectorKind,
 } from '../tools/client/scraper-schemas.js';
 import { isRecord } from '../../lib/is-record.js';
 import { defined, optionalNumber, optionalText, record, text, type Args } from './write-args.js';
@@ -100,19 +101,21 @@ export function scraperRecordProblem(scraper: ScraperRecord): string | undefined
   return undefined;
 }
 
-const DEFAULT_SORT = { app_reviews_ios: 'most_recent', app_reviews_android: 'newest' } as const;
+/** Each app kind's default `sort_by` (its manifest's). */
+const DEFAULT_SORT = { app_store: 'most_recent', google_play: 'newest', review_page: '' } as const;
 
-export function appConnectorSource(args: Args): AppConnectorSource {
+/** The connector plugin the args name (a schema-checked `source`), else the Google Play one, as before 8.00.00. */
+export function appConnectorSource(args: Args): string {
   const source = text(args, 'source');
-  if (source === 'app_reviews_ios' || source === 'web_reviews') return source;
-  return 'app_reviews_android';
+  return CONNECTOR_PLUGINS.includes(source) ? source : connectorPluginOf('google_play') ?? source;
 }
 
 /** The config a create saves (string values, as the route stores them; the server mints the id). */
 export function appConnectorRecord(args: Args): Record<string, string> {
   const source = appConnectorSource(args);
+  const kind = connectorKind(source);
   const frequency = String(optionalNumber(args, 'frequency_minutes') ?? APP_CONNECTOR_DEFAULTS.frequencyMinutes);
-  if (source === 'web_reviews') {
+  if (kind === 'review_page') {
     return {
       app_name: text(args, 'app_name'),
       url: optionalText(args, 'url') ?? '',
@@ -122,11 +125,11 @@ export function appConnectorRecord(args: Args): Record<string, string> {
       ...radarField(optionalText(args, 'radar_brand')),
     };
   }
-  const idField = APP_ID_FIELD[source];
+  const idField = connectorIdField(source);
   return {
     app_name: text(args, 'app_name'),
     [idField]: optionalText(args, idField) ?? '',
-    sort_by: optionalText(args, 'sort_by') ?? DEFAULT_SORT[source],
+    sort_by: optionalText(args, 'sort_by') ?? DEFAULT_SORT[kind],
     max_reviews_per_run: String(optionalNumber(args, 'max_reviews_per_run') ?? APP_CONNECTOR_DEFAULTS.maxReviewsPerRun),
     frequency_minutes: frequency,
     ...radarField(optionalText(args, 'radar_brand')),

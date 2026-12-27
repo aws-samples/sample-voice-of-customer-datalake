@@ -7,6 +7,7 @@
  * A store that cannot be read (timeout, 5xx, blocked) refuses nothing: the card says it could not be checked.
  * One lookup per tool call: the precheck and the card text share it (memoised per run context).
  */
+import { connectorsOf, type ConnectorKind } from '../../../plugin-capabilities.js';
 import { IOS_STOREFRONTS, type StoreAppLookup } from '../../../tools/store-app-lookup.js';
 import type { AssistantRunContext } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
@@ -21,13 +22,19 @@ interface StoreArgs {
 }
 
 const STORE_NAME: Record<Platform, string> = { ios: 'App Store', android: 'Google Play' };
+/** The store each app kind is read from (a review page is none). */
+const PLATFORM_OF_KIND: Readonly<Record<ConnectorKind, Platform | undefined>> = {
+  app_store: 'ios', google_play: 'android', review_page: undefined,
+};
 
 /** The store and id a connector reads, or undefined for a web-reviews page. */
 export function storeIdentity(args: StoreArgs): { platform: Platform; id: string } | undefined {
-  const id = (args.source === 'app_reviews_ios' ? args.app_id : args.package_name)?.trim();
-  if (id === undefined || id === '') return undefined;
-  if (args.source === 'app_reviews_ios') return { platform: 'ios', id };
-  return args.source === 'app_reviews_android' ? { platform: 'android', id } : undefined;
+  // (the connector's kind, its manifest's `connectors.kind`: never the plugin's id, TENETS.md tenet 5)
+  const kind = connectorsOf(args.source)?.kind;
+  const platform = PLATFORM_OF_KIND[kind ?? 'review_page'];
+  const id = (platform === 'ios' ? args.app_id : args.package_name)?.trim();
+  if (platform === undefined || id === undefined || id === '') return undefined;
+  return { platform, id };
 }
 
 /** The longest store name or developer shown on the card. */

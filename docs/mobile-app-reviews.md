@@ -81,13 +81,16 @@ Radar, not to your own feedback ([radar.md](radar.md)).
 |-------|-----|------|---------|-------------|
 | App Name | `app_name` | text | none | Logical app name (required) |
 | Package Name | `package_name` | text | none | Android package name (required), for example `com.example.air` |
+| Review Language | `lang` | text | `en` | Optional (Android): the language whose reviews are read, for example `ko` or `pt-br` |
+| Store Country | `country` | text | `us` | Optional (Android): the store country, for example `kr` |
 | Review Sort Order | `sort_by` | select | `newest` | `newest` or `rating` |
 | Max Reviews Per Run | `max_reviews_per_run` | text | `500` | Max reviews to collect per run |
 | Run Frequency | `frequency_minutes` | select | the plugin's top-level value | See below |
 
-An Android app entry may also carry `lang` and `country` (not shown in the form). With either set, the plugin
-reads that one locale, for example `ko` / `kr` for a Korean app, because Google Play filters reviews by language.
-A missing half defaults to `en` (language) or `us` (country).
+With `lang` or `country` set, the Android plugin reads that one locale, for example `ko` / `kr` for a Korean app,
+because Google Play filters reviews by language. A missing half defaults to `en` (language) or `us` (country). The
+apps route stores them trimmed and lower-cased (`pt_BR` as `pt-br`), drops a blank one, and refuses anything that is
+not a language code (two or three letters, optionally a region) or a two-letter country code with a 400.
 
 ### Run Frequency Options
 
@@ -256,10 +259,23 @@ so N apps take at most N parts; ten iOS apps take two.
 
 Inside one app, the collection also checks the time before each storefront and between pages: it stops while
 120 s plus 0.05 s per review it would send are still left. The reviews it got are sent, but none of the app's
-watermarks move, so its next run reads again from its newest review. When the app is not the part's first, it is
-handed to the next part, which runs it first. When it is the part's first, its `{app_name}_last_run` is written so
-it keeps to its frequency. The run row gets `<app>: collection stopped before the time limit after <n> of <total>
-storefronts; ...`, and the metric `AppReviewsCollectionStopped` (dimension `app`) counts it.
+dated watermarks move. When the app is not the part's first, it is handed to the next part, which runs it first.
+When it is the part's first, its `{app_name}_last_run` is written so it keeps to its frequency. The run row gets
+`<app>: collection stopped before the time limit after <n> of <total> storefronts; ...`, and the metric
+`AppReviewsCollectionStopped` (dimension `app`) counts it.
+
+**The backfill cursor (8.00.00).** A collection cut short also stores where it stopped, as the app's
+`{app_name}_backfill` watermark (`plugins/_shared/backfill_cursor.py`): on iOS the storefronts it had not read to
+their end, in its order, and the RSS page of the first; on Android the locale, the Google Play continuation token of
+the next page and how many reviews of `max_reviews_per_run` are still due. The app's next collection, in the run's
+next part or its next due run, goes on from there instead of from its newest, so an app whose collection never fits
+its part still gets its older pages, a pass at a time; the collection that reads to the end of the pass clears the
+cursor, and the next run starts a new pass from the newest. A pass moves `{app_name}_last_published_at` to the newest
+date its first collection sent, never to one a later part read (a storefront read days earlier may have newer reviews
+dated before it, which they would pass). A manual Run now reads from the newest whatever the cursor says; its end
+clears a stored cursor, and its own cut leaves one. The cursor is a watermark like the others: written once the run's
+items were sent, and a workspace's kept in its own rows, listed in its directory. The run row then says `...; its next
+due run goes on from where it stopped`.
 
 - **Run row** (`SOURCE_RUN#<plugin>`; `WS#{ws}#SOURCE_RUN#<plugin>` for a run in a workspace, whose every part
   carries its `workspace_id`, [multi-workspace.md](multi-workspace.md)): unchanged contract. It stays `running` while parts follow

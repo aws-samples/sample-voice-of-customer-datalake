@@ -61,6 +61,8 @@ export const BROWSER_SAFE_FILES = [
   'src/assistant/tools/server/document-sections.ts',
   'src/assistant/tools/server/memory-shape.ts',
   'src/lib/is-record.ts',
+  'src/plugin-capabilities.ts',
+  'src/tools/source-key.ts',
   'src/voice/protocol.ts',
 ]
 // Node globals a browser does not have (vite defines `global` only); the browser-safe block refuses them.

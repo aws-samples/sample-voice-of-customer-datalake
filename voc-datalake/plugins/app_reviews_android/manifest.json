@@ -33,6 +33,22 @@
       "secret": false
     },
     {
+      "key": "lang",
+      "label": "Review Language (optional: reads only reviews written in it, e.g. ko)",
+      "type": "text",
+      "placeholder": "en",
+      "required": false,
+      "secret": false
+    },
+    {
+      "key": "country",
+      "label": "Store Country (optional, e.g. kr)",
+      "type": "text",
+      "placeholder": "us",
+      "required": false,
+      "secret": false
+    },
+    {
       "key": "sort_by",
       "label": "Review Sort Order",
       "type": "select",
@@ -87,5 +103,9 @@
     "sort_by": "newest",
     "max_reviews_per_run": "500",
     "frequency_minutes": "1440"
+  },
+
+  "capabilities": {
+    "connectors": { "identityField": "package_name", "kind": "google_play", "sourceSuffix": "_Android" }
   }
 }
