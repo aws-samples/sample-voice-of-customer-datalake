@@ -393,8 +393,8 @@ How it works:
   erasure without a source), `saved_links` (the deployment's email erasure, while the move into default holds the
   saved review links), `agent_memory` (an email erasure without a source, with the engineering agents),
   `board_ballots` (an email erasure without a source; it also takes the person's fields off Radar, the agents,
-  workflows, plans, personas and engineering runs, below), `raw` (a whole source), `exports` (an erasure, once it
-  reached a workspace),
+  workflows, plans, personas and engineering runs, below), `raw` (a whole source), `exports` (an erasure or, since
+  8.01.00, a retention window, once it reached a workspace),
   `lineage`, `workspace_lineage` and, last, `engineering_lineage` (with the engineering agents). A job that names a
   workspace walks `items`, `form_tests`, `radar`, `boards`, `workspace_projects`, `participants`, `email_senders`,
   `agent_memory`, `board_ballots`, `raw`, `exports`, `workspace_lineage` and `engineering_lineage` in its own scope
@@ -575,7 +575,9 @@ How it works:
   before its exports phase leaves the lock to go stale (an hour). An erasure in one workspace closes, and its
   exports phase then deletes, that workspace's exports even when it matches nothing there (the close comes before
   the scan). A daily
-  retention window does not run it: a window's deleted items stay in an export until it expires (10 days). A job that already finished keeps its
+  retention window runs it too (8.01.00): a workspace whose item the window deleted has its exports closed before the
+  item goes and deleted by the window's `exports` phase, as for an erasure; a workspace it deleted nothing of keeps
+  its exports. A job that already finished keeps its
   outcome: a repeated invocation that fails never turns a completed workspace job into failed. A **whole-source erasure** in a
   workspace other than default is the workspace's own: its admins name one of the sources it counts or profiles, the job row is the workspace's
   (`WS#{ws}#JOB#erasure`, under its one-live-erasure lock, never the deployment's source lock), and the worker erases
@@ -1210,7 +1212,6 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A reviewer's comments, a review link's audience, a project's owner and member addresses in the deployment's own projects, for an erasure by email that finished on 7.09.05 or earlier | `voc-projects` (`DCOMMENTS#…`, `DOCSHARE#…`, a project's `META`) | Reached now: run such an erasure again (the job kept only the address's hash) |
 | Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | See the archive naming note above |
 | A form response's contact name, for an erasure by name | `metadata.submitter_name` of the `feedback_form` item in `voc-feedback` (a workspace's too) | An `author` erasure matches `author`, and a form's response carries none: its contact name is `metadata.submitter_name`. Erase the person by email (it matches `metadata.submitter_email`), or by the item's `source_id`. The form's test responses, kept apart, are matched by the contact name as well |
-| A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
 | A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
 | An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |

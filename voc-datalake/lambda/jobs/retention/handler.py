@@ -1347,8 +1347,8 @@ def _phases(walk: Walk) -> list[str]:
     # The exports of every workspace the item scan, the memberships, the projects or the participants reached, after
     # them (decided when it is reached: exports.py), so an export started between them is swept too; before the
     # lineage passes. Each such workspace's exports were already closed (locked, marked erased) when the run first met
-    # it: no link meanwhile.
-    exports_phase = [PHASE_EXPORTS] if walk.run['mode'] == MODE_ERASE else []
+    # it: no link meanwhile. Since 8.01.00 (G87) in a retention window too: the workspaces whose item it deleted.
+    exports_phase = [PHASE_EXPORTS]
     projects_phase = [PHASE_WORKSPACE_PROJECTS] if project_people.applies(walk.run, walk.tables) else []
     # Then the participants (7.72.00), after the boards' +1s are de-identified, so no later promote finds the address
     # to make a participant of again (participants.py); a job handed over in an earlier phase across the upgrade

@@ -3,7 +3,8 @@ docs/multi-workspace.md, "Export and delete").
 
 A workspace's export (``ws/{ws}/exports/{export id}/…``, the zip and its work objects) is a derived copy of its
 feedback and members. So once an erasure deleted any item of a workspace (by email, author, source id or CSV row;
-the deployment's erasure by email or the workspace's own) or de-identified one of its membership rows (an erasure
+the deployment's erasure by email or the workspace's own), or (8.01.00, G87) a daily retention window deleted one
+past its source's period, or an erasure de-identified one of its membership rows (an erasure
 by email: the export's ``members/`` holds the email), it closes that workspace's exports as soon as it first meets
 the workspace, before it deletes the item or changes the row (``note_workspace``: step 1 below; a job that names
 one workspace does it at its start), and its ``exports`` phase, after the item scan and the memberships, for each
@@ -28,9 +29,8 @@ A workspace leaves ``erased_workspaces`` (the one list the run carries) only onc
 mid-way resumes it from step 1 (every step is idempotent; only objects actually deleted are counted). The window
 that remains (an export invocation writing after the last sweep, until it reads its row erased at its next
 hand-over or right before it completes the zip, at most one invocation of 15 minutes; it then never completes) is
-named in TENETS.md D5's gaps. A daily retention window does not
-run this phase (it would clear a workspace's exports every day); the window's deleted items stay in an export until
-it expires (10 days), a gap docs/source-policies.md names.
+named in TENETS.md D5's gaps. A daily retention window runs this phase too (8.01.00, G87), for the workspaces whose
+item it deleted only: a window that deleted none of a workspace's items leaves its exports as they are.
 """
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
 """voc-retention reaches a workspace's exports (TENETS.md D5; jobs/retention/exports.py): an erasure that deleted any
 item of a workspace, or de-identified one of its memberships, marks its exports erased, aborts its open export upload and deletes every version of every
-object under ``ws/{ws}/exports/``; a workspace it did not reach, and a daily retention run, keep theirs."""
+object under ``ws/{ws}/exports/``; a workspace it did not reach keeps theirs. Since 8.01.00 (G87) a daily retention
+window clears the exports of each workspace whose item it deleted, and keeps every other's."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -103,13 +104,37 @@ def test_an_erasure_that_reaches_no_workspace_item_touches_no_export(aws, worker
     assert _versions(aws, f'ws/{WS}/exports/') != []
 
 
-def test_a_daily_retention_run_keeps_the_exports(aws, worker_context):
-    put_workspace_feedback(aws, WS, 'f1')
-    _seed_exports(aws, WS)
+def _window_run(aws: dict[str, Any], worker_context: Any) -> dict[str, Any]:
+    """A daily retention window whose period has passed for every ``web`` item."""
     windows = {'web': {'id': 'web', 'retention_days': 0, 'retention_legal_basis': 'contract'}}
     with patch.object(handler, 'load_windows', return_value=windows), \
             patch.object(handler.retention, 'retention_cutoffs', return_value={'web': '2999-01-01'}):
-        handler.handle_event({'mode': 'retention'}, worker_context)
+        return handler.handle_event({'mode': 'retention'}, worker_context)
+
+
+def test_a_daily_retention_window_clears_the_exports_of_a_workspace_whose_item_it_deleted(aws, worker_context):
+    """G87 (TENETS.md D5): the window's deleted item stays in no export; the workspace it deleted nothing of keeps
+    its exports."""
+    put_workspace_feedback(aws, WS, 'f1')
+    _seed_exports(aws, WS)
+    _seed_exports(aws, WS_TWO)
+
+    result = _window_run(aws, worker_context)
+
+    assert result['status'] == 'completed'
+    assert _statuses(aws, WS) == {DONE: 'erased', RUNNING: 'erased'}
+    assert (_versions(aws, f'ws/{WS}/exports/'), _uploads(aws, f'ws/{WS}/exports/')) == ([], [])
+    assert result['deleted_export_objects'] == 2
+    assert _statuses(aws, WS_TWO) == {DONE: 'completed', RUNNING: 'running'}
+    assert _versions(aws, f'ws/{WS_TWO}/exports/') != []
+
+
+def test_a_daily_retention_window_that_deletes_nothing_keeps_the_exports(aws, worker_context):
+    _seed_exports(aws, WS)
+
+    result = _window_run(aws, worker_context)
+
+    assert 'deleted_export_objects' not in result
     assert _statuses(aws, WS) == {DONE: 'completed', RUNNING: 'running'}
     assert _versions(aws, f'ws/{WS}/exports/') != []
 
