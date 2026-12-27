@@ -343,6 +343,24 @@ slice, and a **Resume** button on a partial job.
 - **Summary-only sources.** Raw mode never writes `normalized_text` or
   `direct_customer_quote` back on a summary-only review (it removes them), matching what the
   processor stores for such a source ([source policies](source-policies.md)).
+- **What it changed, item by item (8.00.00).** Each review the job rewrote is recorded once its
+  update landed (`lambda/shared/reprocess_changes.py`): its id, its source and, per changed field,
+  the value before and after. Only the labels a reprocess derives keep their values (category,
+  subcategory, sentiment and its score, urgency, persona archetype, language, the usefulness band,
+  the dimensions, review type, impact area); a field holding the review's own words (its translated
+  text, summary, quote, root cause) is named as changed and never copied, so the comparison holds
+  nothing an erasure must find beyond the review's id, which its tombstone keeps too. Index keys,
+  stamps, provenance and the model's metadata are not compared. The first 200 reviews are listed,
+  every one is counted (`total`, `truncated`), each value cut to 120 characters. It is stored beside
+  the job, `CHANGES#{job_id}` in its partition, written at each checkpoint and at the end of each
+  invocation (best effort: a failed write is logged and counted, `ReprocessChangesNotKept`, never
+  the job's failure). Its admins read it with
+  `GET /settings/categories/reprocess/{job_id}/changes` (`{job_id, items, total, kept_limit,
+  truncated}`; 404 for an id that is no job of the scope), and the job's progress opens it under
+  "What changed".
+
+The scope's counters can be rebuilt beside the panel, "Rebuild the counters", which shares the
+reprocess job's lock: [processing pipeline](processing-pipeline.md#rebuilding-aggregates-from-administration).
 
 Reviews corrected by a person (`category_source='manual'`) are skipped unless
 `include_manual` is set. Items are always updated in place — never deleted, never
@@ -365,7 +383,8 @@ finished_at?, error?`. `GET /settings/categories/reprocess` also names `resumabl
 when a failed or cancelled resumer handed its partial job back.
 
 The worker's role: Scan/GetItem/UpdateItem on feedback and Query of one workspace's day
-partitions, GetItem/UpdateItem on aggregates (the settings API creates the job rows),
+partitions, GetItem/UpdateItem on aggregates (the settings API creates the job rows; the
+comparison row is written by UpdateItem, so it needs no other grant),
 read on `raw/*` and `ws/{ws}/raw/*`, the write-once put on `silver/*` and
 `ws/{ws}/silver/*` (the kept versions), a workspace's status and creation time in
 voc-workspaces, the allowlisted Claude models, Comprehend (DetectSentiment,
