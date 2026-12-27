@@ -1557,7 +1557,7 @@ created there is that workspace's, and its submissions are ingested into that wo
 
 ## CORS Configuration
 
-The four public endpoints intentionally allow cross-origin requests from any origin so the widget can be embedded on customer-owned sites. `FeedbackFormApi` therefore uses `ALLOWED_ORIGIN=*`; changing the Lambda environment variable alone is not a supported per-form origin policy.
+The four public endpoints intentionally allow cross-origin requests from any origin so the widget can be embedded on customer-owned sites: since 8.00.00 they answer `FeedbackFormApi`'s `PUBLIC_ALLOWED_ORIGIN=*` (`lambda/shared/public_route_cors.py`), while every signed-in form route answers `ALLOWED_ORIGIN`, the app's own origin as on every other API Lambda (before 8.00.00 the Lambda's one origin, `*`, reached the signed-in routes too). Changing the Lambda environment variables alone is not a supported per-form origin policy.
 
 The widget file a script embed loads is not an API route: it is a static file of the app's own CloudFront distribution, with its own CORS (any origin, GET and HEAD, no credentials; [The script embed](#the-script-embed)).
 
@@ -1624,9 +1624,9 @@ shared across every form).
   from any origin passes. The POST answer echoes `Access-Control-Allow-Origin: null`
   with `Vary: Origin` (never `Access-Control-Allow-Credentials`) only when the
   request's Origin is exactly `null` AND the form is a `prototype_pin` form
-  (`lambda/shared/null_origin_cors.py`). Every other form and route keeps the
-  resolver's CORS unchanged: the form Lambda's `ALLOWED_ORIGIN` is `*`, so a
-  standard form keeps answering `*`.
+  (`lambda/shared/null_origin_cors.py`). Every other form and route keeps its usual
+  CORS: a standard form's public routes answer `*` (`PUBLIC_ALLOWED_ORIGIN`), its
+  signed-in routes the app's own origin.
 
 **The sandbox.** Prototypes are served from the same origin as the SPA, whose Cognito
 tokens live in `localStorage`. Every prototype's CSP therefore also carries

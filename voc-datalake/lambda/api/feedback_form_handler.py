@@ -57,7 +57,15 @@ from aws_lambda_powertools.event_handler import Response
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import category_access, deployment_freeze, feedback_category, form_theme, null_origin_cors, prototype_pins
+from shared import (
+    category_access,
+    deployment_freeze,
+    feedback_category,
+    form_theme,
+    null_origin_cors,
+    prototype_pins,
+    public_route_cors,
+)
 from shared import forms_recall as recall
 from shared import forms_v2 as fv2
 from shared import forms_v2_csv as fcsv
@@ -1013,12 +1021,14 @@ def _get_fallback_widget_js() -> str:
 # API Setup
 # ============================================
 
-# CORS origin: the CDK stack always sets ALLOWED_ORIGIN, to '*' for THIS Lambda
-# (the widget's public routes run on customers' own sites; the reason is recorded
-# in lib/stacks/api-engagement-lambdas.ts). Unset, it fails CLOSED like every
-# other API Lambda: create_api_resolver() falls back to the local-dev origin
+# CORS origin: the CDK stack sets ALLOWED_ORIGIN to the site's origin (as for every other API Lambda), so the
+# signed-in form routes never answer '*'; the widget's four public routes answer PUBLIC_ALLOWED_ORIGIN ('*': they run
+# on customers' own sites, lib/stacks/api-engagement-lambdas.ts) through shared/public_route_cors.py (8.00.00). Unset,
+# ALLOWED_ORIGIN fails CLOSED like every other API Lambda: create_api_resolver() falls back to the local-dev origin
 # rather than opening the API to every site.
 app = create_api_resolver()
+#: The paths of the widget's public routes (config, submit, events, iframe), as API Gateway hands them over.
+_PUBLIC_WIDGET_PATH = re.compile(r'/feedback-forms/[^/]+/(?:config|submit|events|iframe)')
 
 
 # ============================================
@@ -3333,6 +3343,7 @@ def lambda_handler(event: dict, context: Any) -> dict:
     """Main Lambda handler."""
     null_origin_cors.reset()
     try:
-        return null_origin_cors.apply(event, app.resolve(event, context))
+        answered = public_route_cors.apply(event, app.resolve(event, context), _PUBLIC_WIDGET_PATH)
+        return null_origin_cors.apply(event, answered)
     finally:
         null_origin_cors.reset()
