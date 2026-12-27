@@ -9,8 +9,8 @@ import { routeFetchApi } from './fetchApiRoutes'
 import type { RouteHandler } from './fetchApiRoutes'
 
 /** The connections list route and the save route of the connection `docs`. */
-export const CONNECTIONS_LIST = 'GET /agents/engineering/connections'
-export const DOCS_CONNECTION_PUT = 'PUT /agents/engineering/connections/docs'
+const CONNECTIONS_LIST = 'GET /agents/engineering/connections'
+const DOCS_CONNECTION_PUT = 'PUT /agents/engineering/connections/docs'
 
 /** Agents → Connections' reads over `listed` (no GitHub App), the save of `docs` answered by `put` when given; any
  *  other call a 500. */

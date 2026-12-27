@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import { setCurrentWorkspace } from '../workspace/currentWorkspace'
 import type { User } from '../store/authStore'
 
-export const ADA: User = { username: 'ada', email: 'ada@example.com', groups: ['users'], sub: 'sub-ada' }
+const ADA: User = { username: 'ada', email: 'ada@example.com', groups: ['users'], sub: 'sub-ada' }
 
 export function signInAda(): void {
   useAuthStore.setState({ user: ADA })
