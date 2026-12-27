@@ -390,6 +390,9 @@ class RunRecord:
     #: by default, so a person can approve it without a "Ready for review" click; ``draft`` only when the flow says
     #: so). Read at the open only: an update never changes it either way.
     draft_pr: bool = False
+    #: (8.00.00) The run's cited reviews as META keeps them, never their text: the hashes of their sentences
+    #: (shared/review_sentences.py, ``<words>:<32 hex>``), which no write may quote either.
+    cited_review_hashes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

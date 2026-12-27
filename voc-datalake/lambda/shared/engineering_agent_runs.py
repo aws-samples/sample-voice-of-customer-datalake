@@ -33,7 +33,7 @@ import math
 import os
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from functools import cache
 from typing import Any, Final, Literal
@@ -46,6 +46,7 @@ from shared.engineering_runs_scope import engineering_runs_workspace
 from shared.engineering_scope import current_scope, scoped_request
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
+from shared.review_sentences import REVIEW_HASHES_FIELD, review_hashes
 from shared.workflow_engineering import budget_of, flow_pushes
 
 
@@ -79,6 +80,9 @@ START_FUNCTION_ENV: Final = 'ENGINEERING_START_FUNCTION'
 MAX_RUN_GOAL: Final = 500
 #: The most feedback ids a run started from reviews carries (ids, their top category and their count: never text).
 MAX_FEEDBACK_IDS: Final = 50
+#: (8.00.00) The texts of a review whose sentences a run keeps as hashes (``feedback_of``): what its agents may read
+#: of it, the original and its normalised (translated) text. The trigger's read asks for them (agents/heartbeat).
+REVIEW_TEXT_FIELDS: Final = ('original_text', 'normalized_text')
 #: How long a caller waits for the start (under API Gateway's 29 s); a start is never retried by itself.
 START_READ_TIMEOUT_SECONDS: Final = 25
 #: The start function's refusals a person can act on, all before anything is written (its error types).
@@ -324,14 +328,19 @@ def run_goal(instructions: str, sentence: str) -> str:
 
 @dataclass(frozen=True)
 class Feedback:
-    """What a run started from reviews carries of them: ids, their top category and how many (never text)."""
+    """What a run started from reviews carries of them: ids, their top category and how many, and (8.00.00) per id the
+    hashes of its sentences the broker's write rules compare a write with (shared/review_sentences.py): never text."""
 
     ids: tuple[str, ...] = ()
     count: int = 0
     category: str | None = None
+    review_hashes: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def item(self) -> dict[str, Any]:
-        return {'ids': list(self.ids[:MAX_FEEDBACK_IDS]), 'count': self.count, 'category': self.category}
+        kept = self.ids[:MAX_FEEDBACK_IDS]
+        hashes = {review: list(self.review_hashes[review]) for review in kept if self.review_hashes.get(review)}
+        return {'ids': list(kept), 'count': self.count, 'category': self.category,
+                **({REVIEW_HASHES_FIELD: hashes} if hashes else {})}
 
 
 @dataclass(frozen=True)
@@ -612,7 +621,8 @@ def end_agent_run(table: Any, agent_id: str, run_id: str, status: str, *, now: A
 
 
 def feedback_of(items: Sequence[Mapping[str, Any]], count: int) -> Feedback:
-    """The run's feedback from the items a trigger counted (at most ``MAX_FEEDBACK_IDS`` ids, their top category)."""
+    """The run's feedback from the items a trigger counted (at most ``MAX_FEEDBACK_IDS`` ids, their top category), and
+    each id's sentence hashes from its ``REVIEW_TEXT_FIELDS`` (8.00.00: the text itself is never kept)."""
     ids = tuple(str(item['feedback_id']) for item in items if isinstance(item.get('feedback_id'), str))
     categories: dict[str, int] = {}
     for item in items:
@@ -620,4 +630,7 @@ def feedback_of(items: Sequence[Mapping[str, Any]], count: int) -> Feedback:
         if isinstance(name, str) and name:
             categories[name] = categories.get(name, 0) + 1
     top = max(categories, key=lambda name: (categories[name], name)) if categories else None
-    return Feedback(ids=ids[:MAX_FEEDBACK_IDS], count=count, category=top)
+    hashes = {str(item['feedback_id']): tuple(review_hashes(*(item.get(name) for name in REVIEW_TEXT_FIELDS)))
+              for item in items if isinstance(item.get('feedback_id'), str)}
+    return Feedback(ids=ids[:MAX_FEEDBACK_IDS], count=count, category=top,
+                    review_hashes={review: found for review, found in hashes.items() if found})

@@ -19,7 +19,6 @@ Pure functions, no I/O: the broker calls them and raises on a refusal.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -27,6 +26,8 @@ from typing import Final
 # The agents' branch prefix (``voc-agent/``) and a run's own branch are runtime/outputs.py's, shared with the harness,
 # whose committer's push and PR author's pull request name that branch (``run_branch``).
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX, run_branch
+from shared.review_sentences import MIN_REVIEW_MATCH as MIN_REVIEW_MATCH
+from shared.review_sentences import normalise, quotes_hashed, sentences
 
 #: A run id: an ASCII letter or digit, then up to 63 more of letters, digits, ``_`` and ``-`` (so its branch,
 #: ``run_branch``, is always a name git takes: no ``.``, ``/`` or ``@{`` in it).
@@ -57,11 +58,9 @@ _PHONE_SHAPE: Final = re.compile(r'^\+|[\s()-]')
 _ISO_DATE: Final = re.compile(r'^\d{4}-\d{2}-\d{2}')
 _DATE: Final = re.compile(r'(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)')
 _SINGLE_DIGITS: Final = re.compile(r'^\d(?:[\s()-]+\d)+\Z')
-#: Punctuation is dropped before matching, so a quote without its full stop or inside quotation marks still matches.
-_NOT_WORD: Final = re.compile(r'[^\w\s]')
-#: A review splits into sentences at a full stop, ! or ? and at every line break (a review written in lines with no
-#: full stops is matched line by line).
-_SENTENCE_END: Final = re.compile(r'(?<=[.!?])\s+|\n+')
+# Punctuation and sentence ends, the normaliser and the shortest sentence matched are shared/review_sentences.py's:
+# the agents' heartbeat hashes a run's cited reviews with them (8.00.00), so both sides read a sentence alike.
+
 #: A git trailer line ("Co-authored-by: A. Person <a@mail-host.net>", "Refs: fb_0123abcd").
 _TRAILER: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]*: \S')
 #: The trailers that name a commit's authors: the only ones not read as the agents' prose.
@@ -69,8 +68,6 @@ _AUTHORSHIP_TRAILER: Final = re.compile(r'(?:co-authored-by|signed-off-by): \S',
 #: The one form an authorship trailer may take: ``Co-authored-by: Name <address>`` (or ``Signed-off-by:``).
 _AUTHORSHIP_FORM: Final = re.compile(
     r'(?:co-authored-by|signed-off-by): (?P<name>[^<>\n]*[^<>\s]) <(?P<address>[^<>\s]+)>', re.IGNORECASE)
-#: A review sentence shorter than this is too common a phrase to match on ("Great app").
-MIN_REVIEW_MATCH: Final = 24
 
 
 class BrokerError(Exception):
@@ -183,19 +180,6 @@ def check_ci_definitions(changed_paths: Iterable[str], ci_definitions: Collectio
         raise WriteRefused(' '.join(r.message for r in refusals))
 
 
-def _normalise(text: str) -> str:
-    """Words only: case, punctuation, whitespace, compatibility forms (NFKC: full-width letters, ligatures) and
-    invisible format characters (Unicode Cf: zero-width spaces and joiners, bidi marks) aside, padded so a match is
-    on whole words."""
-    visible = ''.join(c for c in unicodedata.normalize('NFKC', text) if unicodedata.category(c) != 'Cf')
-    return f" {' '.join(_NOT_WORD.sub(' ', visible.casefold()).split())} "
-
-
-def _sentences(review: str) -> list[str]:
-    """The review's sentences long enough to be its own words, normalised."""
-    return [s for s in (_normalise(part) for part in _SENTENCE_END.split(review)) if len(s.strip()) >= MIN_REVIEW_MATCH]
-
-
 def _has_email(text: str) -> bool:
     return any(not _RESERVED_DOMAIN.search(m.group(1)) for m in _EMAIL.finditer(text))
 
@@ -210,26 +194,29 @@ def _has_phone(text: str) -> bool:
     return any(_is_phone(m.group()) for pattern, read in readings for m in pattern.finditer(read))
 
 
-def text_refusals(text: str, review_texts: Iterable[str], *, prose: bool) -> list[Refusal]:
+def text_refusals(text: str, review_texts: Iterable[str], *, prose: bool,
+                  review_hashes: Iterable[str] = ()) -> list[Refusal]:
     """Refusals for customer text in ``text``: a sentence of a review the run cited (verbatim; case, spacing and
-    punctuation aside, on whole words), and, when ``text`` is ``prose`` (not code), a value shaped like personal data.
-    A paraphrase passes; a person reviews every pull request.
+    punctuation aside, on whole words), given as its text or, as a run keeps it (8.00.00), as its sentences' hashes
+    (``review_hashes``, shared/review_sentences.py), and, when ``text`` is ``prose`` (not code), a value shaped like
+    personal data. A paraphrase passes; a person reviews every pull request.
     """
     found: list[Refusal] = []
     if prose and _has_email(text):
         found.append(Refusal('personal_data', 'The text holds an email address.'))
     if prose and _has_phone(text):
         found.append(Refusal('personal_data', 'The text holds a phone number.'))
-    haystack = _normalise(text)
-    if any(sentence in haystack for review in review_texts for sentence in _sentences(review)):
+    haystack = normalise(text)
+    if (any(sentence in haystack for review in review_texts for sentence in sentences(review))
+            or quotes_hashed(text, review_hashes)):
         found.append(Refusal('customer_text', 'The text quotes a customer review; cite its feedback id instead.'))
     return found
 
 
-def check_text(text: str, review_texts: Iterable[str], *, prose: bool) -> None:
+def check_text(text: str, review_texts: Iterable[str], *, prose: bool, review_hashes: Iterable[str] = ()) -> None:
     """Raise ``WriteRefused`` when ``text`` carries customer text (``prose``: a comment, a pull request body or a
     commit message but for its authorship trailers; otherwise the lines a diff adds)."""
-    refusals = text_refusals(text, review_texts, prose=prose)
+    refusals = text_refusals(text, review_texts, prose=prose, review_hashes=review_hashes)
     if refusals:
         raise WriteRefused(' '.join(r.message for r in refusals))
 
@@ -251,7 +238,8 @@ def _is_bot(address: str, bot_addresses: Collection[str]) -> bool:
     return address.casefold() in {bot.casefold() for bot in bot_addresses}
 
 
-def authorship_refusals(trailer: str, review_texts: Sequence[str], bot_addresses: Collection[str]) -> list[Refusal]:
+def authorship_refusals(trailer: str, review_texts: Sequence[str], bot_addresses: Collection[str], *,
+                        review_hashes: Iterable[str] = ()) -> list[Refusal]:
     """Refusals for one authorship trailer: it is exactly ``Co-authored-by: Name <address>`` (or ``Signed-off-by:``),
     its name is prose like any other (no phone number, no other address, no review sentence), and its address is
     one of the connection's ``bot_addresses`` (compared without case). The agents set a commit's author and
@@ -260,19 +248,20 @@ def authorship_refusals(trailer: str, review_texts: Sequence[str], bot_addresses
     if form is None:
         return [Refusal('bad_trailer', 'An authorship trailer is "Co-authored-by: Name <address>" or '
                                        '"Signed-off-by: Name <address>", and nothing else.')]
-    found = text_refusals(form.group('name'), review_texts, prose=True)
+    found = text_refusals(form.group('name'), review_texts, prose=True, review_hashes=review_hashes)
     if not _is_bot(form.group('address'), bot_addresses):
         found.append(Refusal('not_the_bot', "An authorship trailer names only the connection's bot address."))
     return found
 
 
-def check_commit_message(message: str, review_texts: Sequence[str], bot_addresses: Collection[str]) -> None:
+def check_commit_message(message: str, review_texts: Sequence[str], bot_addresses: Collection[str], *,
+                         review_hashes: Iterable[str] = ()) -> None:
     """Raise ``WriteRefused`` when a commit message carries customer text: a review sentence anywhere, personal
     data anywhere but the address of an authorship trailer that names one of the connection's ``bot_addresses``."""
     prose, authorship = split_trailers(message)
-    refusals = text_refusals(prose, review_texts, prose=True)
+    refusals = text_refusals(prose, review_texts, prose=True, review_hashes=review_hashes)
     for trailer in authorship.splitlines():
-        refusals += authorship_refusals(trailer, review_texts, bot_addresses)
+        refusals += authorship_refusals(trailer, review_texts, bot_addresses, review_hashes=review_hashes)
     if refusals:
         raise WriteRefused(' '.join(r.message for r in refusals))
 

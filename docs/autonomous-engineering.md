@@ -431,6 +431,16 @@ opens from it. A writer whose write was not confirmed ends `needs_human`. No cus
 connector refuses verbatim review sentences and personal-data-shaped values; the PR lists feedback ids, and a Feature
 run journals each methodology step it skips (`lambda/agents/run_methodology.py`).
 
+**What the write rules compare** (8.00.00). A run a trigger starts from reviews keeps, beside each cited review's
+id on its META's `feedback`, the hashes of the review's sentences (`review_hashes`: per id, at most 20, each the word
+count and the sha256 of the sentence's normalised words), never the text (`lambda/shared/review_sentences.py`, from
+the trigger's read, `agents/heartbeat`). The broker reads them with the run's record and refuses any comment, commit
+message, added line, pull request text or upstream pull request text that holds one of those sentences, on whole
+words, case, spacing and punctuation aside (`connectors/write_policy.py` `text_refusals`). An erasure that reaches a
+cited review removes its hashes with its id (`jobs/retention/engineering_lineage.py`). A run started by a person, or
+before 8.00.00, keeps none, and only the personal-data checks hold for it. The run's pull request is the one its
+agents may comment on once it is recorded (`run_links.py`, the open's answer), never another number.
+
 **How a flow starts.** An administrator presses **Start a run** or calls `POST /agents/engineering/runs`
 `{workflow_id, connection, commit, language, goal, issue?, model?}`. voc-engineering-start writes the run with a task
 cap of 100, `-c engineeringRunCapUsd` (50 USD) and `-c engineeringRunTokenCap` (10 million), records `started_by`,

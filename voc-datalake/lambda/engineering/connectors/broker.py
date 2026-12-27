@@ -384,6 +384,16 @@ def _audit(ledger: WriteLedger, partition: str, operation: str, actor: Mapping[s
         metrics.add_metric(name=HOST_WRITE_UNAUDITED_METRIC, unit='Count', value=1)
 
 
+def _run_pull_request_number(connector: Connector, caller: Caller, run: RunRecord) -> int | None:
+    """The run's own pull request, the one its agents may comment on (8.00.00): the run record's number, else the pull
+    request recorded on the run (``WriteLedger.pull_request``, ``run_links.run_pull_request``: its row, else its newest
+    done write claim, only its own repository's); None before the run has one."""
+    if run.pull_request_number is not None:
+        return run.pull_request_number
+    recorded = connector.writes.pull_request(caller.run_id, run.repository)
+    return None if recorded is None else recorded.number
+
+
 def _active_run(connector: Connector, caller: Caller) -> RunRecord:
     """The caller's run, refused unless the broker knows it and it is active."""
     run = connector.runs.run(caller.run_id)
@@ -474,10 +484,10 @@ class Broker:
         connector, run = self._open(caller, POST_COMMENT)
         if issue and connection_kind(connector, run.connection_id) == FORK:
             raise NotNow(FORK_ISSUE)
-        own = run.issue_number if issue else run.pull_request_number
+        own = run.issue_number if issue else _run_pull_request_number(connector, caller, run)
         if own is None or number != own:
             raise NotPermitted(f"An agent comments only on its own run's {on.replace('_', ' ')}.")
-        check_text(body, run.cited_reviews, prose=True)
+        check_text(body, run.cited_reviews, prose=True, review_hashes=run.cited_review_hashes)
         marker = issue_marker(caller.run_id)
 
         def comment() -> dict[str, object]:
@@ -543,8 +553,10 @@ class Broker:
         check_ci_definitions(contents.changed_paths, ())
         for commit in contents.commits:
             check_commit_identities(commit.author, commit.committer, run.bot_addresses)
-            check_commit_message(commit.message, run.cited_reviews, run.bot_addresses)
-        check_text('\n'.join(contents.added_lines), run.cited_reviews, prose=False)
+            check_commit_message(commit.message, run.cited_reviews, run.bot_addresses,
+                                 review_hashes=run.cited_review_hashes)
+        check_text('\n'.join(contents.added_lines), run.cited_reviews, prose=False,
+                   review_hashes=run.cited_review_hashes)
 
         def push() -> dict[str, object]:
             used: dict[str, object] = {}
@@ -571,7 +583,7 @@ class Broker:
         if first is not None:
             return self._upstream_after(caller, branch, _pull_request(first))
         connector, run, ci, token = self._open_write(caller, OPEN_OR_UPDATE_DRAFT_PR, branch)
-        check_text(f'{title}\n\n{body}', run.cited_reviews, prose=True)
+        check_text(f'{title}\n\n{body}', run.cited_reviews, prose=True, review_hashes=run.cited_review_hashes)
         tree_hash = connector.host.branch_tree_hash(run.connection_id, branch)
         if tree_hash is None:
             raise NotNow('The branch is not on the host yet; push it first.')

@@ -99,6 +99,7 @@ from shared.engineering_run_scopes import active_item, active_key, route_item
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.ids import is_key_collision
 from shared.logging import logger
+from shared.review_sentences import MAX_HASHED_SENTENCES, REVIEW_HASHES_FIELD, SENTENCE_HASH_RE
 from shared.workflow_engineering import BUDGET_RULE, budget_of, flow_settings
 
 #: A person's Stop of the whole run (7.50.03): ``stop`` (each agent saves a checkpoint, then stops) or ``stop_now``.
@@ -393,21 +394,37 @@ def _via(raw: object) -> dict[str, str] | None:
 
 def _feedback_ok(raw: Mapping[str, Any]) -> bool:
     ids, count, category = raw.get('ids'), raw.get('count'), raw.get('category')
-    if not set(raw) <= {'ids', 'count', 'category'} or not isinstance(ids, list) or len(ids) > MAX_FEEDBACK_IDS:
+    if (not set(raw) <= {'ids', 'count', 'category', REVIEW_HASHES_FIELD} or not isinstance(ids, list)
+            or len(ids) > MAX_FEEDBACK_IDS):
         return False
     if not all(isinstance(each, str) and _FEEDBACK_ID.fullmatch(each) for each in ids):
         return False
     if type(count) is not int or not len(ids) <= count <= 10_000_000:
         return False
+    if REVIEW_HASHES_FIELD in raw and not _review_hashes_ok(raw[REVIEW_HASHES_FIELD], ids):
+        return False
     return category is None or (isinstance(category, str) and 0 < len(category) <= _MAX_CATEGORY)
+
+
+def _review_hashes_ok(raw: object, ids: list[str]) -> bool:
+    """(8.00.00) ``review_hashes``: per cited id, at most ``MAX_HASHED_SENTENCES`` sentence hashes of their form
+    (shared/review_sentences.py), never text."""
+    return isinstance(raw, Mapping) and set(raw) <= set(ids) and all(
+        isinstance(found, list) and 0 < len(found) <= MAX_HASHED_SENTENCES
+        and all(isinstance(one, str) and SENTENCE_HASH_RE.fullmatch(one) for one in found)
+        for found in raw.values())
 
 
 def _feedback(raw: object) -> dict[str, Any] | None:
     if raw is None:
         return None
     if not isinstance(raw, Mapping) or not _feedback_ok(raw):
-        raise RuntimeRefused(f'feedback is {{ids (at most {MAX_FEEDBACK_IDS} feedback ids), count, category}}')
-    return {'ids': list(raw['ids']), 'count': raw['count'], 'category': raw.get('category')}
+        raise RuntimeRefused(f'feedback is {{ids (at most {MAX_FEEDBACK_IDS} feedback ids), count, category, '
+                             f'review_hashes?}}')
+    kept: dict[str, Any] = {'ids': list(raw['ids']), 'count': raw['count'], 'category': raw.get('category')}
+    if raw.get(REVIEW_HASHES_FIELD):
+        kept[REVIEW_HASHES_FIELD] = {str(review): list(found) for review, found in raw[REVIEW_HASHES_FIELD].items()}
+    return kept
 
 
 def _prd(raw: object) -> dict[str, str] | None:

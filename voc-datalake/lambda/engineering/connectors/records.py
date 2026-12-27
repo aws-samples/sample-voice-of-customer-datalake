@@ -30,15 +30,16 @@ code writes; the broker writes none of them:
   or voided one, none, or a deployment that names no agents table, is not attested, so the push or pull request is
   refused.
 
-* the run's pull request (7.10.00, ``WriteClaims.pull_request``): for the runtime's reactions read only (its row and
-  its author's done claims, ``run_links.run_pull_request``: a GetItem and one bounded Query of the run's writes).
+* the run's pull request (7.10.00, ``WriteClaims.pull_request``): for the runtime's reactions read (its row and its
+  author's done claims, ``run_links.run_pull_request``: a GetItem and one bounded Query of the run's writes), and since
+  8.00.00 as the one pull request the run's agents may comment on (broker.py ``_run_pull_request_number``).
 
 * the run's issue (META's ``issue``, since 7.47.00: ``run_links.issue_of``, its own repository's only): the one issue
   its agents comment on (``issue_number``), and its host, which says how its pull request names it.
 
-Not read: its pull request as the one an agent may comment on (7.09.00: recorded for the run monitor, the reports and
-the learning loop, not yet taken as that, so no comment on it is accepted), and the reviews behind its feedback ids
-(not recorded yet, so the write rules have no review text to compare: their personal-data checks still run).
+* the reviews behind its feedback ids (8.00.00, ``cited_review_hashes``): never their text, the hashes of their
+  sentences the trigger kept on META's ``feedback`` (``review_hashes``, shared/review_sentences.py), of the ids it still
+  cites, which the write rules compare every write's text with (write_policy.py ``text_refusals``).
 """
 from __future__ import annotations
 
@@ -83,8 +84,36 @@ from engineering.run_links import (
 )
 from engineering.runtime.outputs import PULL_REQUEST_DRAFT
 from engineering.workspace.store import WorkspaceStore
+from shared.review_sentences import REVIEW_HASHES_FIELD, SENTENCE_HASH_RE
 
 _UNREADABLE: Final = "The run's record could not be read; retry."
+
+
+def _strings(value: object) -> list[str]:
+    """A low-level list attribute's strings (``{'L': [{'S': …}, …]}``); none for anything else."""
+    listed = value.get('L') if isinstance(value, Mapping) else None
+    return [str(each['S']) for each in listed or () if isinstance(each, Mapping) and isinstance(each.get('S'), str)]
+
+
+def cited_review_hashes(meta: Mapping[str, Any]) -> tuple[str, ...]:
+    """(8.00.00) The sentence hashes of the reviews a run's META still cites (``feedback.review_hashes``, keyed by
+    feedback id: shared/review_sentences.py), each once and of its form; an id no longer in ``feedback.ids`` (erased
+    meanwhile) gives none, and a run started without them (a person's, or one before 8.00.00) has none."""
+    feedback = meta.get('feedback', {}).get('M')
+    if not isinstance(feedback, Mapping):
+        return ()
+    ids = set(_strings(feedback.get('ids')))
+    by_review = feedback.get(REVIEW_HASHES_FIELD, {}).get('M')
+    if not isinstance(by_review, Mapping):
+        return ()
+    found: list[str] = []
+    for review, hashes in by_review.items():
+        if review not in ids:
+            continue
+        for one in _strings(hashes):
+            if SENTENCE_HASH_RE.fullmatch(one) and one not in found:
+                found.append(one)
+    return tuple(found)
 
 
 class RunRecords:
@@ -119,7 +148,9 @@ class RunRecords:
             repository=string_attr(item, 'repo'), issue_number=None if issue is None else issue.number,
             issue_host='' if issue is None else issue.host,
             # (7.50.00: the flow's ``pr``; a run started before it, with no such attribute, opens it ready too)
-            draft_pr=string_attr(item, 'pull_request') == PULL_REQUEST_DRAFT)
+            draft_pr=string_attr(item, 'pull_request') == PULL_REQUEST_DRAFT,
+            # (8.00.00) the cited reviews' sentence hashes the run started with, of the ids it still cites
+            cited_review_hashes=cited_review_hashes(item))
 
     def attested(self, run: RunRecord) -> RunRecord:
         if not (self._agents_table and run.connection_id and run.repository):
