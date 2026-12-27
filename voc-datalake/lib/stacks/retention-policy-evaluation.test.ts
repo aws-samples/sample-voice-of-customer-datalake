@@ -307,6 +307,10 @@ const EVERY_BUILD: readonly Request[] = [
   { what: 'an item\'s tombstone', action: 'dynamodb:PutItem', table: 'Aggregates', key: 'AUDIT#tombstone#web' },
   { what: 'the run\'s audit row', action: 'dynamodb:PutItem', table: 'Aggregates', key: 'AUDIT#retention' },
   { what: 'a form test response', action: 'dynamodb:DeleteItem', table: 'Aggregates', key: 'FEEDBACK_FORM_TEST' },
+  // (8.01.00, G177) a deleted pending review's registry row, the deployment's and a workspace's
+  { what: 'a pending review\'s registry row', action: 'dynamodb:DeleteItem', table: 'Aggregates', key: 'ENRICH_PENDING' },
+  { what: 'a workspace pending review\'s registry row', action: 'dynamodb:DeleteItem', table: 'Aggregates',
+    key: `WS#${WS}#ENRICH_PENDING` },
   { what: 'a Radar review', action: 'dynamodb:DeleteItem', table: 'Radar', key: 'BRAND#acme' },
   { what: 'a re-keyed +1', action: 'dynamodb:PutItem', table: 'FeatureRequests', key: 'FR#fr_1' },
   { what: 'an erased +1', action: 'dynamodb:DeleteItem', table: 'FeatureRequests', key: 'FR#fr_1' },

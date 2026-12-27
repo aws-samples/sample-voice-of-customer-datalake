@@ -32,6 +32,7 @@ import FeedbackDimensionChips from '../FeedbackDimensions/FeedbackDimensionChips
 import DimensionsEditControl from '../FeedbackDimensions/DimensionsEditControl'
 import clsx from 'clsx'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
+import { useReviewCategory } from '../../hooks/useReviewCategory'
 import type { DisplayLabels } from '../../hooks/useDisplayLabels'
 import { ignoreRejection } from '../../lib/rejections'
 import { httpHref } from '../../utils/httpHref'
@@ -171,9 +172,13 @@ function LabelBadge({ children }: Readonly<{ children: ReactNode }>) {
  */
 function CardTags({ feedback }: Readonly<{ feedback: FeedbackItem }>) {
   const labels = useDisplayLabels()
+  const category = useReviewCategory()(feedback)
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-3">
-      <span className="badge badge-accent">{labels.category(feedback.category)}</span>
+      {/* (8.01.00) a review stored on a Bedrock outage reads "Not analysed yet", never "Other" */}
+      <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'} title={category.hint}>
+        {category.label}
+      </span>
       <ManualCategoryBadge feedback={feedback} />
       {feedback.subcategory && <LabelBadge>{labels.subcategory(feedback.subcategory, feedback.category)}</LabelBadge>}
       {knownJourneyStage(feedback.journey_stage) === undefined ? null : <LabelBadge>{labels.plain(feedback.journey_stage)}</LabelBadge>}

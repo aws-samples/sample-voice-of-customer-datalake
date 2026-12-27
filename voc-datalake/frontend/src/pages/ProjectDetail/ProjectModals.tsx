@@ -9,6 +9,7 @@ import PersonaEditModal from './PersonaEditModal'
 import type {
   ProjectPersona,
 } from '../../api/projectTypes'
+import type { PersonaImportType } from '../../api/companyPersonasApi'
 
 interface PersonaEditModalWrapperProps {
   readonly editingPersona: ProjectPersona | null
@@ -44,11 +45,11 @@ export function PersonaEditModalWrapper({
 
 interface ImportPersonaModalWrapperProps {
   readonly showModal: boolean
-  readonly importType: 'image' | 'text'
+  readonly importType: PersonaImportType
   readonly importContent: string
   readonly importFileName: string
   readonly isImporting: boolean
-  readonly onTypeChange: (type: 'image' | 'text') => void
+  readonly onTypeChange: (type: PersonaImportType) => void
   readonly onContentChange: (content: string) => void
   readonly onFileChange: (file: File) => void
   readonly onClose: () => void

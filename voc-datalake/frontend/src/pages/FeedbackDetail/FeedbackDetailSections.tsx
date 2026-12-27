@@ -11,6 +11,7 @@ import ReviewSentimentBadge from '../../components/SentimentBadge/ReviewSentimen
 import { cleanReviewText } from '../../utils/cleanReviewText'
 import ReviewLink from '../../components/ReviewLink/ReviewLink'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
+import { useReviewCategory } from '../../hooks/useReviewCategory'
 
 // Similar Feedback Section
 interface SimilarFeedbackSectionProps {
@@ -58,6 +59,7 @@ const SIMILAR_ITEM = 'block p-3 bg-bg-accent border border-border rounded-lg hov
 function SimilarItemBody({ item }: Readonly<{ item: FeedbackItem }>) {
   const { t } = useTranslation('feedbackDetail')
   const labels = useDisplayLabels()
+  const category = useReviewCategory()(item)
   return (
     <>
       <div className="flex items-start justify-between mb-1.5 sm:mb-2 gap-2">
@@ -66,7 +68,9 @@ function SimilarItemBody({ item }: Readonly<{ item: FeedbackItem }>) {
       </div>
       <p className="text-sm text-text line-clamp-2">{cleanReviewText(item.original_text)}</p>
       <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-1.5 sm:mt-2">
-        <span className="badge badge-accent">{labels.category(item.category)}</span>
+        <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'} title={category.hint}>
+          {category.label}
+        </span>
         {item.urgency === 'high' && (
           <span className="badge badge-warn">{t('urgent')}</span>
         )}

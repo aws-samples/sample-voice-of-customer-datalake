@@ -127,6 +127,7 @@
       "feedbackHint": "Descreva o que mudar. O PRD/PR/FAQ continua valendo; o protótipo é recentrado no seu feedback (p. ex., “mostre a perspectiva do administrador”).",
       "feedbackPlaceholder": "p. ex., Mude isto para a visão do painel de administração — mostre aprovações, gestão de usuários e métricas em vez das telas de usuário final.",
       "feedbackRebased": "Um documento a partir do qual este protótipo foi criado já não existe, por isso a revisão usará o mais recente desse tipo.",
+      "visualsUnready": "Uma ou mais imagens a partir das quais este protótipo foi criado não puderam ser lidas, por isso a revisão é criada sem elas. Carregue-as novamente no separador Produto para as usar.",
       "feedbackSubmit": "Regenerar",
       "backTo": "Voltar para v{{n}}",
       "restoreThis": "Restaurar v{{n}}",
@@ -250,7 +251,49 @@
       "creating": "Criando…",
       "startWriting": "Começar a escrever",
       "cancel": "Cancelar",
-      "outlineNote": "O {{type}} abre aqui com a sua estrutura, para você escrever nele."
+      "outlineNote": "O {{type}} abre aqui com a sua estrutura, para você escrever nele.",
+      "template": {
+        "question": "P:",
+        "answer": "R:",
+        "prfaq": {
+          "pressRelease": "Comunicado de imprensa",
+          "headline": "Título",
+          "headlineHint": "Uma frase que um cliente entenderia.",
+          "subheading": "Subtítulo",
+          "subheadingHint": "Quem é o cliente e que benefício obtém.",
+          "summary": "Resumo",
+          "summaryHint": "O produto e o benefício, num parágrafo.",
+          "problem": "Problema",
+          "problemHint": "O problema, nas palavras do cliente, com evidências.",
+          "solution": "Solução",
+          "solutionHint": "Como o produto o resolve.",
+          "ourQuote": "Citação nossa",
+          "ourQuoteHint": "Porque o criámos.",
+          "gettingStarted": "Como começar",
+          "gettingStartedHint": "O que o cliente faz primeiro.",
+          "customerQuote": "Citação de um cliente",
+          "customerQuoteHint": "O que um cliente diria depois de o usar.",
+          "faq": "Perguntas frequentes",
+          "externalFaq": "Perguntas frequentes externas",
+          "internalFaq": "Perguntas frequentes internas"
+        },
+        "prd": {
+          "overview": "Visão geral",
+          "overviewHint": "O que estamos a criar e porquê agora.",
+          "problem": "Problema e evidências",
+          "problemHint": "O problema do cliente, com o feedback que o sustenta.",
+          "goals": "Objetivos e não objetivos",
+          "goal": "Objetivo:",
+          "nonGoal": "Não objetivo:",
+          "users": "Utilizadores e personas",
+          "usersHint": "Para quem é.",
+          "requirements": "Requisitos",
+          "requirement": "Requisito",
+          "priority": "Prioridade",
+          "metrics": "Métricas de sucesso",
+          "risks": "Riscos e questões em aberto"
+        }
+      }
     },
     "syntheticRunNotice": "Uma execução de validação sintética: personas experimentaram as telas do protótipo. Seus veredictos são hipóteses a testar com testadores reais, nunca feedback de clientes, e nunca contam para um critério ser atingido.",
     "interviewSyntheticNotice": "Uma entrevista por voz com uma persona sintética: as respostas são hipóteses a testar, nunca feedback de clientes nem evidência. Só as avaliações que ela cita são reais, e o áudio nunca foi armazenado."

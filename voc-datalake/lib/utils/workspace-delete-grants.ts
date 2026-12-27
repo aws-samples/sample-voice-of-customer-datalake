@@ -135,6 +135,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   manual_import_jobs: ['aggregates'],
   erasure_jobs: ['aggregates'],
   reprocess_jobs: ['aggregates'],
+  enrichment_pending: ['aggregates'],
   web_review_methods: ['aggregates'],
   board: ['aggregates'],
   watermarks: ['aggregates', 'watermarks'],
@@ -171,7 +172,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
 export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
   'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
   'prototype_pins', 'feedback_forms', 'import_runs', 'manual_import_jobs', 'erasure_jobs', 'reprocess_jobs',
-  'web_review_methods', 'board',
+  'enrichment_pending', 'web_review_methods', 'board',
   'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
   'category_access', 'user_contexts', 'docshares', 'projects', 'participant_tokens', 'participants',
   'participant_settings', 'library', 'plans', 'agents', 'agents_on', 'engineering', 'engineering_agents', 'conversations',

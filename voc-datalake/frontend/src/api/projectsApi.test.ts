@@ -163,9 +163,7 @@ describe('projectsApi', () => {
       title: 'New Document', content: '# Content', document_type: 'custom',
     }
 
-    // Was a PDF import. PDF is no longer an accepted input_type — the API refuses
-    // it because nothing extracts PDF text — so this exercises the same
-    // file-plus-media_type shape with the type that IS supported.
+    // The file-plus-media_type shape, as an image import sends it (a PDF import sends the same shape).
     const imageImport = { input_type: 'image' as const, content: 'base64content', media_type: 'image/png' }
     const textImport = { input_type: 'text' as const, content: 'Persona description text' }
 

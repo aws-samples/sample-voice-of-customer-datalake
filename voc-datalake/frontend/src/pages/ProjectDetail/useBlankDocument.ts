@@ -6,8 +6,8 @@
  *   is typed over and the text written after it (the title is renamed in place: useCanvasDocument `rename`).
  * - A PRD / PR/FAQ section's "Blank" opens the draft pane (BlankDocumentDraft) on "Untitled PRD": the name of a PRD /
  *   PR/FAQ is its series, fixed once filed (every version keeps it), so it is chosen first; Enter or "Start writing"
- *   files it as a hand-written document (`origin: human`, the server's blank template, `create_id` so a retried
- *   request is one document; the same route as the Human-driven wizard's "Start writing"), then its page opens with
+ *   files it as a hand-written document (`origin: human`, the blank outline in the reader's language, blankTemplates.ts;
+ *   `create_id` so a retried request is one document; the same route as the Human-driven wizard's "Start writing"), then its page opens with
  *   the caret in the text. Escape or Cancel files nothing.
  *
  * Both start only once the open document's unsaved changes are settled (`guarded`, the page's guard).
@@ -21,6 +21,7 @@ import { normalizeProjectDocument } from '../../api/projectDetailSchema'
 import { projectsApi } from '../../api/projectsApi'
 import { projectKey } from '../../api/projectQueryKeys'
 import { firstFreeTitle } from './blankTitles'
+import { blankTemplate } from './blankTemplates'
 import type { TFunction } from 'i18next'
 import type { GatedDocType } from '../../api/aiModeApi'
 import type { ProjectDocument } from '../../api/types'
@@ -109,7 +110,9 @@ export function useBlankDocument({
   })
   const managed = useMutation({
     mutationFn: ({ type, title, createId }: { type: GatedDocType; title: string; createId: string }) =>
-      projectsApi.startHandWrittenDocument(projectId, { document_type: type, title, create_id: createId }),
+      projectsApi.startHandWrittenDocument(projectId, {
+        document_type: type, title, create_id: createId, content: blankTemplate(type, t),
+      }),
     onSuccess: ({ document }) => {
       void refresh()
       setPending(null)

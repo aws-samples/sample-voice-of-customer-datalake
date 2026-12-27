@@ -707,7 +707,7 @@ Owner and member `email` (and `owner_email`) appear in project list/get and
 | — | (project chat) | The unified AI assistant at `POST /chat/stream` with `forwardedProps.page.projectId` |
 | POST | `/projects/{id}/chat-context` | The project context the assistant preloads `{selected_document_ids}` (view) |
 | PUT, DELETE | `/projects/{id}/personas/{persona_id}` (+ `POST …/notes`, `POST …/regenerate-avatar`, 202) | Edit or delete a persona, add a research note, redraw its avatar (edit) |
-| POST | `/projects/{id}/personas/import` | Import a persona from an image or pasted text (edit; a background job) |
+| POST | `/projects/{id}/personas/import` | Import a persona from an image, a PDF (its text read first, 8.01.00) or pasted text (edit; a background job) |
 | POST | `/projects/{id}/document` | Generate a PR/FAQ or PRD (edit; a Step Functions document workflow, `lib/stacks/api-document-workflow.ts`; the `methodology` block) |
 | PUT, DELETE | `/projects/{id}/documents/{doc}` | Edit (a new version) or delete a document (edit) |
 | GET | `/projects/{id}/documents/{doc}/versions` (+ `POST …/versions/{version_id}/restore`) | Every version, newest first / restore one (view / edit) |

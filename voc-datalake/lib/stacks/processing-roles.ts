@@ -20,7 +20,7 @@ import type { Construct } from 'constructs';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX } from './core-buckets';
 import { grantSilverHistoryPut } from '../utils/silver-history-grants';
-import { grantExactReads, grantWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites, grantWrites } from '../utils/table-write-grants';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 /** Comprehend `comprehendActions` and Translate's TranslateText (neither takes a resource ARN, so `*`). Shared by
@@ -35,6 +35,10 @@ export function grantTextAnalysis(role: iam.Role, comprehendActions: readonly st
 export const PROCESSOR_DROP_COUNT_ATTRIBUTES = ['dropped', 'pk', 'sk'];
 /** The partitions it may update: one workspace's own control partition, exactly `WS#{one id}`. */
 const PROCESSOR_DROP_COUNT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}`];
+
+/** (8.01.00, G177) The registry of feedback stored unenriched on an outage's last receive
+ * (lambda/shared/enrichment_pending.py): `ENRICH_PENDING`, and one workspace id's `WS#{ws}#ENRICH_PENDING`. */
+export const ENRICH_PENDING_PARTITIONS = ['ENRICH_PENDING', `WS#${WORKSPACE_ID_PATTERN}#ENRICH_PENDING`] as const;
 
 /** With the hard delete on (VocProcessingStack): the processor adds the messages it drops for a deleting workspace to
  * that workspace's drop counter, once per batch (lambda/processor/handler.py `DroppedPerWorkspace`): UpdateItem of
@@ -94,6 +98,9 @@ export function createProcessorRole(scope: Construct, props: ProcessorRoleProps)
   grantTextAnalysis(role, ['comprehend:DetectSentiment', 'comprehend:DetectKeyPhrases', 'comprehend:DetectDominantLanguage']);
   grantExactReads(props.feedbackTable, role, ['GetItem'], ['PutItem', 'UpdateItem']);
   grantExactReads(props.aggregatesTable, role, ['GetItem'], ['PutItem']);
+  // The pending-enrichment registry's row, a PutItem on its partitions alone (8.01.00, G177). The table-wide PutItem
+  // above (the processing log rows) covers it today; this one names it, so narrowing that grant keeps the registry.
+  grantKeyScopedWrites(props.aggregatesTable, role, ['PutItem'], ENRICH_PENDING_PARTITIONS);
   props.idempotencyTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem');
   props.processingQueue.grantConsumeMessages(role);
   props.kmsKey.grantEncryptDecrypt(role);

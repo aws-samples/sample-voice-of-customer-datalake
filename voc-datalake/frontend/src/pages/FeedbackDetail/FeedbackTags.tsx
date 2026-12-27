@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import type { FeedbackItem } from '../../api/types'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
+import { useReviewCategory } from '../../hooks/useReviewCategory'
 import { humanizeId, knownJourneyStage } from '../../utils/displayLabels'
 import { SECTION_LABEL } from './FeedbackDetailParts'
 
@@ -50,6 +51,7 @@ interface TagsSectionProps {
 export default function TagsSection({ feedback, onOpen }: TagsSectionProps) {
   const { t } = useTranslation('feedbackDetail')
   const labels = useDisplayLabels()
+  const category = useReviewCategory()(feedback)
   return (
     <div className="mb-4 sm:mb-6">
       <h2 className={`${SECTION_LABEL} flex items-center gap-2`}>
@@ -57,7 +59,10 @@ export default function TagsSection({ feedback, onOpen }: TagsSectionProps) {
         {t('tagsAndFilters')}
       </h2>
       <div className="flex flex-wrap gap-1.5 sm:gap-2">
-        <FilterChip emphasised onClick={() => onOpen(categoriesLinkFor({ category: feedback.category }))}>{labels.category(feedback.category)}</FilterChip>
+        {/* (8.01.00) a review not analysed yet is in no category: a label, not a filter */}
+        {category.pending
+          ? <span className={LABEL_CHIP} title={category.hint}>{category.label}</span>
+          : <FilterChip emphasised onClick={() => onOpen(categoriesLinkFor({ category: feedback.category }))}>{category.label}</FilterChip>}
         {feedback.subcategory && (
           <FilterChip onClick={() => onOpen(subcategoryLinkFor(feedback.category, feedback.subcategory ?? ''))}>{labels.subcategory(feedback.subcategory, feedback.category)}</FilterChip>
         )}

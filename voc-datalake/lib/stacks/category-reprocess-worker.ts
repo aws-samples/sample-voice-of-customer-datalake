@@ -6,6 +6,7 @@
  */
 import * as cdk from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -13,13 +14,14 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { grantClaudeModels } from '../utils/claude-model-grant';
-import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
-import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
+import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { jobLambdaCode, scheduleWorker } from '../utils/worker-lambda';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { grantWorkspaceStatusAndCreatedAtReads } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
-import { grantTextAnalysis } from './processing-roles';
+import { ENRICH_PENDING_PARTITIONS, grantTextAnalysis } from './processing-roles';
 import { grantWorkspaceDaysQuery } from './workspace-export-worker';
 
 /**
@@ -29,6 +31,13 @@ import { grantWorkspaceDaysQuery } from './workspace-export-worker';
  * the API stack already deploys after this one.
  */
 export const CATEGORY_REPROCESS_FUNCTION_BASE_NAME = 'voc-category-reprocess';
+
+/** (8.01.00, G177) The re-enrich pass's schedule (lambda/jobs/category_reprocess/pending.py): its rule's base name,
+ * how often it runs and the event it sends. A scheduled rule is free; each tick is one invocation of the worker, one
+ * Query per registry partition, and a model call per review stored pending (pay per use, no fixed cost). */
+export const PENDING_ENRICHMENT_SCHEDULE_BASE_NAME = 'voc-pending-enrichment-schedule';
+export const PENDING_ENRICHMENT_RATE = cdk.Duration.hours(1);
+export const PENDING_ENRICHMENT_EVENT = { mode: 'pending' } as const;
 
 /** What the worker reads, writes and runs with. */
 interface CategoryReprocessDeps {
@@ -80,6 +89,7 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
   // 'enrichment'/'utilities' surfaces are repointable via the picker (issue #96).
   grantClaudeModels(role, 'invoke');
   grantTextAnalysis(role, ['comprehend:DetectSentiment', 'comprehend:DetectDominantLanguage']);
+  grantPendingEnrichment(role, deps);
   // Self hand-over: a deterministic ARN, not `fn.grantInvoke(role)` — the
   // function depends on its role, so a role policy GetAtt-ing the function
   // would be a CloudFormation cycle (same pattern as the api-stack job Lambdas).
@@ -89,16 +99,14 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
     resources: [stack.formatArn({ service: 'lambda', resource: 'function', resourceName: functionName, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
   }));
 
-  const code = pythonLambdaAsset('lambda', {
-    exclude: [...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES, '/aggregator/', '/api/', '/processor/', '/research/', '/jobs/retention/'],
-    copy: ['mkdir -p /asset-output', 'cp /asset-input/jobs/category_reprocess/handler.py /asset-output/', 'cp -r /asset-input/shared /asset-output/'],
-  });
+  // The job's package (its handler, the re-enrich pass beside it: 8.01.00), `jobs/__init__.py` and `shared/`.
+  const code = jobLambdaCode('category_reprocess');
 
-  return new lambda.Function(stack, 'CategoryReprocessWorker', {
+  const fn = new lambda.Function(stack, 'CategoryReprocessWorker', {
     functionName,
     runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
-    handler: 'handler.lambda_handler',
+    handler: 'jobs/category_reprocess/handler.lambda_handler',
     code,
     role,
     timeout: cdk.Duration.minutes(15),
@@ -124,4 +132,27 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     }),
   });
+  // (8.01.00, G177) The re-enrich pass, every hour: the event `{mode: 'pending'}` (handler.py `lambda_handler`).
+  scheduleWorker(stack, 'PendingEnrichmentSchedule', fn, deps.uniqueName(PENDING_ENRICHMENT_SCHEDULE_BASE_NAME),
+    events.Schedule.rate(PENDING_ENRICHMENT_RATE), events.RuleTargetInput.fromObject(PENDING_ENRICHMENT_EVENT));
+  return fn;
+}
+
+/**
+ * (8.01.00, G177) The re-enrich pass's own grants (lambda/jobs/category_reprocess/pending.py): a Query of the
+ * pending registry's partitions in voc-aggregates (the deployment's and one workspace id's) and the DeleteItem of a
+ * row once its review is enriched or gone, both held there by `dynamodb:LeadingKeys` (its lease row, `ENRICH_PENDING` /
+ * `LEASE`: claimed and renewed by the table's UpdateItem, deleted at the pass's end by this DeleteItem); and the workspaces' listing in voc-workspaces, that one partition
+ * (lambda/shared/workspace_listing.py, as the memory retention's and the Radar scan's fan-outs read it). Its item reads and
+ * in-place updates, raw reads, Silver puts, model and Comprehend calls are the job's grants above.
+ */
+function grantPendingEnrichment(role: iam.Role, deps: CategoryReprocessDeps): void {
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'QueryPendingRegistry',
+    actions: ['dynamodb:Query'],
+    resources: [deps.aggregatesTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...ENRICH_PENDING_PARTITIONS] } },
+  }));
+  grantKeyScopedWrites(deps.aggregatesTable, role, ['DeleteItem'], ENRICH_PENDING_PARTITIONS);
+  role.addToPolicy(workspaceListingQueryStatement(deps.workspacesTable, 'QueryWorkspaceListing'));
 }

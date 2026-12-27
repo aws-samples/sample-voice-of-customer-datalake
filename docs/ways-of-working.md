@@ -65,7 +65,9 @@ filed as the next version of its series, exactly like a generated one, with `ori
 the creator's `created_by_sub`. Editing, versions, compare and export work the same.
 
 `POST /projects/{id}/documents` accepts `document_type: 'prfaq' | 'prd'` with `{title, content?,
-create_id?, cited_feedback_ids?}`. Without `content`, the server's blank template is used (English headings).
+create_id?, cited_feedback_ids?}`. The web app sends the blank outline in the reader's language (all nine, since
+8.01.00: `frontend/src/pages/ProjectDetail/blankTemplates.ts`, from `projectDetail.json`'s `documents.blank.template`).
+Without `content` (an API or MCP caller), the server's blank template is used, in English.
 `create_id` is the client's idempotency key for one click. `cited_feedback_ids` (8.01.00, at most 200) are the reviews
 the writer cites: those they may see are stored as the document's evidence (`input_feedback_ids`, counted in its
 methodology block), so a hand-written document can cite customer evidence like a generated one
@@ -195,4 +197,5 @@ for the run (assistant). There is no mode row = AI-driven.
 - An `update_document` card the person approves in the chat is checked by the assistant before
   the card is shown. The API cannot tell it from the person typing, because the SPA runs it with
   their own token.
-- The blank templates are in English. The person's own text can be in any language.
+- An API or MCP caller that sends no `content` gets the English outline; the web app sends it in the reader's
+  language. The person's own text can be in any language.

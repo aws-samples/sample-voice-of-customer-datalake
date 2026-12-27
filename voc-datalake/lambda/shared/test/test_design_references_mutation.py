@@ -639,11 +639,14 @@ class TestModelCalls:
             {'text': 'a'}, 'junk', {'image': {}}, {'text': 'b'}]}}}
         retry = MagicMock(side_effect=lambda call, **_kwargs: call())
         model = MagicMock(return_value='model-id')
+        walk = MagicMock(return_value=('model-id',))
         monkeypatch.setattr('shared.aws.get_bedrock_client', MagicMock(return_value=client))
         monkeypatch.setattr('shared.converse.bedrock_call_with_retry', retry)
-        monkeypatch.setattr('shared.converse.get_active_model_id', model)
+        monkeypatch.setattr('shared.converse.resolved_model_id', model)
+        monkeypatch.setattr('shared.converse.fallback_chain', walk)
         assert dr.summarise_image(b'img', 'png', '</reference> facts') == 'ab'
-        model.assert_called_once_with('utility', call=True)  # (converse_blocks: its own request)
+        model.assert_called_once_with('utility')
+        walk.assert_called_once_with('model-id', 'utility', counted=True)  # (converse_blocks' walk, 8.01.00: G178)
         client.converse.assert_called_once_with(
             modelId='model-id', system=[{'text': dr.DESIGN_SYSTEM_PROMPT}],
             messages=[{'role': 'user', 'content': [
@@ -659,7 +662,8 @@ class TestModelCalls:
     def test_image_summary_without_output(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr('shared.aws.get_bedrock_client', MagicMock())
         monkeypatch.setattr('shared.converse.bedrock_call_with_retry', MagicMock(return_value={}))
-        monkeypatch.setattr('shared.converse.get_active_model_id', MagicMock())
+        monkeypatch.setattr('shared.converse.resolved_model_id', MagicMock(return_value='model-id'))
+        monkeypatch.setattr('shared.converse.fallback_chain', MagicMock(return_value=('model-id',)))
         assert dr.summarise_image(b'img', 'png') == ''
 
     @pytest.mark.parametrize('seam', [

@@ -1086,6 +1086,23 @@
       "under_summary_only": "kept"
     },
     {
+      "name": "enrichment",
+      "type": "string",
+      "meaning": "`pending`: stored while Bedrock was out, before its enrichment: no category, sentiment, urgency or persona yet, counted in its day's total and its source only; the hourly re-enrich pass (jobs/category_reprocess/pending.py) fills them and removes it. Absent = enriched (docs/processing-pipeline.md)",
+      "set_by": [
+        "processor",
+        "reprocess"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept",
+      "values": [
+        "pending"
+      ]
+    },
+    {
       "name": "pii_policy",
       "type": "string",
       "meaning": "The PII policy the item was stored under; absent = `allow`",
@@ -1151,6 +1168,7 @@
         "csv_correction",
         "data_explorer_edit",
         "dimensions_edit",
+        "enrichment_retry",
         "reprocess",
         "source_update"
       ]

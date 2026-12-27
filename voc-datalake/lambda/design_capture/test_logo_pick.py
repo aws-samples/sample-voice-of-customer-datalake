@@ -23,6 +23,7 @@ from page_logo_candidates import HeadIcon, LogoCandidates
 from test_page_logo_candidates import logo_candidate
 
 from shared.design_vision import PageShot
+from shared.model_pick import NoModelAvailable
 
 PAGE = 'https://kirocrew.dev/'
 TOUCH = HeadIcon('touch-icon', 'https://kirocrew.dev/apple-touch-icon.png', '180x180')
@@ -75,11 +76,16 @@ class TestChooseLogo:
         assert choose_logo(FOUND, MARKED, 'KiroCrew', ask) == LogoPick(number=2, picked_by=MODEL, model_id=PICK_MODEL)
         ask.assert_called_once()
 
-    def test_falls_back_to_the_rules_when_the_model_raises(self):
-        ask = MagicMock(side_effect=TimeoutError('read timed out'))
+    @pytest.mark.parametrize(('error', 'name'), [
+        (TimeoutError('read timed out'), 'TimeoutError'),
+        # (8.01.00, G178: converse_blocks refuses the call before any model call; the rules decide)
+        (NoModelAvailable(), 'NoModelAvailable'),
+    ])
+    def test_falls_back_to_the_rules_when_the_model_raises(self, error, name):
+        ask = MagicMock(side_effect=error)
         with patch.object(logo_pick, 'logger') as log:
             assert choose_logo(FOUND, MARKED, 'KiroCrew', ask) == LogoPick(number=1, picked_by=RULES)
-        log.warning.assert_called_once_with('Logo pick call failed: TimeoutError')   # visible in log sweeps
+        log.warning.assert_called_once_with(f'Logo pick call failed: {name}')   # visible in log sweeps
 
     def test_falls_back_to_the_rules_with_no_model_recorded_when_the_answer_is_unusable(self):
         pick = choose_logo(FOUND, None, 'KiroCrew', MagicMock(return_value=ModelAnswer('{"logo": 7}', PICK_MODEL)))

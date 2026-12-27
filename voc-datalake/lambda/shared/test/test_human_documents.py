@@ -4,6 +4,7 @@ boundary and is mocked, except in the moto cases that check a retried click file
 document."""
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime
 from typing import Any
@@ -15,6 +16,7 @@ from moto import mock_aws
 from shared import human_documents
 from shared.exceptions import ValidationError
 from shared.test.moto_tables import create_projects_table_with_meta
+from shared.test.repo_paths import repo_root
 
 PERSISTED = {'document_id': 'doc_1', 'title': 'Faster checkout'}
 
@@ -232,3 +234,26 @@ class TestStoredInDynamoDB:
 
         assert first['document_id'] != second['document_id']
         assert (first.get('version'), second.get('version')) == (1, 2)
+
+
+class TestTheSpaOutlineIsTheServers:
+    """G188: the SPA sends the blank outline in the reader's language (frontend/src/pages/ProjectDetail/
+    blankTemplates.ts, from projectDetail.json's ``documents.blank.template``); its English build is pinned equal to
+    ``TEMPLATES`` there, and every English word of it is pinned here, in the outline's order, so neither side drifts."""
+
+    @staticmethod
+    def _english() -> dict:
+        path = repo_root() / 'frontend' / 'public' / 'locales' / 'en' / 'projectDetail.json'
+        return json.loads(path.read_text(encoding='utf-8'))['documents']['blank']['template']
+
+    @pytest.mark.parametrize('doc_type', ['prfaq', 'prd'])
+    def test_every_english_word_is_in_the_servers_outline_in_order(self, doc_type: str):
+        template, at = human_documents.TEMPLATES[doc_type], 0
+        for word in self._english()[doc_type].values():
+            found = template.find(word, at)
+            assert found >= 0, word
+            at = found + len(word)
+
+    def test_the_faq_marks_are_the_servers(self):
+        english = self._english()
+        assert f"**{english['question']}** \n\n**{english['answer']}** \n" in human_documents.TEMPLATES['prfaq']

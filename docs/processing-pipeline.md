@@ -259,7 +259,65 @@ listed in [Data Lake Structure → Feedback table indexes](data-lake-structure.m
 
 `shared/converse.py` retries a throttled call with exponential backoff, up to 5 attempts. If
 Bedrock is still throttling, the record fails (`BedrockThrottleRetry`), is logged to
-`LOGS#processing#<source>` and returns to the queue; SQS retries it after the visibility timeout.
+`LOGS#processing#<source>` and returns to the queue; SQS retries it after the visibility timeout. On the record's
+last delivery the review is stored pending instead (below), so an outage never sends new feedback to the DLQ.
+
+### Reviews stored pending on a Bedrock outage (8.01.00)
+
+An enrichment outage is Bedrock throttled after its retries (`ThrottlingException`), unavailable
+(`ServiceUnavailableException`), a model not ready (`ModelNotReadyException`), a read timeout, or the model check
+passing no model of enrichment's walk (`NoModelAvailable`): `lambda/shared/enrichment_outage.py`. Any other failed
+model call is stored with the fallback values (`enrichment_mode: defaults`), as before.
+
+- **Earlier deliveries** raise as before: SQS retries the record.
+- **The last delivery** (`ApproximateReceiveCount` at the processing queue's dead-letter `maxReceiveCount`, 3, passed
+  to the processor as `MAX_RECEIVE_COUNT`) stores the review through the normal write: the source policy applied,
+  `enrichment: 'pending'`, and no category, subcategory, sentiment, urgency, persona or `gsi2` / `gsi3` keys
+  (`FeedbackStoredUnenriched`). It counts in its day's total and its source only, never in a category, sentiment,
+  persona, urgency or dimension counter, and the Feedback list, the detail page and the review modal show its
+  category as "Not analysed yet". A `summary_only` source keeps no raw copy, so its stored text would be a
+  placeholder: its record raises on the last delivery too, and the DLQ keeps the message for a redrive.
+- **Its registry row**, put just before the review in voc-aggregates (`lambda/shared/enrichment_pending.py`):
+  `ENRICH_PENDING` (a workspace's `WS#{ws}#ENRICH_PENDING`) / `FEEDBACK#{feedback_id}`, holding `item_pk`,
+  `item_sk`, `feedback_id`, `source_platform`, `date`, `cause` and `pending_at`. No content, no `ttl`.
+
+**The re-enrich pass** is the category reprocess worker's `pending` mode (`lambda/jobs/category_reprocess/pending.py`),
+started every hour by its EventBridge schedule `voc-pending-enrichment-schedule` (`{mode: 'pending'}`). A scheduled rule
+has no charge; each tick is one invocation and one Query per registry partition, and a model call only per pending
+review (pay per use, TENETS.md tenet 7).
+
+1. One pass at a time: a lease (`ENRICH_PENDING` / `LEASE`) the tick claims, each hand-over renews, the end deletes; a
+   tick that finds it held does nothing, and a lease left by a stopped pass lapses after 20 minutes.
+2. The deployment's partition, then each active workspace's, by workspace id (the `WORKSPACES` listing). A workspace
+   that is not active is passed over: its hard delete sweeps its rows.
+3. Each row's review, read strongly consistent in its own scope. Gone, or enriched meanwhile: its row is deleted.
+   Pending: its input is the archived raw item when it links one, else its stored text (a `summary_only` review: the
+   raw object only; without one it stays pending, counted `NoText`).
+4. Enriched by the processor's path with the scope's categories and dimensions: the fields the outage left out, the
+   `gsi2` / `gsi3` keys, the dimensions re-inferred (source, profile and manual values kept), the usefulness band and
+   the provenance (`llm`); under `summary_only` the model's summary as its text. A failed model call that is no outage
+   (an unreadable answer, a refused request) writes nothing: no fallback category is guessed, and the review and its
+   row stay for the next tick (`PendingEnrichmentFailed`). A category a person set while it waited is kept. The review as it was is kept first (Silver history,
+   reason `enrichment_retry`), then the in-place update, conditional on `enrichment = 'pending'`, which it removes,
+   stamped `updated_by` `{sub: enrichment_retry, kind: job}` and `change_reason` `enrichment_retry`. The aggregator's
+   MODIFY then counts the review in every family it skipped.
+5. Its registry row is deleted (a DeleteItem held to the registry's partitions).
+
+An outage again ends the pass where it is: every row is left, and the next tick tries again. A read or write error of
+one row leaves that row and goes on; an unexpected one ends the invocation, every row left for the next tick. Before its time runs out the pass hands over to a new invocation of the worker from the row
+after the last one done (at most 24 hand-overs; the next tick goes on). A category reprocess job leaves a pending
+review as it is (counted `unchanged`): its enrichment is the pass's.
+
+**Where the rows go.** The pass deletes a row once its review is enriched or gone; voc-retention deletes a deleted
+pending review's row after it (an erasure or a retention window, `lambda/jobs/retention/copies.py`); a workspace's
+hard delete sweeps `WS#{ws}#ENRICH_PENDING` (family `enrichment_pending`). The migration into default refuses while
+the deployment's partition holds a row (a blocker family): wait for the pass to empty it.
+
+**How many wait.** Administration → System → Logs → Environment shows `pending_enrichment` (`GET
+/logs/system/environment`): the total, the deployment's, and how many workspaces hold any (counts only, no workspace
+named; `lambda/shared/enrichment_pending_counts.py`). The pass's metrics: `PendingEnrichmentEnriched`,
+`PendingEnrichmentGone`, `PendingEnrichmentAlreadyEnriched`, `PendingEnrichmentNoText`, `PendingEnrichmentFailed`,
+`PendingEnrichmentRefused`.
 
 ### Processing errors
 
@@ -591,6 +649,7 @@ Processor metrics (CloudWatch namespace `VoC`):
 | `IdempotencySkipped` | Records skipped because the same record was already in progress |
 | `IdempotencyReplayed` | Redelivered records answered from the idempotency store, nothing written |
 | `BedrockThrottleRetry` | Records returned to the queue after Bedrock throttling |
+| `FeedbackStoredUnenriched` | Reviews stored pending on an enrichment outage's last delivery (8.01.00) |
 | `SourceUpdatesApplied` | Stored issue-tracker items refreshed in place |
 | `CsvUpdatesApplied`, `CsvUpdatesReenriched`, `CsvUpdatesFieldsOnly` | Confirmed CSV corrections applied (fields only when the re-enrichment failed) |
 | `UploadFileLinked`, `UploadFilesPastTheCap` | Upload files linked to a stored item, and links past the 20-file cap |

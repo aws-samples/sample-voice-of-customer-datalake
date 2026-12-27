@@ -81,6 +81,15 @@ from shared.csv_links import CSV_LINKS, LINKED, PAST_THE_CAP, link_batch, link_f
 from shared.csv_updates import csv_update, csv_update_decision, needs_reenrichment
 from shared.data_version import BatchBump, bump_radar_version
 from shared.dimension_config import load_dimensions_config, with_builtin_dimensions
+from shared.enrichment_outage import last_receive, outage_cause, outages_raised, receive_count
+from shared.enrichment_pending import (
+    ENRICHMENT_FIELD,
+    PENDING,
+    UNENRICHED_FIELDS,
+    is_pending,
+    pending_cause,
+    registry_row,
+)
 from shared.feedback_dimensions import category_product, merged_tags, reinfer_dimensions, resolve_item_dimensions
 from shared.feedback_keys import FEEDBACK_ID_LENGTH, feedback_item_id
 from shared.feedback_partitions import (
@@ -181,6 +190,10 @@ DEFAULT_ENRICHMENT_CONCURRENCY = 5
 ENRICHMENT_CONCURRENCY = int(os.environ.get('ENRICHMENT_CONCURRENCY', DEFAULT_ENRICHMENT_CONCURRENCY))
 # The enrichment model resolves through the per-surface AI-model picker
 # ('enrichment' surface, default Haiku) inside shared/categorization.py.
+# (8.01.00, G177) The processing queue's dead-letter maxReceiveCount (lib/stacks/processing-stack-consolidated.ts): on
+# a record's last receive an enrichment outage stores the item pending instead of raising (shared/enrichment_pending.py).
+# 0 (unset): never the last receive, every outage raises as before.
+MAX_RECEIVE_COUNT = int(os.environ.get('MAX_RECEIVE_COUNT', '0'))
 
 feedback_table = dynamodb.Table(FEEDBACK_TABLE)
 aggregates_table = dynamodb.Table(AGGREGATES_TABLE)
@@ -559,7 +572,9 @@ def invoke_bedrock_llm(raw_record: dict, raise_on_throttle: bool = True,
     return invoke_enrichment_llm(
         raw_record, build_categories_instruction(scope),
         # (looked up at call time: this module's converse_detailed stays the seam)
-        converse_fn=functools.partial(converse_detailed, never_refused=True), raise_on_throttle=raise_on_throttle,
+        # (8.01.00) a model not ready and a read timeout raised as outages, retried like a throttle (enrichment_outage)
+        converse_fn=outages_raised(functools.partial(converse_detailed, never_refused=True)),
+        raise_on_throttle=raise_on_throttle,
         dimensions_config=get_dimensions_config(scope),
     )
 
@@ -926,12 +941,7 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
     # Same enrichment path as the category-reprocess worker's raw mode. The steps
     # are looked up at call time, so this module's functions stay the seam.
     categories_config = get_categories_config(scope)
-    enrichment = run_enrichment(
-        raw_record,
-        _enrichment_steps(scope),
-        PRIMARY_LANGUAGE,
-        categories_config,
-    )
+    enrichment, pending = _enrichment_or_pending(raw_record, scope, categories_config)
     enriched = enrichment.attributes
     llm_result = enrichment.llm_result
     category = enriched['category']
@@ -947,13 +957,15 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
         'gsi1pk': date_partition(scope, date_str),
         'gsi1sk': f"{now_iso}#{feedback_id}",
 
-        # GSI2: Query by category
-        'gsi2pk': category_partition(scope, category),
-        'gsi2sk': f"{sentiment_score}#{now_iso}",
-
-        # GSI3: Query urgent items
-        'gsi3pk': urgency_partition(scope, urgency),
-        'gsi3sk': now_iso,
+        # GSI2: Query by category; GSI3: Query urgent items (a pending item has neither: no category, no urgency)
+        **({} if pending else {
+            'gsi2pk': category_partition(scope, category),
+            'gsi2sk': f"{sentiment_score}#{now_iso}",
+            'gsi3pk': urgency_partition(scope, urgency),
+            'gsi3sk': now_iso,
+        }),
+        # (8.01.00) Stored on an outage's last receive, waiting for its enrichment (shared/enrichment_pending.py)
+        ENRICHMENT_FIELD: PENDING if pending else None,
 
         # GSI4: by feedback id; GSI5: by channel (sort key gsi1sk). Their own partition attributes, so a
         # workspace's id or channel is never found by another workspace's (or the deployment's) read.
@@ -1026,7 +1038,34 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
     return apply_storage_policy(built, pii_policy_for(raw_record, scope))
 
 
+def _enrichment_or_pending(raw_record: dict, scope: WorkspaceScope | None,
+                           categories_config: list) -> tuple[Enrichment, bool]:
+    """The record's enrichment, and False; or, when an outage stops it on the record's last receive (8.01.00, G177),
+    an enrichment holding nothing the enrichment decides, and True: the item is stored pending, never sent to the
+    DLQ. Any other failure, and an outage on an earlier receive, raises as before (SQS retries the record)."""
+    try:
+        return run_enrichment(raw_record, _enrichment_steps(scope), PRIMARY_LANGUAGE, categories_config), False
+    except Exception as error:
+        cause = outage_cause(error)
+        if cause is None or not last_receive(_RECEIVE_COUNT.get(), MAX_RECEIVE_COUNT) \
+                or not _enrichable_later(raw_record, scope):
+            raise
+        logger.warning(f"Enrichment outage ({cause}) on the last receive of "
+                       f"{raw_record.get('source_platform', 'unknown')}/{raw_record.get('id', 'unknown')}: stored pending")
+        count_metric("FeedbackStoredUnenriched")
+        return Enrichment(attributes=dict.fromkeys(UNENRICHED_FIELDS),
+                          llm_result={'insights': {}, 'metadata': {'error': cause}}), True
+
+
 WITHHELD_TEXT = '[withheld]'
+
+
+def _enrichable_later(raw_record: dict, scope: WorkspaceScope | None) -> bool:
+    """Whether the re-enrich pass (jobs/category_reprocess/pending.py) will have the record's text to enrich it from:
+    always, but for a ``summary_only`` source with no raw copy linked, whose stored text would only be a placeholder.
+    That record raises as before (SQS, then the DLQ, which keeps the message for a redrive): stored pending, its words
+    would be lost for good (8.01.00, G177)."""
+    return bool(raw_record.get('s3_raw_uri')) or pii_policy_for(raw_record, scope) != PII_SUMMARY_ONLY
 
 
 def pii_policy_for(raw_record: dict, scope: WorkspaceScope | None = None) -> str:
@@ -1300,10 +1339,13 @@ def record_handler(record: SQSRecord) -> dict:
     """
     raw_record = json.loads(record.body)
     # (7.604.00) SQS's own queued time, for the erased-item rule (``_erased_check``): this thread's record only
-    sent = _SQS_SENT.set(str((record.raw_event.get('attributes') or {}).get('SentTimestamp') or '') or None)
+    attributes = record.raw_event.get('attributes') or {}
+    sent = _SQS_SENT.set(str(attributes.get('SentTimestamp') or '') or None)
+    received = _RECEIVE_COUNT.set(receive_count(attributes))
     try:
         return _handled(raw_record)
     finally:
+        _RECEIVE_COUNT.reset(received)
         _SQS_SENT.reset(sent)
 
 
@@ -1541,6 +1583,8 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
     refused = _erased_check(raw_record, processed_item, scope).refused
     if refused is not None:
         raise _ErasedMeanwhile(refused)
+    if is_pending(processed_item):
+        _register_pending(processed_item, scope)
     if not write_to_dynamodb(processed_item, scope):
         return _after_lost_put(raw_record, processed_item, scope)
     count_metric("FeedbackProcessed")
@@ -1554,6 +1598,15 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
 
 #: (7.604.00) The SQS SentTimestamp of the record this thread processes (``record_handler`` sets it).
 _SQS_SENT: ContextVar[str | None] = ContextVar('sqs_sent', default=None)
+#: (8.01.00) The ApproximateReceiveCount of the record this thread processes (``record_handler`` sets it).
+_RECEIVE_COUNT: ContextVar[int] = ContextVar('receive_count', default=0)
+
+
+def _register_pending(item: dict, scope: WorkspaceScope | None) -> None:
+    """The pending item's registry row (shared/enrichment_pending.py), put BEFORE the item: a failed put raises, and
+    the record goes to the DLQ as before, so no pending item is ever stored without its row. Put again (the same key)
+    when a retry of the record writes it."""
+    table_view(scope, aggregates_table).put_item(registry_row(scope, item, pending_cause(item), now_iso()))
 
 
 class ReimportBehindInProgressError(Exception):

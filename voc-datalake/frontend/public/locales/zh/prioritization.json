@@ -58,6 +58,7 @@
   },
   "composition": {
     "addRow": "添加行",
+    "addFresherRow": "用较新的文档添加行",
     "addRowHint": "选择新行应包含的文档。新行有自己的选票，因此该项目可以按多个组合进行评分。",
     "cancel": "取消",
     "delete": {

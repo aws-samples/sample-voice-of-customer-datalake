@@ -172,7 +172,8 @@ from shared.human_documents import HUMAN_DOC_TYPES
 from shared.ingest_tables import scoped_calls
 from shared.jobs import create_job
 from shared.logging import logger, tracer
-from shared.persona_import import validate_import_config
+from shared.persona_import import PDF_MEDIA_TYPE, PDF_TEXT_FLAG, validate_import_config
+from shared.persona_import_pdf import pdf_text
 from shared.prioritization_keys import (
     BALLOT_SK_PREFIX,
     BALLOT_TRANSACT_ROW_INDEX,
@@ -1150,7 +1151,7 @@ def api_transfer_project_owner(project_id: str):
 @app.post("/projects/<project_id>/personas/import")
 @tracer.capture_method
 def api_import_persona(project_id: str):
-    """Import a persona from an image or pasted text - runs as background job."""
+    """Import a persona from an image, a PDF or pasted text - runs as background job."""
     return _start_persona_import(project_id, json_object_body(app))
 
 
@@ -1164,10 +1165,13 @@ def _start_persona_import(project_id: str, body: dict) -> dict:
     # watch a job run and fail instead of being told at the click. The rules live
     # in shared/persona_import.py because the job checks them again.
     input_type = validate_import_config(body.get('input_type'), content, media_type)
+    # A PDF's text is read here, with the Documents Library's extraction (G187), so the job gets text, never the file.
+    pdf = input_type == 'pdf'
     config = {
         'input_type': input_type,
-        'content': content,
-        'media_type': media_type
+        'content': pdf_text(content) if pdf else content,
+        'media_type': PDF_MEDIA_TYPE if pdf else media_type,
+        **({PDF_TEXT_FLAG: True} if pdf else {}),
     }
     job_id = _started_job(project_id, 'import_persona', 'import_config', config)
     invoke_lambda_async(PERSONA_IMPORTER_FUNCTION, _job_event({

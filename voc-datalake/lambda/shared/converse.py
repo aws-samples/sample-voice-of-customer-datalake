@@ -430,12 +430,25 @@ def build_single_turn_request(model_id: str, *, prompt: str, max_tokens: int) ->
     return kwargs
 
 
-def _resolved_model(model_id: str | None, surface: str, *, call: bool = False) -> str:
-    """The caller's explicit ``model_id`` or the surface's resolved model; the model profile wins over both. ``call``:
-    the resolution is a call's that no ``fallback_chain`` of its own counts (``get_active_model_id``)."""
+def _resolved_model(model_id: str | None, surface: str) -> str:
+    """The caller's explicit ``model_id`` or the surface's resolved model; the model profile wins over both."""
     if model_id:
         return apply_model_profile(model_id)
-    return get_active_model_id(surface, call=True) if call else get_active_model_id(surface)
+    return get_active_model_id(surface)
+
+
+def _checked_model(model_id: str | None, surface: str) -> str:
+    """The model an off-data-path ``converse_blocks`` call sends, judged by the model check before any model call
+    (8.01.00, G178), as a ``converse()`` call's walk judges its own: with no model of the walk passing it raises
+    ``NoModelAvailable``, in the check's words (a 503), instead of meeting Bedrock's own refusal.
+
+    Without ``model_id``: the first model of the surface's walk from its resolved model, the walk counting the call's
+    fall (``ModelCheckFall``) or refusal (``ModelRefused``) once. With one (a caller that resolved its model itself,
+    ``get_active_model_id(..., call=True)``, which counted the fall or the refusal already): that model (a model profile
+    applied) while the check lets it run, else the walk's first; the walk counts nothing more."""
+    primary = _resolved_model(model_id, surface) if model_id else resolved_model_id(surface)
+    usable = fallback_chain(primary, surface, counted=model_id is None)
+    return primary if primary in usable else usable[0]
 
 
 #: The content block types a model reads only when it reads documents (a custom model's ``documents`` flag).
@@ -471,7 +484,9 @@ def converse_blocks(
     (text).
     ``client`` is the caller's Bedrock runtime client (each caller keeps its own seam).
     ``never_refused``: ingestion's call (email intake's attachment summaries), walked in the data path's order
-    (``run_on_data_path``: never refused by the check, only re-ordered and counted), one request a model.
+    (``run_on_data_path``: never refused by the check, only re-ordered and counted), one request a model. Every other
+    call is judged by the model check first (``_checked_model``): refused with ``NoModelAvailable`` when no model of
+    its walk passes, before any model call.
     """
     messages = [{'role': 'user', 'content': list(content)}]
 
@@ -486,8 +501,7 @@ def converse_blocks(
 
     if never_refused:
         return run_on_data_path(surface, send, primary=model_id)[1]
-    # (no fallback_chain counts this call: a fall the model check forces is counted by the resolution, call=True)
-    return send(_resolved_model(model_id, surface, call=True))
+    return send(_checked_model(model_id, surface))
 
 
 def run_on_data_path[Result](surface: str, attempt: Callable[[str], Result], *, primary: str | None = None,

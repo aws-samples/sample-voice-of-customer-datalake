@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { SECTION_ORDER, documentSection, groupBySection, sectionOfDocument } from './document-sections.js';
 
 describe('SECTION_ORDER', () => {
-  it('is PRD, PR/FAQ, Prototypes, Documents', () => {
-    expect(SECTION_ORDER).toStrictEqual(['prd', 'prfaq', 'prototypes', 'documents']);
+  it('is PR/FAQ, PRD, Prototypes, Documents', () => {
+    expect(SECTION_ORDER).toStrictEqual(['prfaq', 'prd', 'prototypes', 'documents']);
   });
 });
 
@@ -58,8 +58,8 @@ describe('groupBySection', () => {
       { document_id: 'oldest', document_type: 'prd', created_at: '2026-02-01', updated_at: '' },
     ];
     expect(groupBySection(rows, (row) => row.document_id)).toStrictEqual([
-      { section: 'prd', documents: ['edited', 'made-late', 'oldest'] },
       { section: 'prfaq', documents: [] },
+      { section: 'prd', documents: ['edited', 'made-late', 'oldest'] },
       { section: 'prototypes', documents: [] },
       { section: 'documents', documents: ['r'] },
     ]);
@@ -71,7 +71,7 @@ describe('groupBySection', () => {
       { document_id: 'undated', document_type: 'prd', updated_at: 7 },
       { document_id: 'a', document_type: 'prd', updated_at: '2026-01-01' },
     ];
-    expect(groupBySection(rows, (row) => row.document_id)[0]?.documents).toStrictEqual(['a', 'b', 'undated']);
+    expect(groupBySection(rows, (row) => row.document_id).find((group) => group.section === 'prd')?.documents).toStrictEqual(['a', 'b', 'undated']);
   });
 
   it('lists four empty sections for a project with no documents', () => {

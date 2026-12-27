@@ -141,6 +141,7 @@ from shared.prototype_versions import put_prototype_html, read_prototype_html, v
 from shared.prototype_walkthrough import extract_steps, inject_walkthrough, strip_walkthrough
 from shared.tables import get_jobs_table, get_workspaces_table, optional_aggregates_table
 from shared.timestamps import now_iso
+from shared.validation_card_carry import CarriedCard, card_to_carry, carry
 from shared.workspace_routing import hold_lookup
 from shared.ws_repo import WorkspaceScope, event_scope
 
@@ -484,8 +485,10 @@ def _aggregates_table():
     return optional_aggregates_table(get_dynamodb_resource)
 
 
-def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, workspace: WorkspaceScope | None) -> str:
-    """``html`` with the prototype pin widget, after ensuring the document's pin form in ``workspace``.
+def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, workspace: WorkspaceScope | None,
+                     card: CarriedCard | None = None) -> str:
+    """``html`` with the prototype pin widget, after ensuring the document's pin form in ``workspace`` (born carrying
+    the project's Validate ``card``, G185: shared/validation_card_carry.py).
 
     One form per prototype document (``scoped_pin_form_id``: the deployment's formula, or one that also takes the
     workspace id; a conditional put, so a replayed job re-creates nothing). In a workspace the form's public lookup row
@@ -499,7 +502,8 @@ def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, wor
     try:
         if workspace is not None:
             hold_lookup(get_workspaces_table(), scoped_pin_form_id(doc_id, workspace=workspace), workspace, now_iso())
-        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=workspace)
+        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=workspace,
+                                  shape=card.born_with if card is not None else None)
     except Exception as exc:  # noqa: BLE001 - the widget must never fail a build
         logger.warning('Prototype pin form unavailable; built without the widget',
                        extra={'error_type': type(exc).__name__})
@@ -1512,7 +1516,8 @@ def default_prototype_title(prd: Mapping | None, prfaq: Mapping | None, fallback
 
 
 def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, base_steps: list,
-                         logo_url: str | None, wordmark: str, *, workspace: WorkspaceScope | None) -> tuple[str, int]:
+                         logo_url: str | None, wordmark: str, *, workspace: WorkspaceScope | None,
+                         card: CarriedCard | None = None) -> tuple[str, int]:
     """A built or revised prototype's HTML as it is stored, and how many logo uses it holds.
 
     A model-written walkthrough block (a fake one, or the base's echoed) never reaches a stored object: it is
@@ -1521,7 +1526,7 @@ def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, ba
     """
     inlined, logo_uses = inline_logo(strip_walkthrough(html), logo_url, wordmark)
     return _with_pin_widget(project_id, doc_id, title, inject_walkthrough(inlined, base_steps),
-                            workspace=workspace), logo_uses
+                            workspace=workspace, card=card), logo_uses
 
 
 def _requested_by_fields(doc_config: Mapping[str, Any], *, revision: bool) -> dict[str, dict[str, str]]:
@@ -1532,6 +1537,18 @@ def _requested_by_fields(doc_config: Mapping[str, Any], *, revision: bool) -> di
     if requested_by is None:
         return {}
     return {'created_by': requested_by, **({'edited_by': requested_by} if revision else {})}
+
+
+def _carry_card(card: CarriedCard | None, projects_table: Any, project_id: str, item: Mapping[str, Any],
+                doc_config: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
+    """The project's Validate card moved to the version just saved, and closed on the one it left (G185;
+    shared/validation_card_carry.py ``carry``, best effort): as the build's requester."""
+    forms_table = _aggregates_table()
+    if card is None or forms_table is None:
+        return
+    carry(card, project_id, tables=(projects_table, forms_table), document_id=str(item['document_id']),
+          form_id=scoped_pin_form_id(str(item['document_id']), workspace=workspace),
+          actor=stored_actor(doc_config.get(REQUESTED_BY_CONFIG)) or {}, workspace=workspace)
 
 
 def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
@@ -1683,8 +1700,11 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     if not html:
         raise RuntimeError('Prototype model did not return an HTML document.')
     base_steps = extract_steps(prior) if prior is not None else _base_steps(project_id, base, workspace=workspace)
+    # The project's Validate card, carried to this version (G185): its form is born with it, and it moves here once
+    # the version is saved (``_carry_card``).
+    card = card_to_carry(projects_table, project_id, workspace=workspace)
     html, logo_uses = _finished_build_html(project_id, doc_id, title, html, base_steps,
-                                           logo_url, brand or project_name, workspace=workspace)
+                                           logo_url, brand or project_name, workspace=workspace, card=card)
 
     ctx.update_progress(80, 'saving_prototype')
 
@@ -1788,6 +1808,7 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         job_id,
         item_fields, workspace=workspace,
     )
+    _carry_card(card, projects_table, project_id, item, doc_config, workspace=workspace)
     ctx.update_progress(100, 'saved')
     return {'document_id': item['document_id'], 'title': item['title']}
 

@@ -58,6 +58,7 @@
   },
   "composition": {
     "addRow": "Adicionar linha",
+    "addFresherRow": "Adicionar uma linha com os documentos mais recentes",
     "addRowHint": "Escolha os documentos que a nova linha deve conter. Ela terá as suas próprias cédulas, então este projeto pode ser pontuado como mais de uma combinação.",
     "cancel": "Cancelar",
     "delete": {

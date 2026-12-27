@@ -429,6 +429,7 @@
           "model_overrides": "Wybrane modele",
           "alerting": "Alerty",
           "open_circuits": "Wstrzymane źródła (bezpiecznik)",
+          "pending_enrichment": "Jeszcze nieprzeanalizowane opinie",
           "log_coverage": "Przeszukane logi"
         }
       }

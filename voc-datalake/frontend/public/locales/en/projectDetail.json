@@ -120,6 +120,7 @@
       "feedbackHint": "Describe what to change. The PRD/PR/FAQ stays in effect; the prototype is re-centered on your feedback (e.g. “show the admin’s perspective”).",
       "feedbackPlaceholder": "e.g. Change this to the admin dashboard view — show approvals, user management, and metrics instead of the end-user screens.",
       "feedbackRebased": "A document this prototype was built from no longer exists, so the revision will use the latest of that type instead.",
+      "visualsUnready": "One or more images this prototype was built from could not be read, so the revision is built without them. Upload them again on the Product tab to use them.",
       "feedbackSubmit": "Regenerate",
       "backTo": "Back to v{{n}}",
       "restoreThis": "Restore v{{n}}",
@@ -240,7 +241,49 @@
       "creating": "Creating…",
       "startWriting": "Start writing",
       "cancel": "Cancel",
-      "outlineNote": "The {{type}} opens here with its outline, for you to write in."
+      "outlineNote": "The {{type}} opens here with its outline, for you to write in.",
+      "template": {
+        "question": "Q:",
+        "answer": "A:",
+        "prfaq": {
+          "pressRelease": "Press release",
+          "headline": "Headline",
+          "headlineHint": "One sentence a customer would understand.",
+          "subheading": "Subheading",
+          "subheadingHint": "Who the customer is and the benefit they get.",
+          "summary": "Summary",
+          "summaryHint": "The product and the benefit, in a paragraph.",
+          "problem": "Problem",
+          "problemHint": "The problem, in the customer's words, with evidence.",
+          "solution": "Solution",
+          "solutionHint": "How the product solves it.",
+          "ourQuote": "Quote from us",
+          "ourQuoteHint": "Why we built it.",
+          "gettingStarted": "How to get started",
+          "gettingStartedHint": "What the customer does first.",
+          "customerQuote": "Customer quote",
+          "customerQuoteHint": "What a customer would say after using it.",
+          "faq": "FAQ",
+          "externalFaq": "External FAQ",
+          "internalFaq": "Internal FAQ"
+        },
+        "prd": {
+          "overview": "Overview",
+          "overviewHint": "What we are building and why now.",
+          "problem": "Problem and evidence",
+          "problemHint": "The customer problem, with the feedback behind it.",
+          "goals": "Goals and non-goals",
+          "goal": "Goal:",
+          "nonGoal": "Non-goal:",
+          "users": "Users and personas",
+          "usersHint": "Who it is for.",
+          "requirements": "Requirements",
+          "requirement": "Requirement",
+          "priority": "Priority",
+          "metrics": "Success metrics",
+          "risks": "Risks and open questions"
+        }
+      }
     },
     "syntheticRunNotice": "A synthetic validation run: personas tried the prototype's screens. Their verdicts are hypotheses to test with real testers, never customer feedback, and never count towards a criterion being met.",
     "interviewSyntheticNotice": "A voice interview with a synthetic persona: its answers are hypotheses to test, never customer feedback or evidence. Only the reviews it cites are real, and the audio was never stored."

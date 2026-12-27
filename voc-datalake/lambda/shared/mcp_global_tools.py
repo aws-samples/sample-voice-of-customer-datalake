@@ -735,7 +735,7 @@ _CATALOGUE: Final[tuple[GlobalTool, ...]] = (
         schema({}), _list_projects, _project_list, pinned_shape=_pinned_project_list),
     GlobalTool(
         'projects_get', 'Get a project',
-        'A research project: details, personas (id, name, tagline), `document_sections` prd, prfaq, prototypes, '
+        'A research project: details, personas (id, name, tagline), `document_sections` prfaq, prd, prototypes, '
         'documents, last edit first (ids, types, titles, versions; bodies via documents_get). '
         f'`persona_ids` (1-{MAX_PACK_PERSONAS}): their evidence pack instead (cited, refreshed, fresh reviews; '
         f'`question` ranks the fresh, `limit` 0-{MAX_FRESH_EVIDENCE} each); `fresh_for` a persona id: how '

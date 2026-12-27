@@ -7,6 +7,7 @@ import {
 import type {
   ProjectPersona,
 } from '../../api/projectTypes'
+import type { PersonaImportType } from '../../api/companyPersonasApi'
 
 export function useSelectionState() {
   const [selectedPersona, setSelectedPersona] = useState<ProjectPersona | null>(null)
@@ -24,12 +25,12 @@ export function useImportModalState() {
   const [showImportModal, setShowImportModal] = useState(false)
   // 'text' remains the default and is still a valid type, so the modal always
   // opens on a rendered section rather than a blank one.
-  const [importType, setImportType] = useState<'image' | 'text'>('text')
+  const [importType, setImportType] = useState<PersonaImportType>('text')
   const [importContent, setImportContent] = useState('')
   const [importMediaType, setImportMediaType] = useState('')
   const [importFileName, setImportFileName] = useState('')
 
-  const handleTypeChange = useCallback((type: 'image' | 'text') => {
+  const handleTypeChange = useCallback((type: PersonaImportType) => {
     setImportType(type)
     setImportContent('')
     setImportFileName('')

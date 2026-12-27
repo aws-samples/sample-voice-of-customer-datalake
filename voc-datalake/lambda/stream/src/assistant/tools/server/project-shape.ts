@@ -77,7 +77,7 @@ export interface ProjectSummary {
   access?: ProjectAccessSummary;
   project: Record<string, unknown>;
   personas: Record<string, unknown>[];
-  /** The documents in the list's four sections, in order (PRD, PR/FAQ, Prototypes, Documents; empty ones kept). */
+  /** The documents in the list's four sections, in order (PR/FAQ, PRD, Prototypes, Documents; empty ones kept). */
   document_sections: SectionGroup<Record<string, unknown>>[];
 }
 

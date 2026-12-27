@@ -389,6 +389,7 @@
           "model_overrides": "모델 선택",
           "alerting": "알림",
           "open_circuits": "일시 중지된 소스(서킷 브레이커)",
+          "pending_enrichment": "아직 분석되지 않은 리뷰",
           "log_coverage": "검색한 로그"
         }
       }

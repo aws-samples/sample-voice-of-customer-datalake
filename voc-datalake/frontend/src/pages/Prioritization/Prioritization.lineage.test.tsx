@@ -37,9 +37,9 @@
  *    documents is gone", whose positive control (the same row on a project holding
  *    both) stays green, so the case pins the truncation and not the staleness
  *    arithmetic;
- *  * `<RowLineageNote>`'s stale sentence removed → "a stale row names Add row as
- *    the action";
- *  * the `{ action: t('composition.addRow') }` interpolation dropped from that
+ *  * `<RowLineageNote>`'s stale sentence removed → "directs the reviewer to the newer
+ *    documents";
+ *  * the `{ action: t('composition.addFresherRow') }` interpolation dropped from that
  *    sentence → the same case, which reads the label off the rendered BUTTON rather
  *    than off a second copy of it in the catalogue;
  *  * anything that gated a control on lineage → "every lineage state stays
@@ -52,7 +52,7 @@
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
 import './prioritization-mock-fixtures'
@@ -182,7 +182,8 @@ function escapeForName(title: string): string {
 const t = (key: string) => i18n.t(key, { ns: 'prioritization' })
 
 /**
- * The stale sentence as the note renders it — the Add-row label interpolated.
+ * The stale sentence as the note renders it — the newer-documents button's label interpolated (G190: the action it
+ * names is the switch to the fresher combination).
  *
  * A helper rather than a literal in each case, because the two absence cases below
  * must look for the SAME string the presence case finds: an `{{action}}` left
@@ -191,7 +192,7 @@ const t = (key: string) => i18n.t(key, { ns: 'prioritization' })
  */
 const staleAction = (): string => i18n.t('lineage.staleAction', {
   ns: 'prioritization',
-  action: t('composition.addRow'),
+  action: t('composition.addFresherRow'),
 })
 
 beforeEach(() => {
@@ -348,14 +349,14 @@ describe('a frozen row whose project has moved on', () => {
     await openTheRow()
   }
 
-  it('directs the reviewer to Add row, naming the control by its rendered label', async () => {
+  it('directs the reviewer to the newer documents, naming the control by its rendered label', async () => {
     await openStaleFrozenRow()
 
     // The advice, next to the control it names — and naming it with the label that
     // control actually renders. `composition.addRow` is interpolated rather than
     // restated per locale, so the sentence and the button cannot drift apart the way
     // zh's copy already had.
-    const addRow = screen.getByRole('button', { name: /Add row/ })
+    const addRow = screen.getByRole('button', { name: t('composition.addFresherRow') })
     const action = staleAction()
     const note = within(screen.getByTestId('row-lineage-note'))
     expect(note.getByText(action)).toBeInTheDocument()
@@ -366,6 +367,33 @@ describe('a frozen row whose project has moved on', () => {
     expect(addRow.textContent.trim()).toBeTruthy()
     expect(note.getByText(action)).toHaveTextContent(addRow.textContent.trim())
     expect(addRow).toBeEnabled()
+  })
+
+  it('opens Add row with the newer documents ticked, and adds that row', async () => {
+    prioritizationMocks.composeRow.mockResolvedValue({ success: true, created: true })
+    await openStaleFrozenRow()
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: t('composition.addFresherRow') }))
+
+    // `fresherDocumentIds`: the project's newest of each type, never the ones the row holds.
+    const box = (title: string) => screen.getByRole('checkbox', { name: new RegExp(`^${escapeForName(title)} ·`) })
+    expect(box(PRD_2.title)).toBeChecked()
+    expect(box(PRFAQ_2.title)).toBeChecked()
+    expect(box(PRD_1.title)).not.toBeChecked()
+    expect(box(PRFAQ_1.title)).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: t('composition.saveNewRow') }))
+    await waitFor(() => expect(prioritizationMocks.composeRow).toHaveBeenCalledTimes(1))
+    const sent = JSON.stringify(prioritizationMocks.composeRow.mock.calls.at(0)?.[0])
+    expect(sent).toContain(PRD_2.document_id)
+    expect(sent).not.toContain(PRD_1.document_id)
+  })
+
+  it('offers no newer-documents switch on a row holding the newest of each type', async () => {
+    givenProject([PRD_1, PRFAQ_1], storedRow({ is_frozen: true }))
+    await openTheRow()
+
+    expect(screen.queryByRole('button', { name: t('composition.addFresherRow') })).toBeNull()
   })
 
   it('leaves the stale frozen row and its documents untouched', async () => {

@@ -369,7 +369,8 @@ describe('category reprocess worker', () => {
   const actionsOn = (prefix: string, fragment: string) => allowedActions(statements(), prefix, fragment);
 
   it('runs the category_reprocess handler with the 15-minute ceiling its hand-over assumes', () => {
-    expect(worker().Handler).toBe('handler.lambda_handler');
+    // (8.01.00) path-style: the job's package ships whole, its re-enrich pass beside the handler (pending.py).
+    expect(worker().Handler).toBe('jobs/category_reprocess/handler.lambda_handler');
     expect(worker().Timeout).toBe(900);
   });
 
@@ -388,7 +389,9 @@ describe('category reprocess worker', () => {
   const allowed = () => allowedWithConditions(template, worker().Role['Fn::GetAtt'][0]);
 
   it('queries only gsi1-by-date, only where the partition is one workspace\'s day (a workspace\'s own walk)', () => {
-    const queries = allowed().filter((s) => s.actions.includes('dynamodb:Query'));
+    // (8.01.00: the re-enrich pass's Queries of the pending registry and the workspaces' listing are
+    // category-reprocess-pending.test.ts's.)
+    const queries = allowed().filter((s) => s.actions.includes('dynamodb:Query') && s.resource.includes('Feedback'));
     expect(queries.map((s) => [s.actions, s.condition])).toStrictEqual([[['dynamodb:Query'], {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#ws_${'?'.repeat(26)}#DATE#*`] },
     }]]);
@@ -400,7 +403,8 @@ describe('category reprocess worker', () => {
   });
 
   it('reads a workspace META\'s status and its created_at, each held to its own attributes, nothing else', () => {
-    const reads = allowed().filter((s) => s.resource.includes('Workspaces'));
+    // (8.01.00: and the re-enrich pass's Query of the workspaces' listing, category-reprocess-pending.test.ts's)
+    const reads = allowed().filter((s) => s.resource.includes('Workspaces') && !s.actions.includes('dynamodb:Query'));
     expect(reads.map((s) => [s.actions, s.condition])).toStrictEqual([
       [['dynamodb:GetItem'], WORKSPACE_STATUS_READ_CONDITION],
       [['dynamodb:GetItem'], { ...WORKSPACE_STATUS_READ_CONDITION,
@@ -414,8 +418,10 @@ describe('category reprocess worker', () => {
   });
 
   it('holds exactly GetItem/UpdateItem on aggregates — the worker never creates or lists jobs', () => {
+    // (8.01.00) and the re-enrich pass's Query and DeleteItem, held to the pending registry's partitions
+    // (category-reprocess-pending.test.ts): never a PutItem.
     expect(actionsOn('dynamodb:', 'Aggregates'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
   });
 
   const s3Statements = () => statements().filter((s) => s.actions.some((a) => a.startsWith('s3:')));

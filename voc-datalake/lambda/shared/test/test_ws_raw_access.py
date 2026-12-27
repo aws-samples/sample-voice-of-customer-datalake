@@ -191,7 +191,9 @@ UNSCOPED_KEY_PREFIXES: Final = ('SOURCE#', 'METRIC#', 'DATE#', 'CATEGORY#', 'URG
                                 'raw/', 'silver/', 'PROJECT#', 'TYPE#PROJECT', 'PROJECT_ID#', 'DOCUMENT_VERSIONS#',
                                 'STATUS#', 'LIST#', 'PERSON#', 'EMAIL#', 'LISTS', 'PEOPLE', 'DCOMMENTS#', 'DCRATE#',
                                 'DOCSHARE#', 'LIBRARY', 'library/', 'VOICE#', 'VOICEUSE#', 'VOICEDAY#', 'VOICERATE#',
-                                'AGENT_REGISTRY', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#', 'RDATE#')
+                                'AGENT_REGISTRY', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#', 'RDATE#',
+                                # (8.01.00, G177) the registry of the reviews stored pending on a Bedrock outage
+                                'ENRICH_PENDING')
 #: The layer's claim writer (``claim_project_id``) and the one module that may call it: the project create.
 CLAIM_WRITER: Final = ('claim_project_id', frozenset({'lambda/shared/project_writes.py'}))
 #: The layer's review link route writer (``route_share_id``, since 7.37.00) and the one module that may call it: the
@@ -588,6 +590,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # refreshes and the gsi4/gsi5 readers (consolidated: the processor's DATE#, CATEGORY#, URGENCY# and SOURCE#,
     # source_updates' CATEGORY# and URGENCY#; CHANNEL# is gsi5pk's, new with the re-key; RDATE# gsi6pk's, the
     # review-date index of 8.00.00).
+    # (8.01.00, G177) The pending registry's partition, spelled once (``REGISTRY_PARTITION``): the deployment's; a
+    # workspace's is ``scope.key`` of it, read and written through ``table_view`` by the processor, the re-enrich pass
+    # and voc-retention.
+    'lambda/shared/enrichment_pending.py': (0, {'ENRICH_PENDING': 1}),
     'lambda/shared/feedback_partitions.py': (
         2, {'CATEGORY#': 1, 'CHANNEL#': 1, 'DATE#': 1, 'RDATE#': 1, 'SOURCE#': 1, 'URGENCY#': 1}),
     # The low-level client (``.meta.client``: transactions and batch reads) and getter references, counted since

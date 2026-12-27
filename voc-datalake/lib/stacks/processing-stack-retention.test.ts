@@ -181,7 +181,9 @@ describe('voc-retention worker', () => {
         'BRIEFCITE', `WS#ws_${'?'.repeat(26)}#BRIEFCITE`,
         'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#EMAIL_SENDER_KEYS`,
         `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
-        'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`] } }],
+        'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`,
+        // (8.01.00, G177) a deleted pending review's registry row
+        'ENRICH_PENDING', `WS#ws_${'?'.repeat(26)}#ENRICH_PENDING`] } }],
     ]);
   });
 

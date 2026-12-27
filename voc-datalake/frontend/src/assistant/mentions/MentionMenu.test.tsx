@@ -1,5 +1,5 @@
 /**
- * The `#document` list groups its options by the project's sections (PRD, PR/FAQ, Documents), each a named group of
+ * The `#document` list groups its options by the project's sections (PR/FAQ, PRD, Documents), each a named group of
  * the one listbox, with the option ids (the textbox's aria-activedescendant) in reading order across the groups.
  */
 import { describe, expect, it, vi } from 'vitest'
@@ -30,17 +30,17 @@ describe('MentionMenu', () => {
       group.getAttribute('aria-labelledby') === null ? '' : document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
       within(group).getAllByRole('option').map((option) => `${option.id}:${option.textContent}`),
     ])).toStrictEqual([
-      ['PRD', ['list-option-0:Launch (v1)']],
-      ['PR/FAQ', ['list-option-1:Launch FAQ (v2)']],
+      ['PR/FAQ', ['list-option-0:Launch FAQ (v2)']],
+      ['PRD', ['list-option-1:Launch (v1)']],
       ['Documents', ['list-option-2:Interview notes']],
     ])
-    expect(screen.getByRole('option', { name: 'Launch FAQ (v2)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('option', { name: 'Launch (v1)' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('names each group for a screen reader', () => {
     render(<MentionMenu listId="list" menu={menu('document')} onChoose={vi.fn()} />)
     expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-labelledby'))).toStrictEqual([
-      'list-section-prd', 'list-section-prfaq', 'list-section-documents',
+      'list-section-prfaq', 'list-section-prd', 'list-section-documents',
     ])
     expect(screen.getByRole('group', { name: 'PR/FAQ' })).toBeInTheDocument()
   })

@@ -2,7 +2,7 @@
  * @fileoverview The project's four document sections (docs/prototype-builder.md "Part 4"), in their one order.
  *
  * The section is a pure function of `document_type`, the same table as the server's
- * `lambda/shared/document_sections.py` and the stream's `document-sections.ts`: PRD, PR/FAQ, Prototypes, and
+ * `lambda/shared/document_sections.py` and the stream's `document-sections.ts`: PR/FAQ, PRD, Prototypes, and
  * Documents for everything else (research, custom, product reports, decisions and any type added later). The
  * project read sends it as `section`; a document without one (an older API, a document built in the page) falls
  * back to the table.
@@ -11,8 +11,8 @@
  */
 import type { KnownProjectDocumentType } from './types'
 
-/** The sections, in the order every list shows them. */
-export const DOCUMENT_SECTIONS = ['prd', 'prfaq', 'prototypes', 'documents'] as const
+/** The sections, in the order every list shows them: tenet 2's methodology, PR/FAQ before PRD (8.01.00, G184). */
+export const DOCUMENT_SECTIONS = ['prfaq', 'prd', 'prototypes', 'documents'] as const
 
 export type DocumentSectionId = (typeof DOCUMENT_SECTIONS)[number]
 

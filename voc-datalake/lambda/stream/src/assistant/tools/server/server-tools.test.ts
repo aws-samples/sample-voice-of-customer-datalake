@@ -211,8 +211,8 @@ describe('get_project', () => {
       project: { project_id: 'proj_1', name: 'Checkout', status: 'active' },
       personas: [{ persona_id: 'p1', name: 'Pat', tagline: 'Busy' }],
       document_sections: [
-        { section: 'prd', documents: [{ document_id: 'd1', document_type: 'prd', title: 'PRD', content_chars: 16 }] },
         { section: 'prfaq', documents: [] },
+        { section: 'prd', documents: [{ document_id: 'd1', document_type: 'prd', title: 'PRD', content_chars: 16 }] },
         { section: 'prototypes', documents: [{ document_id: 'x', document_type: 'prototype', title: 'Proto', prototype: true }] },
         { section: 'documents', documents: [] },
       ],
@@ -239,8 +239,8 @@ describe('get_project', () => {
 
     expect(parsed).toMatchObject({
       document_sections: [
-        { section: 'prd', documents: [{ document_id: 'd1', content_chars: 3 }] },
         { section: 'prfaq', documents: [{ document_id: 'q2' }, { document_id: 'q1' }] },
+        { section: 'prd', documents: [{ document_id: 'd1', content_chars: 3 }] },
         { section: 'prototypes', documents: [{ document_id: 'p1', prototype: true }] },
         { section: 'documents', documents: [{ document_id: 'r1' }, { document_id: 'u1' }] },
       ],

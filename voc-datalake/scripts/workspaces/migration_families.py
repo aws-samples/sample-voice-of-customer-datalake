@@ -214,6 +214,10 @@ FORMS: Final[tuple[Form, ...]] = (
     # (8.00.00, G134) the daily aggregates reconciliation's result rows (shared/aggregates_check.py): counts only, each
     # kept 90 days (ttl); default's own check writes its own after the move
     *_forms(_AGG, TTL, 'aggregates_check', 'AGGREGATES_CHECK'),
+    # (8.01.00, G177) the registry of the deployment's reviews stored pending on a Bedrock outage, and the re-enrich
+    # pass's lease (shared/enrichment_pending.py): no M2 step re-keys a row's item key into default, so M2 refuses
+    # while a row is left; the hourly pass empties it once Bedrock answers (docs/processing-pipeline.md)
+    *_forms(_AGG, BLOCKER, 'enrichment_pending', 'ENRICH_PENDING'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#erasure', personal=True),
     *_forms(_AGG, KEPT, 'platform', 'PLATFORM#retention', 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'),

@@ -8,7 +8,7 @@
  * `created_at`; ties by `document_id`), the project page's order.
  */
 
-export const SECTION_ORDER = ['prd', 'prfaq', 'prototypes', 'documents'] as const;
+export const SECTION_ORDER = ['prfaq', 'prd', 'prototypes', 'documents'] as const;
 
 export type DocumentSection = (typeof SECTION_ORDER)[number];
 

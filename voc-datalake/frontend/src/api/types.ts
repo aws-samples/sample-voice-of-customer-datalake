@@ -61,6 +61,11 @@ export interface FeedbackItem {
   usefulness?: UsefulnessBand
   /** The last in-place change (`PUT /feedback/{id}/…`, Data Explorer); absent for an item never edited. */
   updated_at?: string
+  /**
+   * `pending`: stored while Bedrock was out, before its enrichment (8.01.00): no category, sentiment, urgency or
+   * persona yet; the hourly re-enrich pass fills them and removes the mark (docs/processing-pipeline.md).
+   */
+  enrichment?: 'pending'
 }
 
 /** Where a CSV column goes on upload: a field, `metadata`, `ignore`, or `dimension:<key>`. */

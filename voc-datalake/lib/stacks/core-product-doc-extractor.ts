@@ -7,7 +7,8 @@
  * - voc-projects: a document row's GetItem (a workspace's held to the attributes the handler projects) and its one
  *   conditional UpdateItem, held to the attributes it names; a project id's claim, its key and workspace id only.
  * - voc-workspaces: a workspace's `META` status, and the migration's freeze row and the cut-over's mark (7.585.00: a
- *   deployment upload is refused once the deployment moved). voc-aggregates: the two model rows.
+ *   deployment upload is refused once the deployment moved). voc-aggregates: the two model rows, a workspace's picks,
+ *   and (8.01.00) the model check's row, its release stamp and verdicts only.
  *
  * core-product-doc-extractor.test.ts pins all of it; voc-datalake/schemas/project-keys-cases.json holds the lists the
  * handler's tests hold the handler to.
@@ -17,10 +18,11 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3n from 'aws-cdk-lib/aws-s3-notifications';
-import { MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
+import { MODEL_CHECK_PARTITION, MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceAttributeRead, grantWorkspaceStatusRead,
+  workspaceAttributeReadStatement,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 import { MODEL_SETTINGS_PARTITION, WORKSPACE_MODEL_SETTINGS_PARTITION } from './design-capture';
@@ -52,6 +54,9 @@ export const PRODUCT_DOC_ROW_ATTRIBUTES = ['error', 'extracted_chars', 'pk', 's3
 export const PRODUCT_DOC_MODEL_PARTITIONS = [MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION] as const;
 /** A workspace's model picks, one workspace id (8.00.00: a workspace upload is described with its own picks). */
 export const PRODUCT_DOC_WORKSPACE_MODEL_PARTITION = WORKSPACE_MODEL_SETTINGS_PARTITION;
+/** What the extractor reads of the model check's row (`SETTINGS#model_check` / `current`, 8.01.00): its release
+ *  stamp and its verdicts (handler.py `_CHECK_READ_ATTRIBUTES`, its projection), and the row's key. */
+export const PRODUCT_DOC_CHECK_ATTRIBUTES = ['models', 'pk', 'release', 'sk'] as const;
 
 /** The tables and the bucket the extractor reaches. */
 export interface ProductDocExtractorResources {
@@ -98,6 +103,11 @@ export function grantProductDocExtractor(fn: lambda.Function, resources: Product
     actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [...PRODUCT_DOC_MODEL_PARTITIONS] } },
   }));
+  // The model check's row (8.01.00, G178: handler.py `_check_verdicts`, before the image call), its release stamp and
+  // verdicts only (a projection required); never written (the settings API is its one writer,
+  // lib/utils/one-writer-rows.ts).
+  fn.addToRolePolicy(workspaceAttributeReadStatement(
+    aggregatesTable, PRODUCT_DOC_CHECK_ATTRIBUTES, [MODEL_CHECK_PARTITION]));
   // A workspace upload's picks (handler.py `_workspace_model_pk`), one workspace id in the pattern.
   fn.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn],

@@ -23,6 +23,7 @@ from pathlib import Path
 from types import UnionType
 from typing import Any, Final, Union, get_args, get_origin
 
+from shared.enrichment_pending import PENDING
 from shared.feedback_catalogue_fields import FIELDS, STEPS, CatalogueField
 from shared.feedback_category import CATEGORY_SOURCE_MANUAL, CATEGORY_SOURCE_REPROCESS
 from shared.feedback_dimensions import (
@@ -75,6 +76,7 @@ def _allowed_values() -> dict[str, list[str]]:
         'pii_policy': list(PII_POLICIES),
         'enrichment_mode': list(get_args(EnrichmentMode)),
         'change_reason': _sorted(CHANGE_REASONS),
+        'enrichment': [PENDING],
         'category_source': [CATEGORY_SOURCE_MANUAL, CATEGORY_SOURCE_REPROCESS],
         'dimension_sources': [DIMENSION_SOURCE_SOURCE, DIMENSION_SOURCE_PROFILE, DIMENSION_SOURCE_CATEGORY,
                               DIMENSION_SOURCE_AI, DIMENSION_SOURCE_MANUAL, DIMENSION_SOURCE_REPROCESS],

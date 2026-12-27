@@ -135,9 +135,9 @@ export interface RowLineage extends SelectionLineage {
    * Carried rather than only the boolean so such a caller can name the combination
    * without recomputing it, and deliberately NOT applied to the row: the frozen row
    * keeps the concrete ids its ballots were cast on, which is the whole point of
-   * freezing it, and the suggested action is adding a row. No renderer reads it
-   * today — `RowStaleBadge` and `RowLineageNote` take only `stale` and `reason` —
-   * which is a gap in the UI rather than in this field.
+   * freezing it, and the suggested action is adding a row. Read by the composition
+   * panel's "Add a row with the newer documents" (G190), which opens the Add-row picker
+   * with these ids ticked, and named by `RowLineageNote`'s stale sentence.
    */
   readonly fresherDocumentIds: readonly string[]
   /**

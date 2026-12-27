@@ -55,7 +55,7 @@ each section of the project's documents list ([prototype-builder.md → Part 4](
 always all four keys, zeros included:
 
 ```json
-"document_sections": {"prd": 1, "prfaq": 1, "prototypes": 2, "documents": 3}
+"document_sections": {"prfaq": 1, "prd": 1, "prototypes": 2, "documents": 3}
 ```
 
 The counts are worked out from each document's type on export and are only a summary: the
