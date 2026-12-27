@@ -121,10 +121,15 @@ and audited), the role read from the table:
                                          AUDIT#workspace-deletes; then invokes voc-workspace-delete. A repeat that
                                          meets the same job answers it; once the workspace is `deleting`, every route
                                          (this one too) answers the workspace's one 404.
+    GET /platform/workspaces/{ws}/delete   -> {delete}: a platform admin reads the job as it is now (8.00.00, G110:
+                                         status, phase, its times, counts, error, counters_rebuild; `failed` when it
+                                         has not moved for an hour; 404 for no delete); never the requester's sub or
+                                         the checkpoint. Whatever the flag, as the cancel.
     POST /platform/workspaces/{ws}/delete/cancel   -> {delete}: a platform admin, until the job begins deleting
                                          (its 21-minute fence, or later for a job that never began; 409 once it
-                                         has), moves it back to `active` (audited); the messages dropped
-                                         meanwhile are lost and its counters are marked for a rebuild.
+                                         has), moves it back to `active` (audited); the messages held meanwhile are
+                                         replayed by the delete job (`held_replay` on the row, 8.00.00) and its
+                                         counters are marked for a rebuild.
     POST /platform/workspaces/{ws}/delete/resume   -> {delete}: a platform admin invokes a failed or stalled delete
                                          again from its checkpoint (409 for one still moving or finished; audited).
 The request and the resume answer 403 "not available in this deployment", writing nothing, when the deployment
@@ -198,6 +203,7 @@ from shared.workspace import (
 from shared.workspace_deletes import (
     cancel_delete,
     parse_delete_request,
+    read_delete,
     request_delete,
     require_hard_delete,
     resume_delete,
@@ -254,6 +260,7 @@ EXPORT_NOT_DOWNLOADABLE: Final = ('No export can be downloaded: the newest is no
 EXPORT_ALREADY_RUNNING: Final = 'An export of this workspace is already running: wait for it to finish, then start another'
 EXPORT_ERASURE_RUNNING: Final = 'An erasure is running in this workspace: start the export when it ends'
 FAILED_START_DELETE = 'Failed to start the delete'
+FAILED_READ_DELETE = 'Failed to read the delete'
 FAILED_CANCEL_DELETE = 'Failed to cancel the delete'
 FAILED_RESUME_DELETE = 'Failed to resume the delete'
 FAILED_PLATFORM_COSTS = 'Failed to read the costs'
@@ -589,6 +596,21 @@ def delete_workspace():  # a Response: the resolver validates a return annotatio
     return Response(status_code=202, content_type=content_types.APPLICATION_JSON, body=json.dumps({'delete': job}))
 
 
+@app.get('/platform/workspaces/<ws>/delete')
+def read_workspace_delete(ws: str) -> dict:
+    # Whatever the deployment flag, as the cancel: a delete that exists can be read. A read: no freeze refusal.
+    event = app.current_event.raw_event
+    require_admin(event)
+    require_platform_admin(event)
+    require_live_platform_admin(event, FAILED_READ_DELETE)
+    try:
+        job = read_delete(get_workspaces_table(), ws, datetime.now(UTC))
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('Error reading a workspace delete')
+        raise ServiceError(FAILED_READ_DELETE) from exc
+    return {'delete': job}
+
+
 @app.post('/platform/workspaces/<ws>/delete/cancel')
 def cancel_workspace_delete(ws: str) -> dict:
     # Whatever the deployment flag: a cancel only restores a workspace (one left waiting in its fence when the flag
@@ -599,8 +621,9 @@ def cancel_workspace_delete(ws: str) -> dict:
     require_live_platform_admin(event, FAILED_CANCEL_DELETE)
     _refuse_in_the_marked_workspace(ws)
     try:
+        # (8.00.00, G107) the delete job replays the messages held meanwhile; without it (the flag off) the row says so.
         job = cancel_delete(get_workspaces_table(), _workspace_aggregates, ws, get_caller_subject(event),
-                            datetime.now(UTC))
+                            datetime.now(UTC), replay=_start_delete_job if DELETE_FUNCTION else None)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error cancelling a workspace delete')
         raise ServiceError(FAILED_CANCEL_DELETE) from exc

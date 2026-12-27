@@ -129,8 +129,9 @@ sanitised `.svg` beside it), and a website reference's copied icons (everything 
 `company-context/design/icons_<ref id>/`, listed once), are deleted with the archive and their keys
 (`preview_key`, `svg_preview_key`, `icons`) dropped from the row: every version and delete marker of each key, so a
 repeat is safe; an S3 failure answers 503 with the reference already archived, and repeating the DELETE removes them.
-The delete is recorded: a workspace's in its audit (`AUDIT#WS#{ws}`) before it is made, the deployment's in
-`AUDIT#delete` after. A PNG, JPEG or WebP logo
+The delete is recorded before it is made: a workspace's in its audit (`AUDIT#WS#{ws}`), the deployment's in
+`AUDIT#delete` (since 8.00.00; after the delete before); a record that cannot be written is a `503`
+(`delete_not_recorded`) with every copy kept, and repeating the DELETE records and removes them. A PNG, JPEG or WebP logo
 over 1 MB is **made smaller, never refused for its size** (up to 25 MB): the browser decodes it and re-encodes it at
 most 1024 px on its longest side under 1 MB, PNG first, then WebP, then 768 and 512 px (`pages/Company/logoImage.ts`, the ladder of
 `pages/ProjectDetail/resizeImage.ts`; never JPEG, which would put a white box behind a transparent logo; a rung the

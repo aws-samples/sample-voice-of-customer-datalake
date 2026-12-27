@@ -31,6 +31,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import boards, boards_rekey, exports, handler, participants, runs, workspaces
 from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, put_feedback
+from jobs.retention.test.export_lists import noted_workspaces
 from jobs.retention.test.test_export_erasure import DONE, RUNNING, _seed_exports, _uploads
 from jobs.retention.test.test_export_erasure import _statuses as _export_statuses
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
@@ -577,7 +578,8 @@ class TestTheWalkHandsOver:
         # 7.170.00: with the user pool (the conftest's, which names nobody), the board's ballots after the people.
         # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests; 7.506.00: then
         # its own boards, before its participants, as in the deployment's run.
-        assert handler._phases(named) == ['items', 'form_tests', 'quarantine', 'radar', 'boards', 'workspace_projects',
+        assert handler._phases(named) == ['items', 'form_tests', 'quarantine', 'radar', 'boards', 'support_audit_ids',
+                                          'workspace_projects',
                                           'participants', 'board_ballots', 'exports', 'workspace_lineage']
 
 
@@ -1090,7 +1092,7 @@ class TestExports:
                  'to_erase': [f'{WS}#{ids[WS]}']})
 
         assert order[:2] == ['exports', 'erase']
-        assert WS in run[exports.ERASED_WORKSPACES]
+        assert WS in noted_workspaces(aws['aggregates'], run)
 
 
 class TestAcrossScopes:

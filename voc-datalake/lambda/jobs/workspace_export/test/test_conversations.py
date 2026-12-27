@@ -21,7 +21,7 @@ from shared.conversations import (
     conversation_partition,
     record_conversant,
 )
-from shared.delete_audit import AUDIT_PK, delete_target, record_delete
+from shared.delete_audit import AUDIT_PK, delete_target, record_before_delete
 from shared.ws_repo import WorkspaceScope, conversants_pk, ws_table
 
 #: Conversation owners who are not in the seeded members (a former member's conversations stay theirs too), so no
@@ -294,9 +294,9 @@ def test_a_deleted_conversations_record_copy_is_in_the_audit_the_export_carries(
     copy names the deleted conversation's id and the actor (ids only), never a message or a title."""
     seed(world)
     with patch('shared.delete_audit.get_workspaces_table', return_value=world.workspaces):
-        record_delete(world.conversations, kind='conversation',
-                      target=delete_target(SCOPE, conversation_id='conv_gone_1'),
-                      actor={'sub': 'sub-ada', 'kind': 'user'})
+        record_before_delete(world.conversations, kind='conversation',
+                             target=delete_target(SCOPE, conversation_id='conv_gone_1'),
+                             actor={'sub': 'sub-ada', 'kind': 'user'})
     _run(world)
     [copy] = [row for row in _jsonl(_unzip(world), 'audit') if row.get('record') == AUDIT_PK]
     assert (copy['kind'], copy['target'], copy['actor']) == (

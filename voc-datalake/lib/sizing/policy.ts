@@ -492,6 +492,9 @@ export const OPTIONAL_FUNCTION_SIZES: Readonly<Record<string, number>> = {
   // `-c emailFrom` (8.00.00, G258, lib/stacks/agent-decision-mail.ts): the agent decision email, a few reads and at
   // most one SES send per opted-in person of a waiting run's scope; I/O-bound, no model call (unmeasured, new).
   'voc-agent-decision-mail': 256,
+  // `-c enableProjectsTtl=true` (8.00.00, G123, lib/stacks/projects-ttl-audit.ts): voc-projects' TTL removals, at most
+  // 100 conditional PutItems a batch; I/O-bound, no model call (unmeasured, new).
+  'voc-projects-ttl-audit': 256,
 };
 
 /** The size this checkout deploys, per function, under any context (capacity-report `--repo-sizes`). */

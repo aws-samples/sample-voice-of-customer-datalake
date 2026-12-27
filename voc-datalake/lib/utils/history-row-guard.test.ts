@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { IamPolicySchema, type IamStatement } from '../test-support/iam-statements';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp } from '../test-support/synth-app';
+import { guardDeniesIn } from './audit-row-guard';
 import { byCodeUnit } from './compare';
 import {
   HISTORY_DENY_SID, HISTORY_PARTITION_PATTERN, HISTORY_POLICY_ID_PREFIX, applyHistoryRowGuard,
@@ -114,6 +115,9 @@ function attachedHistoryPolicies(key: string): string[] {
 const historyDenies = (statements: IamStatement[]): IamStatement[] => statements.filter((s) => s.Sid === HISTORY_DENY_SID);
 const all = holders();
 const writers = all.filter((holder) => writesAggregates(holder) && !holder.key.includes(`/${HISTORY_POLICY_ID_PREFIX}`));
+const roleWriters = writers.filter((holder) => holder.kind === 'role');
+/** A role's own Denies policy (`<role>DeniesPolicy`, lib/utils/audit-row-guard.ts `guardDeniesIn`), when it has one. */
+const ownDenies = (key: string): Holder | undefined => all.find((holder) => holder.key === `${key}DeniesPolicy`);
 
 describe('plugin config history rows across every stack', () => {
   it('finds the app\'s voc-aggregates writers, the three history writers among them', () => {
@@ -143,10 +147,26 @@ describe('plugin config history rows across every stack', () => {
     expect(onAggregates(deny ?? { Action: [] })).toBe(true);
   });
 
-  it.each(writers.filter((holder) => holder.kind === 'role').map((holder) => [holder.key]))(
+  it.each(roleWriters.filter((holder) => ownDenies(holder.key) === undefined).map((holder) => [holder.key]))(
     '%s attaches exactly its history policy, and carries no copy of it inline', (key) => {
       expect(attachedHistoryPolicies(key)).toStrictEqual([WRITERS[key] ?? 'NoWrites']);
       expect(historyDenies(writers.find((holder) => holder.key === key)?.statements ?? [])).toStrictEqual([]);
+    });
+
+  it('finds the retention worker\'s role among the roles with a Denies policy of their own', () => {
+    expect(roleWriters.filter((holder) => ownDenies(holder.key) !== undefined).map((holder) => holder.key))
+      .toStrictEqual(['VocProcessingStack/RetentionWorkerRetentionRole']);
+  });
+
+  it.each(roleWriters.filter((holder) => ownDenies(holder.key) !== undefined).map((holder) => [holder.key]))(
+    '%s (its guards\' Denies in a policy of its own) carries its history Deny there, and attaches no history policy',
+    (key) => {
+      expect(attachedHistoryPolicies(key)).toStrictEqual([]);
+      expect(historyDenies(writers.find((holder) => holder.key === key)?.statements ?? [])).toStrictEqual([]);
+      const [deny, ...more] = historyDenies(ownDenies(key)?.statements ?? []);
+      expect(more).toStrictEqual([]);
+      expect([deny?.Action ?? []].flat().sort(byCodeUnit)).toStrictEqual(DENIED[WRITERS[key] ?? 'NoWrites']);
+      expect(deny?.Condition).toStrictEqual(CONDITION);
     });
 
   it.each(writers.filter((holder) => holder.kind === 'policy').map((holder) => [holder.key]))(
@@ -212,6 +232,24 @@ describe('applyHistoryRowGuard (one app)', () => {
     applyHistoryRowGuard(app, table);
     const policies = Template.fromStack(stack).findResources('AWS::IAM::ManagedPolicy');
     const [, written] = Object.entries(policies).find(([id]) => id.startsWith('Writes')) ?? [];
+    const statements = IamPolicySchema.parse(written).Properties.PolicyDocument.Statement;
+    expect(statements.filter((s) => s.Sid === HISTORY_DENY_SID).map((s) => [s.Action].flat().sort(byCodeUnit)))
+      .toStrictEqual([ALL_WRITES]);
+  });
+
+  it('a role whose guards\' Denies have a policy of their own gets the Deny there, and no history policy', () => {
+    const { app, core, stack, table } = build();
+    const role = putter(stack, 'OwnDeniesRole', table);
+    const denies = new iam.ManagedPolicy(role, 'DeniesPolicy', { roles: [role], statements: [new iam.PolicyStatement({
+      effect: iam.Effect.DENY, actions: ['s3:DeleteObject'], resources: ['arn:aws:s3:::bucket/kept/*'] })] });
+    guardDeniesIn(role, denies);
+    applyHistoryRowGuard(app, table);
+    expect(managedPolicies(Template.fromStack(core))).toStrictEqual([]);
+    const [, roleResource] = Object.entries(Template.fromStack(stack).findResources('AWS::IAM::Role'))
+      .find(([id]) => id.startsWith('OwnDeniesRole')) ?? [];
+    expect(RoleSchema.parse(roleResource).Properties.ManagedPolicyArns).toBeUndefined();
+    const [, written] = Object.entries(Template.fromStack(stack).findResources('AWS::IAM::ManagedPolicy'))
+      .find(([id]) => id.startsWith('OwnDeniesRoleDeniesPolicy')) ?? [];
     const statements = IamPolicySchema.parse(written).Properties.PolicyDocument.Statement;
     expect(statements.filter((s) => s.Sid === HISTORY_DENY_SID).map((s) => [s.Action].flat().sort(byCodeUnit)))
       .toStrictEqual([ALL_WRITES]);

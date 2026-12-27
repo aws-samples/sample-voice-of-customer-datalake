@@ -33,6 +33,7 @@
     },
     "done": {
       "description": "Twój głos wlicza się do wyniku zespołu dla tego dokumentu. Możesz ponownie otworzyć tę stronę z tego samego telefonu, aby go zmienić, dopóki głosowanie jest otwarte.",
+      "erasureId": "Identyfikator Twojej karty: {{id}}. Zachowaj go: na Twoją prośbę administrator usunie tę kartę za jego pomocą.",
       "title": "Karta zapisana"
     },
     "notes": {

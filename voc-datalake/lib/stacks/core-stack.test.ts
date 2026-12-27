@@ -808,6 +808,10 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
       ['/voc/cdn/signing-key', '/voc/design/integrations', 'false']);
   });
 
+  it('names the digest key the same custom resource mints once (8.00.00, G79)', () => {
+    expect(itemAt(signingKeyProps(), 0)['DigestParameterName']).toBe('/voc/digest/key');
+  });
+
   it('hands the custom resource the old secrets to copy from once, by reference (8.00.00)', () => {
     const retired = retiredSecrets();
     const props = itemAt(signingKeyProps(), 0);
@@ -819,7 +823,7 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
   it('hands the custom resource no value: names, the key and the old secrets only (8.00.00)', () => {
     const props = itemAt(signingKeyProps(), 0);
     expect(Object.keys(props).filter((name) => !['ServiceToken', 'ParameterName', 'KeyId', 'LegacySecretName',
-      'DesignParameterName', 'LegacyDesignSecretName', 'RemoveOnDelete'].includes(name))).toStrictEqual([]);
+      'DesignParameterName', 'LegacyDesignSecretName', 'DigestParameterName', 'RemoveOnDelete'].includes(name))).toStrictEqual([]);
   });
 
   it('still synthesizes deterministically with the keypair custom resource', () => {
@@ -1129,6 +1133,17 @@ describe('DynamoDB TTL on the tables that expire rows', () => {
         + 'header of lambda/api/verification_fixture_provider.py together.',
       ).toStrictEqual({ AttributeName: 'ttl', Enabled: true });
     }
+  });
+
+  it('streams Projects\' keys alone only with enableProjectsTtl: its TTL removals are recorded (8.00.00, G123)', () => {
+    const streamOf = (context: Record<string, unknown>) => {
+      const entries = Object.entries(synthCoreTemplate(context).findResources('AWS::DynamoDB::Table'))
+        .filter(([logicalId]) => logicalId.startsWith('ProjectsTable'));
+      return recordAt(itemAt(entries, 0)[1], 'Properties')?.StreamSpecification;
+    };
+    expect(streamOf({}), 'a default deploy has no stream and no audit function').toBeUndefined();
+    expect(streamOf({ enableProjectsTtl: 'true' }), 'KEYS_ONLY: the audit records ids, never a row\'s content')
+      .toStrictEqual({ StreamViewType: 'KEYS_ONLY' });
   });
 });
 

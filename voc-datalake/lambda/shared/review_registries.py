@@ -25,8 +25,10 @@ starts with its ``registries`` phase (jobs/retention/registries.py: this module'
 every other run owes its lineage marks. The rows the stores had written when the walk read that part are found,
 provided every writer since the backfill ran 7.48.00 or later (a VocApiStack-only rollback below it, or a bundle
 imported from an older checkout, breaks this until the backfill's ``--unmark``; the check catches a live project such
-a writer left unlisted, never an unlisted review link, an unlisted series or an unlisted deleted project); one written
-after (a thread on a series already walked) is the next erasure's, as in a workspace.
+a writer left unlisted, never an unlisted review link, an unlisted series or an unlisted deleted project); a thread
+written to a series after its walk is reached by the scope's re-read of its series at the end of the walk (8.00.00,
+jobs/retention/project_people.py ``_series_recheck_step``), as in a workspace; one written after that, the next
+erasure's.
 
 The series registry is deployment-wide, not in each project's partition as a workspace's list is: the deployment's
 project delete (api/projects.py ``delete_project``) empties the project's partition, and until 7.200.00 left its

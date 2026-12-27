@@ -40,7 +40,8 @@ pickers can be traced after the row is rewritten. Its words are given at read ti
   this Lambda's ``APP_VERSION``); a check of other models than those offered now (a scope or a web search plugin
   changed); a full check ``STALE_SECONDS`` old (``full_at``: hourly retries never put the day off); or
   ``RETRY_SECONDS`` old holding a transient read. The reads that start it: an admin's ``GET /settings/model/check``
-  and every picker load (``GET /settings/model``); whoever started it is logged.
+  and every picker load (``GET /settings/model``); the row and the logs keep the starter's kind (``STARTERS``:
+  ``admin`` or ``member``), never who (8.00.00).
 
 So a check costs one probe per web search GPT model (five today), and checks run at most: one a day; one per release,
 per change of the offered models, and per admin's ask; and the hour's retries: a Claude model's reads every hour while
@@ -119,6 +120,13 @@ RETRY: Final = 'retry'
 FIRST: Final = 'first'
 #: An event that named no starter or trigger.
 NOT_NAMED: Final = 'unknown'
+#: (8.00.00, G86) Who started a check, as the row, its event and its logs keep it: the starter's kind, never a person's
+#: id (TENETS.md D5: this cache row and its log lines are no erasure's; an admin's Check again names its admin in its
+#: audit row, ``AUDIT#model_check``, D4). ``admin``: an admin's ask or read; ``member``: a picker's load, any signed-in
+#: reader. Any other value (an event from before 8.00.00 named the reader's ``sub``) is kept as ``NOT_NAMED``.
+BY_ADMIN: Final = 'admin'
+BY_MEMBER: Final = 'member'
+STARTERS: Final = frozenset({BY_ADMIN, BY_MEMBER})
 
 #: An admin's start: no condition on the row's ``checked_at`` (Check again checks again, whatever the row says).
 ANY_ROW: Final = object()
@@ -286,6 +294,7 @@ def run_check(table: Any, *, now: int, release: str, by: str, trigger: str, mode
                if model_id in reads}
     entries |= {model_id: previous[model_id] for model_id in gpt if model_id not in reads}
     full_at = before.full if trigger == RETRY and before is not None and before.full is not None else now
+    by = starter(by)
     item = {**ROW_KEY, 'checked_at': now, 'full_at': full_at, 'release': release, 'by': by, 'trigger': trigger,
             'quotas_read': quotas_read, 'models': {model_id: _stored_entry(e) for model_id, e in entries.items()}}
     try:
@@ -325,6 +334,11 @@ def _holds(check: Check | None, claimed_at: int, now: int) -> bool:
 
 def _seconds(value: object) -> int | None:
     return int(value) if isinstance(value, int | Decimal) and not isinstance(value, bool) else None
+
+
+def starter(by: object) -> str:
+    """A check's starter as it is kept (``STARTERS``): a kind, else ``NOT_NAMED``, never an id."""
+    return by if isinstance(by, str) and by in STARTERS else NOT_NAMED
 
 
 def _text(value: object) -> str | None:
@@ -431,7 +445,8 @@ def start(table: Any, *, now: int, by: str, trigger: str, invoke: Invoke, seen: 
     hand-over: a record that fails gives the claim back and raises, so no check runs unrecorded; a hand-over that
     fails after it is recorded again, ``NOT_STARTED`` (that second record failing is logged, never raised: the ask's
     answer stays the truth; so is a refused ask's). The event names the claim's time and this Lambda's release. Logs who
-    started it and why."""
+    started it and why: ``by`` as its kind (``starter``)."""
+    by = starter(by)
     outcome = _claim(table, now, seen)
     if outcome != STARTED:
         _record_safely(record, outcome, by)
@@ -558,7 +573,7 @@ def run_check_event(event: Mapping[str, Any], table: Any) -> dict[str, int]:
     """The worker side of ``CHECK_ACTION``: run the check with the deployment's own reads, as its starter asked, under
     its claim, only for an event of this Lambda's release (else its claim stands to its cap). An AWS error is caught
     and logged, the claim left to its cap."""
-    by, trigger, claimed_at = _text(event.get('by')), _text(event.get('trigger')), _seconds(event.get('claimed_at'))
+    by, trigger, claimed_at = starter(event.get('by')), _text(event.get('trigger')), _seconds(event.get('claimed_at'))
     if claimed_at is None or event.get('release') != release_now():
         logger.warning('Model check event skipped: another release, or no claim', extra={
             'event_release': _text(event.get('release')), 'release': release_now(), 'trigger': trigger})
@@ -572,7 +587,7 @@ def run_check_event(event: Mapping[str, Any], table: Any) -> dict[str, int]:
         models = offered_now()
         quotas = fresh_reads([model_id for model_id, family in models if family != WEB_SEARCH_FAMILY])
         entries = run_check(
-            table, now=now, release=release_now(), by=by or NOT_NAMED, trigger=trigger or NOT_NAMED,
+            table, now=now, release=release_now(), by=by, trigger=trigger or NOT_NAMED,
             models=models, access=account_access, quota=quotas.get if quotas is not None else _not_read,
             probe=probe_web_search_model, claimed_at=claimed_at, quotas_read=quotas is not None)
     except (ClientError, BotoCoreError) as error:

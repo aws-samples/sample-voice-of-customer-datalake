@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from shared.timestamps import now_iso
-from shared.user_flags import USERFLAGS_PREFIX, batch_rows_by_sub
+from shared.user_flags import USERFLAGS_PREFIX, batch_rows_by_sub, editor_row
 
 AI_MODE_SK: Final = 'ai_mode'
 MODE_HUMAN_DRIVEN: Final = 'human_driven'
@@ -98,5 +98,9 @@ def set_ai_mode(table: Any, *, sub: str, changes: dict[str, Any], actor_sub: str
         for doc_type, name in UNLOCK_FIELDS.items()
     }
     row = {'mode': mode, **unlocks}
+    if actor_sub:
+        # Who edited this row (8.00.00, G69: shared/user_flags.py ``editor_row``), put first, so an erasure of the
+        # editor finds every row that names them.
+        table.put_item(Item=editor_row(actor_sub, sub, AI_MODE_SK))
     table.put_item(Item={**ai_mode_key(sub), **row, 'updated_at': now_iso(), 'updated_by': actor_sub})
     return ai_mode_of(row)

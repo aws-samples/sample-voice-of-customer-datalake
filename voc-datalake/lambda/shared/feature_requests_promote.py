@@ -8,9 +8,19 @@ the request's ``list_id``), which is linked to the project. The request records
 ``project_id`` / ``list_id`` and, on a board with a ``planned`` status, moves to it when it was
 in the board's first status or ``under_review``.
 
+An erasure running meanwhile (8.00.00, G84; TENETS.md D5): the erasure by email re-keys the person's +1s without
+their address (its ``boards`` phase), then erases them in voc-participants (its ``participants`` phase). So each
+supporter's +1s are read again, by key and strongly consistent, right before the person is written: a +1 that no longer
+names the address (re-keyed, or gone) is not promoted, and the address is in no answer. And once the person is added,
+the +1s are read again: one re-keyed between the two reads means the erasure may have passed voc-participants before
+this write, so a person this promote CREATED is erased again at once (shared/participants_erasure.py ``erase_person``,
+its tombstone and delete record first, the actor ``system``, ``PROMOTE_ERASURE_BASIS``); a person who already existed
+was there when the erasure looked and is the erasure's. A person erased by id loses their +1s with them (G103,
+shared/participant_supports.py), so a later promote finds nothing to add.
+
 Every row is the board's scope's (8.00.00, ``workspace``): a workspace's board request promotes into that workspace's
-people and list, linked to that workspace's project (shared/participants_lists.py ``link_while_project_stands``, read
-again by shared/engagement_identity.py ``project_stands``); the deployment's, as before, when None. Nothing here reads
+people and list, linked to that workspace's project (shared/participants_lists.py ``link_while_project_stands``, its
+transaction checking the project's ``META``); the deployment's, as before, when None. Nothing here reads
 or writes another scope.
 """
 from __future__ import annotations
@@ -18,10 +28,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from shared.engagement_identity import project_stands
+from shared.engagement_identity import link_projects_table
 from shared.exceptions import NotFoundError
 from shared.feature_board_fields import status_keys
-from shared.feature_requests_store import supports_of, update_request
+from shared.feature_requests_store import get_support, supports_of, update_request
+from shared.participants_erasure import erase_person
 from shared.logging import logger
 from shared.participants_lists import (
     MAX_LIST_NAME,
@@ -38,6 +49,10 @@ from shared.ws_repo import WorkspaceScope
 LIST_NAME_PREFIX: Final = 'Requests: '
 PLANNED: Final = 'planned'
 UNDER_REVIEW: Final = 'under_review'
+#: The legal basis of a person this promote created and erased again because an erasure of their address re-keyed
+#: their +1 between the promote's two reads (the erasure's own obligation, TENETS.md D5).
+PROMOTE_ERASURE_BASIS: Final = 'An erasure of this address ran while the request was promoted'
+_ADDRESS_FIELDS: Final = ('email', 'contact_email')
 
 
 def promoted_emails(supports: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:
@@ -49,6 +64,34 @@ def promoted_emails(supports: Sequence[Mapping[str, Any]]) -> list[tuple[str, st
             if isinstance(value, str) and value and value.lower() not in found:
                 found[value.lower()] = name if isinstance(name, str) else ''
     return list(found.items())
+
+
+def _support_ids(supports: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
+    """Each address ``promoted_emails`` gives (lower-cased) and the ids of the +1s that name it."""
+    found: dict[str, list[str]] = {}
+    for row in supports:
+        support_id = row.get('support_id')
+        for field in _ADDRESS_FIELDS:
+            value = row.get(field)
+            if isinstance(value, str) and value and isinstance(support_id, str) and support_id:
+                found.setdefault(value.lower(), []).append(support_id)
+    return found
+
+
+def _still_named(requests_table: Any, request_id: str, email: str, support_ids: Sequence[str], *,
+                 workspace: WorkspaceScope | None) -> bool:
+    """Whether one of the +1s that named ``email`` still names it, read again by key, strongly consistent (none
+    known: as read)."""
+    if not support_ids:
+        return True
+    for support_id in support_ids:
+        try:
+            row = get_support(requests_table, request_id, support_id, workspace=workspace)
+        except NotFoundError:
+            continue
+        if any(str(row.get(field) or '').lower() == email for field in _ADDRESS_FIELDS):
+            return True
+    return False
 
 
 def _requests_list(participants: Any, request: Mapping[str, Any], created_by: str, *,
@@ -73,18 +116,34 @@ def _add_supporters(requests_table: Any, participants: Any, request_id: str, lis
     """``(added, skipped)``: every supporter and contact made a person of the scope and a member of its list."""
     added = 0
     skipped: list[dict[str, str]] = []
-    for email, name in promoted_emails(supports_of(requests_table, request_id, workspace=workspace)):
+    supports = supports_of(requests_table, request_id, workspace=workspace)
+    naming = _support_ids(supports)
+    for email, name in promoted_emails(supports):
+        ids = naming.get(email, [])
+        if not _still_named(requests_table, request_id, email, ids, workspace=workspace):
+            # (8.00.00, G84) re-keyed by an erasure since the read: not promoted, and never in the answer
+            logger.info('A supporter erased meanwhile was not promoted', extra={'request_id': request_id})
+            continue
         try:
-            person_id, _ = upsert_person(participants, settings, {'email': email, 'name': name},
-                                         origin='feature_request', created_by=created_by, workspace=workspace)
+            person_id, created = upsert_person(participants, settings, {'email': email, 'name': name},
+                                               origin='feature_request', created_by=created_by, workspace=workspace)
         except ValueError as exc:
             skipped.append({'email': email, 'reason': str(exc) or REASON_INVALID_EMAIL})
             continue
         try:
-            added += int(add_member(participants, list_id, person_id, created_by, workspace=workspace))
+            joined = int(add_member(participants, list_id, person_id, created_by, workspace=workspace))
         except NotFoundError:
             # Erased between the upsert and the add (the add checks the person's row): not added, the rest go on.
             logger.info('A supporter erased meanwhile was not added', extra={'request_id': request_id})
+            continue
+        if created and not _still_named(requests_table, request_id, email, ids, workspace=workspace):
+            # (8.00.00, G84) the erasure re-keyed the +1 between the two reads and may have passed voc-participants
+            # before this write: the person this promote made is erased again, recorded first
+            erase_person(participants, person_id, legal_basis=PROMOTE_ERASURE_BASIS,
+                         actor={'sub': created_by, 'kind': 'system'}, workspace=workspace)
+            logger.info('A supporter erased meanwhile was erased again', extra={'request_id': request_id})
+            continue
+        added += joined
     return added, skipped
 
 
@@ -97,11 +156,10 @@ def promote(requests_table: Any, participants: Any, request: Mapping[str, Any], 
     list_id = str(the_list['list_id'])
     added, skipped = _add_supporters(requests_table, participants, request_id, list_id, settings, created_by,
                                      workspace=workspace)
-    # Read again after the put (7.558.00): a delete begun since the route's gate takes no link it did not read. Taken
-    # back, the requesters' list and its members stay (people, as after any promote), linked to no project.
+    # The link checks the project in its own transaction (8.00.00): a delete begun since the route's gate refuses it.
+    # Refused, the requesters' list and its members stay (people, as after any promote), linked to no project.
     if not link_while_project_stands(participants, project_id, [('LIST', list_id)], created_by,
-                                     stands=lambda: project_stands(project_id, workspace=workspace),
-                                     workspace=workspace):
+                                     projects=link_projects_table(), workspace=workspace):
         raise NotFoundError(PROJECT_NOT_FOUND)
     changes: dict[str, Any] = {'project_id': project_id, 'list_id': list_id}
     if _moves_to_planned(board, request.get('status')):

@@ -486,8 +486,9 @@ def test_a_workspace_whose_delete_was_cancelled_can_be_deleted_again(world, lamb
     assert (status, body['delete']['status']) == (202, 'waiting')
     world.invoke.assert_called_once_with(FUNCTION, {'workspace_id': WS})
     assert [row['kind'] for row in _rows(world, 'AUDIT#workspace-deletes')].count('requested') == 2
-    # The cancel's rebuild marker is not lost with the cancelled row the new request replaces.
-    assert _job(world)['counters_rebuild'].endswith(f'--workspace {WS} --apply')
+    # The cancel's rebuild, still owed, is not lost with the cancelled row the new request replaces (8.00.00, G114:
+    # the daily run after cancelled deletes runs it once this delete is cancelled too).
+    assert _job(world)['counters_rebuild']['status'] == 'pending'
     assert body['delete']['counters_rebuild'] == _job(world)['counters_rebuild']
 
 
@@ -498,15 +499,17 @@ def test_a_platform_admin_cancels_during_the_fence_and_the_workspace_is_active_a
     with patch('shared.workspace_deletes.metrics.add_metric') as add_metric:
         body = _cancelled(world, lambda_context)
 
-    # The answer says the counters need the operator's rebuild, and a metric counts it.
-    assert body['delete']['counters_rebuild'].endswith(f'rebuild_aggregates.py --workspace {WS} --apply')
+    # The answer says the counters are rebuilt (8.00.00, G114: by the daily run once the stream has settled, no
+    # operator step), and a metric counts it.
+    assert body['delete']['counters_rebuild'] == {'status': 'pending',
+                                                  'requested_at': body['delete']['cancelled_at']}
     add_metric.assert_any_call(name='WorkspaceCountersRebuildRequired', unit='Count', value=1)
     assert (_meta(world)['status'], _listing(world)['status']) == ('active', 'active')
     assert 'deleting_at' not in _meta(world)
     cancelled = {row['kind']: row for row in _rows(world, 'AUDIT#workspace-deletes')}['cancelled']
     assert (cancelled['actor'], cancelled['platform_admin']) == ('sub-pat', True)
     assert cancelled['dropped_messages'] == 0
-    assert cancelled['counters_rebuild'].endswith(f'rebuild_aggregates.py --workspace {WS} --apply')
+    assert cancelled['counters_rebuild']['status'] == 'pending'
     assert 'workspace_delete_cancelled' in {row['kind'] for row in _rows(world, f'AUDIT#WS#{WS}')}
     assert 'released_at' in _lock(world, 'export')
     assert 'released_at' in _lock(world, 'erasure')

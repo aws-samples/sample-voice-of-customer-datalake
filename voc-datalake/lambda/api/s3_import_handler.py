@@ -84,7 +84,8 @@ S3_IMPORT_INGESTOR_FUNCTION = os.environ.get("S3_IMPORT_INGESTOR_FUNCTION", "")
 MAX_REPROCESS_BYTES = 50 * 1024 * 1024
 # How long an upload link may start its PUT (S3 checks the expiry when the request starts, so a long upload begun in
 # time still completes): 2 hours deployment-wide; 15 minutes in a workspace, so few links outlive its hard delete's
-# `import_objects` sweep (docs/multi-workspace.md, step 4).
+# `import_objects` sweep; a file that still lands after it is handed to the delete by the import trigger and removed
+# (8.00.00, plugins/_shared/late_uploads.py; docs/multi-workspace.md, step 4).
 UPLOAD_URL_SECONDS = 7200
 WORKSPACE_UPLOAD_URL_SECONDS = 900
 

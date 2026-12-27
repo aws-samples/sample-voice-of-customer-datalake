@@ -137,3 +137,32 @@ class TestTheCredentialsSweep:
     def test_a_delete_takes_one_to_ten_names(self, ssm, count):
         with pytest.raises(ValueError, match='1 to 10'):
             delete_parameters(ssm, '/voc/ws', WS, [f'/voc/ws/{WS}/credentials/p{n}' for n in range(count)])
+
+
+class TestTheCountersRebuildState:
+    """(8.00.00, G114) A cancel's ``counters_rebuild``: a map the daily run after cancelled deletes moves; a string
+    marker written before 8.00.00 (the operator's command) read as owed."""
+
+    @pytest.mark.parametrize(('stored', 'state', 'owed'), [
+        ({'status': 'pending', 'requested_at': 'x'}, {'status': 'pending', 'requested_at': 'x'}, True),
+        ({'status': 'running', 'job_id': 'ab_1'}, {'status': 'running', 'job_id': 'ab_1'}, True),
+        ({'status': 'completed'}, {'status': 'completed'}, False),
+        ({'status': 'failed', 'error': 'e'}, {'status': 'failed', 'error': 'e'}, False),
+        ('required: scripts/retention/rebuild_aggregates.py --workspace ws --apply',
+         {'status': 'pending', 'legacy': True}, True),
+        ('', None, False),
+        (None, None, False),
+    ])
+    def test_a_stored_value_reads_as_its_state(self, stored, state, owed):
+        assert deletes.rebuild_state(stored) == state
+        assert deletes.rebuild_unfinished(stored) is owed
+
+    def test_a_write_replaces_the_state_of_a_row_that_has_one_only(self, table):
+        _job(table, status='cancelled', counters_rebuild={'status': 'pending', 'requested_at': 'x'})
+        deletes.write_rebuild_state(table, WS, {'status': 'running', 'job_id': 'ab_1'})
+        assert _row(table)['counters_rebuild'] == {'status': 'running', 'job_id': 'ab_1'}
+
+        table.put_item(Item={'pk': 'WSDELETE', 'sk': OTHER, 'workspace_id': OTHER, 'status': 'completed'})
+        with pytest.raises(table.meta.client.exceptions.ConditionalCheckFailedException):
+            deletes.write_rebuild_state(table, OTHER, {'status': 'running'})
+        assert 'counters_rebuild' not in table.get_item(Key={'pk': 'WSDELETE', 'sk': OTHER})['Item']

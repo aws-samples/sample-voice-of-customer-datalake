@@ -56,6 +56,7 @@ from shared.retention import (
     ENGINEERING_MARK_COUNTER,
     ERASURE_JOB_PK,
 )
+from shared.test.layout_marks import seed_layout_marks
 from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 
 ENGINEERING_TABLE: Final = 'test-engineering'
@@ -128,6 +129,7 @@ def engineering(aws) -> Iterator[dict[str, Any]]:
     # voc-agents with its listing index, as core-stack.ts (VBF-2 part b: an erasure by email pages its listings).
     tables = {'engineering': create_pk_sk_table(ENGINEERING_TABLE, dynamodb),
               'agents': create_table_with_gsi1(dynamodb, AGENTS_TABLE, agents_store.AGENTS_INDEX)}
+    seed_layout_marks(tables['agents'])   # (8.00.00, G113) backfilled: no window here starts the layout backfills
     cognito, pool = _UserPool(), _UserPool.POOL
     # The memory's erasure writes typed values, through a low-level client of its own (the handler's).
     client = boto3.client('dynamodb', region_name=resource.region_name)
@@ -373,7 +375,8 @@ class TestTheLineagePassReachesTheEngineeringRuns:
         with recorded_calls(aws, engineering['client']) as calls:
             result = handler.handle_event(_job(aws, 'email', ADDRESS), worker_context)
 
-        own = (f'WS#{WS}#', f'ISSUE_RUN#{WS}', memory_erasure.TOMBSTONE_PK)
+        # (8.00.00, G70: and its own connections' listing, ``CONNECTIONS#{WS}``, the knowledge packs' walk)
+        own = (f'WS#{WS}#', f'ISSUE_RUN#{WS}', memory_erasure.TOMBSTONE_PK, f'CONNECTIONS#{WS}')
         assert result['status'] == 'completed'
         assert [call for call in calls if call[1] in (ENGINEERING_TABLE, AGENTS_TABLE)
                 and not all(pk.startswith(own) for pk in call[2])] == []
@@ -542,7 +545,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
         carried = runs.new_run({'run': runs.carried_state(run)}, 'erase')
         carried.update(field='email', job_id=JOB_ID, legal_basis=BASIS, started_by_sub='sub-admin')
         eraser = agent_memory.AgentMemoryEraser(carried, tables, ADDRESS, directory, client=engineering['client'])
-        for _step in range(5):
+        for _step in range(60):   # (8.00.00, G74: one page a step)
             cursor = eraser.step(json.loads(json.dumps(cursor)))
             if cursor is None:
                 break
@@ -554,7 +557,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
             self, aws, engineering, worker_context):
         dana, _oscar = _seed_memories(engineering)
         throttled = RuntimeError('cut')
-        with patch.object(memory_erasure, 'whole_partition', side_effect=throttled):
+        with patch.object(memory_erasure, '_query', side_effect=throttled):
             assert _erase(aws, worker_context)['status'] == 'failed'
         saved = _saved(aws)
         assert saved is not None
@@ -645,7 +648,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
 
     def test_a_failed_job_s_rows_say_the_memory_was_not_walked(self, aws, engineering, worker_context):
         _seed_memories(engineering)
-        with patch.object(memory_erasure, 'whole_partition', side_effect=RuntimeError('cut')):
+        with patch.object(memory_erasure, '_query', side_effect=RuntimeError('cut')):
             _erase(aws, worker_context)
 
         job, _audit = erasure_rows(aws, JOB_ID)
@@ -876,6 +879,9 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     source = RETENTION_WORKER.read_text(encoding='utf-8')
     claims, runs_read = _ts_partitions('issueClaims'), _ts_partitions('runReads')
     run_updates, memory = _ts_partitions('runUpdates'), _ts_partitions('agentMemory')
+    # (8.00.00, G70) The knowledge packs' walk: the scopes' connections, then each connection's partition
+    # (lib/stacks/retention-engineering-knowledge.ts).
+    connections, repos = _ts_partitions('connections'), _ts_partitions('repos')
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
     # (8.00.00) The person's tombstones and their lifts, read by key for the tombstone's place in its chain
     # (shared/agent_memory_lifts.py next_tombstone_sk; GetAgentMemoryRefusals).
@@ -886,10 +892,10 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     listings = _ts_list(people_source, 'AGENT_LISTING_PARTITIONS')
     # A Query of the listing index is recorded as ``Query:<index>`` (its statement names that index's ARN).
     listing_query = f'Query:{agents_store.AGENTS_INDEX}'
-    return {(AGENTS_TABLE, 'Query'): [*claims, *people], (AGENTS_TABLE, listing_query): listings,
+    return {(AGENTS_TABLE, 'Query'): [*claims, *people, *connections], (AGENTS_TABLE, listing_query): listings,
             (AGENTS_TABLE, 'UpdateItem'): [*claims, *people],
-            (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory], (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates,
-                                                                                                    *memory],
+            (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory, *repos],
+            (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates, *memory, *repos],
             (ENGINEERING_TABLE, 'PutItem'): [*audit, *memory], (ENGINEERING_TABLE, 'DeleteItem'): memory,
             (ENGINEERING_TABLE, 'GetItem'): refusals}
 
@@ -899,6 +905,8 @@ def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set
     issue claims' (``ISSUE_RUN#…``), or the people fields' (an agent's or workflow's own partition)."""
     if request.get('IndexName'):
         return listing
+    if 'CONNECTIONS#' in json.dumps(request.get('ExpressionAttributeValues') or {}):
+        return {'pk', 'sk'}   # (8.00.00, G70: the knowledge packs' walk lists a scope's connections by their keys)
     return claims if 'ISSUE_RUN#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues')) \
         else people
 

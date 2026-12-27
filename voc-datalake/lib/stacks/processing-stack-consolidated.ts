@@ -12,9 +12,10 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
-import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { PII_REDACTION_ENV } from '../utils/pii-redaction';
 import { dependencyLayer } from '../utils/dependency-layers';
+import { retriedStreamSource, streamFailureQueue } from '../utils/stream-source';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { VocStack, VocStackProps } from '../utils/voc-stack';
@@ -28,7 +29,9 @@ import { ENGINEERING_ROLE_NAME_TEMPLATE as ROLE_NAMES } from './engineering-brok
 import { addProcessingEngineering } from './processing-engineering';
 import { createRadarScanWorker } from './radar-scan-worker';
 import { retentionEngineeringOf } from './retention-engineering-objects';
+import { INBOUND_EMAIL_BUCKET_BASE_NAME } from './retention-email-copies';
 import { createRetentionWorker } from './retention-worker';
+import { inboundEmailConfig } from '../utils/inbound-email';
 import { WORKSPACE_HARD_DELETE_ENV, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { engineeringReachOf } from './workspace-delete-engineering';
 import { createWorkspaceDeleteWorker, type WorkspaceDeleteWorkerProps } from './workspace-delete-worker';
@@ -40,7 +43,7 @@ import { appVersion } from '../utils/connector-version';
 import { grantExactReads } from '../utils/table-write-grants';
 import { grantRealtimePublish, type RealtimePublishing } from '../utils/realtime';
 import { FEATURE_REQUESTS_TABLE_ENV, grantFeatureRequestEvidenceRead } from '../utils/feature-request-evidence-grant';
-import { createAggregatorRole, createProcessorRole, grantProcessorDropCount } from './processing-roles';
+import { createAggregatorRole, createProcessorRole, grantProcessorDropCount, grantProcessorHold } from './processing-roles';
 import { loadPlugins, pluginIdsWithCapability } from '../plugin-loader';
 import { WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 
@@ -188,6 +191,10 @@ export class VocProcessingStack extends VocStack {
         // A workspace message's META status (dropped when not active; lambda/shared/ws_repo.py workspace_is_active).
         WORKSPACES_TABLE: workspacesTable.tableName,
         PRIMARY_LANGUAGE: config.primaryLanguage,
+        // (8.00.00, G121) An owed name and address check: read again with Comprehend, its recheck queued on this
+        // queue (lambda/shared/pii_check.py).
+        ...PII_REDACTION_ENV,
+        PROCESSING_QUEUE_URL: processingQueue.queueUrl,
         ENRICHMENT_CONCURRENCY: String(PROCESSOR_ENRICHMENT_CONCURRENCY),
         // No BEDROCK_MODEL_ID env: the enrichment model resolves through the
         // per-surface AI-model picker (lambda/shared/model_config.py — the
@@ -270,42 +277,11 @@ export class VocProcessingStack extends VocStack {
       }),
     });
 
-    // Records the stream source gives up on (#253): after `retryAttempts` the
-    // batch's failed range is otherwise DROPPED, and a feedback item's counters
-    // then never reach the aggregates table. The on-failure destination keeps a
-    // pointer to each discarded shard range (shard id + sequence numbers, not the
-    // record bodies) so the gap is visible and can be replayed from the stream
-    // within its 24 h retention. CMK-encrypted, TLS-only, 14 days like the app's
-    // other terminal-failure queues; nothing consumes it, hence no DLQ of its own.
-    const aggregatorFailureQueueName = this.uniqueName(AGGREGATOR_STREAM_FAILURES_BASE_NAME);
-    const aggregatorFailureQueue = new sqs.Queue(this, 'AggregatorStreamFailures', {
-      queueName: aggregatorFailureQueueName,
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: kmsKey,
-      retentionPeriod: cdk.Duration.days(14),
-      enforceSSL: true,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-    acknowledgeNagOnResource(aggregatorFailureQueue, [{
-      id: 'AwsSolutions-SQS3',
-      reason: 'This queue IS the terminal failure record (a DynamoDB stream event source on-failure destination); nothing consumes it, so it has no DLQ of its own',
-    }]);
-
-    this.aggregationLambda.addEventSource(new lambdaEventSources.DynamoEventSource(feedbackTable, {
-      startingPosition: lambda.StartingPosition.TRIM_HORIZON,
-      batchSize: 100,
-      maxBatchingWindow: cdk.Duration.seconds(30),
-      retryAttempts: 3,
-      reportBatchItemFailures: true,
-      // A FUNCTION error (timeout, crash, or Powertools raising because every
-      // record failed) has no partial response to checkpoint on, so without
-      // bisection one poison record retries — and finally discards — its whole
-      // batch of up to 100 valid records. Bisecting halves the batch on each
-      // error until the poison record is isolated; only its range reaches the
-      // failure queue. Partial responses still checkpoint as before (#253).
-      bisectBatchOnError: true,
-      onFailure: new lambdaEventSources.SqsDlq(aggregatorFailureQueue),
-    }));
+    // Records the stream source gives up on (#253) go to a failure queue, and a poison record retries alone: the
+    // shared stream consumer's shape (lib/utils/stream-source.ts, also voc-projects' TTL audit's since 8.00.00).
+    const aggregatorFailureQueue = streamFailureQueue(this, 'AggregatorStreamFailures',
+      this.uniqueName(AGGREGATOR_STREAM_FAILURES_BASE_NAME), kmsKey);
+    this.aggregationLambda.addEventSource(retriedStreamSource(feedbackTable, aggregatorFailureQueue));
 
     // ============================================
     // CATEGORY REPROCESS WORKER (category-reprocess-worker.ts)
@@ -332,8 +308,12 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, agentsTable: props.agentsTable,
       // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).
       rawDataBucket, userPool: props.userPool, engineering: retentionEngineeringOf(this, props),
-      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories.
-      conversationsTable: props.conversationsTable, memoryTable: props.memoryTable,
+      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories; (8.00.00,
+      // G75) the lineage passes rewrite a persona job's result in voc-jobs.
+      conversationsTable: props.conversationsTable, memoryTable: props.memoryTable, jobsTable,
+      // (8.00.00, G66) the email inbox's originals, by the bucket's deterministic name, only with the inbox
+      inboundEmailBucketName: inboundEmailConfig(this.node) === undefined
+        ? undefined : this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),
     });
     // An erasure job's end reaches the admin who started it (jobs/retention/runs.py, docs/realtime.md): a publish
     // grant (the `jobs` managed policy) and the host only; nothing else on the only customer-data delete role changes (D5).
@@ -367,10 +347,12 @@ export class VocProcessingStack extends VocStack {
       // WS#{ws} / WSDELETE_DROPS, never its job row (processing-roles.ts grantProcessorDropCount).
       this.processingLambda.addEnvironment(WORKSPACE_HARD_DELETE_ENV, 'true');
       grantProcessorDropCount(processingRole, props.workspacesTable);
+      // (8.00.00, G107) and holds a deleting workspace's messages while its delete can be cancelled (held_messages.py).
+      grantProcessorHold(processingRole, props.workspacesTable);
       createWorkspaceDeleteWorker(this, 'WorkspaceDeleteWorker', {
         uniqueName: (baseName) => this.uniqueName(baseName),
         parameterBasePath: this.prefixed(WORKSPACE_PARAMETER_BASE_PATH),
-        layer: processingLayer, featureRequestsTable: props.featureRequestsTable,
+        layer: processingLayer, featureRequestsTable: props.featureRequestsTable, processingQueue,
         kmsKey, feedbackTable, aggregatesTable, workspacesTable: props.workspacesTable,
         memoryTable: props.memoryTable, watermarksTable: props.watermarksTable, radarTable: props.radarTable,
         projectsTable, jobsTable, participantsTable: props.participantsTable, s3ImportBucket: props.s3ImportBucket,
@@ -394,6 +376,15 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable,
     });
     this.memoryExtractQueue = memoryWorkers.extractQueue;
+    // (8.00.00, G101) An erasure that took an erased review's quotes out of a memory queues its re-embedding for the
+    // extractor (lambda/shared/memory_reembed.py): the retention worker's one SQS action, SendMessage to this queue
+    // alone (the queue's key is the tables' key, which the worker's role holds already).
+    retentionWorker.addToRolePolicy(new iam.PolicyStatement({
+      sid: 'QueueMemoryReembeds',
+      actions: ['sqs:SendMessage'],
+      resources: [memoryWorkers.extractQueue.queueArn],
+    }));
+    retentionWorker.addEnvironment('MEMORY_EXTRACT_QUEUE_URL', memoryWorkers.extractQueue.queueUrl);
     grantRealtimePublish(props.realtime, 'jobs', [memoryWorkers.extractor]);
     const agentRuntime = new AgentRuntime(this, 'AgentRuntime', {
       uniqueName, layer: processingLayer, kmsKey, agentsTable: props.agentsTable, feedbackTable, aggregatesTable,

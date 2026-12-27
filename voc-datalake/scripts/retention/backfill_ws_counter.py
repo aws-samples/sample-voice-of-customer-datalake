@@ -3,9 +3,9 @@
 Since 7.616.00 the aggregator sets ``ws_counter`` = ``WS#{ws}#COUNTERS`` on every counter it writes for a workspace
 (lambda/shared/metric_keys.py ``WORKSPACE_COUNTER_ATTRIBUTE``), and the sparse, keys-only
 ``gsi2-by-workspace-counter`` index lists them, so a workspace's hard delete removes every counter of it whatever
-its items. A row written BEFORE the deploy carries no ``ws_counter``: until this script has run, a workspace deleted
-keeps such a counter when no stored item, setting or metric type names it any more (a free-text subcategory whose
-items were erased, a category an item left, rows at 0).
+its items. A row written BEFORE the deploy carries no ``ws_counter``: until it is set, a workspace's hard delete would
+keep such a counter when no stored item, setting or metric type names it any more (a free-text subcategory whose
+items were erased, a category an item left, rows at 0), so since 8.00.00 it refuses until the mark below is written.
 
 This script, for one deployment, sets ``ws_counter`` on every ``WS#{ws}#METRIC#…`` row of voc-aggregates that has
 none, and touches nothing else (a deployment's ``METRIC#…`` rows, every other row).
@@ -14,8 +14,10 @@ DRY RUN BY DEFAULT: one keys-only Scan of voc-aggregates (``pk``, ``sk`` and ``w
 would set. Pass ``--apply`` to write. Each write is conditional (the row still there, no ``ws_counter`` yet), so it is
 safe to re-run or to interrupt; it never deletes, and never creates a row.
 
-Run it once after deploying 7.616.00. It costs one Scan of voc-aggregates (keys only) and one UpdateItem per row
-it sets.
+Since 8.00.00 (G113) voc-retention runs this backfill on its own (lambda/jobs/retention/layout_backfills.py, the
+``ws_counter`` step, started by every daily window until it writes its mark, ``plans_store.COUNTERS_BACKFILL_MARK``,
+which a workspace's hard delete waits for): no operator needs to run this script. It stays usable by hand, for an
+operator who wants the rows set before the job has run; it writes no mark (the job's step marks after its own passes).
 
 Usage:
     python scripts/retention/backfill_ws_counter.py [--stack VocCoreStack] [--region us-east-1]

@@ -56,8 +56,8 @@ def _deleted(table: MagicMock) -> None:
     success."""
     table.meta.client.transact_write_items.return_value = {}
     with patch.object(projects, 'projects_table_name', return_value='projects-table'), \
-            patch.object(projects, '_sweep_removed_persona_avatars'), patch.object(projects, '_after_personas_deleted'), \
-            patch.object(projects, '_delete_persona_revisions'):
+            patch.object(projects, 'delete_persona_objects'), patch.object(projects, '_after_personas_deleted'), \
+            patch.object(projects, 'mark_persona_threads'):
         assert projects.delete_persona('p1', 'per_1', workspace=None) == {'success': True}
 
 

@@ -42,7 +42,7 @@ from shared import deployment_freeze, document_series, document_share, usage_met
 from shared import document_comments as comments
 from shared.ai_writing import KIND_AUTONOMOUS, writing_kind
 from shared.aws import is_conditional_check_failure
-from shared.delete_audit import actor_from_event, delete_target, record_delete
+from shared.delete_audit import actor_from_event, delete_target, record_before_delete, scoped_record_id
 from shared.engagement_identity import BoardViewer, board_viewer
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
 from shared.logging import tracer
@@ -222,10 +222,12 @@ def delete_document_comment(project_id: str, document_id: str, comment_id: str):
     if not own and not _can_edit():
         raise AuthorizationError('Only the comment author or a project editor can delete this comment')
     table = _table()
+    # Recorded before the delete, once (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
+    record_before_delete(table, kind='document_comment', actor=actor_from_event(app.current_event.raw_event),
+                         record_id=scoped_record_id(workspace, project_id, comment_id),
+                         target=delete_target(workspace, project_id=project_id, document_id=document_id,
+                                              comment_id=comment_id))
     comments.delete_thread(table, thread, workspace=workspace)
-    record_delete(table, kind='document_comment', actor=actor_from_event(app.current_event.raw_event),
-                  target=delete_target(workspace, project_id=project_id, document_id=document_id,
-                                        comment_id=comment_id))
     return {'success': True, 'comment_id': comment_id}
 
 

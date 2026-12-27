@@ -458,7 +458,38 @@ def pin_item(form: dict, pin: dict, now: datetime | None = None, *, workspace: W
     }
 
 
-def put_pin(table: Any, item: dict) -> None:
+#: (8.00.00, G77) The scope's registry of every pin form that ever held a pin: ``PIN_FORM_IDS`` / ``{form_id}`` (a
+#: workspace's ``WS#{ws}#PIN_FORM_IDS``), ``{first_at}``. Put before a form's first pin (``put_pin``), never removed but
+#: by the workspace's own delete, so an erasure, an export and the delete reach a form's pins after the form and its
+#: prototype are both deleted (no other row names them then). Rows of before 8.00.00:
+#: scripts/workspaces/pin_form_ids_backfill.py.
+PIN_FORM_IDS_PK = 'PIN_FORM_IDS'
+
+
+def pin_form_ids_pk(*, workspace: WorkspaceScope | None) -> str:
+    """The scope's pin form registry partition (``PIN_FORM_IDS_PK``)."""
+    return scoped_pk(workspace, PIN_FORM_IDS_PK)
+
+
+def pin_form_ids_key(form_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    return {'pk': pin_form_ids_pk(workspace=workspace), 'sk': form_id}
+
+
+def list_pin_form(table: Any, form_id: str, *, workspace: WorkspaceScope | None, at: str | None = None) -> bool:
+    """The form put in its scope's registry unless it is there (``PIN_FORM_IDS_PK``); whether this call listed it."""
+    try:
+        table.put_item(Item={**pin_form_ids_key(form_id, workspace=workspace), 'first_at': at or now_iso()},
+                       ConditionExpression='attribute_not_exists(sk)')
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
+        return False
+    return True
+
+
+def put_pin(table: Any, item: dict, *, workspace: WorkspaceScope | None) -> None:
+    """A new pin, its form listed in the scope's registry first (``list_pin_form``: a pin is never stored unlisted)."""
+    list_pin_form(table, str(item['form_id']), workspace=workspace, at=str(item.get('created_at') or '') or None)
     table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
 
 

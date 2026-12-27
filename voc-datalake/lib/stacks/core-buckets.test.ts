@@ -317,8 +317,8 @@ describe('VocCoreStack raw bucket with the engineering agents', () => {
 
 /**
  * The engineering workspace bucket (lambda/engineering/workspace/): only with the engineering agents; private,
- * KMS-encrypted, versioned and access-logged like the raw bucket; nothing in it expires (TENETS.md D5: an expiry
- * waits for one that writes its AUDIT#delete row).
+ * KMS-encrypted, versioned and access-logged like the raw bucket; no lifecycle rule expires anything in it (TENETS.md
+ * D5: the transcripts' expiry is voc-retention's, each delete recorded first, 8.00.00).
  */
 describe('VocCoreStack engineering workspace bucket', () => {
   const workspaceBuckets = (template: Template) => Object.entries(template.findResources('AWS::S3::Bucket'))

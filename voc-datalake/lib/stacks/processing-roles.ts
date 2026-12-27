@@ -18,6 +18,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { piiDetectionStatement } from '../utils/pii-redaction';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX } from './core-buckets';
 import { grantSilverHistoryPut } from '../utils/silver-history-grants';
 import { grantExactReads, grantWrites } from '../utils/table-write-grants';
@@ -53,6 +54,35 @@ export function grantProcessorDropCount(role: iam.IGrantable, workspacesTable: d
   }));
 }
 
+/** What a hold writes (lambda/shared/held_messages.py `HELD_ATTRIBUTES`, LOCKSTEP): the held row's key and its own
+ * three attributes. */
+export const PROCESSOR_HOLD_ATTRIBUTES = ['held_at', 'held_body', 'held_sent', 'pk', 'sk'];
+/** The delete job rows' partition (shared/workspace_deletes.py `JOB_PARTITION`). */
+const DELETE_JOB_PARTITION = 'WSDELETE';
+
+/** (8.00.00, G107) With the hard delete on: the processor HOLDS a deleting workspace's message while its delete can
+ * still be cancelled (lambda/shared/held_messages.py `hold_message`): one transaction of a ConditionCheckItem of the
+ * delete's job row (`WSDELETE`: a check that reads and writes nothing, so no attribute is listed) and an UpdateItem of
+ * the held row in the workspace's own control partition, `WS#{one id}`, of the held row's attributes alone (never a
+ * Put: IAM cannot pin the sort key, so it reaches any row of a control partition, only ever to set those three; the
+ * code writes `HELD#…` rows only, write-once). Pay per use: no fixed cost. */
+export function grantProcessorHold(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:ConditionCheckItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION] } },
+  }));
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:UpdateItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PROCESSOR_DROP_COUNT_PARTITIONS },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PROCESSOR_HOLD_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    },
+  }));
+}
+
 export interface ProcessorRoleProps {
   readonly feedbackTable: dynamodb.ITable;
   readonly aggregatesTable: dynamodb.ITable;
@@ -80,7 +110,9 @@ export interface ProcessorRoleProps {
  *   a workspace message's under ws/{ws}/raw/ (docs/multi-workspace.md);
  * - silver/: write-once Put of an item's kept version before an in-place refresh (shared/silver_provenance.py);
  *   a workspace item's under ws/{ws}/silver/;
- * - the processing queue, Bedrock (the 'enrichment' surface, any allowlisted model), Comprehend, Translate, KMS;
+ * - the processing queue (consume; since 8.00.00 also send: an item's owed name and address check, its own
+ *   `pii_recheck` message), Bedrock (the 'enrichment' surface, any allowlisted model), Comprehend (since 8.00.00 also
+ *   DetectPiiEntities: that check), Translate, KMS;
  * - voc-workspaces: GetItem of `WS#*` held to `pk`, `sk` and `status`, a workspace message's status check (a message
  *   of a workspace that is not active is dropped; lambda/shared/ws_repo.py `workspace_is_active`).
  */
@@ -96,6 +128,10 @@ export function createProcessorRole(scope: Construct, props: ProcessorRoleProps)
   grantExactReads(props.aggregatesTable, role, ['GetItem'], ['PutItem']);
   props.idempotencyTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem');
   props.processingQueue.grantConsumeMessages(role);
+  // (8.00.00, G121) A record whose name and address check Comprehend owed it: the processor reads it again
+  // (DetectPiiEntities) and queues its recheck on its own queue, 15 minutes on (lambda/shared/pii_check.py).
+  role.addToPolicy(piiDetectionStatement());
+  props.processingQueue.grantSendMessages(role);
   props.kmsKey.grantEncryptDecrypt(role);
   props.radarTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem');
   grantWorkspaceStatusRead(role, props.workspacesTable);
@@ -145,6 +181,27 @@ export function createAggregatorRole(scope: Construct, props: AggregatorRoleProp
   grantExactReads(props.aggregatesTable, role, ['GetItem'], ['UpdateItem']);
   grantWrites(props.idempotencyTable, role, ['PutItem']);
   grantWorkspaceStatusRead(role, props.workspacesTable);
+  grantStaleDayRecord(role, props.workspacesTable);
   props.kmsKey.grantEncryptDecrypt(role);
   return role;
+}
+
+/** What the stale counter days' writers touch (lambda/shared/stale_counter_days.py, LOCKSTEP): the key and the days. */
+export const STALE_DAY_ATTRIBUTES = ['pk', 'sk', 'stale_days'];
+
+/** (8.00.00, G114) The aggregator records the day of each stream record it skips for a workspace that is not active
+ * (lambda/shared/stale_counter_days.py `record_stale_days`): an UpdateItem ADD of `stale_days` alone, nothing returned,
+ * in the delete rows' partition `WSDELETE` (IAM cannot pin the sort key: the code writes `{ws}#STALE` rows only, and a
+ * job row it reached would only gain day strings). On every deployment (a cancel works whatever the hard delete flag);
+ * pay per use, one write per new day per container. */
+export function grantStaleDayRecord(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:UpdateItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: {
+      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION],
+        'dynamodb:Attributes': STALE_DAY_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    },
+  }));
 }

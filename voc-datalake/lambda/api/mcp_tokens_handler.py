@@ -22,8 +22,9 @@ UpdateItem on the ``MCPGTOKEN`` partition only, plus GetItem on ``PROJECT#…`` 
 "My tokens" is a key-condition Query on the caller's creator-scoped pointer rows
 (``CREATOR#{sub}#TOKEN#{id}``, written with the token in one transaction) plus a
 consistent BatchGetItem of the token rows — never a read of other users' rows.
-Until the backfill marker exists (scripts/mcp_tokens/backfill_creator_index.py)
-the old filtered partition read is merged in, so pre-index tokens stay listed.
+Until the index's mark exists, the list completes the index itself (8.00.00, G113:
+shared/mcp_creator_index.py; scripts/mcp_tokens/backfill_creator_index.py stays a
+manual fallback) and keeps the caller's pre-index tokens listed meanwhile.
 """
 
 from __future__ import annotations
@@ -34,9 +35,10 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from boto3.dynamodb.conditions import Attr, Key
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from shared import mcp_creator_index
 from shared import mcp_global_tokens as gt
 from shared import mcp_oauth_consent_routes, mcp_oauth_routes, mcp_tokens, project_gate
 from shared.api import api_handler, create_api_resolver
@@ -119,28 +121,13 @@ def _token_rows(token_ids: list[str]) -> list[dict]:
     return batch_get_all(_projects_table(), keys, failure=ServiceError('Failed to read your MCP tokens'))
 
 
-def _legacy_rows_minted_by(subject: str) -> list[dict]:
-    """The pre-index read: the token rows of the whole partition, filtered by minter.
-
-    Only while the backfill marker is absent (see ``_creator_index_complete``).
-    """
-    return _paged_query(
-        KeyConditionExpression=Key('pk').eq(gt.GLOBAL_TOKEN_PK) & Key('sk').begins_with(gt.token_sk('')),
-        FilterExpression=Attr('created_by').eq(subject),
-    )
-
-
-# Once the marker has been seen it stays (the backfill never removes it), so a warm
-# container stops paying the extra GetItem.
+# Once the marker has been seen it stays (nothing removes it), so a warm container stops paying the extra GetItem.
 _index_state = {'complete': False}
 
 
 def _creator_index_complete() -> bool:
     if not _index_state['complete']:
-        marker = _projects_table().get_item(
-            Key={'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.CREATOR_INDEX_MARKER_SK}, ConsistentRead=True,
-        ).get('Item')
-        _index_state['complete'] = isinstance(marker, dict)
+        _index_state['complete'] = mcp_creator_index.marked(_projects_table())
     return _index_state['complete']
 
 
@@ -149,11 +136,16 @@ def _rows_minted_by(subject: str) -> list[dict]:
 
     The pointer rows say WHICH tokens; the token rows themselves are still checked
     for ``created_by``, so a stray pointer can never surface someone else's token.
+    (8.00.00, G113) Until the index's mark exists, this read completes the index itself
+    (shared/mcp_creator_index.py ``index_pass``, which also keeps the caller's own rows,
+    so a token minted before the index stays listed); once marked, the index alone.
     """
     rows = {str(row.get('token_id')): row for row in _token_rows(_indexed_token_ids(subject))
             if row.get('created_by') == subject}
     if not _creator_index_complete():
-        for row in _legacy_rows_minted_by(subject):
+        found = mcp_creator_index.index_pass(_projects_table(), subject, _now())
+        _index_state['complete'] = found.complete
+        for row in found.rows:
             rows.setdefault(str(row.get('token_id')), row)
     return list(rows.values())
 

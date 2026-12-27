@@ -25,6 +25,9 @@ what and how), and only for a legal obligation (TENETS.md D5). Two modes:
   since 7.615.00); and frees
   the workspace's one-erasure lock when it ends.
 
+(8.00.00, G124) A third, ``{"mode": "engineering_transcripts"}``, once a day with the engineering agents: the
+engineering agents' transcripts past their lifetime (365 days, ``-c engineeringTranscriptDays``) deleted, each page's
+``AUDIT#delete`` row first (engineering_transcripts.py).
 A run walks its PHASES in order, each paged and time-budgeted:
 
 1. ``items`` — voc-feedback. An erasure by email and a retention window reach every workspace's items too
@@ -165,7 +168,6 @@ phase does not apply); with the engineering agents also ``ENGINEERING_TABLE`` an
 from __future__ import annotations
 
 import os
-import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
@@ -177,6 +179,7 @@ from boto3.dynamodb.conditions import ConditionBase
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.retention import (
+    accounts,
     agent_memory,
     board_ballots,
     boards,
@@ -186,13 +189,19 @@ from jobs.retention import (
     engineering_actors,
     engineering_lineage,
     engineering_objects,
+    engineering_transcripts,
+    erasure_audit,
     exports,
     form_tests,
     gone_copies,
     item_walk,
+    layout_backfills,
     lineage,
+    lineage_jobs,
+    lineage_reowe,
     members,
     migration_hold,
+    orphan_uploads,
     participants,
     person_own_data,
     project_people,
@@ -200,7 +209,10 @@ from jobs.retention import (
     radar_walk,
     registries,
     review_backfill,
+    room_ballots,
     saved_links,
+    silver_history,
+    support_audit_ids,
     voice_scratch,
     workspaces,
 )
@@ -210,6 +222,7 @@ from jobs.retention.runs import (
     AGENT_MEMORY_DUE,
     AS_DEPLOYMENT_OF,
     BOARD_BALLOTS_DUE,
+    ERASURE_JOB_ID_RE,
     JOB_WORKSPACE_FIELD,
     LOCK_WAITS,
     MODE_ERASE,
@@ -222,6 +235,7 @@ from jobs.retention.runs import (
     finish_erasure_job,
     job_scope,
     new_run,
+    note_moved,
     note_review_file,
     note_waiting,
     optional_counts,
@@ -234,6 +248,7 @@ from jobs.retention.runs import (
 from shared import retention
 from shared.aws import (
     get_cognito_idp_client,
+    get_lambda_client,
     get_dynamodb_client,
     get_dynamodb_resource,
     get_s3_client,
@@ -241,7 +256,7 @@ from shared.aws import (
 )
 from shared.data_version import bump_data_version, bump_radar_version
 from shared.digests import sha256_hex
-from shared.erasure_jobs import refresh_workspace_lock, release_workspace_lock
+from shared.erasure_jobs import job_stalled, refresh_workspace_lock, release_workspace_lock
 from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
@@ -256,6 +271,7 @@ from shared.platform_workspaces import (
     migrating_default,
 )
 from shared.retention import (
+    BALLOT_FIELD,
     BOARD_COUNTER,
     SOURCE_FIELD,
     STORE_FEEDBACK,
@@ -280,6 +296,8 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope
     for name in ('FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'RAW_DATA_BUCKET', 'RADAR_TABLE', 'PROJECTS_TABLE',
                  'FEATURE_REQUESTS_TABLE', 'WORKSPACES_TABLE', 'PARTICIPANTS_TABLE', 'ENGINEERING_TABLE',
                  'AGENTS_TABLE', 'USER_POOL_ID', 'EMAIL_SENDERS_TABLE'))
+#: (8.00.00, G120 and G79) voc-users-api, by name: the erased person's accounts are deleted there (accounts.py).
+USERS_FUNCTION: Final = os.environ.get('USERS_FUNCTION', '')
 #: (7.582.00) voc-eng-workspace, with the engineering agents: its reached runs' objects (engineering_objects.py).
 ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get(engineering_objects.BUCKET_ENV, '')
 #: (the owner's "Fix it first", 12-13) With the voice personas: the lineage passes reach the voice sessions' scratch
@@ -289,8 +307,10 @@ VOICE_SCRATCH_ERASURE: Final = os.environ.get(voice_scratch.ENABLED_ENV, '') == 
 #: personal memories (person_own_data.py).
 CONVERSATIONS_TABLE: Final = os.environ.get('CONVERSATIONS_TABLE', '')
 MEMORY_TABLE: Final = os.environ.get('MEMORY_TABLE', '')
+#: (8.00.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id (lineage_jobs.py).
+JOBS_TABLE: Final = os.environ.get('JOBS_TABLE', '')
 
-JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
+JOB_ID_RE: Final = ERASURE_JOB_ID_RE
 STATUS_COMPLETED: Final = 'completed'
 STATUS_FAILED: Final = 'failed'
 PHASE_REGISTRIES: Final = registries.PHASE
@@ -304,6 +324,8 @@ PHASE_RADAR: Final = 'radar'
 PHASE_BOARDS: Final = 'boards'
 PHASE_MEMBERS: Final = 'members'
 PHASE_RAW: Final = 'raw'
+#: (8.00.00, G92) a whole-source erasure's uploads no item points at, after the raw sweep (orphan_uploads.py)
+PHASE_ORPHAN_UPLOADS: Final = orphan_uploads.PHASE
 PHASE_LINEAGE: Final = 'lineage'
 PHASE_WORKSPACE_PROJECTS: Final = project_people.STORE_PROJECTS
 PHASE_WORKSPACE_LINEAGE: Final = 'workspace_lineage'
@@ -312,7 +334,16 @@ PHASE_EMAIL_SENDERS: Final = 'email_senders'
 PHASE_SAVED_LINKS: Final = 'saved_links'
 PHASE_AGENT_MEMORY: Final = 'agent_memory'
 PHASE_BOARD_BALLOTS: Final = 'board_ballots'
+#: (8.00.00, G85) An erasure by ``ballot_id``: a room vote's anonymous ballots (room_ballots.py).
+PHASE_ROOM_BALLOTS: Final = 'room_ballots'
+#: (8.00.00, G120 and G79) The deployment's erasure by email: the person's accounts, through the users API.
+PHASE_ACCOUNTS: Final = 'accounts'
+#: (8.00.00, G104) An erasure by email: the +1 delete records that kept the address's derived id.
+PHASE_SUPPORT_AUDIT_IDS: Final = 'support_audit_ids'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
+#: (8.00.00, G97) Printed (registries.py ``emit``) each time a page skips rows under a ``WS#`` key naming no workspace:
+#: the ``retention-runs`` alarm sums it (shared/ops_alerts.py ``RETENTION_ALARM_METRICS``).
+UNSCOPED_ROWS_METRIC: Final = 'RetentionUnscopedRowsSkipped'
 _PHASE_STORES: Final = {PHASE_ITEMS: STORE_FEEDBACK, PHASE_RADAR: STORE_RADAR}
 
 PAGE_SIZE: Final = 100
@@ -381,6 +412,14 @@ class Walk:
         return self.tables['aggregates']
 
 
+def _start_layout_backfills(tables: Mapping[str, Any], context: Any) -> None:
+    """(8.00.00, G113) What every daily window starts first, retaining anything or not: the layout backfills
+    (layout_backfills.py: the counters' ``ws_counter`` and the plans' registry) while a mark is missing, so no operator
+    step stands between an upgrade and a complete workspace export or hard delete. Best effort, as the citation walks'
+    start: logged, the next window starts it again."""
+    layout_backfills.start_if_pending(tables, lambda payload: invoke_lambda_async(context.function_name, payload))
+
+
 def _start_citation_walks(tables: Mapping[str, Any], context: Any) -> None:
     """What a window with nothing to retain starts on its own: the briefs' citation index backfill while it is not
     done (brief_backfill.py) and (W7b item 6, with voc-conversations) the conversations' and memories' citation index,
@@ -419,7 +458,8 @@ def _tables() -> dict[str, Any]:
                              # (8.00.00, W7b) an erasure by email deletes the person's own conversations and their
                              # personal memories, in person_own_data.py
                              (person_own_data.STORE_CONVERSATIONS, CONVERSATIONS_TABLE),
-                             (person_own_data.STORE_MEMORY, MEMORY_TABLE)):
+                             (person_own_data.STORE_MEMORY, MEMORY_TABLE),
+                             (lineage_jobs.STORE_JOBS, JOBS_TABLE)):
         if table_name:
             tables[name] = dynamodb.Table(table_name)
     return tables
@@ -565,6 +605,25 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
     return as_deployment
 
 
+class JobStalled(registries.NeedsAnAdmin):
+    """(8.00.00, G80) A hand-over of an erasure job (generation 1 or more) whose job row has not moved for
+    ``STALE_AFTER`` (shared/erasure_jobs.py ``job_stalled``): every hand-over moves it and the worker drops an event
+    older than its ``maxEventAge`` (40 minutes), so the chain died or its event ran late, and its locks (the source's,
+    the workspace's, the export locks) may have been taken over by a new job. The invocation runs nothing more than
+    its claim and ends the job failed, by name (the export's rule: shared/export_jobs.py ``claim_generation``)."""
+
+    what_to_do: ClassVar[str] = ('the erasure stopped moving for an hour (its hand-over was dropped or ran late) and '
+                                 'its locks may be another job\'s now: start it again (a restart continues it)')
+
+
+def _refuse_stalled(job: Mapping[str, Any], run: Mapping[str, Any]) -> None:
+    """``JobStalled`` for a hand-over whose just-claimed job row (its claim moves no ``progress_at``) reads an hour old;
+    a first invocation (generation 0) never does: it is the row's first move. A row with no readable stamp is not
+    ended on that alone (``undated_stalled``)."""
+    if run['generation'] > 0 and job_stalled(job, datetime.now(UTC), undated_stalled=False):
+        raise JobStalled
+
+
 def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, Any],
                  workspaces: Any = None) -> Filters | None:
     """The scan filters for an erasure job, or None when the job cannot (or need not) run."""
@@ -587,6 +646,12 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
                started_by_sub=job.get('started_by_sub'))
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
+    _refuse_stalled(job, run)
+    # (8.00.00, G72) the address as the erasure matches it, hashed: an earlier erasure of it typed in another case is the
+    # same person's (erasure_audit.py); kept on the audit rows, never the value
+    address = erasure_audit.address_hash(job.get('field'), value)
+    if address is not None:
+        run[erasure_audit.ADDRESS_HASH] = address
     scope = _named_workspace(job, workspaces, aggregates_table)
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
@@ -668,7 +733,7 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
         if deployment_frozen(listing):
             raise CutOverUnderway
         return scope
-    if field not in WORKSPACE_ERASE_FIELDS:
+    if field not in WORKSPACE_ERASE_FIELDS and field != BALLOT_FIELD:
         raise ValueError('This erasure cannot name a workspace')
     return scope
 
@@ -703,6 +768,9 @@ def _hand_over(walk: Walk, phase: str, cursor: dict | None) -> dict:
     _workspace_lock_call(walk.aggregates, run, refresh_workspace_lock, 'renew')
     _renew_export_locks(walk.aggregates, run)
     migration_hold.renew(walk.aggregates, run)
+    # (8.00.00, G80) The job row moves at every hand-over, whatever the progress throttle says, so the next generation
+    # (at most the worker's maxEventAge later) never reads it stale (``_refuse_stalled``).
+    record_progress(walk.aggregates, run, phase, force=True)
     payload = {**walk.event, 'mode': run['mode'], 'phase': phase, 'cursor': cursor, 'run': carried_state(run)}
     invoke_lambda_async(walk.context.function_name, payload)
     return {'status': 'continued', 'run_id': run['run_id']}
@@ -729,6 +797,8 @@ def _hand_over_unchanged(aggregates_table: Any, context: Any, event: dict[str, A
     _workspace_lock_call(aggregates_table, run, refresh_workspace_lock, 'renew')
     if waiting:
         note_waiting(aggregates_table, run, waiting=True)
+    else:
+        note_moved(aggregates_table, run)   # (8.00.00, G80: a hand-over moves the job row, a wait's note does too)
     carried = {**carried_state(run), 'generation': run['generation'], **({LOCK_WAITS: waits} if waits else {})}
     payload = {**event, 'mode': run['mode'], **({WAITED: True} if waiting else {}), 'run': carried}
     invoke_lambda_async(context.function_name, payload)
@@ -872,11 +942,14 @@ def _erase_pages(walk: Walk, phase: str, cursor: dict | None, scan: Callable[[di
 
 
 def _without_unscoped_rows(run: dict[str, Any], page: dict) -> dict:
-    """A retention run's page without the rows whose partition starts ``WS#`` but names no workspace.
+    """A page without the rows whose partition starts ``WS#`` but names no workspace.
 
-    Such a row is never deleted as the deployment's (``shared/retention.item_scope``). An erasure fails closed on
-    it (the job stops and says so); the daily retention run skips and counts it instead (``UNSCOPED_ROW_COUNTER``,
-    metric ``RetentionUnscopedRowsSkipped``, logged by count only), so one bad row never stalls every window.
+    Such a row is never deleted, nor changed, as the deployment's (``shared/retention.item_scope``). Every run skips
+    it, the daily retention run and (8.00.00, G97) an erasure alike, so one bad row never fails every erasure that
+    matches it: counted on the job and audit rows (``UNSCOPED_ROW_COUNTER``, possibly more than once across a
+    hand-over: above 0 is what matters), logged by count only, and printed as ``UNSCOPED_ROWS_METRIC``, which the
+    ``retention-runs`` alarm sums (shared/ops_alerts.py), so an operator finds and removes the row (the runbook,
+    docs/source-policies.md). The items, Radar and boards phases read their pages through it.
     """
     items = page.get('Items', [])
     kept = [item for item in items if not _unscoped(item)]
@@ -884,7 +957,7 @@ def _without_unscoped_rows(run: dict[str, Any], page: dict) -> dict:
     if not skipped:
         return page
     run[UNSCOPED_ROW_COUNTER] = int(run.get(UNSCOPED_ROW_COUNTER) or 0) + skipped
-    metrics.add_metric(name='RetentionUnscopedRowsSkipped', unit='Count', value=skipped)
+    registries.emit(UNSCOPED_ROWS_METRIC, 'unscoped_row')
     logger.warning('Retention skipped rows whose WS# partition names no workspace', extra={'rows': skipped})
     return {**page, 'Items': kept}
 
@@ -916,9 +989,16 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
     # The copy only when one migrates: a filter built for one store alone (no copy to reach) is called as it was.
     condition = walk.filters(store) if copy is None else walk.filters(store, copy=copy)
     table, run = walk.tables[store], walk.run
-    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy)
-    retention_run = run['mode'] == MODE_RETENTION
     named = run.get('workspace_id')
+    # (8.00.00, G95) An erasure by a field a correction can replace also reaches the kept Silver versions that alone
+    # hold the value (silver_history.py): their items come back beside the matches, and only the matches are erased.
+    history = silver_history.for_run(run, str(walk.event.get('value') or ''), walk.s3, RAW_DATA_BUCKET,
+                                     walk.aggregates, _named_scope(walk) if named else None,
+                                     copy) if store == STORE_FEEDBACK else None
+    if history is not None:
+        condition = condition | history.candidates()
+    # (8.00.00, G91) the erased value, for the whole files it rewrites (file_rewrite.py; never stored or logged)
+    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy, value=str(walk.event.get('value') or ''))
     def tombstones(items: list[dict]) -> None:
         write_tombstones(walk.aggregates, run, items, store)
 
@@ -930,10 +1010,10 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
 
     # 7.96.00: a job that names a workspace reads that workspace's index partitions, filtered there, keys only, each
     # hit re-read (item_walk.py); it Scans only when handed over with a Scan cursor or its workspace names no creation time.
-    indexed = _workspace_index_walk(walk, cursor) if named and store == STORE_FEEDBACK else None
+    indexed = _workspace_index_walk(walk, cursor, history) if named and store == STORE_FEEDBACK else None
     if indexed is not None:
         def walk_page(at: dict | None) -> dict:
-            page = indexed.page(at)
+            page = _without_unscoped_rows(run, indexed.page(at))
             _only_in_workspace(str(named), page)
             return page
 
@@ -943,17 +1023,19 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
         owned = radar_walk.owned_review_pages(table, _named_scope(walk), condition, PAGE_SIZE)
 
         def owned_page(at: dict | None) -> dict:
-            page = owned(at)
+            page = _without_unscoped_rows(run, owned(at))
             _only_in_workspace(str(named), page)
             return page
 
         return _erase_pages(walk, phase, cursor, owned_page, tombstones, erase)
 
     def scan(at: dict | None) -> dict:
-        page = _scan_page(table, condition, at)
+        page = _without_unscoped_rows(run, _scan_page(table, condition, at))
+        if history is not None:
+            page = history.split(page)
         if named:
             _only_in_workspace(str(named), page)
-        return _without_unscoped_rows(run, page) if retention_run else page
+        return page
 
     return _erase_pages(walk, phase, cursor, scan, tombstones, erase)
 
@@ -966,12 +1048,14 @@ def _named_scope(walk: Walk) -> WorkspaceScope:
     return scope
 
 
-def _workspace_index_walk(walk: Walk, cursor: dict | None) -> item_walk.IndexWalk | None:
-    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``), or None to Scan."""
+def _workspace_index_walk(walk: Walk, cursor: dict | None,
+                          history: silver_history.SilverHistory | None = None) -> item_walk.IndexWalk | None:
+    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``; with ``history``, its
+    kept Silver versions' candidates too, 8.00.00), or None to Scan."""
     scope = _named_scope(walk)
     return item_walk.index_walk(walk.run, str(walk.event.get('value') or ''), walk.tables[STORE_FEEDBACK],
                                 walk.tables.get(members.STORE_MEMBERS), scope, cursor,
-                                walk.clock().astimezone(UTC).date(), PAGE_SIZE)
+                                walk.clock().astimezone(UTC).date(), PAGE_SIZE, history)
 
 
 def _migration_copy(walk: Walk) -> WorkspaceScope | None:
@@ -1084,19 +1168,37 @@ def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every board request and +1 of the erased email (``boards.py``): the deployment's
     job by its Scan (every place's rows), a job that names a workspace by that workspace's listing alone (7.506.00)."""
     table, value = walk.tables[boards.STORE_BOARDS], str(walk.event.get('value') or '')
-    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, _migration_copy(walk))
+    # (8.00.00, G65) by email, or by name (``boards.NAME_FIELD``: the deployment's own boards and default's copy)
+    field = str(walk.run.get('field') or boards.ERASE_FIELD)
+    copy = _migration_copy(walk)
+    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, copy, field)
     if walk.run.get('workspace_id'):
         place = _named_scope(walk)
-        return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.workspace_page(table, place, value, at),
+        return _erase_pages(walk, PHASE_BOARDS, cursor,
+                            lambda at: _without_unscoped_rows(walk.run,
+                                                              boards.workspace_page(table, place, value, at, field)),
                             eraser.tombstones, eraser.erase, boards.listing_position)
-    return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
+    # (8.00.00, G97) A row under a WS# key naming no workspace is skipped and counted, never failing the job.
+    return _erase_pages(walk, PHASE_BOARDS, cursor,
+                        lambda at: _without_unscoped_rows(walk.run, boards.scan_page(table, value, at, field, copy)),
                         eraser.tombstones, eraser.erase)
+
+
+def _replace_support_audit_ids(walk: Walk, cursor: dict | None) -> dict | None:
+    """Replace the email-derived id each +1 delete record of the erased address kept (``support_audit_ids.py``)."""
+    replacer = support_audit_ids.SupportAuditIds(walk.run, walk.tables, str(walk.event.get('value') or ''))
+    return _step_walk(walk, PHASE_SUPPORT_AUDIT_IDS, cursor, replacer.step)
 
 
 def _erase_from_members(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every workspace membership row of the erased email (``members.py``)."""
     table, value = walk.tables[members.STORE_MEMBERS], str(walk.event.get('value') or '')
     eraser = members.MemberEraser(walk.run, walk.tables)
+    if members.applies_by_name(walk.run):
+        # (8.00.00, G65) a workspace's own erasure by name: its own memberships of that name
+        place = _named_scope(walk)
+        return _erase_pages(walk, PHASE_MEMBERS, cursor, lambda at: members.name_page(table, place, value, at),
+                            eraser.tombstones, eraser.erase)
     return _erase_pages(walk, PHASE_MEMBERS, cursor, lambda at: members.scan_page(table, value, at),
                         eraser.tombstones, eraser.erase)
 
@@ -1136,7 +1238,8 @@ def _mark_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     projects = walk.tables['projects']
     voice = _voice_scratch(walk)
     handed_over = _step_walk(walk, PHASE_LINEAGE, cursor,
-                             lambda at: lineage.deployment_step(projects, walk.aggregates, walk.run, at, voice))
+                             lambda at: lineage.deployment_step(projects, walk.aggregates, walk.run, at, voice,
+                                                                jobs_table=walk.tables.get(lineage_jobs.STORE_JOBS)))
     if handed_over is None:
         registries.clear_owed(walk.aggregates, walk.run)
         walk.run[registries.LINEAGE_DONE] = True
@@ -1243,7 +1346,7 @@ def _mark_workspace_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     voice = _voice_scratch(walk)
     return _step_walk(walk, PHASE_WORKSPACE_LINEAGE, cursor,
                       lambda at: lineage.workspace_step(projects, walk.aggregates, walk.run, at, listing, walk.clock,
-                                                        voice))
+                                                        voice, jobs_table=walk.tables.get(lineage_jobs.STORE_JOBS)))
 
 
 def _voice_scratch(walk: Walk) -> voice_scratch.VoiceScratch | None:
@@ -1271,15 +1374,17 @@ def _erase_participants(walk: Walk, cursor: dict | None) -> dict | None:
 
 
 def _erase_email_senders(walk: Walk, cursor: dict | None) -> dict | None:
-    """Delete, by key, the email inbox's per-sender rows of the erased address (``email_senders.py``), a scope a step."""
+    """Delete, by key, the email inbox's per-sender rows of the erased address and (8.00.00, G66) the copies its copies
+    rows name (``email_senders.py``, ``email_copies.py``), a scope a step."""
     eraser = email_senders.SenderRowEraser(walk.run, walk.tables, str(walk.event.get('value') or ''),
-                                           clock=walk.clock)
+                                           clock=walk.clock, s3=walk.s3, raw_bucket=RAW_DATA_BUCKET)
     return _step_walk(walk, PHASE_EMAIL_SENDERS, cursor, eraser.step)
 
 
 def _erase_agent_memory(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, from the engineering agents' memory, the person the address's account names (``agent_memory.py``)."""
-    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    directory = directory_lookup.with_identities(
+        directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID), walk.aggregates)
     eraser = agent_memory.AgentMemoryEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
                                             client=get_dynamodb_client(), clock=walk.clock)
     return _step_walk(walk, PHASE_AGENT_MEMORY, cursor, eraser.step)
@@ -1289,7 +1394,8 @@ def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, on the prioritization boards, the ballots of the person the address's account names
     (``board_ballots.py``: deleted), and in each scope it walks take them off Radar's rows that record who saved or
     started them (``person_fields.py``), step by step."""
-    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    directory = directory_lookup.with_identities(
+        directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID), walk.aggregates)
     # (7.582.00) The engineering runs' objects the actors walk reaches; none without the bucket (a reached run then
     # fails the job, named: engineering_actors.py ``EngineeringBucketUnset``).
     objects = engineering_objects.EngineeringObjects(walk.s3, ENGINEERING_WORKSPACE_BUCKET) \
@@ -1299,6 +1405,21 @@ def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_BOARD_BALLOTS, cursor, eraser.step)
 
 
+def _erase_room_ballots(walk: Walk, cursor: dict | None) -> dict | None:
+    """Delete a room vote's anonymous ballots of the erased ballot id, on every board the job walks
+    (``room_ballots.py``), step by step."""
+    eraser = room_ballots.RoomBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), walk.clock)
+    return _step_walk(walk, PHASE_ROOM_BALLOTS, cursor, eraser.step)
+
+
+def _erase_accounts(walk: Walk, _cursor: dict | None) -> dict | None:
+    """Delete the person's app and board accounts through the users API, one call (``accounts.py``)."""
+    accounts.erase_accounts(walk.run, walk.aggregates, str(walk.event.get('value') or ''), USERS_FUNCTION,
+                            accounts.invoke_users(get_lambda_client()))
+    record_progress(walk.aggregates, walk.run, PHASE_ACCOUNTS)
+    return None
+
+
 def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     """Remove the erased review ids the engineering runs and the issues' run claims keep
     (``engineering_lineage.py``)."""
@@ -1306,14 +1427,25 @@ def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_ENGINEERING_LINEAGE, cursor, walker.step)
 
 
+def _citation_index_step(walk: Walk, at: dict | None) -> dict | None:
+    """One step of the conversations' and memories' citation index: the deployment's passes (review_backfill.py
+    ``step``), or (8.00.00, G98) a workspace's job's own (``workspace_step``, its own partitions only)."""
+    scope = walk_scope(walk.run)
+    if scope is None:
+        return review_backfill.step(walk.tables, at, walk.clock)
+    return review_backfill.workspace_step(walk.tables, scope, at)
+
+
 def _first_phases(walk: Walk) -> list[str]:
     """The phases a run naming no workspace takes before any other: 7.93.00 (3g-d2) the review registries' check
     (with the projects table); 8.00.00 (W7b) the briefs' citation index backfill (brief_backfill.py), so no review is
     deleted while a brief citing it is missing from the index (one read once done); and (W7b item 6, with
     voc-conversations) the conversations' and memories' citation index brought up to date (review_backfill.py), so the
-    item deletes find every conversation saved before the run by Query. None for a workspace's job."""
+    item deletes find every conversation saved before the run by Query. A workspace's job (8.00.00, G98) takes the
+    last in its own scope only (review_backfill.py ``workspace_step``: its own conversations and memories)."""
     if walk.run.get('workspace_id'):
-        return []
+        own = review_backfill.STORE_CONVERSATIONS in walk.tables and walk_scope(walk.run) is not None
+        return [PHASE_REVIEW_CITATIONS] if own else []
     first = [PHASE_REGISTRIES] if 'projects' in walk.tables else []
     first.append(PHASE_BRIEF_CITATIONS)
     if review_backfill.STORE_CONVERSATIONS in walk.tables:
@@ -1341,14 +1473,18 @@ def _phases(walk: Walk) -> list[str]:
     2b's review, D5): a window may fail closed as it reaches them (``_walk_phases``), every other mark made by then."""
     if walk.owed_only:
         return [PHASE_REGISTRIES, PHASE_LINEAGE]
+    if room_ballots.applies(walk.run):
+        # (8.00.00, G85) An erasure by a room vote's ballot id reaches those ballots only (no item, row or person
+        # holds the id), then the exports of each workspace it deleted one in.
+        return [PHASE_ROOM_BALLOTS, PHASE_EXPORTS]
     # (8.00.00, G210) The quarantined messages after the form tests, in every run: the phase decides what it reaches.
     phases = [PHASE_ITEMS, PHASE_FORM_TESTS, PHASE_QUARANTINE]
     first = _first_phases(walk)
     # The exports of every workspace the item scan, the memberships, the projects or the participants reached, after
     # them (decided when it is reached: exports.py), so an export started between them is swept too; before the
     # lineage passes. Each such workspace's exports were already closed (locked, marked erased) when the run first met
-    # it: no link meanwhile.
-    exports_phase = [PHASE_EXPORTS] if walk.run['mode'] == MODE_ERASE else []
+    # it: no link meanwhile. Since 8.00.00 (G87) in a retention window too: the workspaces whose item it deleted.
+    exports_phase = [PHASE_EXPORTS]
     projects_phase = [PHASE_WORKSPACE_PROJECTS] if project_people.applies(walk.run, walk.tables) else []
     # Then the participants (7.72.00), after the boards' +1s are de-identified, so no later promote finds the address
     # to make a participant of again (participants.py); a job handed over in an earlier phase across the upgrade
@@ -1373,17 +1509,23 @@ def _phases(walk: Walk) -> list[str]:
     # The boards (an erasure by email): the deployment's Scan reaches every workspace's rows (7.491.00); a job that names
     # a workspace walks its own, by its listing, no Scan (7.506.00, B4b), after its Radar, before its people phases.
     boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
+    # (8.00.00, G104) then the +1 delete records that kept the address's derived id (support_audit_ids.py)
+    if boards_phase and support_audit_ids.applies(walk.run):
+        boards_phase.append(PHASE_SUPPORT_AUDIT_IDS)
     if walk.run.get('workspace_id'):
         # A workspace's own whole-source job (default's, 7.475.00; any other's, 7.615.00) sweeps its own folders of
         # the source after its items.
-        raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
+        raw_phase = [PHASE_RAW, PHASE_ORPHAN_UPLOADS] if walk.run.get('field') == SOURCE_FIELD else []
         # 8.00.00 per workspace: a workspace's own erasure also walks the agents' memory and the engineering marks, in
         # the deployment's order, in its own engineering scope only (engineering_lineage.py ``fixed_scopes``).
         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
         engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
             engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
-        return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
-                *exports_phase, *workspace_lineage, *engineering_phase]
+        # (8.00.00, G65) a workspace's own erasure by name: its memberships of that name, after its boards.
+        members_phase = [PHASE_MEMBERS] if (members.STORE_MEMBERS in walk.tables
+                                            and members.applies_by_name(walk.run)) else []
+        return [*first, *phases, *radar_phase, *boards_phase, *members_phase, *projects_phase, *memory_phase,
+                *ballots_phase, *raw_phase, *exports_phase, *workspace_lineage, *engineering_phase]
     phases.extend(radar_phase)
     phases.extend(boards_phase)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
@@ -1398,8 +1540,12 @@ def _phases(walk: Walk) -> list[str]:
     if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)):
         phases.append(PHASE_AGENT_MEMORY)
     phases.extend(ballots_phase)
+    # (8.00.00, G120 and G79) The person's accounts, once every phase that resolves the address to them has run.
+    if accounts.applies(walk.run, USERS_FUNCTION):
+        phases.append(PHASE_ACCOUNTS)
     if walk.run.get('field') == SOURCE_FIELD:
-        phases.append(PHASE_RAW)
+        # (8.00.00, G92) then the source's uploads no item points at (orphan_uploads.py)
+        phases.extend([PHASE_RAW, PHASE_ORPHAN_UPLOADS])
     phases.extend(exports_phase)
     if 'projects' in walk.tables:
         phases.append(PHASE_LINEAGE)
@@ -1522,14 +1668,18 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_EXPORTS: _erase_exports,
     PHASE_RADAR: lambda walk, cursor: _walk_store(walk, PHASE_RADAR, cursor),
     PHASE_BOARDS: _erase_from_boards,
+    PHASE_SUPPORT_AUDIT_IDS: _replace_support_audit_ids,
     PHASE_MEMBERS: _erase_from_members,
     PHASE_RAW: _sweep_raw,
+    PHASE_ORPHAN_UPLOADS: lambda walk, cursor: _step_walk(
+        walk, PHASE_ORPHAN_UPLOADS, cursor,
+        orphan_uploads.OrphanUploads(walk.run, walk.s3, RAW_DATA_BUCKET, _migration_copy(walk)).step),
     PHASE_LINEAGE: _mark_lineage,
     PHASE_REGISTRIES: _check_registries,
     PHASE_BRIEF_CITATIONS: lambda walk, cursor: _step_walk(
         walk, PHASE_BRIEF_CITATIONS, cursor, lambda _at: None if brief_backfill.step(walk.aggregates) else {}),
-    PHASE_REVIEW_CITATIONS: lambda walk, cursor: _step_walk(
-        walk, PHASE_REVIEW_CITATIONS, cursor, lambda at: review_backfill.step(walk.tables, at, walk.clock)),
+    PHASE_REVIEW_CITATIONS: lambda walk, cursor: _step_walk(walk, PHASE_REVIEW_CITATIONS, cursor,
+                                                            lambda at: _citation_index_step(walk, at)),
     PHASE_WORKSPACE_PROJECTS: _erase_from_projects,
     PHASE_WORKSPACE_LINEAGE: _mark_workspace_lineage,
     PHASE_PARTICIPANTS: _erase_participants,
@@ -1537,6 +1687,8 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_SAVED_LINKS: _erase_saved_links,
     PHASE_AGENT_MEMORY: _erase_agent_memory,
     PHASE_BOARD_BALLOTS: _erase_board_ballots,
+    PHASE_ROOM_BALLOTS: _erase_room_ballots,
+    PHASE_ACCOUNTS: _erase_accounts,
     PHASE_ENGINEERING_LINEAGE: _mark_engineering_lineage,
 }
 
@@ -1581,6 +1733,8 @@ def _citation_walk_alone(mode: object, event: dict[str, Any], context: Any) -> d
         return brief_backfill.run_alone(_tables()['aggregates'], event, _lambda_clock(context), reinvoke)
     if mode == review_backfill.MODE:
         return review_backfill.run_alone(_tables(), event, _lambda_clock(context), reinvoke, workspaces.utc_now)
+    if mode == layout_backfills.MODE:   # 8.00.00, G113
+        return layout_backfills.run_alone(_tables(), event, _lambda_clock(context), reinvoke)
     return None
 
 
@@ -1602,6 +1756,14 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
                                           'workspaces': tables.get(members.STORE_MEMBERS)},
                                   get_s3_client(), RAW_DATA_BUCKET, _lambda_clock(context),
                                   lambda payload: invoke_lambda_async(context.function_name, payload))
+    if mode == engineering_transcripts.MODE:   # (8.00.00, G124) the engineering transcripts' daily expiry
+        return engineering_transcripts.handle(
+            event, _tables(), get_s3_client(), ENGINEERING_WORKSPACE_BUCKET,
+            engineering_transcripts.lifetime_days(os.environ), _lambda_clock(context),
+            lambda payload: invoke_lambda_async(context.function_name, payload), workspaces.utc_now)
+    if mode == lineage_reowe.MODE:   # 8.00.00 (G76): the retry of an owe a failed run could not write
+        return lineage_reowe.handle(_tables()['aggregates'], event,
+                                    lambda payload: invoke_lambda_async(context.function_name, payload))
     if mode not in (MODE_RETENTION, MODE_ERASE):
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}
@@ -1620,7 +1782,7 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
                                                         str(context.aws_request_id), now=now,
                                                         ends_by=now + RUN_DEADLINE))
         except _AWS_ERRORS as error:
-            return _not_recorded(tables, event, mode, error)
+            return _not_recorded(tables, event, mode, error, context)
         return _invocation(tables, event, context, mode, row)
 
 
@@ -1643,7 +1805,8 @@ class _WaitingRow:
             self.row.not_waiting()
 
 
-def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, error: Exception) -> dict:
+def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, error: Exception,
+                  context: Any = None) -> dict:
     """A window invocation whose run row could not be written (shared/scheduled_runs.py): it runs nothing, never
     unseen by the migration, and fails like any other failure (round 2, R2-1 and R2-2): counted by the alarm, its
     lineage owed (a later generation of the chain may have deleted), its audit row written."""
@@ -1652,7 +1815,7 @@ def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, erro
     logger.error('Retention window: its run could not be recorded for the migration; it ran nothing',
                  extra={'error_type': type(error).__name__})
     registries.emit(registries.FAILED_METRIC, 'RunNotRecorded')
-    _owe_after_failure(tables, state)
+    _owe_after_failure(tables, state, context)
     return _finish(tables['aggregates'], state, STATUS_FAILED, 'The run could not be recorded for the migration')
 
 
@@ -1670,7 +1833,7 @@ def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mod
     if state['generation'] >= MAX_GENERATIONS:
         # A failure like any other (round 2, R2-1 and R2-2): counted by the alarm, and its lineage owed.
         registries.emit(registries.FAILED_METRIC, 'TooManyHandOvers')
-        _owe_after_failure(tables, state)
+        _owe_after_failure(tables, state, context)
         return _finish(tables['aggregates'], state, STATUS_FAILED, 'Stopped after too many hand-overs')
     before = (state['deleted_items'], state['deleted_radar_items'], _workspace_items(state),
               _deployment_radar_items(state))
@@ -1699,13 +1862,15 @@ def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mod
                 bump_radar_version(tables[STORE_RADAR], None)  # the deployment's own counter
 
 
-def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any]) -> None:
+def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any], context: Any = None) -> None:
     """A run that fails (any failure path: round 2, R2-1) after it deleted, before its deployment lineage pass ended,
     owes that pass (registries.py ``owe``), so the next run with complete registries marks what it deleted; one that
     deleted nothing but cannot replay what is owed says so (``note_owed``). It never raises (round 2, q-10): a failure
     here is logged, the run's own failure stays the one recorded or raised, and a run that deleted still says its marks
-    are owed, that they could not be recorded (``OWE_FAILED_REASON``, the metric's ``OWE_FAILED``: q-1). Never a
-    workspace's own job (its lineage is ``workspace_lineage``)."""
+    are owed, that they could not be recorded (``OWE_FAILED_REASON``, the metric's ``OWE_FAILED``: q-1), and (8.00.00,
+    G76; with the invocation's ``context``) queues the owe's retry (lineage_reowe.py), so the owed row is written once
+    DynamoDB takes it and a later run replays the marks. Never a workspace's own job (its lineage is
+    ``workspace_lineage``)."""
     if ('projects' not in tables or walk_scope(run) is not None or run.get(registries.LINEAGE_DONE) is True
             or run.get(registries.LINEAGE_OWED) is True):
         return
@@ -1719,6 +1884,8 @@ def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any]) -> None:
         logger.warning('Could not record the owed lineage of a failed run', extra={'error_type': type(e).__name__})
         if _deleted_anything(run):
             registries.note_owed(run, reason=registries.OWE_FAILED_REASON, error_type=registries.OWE_FAILED)
+            if context is not None:
+                lineage_reowe.queue(run, lambda payload: invoke_lambda_async(context.function_name, payload))
 
 
 def _workspace_items(run: dict[str, Any]) -> int:
@@ -1742,12 +1909,15 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
             # backfill while it is not done (brief_backfill.py: no deployment waits for an erasure to finish it);
             # an erase event that cannot run leaves its job as it was.
             if mode == MODE_RETENTION:
+                _start_layout_backfills(tables, context)
                 _start_citation_walks(tables, context)
             return (_finish(aggregates_table, state, STATUS_COMPLETED) if mode == MODE_RETENTION
                     else {'status': 'nothing_to_do'})
         # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while
         # another holder has it, the run waits and hands over unchanged (migration_hold.py), up to MAX_LOCK_WAITS.
         starting_window = mode == MODE_RETENTION and state['generation'] == 0
+        if starting_window:
+            _start_layout_backfills(tables, context)
         # (7.612.00, voc-lead's 05:48, TENETS D5) a daily window starting marks the lock wanted and tries again within
         # its own invocation, as an erasure does: a holder that yields (M2's steps, the gone-copies job, at its next
         # page or record) lets it run that same day
@@ -1781,6 +1951,10 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         # 7.461.00: past the opening of writes the deployment has moved into default, whose partitions hold its own
         # data too (D8). Checked here, at each invocation (a run, each resume), whenever the job was queued.
         _refuse_past_the_move(tables, state)
+        if mode == MODE_ERASE and state['generation'] == 0:
+            # (8.00.00, G73) its started row before its first phase, so before any tombstone: a run killed before its
+            # end's audit row is still known, and its ids settle once it can no longer run (erasure_audit.py)
+            erasure_audit.write_started(aggregates_table, state)
         # 7.93.00: a window that retains nothing still replays the lineage an earlier run owed (its registries and
         # lineage phases only; retention is opt-in, so a deployment may never run a window that deletes).
         handed_over = _walk_phases(Walk(tables, context, event, state, filters, get_s3_client(),
@@ -1799,7 +1973,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.
         registries.emit(registries.FAILED_METRIC, type(e).__name__)
-        _owe_after_failure(tables, state)
+        _owe_after_failure(tables, state, context)
         raise
     else:
         return handed_over or _finish(aggregates_table, state, STATUS_COMPLETED)
@@ -1808,7 +1982,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
     logger.error('Retention run failed', extra={'mode': mode, 'error_type': failure, **aws_call})
     # The alarm's metric (7.93.00; shared/ops_alerts.py): by service, and by service and the failure's name.
     registries.emit(registries.FAILED_METRIC, failure)
-    _owe_after_failure(tables, state)
+    _owe_after_failure(tables, state, context)
     return _finish(aggregates_table, state, STATUS_FAILED,
                    f'Run failed ({failure})' + (f': {what_to_do}' if what_to_do else ''))
 

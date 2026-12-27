@@ -21,9 +21,18 @@ docs/prioritization.md "Storage").
   pointers (``WS#{ws}#VOTING_SESSION``, ``#VOTING_SESSION_ROW``) are not exported: each expires with its session and its
   id is the QR's secret; the ballots they took are here (entities.py ``NOT_EXPORTED``).
 
-The cursor is the Query's key (``start``), checked by the workspace layer before it is sent; the setup's metric ids are
-read again (one GetItem, strongly consistent) for each page, so a page resumed after a setup change still keeps every
-score its ballots hold under a metric id.
+Since 8.00.00 (G164) the board's ballots have a partition of their own, ``WS#{ws}#PRIORITIZATION_BALLOTS``
+(shared/prioritization_ballots.py), and the ones written before stay in the board's partition until
+scripts/projects/move_ballots.py moves them and writes the scope's done marker. The entity reads the board's partition,
+then the ballots' own (the cursor's ``ballots``), each ballot once: while the marker is missing, a ballot of the board's
+partition that has a copy in the ballots' own is left to that copy, which goes out with the old one's fields under its
+own (``merged_ballot``, one strongly consistent GetItem per ballot each side, only until the move is done); once the
+marker exists, only the ballots' own partition's ballots go out. The marker itself is never a row of the export. An
+export that runs while the move runs may list a ballot moved between its two reads twice, never none.
+
+The cursor is the Query's key (``start``), checked by the workspace layer before it is sent, and the partition it is in
+(``ballots``); the setup's metric ids are read again (one GetItem, strongly consistent) for each page, so a page resumed
+after a setup change still keeps every score its ballots hold under a metric id.
 """
 from __future__ import annotations
 
@@ -31,8 +40,9 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any, Final
 
-from jobs.workspace_export.pages import Page, classified_rows, last_key, only, start
+from jobs.workspace_export.pages import Page, classified_rows, items, last_key, only, start
 from shared.prioritization_axes import BUILTIN_AXIS_IDS, CONFIG_SK, EDITOR_SUB_FIELD, all_axis_ids, config_from_item
+from shared.prioritization_ballots import ballots_pk, is_ballot, is_moved_marker, merged_ballot, moved_key
 from shared.prioritization_keys import (
     PRIORITIZATION_PK,
     ROW_BALLOT_WRITES_FIELD,
@@ -46,6 +56,8 @@ from shared.ws_repo import WorkspaceScope, WorkspaceTable
 __all__ = ['ENTITIES', 'SKIPPED', 'PrioritizationSource']
 
 ENTITIES: Final = ('prioritization',)
+#: (8.00.00, G164) The cursor's flag: True while the entity reads the ballots' own partition.
+BALLOTS_PART: Final = 'ballots'
 #: The board's rows of a kind this release does not list: skipped, counted.
 SKIPPED: Final = 'prioritization_rows_skipped'
 #: The pre-ballot scores map's ``sk`` (api/projects_handler.py ``LEGACY_SCORES_SK``, a bundle the export cannot import).
@@ -113,10 +125,51 @@ class PrioritizationSource:
             return ballot_shown(item, metric_ids)
         return None
 
+    def _moved(self) -> bool:
+        """Whether the workspace's ballots are all in their own partition (its done marker, read strongly)."""
+        marker = self._aggregates.get_item(moved_key(self.scope), ConsistentRead=True, ProjectionExpression='pk')
+        return isinstance(marker.get('Item'), Mapping)
+
+    def _stored(self, pk: str, sk: str) -> dict[str, Any] | None:
+        found = self._aggregates.get_item({'pk': pk, 'sk': sk}, ConsistentRead=True).get('Item')
+        return dict(found) if isinstance(found, Mapping) else None
+
+    def _board_items(self, found: list[dict[str, Any]], moved: bool) -> list[dict[str, Any]]:
+        """A page of the board's partition as it goes out: a ballot left out once the move is done, or while it has a
+        copy in the ballots' own partition (it goes out there, merged)."""
+        kept: list[dict[str, Any]] = []
+        for item in found:
+            if is_ballot(item) and (moved or self._stored(ballots_pk(self.scope), str(item['sk'])) is not None):
+                continue
+            kept.append(item)
+        return kept
+
+    def _ballot_items(self, found: list[dict[str, Any]], moved: bool) -> list[dict[str, Any]]:
+        """A page of the ballots' own partition as it goes out: its marker left out; each ballot over its copy left in
+        the board's partition while the move is not done (``merged_ballot``)."""
+        kept: list[dict[str, Any]] = []
+        for item in found:
+            if is_moved_marker(item):
+                continue
+            if not moved and is_ballot(item):
+                item = merged_ballot(self._stored(board_pk(self.scope), str(item['sk'])), item) or item
+            kept.append(item)
+        return kept
+
     def page(self, _entity: str, cursor: Mapping[str, Any]) -> Page:
-        """One page of the board, each skipped row counted once (pages.py ``classified_rows``)."""
-        page = self._aggregates.query('pk', board_pk(self.scope), **start(cursor.get('start')))
+        """One page of the board (its partition, then its ballots' own), each skipped row counted once (pages.py
+        ``classified_rows``)."""
+        in_ballots = cursor.get(BALLOTS_PART) is True
+        here: dict[str, Any] = {BALLOTS_PART: True} if in_ballots else {}
+        pk = ballots_pk(self.scope) if in_ballots else board_pk(self.scope)
+        page = self._aggregates.query('pk', pk, **start(cursor.get('start')))
+        moved = self._moved()
+        found = self._ballot_items(items(page), moved) if in_ballots else self._board_items(items(page), moved)
         metric_ids = self._metric_ids()
-        rows, skipped = classified_rows(page, lambda item: self._shown(item, metric_ids), {}, SKIPPED)
+        rows, skipped = classified_rows({'Items': found}, lambda item: self._shown(item, metric_ids), here, SKIPPED)
         following = last_key(page)
-        return Page(rows, {'start': following} if following else None, {SKIPPED: skipped} if skipped else {})
+        if following:
+            after: dict[str, Any] | None = {**here, 'start': following}
+        else:
+            after = None if in_ballots else {BALLOTS_PART: True}
+        return Page(rows, after, {SKIPPED: skipped} if skipped else {})

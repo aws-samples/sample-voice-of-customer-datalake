@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import i18n from 'i18next'
-import { DEFAULT_RETENTION_DAYS, isPiiPolicy, PII_COPY } from './piiPolicy'
+import { DEFAULT_RETENTION_DAYS, isPiiPolicy, PII_COPY, withModelPass } from './piiPolicy'
+import { defaultSourceProfile } from '../../api/sourceProfilesApi'
 import type { PiiPolicy } from '../../api/types'
 
 describe('isPiiPolicy', () => {
@@ -32,5 +33,22 @@ describe('PII_COPY', () => {
 
   it('starts a retention window at a year', () => {
     expect(DEFAULT_RETENTION_DAYS).toBe(365)
+  })
+})
+
+describe('withModelPass (8.00.00)', () => {
+  const profile = defaultSourceProfile('support_tickets')
+
+  it('turns the model pass on, and off by leaving the field out, as the server stores it', () => {
+    const on = withModelPass(profile, true)
+    expect(on.pii_llm).toBe(true)
+    const off = withModelPass(on, false)
+    expect(off).toStrictEqual(profile)
+    expect('pii_llm' in off).toBe(false)
+  })
+
+  it('labels the switch and says what it costs', () => {
+    expect(i18n.t('components:sourcesManager.modelPassLabel')).toBe('Find names and addresses in other languages')
+    expect(i18n.t('components:sourcesManager.modelPassHint')).toContain('one model call')
   })
 })

@@ -782,8 +782,10 @@ def test_project_delete_retries_fence_when_tombstone_insert_loses(mock_table):
     assert 'if_not_exists(#deleting, :now)' in second_fence['UpdateExpression']
 
 
+@patch('projects.mark_persona_threads')
+@patch('projects.delete_persona_objects')
 @patch('projects.projects_table')
-def test_persona_delete_transaction_carries_status_tombstone_fence(mock_table):
+def test_persona_delete_transaction_carries_status_tombstone_fence(mock_table, _objects, _marks):
     mock_table.name = 'test-projects-table'
 
     from projects import delete_persona

@@ -38,6 +38,7 @@ from shared.project_keys import (
     project_type_pk,
     version_partition_key,
 )
+from shared.test.layout_marks import seed_layout_marks
 from shared.test.moto_tables import (
     create_aggregates_table_with_metric_index,
     create_pk_sk_table,
@@ -126,6 +127,7 @@ def world() -> Iterator[World]:
         participants = create_pk_sk_table(PARTICIPANTS_TABLE, resource)
         conversations = create_pk_sk_table(CONVERSATIONS_TABLE, resource)
         agents = create_table_with_gsi1(resource, AGENTS_TABLE, AGENTS_LISTING_INDEX)
+        seed_layout_marks(agents)
         feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)

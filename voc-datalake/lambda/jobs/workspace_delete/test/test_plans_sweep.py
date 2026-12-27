@@ -20,6 +20,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from shared import plans_store as ps
+from shared.test.layout_marks import remove_layout_mark
 from shared.test.off_the_role import as_the_test
 from shared.test.plan_fixture_plans import active_slots, fixture_plan
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
@@ -183,16 +184,38 @@ def test_meta_goes_after_every_step_and_journal_row_of_its_plan_across_pages(wor
     assert _rows_of(world, plan_id) == []
 
 
-def test_the_delete_says_plans_may_be_missing_until_the_backfill_has_run(world):
+def test_the_delete_refuses_by_name_until_the_plans_backfill_has_run(world):
+    """(8.00.00, G113) Without the plans backfill's mark the delete stops at the plans sweep, by name and resumable,
+    and deletes none of the plan's rows (a plan approved before 7.617.00 may be in no registry yet)."""
     event = _world(world)
-    _plan(world, 'sub-ada', WS, finished=True)
-    assert run_to_the_end(world, event)[-1]['status'] == 'completed'
-    assert _job(world)['counts'].get('plans_backfill_pending') == 1
+    plan_id = _plan(world, 'sub-ada', WS, finished=True)
+    remove_layout_mark(world.agents, ps.BACKFILL_MARK)
+    assert run_to_the_end(world, event)[-1] == {'status': 'failed', 'workspace_id': WS}
+    assert _job(world)['error'] == 'The delete failed in plans (PlansBackfillPending)'
+    assert _rows_of(world, plan_id) != []
 
 
-def test_once_the_backfill_has_run_the_delete_says_nothing_of_it(world):
-    event = _world(world)
-    world.agents.put_item(Item={**ps.BACKFILL_MARK, 'at': NOW.isoformat()})
-    _plan(world, 'sub-ada', WS, finished=True)
+def test_once_the_backfill_has_run_the_delete_reports_nothing_pending(world):
+    event = _world(world)   # the conftest's world holds both layout marks (shared/test/layout_marks.py)
+    plan_id = _plan(world, 'sub-ada', WS, finished=True)
     assert run_to_the_end(world, event)[-1]['status'] == 'completed'
     assert 'plans_backfill_pending' not in _job(world)['counts']
+    assert _rows_of(world, plan_id) == []
+
+
+def test_the_delete_refuses_by_name_until_the_counters_backfill_has_run(world):
+    """(8.00.00, G113) Without the counters backfill's mark the counters sweep stops before it lists a counter (a
+    row written before 7.616.00 may carry no ``ws_counter`` yet), by name and resumable."""
+    event = _world(world)
+    remove_layout_mark(world.agents, ps.COUNTERS_BACKFILL_MARK)
+    assert run_to_the_end(world, event)[-1] == {'status': 'failed', 'workspace_id': WS}
+    assert _job(world)['error'] == 'The delete failed in counters (CountersBackfillPending)'
+
+
+def test_a_born_deployment_needs_no_counters_mark(world):
+    """A deployment born on workspaces (custom_resources/born_mark.py: the plans' mark with ``born``) has no counter
+    row written before 7.616.00: its delete runs without the counters' mark."""
+    event = _world(world)
+    remove_layout_mark(world.agents, ps.COUNTERS_BACKFILL_MARK)
+    world.agents.put_item(Item={**ps.BACKFILL_MARK, 'at': NOW.isoformat(), 'by': 'deployment', ps.BORN_FIELD: True})
+    assert run_to_the_end(world, event)[-1]['status'] == 'completed'

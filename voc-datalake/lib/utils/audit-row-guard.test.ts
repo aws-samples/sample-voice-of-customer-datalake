@@ -13,7 +13,9 @@ import { IamPolicySchema, statementsByRole, type IamStatement } from '../test-su
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import {
-  AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID, AUDIT_DENY_WRITE_SID, applyAuditRowGuard, type NamedAuditWriter,
+  AUDIT_DENY_CHANGE_BUT_ID_SID, AUDIT_DENY_CHANGE_SID, AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID, AUDIT_DENY_OTHER_PARTITION_SID,
+  AUDIT_DENY_UPDATE_OUTSIDE_ID_SID, AUDIT_DENY_WRITE_SID, AUDIT_ID_REPLACEMENT_ATTRIBUTES, applyAuditRowGuard,
+  type NamedAuditWriter,
 } from './audit-row-guard';
 import { byCodeUnit } from './compare';
 
@@ -71,7 +73,9 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // (8.00.00, G18) The chat API and the persona generator: a workspace's delete record's copy in its own audit
   // (AUDIT#WS#* only, lambda/shared/delete_audit.py workspace_twin). The ballots API (8.00.00): a room vote opened or
   // closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in voc-aggregates only, lambda/shared/write_audit.py).
-  WorkspacesTable: ['VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole',
+  // (8.00.00, G118) The agents API: a workspace's agent or workflow deleted for good (AUDIT#WS#* only).
+  WorkspacesTable: ['VocApiStack/AgentsLambdaRole', 'VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole',
+    'VocApiStack/FeedbackFormLambdaRole',
     'VocApiStack/PersonaGeneratorRole', 'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
     // The pin form lookup policy is VocCoreStack's since 8.00.00 (the table's stack: VocApiStack's resource budget).
@@ -110,6 +114,9 @@ function writtenBy(statements: Statement[]): string[] {
 /** What {@link denied} answers when the role has no statement with that sid. */
 const NO_STATEMENT: Statement = { Action: [], Resource: undefined };
 const denied = (statements: Statement[], sid: string): Statement => statements.find((s) => s.Sid === sid) ?? NO_STATEMENT;
+/** (8.00.00, G104) A holder's id-replacement Denies of one kind: `sid`, or `sid` numbered (one per replaced table). */
+const idDeniesOf = (statements: Statement[], sid: string): Statement[] =>
+  statements.filter((s) => s.Sid === sid || new RegExp(`^${sid}\\d+$`).test(s.Sid ?? ''));
 
 /** `role`'s one-partition Deny, held to a Deny of the puts (put and batch-write) in voc-aggregates alone. */
 function aggregatesPutDeny(role: string): Statement {
@@ -135,7 +142,9 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   it.each(writers)('%s may not change or remove an audit row in any table it writes', (_role, statements) => {
     // Each written table sits in ONE of the two Denies (its ARN written once): the change-Deny for the tables the
     // role writes audit rows in, the write-Deny (change actions + puts) for every other one. Both carry the change
-    // actions and the AUDIT# condition, so together they cover every table the role writes.
+    // actions and the AUDIT# condition, so together they cover every table the role writes. (8.00.00, G104) A table
+    // whose audit ids the retention worker replaces sits in a third, without the update, which its own two Denies hold
+    // to the id replacement alone (the next case).
     const changeActions = ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem'];
     const denies = [AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID]
       .map((sid) => statements.find((statement) => statement.Sid === sid))
@@ -145,13 +154,33 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       expect(changeActions.filter((action) => !actionsOf(deny).includes(action))).toStrictEqual([]);
       expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
     }
-    expect(denies.flatMap(tablesOf).sort(byCodeUnit)).toStrictEqual(writtenBy(statements));
+    const replaced = idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID);
+    for (const deny of replaced) {
+      expect(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem'].filter((a) => !actionsOf(deny).includes(a))).toStrictEqual([]);
+      expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
+    }
+    expect([...denies, ...replaced].flatMap(tablesOf).sort(byCodeUnit)).toStrictEqual(writtenBy(statements));
+  });
+
+  it.each(writers)('%s may update an audit row only to replace a +1 record\'s id, if at all (8.00.00, G104)', (role, statements) => {
+    const replaced = idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID).flatMap(tablesOf).sort(byCodeUnit);
+    if (replaced.length > 0) expect(role).toMatch(/^VocProcessingStack\/RetentionWorker/);
+    for (const table of replaced) {
+      const outside = idDeniesOf(statements, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID).filter((s) => tablesOf(s).includes(table));
+      const others = idDeniesOf(statements, AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID).filter((s) => tablesOf(s).includes(table));
+      expect([...outside, ...others].map(actionsOf)).toStrictEqual([['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']]);
+      expect(JSON.stringify(others[0]?.Condition)).toContain('"dynamodb:Attributes"');
+    }
   });
 
   it.each(GUARDED_TABLES)('%s: only its audit writers may put (or batch-write) an audit row', (table) => {
+    // (8.00.00, G104) a non-writer's put Deny of a table whose ids it replaces is in its change-but-id Deny
+    const putDenied = (statements: Statement[]): string[] => [denied(statements, AUDIT_DENY_WRITE_SID),
+      ...idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID).filter((s) => actionsOf(s).includes('dynamodb:PutItem'))]
+      .flatMap(tablesOf);
     const mayPut = writers
       .filter(([, statements]) => writtenBy(statements).includes(table))
-      .filter(([, statements]) => !tablesOf(denied(statements, AUDIT_DENY_WRITE_SID)).includes(table))
+      .filter(([, statements]) => !putDenied(statements).includes(table))
       .map(([role]) => role).sort(byCodeUnit);
     expect(mayPut).toStrictEqual(AUDIT_WRITERS[table]);
   });
@@ -204,9 +233,10 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect(deniedPut('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context')).toBe(true);
   });
 
-  it('only the ballots, settings, users, logs, feedback-form and chat APIs, the persona generator, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
+  it('only the agents, ballots, settings, users, logs, feedback-form and chat APIs, the persona generator, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
     const holders = [...byRole].filter(([, statements]) => denied(statements, AUDIT_DENY_OTHER_PARTITION_SID) !== NO_STATEMENT);
-    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/BallotsLambdaRole',
+    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/AgentsLambdaRole',
+      'VocApiStack/BallotsLambdaRole',
       'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole',
       'VocApiStack/PersonaGeneratorRole', 'VocApiStack/SettingsLambdaRole',
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy', 'VocCoreStack/PinFormLookupPolicy',
@@ -243,8 +273,8 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     ]);
   });
 
-  it.each(['VocApiStack/ChatLambdaRole', 'VocApiStack/PersonaGeneratorRole'])(
-    '%s puts no audit row in voc-workspaces but a workspace delete record\'s copy in AUDIT#WS#* (G18)', (role) => {
+  it.each(['VocApiStack/AgentsLambdaRole', 'VocApiStack/ChatLambdaRole', 'VocApiStack/PersonaGeneratorRole'])(
+    '%s puts no audit row in voc-workspaces but a workspace delete record (or its copy) in AUDIT#WS#* (G18, G118)', (role) => {
       expect(partitionLimits(role)).toStrictEqual([
         { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
           'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
@@ -322,10 +352,16 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy'])(
     '%s may put no audit row in voc-workspaces but a workspace\'s own, and change or remove none', (holder) => {
       const statements = byRole.get(holder) ?? [];
-      const change = denied(statements, AUDIT_DENY_CHANGE_SID);
+      // (8.00.00, G104) voc-workspaces in its change-but-id Deny: every change but the id replacement's update
+      const change = denied(statements, AUDIT_DENY_CHANGE_BUT_ID_SID);
       expect(tablesOf(change)).toContain('WorkspacesTable');
       expect(actionsOf(change).sort(byCodeUnit))
-        .toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem']);
+        .toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem']);
+      const outside = denied(statements, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID);
+      expect(tablesOf(outside)).toContain('WorkspacesTable');
+      expect(outside.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+        'dynamodb:LeadingKeys': expect.arrayContaining([`AUDIT#WS#ws_${'?'.repeat(26)}`]) } });
+      expect(tablesOf(denied(statements, AUDIT_DENY_CHANGE_SID))).not.toContain('WorkspacesTable');
       expect(tablesOf(denied(statements, AUDIT_DENY_WRITE_SID))).not.toContain('WorkspacesTable');
       expect(partitionLimits(holder)).toContainEqual({ tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
         'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': [`AUDIT#WS#ws_${'?'.repeat(26)}`] } } });
@@ -442,6 +478,37 @@ describe('applyAuditRowGuard (one stack)', () => {
     expect(managedSids([])).toStrictEqual([AUDIT_DENY_WRITE_SID]);
     expect(managedSids(['/M'], 'AUDIT#WS#*')).toStrictEqual([AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID]);
   });
+
+  // (8.00.00, G104) An id replacer (the retention worker's holders): its update of the one partition's named attributes
+  // is the only change of an audit row its Denies let through.
+  it('an id replacer is denied every change but an update of the replaced partition\'s named attributes', () => {
+    const { app, stack, table } = guardedTableStack();
+    const role = new iam.Role(stack, 'R', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+    table.grantReadWriteData(role);
+    applyAuditRowGuard(app, { tables: [table], writers: [],
+      idReplacers: [{ table, holderPathPart: '/R', partitionKey: 'AUDIT#delete' }] });
+    const statements = Object.values(Template.fromStack(stack).findResources('AWS::IAM::Policy'))
+      .flatMap((policy) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+    const bySid = (sid: string) => statements.find((statement) => statement.Sid === sid);
+    expect(statements.flatMap((statement) => statement.Sid ?? []).sort(byCodeUnit)).toStrictEqual([
+      `${AUDIT_DENY_CHANGE_BUT_ID_SID}2`, AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID]);
+    expect([bySid(`${AUDIT_DENY_CHANGE_BUT_ID_SID}2`)?.Action].flat().sort(byCodeUnit)).toStrictEqual(
+      ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem']);
+    expect(bySid(AUDIT_DENY_UPDATE_OUTSIDE_ID_SID)?.Condition).toStrictEqual({ ...AUDIT_CONDITION,
+      'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] } });
+    expect(bySid(AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID)?.Condition).toStrictEqual({
+      'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] },
+      'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': [...AUDIT_ID_REPLACEMENT_ATTRIBUTES] } });
+  });
+
+  it('a holder outside the replacer\'s path keeps the whole Deny', () => {
+    const { app, stack, table } = guardedTableStack();
+    const role = new iam.Role(stack, 'Other', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+    table.grantReadWriteData(role);
+    applyAuditRowGuard(app, { tables: [table], writers: [],
+      idReplacers: [{ table, holderPathPart: '/R/', partitionKey: 'AUDIT#delete' }] });
+    expect(sids(Template.fromStack(stack))).toStrictEqual([AUDIT_DENY_WRITE_SID]);
+  });
 }, SYNTH_TIMEOUT_MS);
 
 // 7.84.00 (projects 3g3-b): with the engineering agents, voc-engineering holds the agents' memory erasure's tombstone
@@ -475,13 +542,15 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
     // Its engineering policy updates voc-engineering, so it is guarded in itself: named a writer of the role's two
     // partitions, never a Deny of the role's own puts (a Deny in any policy of the role would cancel them).
     const ENGINEERING_POLICY = 'VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy';
+    // (8.00.00, G70) Its knowledge packs' policy updates voc-engineering too: named the same way.
+    const KNOWLEDGE_POLICY = 'VocProcessingStack/RetentionWorkerRetentionKnowledgePolicy';
     const SETTINGS = 'VocApiStack/SettingsLambdaRole';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
       && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
-    expect(mayPut).toStrictEqual([RETENTION, ENGINEERING_POLICY, SETTINGS].sort(byCodeUnit));
+    expect(mayPut).toStrictEqual([RETENTION, ENGINEERING_POLICY, KNOWLEDGE_POLICY, SETTINGS].sort(byCodeUnit));
     const own = (holder: string) => (engineering.get(holder) ?? [])
       .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
-    for (const holder of [RETENTION, ENGINEERING_POLICY]) {
+    for (const holder of [RETENTION, ENGINEERING_POLICY, KNOWLEDGE_POLICY]) {
       expect(own(holder)?.Condition, holder).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
         'dynamodb:LeadingKeys': ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] } });
     }

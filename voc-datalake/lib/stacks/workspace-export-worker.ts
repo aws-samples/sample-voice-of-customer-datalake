@@ -36,8 +36,9 @@
  *     boards' audience), `PARTICIPANTS` (its index) and `PERSON#*`, `LIST#*` and `ASK#*` partitions; never `EMAIL#*`
  *     (an address guard, a hash of a person's address) or a token's deployment-wide `TOKEN#*` row, no index, no write.
  *     IAM cannot pin the sort key or the attributes there: only the code exports the listed row kinds' allowlisted
- *     fields (lambda/jobs/workspace_export/participants.py). The prioritization board (`WS#{one id}#PRIORITIZATION`)
- *     is read under voc-aggregates' grant above;
+ *     fields (lambda/jobs/workspace_export/participants.py). The prioritization board (`WS#{one id}#PRIORITIZATION`,
+ *     and since 8.00.00 its ballots' own `WS#{one id}#PRIORITIZATION_BALLOTS` and that partition's done marker) is
+ *     read under voc-aggregates' grant above;
  *   - voc-agents (7.80.00): Query only, of any one workspace id's `AGENT_REGISTRY`, `AGENT#*`, (W6c) `RUN#*` (a
  *     run's journal) and `WORKFLOW#*` partitions and (3g3-c) its `SETTINGS#engineering` and
  *     `SETTINGS#engineering_setup`, on the table; no write, no index (lambda/jobs/workspace_export/agents.py); and

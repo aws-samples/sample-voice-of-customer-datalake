@@ -18,6 +18,8 @@ from moto import mock_aws
 from moto_helpers import invoke, pk_sk_table, rest_event
 
 from shared import library_index, library_objects, library_routes, library_store, library_worker
+from shared.delete_audit import DELETE_NOT_RECORDED, DELETE_NOT_RECORDED_CODE
+from shared.test.delete_record_refusals import refusing_delete_records
 from shared.library_keys import chunks_pk, item_key, slug_key
 from shared.test.library_fixtures import docx, pdf
 from shared.test.memory_fixtures import fake_vector
@@ -467,6 +469,26 @@ def test_a_delete_whose_object_versions_were_refused_is_503_and_keeps_the_rows(l
         assert library.call('DELETE', path)[0] == 503
     assert 'Item' in library.table.get_item(Key=item_key(item_id, workspace=None))
     assert library.call('DELETE', path) == (200, {'success': True, 'deleted': item_id})
+
+
+def test_a_delete_whose_record_cannot_be_written_is_503_and_deletes_nothing(library):
+    """8.00.00, G115 (TENETS.md D5): the record is written before anything goes; refused, the 503 and the item, its
+    slug, its passages and its file all kept, and a later delete records and deletes it."""
+    item = library.upload(REPORT)
+    item_id, path = item['item_id'], f"/projects/library/{item['item_id']}"
+    with patch.object(library.table, 'put_item', side_effect=refusing_delete_records(library.table.put_item)):
+        status, body = library.call('DELETE', path, caller=ADMIN)
+    assert (status, body['code'], body['error']) == (503, DELETE_NOT_RECORDED_CODE, DELETE_NOT_RECORDED)
+    assert 'Item' in library.table.get_item(Key=item_key(item_id, workspace=None))
+    assert 'Item' in library.table.get_item(Key=slug_key(item['slug'], workspace=None))
+    assert library.table.query(KeyConditionExpression='pk = :p',
+                               ExpressionAttributeValues={':p': chunks_pk(item_id, workspace=None)})['Items'] != []
+    assert library.s3.get_object(Bucket=BUCKET, Key=f'library/{item_id}/original')['Body'].read() == REPORT
+    assert library.table.query(KeyConditionExpression='pk = :p',
+                               ExpressionAttributeValues={':p': 'AUDIT#delete'})['Items'] == []
+    assert library.call('DELETE', path, caller=ADMIN) == (200, {'success': True, 'deleted': item_id})
+    audit = library.table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': 'AUDIT#delete'})
+    assert [row['sk'] for row in audit['Items']] == [f'library_item#{item_id}']
 
 
 def test_the_context_signs_native_items_and_searches_the_others(library):

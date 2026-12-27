@@ -18,6 +18,8 @@ Message kinds (JSON body):
 * ``{"kind": "import", "import_id", "chunk", "notify"?, "workspace_id"?}`` — one
   chunk of a pasted page (≤ 200k chars, chunked deterministically); the next
   chunk is re-enqueued, so no single invocation carries a whole page.
+* ``{"kind": "reembed", "pk", "sk", "workspace_id"?}`` (8.00.00) — a memory whose
+  statement an erasure redacted, embedded again (shared/memory_reembed.py).
 
 ``workspace_id`` (shared/memory_store.py ``session_message``, ``import_message``):
 the workspace the conversation or the import is in; everything is read and
@@ -46,6 +48,7 @@ from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 
 from shared import job_notices
 from shared import memory_policy as policy
+from shared import memory_reembed
 from shared import memory_store as store
 from shared.api import get_raw_categories_config
 from shared.aws import get_dynamodb_resource, get_s3_client, get_sqs_client
@@ -498,6 +501,9 @@ _ROUTES = {
     KIND_PROJECT_CHAT: lambda message, now, workspace: process_text_source(message, now, workspace=workspace),
     KIND_AGENT_RUN: lambda message, now, workspace: process_text_source(message, now, workspace=workspace),
     KIND_IMPORT: lambda message, now, workspace: process_import(message, now, workspace=workspace),
+    # (8.00.00, G101) a memory whose words an erasure changed, embedded again (shared/memory_reembed.py).
+    memory_reembed.KIND_REEMBED: lambda message, _now, workspace: memory_reembed.process(
+        message, store.get_memory_table(), workspace=workspace),
 }
 
 

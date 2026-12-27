@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { CORE_LAMBDA_LOG_GROUPS, queueNamesOf } from './api-logs-diagnostics';
+import { CORE_LAMBDA_LOG_GROUPS, peekedQueueNamesOf, queueNamesOf } from './api-logs-diagnostics';
 
 const FnJoin = z.object({ 'Fn::Join': z.tuple([z.string(), z.array(z.unknown())]) });
 const PseudoRef = z.object({ Ref: z.string().startsWith('AWS::') });
@@ -95,15 +95,24 @@ describe('the logs API searches this deployment\'s logs', () => {
 });
 
 describe('the logs API peeks the failure queues', () => {
-  const queueArns = () => queueNamesOf(logsEnv().OPS_ALERTS_QUEUES ?? '')
-    .map((name) => `arn:<AWS::Partition>:sqs:${TEST_ENV}:${name}`);
+  const arnsOf = (names: string[]) => names.map((name) => `arn:<AWS::Partition>:sqs:${TEST_ENV}:${name}`);
+  const queueArns = () => arnsOf(peekedQueueNamesOf(logsEnv().OPS_ALERTS_QUEUES ?? ''));
+  const countedArns = () => {
+    const watched = logsEnv().OPS_ALERTS_QUEUES ?? '';
+    const peeked = peekedQueueNamesOf(watched);
+    return arnsOf(queueNamesOf(watched).filter((name) => !peeked.includes(name)));
+  };
 
-  it('reads exactly the queues alerting watches, with no delete', () => {
+  it('reads exactly the queues alerting watches, with no delete, and never receives from one counted only', () => {
     const sqs = grants('sqs:');
-    expect([...sqs.keys()]).toStrictEqual(['sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage']);
+    expect([...sqs.keys()].sort(byCodeUnit)).toStrictEqual(['sqs:GetQueueAttributes,sqs:GetQueueUrl',
+      'sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage']);
     const arns = queueArns();
     expect(arns.length).toBeGreaterThanOrEqual(5);
     expect(sqs.get('sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage')?.resources).toStrictEqual(arns);
+    // (8.00.00, G119) voc-retention's failure record: its count only (an erasure's record holds the erased value).
+    expect(countedArns()).toStrictEqual([expect.stringContaining(':voc-retention-failures-')]);
+    expect(sqs.get('sqs:GetQueueAttributes,sqs:GetQueueUrl')?.resources).toStrictEqual(countedArns());
   }, SYNTH_TIMEOUT_MS);
 
   it('decrypts only through SQS and only for those queues', () => {

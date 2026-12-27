@@ -250,6 +250,11 @@ def fan_out_once(plugin_id: str, event: Mapping) -> None:
         metrics.add_metric(name="IngestFanOutFailures", unit="Count", value=1)
 
 
+#: The reason a run in a workspace that is not active is refused with (``run_in_workspace``); an S3-triggered plugin
+#: reads it to hand a late upload to the workspace's delete (_shared/late_uploads.py, 8.00.00 G108).
+WORKSPACE_NOT_ACTIVE = "workspace_not_active"
+
+
 def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]) -> dict:
     """The one entry of every ingestor's ``lambda_handler`` (docs/multi-workspace.md).
 
@@ -301,8 +306,8 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
         logger.warning("Ingestor event refused: its workspace is not active",
                        extra={"plugin_id": SOURCE_PLATFORM, "workspace_id": scope.ws})
         metrics.add_metric(name="IngestorWorkspaceNotActive", unit="Count", value=1)
-        _end_refused_run(event, scope, "workspace_not_active")
-        return {"status": "refused", "reason": "workspace_not_active"}
+        _end_refused_run(event, scope, WORKSPACE_NOT_ACTIVE)
+        return {"status": "refused", "reason": WORKSPACE_NOT_ACTIVE}
     if is_scheduled_tick(event):
         fan_out_once(SOURCE_PLATFORM, event)
         # After the fan-out, so the workspaces still run.

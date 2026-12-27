@@ -33,6 +33,15 @@ describe('normalizeSourceProfiles', () => {
     expect(profile?.retention_days).toBeNull()
     expect(rest).toStrictEqual([])
   })
+
+  it('reads the model pass only when it is on (8.00.00)', () => {
+    const [on, off, junk] = normalizeSourceProfiles({ sources: [
+      { id: 'de_reviews', pii: 'redact', pii_llm: true }, { id: 'plain', pii: 'redact', pii_llm: false },
+      { id: 'odd', pii: 'redact', pii_llm: 'yes' },
+    ] })
+    expect(on?.pii_llm).toBe(true)
+    expect([off && 'pii_llm' in off, junk && 'pii_llm' in junk]).toStrictEqual([false, false])
+  })
 })
 
 describe('erasure jobs', () => {

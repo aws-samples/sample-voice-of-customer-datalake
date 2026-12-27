@@ -187,7 +187,8 @@ export const VOICE_SCRATCH_TAG_VALUE = 'voice';
  * With the engineering agents (on by default; docs/autonomous-engineering.md): the connections' caches,
  * `engineering/cache/`, a rebuildable copy of repository code, expire after ENGINEERING_CACHE_EXPIRATION_DAYS, their
  * noncurrent versions ENGINEERING_NONCURRENT_DAYS later. The runs' objects are in voc-eng-workspace and kept: they are
- * workspace artifacts, and an expiry of them waits for one that writes its `AUDIT#delete` row (TENETS.md D5; planned).
+ * workspace artifacts, never expired by a lifecycle rule (it records nothing); since 8.00.00 an ended run's transcripts
+ * are deleted after their lifetime by voc-retention, each delete recorded first (retention-engineering-transcripts.ts).
  * Since 7.582.00 an erasure by email deletes a reached run's (retention-engineering-objects.ts).
  */
 export const ENGINEERING_CACHE_PREFIX = 'engineering/cache/';
@@ -214,8 +215,9 @@ const ENGINEERING_NONCURRENT_DAYS = 1;
 /**
  * The engineering workspace bucket (with the engineering agents; lambda/engineering/workspace/layout.py):
  * `ws/<ws>/runs/<run>/<agent>/commits/…`, an agent's findings, gate records, logs and patches, and
- * `ws/<ws>/reports/<run>/…`, the commit, PR and goal reports. Nothing in it expires until an expiry that writes its
- * `AUDIT#delete` row exists (TENETS.md D5; planned). The scope is spelled out in every grant, never a bare `*`: an IAM
+ * `ws/<ws>/reports/<run>/…`, the commit, PR and goal reports. No lifecycle rule expires anything in it; since 8.00.00
+ * voc-retention deletes an ended run's transcripts after their lifetime, each delete's `AUDIT#delete` row first
+ * (TENETS.md D5; retention-engineering-transcripts.ts). The scope is spelled out in every grant, never a bare `*`: an IAM
  * wildcard crosses `/`, so a wildcard in place of the workspace would let the reports' keys match a run object whose
  * path holds `/reports/`. Since 8.00.00 every workspace has its own engineering agents (lambda/shared/engineering_scope.py
  * `scope_of`), so each grant names every scope `engineeringGrantScopesOf` gives (`default`, and one workspace id's exact
@@ -732,7 +734,7 @@ export function createCoreBuckets(
       exportExpiryRule(),
       voiceScratchExpiryRule(),
       // The engineering agents' repository caches (with the engineering agents); their runs' objects are in
-      // voc-eng-workspace, where nothing expires.
+      // voc-eng-workspace, where no lifecycle rule expires anything (its transcripts: retention-engineering-transcripts.ts).
       ...engineeringExpiryRules(engineeringAgents),
     ],
     cors: [{

@@ -16,7 +16,6 @@ from moto import mock_aws
 
 from shared import document_share as ds
 from shared import ws_repo
-from shared.document_comments import email_digest
 from shared.exceptions import ConflictError, NotFoundError
 from shared.project_keys import comments_pk, project_pk, review_link_key, review_link_registry_pk
 from shared.review_share_audience import share_key
@@ -71,10 +70,11 @@ def test_a_workspace_link_is_its_row_its_pointer_its_listing_its_registry_row_an
     [route] = partition_items(table, f'DOCSHARE#{share_id}')
     assert set(route) == {'pk', 'sk', 'workspace_id', 'routed_at', 'ttl'}
     assert route['workspace_id'] == A.ws
-    # The route expires with the link (its ttl), leaving an expired link dark; the registry row has none, so the
-    # workspace's delete always finds the link.
+    # The route expires with the link (its ttl), leaving an expired link dark; the registry row (8.00.00, G78) a month
+    # after it, so the workspace's delete always finds the link while any row of it is left.
     [registry] = partition_items(table, review_link_registry_pk(workspace=A))
-    assert (registry['sk'], 'ttl' in registry, route['ttl']) == (share_id, False, share['ttl'])
+    assert (registry['sk'], registry['ttl'], route['ttl']) == (
+        share_id, share['ttl'] + ds.REGISTRY_KEPT_AFTER_LINK_SECONDS, share['ttl'])
     # The registry row names the link's project and series, so the per-project delete (3h) reaches its links.
     assert (registry['project_id'], registry['series_id']) == (PROJECT, SERIES['series_id'])
     assert [row['share_id'] for row in partition_items(table, comments_pk(PROJECT, SERIES['series_id'], workspace=A))] == [
@@ -148,7 +148,7 @@ def test_revoking_a_workspace_link_revokes_that_one_only(table):
 def test_a_reviewers_writes_are_counted_in_the_links_workspace(table):
     ds.count_reviewer_write(table, SHARE_ID, REVIEWER, workspace=A)
     ds.count_reviewer_write(table, SHARE_ID, REVIEWER, workspace=None)
-    rate = f'DCRATE#{SHARE_ID}#{email_digest(REVIEWER)}'
+    rate = f'DCRATE#{SHARE_ID}#{ds.reviewer_digest(REVIEWER)}'
     assert [row['n'] for row in partition_items(table, f'WS#{A.ws}#{rate}')] == [1]
     assert [row['n'] for row in partition_items(table, rate)] == [1]
     assert partition_items(table, f'WS#{B.ws}#{rate}') == []
@@ -191,7 +191,7 @@ def test_the_deployments_create_is_the_transaction_sent_before_and_its_registry_
     series = {'pk': 'COMMENT_SERIES_IDS', 'sk': f"{PROJECT}#{SERIES['series_id']}", 'project_id': PROJECT,
               'series_id': SERIES['series_id'], 'listed_at': at}
     registry = {'pk': 'DOCSHARE_IDS', 'sk': share['share_id'], 'created_at': at, 'project_id': PROJECT,
-                'series_id': SERIES['series_id']}
+                'series_id': SERIES['series_id'], 'ttl': share['ttl'] + ds.REGISTRY_KEPT_AFTER_LINK_SECONDS}
     assert recording.calls == [{'TransactItems': [
         {'Put': {'TableName': TABLE, 'Item': share, 'ConditionExpression': 'attribute_not_exists(pk)'}},
         {'Put': {'TableName': TABLE, 'Item': index}},

@@ -732,6 +732,8 @@
     },
     "restrictedLabel": "Eingeschränkt",
     "restrictedHint": "Nur Admins und Personen, denen diese Quelle gewährt wurde (Benutzer → Zugriff einer Person), sehen ihre Bewertungen.",
+    "modelPassLabel": "Namen und Adressen in anderen Sprachen finden",
+    "modelPassHint": "Comprehend findet Namen und Adressen nur auf Englisch und Spanisch. Eingeschaltet liest das Anreicherungsmodell auch die Bewertungen dieser Quelle in anderen (oder unbekannten) Sprachen und schwärzt die Namen und Adressen, die es findet. Jede solche Bewertung kostet einen Modellaufruf.",
     "defaultsTitle": "Dimensionswerte für jede Bewertung aus dieser Quelle",
     "noDefault": "Kein Standard",
     "defaultPii": {
@@ -778,6 +780,7 @@
     "fieldLabel": "Abgleich nach",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Stimmzettel-ID einer Raumabstimmung",
       "source_id": "Quell-ID",
       "csv_row_id": "CSV-Zeilen-ID",
       "email": "E-Mail",
@@ -892,8 +895,13 @@
       "engineeringRunsHeld": "Engineering-Läufe unverändert gelassen, weil ein von ihnen neu gestarteter Lauf noch läuft (die Löschung erneut ausführen, sobald er endet): {{n, number}}",
       "engineeringObjects": "Gelöschte Dateien von Engineering-Läufen, jede Version (ein Lauf, der die Person nannte): {{n, number}}",
       "voiceSessions": "Gelöschte Sprachsitzungen, jede Version ihrer Dateien (ihre Belege zitierten eine gelöschte Bewertung): {{n, number}}",
+      "accountsDeleted": "Konten gelöscht: {{n, number}}",
+      "accountsRefused": "Durch die Benutzerregeln behaltene Konten (der letzte Administrator): unter Benutzer löschen, sobald es einen weiteren Administrator gibt: {{n, number}}",
+      "auditIdsReplaced": "Löschprotokolle von +1 auf Boards, deren aus der Adresse abgeleitete ID ersetzt wurde: {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
-      "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
+      "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}",
+      "freeTextRedacted": "Zeilen, deren Freitext die Adresse verlor: {{n, number}}",
+      "silverVersionsErased": "Gelöschte ältere Silver-Versionen mit dem Wert: {{n, number}}"
     },
     "notCheckedListed": "{{listed, number}} von {{total, number}} aufgeführt: der Auftrag behält nur die ersten. Prüfe den Rest von Hand.",
     "lineageMadeLater": "Ein späterer Lauf hat die Herkunftsmarkierungen gesetzt, die dieser Lauf schuldete.",

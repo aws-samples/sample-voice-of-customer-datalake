@@ -40,7 +40,8 @@ def _job_row(aws: dict[str, Any]) -> dict:
 
 
 @pytest.mark.parametrize(('field', 'value', 'source'), [
-    ('author', 'Jane Doe', None),
+    ('csv_row_id', 'row-7', None),
+    ('author', 'Jane Doe', 'web'),   # (8.00.00: a name limited to a source other than the boards')
     ('email', 'dana@example.com', 'web'),   # (limited to a source other than the boards')
 ])
 def test_an_erasure_that_reaches_no_board_takes_no_secret(aws, worker_context, field, value, source):
@@ -54,6 +55,15 @@ def test_an_erasure_that_reaches_no_board_takes_no_secret(aws, worker_context, f
 def test_an_erasure_by_email_takes_one(aws, worker_context, source):
     """The ones that re-key: its row, its secret spent once it completed."""
     assert _erase(aws, worker_context, 'email', 'dana@example.com', source)['status'] == 'completed'
+
+    [row] = _secret_rows(aws)
+    assert 'rekey_key' not in row
+    assert _job_row(aws)['erasure_secret_taken'] is True
+
+
+def test_an_erasure_by_name_takes_one(aws, worker_context):
+    """8.00.00 (G65): an erasure by name reaches the boards' reporter and supporter names, so it re-keys too."""
+    assert _erase(aws, worker_context, 'author', 'Jane Doe')['status'] == 'completed'
 
     [row] = _secret_rows(aws)
     assert 'rekey_key' not in row

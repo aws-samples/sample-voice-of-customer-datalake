@@ -5,13 +5,14 @@ instead: per poster per board per UTC day at most 20 new requests and 100 +1s, a
 most 500 new requests a day. Over a limit the route answers 429 ``rate_limited``. Admins are
 never limited; boards of other audiences are not either (their posters are known people).
 
-Counters are atomic rows in the feature-requests table, ``RATE#{board_id}#{email sha256}#{day}``
-(the board-wide one uses ``*`` for the hash) / ``COUNT``, with a ``ttl`` two days out. A new
+Counters are atomic rows in the feature-requests table, ``RATE#{board_id}#{poster digest}#{day}``
+(the board-wide one uses ``*`` for the digest; since 8.00.00 the digest is the address's HMAC under the deployment's
+digest key, shared/deployment_digest.py, before it a bare sha256 whose rows expire with their ``ttl``) / ``COUNT``,
+with a ``ttl`` two days out. A new
 request charges its poster and the board in ONE transaction, so a refused one counts nowhere.
 """
 from __future__ import annotations
 
-import hashlib
 import time
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -19,6 +20,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
+from shared.deployment_digest import address_digest
 from shared.engagement_identity import BoardViewer
 from shared.exceptions import TooManyRequestsError
 from shared.feature_boards_audience import audience_of
@@ -42,7 +44,9 @@ def rate_key(board_id: str, email_lc: str | None, day: str, *,
              workspace: WorkspaceScope | None = None) -> dict[str, str]:
     """A day's counter of a poster (or the whole board, ``*``) on a board of the scope (``WS#{ws}#`` before it in a
     workspace: its counters are its own)."""
-    poster = hashlib.sha256(email_lc.encode()).hexdigest() if email_lc else _BOARD_WIDE
+    # (8.00.00, G79) keyed by the deployment's digest key (shared/deployment_digest.py): a reader of the table who knows
+    # an address cannot tell whether that person posted
+    poster = address_digest(email_lc) if email_lc else _BOARD_WIDE
     return {'pk': scoped_pk(workspace, f'RATE#{board_id}#{poster}#{day}'), 'sk': 'COUNT'}
 
 

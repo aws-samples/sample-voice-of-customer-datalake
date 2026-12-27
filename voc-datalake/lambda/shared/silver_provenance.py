@@ -27,6 +27,13 @@ edit answers its error, the processor's message is retried by SQS, a reprocess j
 Because the version is written first, a change that is then refused (a 409, the item gone) leaves a version too: a
 true copy of a state the item held, of a change that did not land; the item's own ``updated_by`` / ``change_reason``
 say which change did.
+
+One version is not a true copy, by the owner's decision (8.00.00, tenet 6 over D1): the one a ``pii_check`` recheck
+keeps before it writes stricter texts (shared/pii_recheck.py). It holds those stricter texts in the fields the recheck
+changes (``SilverRedaction``), so no history keeps a name or address the check found, and it says so: its body's
+``redacted`` names those fields and the change's stamp (``updated_by``, ``updated_at``, ``change_reason``), beside the
+usual ``reason`` and ``changed_fields``. Its every other field is the item as it was, the mark ``pii_check: pending``
+included.
 """
 
 from __future__ import annotations
@@ -36,6 +43,7 @@ import json
 import os
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
@@ -56,9 +64,11 @@ __all__ = [
     'REASON_CSV_CORRECTION',
     'REASON_DATA_EXPLORER_EDIT',
     'REASON_DIMENSIONS_EDIT',
+    'REASON_PII_CHECK',
     'REASON_SOURCE_UPDATE',
     'SILVER_PREFIX',
     'SYSTEM_ACTOR',
+    'SilverRedaction',
     'SilverVersionNotKept',
     'change_stamp',
     'fields_of_update',
@@ -82,10 +92,12 @@ REASON_DATA_EXPLORER_EDIT: Final = 'data_explorer_edit'
 REASON_CSV_CORRECTION: Final = 'csv_correction'
 REASON_SOURCE_UPDATE: Final = 'source_update'
 REASON_REPROCESS: Final = 'reprocess'
+#: (8.00.00, G121) The owed name and address check of a live record, run again and passed (shared/pii_recheck.py).
+REASON_PII_CHECK: Final = 'pii_check'
 #: Every reason a change may give: a kept version with another one is still kept, and logged.
 CHANGE_REASONS: Final = frozenset({
     REASON_CATEGORY_EDIT, REASON_DIMENSIONS_EDIT, REASON_DATA_EXPLORER_EDIT, REASON_CSV_CORRECTION,
-    REASON_SOURCE_UPDATE, REASON_REPROCESS,
+    REASON_SOURCE_UPDATE, REASON_REPROCESS, REASON_PII_CHECK,
 })
 
 #: The actor of a change no person made (a source update, a CSV correction the queue applies).
@@ -104,6 +116,18 @@ _ALIAS_RE: Final = re.compile(r'#\w+')
 
 class SilverVersionNotKept(Exception):
     """The item's version could not be written: the caller must not change the item (TENETS.md D1)."""
+
+
+@dataclass(frozen=True)
+class SilverRedaction:
+    """(8.00.00) What a privacy change writes, applied to the version it keeps first (the module docstring).
+
+    ``fields``: the changed fields' stricter values, written over the item's in the version; ``stamp``: the change
+    stamp the change writes (``change_stamp``), recorded in the version's ``redacted``.
+    """
+
+    fields: Mapping[str, Any]
+    stamp: Mapping[str, Any]
 
 
 def _now() -> datetime:
@@ -189,14 +213,20 @@ def _policy_safe(item: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def _version_body(
     item: Mapping[str, Any], actor: Mapping[str, str], reason: str, changed_fields: Sequence[str], kept_at: str,
+    redaction: SilverRedaction | None = None,
 ) -> str:
-    return json.dumps({
-        'item': plain(_policy_safe(item)),
+    kept = {**item, **redaction.fields} if redaction is not None else item
+    body: dict[str, Any] = {
+        'item': plain(_policy_safe(kept)),
         'actor': _actor(actor),
         'reason': reason[:_MAX_REASON_CHARS],
         'changed_fields': sorted({str(name) for name in changed_fields}),
         'kept_at': kept_at,
-    }, sort_keys=True, default=str)
+    }
+    if redaction is not None:
+        body['redacted'] = {'fields': sorted(str(name) for name in redaction.fields),
+                            'stamp': plain(dict(redaction.stamp))}
+    return json.dumps(body, sort_keys=True, default=str)
 
 
 def _is_already_kept(error: ClientError) -> bool:
@@ -211,9 +241,12 @@ def _s3() -> Any:
 
 def keep_silver_version(
     item: Mapping[str, Any], *, actor: Mapping[str, str], reason: str, changed_fields: Sequence[str],
-    scope: WorkspaceScope | None = None,
+    scope: WorkspaceScope | None = None, redaction: SilverRedaction | None = None,
 ) -> str:
     """Write ``item`` as it was read, write-once, BEFORE the caller's change; its ``s3://`` URI.
+
+    With ``redaction`` (a ``pii_check`` recheck that redacts more; an empty one is ignored) the version holds the
+    stricter texts in its fields and records them and the change's stamp under ``redacted`` (the module docstring).
 
     An item of a workspace (``scope``, its ``pk`` in it) is kept under ``ws/{ws}/silver/``. An item whose ``pk`` is
     not in ``scope`` (or a workspace item kept without one), no bucket, no feedback id, or a put that fails raises
@@ -229,7 +262,8 @@ def keep_silver_version(
     if not bucket or prefix is None:
         raise _not_kept(reason, 'no bucket or no feedback id')
     moment = _now()
-    body = _version_body(item, actor, reason, changed_fields, moment.isoformat())
+    body = _version_body(item, actor, reason, changed_fields, moment.isoformat(),
+                         redaction if redaction is not None and redaction.fields else None)
     digest = hashlib.sha256(body.encode('utf-8')).hexdigest()[:_SHA_CHARS]
     key = f"{prefix}{moment.strftime('%Y%m%dT%H%M%S%fZ')}-{digest}.json"
     try:

@@ -11,6 +11,7 @@ config`` in the aggregates table)::
 
     {sources: [{id, label, pii, retention_days, retention_legal_basis, restricted,
                 dimension_defaults: {key: value}, tags: [str],
+                pii_llm?,                            # true: the model's name and address pass (8.00.00, G122)
                 radar_brand?, radar_domains?}],     # Radar sources only (shared.radar_brands)
      default_pii?,                                   # what a source without a profile gets (7.122.00)
      updated_at, updated_by}
@@ -275,6 +276,9 @@ def _profile(entry: object, dimensions_config: list[dict[str, Any]] | None, *, s
         'restricted': strict_bool(source, 'restricted', False, f'{what} restricted'),
         'dimension_defaults': _dimension_defaults(source, what, dimensions_config),
         'tags': tags,
+        # (8.00.00, G122) A name and address pass by the enrichment model for a language Comprehend does not read
+        # (shared/pii_llm.py): opt-in, pay per use; present only when on.
+        **({'pii_llm': True} if strict_bool(source, 'pii_llm', False, f'{what} pii_llm') else {}),
         # Radar sources (docs/radar.md): present only when the profile tracks another brand.
         **radar_profile_fields(source, what),
     }

@@ -550,6 +550,13 @@ class TestRegeneratePersonaAvatar:
 
 
 class TestDeletePersona:
+    @pytest.fixture(autouse=True)
+    def _objects_and_marks(self) -> Iterator[None]:
+        """Its objects (before its row) and its threads' marks (after) stand in here (8.00.00, G117): their own
+        suite, shared/test/test_persona_delete.py, tests them."""
+        with patch.object(projects, 'delete_persona_objects'), patch.object(projects, 'mark_persona_threads'):
+            yield
+
     @pytest.mark.usefixtures('no_table')
     def test_without_a_table_the_refusal_names_it(self):
         with pytest.raises(ConfigurationError) as exc:

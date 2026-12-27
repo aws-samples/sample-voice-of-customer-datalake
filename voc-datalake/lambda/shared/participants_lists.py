@@ -8,7 +8,8 @@ so a page of up to 500 people shows their lists from the one read that fetched t
 (no Query per person). A project link is ``PROJECT#{project}`` /
 ``LIST#{list}`` or ``PERSON#{person}``; the linked list / person keeps the project in
 its ``project_ids`` set, so deleting a list or erasing a person can find its links, and a project's delete
-removes them all (``delete_project_links``, since 7.558.00).
+removes them all (``delete_project_links``, since 7.558.00). A link route puts each link in one transaction with a
+check that its project stands (``link_while_project_stands``, since 8.00.00), so none outlives its project.
 
 Its scope works as shared/participants_store.py's docstring says: a required keyword-only ``workspace``, and with
 ``workspace=None`` each request is the one sent before. In a workspace every key is the workspace's (shared/participants_keys.py: a project link in ``WS#{ws}#PROJECT#{project}``,
@@ -18,7 +19,7 @@ it stays after the list is deleted (the hard delete sweeps it).
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
@@ -36,6 +37,7 @@ from shared.engagement_common import (
 from shared.exceptions import NotFoundError, ValidationError
 from shared.indexes import PARTICIPANTS_LISTING_INDEX
 from shared.ingest_tables import scoped_calls
+from shared.logging import logger
 from shared.participants_keys import (
     LIST_PARTITION_PREFIX,
     list_key,
@@ -74,6 +76,12 @@ PROJECT_LINK_KINDS: Final = ('LIST', 'PERSON')
 PROJECT_LINKS_READ: Final = {'ConsistentRead': True, 'ProjectionExpression': 'pk, sk', 'Select': 'SPECIFIC_ATTRIBUTES'}
 #: How many times ``add_member`` sends its transaction when a concurrent write cancels it.
 ADD_ATTEMPTS: Final = 3
+#: How many times a project link's transaction is sent when a concurrent write cancels it (``_link_while_standing``).
+LINK_ATTEMPTS: Final = 3
+#: Where a project link's transaction (``_link_entries``, then shared/participants_tables.py ``transact``'s project
+#: check, last) holds its link row (first), its list's or person's ``project_ids`` and the project's check.
+LINK_TARGET_INDEX: Final = 1
+LINK_PROJECT_INDEX: Final = 2
 LIST_NOT_FOUND: Final = 'List not found'
 _HIDDEN: Final = frozenset({'project_ids'})
 
@@ -269,71 +277,64 @@ def link(table: Any, project_id: str, kind: str, target_id: str, added_by: str, 
 
 
 def link_while_project_stands(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
-                              stands: Callable[[], bool], workspace: WorkspaceScope | None) -> bool:
-    """Link each ``(kind, target)`` of ``targets`` to the scope's project, then ask again whether the project
-    still stands (``stands``: its ``META`` read strongly consistent after every put, shared/engagement_identity.py
-    ``project_stands``). A delete whose fence landed since the route's gate may have read the project's
-    links before these were put (api/projects.py ``delete_project`` reads them after its fence), so they are taken
-    back (7.558.00): a put is either read by the delete or sees its fence here. True when the links stand; False
-    when they were taken back (the caller answers the project's 404).
+                              projects: Any, workspace: WorkspaceScope | None) -> bool:
+    """Link each ``(kind, target)`` of ``targets`` to the scope's project, each in ONE transaction (8.00.00) of its
+    link row, the list's or person's ``project_ids`` and a check that the project stands in voc-projects
+    (``projects``: its ``META`` under shared/project_writes.py ``PROJECT_WRITABLE_CONDITION``, the view's own in a
+    workspace). The project's delete fences its ``META`` before it reads the links (api/projects.py
+    ``delete_project``, strongly consistent): a link committed before the fence is read and removed by it, and one
+    sent after it is refused whole, so no link outlives its project, a writer killed mid-call included (before
+    8.00.00 the links were put, then taken back after a second read, and a writer killed in between left them).
 
-    A put or the check that fails takes back the links this call created (each put says whether its key held a link
-    already: ``ReturnValues`` ``ALL_OLD``, so a link the delete removed and this call put again counts as created,
-    and one another request made counts as not), then re-raises: a link that stood when this call put it is never
-    removed by its failure (the caller's retry links again). Every take-back goes in the delete's order
-    (``_take_back``), and one that fails does not stop the others: the first error is raised after them all. Open: a
-    writer killed between its puts and its check (its Lambda's timeout) takes nothing back;
-    scripts/projects/backfill_deleted_project_links.py, rerun, removes what such a writer left."""
-    created: list[tuple[str, str]] = []
-    try:
-        for kind, target in targets:
-            if _put_link(table, project_id, kind, target, added_by, workspace):
-                created.append((kind, target))
-        if stands():
-            return True
-    except Exception:
-        _take_back_all(table, project_id, created, workspace)
-        raise
-    _take_back_all(table, project_id, list(targets), workspace)
-    return False
+    True when every target was linked (a list or person gone meanwhile is not linked, and the rest go on); False at
+    the first refusal for the project (the caller answers the project's 404): nothing more is linked, and the links
+    this call committed before it are the delete's. Any other failure is raised, the links already committed
+    standing (the caller's retry links again, idempotently)."""
+    for kind, target in targets:
+        if not _link_while_standing(table, projects, project_id, kind, target, added_by, workspace=workspace):
+            return False
+    return True
 
 
 def _link_item(project_id: str, kind: str, target_id: str, added_by: str, *,
                workspace: WorkspaceScope | None) -> dict[str, Any]:
-    """A project's link row (``link``'s and ``_put_link``'s one shape)."""
+    """A project's link row (``link``'s and ``_link_entries``' one shape)."""
     return {**project_link_key(project_id, kind, target_id, workspace=workspace), 'target_id': target_id,
             'added_at': now_iso(), 'added_by': added_by}
 
 
-def _put_link(table: Any, project_id: str, kind: str, target_id: str, added_by: str,
-              workspace: WorkspaceScope | None) -> bool:
-    """``link`` for the scope's project, saying whether the put created the link (its key held none). A link this put
-    created is taken back when the list's or person's ``project_ids`` update after it fails, then the error goes up:
-    the caller learns of a put only once this returns, so it could not take that one back."""
-    calls = scoped_calls(table, workspace)
-    item = _link_item(project_id, kind, target_id, added_by, workspace=workspace)
-    old = calls.put_item(Item=item, ReturnValues='ALL_OLD').get('Attributes')
-    try:
-        _track(table, kind, target_id, project_id, linked=True, workspace=workspace)
-    except Exception:
-        if not old:   # the link this put created: its list or person never named the project, so the link alone goes
-            calls.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
-        raise
-    return not old
+def _link_entries(project_id: str, kind: str, target_id: str, added_by: str, *,
+                  workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """A link's transaction before its project's check: the link row, then the list's or person's ``project_ids``
+    (``LINK_TARGET_INDEX``), which must still be there."""
+    key = list_key(target_id, workspace=workspace) if kind == 'LIST' else person_key(target_id, workspace=workspace)
+    return [
+        {'Put': {'Item': _link_item(project_id, kind, target_id, added_by, workspace=workspace)}},
+        {'Update': {'Key': key, 'UpdateExpression': 'ADD project_ids :p', 'ConditionExpression': 'attribute_exists(pk)',
+                    'ExpressionAttributeValues': {':p': {project_id}}}},
+    ]
 
 
-def _take_back_all(table: Any, project_id: str, targets: Sequence[tuple[str, str]],
-                   workspace: WorkspaceScope | None) -> None:
-    """``_take_back`` each of the scope's project's ``targets``; one that fails does not stop the others, and the
-    first error is raised after them all."""
-    failure: Exception | None = None
-    for kind, target in targets:
+def _link_while_standing(table: Any, projects: Any, project_id: str, kind: str, target_id: str, added_by: str, *,
+                         workspace: WorkspaceScope | None) -> bool:
+    """One link's transaction (``link_while_project_stands``), sent again at most ``LINK_ATTEMPTS`` times in all while
+    a concurrent write cancels it. False when the project's check failed (fenced, deleted or gone); True otherwise,
+    also when its list or person is gone meanwhile (nothing written)."""
+    entries = _link_entries(project_id, kind, target_id, added_by, workspace=workspace)
+    for attempt in range(LINK_ATTEMPTS):
         try:
-            _take_back(table, project_id, kind, target, workspace=workspace)
-        except Exception as error:  # noqa: BLE001 (every take-back is tried; the first error is raised after)
-            failure = failure or error
-    if failure is not None:
-        raise failure
+            transact(table, entries, workspace=workspace, project_in=(projects, project_id))
+            break
+        except ClientError as error:
+            codes = cancellation_codes(error)
+            if len(codes) > LINK_PROJECT_INDEX and codes[LINK_PROJECT_INDEX] == CONDITION_FAILED:
+                return False
+            if len(codes) > LINK_TARGET_INDEX and codes[LINK_TARGET_INDEX] == CONDITION_FAILED:
+                logger.info('A list or person gone meanwhile was not linked', extra={'kind': kind})
+                return True
+            if TRANSACTION_CONFLICT not in codes or attempt == LINK_ATTEMPTS - 1:
+                raise
+    return True
 
 
 def _take_back(table: Any, project_id: str, kind: str, target: str, *, workspace: WorkspaceScope | None) -> None:

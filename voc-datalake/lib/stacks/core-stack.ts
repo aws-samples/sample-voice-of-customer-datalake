@@ -23,12 +23,13 @@ import { createCoreRealtime, type CoreRealtime } from './core-realtime';
 import { emailSenderOf } from '../utils/email-sender';
 import { createCoreCdn, type CoreBuildContext } from './core-cdn';
 import {
-  CDN_SIGNING_KEY_PARAMETER_PATH, DESIGN_INTEGRATIONS_PARAMETER_PATH, deploymentParameterName,
+  CDN_SIGNING_KEY_PARAMETER_PATH, DESIGN_INTEGRATIONS_PARAMETER_PATH, deploymentParameterName, digestKeyParameterName,
 } from '../utils/deployment-parameters';
 import {
   WORKSPACE_ID_PATTERN, createCoreBuckets, engineeringCacheWriterRoleArn, createEngineeringWorkspaceBucket,
 } from './core-buckets';
 import { retainOnReplace } from '../utils/retain-on-replace';
+import { projectsTtlEnabled } from '../utils/projects-ttl';
 import { dataProtectionOf, type DataProtection } from '../utils/data-protection';
 import { grantProductDocExtractor, notifyProductDocExtractor } from './core-product-doc-extractor';
 import { ALARM_NAME_PREFIX, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, ENGINEERING_DLQ_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, createAlarmTopic, createApiAsyncFailureQueue } from './dlq-alarms';
@@ -262,6 +263,7 @@ export class VocCoreStack extends VocStack {
       parameterNames: {
         cdnSigningKey: deploymentParameterName(this.prefixed(CDN_SIGNING_KEY_PARAMETER_PATH)),
         designIntegrations: deploymentParameterName(this.prefixed(DESIGN_INTEGRATIONS_PARAMETER_PATH)),
+        digestKey: digestKeyParameterName((name) => this.prefixed(name)),
       },
     });
     this.frontendDistribution = cdn.frontendDistribution;
@@ -367,10 +369,10 @@ export class VocCoreStack extends VocStack {
     // its routing row, a reviewer's daily rate row, a verification fixture's rows (lambda/shared/document_share.py,
     // ws_repo.py, api/verification_fixture_provider.py). Rows kept on purpose (registries, pointers, projects, audit)
     // carry none. Read once, only `true`/'true' (CLI context arrives as a string): anything else is off, today's table.
-    const projectsTtlContext: unknown = this.node.tryGetContext('enableProjectsTtl');
-    const projectsTtl = projectsTtlContext === true || projectsTtlContext === 'true';
-    this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects',
-      projectsTtl ? { timeToLiveAttribute: 'ttl' } : {});
+    // With it the table streams its keys alone (8.00.00, G123): voc-projects-ttl-audit records each TTL removal
+    // (lib/stacks/projects-ttl-audit.ts); a stream has no fixed cost, and without the flag there is none.
+    this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects', projectsTtlEnabled(this.node)
+      ? { timeToLiveAttribute: 'ttl', stream: dynamodb.StreamViewType.KEYS_ONLY } : {});
     this.addKeyPairIndex(this.projectsTable, { indexName: 'gsi1-by-type', keyPrefix: 'gsi1' });
 
     // Jobs Table

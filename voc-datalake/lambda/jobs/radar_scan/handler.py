@@ -15,7 +15,13 @@ An event's ``workspace_id`` (``message_scope``) makes the scan that workspace's:
 rows and timeline; one that is not a workspace id is refused, never scanned as the deployment's; a workspace that is
 not active is not scanned, and one that stops being active mid-scan gets nothing more written.
 
-One scan at a time per scope (a lock row with an expiry, the deployment's and each workspace's). Brands are scanned in
+One scan at a time per scope (a lock row with an expiry, the deployment's and each workspace's). A "Scan now" names
+its requester on the lock (``requested_by``, beside ``expires_at``) for as long as it runs, and (8.00.00, G71; TENETS.md
+D5) its outcome keeps the requester only while the lock still names them: ``LAST`` is put in one transaction with a
+check that the lock's ``requested_by`` is the scan's, and without ``requested_by`` once it is not. An erasure by email
+that reaches the scope while the scan runs removes the person from the lock before ``LAST`` (jobs/retention/
+person_fields.py ``_RADAR_ROWS``), so a scan that ends after it never writes the person back, and one that ended
+before it wrote a ``LAST`` the erasure then clears. Brands are scanned in
 effective order (the brand list, then legacy profile brands), at most ``max_brands``, each with an equal share of the
 ``query_cap``; the scan stops early when the Lambda's time runs short. Each of a
 brand's searches remembers the day it last ran, so its next date filter asks only
@@ -49,7 +55,7 @@ from botocore.exceptions import ClientError
 from jobs.radar_scan.extract import Budget, ExtractContext
 from jobs.radar_scan.scan import ScanSources, scan_brand
 from jobs.radar_scan.windows import BrandWindow, brand_window, next_state
-from shared.aws import get_dynamodb_resource, invoke_lambda_async, is_conditional_check_failure
+from shared.aws import cancelled_by_condition, get_dynamodb_resource, invoke_lambda_async, is_conditional_check_failure
 from shared.data_version import bump_radar_version
 from shared.exceptions import ConfigurationError
 from shared.http_utils import fetch_public_url
@@ -78,6 +84,8 @@ LOCK_SECONDS: Final = 16 * 60
 # Stop starting brands when less than this is left of the 15-minute budget.
 MIN_REMAINING_MS: Final = 90_000
 MAX_PAGE_FETCHES: Final = 5
+#: Who asked for a "Scan now" (a ``sub``; empty for a scheduled scan), on the lock while it runs and on its outcome.
+REQUESTED_BY: Final = 'requested_by'
 
 
 def _tables(*names: str) -> tuple[Any, ...]:
@@ -94,9 +102,13 @@ def _put_scan_row(table: Any, item: dict[str, Any], workspace: WorkspaceScope | 
         ws_table(workspace, table).put_item(item, **options)
 
 
-def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None) -> bool:
+def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None, requested_by: str = '') -> bool:
+    """The scope's lock, while none is held or the last one expired, naming a "Scan now"'s requester (8.00.00, G71)."""
+    claim: dict[str, Any] = {**scan_key('LOCK', workspace=workspace), 'expires_at': int(now.timestamp()) + LOCK_SECONDS}
+    if requested_by:
+        claim[REQUESTED_BY] = requested_by
     try:
-        _put_scan_row(table, {**scan_key('LOCK', workspace=workspace), 'expires_at': int(now.timestamp()) + LOCK_SECONDS}, workspace,
+        _put_scan_row(table, claim, workspace,
              ConditionExpression='attribute_not_exists(pk) OR expires_at < :now',
              ExpressionAttributeValues={':now': int(now.timestamp())})
     except ClientError as e:
@@ -119,12 +131,37 @@ def _window(table: Any, brand: RadarBrand, now: datetime, workspace: WorkspaceSc
     return brand_window(get_scoped_item(table, brand_state_key(brand.key, workspace=workspace), workspace), now.date())
 
 
-def _record(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
+def _record(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | None, *,
+            locked: bool = False) -> dict[str, Any]:
     """Store the scan's outcome, then bump the Radar version once: its releases and the
-    page's "last scan" line are new to the cached Radar reads (docs/caching.md); the workspace's own with one."""
-    _put_scan_row(table, {**scan_key('LAST', workspace=workspace), **outcome}, workspace)
+    page's "last scan" line are new to the cached Radar reads (docs/caching.md); the workspace's own with one.
+    ``locked``: the scan holds the lock, so its requester stays on the outcome only while the lock names them
+    (``_put_last``)."""
+    if locked and outcome.get(REQUESTED_BY):
+        _put_last(table, outcome, workspace)
+    else:
+        _put_scan_row(table, {**scan_key('LAST', workspace=workspace), **outcome}, workspace)
     bump_radar_version(table, workspace)
     return outcome
+
+
+def _put_last(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | None) -> None:
+    """(8.00.00, G71) ``LAST`` with its requester, in one transaction with a check that the lock still names them; once
+    it does not (an erasure removed them while the scan ran), ``LAST`` without ``requested_by``. Both keys are the
+    scope's own (``scan_key``), so a workspace's scan writes its own rows only."""
+    lock = scan_key('LOCK', workspace=workspace)
+    last = {**scan_key('LAST', workspace=workspace), **outcome}
+    try:
+        table.meta.client.transact_write_items(TransactItems=[
+            {'ConditionCheck': {'TableName': table.name, 'Key': lock, 'ConditionExpression': '#by = :by',
+                                'ExpressionAttributeNames': {'#by': REQUESTED_BY},
+                                'ExpressionAttributeValues': {':by': outcome[REQUESTED_BY]}}},
+            {'Put': {'TableName': table.name, 'Item': last}}])
+    except ClientError as error:
+        if not cancelled_by_condition(error, 0):
+            raise
+        logger.info('Radar: the scan\'s requester was erased while it ran; its outcome names no one')
+        _put_scan_row(table, {name: value for name, value in last.items() if name != REQUESTED_BY}, workspace)
 
 
 def _selected(brands: list[RadarBrand], event: dict[str, Any], max_brands: int) -> list[RadarBrand]:
@@ -290,17 +327,18 @@ def _scan_in(event: dict[str, Any], context: Any, mode: str, workspace: Workspac
     now = datetime.now(UTC)
     if mode == 'scheduled' and not _due(table, settings['cadence'], now, workspace):
         return {'status': 'skipped', 'reason': 'not_due'}
-    started = {'mode': mode, 'started_at': now.isoformat(), 'requested_by': str(event.get('requested_by') or '')}
+    started = {'mode': mode, 'started_at': now.isoformat(), REQUESTED_BY: str(event.get(REQUESTED_BY) or '')}
     sources = _sources(brands, workspace)
     if sources is None:
         return _record(table, {**started, 'status': 'skipped', 'reason': 'web_search_unavailable',
                                'finished_at': now.isoformat()}, workspace)
-    if not _claim_lock(table, now, workspace):
+    if not _claim_lock(table, now, workspace, started[REQUESTED_BY]):
         return {'status': 'skipped', 'reason': 'already_running'}
     gone = False
     try:
         totals = _scan(event, context, table, brands, settings, sources, workspace)
-        return _record(table, {**started, **totals, 'status': 'completed', 'finished_at': now_iso()}, workspace)
+        return _record(table, {**started, **totals, 'status': 'completed', 'finished_at': now_iso()}, workspace,
+                       locked=True)
     except _WorkspaceGone:
         # Its hard delete runs: no outcome, no lock release (the lock expires), nothing more written there.
         gone = True
@@ -308,7 +346,7 @@ def _scan_in(event: dict[str, Any], context: Any, mode: str, workspace: Workspac
         return {'status': 'stopped', 'reason': 'workspace_not_active'}
     except Exception:
         logger.exception('Radar scan failed')
-        _record(table, {**started, 'status': 'failed', 'finished_at': now_iso()}, workspace)
+        _record(table, {**started, 'status': 'failed', 'finished_at': now_iso()}, workspace, locked=True)
         raise
     finally:
         if not gone:

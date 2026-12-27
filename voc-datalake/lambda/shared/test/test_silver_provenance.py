@@ -164,7 +164,7 @@ class TestAWorkspaceItem:
 class TestReasons:
     def test_every_declared_reason_is_known(self):
         assert {'category_edit', 'dimensions_edit', 'data_explorer_edit', 'csv_correction',
-                                     'source_update', 'reprocess'} == sp.CHANGE_REASONS
+                'source_update', 'reprocess', 'pii_check'} == sp.CHANGE_REASONS
 
     @pytest.mark.usefixtures('s3')
     def test_an_undeclared_reason_is_logged_but_still_kept(self):
@@ -198,3 +198,51 @@ class TestSummaryOnlyVersions:
         item = {'feedback_id': 'f1', 'source_platform': 'web', **({'pii_policy': policy} if policy else {}),
                 **self.LEAKED}
         assert set(self.LEAKED) <= set(self._kept(s3, item))
+
+
+class TestRedactedVersions:
+    """(8.00.00, the owner's decision; tenet 6 over D1) The version a ``pii_check`` recheck keeps holds its stricter
+    texts, and says so."""
+
+    ITEM: ClassVar[dict] = {**ITEM, 'original_text': 'Jane Doe called', 'problem_summary': 'Jane Doe waits',
+                            'pii_check': 'pending', 'updated_at': '2026-12-01T00:00:00+00:00'}
+    STAMP: ClassVar[dict] = {'updated_by': {'sub': 'system', 'kind': 'system'},
+                             'updated_at': '2026-12-02T00:00:00+00:00', 'change_reason': 'pii_check'}
+
+    def _body(self, s3, redaction):
+        sp.keep_silver_version(self.ITEM, actor=sp.SYSTEM_ACTOR, reason=sp.REASON_PII_CHECK,
+                               changed_fields=['original_text', 'problem_summary', 'pii_check'], redaction=redaction)
+        return json.loads(s3.put_object.call_args.kwargs['Body'])
+
+    def test_the_stricter_texts_replace_the_items_in_the_version(self, s3):
+        redaction = sp.SilverRedaction({'original_text': '[NAME] called', 'problem_summary': '[NAME] waits'},
+                                       self.STAMP)
+        body = self._body(s3, redaction)
+        assert (body['item']['original_text'], body['item']['problem_summary']) == ('[NAME] called', '[NAME] waits')
+        assert 'Jane Doe' not in s3.put_object.call_args.kwargs['Body'].decode('utf-8')
+
+    def test_every_other_field_is_the_item_as_it_was(self, s3):
+        body = self._body(s3, sp.SilverRedaction({'original_text': '[NAME] called'}, self.STAMP))
+        assert body['item']['problem_summary'] == 'Jane Doe waits'
+        assert (body['item']['pii_check'], body['item']['updated_at'], body['item']['category']) == (
+            'pending', '2026-12-01T00:00:00+00:00', 'delivery')
+
+    def test_the_version_records_the_change_and_its_stamp(self, s3):
+        body = self._body(s3, sp.SilverRedaction({'problem_summary': '[NAME] waits', 'original_text': '[NAME] called'},
+                                                 self.STAMP))
+        assert (body['reason'], body['actor']) == ('pii_check', sp.SYSTEM_ACTOR)
+        assert body['changed_fields'] == ['original_text', 'pii_check', 'problem_summary']
+        assert body['redacted'] == {'fields': ['original_text', 'problem_summary'], 'stamp': self.STAMP}
+
+    @pytest.mark.parametrize('redaction', [None, sp.SilverRedaction({}, STAMP)])
+    def test_no_redaction_keeps_a_true_copy_with_no_redacted_entry(self, s3, redaction):
+        body = self._body(s3, redaction)
+        assert body['item']['original_text'] == 'Jane Doe called'
+        assert 'redacted' not in body
+
+    def test_a_summary_only_items_dropped_fields_stay_out_even_when_redacted(self, s3):
+        item = {**self.ITEM, 'pii_policy': 'summary_only', 'normalized_text': 'Jane Doe called'}
+        redaction = sp.SilverRedaction({'normalized_text': '[NAME] called'}, self.STAMP)
+        sp.keep_silver_version(item, actor=sp.SYSTEM_ACTOR, reason=sp.REASON_PII_CHECK,
+                               changed_fields=['normalized_text'], redaction=redaction)
+        assert 'normalized_text' not in json.loads(s3.put_object.call_args.kwargs['Body'])['item']

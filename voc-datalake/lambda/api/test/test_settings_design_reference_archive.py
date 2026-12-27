@@ -16,6 +16,7 @@ from moto import mock_aws
 import settings_handler
 from settings_handler import lambda_handler
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
+from shared.test.delete_record_refusals import delete_records, refused_delete_records
 from shared.test.moto_tables import create_pk_sk_table
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
@@ -105,6 +106,25 @@ def test_an_s3_failure_is_a_503_and_a_retry_cleans_up(world, api_gateway_event, 
     response, _ = _archive(api_gateway_event, lambda_context)
     assert response['statusCode'] == 200
     assert _keys(s3) == []
+
+
+def test_a_record_that_cannot_be_written_is_a_503_that_keeps_every_copy(world, api_gateway_event, lambda_context):
+    """8.00.00, G115 (TENETS.md D5): the deployment's record is written before the copies go (after them before):
+    refused, the 503, the reference archived and its preview kept; a retry records and removes it."""
+    table, s3 = world
+    _row(table, {'source_url': 'https://kirocrew.dev/logo.png', 'content_type': 'image/png', 'preview_key': PREVIEW})
+    s3.put_object(Bucket='raw', Key=PREVIEW, Body=b'x')
+    with refused_delete_records():
+        response, body = _archive(api_gateway_event, lambda_context)
+    assert (response['statusCode'], body['code']) == (503, 'delete_not_recorded')
+    assert _stored(table)['status'] == 'archived'
+    assert _keys(s3) == [PREVIEW]
+    assert delete_records(table) == []
+
+    response, _ = _archive(api_gateway_event, lambda_context)
+    assert response['statusCode'] == 200
+    assert _keys(s3) == []
+    assert [kind for kind, _sk in delete_records(table)] == ['design_reference_copies']
 
 
 def test_an_unknown_reference_is_404_and_deletes_nothing(world, api_gateway_event, lambda_context):

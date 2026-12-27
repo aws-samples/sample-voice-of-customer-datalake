@@ -248,6 +248,7 @@ from shared.metric_keys import (
 from shared.migration_writes import is_migration_write
 from shared.source_counters_from import mark_request as source_counters_mark_request
 from shared.source_profile import profile_counter_pks
+from shared.stale_counter_days import StaleDayRecorder, record_days
 from shared.stream_claims import claim as claim_reversal
 from shared.stream_claims import release as release_reversal
 from shared.stream_claims import reversal_key
@@ -274,7 +275,12 @@ aggregates_table = dynamodb.Table(AGGREGATES_TABLE)
 # consistent GetItem per workspace per 300 s, 30 s when not active, per container). A failed read raises, so the record
 # fails and the stream retries it. A deployment-wide record reads nothing new.
 WORKSPACES_TABLE = os.environ['WORKSPACES_TABLE']
-workspace_active = WorkspaceStatusCheck(dynamodb.Table(WORKSPACES_TABLE))
+workspaces_table = dynamodb.Table(WORKSPACES_TABLE)
+workspace_active = WorkspaceStatusCheck(workspaces_table)
+# (8.00.00, G114) The days of the records skipped for a workspace that is not active, so the rebuild after a cancelled
+# delete recounts them (shared/stale_counter_days.py: one UpdateItem per new day per container; a failed one fails the
+# record, retried).
+note_stale_days = StaleDayRecorder(workspaces_table)
 
 # The dedupe table for stream records (issue #264). Empty when the function has not
 # been given it, which is not fatal: the aggregates are still written, exactly as
@@ -2214,6 +2220,9 @@ def record_handler(record: DynamoDBRecord) -> dict:
     if refused:
         return _skip_unscoped_workspace_record()
     if scope is not None and not workspace_active(scope):
+        stream = record.dynamodb
+        note_stale_days(scope.ws, record_days(event_name, stream.new_image if stream else None,
+                                              stream.old_image if stream else None))
         return _skip_inactive_workspace_record(scope)
     with in_scope(scope):
         return _handle_record(record, event_name)

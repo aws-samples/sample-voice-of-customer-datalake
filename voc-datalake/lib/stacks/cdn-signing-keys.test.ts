@@ -18,6 +18,7 @@ import {
   handler,
   onEvent,
   generateKeyPair,
+  generateDigestKey,
   readKeyMaterial,
   readTokens,
   PHYSICAL_RESOURCE_ID,
@@ -25,6 +26,7 @@ import {
 
 const PARAMETER = '/voc/cdn/signing-key';
 const DESIGN_PARAMETER = '/voc/design/integrations';
+const DIGEST_PARAMETER = '/voc/digest/key';
 const KEY_ID = 'arn:aws:kms:us-east-1:111111111111:key/example';
 const LEGACY_SECRET = 'voc-cdn-signing-key-111111111111-us-east-1';
 const LEGACY_DESIGN_SECRET = 'voc/design-integrations-111111111111-us-east-1';
@@ -310,5 +312,45 @@ describe('handler: delete', () => {
     expect(parameters.remove.mock.calls).toStrictEqual([[PARAMETER], [DESIGN_PARAMETER]]);
     expect(parameters.store.size).toBe(0);
     expect(secrets.get).not.toHaveBeenCalled();
+  });
+});
+
+describe('handler: the digest key (8.00.00, G79)', () => {
+  const withDigest = { DigestParameterName: DIGEST_PARAMETER };
+
+  it('mints 32 random bytes as hex, distinct each call', () => {
+    expect(generateDigestKey()).toMatch(/^[0-9a-f]{64}$/);
+    expect(generateDigestKey()).not.toBe(generateDigestKey());
+  });
+
+  it('mints the key once, under the deployment key, and never replaces it', async () => {
+    const parameters = fakeParameters({ [PARAMETER]: JSON.stringify(generateKeyPair()) });
+    const generateDigest = vi.fn(() => 'ab'.repeat(32));
+
+    await onEvent(createEvent('Create', withDigest), { parameters, secrets: fakeSecrets(), generateDigestKey: generateDigest });
+    await onEvent(createEvent('Update', withDigest), { parameters, secrets: fakeSecrets(), generateDigestKey: generateDigest });
+
+    expect(parameters.store.get(DIGEST_PARAMETER)).toBe('ab'.repeat(32));
+    expect(parameters.create).toHaveBeenCalledExactlyOnceWith(DIGEST_PARAMETER, 'ab'.repeat(32), KEY_ID);
+    expect(generateDigest).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a key already there', async () => {
+    const parameters = fakeParameters({ [PARAMETER]: JSON.stringify(generateKeyPair()), [DIGEST_PARAMETER]: 'cd'.repeat(32) });
+
+    await onEvent(createEvent('Update', withDigest), { parameters, secrets: fakeSecrets() });
+
+    expect(parameters.store.get(DIGEST_PARAMETER)).toBe('cd'.repeat(32));
+    expect(parameters.create).not.toHaveBeenCalled();
+  });
+
+  it('removes it with the others only with -c protectData=false', async () => {
+    const parameters = fakeParameters({ [PARAMETER]: 'k', [DESIGN_PARAMETER]: 't', [DIGEST_PARAMETER]: 'd' });
+
+    await onEvent(createEvent('Delete', withDigest), { parameters, secrets: fakeSecrets() });
+    expect(parameters.remove).not.toHaveBeenCalled();
+
+    await onEvent(createEvent('Delete', { ...withDigest, RemoveOnDelete: 'true' }), { parameters, secrets: fakeSecrets() });
+    expect(parameters.remove.mock.calls).toStrictEqual([[PARAMETER], [DESIGN_PARAMETER], [DIGEST_PARAMETER]]);
   });
 });

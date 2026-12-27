@@ -299,17 +299,21 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     from engineering.board.store import PERSON_GO_SK
     from engineering.learning.reactions import ASK_SK, READ_PREFIX
     from jobs.retention import engineering_actors  # (imported here: the walk's module, once it exists)
+    from jobs.retention import engineering_messages
 
-    writes = {'pk', 'sk', *(path[0] for path in engineering_actors.META_PATHS), *engineering_actors.ROW_FIELDS}
+    writes = {'pk', 'sk', *(path[0] for path in engineering_actors.META_PATHS), *engineering_actors.ROW_FIELDS,
+              engineering_messages.MESSAGE}   # (8.00.00, G70: the conversation's messages)
     assert _granted('ENGINEERING_ACTOR_READ_ATTRIBUTES') == {*writes, 'status', 'feedback'}   # (7.589.00: cites)
     assert _granted('ENGINEERING_ACTOR_ATTRIBUTES') == writes
     assert (engineering_actors.PERSON_PREFIX, engineering_actors.ENDED) == (PERSON_PREFIX, engineering_runs.ENDED)
     assert engineering_actors.ERASED_ACTOR == ERASED
     prefixes = engineering_actors.ROW_PREFIXES
     assert directions.PREFIX in prefixes
-    assert [next(p for p in prefixes if sk.startswith(p)) for sk in (PERSON_GO_SK, 'CHILD#x', 'TASKLOG#x', ASK_SK)] == [
-        'GO#', 'CHILD#', 'TASK', 'REACTIONS_ASK']
-    assert not any(f'{READ_PREFIX}x'.startswith(prefix) for prefix in prefixes)   # (a read's asked_by: named gap)
+    found = [next(p for p in prefixes if sk.startswith(p))
+             for sk in (PERSON_GO_SK, 'CHILD#x', 'TASKLOG#x', ASK_SK, f'{READ_PREFIX}x', 'MSG#00000001')]
+    assert found == ['GO#', 'CHILD#', 'TASK', 'REACTIONS_ASK', READ_PREFIX, 'MSG#']   # (8.00.00, G70: reads, messages)
+    assert 'asked_by' in engineering_actors.ROW_FIELDS
+    assert prefixes[-1] == engineering_messages.PREFIX   # (last: a part carried from before keeps its stage)
 
 
 def test_both_engineering_scopes_are_walked(aws, engineering, worker_context):

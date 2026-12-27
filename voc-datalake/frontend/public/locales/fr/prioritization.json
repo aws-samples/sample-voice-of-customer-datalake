@@ -34,6 +34,7 @@
     },
     "done": {
       "description": "Votre bulletin compte dans le score d'équipe de ce document. Vous pouvez réouvrir cette page depuis le même téléphone pour le modifier tant que le vote est ouvert.",
+      "erasureId": "L'identifiant de votre bulletin : {{id}}. Conservez-le : à votre demande, un administrateur efface ce bulletin avec lui.",
       "title": "Bulletin enregistré"
     },
     "loading": "Chargement de ce vote...",

@@ -34,6 +34,7 @@
     },
     "done": {
       "description": "Your ballot counts toward this document's team score. You can re-open this page from the same phone to change it while the vote is open.",
+      "erasureId": "Your ballot id: {{id}}. Keep it: an administrator erases this ballot by it if you ask.",
       "title": "Ballot recorded"
     },
     "loading": "Loading this vote...",

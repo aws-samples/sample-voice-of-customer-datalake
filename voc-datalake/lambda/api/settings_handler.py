@@ -92,7 +92,7 @@ from shared.category_access import CategoryScope
 from shared.category_config import validate_categories
 from shared.category_gate import CATEGORIES_KIND, scope_in
 from shared.data_version import bump_config_version
-from shared.delete_audit import actor_from_event, record_delete
+from shared.delete_audit import DELETE_NOT_RECORDED_CODE, actor_from_event, record_delete_first
 from shared.design_references import DESIGN_CAPTURE_ACTION
 from shared.digests import sha256_hex
 from shared.dimension_config import (
@@ -103,6 +103,7 @@ from shared.dimension_config import (
     with_builtin_dimensions,
 )
 from shared.engagement_config import BRAND_KEY
+from shared.erasure_jobs import job_stalled, stalled_error
 from shared.erasure_lift import lift_requested
 from shared.erasure_listing import erasure_page, parse_cursor
 from shared.erasure_resolution import resolve_participants
@@ -153,17 +154,19 @@ from shared.model_fallback import error_code
 from shared.model_picks import deployment_floor, picks_key
 from shared.model_profile import payload_fields
 from shared.participants_tables import transact
+from shared.prioritization_keys import ROOM_BALLOT_ID_RE
 from shared.project_gate import caller_from_event
 from shared.project_request_scope import DEPLOYMENT, ProjectScope, project_scope
 from shared.request_body import json_body_value, json_object_body, reject_unknown_fields
 from shared.request_workspace import request_workspace, require_settings_admin, require_workspace_writer
 from shared.retention import (
-    ERASE_FIELDS,
+    BALLOT_FIELD,
     ERASURE_ID_RE,
     ERASURE_JOB_COUNTERS,
     ERASURE_JOB_PK,
     ERASURE_JOB_PREFIX,
     ERASURE_OPTIONAL_COUNTERS,
+    REQUEST_FIELDS,
     SOURCE_FIELD,
     reaches_workspaces,
 )
@@ -548,11 +551,11 @@ def get_model_check():
     """Which models this deployment can call (shared/model_check.py): the stored check, each model with its verdict in
     words, and whether one is under way. A stale check starts a new one (none yet, another release's, one of other
     models than those offered now, 24 h old, or an hour old holding a transient read: ``model_check._stale_by``), the
-    reader logged as its starter; the answer is the stored one meanwhile. Admin-only: the deployment's ``admins``,
+    reader's kind logged as its starter; the answer is the stored one meanwhile. Admin-only: the deployment's ``admins``,
     in a workspace too (the check is the AWS account's, no workspace's)."""
     require_admin(app.current_event.raw_event)
     now, order = model_check.epoch_now(), [model_id for model_id, _ in model_check.offered_now()]
-    check, started = _start_if_stale(now, order)
+    check, started = _start_if_stale(now, order, model_check.BY_ADMIN)
     answer = model_check.view(check, now=now, order=order)
     answer['under_way'] = answer['under_way'] or started in (model_check.STARTED, model_check.UNDER_WAY)
     return answer
@@ -577,11 +580,11 @@ def start_model_check():
                                   'outcome': outcome, 'actor': actor, 'release': release, 'at': at})
 
     try:
-        outcome = model_check.start(table, now=model_check.epoch_now(), by=actor['sub'], trigger=model_check.ADMIN,
-                                    invoke=_model_check_invoke, record=record)
+        outcome = model_check.start(table, now=model_check.epoch_now(), by=model_check.BY_ADMIN,
+                                    trigger=model_check.ADMIN, invoke=_model_check_invoke, record=record)
     except (ClientError, BotoCoreError) as error:  # (the ask's audit row or its claim unwritable: nothing started)
         logger.warning('Check again not started: its start failed (the audit row or the claim)',
-                       extra={'error_code': error_code(error), 'by': actor['sub'], 'release': release})
+                       extra={'error_code': error_code(error), 'by': model_check.BY_ADMIN, 'release': release})
         outcome = model_check.NOT_STARTED
     status, reason = _MODEL_CHECK_ANSWERS[outcome]
     return Response(status_code=status, content_type=content_types.APPLICATION_JSON,
@@ -593,16 +596,16 @@ UNREAD_WHY: Final = ('The model check could not be read just now; the last readi
                      'Look again in a minute.')
 
 
-def _start_if_stale(now: int, order: list[str]) -> tuple[model_check.Check | None, str | None]:
-    """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader
-    logged as its starter; and the start's outcome. Both reads of the check, an admin's and a picker's, start it here."""
-    by = get_caller_subject(app.current_event.raw_event) or model_check.NOT_NAMED
+def _start_if_stale(now: int, order: list[str], by: str) -> tuple[model_check.Check | None, str | None]:
+    """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader's
+    kind (``by``: an admin's read or a picker's, never their id, 8.00.00) logged as its starter; and the start's
+    outcome. Both reads of the check, an admin's and a picker's, start it here."""
     return model_check.start_if_stale(_configured_table(), now=now, release=model_pick.release_now(), by=by,
                                       invoke=_model_check_invoke, offered_ids=frozenset(order))
 
 
 def _picker_check() -> tuple[model_check.Check | None, dict[str, bool] | None, bool]:
-    """The model check a picker reads, started by this read when stale (any signed-in reader, logged as its starter;
+    """The model check a picker reads, started by this read when stale (any signed-in reader, logged as ``member``;
     ``under_way`` then true), its verdicts (``{model id: usable}``, shared/model_pick.py; None: no check yet or
     enforcement off, every model usable) and whether the row was read. Each read is kept as the call path keeps its own
     (shared/model_config.py ``kept_verdicts``): a row that cannot be read answers what this container last read of it,
@@ -611,7 +614,8 @@ def _picker_check() -> tuple[model_check.Check | None, dict[str, bool] | None, b
     started = None
     try:
         if os.environ.get('ASSIST_WORKER_FUNCTION'):
-            check, started = _start_if_stale(now, [model_id for model_id, _ in model_check.offered_now()])
+            check, started = _start_if_stale(now, [model_id for model_id, _ in model_check.offered_now()],
+                                             model_check.BY_MEMBER)
         else:  # (no worker twin to hand a check to: a local run reads what is stored)
             check = model_check.stored(_configured_table(), now=now)
     except (ClientError, BotoCoreError) as error:  # (kept_verdicts logs it, with its code)
@@ -2367,22 +2371,26 @@ def archive_design_reference_route(ref_id: str):
 
 #: The kind of a reference's read copies' delete, in the deployment's ``AUDIT#delete`` or a workspace's audit.
 REFERENCE_COPIES_DELETE_KIND: Final = 'design_reference_copies'
+#: The answer when that delete's record cannot be written: the reference is archived, its copies all kept.
+REFERENCE_COPIES_NOT_RECORDED: Final = 'The reference is archived, but its copies could not be removed; try again'
 
 
 def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> None:
     """Delete a reference's read copies in its scope (its logo previews and icons) and record it; 503 when S3
-    refuses. A workspace's record is written BEFORE the delete (7.323.00), so no delete is ever without its row: a
-    record that cannot be written is a 500 with every copy kept, and an S3 refusal after it leaves the attempt recorded
-    (a retry records again). The deployment's is written after, never failing the delete (``record_delete``), as
-    before."""
+    refuses. The record is written BEFORE the delete, in both scopes (a workspace's since 7.323.00, in its own audit;
+    the deployment's since 8.00.00, G115, in ``AUDIT#delete``, a new row per attempt), so no delete is ever without
+    its row: a record that cannot be written is the 503 ``REFERENCE_COPIES_NOT_RECORDED`` with every copy kept (a 500
+    before 8.00.00), and an S3 refusal after it leaves the attempt recorded (a retry records again)."""
     actor = actor_from_event(app.current_event.raw_event)
     target = {'ref_id': ref_id}
-    if workspace is not None:
-        try:
+    try:
+        if workspace is not None:
             _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})
-        except (ClientError, BotoCoreError) as e:
-            logger.exception("A workspace's reference copies' delete could not be recorded")
-            raise ServiceError('The reference is archived, but its copies could not be removed; try again') from e
+        else:
+            record_delete_first(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
+    except (ClientError, BotoCoreError) as e:
+        logger.exception("A reference copies' delete could not be recorded")
+        raise ServiceUnavailableError(REFERENCE_COPIES_NOT_RECORDED, code=DELETE_NOT_RECORDED_CODE) from e
     if RAW_DATA_BUCKET:
         try:
             s3 = get_s3_client()
@@ -2391,8 +2399,6 @@ def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope 
         except design_logo.LogoPreviewDeleteError as e:
             raise ServiceUnavailableError('The reference is archived, but its logo preview could not be '
                                           'removed; try again') from e
-    if workspace is None:
-        record_delete(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
 
 
 def _record_in_workspace(workspace: WorkspaceScope, kind: str, fields: dict) -> None:
@@ -3175,8 +3181,8 @@ def _erasure_request(body: dict, context: WorkspaceContext | None) -> ErasureReq
 def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, str, str | None]:
     """``(field, value, source)`` from a POST body, or 400."""
     field = body.get('field')
-    if field not in ERASE_FIELDS:
-        raise ValidationError(f"field must be one of: {', '.join(ERASE_FIELDS)}")
+    if field not in REQUEST_FIELDS:
+        raise ValidationError(f"field must be one of: {', '.join(REQUEST_FIELDS)}")
     value = body.get('value')
     if not isinstance(value, str) or not value.strip() or len(value) > MAX_ERASURE_VALUE_CHARS:
         raise ValidationError(f'value must be a non-empty string of at most {MAX_ERASURE_VALUE_CHARS} characters')
@@ -3190,6 +3196,11 @@ def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, 
     if field == SOURCE_FIELD:
         source_value, source_id = _whole_source_request(body, value.strip(), source, context)
         return field, source_value, source_id
+    if field == BALLOT_FIELD:
+        # (8.00.00, G85) a room vote's ballot id, as the vote page shows it: the boards' room ballots only, no source
+        if source is not None or not ROOM_BALLOT_ID_RE.fullmatch(value.strip().lower()):
+            raise ValidationError('ballot_id must be the 32-character id the vote page shows, with no source')
+        return field, value.strip().lower(), None
     return field, value.strip(), source
 
 
@@ -3280,6 +3291,10 @@ def erasure_job_view(item: dict) -> dict:
     code = _owed_code(item)
     if code is not None:
         view[lineage_owed.OWED_REASON] = code
+    # (8.00.00, G80) A queued or running job that has not moved for an hour stopped (its invocation died, its hand-over
+    # was dropped past the worker's maxEventAge): shown failed, with why, as an export is (shared/erasure_jobs.py).
+    if job_stalled(item, datetime.now(UTC)):
+        view.update(status='failed', error=stalled_error(item))
     return view
 
 
@@ -3300,7 +3315,8 @@ def _restart_hash(field: str, value: str) -> str:
 
 def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None) -> str | None:
     """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
-    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed, its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
+    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed (or, 8.00.00, G80,
+    stalled: ``erasure_job_view`` shows it failed), its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
     None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
     job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py
     ``listed_jobs``)."""
@@ -3315,7 +3331,7 @@ def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None
         if not same_value or (job.get('field'), _restart_source(job.get('field'), job.get('source'))) != (
                 request.field, source):
             continue
-        if job.get('status') != 'failed':
+        if job.get('status') != 'failed' and not job_stalled(job, datetime.now(UTC)):
             return None
         carried = job.get('erasure_id') or job.get('job_id')
         return carried if isinstance(carried, str) and ERASURE_ID_RE.match(carried) else None

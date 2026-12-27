@@ -272,14 +272,15 @@ class TestEachScopeOnceAcrossHandOvers:
                                                 cognito_directory(engineering['cognito'], engineering['pool']),
                                                 client=engineering['client'])
         walked: list[str] = []
-        real = agent_memory.erase_person_rows
+        real = agent_memory.erase_person_page
 
-        def spied(client: Any, table: str, ws: str, person: str, **named: Any) -> memory_erasure.Erasure:
+        def spied(client: Any, table: str, ws: str, person: str, **named: Any) -> memory_erasure.Page:
             assert person == dana
-            walked.append(ws)
+            if not walked or walked[-1] != ws:   # (8.00.00, G74: one page a step, a scope's pages in a row)
+                walked.append(ws)
             return real(client, table, ws, person, **named)
 
-        with patch.object(workspaces, 'ID_PAGE', 1), patch.object(agent_memory, 'erase_person_rows', spied):
+        with patch.object(workspaces, 'ID_PAGE', 1), patch.object(agent_memory, 'erase_person_page', spied):
             cursor = eraser.step(None)
             for _step in range(50):
                 if cursor is None:

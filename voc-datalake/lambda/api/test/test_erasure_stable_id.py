@@ -14,6 +14,7 @@ In moto, through the route, both paths (the deployment's ``JOB#erasure`` and a w
 from __future__ import annotations
 
 import hashlib
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 import pytest
@@ -35,6 +36,11 @@ def _put(aggregates: Any, ws: str | None, job_id: str, status: str, request: dic
     if ws is not None:
         item['workspace_id'] = ws
     aggregates.put_item(Item=item)
+
+
+def _moments_ago() -> str:
+    """A row stamp a minute old: a queued or running job that moved within the hour."""
+    return (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
 
 
 def _started(route, ws: str | None, body: dict[str, str]) -> dict[str, Any]:
@@ -65,11 +71,23 @@ class TestARestart:
     @pytest.mark.parametrize('status', ['completed', 'queued', 'running'])
     def test_after_a_job_not_failed_gets_its_own(self, world, route, ws, status):
         aggregates, _, _ = world
-        _put(aggregates, ws, FAILED_ID, status, EMAIL, erasure_id=FIRST_ID)
+        # (8.00.00, G80) a queued or running job that moved within the hour: live, not stalled
+        _put(aggregates, ws, FAILED_ID, status, EMAIL, erasure_id=FIRST_ID, created_at=_moments_ago())
 
         job = _started(route, ws, EMAIL)
 
         assert job['erasure_id'] == job['job_id']
+
+    @pytest.mark.parametrize('status', ['queued', 'running'])
+    def test_after_a_job_that_stopped_moving_carries_its_erasure_id(self, world, route, ws, status):
+        """(8.00.00, G80) A queued or running job whose row has not moved for an hour stopped (its hand-over was
+        dropped): the view shows it failed, and a restart continues its erasure as after a failure."""
+        aggregates, _, _ = world
+        _put(aggregates, ws, FAILED_ID, status, EMAIL, erasure_id=FIRST_ID,
+             created_at=(datetime.now(UTC) - timedelta(hours=3)).isoformat(),
+             progress_at=(datetime.now(UTC) - timedelta(hours=2)).isoformat())
+
+        assert _started(route, ws, EMAIL)['erasure_id'] == FIRST_ID
 
     def test_only_the_newest_of_the_same_erasure_counts(self, world, route, ws):
         aggregates, _, _ = world

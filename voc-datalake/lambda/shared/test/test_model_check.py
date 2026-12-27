@@ -68,8 +68,8 @@ class Reads:
 
 def _run(table: Any, reads: Reads, models: list[tuple[str, str]], *, now: int = NOW, release: str = RELEASE,
          trigger: str = model_check.ADMIN, quotas_read: bool = False):
-    return model_check.run_check(table, now=now, release=release, by='sub-1', trigger=trigger, models=models,
-                                 access=reads.access, quota=reads.quota, probe=reads.probe, claimed_at=None,
+    return model_check.run_check(table, now=now, release=release, by=model_check.BY_ADMIN, trigger=trigger,
+                                 models=models, access=reads.access, quota=reads.quota, probe=reads.probe, claimed_at=None,
                                  quotas_read=quotas_read)
 
 
@@ -145,7 +145,7 @@ def test_the_check_is_stored_whole_with_its_release_its_starter_and_each_verdict
     _store(table, checked_at=None, refresh_requested_at=Decimal(NOW))
     _run(table, Reads(quotas={HAIKU: 0}), [(OPUS, 'claude'), (HAIKU, 'claude')])
     assert _row(table) == {
-        **model_check.ROW_KEY, 'checked_at': NOW, 'full_at': NOW, 'release': RELEASE, 'by': 'sub-1',
+        **model_check.ROW_KEY, 'checked_at': NOW, 'full_at': NOW, 'release': RELEASE, 'by': 'admin',
         'trigger': 'admin', 'quotas_read': False, 'models': {OPUS: {'family': 'claude', 'status': 'available', 'read': 'available', 'carried': False},
                    HAIKU: {'family': 'claude', 'status': 'no_quota', 'read': 'no_quota', 'carried': False}}}
 
@@ -224,7 +224,7 @@ def _start_if_stale(table: Any, invoke: Any, *, now: int = NOW, release: str = R
     if offered_ids is None:
         check = model_check.stored(table, now=now)
         offered_ids = frozenset(check.models) if check is not None else frozenset()
-    return model_check.start_if_stale(table, now=now, release=release, by='sub-9', invoke=invoke,
+    return model_check.start_if_stale(table, now=now, release=release, by=model_check.BY_MEMBER, invoke=invoke,
                                       offered_ids=offered_ids)
 
 
@@ -232,7 +232,7 @@ def test_a_row_of_another_release_starts_the_check_on_the_first_read(table):
     _store(table, release='7.617.0')
     invoke = MagicMock()
     assert _start_if_stale(table, invoke)[1] == model_check.STARTED
-    invoke.assert_called_once_with({'action': model_check.CHECK_ACTION, 'by': 'sub-9', 'trigger': 'release',
+    invoke.assert_called_once_with({'action': model_check.CHECK_ACTION, 'by': 'member', 'trigger': 'release',
                                     'release': 'unknown', 'claimed_at': NOW})  # (no APP_VERSION in the test's env)
 
 
@@ -545,10 +545,34 @@ def test_the_worker_runs_the_check_its_starter_asked_for_with_the_deployments_re
     monkeypatch.setenv('WEB_SEARCH_MODELS_OFFERED', 'true')
     monkeypatch.delenv('BEDROCK_INFERENCE_SCOPE', raising=False)
     _store(table, checked_at=None, refresh_requested_at=Decimal(NOW))
-    answer = model_check.run_check_event(_event(by='sub-2', trigger='age'), table)
+    answer = model_check.run_check_event(_event(by='member', trigger='age'), table)
     expected = len(ALLOWED_MODELS) + len(AGENT_ONLY_MODELS) + len(WEB_SEARCH_MODELS)
     assert answer == {'models': expected, 'passed': expected - 1}
-    assert (_row(table)['by'], _row(table)['trigger'], _row(table)['release']) == ('sub-2', 'age', RELEASE)
+    assert (_row(table)['by'], _row(table)['trigger'], _row(table)['release']) == ('member', 'age', RELEASE)
+
+
+# --- the starter is a kind, never a person's id (8.00.00, G86) ------------------------------------------------------
+
+def test_a_starter_named_by_an_id_is_stored_and_handed_on_as_not_named(table):
+    # (an event from before 8.00.00 named the reader's sub: no erasure reaches this row or its logs, TENETS.md D5)
+    _run_as(table, 'sub-of-a-person')
+    assert _row(table)['by'] == model_check.NOT_NAMED
+    invoke = MagicMock()
+    _store(table, release='7.617.0')
+    model_check.start(table, now=NOW + 1, by='sub-of-a-person', trigger='release', invoke=invoke)
+    assert invoke.call_args.args[0]['by'] == model_check.NOT_NAMED
+
+
+@pytest.mark.parametrize('kind', sorted(model_check.STARTERS))
+def test_each_starter_kind_is_kept_as_it_is(table, kind):
+    _run_as(table, kind)
+    assert _row(table)['by'] == kind
+
+
+def _run_as(table: Any, by: str) -> None:
+    reads = Reads()
+    model_check.run_check(table, now=NOW, release=RELEASE, by=by, trigger=model_check.ADMIN, models=[(OPUS, 'claude')],
+                          access=reads.access, quota=reads.quota, probe=reads.probe, claimed_at=None)
 
 
 def _event(**extra: Any) -> dict[str, Any]:

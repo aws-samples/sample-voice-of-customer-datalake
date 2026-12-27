@@ -33,6 +33,8 @@ export interface CdnSigningKeysDeps {
   parameters?: CdnSigningParametersClient;
   secrets?: CdnSigningLegacySecretsClient;
   generateKeyPair?: () => CdnSigningKeyPair;
+  /** (8.00.00, G79) The digest key's minting: 32 random bytes, hex. */
+  generateDigestKey?: () => string;
 }
 
 export interface CdnSigningKeysResponse {
@@ -51,7 +53,9 @@ export interface CdnSigningKeysProperties {
   DesignParameterName?: string;
   /** The old design secret's name (`voc/design-integrations-<account>-<region>`): copied once. */
   LegacyDesignSecretName?: string;
-  /** 'true' with `-c protectData=false`: the stack's delete removes both parameters. */
+  /** (8.00.00, G79) The deployment's digest key's parameter, `/[<prefix>-]voc/digest/key`: minted once. */
+  DigestParameterName?: string;
+  /** 'true' with `-c protectData=false`: the stack's delete removes every parameter. */
   RemoveOnDelete?: string;
 }
 
@@ -73,6 +77,9 @@ export declare function onEvent(
 ): Promise<CdnSigningKeysResponse>;
 
 export declare function generateKeyPair(): CdnSigningKeyPair;
+
+/** A fresh digest key: 32 random bytes as 64 hex characters. */
+export declare function generateDigestKey(): string;
 
 /** Returns null when the stored value holds no usable keypair. */
 export declare function readKeyMaterial(stored?: string): CdnSigningKeyPair | null;

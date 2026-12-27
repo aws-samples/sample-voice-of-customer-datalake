@@ -36,12 +36,13 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
-from botocore.exceptions import BotoCoreError
+from botocore.exceptions import BotoCoreError, ClientError
 from product_docs_fixtures import product_doc
 from product_report_fixtures import s3_serving
 
 import product_context as pc
 from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
+from shared.delete_audit import DELETE_NOT_RECORDED, DeleteNotRecorded
 from shared.derivation import build_derivation
 from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
 from shared.product_sources import require_room
@@ -684,7 +685,7 @@ class TestDeleteDoc:
         table.get_item.assert_called_once_with(Key=DOC_KEY)
         table.delete_item.assert_not_called()
 
-    def test_the_record_goes_then_every_version_of_its_objects_and_the_delete_is_recorded(self, table):
+    def test_the_delete_is_recorded_then_the_row_goes_then_every_version_of_its_objects(self, table):
         table.get_item.return_value = {'Item': {'s3_raw_key': 'raw/k', 's3_extracted_key': 'ext/k'}}
         s3 = MagicMock()
         actor = {'sub': 'u-1', 'kind': 'user'}
@@ -692,15 +693,16 @@ class TestDeleteDoc:
         table.delete_item.side_effect = lambda **kw: order('row', kw)
         with patch.object(pc, '_s3', return_value=s3), \
                 patch.object(pc, 'delete_every_version_of_keys', side_effect=lambda *a: order('objects', a) or 0), \
-                patch.object(pc, 'record_delete') as record, \
+                patch.object(pc, 'record_before_delete', side_effect=lambda *a, **kw: order('record', a, kw)), \
                 patch.object(pc, 'mark_citing_documents') as mark, patch.object(pc, 'forget_source') as forget:
             assert pc.delete_doc('p1', 'd1', actor=actor, workspace=None) == {'success': True}
-        # The row first: an extraction that puts its text after the sweep finds the row gone and takes it back.
+        # The record first (8.00.00, G115), once per document; then the row: an extraction that puts its text after
+        # the sweep finds the row gone and takes it back.
         assert order.call_args_list == [
+            call('record', (table,), {'kind': 'product_doc', 'record_id': 'p1#d1',
+                                      'target': {'project_id': 'p1', 'doc_id': 'd1'}, 'actor': actor}),
             call('row', {'Key': DOC_KEY}),
             call('objects', (s3, 'test-raw-data-bucket', ['raw/k', 'ext/k', EXTRACTED_KEY]))]
-        record.assert_called_once_with(table, kind='product_doc', target={'project_id': 'p1', 'doc_id': 'd1'},
-                                       actor=actor)
         assert mark.call_args.args[:2] == (table, 'p1')
         assert [(d.kind, d.id) for d in mark.call_args.args[2]] == [('product_doc', 'd1')]
         # Review S3 (7.104.00 round 1): its quotes leave the project's proposals (shared/product_proposals.py).
@@ -714,13 +716,29 @@ class TestDeleteDoc:
         sweep.assert_called_once_with(s3, 'test-raw-data-bucket', [EXTRACTED_KEY])
         table.delete_item.assert_called_once_with(Key=DOC_KEY)
 
+    def test_a_record_that_cannot_be_written_deletes_nothing(self, table):
+        """8.00.00, G115 (TENETS.md D5): the record first; its write refused, the 503 and no row or object deleted."""
+        table.get_item.return_value = {'Item': {'s3_raw_key': 'raw/k'}}
+        table.put_item.side_effect = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}},
+                                                 'PutItem')
+        with patch.object(pc, '_s3') as s3, patch.object(pc, 'delete_every_version_of_keys') as sweep, \
+                patch.object(pc, 'mark_citing_documents') as mark, patch.object(pc, 'forget_source') as forget, \
+                pytest.raises(DeleteNotRecorded) as refused:
+            pc.delete_doc('p1', 'd1', workspace=None)
+        assert (refused.value.status_code, refused.value.message) == (503, DELETE_NOT_RECORDED)
+        table.delete_item.assert_not_called()
+        s3.assert_not_called()
+        sweep.assert_not_called()
+        mark.assert_not_called()
+        forget.assert_not_called()
+
     @staticmethod
     def _deleted(s3: Any = None, **sweep: Any) -> tuple[MagicMock, MagicMock]:
         """``d1`` deleted on the S3 client ``s3`` (a fresh double when None), its version sweep answering ``sweep`` (a
         ``patch`` keyword), its audit, marks and proposals stubbed; the module's logger and the sweep."""
         with patch.object(pc, '_s3', return_value=s3 or MagicMock()), patch.object(pc, 'logger') as log, \
                 patch.object(pc, 'delete_every_version_of_keys', **sweep) as sweeping, \
-                patch.object(pc, 'record_delete'), patch.object(pc, 'mark_citing_documents'), \
+                patch.object(pc, 'record_before_delete'), patch.object(pc, 'mark_citing_documents'), \
                 patch.object(pc, 'forget_source'):
             pc.delete_doc('p1', 'd1', workspace=None)
         return log, sweeping
@@ -739,7 +757,7 @@ class TestDeleteDoc:
     def test_without_a_bucket_only_the_record_is_deleted(self, table, monkeypatch):
         monkeypatch.delenv('RAW_DATA_BUCKET')
         table.get_item.return_value = {'Item': {'s3_raw_key': 'raw/k'}}
-        with patch.object(pc, '_s3') as s3, patch.object(pc, 'record_delete') as record, \
+        with patch.object(pc, '_s3') as s3, patch.object(pc, 'record_before_delete') as record, \
                 patch.object(pc, 'mark_citing_documents'), patch.object(pc, 'forget_source'):
             pc.delete_doc('p1', 'd1', workspace=None)
         s3.assert_not_called()

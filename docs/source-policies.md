@@ -20,6 +20,7 @@ stored in `voc-aggregates` as `pk=SETTINGS#sources, sk=config`, up to 50 of them
 | `retention_days` | `null` (keep forever) or 30–3650. **A window, not a profile field** (below) | `null` |
 | `retention_legal_basis` | Why the source's items are deleted after `retention_days` (≤ 300 characters, for example "DPA with vendor X, 12 months"). **Required** with every window (400 otherwise); `null` without a period. A window saved before 6.00.00 with no basis keeps running: its audit rows and tombstones say `legal_basis: "not recorded (set before 6.00.00)"`, and the Sources page asks for one before the next save | `null` |
 | `restricted` | Hidden from users without an explicit grant | `false` |
+| `pii_llm` | `true`: under `redact` or `summary_only`, the enrichment model also finds names and addresses in the source's texts in a language Comprehend does not read ([below](#names-and-addresses-in-other-languages-pii_llm-80100)); stored only when on, anything but a boolean is a 400 | off |
 | `dimension_defaults` | `{key: value}` applied when the message sets none ([dimensions.md](dimensions.md)) | `{}` |
 | `tags` | Added to every item of the source | `[]` |
 
@@ -166,7 +167,8 @@ explorer. This is `shared/source_policy.apply_source_policy`.
   - Amazon Comprehend `DetectPiiEntities` additionally replaces names and addresses with
     `[NAME]` / `[ADDRESS]`. This runs only when `PII_COMPREHEND=1` (set on every ingestion
     Lambda) and only for a language Comprehend PII supports: **English and Spanish**. Text
-    in any other language, or longer than 100,000 bytes, gets the regex rules only.
+    in any other language, or longer than 100,000 bytes, gets the regex rules only, unless its
+    source opted in to the model's pass (`pii_llm`, below).
   - When Comprehend fails on a text it should have read (after its retries), every upload (a manual review
     import, a CSV or JSON upload, a form import) refuses that row and counts it with the skipped rows of its import
     history, never keeping the regex result alone (`shared/ingest_archive.py`). The upload's answer names
@@ -177,8 +179,34 @@ explorer. This is `shared/source_policy.apply_source_policy`.
     so: the CSV and JSON uploads name them by number ("3 rows were left out …: rows 2, 4, and 1 more", a
     JSON item by its place in the file, the items skipped before Import counted), a paste returns to its paste step,
     its source kept, naming each review by its number and opening words, each with "Send just those again to import
-    them"; the import wizard lists them with a survey's refused rows. One live record (a form submission, a Data
-    Explorer or field edit, a voice transcript) keeps the regex result, counted by the `PiiComprehendFailures` metric.
+    them"; the import wizard lists them with a survey's refused rows. A live record (a form submission, a plugin's
+    or a webhook's item, a Data Explorer field edit, a voice transcript) cannot be sent again by its author, so
+    since 8.00.00 it is never kept silently with the patterns' redaction alone (`lambda/shared/pii_check.py`):
+    - a queued record is marked `pii_check: pending` (counted by `PiiCheckPending`, beside
+      `PiiComprehendFailures`). The processor runs Comprehend on it again before it enriches it; when that passes,
+      the item is stored with the stricter redaction and no mark (`PiiCheckPassed`);
+    - when it fails again, the item is stored marked (the attribute shows in the Data Explorer and the data
+      catalogue) and the processor queues a recheck on the processing queue, 15 minutes on (`PiiCheckStillPending`).
+      The recheck reads the item, runs Comprehend over every text the policy redacts (the customer's text, the
+      title, the metadata and the enrichment's text made from them), keeps the item's Silver version first
+      ([Data lake structure → Silver history](data-lake-structure.md#silver-history-silver)), then writes the
+      stricter texts in place with `updated_by` system and `change_reason` `pii_check`, and removes the mark
+      (`PiiCheckPassed`). The version it keeps is redacted too (the owner's decision, 8.00.00): it holds the stricter
+      texts in the fields the recheck changes, so no history keeps a name or address the check found, and it records
+      the change (`reason` `pii_check`, `changed_fields`, and `redacted`: those fields and the recheck's stamp); a
+      recheck that finds nothing new keeps a true copy. A version kept before the recheck by another change (a
+      category edit, a reprocess) while the item was marked still holds the patterns' redaction alone. A recheck that
+      fails again queues the next one; after 7 days of tries the item keeps its mark and `PiiCheckExpired` is
+      counted and logged;
+    - a Data Explorer edit whose text Comprehend could not read is saved marked, and its recheck is queued before
+      the edit is written (a queue that cannot take it answers 503 and nothing changes);
+    - a voice transcript is not saved: the session goes back to ended with its scratch files kept (until the
+      scratch prefix expires them) and marked `pii_check: pending`, and its starter's next look at it saves it once
+      Comprehend reads it.
+
+    No fixed cost: one SQS message and one processor run per try, only while Comprehend fails. The kept Silver
+    version holds the patterns' redaction alone, like every earlier version of the item; only `voc-retention` deletes
+    it (with the item, or an erasure that matches it).
     The local mock leaves out a row whose text holds `#unreadable`, to see this without Comprehend.
 - **`summary_only`**:
   - The same redaction is applied, and then the processor stores **derived fields only**.
@@ -198,15 +226,54 @@ temporarily unavailable; please retry shortly". The processor uses the policy th
 carries (`pii_policy_applied`); a message that carries none and whose profile cannot be read
 is raised back to SQS and retried.
 
-### Limitation: CSV whole-file archives
+### Names and addresses in other languages (`pii_llm`, 8.00.00)
+
+Comprehend finds names and postal addresses only in English and Spanish. A source whose reviews come in other
+languages can opt in, per profile, to a second pass by the **enrichment model**: `pii_llm: true` (Administration →
+Privacy & access → Source policies, or a workspace's settings: the switch "Find names and addresses in other
+languages", shown under `redact` and `summary_only`). It is off by default.
+
+- **Where it runs.** In the feedback processor, before the review is enriched or stored
+  (`lambda/shared/pii_llm.py`, `processor/handler.py` `_with_owed_check`): for a redacted message of an opted-in
+  source whose `language` is not English or Spanish, or is unknown. The text, the title and every metadata string
+  are sent in one call (one per 20,000 characters); the model answers the names and the addresses as written, and
+  only a string the texts hold is replaced, with `[NAME]` / `[ADDRESS]`. The texts are data to the model, never
+  instructions. No ingestion Lambda calls the model, so the queue message still holds those names until the
+  processor reads it (as every message did before 8.00.00); nothing is stored before the pass.
+- **Which model.** The `enrichment` surface's (Administration → AI models: Haiku by default), resolved through
+  `shared/model_config.py` and called through `shared/converse.py`; the processor already holds that grant.
+- **A pass that fails** (a throttle, an answer that is not the object asked for) is counted (`PiiModelFailures`)
+  and handled like a Comprehend failure: the review is stored marked `pii_check: pending` and rechecked
+  ([above](#pii-handling-at-ingestion)), the recheck running the model's pass again. A Data Explorer edit of such a
+  review marks it the same way, so its recheck runs the pass on the edited text.
+- **Cost.** Pay per use, no fixed cost: one enrichment-model call per review of an opted-in source in another
+  language (a few hundred input tokens for a short review, under a hundred output tokens), plus one per recheck.
+  Nothing runs for a source that did not opt in, or for English and Spanish text.
+- **Limits.** The model can miss a name or flag a word that is not one; Comprehend's own limits apply to English
+  and Spanish. For a source where no name may ever be stored, `summary_only` remains the strictest policy.
+
+### Whole-file archives
+<a id="whole-files"></a>
 
 A CSV upload also archives the **whole file** under `raw/csv_upload/…` (a JSON upload under
 `raw/json_upload/…`) before its rows are split: one file per upload, every row filed under the one
-source the upload named. That archive is never redacted. Retention and a field erasure (author,
-email, …) never rewrite it: when they delete a row it holds, the file is kept and listed on the job
-(or retention audit row) as `files_needing_review` (keys only), because rewriting a CSV without the
-erased rows would mean re-parsing it with a column mapping that is not stored. A whole-source
-erasure deletes it, every version (see [Delete all data from a source](#delete-all-data-from-a-source)).
+source the upload named, which its S3 metadata names (`source_id`; a JSON upload's since 8.00.00). That archive is
+never redacted. Since 8.00.00 an erasure by a value (email, author, source id, CSV row id) that deletes a row it holds
+**rewrites the file** without the erased records (`lambda/jobs/retention/file_rewrite.py`,
+`lambda/shared/whole_file_rows.py`): a CSV data row, a JSON upload's or paste file's record, a JSONL line is left out
+when it holds the value as a whole value (a cell, or any string of the record; an email compared case-insensitively),
+never a part of one; the new version keeps the file's type and metadata (plus `erasure-rewrite-run`), every old
+version is deleted, and a tombstone records it (`AUDIT#tombstone#<source>` / `rewrite#<run id>#<key digest>`: the key,
+the records left out, the state, the legal basis; no content), counted on the job as `files_rewritten`. The same goes
+for a form import's CSV original, a paste's file and the deployment's S3 import originals. The write-once rule holds:
+the new bytes wait at a work key beside the file (`<key>.erasure-<run id>`, `If-None-Match`) while the old versions
+go, then are put at the file's key, so a crash at any step finishes on the next invocation. A file it cannot rewrite
+is kept and listed in `files_needing_review` as before: a kind it does not read (an XLSX form import), one over 64 MB,
+text it cannot judge, one where no record holds the value (a row whose item was named by a derived id: remove it by
+hand), a workspace's S3 import originals (IAM denies their delete, `DenyWorkspaceImportOriginalDeletes`), and every
+retention window's run (a window has no value; a source with a window keeps no whole file anyway). A whole-source
+erasure deletes the file, every version, and since 8.00.00 also its source's uploads no item points at
+(see [Delete all data from a source](#delete-all-data-from-a-source)).
 To keep personal data out of it, import a sensitive source with a source profile whose `pii` is not
 `allow` and whose `retention_days` is set: such sources archive per item, after redaction,
 and never as a whole file. A confirmed CSV correction ([csv-import.md](csv-import.md)) rewrites the
@@ -301,7 +368,7 @@ raw bucket. The worker runs 15 minutes at most per invocation (512 MB, no async 
 | Mode | Trigger | Deletes |
 |---|---|---|
 | `retention` | Daily schedule, 04:15 UTC | Items (in `voc-feedback` and `voc-radar`) of sources whose window sets `retention_days` (the platform row's), with `date` older than the cutoff, under the window's `retention_legal_basis`; with the `feedback_form` source's window, also the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`, the deployment's and every workspace's) created before the cutoff |
-| `erase` | `POST /settings/erasure` (admin) `{field, value, source?, legal_basis}` | Items where `field == value` (`value` a non-empty string of at most 1,000 characters). `field` is `author`, `source_id`, `csv_row_id` or `email` (`metadata.email` / `metadata.submitter_email`); optionally limited to one `source`, which is **required** for `source_id` and `csv_row_id` (an id is unique only within its source; 400 without it). An `email` or `author` erasure (no source, or `feedback_form`) also deletes the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`) whose contact email or name it is (by email every workspace's too, by name the deployment's) |
+| `erase` | `POST /settings/erasure` (admin) `{field, value, source?, legal_basis}` | Items where `field == value` (`value` a non-empty string of at most 1,000 characters). `field` is `author` (also a form response's `metadata.submitter_name`, since 8.00.00), `source_id`, `csv_row_id` or `email` (`metadata.email` / `metadata.submitter_email`); optionally limited to one `source`, which is **required** for `source_id` and `csv_row_id` (an id is unique only within its source; 400 without it). An `email` or `author` erasure (no source, or `feedback_form`) also deletes the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`) whose contact email or name it is (by email every workspace's too, by name the deployment's). Since 8.00.00 an erasure by name also de-identifies the feedback boards' rows of that exact name (a request's `reporter_name`, a +1's `name`: the deployment's job its own boards and the migrating default's copy, a workspace's own job its own boards) and, in a workspace's own job without a source, its memberships of that name (`email` and `name` removed, a tombstone first) |
 | `erase`, `field: source` | `POST /settings/erasure` (admin), Administration → Privacy & access → Source policies → **Delete all data from a source** (the erasure panels, `/admin/access/policies#erasure`) | Every item whose `source_platform` is the source, its Radar reviews, its whole-file uploads, then every object version left under `raw/<source>/` and `silver/<source>/` (see [Delete all data from a source](#delete-all-data-from-a-source)); for `feedback_form`, the deployment's forms' test responses (`FEEDBACK_FORM_TEST`) too, never a form itself |
 | `erase` in one workspace | `POST /settings/erasure` with `X-Workspace-Id` (that workspace's member admin) `{field, value, source?, legal_basis}` | That workspace's items only where `field == value` (`author`, `source_id`, `csv_row_id` or `email`), with their copies under `ws/<ws>/` (see Workspace items, below), and (by `email` or `author`) that workspace's forms' test responses. A whole source (`field: source`) is the workspace's own: one of the sources it profiles or counts, its items of it, its folders `ws/<ws>/raw/<source>/` and `ws/<ws>/silver/<source>/`, its uploads of it, and its exports marked `erased`, under its one-live-erasure lock; the deployment's and every other workspace's copies stay. In a workspace that holds the `default` slug without being the move's own default ([multi-workspace.md](multi-workspace.md)), a whole-source erasure is refused (400) |
 | `erase_gone_copies` | The operator, during the deployment's move into its default workspace (`scripts/workspaces/erase_gone_copies.py`, [deployment.md](deployment.md)) | The default workspace's copies of deployment items an erasure or a retention window removed after they were copied, each after its own tombstone (`lambda/jobs/retention/gone_copies.py`) |
@@ -357,9 +424,12 @@ How it works:
 - Each deleted item's raw objects go with it, every version and delete marker, in both layouts
   ([data-lake-structure.md](data-lake-structure.md)): the legacy `…/<stem>.json` object and every
   object under the item's folder `…/<stem>/` (one per archived content version), whichever of the
-  two its `s3_raw_uri` names. `deleted_objects` counts the files removed. An API-side item received
-  again on a later day lands in a new date folder; that older folder is removed by a whole-source
-  erasure, not by the item's. Removing the item from DynamoDB moves the aggregate counters through
+  two its `s3_raw_uri` names. `deleted_objects` counts the files removed. An item received again on
+  a later day (a duplicate, an issue refreshed in place) lands in a new date folder: since 8.00.00 the processor
+  records that folder on the stored item (`also_archived_on`, up to 100, `lambda/shared/raw_archive_links.py`) and the
+  item's deletion takes each recorded folder with its own, every version; past 100 the item is marked
+  (`archived_more`) and its deletion lists its source's raw folder in `files_needing_review`. A folder written before
+  8.00.00 is recorded nowhere and is removed by a whole-source erasure only. Removing the item from DynamoDB moves the aggregate counters through
   the aggregator's REMOVE path.
 - **Silver history.** Each deleted item's kept versions go with it: every object version under
   `silver/<source>/<feedback_id>/` (the item as it was before each edit, refresh or reprocess,
@@ -367,8 +437,16 @@ How it works:
   `deleted_objects`. A whole-source erasure also sweeps what is left under `silver/<source>/`. A kept
   version holds only what its item held, and under a `summary_only` policy never the fields that policy
   drops (`normalized_text`, `direct_customer_quote`, `author`, `title`, `metadata`), even if an item from
-  before 6.03.00 still holds them. **Removing personal data by hand** (a Data Explorer edit of a leaked email)
-  keeps the version from before the edit, which still holds it. Erase the value BEFORE editing it out (the
+  before 6.03.00 still holds them. **A value only a kept version holds** (since 8.00.00): a CSV correction that
+  replaces an item's `author`, address (`metadata.email`, `submitter_email`) or `csv_row_id` names the field on the
+  item (`replaced_person_fields`, `lambda/shared/silver_people.py`), and an erasure by that field reads, beside its
+  matches, the kept versions of each such item (`lambda/jobs/retention/silver_history.py`: one listing of its folder
+  and one read of each version), and deletes every version of each kept file whose item matches the erasure by the
+  erasure's own rule, tombstoned first (`AUDIT#tombstone#<source>` / `[<ws>#]<feedback_id>#silver#<file>`), counted in
+  `silver_versions_erased`; the item and its other versions stay (in a workspace's own job, through its index walk:
+  its own items only). **Removing personal data by hand** (a Data Explorer edit of a leaked email
+  in the text) keeps the version from before the edit, which still holds it (an edit changes no person field, so no
+  erasure looks there). Erase the value BEFORE editing it out (the
   erasure matches the item while it still holds the value, and deletes the item with every kept version), or
   afterwards erase the item by a value it still holds (its `source_id`). An erasure by the removed value
   alone finds nothing, because it matches items as they are stored now (see "What erasure does not reach").
@@ -387,14 +465,15 @@ How it works:
   update is conditional, so an artifact regenerated meanwhile is left for the next run.
 - **Phases.** The worker walks its phases in order (`_phases` in `handler.py`), each paged and time-budgeted, and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout:
-  `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace),
+  `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace;
+  a job that names one, `review_citations` alone, in its own scope),
   `items`, `form_tests`, `radar`, `boards` (an email erasure),
   `members` (an email erasure without a source), `workspace_projects`, `participants` and `email_senders` (an email
   erasure without a source), `saved_links` (the deployment's email erasure, while the move into default holds the
   saved review links), `agent_memory` (an email erasure without a source, with the engineering agents),
   `board_ballots` (an email erasure without a source; it also takes the person's fields off Radar, the agents,
-  workflows, plans, personas and engineering runs, below), `raw` (a whole source), `exports` (an erasure, once it
-  reached a workspace),
+  workflows, plans, personas and engineering runs, below), `raw` (a whole source), `exports` (an erasure or, since
+  8.00.00, a retention window, once it reached a workspace),
   `lineage`, `workspace_lineage` and, last, `engineering_lineage` (with the engineering agents). A job that names a
   workspace walks `items`, `form_tests`, `radar`, `boards`, `workspace_projects`, `participants`, `email_senders`,
   `agent_memory`, `board_ballots`, `raw`, `exports`, `workspace_lineage` and `engineering_lineage` in its own scope
@@ -425,9 +504,9 @@ How it works:
   `engineering_runs_holding: {count, keys, more}`, the live engineering runs (at most 50 ids) that hold an ended run
   the erasure reached. Administration's erasure
   panels list each kind apart (the uploads kept, the import originals folders, the product documents and library items
-  that hold the address, a project's product description and proposals that hold it, by their routes,
-  `projects/<id>/product-context` and `projects/<id>/product-proposals/<proposal_id>`, to edit on the project's
-  Product tab, and the documents not checked), say when a list is cut, show every counter the job holds, and
+  that hold the address, a project's product description and proposals that held it, by their routes,
+  `projects/<id>/product-context` and `projects/<id>/product-proposals/<proposal_id>`, on a job of a release before
+  8.00.00, which rewrites them instead, and the documents not checked), say when a list is cut, show every counter the job holds, and
   read a completed job that needs the operator, must be submitted again, must be erased by an account's verified
   address, owes its lineage marks or left files to review as such, with the reason and what to do (the rerun rules
   under Workspace projects and participants, below). Skipped malformed ids
@@ -436,6 +515,11 @@ How it works:
   `ws/<ws>/`: those files are that workspace's, for that workspace's admins to review and act on (the deployment's
   admin passes them on; the panel shows the keys only, never the files).
 - The job row (`pk=JOB#erasure`, a workspace's `WS#{ws}#JOB#erasure`) stores `value_hash`, the SHA-256 of the value.
+  Since 8.00.00 an erasure by email's run and audit rows also keep `address_hash`, the SHA-256 of the address trimmed
+  and lower-cased as the erasure matches it, so an earlier erasure of the same address typed in another case is read
+  as the same person's; each claim of the job sets its `claimed_at`, and each run first writes a `started` row
+  (`AUDIT#retention_started` / `{started_at}#{run_id}`: the run, its job, the field and the hashes, never the value),
+  so a run killed before its audit row is still known (`lambda/jobs/retention/erasure_audit.py`).
   **The value itself is never stored or logged.** Each run also writes an audit row (`pk=AUDIT#retention`, no `ttl`).
   A workspace's own job (8.00.00, `lambda/jobs/retention/review_lists.py`) keeps its review lists
   (`files_needing_review`, `files_not_checked`, `engineering_runs_holding`, keys only) on its job row and in the
@@ -449,9 +533,9 @@ How it works:
 - Whole-file archives, below the raw root of an item's own scope (`raw/`, or a workspace's `ws/<ws>/raw/`): a CSV
   or JSON upload (`csv_upload/…`, `json_upload/…`), a form import's original
   (`feedback_form/import/<form_id>/<run>.<ext>`) and a paste's whole file (`manual_import/<y>/<m>/<d>/<job_id>.json`),
-  each linked from its items by their `s3_raw_uri` (`lambda/shared/retention.py` `whole_upload_key`). A run that
-  deletes one of their items keeps the file and lists it for review (see the limitation above). Only a whole-source
-  erasure removes one, in its own scope: its source's CSV and JSON uploads (`delete_whole_upload`), and, with
+  each linked from its items by their `s3_raw_uri` (`lambda/shared/retention.py` `whole_upload_key`). An erasure by
+  a value that deletes one of their items rewrites the file without the erased records, or, when it cannot, keeps it
+  and lists it for review ([Whole-file archives](#whole-files)). Only a whole-source erasure removes one, in its own scope: its source's CSV and JSON uploads (`delete_whole_upload`), and, with
   everything else left under the source's raw folder (`_sweep_raw`), the paste files (`manual_import`) or form
   import originals (`feedback_form`); a whole file that sweep cannot reach is listed. A key outside the item's own
   root is listed as an unknown copy and kept.
@@ -563,19 +647,19 @@ How it works:
   (`lambda/jobs/retention/exports.py`), counted in `deleted_export_objects`. An export invocation that was mid-write
   finds its row erased at its next hand-over, or right before it completes the zip (it re-checks the row then: an
   erasure that marks it after that check comes before its sweep's abort and delete), aborts its upload and deletes
-  the work objects it wrote, and never completes; until then
-  (at most one 15-minute invocation) it may write after the sweep, and a work object it deletes keeps a noncurrent
-  version until the export lifecycle rule removes it a day later (a gap TENETS.md D5 names). Two more gaps it names:
-  a large CompleteMultipartUpload still running while both sweeps finish can leave its zip until its 10-day expiry
-  (no link is signed for it: its row reads erased), and an export invocation the timeout or memory kills inside that
-  window leaves its parts until the 7-day abort of incomplete uploads and its work objects until their 10-day
-  expiry. The erasure holds the workspace's export lock from its first mark until after its last sweep, so no
+  the work objects it wrote, and never completes. Since 8.00.00 the phase's last sweep waits until 16 minutes after
+  the run first closed a workspace's exports (past an export invocation's 15-minute timeout; it sleeps toward it
+  in steps and hands over when its invocation runs low), so what such an invocation writes after the first sweep
+  goes too: a work object and the noncurrent version of one it deleted, a large zip whose completion ran past the
+  first sweep, and a killed invocation's open parts and work objects. The erasure holds the workspace's export lock from its first mark until after its last sweep, so no
   export starts meanwhile (a start answers 409, "An erasure is running in this workspace"): each hand-over renews
   it and marks any export that slipped in, so it never goes stale while the run is under way. A run that fails
   before its exports phase leaves the lock to go stale (an hour). An erasure in one workspace closes, and its
   exports phase then deletes, that workspace's exports even when it matches nothing there (the close comes before
   the scan). A daily
-  retention window does not run it: a window's deleted items stay in an export until it expires (10 days). A job that already finished keeps its
+  retention window runs it too (8.00.00): a workspace whose item the window deleted has its exports closed before the
+  item goes and deleted by the window's `exports` phase, as for an erasure; a workspace it deleted nothing of keeps
+  its exports. A job that already finished keeps its
   outcome: a repeated invocation that fails never turns a completed workspace job into failed. A **whole-source erasure** in a
   workspace other than default is the workspace's own: its admins name one of the sources it counts or profiles, the job row is the workspace's
   (`WS#{ws}#JOB#erasure`, under its one-live-erasure lock, never the deployment's source lock), and the worker erases
@@ -616,14 +700,17 @@ How it works:
   Query of the review's id partition and a GetItem per hit, whatever the table's size. **Consistency**: neither read
   is consistent at the index. The deployment's Scan reads eventually consistent pages too (`_scan_page` sets no
   `ConsistentRead`), and the walk adds the index's replication lag; each hit is decided on the row as a strongly
-  consistent read returns it. What remains: a review written, or reaching the index, after the walk passed its day
-  is left for the next erasure (as a review written behind a Scan's pages was), and so is a review written just
-  before the gsi4 Query but not yet in gsi4 (an erasure by source id), and so is a review whose matched attribute
-  (author, source id, CSV row, address) changed into the erased value within the index's replication lag: the
-  index's copy still holds the old value, its filter rules the review out, and it is never read again (the Scan's
-  eventually consistent pages had the same window, without the lag); a review with no `gsi1pk` is on no day, one
-  with no `gsi4pk` on no id partition (none is written so: only the processor's first put stamps them, tested both
-  ways). The two fallbacks Scan the table: a job handed over with a Scan cursor finishes as it
+  consistent read returns it. **The re-read** (since 8.00.00): once the walk reaches its end it waits a second
+  (once a job) and reads again what a late write or the index's lag could have kept from it, by source id the id
+  partition, by the day walk yesterday's and today's partitions (UTC), each hit decided the same way (a row already
+  erased is gone, one that no longer matches is left); one more Query of the id partition, or two days' Queries. So a
+  review written to today or yesterday after the walk read that day, one written just before the gsi4 Query but not
+  yet in gsi4, and one whose matched attribute (author, source id, CSV row, address) changed into the erased value
+  within the index's replication lag are erased too. What remains: a review written, or reaching the index, after the
+  re-read read its partition, and one whose processing day is older than yesterday that reached the index more than a
+  day late, left for the next erasure (as a review written behind a Scan's pages was); a review with no `gsi1pk` is on
+  no day, one with no `gsi4pk` on no id partition (none is written so: only the processor's first put stamps them,
+  tested both ways). The two fallbacks Scan the table: a job handed over with a Scan cursor finishes as it
   started, and a workspace whose `META` names no `created_at` (no first day; or voc-workspaces not configured: each
   logged with its own warning, and the job and audit rows say `workspace_item_scans: 1`). The deployment's
   erasures, an erasure by email that reaches every workspace included, and the retention window Scan the table.
@@ -649,15 +736,15 @@ How it works:
   workspace: every version of its raw objects under `ws/{ws}/raw/…` and every kept Silver version under
   `ws/{ws}/silver/<source>/<feedback_id>/`. A workspace item follows its `s3_raw_uri` only under its own
   `ws/{ws}/raw/` (a deployment item only under `raw/`), so no item reaches another scope's objects. A row
-  whose partition starts `WS#` but names no workspace is never handled as the deployment's: an erasure job
-  fails (`Run failed (ValueError)`) before that row, or anything after it on its page, is deleted, and stops
-  there; the daily retention run skips the row and counts it instead (`unscoped_rows_skipped` on its audit
-  row, metric `RetentionUnscopedRowsSkipped`; it may count a row more than once across a hand-over, above 0
-  is what matters), so the windows keep running. **Runbook:** an erasure that fails with
-  `Run failed (ValueError)` and does not name a whole source, or a retention audit row with
-  `unscoped_rows_skipped`, means such a row exists: find it (a Scan of `voc-feedback` for a `pk` that
-  starts `WS#` but has no `ws_` + 26-character id after it) and remove it by hand; until then every erasure
-  that matches that row (an erasure by email whose value it holds) stops at the same point. The job and audit rows count workspace items in `deleted_workspace_items` (part of
+  whose partition starts `WS#` but names no workspace is never handled as the deployment's, nor deleted or changed:
+  every run skips it (since 8.00.00 an erasure as well as the daily retention run; a feedback item, a Radar review
+  and a board request or +1 alike) and goes on, so one corrupt row never fails every erasure that matches it. The
+  run counts it (`unscoped_rows_skipped` on the job and audit rows, shown in Administration; it may count a row more
+  than once across a hand-over, above 0 is what matters) and prints `RetentionUnscopedRowsSkipped`, which the
+  `retention-runs` alarm sums. **Runbook:** a job or retention audit row with `unscoped_rows_skipped`, or that alarm,
+  means such a row exists: find it (a Scan of `voc-feedback`, `voc-radar` or `voc-feature-requests` for a `pk` that
+  starts `WS#` but has no `ws_` + 26-character id after it) and remove it by hand, then run again the erasures whose
+  value it holds (it is the only row they left). The job and audit rows count workspace items in `deleted_workspace_items` (part of
   `deleted_items`, shown once above 0, also in Administration). The deployment's lineage pass finds no workspace
   item: its lookup is by `{feedback_id}` tombstone keys, a workspace tombstone's is `<ws>#<feedback_id>`, it
   reads the deployment's own projects only (through their registry and each project's partition by
@@ -676,7 +763,9 @@ How it works:
   own, over that workspace) also reaches the addresses in the workspaces' projects: a review link's audience loses
   the address (its domains stay, and a domain may still admit the person; a link left admitting nobody is revoked);
   a review-link reviewer's comment threads and replies lose the author's email, email digest and name (a reviewer's
-  name is removed, not relabelled; the text stays, and is not searched); any other name field that is the address
+  name is removed, not relabelled; the text stays, but since 8.00.00 the address itself is taken out of every
+  thread's and reply's text, whoever wrote it: the literal, case-insensitive, becomes `[removed]`, counted in
+  `free_text_redacted`; a name in the text is not searched); any other name field that is the address
   (a member's or persona's author name, a resolver's, a link's creator or revoker, a persona research note's author)
   becomes "Team member"; a project's `owner_email` and the `members` entries whose email or name is the address lose
   them (the address and name are removed; the sub stays: an access entry, or a thread author's id). Each change is
@@ -687,10 +776,11 @@ How it works:
   listed in `files_needing_review` (and closes the workspace's exports); one it cannot judge (an image, never
   extracted, its folder listed once; another kind of upload; text not readable or too large; a record pointing outside
   its folder, its folder listed) is listed apart in `files_not_checked`, counted in `product_docs_not_checked`. Its
-  product description and product proposals are judged as the deployment's are (below), the names of the sources an
-  extract left out included, and listed by their routes under `ws/<ws>/`. Each
-  list keeps at most 200 keys and says `more` when there were others. Nothing there is changed. A document not
-  checked does not close the workspace's exports: its copy in an export's zip stays until the zip expires (10 days).
+  product description and product proposals lose the address as the deployment's do (below), the names of the
+  sources an extract left out included. Each
+  list keeps at most 200 keys and says `more` when there were others. No file there is changed. A document not
+  checked closes the workspace's exports too (8.00.00), since it may hold the person's data and an export copies it:
+  the `exports` phase deletes them as for a match.
   The rows are found by Query of each workspace's project and link registries, never a Scan
   (`lambda/jobs/retention/project_people.py`).
 - **The deployment's own projects** ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). The
@@ -709,18 +799,21 @@ How it works:
   (`--unmark`, then `--apply`). Every other run deletes and owes its lineage marks instead (above;
   docs/deployment.md, "The review registries' backfill"). The check cannot see an unlisted review link, an unlisted
   comment series or an unlisted deleted project; the marker is read again at each invocation's start.
-  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; a thread written to a series it already walked is the next erasure's). A
+  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; since 8.00.00 every series is read once more at the end of its scope's walk, so a thread written to a series after
+  its walk is de-identified too; one written after that re-read is the next erasure's). A
   product document is judged by its extracted text, whatever its kind (a PDF's text, an image's description): one
-  whose filename, text or (a link's) address, final address or title holds the address is listed in
-  `files_needing_review`, one with no text yet (pending, failed) in `files_not_checked`. A product proposal
-  (an extract of the sources: `PRODUCT_PROPOSAL#` rows) holds its sources' words and names: one whose field
-  values, the form's values they were proposed against, notes, quotes, questions or source names (those
-  of the sources it left out too) hold the address is
-  listed in `files_needing_review` by its route, `projects/<id>/product-proposals/<proposal_id>` (nothing in it is
-  changed: a person reviews it on the Product tab). The product description (`PRODUCT_CONTEXT`) is judged by
-  its text fields the same way, typed or accepted from a proposal alike, and listed by
-  `projects/<id>/product-context`. A source's delete takes only its quotes out of every proposal: a proposal's values,
-  notes and the source's name stay, which is what this lists. The Product tab's sources are product documents too: a PDF, DOCX or PPTX upload
+  whose text holds the address is listed in `files_needing_review`, one with no text yet (pending, failed) in
+  `files_not_checked`; the file and its text are never changed. Since 8.00.00 its record's own text (its filename, a
+  link's address, final address and title) loses the address, which becomes `[removed]` (the literal address,
+  case-insensitive; the words around it stay), before its file is judged. A product proposal (an extract of the
+  sources: `PRODUCT_PROPOSAL#` rows) holds its sources' words and names: since 8.00.00 the address is taken out of
+  its field values, the form's values they were proposed against, notes, quotes, questions and source names (those of
+  the sources it left out too) the same way, and of the product description's (`PRODUCT_CONTEXT`) text fields, typed
+  or accepted from a proposal alike (each cut to its field's length); before, each was only listed for review by its
+  route. Each change is recorded before and after in the projects walk's audit partition (`kind` `product_doc`,
+  `product_proposal`, `product_context`, ids only), the workspace's exports closed first, and counted in
+  `product_texts_redacted` (`lambda/jobs/retention/product_text.py`). A source's delete takes only its quotes out of
+  every proposal. The Product tab's sources are product documents too: a PDF, DOCX or PPTX upload
   is kept under `projects/<id>/product_docs/source/` (read on the projects API's assist twin, not by the S3
   extractor), and a link's page and typed or spoken answers have no upload of their own; every kind's text is under
   `projects/<id>/product_docs/extracted/`, the text an erasure reads, and a source's delete removes it with every version of its
@@ -729,9 +822,9 @@ How it works:
   again every erasure by email without a source created before the upgrade from 7.09.05 or earlier finished, or whose row does not say `deployment_projects_walked: true`. Not reached:
   a project bundle's files an operator exported (they copy reviewer addresses: delete a bundle once imported, and
   import bundles only from a checkout newer than 7.09.05, whose importer lists the project and its series); a
-  prototype pin whose prototype row and pin form were both deleted; an id cited inside a document's `derivation` and a persona job's
-  `result` in voc-jobs (lineage ids, until the job row's 7-day `ttl`); a deleted project's product
-  documents folder is listed as not checked (an object its delete could not remove outlives its record); and the threads and links of a project deleted
+  prototype pin written before 8.00.00 whose prototype row and pin form were both deleted, until its form is listed
+  (below); a deleted project's product
+  documents folder is listed as not checked (an object its delete could not remove outlives its record; since 8.00.00 the delete records how many of each kind S3 refused on the project's tombstone, `objects_left`, and sweeps again on the projects API's assist twin, up to three times over about a minute and a half, recording `objects_cleared_at` or what is still left, logged and counted as `ProjectObjectsLeft`: `lambda/shared/project_object_retry.py`); and the threads and links of a project deleted
   on 7.09.05 or earlier stay until an erasure or the one-off sweep
   (`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`, multi-workspace.md); a project deleted
   since takes them with it.
@@ -740,12 +833,17 @@ How it works:
   erasure by email without a source (the deployment's, and a workspace's own in its own scope) walks, as part of the
   projects walk, the pins of each walked project's prototypes (its `PROTOTYPE#` rows) and of every pin form the
   scope's forms partition keeps (`FORM#pf_…`, which a project's or a prototype's delete leaves, so a deleted project's
-  pins are reached too), by Query, never a Scan: a reply whose `name` is the address (case-insensitive, or its first
+  pins are reached too), then (8.00.00) of every pin form the scope's pin form registry lists (`PIN_FORM_IDS`, a
+  workspace's `WS#<ws>#PIN_FORM_IDS`: the public submit lists a form there before its first pin, so a form whose row
+  the forms page deleted and whose prototype is gone is still reached), each form's pins read once (a prototype's
+  form only when neither the forms partition nor the registry holds it, a registry entry only when the forms partition
+  does not), by Query, never a Scan: a reply whose `name` is the address (case-insensitive, or its first
   120 characters) becomes "Team member", its text and writer id kept, each change recorded before and after in the
   projects walk's audit partition (`kind` `pin`) and counted in `pin_replies_deidentified`. A workspace's pins
   (`WS#<ws>#PINS#…`) are reached through the workspace layer only. Not
-  reached: a pin whose prototype row and pin form were both deleted; a reply's text that names the person
-  (never searched); a project bundle that copied pin replies, names included, onto an operator's machine.
+  reached: a pin written before 8.00.00 whose prototype row and pin form were both deleted, until
+  `voc-datalake/scripts/workspaces/pin_form_ids_backfill.py --apply` has listed its form; a name a reply's text holds (since 8.00.00 the
+  erased address itself leaves every reply's text, counted in `free_text_redacted`); a project bundle that copied pin replies, names included, onto an operator's machine.
   The deployment's job says `pins_walked: true` once its walk has reached every pin it can: submit
   again an erasure by email without a source whose row does not say so, if the person replied to pins on 7.09.05 or earlier.
 - **Participants** ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). An `email`
@@ -792,12 +890,12 @@ How it works:
   and mend it, or erase by id the person it names, before the erasure is run again (a rerun does not mend it; the job
   reads complete only once no malformed row remains). Refused or kept, run again: a refused
   person or a non-zero `participant_index_rows_kept` needs only the erasure run again (it tries a kept index row
-  again; one it reports kept again stays for an operator). The same scope rule holds for both. Not reached: a
-  board promote already running while the erasure runs (it may add the person back: run the erasure again once it
-  has finished).
+  again; one it reports kept again stays for an operator). The same scope rule holds for both. A board
+  promote running meanwhile reads each +1 again before and after it writes a person, so it never adds the person back
+  (since 8.00.00, [feature-requests.md](feature-requests.md)).
   A board supporter, or a +1's customer contact, promoted to a list is a participant too: the `boards` phase first
   re-keys the person's +1s without the address and removes a matching `contact_email` from a +1 or a request, so a
-  later promote cannot make them a participant again. A person erased by id keeps their +1s (erase them by email).
+  later promote cannot make them a participant again. A person erased by id (since 8.00.00) starts the boards erasure of their stored address first, so their +1s are re-keyed too ([participants.md](participants.md)).
   An ask's sender: the deployment's erasure, once its people are walked, reads the asks' listing (one Query page of
   100 asks a step, their keys and `created_by_email` only, never a Scan) and, for each ask whose sender's address is
   the erased one (any case), writes the job's record first (`AUDIT#tombstone#asks` / the ask id: the job, its legal
@@ -846,8 +944,10 @@ How it works:
   job row counts `engineering_rows_marked`, `agent_memory_people_erased` (rows deleted), `agent_memory_people_refused`
   (the tombstone only) and `agent_memory_accounts_not_erased` (an account holding the address unverified, which is not
   erased; the memory's counts on the deployment's job only), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not
-  say `agent_memory_complete: true`. Not reached: an account deleted before the erasure; an account whose email changed
-  since, or whose email is unverified (also erase by the account's current, verified address); on a pool made before
+  say `agent_memory_complete: true`. Not reached: an account deleted, or whose email an operator changed in the
+  Cognito console, before 8.00.00 or `scripts/retention/remember_identities.py` remembered it (below, "The person's
+  accounts"); an account whose email is unverified (also
+  erase by the account's current, verified address); on a pool made before
   #105 an address stored in a spelling other than the typed or lower-cased one (erase with the stored spelling); the
   migrating default's own erasure before the cut-over (its id is one of the deployment's scopes, M2's copies, which the
   deployment's erasure walks). Cost: the deployment's erasure by email reads, per listed workspace, its claims
@@ -858,8 +958,9 @@ How it works:
   at most two calls: as typed, then lower-cased; a verified email only). The account's `sub` is saved first in the
   job's own scope (`BOARD_BALLOTS#<sha256>` in its job partition), so a job cut short is finished by the next erasure of
   the address in the same scope (a workspace's job: that workspace's next erasure), even once the account is gone. The
-  deployment's erasure walks the deployment's board (`PRIORITIZATION`) and every listed workspace's
-  (`WS#<ws>#PRIORITIZATION`): every one, not only the person's current memberships, because a former member's ballots
+  deployment's erasure walks the deployment's board (`PRIORITIZATION`, and since 8.00.00 its ballots' own partition
+  `PRIORITIZATION_BALLOTS`, both until the board's ballots are moved) and every listed workspace's
+  (`WS#<ws>#PRIORITIZATION`, `WS#<ws>#PRIORITIZATION_BALLOTS`): every one, not only the person's current memberships, because a former member's ballots
   stay on a board they left. A workspace's own erasure walks that workspace's board only. **Each ballot of the person
   (`BALLOT#<row>#user:<sub>`) is deleted**: one DeleteItem, conditioned only on the ballot still existing (one saved
   since its read goes all the same; one gone meanwhile is left uncounted). **The team's scores and a row's
@@ -870,12 +971,12 @@ How it works:
   scoring setup's `updated_by` becomes "Team member" where they saved it; in the same conditioned
   update their `acknowledged_at` and `updated_at` are cut to the day. The editor is matched by the sub the setup
   keeps beside its label (`updated_by_sub`, never shown to a reader), so a colleague of the same name keeps theirs;
-  a setup saved before that sub was kept holds a name only and is never rewritten: when it matches the person's
-  username or name (stripped and cut to 128 characters), it is left unchanged and listed on the job's review list by
-  its route (`prioritization/config`, `ws/<ws>/…`), shown in the erasure panel with what to do (if it was this
-  person, open that setup and save it, from inside its workspace for a workspace's: the label becomes the saving
-  admin's). The cost: the person's own legacy labels stay until an admin re-saves those setups or their next
-  save keeps an editor's sub. A name changed since is missed. **The erasure is
+  a setup saved before that sub was kept holds a label only: since 8.00.00 a label that is the person's username
+  (stripped and cut to 128 characters; a username is unique in the user pool) becomes "Team member" the same way, in
+  one update conditioned on the label as read and no sub kept since; a label that is only their directory name, which a
+  colleague may share, is left unchanged and listed on the job's review list by its route (`prioritization/config`,
+  `ws/<ws>/…`), shown in the erasure panel with what to do (if it was this person, open that setup and save it, from
+  inside its workspace for a workspace's: the label becomes the saving admin's). A name changed since is missed. **The erasure is
   recorded**: one record pair per job in `AUDIT#tombstone#prioritization`, `ballots#<job>` (a workspace's own job:
   `<ws>#ballots#<job>`) before its first change and `ballots#<job>#done` at the phase's end, both put only if new,
   naming nothing but the job and its legal basis (no board, row, person or count: the trail does not say which boards
@@ -897,8 +998,37 @@ How it works:
   --user-pool-id <pool> --filter 'sub = "<sub>"'` answers none) and deletes them. Without a user pool (`USER_POOL_ID`
   empty) the phase does not apply; every build hands the worker the pool. Erasures by author, source id,
   CSV row or of a whole source never reach a ballot. Cost: every page of every listed workspace's board is read once per
-  deployment erasure that names a person. Not reached: room votes (below), and the setup's `updated_by` after the
+  deployment erasure that names a person. Not reached: the setup's `updated_by` after the
   account is deleted (the name travels with the job, it is not saved).
+- **The person's accounts** (since 8.00.00, `lambda/jobs/retention/accounts.py`,
+  `lambda/shared/erasure_accounts.py`, `lambda/shared/identity_rows.py`). The deployment's erasure by email without a
+  source ends its people phases with `accounts`: the job's record first (`AUDIT#tombstone#accounts` / `<job>`, the job
+  and its legal basis only), then one call to the users API (`voc-users-api`, by name), which acts only for a running
+  erasure job of that address and deletes the person's app-pool account exactly as `DELETE /users/{username}` does
+  (its workspace memberships removed and audited, a platform admin's revoke recorded), under the same rules: the last
+  enabled administrator, the last enabled platform admin and a workspace's last admin are KEPT, counted in
+  `accounts_refused` (delete them from Administration → Users once the rule no longer holds), and the board pool's
+  account of the address (the feedback boards' and review links' sign-in), counted with the app's in
+  `accounts_deleted`. A workspace's own erasure never deletes an account (an account is the deployment's). Who the
+  address names: the user pool's verified account, and every account the users API remembered for the address
+  (`IDENTITY#<sha256 of the address>` / `<sub>` in voc-aggregates, with the username: written when it creates an
+  account and before it deletes one, no `ttl`), so the phases that reach rows keyed by a sub or a username (the agents'
+  memory, the ballots, the person's own conversations and memories, the people fields) still find a deleted account,
+  or one whose email changed since it was remembered. The erasure forgets the address's rows once the accounts phase
+  has run. Since 8.00.00 a person cannot change their own address: both app clients (the app's and the boards') let a
+  signed-in person write their name only (`lib/stacks/core-auth.ts` `selfWritableAttributes`), and no route changes an
+  address. The accounts that exist when a deployment upgrades are remembered once by
+  `scripts/retention/remember_identities.py` (`--user-pool-id <the app pool> --apply`; a dry run counts them first).
+  Not remembered: an account created and deleted in the Cognito console, or whose email an operator changed there,
+  before that script ran.
+- **Room votes** (since 8.00.00, `lambda/jobs/retention/room_ballots.py`). A room vote's ballot
+  (`BALLOT#<row>#anon:<ballot id>`) holds no person key; its optional `display_name` is the voter's own text. The vote
+  page shows the voter the ballot's id once it is recorded, and an erasure with `field: ballot_id` and that id (32
+  characters, never with a source; a workspace's admins in their workspace) deletes it: the deployment's job on its own
+  board and every listed workspace's (the migration's copy in `default` among them), a workspace's own job on its own
+  board, one conditioned delete each, the job's record first (`AUDIT#tombstone#prioritization` / `room#<job>`, then
+  `…#done`, naming nothing but the job and its legal basis), each workspace's exports closed before its ballot goes;
+  counted in `board_ballots_erased`. Such a job walks only the boards and the exports.
 - **Radar's savers and requesters** (`lambda/jobs/retention/person_fields.py`). The same walk
   takes the person off each scope's Radar rows that record who saved or started them, as that scope's board ends:
   `updated_by` on `SETTINGS#radar` / `config` and `brands` (the saver's username or `sub`) and `requested_by` on
@@ -937,17 +1067,36 @@ How it works:
   decided: …") names "Team member" there instead, the rest of the line kept, counted in `agent_people_fields_cleared`
   (matched by the username alone: the line holds no `sub`). Not reached: a run already under way when the erasure
   lands (a plain run's next steps act as no one; an engineering run keeps the person as its `actor` until it ends:
-  the engineering runs' actors below), and a journal's other free text. Cost: one paged Query of each agent's and workflow's partition per listed scope,
+  the engineering runs' actors below), and a name another journal line quotes. Since 8.00.00 the projects walk also
+  takes the erased address itself out of every run's journal (each event's `summary`, `[removed]` in its place, with
+  or without an account; `lambda/jobs/retention/journal_text.py`, after each scope's comment series: one Query per page
+  of agents, of each agent's runs and of each run's journal), counted in `free_text_redacted`. Cost: one paged Query of each agent's and workflow's partition per listed scope,
   billed on each row's whole size (a run's row carries its context), and of each decided run's journal.
-- **Plan mode's approvers** (`lambda/jobs/retention/person_walks.py`). In the deployment's own
-  scope (a plan's keys carry no workspace, so a workspace's own erasure does not reach them), for each of the
-  person's subs: the plans listed by `PLANS#{sub}` on voc-agents' listing index lose `approver_sub`,
-  `approver_username` and that listing key in one update while `approver_sub` is still the sub (each plan counted once
-  in `agent_people_fields_cleared`); the plan, its steps and its journal stay, off the person's list. An active plan
-  stops at its next step (the conductor refuses a plan with no approver). Not reached: their cap row `PLANCAP#{sub}`
-  (the sub in its key and a count of active plans), left as it is: the person may approve again, and plan mode's take
-  and release of a slot need the row to stay (a row removed under a held slot would leave the count wrong for good); a plan the person took off their list ("Delete" on the Agents page removes its listing key, and no other
-  index names it), which keeps its approver and `hidden_by`; and a plan's goal and steps, the person's own words.
+- **Plan mode's approvers** (`lambda/jobs/retention/plan_approvers.py`). The deployment's erasure, for each of the
+  person's subs: the plans listed by `PLANS#{sub}` on voc-agents' listing index, then (8.00.00) those they took off
+  their list, listed by `PLANSHIDDEN#{sub}` (the Agents page's "Delete" moves a plan there), lose `approver_sub`,
+  `approver_username` and that listing key in one update while `approver_sub` is still the sub, and their `hidden_by`
+  in another while it is the sub (each plan counted once in `agent_people_fields_cleared`); the plan, its steps and
+  its journal stay, off every list. An active plan stops at its next step (the conductor refuses a plan with no
+  approver). Then (8.00.00) their cap row `PLANCAP#{sub}` (the sub in its key and a count of active plans) is
+  tombstoned (`AUDIT#tombstone#agent_plan_caps`, the sub hashed) and deleted, counted in `plan_caps_deleted`: the
+  person may approve again and starts at one, and a plan of theirs that ends meanwhile gives its slot back to no row
+  and ends all the same. A workspace's own erasure (8.00.00) reaches that workspace's plans by its agents registry
+  (`WS#{ws}#AGENT_REGISTRY`, each plan's `META` read only once it names the workspace), the same fields, and leaves the
+  cap row (it counts every scope's plans). Plans hidden before 8.00.00 have no listing key until
+  `voc-datalake/scripts/workspaces/hidden_plans_listing_backfill.py --apply` has run. Not reached: a plan an admin
+  took off someone else's list keeps that admin's `hidden_by` until the approver's own erasure; and a plan's goal and
+  steps, the person's own words.
+- **The flag rows the person edited** (8.00.00, `lambda/jobs/retention/flag_editors.py`). An admin's write of another
+  person's flags or way of working (`PUT /users/{username}/flags`) stamps that person's row (`USERFLAGS#{sub}` /
+  `config` or `ai_mode`) with `updated_by`, the admin's sub, and puts the admin's editor row `USERFLAGS#{admin}` /
+  `EDITED#{sub}#{row}` beside it. The deployment's erasure, for each of the person's subs, reads their editor rows a page
+  of 100 at a time (a strongly consistent Query, keys only); each named row loses `updated_by` while it is still the
+  sub (a row saved since by someone else keeps its new editor), counted in `flag_editors_cleared`, and the editor row is
+  deleted. The flags themselves stay: they are the edited person's own (tenet 3). A workspace's own erasure does not
+  walk them (a person's flags are the deployment's). Rows saved before 8.00.00 have no editor row until
+  `voc-datalake/scripts/workspaces/flag_editors_backfill.py --apply` has run. Cost: one Query per sub and one
+  UpdateItem and one DeleteItem per edited row.
 - **The personas' copiers** (`person_walks.py`). In each scope the walk reaches (the
   deployment's and every listed workspace's, or a workspace's own job's), every persona of every project its registry
   lists (a deleted project's too) and of its persona library is read for its keys and `copied_from.copied_by` only, a
@@ -963,35 +1112,67 @@ How it works:
   cite its reviews); in a workspace's own erasure that workspace's runs only. They are found by the months' runs lists as the
   lineage pass finds them: each run's `META`
   is read for its `status`, `started_by`, `stop_requested_by` and `parent.by` (a child run's restarter), then, an ended
-  run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#` and `REACTIONS_ASK`
-  rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`, `lease_agent` and `by` only (never its
-  conversation, records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
+  run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#`, `REACTIONS_ASK`,
+  (since 8.00.00) `REACTIONS#` and `MSG#` rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`,
+  `lease_agent`, `by`, `asked_by` and a conversation row's `message` only (never its records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
   `erased:person` (`human:erased:person` where the board writes `human:<sub>`), in an update held to the value read, a
   child run's runs list row's `parent.by` with its META's; the statuses, times, order and every other actor stay: the
   run's history still says that a person started it, sent a signal, took a task, restarted or stopped it, and when,
   never who (D5's exception over D4's history for the person's id only). The marker is no person's subject (the
-  broker's dial reads it as Human-driven, without a read). The job counts `engineering_actors_cleared`.
+  broker's dial reads it as Human-driven, without a read). The job counts `engineering_actors_cleared`. A message in
+  the run's conversation (`MSG#`, `lambda/jobs/retention/engineering_messages.py`) the person sent gets the marker as
+  its sender's id, and the erased address in any message's summary becomes `[removed]` (the shared free-text rule:
+  the rest of the words stay), counted in `free_text_redacted`; a reactions read the person asked for by hand
+  (`REACTIONS#`) gets `human:erased:person` as its `asked_by`.
   **The run's objects.** An ended run that names the person, or whose `META` cites one of the reviews an erasure of
   the same address deleted (`engineering_citations.py`), is reached: before any of its values is cleared, every
   version of its objects in the engineering workspace bucket (voc-eng-workspace) is deleted
   (`engineering_objects.py`): everything under `ws/<scope>/runs/<run>/` but its `_manifest/`, everything under
   `ws/<scope>/reports/<run>/`, and each ended child run's `_seed/`. Counted in `engineering_objects_erased`; a child
-  still under way keeps its seeds, and its parent is then counted under way. Not reached there: a knowledge pack's
-  `author` (a sub) and the learn records built from manifests.
+  still under way keeps its seeds, and its parent is then counted under way.
+  **The knowledge packs** (8.00.00, `lambda/jobs/retention/engineering_knowledge.py`, after the runs in each scope the
+  runs are walked in): every connection the scope's `CONNECTIONS#<scope>` partition in voc-agents lists (a removed one
+  too: its row stays), read for its keys alone, then its partition in voc-engineering (`WS#<scope>#REPO#<connection>`) a
+  page a step, for the keys, the attributes that name a person and a rejection's reason only. A knowledge pack's version
+  row keeps its author (an administrator's edit), approver and rejecter (`author`, `approved_by`, `rejected_by`) and its
+  log rows who approved or rejected it (`by`); beside them the tenets' rows who decided or accepted a version
+  (`decided_by`, `accepted_by`, `by`) and the agent docs' rendering rows who approved it (`approved_by`). Each of those
+  values that is one of the person's subs becomes `erased:person` in place, in an update held to the value read, as the
+  runs' actors walk writes it; counted in `engineering_actors_cleared`. A rejection's typed reason (the version row's
+  `rejected_reason`, its `KPACKLOG#…#rejected` row's `reason`) loses the erased address itself, the literal,
+  case-insensitive, becoming `[removed]` while the words around it stay, in an update held to the text read; counted in
+  `free_text_redacted`. The owner's decision (2026-12-27): no new pack version is published and no object is written:
+  the pack's JSON in voc-eng-workspace (`…/pack.json`, written once, D1) keeps the sub of a claim a person edited (its
+  `author`), and the person's account is removed by the erasure of the accounts (G120), so that sub names no one the
+  deployment can still reach. Every status, time, digest and sort key stays. The grants: `RetentionKnowledgePolicy`
+  (`lib/stacks/retention-engineering-knowledge.ts`), a policy of its own attached to the retention role alone. Cost: per
+  scope one Query of its connections per 100, and per connection one Query per 100 rows of its partition, billed on each
+  row's whole size, plus one UpdateItem per value changed. Not reached, named: the learn records built from manifests
+  hold no sub, so they are left; and a run started before the runs list existed (7.47.00 to 7.50.00) has no list row and
+  is not reached, but those builds were pre-release and never published, so no public deployment has such a run.
   A run still under way is left as it is, every row of it, and counted in `engineering_runs_under_way` when it
   names the person (the runtime still reads its starter and its Stop's asker): its META and walked rows
-  are read, never written, until one names them, so another person's live run is not counted. Not counted:
-  a live run read clean on which the person then acts on rows the walk has passed, before the job ends (as a run they
-  start after the walk has passed its month), and one naming them only in `MSG#` or `REACTIONS#` rows. How long a run stays under way has no bound of its own: it waits at a
+  are read, never written, until one names them, so another person's live run is not counted. Since 8.00.00 each
+  scope's walk ends with a late pass (`lambda/jobs/retention/engineering_late.py`): it reads again, the same way, each
+  run under way it read clean (on which the person may since have acted on rows the walk had passed) and every run
+  started since the walk began there (one the person started after the walk had listed its month), and counts each
+  that names the person under way (one run counts once). More than 100 runs under way read clean in one scope count
+  as one more run under way, so the job asks for a rerun rather than leave them unread. How long a run stays under way has no bound of its own: it waits at a
   person's decision point (a spent budget, a coordinator that did not launch, a failed checkout, a flow step) until
   someone decides, and 30 days after its start it is held at the `thirty_days` point, which only a Stop ends. While
   `engineering_runs_under_way` is above 0 the erasure is not complete for that person: the job's row says
   `engineering_runs_complete: false` (a flag of its own), the erasure panel asks for those runs to be stopped or
   finished and the erasure submitted again, and the job's details show the count. Stop or let those runs end (the run
   monitor's Stop ends a run at any decision point), then run the erasure again; its row then says
-  `engineering_runs_complete: true`. Not reached: the person's
-  messages in a run's conversation (`MSG#`) and a reactions read's `asked_by` (`REACTIONS#`). Cost: per listed run, one
-  Query of its `META` and at least one of each of the seven prefixes, billed on each row's whole size.
+  `engineering_runs_complete: true`. Cost: per listed run, one
+  Query of its `META` and at least one of each of the nine prefixes, billed on each row's whole size; the late pass
+  adds the same per run it reads again and one runs list Query per month since the walk began.
+- **A running Radar "Scan now"** (8.00.00): the scan names its requester on the scope's `RADARSCAN` / `LOCK` row while
+  it runs; the erasure removes them from the lock before `LAST`, and the scan writes `LAST` with its requester only in
+  one transaction that checks the lock still names them (`lambda/jobs/radar_scan/handler.py` `_put_last`), so a scan
+  that ends after the erasure passed never writes the person back. A plain agent run under way writes no person back:
+  its `RUN#` row is put once at its start (the erasure REMOVEs its `requested_by`, and later writes update other
+  fields), and its notices go only to the subs its rows still name.
 - **The email inbox's sender rows** (`lambda/jobs/retention/email_senders.py`, the `email_senders`
   phase, after the participants). The inbox counts each authenticated sender per UTC day in voc-watermarks, keyed on a
   hash of the address (docs/email-intake.md#erasure-of-the-state-rows). An erasure by email without a source reads the
@@ -1003,18 +1184,21 @@ How it works:
   row can outlive its counter row's window). The job counts `email_sender_rows_deleted` (the rows that
   existed); no tombstone (a counter is no item; its only name is the hash). A row DynamoDB's TTL sweep has not removed
   past its window (no documented bound) stays until it does. Left to their `ttl`: the forward, subject, thread and
-  message rows and the `domain:` buckets (no address leads to them), and by choice the content rows (14 days; their
-  key could be built from an erased item's `message_hash`). Without `EMAIL_SENDERS_TABLE` the phase does not
-  apply. Cost: at most 24 DeleteItems per scope (six counter rows; in a workspace, nine directory rows in the senders'
+  message rows and the `domain:` buckets (no address leads to them). Since 8.00.00 the step also reads the address's
+  copies rows and deletes the inbox's originals and unnamed raw copies they name, each with a tombstone, and an
+  erasure by email limited to `email_intake` walks it too; a deleted email item takes its original and its content row
+  with it ([email-intake.md](email-intake.md#erasure-of-the-copies), `email_copies_deleted`,
+  `email_content_rows_deleted`). Without `EMAIL_SENDERS_TABLE` the phase does not apply. Cost: at most 24 DeleteItems per scope (six counter rows; in a workspace, nine directory rows in the senders'
   own listing, `WS#{ws}#EMAIL_SENDER_KEYS` since 8.00.00, and the same nine in `WS#{ws}#WATERMARK_KEYS`, where rows
   of before the upgrade stay until their `ttl`).
 - **S3 import originals.** The `s3_import` plugin keeps each imported file as uploaded under
-  `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files,
-  and no row links an item to the file it came from. An erasure (by email, author, …) that deletes an S3 import's
-  item (its `source_platform` is `S3 - <folder>`) keeps the file and lists that scope's originals folder
-  (the `s3_import` folder under `raw/` or `ws/{ws}/raw/`) in `files_needing_review` when it holds any file
-  (listed once per folder and invocation, paging past delete markers): an admin removes the person's rows
-  by hand, as for a kept whole-file upload. A retention window never meets one: an import's
+  `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files.
+  Since 8.00.00 each row's item names the file (`import_file_uri`) and the import-history run that read it
+  (`import_run_id`). An erasure (by email, author, …) that deletes an S3 import's item (its `source_platform` is
+  `S3 - <folder>`) keeps the file and lists that one file in `files_needing_review`; an item stored before 8.00.00
+  names none, and its erasure lists that scope's originals folder (the `s3_import` folder under `raw/` or
+  `ws/{ws}/raw/`) when it holds any file (listed once per folder and invocation, paging past delete markers): an admin
+  removes the person's rows by hand, as for a kept whole-file upload. A retention window never meets one: an import's
   `S3 - <folder>` is no profile id, and a profile with a window keeps no originals.
 - **Voice sessions' scratch** (with the voice personas, on by default; `-c voicePersonas=false` leaves them out;
   `lambda/jobs/retention/voice_scratch.py`, [voice-personas.md](voice-personas.md)). A voice session's start writes
@@ -1061,8 +1245,10 @@ How it works:
     `at`), counted `conversations_redacted`. Its `revision` is kept, so the stream's or the browser's next save is not
     refused; if that client still held the review, the save is indexed again and meets the mark;
   - a memory learned from what cited the review: its statement loses the quotes and citations, and then its
-    embedding (made from the old words), so it is not retrieved until someone edits it; marked `erased_evidence` in
-    any case, counted `memories_redacted`.
+    embedding (made from the old words), which (8.00.00) the memory extractor makes again from the new statement once
+    the erasure has queued it (`lambda/shared/memory_reembed.py`: the worker's one SQS grant, SendMessage to the
+    memory-extract queue), so it is retrieved again; marked `erased_evidence` in any case, counted
+    `memories_redacted`.
   The index is kept by its writers and by voc-retention itself, with no operator step: the memory extractor indexes
   each memory it writes or reinforces by the reviews its source cites (a session's messages and tool results, an agent
   run's journal), a merge by its memories'; the `review_citations` phase (`lambda/jobs/retention/review_backfill.py`),
@@ -1071,8 +1257,11 @@ How it works:
   written before 8.00.00 (each scope's status index, a memory's sources read back) and stamps the chat-page records
   saved before 8.00.00 with their `kind` (a keys-only Scan, once; the chat API stores the kind since), so they join
   the index. A deployment's erasure reaches every workspace's copies (each in its own workspace's index, as it deletes
-  that workspace's items); a workspace's own erasure, its own alone (D8). A workspace's own erasure does not walk the
-  index: a conversation saved since the last pass is reached by the next one (within a day), which meets the mark.
+  that workspace's items); a workspace's own erasure, its own alone (D8). A workspace's own erasure (8.00.00) runs
+  the `review_citations` phase first in its own scope only: its list of conversation owners (`WS#{ws}#CONVERSANTS`),
+  then each owner's conversations there saved since the deployment's last pass began, and (until the deployment's
+  memory walk has ended) its own memories, each indexed before anything is deleted; it never reads the kind index,
+  which spans every scope. So a conversation saved since the last pass is reached by the erasure itself.
 
 ### Delete all data from a source
 
@@ -1085,7 +1274,8 @@ you no longer track.
 > schedule is on (from the `GET /sources/status` read the Sources page already makes; a source with no
 > schedule of its own, such as one Web Reviews page or a feedback form, gets the plain note only).
 > The CSV and JSON files uploaded to the source (`raw/csv_upload/…`, `raw/json_upload/…`) are
-> **deleted** with its reviews: every row of such a file is filed under the source its upload named.
+> **deleted** with its reviews: every row of such a file is filed under the source its upload named, and since
+> 8.00.00 so is an upload of the source no review points at (its metadata names the source).
 
 The request is `POST /settings/erasure` with
 `{field: 'source', value: '<source id>', confirm: '<source id>', legal_basis: '<why>'}`:
@@ -1133,15 +1323,25 @@ What the worker does:
    `silver/<source>/`, 1,000 at a time, including archives no item points at any more. The prefix ends in `/`, so
    erasing source `web` never reaches the folder of a source named `web_shop`. (A workspace's own job sweeps
    `ws/<ws>/raw/<source>/` and `ws/<ws>/silver/<source>/`; its `ws/<ws>/raw/s3_import/` is listed for review, never
-   deleted.)
+   deleted.) Since 8.00.00 the `orphan_uploads` phase then walks the scope's `csv_upload/` and `json_upload/` folders
+   (`lambda/jobs/retention/orphan_uploads.py`, one listing page and each current file's head a step) and deletes
+   every version of each upload whose S3 metadata names the source, no item pointing at it (all its rows refused,
+   its links expired, a confirm sent twice, a workspace's upload of before 7.109.00), with its copy in a migrating
+   default; a JSON upload whose head names no source (one of before 8.00.00) is listed for review; another source's
+   is left. The archives named before 3.06.00 (a sanitised or truncated id) are under `raw/<source>/` and go with this
+   sweep too.
 4. **Lineage.** It marks the personas and documents that cited a deleted review (see above).
 5. **Progress.** While it runs, the job row carries `deleted_items`, `deleted_objects`,
    `deleted_radar_items`, `artifacts_marked`, `phase` (`registries`, `items`, `form_tests`, `radar`, `raw`,
-   `exports`, then the lineage phases) and
+   `orphan_uploads`, `exports`, then the lineage phases) and
    `progress_at`, refreshed when the counts move and at least every
    minute. `deleted_objects` counts files: the per-item archives, the uploaded files, plus each key
    under the folder that still held a version (a delete marker alone is not counted). It hands over
-   to a fresh invocation before its timeout, in any phase.
+   to a fresh invocation before its timeout, in any phase, and every hand-over moves `progress_at`
+   (8.00.00). The worker drops an invoke older than 40 minutes (its `maxEventAge`), so a job whose row
+   has not moved for an hour stopped: the panel shows it failed ("The erasure stopped before it
+   finished", or "did not start" for one never claimed), a late hand-over that still finds it so runs
+   nothing and ends it failed (`JobStalled`), and starting the erasure again continues it.
 6. **Metrics.** Each DeleteItem reaches the aggregator as a stream REMOVE, which decrements every
    counter the insert added (pinned by `TestADeleteReversesExactlyWhatTheInsertAdded` in
    `lambda/aggregator/test/test_handler.py`). Dashboard counts fall while the job runs, and an open
@@ -1189,8 +1389,9 @@ that workspace's:
   `WS#<ws>#AUDIT#source_default`), the tombstones, the platform's
   `AUDIT#workspace-deletes` rows (who, when, the basis, counts), the job row, and the slug guard (marked deleted, so the
   slug is never reused); the processing claims in `voc-idempotency` until their TTL, and backups and logs until they
-  expire (TENETS.md D5's gaps). A cancel during its 21-minute fence brings the workspace back; the messages dropped
-  meanwhile are lost.
+  expire (TENETS.md D5's gaps). A cancel during its 21-minute fence brings the workspace back; the messages that arrived
+  meanwhile were held, not dropped, and are replayed to the processing queue (8.00.00; docs/multi-workspace.md, "Export
+  and delete"). Only a message the processor could not hold (one too large, or with the hard delete off) is lost.
 
 ### What erasure does not reach
 
@@ -1204,16 +1405,13 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A sentence of another person's assistant answer or memory that rewords or translates the review without six of its words in a row (its record, quotes and citations are removed, above) | `voc-conversations`, `voc-memory` | The conversation or memory carries `erased_evidence`. Its owner reads it and edits or deletes it (`DELETE /chat/conversations/{id}`, Memory page → edit or forget); an admin can ask them to |
 | A memory someone typed or imported themselves (`user_explicit`, an import's document) that quotes the review | `voc-memory` | Their own words, not derived from the lake: not indexed by review. An admin who knows of one asks its owner to edit or forget it |
 | Idempotency rows of the processor | `voc-idempotency` | Keyed by a hash of the message, they may cache the processor's response for up to an hour, then expire through the table's TTL (`expiration`); wait an hour, or delete the row by hand |
-| Whole-file CSV / JSON uploads that also hold rows that were not erased | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
-| An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | No row links an item to its file: the job lists the folder as `files_needing_review` when it deleted an import's item and the folder holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
-| A project's product documents (uploads and their extracted text, a PDF, DOCX or PPTX under `source/`, and a link's or an interview's text under `extracted/`) | a workspace's `ws/<ws>/projects/<id>/product_docs/`; the deployment's `projects/<id>/product_docs/` | An erasure by email without a source lists the documents whose filename or text holds the address as `files_needing_review`, and those it cannot judge as `files_not_checked` (in each workspace: images, other kinds, unreadable text; in the deployment's projects, judged by their extracted text of any kind, a document with none; both in the job view and Administration's erasure panel too). Look through each and delete a document that names the person from its project. A document not checked does not close the workspace's exports: its copy in an export's zip stays until the zip expires (10 days) |
+| Whole-file CSV / JSON uploads that also hold rows that were not erased, which the erasure could not rewrite (since 8.00.00 it rewrites the rest: [Whole-file archives](#whole-files)) | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
+| An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | Since 8.00.00 each item names its file (`import_file_uri`): the job lists that file as `files_needing_review` when it deleted an import's item; for an item stored before, the folder when it holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
+| A project's product documents (uploads and their extracted text, a PDF, DOCX or PPTX under `source/`, and a link's or an interview's text under `extracted/`) | a workspace's `ws/<ws>/projects/<id>/product_docs/`; the deployment's `projects/<id>/product_docs/` | An erasure by email without a source lists the documents whose filename or text holds the address as `files_needing_review`, and those it cannot judge as `files_not_checked` (in each workspace: images, other kinds, unreadable text; in the deployment's projects, judged by their extracted text of any kind, a document with none; both in the job view and Administration's erasure panel too). Look through each and delete a document that names the person from its project. A workspace's exports are deleted when any of its documents holds the address or cannot be judged |
 | A reviewer's comments, a review link's audience, a project's owner and member addresses in the deployment's own projects, for an erasure by email that finished on 7.09.05 or earlier | `voc-projects` (`DCOMMENTS#…`, `DOCSHARE#…`, a project's `META`) | Reached now: run such an erasure again (the job kept only the address's hash) |
-| Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | See the archive naming note above |
-| A form response's contact name, for an erasure by name | `metadata.submitter_name` of the `feedback_form` item in `voc-feedback` (a workspace's too) | An `author` erasure matches `author`, and a form's response carries none: its contact name is `metadata.submitter_name`. Erase the person by email (it matches `metadata.submitter_email`), or by the item's `source_id`. The form's test responses, kept apart, are matched by the contact name as well |
-| A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
+| Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | An erasure of the item lists the key for review (it is not named after the item's stem); a whole-source erasure of the source deletes it with the rest of `raw/<source>/`. See the archive naming note above |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
-| A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
-| An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |
+| A value a hand edit removed from an item's text | `silver/<source>/<feedback_id>/` | An edit changes the enrichment and the text, never a person field, so no erasure looks in that item's history (since 8.00.00 one by `author`, email or CSV row does reach a version whose item a CSV correction moved on: `silver_versions_erased`). Erase the value before editing it out, or delete every version under that item's folder with an admin role |
 | A workspace's engineering data for a workspace the listing no longer names | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. The walk pages the listing by workspace id (8.00.00 W7b: `gsi1-listing-by-id`), so a rename while it runs moves no workspace out of its reach |
 
 **The corpus ids on generated artefacts.** A persona, research report, PRD, PR/FAQ or
@@ -1252,7 +1450,9 @@ person fields); `RetentionListingsPolicy` (the S3 listings); and, with the engin
 | Watermarks table | `DeleteItem` alone, in the role's own policy, pinned by `dynamodb:LeadingKeys` to the email inbox's sender rows (`email_intake#sender#*` and one workspace id's `WS#ws_<26 ?>#email_intake#sender#*`): an erasure by email deletes the address's per-sender counters of the last six days by their exact keys (`lambda/jobs/retention/email_senders.py`). No GetItem, Query, Scan or write; IAM reaches every sender's row there, `domain:` buckets included, and the code deletes only the erased address's keys (TENETS.md tenet 6's gaps); `EMAIL_SENDERS_TABLE` |
 | User pool (every build, in `RetentionReadsPolicy`) | `cognito-idp:AdminGetUser`: one account by the erased address, at most two calls (as typed, then lower-cased; the prioritization ballots' person, and the agents' memory's), never a listing. IAM cannot hold it to the erased address: only the code does |
 | Agents and engineering tables (with the engineering agents, on by default; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | Every partition below is under each engineering scope the erasure's grants name (`lib/utils/migration-default.ts` `erasureScopesOf`): `<scope>` is `default` and (8.00.00 per workspace) any one workspace id (`ws_<26 ?>`, never a bare `*`), whatever the flags: every workspace's engineering data is the erasure's. voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#<scope>`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#<scope>#RUNLIST#*` and `WS#<scope>#RUN#*`, `UpdateItem` of `WS#<scope>#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person) in `WS#<scope>#AMEM#*`, and one statement of `PutItem` (a re-keyed confirmation row) and `DeleteItem` (a person's row) there held to a confirmation row's attributes (a delete names none); `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard). For the runs' actors (`engineering_actors.py`): `Query` of the runs list and run partitions of `pk`, `sk`, `status`, `started_by`, `stop_requested_by`, `parent`, `actor`, `posted_by`, `updated_by`, `lease_agent`, `by` only, `SPECIFIC_ATTRIBUTES`, and `UpdateItem` of the same partitions of those but `status` (a child run's list row's `parent.by` among them), asking for no returned values (IAM cannot pin the sort key or the value: the code sets only the person's sub, to the marker, on an ended run; TENETS.md tenet 6's gaps). The engineering workspace bucket (voc-eng-workspace, `lib/stacks/retention-engineering-objects.ts`): `ListBucketVersions` (in `RetentionListingsPolicy`) and `DeleteObjectVersion` under each scope's `ws/<scope>/runs/` and `ws/<scope>/reports/` only. Only the code holds a workspace's own job to its own scope (`engineering_scopes.py`, `fixed_scopes`) |
-| Agents table, every build (in `RetentionPeopleFieldsPolicy`) | `Query` of the listing index's `AGENTS`, `WORKFLOWS` and one workspace id's `WS#ws_<26 ?>#AGENTS` / `#WORKFLOWS` partitions, of `agent_id`, `workflow_id` and the keys only; `Query` of `AGENT#*`, `WORKFLOW#*` and their `WS#ws_<26 ?>#…` forms, of the keys and the people fields only (`created_by`, `updated_by`, `paused_by`, `by`, `username`, `requested_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`, and a run's `decision`; `SPECIFIC_ATTRIBUTES` required), and `UpdateItem` there touching those only, asking for no returned values. The listing `Query` also of `PLANS#*` (the person's plans, keys only); `Query` of `RUN#*` and `WS#ws_<26 ?>#RUN#*` of `pk`, `sk`, `kind` and `summary` only (`SPECIFIC_ATTRIBUTES` required) and `UpdateItem` there of `summary` only (a decided run's journal line); `UpdateItem` of `PLAN#*` touching `approver_sub`, `approver_username` and `gsi1pk` only (never the `PLANCAP#*` cap rows); each asking for no returned values. What only the code limits: IAM cannot pin the sort key (a journal partition's transcript rows, a plan's steps) or the values written |
+| Agents table, every build (in `RetentionPeopleFieldsPolicy`) | `Query` of the listing index's `AGENTS`, `WORKFLOWS` and one workspace id's `WS#ws_<26 ?>#AGENTS` / `#WORKFLOWS` partitions, of `agent_id`, `workflow_id` and the keys only; `Query` of `AGENT#*`, `WORKFLOW#*` and their `WS#ws_<26 ?>#…` forms, of the keys and the people fields only (`created_by`, `updated_by`, `paused_by`, `by`, `username`, `requested_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`, and a run's `decision`; `SPECIFIC_ATTRIBUTES` required), and `UpdateItem` there touching those only, asking for no returned values. The listing `Query` also of `PLANS#*` and (8.00.00) `PLANSHIDDEN#*` (the person's plans, keys only); `Query` of
+one workspace id's `WS#ws_<26 ?>#AGENT_REGISTRY` (keys only), `GetItem` of `PLAN#*` (a workspace's plan's `META`) and
+of `PLANCAP#*` (its key only; the inline policy's `DeleteItem` of `PLANCAP#*`, the cap row, after its tombstone); `Query` of `RUN#*` and `WS#ws_<26 ?>#RUN#*` of `pk`, `sk`, `kind` and `summary` only (`SPECIFIC_ATTRIBUTES` required) and `UpdateItem` there of `summary` only (a decided run's journal line); `UpdateItem` of `PLAN#*` touching `approver_sub`, `approver_username` and `gsi1pk` only (never the `PLANCAP#*` cap rows); each asking for no returned values. What only the code limits: IAM cannot pin the sort key (a journal partition's transcript rows, a plan's steps) or the values written |
 | Projects table, the people fields (in `RetentionPeopleFieldsPolicy`) | `UpdateItem` of the deployment's `PROJECT#*` and one workspace id's `WS#ws_<26 ?>#PROJECT#*` partitions touching `copied_from` only (a persona's copier REMOVEd), asking for no returned values; the rows are read by the projects' Queries above (`copied_from` among the deployment Query's attributes). IAM cannot pin the sort key: the code writes a `PERSONA#` row's `copied_from.copied_by` only |
 | KMS | Encrypt/decrypt |
 | Lambda | Invoke itself |

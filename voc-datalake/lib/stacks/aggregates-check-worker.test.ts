@@ -13,8 +13,10 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction, pinnedStatements, ScheduleSchema } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
 import {
-  CHECK_PARTITIONS, COUNTER_PARTITIONS, DAY_PARTITIONS, JOB_PARTITIONS, META_PARTITIONS,
+  AFTER_CANCEL_MODE, AFTER_CANCEL_ROW_ATTRIBUTES, AFTER_CANCEL_WRITE_ATTRIBUTES, CHECK_PARTITIONS, COUNTER_PARTITIONS,
+  DAY_PARTITIONS, JOB_PARTITIONS, META_PARTITIONS, STALE_DAYS_READ_ATTRIBUTES,
 } from './aggregates-check-worker';
+import { STALE_DAY_ATTRIBUTES } from './processing-roles';
 
 let template: Template;
 beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); }, SYNTH_TIMEOUT_MS);
@@ -80,15 +82,74 @@ describe('the voc-aggregates-rebuild worker', () => {
     expect([rebuild().Handler, rebuild().Timeout]).toStrictEqual(['jobs/aggregates_check/rebuild.lambda_handler', 900]);
   });
 
-  it('puts counters only, and updates only its job partitions and the watermark row', () => {
-    expect(withAction(role(), 'dynamodb:PutItem').map((s) => s.condition)).toStrictEqual([leading(COUNTER_PARTITIONS)]);
+  it('puts counters and (8.00.00) a workspace\'s rebuild jobs only, and updates its job partitions, the watermark row and the delete rows\' rebuild state', () => {
+    expect(withAction(role(), 'dynamodb:PutItem').map((s) => s.condition))
+      .toStrictEqual([leading(COUNTER_PARTITIONS), leading([`WS#${ONE}#JOB#category_reprocess`])]);
     expect(withAction(role(), 'dynamodb:UpdateItem').map((s) => s.condition))
-      .toStrictEqual([leading([...JOB_PARTITIONS, ...META_PARTITIONS])]);
+      .toStrictEqual([leading([...JOB_PARTITIONS, ...META_PARTITIONS]), AFTER_CANCEL_UPDATE]);
   });
 
   it('never deletes or batch-writes', () => {
     const actions = [...new Set(dynamodb(role()).flatMap((s) => s.actions))].sort(byCodeUnit);
     expect(actions).toStrictEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query',
       'dynamodb:Scan', 'dynamodb:UpdateItem']);
+  });
+});
+
+/** (8.00.00, G114) The after-cancel run's UpdateItem: the delete rows' partition, the rebuild state and the stale days. */
+const AFTER_CANCEL_UPDATE = {
+  'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WSDELETE'],
+    'dynamodb:Attributes': ['pk', 'sk', 'counters_rebuild', 'stale_days'] },
+  StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+};
+const onDeleteRows = (roleId: string) => dynamodb(roleId)
+  .filter((s) => JSON.stringify(s.condition ?? {}).includes('"WSDELETE"'))
+  .map((s) => ({ actions: s.actions, condition: s.condition }));
+
+describe('(8.00.00, G114) the counters rebuild after a cancelled workspace delete', () => {
+  const role = () => rebuild().Role['Fn::GetAtt'][0];
+
+  it('names what the code reads and writes, LOCKSTEP with after_cancel.py and stale_counter_days.py', () => {
+    expect(AFTER_CANCEL_MODE).toBe('after_cancel');
+    expect(AFTER_CANCEL_ROW_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'status', 'workspace_id', 'counters_rebuild',
+      'deleting_at', 'cancelled_at']);
+    expect(STALE_DAYS_READ_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'stale_days']);
+    expect(AFTER_CANCEL_WRITE_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'counters_rebuild', 'stale_days']);
+    expect(STALE_DAY_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'stale_days']);
+  });
+
+  it('runs the rebuild worker once a day at 05:10 UTC in its after-cancel mode (an EventBridge rule: pay per use)', () => {
+    const schedules = Object.keys(template.findResources('AWS::Events::Rule'))
+      // The exact logical id: M1 counts it as having no deployment branch (migration_quiet.py, LOCKSTEP).
+      .filter((id) => /^AggregatesRebuildWorkerAggregatesRebuildAfterCancelSchedule[0-9A-F]{8}$/.test(id))
+      .map((id) => ScheduleSchema.parse(template.toJSON().Resources[id]));
+    expect(schedules).toStrictEqual([{ expression: 'cron(10 5 * * ? *)', input: JSON.stringify({ mode: 'after_cancel' }) }]);
+  });
+
+  it('reaches the delete rows by a projected Query, a projected GetItem of the stale days and an UpdateItem of the rebuild state alone', () => {
+    expect(onDeleteRows(role())).toStrictEqual([
+      { actions: ['dynamodb:Query'], condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WSDELETE'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': AFTER_CANCEL_ROW_ATTRIBUTES },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } } },
+      { actions: ['dynamodb:GetItem'], condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WSDELETE'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': STALE_DAYS_READ_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' } } },
+      { actions: ['dynamodb:UpdateItem'], condition: AFTER_CANCEL_UPDATE },
+    ]);
+  });
+
+  it('reads a workspace\'s rebuild jobs by key (the job it started, the lock\'s dead-holder check)', () => {
+    expect(withAction(role(), 'dynamodb:GetItem').map((s) => s.condition))
+      .toContainEqual(leading([`WS#${ONE}#JOB#category_reprocess`]));
+  });
+
+  it('lets the aggregator record a skipped record\'s day: an UpdateItem of the stale days alone on WSDELETE, nothing returned', () => {
+    const aggregator = findWorkerFunction(template, 'voc-aggregation-processor-').Role['Fn::GetAtt'][0];
+    expect(onDeleteRows(aggregator)).toStrictEqual([{ actions: ['dynamodb:UpdateItem'], condition: {
+      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WSDELETE'], 'dynamodb:Attributes': STALE_DAY_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' } } }]);
   });
 });

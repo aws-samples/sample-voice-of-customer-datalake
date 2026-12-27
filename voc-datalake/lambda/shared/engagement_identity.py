@@ -125,11 +125,18 @@ def _projects_table() -> Any:
 
 
 def project_stands(project_id: str, *, workspace: WorkspaceScope | None) -> bool:
-    """Whether the scope's project still stands, read again before a link POST's intake (7.564.00) and after a link's
-    puts (shared/participants_lists.py ``link_while_project_stands``, 7.558.00): its ``META`` strongly consistent, a
-    tombstone or no row False, a failed read a ServiceError (shared/project_writes.py ``project_live``'s read, the
-    workspace's ``WS#{ws}#PROJECT#{id}`` in a workspace since 8.00.00)."""
+    """Whether the scope's project still stands, read again before a link POST's intake (7.564.00, so a delete begun
+    since the gate creates no person): its ``META`` strongly consistent, a tombstone or no row False, a failed read a
+    ServiceError (shared/project_writes.py ``project_live``'s read, the workspace's ``WS#{ws}#PROJECT#{id}`` in a
+    workspace since 8.00.00). The links themselves check it in their own transactions (``link_projects_table``)."""
     return project_live(_projects_table(), project_id, workspace=workspace, what='the project')
+
+
+def link_projects_table() -> Any:
+    """voc-projects for a participant link's transaction (shared/participants_lists.py ``link_while_project_stands``,
+    8.00.00), which checks the project's ``META`` there beside the link (the engagement role's ConditionCheckItem,
+    lib/stacks/api-participants-lambda.ts)."""
+    return _projects_table()
 
 
 def can_view_project(event: Mapping[str, Any], project_id: str, *, workspace: WorkspaceScope | None,

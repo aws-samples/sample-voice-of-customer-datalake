@@ -12,7 +12,8 @@ workspace (an event of its records plus ``workspace_id``, through ``run_in_works
 deployment-wide run as before. The key is trusted for this because only the S3 import API (for a member of the
 workspace: a presigned, create-only PUT for one exact key it built from the resolved membership) and the
 deployment's own IAM principals write under ``ws/{ws}/``. An event that carries ``workspace_id``, ``execution_id`` or
-``reprocess`` is never routed by its keys.
+``reprocess`` is never routed by its keys. A workspace's records refused because it is not active are handed to its
+hard delete when it is deleting or gone (8.00.00, G108: ``_run_place``, _shared/late_uploads.py), which removes them.
 A workspace's files sit under its own ``ws/{ws}/`` in the import bucket (``ws/{ws}/{folder}/file.csv``, the folder
 rule read after that prefix); a run in a workspace refuses any other key unread, and any key with an empty, ``.`` or
 ``..`` segment after the prefix (``process_file``). A deployment-wide run refuses unread any key of three or more
@@ -30,7 +31,9 @@ a deeper one) is read by no path, its rows imported when it was staged.
 Raw copies: the staged file as uploaded goes to ``raw/s3_import/...`` (a workspace run: ``ws/{ws}/raw/s3_import/...``)
 before it is read
 (``_shared/raw_original.py``, only when the s3_import source keeps whole files), and each item's
-own archive carries its source row (the CSV row / JSON object, ``raw_content``).
+own archive carries its source row (the CSV row / JSON object, ``raw_content``). Since 8.00.00 (G93) each row's item
+also names the file's import-history run (``import_run_id``) and the kept original (``import_file_uri``):
+``import_link``.
 """
 
 import csv
@@ -39,12 +42,14 @@ import io
 import json
 import os
 import urllib.parse
+import uuid
 from collections.abc import Generator, Mapping
 from dataclasses import dataclass, field
 
 import boto3
 
-from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.base_ingestor import WORKSPACE_NOT_ACTIVE, BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.late_uploads import hand_late_uploads
 from _shared.raw_original import archive_original
 from _shared.raw_source import RAW_SOURCE_KEY
 from _shared.sqs_utils import MessagesSetAside
@@ -53,7 +58,7 @@ from shared.import_runs import MAX_MESSAGES, S3_UPLOAD_ACTOR, ImportCounts, Impo
 from shared.invocation_cost import measure_invocation_cost
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, s3_prefix
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, s3_prefix, scope_from_message
 
 s3_client = boto3.client("s3")
 
@@ -174,6 +179,14 @@ def _normalize_row(row: dict, source_name: str, default_channel: str) -> dict | 
         "author": _resolve_field(row, "author"),
         "source_platform_override": source_name,
     }
+
+
+def import_link(run_id: str, original_uri: str | None) -> dict:
+    """(8.00.00, G93) What links one row's item to its file: ``import_run_id``, the file's import-history run (its
+    ``run_id``, shared/import_runs.py), and ``import_file_uri``, the raw-lake copy of the file when one was kept
+    (``archive_original``; none under a policy that keeps no whole file). An erasure of the item then lists that one
+    file for review rather than the whole originals folder (lambda/jobs/retention/copies.py)."""
+    return {"import_run_id": run_id, **({"import_file_uri": original_uri} if original_uri else {})}
 
 
 def _row_item(row: dict, source_name: str, default_channel: str) -> dict | None:
@@ -312,7 +325,7 @@ class S3ImportIngestor(BaseIngestor):
         job_notices.notify(self.started_by, self.execution_id, updates['status'], job_type=REPROCESS_JOB_TYPE)
 
     def _record_file_run(self, started_at: str, counts: ImportCounts, report: FileReport, *, source: str,
-                         raw_s3_key: str | None) -> None:
+                         raw_s3_key: str | None, run_id: str | None = None) -> None:
         """One import-history record for a file (docs/import-history.md) under *source*, the label ``process_file``
         worked out; *raw_s3_key* the file's ``s3://`` URI, or None for a refused file (no raw file). Never raises.
 
@@ -324,6 +337,8 @@ class S3ImportIngestor(BaseIngestor):
                 method="s3", source=source, actor=S3_UPLOAD_ACTOR, started_at=started_at,
                 counts=counts, source_id=self.source_platform, warnings=report.warnings, errors=report.errors,
                 raw_s3_key=raw_s3_key, warnings_not_kept=report.warnings_not_kept,
+                # (8.00.00, G93) the id every row of the file carries (``import_run_id``); a refused file's own
+                run_id=run_id or str(uuid.uuid4()),
             ))
         except Exception:
             # Unexpected (the writer already absorbs write errors at warning level), so logged as an error.
@@ -415,8 +430,12 @@ class S3ImportIngestor(BaseIngestor):
         # Read whole (at most MAX_FILE_SIZE_MB): the original goes to the raw lake before parsing. Under its staged
         # key: in a workspace the copy is already under ws/{ws}/raw/, and a reprocess maps to the same folder.
         body = response["Body"].read()
-        archive_original(s3_client, os.environ.get("RAW_DATA_BUCKET", ""), staged, body, scope=self.scope)
+        original_uri = archive_original(s3_client, os.environ.get("RAW_DATA_BUCKET", ""), staged, body,
+                                        scope=self.scope)
         stream = io.BytesIO(body)
+        # (8.00.00, G93) every row names this read's history run and the kept original (``import_link``)
+        run_id = str(uuid.uuid4())
+        link = import_link(run_id, original_uri)
 
         report = FileReport()
         batch: list[dict] = []
@@ -427,7 +446,7 @@ class S3ImportIngestor(BaseIngestor):
         try:
             for item in parser(stream, source_name, report):
                 parsed += 1
-                normalized = self.normalize_item(item)
+                normalized = {**self.normalize_item(item), **link}
                 batch.append(normalized)
                 if len(batch) >= 100:
                     # Count what SQS confirmed, not what was attempted:
@@ -453,7 +472,7 @@ class S3ImportIngestor(BaseIngestor):
             logger.info(f"Processed {key}: {total} items")
             metrics.add_metric(name="ItemsImported", unit="Count", value=total)
             self._record_file_run(started_at, _file_counts(parsed, total, report, sent_all=sent_all), report,
-                                  source=source_name, raw_s3_key=raw_s3_key)
+                                  source=source_name, raw_s3_key=raw_s3_key, run_id=run_id)
 
         return total
 
@@ -617,14 +636,14 @@ def _run_upload_groups(event: Mapping, groups: list[tuple[str | None, list]]) ->
     events = [({**event, "Records": records} if ws is None else {"Records": records, WORKSPACE_FIELD: ws}, ws)
               for ws, records in groups]
     if len(events) == 1:
-        return _run_event(events[0][0])
+        return _run_place(*events[0])
     results: list[dict] = []
     refused: list[dict] = []
     ran = 0
     first_error: Exception | None = None
     for group_event, ws in events:
         try:
-            answer = _run_event(group_event)
+            answer = _run_place(group_event, ws)
         except Exception as error:
             logger.exception("An upload's records failed in one place; the other places still run",
                              extra={"place": ws or "deployment"})
@@ -647,6 +666,18 @@ def _run_upload_groups(event: Mapping, groups: list[tuple[str | None, list]]) ->
     if refused:
         combined["refused"] = refused
     return combined
+
+
+def _run_place(event: Mapping, ws: str | None) -> dict:
+    """One place's run (``_run_event``); for a workspace refused as not active, its objects are handed to the
+    workspace's hard delete when it is deleting or gone (8.00.00, G108: _shared/late_uploads.py), and the answer says
+    so (``handed_to_delete``). A failed hand-over raises, so Lambda retries the S3 event."""
+    answer = _run_event(event)
+    if ws is None or answer.get("reason") != WORKSPACE_NOT_ACTIVE:
+        return answer
+    if hand_late_uploads(scope_from_message(event), len(event.get("Records") or [])):
+        return {**answer, "handed_to_delete": True}
+    return answer
 
 
 def _handle_in_workspace(scope: WorkspaceScope | None, event: Mapping) -> dict:

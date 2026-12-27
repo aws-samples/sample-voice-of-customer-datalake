@@ -10,6 +10,9 @@
  *     (was the secret `voc/design-integrations-<account>-<region>`). Read and written by the settings API only
  *     (`PUT /settings/design-system/integrations`, write-only through the API); a workspace's are its own
  *     `credentials/_design_tools` parameter (lib/utils/workspace-secrets.ts).
+ *   - `/[<prefix>-]voc/digest/key` (8.00.00, G79): the deployment's digest key, 32 random bytes as hex, minted once by
+ *     the `CdnSigningKeys` custom resource. Read by the projects API (a review link's reviewer counters) and the
+ *     engagement API (a public board's counters, a +1's delete record), each with `ssm:GetParameter` on that name alone.
  *
  * CloudFormation cannot create a SecureString, so neither is a stack resource: the custom resource writes the key pair
  * (and, once, copies each old secret's value: the upgrade step, docs/deployment.md), the settings API the tokens. The
@@ -28,6 +31,11 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 export const CDN_SIGNING_KEY_PARAMETER_PATH = 'voc/cdn/signing-key';
 /** The deployment's design-tool tokens' path, before the deployment prefix and without the leading `/`. */
 export const DESIGN_INTEGRATIONS_PARAMETER_PATH = 'voc/design/integrations';
+/** (8.00.00, G79) The deployment's digest key's path (32 random bytes, hex: the HMAC key a short-lived row names a
+ *  person's address by, lambda/shared/deployment_digest.py), minted once by the `CdnSigningKeys` custom resource. */
+export const DIGEST_KEY_PARAMETER_PATH = 'voc/digest/key';
+/** The environment variable a holder of the digest key reads its name from (shared/deployment_digest.py). */
+export const DIGEST_KEY_PARAMETER_ENV = 'DIGEST_KEY_PARAMETER';
 
 /** The environment variable the signers read the key pair's name from (shared/cloudfront_signing.py,
  *  lambda/stream/src/lib/cloudfront-signing.ts). */
@@ -43,6 +51,12 @@ export function deploymentParameterName(prefixedPath: string): string {
     throw new Error(`a deployment parameter's path is lower-case segments under the prefixed voc root: "${prefixedPath}"`);
   }
   return `/${prefixedPath}`;
+}
+
+/** (8.00.00, G79) The digest key's name, from the deployment's `prefixed` (the same in every stack of the app: the
+ *  readers in VocApiStack and VocProcessingStack name it without a cross-stack reference). */
+export function digestKeyParameterName(prefixed: (name: string) => string): string {
+  return deploymentParameterName(prefixed(DIGEST_KEY_PARAMETER_PATH));
 }
 
 /** The parameter `name`'s ARN in `stack`'s account and region. */

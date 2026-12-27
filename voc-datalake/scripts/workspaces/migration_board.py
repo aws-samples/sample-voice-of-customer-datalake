@@ -6,13 +6,17 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
   each row ``ROW#{row}`` (a project's documents: its ``project_id`` and ``document_ids``, its freeze mark and ballot
   count), each ballot ``BALLOT#{row}#user:{sub}`` (a signed-in reviewer's) or ``#anon:{id}`` (a room's), the scoring
   setup ``CONFIG`` (``config_version``, the next edit's base, shared/prioritization_axes.py), the legacy scores
-  ``SCORES`` and (8.00.00) each project's row count ``ROWCOUNT#{project}`` (shared/prioritization_row_counts.py). Each
-  moves to ``WS#{d}#PRIORITIZATION`` with every attribute as it is (``board_item``): the ids stay,
+  ``SCORES`` and (8.00.00) each project's row count ``ROWCOUNT#{project}`` (shared/prioritization_row_counts.py); and
+  (8.00.00, G164) the ballots' own partition ``PRIORITIZATION_BALLOTS``: each ballot written since 8.00.00 or moved
+  there (scripts/projects/move_ballots.py), and the move's done marker ``MOVED``. Each moves to
+  ``WS#{d}#PRIORITIZATION`` / ``WS#{d}#PRIORITIZATION_BALLOTS`` with every attribute as it is (``board_item``): the
+  marker too, so default's board reads as moved exactly when the deployment's did (its old partition then holds no
+  ballot to copy); run the move before or after this step, never during it. The ids stay,
   as the projects step keeps a project's; a room's ballot is copied too, so default's board scores what the
   deployment's does (its session, ``voting_session``, is a TTL row never copied, as it expires in the deployment).
   A ballot of a reviewer who will not be default's member is copied as a comment by anyone is (P1): the board is
   shared, its ballots shown to every reader.
-- **Reached with no listing:** default's hard delete sweeps ``WS#{d}#PRIORITIZATION`` whole
+- **Reached with no listing:** default's hard delete sweeps ``WS#{d}#PRIORITIZATION`` and its ballots' partition whole
   (jobs/workspace_delete/sweeps.py ``PARTITION_FAMILIES['board']``) and the erasure by email walks default's board
   (jobs/retention/board_ballots.py), so no row is listed.
 - **Refused before any write** (``board_item``, in the dry run too): a row form the partition does not have
@@ -37,7 +41,14 @@ from typing import Any, Final
 import migration_copy as copier
 
 from shared.prioritization_axes import CONFIG_SK
-from shared.prioritization_keys import BALLOT_SK_PREFIX, ROW_COUNT_SK_PREFIX, ROW_SK_PREFIX, parse_ballot_sk
+from shared.prioritization_keys import (
+    BALLOT_SK_PREFIX,
+    BALLOTS_MOVED_SK,
+    PRIORITIZATION_BALLOTS_PK,
+    ROW_COUNT_SK_PREFIX,
+    ROW_SK_PREFIX,
+    parse_ballot_sk,
+)
 from shared.project_writes import is_verification_fixture, is_verification_fixture_project
 
 FAMILY: Final = 'board'
@@ -66,6 +77,12 @@ def board_item(item: dict[str, Any]) -> dict[str, Any]:
     if is_verification_fixture(item) or is_verification_fixture_project(item.get('project_id')):
         raise Refused(VERIFICATION_FIXTURE)
     sk = str(item[copier.MIGRATED_FROM]['sk'])
+    if str(item[copier.MIGRATED_FROM].get('pk', '')) == PRIORITIZATION_BALLOTS_PK:
+        # (8.00.00, G164) The ballots' own partition holds ballots and the move's marker, nothing else.
+        if sk == BALLOTS_MOVED_SK:
+            return item
+        if not sk.startswith(BALLOT_SK_PREFIX):
+            raise Refused(UNKNOWN_BOARD_ROW)
     if sk in (CONFIG_SK, LEGACY_SCORES_SK) or sk.startswith(ROW_COUNT_SK_PREFIX):
         # (a project's row count, 8.00.00: copied as it is, beside the rows it counts)
         return item

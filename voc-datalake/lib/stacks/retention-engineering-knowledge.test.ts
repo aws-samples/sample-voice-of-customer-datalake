@@ -1,0 +1,89 @@
+/**
+ * The retention worker's grants for an erasure by email's walk of the engineering agents' knowledge packs (8.00.00,
+ * G70; TENETS.md D5; lambda/jobs/retention/engineering_knowledge.py; lib/stacks/retention-engineering-knowledge.ts),
+ * with -c engineeringAgents=true: in `RetentionKnowledgePolicy`, attached to the retention role alone, a Query of the
+ * scopes' connection partitions in voc-agents for their keys only, a Query of the connections' partitions in
+ * voc-engineering for the keys and the person attributes only, and an UpdateItem there of those attributes only, asking
+ * for nothing back; no delete or put. Without the engineering agents there is no such policy.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Template } from 'aws-cdk-lib/assertions';
+
+import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
+import { IamPolicySchema, statementActions } from '../test-support/iam-statements';
+import type { IamStatement } from '../test-support/iam-statements';
+import { ONE_WORKSPACE } from '../test-support/iam-conditions';
+import { byCodeUnit } from '../utils/compare';
+import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+
+const PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejected_by', 'decided_by', 'accepted_by', 'by',
+  'rejected_reason', 'reason'];
+/** `default`'s, then (8.00.00 per workspace) any one workspace id's (26 characters, never `*`). */
+const CONNECTIONS = ['CONNECTIONS#default', `CONNECTIONS#${ONE_WORKSPACE}`];
+const REPOS = ['WS#default#REPO#*', `WS#${ONE_WORKSPACE}#REPO#*`];
+const POLICY_ID = /^RetentionWorkerRetentionKnowledgePolicy[0-9A-F]{8}$/;
+
+let engineering: Template;
+let plain: Template;
+beforeAll(() => {
+  engineering = synthProcessingTemplate({ withIndexes: true, context: { engineeringAgents: true } });
+  plain = synthProcessingTemplate({ withIndexes: true });
+}, SYNTH_TIMEOUT_MS);
+
+function knowledgePolicies(template: Template): [string, unknown][] {
+  return Object.entries(template.findResources('AWS::IAM::ManagedPolicy')).filter(([id]) => POLICY_ID.test(id));
+}
+
+/** The Allow statements of the knowledge policy (the audit-row guard adds its Denies beside them). */
+function allowed(): IamStatement[] {
+  const [[, policy] = ['', undefined]] = knowledgePolicies(engineering);
+  return IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement
+    .filter((statement) => (statement.Effect ?? 'Allow') === 'Allow');
+}
+
+/** The table a statement names: the fixture's logical id (`Engineering`, `Agents`) in its ARN, a `Fn::GetAtt` or the
+ *  export of one (the tables are the fixture's other stack's). */
+function tableOf(statement: IamStatement): string {
+  const found = /(?:GetAtt|")(Engineering|Agents)[0-9A-F]{8}/.exec(JSON.stringify(statement.Resource));
+  return found?.[1] ?? '';
+}
+
+describe('the engineering knowledge packs\' people (8.00.00, G70)', () => {
+  it('is a policy of its own, only with the engineering agents, attached to the retention role alone', () => {
+    expect(knowledgePolicies(plain)).toStrictEqual([]);
+    const policies = knowledgePolicies(engineering);
+    expect(policies).toHaveLength(1);
+    expect(JSON.stringify(policies[0]?.[1])).toMatch(/"Roles":\[\{"Ref":"RetentionWorkerRetentionRole[0-9A-F]{8}"\}\]/);
+  });
+
+  it('lists a scope\'s connections in voc-agents by their keys alone', () => {
+    const reads = allowed().filter((statement) => tableOf(statement) === 'Agents');
+    expect(reads.map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([[
+      ['dynamodb:Query'], {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': CONNECTIONS },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      }]]);
+  });
+
+  it('reads a connection\'s partition for its keys and the person attributes only, and updates those only', () => {
+    const repo = allowed().filter((statement) => tableOf(statement) === 'Engineering');
+    expect(repo.map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([
+      [['dynamodb:Query'], {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPOS },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': PERSON_ATTRIBUTES },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      }],
+      [['dynamodb:UpdateItem'], {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPOS },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': PERSON_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+      }],
+    ]);
+  });
+
+  it('neither deletes nor puts', () => {
+    expect([...new Set(allowed().flatMap(statementActions))].sort(byCodeUnit)).toStrictEqual([
+      'dynamodb:Query', 'dynamodb:UpdateItem']);
+  });
+});

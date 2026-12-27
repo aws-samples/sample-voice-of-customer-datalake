@@ -20,12 +20,12 @@ import re
 import sys
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
 
-from jobs.retention import boards, handler, project_people, registries, runs, workspaces
+from jobs.retention import boards, handler, product_text, project_people, registries, runs, workspaces
 from jobs.retention.test.conftest import BUCKET, PROJECTS_TABLE, erasure_job, erasure_rows, put_feedback
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
 from jobs.retention.test.test_project_erasure import (
@@ -62,7 +62,7 @@ from jobs.retention.test.test_project_erasure import (
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS, _tombstones
 from shared import document_comments as comments
 from shared import document_share as ds
-from shared import product_proposals, project_walk
+from shared import project_walk
 from shared.project_keys import (
     comments_pk,
     deployment_link_registry_key,
@@ -70,7 +70,8 @@ from shared.project_keys import (
     project_type_pk,
     review_link_key,
 )
-from shared.retention import DOCS_NOT_CHECKED_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
+from shared.product_fields import STRING_FIELDS
+from shared.retention import DOCS_NOT_CHECKED_COUNTER, MALFORMED_ID_COUNTER, PRODUCT_TEXT_COUNTER, PROJECT_COUNTER
 from shared.test.repo_paths import load_module_from_path, repo_root
 from shared.ws_repo import OutOfScopeError
 
@@ -213,10 +214,13 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
                                                  's3_extracted_key': 'elsewhere/b.txt'})
         read.assert_not_called()
         assert eraser._run[runs.UNCHECKED_FILES] == [f'{folder}raw/a.md', f'{folder}raw/b.png']
-        # A filename that holds the address is listed whatever its text.
-        eraser._product_doc(None, DEP_LIVE, {'sk': 'PRODUCT_DOC#c', 'filename': f'{REVIEWER}.pdf',
-                                             's3_raw_key': f'{folder}raw/c.pdf'})
-        assert eraser._run['review_files'] == [f'{folder}raw/c.pdf']
+        # (8.00.00, G99) A filename that holds the address is rewritten, and the file judged as any other.
+        record = {'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_DOC#c', 'filename': f'{REVIEWER}.pdf',
+                  's3_raw_key': f'{folder}raw/c.pdf'}
+        aws['projects'].put_item(Item=record)
+        eraser._product_doc(None, DEP_LIVE, record)
+        assert _row(aws, {'pk': record['pk'], 'sk': record['sk']})['filename'] == '[removed].pdf'
+        assert (eraser._run['review_files'], eraser._run[runs.UNCHECKED_FILES][-1]) == ([], f'{folder}raw/c.pdf')
 
     def test_the_product_sources_of_7_72_are_judged_by_their_extracted_text(self, aws):
         # A PDF read on the twin (its upload under source/), a link and typed answers (no upload: only their text's
@@ -235,30 +239,39 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
              's3_extracted_key': f'{folder}extracted/t1.txt', 'content_type': 'text/markdown'},
             # A link that failed (or is still being read) has no text to judge: not checked, by its text's key.
             {'sk': 'PRODUCT_DOC#l2', 'status': 'failed', 'filename': 'https://example.com/gone'},
-            # A link whose address names the person is listed whatever its text.
+            # A link whose address names the person: its record rewritten (8.00.00, G99), its text judged as above.
             {'sk': 'PRODUCT_DOC#l3', 'status': 'failed', 'filename': f'https://example.com/?ref={REVIEWER}'},
         )
         for row in rows:
+            aws['projects'].put_item(Item={**row, 'pk': project_pk(DEP_LIVE, workspace=None)})
             eraser._product_doc(None, DEP_LIVE, row)
 
-        assert eraser._run['review_files'] == [f'{folder}source/s1.pdf', f'{folder}extracted/l1.txt',
-                                               f'{folder}extracted/l3.txt']
-        assert eraser._run[runs.UNCHECKED_FILES] == [f'{folder}source/s2.docx', f'{folder}extracted/l2.txt']
+        assert eraser._run['review_files'] == [f'{folder}source/s1.pdf', f'{folder}extracted/l1.txt']
+        assert eraser._run[runs.UNCHECKED_FILES] == [f'{folder}source/s2.docx', f'{folder}extracted/l2.txt',
+                                                     f'{folder}extracted/l3.txt']
+        assert _row(aws, {'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_DOC#l3'})['filename'] == (
+            'https://example.com/?ref=[removed]')
         assert eraser._run.get(MALFORMED_ID_COUNTER, 0) == 0
 
     @pytest.mark.parametrize('field', ['url', 'final_url', 'title'])
-    def test_a_links_address_where_it_ended_or_its_title_holding_the_address_lists_it(self, aws, field):
+    def test_a_links_address_where_it_ended_or_its_title_loses_the_address(self, aws, field):
         # Review Q10 (7.104.00 round 1): only `filename` was read, so a link whose redirect or title named the person
-        # (a profile page, `?ref=`) was judged by its text alone, and a failed one was not checked at all.
-        row = {'sk': 'PRODUCT_DOC#l9', 'status': 'failed', 'source_kind': 'url', 'url': 'https://example.com/team',
-               'filename': 'https://example.com/team', field: f'https://example.com/people/{REVIEWER.upper()}'}
+        # (a profile page, `?ref=`) was judged by its text alone. Since 8.00.00 (G99) each is rewritten, every other
+        # field kept, and the failed link (no text) is not checked.
+        row = {'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_DOC#l9', 'status': 'failed',
+               'source_kind': 'url', 'url': 'https://example.com/team', 'filename': 'https://example.com/team',
+               field: f'https://example.com/people/{REVIEWER.upper()}'}
+        aws['projects'].put_item(Item=row)
         run = _judged(aws, row)
-        assert (run['review_files'], run.get(runs.UNCHECKED_FILES, [])) == (
-            [f'{_dep_docs(DEP_LIVE)}extracted/l9.txt'], [])
+        assert _row(aws, {'pk': row['pk'], 'sk': row['sk']}) == {**row, field: 'https://example.com/people/[removed]'}
+        assert (run.get('review_files', []), run[runs.UNCHECKED_FILES]) == (
+            [], [f'{_dep_docs(DEP_LIVE)}extracted/l9.txt'])
+        assert run[PRODUCT_TEXT_COUNTER] == 1
 
-    def test_a_product_proposal_holding_the_address_is_listed_by_its_route(self, aws, worker_context):
+    def test_a_product_proposal_holding_the_address_loses_it(self, aws, worker_context):
         # Review S3 (7.104.00 round 1): an extract's proposal keeps its sources' words (values, notes, quotes,
-        # questions) and names, which the erasure never judged.
+        # questions) and names, which the erasure never judged; since 8.00.00 (G99) the address is taken out of each,
+        # every other word and field kept.
         _seed_deployment(aws)
         gap = {'status': 'gap', 'value': '', 'citations': [], 'note': ''}
         rows = {
@@ -281,25 +294,29 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
             aws['projects'].put_item(Item={'pk': project_pk(DEP_LIVE, workspace=None), 'sk': f'PRODUCT_PROPOSAL#{stamp}#{suffix}',
                                            'proposal_id': proposal_id, 'status': 'open', **fields})
         _with_marker(aws)
-        _erase_by_email(aws, worker_context)
+        result = _erase_by_email(aws, worker_context)
         job, _audit = erasure_rows(aws, JOB_ID)
-        listed = job['files_needing_review']['keys']
-        assert [key for key in listed if '/product-proposals/' in key] == [
-            f'projects/{DEP_LIVE}/product-proposals/{proposal_id}' for proposal_id in list(rows)
-            if proposal_id[-1] != 'c']
-        # Nothing of a proposal is rewritten: a person decides.
-        assert all(row.get('status') == 'open' for row in aws['projects'].scan()['Items']
-                   if str(row['sk']).startswith('PRODUCT_PROPOSAL#'))
+        listed = (job.get('files_needing_review') or {}).get('keys') or []
+        assert [key for key in listed if '/product-proposals/' in key] == []
+        stored = {str(row['proposal_id']): row for row in aws['projects'].scan()['Items']
+                  if str(row['sk']).startswith('PRODUCT_PROPOSAL#')}
+        assert all(REVIEWER not in str(row) and row['status'] == 'open' for row in stored.values())
+        first = stored['pp_20261126T120000000000Z_aaaaaaaaaaaa']['fields']['one_liner']
+        assert (first['value'], first['citations'][0]['quote']) == ('Trips', 'Ask [removed] for the deck')
+        assert stored['pp_20261126T120005000000Z_ffffffffffff']['skipped_sources'][0]['name'] == '[removed].md'
+        assert stored['pp_20261126T120002000000Z_cccccccccccc']['fields']['one_liner']['value'] == 'Nothing here'
+        assert result[PRODUCT_TEXT_COUNTER] >= 5
 
-    @pytest.mark.parametrize(('stored', 'listed'), [
-        ({'one_liner': f'Ask {REVIEWER.upper()} for access'}, True),
-        ({'key_features': ['Search', f'Mail {REVIEWER}']}, True),
-        ({'product_name': 'Orbit', 'free_form_notes': 'Nothing personal'}, False),
-        ({'current_state': 'beta'}, False),
+    @pytest.mark.parametrize(('stored', 'after'), [
+        ({'one_liner': f'Ask {REVIEWER.upper()} for access'}, {'one_liner': 'Ask [removed] for access'}),
+        # A list field (the schema before the fields were text): each line rewritten, the list kept.
+        ({'key_features': ['Search', f'Mail {REVIEWER}']}, {'key_features': ['Search', 'Mail [removed]']}),
+        ({'product_name': 'Orbit', 'free_form_notes': 'Nothing personal'}, {}),
+        ({'current_state': 'beta'}, {}),
     ], ids=['a-value', 'a-list-line', 'none', 'not-a-text-field'])
-    def test_a_product_context_holding_the_address_is_listed_by_its_route(self, aws, worker_context, stored, listed):
-        # Review S8 (7.104.00 round 2): an accepted value copies a proposal's words into the product context, which the
-        # erasure never judged; like a proposal, it is listed for review by its route, never rewritten.
+    def test_a_product_context_holding_the_address_loses_it(self, aws, worker_context, stored, after):
+        # Review S8 (7.104.00 round 2): an accepted value copies a proposal's words into the product context. Since
+        # 8.00.00 (G99) the address is taken out of its text fields, never listed for review.
         _seed_deployment(aws)
         row = {'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_CONTEXT', **stored}
         aws['projects'].put_item(Item=row)
@@ -307,15 +324,19 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
         _erase_by_email(aws, worker_context)
         job, _audit = erasure_rows(aws, JOB_ID)
         keys = (job.get('files_needing_review') or {}).get('keys') or []
-        assert (f'projects/{DEP_LIVE}/product-context' in keys) is listed
-        assert aws['projects'].get_item(Key={'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_CONTEXT'})['Item'] == row
+        assert f'projects/{DEP_LIVE}/product-context' not in keys
+        assert aws['projects'].get_item(Key={'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_CONTEXT'})[
+            'Item'] == {**row, **after}
 
-    def test_the_product_context_is_judged_as_its_one_reader_reads_it(self):
-        # Review F3 (7.72.00 gate, round 3): the eraser joined a list field (the schema before the fields were text)
-        # by a rule of its own, beside shared/product_proposals.py's.
-        assert project_people.text_of is product_proposals.text_of
-        row = {'one_liner': 'Trips', 'key_features': ['Search', f'Mail {REVIEWER}'], 'non_goals': ''}
-        assert project_people._context_texts(row) == ['Trips', f'Search\nMail {REVIEWER}']
+    def test_a_product_context_field_is_cut_to_its_length(self, aws):
+        """The placeholder is longer than a short address: the rewritten field keeps its own length
+        (shared/product_fields.py ``STRING_FIELDS``)."""
+        eraser = product_text.ProductTextEraser(_run(), aws['projects'], aws['aggregates'], 'a@b.co',
+                                                record=MagicMock())
+        name = 'one_liner'
+        value = ('x' * (STRING_FIELDS[name] - 6)) + ' a@b.co'
+        assert eraser.changes('context', {name: value})[name] == (('x' * (STRING_FIELDS[name] - 6)) + ' [removed]')[
+            :STRING_FIELDS[name]]
 
     def test_an_upload_outside_raw_and_source_is_malformed(self, aws):
         eraser = project_people.ProjectPeopleEraser(_run(), _tables(aws), REVIEWER, aws['s3'], BUCKET)
@@ -544,8 +565,17 @@ class TestTheDeploymentsWalkHandsOver:
          'library'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True,
           'library': True}, 'documents_library'),
+        # (8.00.00, G96) the scope's series read once more before it is done
         ({'links_done': True, 'pairs_done': True, 'projects_done': True,
-          'library': True, 'documents_library_done': True, 'pin_forms_done': True}, 'done'),
+          'library': True, 'documents_library_done': True, 'pin_forms_done': True}, 'series_recheck'),
+        ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
+          'documents_library_done': True, 'pin_forms_done': True, 'series_recheck': {}}, 'series_recheck'),
+        # (8.00.00, G90) then the scope's agents' run journals
+        ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
+          'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True}, 'run_journals'),
+        ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
+          'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True,
+          'run_journals_done': True}, 'done'),
     ])
     def test_each_hand_made_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.deployment_state(at) == state

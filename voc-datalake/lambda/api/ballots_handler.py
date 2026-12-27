@@ -84,7 +84,8 @@ IN A WORKSPACE
 A room vote scores ONE board: the deployment's, or a workspace's own
 (`WS#{ws}#PRIORITIZATION`, which `projects_handler` reads). Its session, the row's
 pointer and every ballot are rows of that board's scope (`WS#{ws}#VOTING_SESSION`,
-`WS#{ws}#VOTING_SESSION_ROW`, the ballots beside the row), and its scoring setup is
+`WS#{ws}#VOTING_SESSION_ROW`; since 8.00.00 the ballots in the ballots' own partition,
+`WS#{ws}#PRIORITIZATION_BALLOTS`, shared/prioritization_ballots.py), and its scoring setup is
 that board's. The facilitator routes take their workspace where every project route
 does (`shared.project_request_scope`, the deployment's until the flip), and are gated
 on the row's project in that workspace. The public routes never read a header: a
@@ -144,6 +145,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.logging import logger, tracer
+from shared.prioritization_ballots import ballots_moved, ballots_pk
 from shared.prioritization_keys import (
     BALLOT_SK_PREFIX,
     BALLOT_TRANSACT_ROW_INDEX,
@@ -435,8 +437,15 @@ def _now() -> datetime:
 
 def _board_pk(workspace: 'WorkspaceScope | None') -> str:
     """The board a room vote scores: the deployment's ``PRIORITIZATION``, or the workspace's own copy of it
-    (``WS#{ws}#PRIORITIZATION``, which projects_handler.py's board reads), where its rows and ballots are."""
+    (``WS#{ws}#PRIORITIZATION``, which projects_handler.py's board reads), where its rows are (and, until they are
+    moved, the ballots written before 8.00.00: ``_ballot_pk``)."""
     return scoped_pk(workspace, PRIORITIZATION_PK)
+
+
+def _ballot_pk(workspace: 'WorkspaceScope | None') -> str:
+    """(8.00.00, G164) Where a room vote's ballot is written: the ballots' own partition, ``PRIORITIZATION_BALLOTS``
+    (a workspace's ``WS#{ws}#PRIORITIZATION_BALLOTS``; shared/prioritization_ballots.py), never beside the rows."""
+    return ballots_pk(workspace)
 
 
 def _workspaces_table() -> Any:
@@ -1251,18 +1260,31 @@ def _existing_ballot(row_id: str, session_id: str, raw_ballot_id: Any,
         return None
     ballot_id = raw_ballot_id.strip()
     try:
-        response = _table().get_item(
-            Key={'pk': _board_pk(workspace), 'sk': _ballot_sk(row_id, ballot_id)}
-        )
+        item = _stored_ballot(row_id, ballot_id, workspace)
     except ApiError:
         raise
     except Exception as e:
         logger.exception(f'Failed to read an anonymous ballot for session {_session_ref(session_id)}: {e}')
         raise ServiceError('Failed to record the ballot') from e
-    item = response.get('Item')
     if not isinstance(item, dict) or item.get('voting_session') != session_id:
         return None
     return ballot_id
+
+
+def _stored_ballot(row_id: str, ballot_id: str, workspace: 'WorkspaceScope | None') -> dict | None:
+    """The ballot as the board reads it (8.00.00, G164): its copy in the ballots' own partition, over the one written
+    before 8.00.00 in the board's partition while the scope's move is not done (shared/prioritization_ballots.py
+    ``merged_ballot``). A copy in the ballots' partition decides alone: every room write sets ``voting_session``, the
+    one field asked, so it is the merged ballot's."""
+    table = _table()
+    sk = _ballot_sk(row_id, ballot_id)
+    new = table.get_item(Key={'pk': _ballot_pk(workspace), 'sk': sk}).get('Item')
+    if isinstance(new, dict):
+        return new
+    if ballots_moved(table, workspace):
+        return None
+    old = table.get_item(Key={'pk': _board_pk(workspace), 'sk': sk}).get('Item')
+    return old if isinstance(old, dict) else None
 
 
 def _hold_open_session(session_id: str, now: datetime, *, claim_slot: bool,
@@ -1491,7 +1513,9 @@ def _write_ballot(
     transact_items: list[TransactWriteItemTypeDef] = [
         {'Update': {
             'TableName': table.name,
-            'Key': {'pk': _board_pk(workspace), 'sk': _ballot_sk(row_id, ballot_id)},
+            # (8.00.00, G164) The ballots' own partition; a correction of a ballot cast before stays readable where it
+            # was, this copy's fields read over it, until it is moved (shared/prioritization_ballots.py).
+            'Key': {'pk': _ballot_pk(workspace), 'sk': _ballot_sk(row_id, ballot_id)},
             'UpdateExpression': 'SET ' + ', '.join(assignments),
             'ExpressionAttributeNames': names,
             'ExpressionAttributeValues': values,

@@ -226,3 +226,46 @@ def test_the_same_file_in_two_workspaces_keeps_two_histories(mock_s3):
         assert summary["pk"] == f"WS#{ws}#IMPORT_RUN"
         assert summary["sk"].endswith(f"#{run_id}")
     assert not {r["pk"] for r in rows[WS]} & {r["pk"] for r in rows[OTHER_WS]}
+
+
+# ── (8.00.00, G93) every row's item names its file's run and the kept original ──
+
+
+def _sent_items(ingestor) -> list[dict]:
+    return [item for call in ingestor.send_to_queue.call_args_list for item in call.args[0]]
+
+
+ORIGINAL = "s3://raw/ws/x/raw/s3_import/2026/12/01/surveys__q3/abc.csv"
+
+
+@patch(f"{HANDLER}.archive_original", return_value=ORIGINAL)
+@patch(f"{HANDLER}.s3_client")
+def test_each_item_names_its_files_run_and_the_kept_original(mock_s3, _archive, ingestor, recorded):
+    _serve(mock_s3, b"id,text\n1,Great\n2,Slow\n")
+    ingestor.process_file("bucket", WS_PREFIX + "surveys/q3.csv")
+    [run] = recorded
+    items = _sent_items(ingestor)
+    assert len(items) == 2
+    assert {item["import_run_id"] for item in items} == {run.run_id}
+    assert {item["import_file_uri"] for item in items} == {ORIGINAL}
+
+
+@patch(f"{HANDLER}.archive_original", return_value=None)
+@patch(f"{HANDLER}.s3_client")
+def test_with_no_original_kept_an_item_names_its_run_only(mock_s3, _archive, ingestor, recorded):
+    _serve(mock_s3, b"id,text\n1,Great\n")
+    ingestor.process_file("bucket", WS_PREFIX + "surveys/q3.csv")
+    [run] = recorded
+    [item] = _sent_items(ingestor)
+    assert item["import_run_id"] == run.run_id
+    assert "import_file_uri" not in item
+
+
+@patch(f"{HANDLER}.archive_original", return_value=None)
+@patch(f"{HANDLER}.s3_client")
+def test_two_reads_of_the_same_file_are_two_runs(mock_s3, _archive, ingestor, recorded):
+    for _ in range(2):
+        _serve(mock_s3, b"id,text\n1,Great\n")
+        ingestor.process_file("bucket", WS_PREFIX + "surveys/q3.csv")
+    first, second = recorded
+    assert first.run_id != second.run_id

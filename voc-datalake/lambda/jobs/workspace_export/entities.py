@@ -48,7 +48,7 @@ workspace layer (shared/ws_repo.py):
   (never an address guard or a token's hash);
 * from voc-aggregates (8.00.00, jobs/workspace_export/prioritization.py): ``prioritization``, its board
   (``WS#{ws}#PRIORITIZATION``: the scoring setup, rows and ballots, a signed-in reviewer's by member id, a room vote's
-  as ``anon``).
+  as ``anon``; since 8.00.00 the ballots' own partition too, ``WS#{ws}#PRIORITIZATION_BALLOTS``, each ballot once).
 
 The members' conversations in voc-conversations are their own: not included; only how many people have any is
 counted (7.24.00, jobs/workspace_export/conversations.py).
@@ -81,7 +81,6 @@ from jobs.workspace_export.participants import ENTITIES as PARTICIPANT_ENTITIES
 from jobs.workspace_export.participants import NOT_LISTED as PARTICIPANTS_NOT_LISTED
 from jobs.workspace_export.participants import SKIPPED as PARTICIPANTS_SKIPPED
 from jobs.workspace_export.participants import ParticipantsSource
-from jobs.workspace_export.plans import BACKFILL_PENDING as PLANS_BACKFILL
 from jobs.workspace_export.plans import ENTITIES as PLAN_ENTITIES
 from jobs.workspace_export.plans import LEFT_OUT as PLANS_LEFT_OUT
 from jobs.workspace_export.plans import NOT_THIS_WORKSPACES as PLANS_NOT_THIS
@@ -93,6 +92,7 @@ from jobs.workspace_export.project_fields import REFUSED, is_secret_name, nested
 from jobs.workspace_export.projects import DELETED_DURING, UNCLASSIFIED, ProjectSource
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
 from jobs.workspace_export.projects import check_cursor as check_project_walk
+from jobs.workspace_export.refusals import ExportRefused
 from shared.dynamo_values import as_count, plain
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, parse_iso_date
 from shared.form_test_responses import TEST_RESPONSES_PK
@@ -106,6 +106,8 @@ from shared.prototype_pins import (
     PIN_FORM_SK_PREFIX,
     PIN_SK_PREFIX,
     is_pin_form_id,
+    pin_form_ids_key,
+    pin_form_ids_pk,
     pin_forms_pk,
     pins_pk,
 )
@@ -364,10 +366,6 @@ PLANS_NOTE: Final = (
     "each plan's row (the approved plan, its status and counts), its steps (with the writes the approver saw and "
     "accepted) and its journal. The approver is exported by their member id, not their name. A registry row naming a "
     'plan of another workspace, or of none, is counted and that plan not read (not_this_workspaces).')
-#: The sentence while the deployment's plans backfill has not run (plans.py ``BACKFILL_PENDING``).
-PLANS_BACKFILL_PENDING: Final = (
-    'Plans approved in this workspace before 7.617.00 may not be listed here: the deployment\'s plans backfill '
-    '(scripts/workspaces/plans_registry_backfill.py) has not run yet. Export again after it has.')
 #: What a reader of the prototypes' pins should know (7.353.00, 3h-S7).
 PINS_NOTE: Final = (
     "The testers' pins on the workspace's prototypes, with their threads (prototype_pins), found through the "
@@ -376,9 +374,10 @@ PINS_NOTE: Final = (
     "text snippet, console lines and route were cleared of email addresses when stored; a reply names its writer by "
     "their id and username (a reply written before 7.48.00 may name them by their address), exported as the "
     "workspace's own collaboration data. A pin form deleted from the forms page keeps its pins, which are found "
-    "through its prototype while its prototype and project are live; once either is deleted too, they are not in "
-    "this export. A form deleted from the forms page while the export runs may have its pins in it twice. What "
-    'every pin leaves out is in excluded.')
+    "through the workspace's list of pin forms (every form that held a pin since 8.00.00, and the older ones once the "
+    "deployment's backfill has run), else through its prototype while its prototype and project are live. A form "
+    'deleted from the forms page while the export runs may have its pins in it twice. What every pin leaves out is '
+    'in excluded.')
 #: Where a project's product documents are (their records are in projects_documents).
 PRODUCT_DOCUMENTS_NOTE: Final = (
     "A product document's record (PRODUCT_DOC#) is in projects_documents; its upload and its extracted text are "
@@ -455,8 +454,11 @@ def pin_shown(item: Mapping[str, Any]) -> dict[str, Any]:
     return shown
 
 
-#: The prototype_pins cursor's second stage (VBF-4): the forms the projects' prototype rows name.
+#: The prototype_pins cursor's last stage (VBF-4): the forms the projects' prototype rows name.
 PINS_FROM_PROTOTYPES: Final = 'prototypes'
+#: (8.00.00, G77) Its middle stage: the forms the workspace's pin form registry lists (shared/prototype_pins.py
+#: ``list_pin_form``) that the forms partition no longer holds.
+PINS_FROM_REGISTRY: Final = 'registry'
 
 
 def check_pins_cursor(cursor: Mapping[str, Any]) -> None:
@@ -468,8 +470,10 @@ def check_pins_cursor(cursor: Mapping[str, Any]) -> None:
     form = cursor.get('form')
     if form is not None and not is_pin_form_id(form):
         raise ValueError('the pins cursor names no pin form')
-    if cursor.get('stage') not in (None, PINS_FROM_PROTOTYPES):
+    if cursor.get('stage') not in (None, PINS_FROM_REGISTRY, PINS_FROM_PROTOTYPES):
         raise ValueError('the pins cursor names no stage')
+    if not isinstance(cursor.get('registry_done', False), bool):
+        raise ValueError("the pins cursor's registry_done is not a flag")
     checked_ids(cursor.get('forms'), is_pin_form_id, 'the pins cursor\'s forms')
     walk = cursor.get('walk')
     if walk is not None:
@@ -520,10 +524,6 @@ def check_settings_cursor(cursor: Mapping[str, Any]) -> str:
     if kind not in SETTINGS_KINDS:
         raise ValueError('the settings cursor names no settings kind')
     return str(kind)
-
-
-class ExportRefused(RuntimeError):
-    """The export cannot be made complete; its message names no row and says what to do (the job row's error)."""
 
 
 FEEDBACK_START_UNKNOWN: Final = ('The workspace counts feedback but records no first day for it (no earliest date '
@@ -751,9 +751,12 @@ class Source:
         (``WS#{ws}#PINS#{form}``), a page of them at a time; then (``_prototype_pins_page``) those of each form a
         project's prototype row names that the forms partition no longer holds. The cursor names the form reached
         (``form``, None between forms), where the forms' walk resumes (``forms_start``), the pin after the last
-        (``start``) and, once the forms are done, its ``stage``."""
+        (``start``) and, once the forms are done, its ``stage``: (8.00.00, G77) the registry's (``_registry_pins_page``),
+        then the prototypes'."""
         if cursor.get('stage') == PINS_FROM_PROTOTYPES:
             return self._prototype_pins_page(cursor)
+        if cursor.get('stage') == PINS_FROM_REGISTRY:
+            return self._registry_pins_page(cursor)
         form, forms_start = cursor.get('form'), cursor.get('forms_start')
         pin_start = cursor.get('start')
         if not isinstance(form, str):  # None between forms; any other value is refused by check_pins_cursor
@@ -762,8 +765,7 @@ class Source:
                                            Limit=1, **start(forms_start))
             found = items(forms)
             if not found:
-                return Page([], {'stage': PINS_FROM_PROTOTYPES, 'walk': {}, 'forms': [], 'form': None,
-                                 'start': None})
+                return Page([], {'stage': PINS_FROM_REGISTRY, 'listed_start': None, 'form': None, 'start': None})
             form = str(found[0]['sk']).removeprefix('FORM#')
             forms_start, pin_start = key(found[0], TABLE_KEY), None
             if not is_pin_form_id(form):
@@ -782,6 +784,31 @@ class Source:
         last = last_key(page)
         return Page(rows, {**here, 'start': last} if last else done)
 
+    def _registry_pins_page(self, cursor: Mapping[str, Any]) -> Page:
+        """(8.00.00, G77) The middle stage: the workspace's pin form registry (``WS#{ws}#PIN_FORM_IDS``) one form at a
+        time, each one the forms partition no longer holds having its pins exported (one it holds was, in the first
+        stage). The cursor: where the registry resumes (``listed_start``), the form reached and the pin after the
+        last; at its end the prototypes' stage, told the registry was walked (``registry_done``)."""
+        listed_start = cursor.get('listed_start')
+        here = {'stage': PINS_FROM_REGISTRY, 'listed_start': listed_start}
+        form = cursor.get('form')
+        if isinstance(form, str):
+            return self._form_pins({**here, 'form': form}, cursor.get('start'), {**here, 'form': None, 'start': None})
+        page = self._aggregates.query('pk', pin_form_ids_pk(workspace=self.scope), Limit=1, **start(listed_start))
+        found = items(page)
+        if not found:
+            return Page([], {'stage': PINS_FROM_PROTOTYPES, 'walk': {}, 'forms': [], 'form': None, 'start': None,
+                             'registry_done': True})
+        listed = str(found[0]['sk'])
+        after = {**here, 'listed_start': key(found[0], TABLE_KEY), 'form': None, 'start': None}
+        if not is_pin_form_id(listed) or self._holds(form_key(listed, workspace=self.scope)):
+            return Page([], after)
+        return Page([], {**after, 'form': listed})
+
+    def _holds(self, row_key: Mapping[str, Any]) -> bool:
+        """Whether the workspace's voc-aggregates holds the row (one strongly consistent GetItem)."""
+        return bool(self._aggregates.get_item(row_key, ConsistentRead=True).get('Item'))
+
     def _prototype_pins_page(self, cursor: Mapping[str, Any]) -> Page:
         """One step of the second stage (VBF-4): the forms page's delete removes a pin form's row and keeps its pins,
         so a form a live project's prototype row names (``ProjectSource.prototype_forms``) whose row the forms
@@ -791,14 +818,17 @@ class Source:
         The cursor: the project walk's (``walk``, None once done), the forms still to do of its last step
         (``forms``), the form reached (``form``) and the pin after the last (``start``)."""
         walk, forms = cursor.get('walk'), [str(each) for each in cursor.get('forms') or []]
-        here = {'stage': PINS_FROM_PROTOTYPES, 'walk': walk, 'forms': forms}
+        registry_done = cursor.get('registry_done') is True
+        here = {'stage': PINS_FROM_PROTOTYPES, 'walk': walk, 'forms': forms,
+                **({'registry_done': True} if registry_done else {})}
         form = cursor.get('form')
         if isinstance(form, str):
             return self._form_pins({**here, 'form': form}, cursor.get('start'), {**here, 'form': None, 'start': None})
         if forms:
-            listed = self._aggregates.get_item(form_key(forms[0], workspace=self.scope),
-                                               ConsistentRead=True).get('Item')
-            return Page([], {**here, 'forms': forms[1:], 'form': None if listed else forms[0], 'start': None})
+            # Exported already: a form the forms partition holds, and (G77) one the registry stage walked.
+            done = (self._holds(form_key(forms[0], workspace=self.scope))
+                    or (registry_done and self._holds(pin_form_ids_key(forms[0], workspace=self.scope))))
+            return Page([], {**here, 'forms': forms[1:], 'form': None if done else forms[0], 'start': None})
         if walk is None:
             return Page([], None)
         named, following = self.projects.prototype_forms(walk)
@@ -889,13 +919,10 @@ def _entity_files(entity: str, files: Mapping[str, list[str]], counts: Mapping[s
 
 
 def _plans_section(counts: Mapping[str, int]) -> dict[str, Any]:
-    """The manifest's ``plans``: its note, the registry rows naming another workspace's plan or none, and while the
-    plans backfill has not run, the sentence that says what may be missing."""
-    section: dict[str, Any] = {'note': PLANS_NOTE, 'not_this_workspaces': int(counts.get(PLANS_NOT_THIS, 0)),
-                               'backfill_pending': bool(counts.get(PLANS_BACKFILL, 0))}
-    if section['backfill_pending']:
-        section['backfill_note'] = PLANS_BACKFILL_PENDING
-    return section
+    """The manifest's ``plans``: its note and the registry rows naming another workspace's plan or none.
+    ``backfill_pending`` stays for the format's readers, always False since 8.00.00 (G113): an export made before the
+    plans backfill's mark stops instead (refusals.py ``PLANS_BACKFILL_PENDING``), so a finished one misses no plan."""
+    return {'note': PLANS_NOTE, 'not_this_workspaces': int(counts.get(PLANS_NOT_THIS, 0)), 'backfill_pending': False}
 
 
 def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, Any], created_at: str,

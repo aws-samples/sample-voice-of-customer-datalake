@@ -202,7 +202,9 @@ Pay per use only, nothing fixed:
   not extracted yet in `files_not_checked`); the file is never changed or deleted by an erasure (TENETS.md D5): a
   person decides. The name stored for who made or changed an item is the person's `name` claim or their username,
   never their address.
-- **Delete** of an item is recorded: `AUDIT#delete` kind `library_item` (in a workspace, `AUDIT#WS#{ws}`).
+- **Delete** of an item is recorded before anything of it goes: `AUDIT#delete` kind `library_item`, once per item
+  (`sk library_item#<id>`; in a workspace, a row in `AUDIT#WS#{ws}`). A record that cannot be written deletes nothing
+  (`503`, `delete_not_recorded`).
 
 ## Not supported
 

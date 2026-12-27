@@ -328,6 +328,11 @@ _PRODUCER_MESSAGES = {
     'app_reviews_ios': lambda: _ingestor_message(_app_review_item('iOS'), source_platform='app_reviews_ios'),
     'app_reviews_android': lambda: _ingestor_message(_app_review_item('Android'), source_platform='app_reviews_android'),
     's3_import': lambda: _ingestor_message(_s3_import_item(), source_platform='s3_import'),
+    # (8.00.00, G93) the ingestor's link of each row to its import run and its kept original (process_file)
+    's3_import_linked': lambda: {**_ingestor_message(_s3_import_item(), source_platform='s3_import'),
+                                 'import_run_id': '0f1e2d3c-4b5a-4968-8776-655443322110',
+                                 'import_file_uri': 's3://voc-raw/raw/s3_import/2026/12/01/surveys__q4/'
+                                                    '0123456789abcdef.csv'},
     'synthetic_reviews': _synthetic_message,
     'web_reviews': _web_reviews_message,
     'github_issues_webhook': _github_webhook_message,

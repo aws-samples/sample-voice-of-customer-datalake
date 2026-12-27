@@ -11,7 +11,9 @@ store what ingestion would have refused (TENETS.md D2; ``shared/source_policy.py
 - the policy is the stricter of the item's stored ``pii_policy`` and its source profile's
   current one (the profile of the item's own place: the workspace's ``scope`` in a workspace, the
   deployment's without one); an unreadable profile FAILS CLOSED (503, ``SourceProfilesUnavailable``);
-- ``redact``: every free-text field goes through ``shared.pii_redaction.redact_text``;
+- ``redact``: every free-text field goes through ``shared.pii_redaction.redact_text``; when the entity model could
+  not read one (8.00.00, G121), the edit also marks the item ``pii_check: pending`` (``FieldEdits.pii_pending``) and
+  the caller queues its owed check (shared/pii_check.py);
 - ``summary_only``: the item stores no customer words, so an edit of ``original_text`` /
   ``normalized_text`` is refused (400); the other text fields are redacted.
 
@@ -29,6 +31,8 @@ from typing import Any, Final
 
 from shared.exceptions import ValidationError
 from shared.ingest_schemas import MAX_RATING, MAX_TEXT_LENGTH
+from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING, count_pending
+from shared.pii_llm import needs_model
 from shared.pii_redaction import redact_text
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, PII_SUMMARY_ONLY, cached_source_profile_strict
 from shared.ws_repo import WorkspaceScope
@@ -77,6 +81,9 @@ class FieldEdits:
     sets: dict[str, Any] = field(default_factory=dict)
     removes: list[str] = field(default_factory=list)
     pii_policy: str = PII_ALLOW
+    #: (8.00.00, G121) The entity model owed an edited text a check it could not run: the item is marked
+    #: ``pii_check: pending`` with the edit, and the caller queues its recheck (shared/pii_check.py).
+    pii_pending: bool = False
 
     @property
     def changed(self) -> list[str]:
@@ -120,25 +127,33 @@ def _same(stored: object, value: object) -> bool:
     return stored == value
 
 
-def _policy(item: Mapping[str, Any], *, scope: WorkspaceScope | None = None) -> str:
-    """The stricter of the item's stored policy and its source's current one in ``scope``'s workspace (the
-    deployment's without one; fails closed)."""
-    source = str(item.get('source_platform') or '')
-    current = cached_source_profile_strict(source, scope).get('pii')
+def _policy(item: Mapping[str, Any], profile: Mapping[str, Any]) -> str:
+    """The stricter of the item's stored policy and its source's current one (``profile``: the item's source's, in
+    its scope; read strictly, so an unreadable one failed closed already)."""
+    current = profile.get('pii')
     stored = item.get('pii_policy')
     ranks = [PII_POLICIES.index(p) for p in (current, stored) if isinstance(p, str) and p in PII_POLICIES]
     return PII_POLICIES[max(ranks, default=0)]
 
 
-def _apply_policy(edits: FieldEdits, language: str | None) -> None:
+def _apply_policy(edits: FieldEdits, language: str | None, *, model_pass: bool = False) -> None:
     if edits.pii_policy == PII_ALLOW:
         return
     # Setting customer text is refused. Removing `normalized_text` is allowed (it should not be stored for this
     # source); `original_text` is required, so field_edits() already refused removing it.
     if edits.pii_policy == PII_SUMMARY_ONLY and _CUSTOMER_WORDS & set(edits.sets):
         raise ValidationError("This source keeps no customer text: original_text and normalized_text can't be set")
-    for name in [n for n in edits.sets if n in _TEXTS]:
-        edits.sets[name] = redact_text(edits.sets[name], language).text[:_TEXTS[name]]
+    texts = [n for n in edits.sets if n in _TEXTS]
+    for name in texts:
+        result = redact_text(edits.sets[name], language)
+        edits.sets[name] = result.text[:_TEXTS[name]]
+        edits.pii_pending = edits.pii_pending or result.pending
+    # (8.00.00, G122) A source that opted in to the model's pass, in a language Comprehend does not read: the pass runs
+    # in the processor's recheck (shared/pii_llm.py), so the edit marks the item for it.
+    edits.pii_pending = edits.pii_pending or (model_pass and bool(texts) and needs_model(language))
+    if edits.pii_pending:
+        edits.sets[PII_CHECK_FIELD] = PII_CHECK_PENDING
+        count_pending()
 
 
 def field_edits(item: Mapping[str, Any], data: Mapping[str, Any], *,
@@ -158,7 +173,10 @@ def field_edits(item: Mapping[str, Any], data: Mapping[str, Any], *,
             continue
         edits.sets[name] = _valid(name, value)
     if edits.sets or edits.removes:
-        edits.pii_policy = _policy(item, scope=scope)
+        # The item's own place's profile: the workspace's ``scope`` in a workspace, the deployment's without one.
+        profile = cached_source_profile_strict(str(item.get('source_platform') or ''), scope)
+        edits.pii_policy = _policy(item, profile)
         language = item.get('original_language')
-        _apply_policy(edits, language if isinstance(language, str) else None)
+        _apply_policy(edits, language if isinstance(language, str) else None,
+                      model_pass=profile.get('pii_llm') is True)
     return edits

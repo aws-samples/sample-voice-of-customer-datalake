@@ -14,6 +14,10 @@ import type { Construct } from 'constructs';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { engineeringAgentsEnabled } from './engineering-broker';
+import { engineeringTranscriptEnvironment } from './retention-engineering-transcripts';
+
+/** (8.00.00, G124) The transcripts' daily expiry, wired by retention-worker.ts with the bucket only. */
+export { scheduleEngineeringTranscripts } from './retention-engineering-transcripts';
 
 /** The prefixes of one engineering scope the erasure lists and deletes in (engineering_objects.py `run_prefix`,
  *  `reports_prefix`; a child's seeds are under its own run prefix). */
@@ -21,9 +25,14 @@ export function engineeringObjectPrefixes(scope: string): string[] {
   return [`ws/${scope}/runs/*`, `ws/${scope}/reports/*`];
 }
 
-/** The worker's variable naming the bucket (engineering_objects.py `BUCKET_ENV`), with it only. */
-export function engineeringObjectEnvironment(bucket: s3.IBucket | undefined): Record<string, string> {
-  return bucket ? { ENGINEERING_WORKSPACE_BUCKET: bucket.bucketName } : {};
+/** The worker's variable naming the bucket (engineering_objects.py `BUCKET_ENV`), with it only, and (8.00.00, G124)
+ *  given the construct the context is read from, the transcripts' lifetime beside it
+ *  (retention-engineering-transcripts.ts). */
+export function engineeringObjectEnvironment(bucket: s3.IBucket | undefined,
+  scope?: Construct): Record<string, string> {
+  if (!bucket) return {};
+  return { ENGINEERING_WORKSPACE_BUCKET: bucket.bucketName,
+    ...(scope ? engineeringTranscriptEnvironment(scope, bucket) : {}) };
 }
 
 /**

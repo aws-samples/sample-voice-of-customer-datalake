@@ -1682,7 +1682,7 @@ def _submit_prototype_pin(form: dict, body: dict, scope: WorkspaceScope | None) 
     pin = prototype_pins.validate_submission(body)
     item = prototype_pins.pin_item(form, pin, workspace=scope)
     try:
-        prototype_pins.put_pin(_forms_table(), item)  # the key is the scope's (``pin_item``)
+        prototype_pins.put_pin(_forms_table(), item, workspace=scope)  # the keys are the scope's (``pin_item``)
     except Exception as e:
         logger.exception(f"Error storing pin for form {form.get('form_id')}: {type(e).__name__}")
         raise ServiceError('Failed to save the pin. Please try again.') from e

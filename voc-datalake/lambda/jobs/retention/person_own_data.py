@@ -28,8 +28,9 @@ delete. The job's audit record is put before the first change
 (``started``, board_ballots.py). Counted: ``person_conversations_erased``, ``person_memories_erased``. A step cut short
 meets the rows left in the next generation (a tombstone written twice keeps the same key).
 
-Not reached: a conversation or memory of an account the directory no longer names (a deleted account, an address
-changed since) or holds unverified; erase by the account's current, verified address. Other people's conversations
+Not reached: a conversation or memory of an account the directory holds unverified, or no longer names and the users
+API never remembered for the address (8.00.00, directory.py ``with_identities``: a deleted account, or one whose address
+changed, is found by its remembered ``sub``); erase by the account's current, verified address. Other people's conversations
 and memories that cite or quote a review the erasure deletes are redacted, never deleted (review_reach.py).
 """
 from __future__ import annotations

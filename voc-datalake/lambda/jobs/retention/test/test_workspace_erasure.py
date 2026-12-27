@@ -228,15 +228,22 @@ class TestErasureReachesWorkspaces:
         assert handler.handle_event(_job(aws, 'email', JANE_EMAIL), worker_context)['deleted_objects'] == 0
         assert _versions(aws, 'ws/') == [key]
 
-    def test_a_ws_key_that_names_no_workspace_fails_the_run_and_deletes_nothing(self, aws, worker_context):
+    def test_a_ws_key_that_names_no_workspace_is_skipped_counted_and_alarmed_never_failing_the_job(
+            self, aws, worker_context):
+        """(8.00.00, G97) One corrupt row no longer fails every erasure that matches it: the job goes on, the row stays,
+        untombstoned, counted on the job and audit rows and printed for the retention-runs alarm."""
         aws['feedback'].put_item(Item={'pk': 'WS#not-a-workspace#SOURCE#web', 'sk': 'FEEDBACK#f1',
                                        'feedback_id': 'f1', 'source_platform': 'web', 'metadata': JANE})
+        put_workspace_feedback(aws, WS, 'f2', metadata=JANE)
 
-        result = handler.handle_event(_job(aws, 'email', JANE_EMAIL), worker_context)
+        with patch.object(handler.registries, 'emit') as emit:
+            result = handler.handle_event(_job(aws, 'email', JANE_EMAIL), worker_context)
 
-        assert result['status'] == 'failed'
+        assert (result['status'], result['deleted_items'], result['unscoped_rows_skipped']) == ('completed', 1, 1)
         assert _items(aws) == {('WS#not-a-workspace#SOURCE#web', 'FEEDBACK#f1')}
-        assert _job_row(aws)['error'] == 'Run failed (ValueError)'
+        assert set(_tombstones(aws)) == {f'{WS}#f2'}
+        assert _job_row(aws)['unscoped_rows_skipped'] == 1
+        emit.assert_any_call(handler.UNSCOPED_ROWS_METRIC, 'unscoped_row')
 
     def test_a_hand_over_resumes_across_workspace_items_and_carries_their_count(
             self, aws, worker_context, invoke_mock):
@@ -298,14 +305,15 @@ class TestRetentionWindowsReachWorkspaces:
         aws['feedback'].put_item(Item={'pk': 'WS#not-a-workspace#SOURCE#web', 'sk': 'FEEDBACK#bad',
                                        'feedback_id': 'bad', 'source_platform': 'web', 'date': days_ago(400)})
 
-        with patch.object(handler.metrics, 'add_metric') as add_metric:
+        with patch.object(handler.registries, 'emit') as emit:
             result = handler.handle_event({'mode': 'retention'}, worker_context)
 
         # One bad row never stalls the deployment's windows: the run completes, the row stays, untombstoned.
         assert (result['status'], result['deleted_items'], result['unscoped_rows_skipped']) == ('completed', 1, 1)
         assert _items(aws) == {('WS#not-a-workspace#SOURCE#web', 'FEEDBACK#bad')}
         assert set(_tombstones(aws)) == {'old'}
-        add_metric.assert_any_call(name='RetentionUnscopedRowsSkipped', unit='Count', value=1)
+        # (8.00.00, G97) printed for the retention-runs alarm (shared/ops_alerts.py RETENTION_ALARM_METRICS)
+        emit.assert_any_call('RetentionUnscopedRowsSkipped', 'unscoped_row')
         [audit] = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#retention'))['Items']
         assert audit['unscoped_rows_skipped'] == 1
 

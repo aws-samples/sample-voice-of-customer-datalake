@@ -2,10 +2,19 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, EndpointConnectionError
 from moto import mock_aws
 
-from shared.delete_audit import actor_from_event, delete_target, record_delete, record_delete_first, record_delete_once
+from shared.delete_audit import (
+    DELETE_NOT_RECORDED,
+    DeleteNotRecorded,
+    actor_from_event,
+    delete_target,
+    record_before_delete,
+    record_delete_first,
+    record_delete_once,
+)
+from shared.exceptions import ServiceUnavailableError
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
@@ -112,62 +121,60 @@ class TestRecordDeleteFirst:
             record_delete_first(table, kind='k', target={'id': 'x'}, actor=None, count=1)
 
 
-class TestRecordDelete:
-    def test_writes_one_audit_row_without_ttl_and_never_overwrites(self):
-        table = MagicMock()
-        record_delete(table, kind='persona', target={'project_id': 'p1', 'persona_id': 'x', 'empty': ''},
-                      actor={'sub': 'u-1', 'kind': 'user'}, reason='owner deleted it')
-        kwargs = table.put_item.call_args.kwargs
-        item = kwargs['Item']
-        assert kwargs['ConditionExpression'] == 'attribute_not_exists(pk)'
-        assert item['pk'] == 'AUDIT#delete'
-        assert item['sk'].startswith(item['deleted_at'] + '#')
-        assert item['kind'] == 'persona'
-        assert item['target'] == {'project_id': 'p1', 'persona_id': 'x'}
-        assert item['actor'] == {'sub': 'u-1', 'kind': 'user'}
-        assert item['reason'] == 'owner deleted it'
-        assert 'ttl' not in item
+class TestRecordBeforeDelete:
+    """What a route calls before it deletes (8.00.00, G115): its record written first, or the 503 and nothing more."""
 
-    def test_no_actor_is_the_system_and_no_reason_is_absent(self):
+    def test_without_a_record_id_writes_a_new_row_each_time_without_ttl(self):
         table = MagicMock()
-        record_delete(table, kind='project', target={'project_id': 'p1'}, actor=None)
-        item = table.put_item.call_args.kwargs['Item']
-        assert item['actor'] == {'sub': 'system', 'kind': 'system'}
-        assert 'reason' not in item
+        for _ in range(2):
+            record_before_delete(table, kind='feature_request_support', actor={'sub': 'u-1', 'kind': 'user'},
+                                 target={'request_id': 'r1', 'support_id': 's1', 'empty': ''}, reason='removed')
+        items = [entry.kwargs['Item'] for entry in table.put_item.call_args_list]
+        assert len({item['sk'] for item in items}) == 2
+        item = items[0]
+        assert table.put_item.call_args.kwargs['ConditionExpression'] == 'attribute_not_exists(pk)'
+        assert (item['pk'], item['kind'], item['target'], item['actor'], item['reason']) == (
+            'AUDIT#delete', 'feature_request_support', {'request_id': 'r1', 'support_id': 's1'},
+            {'sub': 'u-1', 'kind': 'user'}, 'removed')
+        assert item['sk'].startswith(item['deleted_at'] + '#')
+        assert 'ttl' not in item and 'count' not in item
+
+    def test_with_a_record_id_writes_one_row_however_often_the_delete_is_retried(self):
+        with mock_aws():
+            table = create_pk_sk_table('projects')
+            for _ in range(2):
+                record_before_delete(table, kind='document', record_id='p1#d1', actor=None,
+                                     target={'project_id': 'p1', 'document_id': 'd1'})
+            rows = table.scan()['Items']
+        assert [(row['sk'], row['actor']) for row in rows] == [('document#p1#d1', {'sub': 'system', 'kind': 'system'})]
 
     def test_long_values_are_cut(self):
         table = MagicMock()
-        record_delete(table, kind='k', target={'id': 'x' * 900}, actor=None, reason='r' * 900)
+        record_before_delete(table, kind='k', target={'id': 'x' * 900}, actor=None, reason='r' * 900)
         item = table.put_item.call_args.kwargs['Item']
-        assert len(item['target']['id']) == 300
-        assert len(item['reason']) == 300
+        assert (len(item['target']['id']), len(item['reason'])) == (300, 300)
 
-    def test_two_deletes_get_two_rows(self):
+    @pytest.mark.parametrize('record_id', [None, 'p1#x'])
+    @pytest.mark.parametrize('error', [
+        ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}}, 'PutItem'),
+        ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'slow'}}, 'PutItem'),
+        EndpointConnectionError(endpoint_url='https://dynamodb.us-east-1.amazonaws.com'),
+    ])
+    def test_a_record_that_cannot_be_written_is_the_503_logged_by_its_kind_and_counted(self, record_id, error):
         table = MagicMock()
-        for _ in range(2):
-            record_delete(table, kind='k', target={'id': 'x'}, actor=None)
-        sks = {c.kwargs['Item']['sk'] for c in table.put_item.call_args_list}
-        assert len(sks) == 2
-
-    def test_a_failed_write_never_raises_and_logs_the_kind_only(self):
-        table = MagicMock()
-        table.put_item.side_effect = ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'no'}}, 'PutItem')
-        with patch('shared.delete_audit.logger') as log, patch('shared.delete_audit.metrics') as metrics:
-            assert record_delete(table, kind='persona', target={'id': 'x'}, actor=None) is None
-        log.warning.assert_called_once_with(
-            'Could not record a delete', extra={'kind': 'persona', 'error_type': 'ClientError'})
-        # A delete without its record is counted, so it can be found and backfilled.
+        table.put_item.side_effect = error
+        with patch('shared.delete_audit.logger') as log, patch('shared.delete_audit.metrics') as metrics, \
+                pytest.raises(DeleteNotRecorded) as refused:
+            record_before_delete(table, kind='persona', record_id=record_id, target={'id': 'x'}, actor=None)
+        assert (refused.value.status_code, refused.value.message, refused.value.code) == (
+            503, DELETE_NOT_RECORDED, 'delete_not_recorded')
+        assert refused.value.__cause__ is error
+        log.warning.assert_called_once_with('A delete was refused: its record could not be written',
+                                            extra={'kind': 'persona', 'error_type': type(error).__name__})
         metrics.add_metric.assert_called_once_with(name='DeleteRecordFailures', unit='Count', value=1)
 
-    def test_a_missing_table_never_raises(self):
-        assert record_delete(None, kind='persona', target={'id': 'x'}, actor=None) is None
-
-    @mock_aws
-    def test_writes_to_a_real_table(self):
-        table = create_pk_sk_table('t')
-        record_delete(table, kind='board', target={'board_id': 'b1'}, actor={'sub': 'u', 'kind': 'admin'})
-        rows = table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': 'AUDIT#delete'})['Items']
-        assert [r['target'] for r in rows] == [{'board_id': 'b1'}]
+    def test_the_refusal_is_the_apis_503_with_its_code(self):
+        assert issubclass(DeleteNotRecorded, ServiceUnavailableError)
 
 
 def test_a_workspaces_delete_target_names_its_workspace_and_the_deployments_names_none():

@@ -156,7 +156,8 @@ interface EngineeringRuntimeProps {
   rawDataBucket: s3.IBucket;
   /**
    * voc-eng-workspace (VocCoreStack): the runs' checkpoints, patches and findings. Create-only (it refuses a put
-   * without If-None-Match) and nothing in it expires. Required with the flag on; it is deployed with the same flag.
+   * without If-None-Match) and no lifecycle rule expires anything (8.00.00: voc-retention deletes an ended run's
+   * transcripts after their lifetime, retention-engineering-transcripts.ts). Required with the flag on; it is deployed with the same flag.
    */
   workspaceBucket: s3.IBucket | undefined;
   /** The bus and the broker. Required with the flag on; they are deployed with the same flag. */

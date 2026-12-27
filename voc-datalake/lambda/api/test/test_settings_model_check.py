@@ -63,7 +63,8 @@ def test_check_again_answers_its_outcome_and_audits_the_ask(route, table, outcom
     row = audit['Item']
     assert (row['pk'], row['kind'], row['outcome'], row['actor']['kind'], row.get('release')) == (
         'AUDIT#model_check', 'model_check.start', outcome, 'admin', '7.618.0')
-    assert row['actor']['sub'] == start.call_args.kwargs['by']
+    # (8.00.00, G86) the audit row names the admin; the check, its event and its logs only the kind
+    assert (bool(row['actor']['sub']), start.call_args.kwargs['by']) == (True, model_check.BY_ADMIN)
 
 
 @pytest.mark.usefixtures('table')
@@ -87,7 +88,7 @@ def test_the_read_answers_the_stored_check_and_says_a_check_it_started_or_met_is
     assert body == {'checked_at': 1, 'release': '7.617.0', 'under_way': under_way, 'expired': True,
                     'quotas_read': None, 'models': []}
     assert stale.call_args.kwargs['offered_ids'] == frozenset(m for m, _ in model_check.offered_now())
-    assert stale.call_args.kwargs['by'] == 'test-user-id'  # (the reader, logged as the starter)
+    assert stale.call_args.kwargs['by'] == model_check.BY_ADMIN  # (the reader's kind, never their id: G86)
 
 
 @pytest.mark.usefixtures('table')

@@ -778,6 +778,8 @@
     },
     "restrictedLabel": "Ograniczone",
     "restrictedHint": "Opinie widzą wyłącznie administratorzy oraz osoby, którym przyznano to źródło (Użytkownicy → dostęp danej osoby).",
+    "modelPassLabel": "Wykrywaj imiona i adresy w innych językach",
+    "modelPassHint": "Comprehend wykrywa imiona i adresy tylko po angielsku i hiszpańsku. Po włączeniu model wzbogacania czyta też opinie z tego źródła w innych językach (lub w nieznanym) i ukrywa znalezione imiona i adresy. Każda taka opinia to jedno wywołanie modelu.",
     "defaultsTitle": "Wartości wymiarów dla każdej opinii z tego źródła",
     "noDefault": "Brak domyślnej",
     "defaultPii": {
@@ -826,6 +828,7 @@
     "fieldLabel": "Dopasuj według",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Identyfikator karty głosowania na sali",
       "source_id": "Identyfikator źródła",
       "csv_row_id": "Identyfikator wiersza CSV",
       "email": "E-mail",
@@ -958,8 +961,13 @@
       "engineeringRunsHeld": "Przebiegi inżynieryjne pozostawione bez zmian, bo uruchomiony z nich ponownie przebieg wciąż trwa (po jego zakończeniu uruchom usuwanie ponownie): {{n, number}}",
       "engineeringObjects": "Usunięte pliki przebiegów inżynieryjnych, każda wersja (przebieg, który wskazywał tę osobę): {{n, number}}",
       "voiceSessions": "Usunięte sesje głosowe, każda wersja ich plików (ich materiał cytował usuniętą opinię): {{n, number}}",
+      "accountsDeleted": "Usunięte konta: {{n, number}}",
+      "accountsRefused": "Konta zachowane przez reguły użytkowników (ostatni administrator): usuń je w Użytkownikach, gdy będzie inny administrator: {{n, number}}",
+      "auditIdsReplaced": "Zapisy usunięcia +1 na tablicach, w których zastąpiono identyfikator pochodzący z adresu: {{n, number}}",
       "engineeringRows": "Zaktualizowane wiersze uruchomień inżynieryjnych: {{n, number}}",
-      "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}"
+      "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}",
+      "freeTextRedacted": "Wiersze, z których tekstu usunięto adres: {{n, number}}",
+      "silverVersionsErased": "Usunięte starsze wersje Silver z tą wartością: {{n, number}}"
     },
     "notCheckedListed": "Wymieniono {{listed, number}} z {{total, number}}: zadanie zachowuje tylko pierwsze. Resztę sprawdź ręcznie.",
     "lineageMadeLater": "Późniejsze uruchomienie wykonało oznaczenia pochodzenia zaległe po tym uruchomieniu.",

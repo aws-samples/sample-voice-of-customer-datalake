@@ -48,6 +48,17 @@ export const USER_POOL_STANDARD_ATTRIBUTES: cognito.StandardAttributes = {
   fullname: { required: false, mutable: true },
 };
 
+/**
+ * (8.00.00, G64; TENETS.md D5) What a signed-in person may write of their own account through a client (Cognito's
+ * UpdateUserAttributes with their access token): their name only, never their email. An erasure by email finds the
+ * rows keyed by a person's `sub` through their address (lambda/jobs/retention/directory.py); an address its owner
+ * changed in the pool would leave those rows unreached. No screen writes an attribute (the users API sets them as an
+ * admin), so both clients (app, board) name the attribute nothing writes but the name.
+ */
+export function selfWritableAttributes(): cognito.ClientAttributes {
+  return new cognito.ClientAttributes().withStandardAttributes({ fullname: true });
+}
+
 /** A trigger's or handler's own log group: `LOG_RETENTION` (30 days), deleted with the stack. */
 export function lambdaLogGroup(stack: cdk.Stack, id: string): logs.LogGroup {
   return new logs.LogGroup(stack, id, {
@@ -180,6 +191,8 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
     },
     preventUserExistenceErrors: true,
     generateSecret: false,
+    // (8.00.00, G64) a person writes their name, never their address (`selfWritableAttributes`)
+    writeAttributes: selfWritableAttributes(),
     accessTokenValidity: cdk.Duration.hours(1),
     idTokenValidity: cdk.Duration.hours(1),
     refreshTokenValidity: cdk.Duration.days(30),

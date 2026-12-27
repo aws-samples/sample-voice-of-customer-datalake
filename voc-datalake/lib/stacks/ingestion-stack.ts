@@ -41,8 +41,10 @@ import {
 import { createScheduleDeadLetterQueue } from './ingestion-schedule-dlq';
 import { createProcessingQueues } from './ingestion-processing-queue';
 import { IngestorRoles } from './ingestion-roles';
+import { grantLateUploadHandOff } from './ingestion-late-uploads';
 import { LazyIngestorBrowser, WEB_REVIEWS_BROWSER_BASE_NAME } from './ingestion-browser';
 import { createEmailIntake } from './email-intake';
+import { INBOUND_EMAIL_BUCKET_BASE_NAME } from './retention-email-copies';
 import { createDesignCapture } from './design-capture';
 import { DESIGN_CAPTURE_FUNCTION_BASE_NAME, INGESTOR_SERVICE_NAME } from '../utils/function-names';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailConfig } from '../utils/inbound-email';
@@ -271,7 +273,7 @@ export class VocIngestionStack extends VocStack {
     createEmailIntake(this, {
       ...deps, config, processingQueue: this.processingQueue, denyInsecureTransport,
       names: {
-        bucket: this.uniqueDnsName('voc-inbound-email'),
+        bucket: this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),
         queue: this.uniqueName('voc-email-intake'),
         dlq: this.uniqueName(EMAIL_INTAKE_DLQ_BASE_NAME),
         functionName: this.uniqueName('voc-email-intake'),
@@ -577,6 +579,8 @@ export class VocIngestionStack extends VocStack {
     // The ingestor reads only records naming this bucket: the API also invokes it
     // directly (POST /s3-import/reprocess), so the bucket in an event is not trusted.
     fn.addEnvironment(S3_IMPORT_BUCKET_ENV, this.s3ImportBucket.bucketName);
+    // A refused upload in a workspace being deleted goes to its delete (8.00.00, G108; ingestion-late-uploads.ts).
+    grantLateUploadHandOff(this, fn, (baseName) => this.uniqueName(baseName));
 
     // Add event notifications for each suffix
     for (const suffix of s3Trigger.suffixes) {

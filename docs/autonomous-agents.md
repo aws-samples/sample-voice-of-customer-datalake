@@ -815,6 +815,23 @@ admins can still read and export it, and its revisions and past runs keep their 
 `wf_default` and while a non-archived agent still runs it. The Agents page lists the library for admins with Open,
 Rename and Archive.
 
+Deleting for good (8.00.00, `lambda/shared/agents_delete.py`): inside a workspace, its admin deletes an ARCHIVED agent
+or workflow of that workspace with `DELETE /agents/{id}?permanent=true` or `DELETE /workflows/{id}?permanent=true`
+(the archive's own gate; an API capability, the Agents page offers only Archive). Refused, writing nothing: 409
+`not_archived` for one still active (archive it first), `engineering_kept` for an engineering agent or flow (their runs
+are the engineering agents'), `run_live` while a run of the agent is queued, running or waiting for a decision,
+`workflow_in_use` while any agent of the workspace (an archived one too) names the workflow; 400 `workspace_only`
+without a workspace (the deployment's agents and workflows are archived, never deleted) and for a `permanent` other
+than true or false. The delete is recorded first in the workspace's own audit, `AUDIT#WS#{ws}` (kind
+`agent_deleted` with `agent_id` and `runs`, or `workflow_deleted` with `workflow_id` and `revisions`; the actor
+`{sub, kind}`, the time; ids and counts only), and a record that cannot be written deletes nothing (`503`
+`delete_not_recorded`). Then its rows go through the workspace layer: an agent's run journals, its runs and pause
+history, its `META` last (still archived, no run lock); a workflow's revisions, its `CURRENT` row last (still
+archived); a delete stopped part way leaves it there, archived, to delete again. Its registry rows
+(`WS#{ws}#AGENT_REGISTRY`) are kept, so the export and the hard delete still walk them, and a deleted seeded agent is
+never seeded again (its marker stays). Answers `{success, deleted, runs_deleted}` or `{success, deleted,
+revisions_deleted}`.
+
 Renaming: `POST /workflows/{id}/rename` `{name}` (admin, 1–120 characters) saves a new revision of the CURRENT
 definition with only the name changed. The graph is not re-validated, so a workflow saved before a newer rule can still
 be renamed. 409 for `wf_default` and when someone saved meanwhile, 404 when archived; the same name is a no-op.
@@ -1025,7 +1042,8 @@ Index: `gsi1-by-agents-listing`. Inside a workspace the agent, workflow, run and
 agent and workflow also has a `WS#{ws}#AGENT_REGISTRY` row, which the workspace's export and hard delete walk
 (`shared/agents_store.py`). The engineering keys (`ISSUE_RUN#`, `ISSUE_TRIAGE#`) carry the engineering scope:
 the workspace's id inside a workspace (8.00.00), else the deployment's own, `default` unless `-c engineeringWorkspace`
-names the default workspace. Agents are archived, never deleted. The table (`createEncryptedTable` in
+names the default workspace. Agents are archived, never deleted, but a workspace's archived one its admin deletes for
+good (above, "Deleting for good"). The table (`createEncryptedTable` in
 `core-stack.ts`) is encrypted with the stack's customer-managed KMS key, has point-in-time recovery and is
 kept while the platform runs (its TTL attribute `ttl` is set only on the GitHub App flow's single-use setup states,
 a day after they are made), kept on stack deletion by default (`protectData`) and deleted with the stack only
@@ -1101,7 +1119,8 @@ is conditional on the row's current status, so the API and the runtime never wri
 `PLANCAP#{approver_sub}` / `META` counts the approver's active plans: `create_plan` adds 1 in the same
 transaction as the plan rows, on the condition `active < 3` (409 beyond it, so concurrent approvals cannot pass
 the cap), and every terminal transition of a plan marked `holds_slot` (finish, cancel, expiry, a failed start)
-subtracts 1 in the same transaction as that transition.
+subtracts 1 in the same transaction as that transition, while the row is there and counts one (8.00.00: an erasure by
+email deletes the row; a plan that ends after it ends all the same, and the next approval starts the count at 1).
 
 Routes (Agents API, under the existing `/agents/{proxy+}` — no new API Gateway resource; NOT admin-only, owner
 checks in the handler, classified open in `test_route_admin_gates.py`):

@@ -757,7 +757,16 @@ class TestRecordHandlerRoutesByKind:
         workspace = object()
         extractor._ROUTES[kind]({'kind': kind}, NOW, workspace)
         called.assert_called_once_with({'kind': kind}, NOW, workspace=workspace)
-        assert set(extractor._ROUTES) == {'session', 'project_chat', 'agent_run', 'import'}
+        assert set(extractor._ROUTES) == {'session', 'project_chat', 'agent_run', 'import', 'reembed'}
+
+    def test_a_reembed_message_reaches_the_re_embedding_with_the_memory_table(self, monkeypatch):
+        """(8.00.00, G101) shared/memory_reembed.py ``process``, the message's workspace by name."""
+        called = MagicMock()
+        monkeypatch.setattr(extractor.memory_reembed, 'process', called)
+        monkeypatch.setattr(extractor.store, 'get_memory_table', lambda: 'the table')
+        workspace = object()
+        extractor._ROUTES['reembed']({'kind': 'reembed'}, NOW, workspace)
+        called.assert_called_once_with({'kind': 'reembed'}, 'the table', workspace=workspace)
 
     @staticmethod
     def _record(body: str) -> MagicMock:

@@ -189,7 +189,8 @@ def test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar(wo
     with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
         assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS, handler.PHASE_QUARANTINE,
                                          handler.PHASE_RADAR,
-                                         handler.PHASE_BOARDS, handler.PHASE_WORKSPACE_PROJECTS,
+                                         handler.PHASE_BOARDS, handler.PHASE_SUPPORT_AUDIT_IDS,
+                                         handler.PHASE_WORKSPACE_PROJECTS,
                                          handler.PHASE_BOARD_BALLOTS, handler.PHASE_EXPORTS,
                                          handler.PHASE_WORKSPACE_LINEAGE]
     # Without the user pool, no ballots (as the phase-list test this replaces held).

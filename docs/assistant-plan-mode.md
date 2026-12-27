@@ -417,7 +417,8 @@ runtime and MCP tokens use.
 - Cancel (`POST /agents/plans/{plan_id}/cancel`) starts no new step; a running write finishes; waits stop.
 - Delete (`DELETE /agents/plans/{plan_id}`, finished plans only) hides the plan from its approver's list. Nothing is
   deleted: the plan, its steps and its journal are kept with `hidden_at` / `hidden_by`, and the plan still answers by
-  id. A plan that is still active answers 409; cancel it first.
+  id. Since 8.00.00 it moves to its approver's hidden listing (`gsi1pk` `PLANSHIDDEN#{sub}`, which no list reads), so
+  an erasure of the approver still finds it. A plan that is still active answers 409; cancel it first.
 
 ## Runtime
 

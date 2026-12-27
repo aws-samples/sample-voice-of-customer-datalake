@@ -28,8 +28,11 @@
  * delete the parameter and redeploy, which makes the custom resource mint a fresh keypair and CloudFormation replace
  * the PublicKey. Exposure is bounded by the short signed-URL TTL (CDN_SIGNED_URL_TTL_SECONDS, 1 h by default).
  *
- * With `-c protectData=false` the custom resource's delete removes both parameters (a full cleanup); otherwise they
+ * With `-c protectData=false` the custom resource's delete removes every parameter (a full cleanup); otherwise they
  * stay with the deployment's other data.
+ *
+ * (8.00.00, G79) The same resource mints the deployment's digest key once (`/[<prefix>-]voc/digest/key`, 32 random
+ * bytes as hex: lambda/shared/deployment_digest.py), never replacing a value that is there.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
@@ -51,10 +54,12 @@ import type { CoreBuildContext } from './core-cdn';
 export const LEGACY_CDN_SIGNING_SECRET_BASE_NAME = 'voc-cdn-signing-key';
 export const LEGACY_DESIGN_INTEGRATIONS_SECRET_BASE_NAME = 'voc/design-integrations';
 
-/** The deployment's two SecureStrings' names (`/voc/…`, or `/<prefix>-voc/…`). */
+/** The deployment's SecureStrings' names (`/voc/…`, or `/<prefix>-voc/…`). */
 export interface DeploymentParameterNames {
   cdnSigningKey: string;
   designIntegrations: string;
+  /** (8.00.00, G79) The digest key, minted once by the same custom resource. */
+  digestKey: string;
 }
 
 export interface CdnSigning {
@@ -104,13 +109,14 @@ function keepRetiredSecrets(ctx: CoreBuildContext, kmsKey: kms.IKey): RetiredSec
 function grantSigningKeys(ctx: CoreBuildContext, role: iam.IRole, kmsKey: kms.IKey, names: DeploymentParameterNames,
   retired: RetiredSecrets): void {
   const { stack } = ctx;
-  for (const name of [names.cdnSigningKey, names.designIntegrations]) {
+  const parameters = [names.cdnSigningKey, names.designIntegrations, names.digestKey];
+  for (const name of parameters) {
     grantDeploymentParameter(stack, role, kmsKey, name, 'readWrite');
   }
   if (ctx.dataProtection.removalPolicy === cdk.RemovalPolicy.DESTROY) {
     role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['ssm:DeleteParameter'],
-      resources: [names.cdnSigningKey, names.designIntegrations].map((name) => deploymentParameterArn(stack, name)),
+      resources: parameters.map((name) => deploymentParameterArn(stack, name)),
     }));
   }
   const secretArns = [retired.cdnSigningKey, retired.designIntegrations];
@@ -185,6 +191,7 @@ export function createCdnSigning(ctx: CoreBuildContext, kmsKey: kms.IKey, names:
       LegacySecretName: retired.cdnSigningKey,
       DesignParameterName: names.designIntegrations,
       LegacyDesignSecretName: retired.designIntegrations,
+      DigestParameterName: names.digestKey,
       RemoveOnDelete: ctx.dataProtection.removalPolicy === cdk.RemovalPolicy.DESTROY ? 'true' : 'false',
     },
   });

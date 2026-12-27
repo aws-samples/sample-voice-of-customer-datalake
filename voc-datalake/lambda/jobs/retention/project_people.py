@@ -16,14 +16,16 @@ workspace export carries (jobs/workspace_export/projects.py, project_fields.py),
   ``username``, ``email``, ``added_by`` and ``added_at``; a ``name`` too when a writer set one);
 - a persona (``PERSONA#``, the persona library's too): each research note's ``author``, free text a member typed;
 - a product document's record (``PRODUCT_DOC#``): its ``filename``, and a link's ``url``, ``final_url`` and
-  ``title`` (7.104.00; ``LISTED_FIELDS``: never rewritten, the document is listed for review instead, below);
+  ``title`` (7.104.00);
 - a product proposal (``PRODUCT_PROPOSAL#``, 7.104.00: an extract of the product sources): each field's ``value``,
   ``seen`` (the form's value it was proposed against), ``note`` and its citations' ``quote`` (words copied from a
-  source), each question, each source's name, a source the extract left out (``skipped_sources``, 7.109.01) too
-  (``_proposal_texts``: never rewritten, listed for review instead, below);
+  source), each question, each source's name, a source the extract left out (``skipped_sources``, 7.109.01) too;
 - the product context (``PRODUCT_CONTEXT``, 7.104.00 round 2): each text field (shared/product_fields.py
-  ``STRING_FIELDS``), typed by a person or accepted from a proposal (never rewritten, listed for review instead,
-  below).
+  ``STRING_FIELDS``), typed by a person or accepted from a proposal.
+
+Since 8.00.00 (G99) the address is taken out of those three kinds' text (product_text.py: the literal address becomes
+``[removed]``, the words around it stay), each change recorded and counted in ``product_texts_redacted``; before, each
+was only listed for review.
 
 What an erasure does to each, the boards' and memberships' rule (boards.py, members.py): the row is DE-IDENTIFIED,
 never deleted. The address and name are removed; an access entry keyed by the sub stays:
@@ -32,7 +34,9 @@ never deleted. The address and name are removed; an access entry keyed by the su
   too (the reviewer no longer sees the thread as theirs); an author of any kind whose ``name`` is the address loses
   that name (a reviewer's removed, a member's or persona's replaced by ``TEAM_MEMBER_NAME``, the label a nameless
   member gets); the text stays, as a board request's text does: the thread is the project's shared review, and the
-  replies around it are other people's (text that names the person is not searched);
+  replies around it are other people's; since 8.00.00 (G90) the address itself is taken out of the thread's and each
+  reply's text (``FREE_TEXT_FIELDS``, shared/erasure_redact.py: the literal address, case-insensitive, becomes
+  ``[removed]``; a name around it stays), counted in ``free_text_redacted``;
 - ``status_by``, ``created_by_name``, ``revoked_by`` and a research note's ``author`` that are the address become
   ``TEAM_MEMBER_NAME``;
 - a link's audience loses the address from ``emails`` (its domains stay: an allowed domain may still admit the
@@ -85,17 +89,16 @@ the address is never crowded out by those that could not be judged:
 
 A project's product proposals (7.104.00, ``PRODUCT_PROPOSAL#``, ``DOCS_PAGE`` a step, after its documents): a
 proposal derived from its sources holds their words (a value, the form's value it saw, a note, a quote, a question)
-and their names; one in which any of them holds the address is listed in ``files_needing_review`` by its route,
-``projects/{id}/product-proposals/{proposal_id}`` (under ``ws/{ws}/`` in a workspace), and closes the workspace's
-exports, which copy it. The proposals' first step judges the product context too (``PRODUCT_CONTEXT``, 7.104.00 round
-2: its text fields, which an accepted value copies from a proposal), listed by its route
-``projects/{id}/product-context`` the same way. (A source's delete takes its quotes out of every proposal,
-shared/product_proposals.py ``forget_source``; a proposal's values, notes and sources' names stay for the team to
-review, and an erasure lists them.)
+and their names; since 8.00.00 (G99) the address is taken out of each (product_text.py), the workspace's exports,
+which copy it, closed first. The proposals' first step does the same to the product context (``PRODUCT_CONTEXT``,
+7.104.00 round 2: its text fields, which an accepted value copies from a proposal), and each document's record has
+its own text (a filename, a link's address and title) rewritten before its file is judged. (A source's delete takes
+its quotes out of every proposal, shared/product_proposals.py ``forget_source``.)
 
-Nothing there is changed or deleted: a document is the project's, and a person decides. A document not checked does
-not close the workspace's exports: if it holds the person's data, its copy in an export's zip stays until that zip
-expires (10 days), unless the erasure closed the exports for another match. A file's text is decoded strictly
+A document's file and its extracted text are never changed or deleted: a document is the project's, and a person
+decides. A document not checked
+closes the workspace's exports too (8.00.00, G89; ``_not_checked``): it may hold the person's data, and an export's zip
+copies it, so the ``exports`` phase deletes them as for a match. A file's text is decoded strictly
 (``decoded_text``: UTF-16 by its byte-order mark or a NUL byte, else UTF-8); text that decodes neither way, and any
 answer S3 gives instead of the object (a KMS refusal, an archived object), is "not checked", never "does not hold
 it"; a failure with no answer (a timeout) fails the job.
@@ -142,6 +145,12 @@ before 7.63.00 could name its uploader by address), or whose extracted text (``l
 does, is listed in ``files_needing_review`` by its original's key (and closes the workspace's exports); one not
 extracted yet, or whose text cannot be read, in ``files_not_checked``. Never changed: the file is the team's.
 
+The re-read of the series (8.00.00, G96): once a scope's projects, persona library, Documents Library and pin forms
+are walked, its comment series are read once more (``_series_recheck_step``: the deployment's through its series
+registry, a workspace's through its project registry and each project's ``COMMENT_SERIES#`` rows), every thread page
+as the first walk reads it, so a thread written to a series after its walk is de-identified too; a thread already
+clean changes nothing. One more Query per page of series and per page of threads.
+
 The prototype pins' replies (7.98.00, projects 3g-pin; pins.py): after each project's personas, its prototypes'
 (``PROTOTYPE#`` rows, a page of keys, then each prototype's pins in voc-aggregates), and after each scope's Documents
 Library, the pins of every pin form its forms partition keeps (a deleted project's or prototype's too): a reply whose
@@ -157,7 +166,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import exports, pins, workspaces
+from jobs.retention import exports, journal_text, pins, product_text, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging, id_page, same_name
 from jobs.retention.members import MEMBER_PERSON_FIELDS, STORE_MEMBERS
@@ -171,14 +180,20 @@ from jobs.retention.runs import (
 )
 from shared.aws import is_conditional_check_failure
 from shared.digests import sha256_hex
-from shared.document_comments import AUTHOR_REVIEWER, COMMENT_SK_PREFIX, TEAM_MEMBER_NAME
+from shared.document_comments import (
+    AUTHOR_REVIEWER,
+    COMMENT_SK_PREFIX,
+    MAX_COMMENT_CHARS,
+    MAX_REPLY_CHARS,
+    TEAM_MEMBER_NAME,
+)
+from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import DeploymentTable, table_view
 from shared.library_keys import ITEM_SK_PREFIX as LIBRARY_ITEM_SK_PREFIX
 from shared.library_keys import extracted_key as library_extracted_key
 from shared.library_keys import is_item_id, library_pk
 from shared.library_keys import original_key as library_original_key
 from shared.product_fields import STRING_FIELDS
-from shared.product_proposals import text_of
 from shared.project_keys import (
     COMMENT_SERIES_PREFIX,
     DEPLOYMENT_LINK_REGISTRY_PK,
@@ -203,10 +218,11 @@ from shared.project_walk import (
     is_series_ref,
     merged,
     query_page,
+    registry_page,
     sort_key,
 )
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
-from shared.retention import DOCS_NOT_CHECKED_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
+from shared.retention import DOCS_NOT_CHECKED_COUNTER, FREE_TEXT_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
 from shared.review_share_audience import MODE_LIST, is_share_id
 from shared.scoped_keys import scoped_object_key
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
@@ -246,9 +262,13 @@ ERASED_FIELDS: Final = {
     'project': ('owner_email', 'members.email', 'members.name'),
     'persona': ('research_notes.author',),
 }
-#: The fields of a product document's record that can hold an address: never rewritten (the record names a file the
-#: team uploaded), but a record whose field holds it is listed for review (``_product_doc``).
-#: A library item's ``created_by`` / ``updated_by`` are ``{sub, name}``: their ``name`` is judged (an item stored before
+#: (8.00.00, G90) The free text of each kind that an erasure by email takes the address out of (shared/erasure_redact.py:
+#: the address alone becomes ``[removed]``, the words around it stay): a thread's text and each reply's.
+FREE_TEXT_FIELDS: Final = {'thread': ('text', 'replies.text')}
+#: The fields of a record that can hold an address beside its file: a library item's are never rewritten, the item
+#: listed for review instead; a product document's are rewritten since 8.00.00 (G99, product_text.py
+#: ``PRODUCT_TEXT_ATTRIBUTES``, which holds the same names). A library item's ``created_by`` / ``updated_by`` are
+#: ``{sub, name}``: their ``name`` is judged (an item stored before
 #: 7.63.00 could hold the uploader's address there, see library_routes.py ``_actor``).
 LISTED_FIELDS: Final = {'product_doc': ('filename', 'url', 'final_url', 'title'),
                         'library_item': ('title', 'filename', 'source', 'tags', 'created_by', 'updated_by')}
@@ -258,7 +278,8 @@ DOCS_PAGE: Final = 5
 #: module or lineage.py names: lib/stacks/retention-worker.ts pins voc-projects' UpdateItem to them
 #: (``dynamodb:Attributes``), and a test records every update the job sends against this list.
 ROW_ATTRIBUTES: Final = {
-    kind: (*dict.fromkeys(field.split('.')[0] for field in fields), *(('revoked',) if kind == 'link' else ()))
+    kind: (*dict.fromkeys(field.split('.')[0] for field in (*fields, *FREE_TEXT_FIELDS.get(kind, ()))),
+           *(('revoked',) if kind == 'link' else ()))
     for kind, fields in ERASED_FIELDS.items()
 }
 #: Image uploads: never extracted in a workspace (3f), so never matched; their folder is listed as not checked.
@@ -303,10 +324,13 @@ class ProjectPeopleEraser:
                  bucket: str = '', time_left: Callable[[], bool] = lambda: True,
                  clock: Callable[[], datetime] = workspaces.utc_now) -> None:
         self._run = run
+        self._tables = tables
         self._projects = tables['projects']
         self._aggregates = tables['aggregates']
         self._workspaces = tables.get(STORE_MEMBERS)
         self._wanted = value.strip().casefold()
+        # (8.00.00, G90) The address in free text (a thread's and its replies' text), the shared rule.
+        self._text = LiteralRedactor(value)
         self._s3 = s3
         self._bucket = bucket
         # The invocation's clock, read after each row of a page: a page cut there resumes after that row.
@@ -316,6 +340,9 @@ class ProjectPeopleEraser:
         # The prototype pins' replies (7.98.00, 3g-pin): their steps are parts of this walk, recorded as its rows are.
         self._pins = pins.PinReplyEraser(run, self._aggregates, value, time_left=time_left,
                                          record=lambda scope, key, action: self._record(scope, pins.KIND, key, action))
+        # (8.00.00, G99) The product rows' text: the address taken out (product_text.py), recorded as these rows are.
+        self._product = product_text.ProductTextEraser(run, self._projects, self._aggregates, value,
+                                                       record=self._record)
 
     # ── The walk ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -398,6 +425,8 @@ class ProjectPeopleEraser:
                 'project_done': self._project_done_step,
                 'library': self._library_step, 'documents_library': self._documents_library_step,
                 'pin_form_pages': self._pin_form_pages_step, 'pin_forms': self._pin_forms_step,
+                'pin_form_id_pages': self._pin_form_id_pages_step, 'pin_form_ids': self._pin_form_ids_step,
+                'series_recheck': self._series_recheck_step, journal_text.PART: self._journals_step,
                 'done': self._done_step}
 
     @staticmethod
@@ -450,14 +479,26 @@ class ProjectPeopleEraser:
     @staticmethod
     def _scope_state(at: Mapping[str, Any]) -> str:
         """Once a scope's projects are walked: its persona library, its Documents Library, its pin forms' pins
-        (7.98.00), ``done``."""
+        (7.98.00), the pins of the forms only its pin form registry names (8.00.00, G77), its comment series read again
+        (8.00.00, ``_series_recheck_step``), its agents' run journals (8.00.00, ``_journals_step``), ``done``."""
         if not at.get('library'):
             return 'library'
         if not at.get('documents_library_done'):
             return 'documents_library'
         if at.get('pin_forms'):
             return 'pin_forms'
-        return 'done' if at.get('pin_forms_done') else 'pin_form_pages'
+        if not at.get('pin_forms_done'):
+            return 'pin_form_pages'
+        # (8.00.00, G77) Then the pins of the forms only the scope's pin form registry names.
+        if at.get('pin_form_ids'):
+            return 'pin_form_ids'
+        if not at.get('pin_form_ids_done'):
+            return 'pin_form_id_pages'
+        # (8.00.00, G96) Then every comment series of the scope once more, for a thread written to one after its walk.
+        if at.get(SERIES_RECHECKED) is not True:
+            return 'series_recheck'
+        # (8.00.00, G90) Then the scope's agents' run journals (journal_text.py).
+        return 'done' if at.get(journal_text.DONE) is True else journal_text.PART
 
     def _cut(self, rows: list[dict[str, Any]], n: int) -> dict[str, Any] | None:
         """The key to resume after row ``n`` of a page when the time ran low and rows remain, else None."""
@@ -479,16 +520,18 @@ class ProjectPeopleEraser:
         return {**at, 'links': links, 'links_from': following, 'links_done': following is None}
 
     def _registry_ids(self, scope: WorkspaceScope | None, partition: str, start: object,
-                      valid: Callable[[str], bool]) -> tuple[list[str], dict[str, Any] | None]:
+                      valid: Callable[[str], bool], *, counted: bool = True) -> tuple[list[str], dict[str, Any] | None]:
         """One strongly consistent page of a registry's sort keys (a link registry's or the series registry), the
-        ones ``valid`` accepts, the others counted (``project_ids_malformed``; the backfill's own rows, its marker and
-        its progress row, ``MIGRATION#…``, left out, uncounted), and the key the next page starts from."""
+        ones ``valid`` accepts, the others counted (``project_ids_malformed``, unless ``counted`` is False: a page read
+        again, whose ids were counted the first time; the backfill's own rows, its marker and its progress row,
+        ``MIGRATION#…``, left out, uncounted), and the key the next page starts from."""
         rows, following = query_page(self._view(scope), partition, checked_key(start), Limit=ID_PAGE,
                                      ConsistentRead=True, ProjectionExpression='sk')
         listed = [str(row.get('sk', '')) for row in rows
                   if not str(row.get('sk', '')).startswith(_MIGRATION_PREFIX)]
         ids = [each for each in listed if valid(each)]
-        workspaces.count(self._run, MALFORMED_ID_COUNTER, len(listed) - len(ids))
+        if counted:
+            workspaces.count(self._run, MALFORMED_ID_COUNTER, len(listed) - len(ids))
         return ids, following
 
     def _pair_pages_step(self, _scope: None, at: dict[str, Any]) -> dict[str, Any]:
@@ -518,7 +561,7 @@ class ProjectPeopleEraser:
         project_id = self._project(at)
         for row in self._read(scope, {'pk': project_pk(project_id, workspace=scope), 'sk': 'META'}, 'project'):
             if scope is None and is_project_tombstone(row):
-                self._not_checked(product_docs_prefix(project_id, workspace=scope))
+                self._not_checked(scope, product_docs_prefix(project_id, workspace=scope))
             self._erase_row(scope, row, 'project', project_id)
         return {**at, 'part': _DOCS, 'docs_from': None}
 
@@ -555,22 +598,21 @@ class ProjectPeopleEraser:
                 else {**at, 'part': _PERSONAS, 'proposals_from': None})
 
     def _context(self, scope: WorkspaceScope | None, project_id: str) -> None:
-        """Judge the project's product context (the module docstring): one whose text fields hold the address is
-        listed for review by its route and closes the workspace's exports; nothing is changed."""
+        """The project's product context (the module docstring): since 8.00.00 (G99) the address is taken out of its
+        text fields (product_text.py), the workspace's exports closed first."""
         rows, _ = query_page(self._view(scope), project_pk(project_id, workspace=scope), None, ConsistentRead=True,
                              **merged(sort_key(SK_EQUALS, {':sk': PRODUCT_CONTEXT_SK}), _CONTEXT_PROJECTION))
-        if any(self._wanted in text.casefold() for row in rows for text in _context_texts(row)):
-            self._holds_it(scope, scoped_object_key(scope, f'projects/{project_id}/product-context'))
+        for row in rows:
+            self._product.erase(scope, row, 'context', project_id)
 
     def _proposal(self, scope: WorkspaceScope | None, project_id: str, row: Mapping[str, Any]) -> None:
-        """Judge one product proposal (the module docstring): one whose sources' words or names (``_proposal_texts``)
-        hold the address is listed for review by its route and closes the workspace's exports; nothing is changed."""
+        """One product proposal (the module docstring): since 8.00.00 (G99) the address is taken out of its sources'
+        words and names (product_text.py ``PRODUCT_TEXT_ATTRIBUTES``), the workspace's exports closed first."""
         proposal_id = row.get('proposal_id')
         if not isinstance(proposal_id, str) or not is_project_id(proposal_id):
             workspaces.count(self._run, MALFORMED_ID_COUNTER)
             return
-        if any(self._wanted in text.casefold() for text in _proposal_texts(row)):
-            self._holds_it(scope, scoped_object_key(scope, f'projects/{project_id}/product-proposals/{proposal_id}'))
+        self._product.erase(scope, row, 'proposal', f'{project_id}#{proposal_id}')
 
     def _personas_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
         """One page of the project's personas (their research notes' authors); cut after a row when the time runs
@@ -608,6 +650,15 @@ class ProjectPeopleEraser:
         """One page of the pins of the first listed pin form (pins.py ``pins_step``)."""
         return self._pins.pins_step(scope, at, 'pin_forms', 'pins_from')
 
+    def _pin_form_id_pages_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """(8.00.00, G77) The next page of the scope's pin form registry (pins.py ``registry_page``), after its pin
+        forms."""
+        return self._pins.registry_page(scope, at)
+
+    def _pin_form_ids_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """One page of the pins of the first form only the registry names (pins.py ``pins_step``)."""
+        return self._pins.pins_step(scope, at, 'pin_form_ids', 'pins_from')
+
     def _library_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
         """The scope's company persona library (workspaces.py ``library_step``), walked as a project last."""
         return workspaces.library_step(at, **_project_start(scope))
@@ -641,13 +692,57 @@ class ProjectPeopleEraser:
             self._holds_it(scope, original)
             return
         if row.get('status') != _EXTRACTED:
-            self._not_checked(original)
+            self._not_checked(scope, original)
             return
         verdict = self._holds_address(library_extracted_key(item_id, workspace=scope))
         if verdict is None:
-            self._not_checked(original)
+            self._not_checked(scope, original)
         elif verdict:
             self._holds_it(scope, original)
+
+    def _series_recheck_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """(8.00.00, G96) One step of the scope's comment series read again, once, after everything else of the scope:
+        a thread written to a series after its walk (a reviewer's, or a reply naming the address) is de-identified too.
+        The deployment's series come from its series registry (``COMMENT_SERIES_IDS``), a workspace's from each project
+        its registry lists (a deleted one too), each series' threads a page a step, as the first walk reads them; a
+        row already clean changes nothing. Its part of the cursor is ``SERIES_RECHECK`` (``_checked_recheck``); once
+        done, ``SERIES_RECHECKED``. Ids are counted malformed on the first walk only."""
+        moved = self._recheck_part(scope, _checked_recheck(at.get(SERIES_RECHECK)))
+        if moved is None:
+            return {**{name: value for name, value in at.items() if name != SERIES_RECHECK}, SERIES_RECHECKED: True}
+        return {**at, SERIES_RECHECK: moved}
+
+    def _journals_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """(8.00.00, G90) One step of the scope's agents' run journals, the address taken out of each event's summary
+        (journal_text.py); once read (or without voc-agents), ``journal_text.DONE``."""
+        moved = (journal_text.step(self._run, self._tables, scope, at.get(journal_text.PART), self._text)
+                 if journal_text.applies(self._tables) else None)
+        if moved is None:
+            return {**{name: value for name, value in at.items() if name != journal_text.PART}, journal_text.DONE: True}
+        return {**at, journal_text.PART: moved}
+
+    def _recheck_part(self, scope: WorkspaceScope | None, part: dict[str, Any]) -> dict[str, Any] | None:
+        """The re-read's next part: a page of the first listed series' threads, else the first listed project's next
+        page of series (a workspace's), else the next page of series or projects, None once all are read."""
+        refs = checked_ids(part['refs'], is_series_ref, 'refs')
+        if refs:
+            project_id, series_id = series_registry_ids(refs[0]) or ('', '')
+            following, done = self._thread_page(scope, project_id, series_id, part['start'])
+            return {**part, 'refs': refs[1:], 'start': None} if done else {**part, 'start': following}
+        projects = checked_ids(part['projects'], is_project_id, 'projects')
+        if projects:
+            series, following = id_page(self._view(scope), project_pk(projects[0], workspace=scope),
+                                        part['series_from'], COMMENT_SERIES_PREFIX, _is_series_id, {})
+            return {**part, 'refs': [f'{projects[0]}#{each}' for each in series], 'series_from': following,
+                    'projects': projects if following else projects[1:]}
+        if part['listed']:
+            return None
+        if scope is None:
+            pairs, following = self._registry_ids(None, DEPLOYMENT_SERIES_REGISTRY_PK, part['from'], is_series_ref,
+                                                  counted=False)
+            return {**part, 'refs': pairs, 'from': following, 'listed': following is None}
+        page = registry_page(self._view(scope), scope, part['from'])
+        return {**part, 'projects': page.ids, 'from': page.following, 'listed': page.following is None}
 
     def _series_step(self, scope: WorkspaceScope, at: dict[str, Any]) -> dict[str, Any]:
         project_id = self._project(at)
@@ -705,20 +800,20 @@ class ProjectPeopleEraser:
         raw = _listed_key(row, folder, doc_id) if is_project_id(doc_id) else None
         if raw is None:
             workspaces.count(self._run, MALFORMED_ID_COUNTER)
-        if any(isinstance(row.get(name), str) and self._wanted in str(row[name]).casefold()
-               for name in LISTED_FIELDS['product_doc']):
-            # Checked before the record's shape: a record that names the person is listed whatever else it holds.
-            self._holds_it(scope, raw or folder)
-            return
+        # (8.00.00, G99) The record's own text (its filename, a link's address and title) loses the address first,
+        # whatever else it holds (product_text.py); its file is then judged as before.
+        self._product.erase(scope, {**row, 'pk': project_pk(project_id, workspace=scope)}, 'product_doc',
+                            f'{project_id}#{doc_id}' if is_project_id(doc_id)
+                            else f'{project_id}#{sha256_hex(doc_id)[:24]}')
         if raw is None:
-            self._not_checked(folder)
+            self._not_checked(scope, folder)
             return
         key = self._text_key(scope, folder, raw, row)
         if key is None:
             return
         verdict = self._holds_address(key)
         if verdict is None:
-            self._not_checked(raw)
+            self._not_checked(scope, raw)
         elif verdict:
             self._holds_it(scope, raw)
 
@@ -737,18 +832,18 @@ class ProjectPeopleEraser:
         if scope is None:
             if ready is not None:
                 return ready
-            self._not_checked(raw)
+            self._not_checked(scope, raw)
             return None
         lowered, content_type = raw.lower(), str(row.get('content_type') or '').lower()
         if content_type.startswith('image/') or lowered.endswith(_IMAGE_SUFFIXES):
-            self._not_checked(folder)
+            self._not_checked(scope, folder)
             return None
         if ready is not None:
             return ready
         if lowered.endswith(_TEXT_SUFFIXES) and raw.startswith(f'{folder}raw/'):
             return raw
         # Neither a text upload nor its extracted text to read (another kind, or text not extracted yet).
-        self._not_checked(raw)
+        self._not_checked(scope, raw)
         return None
 
     def _holds_it(self, scope: WorkspaceScope | None, raw: str) -> None:
@@ -758,7 +853,12 @@ class ProjectPeopleEraser:
             exports.note_workspace(self._run, scope, self._aggregates)
         note_review_file(self._run, raw)
 
-    def _not_checked(self, key: str) -> None:
+    def _not_checked(self, scope: WorkspaceScope | None, key: str) -> None:
+        """A document that could not be judged: listed apart, as not checked, and (8.00.00, G89) a workspace's exports
+        closed as for one that holds the address, since an export copies it and it may hold the person's data (the
+        ``exports`` phase deletes them; the deployment has no export of its projects)."""
+        if scope is not None:
+            exports.note_workspace(self._run, scope, self._aggregates)
         workspaces.count(self._run, DOCS_NOT_CHECKED_COUNTER)
         note_unchecked_file(self._run, key)
 
@@ -798,14 +898,40 @@ class ProjectPeopleEraser:
         return out
 
     def _replies(self, value: object) -> object:
+        """The replies with each author that is the address de-identified (``_author``) and (8.00.00, G90) the address
+        taken out of each reply's text; None when no reply changes."""
         if not isinstance(value, list):
             return None
         changed, replies = False, []
         for reply in value:
-            author = self._author(reply.get('author')) if isinstance(reply, Mapping) else None
-            replies.append(reply if author is None else {**reply, 'author': author})
-            changed = changed or author is not None
+            if not isinstance(reply, Mapping):
+                replies.append(reply)
+                continue
+            new = dict(reply)
+            author = self._author(reply.get('author'))
+            if author is not None:
+                new['author'] = author
+            text = self._thread_text(reply.get('text'), MAX_REPLY_CHARS)
+            if text is not None:
+                new['text'] = text
+            replies.append(new if (author is not None or text is not None) else reply)
+            changed = changed or author is not None or text is not None
         return replies if changed else None
+
+    def _thread_text(self, value: object, limit: int = MAX_COMMENT_CHARS) -> str | None:
+        """(8.00.00, G90) A thread's (or a reply's) text with the address taken out, cut to ``limit``; None when it is
+        no text or holds none."""
+        if not isinstance(value, str) or not self._text.holds(value):
+            return None
+        return self._text.text(value, limit)[0]
+
+    def _holds_free_text(self, kind: str, row: Mapping[str, Any]) -> bool:
+        """Whether the row's free text (``FREE_TEXT_FIELDS``) holds the address: a thread's text or a reply's."""
+        if kind != 'thread':
+            return False
+        replies = row.get('replies')
+        texts = [reply.get('text') for reply in replies if isinstance(reply, Mapping)] if isinstance(replies, list) else []
+        return self._text.holds([row.get('text'), *texts])
 
     def _label(self, value: object) -> object:
         return TEAM_MEMBER_NAME if same_name(value, self._wanted) else None
@@ -856,7 +982,8 @@ class ProjectPeopleEraser:
     def changes(self, kind: str, row: Mapping[str, Any]) -> dict[str, object]:
         """Every attribute of ``row`` (of ``kind``) to rewrite, and its new value (``_REMOVE``: removed)."""
         judges: dict[str, Callable[[object], object]] = {
-            'thread': {'author': self._author, 'replies': self._replies, 'status_by': self._label},
+            'thread': {'author': self._author, 'replies': self._replies, 'status_by': self._label,
+                       'text': self._thread_text},
             'link': {'audience': self._audience, 'created_by_name': self._label, 'revoked_by': self._label},
             'project': {'owner_email': self._owner, 'members': self._members},
             'persona': {'research_notes': self._research_notes},
@@ -895,6 +1022,8 @@ class ProjectPeopleEraser:
             if self._write(scope, current, kind, found):
                 self._record(scope, kind, f'{record}#done', 'deidentified')
                 workspaces.count(self._run, PROJECT_COUNTER)
+                if self._holds_free_text(kind, current):
+                    workspaces.count(self._run, FREE_TEXT_COUNTER)
                 return
             rows = self._read(scope, key, kind)
             if not rows:
@@ -982,33 +1111,6 @@ def _listed_key(row: Mapping[str, Any], folder: str, doc_id: str) -> str | None:
     return raw if isinstance(raw, str) and raw.startswith((f'{folder}raw/', f'{folder}source/')) else None
 
 
-def _texts_at(entries: object, name: str) -> list[str]:
-    """``entry[name]`` of each map of a list that is text (anything else left out)."""
-    if not isinstance(entries, list):
-        return []
-    return [str(entry[name]) for entry in entries if isinstance(entry, Mapping) and isinstance(entry.get(name), str)]
-
-
-def _proposal_texts(row: Mapping[str, Any]) -> list[str]:
-    """Every text of a proposal: each field's ``value``, ``seen``, ``note`` and citations' ``quote``, each question's
-    ``question``, each source's ``name``, the sources read and those the extract left out (``skipped_sources``) alike
-    (anything else, or not text, is left out)."""
-    fields = row.get('fields')
-    entries = [entry for entry in fields.values() if isinstance(entry, Mapping)] if isinstance(fields, Mapping) else []
-    texts = [str(entry[name]) for entry in entries for name in ('value', 'seen', 'note')
-             if isinstance(entry.get(name), str)]
-    for entry in entries:
-        texts.extend(_texts_at(entry.get('citations'), 'quote'))
-    return [*texts, *_texts_at(row.get('questions'), 'question'), *_texts_at(row.get('sources'), 'name'),
-            *_texts_at(row.get('skipped_sources'), 'name')]
-
-
-def _context_texts(row: Mapping[str, Any]) -> list[str]:
-    """Every text field of a product context (``STRING_FIELDS``) as its one reader reads it (shared/product_proposals.py
-    ``text_of``: a value, or a list's lines joined, the schema before the fields were text)."""
-    return [text for text in (text_of(row.get(name)) for name in STRING_FIELDS) if text]
-
-
 #: What a docs step reads of a product document record (a link's address, where it ended and its title too).
 _DOC_PROJECTION: Final = {
     'ProjectionExpression': '#pk, #sk, #raw, #type, #status, #text, #file, #url, #final, #title',
@@ -1051,6 +1153,28 @@ _DEPLOYMENT_PROJECT_START: Final = {'part': _META, 'docs_from': None, 'proposals
 def _after_pins(at: Mapping[str, Any]) -> dict[str, Any]:
     """The cursor once a project's prototypes' pins are done: its series part next."""
     return {**at, 'part': _SERIES, **_PINS_START}
+#: (8.00.00, G96) The cursor's part of a scope's comment series read again, and its mark once that is done.
+SERIES_RECHECK: Final = 'series_recheck'
+SERIES_RECHECKED: Final = 'series_rechecked'
+#: The re-read's part as it starts: the next page of the series registry (the deployment's) or of the project registry
+#: (a workspace's), whether it is done, the projects whose series are listed next, where the first one's listing
+#: resumes, the series (``{project}#{series}``) whose threads are read next and where the first one's resume.
+_RECHECK_START: Final = {'from': None, 'listed': False, 'projects': [], 'series_from': None, 'refs': [],
+                         'start': None}
+
+
+def _checked_recheck(carried: object) -> dict[str, Any]:
+    """A carried series re-read part (None: its start), checked: its keys, a flag, Query keys and pages of ids
+    (``_recheck_part`` checks the ids); ValueError otherwise (a malformed run state)."""
+    if carried is None:
+        return dict(_RECHECK_START)
+    if not isinstance(carried, Mapping) or set(carried) != set(_RECHECK_START) or not isinstance(
+            carried['listed'], bool):
+        raise ValueError('a carried series re-read is not one')
+    return {**carried, 'from': checked_key(carried['from']), 'series_from': checked_key(carried['series_from']),
+            'start': checked_key(carried['start'])}
+
+
 #: The sort-key start of the backfill's own rows in the link registry (its marker and its progress row): never a link.
 _MIGRATION_PREFIX: Final = REVIEW_REGISTRIES_MARKER_SK.split('#', 1)[0] + '#'
 

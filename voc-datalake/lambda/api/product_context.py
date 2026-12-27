@@ -32,7 +32,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.delete_audit import record_delete
+from shared.delete_audit import delete_target, record_before_delete, scoped_record_id
 from shared.deleted_sources import DeletedSource, mark_citing_documents
 from shared.derivation import DERIVATION_FIELD, build_derivation
 from shared.exceptions import (
@@ -679,12 +679,13 @@ def delete_doc(project_id: str, doc_id: str, *, actor: Mapping[str, str] | None 
     and deletes that text itself (product_doc_extractor/handler.py ``_delete_own_output``); one that put it before
     is swept here. A failed object delete is logged, as before; the row is deleted either way.
 
-    The delete is recorded (``shared.delete_audit``), a document that used it as a
+    The delete is recorded before it runs, once (``shared.delete_audit`` ``record_before_delete``: a record that
+    cannot be written deletes nothing, the 503, 8.00.00), a document that used it as a
     visual says so (``shared.deleted_sources``), and every product proposal that cited it
     loses those citations, the words they quoted from it (``forget_source``).
 
     In ``workspace`` (None: the deployment) every row and object is the workspace's (its keys under ``WS#{ws}#`` and
-    ``ws/{ws}/``), and the delete's ``AUDIT#delete`` row names it (its target's ``workspace``).
+    ``ws/{ws}/``), and the delete's ``AUDIT#delete`` row names it (its target's ``workspace``: ``delete_target``).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -697,6 +698,9 @@ def delete_doc(project_id: str, doc_id: str, *, actor: Mapping[str, str] | None 
     if not item:
         raise NotFoundError('document not found')
 
+    # Recorded before the delete, once (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
+    record_before_delete(projects_table, kind='product_doc', record_id=scoped_record_id(workspace, project_id, doc_id),
+                         target=delete_target(workspace, project_id=project_id, doc_id=doc_id), actor=actor)
     projects_table.delete_item(
         Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'{DOC_SK_PREFIX}{doc_id}'}
     )
@@ -712,11 +716,6 @@ def delete_doc(project_id: str, doc_id: str, *, actor: Mapping[str, str] | None 
         else:
             if refused:
                 logger.warning(f'{refused} object version(s) of product doc {doc_id} could not be deleted')
-    target = {'project_id': project_id, 'doc_id': doc_id}
-    if workspace is not None:
-        # ``workspace``, not the messages' ``workspace_id``: an audit target names its scope, it routes nothing.
-        target['workspace'] = workspace.ws
-    record_delete(projects_table, kind='product_doc', target=target, actor=actor)
     mark_citing_documents(projects_table, project_id, [DeletedSource('product_doc', doc_id)], deleted_at=now_iso(),
                           workspace=workspace)
     # Its words quoted in the project's product proposals go with it (shared/product_proposals.py forget_source).

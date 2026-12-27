@@ -18,11 +18,12 @@ import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support
 import { expectSelfInvokeOnly, findWorkerFunction, workerSettings } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
 import {
-  AGENTS_ON_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS, REQUIRED_DELETE_SWEEPS, WORKSPACE_DELETE_GRANTS, deleteGrants, requireDeleteSweeps,
+  AGENTS_ON_PARTITIONS, MCP_TOKEN_ATTRIBUTES, MCP_TOKEN_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS,
+  REQUIRED_DELETE_SWEEPS, WORKSPACE_DELETE_GRANTS, deleteGrants, requireDeleteSweeps,
 } from '../utils/workspace-delete-grants';
 import { WORKSPACE_HARD_DELETE_CONTEXT, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { MIGRATION_LOCK_PARTITION } from '../utils/migration-lock-grant';
-import { PROCESSOR_DROP_COUNT_ATTRIBUTES } from './processing-roles';
+import { PROCESSOR_DROP_COUNT_ATTRIBUTES, PROCESSOR_HOLD_ATTRIBUTES } from './processing-roles';
 import {
   engineeringAgentPartitionsOf, engineeringObjectsOf, engineeringPartitionsOf,
 } from './workspace-delete-engineering';
@@ -150,12 +151,30 @@ describe('-c workspaceHardDelete=true (owner decision, 7.40.00)', () => {
 describe('the feedback processor with the hard delete built', () => {
   it('adds its drops to the workspace\'s counter alone: UpdateItem of `dropped` on WS#{one id}, nothing returned, no job row', () => {
     expect(PROCESSOR_DROP_COUNT_ATTRIBUTES).toStrictEqual(['dropped', 'pk', 'sk']);
+    // (8.00.00, G107) and holds a message while the delete can be cancelled: the held row's three attributes alone.
+    expect(PROCESSOR_HOLD_ATTRIBUTES).toStrictEqual(['held_at', 'held_body', 'held_sent', 'pk', 'sk']);
     expect(processorDropCount(template)).toStrictEqual({ env: 'true', statements: [{
       actions: ['dynamodb:UpdateItem'],
       condition: { ...keys([`WS#${ONE}`]),
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['dropped', 'pk', 'sk'] },
+        StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' } } }, {
+      actions: ['dynamodb:UpdateItem'],
+      condition: { ...keys([`WS#${ONE}`]),
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['held_at', 'held_body', 'held_sent', 'pk', 'sk'] },
         StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' } } }] });
     expect(JSON.stringify(processorDropCount(template).statements)).not.toContain(DELETE_JOB_PARTITION);
+  });
+
+  it('(8.00.00, G107) reaches the job rows only by a ConditionCheckItem of WSDELETE, which reads and writes nothing', () => {
+    const processor = findWorkerFunction(template, 'voc-feedback-processor-');
+    const checks = Object.values(template.findResources('AWS::IAM::Policy'))
+      .map((resource) => IamPolicySchema.parse(resource).Properties)
+      .filter((properties) => isAttachedToRole(properties, processor.Role['Fn::GetAtt'][0]))
+      .flatMap((properties) => properties.PolicyDocument.Statement)
+      .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes(DELETE_JOB_PARTITION))
+      .map((statement) => ({ actions: [...statementActions(statement)], condition: statement.Condition }));
+    expect(checks).toStrictEqual([{ actions: ['dynamodb:ConditionCheckItem'],
+      condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION] } } }]);
   });
 });
 
@@ -201,7 +220,7 @@ describe('the voc-workspace-delete job', () => {
     expect(Object.keys(variables)).toStrictEqual(expect.arrayContaining([
       'FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'WORKSPACES_TABLE', 'MEMORY_TABLE', 'WATERMARKS_TABLE', 'RAW_DATA_BUCKET',
       'WORKSPACE_PARAMETER_PREFIX', 'PLUGIN_IDS', 'PROJECTS_TABLE', 'JOBS_TABLE', 'PARTICIPANTS_TABLE',
-      'S3_IMPORT_BUCKET']));
+      'S3_IMPORT_BUCKET', 'PROCESSING_QUEUE_URL']));
     expect([variables.WORKSPACE_PARAMETER_PREFIX, variables.WORKSPACE_HARD_DELETE]).toStrictEqual(['/voc/ws', 'true']);
     expect(JSON.parse(String(variables.PLUGIN_IDS))).toStrictEqual(expect.arrayContaining(['webscraper']));
     for (const name of ['SECRETS_ARN', 'KMS_KEY_ARN', 'WORKSPACE_PARAMETER_KEY_ARN']) expect(variables).not.toHaveProperty(name);
@@ -214,7 +233,7 @@ describe('the voc-workspace-delete job', () => {
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('category_access');
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'agentsOn', 'aggregates', 'controlRows', 'conversations',
       'credentials', 'docshares', 'engineering', 'engineeringAgents', 'exportJobs', 'featureRequests', 'feedback',
-      'importObjects', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'plans', 'projects',
+      'importObjects', 'mcpTokens', 'memory', 'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'plans', 'projects',
       'radar', 'tombstones', 'watermarks', 'workspaceCounterIndex']);
   });
 
@@ -271,7 +290,15 @@ describe('the voc-workspace-delete job', () => {
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['DOCSHARE#*']) },
       // Deployment-wide keys: the code deletes a row only while it names the workspace and its project; no read.
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['VOICE#*']) },
+      // (8.00.00, G111) the MCP credentials acting in the workspace: their one partition read for five attributes,
+      // never a secret_hash, and DeleteItem alone there (the code's condition keeps it to the workspace's rows).
+      { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['MCPGTOKEN']) },
+      { actions: ['dynamodb:Query'], index: null, condition: { ...keys(['MCPGTOKEN']),
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace', 'token_id', 'created_by'] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } } },
     ]));
+    expect([MCP_TOKEN_PARTITIONS, MCP_TOKEN_ATTRIBUTES]).toStrictEqual([['MCPGTOKEN'],
+      ['pk', 'sk', 'workspace', 'token_id', 'created_by']]);
   });
 
   it('voc-jobs: Query and BatchWriteItem of one workspace\'s project partitions only', () => {
@@ -437,7 +464,10 @@ describe('the voc-workspace-delete job', () => {
 
   it('never reads a secret, and reaches nothing else', () => {
     const services = new Set(allowed().flatMap((s) => s.actions).map((action) => action.split(':')[0] ?? ''));
-    expect([...services].sort(byCodeUnit)).toStrictEqual(['dynamodb', 'kms', 'lambda', 'logs', 's3', 'ssm']);
+    // sqs (8.00.00, G107): a cancelled delete's held messages sent back to the processing queue, nothing else of SQS.
+    expect([...services].sort(byCodeUnit)).toStrictEqual(['dynamodb', 'kms', 'lambda', 'logs', 's3', 'sqs', 'ssm']);
+    expect(allowed().flatMap((s) => s.actions).filter((action) => action.startsWith('sqs:')).sort(byCodeUnit))
+      .toStrictEqual(['sqs:GetQueueAttributes', 'sqs:GetQueueUrl', 'sqs:SendMessage']);
     expect(allowed().flatMap((s) => s.actions).filter((action) => /GetParameter$|GetSecretValue/.test(action)))
       .toStrictEqual([]);
   });

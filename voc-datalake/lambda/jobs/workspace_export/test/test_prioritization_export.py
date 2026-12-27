@@ -101,3 +101,40 @@ def test_ballot_shown_reads_a_reviewer_of_no_known_kind_as_anon() -> None:
                                         frozenset({'impact'}))
     # (a flag is no score: only a number is)
     assert shown == {'row_id': ROW, 'reviewer': prioritization.ANON_REVIEWER}
+
+
+# ── (8.00.00, G164) The ballots' own partition ─────────────────────────────────────────────────────────────────────
+
+BALLOTS = f'WS#{WS}#PRIORITIZATION_BALLOTS'
+
+
+def _exported_ballots(world: World) -> list[dict[str, Any]]:
+    rows, _manifest = _board(world)
+    return sorted((row for row in rows if 'reviewer' in row), key=lambda row: (row['reviewer'], row.get('impact', 0)))
+
+
+def test_a_ballot_of_the_ballots_partition_goes_out_once_over_its_older_copy(world: World) -> None:
+    """Before the marker: a ballot in both partitions goes out once, the new copy's fields over the old one's; one in
+    the ballots' partition alone goes out too; the marker never does."""
+    _board_world(world)
+    world.aggregates.put_item(Item={'pk': BALLOTS, 'sk': f'BALLOT#{ROW}#user:sub-ada', 'row_id': ROW,
+                                    'reviewer': 'user:sub-ada', 'updated_at': 'u', 'impact': Decimal(1)})
+    world.aggregates.put_item(Item={'pk': BALLOTS, 'sk': f'BALLOT#{ROW}#user:sub-bo', 'row_id': ROW,
+                                    'reviewer': 'user:sub-bo', 'updated_at': 'u', 'impact': Decimal(2)})
+    ballots = _exported_ballots(world)
+    assert ballots == [
+        {'row_id': ROW, 'reviewer': prioritization.ANON_REVIEWER, 'updated_at': 't', 'display_name': 'Table 3',
+         'confidence': 2},
+        {'row_id': ROW, 'reviewer': 'user:sub-ada', 'updated_at': 'u', 'notes': 'Ship it', 'impact': 1, 'reach': 3},
+        {'row_id': ROW, 'reviewer': 'user:sub-bo', 'updated_at': 'u', 'impact': 2}]
+
+
+def test_after_the_marker_only_the_ballots_partition_s_ballots_go_out(world: World) -> None:
+    _board_world(world)
+    world.aggregates.put_item(Item={'pk': BALLOTS, 'sk': 'MOVED', 'moved_at': 'm'})
+    world.aggregates.put_item(Item={'pk': BALLOTS, 'sk': f'BALLOT#{ROW}#user:sub-bo', 'row_id': ROW,
+                                    'reviewer': 'user:sub-bo', 'updated_at': 'u', 'impact': Decimal(2)})
+    rows, manifest = _board(world)
+    assert [row['reviewer'] for row in rows if 'reviewer' in row] == ['user:sub-bo']
+    assert not any(row.get('sk') == 'MOVED' or 'moved_at' in row for row in rows)
+    assert manifest['entities']['prioritization']['count'] == 4  # the setup, the row, the legacy map, the ballot

@@ -8,7 +8,12 @@ Two tables, no new one (plan, "Dedupe and threading"):
   - ``email_intake#subject#<hash>``: the subject fallback (normalised subject + sender
     domain) -> ``thread_id``, honoured for ``SUBJECT_WINDOW`` only.
   - ``email_intake#content#<hash>``: sender address + content hash -> ``thread_id`` for
-    ``SUBJECT_WINDOW``, so a re-sent copy under a new ``Message-ID`` joins its first thread.
+    ``SUBJECT_WINDOW``, so a re-sent copy under a new ``Message-ID`` joins its first thread. Since 8.00.00 (G67) an
+    erasure of the item deletes it, its key rebuilt from the item's ``metadata.message_hash``.
+  - ``email_intake#copies#<address hash>#<day>`` and ``email_intake#rawcopies#<address hash>#<month>`` (8.00.00,
+    G66; ``record_copies``): the ``inbound-raw/`` originals (``ttl`` ``COPIES_TTL``) and the raw-lake ``.eml`` copies
+    no item may name (no ``ttl``, as the copies) of the emails that named the address, its sender's or a forward's
+    original author's: an erasure by email reads them to reach those copies, even for a redacted item.
   - ``email_intake#message#<item_id>``: this Message-ID was already ingested.
   - ``email_intake#forward#<content hash>``: the item made from a forwarded original,
     ``forwarded_by`` (a set of forwarder DOMAINS, never addresses) and ``forwards``.
@@ -40,7 +45,17 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
-from shared.email_intake_keys import DIRECTORY_MARGIN, SENDER_TTL, directory_key, sender_tail
+from shared.email_intake_keys import (
+    COPIES_TTL,
+    DIRECTORY_MARGIN,
+    SENDER_TTL,
+    content_tail,
+    copies_tail,
+    directory_key,
+    raw_copies_tail,
+    sender_address_of,
+    sender_tail,
+)
 from shared.email_intake_keys import key_hash as _hash
 from shared.email_intake_settings import (
     ADDRESS_ENABLED,
@@ -77,7 +92,8 @@ def _subject_tail(normalised_subject: str, domain: str) -> str:
 
 
 def _content_tail(sender: str, content_hash: str) -> str:
-    return _tail('content', _hash(f'{sender.lower()}|{content_hash}'))
+    # (8.00.00, G67) shared/email_intake_keys.py's, which voc-retention rebuilds from an erased item
+    return content_tail(sender, content_hash)
 
 
 class _Rows:
@@ -152,6 +168,13 @@ class IntakeState:
         if self.workspace is not None:
             self._aggregates.put({**directory_key(self.workspace, tail),
                                   'ttl': ttl + int(DIRECTORY_MARGIN.total_seconds())})
+        return self._key(tail)
+
+    def _listed_kept(self, tail: str) -> dict[str, str]:
+        """``_key(tail)`` of a row kept with no ``ttl`` (a raw copies row), its directory row put first in a workspace,
+        with no ``ttl`` either: the hard delete's way to it."""
+        if self.workspace is not None:
+            self._aggregates.put(directory_key(self.workspace, tail))
         return self._key(tail)
 
     def _config_key(self) -> dict[str, str]:
@@ -283,6 +306,30 @@ class IntakeState:
         self._watermarks.put({
             **self._listed(_content_tail(sender, content_hash), ttl), 'thread_id': thread_id, 'ttl': ttl,
         })
+
+    # -- copies (8.00.00, G66) ------------------------------------------------------------
+
+    def record_copies(self, people: tuple[str, ...], *, original: str | None = None,
+                      raw_key: str | None = None) -> None:
+        """Name the email's copies under each address of ``people`` (its sender, a forward's original author; one
+        that cannot be a person's, no ``@``, is skipped): ``original`` (the ``inbound-raw/`` folder) in the day's
+        copies row, ``raw_key`` (a raw-lake ``.eml`` no item may point at) in the month's raw copies row. One
+        ``ADD`` each, so a redelivery adds nothing; written before the email is queued, so no copy is ever unnamed.
+        A failed write raises: SQS brings the email back."""
+        addresses = dict.fromkeys(address for address in map(sender_address_of, people) if address)
+        for address in addresses:
+            if original:
+                ttl = _epoch(COPIES_TTL)
+                self._watermarks.update_row(
+                    self._listed(copies_tail(address, self.day), ttl),
+                    UpdateExpression='ADD #k :k SET #t = :ttl',
+                    ExpressionAttributeNames={'#k': 'keys', '#t': 'ttl'},
+                    ExpressionAttributeValues={':k': {original}, ':ttl': ttl})
+            if raw_key:
+                self._watermarks.update_row(
+                    self._listed_kept(raw_copies_tail(address, self.day[:7])),
+                    UpdateExpression='ADD #k :k', ExpressionAttributeNames={'#k': 'keys'},
+                    ExpressionAttributeValues={':k': {raw_key}})
 
     # -- threads --------------------------------------------------------------------------
 

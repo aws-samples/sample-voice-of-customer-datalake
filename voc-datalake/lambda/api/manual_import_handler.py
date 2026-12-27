@@ -1167,8 +1167,10 @@ def _json_upload_message(item: dict, s3_uri: str | None, source_id: str = DEFAUL
 
 
 def _archive_json_file(items: list, job_id: str, user_id: str, now: datetime,
-                       scope: WorkspaceScope | None = None) -> str | None:
-    """Keep the whole uploaded JSON (allow + keep-forever sources only; under ``scope``'s root); its URI, or None."""
+                       scope: WorkspaceScope | None = None, source_id: str = '') -> str | None:
+    """Keep the whole uploaded JSON (allow + keep-forever sources only; under ``scope``'s root); its URI, or None.
+    (8.00.00, G92) Its S3 metadata names the source its rows are filed under (``source_id``), as a CSV upload's does,
+    so a whole-source erasure finds the file even when no item points at it (jobs/retention/orphan_uploads.py)."""
     if not RAW_DATA_BUCKET:
         return None
     s3_key = f"{raw_root(scope)}json_upload/{now.year}/{now.month:02d}/{now.day:02d}/{job_id}.json"
@@ -1178,7 +1180,8 @@ def _archive_json_file(items: list, job_id: str, user_id: str, now: datetime,
             'items': items,
             'uploaded_at': now.isoformat(),
             'uploaded_by': user_id,
-        }, default=decimal_default), app_connector(_JSON_WRITER))
+        }, default=decimal_default), app_connector(_JSON_WRITER),
+            metadata={'uploaded_by': user_id, 'source_id': source_id} if source_id else None)
     except (*_AWS_WRITE_ERRORS, TypeError, ValueError) as e:
         # TypeError/ValueError: an item json.dumps cannot serialise.
         logger.warning(f"Failed to store JSON upload to S3: {e}")
@@ -1216,7 +1219,8 @@ def json_upload():
     built = [_json_upload_message(item, None, profile['id'], radar) for item in items]
     messages, mode = prepare_messages(s3, RAW_DATA_BUCKET, built, profile, now, connector_id=_JSON_WRITER, scope=scope,
                                       unreadable=unreadable)
-    s3_uri = stamp_file_archive(messages, mode, lambda: _archive_json_file(items, job_id, user_id, now, scope))
+    s3_uri = stamp_file_archive(messages, mode, lambda: _archive_json_file(items, job_id, user_id, now, scope,
+                                                                          profile['id']))
 
     imported_count, send_errors = _send_items_to_sqs(messages, label='item', context=context)
 

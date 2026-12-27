@@ -133,6 +133,7 @@ from shared import (
     agent_run_decisions,
     agent_run_resume,
     agent_seed,
+    agents_delete,
     agents_engineering_bench_routes,
     agents_engineering_caps_routes,
     agents_engineering_curation_routes,
@@ -160,6 +161,7 @@ from shared.api import api_handler, create_api_resolver, validate_int
 from shared.aws import get_dynamodb_resource
 from shared.category_access import UNRESTRICTED, CategoryScope
 from shared.category_gate import read_categories_config, scope_in
+from shared.delete_audit import actor_from_event
 from shared.e2e_tag import e2e_run_id
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_agents_on
@@ -711,11 +713,15 @@ def update_agent(agent_id: str):
 @app.delete('/agents/<agent_id>')
 @tracer.capture_method
 def archive_agent(agent_id: str):
-    """Archive (never delete) an agent (admin): disabled, hidden, its runs kept."""
+    """Archive (never delete) an agent (admin): disabled, hidden, its runs kept. With ``?permanent=true`` (8.00.00,
+    G118) a workspace's archived agent is deleted for good, recorded first (shared/agents_delete.py)."""
     context = _agents_workspace(write=True)
     caller = _caller()
     require_agents_admin(app.current_event.raw_event, context)
-    _stored_agent(agent_id, include_archived=True, context=context)
+    stored = _stored_agent(agent_id, include_archived=True, context=context)
+    if agents_delete.wants_permanent(app.current_event.query_string_parameters):
+        return agents_delete.delete_agent(_agents_table(), stored, workspace=_scope(context),
+                                          actor=actor_from_event(app.current_event.raw_event))
     updated = store.update_agent(
         _agents_table(), agent_id, {'status': store.AGENT_STATUS_ARCHIVED, 'enabled': False},
         updated_by=caller.subject, now=store.utc_now(), allow_archived=True, workspace=_scope(context),
@@ -1408,12 +1414,17 @@ def archive_workflow(workflow_id: str):
     """Archive (never delete) a workflow (admin): hidden from the library and read-only.
 
     Refused (409) while an active agent still runs it — archive or repoint that
-    agent first — and for the built-in template. Archiving twice is a no-op.
+    agent first — and for the built-in template. Archiving twice is a no-op. With ``?permanent=true`` (8.00.00, G118)
+    a workspace's archived workflow no agent names is deleted for good, recorded first (shared/agents_delete.py).
     """
     context = _agents_workspace(write=True)
     caller = _caller()
     require_agents_admin(app.current_event.raw_event, context)
-    if _workflow(workflow_id, include_archived=True, context=context).get('builtin'):
+    stored = _workflow(workflow_id, include_archived=True, context=context)
+    if agents_delete.wants_permanent(app.current_event.query_string_parameters):
+        return agents_delete.delete_workflow(_agents_table(), workflow_id, stored, workspace=_scope(context),
+                                             actor=actor_from_event(app.current_event.raw_event))
+    if stored.get('builtin'):
         raise ConflictError('The built-in workflow cannot be archived')
     users = sorted(
         str(agent.get('name') or agent.get('agent_id'))

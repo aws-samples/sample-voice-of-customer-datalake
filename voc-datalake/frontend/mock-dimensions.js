@@ -51,7 +51,9 @@ const TAG_RE = /^[^\s#,:][^#,:\p{Cc}]{0,63}$/u;
 const SOURCE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 const RESERVED = new Set(['category', 'subcategory', 'source', 'channel', 'tag', 'tags', 'sentiment', 'urgency', 'days', 'limit', 'offset', 'q']);
 const PII = ['allow', 'redact', 'summary_only'];
-const ERASURE_FIELDS = ['author', 'source_id', 'csv_row_id', 'email', 'source'];
+const ERASURE_FIELDS = ['author', 'source_id', 'csv_row_id', 'email', 'ballot_id', 'source'];
+/** A room vote's ballot id (8.00.00, shared/prioritization_keys.py `ROOM_BALLOT_ID_RE`): 32 lowercase hex. */
+const ROOM_BALLOT_ID = /^[0-9a-f]{32}$/;
 const SENTIMENTS = ['positive', 'negative', 'neutral', 'mixed'];
 const CALLER = 'admin-demo';
 
@@ -212,6 +214,10 @@ function validateProfile(profile, ids) {
   const defaults = profile.dimension_defaults ?? {};
   if (Object.entries(defaults).some(([key, value]) => !resolves(key, value))) return `Unknown dimension default on "${profile.id}"`;
   if (!validTags(profile.tags ?? [])) return `Invalid tags on "${profile.id}"`;
+  // (8.00.00) The model's name and address pass: a real boolean or absent (shared/dimension_config.py strict_bool).
+  if (profile.pii_llm !== undefined && profile.pii_llm !== null && typeof profile.pii_llm !== 'boolean') {
+    return `Source "${profile.id}" pii_llm must be true or false`;
+  }
   return null;
 }
 
@@ -265,6 +271,8 @@ function normalizedProfile(p) {
     pii: p.pii ?? 'allow',
     restricted: p.restricted === true,
     dimension_defaults: { ...(p.dimension_defaults ?? {}) }, tags: [...(p.tags ?? [])],
+    // (8.00.00) Stored only when on, like shared/source_profiles.py.
+    ...(p.pii_llm === true ? { pii_llm: true } : {}),
     // Radar fields only on a Radar source, like shared/radar_brands.radar_profile_fields.
     ...(brand ? { radar_brand: brand, radar_domains: [...(p.radar_domains ?? [])] } : {}),
   };
@@ -608,7 +616,7 @@ function startErasure(body, shared, workspace) {
   const field = body?.field;
   const value = typeof body?.value === 'string' ? body.value.trim() : '';
   if (!ERASURE_FIELDS.includes(field) || !value || value.length > 512) {
-    return [400, { success: false, error: 'field must be author, source_id, csv_row_id, email or source, with a value' }];
+    return [400, { success: false, error: 'field must be author, source_id, csv_row_id, email, ballot_id or source, with a value' }];
   }
   const basisError = legalBasisError(body?.legal_basis);
   if (basisError) return [400, { success: false, error: basisError }];
@@ -620,6 +628,9 @@ function startErasure(body, shared, workspace) {
   // Any source id, as the real route's `_erasure_target` (SOURCE_ID_RE only): a person's erasure within a source names
   // any the scope has, a profile or not (7.613.00 `person_sources`).
   if (source && !SOURCE_ID_RE.test(source)) return [400, { success: false, error: 'source must be a source id' }];
+  if (field === 'ballot_id' && (source || !ROOM_BALLOT_ID.test(value.toLowerCase()))) {
+    return [400, { success: false, error: 'ballot_id must be the 32-character id the vote page shows, with no source' }];
+  }
   if (!source && (field === 'source_id' || field === 'csv_row_id')) {
     return [400, { success: false, error: `source is required when field is ${field}` }];
   }

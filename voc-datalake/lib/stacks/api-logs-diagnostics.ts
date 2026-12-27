@@ -19,6 +19,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { grantLogsInsightsQueries, logGroupArn } from '../utils/lambda-log-grants';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import type { ApiStackContext } from './api-context';
+import { COUNTED_ONLY_QUEUE_SLUGS } from './dlq-alarms';
 
 /**
  * VocCoreStack's application Lambdas with a CloudFormation-named log group: function short name →
@@ -47,6 +48,14 @@ export interface LogsDiagnosticsInputs {
 /** The queue names out of `slug=name,slug=name` (names carry account/region tokens, never `,` or `=`). */
 export function queueNamesOf(opsAlertsQueues: string): string[] {
   return opsAlertsQueues.split(',').map((pair) => pair.split('=')[1] ?? '').filter((name) => name !== '');
+}
+
+/** The names of the queues the logs API peeks into: every one but those counted only (8.00.00, G119:
+ *  dlq-alarms.ts `COUNTED_ONLY_QUEUE_SLUGS`, whose bodies it never receives). */
+export function peekedQueueNamesOf(opsAlertsQueues: string): string[] {
+  const peeked = opsAlertsQueues.split(',')
+    .filter((pair) => !COUNTED_ONLY_QUEUE_SLUGS.includes(pair.split('=')[0] ?? ''));
+  return queueNamesOf(peeked.join(','));
 }
 
 interface LogSearchGrant {
@@ -81,13 +90,22 @@ function grantLogSearch(ctx: ApiStackContext, role: iam.Role, inputs: LogsDiagno
 
 function grantQueuePeek(ctx: ApiStackContext, role: iam.Role, inputs: LogsDiagnosticsInputs): void {
   const { stack } = ctx;
-  const queueArns = queueNamesOf(inputs.opsAlertsQueues).map((name) => stack.formatArn({ service: 'sqs', resource: name }));
+  const arnOf = (name: string) => stack.formatArn({ service: 'sqs', resource: name });
+  const peekedNames = peekedQueueNamesOf(inputs.opsAlertsQueues);
+  const queueArns = peekedNames.map(arnOf);
   if (queueArns.length === 0) return;
   // Peek only: ReceiveMessage with VisibilityTimeout=0. No DeleteMessage, no ChangeMessageVisibility.
   role.addToPolicy(new iam.PolicyStatement({
     actions: ['sqs:GetQueueUrl', 'sqs:GetQueueAttributes', 'sqs:ReceiveMessage'],
     resources: queueArns,
   }));
+  // (8.00.00, G119) A queue counted only: its count, never a body (no ReceiveMessage, no decrypt).
+  const countedArns = queueNamesOf(inputs.opsAlertsQueues).filter((name) => !peekedNames.includes(name)).map(arnOf);
+  if (countedArns.length > 0) {
+    role.addToPolicy(new iam.PolicyStatement({
+      actions: ['sqs:GetQueueUrl', 'sqs:GetQueueAttributes'], resources: countedArns,
+    }));
+  }
   // The queues' CMK (the Core key, the deployment's one customer-managed key) decrypts
   // ONLY through SQS and ONLY for these queues: no key ARN crosses a stack.
   role.addToPolicy(new iam.PolicyStatement({

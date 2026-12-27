@@ -28,7 +28,11 @@ Rows (``voc-agents``):
 - cap    ``PLANCAP#{approver_sub}`` / ``META``: ``active``, the approver's plans that hold a slot. Creating
          a plan adds 1 in the SAME transaction as its rows, on the condition ``active < MAX_ACTIVE_PLANS``
          (so concurrent approvals can never pass the cap); every terminal transition of a plan whose
-         META has ``holds_slot`` subtracts 1 in the same transaction as that transition.
+         META has ``holds_slot`` subtracts 1 in the same transaction as that transition, while the row is there
+         and counts one (8.00.00, G69: an erasure deletes the row, jobs/retention/person_walks.py, so a plan that
+         ends afterwards gives its slot back to no row and ends all the same; a take on no row starts it at 1).
+- hidden ``gsi1pk=PLANSHIDDEN#{approver_sub}`` (8.00.00, G69): a plan its approver or an admin took off the list
+         (``hide_plan``) keeps a listing key of its own, off ``list_plans``' partition, so an erasure finds it.
 - listed ``WS#{ws}#AGENT_REGISTRY`` / ``PLAN#{plan_id}`` (W6, 7.617.00): a plan approved in a workspace, put in its
          create's transaction, so that workspace's export and hard delete find it (``registry_row``); each checks
          the plan's META names that workspace before it reads or writes any of its rows (``in_workspace``).
@@ -54,7 +58,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import agents_store, deployment_freeze, methodology
 from shared.agents_store import AGENTS_INDEX, META_SK, iso
-from shared.aws import CONDITION_FAILED, cancellation_codes, consistent_item, is_conditional_check_failure
+from shared.aws import (
+    CONDITION_FAILED,
+    cancellation_codes,
+    consistent_item,
+    is_conditional_check_failure,
+    update_unless_condition_fails,
+)
 from shared.dynamo_paging import iter_query
 from shared.dynamo_values import plain
 from shared.e2e_tag import TEST_RUN_KEY, carried_run_id
@@ -69,6 +79,8 @@ from shared.ws_repo import WORKSPACE_FIELD, agent_registry_pk, scope_from_messag
 STEP_SK_PREFIX: Final = 'STEP#'
 EVENT_SK_PREFIX: Final = 'EVT#'
 CALLER_INDEX_PREFIX: Final = 'PLANS#'
+#: (8.00.00, G69) A hidden plan's listing key's prefix (``hide_plan``): its approver's, off ``list_plans``' partition.
+HIDDEN_INDEX_PREFIX: Final = 'PLANSHIDDEN#'
 CAP_PREFIX: Final = 'PLANCAP#'
 #: A plan's own partition key's prefix (``plan_key``).
 PLAN_PK_PREFIX: Final = 'PLAN#'
@@ -220,17 +232,46 @@ def in_workspace(meta: Mapping[str, Any] | None, ws: str) -> bool:
     return meta is not None and bool(ws) and meta.get('workspace_id') == ws
 
 
-#: (W6b) The mark the plans' registry backfill writes at the end of a full ``--apply``
-#: (scripts/workspaces/plans_registry_backfill.py), and VocCoreStack's creation on a deployment born on workspaces
-#: (custom_resources/born_mark.py: it has no older plan): until it exists, plans approved in a workspace
-#: before 7.617.00 may be in no registry, and the workspace's export and hard delete say so. In the plans' own key
-#: space (``PLAN#``, no plan id's shape, and no ``META``), so the roles that read plans read it.
+#: (W6b) The mark the plans' registry backfill writes at its end: since 8.00.00 (G113) voc-retention's own step
+#: (lambda/jobs/retention/layout_backfills.py; scripts/workspaces/plans_registry_backfill.py stays a manual fallback),
+#: and VocCoreStack's creation on a deployment born on workspaces (custom_resources/born_mark.py: it has no older
+#: plan, its mark carries ``born``). Until it exists, plans approved in a workspace before 7.617.00 may be in no
+#: registry, and the workspace's export and hard delete refuse (``PlansBackfillPending``). In the plans' own key space
+#: (``PLAN#``, no plan id's shape, and no ``META``), so the roles that read plans read it.
 BACKFILL_MARK: Final = {'pk': f'{PLAN_PK_PREFIX}registry_backfill', 'sk': 'MARK'}
+#: (8.00.00, G113) The mark of the counters' ``ws_counter`` backfill (voc-retention, layout_backfills.py): every
+#: workspace counter row written before 7.616.00 carries ``ws_counter``, so a workspace's hard delete finds each of its
+#: counters through ``gsi2-by-workspace-counter``. Beside the plans' mark, in the plans' key space, because the
+#: hard delete's role reads voc-aggregates only on a workspace's own keys and reads ``PLAN#*`` here already.
+COUNTERS_BACKFILL_MARK: Final = {'pk': BACKFILL_MARK['pk'], 'sk': 'WS_COUNTER'}
+#: The attribute a born deployment's mark carries (custom_resources/born_mark.py).
+BORN_FIELD: Final = 'born'
+
+
+class PlansBackfillPending(RuntimeError):
+    """(8.00.00, G113) The plans backfill has not written its mark: a workspace's export and hard delete stop here,
+    by this name, instead of leaving out a plan no registry lists yet (voc-retention writes the mark within a day or
+    two of the upgrade; then export again, or resume the delete)."""
+
+
+class CountersBackfillPending(RuntimeError):
+    """(8.00.00, G113) The counters' ``ws_counter`` backfill has not written its mark: a workspace's hard delete stops
+    here, by this name, instead of keeping a counter written before 7.616.00 (resume it once the mark is written)."""
 
 
 def backfill_done(table: Any) -> bool:
     """Whether the plans' registry backfill has run to its end on this deployment (``BACKFILL_MARK``)."""
     return _get(table, BACKFILL_MARK, 'read the plans backfill mark') is not None
+
+
+def counters_backfill_done(table: Any) -> bool:
+    """Whether the counters' ``ws_counter`` backfill has run to its end (``COUNTERS_BACKFILL_MARK``), or the deployment
+    was born on workspaces (the plans' mark with ``born``: created on 8.00.00 or later, it holds no counter row written
+    before 7.616.00)."""
+    if _get(table, COUNTERS_BACKFILL_MARK, 'read the counters backfill mark') is not None:
+        return True
+    plans_mark = _get(table, BACKFILL_MARK, 'read the plans backfill mark')
+    return plans_mark is not None and plans_mark.get(BORN_FIELD) is True
 
 
 def workspace_plan(table: Any, ws: str, plan_id: object) -> dict | None:
@@ -450,10 +491,13 @@ def finish_step(table: Any, plan_id: str, step_id: str, status: str, *, now: dat
 
 
 def _release_slot(table: Any, sub: str, stamp: str) -> dict:
+    """The transaction item that gives one slot back, only while the cap row is there and counts one (8.00.00, G69:
+    an erasure deletes the row; an ``ADD`` on no row would make one at -1, a slot for good)."""
     return {'Update': {
         'TableName': table.name, 'Key': cap_key(sub), 'UpdateExpression': 'ADD #active :minus SET #updated = :now',
+        'ConditionExpression': 'attribute_exists(#active) AND #active > :zero',
         'ExpressionAttributeNames': {'#active': 'active', '#updated': 'updated_at'},
-        'ExpressionAttributeValues': {':minus': -1, ':now': stamp},
+        'ExpressionAttributeValues': {':minus': -1, ':now': stamp, ':zero': 0},
     }}
 
 
@@ -479,9 +523,14 @@ def _end_plan(table: Any, plan_id: str, sets: Mapping[str, Any], when: Iterable[
             _release_slot(table, str(meta['approver_sub']), iso(now)),
         ])
     except ClientError as exc:
-        if exc.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
+        if exc.response.get('Error', {}).get('Code') != 'TransactionCanceledException':
+            raise _service_error('finish the plan', exc) from exc
+        codes = cancellation_codes(exc)
+        if codes[:1] == [CONDITION_FAILED] or codes[1:2] != [CONDITION_FAILED]:
             return None
-        raise _service_error('finish the plan', exc) from exc
+        # Only the slot's condition refused (8.00.00, G69): no cap row counts it (an erasure deleted the row), so the
+        # plan ends alone, its META still conditional on its status.
+        return _apply(table, plan_key(plan_id), change)
     except BotoCoreError as exc:
         raise _service_error('finish the plan', exc) from exc
     return get_meta(table, plan_id)
@@ -522,9 +571,45 @@ def hide_plan(table: Any, plan_id: str, *, hidden_by: str, now: datetime) -> dic
     meta = get_meta(table, plan_id)
     if meta is not None and meta.get('hidden_at'):
         return meta  # only a finished plan is ever hidden
+    approver = (meta or {}).get('approver_sub')
+    if isinstance(approver, str) and approver:
+        # (8.00.00, G69) Off its approver's list, onto their hidden listing: an erasure of the approver finds it.
+        return update_meta(table, plan_id, Change(
+            {'hidden_at': iso(now), 'hidden_by': hidden_by, 'gsi1pk': f'{HIDDEN_INDEX_PREFIX}{approver}'},
+            TERMINAL_PLAN_STATUSES, match={'approver_sub': approver}), now=now)
     return update_meta(table, plan_id, Change(
         {'hidden_at': iso(now), 'hidden_by': hidden_by}, TERMINAL_PLAN_STATUSES, remove=('gsi1pk', 'gsi1sk'),
     ), now=now)
+
+
+# ── An erasure's writes (8.00.00, G68 and G69: jobs/retention/plan_approvers.py) ──────────────────────────────────
+
+def erase_approver(table: Any, plan_id: str, sub: str) -> bool:
+    """The plan's approver and listing key REMOVEd while ``approver_sub`` is ``sub``; False when it no longer is."""
+    return update_unless_condition_fails(
+        table, Key=plan_key(plan_id), UpdateExpression='REMOVE #sub, #username, #listed',
+        ConditionExpression='#sub = :sub',
+        ExpressionAttributeNames={'#sub': 'approver_sub', '#username': 'approver_username', '#listed': 'gsi1pk'},
+        ExpressionAttributeValues={':sub': sub})
+
+
+def erase_hider(table: Any, plan_id: str, sub: str) -> bool:
+    """The plan's ``hidden_by`` REMOVEd while it is ``sub``; False when it no longer is."""
+    return update_unless_condition_fails(
+        table, Key=plan_key(plan_id), UpdateExpression='REMOVE #by', ConditionExpression='#by = :sub',
+        ExpressionAttributeNames={'#by': 'hidden_by'}, ExpressionAttributeValues={':sub': sub})
+
+
+def has_cap(table: Any, sub: str) -> bool:
+    """Whether ``sub``'s cap row is there (its key alone read, strongly consistent)."""
+    return bool(table.get_item(Key=cap_key(sub), ConsistentRead=True, ProjectionExpression='#pk',
+                               ExpressionAttributeNames={'#pk': 'pk'}).get('Item'))
+
+
+def delete_cap(table: Any, sub: str) -> None:
+    """``sub``'s cap row deleted (an erasure's, after its tombstone): a later approval starts at one
+    (``_take_slot``), and a plan that ends meanwhile gives its slot back to no row (``_release_slot``)."""
+    table.delete_item(Key=cap_key(sub))
 
 
 def stale(meta: Mapping[str, Any], *, now: datetime) -> bool:

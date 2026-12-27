@@ -82,14 +82,37 @@ def test_cancel_closes_open_steps_and_refuses_a_second_cancel(table):
     assert ps.cancel_plan(table, meta['plan_id'], now=NOW) is None
 
 
-def test_hide_plan_takes_a_finished_plan_off_the_index_and_keeps_its_rows(table):
+def test_hide_plan_takes_a_finished_plan_off_the_list_onto_its_approvers_hidden_listing(table):
+    """8.00.00 (G69): off ``list_plans``, but listed under ``PLANSHIDDEN#{approver}``, where an erasure finds it."""
     plan_id = _create(table)['plan_id']
     ps.cancel_plan(table, plan_id, now=NOW)
-    hidden = ps.hide_plan(table, plan_id, hidden_by='user-sub', now=NOW) or {}
-    assert (hidden.get('hidden_by'), hidden.get('hidden_at'), 'gsi1pk' in hidden, 'gsi1sk' in hidden) == (
-        'user-sub', ps.iso(NOW), False, False)
+    hidden = ps.hide_plan(table, plan_id, hidden_by='admin-sub', now=NOW) or {}
+    assert (hidden.get('hidden_by'), hidden.get('hidden_at'), hidden.get('gsi1pk'), 'gsi1sk' in hidden) == (
+        'admin-sub', ps.iso(NOW), f'{ps.HIDDEN_INDEX_PREFIX}user-sub', True)
     assert ps.list_plans(table, 'user-sub', limit=10) == []
     assert len(ps.get_steps(table, plan_id)) == len(fixture_plan()['steps'])
+
+
+def test_a_plan_whose_approver_was_erased_is_hidden_off_every_listing(table):
+    plan_id = _create(table)['plan_id']
+    ps.cancel_plan(table, plan_id, now=NOW)
+    table.update_item(Key=ps.plan_key(plan_id), UpdateExpression='REMOVE approver_sub, approver_username, gsi1pk')
+    hidden = ps.hide_plan(table, plan_id, hidden_by='admin-sub', now=NOW) or {}
+    assert ('gsi1pk' in hidden, 'gsi1sk' in hidden, hidden.get('hidden_by')) == (False, False, 'admin-sub')
+
+
+def test_a_plan_ending_after_its_cap_row_was_erased_ends_and_makes_no_row(table):
+    """8.00.00 (G69): the erasure deletes ``PLANCAP#{sub}``; the release then refuses (no row to count from), and the
+    plan ends alone, its status conditional as before; no row at -1 is made."""
+    plan_id = _create(table)['plan_id']
+    table.delete_item(Key=ps.cap_key(APPROVER.sub))
+    ended = ps.finish_plan(table, plan_id, ps.PLAN_FAILED, now=NOW, summary='x')
+    assert ((ended or {}).get('status'), 'holds_slot' in (ended or {})) == (ps.PLAN_FAILED, False)
+    assert 'Item' not in table.get_item(Key=ps.cap_key(APPROVER.sub))
+    assert ps.finish_plan(table, plan_id, ps.PLAN_FAILED, now=NOW, summary='x') is None
+    # A new approval starts the count again at one.
+    _create(table)
+    assert table.get_item(Key=ps.cap_key(APPROVER.sub))['Item']['active'] == 1
 
 
 def test_hide_plan_refuses_an_active_or_missing_plan(table):

@@ -36,6 +36,7 @@ from handler_log import handler_info
 from moto_helpers import rest_event
 
 import mcp_tokens_handler as h
+from shared import mcp_creator_index
 from shared import mcp_global_tokens as gt
 from shared import mcp_workspace_pin
 from shared.project_access import Caller
@@ -228,22 +229,31 @@ class TestRowsMintedBy:
         keys = table.meta.client.batch_get_item.call_args.kwargs['RequestItems']['projects']['Keys']
         assert keys == [{'pk': 'MCPGTOKEN', 'sk': 'TOKEN#tok_a'}]  # a malformed pointer id is never read
 
-    def test_without_the_marker_the_legacy_token_rows_are_merged_once(self):
+    def test_without_the_marker_the_list_completes_the_index_and_merges_the_callers_rows(self):
+        # (8.00.00, G113) The pass (shared/mcp_creator_index.py, its own tests in test_mcp_tokens_creator_index.py)
+        # takes the old layout's place: its rows for the caller are merged once, its outcome remembered.
         legacy = {'token_id': 'tok_old', 'created_by': 'me'}
         indexed = {'token_id': 'tok_a', 'created_by': 'me'}
-        table = self._table([{'Items': [{'token_id': 'tok_a'}]}, {'Items': [legacy, indexed]}], [indexed],
-                            marker=False)
+        table = self._table([{'Items': [{'token_id': 'tok_a'}]}], [indexed], marker=False)
+        found = mcp_creator_index.IndexPass(rows=[legacy, dict(indexed)], complete=True)
         with patch.object(h, 'get_projects_table', return_value=table), \
-                patch.dict(h._index_state, {'complete': False}):
+                patch.dict(h._index_state, {'complete': False}), \
+                patch.object(mcp_creator_index, 'index_pass', return_value=found) as index_pass:
             assert h._rows_minted_by('me') == [indexed, legacy]
-            assert h._index_state['complete'] is False
+            assert h._index_state['complete'] is True
+        index_pass.assert_called_once()
+        assert index_pass.call_args.args[:2] == (table, 'me')
         table.get_item.assert_called_once_with(Key={'pk': 'MCPGTOKEN', 'sk': 'MIGRATION#creator-index'},
                                                ConsistentRead=True)
-        legacy_kwargs = table.query.call_args_list[1].kwargs
-        _, sk_condition = legacy_kwargs['KeyConditionExpression']._values
-        assert (sk_condition.expression_operator, sk_condition._values[1]) == ('begins_with', 'TOKEN#')
-        filter_name, filter_value = legacy_kwargs['FilterExpression']._values
-        assert (filter_name.name, filter_value) == ('created_by', 'me')
+
+    def test_a_pass_that_is_not_complete_leaves_the_next_read_to_try_again(self):
+        table = self._table([{}], [], marker=False)
+        found = mcp_creator_index.IndexPass(rows=[], complete=False)
+        with patch.object(h, 'get_projects_table', return_value=table), \
+                patch.dict(h._index_state, {'complete': False}), \
+                patch.object(mcp_creator_index, 'index_pass', return_value=found):
+            assert h._rows_minted_by('me') == []
+            assert h._index_state['complete'] is False
 
     @pytest.mark.parametrize('subject', ['', 'a#b'])
     def test_a_subject_that_could_address_another_prefix_is_refused(self, subject):

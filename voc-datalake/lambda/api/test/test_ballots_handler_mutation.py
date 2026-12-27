@@ -155,7 +155,7 @@ class TestTheSubmitResponseAndTheStoredBallot:
                               body={**AXES, 'notes': '  why  ', 'display_name': 'Sam'})
         ballot_id = body['ballot_id']
         assert table.ballot(f'BALLOT#{ROW_ID}#anon:{ballot_id}') == {
-            'pk': 'PRIORITIZATION', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}',
+            'pk': 'PRIORITIZATION_BALLOTS', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}',
             'row_id': ROW_ID, 'reviewer': f'anon:{ballot_id}', 'updated_at': NOW_ISO,
             'voting_session': OPEN_SESSION_ID, 'impact': 4, 'time_to_market': 3,
             'confidence': 2, 'strategic_fit': 5, 'notes': 'why', 'display_name': 'Sam',
@@ -185,7 +185,7 @@ class TestTheSubmitResponseAndTheStoredBallot:
         assert table.transact_calls == [[
             {'Update': {
                 'TableName': 'test-aggregates',
-                'Key': {'pk': 'PRIORITIZATION', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}'},
+                'Key': {'pk': 'PRIORITIZATION_BALLOTS', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}'},
                 'UpdateExpression': (
                     'SET #row_id = :row_id, #reviewer = :reviewer, #updated_at = :updated_at, '
                     '#voting_session = :voting_session, #impact = :impact, #notes = :notes, '
@@ -225,7 +225,7 @@ class TestTheSubmitResponseAndTheStoredBallot:
                             body={**AXES, 'ballot_id': f"  {first['ballot_id']}\n"})
         assert (second['corrected'], second['ballot_id']) == (True, first['ballot_id'])
         assert table.get_item_calls[-1]['Key'] == {
-            'pk': 'PRIORITIZATION', 'sk': f"BALLOT#{ROW_ID}#anon:{first['ballot_id']}",
+            'pk': 'PRIORITIZATION_BALLOTS', 'sk': f"BALLOT#{ROW_ID}#anon:{first['ballot_id']}",
         }
 
 

@@ -64,7 +64,7 @@ from projects_handler import (
     _project_documents,
     _project_row_sort_keys,
     _reviewer_segment,
-    _row_ballot_sort_keys,
+    _row_ballot_keys,
     _row_count_decrement,
     _row_holds_a_value_bearing_ballot,
     _scorable_documents,
@@ -390,10 +390,16 @@ class TestTheRecomposeRoute:
         assert (status, body['error']) == (500, 'Failed to read the recomposed row back')
 
 
+#: (8.00.00, G164) The ballots' own partition: with its done marker, the only one a row's ballots are read in.
+BALLOTS_PK = 'PRIORITIZATION_BALLOTS'
+
+
 def _paged_table(*pages):
-    """A table whose `query` answers `pages` in order, then raises StopIteration (no infinite loop)."""
+    """A table whose `query` answers `pages` in order, then raises StopIteration (no infinite loop); its `get_item`
+    finds the ballots' done marker (8.00.00, G164), so a row's ballots are read in one partition, the ballots' own."""
     table = MagicMock()
     table.query.side_effect = list(pages)
+    table.get_item.return_value = {'Item': {'pk': BALLOTS_PK, 'sk': 'MOVED'}}
     return table
 
 
@@ -411,7 +417,7 @@ class TestTheFreezeReadOfARowsBallots:
         assert _row_holds_a_value_bearing_ballot(table, 'row-1') is False
         table.query.assert_called_once_with(
             KeyConditionExpression=(
-                Key('pk').eq(PRIORITIZATION_PK) & Key('sk').begins_with('BALLOT#row-1#')
+                Key('pk').eq(BALLOTS_PK) & Key('sk').begins_with('BALLOT#row-1#')
             ),
             ProjectionExpression='#axis_0, #axis_1, #axis_2, #axis_3, #notes',
             ExpressionAttributeNames={
@@ -543,10 +549,10 @@ class TestTheRowCountDecrement:
 class TestTheDeletesBallotEnumeration:
     def test_the_query_is_consistent_and_projects_only_the_key(self):
         table = _paged_table({'Items': []})
-        assert _row_ballot_sort_keys(table, 'row-1') == []
+        assert _row_ballot_keys(table, 'row-1') == []
         table.query.assert_called_once_with(
             KeyConditionExpression=(
-                Key('pk').eq(PRIORITIZATION_PK) & Key('sk').begins_with('BALLOT#row-1#')
+                Key('pk').eq(BALLOTS_PK) & Key('sk').begins_with('BALLOT#row-1#')
             ),
             ProjectionExpression='sk',
             ConsistentRead=True,
@@ -557,7 +563,7 @@ class TestTheDeletesBallotEnumeration:
             {'Items': ['not-a-dict', {'sk': ''}, {}], 'LastEvaluatedKey': {'sk': 'K#1'}},
             {'Items': [{'sk': 'BALLOT#row-1#user:a'}]},
         )
-        assert _row_ballot_sort_keys(table, 'row-1') == ['BALLOT#row-1#user:a']
+        assert _row_ballot_keys(table, 'row-1') == [{'pk': BALLOTS_PK, 'sk': 'BALLOT#row-1#user:a'}]
         assert table.query.call_args.kwargs['ExclusiveStartKey'] == {'sk': 'K#1'}
 
     def test_more_ballots_than_one_transaction_holds_are_refused_and_logged(self):
@@ -569,7 +575,7 @@ class TestTheDeletesBallotEnumeration:
             patch('projects_handler.logger', logger),
             pytest.raises(ConflictError) as raised,
         ):
-            _row_ballot_sort_keys(table, 'row-1')
+            _row_ballot_keys(table, 'row-1')
         assert raised.value.message == (
             f'This row holds more than the {MAX_ROW_BALLOTS_PER_DELETE} ballots that can be '
             'removed together with it in one atomic write'
@@ -588,7 +594,7 @@ class TestTheDeletesBallotEnumeration:
             patch('projects_handler.logger', logger),
             pytest.raises(ServiceError) as raised,
         ):
-            _row_ballot_sort_keys(table, 'row-1')
+            _row_ballot_keys(table, 'row-1')
         assert raised.value.message == 'Too many ballots on this row to read in one request'
         logger.error.assert_called_once_with(
             "A prioritization row's ballots exceed %d query pages, so the delete cannot "
