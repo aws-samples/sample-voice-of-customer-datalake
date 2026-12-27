@@ -117,7 +117,7 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 | `SLUG#{slug}` | `META` | slug → `workspace_id`, created_at; unique by a conditional put |
 | `WORKSPACES` | `{name, case-folded}#{ws}` | the platform console's listing (workspace_id, name, slug, status, created_at, `renamed_at`): one partition, a paged Query, never a Scan; (8.00.00 W7b) its index `gsi1-listing-by-id` (`pk` + `workspace_id`, keys and `created_at`) pages it by id for voc-retention's walk of every workspace, which a rename never moves a workspace across (`lambda/jobs/retention/workspaces.py`) |
 | `PLUGIN#{plugin_id}` | `WS#{ws}` | a plugin the workspace enabled (enabled_by, enabled_at); its scheduled ingestor fans out over this partition; deleted on disable |
-| `AUDIT#WS#{ws}` | `{iso}#{random}` | creation, membership changes, platform-admin entries, export and delete, share grants; the audit-row guard (`voc-datalake/lib/utils/audit-row-guard.ts`) lets no role change or remove one |
+| `AUDIT#WS#{ws}` | `{iso}#{random}` | creation, membership changes, platform-admin entries, export and delete, share grants, and (8.00.00) a `write` row per accepted write of the projects, settings, boards, participants and forms APIs in the workspace (`lambda/shared/write_audit.py`: the route, the ids, the actor and the release; no content; [data-lake-structure.md](data-lake-structure.md#write-audit)); the audit-row guard (`voc-datalake/lib/utils/audit-row-guard.ts`) lets no role change or remove one |
 
 `POST /platform/workspaces` (`lambda/shared/platform_workspaces.py`) writes the `SLUG#`, `META`, `MEMBER#`, `USER#`,
 `WORKSPACES` and `AUDIT#WS#` rows in one transaction of conditional puts: a taken slug (409) writes nothing.

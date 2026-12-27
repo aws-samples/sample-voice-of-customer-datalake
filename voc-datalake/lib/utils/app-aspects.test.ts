@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { applyAppAspects } from './app-aspects';
 import { AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID } from './audit-row-guard';
+import { HISTORY_DENY_SID, HISTORY_POLICY_ID_PREFIX } from './history-row-guard';
 
 const ResourcesSchema = z.record(z.string(), z.object({
   DeletionPolicy: z.string().optional(),
@@ -76,5 +77,13 @@ describe('applyAppAspects', () => {
     expect(policies).not.toContain(`"Sid":"${AUDIT_DENY_CHANGE_SID}"`);
     expect(policies).not.toContain('/index/*');
     expect(JSON.stringify(resources(synth({}), 'AWS::IAM::Policy'))).not.toContain('AUDIT#');
+  });
+
+  it('attaches the plugin config history Deny to a voc-aggregates writer (8.00.00, history-row-guard.ts)', () => {
+    const written = synth({}, 'us-east-1', true);
+    const policies = JSON.stringify(resources(written, 'AWS::IAM::ManagedPolicy'));
+    expect(policies).toContain(`"Sid":"${HISTORY_DENY_SID}"`);
+    expect(JSON.stringify(resources(written, 'AWS::IAM::Role'))).toContain(`${HISTORY_POLICY_ID_PREFIX}NoWrites`);
+    expect(JSON.stringify(resources(synth({}), 'AWS::IAM::ManagedPolicy'))).not.toContain(HISTORY_DENY_SID);
   });
 });

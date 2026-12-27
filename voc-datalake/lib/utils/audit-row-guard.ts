@@ -67,6 +67,10 @@ const AUDIT_PARTITION_PATTERN = 'AUDIT#*';
  * workspace row whose key holds `#AUDIT#` further on (a source or a project named so).
  */
 const WORKSPACE_AUDIT_PARTITION_PATTERN = `WS#${WORKSPACE_ID_PATTERN}#AUDIT#*`;
+/** The deployment's write audit, one partition a day: `AUDIT#write#<YYYY-MM-DD>` (8.00.00, G136,
+ *  lambda/shared/write_audit.py `deployment_partition`). The projects and engagement APIs write it as their tables'
+ *  audit writers; the settings and forms APIs, writers of a few voc-aggregates partitions, name it. */
+const WRITE_AUDIT_PARTITION_PATTERN = 'AUDIT#write#*';
 /** Sids of the statements this module adds. */
 export const AUDIT_DENY_CHANGE_SID = 'DenyAuditRowChanges';
 export const AUDIT_DENY_WRITE_SID = 'DenyAuditRowWritesByNonWriters';
@@ -113,14 +117,17 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // The settings API (and its assist twin, same role): the AUDIT#delete row of an archived design reference's copies;
   // since 7.122.00 a change of a scope's default PII policy (PUT /settings/sources, in the row's transaction): the
   // deployment's AUDIT#source_default and a workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern);
-  // since 7.618.00 an admin's Check again of the models (POST /settings/model/check, AUDIT#model_check).
+  // since 7.618.00 an admin's Check again of the models (POST /settings/model/check, AUDIT#model_check); since 8.00.00
+  // (G136) the deployment's write audit, one partition a day (AUDIT#write#<day>, lambda/shared/write_audit.py).
   { table: 'aggregatesTable', rolePathSuffix: '/SettingsLambdaRole',
     partitionKey: ['AUDIT#delete', 'AUDIT#source_default', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#source_default`,
-      'AUDIT#model_check'] },
+      'AUDIT#model_check', WRITE_AUDIT_PARTITION_PATTERN] },
   // The users API: a grant or revoke of the platform-admins group (AUDIT#platform-admins, lambda/api/users_handler.py).
   // The feedback forms (7.55.00): a deployment form's delete (AUDIT#delete, lambda/api/feedback_form_handler.py through
-  // shared/delete_audit.py record_delete_once; a workspace form's goes to voc-workspaces, below).
-  { table: 'aggregatesTable', rolePathSuffix: '/FeedbackFormLambdaRole', partitionKey: 'AUDIT#delete' },
+  // shared/delete_audit.py record_delete_once; a workspace form's goes to voc-workspaces, below); since 8.00.00 (G136)
+  // the deployment's write audit (AUDIT#write#<day>).
+  { table: 'aggregatesTable', rolePathSuffix: '/FeedbackFormLambdaRole',
+    partitionKey: ['AUDIT#delete', WRITE_AUDIT_PARTITION_PATTERN] },
   // The logs API (7.77.00): the deployment's cleared validation trail (AUDIT#delete, lambda/api/logs_handler.py through
   // shared/delete_audit.py record_delete_first; a workspace's clear goes to voc-workspaces' AUDIT#WS#).
   { table: 'aggregatesTable', rolePathSuffix: '/LogsLambdaRole', partitionKey: 'AUDIT#delete' },
@@ -247,9 +254,11 @@ function putRight(holder: GuardedHolder, arn: string, writers: readonly NamedAud
 }
 
 /** What holds a grant: a role (its Denies go on its default policy) or a customer-managed policy (in itself). */
-interface GuardedHolder {
+export interface GuardedHolder {
   readonly path: string;
   readonly add: (statement: iam.PolicyStatement) => void;
+  /** The role, when the holder is one (a guard may attach a managed policy to it instead of adding a statement). */
+  readonly role?: iam.Role;
 }
 
 /** Add the audit-row Denies to one holder (see the module comment). Each guarded table appears in ONE of the first two
@@ -283,14 +292,24 @@ function guardHolder(holder: GuardedHolder, written: ReadonlySet<string>, writer
 /** Add the audit-row Denies to every role and customer-managed policy under `scope` that writes a guarded table (see
  *  the module comment). */
 export function applyAuditRowGuard(scope: IConstruct, options: AuditGuardOptions): void {
-  const tableArns = new Set(options.tables.map((table) => table.tableArn));
-  if (tableArns.size === 0) return;
-  for (const construct of scope.node.findAll()) {
-    const holder = holderOf(construct);
-    if (holder === undefined) continue;
-    const written = writtenTables(holder.document, tableArns);
-    if (written.size > 0) guardHolder(holder, written, options.writers);
+  for (const { holder, written } of tableWriters(scope, options.tables.map((table) => table.tableArn))) {
+    guardHolder(holder, written, options.writers);
   }
+}
+
+/**
+ * Every role (its default policy) and customer-managed policy under `scope` that writes one of `tableArns`, with the
+ * ones it writes: where a guard adds its Denies (this module's, and lib/utils/history-row-guard.ts's).
+ */
+export function tableWriters(scope: IConstruct, tableArns: readonly string[]):
+  { holder: GuardedHolder; written: Set<string> }[] {
+  const arns = new Set(tableArns);
+  if (arns.size === 0) return [];
+  return scope.node.findAll().flatMap((construct) => {
+    const holder = holderOf(construct);
+    const written = holder === undefined ? new Set<string>() : writtenTables(holder.document, arns);
+    return holder !== undefined && written.size > 0 ? [{ holder, written }] : [];
+  });
 }
 
 /** A role with a default policy, or a customer-managed policy: what it grants and where its Denies go. */
@@ -301,5 +320,6 @@ function holderOf(construct: IConstruct): (GuardedHolder & { readonly document: 
   if (!(construct instanceof iam.Role)) return undefined;
   const policy = construct.node.tryFindChild('DefaultPolicy');
   if (!(policy instanceof iam.Policy)) return undefined;
-  return { path: construct.node.path, document: policy.document, add: (statement) => { construct.addToPrincipalPolicy(statement); } };
+  return { path: construct.node.path, document: policy.document, role: construct,
+    add: (statement) => { construct.addToPrincipalPolicy(statement); } };
 }

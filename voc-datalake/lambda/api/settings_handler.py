@@ -58,6 +58,7 @@ from shared import (
     reprocess_slices,
     retention_windows_routes,
     web_search_model_probe,
+    write_audit,
 )
 from shared import email_intake_settings as inbox
 from shared.api import (
@@ -300,6 +301,11 @@ app.include_router(forms_report_routes.app)
 app.include_router(app_feedback_routes.app)
 # The leadership view's time-saved baselines (7.70.00), GET and PUT /settings/adoption (shared/adoption_routes.py).
 app.include_router(adoption_routes.app)
+# Every accepted settings write gets its audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G136, shared/write_audit.py); a model test is one probe call that stores nothing.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'},
+                                      reads=frozenset({'POST /settings/model/test'}))
+app.use(middlewares=[audit_writes])
 
 
 def _configured_table():

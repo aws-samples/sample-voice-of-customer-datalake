@@ -119,6 +119,7 @@ from shared import (
     prototype_walkthrough_draft,
     row_lineage_ack,
     voice_session_routes,
+    write_audit,
 )
 from shared import prioritization_axes as axes_mod
 from shared.actor_stamp import REQUESTED_BY_CONFIG
@@ -620,6 +621,17 @@ def project_access_middleware(app, next_middleware):
 
 
 app.use(middlewares=[project_access_middleware])
+
+#: The POSTs that answer data and write nothing, so no write audit row (shared/write_audit.py); a literal, read by
+#: api/test/test_write_audit_contract.py. The chat context is also in ``_POSTED_READS`` (its warm-cache resolution).
+_UNAUDITED_POSTS = frozenset({
+    'POST /projects/<project_id>/chat-context', 'POST /projects/<project_id>/feedback-preview',
+    'POST /projects/<project_id>/personas/evidence-pack', 'POST /projects/library/context',
+})
+# Every accepted write of this API (projects, documents, the library, review links, the company personas,
+# prioritization) gets its audit row, in the request's workspace or the deployment's voc-projects (D4, G136).
+audit_writes = write_audit.middleware(tables={'/': 'PROJECTS_TABLE'}, reads=_UNAUDITED_POSTS)
+app.use(middlewares=[audit_writes])
 
 
 def _request_caller() -> Caller:
