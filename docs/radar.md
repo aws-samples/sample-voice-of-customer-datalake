@@ -240,9 +240,9 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/radar` | signed in | brands (`key`, `label`, `domains`, `origin`, `sources` = the legacy source profile ids naming the brand) with 90-day totals, last scan, settings |
+| GET | `/radar` | signed in | brands (`key`, `label`, `domains`, `origin`, `sources` = the legacy source profile ids naming the brand, `fed_by` = inside a workspace the workspace's scrapers, app connectors and review pages naming it, each "name (plugin)", null outside one) with 90-day totals, last scan, settings |
 | GET | `/radar/all?days=` | signed in | "All brands": every visible brand with its totals over `days`, `releases_in_window` and `latest_release`, then one release feed of every brand (`brand: {key, label}`, newest first, at most 100; `releases_total` / `releases_capped` say when there were more). `releases_total` and each brand's `releases_in_window` are exact: a brand whose read reaches 100 records is counted with one `Select=COUNT` query. A brand label whose key would be `all` is refused when the brand list is saved |
-| GET | `/radar/brands` | signed in | the effective brands `{brands: [{key, label, domains, origin: 'list'\|'profile', sources, language, effective_language, feed_urls, search_terms, exclude_terms}]}`: the list in order, then legacy profile brands (`language` null = auto) |
+| GET | `/radar/brands` | signed in | the effective brands `{brands: [{key, label, domains, origin: 'list'\|'profile', sources, fed_by, language, effective_language, feed_urls, search_terms, exclude_terms}]}`: the list in order, then legacy profile brands (`language` null = auto; `fed_by` as on `GET /radar`, read fresh from the workspace's config rows; null outside a workspace by design, since the deployment's sources live in the shared secret, which the Radar API never reads) |
 | PUT | `/radar/brands` | admin | replace the list: body `{brands: [{label, domains?, language?, feed_urls?, search_terms?, exclude_terms?}]}` -> `{success, brands}` (the GET shape). At most 25 brands, unique keys, at most 10 domains, 3 feed URLs, 8 search terms and 8 exclude terms each, a language from the list above or empty / `auto`; 400 with the reason otherwise. Never deletes stored reviews or releases |
 | GET | `/radar/brands/{brand}?days=` | signed in | totals, trend, love / hate |
 | GET | `/radar/brands/{brand}/releases?days=` | signed in | news items (default 365 days, at most 50), each with `kind` and `found_via` |
@@ -275,7 +275,8 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
   - A cursor that does not decode, names another brand or partition, or falls outside the window is a 400. So are an unknown sentiment and a malformed or out-of-window day.
 - The assistant's `get_radar` (core pack, read-only) calls these routes as the user. In its view `brands` each brand's
   `sources` is passed on as `profile_sources` with a note: it lists only legacy source profiles, so a brand fed by
-  scrapers, review pages or app connectors (`radar_brand`) shows an empty list. To check that an import reached Radar,
+  scrapers, review pages or app connectors (`radar_brand`) shows an empty list there; inside a workspace `fed_by`
+  names those sources, and outside one (`fed_by` null) `list_scrapers` does. To check that an import reached Radar,
   the assistant reads the run (`get_source_run`) and the per-brand review totals (`get_radar` without a brand).
   - `list_scrapers` (scrapers pack) lists the scrapers AND, as `connectors`, every iOS / Android app connector and
     Web Reviews page with the `radar_brand` it feeds. It reads `GET /scrapers/connectors` on the scrapers API

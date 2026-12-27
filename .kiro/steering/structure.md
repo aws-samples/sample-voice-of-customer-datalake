@@ -771,7 +771,7 @@ Rows (projects table): `DCOMMENTS#{project}#{series}` / `C#{id}` (threads) and `
 ### Radar (radar_handler.py, `voc-radar-api`) — all under `/radar/{proxy+}`, see docs/radar.md
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/radar/brands` | Effective brands `{brands: [{key, label, domains, origin: list\|profile, sources, language, effective_language, feed_urls, search_terms, exclude_terms}]}` (the list ∪ legacy profile brands, by key) |
+| GET | `/radar/brands` | Effective brands `{brands: [{key, label, domains, origin: list\|profile, sources, fed_by, language, effective_language, feed_urls, search_terms, exclude_terms}]}` (the list ∪ legacy profile brands, by key) |
 | PUT | `/radar/brands` | Replace the brand list `{brands: [{label, domains?, language?, feed_urls?, search_terms?, exclude_terms?}]}` (admin; ≤ 25, ≤ 10 domains, ≤ 3 feeds, ≤ 8 search / exclude terms of ≤ 60 chars each; never deletes reviews) |
 | GET | `/radar/brands/{brand}/reviews/{feedback_id}` | One Radar review for the review modal `{brand: {key, label}, review}` (404 when absent / hidden) |
 | GET | `/radar`, `/radar/all` | Every brand the caller may see with its 90-day totals, the last scan and the settings; the "All brands" view (totals, latest releases, one release feed over `days`) |

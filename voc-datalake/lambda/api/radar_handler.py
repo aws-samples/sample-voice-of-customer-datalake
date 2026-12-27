@@ -17,7 +17,8 @@ Routes:
     GET  /radar                                 brands (with 90-day totals), last scan, settings
     GET  /radar/all?days=                       every brand side by side + one release feed (shared/radar_all.py)
     GET  /radar/brands        PUT /radar/brands (admin)
-                                                the effective brands {key, label, domains, origin, sources} /
+                                                the effective brands {key, label, domains, origin, sources,
+                                                fed_by} /
                                                 replace the brand list (shared/radar_brands.py)
     GET  /radar/brands/<brand>?days=            totals, sentiment trend, love / hate themes
     GET  /radar/brands/<brand>/releases?days=   releases timeline with citations
@@ -217,11 +218,28 @@ def _last_scan(table: Any) -> dict[str, Any] | None:
     return view
 
 
+def _with_fed_by(body: dict[str, Any]) -> dict[str, Any]:
+    """``body`` with each brand's ``fed_by`` (G228): the scope's saved scrapers, app connectors and review pages that
+    name it, each "name (plugin)" (shared/radar_brands.py ``sources_naming``), read fresh with one Query of the
+    workspace's config rows, outside the memo (a source's save moves no version the memo keys on). None outside a
+    workspace, by design: the deployment's sources live in the shared secret, which this API never reads (tenet 6).
+    A new dict: a memoized body is never changed in place."""
+    workspace = _workspace()
+    configs = None if workspace is None else read_all_configs(ws_table(workspace, _aggregates()))
+    brands = [{**brand, 'fed_by': None if configs is None else sources_naming(configs, {str(brand['key'])})}
+              for brand in body['brands']]
+    return {**body, 'brands': brands}
+
+
 @app.get('/radar')
 @tracer.capture_method
-@_memoized
 def overview():
-    """Every brand the caller may see, its 90-day totals, the last scan and the settings."""
+    """Every brand the caller may see (``fed_by`` included), its 90-day totals, the last scan and the settings."""
+    return _with_fed_by(_overview())
+
+
+@_memoized
+def _overview() -> dict[str, Any]:
     table = get_radar_table()
     days = window(DEFAULT_DAYS, datetime.now(UTC).date())
     scope = _scope()
@@ -269,9 +287,14 @@ def _bump() -> None:
 
 @app.get('/radar/brands')
 @tracer.capture_method
-@_memoized
 def list_brands():
-    """The effective brands the caller may see: the brand list, then legacy profile brands (``origin``)."""
+    """The effective brands the caller may see: the brand list, then legacy profile brands (``origin``), each with
+    the sources that feed it (``fed_by``)."""
+    return _with_fed_by(_listed_brands())
+
+
+@_memoized
+def _listed_brands() -> dict[str, Any]:
     return {'brands': [brand_view(brand) for brand in _visible_brands(_scope())]}
 
 
