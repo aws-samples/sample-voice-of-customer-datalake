@@ -16,7 +16,9 @@
  *   returned values), a chat record's `kind` stamped, and the one keys-only Scan that finds the records with none;
  *   voc-memory's status index Queried for keys, each memory and session cursor read by key of the fields the walk
  *   needs, and a memory rewritten of its words, its embedding's removal and its marks only. Every partition held to
- *   the deployment's and one workspace id's forms.
+ *   the deployment's and one workspace id's forms. (8.01.00, G98) A workspace's own erasure indexes its own
+ *   conversations: its list of conversation owners (`WS#{ws}#CONVERSANTS`) Queried for keys alone, then each owner's
+ *   partition there through the person-data listings' Query (retention-person-data.ts).
  */
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -26,6 +28,8 @@ import { keyScopedWriteStatement } from '../utils/table-write-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 const ONE_WORKSPACE = `WS#${WORKSPACE_ID_PATTERN}#`;
+/** (8.01.00, G98) One workspace id's list of conversation owners (lambda/shared/ws_repo.py `conversants_pk`). */
+const CONVERSANTS_PARTITIONS = [`${ONE_WORKSPACE}CONVERSANTS`];
 export const CONVCITE_PARTITIONS = ['CONVCITE', `${ONE_WORKSPACE}CONVCITE`] as const;
 export const MEMCITE_PARTITIONS = ['MEMCITE', `${ONE_WORKSPACE}MEMCITE`] as const;
 
@@ -88,6 +92,16 @@ export function grantReviewCopiesAccess(worker: Construct, role: iam.Role, table
     roles: [role],
     statements: [
       keysQuery('gsi1-by-kind-updated-at', conversationsTable, CONVERSATION_KINDS),
+      new iam.PolicyStatement({
+        sid: 'QueryConversationOwnerKeys',
+        actions: ['dynamodb:Query'],
+        resources: [conversationsTable.tableArn],
+        conditions: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': CONVERSANTS_PARTITIONS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        },
+      }),
       keyedRead(conversationsTable, CONVERSATION_PARTITIONS, conversationRead),
       keyScopedWriteStatement(conversationsTable, ['UpdateItem'], CONVERSATION_PARTITIONS,
         [...conversationRead, 'kind'], { noReturnValues: true }),

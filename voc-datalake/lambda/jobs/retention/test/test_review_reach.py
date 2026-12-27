@@ -209,6 +209,39 @@ class TestWorkspaces:
         assert 'groceries' in _conversation(copies, theirs)['messages_json']
         assert workspace_job_row(aws)[CONVERSATIONS_REDACTED_COUNTER] == 1
 
+    def test_a_workspaces_own_erasure_indexes_its_conversations_saved_since_the_last_pass(self, aws, copies,
+                                                                                         worker_context):
+        """G98 (TENETS.md D5, D8): the workspace's own job runs the citation index pass in its own scope first (its
+        owners' list, then each owner's partition there), so a conversation saved after the deployment's last pass is
+        reached at once, never a day later; it reads no other scope's conversations (no kind index Query)."""
+        _list_workspace(aws, WS, 'Alpha')
+        _index_everything(copies, aws)
+        put_workspace_feedback(aws, WS, 'f1', metadata=JANE, original_text=REVIEW)
+        saved = handler.workspaces.utc_now().isoformat()
+        mine = _session(copies, f'WS#{WS}#USER#ana', updated_at=saved)
+        copies['conversations'].put_item(Item={'pk': f'WS#{WS}#CONVERSANTS', 'sk': 'ana', 'first_at': saved})
+        theirs = _session(copies, 'USER#bob', updated_at=saved)
+        indexes: list[str] = []
+        events = copies['conversations'].meta.client.meta.events
+        events.register('provide-client-params.dynamodb.Query',
+                        lambda params, **_: indexes.append(str(params.get('IndexName', ''))))
+
+        assert handler.handle_event(workspace_job(aws, 'email', JANE['email']), worker_context)['status'] == (
+            'completed')
+
+        assert 'groceries' not in _conversation(copies, mine)['messages_json']
+        assert 'groceries' in _conversation(copies, theirs)['messages_json']
+        assert workspace_job_row(aws)[CONVERSATIONS_REDACTED_COUNTER] == 1
+        assert 'gsi1-by-kind-updated-at' not in indexes
+
+    def test_the_workspace_pass_reads_only_what_changed_since_the_kinds_last_passes(self, aws):
+        assert review_backfill.indexed_until({}) == ''
+        state = {'kinds': {'assistant': {'after': '2026-12-02'}, 'chat': {'after': '2026-12-01'}}}
+        assert review_backfill.indexed_until(state) == '2026-12-01'
+        assert review_backfill.indexed_until({'kinds': {'assistant': {'after': '2026-12-02'}}}) == ''
+        with pytest.raises(ValueError):
+            review_backfill.workspace_step({'aggregates': aws['aggregates']}, SCOPE, {'part': 'elsewhere'})
+
     def test_an_index_row_never_names_another_scopes_artifact(self, aws):
         with pytest.raises(ValueError, match='not an artifact'):
             citations.index(aws['aggregates'], citations.CONVERSATIONS, {'pk': 'USER#ana', 'sk': 'CONV#c1'}, ['f1'],

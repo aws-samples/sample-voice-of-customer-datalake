@@ -25,9 +25,19 @@ read (``step_no``), so two runners never move it back:
    (memory_sources.py), marked, and settled the same way.
 
 It is a phase of every run of the deployment's scope (handler.py ``_phases``), and a retention window with nothing to
-retain starts it on its own (``MODE``), so it runs at least daily. A workspace's own erasure does not walk it (the
-index reads every scope's conversations): what that erasure could not reach yet (a conversation saved since the last
-pass) is reached by the next pass, which meets the erasure's mark.
+retain starts it on its own (``MODE``), so it runs at least daily. A workspace's own erasure (8.01.00, G98) runs the
+same phase in its own scope only (``workspace_step``), never the kind index, which reads every scope's conversations:
+
+4. ``owners``: the workspace's list of conversation owners (``WS#{ws}#CONVERSANTS``, keys only) a page a step, then
+   each owner's own partition in the workspace (``WS#{ws}#USER#{sub}``, its ``CONV#`` rows, keys and ``updated_at``
+   only), each conversation updated since the kinds' last finished passes began (``indexed_until``: every one when a
+   kind never had one) indexed and settled as in part 2 (``index_conversation``);
+5. ``memories``, while the deployment's memory walk (part 3) has not ended: the workspace's own status partitions, each
+   memory indexed as in part 3.
+
+So the workspace's conversations saved since the last pass are on the index before the erasure deletes anything, and
+its item deletes find them by Query (review_reach.py). It moves no state row: the deployment's passes carry on as
+before.
 
 Cost: per pass, one Query page per 100 conversations updated since the last pass and one GetItem each, then one PutItem
 per cited review and one BatchGetItem of the marks per conversation; once, the Scan of voc-conversations (billed by the
@@ -48,20 +58,21 @@ from jobs.retention.brief_backfill import GENERATION
 from jobs.retention.members import STORE_MEMBERS
 from shared import review_citations as citations
 from shared.aws import is_conditional_check_failure
-from shared.conversations import CHAT_KIND, CONVERSATION_KINDS, CONVERSATION_SK_PREFIX
+from shared.conversations import CHAT_KIND, CONVERSATION_KINDS, CONVERSATION_SK_PREFIX, conversation_partition
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX, MEMORY_BY_STATUS_INDEX
 from shared.ingest_tables import table_view
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.memory_store import status_partition
 from shared.platform_workspaces import listing_ids_by_id_page
-from shared.project_walk import ID_PAGE, checked_key, query_page, scan_page
+from shared.project_walk import ID_PAGE, checked_key, merged, query_page, scan_page, sort_key
 from shared.retention import STORE_CONVERSATIONS
 from shared.review_citations import CITATIONS_INDEXED
 from shared.review_copies import CONVERSATION_FIELDS, index_memory, settle
 from shared.review_quotes import cited_ids
+from shared.scoped_query import SK_BEGINS
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, partition_scope, scope_from_message
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, conversants_pk, partition_scope, scope_from_message
 
 PHASE: Final = 'review_citations'
 MODE: Final = 'review_citations'
@@ -271,6 +282,99 @@ def step(tables: Mapping[str, Any], cursor: Mapping[str, Any] | None, clock: Clo
         _save(aggregates, state, {'memory': moved, 'memories_done': moved is None})
         return here
     return None
+
+
+# ── 4 and 5. A workspace's own erasure (8.01.00, G98) ─────────────────────────────────────────────────────────────
+
+_OWNERS: Final = 'owners'
+_MEMORIES: Final = 'memories'
+_BAD_WORKSPACE_PART: Final = 'a carried workspace citation walk is not one'
+
+
+def indexed_until(state: Mapping[str, Any]) -> str:
+    """The start of the oldest of the kinds' last finished passes (``after``): a conversation updated since may not be
+    on the index yet; '' (every conversation) while a kind never finished one."""
+    afters = [str(_kind_state(state, kind).get('after') or '') for kind in CONVERSATION_KINDS]
+    return min(afters) if all(afters) else ''
+
+
+def workspace_start(aggregates: Any) -> dict[str, Any]:
+    """The workspace pass's first cursor: its owners' list from the top, and the time it indexes from."""
+    return {'part': _OWNERS, 'from': None, 'listed': False, 'subs': [], 'at': None,
+            'after': indexed_until(read_state(aggregates))}
+
+
+def _checked_workspace_part(carried: Mapping[str, Any]) -> dict[str, Any]:
+    """A carried workspace pass cursor, checked (ValueError otherwise: the walk made it)."""
+    part, subs, after = carried.get('part'), carried.get('subs'), carried.get('after')
+    if (part not in (_OWNERS, _MEMORIES) or not isinstance(subs, list)
+            or not all(isinstance(sub, str) and sub for sub in subs) or not isinstance(after, str)
+            or not isinstance(carried.get('listed'), bool)):
+        raise ValueError(_BAD_WORKSPACE_PART)
+    return {'part': part, 'from': checked_key(carried.get('from')), 'listed': carried['listed'], 'subs': list(subs),
+            'at': checked_key(carried.get('at')), 'after': after, 'mpart': carried.get('mpart', 0)}
+
+
+def _updated_from(after: str) -> dict[str, Any]:
+    """An owner's partition read: its conversations, keys and ``updated_at`` only, those updated since ``after``."""
+    names = {**_KEYS['ExpressionAttributeNames'], '#u': 'updated_at'}
+    read = merged(sort_key(SK_BEGINS, {':sk': CONVERSATION_SK_PREFIX}),
+                  {'ProjectionExpression': f"{_KEYS['ProjectionExpression']}, #u", 'ExpressionAttributeNames': names})
+    if not after:
+        return read
+    return merged(read, {'FilterExpression': '#u >= :u', 'ExpressionAttributeValues': {':u': after}})
+
+
+def _owners_page(tables: Mapping[str, Any], scope: WorkspaceScope, here: dict[str, Any]) -> dict[str, Any] | None:
+    """One page of the owners' list, or of the first owner's conversations (each indexed); the next cursor."""
+    conversations, aggregates = tables[STORE_CONVERSATIONS], tables['aggregates']
+    view = table_view(scope, conversations)
+    if here['subs']:
+        rows, following = query_page(view, conversation_partition(here['subs'][0], scope), here['at'], Limit=PAGE,
+                                     ConsistentRead=True, **_updated_from(here['after']))
+        for row in rows:
+            index_conversation(aggregates, conversations, row)
+        return ({**here, 'at': following} if following is not None
+                else {**here, 'subs': here['subs'][1:], 'at': None})
+    if not here['listed']:
+        rows, following = query_page(view, conversants_pk(scope), here['from'], Limit=PAGE, ConsistentRead=True,
+                                     **_KEYS)
+        subs = [str(row['sk']) for row in rows if isinstance(row.get('sk'), str) and row['sk']]
+        return {**here, 'subs': subs, 'from': following, 'listed': following is None}
+    return None
+
+
+def _workspace_memory_page(tables: Mapping[str, Any], scope: WorkspaceScope, here: dict[str, Any]) -> dict | None:
+    """One Query page of the workspace's own memory status partitions (each memory indexed); None once done."""
+    parts = _memory_partitions(scope)
+    part = here['mpart']
+    if isinstance(part, Decimal) and part == int(part):
+        part = int(part)
+    if isinstance(part, bool) or not isinstance(part, int) or not 0 <= part < len(parts):
+        raise ValueError(_BAD_WORKSPACE_PART)
+    rows, following = query_page(table_view(scope, tables['memory']), parts[part], here['from'],
+                                 partition_attribute='gsi1pk', IndexName=MEMORY_BY_STATUS_INDEX, Limit=PAGE, **_KEYS)
+    for row in rows:
+        index_memory_row(tables, row, scope)
+    if following is not None:
+        return {**here, 'mpart': part, 'from': following}
+    return {**here, 'mpart': part + 1, 'from': None} if part + 1 < len(parts) else None
+
+
+def workspace_step(tables: Mapping[str, Any], scope: WorkspaceScope,
+                   cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """One page of a workspace erasure's own pass (the module docstring, parts 4 and 5); its next cursor, None once
+    done. Reads only the workspace's own partitions, through the workspace layer."""
+    aggregates = tables['aggregates']
+    here = _checked_workspace_part(cursor) if isinstance(cursor, Mapping) and cursor else workspace_start(aggregates)
+    if here['part'] == _OWNERS:
+        moved = _owners_page(tables, scope, here) if STORE_CONVERSATIONS in tables else None
+        if moved is not None:
+            return moved
+        if 'memory' not in tables or read_state(aggregates).get('memories_done'):
+            return None
+        return {**here, 'part': _MEMORIES, 'from': None, 'mpart': 0}
+    return _workspace_memory_page(tables, scope, here)
 
 
 #: The worker's own invocations one standalone chain may take before it stops (the next window carries on).

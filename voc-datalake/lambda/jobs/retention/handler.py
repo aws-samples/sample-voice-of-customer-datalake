@@ -1306,14 +1306,25 @@ def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_ENGINEERING_LINEAGE, cursor, walker.step)
 
 
+def _citation_index_step(walk: Walk, at: dict | None) -> dict | None:
+    """One step of the conversations' and memories' citation index: the deployment's passes (review_backfill.py
+    ``step``), or (8.01.00, G98) a workspace's job's own (``workspace_step``, its own partitions only)."""
+    scope = walk_scope(walk.run)
+    if scope is None:
+        return review_backfill.step(walk.tables, at, walk.clock)
+    return review_backfill.workspace_step(walk.tables, scope, at)
+
+
 def _first_phases(walk: Walk) -> list[str]:
     """The phases a run naming no workspace takes before any other: 7.93.00 (3g-d2) the review registries' check
     (with the projects table); 8.00.00 (W7b) the briefs' citation index backfill (brief_backfill.py), so no review is
     deleted while a brief citing it is missing from the index (one read once done); and (W7b item 6, with
     voc-conversations) the conversations' and memories' citation index brought up to date (review_backfill.py), so the
-    item deletes find every conversation saved before the run by Query. None for a workspace's job."""
+    item deletes find every conversation saved before the run by Query. A workspace's job (8.01.00, G98) takes the
+    last in its own scope only (review_backfill.py ``workspace_step``: its own conversations and memories)."""
     if walk.run.get('workspace_id'):
-        return []
+        own = review_backfill.STORE_CONVERSATIONS in walk.tables and walk_scope(walk.run) is not None
+        return [PHASE_REVIEW_CITATIONS] if own else []
     first = [PHASE_REGISTRIES] if 'projects' in walk.tables else []
     first.append(PHASE_BRIEF_CITATIONS)
     if review_backfill.STORE_CONVERSATIONS in walk.tables:
@@ -1382,8 +1393,8 @@ def _phases(walk: Walk) -> list[str]:
         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
         engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
             engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
-        return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
-                *exports_phase, *workspace_lineage, *engineering_phase]
+        return [*first, *phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase,
+                *raw_phase, *exports_phase, *workspace_lineage, *engineering_phase]
     phases.extend(radar_phase)
     phases.extend(boards_phase)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
@@ -1528,8 +1539,8 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_REGISTRIES: _check_registries,
     PHASE_BRIEF_CITATIONS: lambda walk, cursor: _step_walk(
         walk, PHASE_BRIEF_CITATIONS, cursor, lambda _at: None if brief_backfill.step(walk.aggregates) else {}),
-    PHASE_REVIEW_CITATIONS: lambda walk, cursor: _step_walk(
-        walk, PHASE_REVIEW_CITATIONS, cursor, lambda at: review_backfill.step(walk.tables, at, walk.clock)),
+    PHASE_REVIEW_CITATIONS: lambda walk, cursor: _step_walk(walk, PHASE_REVIEW_CITATIONS, cursor,
+                                                            lambda at: _citation_index_step(walk, at)),
     PHASE_WORKSPACE_PROJECTS: _erase_from_projects,
     PHASE_WORKSPACE_LINEAGE: _mark_workspace_lineage,
     PHASE_PARTICIPANTS: _erase_participants,

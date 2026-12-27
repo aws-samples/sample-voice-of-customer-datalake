@@ -387,7 +387,8 @@ How it works:
   update is conditional, so an artifact regenerated meanwhile is left for the next run.
 - **Phases.** The worker walks its phases in order (`_phases` in `handler.py`), each paged and time-budgeted, and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout:
-  `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace),
+  `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace;
+  a job that names one, `review_citations` alone, in its own scope),
   `items`, `form_tests`, `radar`, `boards` (an email erasure),
   `members` (an email erasure without a source), `workspace_projects`, `participants` and `email_senders` (an email
   erasure without a source), `saved_links` (the deployment's email erasure, while the move into default holds the
@@ -1074,8 +1075,11 @@ How it works:
   written before 8.00.00 (each scope's status index, a memory's sources read back) and stamps the chat-page records
   saved before 8.00.00 with their `kind` (a keys-only Scan, once; the chat API stores the kind since), so they join
   the index. A deployment's erasure reaches every workspace's copies (each in its own workspace's index, as it deletes
-  that workspace's items); a workspace's own erasure, its own alone (D8). A workspace's own erasure does not walk the
-  index: a conversation saved since the last pass is reached by the next one (within a day), which meets the mark.
+  that workspace's items); a workspace's own erasure, its own alone (D8). A workspace's own erasure (8.01.00) runs
+  the `review_citations` phase first in its own scope only: its list of conversation owners (`WS#{ws}#CONVERSANTS`),
+  then each owner's conversations there saved since the deployment's last pass began, and (until the deployment's
+  memory walk has ended) its own memories, each indexed before anything is deleted; it never reads the kind index,
+  which spans every scope. So a conversation saved since the last pass is reached by the erasure itself.
 
 ### Delete all data from a source
 
