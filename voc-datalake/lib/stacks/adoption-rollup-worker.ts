@@ -75,8 +75,9 @@ export interface AdoptionRollupWorkerProps {
   agentsTable: dynamodb.ITable;
 }
 
-/** A projected Query: `actions` Query on `resource`, of `partitions` and `attributes` only. */
-function projectedQuery(sid: string, resource: string, partitions: string[], attributes: string[]): iam.PolicyStatement {
+/** A projected Query: `actions` Query on `resource`, of `partitions` and `attributes` only (also the counters' daily
+ *  check's listing read, aggregates-check-worker.ts). */
+export function projectedQuery(sid: string, resource: string, partitions: string[], attributes: string[]): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid,
     actions: ['dynamodb:Query'],

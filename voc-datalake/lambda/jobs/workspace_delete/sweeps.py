@@ -69,6 +69,7 @@ from shared import agents_on, erased_items, plans_store
 from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
 from shared.agents_store import CONNECTION_ID_RE, META_SK
+from shared.aggregates_check import check_partition
 from shared.briefing_citations import workspace_partition as brief_citations_partition
 from shared.briefing_store import brief_partition
 from shared.categorization import allowed_category_names, load_categories_config
@@ -2054,6 +2055,8 @@ def _settings(ctx: Context) -> Iterator[str]:
     yield inbox.workspace_stats_key(ctx.scope.ws, '')['pk']
     yield cost_partition(ctx.scope)
     yield rollup_partition(ctx.scope)
+    # (8.00.00, G134) the daily aggregates reconciliation's result rows (shared/aggregates_check.py): counts only.
+    yield check_partition(ctx.scope)
     # (8.00.00, 3h-S10) its members' morning briefs, org layers, subscriber index and brief preferences: one
     # partition (shared/briefing_store.py ``brief_partition``), personal rows of the workspace's members (D5).
     yield brief_partition(ctx.scope)

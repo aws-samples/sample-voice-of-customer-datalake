@@ -275,6 +275,7 @@ def test_the_known_jobs_name_their_schedules():
         'adoption_rollup': 'AdoptionRollupWorkerAdoptionRollupSchedule',
         'retention_window': 'RetentionWorkerRetentionSchedule',
         'radar_scan': 'RadarScanWorkerRadarScanSchedule',
+        'aggregates_check': 'AggregatesCheckWorkerAggregatesCheckSchedule',
     }
 
 

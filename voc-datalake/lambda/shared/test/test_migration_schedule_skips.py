@@ -102,6 +102,12 @@ NAMED = {
         ('utils/worker-lambda.ts', 'scheduleWorker(worker, `${spec.fnId}Schedule`, fn,'),
         ('utils/worker-lambda.ts', 'const worker = new Construct(scope, id);'),
     ),
+    'AggregatesCheckWorkerAggregatesCheckSchedule': (
+        ('stacks/daily-rollups.ts', "createAggregatesCheckWorker(stack, 'AggregatesCheckWorker', counters);"),
+        ('stacks/aggregates-check-worker.ts', "fnId: 'AggregatesCheck',"),
+        ('utils/worker-lambda.ts', 'scheduleWorker(worker, `${spec.fnId}Schedule`, fn,'),
+        ('utils/worker-lambda.ts', 'const worker = new Construct(scope, id);'),
+    ),
     'AgentRuntimeAgentHeartbeatSchedule': (
         ('stacks/processing-stack-consolidated.ts', "const agentRuntime = new AgentRuntime(this, 'AgentRuntime', {"),
         ('stacks/agent-runtime.ts', "scheduleWorker(this, 'AgentHeartbeatSchedule', fn,"),
@@ -142,6 +148,7 @@ SKIPPING_JOBS = {
     'MemoryWorkersMemoryScannerSchedule': 'lambda/memory/scanner/handler.py',
     'CostRollupWorkerCostRollupSchedule': 'lambda/jobs/cost_rollup/handler.py',
     'AdoptionRollupWorkerAdoptionRollupSchedule': 'lambda/jobs/adoption_rollup/handler.py',
+    'AggregatesCheckWorkerAggregatesCheckSchedule': 'lambda/jobs/aggregates_check/handler.py',
     'AgentRuntimeAgentHeartbeatSchedule': 'lambda/agents/heartbeat/handler.py',
     'BriefingWorkerDispatchSchedule': 'lambda/briefing/handler.py',
     'MemoryWorkersMemoryRetentionSchedule': 'lambda/memory/retention/handler.py',

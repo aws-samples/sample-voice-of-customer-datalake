@@ -19,6 +19,16 @@ export const METRICS_API_FUNCTION_BASE_NAME = 'voc-metrics-api';
  */
 export const RETENTION_FUNCTION_BASE_NAME = 'voc-retention';
 /**
+ * The aggregates reconciliation (VocProcessingStack, lib/stacks/aggregates-check-worker.ts, 8.00.00): its daily run
+ * prints `AggregatesMismatch` under this service name (the alarm's dimension, OPS_ALERTS_AGGREGATES_CHECK_SERVICE).
+ */
+export const AGGREGATES_CHECK_FUNCTION_BASE_NAME = 'voc-aggregates-check';
+/**
+ * The rebuild of a scope's counters (VocProcessingStack, the same file). The settings API in VocApiStack starts it by
+ * async invoke of this name (AGGREGATES_REBUILD_FUNCTION).
+ */
+export const AGGREGATES_REBUILD_FUNCTION_BASE_NAME = 'voc-aggregates-rebuild';
+/**
  * A workspace's export job (VocProcessingStack, lib/stacks/workspace-export-worker.ts). The workspaces API in
  * VocApiStack starts it by async invoke of this name (EXPORT_FUNCTION).
  */

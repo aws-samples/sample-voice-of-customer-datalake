@@ -218,6 +218,8 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
     })),
     'adoption_routes.py': ("request_workspace(fresh=True): the workspace's baselines",
                            frozenset({'PUT /settings/adoption'})),
+    'aggregates_rebuild_routes.py': ("request_workspace(fresh=True): the workspace's counters' rebuild",
+                                     frozenset({'POST /settings/aggregates/rebuild'})),
     'app_feedback_routes.py': ("request_workspace(fresh=True): the workspace's in-app feedback form",
                                frozenset({'PUT /settings/app-feedback'})),
     'forms_v2_draft_routes.py': ("request_workspace: the workspace's draft jobs and charges",

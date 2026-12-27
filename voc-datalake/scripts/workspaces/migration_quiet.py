@@ -389,11 +389,13 @@ def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pag
 #:   lib/stacks/agent-runtime.ts's `AgentHeartbeatSchedule` inside processing-stack-consolidated.ts's `AgentRuntime`;
 #: - the cost and adoption rollups' (lambda/jobs/cost_rollup/handler.py and adoption_rollup/handler.py
 #:   ``handle_event``, 3h-M3s-6): lib/utils/worker-lambda.ts's `${fnId}Schedule` inside daily-rollups.ts's
-#:   `CostRollupWorker` and `AdoptionRollupWorker`.
+#:   `CostRollupWorker` and `AdoptionRollupWorker`;
+#: - the daily aggregates reconciliation's (lambda/jobs/aggregates_check/handler.py ``handle_event``, 8.00.00):
+#:   lib/utils/worker-lambda.ts's `${fnId}Schedule` inside daily-rollups.ts's `AggregatesCheckWorker`.
 SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
     'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
     'BriefingWorkerDispatchSchedule', 'AgentRuntimeAgentHeartbeatSchedule', 'CostRollupWorkerCostRollupSchedule',
-    'AdoptionRollupWorkerAdoptionRollupSchedule',
+    'AdoptionRollupWorkerAdoptionRollupSchedule', 'AggregatesCheckWorkerAggregatesCheckSchedule',
 })
 #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
 #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).

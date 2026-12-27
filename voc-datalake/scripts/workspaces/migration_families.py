@@ -201,6 +201,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # a manual import's job: short-lived (its ttl); a workspace's keeps this partition and names itself
     *_forms(_AGG, TTL, 'manual_imports', 'MANUAL_IMPORT#', personal=True, owner='workspace_id'),
     *_forms(_AGG, REBUILT, 'adoption_rollup', 'ADOPTION#ROLLUP'),  # gold: its job rebuilds it (adoption.py)
+    # (8.00.00, G134) the daily aggregates reconciliation's result rows (shared/aggregates_check.py): counts only, each
+    # kept 90 days (ttl); default's own check writes its own after the move
+    *_forms(_AGG, TTL, 'aggregates_check', 'AGGREGATES_CHECK'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#erasure', personal=True),
     *_forms(_AGG, KEPT, 'platform', 'PLATFORM#retention', 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'),

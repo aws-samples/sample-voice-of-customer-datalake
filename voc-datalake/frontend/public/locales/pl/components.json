@@ -160,7 +160,45 @@
       "ownersUnavailable": "Nie udało się wczytać listy użytkowników, więc obecnie nie można dodawać właścicieli.",
       "ownersHint": "Właściciele automatycznie widzą opinie z tej kategorii."
     },
+    "rebuild": {
+      "title": "Odbuduj liczniki",
+      "description": "Liczby na pulpicie są przechowywane jako liczniki obok opinii. Każdej nocy codzienne uzgadnianie agregatów ponownie przelicza poprzedni dzień z zapisanych opinii i pokazuje tutaj, czy liczniki się zgadzają. Aby naprawić zakres, odbuduj go: liczby są obliczane od nowa z zapisanych opinii i zapisywane tak, jak powinny. Nic nie jest usuwane, a opinie się nie zmieniają.",
+      "workspaceDescription": "Liczby tego obszaru roboczego są przechowywane jako liczniki obok jego opinii. Każdej nocy codzienne uzgadnianie agregatów ponownie przelicza poprzedni dzień z jego zapisanych opinii i pokazuje tutaj, czy liczniki się zgadzają. Aby naprawić zakres, odbuduj go: od nowa obliczane są tylko liczniki tego obszaru roboczego z jego opinii. Nic nie jest usuwane, a inne obszary robocze pozostają nietknięte.",
+      "noCheck": "Codzienne uzgadnianie jeszcze się nie odbyło.",
+      "checkedDay": "Ostatnie uzgadnianie: {{day}}",
+      "mismatched": "Niezgodne liczniki: {{count, number}}",
+      "check": {
+        "match": "Liczniki się zgadzają",
+        "mismatch": "Liczniki się różnią",
+        "unsettled": "Wciąż napływają",
+        "too_large": "Dzień zbyt duży do sprawdzenia"
+      },
+      "start": "Odbuduj liczniki",
+      "rangeHint": "Do {{max, number}} dni, żaden po dzisiejszym (UTC). Dzień z opiniami przetworzonymi w ostatniej godzinie jest pomijany i liczony, ponieważ ich liczby mogą jeszcze napływać.",
+      "confirmTitle": "Odbudować liczniki?",
+      "confirmMessage": "Liczniki od {{from}} do {{to}} są obliczane od nowa z zapisanych opinii i zapisywane tak, jak powinny. Opinie się nie zmieniają i nic nie jest usuwane. Ponowne przetwarzanie kategorii nie może się rozpocząć, dopóki odbudowa nie zakończy się.",
+      "progress": "{{from}} – {{to}} · {{done}} z {{total}} dni",
+      "counters": {
+        "rows_written": "Zapisane liczniki",
+        "rows_unchanged": "Już poprawne",
+        "rows_zeroed": "Ustawione na zero",
+        "rows_conflicted": "Zmienione w międzyczasie",
+        "days_unsettled": "Pominięte dni (najnowsze)",
+        "days_too_large": "Zbyt duże dni",
+        "days_empty": "Dni bez opinii"
+      },
+      "alreadyRunning": "Odbudowa lub ponowne przetwarzanie tych liczników już trwa. Poczekaj, aż się zakończy.",
+      "startError": "Nie udało się rozpocząć odbudowy."
+    },
     "reprocess": {
+      "changes": {
+        "toggle": "Co się zmieniło",
+        "loading": "Wczytywanie zmian",
+        "error": "Nie udało się wczytać zmian tego zadania.",
+        "none": "To zadanie nie zmieniło żadnej opinii.",
+        "truncated": "Pokazano pierwsze {{shown}} z {{total}} zmienionych opinii.",
+        "textChanged": "tekst zmieniony (nie jest tu kopiowany)"
+      },
       "title": "Ponownie przetwórz istniejące opinie",
       "description": "Po zmianie kategorii ponownie skategoryzuj opinie już zapisane w systemie. Opinie są aktualizowane na miejscu — nic nie zostanie usunięte.",
       "workspaceDescription": "Po zmianie kategorii lub wymiarów tego obszaru roboczego ponownie wyprowadź nimi jego zapisane opinie. Odczytywane i aktualizowane na miejscu są tylko opinie tego obszaru roboczego — nic nie zostanie usunięte, a inne obszary robocze pozostaną nietknięte.",

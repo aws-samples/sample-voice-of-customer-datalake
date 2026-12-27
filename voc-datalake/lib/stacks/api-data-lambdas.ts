@@ -13,6 +13,7 @@ import { serviceQuotasReadSuppressions } from '../utils/nag-suppressions';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { SOURCE_PLACEHOLDER } from '../utils/naming';
 import {
+  AGGREGATES_REBUILD_FUNCTION_BASE_NAME,
   FEEDBACK_EDIT_API_FUNCTION_BASE_NAME, INTEGRATIONS_API_FUNCTION_BASE_NAME, METRICS_API_FUNCTION_BASE_NAME,
   DESIGN_CAPTURE_FUNCTION_BASE_NAME, RETENTION_FUNCTION_BASE_NAME, SCRAPERS_API_FUNCTION_BASE_NAME, SETTINGS_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
@@ -441,6 +442,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // POST /settings/erasure starts an erasure job on the retention worker
   // (VocProcessingStack) the same way: async invoke by deterministic name.
   const retentionFunctionName = ctx.uniqueName(RETENTION_FUNCTION_BASE_NAME);
+  // (8.00.00, G135) POST /settings/aggregates/rebuild starts the counters' rebuild (VocProcessingStack) the same way.
+  const aggregatesRebuildFunctionName = ctx.uniqueName(AGGREGATES_REBUILD_FUNCTION_BASE_NAME);
   // ... and assist jobs plus the design-reference refresh run on the settings
   // assist twin (settings_handler: ASSIST_WORKER_FUNCTION). The API function no
   // longer invokes itself. Every ARN is built by name: grantInvoke() on a
@@ -452,8 +455,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const settingsWorkerName = assistWorkerName(ctx, SETTINGS_ASSIST_FUNCTION_BASE_NAME);
   settingsRole.addToPolicy(new iam.PolicyStatement({
     actions: ['lambda:InvokeFunction'],
-    resources: [categoryReprocessFunctionName, retentionFunctionName, settingsWorkerName, designCaptureFunctionName]
-      .map((resourceName) => functionArnByName(ctx, resourceName)),
+    resources: [categoryReprocessFunctionName, retentionFunctionName, settingsWorkerName, designCaptureFunctionName,
+      aggregatesRebuildFunctionName].map((resourceName) => functionArnByName(ctx, resourceName)),
   }));
   // Assist jobs (category generation):
   // the job row in the jobs table (shared/assist_jobs.py).
@@ -546,6 +549,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       // and this stack already deploys after Processing.
       CATEGORY_REPROCESS_FUNCTION: categoryReprocessFunctionName,
       RETENTION_FUNCTION: retentionFunctionName,
+      AGGREGATES_REBUILD_FUNCTION: aggregatesRebuildFunctionName,
       DESIGN_CAPTURE_FUNCTION: designCaptureFunctionName,
       DESIGN_INTEGRATIONS_SECRET_ARN: designIntegrationsSecretArn,
       ...designToolsEnv,

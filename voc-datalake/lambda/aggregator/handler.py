@@ -158,16 +158,15 @@ Known residuals
   `parallelizationFactor` and `batchSize` in
   `lib/stacks/processing-stack-consolidated.ts`, not putting the conditional
   reversals into a transaction.
-* NO RECONCILIATION JOB. Nothing recomputes a stored aggregate from the feedback
-  table, so drift already written stays written — the point above only stops new
-  drift arriving. A rebuild has to write ABSOLUTE values rather than replay
-  deltas: `if_not_exists(#field, :zero) + :inc` against a row that aged out of its
-  90-day TTL recreates that row under a fresh TTL, so a replayed delta is exactly
-  the negative-count resurrection the decrement condition exists to prevent. The
-  procedure is written up in `docs/processing-pipeline.md` ("Rebuilding aggregates
-  for a window") rather than shipped as a job, because it is a rare operator action
-  on a table the API already reads and a scheduled job would be a new Lambda, a new
-  role and a new schedule for it.
+* THE DAILY AGGREGATES RECONCILIATION (8.00.00, jobs/aggregates_check/handler.py) finds drift; it repairs none.
+  Each night it recounts yesterday's counters of every scope from the stored items, with this module's own
+  `counter_dimensions` (shared/aggregate_rebuild.py imports them), and writes a result row and `AggregatesMismatch`,
+  never a counter: drift already written stays written until it is rebuilt. A rebuild has to write ABSOLUTE values
+  rather than replay deltas: `if_not_exists(#field, :zero) + :inc` against a row that aged out of its 90-day TTL
+  recreates that row under a fresh TTL, so a replayed delta is exactly the negative-count resurrection the decrement
+  condition exists to prevent. The rebuild is `scripts/retention/rebuild_aggregates.py` for an operator and, for one
+  scope and date range, `voc-aggregates-rebuild`, which an admin starts from Administration (docs/processing-pipeline.md
+  "Rebuilding aggregates for a window").
 * `update_average` FLOORS `count`, NOT `sum` — see its docstring for why adding a
   bound on `sum` would refuse legitimate reversals rather than fix anything, and
   why the `sum` drift a reversal quoting a changed score leaves is detected by the

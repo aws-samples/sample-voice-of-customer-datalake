@@ -1105,7 +1105,8 @@ voc-engineering's literal
 `WS#default#…` rows and voc-agents' `CONNECTIONS#default…`, `ISSUE_RUN#default`, `ISSUE_TRIAGE#default`.
 **Not copied, counted** (they expire): `LOGS#`, `FAILURES#`, `DCRATE#`, `PRODUCTURL#`, `PRODUCTFILE#`, `PRODUCTX#`,
 `FORMSESSION#`, `FORMDRAFT#`, `FORMREPORTRATE#`, `RUNCANCEL#`, voc-idempotency, voc-jobs (`ASSIST#`), `MANUAL_IMPORT#`,
-`SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes. **Rebuilt:** counters, `board_audience`,
+`SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes, the daily aggregates reconciliation's
+`AGGREGATES_CHECK` rows (8.00.00). **Rebuilt:** counters, `board_audience`,
 `ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
 `MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`, `AGENTSEED` (`agent_seeds`),
@@ -1286,6 +1287,7 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Briefing dispatch, 15 min (`BriefingWorkerDispatchSchedule`) | deployment skipped; workspaces run | skipped (`deployment_moved`) | one of the dispatch's active workspaces (its `WS#{ws}#BRIEF` subscribers; default's copied by `briefs`) |
 | Agents' heartbeat, 15 min (`AgentRuntimeAgentHeartbeatSchedule`) | skipped | skipped; default's pass needs `-c engineeringWorkspace` = the mark's `migrated_to` | default's agents |
 | Adoption rollup, 03:05 UTC (`AdoptionRollupWorkerAdoptionRollupSchedule`) | skipped | skipped (rebuilt for default) | default's |
+| Daily aggregates reconciliation, 04:20 UTC (`AggregatesCheckWorkerAggregatesCheckSchedule`, 8.00.00) | skipped | skipped (reads only, writes its result rows) | default's |
 | Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
 | Trial expiry, hourly (`TrialExpirySchedule`) | unchanged | no deployment branch | unchanged (default is no trial) |
 | Engineering supervisor, 1 min (unless `-c engineeringAgents=false`) | no skip; M1 counts its runs (`engineering_runs`): end or stop each first | not defined yet | not defined yet |
