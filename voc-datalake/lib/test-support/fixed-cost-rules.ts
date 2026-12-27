@@ -188,10 +188,13 @@ export interface CountedFixedCost {
  * - `AWS::KMS::Key`: exactly ONE, the Core data key (about $1 a month), the accepted baseline. Every other
  *   encrypted resource uses it, with a narrow key-policy statement for a service principal (the alarm topic's
  *   CloudWatch grant, the schedule DLQ's EventBridge grant: lib/stacks/dlq-alarms.ts, ingestion-schedule-dlq.ts).
- * - `AWS::SecretsManager::Secret`: 3 today (about $0.40 a month each), a known baseline: the plugin-credentials
+ * - `AWS::SecretsManager::Secret`: 3 in 8.00.00 (about $0.40 a month each), a known baseline: the plugin-credentials
  *   secret (lib/stacks/ingestion-stack.ts) and the design-integrations and CDN signing-key secrets
- *   (lib/stacks/core-cdn.ts). A later release moves them to SSM Parameter Store (SecureString, no monthly fee) and
- *   brings this number to zero. These are the secrets CDK creates; the app creates none at run time
+ *   (lib/stacks/core-cdn-signing.ts). Since 8.00.00 (G151) the key pair and the tokens are SSM SecureStrings
+ *   (standard tier, no monthly fee; lib/utils/deployment-parameters.ts) and the two Core secrets are retired: kept
+ *   one release, read by nothing but the upgrade copy, because the deployed VocApiStack imports their ARNs; on a
+ *   deployment on workspaces the plugin-credentials secret is retired the same way. The release after 8.00.00 removes
+ *   them and lowers this to 1 (a deployment not on workspaces) and 0 (on workspaces). These are the secrets CDK creates; the app creates none at run time
  *   ({@link runtimeFixedCostFindings}): since decision 19 a workspace's credentials are SSM Parameter Store
  *   SecureStrings (standard tier, no monthly fee), not one secret per workspace.
  *
@@ -296,11 +299,15 @@ export function runtimeFixedCostFindings(templates: readonly StackTemplate[]): s
 
 const SNAPSTART_FINDINGS = SNAPSTART_FUNCTION_IDS.map((id) => new RegExp(`^AWS::Lambda::Function (GlobalMcp)?${id}[0-9A-F]{8}$`));
 
-// lib/utils/waf.ts: the CLOUDFRONT ACL (VocWebSearchStack), the REGIONAL ACL and its stage association (VocApiStack).
+// lib/utils/waf.ts: the CLOUDFRONT ACL (VocWebSearchStack), the REGIONAL ACL and its stage association (VocApiStack),
+// and each ACL's logging configuration (lib/utils/waf-logging.ts: per GB delivered, but a WAF resource, and it exists
+// only with its ACL; its CloudWatch Logs group is pay per use and no finding).
 const WAF_FINDINGS = [
   /^AWS::WAFv2::WebACL FrontendWebAcl$/,
+  /^AWS::WAFv2::LoggingConfiguration FrontendWebAclLogging$/,
   /^AWS::WAFv2::WebACL ApiWebAcl$/,
   /^AWS::WAFv2::WebACLAssociation ApiWebAclAssociation$/,
+  /^AWS::WAFv2::LoggingConfiguration ApiWebAclLogging$/,
 ];
 
 /**

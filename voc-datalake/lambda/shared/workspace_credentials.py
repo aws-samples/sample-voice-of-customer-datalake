@@ -44,8 +44,8 @@ from shared.workspace_ids import (
 __all__ = ['DESIGN_TOOLS_CREDENTIALS', 'DESIGN_TOOLS_TOKENS', 'MalformedCredentials', 'checked_credentials',
            'delete_credentials', 'delete_design_tools', 'delete_parameters',
            'delete_radar_exa_key', 'list_parameter_names', 'radar_exa_key_stored', 'read_credentials',
-           'read_design_tools', 'read_radar_exa_key', 'read_workspace', 'save_credentials', 'save_design_tools',
-           'save_radar_exa_key']
+           'read_design_tools', 'read_object_parameter', 'read_radar_exa_key', 'read_workspace', 'save_credentials',
+           'save_design_tools', 'save_object_parameter', 'save_radar_exa_key']
 
 #: The standard tier's limit on one parameter's value, in bytes.
 _MAX_BYTES: Final = 4096
@@ -133,11 +133,29 @@ def read_workspace(client: Any, prefix: str, ws: str) -> dict[str, dict]:
     return found
 
 
+def read_object_parameter(client: Any, name: str) -> dict:
+    """The JSON object one SecureString holds, by its full name, ``{}`` when it does not exist: a workspace's design
+    tokens below, and the deployment's own (8.00.00: ``/[<prefix>-]voc/design/integrations``, which CDK hands the
+    settings API; lib/utils/deployment-parameters.ts). ``MalformedCredentials`` for a value that is not a JSON object;
+    every other failure raises as boto3 raised it."""
+    return _keys_of(_read_parameter(client, name))
+
+
+def save_object_parameter(client: Any, name: str, *, what: str, stored: Mapping[str, Any], values: Mapping[str, Any],
+                          key_id: str) -> None:
+    """Write ``values`` (a read-modify-write of ``stored``) to the SecureString ``name`` when they changed: under
+    ``key_id``, standard tier, whole; over 4096 bytes a ``ValidationError`` naming ``what`` and nothing is written."""
+    if dict(values) == dict(stored):
+        return
+    value = checked_credentials(what, values)
+    client.put_parameter(Name=name, Value=value, Type='SecureString', KeyId=key_id, Overwrite=True, Tier='Standard')
+
+
 def read_design_tools(client: Any, prefix: str, ws: str) -> dict:
     """Workspace ``ws``'s design-tool tokens (``{figma_token?, github_token?}``), ``{}`` when none is saved: one
     GetParameter of shared/workspace_ids.py ``design_tools_parameter_name``. ``MalformedCredentials`` for a value that
     is not a JSON object; every other failure raises as boto3 raised it."""
-    return _keys_of(_read_parameter(client, design_tools_parameter_name(prefix, ws)))
+    return read_object_parameter(client, design_tools_parameter_name(prefix, ws))
 
 
 def save_design_tools(client: Any, prefix: str, ws: str, *, stored: Mapping[str, Any], values: Mapping[str, Any],
@@ -145,11 +163,8 @@ def save_design_tools(client: Any, prefix: str, ws: str, *, stored: Mapping[str,
     """Write ``values`` (the tokens after a read-modify-write of ``stored``) to the workspace's design-tool tokens when
     they changed, as ``save_credentials`` writes a plugin's: a SecureString under ``key_id``, standard tier, whole;
     over 4096 bytes a ``ValidationError`` and nothing is written."""
-    if dict(values) == dict(stored):
-        return
-    value = checked_credentials(DESIGN_TOOLS_CREDENTIALS, values)
-    client.put_parameter(Name=design_tools_parameter_name(prefix, ws), Value=value, Type='SecureString', KeyId=key_id,
-                         Overwrite=True, Tier='Standard')
+    save_object_parameter(client, design_tools_parameter_name(prefix, ws), what=DESIGN_TOOLS_CREDENTIALS,
+                          stored=stored, values=values, key_id=key_id)
 
 
 #: What a workspace's Radar Exa key parameter holds: ``{"api_key": "<the key>"}`` (one JSON object, as every

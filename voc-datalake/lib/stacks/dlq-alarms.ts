@@ -25,7 +25,10 @@ import { Construct } from 'constructs';
 import type { PluginManifest } from '../plugin-loader';
 import { MEMORY_EXTRACT_DLQ_BASE_NAME } from './memory-workers';
 import { BRIEFING_DLQ_BASE_NAME } from './briefing-worker';
-import { GLOBAL_MCP_SERVICE_NAME, RETENTION_FUNCTION_BASE_NAME, WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
+import {
+  AGGREGATES_CHECK_FUNCTION_BASE_NAME, GLOBAL_MCP_SERVICE_NAME, RETENTION_FUNCTION_BASE_NAME,
+  WORKSPACE_DELETE_FUNCTION_BASE_NAME,
+} from '../utils/function-names';
 import { inboundEmailConfig } from '../utils/inbound-email';
 import { workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { engineeringAgentsEnabled } from './engineering-broker';
@@ -306,6 +309,9 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // The retention worker's service (7.93.00): one alarm on its failed runs and owed lineage passes (EMF lines,
       // lambda/jobs/retention/registries.py `emit`; shared/ops_alerts.py `_retention_alarm`).
       OPS_ALERTS_RETENTION_SERVICE: RETENTION_FUNCTION_BASE_NAME,
+      // (8.00.00, G134) the daily aggregates reconciliation's service: one alarm on its AggregatesMismatch (EMF lines,
+      // lambda/shared/aggregates_check.py `emit_mismatches`; shared/ops_alerts.py `_aggregates_mismatch_alarm`).
+      OPS_ALERTS_AGGREGATES_CHECK_SERVICE: AGGREGATES_CHECK_FUNCTION_BASE_NAME,
       // Only with the hard delete: one alarm on a delete that failed with no resume left (M4's discard among them;
       // lambda/jobs/workspace_delete/handler.py `NEEDS_OPERATOR_METRIC`, shared/ops_alerts.py `_workspace_delete_alarm`).
       ...(workspaceHardDeleteEnabled(stack)

@@ -68,11 +68,15 @@ interface SourcesDraft {
  * none was saved), with that read one: a page left open while another admin saved another default gets a 409, and a
  * profile-only save never sends the default at all, so a stale page cannot put its old default back. On a scope with
  * none saved, picking the legacy policy back (Redact, then Keep as received) is the admin's choice: it is saved, and
- * audited, and the legacy hint goes.
+ * audited, and the legacy hint goes. `etag` (8.00.00): the version of the row the page read, sent back as `base_etag`,
+ * so a save another admin made since is a 409 instead of being replaced by this page's whole list.
  */
-function settingsToWire({ profiles, defaultPii }: SourcesDraft, read: PiiPolicy | null): SourceSettingsWire {
+function settingsToWire({ profiles, defaultPii }: SourcesDraft, read: PiiPolicy | null, etag: string | undefined): SourceSettingsWire {
   const sources = toWire(profiles)
-  return defaultPii === null || defaultPii === read ? { sources } : { sources, default_pii: defaultPii, default_pii_read: read }
+  const base = etag === undefined ? {} : { base_etag: etag }
+  return defaultPii === null || defaultPii === read
+    ? { sources, ...base }
+    : { sources, default_pii: defaultPii, default_pii_read: read, ...base }
 }
 
 /** What the field shows: the draft's choice, else what sources without a profile get now (the scope's legacy one). */
@@ -179,7 +183,7 @@ function ProfilesEditor({ stored, windows, windowsUnavailable, withErasure, eras
   })
   const { draft, edit, barProps, onFieldBlur } = useDraftEditor({
     initial: (): SourcesDraft => ({ profiles: toDraft(stored.sources), defaultPii: read }),
-    toWire: (next: SourcesDraft) => settingsToWire(next, read),
+    toWire: (next: SourcesDraft) => settingsToWire(next, read, stored.etag),
     problem: (next: SourcesDraft) => draftProblem(next.profiles),
     save: (wire: SourceSettingsWire) => saveSources(wire, scope, windowsSave()),
     onSaved: ({ settings, windows: savedWindows }) => {

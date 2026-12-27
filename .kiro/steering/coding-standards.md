@@ -331,15 +331,16 @@ const metricsLambda = new lambda.Function(stack, 'MetricsApi', {
   handler: 'metrics_handler.lambda_handler',
   // ...
 });
-feedbackTable.grantReadData(metricsRole);
-aggregatesTable.grantReadData(metricsRole);
+// Exactly the reads its code makes (lib/utils/table-write-grants.ts grantExactReads): no Scan, no stream read
+grantExactReads(feedbackTable, metricsRole, ['GetItem', 'Query', 'BatchGetItem']);
+grantExactReads(aggregatesTable, metricsRole, ['GetItem', 'Query', 'BatchGetItem']);
 
 // 2. Chat Lambda - chat conversations
 const chatLambda = new lambda.Function(stack, 'ChatApi', {
   handler: 'chat_handler.lambda_handler',
   // ...
 });
-grantReadAndWrites(conversationsTable, chatRole, ['PutItem', 'UpdateItem', 'DeleteItem']); // lib/utils/table-write-grants.ts
+grantExactReads(conversationsTable, chatRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem', 'DeleteItem']);
 
 // 3. Integrations Lambda - credentials and source schedules
 const integrationsLambda = new lambda.Function(stack, 'IntegrationsApi', {
@@ -347,7 +348,7 @@ const integrationsLambda = new lambda.Function(stack, 'IntegrationsApi', {
   // ...
 });
 // Secrets Manager + SSM (workspace credentials) + EventBridge (schedule rules) + invoke the ingestors
-grantReadAndWrites(aggregatesTable, integrationsRole, ['PutItem']);
+grantExactReads(aggregatesTable, integrationsRole, ['GetItem', 'Query', 'BatchGetItem'], ['PutItem']);
 
 // 4. Scrapers Lambda - web scraper management
 const scrapersLambda = new lambda.Function(stack, 'ScrapersApi', {
@@ -361,7 +362,7 @@ const settingsLambda = new lambda.Function(stack, 'SettingsApi', {
   handler: 'settings_handler.lambda_handler',
   // ...
 });
-grantReadAndWrites(aggregatesTable, settingsRole, ['PutItem', 'UpdateItem']);
+grantExactReads(aggregatesTable, settingsRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
 grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB', INBOX_CLAIM_PARTITION]); // its deletes, by partition
 // + Bedrock for category generation
 
@@ -370,9 +371,9 @@ const projectsLambda = new lambda.Function(stack, 'ProjectsApi', {
   handler: 'projects_handler.lambda_handler',
   // ...
 });
-// A project delete sweeps its rows and jobs with batch writes: every write, no stream reads
-projectsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
-jobsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
+// Its exact reads in a VocCoreStack policy; every write, batches included (a project delete sweeps its rows and
+// jobs), pinned by LeadingKeys to the partition families it writes (lib/stacks/api-projects-tables.ts)
+grantProjectsApiTables(ctx, projectsRole);
 // + Step Functions + Bedrock + S3 (avatars; every version of a deleted object, lib/utils/workspace-object-deletes.ts)
 
 // 7. Users Lambda - Cognito user administration
@@ -387,7 +388,7 @@ const feedbackFormLambda = new lambda.Function(stack, 'FeedbackFormApi', {
   handler: 'feedback_form_handler.lambda_handler',
   // ...
 });
-grantReadAndWrites(aggregatesTable, feedbackFormRole, ['PutItem', 'UpdateItem']);
+grantExactReads(aggregatesTable, feedbackFormRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
 grantKeyScopedWrites(aggregatesTable, feedbackFormRole, ['DeleteItem'], [
   'FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`,
   'FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`]);
@@ -400,8 +401,7 @@ const dataExplorerLambda = new lambda.Function(stack, 'DataExplorerApi', {
 });
 rawDataBucket.grantRead(dataExplorerRole);
 rawDataBucket.grantPut(dataExplorerRole); // with an explicit Deny on prototypes/*
-feedbackTable.grantReadData(dataExplorerRole);
-feedbackTable.grant(dataExplorerRole, 'dynamodb:UpdateItem'); // in-place edit only, no delete
+grantExactReads(feedbackTable, dataExplorerRole, ['GetItem', 'Query'], ['UpdateItem']); // in-place edit only, no delete
 ```
 
 **API Gateway Route Mapping:**
@@ -436,9 +436,9 @@ feedbackFormSubmitResource.addMethod('POST', feedbackFormIntegration);
 2. Create new Lambda Function with domain-specific handler
 3. Create LambdaIntegration
 4. Add API Gateway routes pointing to the new integration
-5. Grant only required table/service permissions to the role: `grantReadData` for reads, the exact writes the code
-   calls with `grantReadAndWrites` / `grantKeyScopedWrites` (`lib/utils/table-write-grants.ts`), never
-   `grantReadWriteData` on a table the role does not delete in. A delete of operational rows in a shared table is
+5. Grant only required table/service permissions to the role: exactly the reads and writes the code calls with
+   `grantExactReads` / `grantWrites` / `grantKeyScopedWrites` (`lib/utils/table-write-grants.ts`), never
+   `grantReadData` (every read, a Scan included) or `grantReadWriteData`. A delete of operational rows in a shared table is
    pinned by `dynamodb:LeadingKeys`; every deleter is listed in `lib/customer-data-deletes.test.ts`, and the
    `AUDIT#*` rows are denied to every writer but their own (`lib/utils/audit-row-guard.ts`, applied by
    `applyAppAspects`): a new code path that writes an audit row names its role in `AUDIT_WRITERS` there

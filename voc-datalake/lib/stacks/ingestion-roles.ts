@@ -1,9 +1,8 @@
 /**
- * VocIngestionStack's ingestor execution roles.
- *
- * Ingestors that need only the base grants share ONE role. A plugin gets a
- * dedicated role when it needs a permission that must belong to it alone, which
- * a grant on the shared role could not express:
+ * VocIngestionStack's ingestor execution roles: ONE ROLE PER PLUGIN (8.00.00, G149; before, the plugins that needed
+ * only the base grants shared `IngestionLambdaRole`, so each could read the others' credentials parameters and only
+ * the code-built name kept them apart). Every role reads its own plugin's credentials parameter alone. On top of the
+ * base grants a plugin's role holds what its manifest asks for, which belongs to it alone:
  *
  * - `infrastructure.ingestor.bedrock`: bedrock:InvokeModel on the curated model
  *   allowlist. It covers every model the per-surface picker can resolve to
@@ -45,23 +44,24 @@
  *
  * Every role has both runs' grants (docs/multi-workspace.md): a deployment-wide run
  * (an event that names no workspace) reads the shared API-credentials secret and
- * writes the raw bucket under `raw/*`, as before; a run in a workspace reads that
+ * writes the raw bucket under `raw/*`, as before, on a deployment NOT on workspaces only
+ * (an existing one before its migration): on workspaces there is no shared secret and no
+ * role holds a grant on it (8.00.00, G149/G151); a run in a workspace reads that
  * workspace's credentials parameter of ITS OWN plugin only (decision 19: `ssm:GetParameter`
  * on `voc/ws/{one workspace id}/credentials/{plugin}`, and a `kms:Decrypt` through SSM for
- * those names that is no second layer, since the role holds the key's grantEncryptDecrypt
- * below; lib/utils/workspace-secrets.ts; the shared role gets each of its plugins'
- * names, so between those plugins only the code-built name separates them), the names
- * built from the event's verified workspace; its config list is a `WS#{ws}#PLUGIN_CONFIG`
- * row of voc-aggregates, which every role already reads; and writes under
- * `ws/{one workspace id}/raw/*`. The deployment-wide grants go when
- * phase 2's last slice removes that path. Every deployment-wide run first reads the
+ * those names; lib/utils/workspace-secrets.ts), the names built from the event's verified
+ * workspace; its config list is a `WS#{ws}#PLUGIN_CONFIG` row of voc-aggregates, which every
+ * role already reads; and writes under `ws/{one workspace id}/raw/*`. IAM keeps each plugin to
+ * its own parameter (one role each); between workspaces the code-built name does (decision 1).
+ * The `kms:Decrypt` through SSM is no second layer: the role also holds the key for its queue,
+ * tables and bucket (`grantEncryptDecrypt`, and CDK's own grants of those), so the boundary is
+ * the GetParameter resource. Every deployment-wide run first reads the
  * migration's freeze row (`MIGRATION#freeze`, its keys) and the cut-over's mark
  * (`MIGRATION#mark`, its keys and `migrated_to`), GetItem only: the tick skips its run
  * while frozen (7.373.00) and once moved (7.581.00); any other is refused once moved
  * (7.585.00).
  *
- * Resources are created on the stack itself (logical ids `IngestionLambdaRole`
- * and `IngestorRole<Plugin>`).
+ * Resources are created on the stack itself (logical ids `IngestorRole<Plugin>`).
  */
 import type * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -75,7 +75,7 @@ import { capitalize } from '../plugin-loader';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { inferenceScopeOf } from '../utils/inference-scope';
 import { piiDetectionStatement } from '../utils/pii-redaction';
-import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites } from '../utils/table-write-grants';
 import { grantInvokeByName } from '../utils/worker-lambda';
 import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceStatusRead,
@@ -117,15 +117,16 @@ export interface BaseIngestionGrants {
   processingQueue: sqs.IQueue;
   rawDataBucket: s3.IBucket;
   kmsKey: kms.IKey;
-  /** The deployment's shared API-credentials secret: a deployment-wide run's (an event that names no workspace). */
-  apiSecrets: secretsmanager.ISecret;
+  /** The deployment's shared API-credentials secret: a deployment-wide run's (an event that names no workspace), on a
+   *  deployment not on workspaces; undefined on workspaces, where no role is granted it (8.00.00). */
+  apiSecrets: secretsmanager.ISecret | undefined;
   /** The workspaces' parameters' prefixed base path (`voc/ws`, `<prefix>-voc/ws`; lib/utils/workspace-secrets.ts). */
   workspaceParameterBasePath: string;
   /** The stack's prefix-aware names: the GitHub Apps' token function's (engineering-app-tokens.ts engineeringAppTokens). */
   uniqueName: (baseName: string) => string;
 }
 
-/** What decides whether a plugin's ingestor needs a role of its own. */
+/** What a plugin's ingestor role holds beyond the base grants. */
 export interface IngestorRoleNeeds {
   bedrock: boolean;
   /** The browser its sessions run on (`infrastructure.ingestor.browser`); undefined for a plugin without one. */
@@ -136,13 +137,6 @@ export interface IngestorRoleNeeds {
   scheduleRuleName: string | undefined;
   /** The plugin's function name: a scheduled role may invoke this function, and only it (the tick's fan-out). */
   functionName: string;
-  /** Job-end notices (`infrastructure.ingestor.jobNotices`): a dedicated role, so no other plugin may publish. */
-  jobNotices?: boolean;
-}
-
-/** Whether a plugin's needs call for a role of its own (else the shared one). */
-function needsOwnRole({ bedrock, browser, webSearch = false, scheduleRuleName, jobNotices = false }: IngestorRoleNeeds): boolean {
-  return bedrock || browser !== undefined || webSearch || scheduleRuleName !== undefined || jobNotices;
 }
 
 /** The AWS-managed AgentCore browser: an `aws`-owned resource, one per region. */
@@ -248,25 +242,16 @@ export function managedBrowserStatements(stack: cdk.Stack): iam.PolicyStatement[
 }
 
 export class IngestorRoles {
-  // Created on first use, so a deployment whose ingestors all have dedicated
-  // roles gets no role nothing assumes.
-  private shared?: iam.Role;
-
   constructor(private readonly stack: cdk.Stack, private readonly grants: BaseIngestionGrants) {}
 
-  /** The role a plugin's ingestor runs as. */
+  /** The role a plugin's ingestor runs as: its own, always (8.00.00, G149), so a grant one plugin needs (job notices'
+   *  realtime publish, ingestion-stack.ts) reaches no other plugin. */
   roleFor(
     pluginId: string,
     needs: IngestorRoleNeeds,
   ): iam.Role {
     const { bedrock, browser, webSearch = false, scheduleRuleName, functionName } = needs;
     const appTokens = this.appTokensFor(pluginId);
-    if (!needsOwnRole(needs) && appTokens === undefined) {
-      this.shared ??= this.newRole('IngestionLambdaRole');
-      this.grantOwnParameters(this.shared, pluginId);
-      return this.shared;
-    }
-
     const role = this.newRole(`IngestorRole${capitalize(pluginId)}`);
     this.grantOwnParameters(role, pluginId);
 
@@ -304,8 +289,7 @@ export class IngestorRoles {
     if (statements.length > 0) acknowledgeNag(role, [starAcknowledgement(browser !== undefined, webSearch)]);
   }
 
-  /** A run in a workspace reads `pluginId`'s one credentials parameter there (decision 19); on the shared role the
-   *  other plugins' are granted too, so between those only the code-built name separates them. */
+  /** A run in a workspace reads `pluginId`'s one credentials parameter there (decision 19), and no other plugin's. */
   private grantOwnParameters(role: iam.Role, pluginId: string): void {
     const { kmsKey, workspaceParameterBasePath } = this.grants;
     grantWorkspaceParameterRead(this.stack, role, workspaceParameterBasePath, kmsKey, [pluginId]);
@@ -339,14 +323,20 @@ export class IngestorRoles {
     });
 
     const {
-      watermarksTable, aggregatesTable, workspacesTable, processingQueue, rawDataBucket, kmsKey, apiSecrets,
+      watermarksTable, aggregatesTable, workspacesTable, processingQueue, rawDataBucket, kmsKey,
     } = this.grants;
-    watermarksTable.grantReadWriteData(role);
+    // (8.00.00, G148) A watermark is read by key and put whole (plugins/_shared/base_ingestor.py `get_watermark`,
+    // `set_watermark`, the refused runs' row): GetItem and PutItem, never an update, a delete (only voc-retention deletes
+    // there, an erasure's email senders), a batch or a Scan.
+    grantExactReads(watermarksTable, role, ['GetItem'], ['PutItem']);
     // Run rows and counters (Put + Update, _shared/base_ingestor.py, the webscraper), and a workspace watermark's
     // directory row (`WS#{ws}#WATERMARK_KEYS`: its key alone, put unconditionally each time, so idempotent;
     // base_ingestor.py `_list_watermark`; the hard delete finds every watermark by it); the circuit breaker
     // (_shared/circuit_breaker.py) deletes only its own CIRCUIT# rows (deployment-wide and per workspace) when it closes.
-    grantReadAndWrites(aggregatesTable, role, ['PutItem', 'UpdateItem']);
+    // (G148) Its reads there: GetItem (a config, a settings row, the breaker's row) and Query (the breaker's recent
+    // failures, plugins/_shared/circuit_breaker.py; the last run, shared/run_rows.py; the import runs); no batch read, no
+    // ConditionCheckItem (its one transaction is the tick's claim in voc-idempotency), no Scan.
+    grantExactReads(aggregatesTable, role, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
     // A run in a workspace (and the tick, per workspace) reads its META status first: GetItem of `WS#*` held to pk, sk
     // and status (base_ingestor.py `workspace_active`), so a workspace being deleted gets no new data.
     grantWorkspaceStatusRead(role, workspacesTable);
@@ -370,12 +360,23 @@ export class IngestorRoles {
     rawDataBucket.grantPut(role, `${QUARANTINE_PREFIX}*`);
     rawDataBucket.grantPut(role, `${WORKSPACE_QUARANTINE_PREFIX}*`);
     kmsKey.grantEncryptDecrypt(role);
-    // The deployment-wide run's shared secret, kept for a deployment not on workspaces yet (not migrated): a
-    // deployment born on workspaces refuses that run (plugins/_shared/base_ingestor.py, 8.00.00). A run in a
-    // workspace reads its own plugin's parameters: grantOwnParameters, per plugin.
-    apiSecrets.grantRead(role);
+    // A deployment born on workspaces refuses the deployment-wide run (plugins/_shared/base_ingestor.py, 8.00.00).
+    this.grantSharedSecret(role);
     role.addToPolicy(piiDetectionStatement()); // source PII policy (docs/source-policies.md)
 
     return role;
+  }
+
+  /** The deployment-wide run's shared secret, on a deployment not on workspaces only (an existing one before its
+   *  migration; on workspaces there is none, 8.00.00). (A run in a workspace reads its own plugin's parameters:
+   *  grantOwnParameters.) GetSecretValue alone (the code's one call, plugins/_shared/plugin_secrets.py), decrypted with
+   *  the key's grant: never `grantRead`, which on the CMK-encrypted secret would name this role in VocCoreStack's key
+   *  policy, a cross-stack cycle. */
+  private grantSharedSecret(role: iam.Role): void {
+    const { apiSecrets } = this.grants;
+    if (apiSecrets === undefined) return;
+    role.addToPolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'], resources: [apiSecrets.secretArn],
+    }));
   }
 }

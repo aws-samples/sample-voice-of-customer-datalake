@@ -158,7 +158,45 @@
       "ownersUnavailable": "No se pudo cargar la lista de usuarios, así que ahora no se pueden añadir responsables.",
       "ownersHint": "Los responsables ven automáticamente los comentarios de esta categoría."
     },
+    "rebuild": {
+      "title": "Reconstruir los contadores",
+      "description": "Las cifras del panel se guardan como contadores junto a las reseñas. Cada noche, la conciliación diaria de agregados vuelve a contar el día anterior a partir de las reseñas guardadas y muestra aquí si los contadores coinciden. Para reparar un intervalo, reconstrúyalo: las cifras se recalculan a partir de las reseñas guardadas y se escriben como deben ser. No se borra nada y las reseñas no cambian.",
+      "workspaceDescription": "Las cifras de este espacio de trabajo se guardan como contadores junto a sus reseñas. Cada noche, la conciliación diaria de agregados vuelve a contar el día anterior a partir de sus reseñas guardadas y muestra aquí si los contadores coinciden. Para reparar un intervalo, reconstrúyalo: solo se recalculan los contadores de este espacio de trabajo a partir de sus reseñas. No se borra nada y los demás espacios de trabajo no se tocan.",
+      "noCheck": "Aún no se ha ejecutado ninguna comprobación diaria.",
+      "checkedDay": "Última comprobación: {{day}}",
+      "mismatched": "Contadores que difieren: {{count, number}}",
+      "check": {
+        "match": "Los contadores coinciden",
+        "mismatch": "Los contadores difieren",
+        "unsettled": "Aún llegando",
+        "too_large": "Día demasiado grande para comprobarlo"
+      },
+      "start": "Reconstruir los contadores",
+      "rangeHint": "Hasta {{max, number}} días, ninguno posterior a hoy (UTC). Un día con reseñas procesadas en la última hora se omite y se cuenta, porque sus cifras aún pueden estar llegando.",
+      "confirmTitle": "¿Reconstruir los contadores?",
+      "confirmMessage": "Los contadores del {{from}} al {{to}} se recalculan a partir de las reseñas guardadas y se escriben como deben ser. Las reseñas no cambian y no se borra nada. Un reprocesamiento de categorías no podrá empezar hasta que termine.",
+      "progress": "{{from}} – {{to}} · {{done}} de {{total}} días",
+      "counters": {
+        "rows_written": "Contadores escritos",
+        "rows_unchanged": "Ya correctos",
+        "rows_zeroed": "Puestos a cero",
+        "rows_conflicted": "Cambiados entretanto",
+        "days_unsettled": "Días omitidos (recientes)",
+        "days_too_large": "Días demasiado grandes",
+        "days_empty": "Días sin reseñas"
+      },
+      "alreadyRunning": "Ya hay una reconstrucción o un reprocesamiento de estos contadores en curso. Espere a que termine.",
+      "startError": "No se pudo iniciar la reconstrucción."
+    },
     "reprocess": {
+      "changes": {
+        "toggle": "Qué cambió",
+        "loading": "Cargando los cambios",
+        "error": "No se pudieron cargar los cambios de este trabajo.",
+        "none": "Este trabajo no cambió ninguna reseña.",
+        "truncated": "Se muestran las primeras {{shown}} de {{total}} reseñas cambiadas.",
+        "textChanged": "texto cambiado (no se copia aquí)"
+      },
       "title": "Reprocesar los comentarios existentes",
       "description": "Tras cambiar las categorías, vuelve a categorizar las reseñas ya guardadas. Las reseñas se actualizan en su sitio: no se elimina nada.",
       "workspaceDescription": "Tras cambiar las categorías o dimensiones de este espacio de trabajo, vuelve a derivar con ellas sus reseñas guardadas. Solo se leen las reseñas de este espacio de trabajo y se actualizan en su sitio: no se elimina nada y los demás espacios de trabajo no se tocan.",

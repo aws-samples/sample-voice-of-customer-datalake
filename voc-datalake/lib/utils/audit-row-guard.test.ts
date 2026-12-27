@@ -173,12 +173,13 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   // 7.122.00: also the changes of a scope's default PII policy, the deployment's AUDIT#source_default and a
   // workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern), so a pattern's StringNotLike. 7.618.00: an
   // admin's Check again of the models (AUDIT#model_check). 8.00.00: an erasure's participants resolved
-  // (AUDIT#erasure_resolutions).
-  it('the settings API may put only AUDIT#delete, the source default\'s, the model check\'s and the erasure resolutions\' audit rows in voc-aggregates', () => {
+  // (AUDIT#erasure_resolutions); (G136) the deployment's write audit, a partition a day (AUDIT#write#*,
+  // lambda/shared/write_audit.py).
+  it('the settings API may put only AUDIT#delete, the source default\'s, the model check\'s, the erasure resolutions\' and the write audit rows in voc-aggregates', () => {
     const deny = aggregatesPutDeny('VocApiStack/SettingsLambdaRole');
     expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
       'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#source_default', `WS#ws_${'?'.repeat(26)}#AUDIT#source_default`,
-        'AUDIT#model_check', 'AUDIT#erasure_resolutions'] } });
+        'AUDIT#model_check', 'AUDIT#erasure_resolutions', 'AUDIT#write#*'] } });
   });
 
   it('the settings API\'s own partitions are the ones its Deny lets through, and no other audit key is', () => {
@@ -188,7 +189,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     const deniedPut = (key: string) => AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
       .some((pattern) => iamLike(pattern, key)) && !own.some((pattern) => iamLike(pattern, key));
     for (const key of ['AUDIT#delete', 'AUDIT#source_default', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#source_default',
-      'AUDIT#model_check', 'AUDIT#erasure_resolutions']) {
+      'AUDIT#model_check', 'AUDIT#erasure_resolutions', 'AUDIT#write#2026-12-27']) {
       expect(deniedPut(key), key).toBe(false);
     }
     for (const key of ['AUDIT#retention', 'AUDIT#tombstone#web', 'AUDIT#source_defaults', 'AUDIT#model_checks',
@@ -231,10 +232,10 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     ]);
   });
 
-  it('the feedback forms put only a deployment form\'s AUDIT#delete in voc-aggregates and AUDIT#WS#* in voc-workspaces', () => {
+  it('the feedback forms put only a deployment form\'s AUDIT#delete and the write audit in voc-aggregates and AUDIT#WS#* in voc-workspaces', () => {
     expect(partitionLimits('VocApiStack/FeedbackFormLambdaRole')).toStrictEqual([
       { tables: ['AggregatesTable'], condition: { ...AUDIT_CONDITION,
-        'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] } } },
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#write#*'] } } },
       { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
         'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
     ]);

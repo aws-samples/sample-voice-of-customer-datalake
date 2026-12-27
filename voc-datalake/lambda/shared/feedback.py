@@ -91,14 +91,13 @@ PERSONA_FIELD = 'persona_type'
 # (`existing_customer|prospect|churn_risk|advocate|unknown`) rather than as a
 # bespoke `Unknown`: the contract already defines a value for this exact idea, so
 # every bucket name is one the contract declares. Aggregate rows written before the
-# field moved keep their old `Unknown` bucket until an operator rebuilds them
-# (`scripts/retention/rebuild_aggregates.py`: the rows no longer expire); the
-# transition is forward-only by design, with one
-# exception on the REVERSAL path — see `aggregator/handler.py::LEGACY_PERSONA_FIELD`.
+# field moved keep their old `Unknown` bucket: aggregates are kept for good, and since
+# 8.00.00 no reversal brings those rows down. `scripts/retention/rebuild_aggregates.py`
+# zeroes every persona row outside PERSONA_ARCHETYPES (CHANGELOG 8.00.00, Upgrade notes).
 #
-# ⚠️ SO UNTIL A REBUILD THE TWO BRANCHES OF ONE ROUTE DISAGREE, which is worth
-# saying plainly because it is an instance of the very defect class this
-# file exists to prevent. `/metrics/personas` and `/feedback/entities` each have a
+# ⚠️ SO UNTIL THAT REBUILD RAN THE TWO BRANCHES OF ONE ROUTE DISAGREE, which is worth
+# saying plainly because it is an instance of the very defect class this file exists
+# to prevent. `/metrics/personas` and `/feedback/entities` each have a
 # SCAN branch that re-derives the bucket from raw items — so it reports the new axis
 # for every item, whatever wrote it — and an AGGREGATES branch that reports what the
 # stored rows say, which for pre-move days is legacy free text plus `Unknown`. Over a
@@ -106,8 +105,7 @@ PERSONA_FIELD = 'persona_type'
 # `unknown` as two buckets meaning one thing, and `?date_basis=review` answers
 # differently for the same window. Accepted rather than papered over: folding
 # `Unknown` into this value at the two aggregates strip sites would hide the
-# disagreement without making the stored rows agree, and the write side needs the two
-# spellings to stay distinct (`LEGACY_PERSONA_UNKNOWN`).
+# disagreement without making the stored rows agree; the rebuild is what makes them agree.
 #
 # WHAT THIS BUCKET CANNOT TELL YOU, said out loud because the next person to ask
 # "is enrichment healthy?" will look exactly here: it merges "the enrichment
@@ -133,15 +131,11 @@ PERSONA_UNKNOWN = 'unknown'
 # the rows this deploy writes are exactly `PERSONA_PREFIX + <a member of this set>`
 # and nothing else. Two things depend on that being a FACT:
 #
-#   * the reversal's pre-deploy compatibility
-#     (`aggregator/handler.py::_reverse_a_pre_deploy_persona_row`) builds a partition
-#     key out of a free-text `persona_name` and must refuse to aim its `-1` at a row
-#     this deploy actively writes. Membership of this set is the only way it can know
-#     — and while an arbitrary `persona_type` could still reach a pk, that test was
-#     WRONG: review demonstrated a live `METRIC#persona#loyal` row (this repo's own
-#     fixtures use `persona_type: 'loyal'`, and `PUT /data-explorer/feedback` accepts
-#     the field with no allowlist) decremented 500 → 499 for an item counted
-#     elsewhere, because `loyal` is not in this set and so passed the guard;
+#   * `scripts/retention/rebuild_aggregates.py` zeroes every persona row outside this
+#     set as one only the old `persona_name` derivation wrote. While an arbitrary
+#     `persona_type` could still reach a pk that would have zeroed a live row (this
+#     repo's own fixtures use `persona_type: 'loyal'`, and `PUT /data-explorer/feedback`
+#     accepts the field with no allowlist);
 #   * a dimension a caller GROUPS BY is only useful if its value space is knowable.
 #     An MCP client reading these keys can enumerate them from the contract.
 #
@@ -199,7 +193,7 @@ def persona_bucket(item: dict) -> str:
     docstrings can keep aligned. The property the axis now rests on — every row this
     deploy writes is named by a member of PERSONA_ARCHETYPES — is a property of the
     DERIVATION, not of the constants, so a second copy of it is a second place the
-    value space can be widened. The write side's collision guard would then be
+    value space can be widened. The rebuild's zeroing of old-axis rows would then be
     reasoning about a set the read side no longer respects.
 
     `or`, not a `.get` default: the processor strips None before writing, but a
@@ -210,7 +204,7 @@ def persona_bucket(item: dict) -> str:
 
     Membership, not just non-emptiness, and the two call sites need it for different
     halves of one reason. On the WRITE side it is what makes the rows this deploy
-    creates enumerable, which the pre-deploy collision guard depends on. On the READ
+    creates enumerable, which the rebuild's zeroing of old-axis rows depends on. On the READ
     side it is what stops the scan branch reporting a bucket the aggregates branch
     could not have produced for the same item — one window, two branches, two value
     spaces, which is the defect class this axis has now been repaired for twice.
@@ -223,7 +217,7 @@ def has_legacy_persona_buckets(buckets: Iterable[str]) -> bool:
     """Does this persona breakdown contain a bucket the current axis cannot write?
 
     🔑 A READ-SIDE HONESTY FLAG, and the reason it exists is the transition note at
-    `PERSONA_UNKNOWN`: until a rebuild of the window the aggregates branch of
+    `PERSONA_UNKNOWN`: until `rebuild_aggregates.py` ran, the aggregates branch of
     `/metrics/personas` and `/feedback/entities` returns rows written by the old
     derivation — free-text names and a capitalised `Unknown` — beside the enum's
     values, and a caller cannot tell residue from a live bucket. An MCP client is a
@@ -240,12 +234,11 @@ def has_legacy_persona_buckets(buckets: Iterable[str]) -> bool:
     corrupts the one bucket an operator watches to judge enrichment health. The counts
     come back exactly as stored; only their presence is flagged.
 
-    Membership of PERSONA_ARCHETYPES is the whole test, and it is complete for the
-    same reason the aggregator's collision guard is: `persona_bucket` closes the axis,
-    so every bucket THIS deploy can write is a member. Deletable once no pre-move
-    aggregate row is left (the rows no longer expire: once an operator has rebuilt the
-    windows that hold them, `scripts/retention/rebuild_aggregates.py`), and the flag
-    going permanently false is the signal.
+    Membership of PERSONA_ARCHETYPES is the whole test, and it is complete because
+    `persona_bucket` closes the axis, so every bucket THIS deploy can write is a
+    member. The callers pass only buckets holding a count: the rebuild zeroes a
+    pre-move row rather than deleting it, so a zeroed row is residue that holds nothing
+    and the flag is false once the rebuild ran.
     """
     return any(bucket not in PERSONA_ARCHETYPES for bucket in buckets)
 

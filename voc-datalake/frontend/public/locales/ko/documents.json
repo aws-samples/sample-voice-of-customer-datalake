@@ -79,6 +79,37 @@
     "titleHint": "클릭하여 이름을 바꿉니다. Enter는 저장, Escape는 취소합니다.",
     "titleRequired": "문서에는 이름이 필요합니다."
   },
+  "lineage": {
+    "open": "계보",
+    "openHint": "리뷰를 인용한 각 문장을 해당 리뷰와 데이터 레이크의 보관 위치까지 추적합니다",
+    "title": "계보",
+    "hint": "리뷰를 인용한 각 문장과 그 문장이 인용한 리뷰입니다. 볼 수 없는 리뷰나 이후 삭제된 리뷰는 사용할 수 없음으로 표시됩니다.",
+    "loading": "문서를 추적하는 중…",
+    "empty": "이 문서는 리뷰를 인용하지 않으며, 작성에 사용된 리뷰도 기록되어 있지 않습니다.",
+    "sentencesHeading": "인용이 있는 문장",
+    "sentence": "문장 {{n, number}}",
+    "cites": "인용한 리뷰",
+    "sentencesTruncated": "인용이 있는 문장은 처음 300개만 표시됩니다.",
+    "evidenceHeading": "작성에 사용된 리뷰",
+    "evidenceNote": "이 문서는 본문에서 리뷰를 인용하지 않으므로, 작성에 사용된 리뷰 {{n, number}}개로 추적합니다.",
+    "openReview": "리뷰 열기",
+    "unavailable": "사용할 수 없음",
+    "notTraced": "아직 추적하지 않음: 더 불러오기를 사용하세요.",
+    "left": "추적할 항목 {{n, number}}개 남음",
+    "moreFailed": "더 불러오지 못했습니다. 다시 시도하세요.",
+    "loadMore": "더 불러오기",
+    "loadingMore": "불러오는 중…",
+    "unlisted": "리뷰 {{n, number}}개가 더 있지만 너무 많아 여기에 표시할 수 없습니다.",
+    "keys": {
+      "summary": "레이크의 보관 위치",
+      "bronze": "브론즈(원본 버전)",
+      "silver": "실버 기록",
+      "current": "현재",
+      "notArchived": "보관되지 않음: 소스의 정책에 따라 원본 사본을 보관하지 않습니다.",
+      "noHistory": "이전 버전이 없습니다.",
+      "truncated": "여기에 표시된 것보다 더 많이 저장되어 있습니다."
+    }
+  },
   "comments": {
     "hint": "구절에 댓글을 달려면 텍스트를 선택하고 [댓글]을 누르거나 Ctrl+Alt+M(Mac에서는 ⌘⌥M)을 누르세요.",
     "draftOpen": "먼저 작성 중인 댓글을 마치거나 취소하세요.",

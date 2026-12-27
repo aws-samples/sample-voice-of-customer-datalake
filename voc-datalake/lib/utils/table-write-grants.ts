@@ -2,10 +2,11 @@
  * Exact DynamoDB WRITE grants (owner decision, wave C: no role holds a delete it does not use).
  *
  * `grantReadWriteData` hands a role all four write actions (PutItem, UpdateItem, DeleteItem, BatchWriteItem)
- * whatever its code calls, so a read-mostly API could delete rows it never touches. These helpers keep the read
- * side of CDK's grant (`grantReadData`: the reads, the table's indexes, kms:Decrypt) and grant ONLY the write
- * actions the role's handler calls, with the key actions a write needs: CDK's write key actions, plus kms:Decrypt
- * for the write-only helpers, which have no read half to bring it.
+ * whatever its code calls, so a read-mostly API could delete rows it never touches, and `grantReadData` every read,
+ * a Scan and the stream reads included. These helpers grant ONLY the reads ({@link grantExactReads}, 8.00.00, G148:
+ * no role holds `grantReadData` any more) and the write actions the role's handler calls, with the key actions a
+ * write needs: CDK's write key actions, plus kms:Decrypt for the write-only helpers, which have no read half to
+ * bring it.
  *
  * A role that must delete OPERATIONAL rows (a circuit-breaker row, a lock, a pointer, a form) in a table that also
  * holds customer or audit rows gets that delete pinned by `dynamodb:LeadingKeys` to those rows' partitions
@@ -20,6 +21,8 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 
 /** The DynamoDB item writes a role can be granted. */
 export type TableWrite = 'PutItem' | 'UpdateItem' | 'DeleteItem' | 'BatchWriteItem';
+/** The DynamoDB reads a role can be granted one by one (8.00.00, G148): the ones its code calls on that table. */
+export type TableRead = 'GetItem' | 'Query' | 'BatchGetItem' | 'ConditionCheckItem' | 'Scan' | 'DescribeTable';
 
 /** What `grantReadWriteData` adds on the table's KMS key for a write (aws-dynamodb perms.ts KEY_WRITE_ACTIONS). */
 const KEY_WRITE_ACTIONS = ['kms:Encrypt', 'kms:ReEncrypt*', 'kms:GenerateDataKey*'] as const;
@@ -32,11 +35,36 @@ const KEY_WRITE_ACTIONS = ['kms:Encrypt', 'kms:ReEncrypt*', 'kms:GenerateDataKey
  */
 export const KEY_ACTIONS_FOR_WRITE_ONLY_GRANT = [...KEY_WRITE_ACTIONS, 'kms:Decrypt'] as const;
 
-/** CDK's `grantReadData` actions but its stream reads: GetRecords and GetShardIterator act on a stream's ARN only, so
- *  on a table's and its indexes' they grant nothing and only cost the role's inline quota (api-stack-mcp.test.ts).
- *  `table.grant(role, ...TABLE_READS)` brings no key actions: the caller grants the table key's itself. */
-export const TABLE_READS = ['dynamodb:BatchGetItem', 'dynamodb:Query', 'dynamodb:GetItem', 'dynamodb:Scan',
-  'dynamodb:ConditionCheckItem', 'dynamodb:DescribeTable'] as const;
+/**
+ * Grant `grantee` exactly `reads` on the table and its indexes, plus exactly `writes` (8.00.00, G148), instead of
+ * `grantReadData`'s every read: a role whose code never scans holds no Scan (a whole table's read), none holds the
+ * stream reads (GetRecords and GetShardIterator act on a stream's ARN only: on a table's and its indexes' they grant
+ * nothing and only cost the role's inline quota) or a DescribeTable it
+ * never calls. `table.grant` names the table and each of its indexes (lib/utils/exact-grants.ts makes `/index/*` one
+ * ARN per index), so policy minimization folds a table's reads and writes into one statement. The table key's
+ * `kms:Decrypt` (what `grantReadData` adds; its `kms:DescribeKey` no read calls) and, with writes, CDK's write key
+ * actions.
+ */
+export function grantExactReads(
+  table: dynamodb.ITable, grantee: iam.IGrantable, reads: readonly TableRead[], writes: readonly TableWrite[] = [],
+): void {
+  if (reads.length === 0) throw new Error('grantExactReads: name at least one read (a write-only role: grantWrites)');
+  table.grant(grantee, ...reads.map((read) => `dynamodb:${read}`), ...writes.map((write) => `dynamodb:${write}`));
+  table.encryptionKey?.grant(grantee, 'kms:Decrypt', ...(writes.length > 0 ? KEY_WRITE_ACTIONS : []));
+}
+
+/**
+ * The same reads as {@link grantExactReads}, as a statement for a customer-managed policy (8.00.00, G148): on the table
+ * and its indexes (`<table>/index/*`, which lib/utils/exact-grants.ts makes one ARN per index of that table, none for a
+ * table without one), and no key action: the role the policy is attached to holds the table key's own.
+ */
+export function exactReadStatement(table: dynamodb.ITable, reads: readonly TableRead[]): iam.PolicyStatement {
+  if (reads.length === 0) throw new Error('exactReadStatement: name at least one read');
+  return new iam.PolicyStatement({
+    actions: reads.map((read) => `dynamodb:${read}`),
+    resources: [table.tableArn, `${table.tableArn}/index/*`],
+  });
+}
 
 /** One Allow of `writes` on the table itself (never its indexes: a write names the table), plus the key actions. */
 function addWriteStatement(
@@ -49,20 +77,6 @@ function addWriteStatement(
     conditions,
   }));
   table.encryptionKey?.grant(grantee, ...KEY_ACTIONS_FOR_WRITE_ONLY_GRANT);
-}
-
-/**
- * Grant `grantee` the table's reads plus exactly `writes` (none: a read-only grant). The writes go through
- * `table.grant` (the table and its indexes, like CDK's own read/write grants), so policy minimization folds them
- * into the read statement instead of adding one per table.
- */
-export function grantReadAndWrites(
-  table: dynamodb.ITable, grantee: iam.IGrantable, writes: readonly TableWrite[],
-): void {
-  table.grantReadData(grantee);
-  if (writes.length === 0) return;
-  table.grant(grantee, ...writes.map((write) => `dynamodb:${write}`));
-  table.encryptionKey?.grant(grantee, ...KEY_WRITE_ACTIONS);
 }
 
 /** Grant exactly `writes` on the table (no reads), with the key actions a write needs. */

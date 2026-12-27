@@ -23,9 +23,12 @@ from moto import mock_aws
 
 import settings_handler
 from settings_handler import lambda_handler
+from shared import config_write_guard
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
 
 TABLE = 'test-aggregates-source-default'
+#: The version GET answers for a row no save wrote (no ``updated_at``): none, or a seed.
+NO_ROW_ETAG = config_write_guard.etag({'updated_at': None})
 USER_CLAIMS = {'sub': 'user-1', 'cognito:username': 'casey', 'cognito:groups': 'users'}
 ADMIN_CLAIMS = {'sub': 'sub-admin', 'cognito:username': 'ana', 'email': 'ana@example.com', 'cognito:groups': 'admins'}
 ROW_KEY = {'pk': 'SETTINGS#sources', 'sk': 'config'}
@@ -70,13 +73,15 @@ def _audit(table: Any, pk: str = AUDIT_PK) -> list[dict]:
 class TestGet:
     def test_a_deployment_that_never_saved_one_answers_allow_not_saved(self, route):
         assert route('GET', '/settings/sources') == (200, {'sources': [], 'default_pii': 'allow',
-                                                           'default_pii_saved': False, 'feedback_form_pii': 'allow'})
+                                                           'default_pii_saved': False, 'feedback_form_pii': 'allow',
+                                                           'etag': NO_ROW_ETAG})
 
     @pytest.mark.parametrize('stored', ['allow', 'redact', 'summary_only'])
     def test_a_saved_default_is_answered_as_saved(self, route, table, stored):
         _stored(table, default_pii=stored)
         assert route('GET', '/settings/sources') == (200, {'sources': [TICKETS_SHOWN], 'default_pii': stored,
-                                                           'default_pii_saved': True, 'feedback_form_pii': stored})
+                                                           'default_pii_saved': True, 'feedback_form_pii': stored,
+                                                           'etag': NO_ROW_ETAG})
 
     def test_everyone_else_gets_the_public_view_and_the_forms_policy(self, route, table):
         """The form builder's notice is for everyone who builds a form, not only the scope's editors: the forms
@@ -105,7 +110,8 @@ class TestPut:
         _stored(table, default_pii='summary_only')
         status, body = route('PUT', '/settings/sources', body={'sources': []})
         assert (status, body) == (200, {'success': True, 'sources': [], 'default_pii': 'summary_only',
-                                        'default_pii_saved': True, 'feedback_form_pii': 'summary_only'})
+                                        'default_pii_saved': True, 'feedback_form_pii': 'summary_only',
+                                        'etag': config_write_guard.etag({'updated_at': _row(table)['updated_at']})})
         assert _row(table)['default_pii'] == 'summary_only'
         assert _audit(table) == []
 
@@ -338,3 +344,53 @@ class TestAWorkspace:
             body={'sources': [], 'default_pii': 'allow'})
         assert (status, 'default_pii' in _ws_row(aggregates, WS_A)) == (404, False)
         assert _audit(aggregates, f'WS#{WS_A}#AUDIT#source_default') == []
+
+
+@pytest.mark.usefixtures('table')
+class TestTheListIsNeverReplacedOverAnotherSave:
+    """8.00.00 (G157): the profiles list is replaced whole, so before it the last of two saves won, dropping the
+    other's profiles without a word."""
+
+    def test_a_page_sends_back_the_version_it_read_and_saves_twice_on_the_answers(self, route, table):
+        _stored(table)
+        _, read = route('GET', '/settings/sources')
+        status, saved = route('PUT', '/settings/sources', body={'sources': [TICKETS], 'base_etag': read['etag']})
+        assert status == 200, saved
+        assert saved['etag'] != read['etag']
+        _, again = route('GET', '/settings/sources')
+        assert again['etag'] == saved['etag']   # (what a save answers, a read of its row answers)
+        status, _ = route('PUT', '/settings/sources', body={'sources': [], 'base_etag': saved['etag']})
+        assert (status, _row(table)['sources']) == (200, [])
+
+    def test_a_page_that_read_before_another_save_gets_a_409_and_changes_nothing(self, route, table):
+        _stored(table)
+        _, read = route('GET', '/settings/sources')
+        assert route('PUT', '/settings/sources', body={'sources': [TICKETS]})[0] == 200   # (another admin's save)
+        kept = _row(table)
+        status, answer = route('PUT', '/settings/sources', body={'sources': [], 'base_etag': read['etag']})
+        assert (status, answer['error']) == (409, settings_handler._SOURCES_CHANGED)
+        assert _row(table) == kept
+
+    @pytest.mark.parametrize('base', [3, 'x' * 65, ['e']])
+    def test_a_bad_base_etag_is_a_400_that_writes_nothing(self, route, table, base):
+        _stored(table)
+        status, answer = route('PUT', '/settings/sources', body={'sources': [], 'base_etag': base})
+        assert (status, 'base_etag' in answer['error'], _row(table)['sources']) == (400, True, [TICKETS])
+
+    def test_a_save_landing_between_this_ones_read_and_write_is_a_409_never_overwritten(self, route, table):
+        """Without base_etag (a script's call) the write's own condition holds the read-to-write window: another save
+        of the profiles (the default untouched) lands meanwhile, and this one is refused."""
+        _stored(table, updated_at='2026-12-01T00:00:00+00:00')
+        real = settings_handler.get_config_item
+
+        def read_then_concurrent_save(*args: Any, **kwargs: Any) -> dict:
+            item = real(*args, **kwargs)
+            if args[1] == 'sources':
+                table.put_item(Item={**ROW_KEY, 'sources': [], 'updated_at': '2026-12-01T00:00:01+00:00',
+                                     'updated_by': 'other'})
+            return item
+
+        with patch.object(settings_handler, 'get_config_item', side_effect=read_then_concurrent_save):
+            status, answer = route('PUT', '/settings/sources', body={'sources': [TICKETS]})
+        assert status == 409, answer
+        assert (_row(table)['sources'], _row(table)['updated_by']) == ([], 'other')

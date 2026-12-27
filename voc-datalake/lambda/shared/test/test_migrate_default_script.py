@@ -1790,7 +1790,7 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
             ('voc-aggregates', {'pk': 'JOB#category_reprocess', 'sk': 'LOCK', 'active_job_id': 'rp_1'}),
             ('voc-aggregates', {'pk': 'SCHEDULED_RUN#app', 'sk': f'{fresh.isoformat()}#r1', 'status': 'running',
                                 'started_at': fresh.isoformat()}),
-            ('voc-aggregates', {'pk': 'MIGRATION#job_runs', 'sk': 'radar_scan#r1#n1', 'job': 'radar_scan',
+            ('voc-aggregates', {'pk': 'MIGRATION#job_runs#radar_scan', 'sk': 'radar_scan#r1#n1', 'job': 'radar_scan',
                                 'started_at': fresh.isoformat(),
                                 'ends_by': (fresh + timedelta(minutes=10)).isoformat()}),
             # an engineering run the supervisor still watches (3g3-c Option A's rest, slice 2)

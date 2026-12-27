@@ -142,10 +142,27 @@
   },
   "fields": {
     "title": "Campos",
+    "datasets": {
+      "label": "Conjunto de datos",
+      "feedback": "Feedback",
+      "projects": "Proyectos",
+      "documents": "Documentos",
+      "aggregates": "Agregados"
+    },
     "description": "Qué significa cada campo guardado de un comentario: su tipo, qué paso lo establece, si contiene datos personales, qué le hace una política de origen de ocultación o de solo resumen y sus valores permitidos. Los significados están en inglés.",
+    "datasetDescriptions": {
+      "projects": "Qué significa cada atributo guardado de un proyecto: su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. Ninguna política de privacidad de una fuente se aplica a él. Los significados están en inglés.",
+      "documents": "Qué significa cada atributo guardado de un documento de proyecto: su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. Ninguna política de privacidad de una fuente se aplica a él. Los significados están en inglés.",
+      "aggregates": "Qué significa cada atributo de los contadores precalculados (las filas de métricas Gold): su tipo, qué paso lo establece y sus valores permitidos. Los significados están en inglés."
+    },
     "loading": "Cargando los campos…",
     "empty": "La API no devolvió ningún campo.",
     "caption": "Campos de un comentario ({{table}})",
+    "captions": {
+      "projects": "Campos de un proyecto ({{table}})",
+      "documents": "Campos de un documento de proyecto ({{table}})",
+      "aggregates": "Campos de una fila de métricas ({{table}})"
+    },
     "keyBadge": "clave",
     "redact": "Ocultar: {{effect}}",
     "summaryOnly": "Solo resumen: {{effect}}",

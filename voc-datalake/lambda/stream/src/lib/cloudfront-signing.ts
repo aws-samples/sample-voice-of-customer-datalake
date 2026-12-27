@@ -17,14 +17,16 @@
  *
  * No dependency needed: Node's `crypto` does RSA-SHA1 natively, which is the
  * only algorithm CloudFront accepts here (and the reason `kms:Sign`, which has
- * no SHA-1 option, cannot be used).
+ * no SHA-1 option, cannot be used). The key pair is an SSM SecureString
+ * (8.00.00), read with one SigV4-signed GetParameter (lib/sigv4.ts).
  *
  * FAILS CLOSED, like the Python side: no signing config means `undefined`, never
  * a bare URL.
  */
 import { createSign } from 'node:crypto';
-import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { z } from 'zod';
 import { isRecord } from './is-record.js';
+import { signedRequest } from './sigv4.js';
 
 /** See FALLBACK_TTL_SECONDS in shared/cloudfront_signing.py. */
 const FALLBACK_TTL_SECONDS = 3600;
@@ -76,50 +78,86 @@ export function signUrlWithKey(
   return buildSignedUrl(url, expiresEpochSeconds, signature, keyPairId);
 }
 
-const secretsClient = new SecretsManagerClient({});
+/** How long the key pair's read may take: one small SSM call, well inside the stream's budget. */
+const SSM_TIMEOUT_MS = 5_000;
+
+/** The parts of SSM's GetParameter answer (and of its JSON error) this reads (the AWS JSON 1.1 protocol). */
+const parameterAnswerSchema = z.object({ Parameter: z.object({ Value: z.string() }) });
+const ssmErrorSchema = z.object({ __type: z.string() });
+
+/** The read's failure, named by SSM's error type (its last `#` segment), so the warning says why. */
+class ParameterReadError extends Error {
+  constructor(name: string) {
+    super(`the signing parameter could not be read (${name})`);
+    this.name = name;
+  }
+}
+
+/** The error type of a refused GetParameter (`ParameterNotFound`, `AccessDeniedException`, …), else its HTTP status. */
+async function errorName(response: Response): Promise<string> {
+  const parsed = ssmErrorSchema.safeParse(await response.json().catch(() => undefined));
+  return parsed.success ? (parsed.data.__type.split('#').pop() ?? parsed.data.__type) : `HTTP${response.status}`;
+}
 
 /**
- * Cached per container: the secret fetch is a network call and the PEM never
+ * The key pair's SecureString, decrypted: one SigV4-signed SSM GetParameter (lib/sigv4.ts, so no SSM SDK client is
+ * bundled), in the Lambda's own region. Throws a {@link ParameterReadError} for any refusal, the parameter missing
+ * included; undefined only for an answer that holds no value.
+ */
+async function readParameter(name: string): Promise<string | undefined> {
+  const region = process.env.AWS_REGION ?? '';
+  const response = await signedRequest({
+    method: 'POST', url: `https://ssm.${region}.amazonaws.com/`, service: 'ssm', region,
+    body: JSON.stringify({ Name: name, WithDecryption: true }),
+    headers: { 'content-type': 'application/x-amz-json-1.1', 'x-amz-target': 'AmazonSSM.GetParameter' },
+    timeoutMs: SSM_TIMEOUT_MS,
+  });
+  if (!response.ok) throw new ParameterReadError(await errorName(response));
+  const answer = parameterAnswerSchema.safeParse(await response.json());
+  return answer.success ? answer.data.Parameter.Value : undefined;
+}
+
+/**
+ * Cached per container: the read is a network call and the PEM never
  * changes for the life of the container. A Map rather than a reassigned
  * variable because the lint config bans `let` outright — inserting into a
  * `const` Map is the sanctioned way to hold mutable state here.
  */
 const privateKeyPemCache = new Map<string, string>();
 
-/** The secret holds {privateKeyPem, publicKeyPem}; only the private half is needed here. */
-function extractPrivateKeyPem(secretString: string): string | undefined {
-  const parsed: unknown = JSON.parse(secretString);
+/** The parameter holds {privateKeyPem, publicKeyPem}; only the private half is needed here. */
+function extractPrivateKeyPem(stored: string): string | undefined {
+  const parsed: unknown = JSON.parse(stored);
   if (!isRecord(parsed)) return undefined;
   const pem = parsed.privateKeyPem;
-  // A secret can legitimately exist without a key: CDK seeds it with a random
-  // password before the bootstrap custom resource populates it.
+  // A value without a usable key is a hand edit: fail closed, and say so below.
   if (typeof pem !== 'string' || !pem.includes('PRIVATE KEY')) return undefined;
   return pem;
 }
 
-async function loadPrivateKeyPem(secretArn: string): Promise<string | undefined> {
-  const cached = privateKeyPemCache.get(secretArn);
+async function loadPrivateKeyPem(parameterName: string): Promise<string | undefined> {
+  const cached = privateKeyPemCache.get(parameterName);
   if (cached !== undefined) return cached;
   try {
-    const out = await secretsClient.send(new GetSecretValueCommand({ SecretId: secretArn }));
-    if (!out.SecretString) {
-      console.warn('cloudfront-signing: signing secret has no SecretString; avatars will be omitted');
+    const stored = await readParameter(parameterName);
+    if (!stored) {
+      console.warn('cloudfront-signing: signing parameter has no value; avatars will be omitted');
       return undefined;
     }
-    const pem = extractPrivateKeyPem(out.SecretString);
+    const pem = extractPrivateKeyPem(stored);
     if (pem === undefined) {
-      console.warn('cloudfront-signing: signing secret holds no usable privateKeyPem; avatars will be omitted');
+      console.warn('cloudfront-signing: signing parameter holds no usable privateKeyPem; avatars will be omitted');
       return undefined;
     }
-    privateKeyPemCache.set(secretArn, pem);
+    privateKeyPemCache.set(parameterName, pem);
     return pem;
   } catch (error) {
     // Failing closed is correct, but silence is not: an IAM denial or a missing
-    // secret otherwise shows up only as avatars quietly vanishing from
+    // parameter otherwise shows up only as avatars quietly vanishing from
     // consult_personas cards, with nothing to grep for. Name is enough — never log the
-    // secret payload.
+    // parameter's value.
     console.warn(
-      `cloudfront-signing: could not read the signing secret (${error instanceof Error ? error.name : 'unknown'}); avatars will be omitted`,
+      `cloudfront-signing: could not read the signing parameter (${error instanceof Error ? error.name : 'unknown'}); avatars will be omitted`,
     );
     return undefined;
   }
@@ -137,18 +175,19 @@ function ttlSeconds(): number {
  * gradient avatar — and never means "send the unsigned URL".
  */
 export async function signCloudFrontUrl(url: string): Promise<string | undefined> {
-  const secretArn = process.env.CDN_SIGNING_SECRET_ARN ?? '';
+  // The key pair's SSM SecureString (8.00.00; lib/utils/deployment-parameters.ts CDN_SIGNING_PARAMETER_ENV).
+  const parameterName = process.env.CDN_SIGNING_PARAMETER ?? '';
   const keyPairId = process.env.CDN_SIGNING_KEY_PAIR_ID ?? '';
   if (!url) return undefined;
-  if (!secretArn || !keyPairId) {
+  if (!parameterName || !keyPairId) {
     console.warn(
-      'cloudfront-signing: CDN_SIGNING_SECRET_ARN/CDN_SIGNING_KEY_PAIR_ID not set; '
+      'cloudfront-signing: CDN_SIGNING_PARAMETER/CDN_SIGNING_KEY_PAIR_ID not set; '
       + 'refusing to emit an unsigned URL for a private CDN path',
     );
     return undefined;
   }
 
-  const privateKeyPem = await loadPrivateKeyPem(secretArn);
+  const privateKeyPem = await loadPrivateKeyPem(parameterName);
   if (!privateKeyPem) return undefined;
 
   const expires = Math.floor(Date.now() / 1000) + ttlSeconds();

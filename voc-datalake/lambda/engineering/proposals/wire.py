@@ -1,0 +1,236 @@
+"""The proposal writer's wire (8.00.00, G155): what voc-engineering-runtime sends voc-engineering-proposals, and back.
+
+Four operations, each one store write the learning loop makes, and nothing else:
+
+- ``skill``: a coach's proposed version (``SkillStore.propose_version``, an agent's: create-only rows and the
+  counter's ``ADD``, never ``HEAD.current_version`` or an existing version);
+- ``lesson``: a lesson draft at a role's scope, or its confirmation (``AgentMemoryStore.learn_agent_memory``);
+- ``scorecard``: a version's create-only row for a run (``ScorecardStore.write``);
+- ``scorecard_human``: a version's create-only human edits row (``ScorecardStore.write_human``).
+
+A request names its arguments as plain JSON; the writer rebuilds every value through the model's own types, so it
+checks them as a store's caller would. A store's refusal is answered ``{"ok": false, "error": {"type", "message"}}``
+and raised again on the runtime's side as the same class (``REFUSALS``), so its callers catch it as before.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any, Final
+
+from engineering.agent_memory.model import (
+    MAX_FEEDBACK_IDS,
+    AgentMemoryError,
+    MemoryInput,
+    Provenance,
+    RunContext,
+    Scope,
+)
+from engineering.agent_memory.store import AgentMemoryConflict, AgentMemoryForbidden, AgentMemoryNotFound
+from engineering.knowledge.store import Actor
+from engineering.learning.retrospective import ScoreLine
+from engineering.learning.scorecard import ScorecardError
+from engineering.skills.model import Benchmark, MadeWith, Reason, Skill, SkillContent, SkillError
+from engineering.skills.store import SkillConflict, SkillForbidden, SkillNotFound, SkillRef
+
+SKILL: Final = 'skill'
+LESSON: Final = 'lesson'
+SCORECARD: Final = 'scorecard'
+SCORECARD_HUMAN: Final = 'scorecard_human'
+OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN)
+#: The longest text a request field carries (a store bounds each value more tightly itself).
+MAX_FIELD: Final = 64_000
+#: The review texts one lesson may cite, at most.
+MAX_REVIEW_TEXTS: Final = 50
+#: The scorecard row's counts (scorecard.py ``_COUNTS``), each a whole number.
+SCORE_COUNTS: Final = ('tasks_done', 'tasks_failed', 'needs_human', 'reposts', 'review_rounds', 'attempts', 'seconds')
+
+
+class ProposalRefused(ValueError):
+    """A request the writer does not take: an unknown operation, a field off its shape, another scope's write."""
+
+
+class ProposalWriterFailed(RuntimeError):
+    """The writer could not be asked, or failed without a refusal (its error is in its log)."""
+
+
+#: The refusals the writer answers by name, raised again by the runtime's stores as the same class.
+REFUSALS: Final[Mapping[str, type[Exception]]] = {cls.__name__: cls for cls in (
+    SkillError, SkillForbidden, SkillConflict, SkillNotFound,
+    AgentMemoryError, AgentMemoryForbidden, AgentMemoryConflict, AgentMemoryNotFound,
+    ScorecardError, ProposalRefused)}
+
+
+# ── reading a request (the writer's side) ───────────────────────────────────
+def text(request: Mapping[str, Any], name: str, *, empty: bool = True) -> str:
+    value = request.get(name, '')
+    if not isinstance(value, str) or len(value) > MAX_FIELD or (not empty and not value):
+        raise ProposalRefused(f'{name} is text')
+    return value
+
+
+def whole(request: Mapping[str, Any], name: str) -> int:
+    value = request.get(name)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ProposalRefused(f'{name} is a whole number')
+    return value
+
+
+def part(request: Mapping[str, Any], name: str) -> Mapping[str, Any]:
+    value = request.get(name)
+    if not isinstance(value, Mapping):
+        raise ProposalRefused(f'{name} is an object')
+    return value
+
+
+def optional_part(request: Mapping[str, Any], name: str) -> Mapping[str, Any] | None:
+    return None if request.get(name) is None else part(request, name)
+
+
+def texts(request: Mapping[str, Any], name: str, limit: int) -> tuple[str, ...]:
+    value = request.get(name, [])
+    if not isinstance(value, list) or len(value) > limit or not all(isinstance(item, str) for item in value):
+        raise ProposalRefused(f'{name} is a list of at most {limit} texts')
+    return tuple(value)
+
+
+def _rate(request: Mapping[str, Any], name: str) -> float | None:
+    value = request.get(name)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ProposalRefused(f'{name} is a number')
+    return float(value)
+
+
+def skill_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
+    """A ``skill`` request's ``propose_version`` arguments, its proposer always an agent of the request's connection."""
+    connection, role = text(request, 'connection'), text(request, 'role', empty=False)
+    record = part(request, 'record')
+    content: SkillContent = Skill.from_record(record).content
+    proposer = part(request, 'proposer')
+    reason = part(request, 'reason')
+    base = optional_part(request, 'base')
+    benchmark = optional_part(request, 'benchmark')
+    made_with = optional_part(request, 'made_with')
+    return {
+        'connection': connection, 'role': role, 'content': content,
+        'proposer': Actor(text(proposer, 'id', empty=False), 'agent', connection=text(proposer, 'connection')),
+        'reason': Reason(text(reason, 'run_id'), text(reason, 'failure'), text(reason, 'comment')),
+        'base': None if base is None else SkillRef(text(base, 'connection'), whole(base, 'version')),
+        'benchmark': None if benchmark is None else Benchmark(_rate(benchmark, 'before'), _rate(benchmark, 'after')),
+        'expected_case': text(request, 'expected_case'),
+        'made_with': None if made_with is None else MadeWith(text(made_with, 'model'), text(made_with, 'prompt')),
+    }
+
+
+def lesson_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
+    """A ``lesson`` request's ``learn_agent_memory`` arguments: always a role's scope, its run's agent an agent."""
+    scope, memory, run = part(request, 'scope'), part(request, 'memory'), part(request, 'run')
+    provenance = part(memory, 'provenance')
+    confidence = memory.get('confidence')
+    if isinstance(confidence, bool) or not isinstance(confidence, int | float):
+        raise ProposalRefused('a lesson\'s confidence is a number')
+    review_by = text(memory, 'review_by')
+    try:
+        wanted = date.fromisoformat(review_by) if review_by else None
+    except ValueError as exc:
+        raise ProposalRefused('a lesson\'s review date is YYYY-MM-DD') from exc
+    agent = Actor(text(run, 'agent_id', empty=False), 'agent', connection=text(run, 'connection'))
+    return {
+        'scope': Scope('role', connection=text(scope, 'connection'), role=text(scope, 'role')),
+        'memory': MemoryInput(
+            subject=text(memory, 'subject'), kind=text(memory, 'kind'), statement=text(memory, 'statement'),
+            provenance=Provenance(run_id=text(provenance, 'run_id'), comment_url=text(provenance, 'comment_url'),
+                                  task_id=text(provenance, 'task_id')),
+            confidence=float(confidence), review_by=wanted,
+            feedback_ids=texts(memory, 'feedback_ids', MAX_FEEDBACK_IDS)),
+        'run': RunContext(agent=agent, run_id=text(run, 'run_id'), role=text(run, 'role')),
+        'review_texts': texts(request, 'review_texts', MAX_REVIEW_TEXTS),
+    }
+
+
+def score_line(request: Mapping[str, Any]) -> ScoreLine:
+    """A ``scorecard`` request's line."""
+    line = part(request, 'line')
+    try:
+        cost = Decimal(text(line, 'cost_usd', empty=False))
+    except InvalidOperation as exc:
+        raise ProposalRefused('cost_usd is a decimal number') from exc
+    if not cost.is_finite() or cost < 0:
+        raise ProposalRefused('cost_usd is a decimal number')
+    return ScoreLine(text(line, 'role', empty=False), text(line, 'version', empty=False), cost_usd=cost,
+                     **{name: whole(line, name) for name in SCORE_COUNTS})
+
+
+# ── writing a request (the runtime's side) ──────────────────────────────────
+def actor_of(agent: Actor) -> dict[str, str]:
+    """An agent proposer on the wire (``ProposalRefused`` for a person: a person's writes are the Agents API's)."""
+    if agent.kind != 'agent':
+        raise ProposalRefused("the proposal writer writes an agent's proposals only")
+    return {'id': agent.id, 'connection': agent.connection}
+
+
+def skill_request(ws: str, connection: str, role: str, content: SkillContent, *, proposer: Actor, reason: Reason,
+                  base: SkillRef | None, benchmark: Benchmark | None, expected_case: str,
+                  made_with: MadeWith | None) -> dict[str, Any]:
+    return {
+        'op': SKILL, 'ws': ws, 'connection': connection, 'role': role,
+        # (any version number: the writer reads the content alone, and the store numbers the version)
+        'record': Skill(role, 1, content).to_record(),
+        'proposer': actor_of(proposer),
+        'reason': {'run_id': reason.run_id, 'failure': reason.failure, 'comment': reason.comment},
+        'base': None if base is None else {'connection': base.connection, 'version': base.version},
+        'benchmark': None if benchmark is None else {'before': benchmark.before, 'after': benchmark.after},
+        'expected_case': expected_case,
+        'made_with': None if made_with is None else {'model': made_with.model, 'prompt': made_with.prompt},
+    }
+
+
+def lesson_request(ws: str, scope: Scope, memory: MemoryInput, *, run: RunContext,
+                   review_texts: Sequence[str]) -> dict[str, Any]:
+    if scope.kind != 'role':
+        raise ProposalRefused("the proposal writer writes a role's lessons only")
+    provenance = memory.provenance
+    if provenance.person:
+        raise AgentMemoryError("an agent's provenance is its run or a review comment, never a person")
+    return {
+        'op': LESSON, 'ws': ws, 'scope': {'connection': scope.connection, 'role': scope.role},
+        'memory': {'subject': memory.subject, 'kind': memory.kind, 'statement': memory.statement,
+                   'provenance': {'run_id': provenance.run_id, 'comment_url': provenance.comment_url,
+                                  'task_id': provenance.task_id},
+                   'confidence': memory.confidence,
+                   'review_by': memory.review_by.isoformat() if memory.review_by else '',
+                   'feedback_ids': list(memory.feedback_ids)},
+        'run': {'agent_id': actor_of(run.agent)['id'], 'connection': run.agent.connection, 'run_id': run.run_id,
+                'role': run.role},
+        'review_texts': list(review_texts),
+    }
+
+
+def run_of(ws: str, run_id: str, connection: str, status: str, started_at: str, ended_at: str) -> dict[str, str]:
+    """The run's fields a scorecard row keeps (scorecard.py ``_version_row`` and ``write``), on the wire."""
+    return {'ws': ws, 'run_id': run_id, 'connection': connection, 'status': status, 'started_at': started_at,
+            'ended_at': ended_at}
+
+
+def line_of(line: ScoreLine) -> dict[str, Any]:
+    return {'role': line.role, 'version': line.version, 'cost_usd': str(line.cost_usd),
+            **{name: int(getattr(line, name)) for name in SCORE_COUNTS}}
+
+
+def refusal(exc: Exception) -> dict[str, Any]:
+    """A refusal's answer: its class by name, its words (bounded)."""
+    return {'ok': False, 'error': {'type': type(exc).__name__, 'message': str(exc)[:1000]}}
+
+
+def raise_refusal(answer: Mapping[str, Any]) -> None:
+    """Raise the refusal ``answer`` names as its own class; ``ProposalWriterFailed`` for an answer off this shape."""
+    error = answer.get('error')
+    if not isinstance(error, Mapping):
+        raise ProposalWriterFailed('the proposal writer answered off its shape')
+    cls = REFUSALS.get(str(error.get('type')))
+    if cls is None:
+        raise ProposalWriterFailed('the proposal writer answered an unknown refusal')
+    raise cls(str(error.get('message') or 'refused')[:1000])

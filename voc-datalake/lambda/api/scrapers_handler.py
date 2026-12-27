@@ -155,7 +155,7 @@ app = create_api_resolver()
 # the stored scraper configs (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
-_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json)
+_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, get_aggregates_table)
 #: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`): the one whose manifest declares
 #: `capabilities.scraperConfigs` (shared/plugin_capabilities.py: never its id, TENETS.md tenet 5); '' without one.
 WEBSCRAPER_PLUGIN: Final = scraper_configs_plugin() or ''
@@ -483,8 +483,8 @@ def save_scraper():
     store = _request.credentials(WEBSCRAPER_PLUGIN)
 
     body = json_object_body(app)
-    # Optional write rules (shared/config_write_guard.py): `mode: create` never
-    # overwrites, `base_etag` refuses a stale update. Absent = the upsert.
+    # The write rules (shared/config_write_guard.py): `mode` is required (a 400 without it); `mode: create` never
+    # overwrites, `base_etag` refuses a stale update.
     mode = config_write_guard.write_mode(body)
     base = config_write_guard.base_etag(body)
     scraper = _validated_scraper(body, _request.scope())

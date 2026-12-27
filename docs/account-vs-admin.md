@@ -99,9 +99,19 @@ that then fails leaves the row) ([multi-workspace.md](multi-workspace.md) → Co
 
 The SPA and the assistant's `update_user` card check the own-account and last-admin rules before asking (the
 platform-admin rules only the API checks); the API is the rule (TENETS.md tenet 4). A Cognito fault during the check answers the route's own fixed error message (500). Cognito has no
-conditional write, so the last-admin and last-platform-admin checks read before they write: two administrators who
-demote, disable or delete each other at the same moment can both pass them. An account administrator can always restore an admin in the AWS
+conditional write, so since 8.00.00 a demotion, a disable, a delete and a platform-admin revoke hold one lease around
+their checks and their change (`lambda/shared/leases.py`, the `voc-aggregates` row `LEASE#admin_membership`): two
+administrators who demote, disable or delete each other at the same moment no longer both pass them, the second
+answers 409 ("Another change to the administrators is under way; nothing was changed. Try again in a moment.") and
+changes nothing. A lease whose request died expires after 3 minutes. An account administrator can always restore an admin in the AWS
 console.
+
+**Two-step sign-in** exists only on a deployment with `-c requireMfa=true`
+([deployment.md](deployment.md#required-mfa--c-requiremfa)). It is not a setting of Account or Administration: the
+sign-in page sets up each person's authenticator app at their next sign-in (a QR code and its key, then the app's
+first code) and asks for its code at every sign-in after that. Administration → Users has no control for it; an
+administrator resets a lost phone's authenticator with the AWS CLI (`admin-set-user-mfa-preference`, the command in
+deployment.md), and the person sets up a new one at their next sign-in.
 
 ## Account: five tabs
 
@@ -135,6 +145,7 @@ changes.
 | Setting | Home | Notes |
 |---|---|---|
 | Profile (name, email, role, groups), password | Account → Profile | |
+| Authenticator app (two-step sign-in) | the sign-in page | only with `-c requireMfa=true`: set up at the next sign-in; a lost one is reset by an administrator with the AWS CLI ([Users](#users)) |
 | Language, light or dark, colour theme | Account → Preferences | the header theme toggle is a shortcut to the same light/dark preference; the colour theme "Workspace default" follows Administration → General → Default theme |
 | My objectives and KPIs | Account → Objectives | |
 | Morning brief: on/off, time, language, instructions, email | Account → Morning brief | Home keeps the brief, Refresh, the card actions and, while not subscribed, a one-click Subscribe with a "Customise in Account" link |

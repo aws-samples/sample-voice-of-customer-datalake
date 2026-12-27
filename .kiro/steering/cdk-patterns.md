@@ -100,8 +100,9 @@ const fn = new lambda.Function(this, 'MyFunction', {
   }),
 });
 
-// Grant exactly the writes the code calls (lib/utils/table-write-grants.ts), never grantReadWriteData
-grantReadAndWrites(table, fn, ['PutItem', 'UpdateItem']);
+// Grant exactly the reads and writes the code calls (lib/utils/table-write-grants.ts), never grantReadData or
+// grantReadWriteData
+grantExactReads(table, fn, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
 ```
 
 The role's log writes come from `lib/utils/lambda-log-grants.ts` (its own log group only), applied by an aspect.

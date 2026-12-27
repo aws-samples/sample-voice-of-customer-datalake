@@ -1000,7 +1000,7 @@
     {
       "name": "pipeline_version",
       "type": "string",
-      "meaning": "App release that enriched it (`unknown` when unset)",
+      "meaning": "App release that enriched it (`unknown` when unset); absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2)",
       "set_by": [
         "provenance"
       ],
@@ -1013,7 +1013,7 @@
     {
       "name": "enrichment_mode",
       "type": "string",
-      "meaning": "How the enriched fields were made",
+      "meaning": "How the enriched fields were made; absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2)",
       "set_by": [
         "provenance"
       ],
@@ -1079,7 +1079,7 @@
     {
       "name": "updated_by",
       "type": "map",
-      "meaning": "`{sub, kind}` of the last in-place change (`system` for a source)",
+      "meaning": "`{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`)",
       "set_by": [
         "source_update",
         "edit"

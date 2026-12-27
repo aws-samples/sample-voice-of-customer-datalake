@@ -70,7 +70,6 @@ class TestEachPathLogsWhatItDid:
     ])
     def test_the_non_transactional_issuer_names_its_direction(self, item, sign, line):
         with patch.object(handler, 'apply_counter_keys', return_value=(0, {})), \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=0), \
                 patch.object(handler, 'logger') as logger:
             handler.apply_feedback(item, sign, DAY)
 
@@ -125,7 +124,6 @@ class TestARebucketReportsEveryWriteThatLanded:
         old, new = {**BILLING, 'sentiment_score': 1}, {**DELIVERY, 'sentiment_score': 2}
         with patch.object(handler, '_day_has_aggregates', return_value=True), \
                 patch.object(handler, 'apply_counter_keys', side_effect=[(2, {}), (3, {})]) as counters, \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=0), \
                 patch.object(handler, '_rebucket_average', return_value=5) as average, \
                 patch.object(handler, 'logger') as logger:
             assert handler.process_modified_feedback(old, new) == 10
@@ -150,25 +148,10 @@ class TestARebucketReportsEveryWriteThatLanded:
     def test_an_unmoved_average_contributes_nothing(self):
         with patch.object(handler, '_day_has_aggregates', return_value=True), \
                 patch.object(handler, 'apply_counter_keys', side_effect=[(2, {}), (3, {})]), \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=0), \
                 patch.object(handler, '_rebucket_average') as average:
             assert handler.process_modified_feedback(BILLING, DELIVERY) == 5
 
         average.assert_not_called()
-
-    def test_a_compatibility_write_is_logged_and_not_counted(self):
-        with patch.object(handler, '_day_has_aggregates', return_value=True), \
-                patch.object(handler, 'apply_counter_keys', side_effect=[(1, {}), (1, {})]), \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=2), \
-                patch.object(handler, 'logger') as logger:
-            assert handler.process_modified_feedback(BILLING, DELIVERY) == 2
-
-        assert _info_messages(logger) == [
-            ('Also brought down 2 pre-deploy persona row(s) for this edit; '
-             'not counted as aggregates the edit itself moved'),
-            'Rebucketed aggregates: 2 decrement(s), 2 increment(s), 2 landed',
-        ]
-
 
 class TestTheEntryPointsAreTraced:
     @pytest.mark.parametrize('name', [

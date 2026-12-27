@@ -84,6 +84,16 @@ def test_every_always_present_attribute_is_on_a_built_item(built_item: dict) -> 
     assert {field.name for field in FIELDS if field.always} - set(built_item) == set()
 
 
+@pytest.mark.parametrize('name', ['pipeline_version', 'enrichment_mode'])
+def test_an_absent_provenance_attribute_is_said_to_mean_stored_before_6_03(name: str) -> None:
+    """8.00.00: items stored before 6.03.00 are kept as stored, never backfilled, so the catalogue tells a
+    reader what the attribute's absence means; the processor still writes it on every new item."""
+    entry = next(field for field in cat.catalogue()['fields'] if field['name'] == name)
+
+    assert 'absent = stored before 6.03.00' in entry['meaning'], entry
+    assert entry['always_present'] is True, entry
+
+
 def test_every_in_place_writer_stores_only_catalogued_attributes() -> None:
     stored = {'pk': 'SOURCE#x', 'sk': 'FEEDBACK#1', 'category': 'delivery', 'processed_at': NOW,
               'gsi2sk': f'-0.6#{NOW}', 'issue_attributes': {'updated_at': NOW}, 'dimensions': {}}

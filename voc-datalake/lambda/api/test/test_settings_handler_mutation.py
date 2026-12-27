@@ -123,21 +123,23 @@ class TestTheColdStartModuleState:
 
     def test_the_table_is_the_one_named_in_the_environment(self, reload_with_env):
         module = reload_with_env(AGGREGATES_TABLE='named-aggregates', CATEGORY_REPROCESS_FUNCTION='voc-worker',
-                                 RAW_DATA_BUCKET='named-bucket', DESIGN_INTEGRATIONS_SECRET_ARN='arn:secret')
+                                 RAW_DATA_BUCKET='named-bucket', DESIGN_INTEGRATIONS_PARAMETER='/voc/design/integrations',
+                                 DEPLOYMENT_PARAMETER_KEY_ARN='arn:key')
         assert module.AGGREGATES_TABLE == 'named-aggregates'
         assert module.aggregates_table.name == 'named-aggregates'
         assert module.CATEGORY_REPROCESS_FUNCTION == 'voc-worker'
         assert module.RAW_DATA_BUCKET == 'named-bucket'
-        assert module.DESIGN_INTEGRATIONS_SECRET_ARN == 'arn:secret'
+        assert (module.DESIGN_INTEGRATIONS_PARAMETER, module.DEPLOYMENT_PARAMETER_KEY) == (
+            '/voc/design/integrations', 'arn:key')
 
     def test_nothing_in_the_environment_means_no_table_and_the_documented_defaults(self, reload_with_env):
         module = reload_with_env(AGGREGATES_TABLE=None, CATEGORY_REPROCESS_FUNCTION=None, RAW_DATA_BUCKET=None,
-                                 DESIGN_INTEGRATIONS_SECRET_ARN=None)
+                                 DESIGN_INTEGRATIONS_PARAMETER=None, DEPLOYMENT_PARAMETER_KEY_ARN=None)
         assert module.AGGREGATES_TABLE == ''
         assert module.aggregates_table is None
         assert module.CATEGORY_REPROCESS_FUNCTION == ''
         assert module.RAW_DATA_BUCKET == ''
-        assert module.DESIGN_INTEGRATIONS_SECRET_ARN == ''
+        assert (module.DESIGN_INTEGRATIONS_PARAMETER, module.DEPLOYMENT_PARAMETER_KEY) == ('', '')
         assert module.RESOLVED_PROBLEMS_TTL_DAYS == 180
 
     def test_the_lambda_root_is_put_first_on_sys_path(self, reload_with_env):
@@ -259,11 +261,13 @@ class TestEveryUnconfiguredTableIsNamed:
         table.put_item.assert_not_called()
 
     @pytest.mark.usefixtures('table')
-    def test_a_missing_integrations_secret_is_named(self, route):
-        with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', ''):
+    @pytest.mark.parametrize(('parameter', 'key'), [('', 'arn:key'), ('/voc/design/integrations', '')])
+    def test_a_missing_integrations_parameter_or_key_is_named(self, route, parameter, key):
+        with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', parameter), \
+                patch.object(settings_handler, 'DEPLOYMENT_PARAMETER_KEY', key):
             response, payload = route('PUT', '/settings/design-system/integrations', {'figma_token': 'x'})
         assert response['statusCode'] == 500
-        assert payload['error'] == 'Design integrations secret not configured'
+        assert payload['error'] == 'Design integrations parameter not configured'
 
     @pytest.mark.usefixtures('table')
     def test_a_missing_reprocess_worker_is_named(self, route):
@@ -361,15 +365,16 @@ class TestEveryRefusalNamesItsCause:
          'github_token must be a string of at most 1000 characters, or null'),
     ])
     def test_a_put_is_refused_with_the_message(self, route, table, path, body, message):
-        with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:secret'), \
-                patch.object(settings_handler, 'get_secrets_client') as secrets:
-            secrets.return_value.get_secret_value.return_value = {'SecretString': '{}'}
+        with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', '/voc/design/integrations'), \
+                patch.object(settings_handler, 'DEPLOYMENT_PARAMETER_KEY', 'arn:key'), \
+                patch.object(settings_handler, 'get_ssm_client') as ssm:
+            ssm.return_value.get_parameter.return_value = {'Parameter': {'Value': '{}'}}
             response, payload = route('PUT', path, body)
         assert response['statusCode'] == 400
         assert payload['error'] == message
         table.put_item.assert_not_called()
         table.update_item.assert_not_called()
-        secrets.return_value.put_secret_value.assert_not_called()
+        ssm.return_value.put_parameter.assert_not_called()
 
     @pytest.mark.usefixtures('route', 'table')
     def test_the_lone_surrogate_message(self, api_gateway_event, lambda_context):
@@ -1187,55 +1192,65 @@ class TestContextWrites:
         table.get_item.assert_called_once_with(Key={'pk': 'USERCTX#user-sub', 'sk': 'config'})
 
 
-# ── Design integrations secret ───────────────────────────────────────────────
+# ── The deployment's design-tool tokens (its SSM SecureString since 8.00.00) ──
+
+DESIGN_PARAMETER = '/voc/design/integrations'
+
 
 @pytest.fixture
 def secrets():
+    """The SSM client the deployment's tokens are read and written with (the fixture keeps its old name)."""
     client = MagicMock()
-    with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:secret'), \
-            patch.object(settings_handler, 'get_secrets_client', return_value=client), \
-            patch.object(settings_handler, 'put_secret_json') as put_secret_json:
-        client.put_secret_json = put_secret_json
+    with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', DESIGN_PARAMETER), \
+            patch.object(settings_handler, 'DEPLOYMENT_PARAMETER_KEY', 'arn:key'), \
+            patch.object(settings_handler, 'get_ssm_client', return_value=client):
         yield client
 
 
+def _put(value: dict) -> object:
+    """The one PutParameter a changed save makes: the whole object, a standard-tier SecureString under the key."""
+    return call(Name=DESIGN_PARAMETER, Value=json.dumps(value), Type='SecureString', KeyId='arn:key', Overwrite=True,
+                Tier='Standard')
+
+
 class TestTheIntegrationSecret:
-    def test_it_is_read_fresh_by_its_arn(self, secrets):
-        secrets.get_secret_value.return_value = {'SecretString': '{"figma_token": "f"}'}
-        assert settings_handler._read_integration_secret() == {'figma_token': 'f'}
-        assert settings_handler._read_integration_secret() == {'figma_token': 'f'}
-        assert secrets.get_secret_value.call_args_list == [call(SecretId='arn:secret')] * 2
+    def test_it_is_read_fresh_by_its_name_decrypted(self, secrets):
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{"figma_token": "f"}'}}
+        assert settings_handler._read_deployment_tokens(strict=False) == {'figma_token': 'f'}
+        assert settings_handler._read_deployment_tokens(strict=False) == {'figma_token': 'f'}
+        assert secrets.get_parameter.call_args_list == [call(Name=DESIGN_PARAMETER, WithDecryption=True)] * 2
 
-    def test_no_arn_means_an_empty_secret_without_a_read(self, secrets):
-        with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', ''):
-            assert settings_handler._read_integration_secret() == {}
-        secrets.get_secret_value.assert_not_called()
+    def test_no_name_means_no_tokens_without_a_read(self, secrets):
+        with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', ''):
+            assert settings_handler._read_deployment_tokens(strict=True) == {}
+        secrets.get_parameter.assert_not_called()
 
-    @pytest.mark.parametrize('stored', [{'SecretString': None}, {'SecretString': ''}, {}, {'SecretString': '[1]'},
-                                        {'SecretString': '"x"'}])
-    def test_an_empty_or_non_object_secret_reads_as_empty(self, secrets, logger, stored):
-        secrets.get_secret_value.return_value = stored
-        assert settings_handler._read_integration_secret() == {}
+    def test_a_missing_parameter_is_empty_and_silent(self, secrets, logger):
+        secrets.get_parameter.side_effect = ClientError({'Error': {'Code': 'ParameterNotFound'}}, 'GetParameter')
+        assert settings_handler._read_deployment_tokens(strict=True) == {}
         logger.warning.assert_not_called()
 
-    def test_a_missing_secret_is_empty_and_silent(self, secrets, logger):
-        secrets.get_secret_value.side_effect = ClientError({'Error': {'Code': 'ResourceNotFoundException'}}, 'Get')
-        assert settings_handler._read_integration_secret() == {}
-        logger.warning.assert_not_called()
-
-    @pytest.mark.parametrize(('failure', 'warning'), [
-        (ClientError({'Error': {'Code': 'AccessDeniedException'}}, 'Get'), 'Design integrations secret unreadable'),
-        (ClientError({'Error': {}}, 'Get'), 'Design integrations secret unreadable'),
+    @pytest.mark.parametrize('failure', [
+        ClientError({'Error': {'Code': 'AccessDeniedException'}}, 'GetParameter'),
+        ClientError({'Error': {}}, 'GetParameter'),
     ])
-    def test_an_unreadable_secret_is_empty_and_warned(self, secrets, logger, failure, warning):
-        secrets.get_secret_value.side_effect = failure
-        assert settings_handler._read_integration_secret() == {}
-        logger.warning.assert_called_once_with(warning)
+    def test_an_unreadable_parameter_is_empty_for_the_view_and_warned(self, secrets, logger, failure):
+        secrets.get_parameter.side_effect = failure
+        assert settings_handler._read_deployment_tokens(strict=False) == {}
+        logger.warning.assert_called_once_with("The deployment's design-tool tokens are unreadable: ClientError")
 
-    def test_a_non_json_secret_is_empty_and_warned(self, secrets, logger):
-        secrets.get_secret_value.return_value = {'SecretString': 'not json'}
-        assert settings_handler._read_integration_secret() == {}
-        logger.warning.assert_called_once_with('Design integrations secret is not JSON')
+    @pytest.mark.parametrize('value', ['not json', '[1]', '"x"'])
+    def test_a_value_that_is_not_an_object_is_empty_for_the_view_and_warned(self, secrets, logger, value):
+        secrets.get_parameter.return_value = {'Parameter': {'Value': value}}
+        assert settings_handler._read_deployment_tokens(strict=False) == {}
+        logger.warning.assert_called_once_with(
+            "The deployment's design-tool tokens are unreadable: MalformedCredentials")
+
+    def test_the_worker_reads_strictly_so_a_reference_records_an_error(self, secrets):
+        secrets.get_parameter.side_effect = ClientError({'Error': {'Code': 'ThrottlingException'}}, 'GetParameter')
+        with pytest.raises(settings_handler.design_references.DepsUnavailable,
+                           match=settings_handler.TOKENS_UNREADABLE):
+            settings_handler._design_tokens(None, strict=True)
 
     @pytest.mark.parametrize(('secret', 'status'), [
         ({}, {'figma': False, 'github': False}),
@@ -1250,34 +1265,45 @@ class TestTheIntegrationSecret:
 class TestIntegrationWrites:
     @pytest.mark.usefixtures('table')
     def test_tokens_are_stripped_and_written_with_the_log_line(self, route, secrets, logger):
-        secrets.get_secret_value.return_value = {'SecretString': '{"figma_token": "old", "extra": 1}'}
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{"figma_token": "old", "extra": 1}'}}
         response, payload = route('PUT', '/settings/design-system/integrations',
                                   {'github_token': '  gh  ', 'figma_token': 'x' * 1000})
         assert response['statusCode'] == 200
         assert payload == {'integrations': {'figma': True, 'github': True}}
-        secrets.put_secret_json.assert_called_once_with(
-            secrets, 'arn:secret', {'figma_token': 'x' * 1000, 'extra': 1, 'github_token': 'gh'})
+        assert secrets.put_parameter.call_args_list == [
+            _put({'figma_token': 'x' * 1000, 'extra': 1, 'github_token': 'gh'})]
         logger.info.assert_called_once_with('Design integrations updated',
                                             extra={'fields': ['figma_token', 'github_token']})
 
     @pytest.mark.parametrize('cleared', [None, ''])
     @pytest.mark.usefixtures('table')
     def test_null_or_empty_clears_a_token_and_leaves_the_other(self, route, secrets, logger, cleared):
-        secrets.get_secret_value.return_value = {'SecretString': '{"figma_token": "f", "github_token": "g"}'}
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{"figma_token": "f", "github_token": "g"}'}}
         response, payload = route('PUT', '/settings/design-system/integrations', {'figma_token': cleared})
         assert response['statusCode'] == 200
         assert payload == {'integrations': {'figma': False, 'github': True}}
-        secrets.put_secret_json.assert_called_once_with(secrets, 'arn:secret', {'github_token': 'g'})
+        assert secrets.put_parameter.call_args_list == [_put({'github_token': 'g'})]
         logger.info.assert_called_once_with('Design integrations updated', extra={'fields': ['figma_token']})
 
     @pytest.mark.usefixtures('table')
-    def test_a_body_naming_no_field_rewrites_the_secret_unchanged(self, route, secrets, logger):
-        secrets.get_secret_value.return_value = {'SecretString': '{"figma_token": "f"}'}
+    def test_a_save_that_changes_nothing_writes_nothing(self, route, secrets, logger):
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{"figma_token": "f"}'}}
         response, payload = route('PUT', '/settings/design-system/integrations', {'figma_token': 'f'})
         assert response['statusCode'] == 200
         assert payload == {'integrations': {'figma': True, 'github': False}}
-        secrets.put_secret_json.assert_called_once_with(secrets, 'arn:secret', {'figma_token': 'f'})
+        secrets.put_parameter.assert_not_called()
         logger.info.assert_called_once_with('Design integrations updated', extra={'fields': ['figma_token']})
+
+    @pytest.mark.parametrize('stored', [
+        {'side_effect': ClientError({'Error': {'Code': 'AccessDeniedException'}}, 'GetParameter')},
+        {'return_value': {'Parameter': {'Value': 'not json'}}},
+    ])
+    @pytest.mark.usefixtures('table')
+    def test_a_stored_value_that_cannot_be_read_is_a_500_and_never_overwritten(self, route, secrets, stored):
+        secrets.get_parameter.configure_mock(**stored)
+        response, payload = route('PUT', '/settings/design-system/integrations', {'figma_token': 'f'})
+        assert (response['statusCode'], payload['error']) == (500, 'Could not save the design-tool tokens')
+        secrets.put_parameter.assert_not_called()
 
 
 # ── Design system view, logo ─────────────────────────────────────────────────
@@ -1297,7 +1323,7 @@ PENDING_KEY = 'company-context/design/logo_abcdef012345.webp'
 
 def _assert_the_view_reads_references(route, table, secrets, include_archived: bool, *args, **kwargs) -> None:
     """``route(*args, **kwargs)`` answers 200 with the design-system view, read with ``include_archived``."""
-    secrets.get_secret_value.return_value = {'SecretString': '{}'}
+    secrets.get_parameter.return_value = {'Parameter': {'Value': '{}'}}
     with patch.object(settings_handler.company_context, 'get_design_system',
                       return_value={'tokens': {}}) as get_design_system:
         response, payload = route(*args, **kwargs)
@@ -1321,7 +1347,7 @@ class TestTheDesignView:
                                           'GET', '/settings/design-system', query_params=query, claims=claims)
 
     def test_the_view_carries_the_signed_logo_url(self, route, table, s3, secrets):
-        secrets.get_secret_value.return_value = {'SecretString': '{}'}
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{}'}}
         table.get_item.return_value = {'Item': {'logo_s3_key': LOGO_KEY}}
         table.query.return_value = {'Items': []}
         _, payload = route('GET', '/settings/design-system')
@@ -1424,7 +1450,7 @@ class TestTheLogoUpload:
 class TestTheDesignSystemWrite:
     @pytest.mark.usefixtures('s3', 'fixed_now')
     def test_the_logo_attributes_under_the_prefix_are_carried_over(self, route, table, secrets):
-        secrets.get_secret_value.return_value = {'SecretString': '{}'}
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{}'}}
         table.get_item.return_value = {'Item': {
             'logo_s3_key': LOGO_KEY, 'logo_pending_s3_key': 'elsewhere/x.png', 'guidelines': 'old'}}
         table.query.return_value = {'Items': []}
@@ -1441,7 +1467,7 @@ class TestTheDesignSystemWrite:
 
     @pytest.mark.usefixtures('fixed_now')
     def test_a_pending_logo_is_carried_too(self, route, table, s3, secrets):
-        secrets.get_secret_value.return_value = {'SecretString': '{}'}
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{}'}}
         table.get_item.return_value = {'Item': {'logo_pending_s3_key': PENDING_KEY}}
         table.query.return_value = {'Items': []}
         s3.head_object.side_effect = ClientError({'Error': {'Code': '404'}}, 'HeadObject')
@@ -1633,7 +1659,7 @@ class TestTheWorkerBranch:
     EVENT: ClassVar[dict[str, object]] = {'action': 'design_reference_refresh', 'ref_id': REF_ID}
 
     def test_the_reference_is_processed_with_the_named_collaborators(self, table, s3, secrets, lambda_context):
-        secrets.get_secret_value.return_value = {'SecretString': '{"github_token": "gh"}'}
+        secrets.get_parameter.return_value = {'Parameter': {'Value': '{"github_token": "gh"}'}}
         item = {'id': REF_ID, 'kind': 'github', 'status': 'pending'}
         table.get_item.return_value = {'Item': item}
         with patch.object(settings_handler.design_references, 'process_reference',

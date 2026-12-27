@@ -15,10 +15,7 @@ and the first slice's suite. What those suites could not see:
   reach the full nominal delay), and the zero-attempt guard's message. The
   existing suites drive these through moto and only read the table back;
 * the cancellation predicates' edges: a `CancellationReasons` that is a non-empty
-  non-list, and a list of nothing but `'None'`;
-* `_reverse_a_pre_deploy_persona_row`'s RETURN value, which only a log line
-  spends, and the day its decline names — the EARLIEST of the dates, which is not
-  the date of the smallest key.
+  non-list, and a list of nothing but `'None'`.
 """
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -202,54 +199,3 @@ class TestTheCancellationPredicatesEdges:
 
     def test_reasons_naming_no_failure_are_not_a_retryable_conflict(self):
         assert handler._conflicted(_cancelled('None', 'None')) is False
-
-
-PERSONA_KEY_LATE: tuple[str, str, str] = ('METRIC#persona#advocate', '2026-03-09', 'count')
-PERSONA_KEY_EARLY: tuple[str, str, str] = ('METRIC#persona#prospect', '2026-03-01', 'count')
-
-
-class TestThePreDeployPersonaReversalReportsItsWrites:
-    def test_no_absent_persona_row_means_no_write(self):
-        outcomes = {PERSONA_KEY_LATE: CounterWrite.LANDED,
-                    ('METRIC#daily_total', '2026-03-09', 'count'): CounterWrite.ROW_ABSENT}
-        written: MagicMock
-        with patch.object(handler, 'update_counter') as written:
-            assert handler._reverse_a_pre_deploy_persona_row({'persona_name': 'Ops'}, outcomes) == 0
-
-        written.assert_not_called()
-
-    @pytest.mark.parametrize(('results', 'landed'), [
-        ([CounterWrite.LANDED, CounterWrite.LANDED], 2),
-        ([CounterWrite.ROW_ABSENT, CounterWrite.LANDED], 1),
-        ([CounterWrite.ROW_ABSENT, CounterWrite.REFUSED_AT_FLOOR], 0),
-    ])
-    def test_the_return_is_the_legacy_writes_that_landed(self, results, landed):
-        outcomes = dict.fromkeys((PERSONA_KEY_LATE, PERSONA_KEY_EARLY), CounterWrite.ROW_ABSENT)
-        written: MagicMock
-        with patch.object(handler, 'update_counter', side_effect=results) as written, \
-                patch.object(handler, 'logger') as logger:
-            assert handler._reverse_a_pre_deploy_persona_row({'persona_name': 'Ops'}, outcomes) == landed
-
-        assert written.call_args_list == [
-            call('METRIC#persona#Ops', '2026-03-09', 'count', increment=-1),
-            call('METRIC#persona#Ops', '2026-03-01', 'count', increment=-1)]
-        assert logger.info.call_args_list == [call(
-            f"Persona decrement on {pk}/{date} found no row, so this item's insert "
-            "ran before the axis moved; also reversing METRIC#persona#Ops, the row it created")
-            for pk, date, _ in (PERSONA_KEY_LATE, PERSONA_KEY_EARLY)]
-
-    def test_a_legacy_name_that_is_a_live_archetype_is_declined_on_the_earliest_day(self):
-        outcomes = dict.fromkeys((PERSONA_KEY_LATE, PERSONA_KEY_EARLY), CounterWrite.ROW_ABSENT)
-        declined: MagicMock
-        written: MagicMock
-        with patch.object(handler, '_log_decline') as declined, \
-                patch.object(handler, 'update_counter') as written:
-            assert handler._reverse_a_pre_deploy_persona_row(
-                {'persona_name': 'churn_risk'}, outcomes) == 0
-
-        written.assert_not_called()
-        declined.assert_called_once_with(
-            'the pre-deploy persona reversal', 'METRIC#persona#churn_risk', '2026-03-01',
-            '`persona_name` is `churn_risk`, which is one of the archetypes this deploy '
-            'actively writes, so that row cannot be distinguished from a live one and '
-            'must not be decremented')

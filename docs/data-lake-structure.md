@@ -153,10 +153,11 @@ export carries its own.
 ### Silver history (`silver/`)
 
 A processed feedback item (`voc-feedback`, the Silver tier) changes in place when a person corrects it, a
-source sends a newer copy or a reprocess re-derives it. Once such a change has landed, the item **as it was**
-before it is written to the raw bucket (TENETS.md D1, `lambda/shared/silver_provenance.py`). A change its
-condition refused (a concurrent edit, a manual correction that won, an item gone) keeps no version, so the
-history never records a change that did not happen:
+source sends a newer copy or a reprocess re-derives it. Before such a change is written, the item **as it was**
+is written to the raw bucket (TENETS.md D1, `lambda/shared/silver_provenance.py`; since 8.00.00 first, and a change
+whose version cannot be written is not made). A change its condition then refuses (a concurrent edit, a manual
+correction that won, an item gone) leaves that version: a true copy of a state the item held, kept before a change
+that did not land; the item's own `updated_by` / `change_reason` say which change did:
 
 ```
 silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json      (ws/{ws}/silver/… in a workspace)
@@ -167,8 +168,8 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
   (`csv_correction`), and the category reprocess worker (`reprocess`). `actor.kind` is `user`, `admin`, `agent`,
-  `mcp`, `plan` (a plan step acting for its approver) or `system` (the queue; `lambda/shared/delete_audit.py`
-  `actor_from_event`).
+  `mcp`, `plan` (a plan step acting for its approver: `sub` is the approver's, and since 8.00.00 `plan_id` names the
+  plan) or `system` (the queue; `lambda/shared/delete_audit.py` `actor_from_event`, `lambda/shared/actor_stamp.py`).
 - **Write-once and kept forever**, like `raw/`: every put sends `If-None-Match: *` and the bucket policy
   denies one without it (`lib/stacks/core-buckets.ts` `APPEND_ONLY_PREFIXES`); no lifecycle rule expires
   anything under it. Only `voc-retention` deletes there (and `voc-workspace-delete` under a deleted workspace's
@@ -177,8 +178,11 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
 - **The same data protection as the item.** A kept version is a copy of the Silver row, which is already
   policy-applied: for a `redact` or `summary_only` source it holds only what the item held (redacted text,
   or the summary and no customer words), never more.
-- **Never fails the change.** A failed put is logged (no content) and counted (`SilverVersionFailures`,
-  namespace `VoC`); the change goes on.
+- **No change without it** (8.00.00). A failed put is logged (no content), counted (`SilverVersionFailures`,
+  namespace `VoC`) and the change is not made: an edit (`PUT /feedback/{id}/category`, `…/dimensions`,
+  `PUT /data-explorer/feedback`) answers its 500 ("Could not keep this review's history, so nothing was changed.
+  Please retry."), the processor's message fails and SQS retries it (then the processing DLQ), and a reprocess job
+  counts the review `failed` and leaves it as it was.
 
 Every changed item also carries who changed it: `updated_by {sub, kind}`, `updated_at`, `change_reason`.
 A client reads `updated_by.kind` only: the API's response sanitiser and the assistant's source cards drop
@@ -193,6 +197,9 @@ latency_ms, error?}`. `model_name` is the model that answered (after a capacity 
 (`shared/test/test_prompt_version_pin.py`): a prompt change without a bump fails the tests. A person's edit leaves these as they were and stamps `updated_by` / `updated_at` / `change_reason`
 instead (which values a person set is `category_source` / `dimension_sources`). Items stored
 before 6.03.00 have no `pipeline_version` / `enrichment_mode`, and their `prompt_version` reads `1.0.0`.
+That is by design (8.00.00): they are kept as stored, never backfilled (D1), and an absent
+`pipeline_version` or `enrichment_mode` means "stored before 6.03.00". The catalogue says so
+(`GET /feedback/catalogue`, [data-catalogue.md](data-catalogue.md)).
 
 Other prefixes in the same bucket (`RAW_BUCKET_WORKSPACE_PREFIXES`, `lib/stacks/core-buckets.ts`) hold persona
 avatars (`avatars/<persona_id>/<digest>.<ext>`, new per image; older ones `avatars/<persona_id>.<ext>`;
@@ -597,6 +604,31 @@ External source → Ingestor/API → S3 raw archive → SQS → Processor → Fe
                                                            └→ DynamoDB Stream → Aggregates
 Projects UI/API → Jobs → Bedrock → Projects table + S3 artifact assets
 ```
+
+## Write audit
+
+Since 8.00.00 (TENETS.md D4) every accepted REST write (a POST, PUT, PATCH or DELETE that answered 2xx, by a
+signed-in caller) of the projects API (projects, documents, the Documents Library, review links, the company personas,
+prioritization), the settings API, the engagement API (feedback boards and participants) and the feedback forms API
+leaves one audit row, written by one middleware each handler installs (`lambda/shared/write_audit.py`):
+
+| Field | Holds |
+|-------|-------|
+| `kind` | `write` |
+| `operation` | the route as declared, `PUT /projects/<project_id>` |
+| `target` | the route's ids by name, and a started job's `job_id`; a review link's id (a capability) never |
+| `actor` | `{sub, kind}`: a person, an admin, an agent, an MCP token or a plan step (with its `plan_id`); never an email |
+| `version` | the app release that made the write (`APP_VERSION`) |
+| `status`, `scope`, `at` | the answer's status; the workspace id, `deployment` or `unattributed`; when |
+
+A workspace's write goes to its own `AUDIT#WS#{ws}` in voc-workspaces, which its export carries (the `audit` entity)
+and its hard delete keeps; the deployment's to `AUDIT#write#{YYYY-MM-DD}` in the table of the API's rows
+(voc-projects, voc-aggregates, voc-feature-requests or voc-participants). No row holds a request's or an answer's
+content, and none expires. An erasure by email does not touch them: they name Cognito subs, never addresses. The
+read POSTs (a project's chat context, the persona wizards' preview, the evidence pack, the library's context, a model
+test) and the public widget and unsubscribe routes leave none. A row that cannot be written never fails its write:
+it is logged and counted in the `WriteAuditFailures` metric (namespace `VoC`). `lambda/api/test/test_write_audit_contract.py`
+fails for a new API handler or route argument outside the contract.
 
 ## Retention
 

@@ -64,6 +64,10 @@ What is alarmed, and from where, comes from CDK as environment variables:
 * ``OPS_ALERTS_INTAKE_QUEUE`` (only with the email inbox, 7.597.00): the intake queue. ONE alarm on its
   ``ApproximateAgeOfOldestMessage`` over one 5-minute period above ``INTAKE_AGE_THRESHOLD_SECONDS``: mail waiting
   past a day, as a consumer that no longer receives (its event source mapping disabled or deleted) leaves it.
+* ``OPS_ALERTS_AGGREGATES_CHECK_SERVICE`` (8.00.00, G134): the daily aggregates reconciliation's Powertools service
+  name. ONE alarm on its ``AggregatesMismatch`` (namespace ``VoC``, an EMF line shared/aggregates_check.py
+  ``emit_mismatches`` prints every invocation, 0 included) over 5 minutes above 0: a counter of yesterday that does
+  not match the stored items, in the deployment or a workspace (the result rows name which, and the repair).
 
 One alarm set needs only the aggregates table (``AGGREGATES_TABLE``, which names the deployment): every deployment's
 model calls. Metric math alarms (ten surfaces each) SUM
@@ -132,6 +136,11 @@ WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC: Final = 'WorkspaceDeleteNeedsOperator'
 FREEZE_METRICS_NAMESPACE: Final = 'VoC'
 FREEZE_UNREADABLE_METRIC: Final = 'DeploymentFreezeUnreadable'
 
+# (8.00.00, G134) The daily aggregates reconciliation's counters that disagree with the stored items
+# (shared/aggregates_check.py ``emit_mismatches``, by the check's service): any count is drift to repair.
+AGGREGATES_CHECK_METRICS_NAMESPACE: Final = 'VoC'
+AGGREGATES_MISMATCH_METRIC: Final = 'AggregatesMismatch'
+
 # (7.597.00) Mail older than this in the email intake queue alarms. A message is counted in the age metric only
 # until its third receive (SQS leaves out one received three times or more), and a deferral hides it 12 hours at
 # most per receive (email_intake/handler.py MAX_VISIBILITY_SECONDS), so mail a spent model budget defers is counted
@@ -177,6 +186,8 @@ class AlertTargets:
     #: The REST API and its stage its 4XX rate alarm reads (G235).
     api_name: str = ''
     api_stage: str = ''
+    #: (8.00.00, G134) The daily aggregates reconciliation's Powertools service name.
+    aggregates_check_service: str = ''
     #: The deployment its model check refusal alarms read (shared/model_pick.py ``deployment_of``).
     deployment: str = UNKNOWN_DEPLOYMENT
 
@@ -216,6 +227,7 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         intake_queue=source.get('OPS_ALERTS_INTAKE_QUEUE', '').strip(),
         api_name=source.get('OPS_ALERTS_API_NAME', '').strip(),
         api_stage=source.get('OPS_ALERTS_API_STAGE', '').strip(),
+        aggregates_check_service=source.get('OPS_ALERTS_AGGREGATES_CHECK_SERVICE', '').strip(),
         deployment=deployment_of(source),
     )
 
@@ -458,6 +470,21 @@ def _gateway_4xx_alarm(targets: AlertTargets) -> dict[str, Any]:
     }
 
 
+def _aggregates_mismatch_alarm(targets: AlertTargets) -> dict[str, Any]:
+    """(8.00.00, G134) The daily aggregates reconciliation found counters that disagree with the stored items."""
+    description = ("The daily aggregates reconciliation found counters that do not match yesterday's stored items "
+                   '(voc-aggregates AGGREGATES_CHECK / <day>, or WS#<workspace id>#AGGREGATES_CHECK / <day>: '
+                   'mismatches and repair say which and what to run). Rebuild that day from Administration '
+                   '(Taxonomy, Rebuild the counters) or with scripts/retention/rebuild_aggregates.py; replay '
+                   'voc-aggregator-stream-failures first with scripts/retention/replay_stream_failures.py.')
+    return {
+        **_base(targets, 'aggregates-mismatch', description),
+        **_single_metric(AGGREGATES_CHECK_METRICS_NAMESPACE, AGGREGATES_MISMATCH_METRIC,
+                         ('service', targets.aggregates_check_service), 'Sum'),
+        **_ANY_IN_ONE_PERIOD,
+    }
+
+
 _MODEL_REFUSED_DESCRIPTION: Final = (
     'The model check refused model calls: no model of a surface\'s walk passes it (shared/model_pick.py). Jobs and '
     'runs that call a model then fail, until the check reads right; new feedback is counted here but asked of Bedrock '
@@ -524,6 +551,8 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_intake_age_alarm(targets))
     if targets.api_name and targets.api_stage:
         alarms.append(_gateway_4xx_alarm(targets))
+    if targets.aggregates_check_service:
+        alarms.append(_aggregates_mismatch_alarm(targets))
     refusals = _chunks(model_refused_surfaces()) if targets.deployment != UNKNOWN_DEPLOYMENT else []
     for number, chunk in enumerate(refusals, start=1):
         alarms.append(_model_refused_alarm(targets, 'model-refused' if number == 1 else f'model-refused-{number}', chunk))

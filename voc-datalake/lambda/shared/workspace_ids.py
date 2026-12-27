@@ -8,8 +8,8 @@ shared/ingest_schemas.py, the repository layer shared/ws_repo.py) carry none of 
 * ``is_workspace_slug``: a slug a workspace may have (``WORKSPACE_SLUG``, not one of ``PLATFORM_SLUGS``), the
   ``<slug>`` of its pages' ``/workspace/<slug>`` (shared/platform_workspaces.py makes them; the engineering GitHub
   App's manifest returns into one, engineering/connectors/github_apps.py). A create also refuses the rest of
-  ``RESERVED_WORKSPACE_SLUGS``, ``DEFAULT_WORKSPACE_SLUG`` (7.110.00): a workspace made before that release may
-  hold ``default``, and its address keeps working.
+  ``RESERVED_WORKSPACE_SLUGS``: ``DEFAULT_WORKSPACE_SLUG`` (7.110.00) and ``BOARD_SIGN_IN_SLUG`` (``login``,
+  8.00.00); a workspace made before either release may hold it, and its address keeps working.
 * ``ws_key``: ``WS#{ws}#a#b``, a key inside the workspace.
 * ``credentials_parameter_name``: where one plugin's credentials of one workspace live in SSM Parameter Store
   (decision 19): ``{prefix}/{ws}/credentials/{plugin}``, its keys as one JSON object (the webhook secret among them);
@@ -75,8 +75,13 @@ PLATFORM_SLUGS: Final = frozenset({'admin', 'api', 'app', 'platform', 'www'})
 #: hold: default's own, once the migration makes it, or a workspace that took it before 7.110.00, which keeps it (a
 #: slug is fixed at creation, decision 15).
 DEFAULT_WORKSPACE_SLUG: Final = 'default'
+#: The board pool's sign-in page, ``/board/login/…`` (frontend/src/pages/Board/boardHost.ts ``boardPlace``): a
+#: workspace slugged so would have no public board page (its paths are the sign-in's), so no create takes it since
+#: 8.00.00. Like ``DEFAULT_WORKSPACE_SLUG`` it stays an address: a workspace made before keeps its slug (decision 15)
+#: and its pages, and its boards get no share link (shared/feature_boards_access.py ``share_base``).
+BOARD_SIGN_IN_SLUG: Final = 'login'
 #: Slugs no create may take (shared/platform_workspaces.py ``parse_new_workspace``: every create route, trials too).
-RESERVED_WORKSPACE_SLUGS: Final = PLATFORM_SLUGS | {DEFAULT_WORKSPACE_SLUG}
+RESERVED_WORKSPACE_SLUGS: Final = PLATFORM_SLUGS | {DEFAULT_WORKSPACE_SLUG, BOARD_SIGN_IN_SLUG}
 
 
 def is_workspace_id(value: object) -> bool:
@@ -86,7 +91,7 @@ def is_workspace_id(value: object) -> bool:
 
 def is_workspace_slug(value: object) -> bool:
     """A slug a workspace may have, so an address: ``WORKSPACE_SLUG``'s shape and not one of ``PLATFORM_SLUGS``.
-    ``default`` is one: it is reserved for new workspaces only (``RESERVED_WORKSPACE_SLUGS``)."""
+    ``default`` and ``login`` are: they are reserved for new workspaces only (``RESERVED_WORKSPACE_SLUGS``)."""
     return isinstance(value, str) and WORKSPACE_SLUG.fullmatch(value) is not None and value not in PLATFORM_SLUGS
 
 

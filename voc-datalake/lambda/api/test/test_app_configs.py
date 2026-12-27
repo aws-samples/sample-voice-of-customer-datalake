@@ -27,7 +27,11 @@ def _saved_configs(mock_secrets: MagicMock, source: str) -> list:
 
 def _apps_route(api_gateway_event, lambda_context, method: str, source: str, *,
                 app_id: str | None = None, body: dict | None = None):
-    """Call `/integrations/<source>/apps[/<app_id>]`; `(response, body)`."""
+    """Call `/integrations/<source>/apps[/<app_id>]`; `(response, body)`. A POST that names no `mode` is sent as the
+    web app sends it (required since 8.00.00): a create, or an update when its app names an id."""
+    if method == 'POST' and isinstance(body, dict) and 'mode' not in body:
+        app = body.get('app')
+        body = {**body, 'mode': 'update' if isinstance(app, dict) and app.get('id') else 'create'}
     path_params = {'source': source}
     path = f'/integrations/{source}/apps'
     if app_id is not None:

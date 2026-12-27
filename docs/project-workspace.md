@@ -363,6 +363,21 @@ In the wizard's add-or-replace choice ([persona generation](persona-generation.m
   (`duplicate_names_dropped` in the job result);
 - the wizard's hint and confirmation count only the personas it deletes and say how many protected ones stay.
 
+### Persona revisions
+
+An edit of a persona (`PUT /projects/{id}/personas/{persona_id}`, and the company library's
+`PUT /company-personas/{persona_id}`) keeps the persona it replaces (8.00.00, TENETS.md D1;
+`lambda/shared/persona_history.py`): before it lands, the persona as it was is saved as a revision row,
+`PERSONA_REVISION#{persona_id}#{revision:06d}` in the project's document-version partition, with when it was saved and
+when it was replaced. The revision and the edit are one transaction, conditioned on the persona's `revision` (it counts
+the edits, unset = 1): an edit that lost the race with another is a 409 ("This persona was changed by someone
+else"), never a silent overwrite. An edit that changes no field writes nothing. A kept research note holds its text and
+date, never its `author` (free text a member typed, which an erasure by email de-identifies on the persona itself).
+The persona's delete, and its removal by a Replace run, delete its revisions with it; the project's delete, a
+workspace's export (`document_versions`, the persona narrowed to the attributes a persona row exports) and its hard
+delete reach them with the rest of the version partition. Adding a research note appends to the persona and keeps the
+earlier ones, so it saves no revision.
+
 ## Persona focus groups
 
 Put 2 to 6 of the project's personas in one panel and give them a topic. You watch them answer and
@@ -609,6 +624,44 @@ PRDs, PR/FAQs, and prototypes are version-managed. Documents with the same type 
 - **Versions** (below a document) lists the versions newest first — `GET /projects/{id}/documents/{doc}/versions`, view level — to open one or compare it with the current version. **Restore** (`POST …/versions/{version_id}/restore`, edit level) saves a NEW version with that content; history is only added to. A prototype's restore is **Back to vN** on its pane ([prototype-builder.md](prototype-builder.md#building-and-revising-a-prototype)): the new version gets the old version's HTML with its own pin form, records `edited_by`, and is never reported unchanged (an S3-backed prototype row holds no `content` to compare). The oldest prototypes' inline HTML is restored too; an early JSON screen spec cannot be (400).
 
 Version counters and allocation-history records are platform-managed. Do not delete rows under the `DOCUMENT_VERSIONS#PROJECT#<id>` partition (a workspace's `WS#{ws}#DOCUMENT_VERSIONS#PROJECT#<id>`); see [Data Lake Structure](data-lake-structure.md#projects-table).
+
+## Lineage
+
+Any sentence of a document can be traced back to the reviews behind it, and each review to where the lake keeps it
+(TENETS.md D4; 8.00.00). `GET /projects/{id}/documents/{doc}/lineage` (view level, so everyone who may read the
+document may trace it; MCP: `documents_get` with `lineage: true`; `lambda/shared/document_lineage.py`) answers:
+
+- `sentences`: each sentence that cites reviews as `[fb:<id>]` (the citation the persona focus groups, the voice
+  transcripts and "Revise from comments" write), with `index` (its place among the document's sentences), `text` (its
+  words as a reader sees them, the citations taken out) and `feedback_ids`; at most 300 (`sentences_truncated`);
+- `reviews`: each cited review in the order first cited, `resolved` to its Silver row's provenance (`source_platform`,
+  `source_channel`, `source_created_at`, `processed_at`, `category`, `subcategory`, `sentiment_label`, `pii_policy`,
+  `pipeline_version`, `enrichment_mode`, `updated_at`, `change_reason`; never its words, author or contact fields) and
+  its raw bucket keys: `raw` (the archived key `s3_raw_uri` names as `current`, and every Bronze version in the item's
+  folder, `raw/…/{stem}/{sha16}.json`, a legacy `{stem}.json` first; `archived: false` when the source's policy kept
+  no raw copy) and `silver` (every version kept before an in-place change, `silver/{source}/{id}/…`), at most 50 keys
+  each (`truncated`). Keys only: no object is read;
+- `traced_by`: `citations`, or `evidence` for a document that cites nothing inline (a PR/FAQ or PRD the generator
+  wrote): its reviews are then the ones it was written from (`input_feedback_ids`, `evidence_count`).
+
+A review the caller may not see (their category and source access, in the request's workspace), one erased since and
+an unknown id all answer `{feedback_id, status: unavailable}` alike, so the read never tells that a hidden review
+exists; its keys are listed only under the review's own scope (`raw/` and `silver/` for the deployment's,
+`ws/{ws}/raw/` and `ws/{ws}/silver/` for a workspace's). One call resolves at most 25 reviews within 15 seconds; the
+rest are `pending_ids` (at most 500, with `pending_count`), to ask for with `?ids=a,b` (each one the document cites or
+was written from, else a 400). Load per resolved review: one by-id Query and at most two one-page ListObjectsV2.
+
+**In the app** (8.00.00): a document's page has **Lineage** on its evidence rail, beside "Show all" (for a PR/FAQ or
+PRD, in the comments panel's Evidence tab), for every reader of a document that cites reviews (`[fb:<id>]`) or records
+the reviews it was written from (`components/DocumentCanvas/lineage/`). It opens a side sheet: each cited sentence with
+the reviews it cites (a document that cites nothing inline: the reviews it was written from). A resolved review shows
+its source, date, category and sentiment, **Open review** (the review modal), and, under "Where the lake keeps it", its
+Bronze versions (the current one marked) and its Silver history. A review the reader may not see, or one erased
+since, reads "Unavailable", with no link and nothing else, as the route answers it. The keys are shown to every reader
+the route resolves a review for, admins or not: the route gives them to anyone with view access who may see that
+review, and the sheet keeps that rule rather than one of its own. A review left for later reads "Not traced yet"; the
+sheet's **Load more** asks for the `pending_ids`, 25 at a time, until none is left. The dev mock serves the route
+(`frontend/mock-document-lineage.js`).
 
 ## Prioritization rows
 

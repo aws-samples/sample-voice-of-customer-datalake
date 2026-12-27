@@ -340,8 +340,8 @@ def scheduled_runs_running(aggregates: Any, max_pages: int, now: datetime) -> in
 def job_runs_live(aggregates: Any, max_pages: int, now: datetime, page: int = PAGE) -> int:
     """The scheduled jobs' runs of the deployment's branch under way (the memory and briefing workers, the heartbeat,
     the rollups, the retention window and the Radar scan: shared/scheduled_runs.py ``RECORDED_JOBS``), each job's
-    live rows summed (``live_runs``: a strongly consistent read of voc-aggregates ``MIGRATION#job_runs``, at most
-    ``max_pages`` pages of ``page`` rows; past them, CapReached)."""
+    live rows summed (``live_runs``: a strongly consistent read of voc-aggregates' ``MIGRATION#job_runs#<job>``
+    partitions, at most ``max_pages`` pages of ``page`` rows in all; past them, CapReached)."""
     try:
         return sum(live_runs(aggregates, now, max_rows=max_pages * page).values())
     except RowsExceeded as exceeded:
@@ -390,11 +390,13 @@ def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pag
 #:   lib/stacks/agent-runtime.ts's `AgentHeartbeatSchedule` inside processing-stack-consolidated.ts's `AgentRuntime`;
 #: - the cost and adoption rollups' (lambda/jobs/cost_rollup/handler.py and adoption_rollup/handler.py
 #:   ``handle_event``, 3h-M3s-6): lib/utils/worker-lambda.ts's `${fnId}Schedule` inside daily-rollups.ts's
-#:   `CostRollupWorker` and `AdoptionRollupWorker`.
+#:   `CostRollupWorker` and `AdoptionRollupWorker`;
+#: - the daily aggregates reconciliation's (lambda/jobs/aggregates_check/handler.py ``handle_event``, 8.00.00):
+#:   lib/utils/worker-lambda.ts's `${fnId}Schedule` inside daily-rollups.ts's `AggregatesCheckWorker`.
 SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
     'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
     'BriefingWorkerDispatchSchedule', 'AgentRuntimeAgentHeartbeatSchedule', 'CostRollupWorkerCostRollupSchedule',
-    'AdoptionRollupWorkerAdoptionRollupSchedule',
+    'AdoptionRollupWorkerAdoptionRollupSchedule', 'AggregatesCheckWorkerAggregatesCheckSchedule',
 })
 #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
 #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).

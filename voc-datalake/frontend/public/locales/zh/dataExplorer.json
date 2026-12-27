@@ -141,10 +141,27 @@
   },
   "fields": {
     "title": "字段",
+    "datasets": {
+      "label": "数据集",
+      "feedback": "反馈",
+      "projects": "项目",
+      "documents": "文档",
+      "aggregates": "聚合"
+    },
     "description": "反馈条目中每个已存储字段的含义：类型、由哪个步骤设置、是否包含个人数据、脱敏或仅摘要的来源策略会如何处理它，以及允许的取值。含义以英文显示。",
+    "datasetDescriptions": {
+      "projects": "项目每个已存储属性的含义：类型、由哪个步骤设置、是否包含个人数据，以及允许的值。来源的隐私策略不适用于它。含义以英文显示。",
+      "documents": "项目文档每个已存储属性的含义：类型、由哪个步骤设置、是否包含个人数据，以及允许的值。来源的隐私策略不适用于它。含义以英文显示。",
+      "aggregates": "预先计算的计数器（黄金层指标行）每个属性的含义：类型、由哪个步骤设置，以及允许的值。含义以英文显示。"
+    },
     "loading": "正在加载字段…",
     "empty": "API 未返回任何字段。",
     "caption": "反馈条目的字段（{{table}}）",
+    "captions": {
+      "projects": "项目的字段（{{table}}）",
+      "documents": "项目文档的字段（{{table}}）",
+      "aggregates": "指标行的字段（{{table}}）"
+    },
     "keyBadge": "键",
     "redact": "脱敏：{{effect}}",
     "summaryOnly": "仅摘要：{{effect}}",

@@ -45,6 +45,9 @@ NO_STORE_PATTERNS: Final = tuple(re.compile(pattern) for pattern in (
     r'(^|/)jobs(/|$)',
     r'^/settings/my-briefing(/|$)',
     r'^/settings/categories/reprocess$',
+    # (8.00.00) a running reprocess's comparison and a running rebuild: their next read must show the progress.
+    r'^/settings/categories/reprocess/[^/]+/changes$',
+    r'^/settings/aggregates/rebuild$',
     r'^/settings/erasure$',
     r'^/scrapers/manual/parse(/|$)',
     r'^/scrapers/[^/]+/status$',

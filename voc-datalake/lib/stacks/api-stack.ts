@@ -62,6 +62,7 @@ import { grantWorkspaceDeleteRoutes } from './api-workspace-delete';
 import { grantWorkspaceExportRoutes } from './api-workspace-export';
 import { createWorkspacesLambda } from './api-workspaces-lambda';
 import { emailSenderOf } from '../utils/email-sender';
+import { requireMfaEnabled } from '../utils/require-mfa';
 import { API_ASYNC_FAILURES_QUEUE_BASE_NAME, importApiAsyncFailureQueue } from './dlq-alarms';
 
 /** BucketDeployment provider memory for the SPA upload (lib/sizing/policy.ts sizes it too). */
@@ -91,28 +92,28 @@ export interface VocApiStackProps extends VocStackProps {
   featureRequestsTable: dynamodb.Table;
   /** voc-workspaces — the workspaces API reads it (docs/multi-workspace.md). */
   workspacesTable: dynamodb.Table;
-  /** `voc/design-integrations` (Figma/GitHub tokens) — settings API only. String for the KMS cycle reason above. */
-  designIntegrationsSecretArn: string;
+  /** The SSM SecureString `/[<prefix>-]voc/design/integrations` (Figma/GitHub tokens) — settings API only, granted by
+   *  name (lib/utils/deployment-parameters.ts), for the KMS cycle reason above. */
+  designIntegrationsParameterName: string;
   kmsKey: kms.Key;
   rawDataBucket: s3.Bucket;
   avatarsCdnUrl: string;
   prototypesCdnUrl: string;
   // CloudFront URL-signing material for the private /avatars/* and
   // /prototypes/* behaviors (issue #229). Only the Lambdas that hand asset
-  // URLs to a browser get read access to the secret.
+  // URLs to a browser get read access to the key pair's SSM SecureString
+  // (`/[<prefix>-]voc/cdn/signing-key`, 8.00.00).
   //
-  // An ARN string, not the Secret construct: `secret.grantRead()` would add a
-  // KMS key-policy statement naming these roles, and the key lives in CoreStack
-  // — that makes CoreStack depend on ApiStack, which is a cycle. Same reason the
-  // ingestion `secretsArn` above is a string.
-  cdnSigningSecretArn: string;
+  // A name, not a construct: a construct grant would add a KMS key-policy
+  // statement naming these roles, and the key lives in CoreStack — that makes
+  // CoreStack depend on ApiStack, which is a cycle.
+  cdnSigningParameterName: string;
   cdnSigningKeyPairId: string;
   websiteBucket: s3.Bucket;
   frontendDistribution: cloudfront.Distribution;
   frontendDomainName: string;
   userPool: cognito.UserPool;
   userPoolClient: cognito.UserPoolClient;
-  identityPool: cognito.CfnIdentityPool;
   /** The board pool (boards and review links) and its client — on every deployment since 5.45.00 (core-board-auth.ts). */
   boardUserPool: cognito.IUserPool;
   boardUserPoolClient: cognito.IUserPoolClient;
@@ -128,7 +129,9 @@ export interface VocApiStackProps extends VocStackProps {
   // Ingestion stack resources
   processingQueueUrl: string;
   processingQueueArn: string;
-  secretsArn: string;
+  /** The shared plugin-credentials secret (VocIngestionStack): on a deployment NOT on workspaces only; undefined on
+   *  workspaces (8.00.00), where no Lambda of this stack is told it or granted it. */
+  secretsArn?: string;
   s3ImportBucket: s3.Bucket;
 
   // Processing stack resources
@@ -192,7 +195,7 @@ export class VocApiStack extends VocStack {
 
     const {
       aggregatesTable, kmsKey, rawDataBucket, websiteBucket, frontendDistribution, frontendDomainName,
-      userPool, userPoolClient, identityPool, processingQueueUrl, processingQueueArn, secretsArn, brandName,
+      userPool, userPoolClient, processingQueueUrl, processingQueueArn, secretsArn, brandName,
     } = props;
 
     // Guard: fail fast (before any asset bundling) if frontend/dist is missing
@@ -335,7 +338,10 @@ export class VocApiStack extends VocStack {
     // No feedback-table grant: a webhook only archives to raw/ and queues to SQS.
     kmsKey.grantEncryptDecrypt(webhookRole);
     webhookRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [processingQueueArn] }));
-    webhookRole.addToPolicy(new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [secretsArn] }));
+    // The shared secret, for a delivery to /webhooks/{plugin} (no workspace): off workspaces only (8.00.00).
+    if (secretsArn !== undefined) {
+      webhookRole.addToPolicy(new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [secretsArn] }));
+    }
     // A delivery gets its source's PII policy (profile row in aggregates) before archive + queue.
     aggregatesTable.grant(webhookRole, 'dynamodb:GetItem');
     webhookRole.addToPolicy(piiDetectionStatement());
@@ -424,10 +430,6 @@ export class VocApiStack extends VocStack {
         userPoolId: userPool.userPoolId,
         clientId: userPoolClient.userPoolClientId,
         region: this.region,
-        // TRANSITIONAL (5.64.00): the SPA no longer reads it, but a browser may still run a cached
-        // pre-5.64 bundle whose schema requires it (index.html carries no Cache-Control here). Removed
-        // with the identity pool (lib/utils/deploy-scripts.test.ts TRANSITIONAL_CONFIG_KEYS).
-        identityPoolId: identityPool.attrId,
         // The hosted UI the MCP OAuth consent page may send the browser to (docs/mcp.md → OAuth sign-in).
         hostedUiDomain: cognitoHostedUiHost(props.userPoolDomainPrefix, this.region),
       },
@@ -437,8 +439,9 @@ export class VocApiStack extends VocStack {
         webSearch: webSearch !== undefined,
         // Participant email (asks) can be sent: `-c emailFrom` is set.
         email: emailSenderOf(this.node) !== undefined,
-        // Opt-in passkeys: the app user pool allows WebAuthn sign-in (core-auth.ts), on every deployment.
-        passkey: true,
+        // Opt-in passkeys: the app user pool allows WebAuthn sign-in (core-auth.ts), unless it requires MFA
+        // (-c requireMfa=true, lib/utils/require-mfa.ts), where Cognito offers the password alone.
+        passkey: !requireMfaEnabled(this),
         // The engineering agents module (on by default; -c engineeringAgents=false leaves it out): the SPA offers
         // "New engineering flow" only with it.
         engineering: engineeringAgentsEnabled(this),
@@ -570,7 +573,7 @@ export class VocApiStack extends VocStack {
     apiLayer: lambda.LayerVersion,
     env: {
       processingQueueUrl: string;
-      secretsArn: string;
+      secretsArn: string | undefined;
       brandName: string;
       rawDataBucketName: string;
       aggregatesTableName: string;
@@ -611,7 +614,9 @@ export class VocApiStack extends VocStack {
       memorySize: plugin.infrastructure.webhook?.memory ?? DEFAULT_WEBHOOK_MEMORY_MB,
       environment: {
         PROCESSING_QUEUE_URL: processingQueueUrl,
-        SECRETS_ARN: secretsArn,
+        // The shared secret, for a delivery to /webhooks/{plugin}: off workspaces only (8.00.00; on workspaces such a
+        // delivery finds no secret to verify it with and is refused, plugins/_shared/base_webhook.py).
+        ...(secretsArn === undefined ? {} : { SECRETS_ARN: secretsArn }),
         BRAND_NAME: brandName,
         // The plugin identity `base_webhook.py` scopes the shared secret by (an
         // empty one is a hard ConfigurationError since issue #251). It once got

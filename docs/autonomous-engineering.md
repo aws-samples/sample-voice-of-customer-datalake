@@ -162,7 +162,18 @@ the code read with it, and a run's record mixes that code with feedback-derived 
 add a connection read or start a run; an engineering run's reads are 403 for anyone else. A flow can use a
 connection only when it is shared with the agent's owner, checked when the workflow is saved and when the run starts.
 Not in this release: sharing a connection with non-admins (it would need their view of feedback-derived fields
-filtered by their own category and source access), a self-managed GitLab instance, a durable audit row per write.
+filtered by their own category and source access), a self-managed GitLab instance.
+
+**Each host write is audited** (8.00.00, TENETS.md D4). Every write the host accepted (a comment, a label, a push, a
+pull request, an approved docs push or pull request) gets one create-only row beside its claim, in the run's writes'
+partition (`WS#<ws>#WRITES#<run>`, or the connection's `WS#<ws>#DOCS#<connection>`), `HOSTWRITE#<epoch ms>#<operation>#<nonce>`:
+the agent (`role` and `<role>-<index>`; for a docs write the start function's role), the operation, its target (the
+connection, the issue or pull request number, the branch, the tree hash, the labels) and when; never a body, a patch,
+a credential or a person (`connectors/broker.py` `_audit`, `connectors/records.py` `WriteClaims.audit`). The broker's
+grant puts it with those attributes alone and holds no update or delete of them (`HostWriteAudit`,
+`lib/stacks/engineering-broker.ts`); a row is put only if its key is new. A row that cannot be written never fails
+the write: it is logged and counted (`EngineeringHostWriteUnaudited`). The rows are the workspace's engineering rows:
+exported and deleted with it.
 
 ### A GitHub App in two clicks (7.45.00)
 
@@ -428,6 +439,16 @@ The committer's `push_commit` pushes the gated patch to `voc-agent/<run id>-fix`
 opens from it. A writer whose write was not confirmed ends `needs_human`. No customer text leaves the data lake: the
 connector refuses verbatim review sentences and personal-data-shaped values; the PR lists feedback ids, and a Feature
 run journals each methodology step it skips (`lambda/agents/run_methodology.py`).
+
+**What the write rules compare** (8.00.00). A run a trigger starts from reviews keeps, beside each cited review's
+id on its META's `feedback`, the hashes of the review's sentences (`review_hashes`: per id, at most 20, each the word
+count and the sha256 of the sentence's normalised words), never the text (`lambda/shared/review_sentences.py`, from
+the trigger's read, `agents/heartbeat`). The broker reads them with the run's record and refuses any comment, commit
+message, added line, pull request text or upstream pull request text that holds one of those sentences, on whole
+words, case, spacing and punctuation aside (`connectors/write_policy.py` `text_refusals`). An erasure that reaches a
+cited review removes its hashes with its id (`jobs/retention/engineering_lineage.py`). A run started by a person, or
+before 8.00.00, keeps none, and only the personal-data checks hold for it. The run's pull request is the one its
+agents may comment on once it is recorded (`run_links.py`, the open's answer), never another number.
 
 **How a flow starts.** An administrator presses **Start a run** or calls `POST /agents/engineering/runs`
 `{workflow_id, connection, commit, language, goal, issue?, model?}`. voc-engineering-start writes the run with a task
@@ -864,6 +885,19 @@ coach, drafts one rule-made lesson each in agent memory (`learning/loop.py`), an
 per skill version, `WS#<ws>#SCORE#<connection>#<role>#<version>` / `RUN#<run>` (`learning/scorecard.py`). Grants:
 `grantLearning` in `lib/stacks/engineering-runtime.ts`, no delete.
 
+<a id="the-learning-loops-writer"></a>**The learning loop's writer (8.00.00).** The runtime's role only reads the
+skills', the roles' lessons' and the scorecards' partitions (`LearningCoachSkills`: GetItem; `LearningRoleLessons`:
+GetItem, Query). Every write there (the coach's proposed version and its `RUN#` guard, the version counter's `ADD`, a
+lesson's draft or confirmation, a scorecard or human edits row, from a retrospective, the reactions read and the
+cross-run pass) goes to `voc-engineering-proposals`, which the runtime invokes by name and waits for
+(`lambda/engineering/proposals/`: `stores.py` on the runtime's side, `writer.py` the writer's). The writer makes only
+those writes, with the stores' own code: it rebuilds every value through the model's types, requires the request's
+workspace to be the invocation's scope and open (the writers' fence), and the proposer or the lesson's agent to be the
+coach of the run it names. Its rows are create-only, and its one update of a skill's partition is the counter (IAM
+holds it to `versions`). So nothing the runtime runs can write over an accepted version or move a `HEAD`'s
+`current_version`. That stays an administrator's accept, through the Agents API. One pay-per-use function, no fixed
+cost (`lib/stacks/engineering-proposals.ts`).
+
 <a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
 request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads
 the state, up to 50 reviews and comments, a revert, and people's commits within 14 days of the merge, keeping only
@@ -1076,7 +1110,14 @@ Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engin
 **The spend ledger** (`voc-datalake/lambda/engineering/spend.py`): `WS#<ws>#SPEND#<yyyy-mm>` rows per day, flow, run,
 agent and model, only ADDed, with the session write; Agents → Spend and `GET /agents/engineering/spend` group a month.
 Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard cap
-(`PUT /agents/engineering/settings {hard_cap}`) caps a run's start at what is left of its flow's month.
+(`PUT /agents/engineering/settings {hard_cap}`) caps a run's start at what is left of its flow's month. Since 8.00.00
+the start holds that cap on the flow's month row (`voc-datalake/lambda/engineering/budget_holds.py`: `held_usd` and a
+`HOLD#<flow>#<run>` row, written with a condition on the holds the start read), so two runs of one flow started at
+once never pass its budget together: the second reads again and gets what is left after the first's hold, or is
+refused. The run's settle gives the hold back (what it did not spend returns to the month), a start that fails after
+its hold gives it back, and the supervisor gives back, after 20 minutes, the hold of a start that died before its run
+was written. While a run is live its spend so far is counted in both the month and its hold, so a start beside it is
+capped lower than it needs to be, never higher.
 
 ## Status and known gaps
 

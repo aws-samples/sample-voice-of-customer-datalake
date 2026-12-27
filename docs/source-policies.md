@@ -102,10 +102,13 @@ one of the three (400 otherwise); absent, the stored value is kept exactly (abse
 another value). A stored default other than that one answers 409 ("reload and save again"), so a page left open while
 another admin saved a default never puts its own over it. The app sends `default_pii` only when the admin changed it
 on the page, so a profile-only save never sends it. The row is also written on the condition that its stored default
-is still the one the save read, so a change between the read and the write answers 409 too. (The profiles list itself
-is replaced whole, last writer wins.) It answers `{success, sources, default_pii,
-default_pii_saved, feedback_form_pii}`, the forms' policy as saved (the app caches it for the form builder); a save
-that keeps a corrupt stored default answers `{success, sources}` only, never "none saved". The default is on REST only, as the profiles are: an MCP token never acts as an
+is still the one the save read, so a change between the read and the write answers 409 too. The profiles list is
+replaced whole, so since 8.00.00 the row is also written on the condition that its `updated_at` is still the one the
+save read, and `GET` answers its editors the row's version (`etag`), which the app sends back as `base_etag`: a save
+another admin made since the page (or the request) read the row answers 409 ("The source settings were changed by
+someone else meanwhile; reload and save again") and changes nothing. It answers `{success, sources, default_pii,
+default_pii_saved, feedback_form_pii, etag}`, the forms' policy as saved (the app caches it for the form builder); a save
+that keeps a corrupt stored default answers `{success, sources, etag}` only, never "none saved". The default is on REST only, as the profiles are: an MCP token never acts as an
 admin (TENETS.md tenet 4's gap).
 
 **What redaction costs.** `redact` and `summary_only` run Amazon Comprehend `DetectPiiEntities` on each non-blank
@@ -373,7 +376,8 @@ How it works:
   [radar.md](radar.md)): each matching review row goes with its dedupe marker (`RADARID#<brand>`) and
   its own raw archive (`deleted_radar_items`). A workspace's own job reaches only that workspace's Radar reviews, by
   its owner list, never a Scan (`lambda/jobs/retention/radar_walk.py`). The brand's daily counters are kept: they hold
-  counts only, no content.
+  counts only, no content, and still count the erased reviews until an operator rebuilds them from the reviews left
+  (`scripts/retention/rebuild_radar_counters.py`, [radar.md](radar.md#rebuilding-the-counters)).
 - **Workspace artifacts that cited an erased item.** When a run deleted anything, its lineage passes read the
   projects of each scope it deleted from (through the project registry and the persona library, by Query, never a
   Scan; `lambda/jobs/retention/lineage.py`) for rows with `input_feedback_ids` or `evidence_feedback_ids`, and look
@@ -1151,7 +1155,7 @@ What it keeps:
 | An uploaded CSV / JSON file of the source that no remaining item points at | The worker finds an upload through the items that came from it. A file whose items were all deleted earlier (or point at a newer upload) is not reached; find it by its `source_id` S3 metadata under `raw/csv_upload/` / `raw/json_upload/` and delete it by hand |
 | The source profile, plugin settings, schedule and credentials | Deleting data is not removing the source. New reviews keep arriving until you disable the source (Data sources page) or remove its profile |
 | The source's watermark (`voc-watermarks`) | Kept on purpose: the next scheduled run continues from where it stopped and does not import the deleted history again. To re-import it, delete the source's `voc-watermarks` row by hand (admin role) |
-| Radar daily counters of the source's brand | Counts only, no content; Radar reads its love / hate themes from the reviews, which are gone |
+| Radar daily counters of the source's brand | Counts only, no content; Radar reads its love / hate themes from the reviews, which are gone. `scripts/retention/rebuild_radar_counters.py` brings the counts down to the reviews left |
 | Logs, run records and circuit-breaker rows of the source | Operational rows, not customer feedback |
 | The tombstones and the audit row | The record of the deletion (no content) |
 

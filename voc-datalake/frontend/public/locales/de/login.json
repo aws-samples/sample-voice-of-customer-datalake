@@ -73,5 +73,26 @@
       "unsupported": "Dieser Browser kann keine Passkeys verwenden. Melden Sie sich mit Ihrem Passwort an.",
       "unknown": "Der Passkey-Schritt ist fehlgeschlagen. Versuchen Sie es erneut oder melden Sie sich mit Ihrem Passwort an."
     }
+  },
+  "totp": {
+    "setup": {
+      "title": "Authentifizierungs-App einrichten",
+      "description": "Diese Website fragt bei jeder Anmeldung nach einem Code aus einer Authentifizierungs-App. Fügen Sie {{issuer}} der App auf Ihrem Telefon hinzu und geben Sie dann den 6-stelligen Code ein, den sie anzeigt.",
+      "scan": "Scannen Sie diesen QR-Code mit Ihrer Authentifizierungs-App oder geben Sie den Schlüssel unten dort ein.",
+      "keyLabel": "Einrichtungsschlüssel",
+      "qrTitle": "QR-Code, der dieses Konto einer Authentifizierungs-App hinzufügt"
+    },
+    "code": {
+      "title": "Anmeldecode eingeben",
+      "description": "Öffnen Sie Ihre Authentifizierungs-App und geben Sie den 6-stelligen Code ein, den sie für {{issuer}} anzeigt."
+    },
+    "codeLabel": "6-stelliger Code",
+    "codePlaceholder": "123456",
+    "submit": "Bestätigen",
+    "verifying": "Wird geprüft...",
+    "errors": {
+      "codeFormat": "Geben Sie die 6 Ziffern ein, die Ihre Authentifizierungs-App anzeigt.",
+      "codeRejected": "Dieser Code hat nicht funktioniert. Prüfen Sie, ob die Uhr Ihres Telefons stimmt, warten Sie auf einen neuen Code und versuchen Sie es erneut, oder gehen Sie zurück und melden Sie sich neu an."
+    }
   }
 }

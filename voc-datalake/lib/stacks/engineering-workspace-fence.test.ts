@@ -1,6 +1,6 @@
 /**
  * The engineering writers' fence (8.00.00, W7d; lambda/engineering/workspace_fence.py): the board API, the broker, the
- * runtime and the start function each read a workspace's META status before they write (`grantWorkspaceStatusRead`,
+ * runtime, the start function and (G155) the learning loop's writer each read a workspace's META status before they write (`grantWorkspaceStatusRead`,
  * the one GetItem every writer of a workspace's data makes) and are told voc-workspaces.
  */
 import type { Template } from 'aws-cdk-lib/assertions';
@@ -11,7 +11,9 @@ import { synthProcessingTemplate } from '../test-support/processing-stack-fixtur
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction } from '../test-support/worker-function';
 
-const WRITERS = ['voc-engineering-board', 'voc-engineering-broker', 'voc-engineering-runtime', 'voc-engineering-start'];
+const WRITERS = ['voc-engineering-board', 'voc-engineering-broker', 'voc-engineering-runtime', 'voc-engineering-start',
+  // (8.00.00, G155) the learning loop's writer
+  'voc-engineering-proposals'];
 
 describe('the engineering writers\' fence', { timeout: SYNTH_TIMEOUT_MS }, () => {
   let template: Template;

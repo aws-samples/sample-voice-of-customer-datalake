@@ -38,6 +38,10 @@ lock live in the workspace's own partition, ``WS#{ws}#JOB#category_reprocess`` (
 beside the deployment's one and every other workspace's; a new row names its workspace (``workspace_id``, from the
 scope the settings API resolved from the caller's membership), which the worker checks against the partition it read
 it in. Without one (``scope`` None) every call is exactly the deployment's, on ``JOB#category_reprocess``.
+
+The aggregates rebuild an admin starts (8.00.00, G135, shared/aggregates_rebuild_jobs.py) keeps its jobs (``ab_…``)
+in the same partition and takes the same lock (``claim_lock_for``), so a scope runs one replay at a time: a rebuild
+never recounts the counters a reprocess is still moving, and a reprocess waits for a rebuild (409 either way).
 """
 import re
 import uuid
@@ -103,9 +107,10 @@ MAX_ERROR_CHARS = 500
 MAX_REPROCESS_ITEMS = 50000
 
 
-def new_job_id(now: datetime) -> str:
-    """``rp_`` + creation time in ms as 12 hex digits (sortable, unique per ms)."""
-    return f"{JOB_ID_PREFIX}{int(now.timestamp() * 1000):012x}"
+def new_job_id(now: datetime, prefix: str = JOB_ID_PREFIX) -> str:
+    """``rp_`` (or ``prefix``: the aggregates rebuild's ``ab_``) + creation time in ms as 12 hex digits (sortable,
+    unique per ms)."""
+    return f"{prefix}{int(now.timestamp() * 1000):012x}"
 
 
 def new_worker_token() -> str:
@@ -203,11 +208,13 @@ def get_job(table: Any, job_id: str, scope: WorkspaceScope | None = None) -> dic
     return table_view(scope, table).get_item(_key(job_id, scope), ConsistentRead=True).get('Item')
 
 
-def get_latest_job(table: Any, scope: WorkspaceScope | None = None) -> dict | None:
+def get_latest_job(table: Any, scope: WorkspaceScope | None = None, prefix: str = JOB_ID_PREFIX) -> dict | None:
+    """The scope's newest job whose id starts ``prefix`` (a reprocess job's ``rp_``; the aggregates rebuild's
+    ``ab_``, which shares the partition and the lock: shared/aggregates_rebuild_jobs.py)."""
     if scope is None:
         # The deployment's query, exactly as before workspaces (its boto3 key condition is pinned by its tests).
         response = table.query(
-            KeyConditionExpression=Key('pk').eq(JOB_PK) & Key('sk').begins_with(JOB_ID_PREFIX),
+            KeyConditionExpression=Key('pk').eq(JOB_PK) & Key('sk').begins_with(prefix),
             ScanIndexForward=False,
             Limit=1,
             ConsistentRead=True,
@@ -215,7 +222,7 @@ def get_latest_job(table: Any, scope: WorkspaceScope | None = None) -> dict | No
     else:
         response = table_view(scope, table).query(
             'pk', job_partition(scope), sort_condition='begins_with(sk, :job)',
-            ExpressionAttributeValues={':job': JOB_ID_PREFIX}, ScanIndexForward=False, Limit=1, ConsistentRead=True)
+            ExpressionAttributeValues={':job': prefix}, ScanIndexForward=False, Limit=1, ConsistentRead=True)
     items = response.get('Items') or []
     return items[0] if items else None
 
@@ -276,6 +283,14 @@ def _reclaim_lock_if_dead(table: Any, now: datetime, scope: WorkspaceScope | Non
     return True
 
 
+def claim_lock_for(table: Any, job_id: str, now: datetime, scope: WorkspaceScope | None = None) -> bool:
+    """Take the scope's one lock for ``job_id``, freeing a dead holder's first; False while a live job holds it (a
+    reprocess job's or, since 8.00.00, an aggregates rebuild's: one replay of a scope at a time)."""
+    return _claim_lock(table, job_id, now, scope) or (
+        _reclaim_lock_if_dead(table, now, scope) and _claim_lock(table, job_id, now, scope)
+    )
+
+
 @dataclass(frozen=True)
 class Resume:
     """Where a resumed job starts: the partial job's id and its ``resume_from`` cursor."""
@@ -295,10 +310,7 @@ def start_job(
     job is marked ``resumed_by`` (``ResumeRefused`` when it was already resumed).
     """
     job_id = new_job_id(now)
-    claimed = _claim_lock(table, job_id, now, scope) or (
-        _reclaim_lock_if_dead(table, now, scope) and _claim_lock(table, job_id, now, scope)
-    )
-    if not claimed:
+    if not claim_lock_for(table, job_id, now, scope):
         return None
     stamp = now_iso(now)
     item = {
@@ -426,6 +438,13 @@ def _transition(
     return response.get('Attributes')
 
 
+def update_active(table: Any, job_id: str, updates: dict, worker_token: str,
+                  scope: WorkspaceScope | None = None) -> dict | None:
+    """SET ``updates`` on an active job this worker owns (``worker_token``); None when it ended or another delivery
+    owns it. A job kind with progress of its own (the aggregates rebuild) checkpoints through it."""
+    return _transition(table, job_id, updates, worker_token=worker_token, scope=scope)
+
+
 def claim_job(
     table: Any, job_id: str, worker_token: str, *, previous_token: str | None = None,
     now: datetime | None = None, scope: WorkspaceScope | None = None,
@@ -494,12 +513,14 @@ def finish_job(
     resume_from: dict | None = None,
     now: datetime | None = None,
     scope: WorkspaceScope | None = None,
+    job_type: str = JOB_TYPE,
 ) -> dict | None:
     """Move an active job to a terminal status and release the lock (both ``scope``'s).
 
     With ``worker_token`` (the worker's own finish) the write — and so the lock
     release — happens only while that token still owns the job; without it
-    (cancel, stale reclaim) any active job is finished.
+    (cancel, stale reclaim) any active job is finished. ``job_type`` names the job in its end notice (the
+    aggregates rebuild's own, shared/aggregates_rebuild_jobs.py).
     """
     stamp = now_iso(now)
     updates: dict = {'status': status, 'updated_at': stamp, 'finished_at': stamp}
@@ -518,7 +539,7 @@ def finish_job(
         _reopen_resumed(table, result, scope)
     if result is not None:
         # The starter's page re-reads the job now (best effort, docs/realtime.md); an older row has no sub.
-        job_notices.notify(result.get('started_by_sub'), job_id, status, job_type=JOB_TYPE)
+        job_notices.notify(result.get('started_by_sub'), job_id, status, job_type=job_type)
     return result
 
 

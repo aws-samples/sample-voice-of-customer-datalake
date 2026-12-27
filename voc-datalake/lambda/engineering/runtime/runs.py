@@ -53,6 +53,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.board.model import Task
 from engineering.board.store import BoardStore
+from engineering.budget_holds import FlowMonth, HoldRaced, flow_month, take_hold
 from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import DECISION_PREFIX, FINISHED, GO, HUMAN, NO_GO, Flow, FlowError, Plan, conduct
 from engineering.flow.ledger import FINAL_GO_ROLE, ReadRecord, newest_ended
@@ -99,6 +100,7 @@ from shared.engineering_run_scopes import active_item, active_key, route_item
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.ids import is_key_collision
 from shared.logging import logger
+from shared.review_sentences import MAX_HASHED_SENTENCES, REVIEW_HASHES_FIELD, SENTENCE_HASH_RE
 from shared.workflow_engineering import BUDGET_RULE, budget_of, flow_settings
 
 #: A person's Stop of the whole run (7.50.03): ``stop`` (each agent saves a checkpoint, then stops) or ``stop_now``.
@@ -231,17 +233,34 @@ class Run:
         return bool(self.stop_requested_at) and self.status not in ENDED
 
 
+#: (8.00.00) The reads a hard-capped start makes of its flow's month at most while other starts' holds keep landing.
+HOLD_ATTEMPTS: Final = 4
+
+
 class StartReadFailed(RuntimeRefused):
     """A read a budgeted first start needs (the hard cap's setting, the flow's month total) failed: nothing was
     written, and the start can be asked again. Its own type, so a caller answers it as a passing fault (503), never
     as a refusal a person must act on."""
 
 
-def hard_capped(caps: RunCaps, *, budget_usd: float, flow: str, table: Any, now: int) -> RunCaps:
+def _nothing_left(flow: str, month: str, budget: Decimal, state: FlowMonth) -> str:
+    """The refusal of a start with nothing left of its flow's month (what was spent, and held by its live runs)."""
+    if not state.held:
+        return (f'the flow {flow} has spent its monthly budget for {month} (${state.spent:,.2f} of ${budget:,.2f}): '
+                'raise its budget, or turn the hard cap off, to start a run of it')
+    return (f'the flow {flow} has spent or holds for its live runs its monthly budget for {month} (${state.spent:,.2f} '
+            f'spent and ${state.held:,.2f} held, of ${budget:,.2f}): wait for its runs to end, raise its budget, or turn '
+            'the hard cap off, to start a run of it')
+
+
+def hard_capped(caps: RunCaps, *, budget_usd: float, flow: str, run_id: str, table: Any, now: int) -> RunCaps:
     """The administrators' hard cap on a start (settings.py): the run's cost cap is what is left of its flow's month
-    (its budget less the flow's month total), or the cap it was given if smaller; ``RuntimeRefused`` with nothing left,
-    before anything is written. Set once, for this run: runs of the flow at once may together pass its budget.
-    The month total counts session time and each model's tokens at its price (spend.py)."""
+    (its budget less what the flow spent and what its live hard-capped runs hold), or the cap it was given if smaller,
+    held on the flow's month for this run before the run is written (engineering/budget_holds.py, 8.00.00: runs of the
+    flow started at once never pass its budget together; the run's settle gives the hold back); ``RuntimeRefused``
+    with nothing left, before anything is written. A start that read the month just before another's hold landed
+    reads it again (``HOLD_ATTEMPTS``). The month total counts session time and each model's tokens at its price
+    (spend.py)."""
     # (the start's own checks first: a budget off its rule, or a flow that cannot key one, is refused for that)
     if budget_of({'monthly_usd': budget_usd})[1]:
         raise RuntimeRefused(BUDGET_RULE)
@@ -249,16 +268,23 @@ def hard_capped(caps: RunCaps, *, budget_usd: float, flow: str, table: Any, now:
         raise RuntimeRefused('a budget is a flow\'s: the run names its workflow id')
     month = month_of(utc(now))
     budget = Decimal(str(budget_usd))
-    try:
-        spent = flow_month_usd(table, month, flow)
-    except (ClientError, BotoCoreError) as error:   # (as an unreadable setting: the start is refused, saying so)
-        raise StartReadFailed(f'the flow {flow}\'s spend this month could not be read: start the run again') from error
-    left = budget - spent
-    if left <= 0:
-        raise RuntimeRefused(f'the flow {flow} has spent its monthly budget for {month} (${spent:,.2f} of '
-                             f'${budget:,.2f}): raise its budget, or turn the hard cap off, to start a run of it')
-    cap = float(left) if caps.max_cost_usd is None else min(caps.max_cost_usd, float(left))
-    return replace(caps, max_cost_usd=cap)
+    for _ in range(HOLD_ATTEMPTS):
+        try:
+            state = flow_month(table, month, flow)
+        except (ClientError, BotoCoreError) as error:   # (as an unreadable setting: the start is refused, saying so)
+            raise StartReadFailed(f'the flow {flow}\'s spend this month could not be read: start the run again') from error
+        left = budget - state.spent - state.held
+        if left <= 0:
+            raise RuntimeRefused(_nothing_left(flow, month, budget, state))
+        cap = float(left) if caps.max_cost_usd is None else min(caps.max_cost_usd, float(left))
+        try:
+            held = take_hold(table, month, flow, run_id, Decimal(str(cap)), rev=state.rev, now=utc(now))
+        except HoldRaced:
+            continue
+        except (ClientError, BotoCoreError) as error:
+            raise StartReadFailed(f'the flow {flow}\'s budget could not be held: start the run again') from error
+        return replace(caps, max_cost_usd=float(held))
+    raise StartReadFailed(f'the flow {flow}\'s month kept changing: start the run again')
 
 
 class RunExists(RuntimeRefused):
@@ -393,21 +419,37 @@ def _via(raw: object) -> dict[str, str] | None:
 
 def _feedback_ok(raw: Mapping[str, Any]) -> bool:
     ids, count, category = raw.get('ids'), raw.get('count'), raw.get('category')
-    if not set(raw) <= {'ids', 'count', 'category'} or not isinstance(ids, list) or len(ids) > MAX_FEEDBACK_IDS:
+    if (not set(raw) <= {'ids', 'count', 'category', REVIEW_HASHES_FIELD} or not isinstance(ids, list)
+            or len(ids) > MAX_FEEDBACK_IDS):
         return False
     if not all(isinstance(each, str) and _FEEDBACK_ID.fullmatch(each) for each in ids):
         return False
     if type(count) is not int or not len(ids) <= count <= 10_000_000:
         return False
+    if REVIEW_HASHES_FIELD in raw and not _review_hashes_ok(raw[REVIEW_HASHES_FIELD], ids):
+        return False
     return category is None or (isinstance(category, str) and 0 < len(category) <= _MAX_CATEGORY)
+
+
+def _review_hashes_ok(raw: object, ids: list[str]) -> bool:
+    """(8.00.00) ``review_hashes``: per cited id, at most ``MAX_HASHED_SENTENCES`` sentence hashes of their form
+    (shared/review_sentences.py), never text."""
+    return isinstance(raw, Mapping) and set(raw) <= set(ids) and all(
+        isinstance(found, list) and 0 < len(found) <= MAX_HASHED_SENTENCES
+        and all(isinstance(one, str) and SENTENCE_HASH_RE.fullmatch(one) for one in found)
+        for found in raw.values())
 
 
 def _feedback(raw: object) -> dict[str, Any] | None:
     if raw is None:
         return None
     if not isinstance(raw, Mapping) or not _feedback_ok(raw):
-        raise RuntimeRefused(f'feedback is {{ids (at most {MAX_FEEDBACK_IDS} feedback ids), count, category}}')
-    return {'ids': list(raw['ids']), 'count': raw['count'], 'category': raw.get('category')}
+        raise RuntimeRefused(f'feedback is {{ids (at most {MAX_FEEDBACK_IDS} feedback ids), count, category, '
+                             f'review_hashes?}}')
+    kept: dict[str, Any] = {'ids': list(raw['ids']), 'count': raw['count'], 'category': raw.get('category')}
+    if raw.get(REVIEW_HASHES_FIELD):
+        kept[REVIEW_HASHES_FIELD] = {str(review): list(found) for review, found in raw[REVIEW_HASHES_FIELD].items()}
+    return kept
 
 
 def _prd(raw: object) -> dict[str, str] | None:

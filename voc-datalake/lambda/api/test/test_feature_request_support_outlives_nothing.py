@@ -154,9 +154,10 @@ def test_no_enrichment_is_kept_once_its_request_is_being_deleted(table):
               'problem_summary': 'Invoices split by team'}
 
     enrich.store_enrichment(table, request, result, workspace=WS)
-    enrich.keep_enrichment_version(table, REQUEST, result, WS)
 
     assert [row['sk'] for row in _rows(table, WS)] == ['META']
+    stored = table.get_item(Key=requests.request_key(REQUEST, workspace=WS))['Item']
+    assert 'enrichment' not in stored
 
 
 def test_a_request_being_deleted_shows_no_mark_in_its_view(table):

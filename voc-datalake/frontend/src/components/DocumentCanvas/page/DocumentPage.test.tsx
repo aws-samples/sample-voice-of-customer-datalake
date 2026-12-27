@@ -264,6 +264,16 @@ describe('DocumentPage: a PR/FAQ or PRD', () => {
     expect(within(review).queryByRole('heading', { name: 'Evidence' })).not.toBeInTheDocument()
   })
 
+  it('offers Lineage on the evidence rail of a document that cites reviews, to a viewer too (the route is view level)', () => {
+    renderPage(doc({ content: 'Late again. [fb:r1]' }), false)
+    expect(within(screen.getByTestId('evidence-cards')).getByRole('button', { name: 'Lineage' })).toBeInTheDocument()
+  })
+
+  it('offers no Lineage for a document with nothing to trace', () => {
+    renderPage(doc({}))
+    expect(screen.queryByRole('button', { name: 'Lineage' })).not.toBeInTheDocument()
+  })
+
   it('hands the bar the comments’ review link once they load, and shows the series title as a heading', () => {
     canvasState.titleEditable = false
     renderPage(prd)

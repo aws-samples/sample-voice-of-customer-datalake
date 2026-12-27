@@ -101,7 +101,9 @@ A form's test response (`is_test` on the message or its metadata) is dropped bef
 and counted in `TestResponseDropped`.
 
 The aggregator's DynamoDB stream source likewise retries a failing batch 3 times and then records
-the discarded shard range on the `voc-aggregator-stream-failures` queue instead of dropping it.
+the discarded shard range on the `voc-aggregator-stream-failures` queue instead of dropping it;
+`scripts/retention/replay_stream_failures.py` rebuilds the days those ranges touched
+([Replaying discarded stream ranges](#replaying-discarded-stream-ranges)).
 
 ## Step 3: De-duplication
 
@@ -333,7 +335,15 @@ that is not a transaction participant (`shared/stream_claims.py`):
   cannot be written at all fails open (the reversal runs unclaimed, bounded by the floor); and a
   reversal whose writes fail part-way (a throttle after some counters moved) is released, so the
   retry moves the counters that had landed a second time, bounded by the floor.
-  `rebuild_aggregates.py` repairs either drift.
+- An average reversal subtracts the score the item carries NOW, which can differ from the one its
+  arrival added (an edit whose two halves were split across batches, a replayed record), so the
+  day's `sum` can drift from its `count` (`count` is floored, `sum` cannot be).
+- Both stay by design (8.00.00). The claim cannot join the conditional writes' transaction, and no
+  per-item record of the applied score is stored: every deleter (`voc-retention`, a workspace's
+  delete) would have to know that row, and it would halve the records one arrival transaction
+  holds. The daily aggregates reconciliation detects the drift, and
+  `voc-datalake/scripts/retention/rebuild_aggregates.py` ([below](#rebuilding-aggregates-for-a-window))
+  repairs it with absolute values.
 
 `AggregateRecordReplayed` in CloudWatch counts the arrivals and the reversals a claim refused.
 
@@ -399,8 +409,10 @@ described above.
 ## Rebuilding aggregates for a window
 
 Aggregate rows are pre-computed counters, so drift already stored stays stored. The idempotency
-above stops new drift but repairs nothing written earlier. There is no scheduled reconciliation
-job; the procedure below is the supported repair.
+above stops new drift but repairs nothing written earlier. The daily aggregates reconciliation
+(below) finds drift and names its repair; the procedure below is the repair, run by an operator
+with the script or, for one scope and date range, by an admin from Administration
+([Rebuilding aggregates from Administration](#rebuilding-aggregates-from-administration)).
 
 **Write absolute values. Never replay deltas.** The counter updates use
 `SET #field = if_not_exists(#field, :zero) + :inc`, so a delta replayed against a missing row (a
@@ -428,8 +440,15 @@ For each date `D` in the window:
 4. **Zero the rows the rebuild did not write** for a date it did rebuild: `put_item` them with
    `count: 0` rather than deleting them. A bucket that has dropped to zero items still has a row
    holding its old count, and writing only the buckets that now have items leaves that stale row.
+5. **Zero a persona row of the old axis on every date** (8.00.00). A `METRIC#persona#…` row whose
+   bucket is not an archetype (`PERSONA_ARCHETYPES`, `voc-datalake/lambda/shared/feedback.py`) was
+   written by the pre-6.x `persona_name` derivation (free-text names and `Unknown`). No item
+   produces one now and no reversal brings one down, so the rebuild zeroes it on every date of its
+   window, a date with no feedback left included. Run it once with no window after upgrading a
+   deployment that has such rows (`/metrics/personas` answers `has_legacy_persona_buckets: true`;
+   a zeroed row no longer sets it).
 
-If the window is wide, do this against a copy of the table first: steps 2 and 4 overwrite counters
+If the window is wide, do this against a copy of the table first: steps 2, 4 and 5 overwrite counters
 by design, and they are the only steps that do.
 
 `voc-datalake/scripts/retention/rebuild_aggregates.py` implements this procedure (same CLI as
@@ -451,6 +470,106 @@ items (not counted)"); `--workspace ws_…` rebuilds that workspace's counters (
 `metric_type` `WS#{ws}#<type>`, its own watermark `WS#{ws}#METRIC#meta`) from that workspace's items
 only, every row put through the workspace layer. An item whose key starts `WS#` but names no
 workspace is counted in neither and reported. Rebuild each workspace that needs it with its own run.
+
+## The daily aggregates reconciliation
+
+`voc-aggregates-check` (VocProcessingStack, `lambda/jobs/aggregates_check/handler.py`, 8.00.00) runs at
+04:20 UTC from an EventBridge rule: on by default, pay per use, no fixed cost. For the deployment and
+every active workspace it recounts **yesterday** (UTC) from that day's stored items, with the same
+bucketing as the rebuild (`lambda/shared/aggregate_rebuild.py`, which the script imports), and
+compares the result with the stored counter rows. **It never rewrites a counter.**
+
+- **Reads.** A scope's day partition of `gsi1-by-date` (`DATE#{day}`, `WS#{ws}#DATE#{day}`), never a
+  Scan, and the counter rows of the recount's keys (BatchGetItem). Only `count` and, on the average
+  row, `sum` are compared: the figures the metrics reads add up.
+- **One result row per scope and day**, in the scope's own partition of voc-aggregates:
+  `AGGREGATES_CHECK` / `{day}` or `WS#{ws}#AGGREGATES_CHECK` / `{day}`, kept 90 days (`ttl`), swept with
+  a workspace's settings by its hard delete, never exported (operational). `status` is `match`,
+  `mismatch`, `unsettled` (an item of the day was processed within the last hour: its stream record
+  may not be counted yet, so no verdict) or `too_large` (more than 20,000 items that day: not read
+  further, so the run stays bounded). A mismatch lists the first 25 counters that differ (the counter's
+  key, the field, the stored and the expected number, never an item or its text) and the repair:
+  rebuild that day from Administration, or `rebuild_aggregates.py --from D --to D [--workspace ws_…]
+  --apply`, after [replaying discarded stream ranges](#replaying-discarded-stream-ranges) when
+  `voc-aggregator-stream-failures` holds messages.
+- **The metric.** Every invocation prints `AggregatesMismatch` (namespace `VoC`, by `service`
+  `voc-aggregates-check`), how many counters disagreed, 0 included. Its CloudWatch alarm
+  (`aggregates-mismatch`, Sum above 0 in five minutes) exists only while alerting is on
+  (Administration → System → Logs → Alerts, `lambda/shared/ops_alerts.py`), like every runtime alarm.
+- **Bounded and resumable.** A scope whose row of the day is already there is skipped; before its time
+  runs out the job invokes itself with the rest of the day (`{"mode": "continue", "day", "generation"}`),
+  at most 20 times. An operator may invoke it with `{"day": "YYYY-MM-DD"}` for a past day.
+- **The migration.** While M3's freeze is set, or once the deployment moved, the deployment's scope
+  is left (`migration_quiet.py` names its schedule as skipping); each run is recorded first
+  (`shared/scheduled_runs.py`).
+
+What it cannot see: a counter of the day that the recount does not produce at all (a bucket whose
+last item left that day) is not among the keys it reads. The rebuild zeroes such a row.
+
+Least privilege (`lib/stacks/aggregates-check-worker.ts`, pinned by its test): the day Query on
+voc-feedback, GetItem and BatchGetItem of the counter and result partitions, PutItem of its result
+rows and its run row only, the workspaces' listing and the migration's freeze and mark, its own async
+invoke and the Core key. No Scan, no update, no delete.
+
+## Rebuilding aggregates from Administration
+
+An admin rebuilds one scope's counters for a date range (at most 92 days, none after today) from
+Administration → Taxonomy → Categories, or a workspace's admins from its Workspace settings, under
+"Rebuild the counters" (`POST /settings/aggregates/rebuild {date_from, date_to}`, 202; `GET` answers the
+newest rebuild and the newest daily check, `lambda/shared/aggregates_rebuild_routes.py`). The worker,
+`voc-aggregates-rebuild` (`lambda/jobs/aggregates_check/rebuild.py`), runs the procedure above for
+each day of the range: the day's items from its gsi1 partition, the recount, a zero for every stored
+row the recount did not produce, absolute puts conditional on the row being unchanged since the job
+started, the earliest-date watermark lowered, the scope's data version bumped. It never deletes.
+
+- **One replay of a scope at a time.** The rebuild's jobs (`ab_…`) live in the scope's category
+  reprocess partition and take its lock (`shared/reprocess_jobs.py` `claim_lock_for`): a rebuild never
+  recounts counters a reprocess is still moving, and either start is a 409 while the other runs.
+- **Recorded.** The job row names who started it and when, the range and the progress (`days_done`,
+  `rows_written`, `rows_unchanged`, `rows_zeroed`, `rows_conflicted`), and its end is a job notice
+  (`aggregates_rebuild`).
+- **Days it leaves.** A day with no item (`days_empty`, as the script leaves it), with more than
+  20,000 items (`days_too_large`: use the script) or with an item processed within the last hour
+  (`days_unsettled`: a put now would count it twice once its stream record lands; run it again later).
+  The script's guard is 24 hours, the stream's retention; the app's hour assumes the aggregator keeps
+  up (its `IteratorAge` alarm says when it does not).
+- **Per workspace.** A workspace's job reads its own day partitions and its own counters (its rows on
+  `gsi2-by-workspace-counter`, then by key) through the workspace layer, and stops, cancelled, once
+  the workspace is being deleted. The deployment's job finds its stored counters with a filtered Scan
+  of voc-aggregates (they have no listing index), as the script does.
+
+Least privilege (`lib/stacks/aggregates-check-worker.ts`): the day Query, the Scan, the workspace
+counters index Query, GetItem and BatchGetItem of the counters, PutItem only on `METRIC#*` and
+`WS#{one id}#METRIC#*`, UpdateItem only on the job partitions and the scope's `METRIC#meta`, a
+workspace's status, its own async invoke, the Core key and the `jobs` publish. No delete.
+
+## Replaying discarded stream ranges
+
+When a batch still fails after its 3 retries, the aggregator's stream source puts a pointer to it on
+`voc-aggregator-stream-failures` (its shard id and first and last sequence numbers, never the records), and the
+counters of those records were never applied. `voc-datalake/scripts/retention/replay_stream_failures.py` (8.00.00)
+repairs them with the rebuild above, never by replaying a delta:
+
+```bash
+python scripts/retention/replay_stream_failures.py                          # dry run: the days and scopes it would rebuild
+python scripts/retention/replay_stream_failures.py --apply --delete-replayed
+```
+
+- It reads every message without consuming it (each is hidden for the run and made visible again at its end).
+- A range the stream still holds (records live 24 hours) is read back from the stream, from its first sequence
+  number to its last: each record's old and new image name the day and the scope (the deployment's, or the workspace
+  of a `WS#…` key) to rebuild.
+- A range the stream has already trimmed cannot be read. Its days are derived from when its batch arrived, for the
+  deployment and each `--workspace ws_…` given, and the summary says so: an edit or a removal in it of an item dated
+  earlier is not found that way, so run `rebuild_aggregates.py` with no window as well. Its message is never deleted.
+- Each scope is rebuilt over one window, its first day to its last, with the rebuild's own guards (`--settle-hours`,
+  `--allow-recent`, conditional puts). `--delete-replayed` (with `--apply`) deletes the messages of the ranges read
+  back from the stream once every rebuild applied cleanly.
+
+The queue is found by its name (`voc-aggregator-stream-failures…`; `--queue-url` when there are several). The
+operator's role needs `sqs:ReceiveMessage`, `ChangeMessageVisibility` and `DeleteMessage` on the queue (and
+`kms:Decrypt` on its key), `dynamodb:GetShardIterator` and `GetRecords` on the feedback table's stream, and the
+rebuild's own reads and puts.
 
 ## Monitoring
 

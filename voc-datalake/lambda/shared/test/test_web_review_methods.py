@@ -23,8 +23,8 @@ from shared.web_review_methods import (
     read_record,
     record_from_item,
     record_item,
+    save_learned,
     site_domain,
-    write_record,
 )
 from shared.ws_repo import OutOfScopeError, WorkspaceScope, ws_table
 
@@ -148,6 +148,16 @@ class TestWhatARunTeaches:
         before = record('browser', browser=stats('readable', DAY))
         assert learned(before, 'g2.com', [], at(0 * DAY)) is before
 
+    def test_another_runs_later_learning_stays_and_the_counts_still_add(self):
+        """8.00.00: a run that ends after another merges its steps into a record that run saved later than its own
+        time; that record's best and each step's last outcome stay, the counts add (red before: this run's won)."""
+        later = MethodRecord('g2.com', 'bedrock_web_search', at(0 * DAY), {
+            'bedrock_web_search': stats('readable', 0 * DAY), 'browser': stats('blocked:Cloudflare', 0 * DAY, 0, 1)})
+        after = learned(later, 'g2.com', [Attempt('browser', 'readable', 9)], at(DAY))
+        assert after is not None
+        assert (after.best_method, after.learned_at) == ('bedrock_web_search', at(0 * DAY))
+        assert after.steps['browser'] == StepStats('blocked:Cloudflare', at(0 * DAY), 1, 1, 4)
+
 
 class TestTheStoredShape:
     def test_an_item_holds_no_content_and_reads_back(self):
@@ -207,13 +217,13 @@ class Table(KeyedItems):
 
 
 class TestThroughTheWorkspaceView:
-    def test_write_read_list_and_clear_in_one_workspace(self):
+    def test_save_read_list_and_clear_in_one_workspace(self):
         table, scope = Table(), WorkspaceScope(WS)
         view = ws_table(scope, table)
-        kept = record('browser', browser=stats('readable', DAY))
-        write_record(view, scope, kept, at(0 * DAY))
-        assert read_record(view, scope, 'g2.com') == kept
-        assert list_records(view, scope) == [kept]
+        saved = save_learned(view, scope, 'g2.com', [Attempt('browser', 'readable', 4)], at(DAY))
+        assert saved == record('browser', browser=stats('readable', DAY))
+        assert read_record(view, scope, 'g2.com') == saved
+        assert list_records(view, scope) == [saved]
         assert table.queries[0]['Limit'] == MAX_LISTED
         assert clear_record(view, scope, 'g2.com') is True
         assert clear_record(view, scope, 'g2.com') is False

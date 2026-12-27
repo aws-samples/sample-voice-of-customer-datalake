@@ -32,17 +32,17 @@ def _signed_params(url: str, **sign_kwargs) -> dict[str, list[str]]:
 class TestIsConfigured:
     def test_false_without_env(self):
         from shared.cloudfront_signing import is_configured
-        with patch.dict('os.environ', {'CDN_SIGNING_SECRET_ARN': '', 'CDN_SIGNING_KEY_PAIR_ID': ''}):
+        with patch.dict('os.environ', {'CDN_SIGNING_PARAMETER': '', 'CDN_SIGNING_KEY_PAIR_ID': ''}):
             assert is_configured() is False
 
-    def test_false_when_only_secret_is_set(self):
+    def test_false_when_only_parameter_is_set(self):
         from shared.cloudfront_signing import is_configured
-        with patch.dict('os.environ', {'CDN_SIGNING_SECRET_ARN': 'arn:x', 'CDN_SIGNING_KEY_PAIR_ID': ''}):
+        with patch.dict('os.environ', {'CDN_SIGNING_PARAMETER': '/voc/cdn/signing-key', 'CDN_SIGNING_KEY_PAIR_ID': ''}):
             assert is_configured() is False
 
     def test_false_when_only_key_pair_id_is_set(self):
         from shared.cloudfront_signing import is_configured
-        with patch.dict('os.environ', {'CDN_SIGNING_SECRET_ARN': '', 'CDN_SIGNING_KEY_PAIR_ID': 'K1'}):
+        with patch.dict('os.environ', {'CDN_SIGNING_PARAMETER': '', 'CDN_SIGNING_KEY_PAIR_ID': 'K1'}):
             assert is_configured() is False
 
     @pytest.mark.usefixtures("cdn_signing_configured")

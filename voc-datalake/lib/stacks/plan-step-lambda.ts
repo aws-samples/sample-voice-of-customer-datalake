@@ -49,6 +49,7 @@ import {
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
+import { grantExactReads } from '../utils/table-write-grants';
 import { grantWorkspaceRoleAndStatusReads } from '../utils/workspace-resolution-grants';
 
 const STREAM_ROOT = path.join(__dirname, '../../lambda/stream');
@@ -101,7 +102,8 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
   const functionName = uniqueName(PLAN_STEP_FUNCTION_BASE_NAME);
   const role = workerRole(scope, 'PlanStepRole');
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
-  feedbackTable.grantReadData(role);
+  // (8.00.00, G148) a think step's search_feedback: Query alone (the stream's tools/feedback-scan.ts), no Scan.
+  grantExactReads(feedbackTable, role, ['Query']);
   // The approver's MEMBER# row and the workspace's META status, held to pk, sk, role and status: the chat's own read
   // (session/workspace-member.ts), so search_feedback and get_source_run read a workspace's rows only for a member, and
   // a plan's automation create is checked against the same membership (plan-step/deployment-shared.ts).

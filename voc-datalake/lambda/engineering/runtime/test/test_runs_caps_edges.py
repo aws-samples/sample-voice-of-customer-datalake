@@ -68,7 +68,7 @@ def test_the_highest_caps_and_the_smallest_are_real_limits() -> None:
 
 def test_the_hard_cap_of_a_flow_with_no_id_says_a_budget_is_a_flows() -> None:
     with pytest.raises(RuntimeRefused, match=_exact("a budget is a flow's: the run names its workflow id")):
-        hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='', table=None, now=NOV)
+        hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='', run_id=RUN, table=None, now=NOV)
 
 
 # ---- the run control ----

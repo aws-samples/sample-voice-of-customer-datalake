@@ -29,7 +29,8 @@ import {
   allowedActions, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, roleStatements,
   type NormalizedStatement,
 } from '../test-support/iam-statements';
-import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
+import { scheduledRunRecordCondition } from '../test-support/scheduled-run-statements';
+import type { ScheduledJob } from '../utils/scheduled-run-grant';
 import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { applyAppAspects } from '../utils/app-aspects';
 import { EMBEDDING_MODEL_ID } from '../utils/model-allowlist';
@@ -243,7 +244,7 @@ describe('memory workers (VocProcessingStack)', () => {
   /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only, one of the
    *  cut-over's mark, its keys and `migrated_to` (7.581.00: the job leaves the deployment's branch once moved), and
    *  the put of its scheduled run's row in voc-aggregates (3h-M1 item 6, shared/scheduled_runs.py). */
-  function expectFreezeReadOnly(rolePrefix: string): void {
+  function expectFreezeReadOnly(rolePrefix: string, job: ScheduledJob): void {
     const roleId = logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix);
     const freezeReads = Object.values(template.findResources('AWS::IAM::Policy'))
       .map((resource) => z.object({ Properties: z.object({
@@ -256,7 +257,7 @@ describe('memory workers (VocProcessingStack)', () => {
     expect(freezeReads).toStrictEqual([
       { Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION },
       { Action: 'dynamodb:GetItem', Condition: MIGRATION_MARK_READ_CONDITION },
-      { Action: 'dynamodb:PutItem', Condition: SCHEDULED_RUN_RECORD_CONDITION },
+      { Action: 'dynamodb:PutItem', Condition: scheduledRunRecordCondition(job) },
     ]);
     // ... and the function names the table it reads it from.
     const env = functionProps(template, rolePrefix.replace(/Role$/, '')).Environment.Variables;
@@ -265,15 +266,15 @@ describe('memory workers (VocProcessingStack)', () => {
 
   // One test per role, each with its own title.
   it("scanner: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
-    expectFreezeReadOnly('MemoryWorkersMemoryScannerRole');
+    expectFreezeReadOnly('MemoryWorkersMemoryScannerRole', 'memory_scanner');
   });
 
   it("retention: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
-    expectFreezeReadOnly('MemoryWorkersMemoryRetentionRole');
+    expectFreezeReadOnly('MemoryWorkersMemoryRetentionRole', 'memory_retention');
   });
 
   it("the agents' heartbeat (3h-M3s-5): reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
-    expectFreezeReadOnly('AgentRuntimeAgentHeartbeatRole');
+    expectFreezeReadOnly('AgentRuntimeAgentHeartbeatRole', 'agent_heartbeat');
   });
 
   it('names its schedules as the migration\'s dry run counts their deployment skips', () => {
@@ -495,10 +496,11 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(itemAt(stop, 0).resource).toContain('FnGetAttAgentRun');
   });
 
-  it('settings API: reads/writes the design-integrations secret and company-context/* (no delete)', () => {
+  it('settings API: reads/writes the deployment\'s design-tool tokens\' SecureString alone, no secret (8.00.00)', () => {
     const s = statementsOfRole(template, 'SettingsLambdaRole');
-    const secret = s.filter((st) => st.resource.includes('secret:design-integrations'));
-    expect(secret.flatMap((st) => st.actions).sort(byCodeUnit)).toStrictEqual(['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
+    const tokens = s.filter((st) => st.resource.includes('parameter/voc/design/integrations'));
+    expect(tokens.flatMap((st) => st.actions).sort(byCodeUnit)).toStrictEqual(['ssm:GetParameter', 'ssm:PutParameter']);
+    expect(s.filter((st) => st.resource.includes('design-integrations'))).toStrictEqual([]);
   });
 
   it('settings API: writes company-context/* without delete, and is told both names', () => {
@@ -507,7 +509,7 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(companyContext.flatMap((st) => st.actions)).toStrictEqual(expect.arrayContaining(['s3:PutObject']));
     expect(companyContext.flatMap((st) => st.actions).filter((a) => a.startsWith('s3:Delete'))).toStrictEqual([]);
     expect(Object.keys(functionProps(template, 'SettingsApi').Environment.Variables)).toStrictEqual(
-      expect.arrayContaining(['DESIGN_INTEGRATIONS_SECRET_ARN', 'RAW_DATA_BUCKET']),
+      expect.arrayContaining(['DESIGN_INTEGRATIONS_PARAMETER', 'DEPLOYMENT_PARAMETER_KEY_ARN', 'RAW_DATA_BUCKET']),
     );
   });
 
@@ -676,7 +678,8 @@ describe('memory + agents storage (VocCoreStack)', () => {
     expect(t.Properties.SSESpecification).toStrictEqual({ SSEEnabled: true, SSEType: 'KMS', KMSMasterKeyId: expect.anything() });
   });
 
-  it('creates the voc/design-integrations secret, KMS-encrypted and deleted with the stack', () => {
+  it('keeps the retired voc/design-integrations secret one release, KMS-encrypted, with the data\'s removal policy', () => {
+    // (8.00.00: the tokens are an SSM SecureString; the secret stays only for the deployed VocApiStack's import.)
     const secrets = Object.values(template.findResources('AWS::SecretsManager::Secret'))
       .map((s) => z.object({ DeletionPolicy: z.string().optional(), Properties: z.object({ Name: z.unknown(), KmsKeyId: z.unknown() }) }).parse(s))
       .filter((s) => physicalName(s.Properties.Name).includes('voc/design-integrations-'));

@@ -99,6 +99,26 @@ Inside a workspace every key above carries the workspace's prefix, `WS#{ws}#` (`
 
 The `voc-radar` table is in VocCoreStack: on demand, KMS, point-in-time recovery, retained on replacement, and protected by `-c protectData` (on by default) like the other data tables.
 
+### Rebuilding the counters
+
+The counters only ever go up with a stored review: an erasure that deletes a review (`voc-retention`'s `radar` phase)
+leaves its counts behind. `voc-datalake/scripts/retention/rebuild_radar_counters.py` (8.00.00) rebuilds them from the
+reviews that are stored, with the store's own bucketing (`radar_store.py` `counter_day`, `counter_metrics`,
+`counter_score`), as absolute values:
+
+```bash
+python scripts/retention/rebuild_radar_counters.py                    # dry run: what it would write
+python scripts/retention/rebuild_radar_counters.py --apply            # the deployment's Radar
+python scripts/retention/rebuild_radar_counters.py --apply --workspace ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8 --brand example-air
+```
+
+A counter no stored review produces is set to 0, never deleted, including a day whose every review was erased (a
+review and its counters land in one transaction, so none can still be on its way). The Scans are strongly consistent
+and each put is conditional on the row as it was read, so a review stored during the run makes that put refuse
+(`changed during rebuild`; run it again). A workspace's rows are written through its workspace layer, each partition
+named in its owner list first, and the run bumps the scope's Radar `version` so cached reads move on. It reads the
+table name from the core stack's `RadarTableName` output (`--radar-table` to name it).
+
 ## News: web search, Exa and the brand's feeds
 
 `voc-radar-scan` (VocProcessingStack) files the NEWS of each brand: product releases and new features, product announcements and launches, promotions, partnerships, and company news, also when they are published outside the brand's own domains. Competitor sites are never crawled: the scan reads search results, the brand's feeds, and at most a few article pages (for a missing date).
@@ -165,7 +185,7 @@ Anything dated more than 90 days ago is not filed, whichever step found it. Each
 - **A workspace's own key**. Inside a workspace the same routes store and remove that workspace's key, by its admins acting as themselves (a delegated caller, an MCP token or an agent, is refused, as for every workspace admin setting). It is a SecureString in the workspace's credentials ([multi-workspace.md](multi-workspace.md#credentials)), `/voc/ws/{ws}/credentials/_radar_exa`, holding `{"api_key": "…"}`, standard tier, encrypted with the deployment's customer-managed key (`shared/workspace_credentials.py`). The integrations and scrapers APIs' `credentials/*` grant would cover that name too; since 8.00.00 an explicit Deny on `credentials/_*` and on the key's use for those names keeps them off it in IAM (`lib/utils/workspace-secrets.ts`), and the integrations status lists the path without decryption, then reads each plugin's own name. Each save or removal first writes a row in the workspace's audit (`AUDIT#WS#{ws}`, kind `radar_exa_key`: who and the asked `save` / `remove`, never the key), and one that then fails writes a second row with `failed: true`. `settings.exa_configured` inside the workspace says whether its own key is stored (a read without decryption; an unreadable status reads as not stored, logged). Its scan reads it decrypted once per scan (`load_workspace_exa_key`); a key that cannot be read or is not `{"api_key": text}` is skipped with a warning (never its value), and the scan goes on with web search and feeds. IAM: `voc-radar-api` may get, put and delete that one name in any one workspace id segment; `voc-radar-scan` may get it (`lib/utils/workspace-secrets.ts`). The boundary is that SSM resource: both roles already hold the deployment's key for their tables, so the `kms:Encrypt` / `kms:Decrypt` statements through SSM for the name only record what the key's use there is for. The workspace's hard delete removes it with its other credentials. The operator-run migration into `default` copies the deployment's key into default's own ([multi-workspace.md](multi-workspace.md)).
 - **What leaves AWS:** only the brand's name, the search words and its domains, sent to `https://api.exa.ai/search` with the key. No feedback, no review text, no user data.
 - **Cost:** pay-per-use, about **$5 per 1,000 Exa searches** (exa.ai pricing). A scan runs at most 2 per brand, within the query cap. Nothing is paid without a key.
-- Removing the stack leaves a stored key parameter behind: remove the key first (or delete the parameter).
+- A stack delete with `-c protectData=false` deployed (a teardown, [deployment.md](deployment.md#teardown-with--c-protectdatafalse-back-up-first)) deletes the deployment's key parameter too, since 8.00.00 (`lib/stacks/radar-exa-key-cleanup.ts`, a custom resource of VocApiStack whose role may delete only that parameter); with `protectData` on (the default) the key stays, as the data does, for the redeploy. A workspace's own key goes with the workspace's hard delete.
 
 **Requirements:**
 - The search filters need web-search connector **1.2.0** or later. `VocWebSearchStack` pins the gateway target with a custom resource (`lib/stacks/web-search-connector-pin.ts`, `UpdateGatewayTarget` with `source.version`), because the CloudFormation `ConnectorSource` schema has no version field.

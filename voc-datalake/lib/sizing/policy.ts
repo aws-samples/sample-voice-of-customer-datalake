@@ -81,6 +81,8 @@ export const VARIABLE_PAYLOAD: Readonly<Record<string, string>> = {
   'voc-job-persona-importer': 'an uploaded persona document',
   'voc-job-document-merger': 'merges every version of a document series',
   'voc-category-reprocess': 'pages through stored feedback and raw objects',
+  'voc-aggregates-check': "holds one scope's day of feedback items while it recounts them",
+  'voc-aggregates-rebuild': "holds a scope's stored counter rows of the range and a day of its feedback items",
   'voc-ingestor-s3_import': 'reads whole uploaded files from S3',
   'voc-product-doc-extractor': 'reads an uploaded document or image (up to the size cap)',
 };
@@ -96,6 +98,8 @@ export const CPU_NOT_MEASURED: Readonly<Record<string, string>> = {
   'voc-source-policy-seed': 'deploy-time custom resource, runs once per deploy',
   // A born deployment's review-date index mark (8.00.00, review-index-seed.ts): on every deployment.
   'voc-review-index-seed': 'deploy-time custom resource, runs once per deploy',
+  // The deployment's Radar Exa key on VocApiStack's delete (8.00.00, radar-exa-key-cleanup.ts): one DeleteParameter.
+  'voc-radar-exa-key-cleanup': 'deploy-time custom resource, runs on the stack delete only',
   'voc-fixture-provider': 'deploy-time verification-fixture custom resource (only with the fixture context flag)',
   // A born deployment's platform retention row (3h-S12a, retention-defaults-seed.ts): only with the projects' switch.
   'voc-retention-defaults-seed': 'deploy-time custom resource, runs once per deploy (only with -c workspacesNative)',
@@ -386,6 +390,10 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // resource's create, at the CDK default, and its provider's framework function.
   'voc-review-index-seed': null,
   'VocCoreStack/ReviewIndexSeedProviderframeworkonEvent35A42863': null,
+  // The deployment's Radar Exa key cleanup (8.00.00, radar-exa-key-cleanup.ts): at most one DeleteParameter on the
+  // stack's delete, at the CDK default, and its provider's framework function.
+  'voc-radar-exa-key-cleanup': null,
+  'VocApiStack/RadarExaKeyCleanupProviderframeworkonEvent417E7F40': null,
   // The model agreements (BedrockModelAgreements under the id ImageModelAccess, bedrock-access-stack.ts):
   // deploy-time custom resource for the image model (5.45.00) and every Claude model, the CDK default.
   'VocCoreStack/ImageModelAccessModelAgreementLambda252AEB5F': null,
@@ -428,6 +436,12 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // The leadership view's daily rollup (7.70.00): paged projected Queries of every live project, a few at once, and one
   // whole item per scope; I/O-bound, no model call (unmeasured, new).
   'voc-adoption-rollup': 512,
+  // The daily aggregates reconciliation (8.00.00, G134): one day's items of each scope (at most 20,000) bucketed in
+  // memory and its counter rows read by key; I/O-bound, no model call (unmeasured, new).
+  'voc-aggregates-check': 512,
+  // The rebuild an admin starts (8.00.00, G135): the scope's stored counter rows of the range (at most 92 days) held,
+  // then a day's items at a time; I/O-bound, no model call (unmeasured, new).
+  'voc-aggregates-rebuild': 1024,
   // A trial workspace's end (7.71.00): a few GetItems, one Query and one write per plugin and live form; I/O-bound, no
   // model call (unmeasured, new).
   'voc-trial-expiry': 256,
@@ -447,6 +461,9 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   'voc-engineering-start': 512,
   'voc-engineering-delivery': 512,
   'voc-engineering-cache': 2048,
+  // The learning loop's writer (8.00.00, G155, lib/stacks/engineering-proposals.ts): a few reads and one DynamoDB
+  // transaction a call, I/O-bound, no model call (unmeasured, new).
+  'voc-engineering-proposals': 256,
   // The Bedrock data retention and Fable price custom resources (engineering-fable-retention.ts): a few API calls a
   // deploy, at Lambda's default size, and their CDK provider frameworks.
   'voc-fable-retention': null,

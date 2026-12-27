@@ -143,10 +143,27 @@
   },
   "fields": {
     "title": "Pola",
+    "datasets": {
+      "label": "Zbiór danych",
+      "feedback": "Opinie",
+      "projects": "Projekty",
+      "documents": "Dokumenty",
+      "aggregates": "Agregaty"
+    },
     "description": "Co oznacza każde zapisane pole opinii: jego typ, który krok je ustawia, czy zawiera dane osobowe, co robi z nim zasada źródła „zamaskuj” lub „tylko podsumowanie” oraz jego dozwolone wartości. Znaczenia są po angielsku.",
+    "datasetDescriptions": {
+      "projects": "Co oznacza każdy zapisany atrybut projektu: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego żadna polityka prywatności źródła. Znaczenia są po angielsku.",
+      "documents": "Co oznacza każdy zapisany atrybut dokumentu projektu: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego żadna polityka prywatności źródła. Znaczenia są po angielsku.",
+      "aggregates": "Co oznacza każdy atrybut wstępnie obliczonych liczników (wierszy metryk Gold): jego typ, który krok go ustawia i jego dozwolone wartości. Znaczenia są po angielsku."
+    },
     "loading": "Wczytywanie pól…",
     "empty": "API nie zwróciło żadnych pól.",
     "caption": "Pola opinii ({{table}})",
+    "captions": {
+      "projects": "Pola projektu ({{table}})",
+      "documents": "Pola dokumentu projektu ({{table}})",
+      "aggregates": "Pola wiersza metryk ({{table}})"
+    },
     "keyBadge": "klucz",
     "redact": "Maskowanie: {{effect}}",
     "summaryOnly": "Tylko podsumowanie: {{effect}}",

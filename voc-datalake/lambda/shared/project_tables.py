@@ -22,9 +22,10 @@ from typing import Any, Final, NamedTuple
 
 from shared.project_keys import project_pk, project_registry_pk, version_partition_key
 from shared.scoped_query import iter_partition
-from shared.ws_repo import WorkspaceScope, require_scope
+from shared.ws_repo import WorkspaceScope, require_scope, ws_table
 
-__all__ = ['REGISTRY_PROJECTION', 'iter_project_rows', 'iter_registered_project_ids', 'iter_version_rows',
+__all__ = ['REGISTRY_PROJECTION', 'delete_version_rows', 'iter_project_rows', 'iter_registered_project_ids',
+           'iter_version_rows',
            'registered_project']
 
 #: What a read of the registry that tells a deleted project asks for: the id (the row's ``sk``) and ``deleted_at``,
@@ -65,6 +66,22 @@ def iter_version_rows(table: Any, project_id: str, *, workspace: WorkspaceScope 
     ``version_partition_key``: its series counters, allocations, legacy assignments and revisions; since 7.27.00)."""
     return iter_partition(workspace, table, 'pk', version_partition_key(project_id, workspace=workspace),
                           sort_prefix=sort_prefix, **kwargs)
+
+
+def delete_version_rows(table: Any, project_id: str, sort_prefix: str, *, workspace: WorkspaceScope | None) -> None:
+    """Delete the rows of the project's version partition whose ``sk`` starts with ``sort_prefix`` (a document's or,
+    since 8.00.00, a persona's saved revisions), one delete per row the paged Query reads. The deployment's go in the
+    table's batches; a workspace's through the layer's one batch delete (``WorkspaceTable.batch_delete``, the hard
+    delete's too): every key checked to be the workspace's before anything is sent, so a refused key deletes
+    nothing."""
+    rows = iter_version_rows(table, project_id, workspace=workspace, sort_prefix=sort_prefix,
+                             ProjectionExpression='pk, sk', ConsistentRead=True)
+    if workspace is None:
+        with table.batch_writer() as batch:
+            for item in rows:
+                batch.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+        return
+    ws_table(workspace, table).batch_delete({'pk': item['pk'], 'sk': item['sk']} for item in rows)
 
 
 def iter_registered_project_ids(table: Any, *, workspace: WorkspaceScope) -> Iterator[str]:

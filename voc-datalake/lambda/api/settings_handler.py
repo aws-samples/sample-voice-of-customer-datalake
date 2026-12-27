@@ -24,6 +24,7 @@ from aws_lambda_powertools.event_handler import Response, content_types
 from shared import (
     adoption_routes,
     agent_decision_mail_routes,
+    aggregates_rebuild_routes,
     app_feedback_routes,
     appearance_routes,
     assist_jobs,
@@ -34,6 +35,7 @@ from shared import (
     category_access,
     company_context,
     company_logo,
+    config_write_guard,
     custom_models,
     deployment_freeze,
     design_assets,
@@ -59,6 +61,7 @@ from shared import (
     reprocess_slices,
     retention_windows_routes,
     web_search_model_probe,
+    write_audit,
 )
 from shared import email_intake_settings as inbox
 from shared.api import (
@@ -78,12 +81,10 @@ from shared.aws import (
     cancelled_by_condition,
     get_dynamodb_resource,
     get_s3_client,
-    get_secrets_client,
     get_ssm_client,
     invoke_lambda_async,
     is_action_event,
     is_conditional_check_failure,
-    put_secret_json,
 )
 from shared.caller_claims import first_claim
 from shared.categories_key import CATEGORIES_SETTINGS_KEY
@@ -210,7 +211,9 @@ from shared.workspace_credentials import (
     MalformedCredentials,
     checked_credentials,
     read_design_tools,
+    read_object_parameter,
     save_design_tools,
+    save_object_parameter,
 )
 from shared.workspace_plugin_store import (
     WORKSPACE_PARAMETER_KEY_ENV,
@@ -308,6 +311,14 @@ app.include_router(adoption_routes.app)
 # A person's own email for agent runs that wait for them (8.00.00, G258), GET and PUT /settings/my-decision-email
 # (shared/agent_decision_mail_routes.py; on the forms routers' table binding above).
 app.include_router(agent_decision_mail_routes.app)
+# Replay limits (8.00.00, G135; shared/aggregates_rebuild_routes.py): what a reprocess job changed, item by item, and
+# the admin-started rebuild of a scope's counters for a date range, on the drafts' table binding.
+app.include_router(aggregates_rebuild_routes.app)
+# Every accepted settings write gets its audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G136, shared/write_audit.py); a model test is one probe call that stores nothing.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'},
+                                      reads=frozenset({'POST /settings/model/test'}))
+app.use(middlewares=[audit_writes])
 
 
 def _configured_table():
@@ -1552,7 +1563,10 @@ def cancel_category_reprocess(job_id: str):
 # ============================================
 
 RAW_DATA_BUCKET = os.environ.get('RAW_DATA_BUCKET', '')
-DESIGN_INTEGRATIONS_SECRET_ARN = os.environ.get('DESIGN_INTEGRATIONS_SECRET_ARN', '')
+# The deployment's design-tool tokens (8.00.00, G151): the SSM SecureString `/[<prefix>-]voc/design/integrations`
+# (was the secret `voc/design-integrations`), and the key a save encrypts it with (lib/utils/deployment-parameters.ts).
+DESIGN_INTEGRATIONS_PARAMETER = os.environ.get('DESIGN_INTEGRATIONS_PARAMETER', '')
+DEPLOYMENT_PARAMETER_KEY = os.environ.get('DEPLOYMENT_PARAMETER_KEY_ARN', '')
 # Direct (non-API Gateway) invocation this Lambda sends its worker twin
 # (ASSIST_WORKER_FUNCTION) to refresh a design reference off the 29 s request path. An API Gateway event always
 # carries `httpMethod`, so it can never take this branch.
@@ -1819,35 +1833,32 @@ def put_my_brief_cards_route():
                                                                      workspace=workspace)}
 
 
-# ── Design integrations secret (write-only through the API) ──────────────────
+# ── Design-tool tokens (write-only through the API) ──────────────────────────
 
-def _read_integration_secret() -> dict:
-    """The integrations secret, read fresh (never cached: a token just saved by
-    another container must be what the next refresh uses). {} when unset."""
-    if not DESIGN_INTEGRATIONS_SECRET_ARN:
+#: What a reference records when its scope's tokens cannot be read now (an SSM fault or throttle).
+TOKENS_UNREADABLE: Final = 'The design-tool tokens could not be read; try Fetch again'
+
+
+def _read_deployment_tokens(*, strict: bool) -> dict:
+    """The deployment's tokens (its SecureString, ``DESIGN_INTEGRATIONS_PARAMETER``), read fresh (never cached: a token
+    just saved by another container must be what the next refresh uses); ``{}`` when none is saved or no name is
+    configured. One that cannot be read (logged by type) is ``{}`` for the design system's view and, ``strict``, a
+    ``design_references.DepsUnavailable`` for the worker, as a workspace's (``_workspace_tokens``)."""
+    if not DESIGN_INTEGRATIONS_PARAMETER:
         return {}
     try:
-        raw = get_secrets_client().get_secret_value(SecretId=DESIGN_INTEGRATIONS_SECRET_ARN).get('SecretString')
-        value = json.loads(raw) if raw else {}
-    except ClientError as e:
-        if _error_code(e) == 'ResourceNotFoundException':
-            return {}
-        logger.warning('Design integrations secret unreadable')
+        return read_object_parameter(get_ssm_client(), DESIGN_INTEGRATIONS_PARAMETER)
+    except (ClientError, BotoCoreError, MalformedCredentials) as e:
+        logger.warning(f"The deployment's design-tool tokens are unreadable: {type(e).__name__}")
+        if strict:
+            raise design_references.DepsUnavailable(TOKENS_UNREADABLE) from e
         return {}
-    except ValueError:
-        logger.warning('Design integrations secret is not JSON')
-        return {}
-    return value if isinstance(value, dict) else {}
 
 
 def _integrations_status(secret: dict) -> dict:
     """``{figma: bool, github: bool}`` — whether a token is set, never the token."""
     return {flag: bool(isinstance(secret.get(key), str) and secret.get(key))
             for key, flag in INTEGRATION_FIELDS.items()}
-
-
-#: What a reference records when its workspace's tokens cannot be read now (an SSM fault or throttle).
-TOKENS_UNREADABLE: Final = 'The design-tool tokens could not be read; try Fetch again'
 
 
 def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
@@ -1870,9 +1881,11 @@ def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
 
 
 def _design_tokens(workspace: WorkspaceScope | None, *, strict: bool = False) -> dict:
-    """The design-tool tokens of ``workspace``'s scope: the workspace's own (``strict`` for the worker, see
-    ``_workspace_tokens``), or the deployment's secret, never the other's."""
-    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
+    """The design-tool tokens of ``workspace``'s scope: the workspace's own or the deployment's (``strict`` for the
+    worker, see ``_workspace_tokens``), never the other's."""
+    if workspace is None:
+        return _read_deployment_tokens(strict=strict)
+    return _workspace_tokens(workspace, strict=strict)
 
 
 def _updated_tokens(stored: dict, body: dict) -> dict:
@@ -1896,21 +1909,37 @@ def _updated_tokens(stored: dict, body: dict) -> dict:
 @tracer.capture_method
 def put_design_integrations_route():
     """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only): in a workspace (its admins)
-    the workspace's own parameter, read and written fresh (a stored value that cannot be read is a 500, never
-    overwritten); without one the deployment's secret, as before. Neither ever reads or writes the other."""
+    the workspace's own parameter; without one the deployment's (its SecureString since 8.00.00). Each read and
+    written fresh: a stored value that cannot be read is a 500, never overwritten. Neither ever reads or writes the
+    other."""
     scope = _require_design_admin()
     workspace = scope.workspace
-    if workspace is None and not DESIGN_INTEGRATIONS_SECRET_ARN:
-        raise ConfigurationError('Design integrations secret not configured')
+    if workspace is None and not (DESIGN_INTEGRATIONS_PARAMETER and DEPLOYMENT_PARAMETER_KEY):
+        raise ConfigurationError('Design integrations parameter not configured')
     body = json_object_body(app)
     reject_unknown_fields(body, INTEGRATION_FIELDS)
     if workspace is None:
-        tokens = _updated_tokens(_read_integration_secret(), body)
-        put_secret_json(get_secrets_client(), DESIGN_INTEGRATIONS_SECRET_ARN, tokens)
+        tokens = _save_deployment_tokens(body)
     else:
         tokens = _save_workspace_tokens(workspace, body)
     logger.info('Design integrations updated', extra={'fields': sorted(k for k in body if k in INTEGRATION_FIELDS)})
     return {'integrations': _integrations_status(tokens)}
+
+
+def _save_deployment_tokens(body: dict) -> dict:
+    """Read the deployment's tokens, apply ``body`` and write them back (only a change is written) → the tokens now.
+    A read or write AWS refuses, or a stored value that is not a JSON object, is a ``ServiceError`` (500, the error in
+    the log), so an unreadable value is never overwritten; over 4096 bytes a 400."""
+    ssm = get_ssm_client()
+    try:
+        stored = read_object_parameter(ssm, DESIGN_INTEGRATIONS_PARAMETER)
+        tokens = _updated_tokens(stored, body)
+        save_object_parameter(ssm, DESIGN_INTEGRATIONS_PARAMETER, what=DESIGN_TOOLS_CREDENTIALS, stored=stored,
+                              values=tokens, key_id=DEPLOYMENT_PARAMETER_KEY)
+    except (ClientError, BotoCoreError, MalformedCredentials) as e:
+        logger.exception("The deployment's design-tool tokens could not be saved")
+        raise ServiceError('Could not save the design-tool tokens') from e
+    return tokens
 
 
 #: The kind of a workspace's audit row for a change of its design-tool tokens (the fields changed, never a value).
@@ -2619,7 +2648,9 @@ def get_sources_route():
     if _sees_full_config(event, context):
         if not readable:
             raise ServiceError(_DEFAULT_UNREADABLE)
-        return {'sources': [_without_window(profile) for profile in profiles], **_default_view(saved, scope), **forms}
+        # (8.00.00) ``etag``: the row's version as read, which a save sends back as ``base_etag``
+        return {'sources': [_without_window(profile) for profile in profiles], **_default_view(saved, scope), **forms,
+                'etag': _sources_etag(item)}
     return {'sources': [{key: p[key] for key in ('id', 'label', 'restricted')} for p in profiles], **forms}
 
 
@@ -2639,8 +2670,18 @@ def _default_view(saved: str | None, scope: WorkspaceScope | None) -> dict[str, 
 SOURCE_DEFAULT_AUDIT_PK: Final = 'AUDIT#source_default'
 SOURCE_DEFAULT_AUDIT_KIND: Final = 'source_default_pii'
 _DEFAULT_CHANGED = 'The default PII policy was changed by someone else meanwhile; reload and save again'
+#: (8.00.00) Another save replaced the profiles since this page or this request read them.
+_SOURCES_CHANGED = 'The source settings were changed by someone else meanwhile; reload and save again'
 _DEFAULT_UNREADABLE = ('The stored default PII policy is invalid; save one (PUT /settings/sources with default_pii) '
                        'to repair it')
+
+
+def _sources_etag(item: Mapping[str, Any]) -> str:
+    """The profiles row's version (shared/config_write_guard.py ``etag`` of its ``updated_at``, which every save sets
+    to its own microsecond; a row no save wrote has none): what ``GET`` answers its editors and a save may send back
+    as ``base_etag``. Its ``updated_at`` alone, so the version a save answers is the one a read of its row answers
+    (the row's numbers read back as decimals)."""
+    return config_write_guard.etag({'updated_at': item.get('updated_at')})
 
 
 @dataclass(frozen=True)
@@ -2657,6 +2698,10 @@ class _StoredSources:
     raw_default: Any
     default: str | None
     default_set: Any
+    #: (8.00.00) The row's ``updated_at`` as read (None: no row, or one no save wrote: a seed) and its version
+    #: (``_sources_etag``): the write is conditional on the first, a ``base_etag`` compared with the second.
+    updated_at: Any
+    etag: str
 
 
 def _stored_sources(scope: WorkspaceScope | None) -> _StoredSources:
@@ -2673,7 +2718,8 @@ def _stored_sources(scope: WorkspaceScope | None) -> _StoredSources:
         logger.warning('The stored default PII policy is invalid; a save without one keeps it')
         default = None
     return _StoredSources(profiles, frozenset(p['id'] for p in profiles), {p['id']: p['pii'] for p in profiles},
-                          raw_default, default, item.get('default_pii_set'))
+                          raw_default, default, item.get('default_pii_set'), item.get('updated_at'),
+                          _sources_etag(item))
 
 
 def _requested_default_pii(body: Mapping[str, Any]) -> str | None:
@@ -2706,6 +2752,21 @@ def _default_condition(raw_default: Any) -> dict[str, Any]:
     if raw_default is None:
         return {'ConditionExpression': 'attribute_not_exists(default_pii)'}
     return {'ConditionExpression': 'default_pii = :read', 'ExpressionAttributeValues': {':read': raw_default}}
+
+
+def _row_condition(stored: _StoredSources) -> dict[str, Any]:
+    """The write's whole condition (8.00.00): the default as read (``_default_condition``) and the row unchanged since
+    the read, by its ``updated_at`` (absent stays absent), so a save made meanwhile is a 409, never replaced whole."""
+    default = _default_condition(stored.raw_default)
+    values = dict(default.get('ExpressionAttributeValues', {}))
+    if stored.updated_at is None:
+        row = 'attribute_not_exists(updated_at)'
+    else:
+        row, values[':read_at'] = 'updated_at = :read_at', stored.updated_at
+    condition: dict[str, Any] = {'ConditionExpression': f'({default["ConditionExpression"]}) AND {row}'}
+    if values:
+        condition['ExpressionAttributeValues'] = values
+    return condition
 
 
 def _audit_row(scope: WorkspaceScope | None, before: Any, after: str, event: dict, now: str) -> dict[str, Any]:
@@ -2758,6 +2819,11 @@ def put_sources_route():
     writes its audit row (``SOURCE_DEFAULT_AUDIT_PK``) in the same transaction and its ``default_pii_set`` ({by, at})
     on the row; a save that keeps the default carries ``default_pii_set`` exactly (a new deployment's seed's included).
 
+    (8.00.00) The list is replaced whole, so a save never goes over another made since its read: the row is written
+    conditional on its ``updated_at`` as read too (409 otherwise), and ``base_etag`` (optional, the app always sends
+    it: the ``etag`` its ``GET`` answered) refuses a page that read the row before another save (409). The answer names
+    the row's new ``etag``.
+
     The deployment's profiles set no window either since 7.133.00 (400, ``window_fields_problem``): the windows are
     the platform's retention defaults, set through ``PUT /settings/retention-windows``. Until the upgrade step has
     stripped the windows from the deployment's stored profiles, this save keeps each stored window on its profile
@@ -2776,10 +2842,13 @@ def put_sources_route():
     if problem is not None:
         raise ValidationError(problem)
     requested = _requested_default_pii(body)
+    base = config_write_guard.base_etag(body)
     dimensions = _stored_dimensions_or_500(scope)
     stored = _stored_sources(scope)
     if requested is not None and _stale_read(body, stored.raw_default):
         raise ConflictError(_DEFAULT_CHANGED)
+    if base is not None and base != stored.etag:
+        raise ConflictError(_SOURCES_CHANGED)
     saved = requested or stored.default
     sources = [_without_window(profile) for profile in _validated_list('sources', lambda value: validate_source_profiles(
         value, dimensions, stored.ids, stored_pii=stored.pii, new_pii=saved or PII_REDACT))]
@@ -2796,16 +2865,17 @@ def put_sources_route():
             'sources': written, 'updated_at': now, 'updated_by': _caller_label(event),
             **({} if kept is None else {'default_pii': kept}),
             **({} if setter is None else {'default_pii_set': setter})}
-    _write_sources_row(scope, item, _default_condition(stored.raw_default), audit)
+    _write_sources_row(scope, item, _row_condition(stored), audit)
     bump_config_version(_configured_table(), scope)
     clear_source_profiles_cache()
     logger.info('Source profiles saved', extra={'sources': len(sources), 'default_pii_changed': changed})
     if kept is not None and saved is None:
         # A corrupt stored default, kept as it was (ingestion stays closed): never answered as "none saved".
-        return {'success': True, 'sources': sources}
+        return {'success': True, 'sources': sources, 'etag': _sources_etag(item)}
     # The forms' policy as saved, as GET answers it: the page caches this answer for the form builder's notice too.
     forms = profile_for(sources, FEEDBACK_FORM_SOURCE, default_pii=saved, workspace=scope is not None)['pii']
-    return {'success': True, 'sources': sources, **_default_view(saved, scope), 'feedback_form_pii': forms}
+    return {'success': True, 'sources': sources, **_default_view(saved, scope), 'feedback_form_pii': forms,
+            'etag': _sources_etag(item)}
 
 
 # Email inbox (docs/email-intake.md). The deploy flags reach this Lambda as env vars; an

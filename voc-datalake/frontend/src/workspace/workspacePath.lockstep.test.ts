@@ -1,7 +1,8 @@
 /**
  * The slug rule of workspacePath.ts (the create form's check and its suggestion) against the API's, read as TEXT from
  * lambda/shared/workspace_ids.py: `WORKSPACE_SLUG` is `SLUG_PATTERN` without its anchors, and `PLATFORM_SLUGS` with
- * `DEFAULT_WORKSPACE_SLUG` (`RESERVED_WORKSPACE_SLUGS`) is `RESERVED_WORKSPACE_SLUGS`. Changed on one side only, the
+ * `DEFAULT_WORKSPACE_SLUG` and `BOARD_SIGN_IN_SLUG` (`RESERVED_WORKSPACE_SLUGS`) is `RESERVED_WORKSPACE_SLUGS`.
+ * Changed on one side only, the
  * form would suggest or send a slug the server refuses. One case per test.
  */
 import { readFileSync } from 'node:fs'
@@ -28,9 +29,13 @@ describe('the slug rule mirrors lambda/shared/workspace_ids.py', () => {
     expect(SLUG_PATTERN.source).toBe(`^${pattern ?? '(WORKSPACE_SLUG not found)'}$`)
   })
 
-  it('RESERVED_WORKSPACE_SLUGS is PLATFORM_SLUGS with DEFAULT_WORKSPACE_SLUG, as the API reserves them', () => {
-    expect(assigned('RESERVED_WORKSPACE_SLUGS')).toBe('PLATFORM_SLUGS | {DEFAULT_WORKSPACE_SLUG}')
-    const server = [...literals(assigned('PLATFORM_SLUGS')), ...literals(assigned('DEFAULT_WORKSPACE_SLUG'))]
+  it('RESERVED_WORKSPACE_SLUGS is PLATFORM_SLUGS with DEFAULT_WORKSPACE_SLUG and BOARD_SIGN_IN_SLUG, as the API reserves them', () => {
+    expect(assigned('RESERVED_WORKSPACE_SLUGS')).toBe('PLATFORM_SLUGS | {DEFAULT_WORKSPACE_SLUG, BOARD_SIGN_IN_SLUG}')
+    const server = [
+      ...literals(assigned('PLATFORM_SLUGS')),
+      ...literals(assigned('DEFAULT_WORKSPACE_SLUG')),
+      ...literals(assigned('BOARD_SIGN_IN_SLUG')),
+    ]
     expect(RESERVED_WORKSPACE_SLUGS).toStrictEqual(new Set(server))
   })
 })

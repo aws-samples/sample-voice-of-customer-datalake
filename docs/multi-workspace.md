@@ -118,7 +118,7 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 
 | PK | SK | Holds |
 |---|---|---|
-| `WS#{ws}` | `META` | name, slug, status (`active`, `deleting`; `migrating` for default while the migration copies), created_by, created_at, `secret_status` (always `ready`, read by nothing), a trial's `trial` map ([Trial workspaces](#trial-workspaces)) |
+| `WS#{ws}` | `META` | name, slug, status (`active`, `deleting`; `migrating` for default while the migration copies), created_by, created_at (a row written before 8.00.00 may still hold `secret_status`, read and answered by nothing), a trial's `trial` map ([Trial workspaces](#trial-workspaces)) |
 | `WS#{ws}` | `MEMBER#{sub}` | role (`admin`, `editor`, `viewer`), invited_by, joined_at; the email and name Cognito had at the add (removed by an erasure by email); an optional `playbook` ([playbooks.md](playbooks.md)) |
 | `USER#{sub}` | `WS#{ws}` | the inverse row behind "my workspaces" (name, slug, role), written in the same transaction as `MEMBER#` |
 | `WS#{ws}` | `INVITE#{id}` | reserved, not written (an add is immediate): email, role, invited_by, expires_at, `ttl` |
@@ -126,7 +126,7 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 | `SLUG#{slug}` | `META` | slug → `workspace_id`, created_at; unique by a conditional put |
 | `WORKSPACES` | `{name, case-folded}#{ws}` | the platform console's listing (workspace_id, name, slug, status, created_at, `renamed_at`): one partition, a paged Query, never a Scan; (8.00.00 W7b) its index `gsi1-listing-by-id` (`pk` + `workspace_id`, keys and `created_at`) pages it by id for voc-retention's walk of every workspace, which a rename never moves a workspace across (`lambda/jobs/retention/workspaces.py`) |
 | `PLUGIN#{plugin_id}` | `WS#{ws}` | a plugin the workspace enabled (enabled_by, enabled_at); its scheduled ingestor fans out over this partition; deleted on disable |
-| `AUDIT#WS#{ws}` | `{iso}#{random}` | creation, membership changes, platform-admin entries, export and delete, share grants; the audit-row guard (`voc-datalake/lib/utils/audit-row-guard.ts`) lets no role change or remove one |
+| `AUDIT#WS#{ws}` | `{iso}#{random}` | creation, membership changes, platform-admin entries, export and delete, share grants, and (8.00.00) a `write` row per accepted write of the projects, settings, boards, participants and forms APIs in the workspace (`lambda/shared/write_audit.py`: the route, the ids, the actor and the release; no content; [data-lake-structure.md](data-lake-structure.md#write-audit)); the audit-row guard (`voc-datalake/lib/utils/audit-row-guard.ts`) lets no role change or remove one |
 
 `POST /platform/workspaces` (`lambda/shared/platform_workspaces.py`) writes the `SLUG#`, `META`, `MEMBER#`, `USER#`,
 `WORKSPACES` and `AUDIT#WS#` rows in one transaction of conditional puts: a taken slug (409) writes nothing.
@@ -138,7 +138,9 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
   (Administration → Privacy & access → Users).
 - In the users API, demoting a user also revokes it; demoting, disabling, enabling, deleting or resetting a platform
   admin is for platform admins only (403); nothing may leave the deployment without an enabled platform admin (409).
-  These checks read before they write, so two concurrent requests can both pass them.
+  A demotion, a disable, a delete and a revoke hold one lease around these checks and their change (8.00.00,
+  `lambda/shared/leases.py`, voc-aggregates `LEASE#admin_membership`), so two concurrent requests can no longer both
+  pass them: the second answers 409 and changes nothing.
 - **The live check** (`lambda/shared/platform_admin.py`: the token's group, the live Cognito membership, an enabled
   account) serves the users API, the `/platform` routes and a platform admin's entry, which runs it on each fill of
   the 30 s membership cache that would elevate the caller. A revoke or disable ends a cached entry within 30 s; a
@@ -460,7 +462,8 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
   Android id a Java package name); an entry that fails is skipped and logged.
 - **Nothing is made with a workspace.** A missing parameter or row reads as nothing saved: an empty list,
   `WorkspaceCredentialsNotSet` for a run (not counted by the breaker), a webhook delivery refused like a bad signature.
-  `secret_status: ready` is still written on `META` but nothing reads it.
+  Since 8.00.00 no `secret_status` is written on `META` or the listing row, and the platform routes answer none; a
+  row written before keeps it, and nothing reads it.
 - **Readers.** A run reads its parameter and config row fresh each run (`plugins/_shared/base_ingestor.py`). A delivery to
   `/webhooks/{plugin}/{ws}` reads the parameter of the workspace its `META` routes to, cached 60 s, at most 256 names
   (`plugins/_shared/base_webhook.py`). The integrations and scrapers APIs read and write the resolved workspace's. A
@@ -469,11 +472,14 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
   names no workspace, before any read, and its tick skips the deployment's run (`workspaces_native`,
   `IngestorDeploymentNative`; `shared/workspaces_native.py`, 8.00.00), as a moved one does (`deployment_moved`).
 - **IAM** (`lib/utils/workspace-secrets.ts`), each grant on one workspace id segment (`ws_` and 26 `?`): an ingestor role
-  may `ssm:GetParameter` only its plugins' names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
+  (one per plugin since 8.00.00) may `ssm:GetParameter` only its plugin's names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
   (`lib/stacks/api-stack.ts`), the integrations and scrapers roles Get/Put on `…/credentials/*` and GetParametersByPath,
   no delete, and an explicit Deny on `…/credentials/_*` (the design-tool tokens, the Radar Exa key) and the key's use
-  for those names (8.00.00); their status lists the path without decryption, then reads each plugin's own name. The workspaces API holds no SSM or Secrets Manager grant. IAM never separates workspaces, and plugins on
-  `IngestionLambdaRole` can read each other's: the code, which builds each name from the verified scope, is the boundary.
+  for those names (8.00.00); their status lists the path without decryption, then reads each plugin's own name. The
+  workspaces API holds no SSM or Secrets Manager grant. IAM separates plugins but never workspaces: the code, which
+  builds each name from the verified scope, is the boundary between workspaces. On a deployment on workspaces there is
+  no deployment-wide plugin setting at all (8.00.00): the shared secret is retired (no role reads or writes it), and a
+  plugin-settings request naming no workspace is a 409 `workspace_required`.
 - **Limits** per account and region ([deployment.md](deployment.md#ssm-parameter-store-limits-a-workspaces-credentials)):
   GetParameter about 40 TPS, 10,000 standard parameters. Runs retry throttles up to 10 attempts (`get_ssm_run_client`);
   the APIs make 2 (`get_ssm_client`), so a credentials PUT ends within 26 s, under API Gateway's 29 s.
@@ -979,7 +985,8 @@ The migration moves an existing deployment's own scope (everything it holds outs
 `default`; its people become default's members with the roles they had ([the members](#the-members)). Nothing moves
 into any other workspace. `default` is a normal workspace: an id of the one form (`ws_` and 26 characters), named
 "Default", slug `default`, keys `WS#{d}#…` and `ws/{d}/…` from the same builders (`{d}` is its id). The slug is in
-`RESERVED_WORKSPACE_SLUGS` (`admin`, `api`, `app`, `default`, `platform`, `www`), so only the migration gives it
+`RESERVED_WORKSPACE_SLUGS` (`admin`, `api`, `app`, `default`, `login`, `platform`, `www`; `login` since 8.00.00,
+the board pool's sign-in path, [feature-requests.md](feature-requests.md)), so only the migration gives it
 (`shared/platform_workspaces.py` `create_default`); a workspace that took it before it was reserved keeps it (decision
 15), and M1 refuses and names it. The deployment's administrators keep their operator powers and get no bypass into
 default (decisions 2 and 25). Deployment-wide settings (the model allowlist and the model pinned at deploy, the
@@ -1171,8 +1178,8 @@ workspace delete's (`jobs/workspace_delete/test/families.py`).
 | Engineering settings (8.00.00) | voc-agents | `SETTINGS#engineering` / `HARD_CAP`, `ROLE_MODELS`, `JUDGEMENT_FABLE` → `WS#{d}#SETTINGS#engineering`, its registry row `WS#{d}#AGENT_REGISTRY` / `ENGINEERING#engineering` first (default's delete and export read it); the partition's `LOG#` history and the Kiro key's rows stay the deployment's | `engineering-settings` |
 | Runs, imports and learned methods | voc-aggregates | `SOURCE_RUN#`, `SCRAPER_RUN#`, `CIRCUIT#`, `IMPORT_RUN`, `IMPORT_RUN#{id}`, `WEB_REVIEWS#METHODS` → under `WS#{d}#` | `runs` |
 | Plugins, credentials and watermarks | secret, voc-workspaces, voc-aggregates, voc-watermarks | the ceiling (`ENABLED_SOURCES`), credentials, config lists, `{plugin}#{key}` → `PLUGIN#{plugin}` / `WS#{d}`, `/voc/ws/{d}/credentials/{plugin}` (decision 19), `WS#{d}#PLUGIN_CONFIG`, `WS#{d}#{plugin}#{key}` + `WS#{d}#WATERMARK_KEYS` | `plugins`, `watermarks` |
-| Design-tool tokens; Radar Exa key | `voc/design-integrations-<account>-<region>`; SSM `/voc/radar/exa-api-key` | → SSM `/voc/ws/{d}/credentials/_design_tools`; `/voc/ws/{d}/credentials/_radar_exa` (compared by digest, never printed) | `design-tools`, `radar-exa` |
-| Feedback forms; Prototype pins | voc-aggregates, voc-workspaces | `FEEDBACK_FORM` (`FORM#`, `FORMREV#`, `FORMFUNNEL#`, `FORMREPORT#`), `FEEDBACK_FORM_TEST`, `PINS#{form}` / `PIN#{pin}` → `WS#{d}#…`; at M3 a `FORM#{id}` / `META` lookup naming default | `forms` |
+| Design-tool tokens; Radar Exa key | SSM `/voc/design/integrations` (8.00.00; the secret `voc/design-integrations-<account>-<region>` before, copied once by the deploy); SSM `/voc/radar/exa-api-key` | → SSM `/voc/ws/{d}/credentials/_design_tools`; `/voc/ws/{d}/credentials/_radar_exa` (compared by digest, never printed) | `design-tools`, `radar-exa` |
+| Feedback forms; Prototype pins | voc-aggregates, voc-workspaces | `FEEDBACK_FORM` (`FORM#`, `FORMREV#`, `FORMSETTINGS#`, `FORMFUNNEL#`, `FORMREPORT#`), `FEEDBACK_FORM_TEST`, `PINS#{form}` / `PIN#{pin}` → `WS#{d}#…`; at M3 a `FORM#{id}` / `META` lookup naming default | `forms` |
 | Memory | voc-memory | `MEM#company`, personal, `MEMSTATUS#`, `MEMCURSOR`, `MEMIMPORT`, `MEMEVT#` → `WS#{d}#MEM…` | `memory` |
 | Conversations | voc-conversations | `USER#{sub}` / `CONV#{id}` → `WS#{d}#USER#{sub}`, owners (members only) in `WS#{d}#CONVERSANTS` | `conversations` |
 | A person's category access; A person's own objectives | voc-aggregates | `CATEGORY_ACCESS` / `USER#{sub}` → `WS#{d}#CATEGORY_ACCESS`; `USERCTX#{sub}` / `config` → `WS#{d}#USERCTX#{sub}`, in `WS#{d}#USERCTX_SUBS` | `category-access`, `objectives` |
@@ -1199,7 +1206,8 @@ voc-engineering's literal
 **Not copied, counted** (they expire): `LOGS#`, `FAILURES#`, `DCRATE#`, `PRODUCTURL#`, `PRODUCTFILE#`, `PRODUCTX#`,
 `FORMSESSION#`, `FORMDRAFT#`, `FORMREPORTRATE#`, `RUNCANCEL#`, voc-idempotency, voc-jobs (`ASSIST#`), `MANUAL_IMPORT#`,
 `SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes, the agent decision emails' send guards
-`AGENTMAIL` / `SENT#…`, `DAY#…` (`agent_decision_mail_guards`, 8.00.00 G258). **Rebuilt:** counters, `board_audience`,
+`AGENTMAIL` / `SENT#…`, `DAY#…` (`agent_decision_mail_guards`, 8.00.00 G258), the daily aggregates reconciliation's
+`AGGREGATES_CHECK` rows (8.00.00). **Rebuilt:** counters, `board_audience`,
 `ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
 `MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`,
@@ -1208,7 +1216,9 @@ voc-engineering's literal
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
 `MCPTOKEN` (deleted, each recorded, by `scripts/mcp_tokens/delete_retired_tokens.py` since 8.00.00: docs/mcp.md), a
 person's agent decision email opt-in `AGENTMAIL` / `USER#{sub}` (`agent_decision_mail`, 8.00.00 G258: the deployment's
-agents move into default, where each person turns it on again in their own `WS#{d}#AGENTMAIL`).
+agents move into default, where each person turns it on again in their own `WS#{d}#AGENTMAIL`), the leases
+`LEASE#<name>` / `LEASE` (`leases`, 8.00.00: the administrators' changes and the shared secret's saves,
+shared/leases.py; a holder token and times only).
 **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
@@ -1363,9 +1373,10 @@ judged. A stream's backlog and Lambda's async queue are not read; M3's freeze se
 
 **Run rows.** A scheduled ingestor run records `SCHEDULED_RUN#{plugin}` / `{started_at}#{run id}` before it fetches
 (M1 counts a `running` row started within 30 minutes; a workspace's own, `WS#{ws}#SCHEDULED_RUN#{plugin}` since 8.00.00,
-is never counted). Every other scheduled job writes `MIGRATION#job_runs` /
+is never counted). Every other scheduled job writes `MIGRATION#job_runs#{job}` /
 `{job}#{request id}#{random}` in voc-aggregates before it reads the freeze and marks it ended after
-(`lambda/shared/scheduled_runs.py`). A row counts while not ended, before `ends_by`, never past start plus `MAX_RUN` (15
+(`lambda/shared/scheduled_runs.py`): one partition per job since 8.00.00, so IAM holds each job's put to its own rows
+(M1 still reads the shared `MIGRATION#job_runs` of before, whose rows count 15 minutes at most). A row counts while not ended, before `ends_by`, never past start plus `MAX_RUN` (15
 minutes), and not while a retention window marks it `waiting_since` (sleeping for the lock).
 
 **The email intake under the freeze.** Under M3's own freeze an intake that reports 7.595.0 or later decides no
@@ -1386,6 +1397,7 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Briefing dispatch, 15 min (`BriefingWorkerDispatchSchedule`) | deployment skipped; workspaces run | skipped (`deployment_moved`) | one of the dispatch's active workspaces (its `WS#{ws}#BRIEF` subscribers; default's copied by `briefs`) |
 | Agents' heartbeat, 15 min (`AgentRuntimeAgentHeartbeatSchedule`) | skipped | skipped; default's pass needs `-c engineeringWorkspace` = the mark's `migrated_to` | default's agents |
 | Adoption rollup, 03:05 UTC (`AdoptionRollupWorkerAdoptionRollupSchedule`) | skipped | skipped (rebuilt for default) | default's |
+| Daily aggregates reconciliation, 04:20 UTC (`AggregatesCheckWorkerAggregatesCheckSchedule`, 8.00.00) | skipped | skipped (reads only, writes its result rows) | default's |
 | Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
 | Trial expiry, hourly (`TrialExpirySchedule`) | unchanged | no deployment branch | unchanged (default is no trial) |
 | Engineering supervisor, 1 min (unless `-c engineeringAgents=false`) | no skip; M1 counts its runs (`engineering_runs`): end or stop each first | not defined yet | not defined yet |

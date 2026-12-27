@@ -138,12 +138,25 @@ def test_the_broker_claims_a_write_on_the_table_and_a_repeat_is_never_posted_twi
     # A different comment is a write of its own, made; the claims are in the writes' partition, none in the run's.
     broker.post_comment(caller, 'pull_request', 7, 'One more nit.')
     assert host.writes() == ['post_comment', 'post_comment']
-    rows = client.scan(TableName=TABLE)['Items']
+    rows = _claims(client)
     assert {row['pk']['S'] for row in rows} == {PK}
     assert sorted(row['sk']['S'].rsplit('#', 1)[0] for row in rows) == ['WRITE#pr-reviewer-5#1#post_comment'] * 2
     assert {row['state']['S'] for row in rows} == {WRITE_DONE}
     first_key = write_key(caller, 1, 'post_comment', 'pull_request', 7, 'One nit.')
     assert f'WRITE#{first_key}' in {row['sk']['S'] for row in rows}
+    # (8.00.00, D4) Each comment the host accepted has its audit row beside its claim: two, the repeat none.
+    assert [row['op']['S'] for row in _audits(client)] == ['post_comment'] * 2
+
+
+def _claims(client: Any) -> list[dict[str, Any]]:
+    """The table's claim rows (``WRITE#…``), without the host writes' audit rows beside them (8.00.00)."""
+    return [row for row in client.scan(TableName=TABLE)['Items'] if row['sk']['S'].startswith('WRITE#')]
+
+
+def _audits(client: Any) -> list[dict[str, Any]]:
+    """The host writes' audit rows (``HOSTWRITE#…``, 8.00.00), oldest first."""
+    rows = [row for row in client.scan(TableName=TABLE)['Items'] if row['sk']['S'].startswith('HOSTWRITE#')]
+    return sorted(rows, key=lambda row: row['sk']['S'])
 
 
 def test_two_understanders_of_a_run_comment_on_and_label_its_issue_once_the_second_gets_the_first_answer(client: Any):
@@ -160,7 +173,7 @@ def test_two_understanders_of_a_run_comment_on_and_label_its_issue_once_the_seco
     assert broker.label_issue(second, 42, ('voc-triage/bug', 'voc-severity/s3'), attempt=2) == (
         'voc-triage/bug', 'voc-severity/s2')
     assert host.writes() == ['post_comment', 'label_issue']
-    rows = client.scan(TableName=TABLE)['Items']
+    rows = _claims(client)
     assert sorted((row['sk']['S'], row['state']['S']) for row in rows) == [
         ('WRITE#issue#42#label_issue', WRITE_DONE), ('WRITE#issue#42#post_comment', WRITE_DONE)]
     # A comment on the run's pull request is still each agent's own, once per attempt and text.
@@ -336,7 +349,7 @@ def test_an_issue_comment_after_a_lost_answer_and_a_failed_look_is_found_on_the_
 
 
 def _states(client: Any) -> dict[str, str]:
-    return {row['sk']['S'].removeprefix('WRITE#'): row['state']['S'] for row in client.scan(TableName=TABLE)['Items']}
+    return {row['sk']['S'].removeprefix('WRITE#'): row['state']['S'] for row in _claims(client)}
 
 
 def test_a_rate_limited_write_wrote_nothing_is_answered_503_and_may_be_asked_again(client: Any):
@@ -358,7 +371,7 @@ def test_a_rate_limited_write_wrote_nothing_is_answered_503_and_may_be_asked_aga
 
 
 def _rows_state(client: Any) -> str:
-    [row] = client.scan(TableName=TABLE)['Items']
+    [row] = _claims(client)
     return str(row['state']['S'])
 
 

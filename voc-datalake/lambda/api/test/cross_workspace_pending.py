@@ -192,6 +192,11 @@ BEHIND_THE_SWITCH: dict[str, frozenset[str]] = {
         'POST /projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve',
         'POST /projects/<project_id>/documents/<document_id>/share',
     }),
+    # 8.00.00 (G138): a document's lineage, the project's (its reviews the scope's feedback); threaded behind the
+    # projects seam (test_document_lineage_workspace.py), so pending here until the flip, as every project route.
+    'document_lineage_routes.py': frozenset({
+        'GET /projects/<project_id>/documents/<document_id>/lineage',
+    }),
     'persona_copy_routes.py': frozenset({
         'GET /projects/<project_id>/personas/copy-sources',
         'POST /projects/<project_id>/personas/<persona_id>/promote',

@@ -57,7 +57,12 @@ from shared.ws_repo import WorkspaceScope, ws_table
 __all__ = [
     'SENTIMENT_LABELS',
     'THEME_POLARITIES',
+    'DAILY_TOTAL_METRIC',
+    'ITEMS_METRIC_PREFIX',
+    'counter_day',
+    'counter_metrics',
     'counter_pk',
+    'counter_score',
     'daily_rows',
     'is_stored',
     'item_partitions',
@@ -78,13 +83,17 @@ THEME_POLARITIES: Final = ('positive', 'negative')
 TRANSACT_ATTEMPTS: Final = 3
 #: Where the content marker sits in a review's transaction (``_transaction``: the id marker, the review, then it).
 CONTENT_ENTRY: Final = 2
+#: The daily counter every review moves, with its ``sentiment_sum``.
+DAILY_TOTAL_METRIC: Final = 'daily_total'
+#: What follows the brand in a review month's partition (``RADAR#{brand}#ITEMS#{YYYY-MM}``): never a counter.
+ITEMS_METRIC_PREFIX: Final = 'ITEMS#'
 # The GSI keys of a feedback item: the radar table has no index, so they are dropped.
 _FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk',
                                 'gsi6pk', 'gsi6sk')
 
 
 def _items_pk(brand: str, month: str) -> str:
-    return f'RADAR#{brand}#ITEMS#{month}'
+    return f'{counter_pk(brand, ITEMS_METRIC_PREFIX)}{month}'
 
 
 def marker_key(brand: str, feedback_id: str) -> dict[str, str]:
@@ -161,7 +170,9 @@ def radar_item(item: Mapping[str, Any], brand: str, brand_label: str, *,
     return stored
 
 
-def _metrics(item: Mapping[str, Any]) -> list[str]:
+def counter_metrics(item: Mapping[str, Any]) -> list[str]:
+    """The counters a review moves besides ``daily_total`` (``metric`` as in the module docstring); the store and the
+    counters' rebuild (scripts/retention/rebuild_radar_counters.py) both bucket by it."""
     category = str(item.get('category') or 'other')
     label = str(item.get('sentiment_label') or 'neutral')
     return [
@@ -169,6 +180,17 @@ def _metrics(item: Mapping[str, Any]) -> list[str]:
         f'daily_category#{category}',
         f'category_sentiment#{category}#{label}',
     ]
+
+
+def counter_score(item: Mapping[str, Any]) -> Decimal:
+    """What a review adds to its day's ``daily_total`` ``sentiment_sum``: its stored score, 0 when it has none."""
+    score = item.get('sentiment_score')
+    return score if isinstance(score, Decimal) else Decimal(0)
+
+
+def counter_day(item: Mapping[str, Any]) -> str:
+    """The day a stored review's counters are keyed by (its ``radar_day``, else its import ``date``)."""
+    return str(item.get('radar_day') or item['date'])
 
 
 def _counter_update(pk: str, day: str, score: Decimal | None = None) -> dict[str, Any]:
@@ -196,7 +218,7 @@ def _transaction(brand: str, stored: Mapping[str, Any], workspace: WorkspaceScop
     """The review's marker, the review and, ``counted``, its content marker (at ``CONTENT_ENTRY``, only if absent)
     and its counters, under ``workspace``'s keys (``stored`` is its ``radar_item``), with no ``TableName``
     (``store_item`` names the table for the deployment's)."""
-    day = str(stored.get('radar_day') or stored['date'])
+    day = counter_day(stored)
     marker = {**_scoped_marker(brand, str(stored['feedback_id']), workspace), 'item_pk': stored['pk'],
               'item_sk': stored['sk']}
     written = [{'Put': {'Item': marker, 'ConditionExpression': 'attribute_not_exists(pk)'}},
@@ -204,14 +226,13 @@ def _transaction(brand: str, stored: Mapping[str, Any], workspace: WorkspaceScop
     if not counted:
         return written
     content = content_key(brand, stored, workspace=workspace)
-    score = stored.get('sentiment_score')
     return [
         *written,
         *([{'Put': {'Item': {**content, 'feedback_id': stored['feedback_id']},
                     'ConditionExpression': 'attribute_not_exists(pk)'}}] if content is not None else []),
-        _counter_update(scoped_pk(workspace, counter_pk(brand, 'daily_total')), day,
-                        score if isinstance(score, Decimal) else Decimal(0)),
-        *(_counter_update(scoped_pk(workspace, counter_pk(brand, metric)), day) for metric in _metrics(stored)),
+        _counter_update(scoped_pk(workspace, counter_pk(brand, DAILY_TOTAL_METRIC)), day, counter_score(stored)),
+        *(_counter_update(scoped_pk(workspace, counter_pk(brand, metric)), day)
+          for metric in counter_metrics(stored)),
     ]
 
 

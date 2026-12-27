@@ -3,8 +3,9 @@
  * the form says when the save fails.
  *
  * A new one (no id yet) is sent as a create (`mode: 'create'`): a page or app the workspace already has is refused
- * (409) instead of being stored a second time, as the API and the assistant already refuse it. An edit stays the
- * upsert it always was. The 409 names the stored source it is about: the one with the same name or the same page
+ * (409) instead of being stored a second time, as the API and the assistant already refuse it. An edit is an update
+ * (`mode: 'update'`, with the `etag` it was read with as `base_etag`, so a save over someone else's is a 409): since
+ * 8.00.00 the API takes no save without a mode. The 409 names the stored source it is about: the one with the same name or the same page
  * (app) (lambda/api/integrations_handler.py `_check_app_write`), found in the list the dialog holds.
  * @module pages/Scrapers/appSave
  */
@@ -16,11 +17,11 @@ import { appField, getAppIdentifier } from './scraper-helpers'
 import type { TFunction } from 'i18next'
 import type { AppConfig } from './scraper-helpers'
 
-/** A new app or page (no id yet) is a create; an edit the upsert. */
+/** A new app or page (no id yet) is a create; an edit an update, stale-checked by the `etag` it was read with. */
 export function saveAppFromForm(pluginId: string, app: AppConfig) {
-  return appField(app, 'id') === ''
-    ? api.saveAppConfig(pluginId, app, { mode: 'create' })
-    : api.saveAppConfig(pluginId, app)
+  if (appField(app, 'id') === '') return api.saveAppConfig(pluginId, app, { mode: 'create' })
+  const etag = appField(app, 'etag')
+  return api.saveAppConfig(pluginId, app, etag === '' ? { mode: 'update' } : { mode: 'update', base_etag: etag })
 }
 
 /** The server's match: the same text, trimmed and case-folded (an empty one matches nothing). */

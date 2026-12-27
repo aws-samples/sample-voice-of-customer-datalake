@@ -77,18 +77,26 @@ describe('the document generator streams the product extract', () => {
   });
 
   // The job row of a workspace is WS#{ws}#PROJECT#{id} / JOB#… and its index partition WS#{ws}#STATUS#… (lambda/shared/
-  // jobs.py): a LeadingKeys condition on either role would have to name them before a job could run in one.
-  it.each([
-    [ROLE, ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']],
-    ['ProjectsLambdaRole', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']],
-  ])("%s reaches a workspace's job rows: its voc-jobs grants name no partition (3h-S8, the plan's CDK check)",
-    (role, needed) => {
-      const jobs = allowedWithConditions(apiTemplate(), roleId(role)).filter((s) => /Jobs/.test(s.resource));
-      expect(jobs.length).toBeGreaterThan(0);
-      expect(jobs.filter((s) => JSON.stringify(s.condition ?? {}).includes('LeadingKeys'))).toStrictEqual([]);
-      const actions = new Set(jobs.flatMap((s) => s.actions));
-      expect(needed.filter((action) => !actions.has(action))).toStrictEqual([]);
-    });
+  // jobs.py): a LeadingKeys condition on either role has to name them before a job can run in one.
+  it("reaches a workspace's job rows: its voc-jobs grants name no partition (3h-S8, the plan's CDK check)", () => {
+    const jobs = allowedWithConditions(apiTemplate(), roleId()).filter((s) => /Jobs/.test(s.resource));
+    expect(jobs.length).toBeGreaterThan(0);
+    expect(jobs.filter((s) => JSON.stringify(s.condition ?? {}).includes('LeadingKeys'))).toStrictEqual([]);
+    const actions = new Set(jobs.flatMap((s) => s.actions));
+    expect(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'].filter((action) => !actions.has(action)))
+      .toStrictEqual([]);
+  });
+
+  // (8.00.00, G148) The projects API's voc-jobs writes are pinned by LeadingKeys, a workspace's job partitions named
+  // beside the deployment's (its reads, GetItem and Query, are its VocCoreStack policy's: api-projects-tables.test.ts).
+  it("lets the projects API write a workspace's job rows: its pinned voc-jobs writes name WS#{one id}#PROJECT#*", () => {
+    const jobs = allowedWithConditions(apiTemplate(), roleId('ProjectsLambdaRole')).filter((s) => /Jobs/.test(s.resource));
+    expect(jobs.length).toBeGreaterThan(0);
+    const named = JSON.stringify(jobs.map((s) => s.condition));
+    expect(named).toContain(`"WS#ws_${'?'.repeat(26)}#PROJECT#*"`);
+    expect(named).toContain('"PROJECT#*"');
+    expect(jobs.filter((s) => s.condition === undefined)).toStrictEqual([]);
+  });
 });
 
 describe("the document generator's timeout covers the extract's deadline", () => {

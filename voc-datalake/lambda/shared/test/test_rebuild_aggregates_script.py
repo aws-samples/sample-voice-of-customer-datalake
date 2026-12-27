@@ -303,6 +303,42 @@ def test_a_zeroed_average_row_holds_zero_sum_and_count(rebuild, tables):
     assert (row['sum'], row['count']) == (0, 0)
 
 
+def _persona_row(table, bucket: str, day: str, count: int) -> None:
+    table.put_item(Item={'pk': f'METRIC#persona#{bucket}', 'sk': day, 'count': count,
+                         'metric_type': 'persona', 'updated_at': _OLD})
+
+
+def _count(table, bucket: str, day: str) -> int:
+    return table.get_item(Key={'pk': f'METRIC#persona#{bucket}', 'sk': day})['Item']['count']
+
+
+def test_a_persona_row_of_the_old_axis_is_zeroed_on_every_date(rebuild, tables):
+    """8.00.00: no reversal brings down a row the pre-6.x `persona_name` derivation wrote, so the rebuild zeroes one
+    on a rebuilt date and on a date with no feedback left alike; an archetype row on that date is left alone."""
+    _put_feedback(tables['feedback'], ITEMS)
+    table = tables['rebuilt']
+    _persona_row(table, 'Unknown', '2026-02-11', 6000)
+    _persona_row(table, 'Veronica Chen', '2025-12-31', 3)
+    _persona_row(table, 'advocate', '2025-12-31', 4)
+
+    plan = rebuild.run(tables['feedback'], table, apply=True)
+
+    assert (_count(table, 'Unknown', '2026-02-11'), _count(table, 'Veronica Chen', '2025-12-31')) == (0, 0)
+    assert _count(table, 'advocate', '2025-12-31') == 4
+    assert plan.zeroed['METRIC#persona#*'] == 2
+
+
+def test_the_window_bounds_the_dates_an_old_axis_row_is_zeroed_on(rebuild, tables):
+    _put_feedback(tables['feedback'], ITEMS)
+    table = tables['rebuilt']
+    _persona_row(table, 'Unknown', '2025-12-31', 5)
+    _persona_row(table, 'Unknown', '2026-03-01', 7)
+
+    rebuild.run(tables['feedback'], table, apply=True, window=('2026-02-01', None))
+
+    assert (_count(table, 'Unknown', '2025-12-31'), _count(table, 'Unknown', '2026-03-01')) == (5, 0)
+
+
 def test_later_stream_events_on_top_of_a_rebuild_match_a_fresh_rebuild(rebuild, tables):
     """The safety argument: absolute rows plus the aggregator's later deltas stay correct."""
     _put_feedback(tables['feedback'], ITEMS)

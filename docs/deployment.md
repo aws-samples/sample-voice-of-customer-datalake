@@ -164,8 +164,9 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `webReviewsBrowserProfile` | `true` | With the Web Reviews plugin enabled, its browser sessions start from one AgentCore browser profile and are saved into it, so the review sites' cookies and local storage carry over between runs (stored at S3 Standard rates, kilobytes); `false` starts every run with no cookies ([web-reviews.md](web-reviews.md#sessions-and-profiles)) |
 | `mcpReservedConcurrency` | `20` | Reserved concurrency of the MCP endpoint ([below](#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)) |
 | `performanceTier` | `false` | `true` turns on every paid optimisation at once: the fixed-cost performance features (`snapStart`) and the paid security features (`enableWaf`, `cognitoPlus`); a feature's own flag set to `false` leaves it out (e.g. `-c performanceTier=true -c cognitoPlus=false`); for a deployment that runs as a managed service rather than a sample ([lambda-sizing.md](lambda-sizing.md#the-performance-tier--c-performancetier)) |
-| `enableWaf` | `false` | `true` puts AWS WAF in front of the SPA distribution and the API stage (a fixed monthly cost, about $20 plus $0.60 per million requests; off by default per [TENETS.md](../TENETS.md), tenet 7) ([below](#aws-waf-and-cognito-plus-opt-in)) |
+| `enableWaf` | `false` | `true` puts AWS WAF in front of the SPA distribution and the API stage, each logging its traffic to CloudWatch Logs with the credential headers redacted (a fixed monthly cost, about $20 plus $0.60 per million requests, and the logs per GB; off by default per [TENETS.md](../TENETS.md), tenet 7) ([below](#aws-waf-and-cognito-plus-opt-in)) |
 | `cognitoPlus` | `false` | `true` moves both user pools to the Cognito Plus plan with threat protection in audit mode ($0.020 per monthly active user, no free tier) ([below](#aws-waf-and-cognito-plus-opt-in)) |
+| `requireMfa` | `false` | `true` requires an authenticator-app code (TOTP) at every sign-in to the app; each person sets up their app at their next sign-in; passkeys are off with it; no cost; the board pool is unchanged ([Required MFA](#required-mfa--c-requiremfa)) |
 | `snapStart` | `false` | `true` turns on Lambda SnapStart for the four cold-start-bound APIs (a fixed monthly cache charge, about $20; off by default per [TENETS.md](../TENETS.md), tenet 7) ([lambda-sizing.md](lambda-sizing.md#snapstart-off-by-default)) |
 | `mcpTokenMinting`, `mcpOAuthCursorCallbacks`, `mcpOAuthWebCallbacks`, `mcpOAuthResourceIndicator` | see [mcp.md](mcp.md) | MCP token minting and OAuth client settings |
 | `brandName` | `MyBrand` (`VoC Analytics` in the committed file) | Brand name stamped on feedback forms and their submissions |
@@ -634,7 +635,7 @@ The platform consists of 4 core stacks plus 1 AI-enablement stack.
 
 | Stack | Description | Dependencies |
 |-------|-------------|--------------|
-| `VocCoreStack` | DynamoDB tables (incl. `voc-memory`, `voc-agents`), KMS, S3 buckets, Cognito, CloudFront, the `voc/design-integrations` secret, the Bedrock model agreements (every deploy, best effort) | `VocWebSearchStack` only with the opt-in WAF (`-c enableWaf=true`: the CloudFront web ACL's ARN, a cross-region reference outside us-east-1) or when an `anthropicUseCase` form is submitted (the form goes in before the agreements) |
+| `VocCoreStack` | DynamoDB tables (incl. `voc-memory`, `voc-agents`), KMS, S3 buckets, Cognito, CloudFront, the CDN signing key pair and the design-tool tokens (SSM SecureStrings since 8.00.00; their two retired secrets one release, [Upgrading to 8.00.00](#upgrading-to-80000-secrets-to-ssm)), the Bedrock model agreements (every deploy, best effort) | `VocWebSearchStack` only with the opt-in WAF (`-c enableWaf=true`: the CloudFront web ACL's ARN, a cross-region reference outside us-east-1) or when an `anthropicUseCase` form is submitted (the form goes in before the agreements) |
 | `VocIngestionStack` | Plugin Lambdas, EventBridge schedules, SQS, Secrets | Core |
 | `VocProcessingStack` | Processor, Aggregator, Step Functions (research, `voc-agent-run`), category reprocess worker, memory workers (scanner, `voc-memory-extract` queue + extractor, retention), agent heartbeat / conductor / persona panel, Bedrock | Core, Ingestion |
 | `VocApiStack` | API Gateway, domain-specific API Lambdas (incl. `voc-memory-api`, `voc-agents-api`), Webhooks | Core, Ingestion, Processing |
@@ -1180,7 +1181,9 @@ land in spam): a new person confirms the sign-up with the emailed code, a return
 password-reset code and the SPA sets a random password it never keeps (`signIn: code`, account
 recovery by email). With the flag it sends through SES with Email OTP (`signIn: email_otp`); an
 existing `-c emailFrom` pool is updated in place, never replaced. Sign-ups are never auto-confirmed:
-the emailed code proves the person owns the inbox. See [document-review.md](document-review.md).
+the emailed code proves the person owns the inbox. Accounts that a release before 5.45.00 confirmed itself: run
+`scripts/ops/board_legacy_accounts.py` once after upgrading
+([feature-requests.md](feature-requests.md#sign-in-a-separate-user-pool)). See [document-review.md](document-review.md).
 With the flag, `config.json` carries `features.email: true`, written by the CDK deploy and, from the
 `EmailAvailable` (VocApiStack) output, by `npm run deploy:frontend` too.
 
@@ -1790,7 +1793,7 @@ the app creates ([TENETS.md](../TENETS.md), tenet 7). Such a feature goes behind
 A new paid feature reads `enabledByOwnFlagOrTier` (`lib/utils/performance-tier.ts`) for its own flag and the tier. Lambda reserved concurrency costs nothing
 and is allowed. The same gate counts the resources billed per resource per month (`COUNTED_FIXED_COSTS`): the default
 synth and the all-features synth each hold exactly one customer-managed KMS key (the Core key; reuse it, with a narrow
-key-policy statement for a service principal) and the known baseline of three Secrets Manager secrets. Both shapes share ONE baseline on purpose, so no context-gated feature may add a
+key-policy statement for a service principal) and the known baseline of three Secrets Manager secrets (8.00.00: two of them retired for one release, [Upgrading to 8.00.00](#upgrading-to-80000-secrets-to-ssm); the release after lowers it). Both shapes share ONE baseline on purpose, so no context-gated feature may add a
 key or a secret either. A count above its baseline fails; a count below it fails too, until the baseline is lowered.
 Keys and secrets made at RUN time are not in any template, so the gate also refuses every grant of
 `kms:CreateKey` or `secretsmanager:CreateSecret` in the app (`runtimeFixedCostFindings`, same file). A workspace's
@@ -1903,6 +1906,52 @@ deleting the stacks is the one way to remove everything:
   Only a deployment with `-c protectData=false` deletes them with the stacks: see
   [Teardown](#teardown-with--c-protectdatafalse-back-up-first).
 
+### Upgrading to 8.00.00: secrets to SSM
+
+8.00.00 moves the deployment's own credentials out of Secrets Manager (about $0.40 a month per secret) into SSM
+Parameter Store SecureStrings, standard tier (no monthly fee, 4 KB each), encrypted with the deployment's KMS key
+(`lib/utils/deployment-parameters.ts`):
+
+| What | Before | From 8.00.00 |
+|------|--------|--------------|
+| CloudFront URL-signing key pair | secret `voc-cdn-signing-key-<account>-<region>` | `/voc/cdn/signing-key` |
+| Design-tool tokens (Figma, GitHub) | secret `voc/design-integrations-<account>-<region>` | `/voc/design/integrations` |
+| Plugin credentials (deployment-wide) | secret `voc-datalake/api-credentials-<account>-<region>` | each workspace's `/voc/ws/{ws}/credentials/{plugin}` |
+
+(On a prefixed deployment each name has its prefix: `/<prefix>-voc/…`, `<prefix>-voc-cdn-signing-key-…`.)
+
+**Nothing to run.** The deploy is the upgrade step: VocCoreStack's `CdnSigningKeys` custom resource copies each old
+secret's value into its parameter once, when the parameter does not exist yet, and never overwrites one that does.
+The key pair keeps its public key, so no signed URL already handed out breaks; the tokens keep working without a
+re-save. A read of an old secret that fails (other than "not there") stops the deploy rather than mint a new key.
+
+**The plugin credentials.** A deployment not yet on workspaces (`-c workspacesNative` off: an existing deployment
+before its migration) keeps the shared secret for its deployment-wide path, as before. A deployment on workspaces
+reads every plugin's credentials from its workspaces' parameters only: no Lambda is told the secret, no role may
+read or write it, and a plugin-settings request naming no workspace is a 409 `workspace_required`. The migration
+into `default` ([multi-workspace.md](multi-workspace.md)) copies the shared secret's values into default's
+parameters before the cut-over turns the switch on.
+
+**The old secrets stay one release.** The deployed VocApiStack and VocProcessingStack import their ARNs, and
+VocCoreStack and VocIngestionStack deploy first, so CloudFormation would refuse to drop an export still in use.
+8.00.00 keeps them, retired: read by nothing but the one-time copy, their ARNs exported, and their removal policy now
+the data's (`protectData`). The release after 8.00.00 removes them from the stacks. Under `protectData` (the
+default) they then stay in the account; once you have checked the parameters, delete them (with no recovery window,
+so check first):
+
+```bash
+aws ssm get-parameter --name /voc/cdn/signing-key --with-decryption --query Parameter.Name   # present
+aws ssm get-parameter --name /voc/design/integrations --with-decryption --query Parameter.Name   # present once tokens were set
+aws secretsmanager delete-secret --secret-id voc-cdn-signing-key-<account>-<region> --force-delete-without-recovery
+aws secretsmanager delete-secret --secret-id voc/design-integrations-<account>-<region> --force-delete-without-recovery
+# on workspaces, after the migration copied it into default:
+aws secretsmanager delete-secret --secret-id voc-datalake/api-credentials-<account>-<region> --force-delete-without-recovery
+```
+
+Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day recovery window (`restore-secret` undoes
+the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
+stacks also removes the two SecureStrings (the custom resource's delete).
+
 ### Upgrading from 7.09.05 or earlier: the workspace counters' backfill
 
 Each counter the aggregator writes for a workspace carries `ws_counter`, which a keys-only index
@@ -1947,22 +1996,23 @@ full `--apply`.
 
 ### Upgrading from a release with a 90-day TTL (before 2.03.00)
 
-Older releases stamped a `ttl` on feedback items and `METRIC#` rows. Current code writes
-none, but items written before the upgrade still carry it, and the `METRIC#` rows would
-keep expiring because the aggregates table keeps TTL enabled. Run the migration once,
-promptly after deploying (from `voc-datalake/`, with credentials for the target account):
+Older releases stamped a `ttl` on feedback items and `METRIC#` rows, and releases before 5.76.00 on the import
+history (`IMPORT_RUN`, `IMPORT_RUN#{run_id}`) and the MCP token audit (`MCPAUDIT#{token_id}` in voc-jobs). Current
+code writes none, but items written before the upgrade still carry it, and those rows would
+keep expiring because the aggregates and jobs tables keep TTL enabled (the last audit rows around 2027-01-31). Run the
+migration once, promptly after deploying (from `voc-datalake/`, with credentials for the target account):
 
 ```bash
 # Dry run (default): scans and reports what it would change. Writes nothing.
 .venv/bin/python scripts/retention/remove_ttl.py --stack VocCoreStack --region us-east-1
 
-# Apply: REMOVE ttl from feedback items and METRIC# rows, and lower the
+# Apply: REMOVE ttl from feedback items, METRIC# rows, the import history and the MCP token audit, and lower the
 # earliest-data watermark (METRIC#meta / earliest_date) to the oldest feedback date.
 .venv/bin/python scripts/retention/remove_ttl.py --stack VocCoreStack --region us-east-1 --apply
 
 # Explicit table names instead of reading them from the stack outputs
 .venv/bin/python scripts/retention/remove_ttl.py \
-  --feedback-table <voc-feedback-name> --aggregates-table <voc-aggregates-name> --apply
+  --feedback-table <voc-feedback-name> --aggregates-table <voc-aggregates-name> --jobs-table <voc-jobs-name> --apply
 ```
 
 Every write is conditional and idempotent, so the script is safe to interrupt
@@ -1996,8 +2046,8 @@ Deleting the stacks (`npm run destroy`, `cdk destroy --all`, or deleting them in
 the CloudFormation console) after such a deploy is a **full cleanup**: no customer
 data is left behind in the account. With the Core stack go the customer-data tables
 (`voc-feedback`, `voc-aggregates`, `voc-projects`, `voc-memory`, `voc-agents`, `voc-conversations`, `voc-radar`,
-`voc-participants`, `voc-feature-requests`, `voc-workspaces`, and with the engineering agents `voc-engineering`), the operational tables, the `voc/design-integrations` secret, every bucket and
-the KMS key:
+`voc-participants`, `voc-feature-requests`, `voc-workspaces`, and with the engineering agents `voc-engineering`), the operational tables, the design-tool tokens and the CDN signing key pair (SSM SecureStrings, removed by the custom resource that wrote them; and in 8.00.00 their two retired secrets), every bucket and
+the KMS key, and with VocApiStack the deployment's Radar Exa key parameter (8.00.00, [radar.md](radar.md)):
 
 - **Buckets are emptied first.** The raw-data bucket (`voc-raw-data-…`) is
   versioned; its `autoDeleteObjects` custom resource deletes every object
@@ -2078,8 +2128,10 @@ npm run deploy:infra -- -c protectData=false     # a demo: data is deleted with 
 
 With it on (lib/utils/data-protection.ts):
 
-- the data tables, the raw-data bucket, the KMS key, the `voc/design-integrations`
-  secret and the Cognito user pool use CloudFormation's `RetainExceptOnCreate`:
+- the data tables, the raw-data bucket, the KMS key, the secrets 8.00.00 retires
+  (`voc/design-integrations`, `voc-cdn-signing-key`, and the shared plugin-credentials secret) and the Cognito user
+  pool use CloudFormation's `RetainExceptOnCreate`; the design-tool tokens' and the CDN key pair's SecureStrings are
+  never removed with the stack:
   deleting the stacks, or a change that replaces one of them, leaves the
   resource and its data in the account (a failed FIRST deploy still cleans up);
   so does the projects' switch's record, the SSM parameter
@@ -2115,7 +2167,7 @@ always deleted with their stacks.
 **A redeploy after a protected teardown.** If the stacks were deleted while
 protected, the retained resources stay under their fixed names (tables, the
 raw-data and access-log buckets, the user pool, the KMS key alias, the
-`voc/design-integrations` secret, the log groups, and on a deployment born on
+retired secrets (above), the log groups (the two SecureStrings stay too and are reused), and on a deployment born on
 workspaces the switch's SSM parameter: a new deploy with the switch on fails on
 its fixed name ("already exists") and one with it off is refused by its read,
 so delete it with the tables, `aws ssm delete-parameter --name
@@ -2142,13 +2194,45 @@ without WebAuthn. Essentials bills about $0.015 per monthly active user after th
 first 10,000, which are free. A passkey is bound to the domain: moving the site
 to another domain means everyone adds a new one.
 
-**MFA is not required, and passkeys do not change that for cdk-nag.** cdk-nag's `AwsSolutions-COG2` passes only
-when a pool's `MfaConfiguration` is `ON` (required); it stays acknowledged on both pools. In Cognito a passkey is a
+**MFA is not required by default, and passkeys do not change that for cdk-nag.** cdk-nag's `AwsSolutions-COG2`
+passes only when a pool's `MfaConfiguration` is `ON` (required): it stays acknowledged on the board pool, and on the
+app pool unless the deployment requires MFA ([below](#required-mfa--c-requiremfa)). In Cognito a passkey is a
 FIRST factor and cannot be a second factor after a password. With MFA required, a passkey with user verification
 counts as multi-factor only when the pool's WebAuthn `FactorConfiguration` is `MULTI_FACTOR_WITH_USER_VERIFICATION`,
 and every person who still signs in with a password must also set up TOTP, SMS or email MFA
 ([Cognito: things to know about MFA](https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-mfa.html)).
 The board pool signs in with an emailed code, and Cognito refuses required MFA in a pool that allows `EMAIL_OTP`.
+
+### Required MFA (`-c requireMfa`)
+
+Off by default. Deploy with `-c requireMfa=true` (or `"requireMfa": true` in `cdk.context.json`, kept on every later
+deploy; `lib/utils/require-mfa.ts`) and the app user pool requires a second factor at every sign-in: a code from an
+authenticator app (TOTP software token). It is the only second factor: no SMS (a per-message charge and an SNS role)
+and no email codes, so the flag adds no cost.
+
+- **Nobody is locked out.** Cognito answers a person who has no authenticator app yet, every existing user included,
+  with a setup step at their next sign-in, after their password (and after the first-login new password): the sign-in
+  page shows a QR code and the same key as text, and the person signs in with the app's first code. Every later
+  sign-in asks for the app's current code. The MCP OAuth consent page signs in through Cognito's hosted UI, which
+  runs the same setup itself.
+- **Passkeys are off with it.** Cognito refuses a passkey as the first factor in a pool that requires MFA (unless
+  passkeys count as multi-factor and each person turns that on for themselves), so the pool allows the password alone,
+  `PasskeyAvailable` and config.json `features.passkey` are `false`, and the app offers no passkey sign-in, prompt or
+  Account → Passkey section. Registered passkeys stay stored, and work again if the flag is turned off.
+- **A lost phone.** An administrator turns the person's authenticator off, and Cognito asks them to set up a new one
+  at their next sign-in:
+  `aws cognito-idp admin-set-user-mfa-preference --user-pool-id <UserPoolId> --username <username> --software-token-mfa-settings Enabled=false,PreferredMfa=false`.
+  Check this once on your deployment before you rely on it: Cognito documents that people cannot turn a factor off
+  themselves while MFA is required, and the administrator's call is the recovery path. Turning the flag off and
+  deploying is the fallback that always works.
+- **Scripted sign-ins.** `scripts/test-api.sh` and the production e2e suite sign in with a password alone, so they
+  cannot sign in to a deployment that requires MFA.
+- **The board pool is unchanged** (an emailed code; Cognito refuses required MFA there), and so is everything a board
+  or review-link visitor sees.
+- cdk-nag's `AwsSolutions-COG2` passes on the app pool, so its acknowledgement is withdrawn there with the flag on.
+
+Turning it on or off is an in-place update of the pool (no replacement, no lost user). Turned off again, sign-in asks
+for no code, and the authenticator apps people set up stay registered for the next time.
 
 ### AWS WAF and Cognito Plus (opt-in)
 
@@ -2202,8 +2286,21 @@ offline test can prove a label string. Send one request that trips a counted rul
 it must answer 403 (blocked by WAF, not the handler's 200), and the blocked sample must name the
 `BlockCountedCrsOnPublicRoutes` rule (the web ACL's sampled requests, or that rule's `BlockedRequests` metric in
 `AWS/WAFV2`). A 403 from another rule, e.g. Known bad inputs, proves nothing about the scope rule: try another body.
-Capacity: 986 WCU on the API ACL and 941 on the CloudFront ACL, under the 1,500 a web ACL includes. No WAF logging
-is configured: only CloudWatch metrics and sampled requests. With WAF on, `VocWebSearchStack` is created even when web search is off and no use-case
+Capacity: 986 WCU on the API ACL and 941 on the CloudFront ACL, under the 1,500 a web ACL includes.
+
+**WAF logs (part of the WAF opt-in, `lib/utils/waf-logging.ts`).** Each web ACL logs its traffic to its own
+CloudWatch Logs group, beside its metrics and sampled requests: `aws-waf-logs-[<prefix>-]voc-api-waf-<account>-<region>`
+in the app region (`VocApiStack`) and `aws-waf-logs-[<prefix>-]voc-frontend-waf-<account>-us-east-1`
+(`VocWebSearchStack`, since WAF delivers only to a group in the web ACL's own region). A record holds the action, the
+terminating rule, the labels, the client IP and country, the URI, the query string and the request headers, never
+the body. The `Authorization` and `Cookie` headers are redacted (written as `REDACTED`), so no Cognito or MCP token
+reaches a log. The groups keep the operational retention (30 days, like every log of the app) and are deleted with
+their stack. With `-c inferenceScope=eu` the CloudFront ACL logs nothing (its group would be in us-east-1,
+[eu-deployment.md](eu-deployment.md)); the API ACL logs in the EU app region. Read a blocked request with Logs
+Insights on the group, e.g. `filter action = "BLOCK" | fields @timestamp, terminatingRuleId, httpRequest.uri`.
+The first deploy with WAF on adds the CloudWatch Logs resource policy that lets WAF's log delivery write (CDK's
+CloudFormation execution role holds the permission); if the logs stay empty, check that policy
+(`aws logs describe-resource-policies`). With WAF on, `VocWebSearchStack` is created even when web search is off and no use-case
 form is filed, and `VocCoreStack` reads the CloudFront ACL's ARN from it: a CloudFormation export when the app region
 is us-east-1, CDK's SSM-backed cross-region reference otherwise (the same mechanism the API and processing stacks use
 for the web-search gateway; the account needs a us-east-1 bootstrap). To turn WAF off again, deploy `VocCoreStack`
@@ -2217,7 +2314,10 @@ Price ([AWS WAF pricing](https://aws.amazon.com/waf/pricing/)): $5.00 per web AC
 group per month (prorated hourly), plus $0.60 per million requests. Each ACL holds five billed rules (three managed
 rule groups, the rate-based rule and the scope rule), so about $10 a month each, **$20 a month for both**, plus the
 requests (10 million a month adds $6). The managed rule groups
-used here carry no extra subscription fee.
+used here carry no extra subscription fee. The WAF logs have no fixed charge: CloudWatch Logs bills them as vended
+log delivery per GB, plus storage for the 30 days
+([WAF logging pricing](https://docs.aws.amazon.com/waf/latest/developerguide/logging-pricing.html),
+[CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/) → Logs → Vended Logs).
 
 **Cognito Plus (`-c cognitoPlus=true`, `lib/utils/cognito-plus.ts`).** Both user pools move from Essentials to Plus,
 with threat protection (compromised-credential detection, adaptive authentication) in **audit** mode: every sign-in

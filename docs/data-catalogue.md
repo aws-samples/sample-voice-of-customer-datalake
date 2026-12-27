@@ -27,8 +27,11 @@ deployment holds; this catalogue lists what the fields are.
 ```
 
 - `set_by`: the pipeline steps that write the field, in `steps` order.
-- `always_present`: on every stored item; otherwise present only when it applies (the processor
-  never stores a null).
+- `always_present`: on every item the processor stores; otherwise present only when it applies (the
+  processor never stores a null). An item stored before an attribute existed lacks it, and the
+  attribute's meaning says so: `pipeline_version` and `enrichment_mode` absent mean the item was
+  stored before 6.03.00. That is by design: those items are kept as stored, never backfilled
+  (TENETS.md D1, D2).
 - `key`: a table or index key (how an item is found, not what it says).
 - `pii`: `customer_text` (the customer's words or a translation of them), `personal` (data about a
   person), `derived_text` (model-written text that may quote the customer), `none`.
@@ -42,6 +45,15 @@ deployment holds; this catalogue lists what the fields are.
 
 The catalogue holds no data and no configuration, so it is the same for every caller and changes
 only with a release. It is revalidated by ETag like every API GET ([caching.md](caching.md)).
+
+## In the app
+
+Data Explorer → Processed Feedback → **Fields** (collapsed until opened; `pages/DataExplorer/FeedbackFieldsPanel.tsx`)
+shows this catalogue as a table: each field's type, meaning, the steps that set it (each step's meaning in its
+tooltip), its personal-data class, what the redact and summary-only policies do to it, and its allowed values. Its
+switch, **Feedback · Projects · Documents · Aggregates** (8.00.00), reads the other datasets below with `?dataset=`
+in the same table; for those the policy column is left out, since every field says `not_applicable`. Each dataset is
+read once when first shown and kept for an hour. The meanings are the server's English text.
 
 ## Every stored attribute
 
@@ -114,12 +126,12 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `category_override` | map | Audit of the last manual category change `{previous_category, previous_subcategory, by_sub, by_username, at}` | edit | personal | kept / kept |  |  |
 | `category_reprocessed_at` | string | When a reprocess job last re-categorised it | reprocess | none | kept / kept |  |  |
 | `dimensions_reprocessed_at` | string | When a dimensions reprocess job last re-ran it | reprocess | none | kept / kept |  |  |
-| `pipeline_version` | string | App release that enriched it (`unknown` when unset) | provenance | none | kept / kept |  | always |
-| `enrichment_mode` | string | How the enriched fields were made | provenance | none | kept / kept | `llm`, `defaults`, `reprocess_processed`, `reprocess_raw`, `reprocess_dimensions`, `source_update` | always |
+| `pipeline_version` | string | App release that enriched it (`unknown` when unset); absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2) | provenance | none | kept / kept |  | always |
+| `enrichment_mode` | string | How the enriched fields were made; absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2) | provenance | none | kept / kept | `llm`, `defaults`, `reprocess_processed`, `reprocess_raw`, `reprocess_dimensions`, `source_update` | always |
 | `enriched_at` | string | When the enriched fields were made (ISO 8601 UTC) | provenance | none | kept / kept |  | always |
 | `llm_metadata` | map | `{model_name, requested_model, prompt_version, latency_ms, error?}`: `model_name` answered, `requested_model` was asked (they differ after a capacity fallback) | provenance | none | kept / kept |  | always |
 | `pii_policy` | string | The PII policy the item was stored under; absent = `allow` | storage_policy, source_update | none | kept / kept | `allow`, `redact`, `summary_only` |  |
-| `updated_by` | map | `{sub, kind}` of the last in-place change (`system` for a source) | source_update, edit | personal | kept / kept |  |  |
+| `updated_by` | map | `{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`) | source_update, edit | personal | kept / kept |  |  |
 | `updated_at` | string | When the item last changed in place (ISO 8601 UTC) | source_update, edit | none | kept / kept |  |  |
 | `change_reason` | string | Why it last changed in place | source_update, reprocess, edit | none | kept / kept | `category_edit`, `csv_correction`, `data_explorer_edit`, `dimensions_edit`, `reprocess`, `source_update` |  |
 <!-- catalogue:end -->
@@ -134,3 +146,121 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
    `shared/source_policy.py`); a field `summary_only` drops goes in `SUMMARY_ONLY_DROPPED_FIELDS`
    (`shared/source_profiles.py`).
 4. Regenerate this page (command above).
+
+## Projects, documents and aggregates
+
+`GET /feedback/catalogue?dataset=projects|documents|aggregates` (8.00.00; MCP: `feedback_get_catalogue` with
+`dataset`) answers the same shape for three more datasets: a project's `META` row in `voc-projects`, a project's
+document rows (a custom document, a focus group, research, a decision, and each version of a PR/FAQ, a PRD or a
+prototype), and the Gold rows of `voc-aggregates` (the daily `METRIC#` counters and the earliest-data watermark).
+`dataset=feedback`, or none, is the feedback item's catalogue above; any other value is a 400. No source's PII
+policy runs on these rows, so `under_redact` and `under_summary_only` say `not_applicable`. In the app they are the
+Fields panel's Projects, Documents and Aggregates ([In the app](#in-the-app)). Each dataset's
+entries are one module (`lambda/shared/catalogue_projects.py`, `catalogue_documents.py`,
+`catalogue_aggregates.py`), the one source of the served catalogue, of the tables below and of the dev mock's copy
+(`frontend/mock-data-catalogues.json`), all pinned by `lambda/shared/test/test_data_catalogues.py`. That test also
+runs the writers it can (the projects API's create and edit routes, the focus group's and the document generator's
+item builders, the aggregator's counter list and update builders) and fails when one stores an attribute or a counter
+partition that has no entry. Regenerate the tables and the mock with:
+
+```bash
+cd voc-datalake/lambda && ../.venv/bin/python -m shared.data_catalogue
+```
+
+Not catalogued yet: a project's persona rows and its other row kinds (comments, review links, registries, product
+sources), and the configuration, job and audit rows of `voc-aggregates`. A shared ontology (products, features,
+personas, problems, channels and customers connecting records across sources, TENETS.md D7) is later, until the
+owner defines it.
+
+### A project's `META` row
+
+<!-- catalogue:projects:start (generated by `python -m shared.data_catalogue`; do not edit) -->
+| Attribute | Type | Meaning | Set by | PII | Values | |
+|---|---|---|---|---|---|---|
+| `pk` | string | `PROJECT#{project_id}` (a workspace project: `WS#{ws}#PROJECT#{project_id}`): the project's partition, its personas and documents beside this row | create | none |  | always key |
+| `sk` | string | `META`: the project's own row | create | none |  | always key |
+| `gsi1pk` | string | `TYPE#PROJECT` (a workspace: `WS#{ws}#TYPE#PROJECT`; index gsi1-by-type, the project list); removed when its delete begins | create, delete | none |  | key |
+| `gsi1sk` | string | When it was created (gsi1-by-type); removed with gsi1pk | create, delete | none |  | key |
+| `project_id` | string | `proj_{stamp}_{suffix}`: unique in the deployment (a workspace project claims it, `PROJECT_ID#{id}`) | create | none |  | always |
+| `name` | string | The project's name, as a person typed it | create, edit | derived_text |  |  |
+| `description` | string | What it is about, as a person typed it | create, edit | derived_text |  |  |
+| `purpose` | string | What it is for (at most 2,000 characters): how a later agent run matches an issue to it | create, edit | derived_text |  |  |
+| `status` | string | The project's state: a person archives it, its delete marks it `deleting`, then `deleted` | create, edit, delete | none | `active`, `archived`, `deleting`, `deleted` | always |
+| `filters` | map | The feedback its generations read: `sources`, `categories`, `sentiments` and `days` (api/projects.py validated_project_filters) | create, edit | none |  |  |
+| `created_at` | string | When it was created (ISO 8601) | create | none |  |  |
+| `updated_at` | string | When it last changed (ISO 8601) | create, edit, sharing, counters | none |  |  |
+| `persona_count` | number | How many personas it holds | create, counters | none |  |  |
+| `document_count` | number | How many documents it holds | create, counters | none |  |  |
+| `visibility` | string | `private` (the default): its owner, members and the scope's admins; `public`: every signed-in member of the scope | create, sharing | none | `private`, `public` |  |
+| `owner_sub` | string | The owner's Cognito sub | create, sharing | personal |  |  |
+| `owner_username` | string | The owner's username | create, sharing, retention | personal |  |  |
+| `owner_email` | string | The owner's email address | create, sharing, retention | personal |  |  |
+| `members` | map | `{sub: {role, username, email, added_by, added_at}}`: the invited members and their role | create, sharing, retention | personal | `editor`, `viewer` |  |
+| `created_by_agent` | string | The agent that created it for its owner (an agent run) | create | none |  |  |
+| `validation` | map | The Validate step: its criteria, the testers card and its revision (shared/project_validation.py) | validation | none |  |  |
+| `deletion_started_at` | string | When its delete began (the fence): from then on it is read as gone, and a stopped delete is resumed from it | delete | none |  |  |
+| `deleted_at` | string | When its delete finished: the row stays, as its tombstone | delete | none |  |  |
+<!-- catalogue:projects:end -->
+
+### A project's document rows
+
+<!-- catalogue:documents:start (generated by `python -m shared.data_catalogue`; do not edit) -->
+| Attribute | Type | Meaning | Set by | PII | Values | |
+|---|---|---|---|---|---|---|
+| `pk` | string | `PROJECT#{project_id}` (a workspace project: `WS#{ws}#PROJECT#{project_id}`): its project's partition | create, generation | none |  | always key |
+| `sk` | string | `DOC#{id}`, `RESEARCH#{id}`, `PRODUCT_REPORT#{id}`, or a version of a series: `PRFAQ#{id}`, `PRD#{id}`, `PROTOTYPE#{id}` | create, generation | none |  | always key |
+| `gsi1pk` | string | `{pk}#DOCUMENTS`: the project's document listing (index gsi1-by-type) | create, generation | none |  | key |
+| `gsi1sk` | string | When it was listed (gsi1-by-type) | create, generation | none |  | key |
+| `document_id` | string | The document id (a version of a series: its own id) | create, generation | none |  | always |
+| `document_type` | string | What it is: `custom`, `focus_group`, `prfaq`, `prd`, `prototype`, `research`, a decision, a voice interview or a Validate step record, among others | create, generation | none |  |  |
+| `title` | string | Its title (a version: `Title (vN)`) | create, generation, edit | derived_text |  |  |
+| `content` | string | Its text (markdown); a prototype keeps its HTML in the raw bucket instead. A review it cites is written `[fb:<id>]` (docs/project-workspace.md, Lineage) | create, generation, edit | derived_text |  |  |
+| `created_at` | string | When it (this version) was written (ISO 8601) | create, generation | none |  |  |
+| `updated_at` | string | When it last changed (ISO 8601) | create, generation, edit | none |  |  |
+| `created_by_sub` | string | Who created it, a person | create, generation | personal |  |  |
+| `origin` | string | `human`: a hand-written PR/FAQ or PRD, citing no evidence | create | none | `human` |  |
+| `synthetic` | boolean | True for what personas said (a focus group, a voice interview, a synthetic validation run): never evidence | create, generation | none |  |  |
+| `base_title` | string | The series title, without its version | versioning | none |  |  |
+| `version` | number | Its version in the series (1, 2, ...) | versioning | none |  |  |
+| `version_allocation_id` | string | What allocated the version (a job, an edit, a restore): a retry answers the same version | versioning | none |  |  |
+| `job_id` | string | The job that wrote it | generation | none |  |  |
+| `feature_idea` | string | The brief a PR/FAQ or PRD was written from | generation | derived_text |  |  |
+| `derivation` | map | What it was made from: source documents, personas, research, its model and prompt (shared/derivation.py); a focus group: its personas, documents, library items, rounds and how many reviews it cited | create, generation | none |  |  |
+| `analysis` | map | The generator's analysis of the feedback it read | generation | none |  |  |
+| `methodology` | map | The methodology block: the steps skipped, the evidence, the warnings (shared/methodology.py) | create, generation | none |  |  |
+| `input_feedback_ids` | list | The reviews it was written from (at most 500), in prompt order; an erased one is taken out | create, generation, lineage | none |  |  |
+| `input_feature_request_ids` | list | The feedback board requests it read | generation, lineage | none |  |  |
+| `feedback_items_used` | number | How many reviews reached its prompts | generation | none |  |  |
+| `context_truncated` | boolean | True when its prompts saw less than the filters matched | generation | none |  |  |
+| `date_basis` | string | Which date the feedback window applied to: `imported` or `review` | generation | none |  |  |
+| `revision` | number | A custom or research document: its revision, each edit saving the one it replaces | edit | none |  |  |
+| `edit_kind` | string | How this version or revision was made | edit | none | `edit`, `restore`, `revise` |  |
+| `edited_by` | map | `{sub, kind}`: who saved a revise pass | edit | personal |  |  |
+| `edited_from_id` | string | The version it was edited from | edit | none |  |  |
+| `revise_job_id` | string | The Revise from comments pass it saves | edit | none |  |  |
+| `llm_metadata` | map | A revise pass's model and prompt version | edit | none |  |  |
+| `restored_from_id` | string | The version a Restore copied | edit | none |  |  |
+| `restored_from_version` | number | The version number a Restore copied | edit | none |  |  |
+| `prototype_format` | string | A prototype's format: its HTML, or an early JSON screen spec | generation, edit | none |  |  |
+| `prototype_etag` | string | A prototype's HTML object version | generation, edit | none |  |  |
+| `merge_instructions` | string | A documents merge's instructions | generation | derived_text |  |  |
+| `source_documents` | list | The documents a merge read | generation | none |  |  |
+| `decision` | map | A decision record: its verdict, rationale and history (shared/decision_records.py) | create, edit | derived_text |  |  |
+| `erased_evidence` | map | Set when an erasure took cited reviews out: how many, its job and when | lineage | none |  |  |
+<!-- catalogue:documents:end -->
+
+### The Gold rows of `voc-aggregates`
+
+<!-- catalogue:aggregates:start (generated by `python -m shared.data_catalogue`; do not edit) -->
+| Attribute | Type | Meaning | Set by | PII | Values | |
+|---|---|---|---|---|---|---|
+| `pk` | string | The counter partition: one of the families listed (a workspace counter: `WS#{ws}#` before it) | aggregator, rebuild, watermark | none | `METRIC#daily_total`, `METRIC#urgent`, `METRIC#daily_sentiment_avg`, `METRIC#daily_source#{source}`, `METRIC#daily_category#{category}`, `METRIC#daily_subcategory#{category}#{subcategory}`, `METRIC#daily_sentiment#{sentiment}`, `METRIC#category_sentiment#{category}#{sentiment}`, `METRIC#persona#{persona_type}`, `METRIC#daily_dim#{key}#{value}`, `METRIC#daily_dim_sentiment#{key}#{value}#{sentiment}`, `METRIC#daily_tag#{tag}`, `METRIC#daily_channel#{channel}`, `METRIC#daily_usefulness#{source}#{band}`, `METRIC#daily_profile_rating#{source}#{rating}`, `METRIC#daily_profile_sentiment#{source}#{sentiment}`, `METRIC#daily_profile_length#{source}#{length}`, `METRIC#meta` | always key |
+| `sk` | string | The day counted, `YYYY-MM-DD` (the watermark: `earliest_date`) | aggregator, rebuild, watermark | none |  | always key |
+| `count` | number | How many items the row counts that day (the average: how many scores it sums) | aggregator, rebuild | none |  |  |
+| `sum` | number | `METRIC#daily_sentiment_avg` only: the sum of the day's sentiment scores (the average is sum / count) | aggregator, rebuild | none |  |  |
+| `app_feedback_items` | number | `METRIC#daily_total` only: the VoC app's own micro-feedback that day, counted nowhere else | aggregator, rebuild | none |  |  |
+| `metric_type` | string | The breakdown a row belongs to (source, persona, tag, channel, usefulness, a dimension, a profile facet; a workspace: `WS#{ws}#{type}`): the metric_type index | aggregator, rebuild | none |  | key |
+| `ws_counter` | string | `WS#{ws}#COUNTERS` on every workspace counter: its sparse keys-only index (gsi2-by-workspace-counter) lists them for the workspace delete | aggregator, rebuild | none |  | key |
+| `updated_at` | string | When the row last moved (ISO 8601) | aggregator, rebuild, watermark | none |  | always |
+| `date` | string | `METRIC#meta` only: the earliest day with data (an all-time window starts there) | watermark | none |  |  |
+<!-- catalogue:aggregates:end -->

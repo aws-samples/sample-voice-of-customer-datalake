@@ -14,7 +14,7 @@ import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction
 import { FEEDBACK_FORM_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump } from '../utils/cache-version-grants';
 import { appVersion } from '../utils/connector-version';
-import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites, grantWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites, grantWrites } from '../utils/table-write-grants';
 import {
   grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution,
 } from '../utils/workspace-resolution-grants';
@@ -114,9 +114,11 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // Alert settings (UpdateItem, shared/ops_alerts_service.py); DELETE /logs/validation/{source} clears that
   // source's LOGS#validation#<source> rows, or one workspace's WS#{ws}#LOGS#validation#<source> for its admins,
   // with batches of deletes (BatchWriteItem), after its record (the PutItem below).
-  // The reads without CDK's stream reads (lib/utils/table-write-grants.ts TABLE_READS: room in the role's inline quota
-  // for the clear's audit grant and its guard), then the alerts row's UpdateItem with the key's write actions.
-  aggregatesTable.grant(logsRole, ...TABLE_READS);
+  // (8.00.00, G148) Exactly the reads it makes: GetItem (the alert settings, a run), Query (a source's or a workspace's
+  // LOGS#validation#<source> rows, the processing logs) and BatchGetItem (every source's breaker in one read for System
+  // → Environment, shared/system_environment.py read_circuits); no Scan, no stream read, no DescribeTable. Then the
+  // alerts row's UpdateItem with the key's write actions.
+  grantExactReads(aggregatesTable, logsRole, ['GetItem', 'Query', 'BatchGetItem']);
   grantWrites(aggregatesTable, logsRole, ['UpdateItem']);
   grantKeyScopedWrites(aggregatesTable, logsRole, ['BatchWriteItem'],
     ['LOGS#validation#*', `WS#${WORKSPACE_ID_PATTERN}#LOGS#validation#*`]);
@@ -215,19 +217,24 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   const feedbackFormRole = ctx.role('FeedbackFormLambdaRole');
   // Form configs and submissions (Put + Update); DELETE /feedback-forms/{id} deletes, in the FEEDBACK_FORM partition
   // (a workspace's: WS#{one id}#FEEDBACK_FORM), the form's config row FORM#<id> and the rows that belong to it
-  // (schema version 2, 7.55.00): its revision snapshots FORMREV#<id>#* and daily funnel counters FORMFUNNEL#<id>#*;
+  // (schema version 2, 7.55.00): its revision snapshots FORMREV#<id>#*, kept settings FORMSETTINGS#<id>#* (8.00.00) and
+  // daily funnel counters FORMFUNNEL#<id>#*;
   // and its test responses, which live in their own partition beside it, FEEDBACK_FORM_TEST (a workspace's:
   // WS#{one id}#FEEDBACK_FORM_TEST; <id>#*: the one voc-retention may delete in, retention-worker.ts). DELETE
   // …/responses?test=true deletes the test ones alone. The funnel's visit rows (FORMSESSION#) expire by ttl. No other
   // delete. The PutItem also writes a deployment form's delete record and its test responses' (AUDIT#delete, before
   // the delete; the audit-row guard names this role that partition's writer, lib/utils/audit-row-guard.ts); a
-  // workspace form's go in voc-workspaces' AUDIT#WS#* (the workspace-resolution policy below).
-  grantReadAndWrites(aggregatesTable, feedbackFormRole, ['PutItem', 'UpdateItem']);
+  // workspace form's go in voc-workspaces' AUDIT#WS#* (the workspace-resolution policy below). (8.00.00, G148) Its
+  // reads: GetItem (a form, a revision, a settings row) and Query (a form partition's rows, its revisions and funnel
+  // counters); no batch read of voc-aggregates, no Scan.
+  grantExactReads(aggregatesTable, feedbackFormRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
   grantKeyScopedWrites(aggregatesTable, feedbackFormRole, ['DeleteItem'], [
     'FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`,
     'FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`]);
   const formRoutingEnv = grantFormRouting(ctx, feedbackFormRole);
-  feedbackTable.grantReadData(feedbackFormRole);
+  // (8.00.00, G148) a form's responses, results and report: one Query per form partition (feedback_form_handler.py
+  // _partition_rows, query_partition), nothing else of voc-feedback.
+  grantExactReads(feedbackTable, feedbackFormRole, ['Query']);
   kmsKey.grantEncryptDecrypt(feedbackFormRole);
   feedbackFormRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [processingQueueArn] }));
   // A submission gets its source's PII policy before it is queued.
@@ -275,46 +282,17 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       APP_VERSION: appVersion(),
       ...PII_REDACTION_ENV,
-      // '*', DELIBERATELY, and the one Lambda in this stack that gets it rather
-      // than `allowedOrigin`. The four public routes below
-      // (/feedback-forms/{form_id}/config, /submit, /events, /iframe) are fetched by
-      // lambda/api/static/feedback-widget.js running on the CUSTOMER's own site,
-      // so the Origin the browser sends is a domain this stack has never heard
-      // of and cannot enumerate. Any single value here would break every embed.
-      //
-      // Stated HERE rather than left to the handler's own
-      // `os.environ.get('ALLOWED_ORIGIN', '*')` fallback: the effective value was
-      // already '*', but it arrived from a Python default, so a reader of this
-      // stack saw an omission where 14 other Lambdas name the variable. This
-      // makes the wildcard a recorded decision. Compare the ballots Lambda
-      // below, whose comment records the opposite choice for the same reason.
-      //
-      // The permissiveness is bounded by the ROUTES, not by this variable: every
-      // other route on this function carries the Cognito authorizer and is
-      // refused before the handler runs, and a CORS header never grants access
-      // to a caller that is not a browser anyway.
-      //
-      // TWO CONSEQUENCES, both deliberate and both out of scope to fix here:
-      //
-      // 1. This is the ONE Lambda in this stack whose CORS origin is
-      //    INDEPENDENT OF THE `environment` CONTEXT. Every other API Lambda
-      //    takes `allowedOrigin`, which is `isDev ? '*' : https://<frontend>`
-      //    (see its declaration above), so `-c environment=dev` moves all of
-      //    them and has no effect whatsoever on this one. Nothing at deploy
-      //    time can tighten this value; changing it means editing this line.
-      //    Worth knowing before adding a deployment-time CORS control and
-      //    expecting it to cover the widget.
-      //
-      // 2. The wildcard is FUNCTION-WIDE, not route-wide. This function also
-      //    serves the authenticated /feedback-forms, /{form_id}, /submissions
-      //    and /stats routes, so their responses carry '*' too — which is the
-      //    very reasoning the ballots Lambda's comment uses to REJECT '*' for
-      //    itself. The paragraph above is why that is safe rather than why it
-      //    is tidy: the honest shape is two variables (ALLOWED_ORIGIN = the
-      //    site origin, plus a PUBLIC_ALLOWED_ORIGIN = '*' returned only on the
-      //    four widget responses), which is a feedback_form_handler.py change
-      //    and therefore a follow-up, not part of a CDK-only change.
-      ALLOWED_ORIGIN: '*',
+      // Two origins since 8.00.00 (shared/public_route_cors.py). ALLOWED_ORIGIN is the site's origin, as every
+      // other API Lambda's (`allowedOrigin`: `isDev ? '*' : https://<frontend>`), so the signed-in form routes
+      // (/feedback-forms, /{form_id}, /submissions, /stats, results, responses, import, report) never answer '*'.
+      // PUBLIC_ALLOWED_ORIGIN is '*', DELIBERATELY, and answered only on the four public routes
+      // (/feedback-forms/{form_id}/config, /submit, /events, /iframe): lambda/api/static/feedback-widget.js fetches
+      // them from the CUSTOMER's own site, a domain this stack has never heard of and cannot enumerate, so any single
+      // value would break every embed. It moves for no context (`-c environment=dev` changes ALLOWED_ORIGIN only).
+      // The preflight of every route is API Gateway's mock (BROWSER_PREFLIGHT, api-gateway.ts), and a CORS header
+      // never grants access to a caller that is not a browser: the signed-in routes carry the Cognito authorizer.
+      ALLOWED_ORIGIN: allowedOrigin,
+      PUBLIC_ALLOWED_ORIGIN: '*',
       POWERTOOLS_SERVICE_NAME: 'voc-feedback-form-api',
       LOG_LEVEL: 'INFO',
     },
@@ -414,7 +392,8 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // nothing else, and makes no model call (the assistant itself is voc-chat-stream).
   const chatRole = ctx.role('ChatLambdaRole');
   // The caller's own conversations: save (Put), rename (Update), DELETE /chat/conversations/{id} (Delete). No batch.
-  grantReadAndWrites(conversationsTable, chatRole, ['PutItem', 'UpdateItem', 'DeleteItem']);
+  // (8.00.00, G148) Its reads exactly: a conversation's GetItem and the list's Query (chat_handler.py); no Scan.
+  grantExactReads(conversationsTable, chatRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem', 'DeleteItem']);
   kmsKey.grantEncryptDecrypt(chatRole);
   // Inside a workspace the caller's conversations are theirs there: the routes resolve the caller's own membership
   // (no platform-admin entry, as the stream Lambda: no Cognito look-up and no audit row, so only the membership reads).

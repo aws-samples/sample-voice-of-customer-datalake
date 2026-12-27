@@ -50,7 +50,7 @@ def world():
         s3.create_bucket(Bucket=settings_handler.RAW_DATA_BUCKET)
         with patch.object(settings_handler, 'aggregates_table', table), \
                 patch.object(settings_handler, 'get_s3_client', return_value=s3), \
-                patch.object(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', ''):
+                patch.object(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', ''):
             yield table, s3
 
 

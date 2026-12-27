@@ -87,7 +87,7 @@ const METRICS_CASES: EndpointCase[] = [
 
 const SCRAPER_CASES: EndpointCase[] = [
   { name: 'getScrapers', call: () => api.getScrapers(), response: { scrapers: [{ id: 's1', name: 'Test Scraper' }] }, url: `${API}/scrapers`, returnsResponse: true },
-  { name: 'saveScraper', call: () => scrapersApi.saveScraper(SCRAPER), response: { success: true, scraper: SCRAPER }, url: `${API}/scrapers`, init: post({ scraper: SCRAPER }) },
+  { name: 'saveScraper', call: () => scrapersApi.saveScraper(SCRAPER, { mode: 'create' }), response: { success: true, scraper: SCRAPER }, url: `${API}/scrapers`, init: post({ scraper: SCRAPER, mode: 'create' }) },
   { name: 'deleteScraper', call: () => scrapersApi.deleteScraper('scraper-123'), response: OK, url: `${API}/scrapers/scraper-123`, init: DELETE },
   { name: 'getScraperTemplates', call: () => scrapersApi.getScraperTemplates(), response: { templates: [{ id: 't1', name: 'Template 1' }] }, url: `${API}/scrapers/templates`, returnsResponse: true },
   // analyzeUrlForSelectors is an assist job (start + poll): assistApiFunctions.test.ts.

@@ -50,8 +50,13 @@ issue or pull request number, the branch, the tree hash), never a body, a patch 
 audit record. The one operation that is no agent's, ``reactions`` (7.10.00), is voc-engineering-runtime's alone
 (``identity.runtime_caller_from_event``): people's reactions to an ended run's recorded pull request, read only
 (``Broker.reactions``). Each write's claim row keeps its outcome (claimed, done with its answer, refused or unknown), its
-operation and when, under the agent's key; it is not the audit row of D4 (who asked, in the run's log), which is
-still planned.
+operation and when, under the agent's key; it is not the audit row. The audit row of D4 (8.00.00, ``_audit``): each write
+the host accepted, an agent's or the start function's docs write, gets one create-only row in the write's own partition
+(``WS#<ws>#WRITES#<run>``, or the connection's docs partition), ``HOSTWRITE#<epoch ms>#<operation>#<nonce>``, naming
+the agent (its role and ``<role>-<index>``; the start function's role for a docs write), the operation, its target
+(the connection, the issue or pull request number, the branch, the tree hash, the labels) and when: never a body, a
+patch, a credential or a person. A row that cannot be written never fails the write (logged, and counted as
+``EngineeringHostWriteUnaudited``).
 
 Since 7.52.00 voc-engineering-start also asks for ``push_approved_docs`` (``Broker.push_approved_docs``, its alone: no
 agent role, nor the runtime): the knowledge docs (``docs/agents/**``) or the tenets (``TENETS.md``) an administrator
@@ -353,10 +358,40 @@ def _require_branch(branch: str, run: RunRecord, run_id: str) -> None:
         raise WriteRefused(refusal.message)
 
 
-def _wrote(caller: Caller, operation: str, run: RunRecord, **written: object) -> None:
-    """The log line of a write the host accepted: who, on which connection, and what (never the text)."""
+def _wrote(writes: WriteLedger, caller: Caller, operation: str, run: RunRecord, **written: object) -> None:
+    """A write the host accepted: its log line (who, on which connection, and what, never the text) and its audit row
+    (``_audit``: the agent, the operation and its target)."""
     logger.info('broker wrote', extra={'operation': operation, 'role': caller.role, 'run_id': caller.run_id,
                                        'agent': caller.agent_index, 'connection_id': run.connection_id, **written})
+    _audit(writes, caller.run_id, operation, {'role': caller.role, 'agent': agent_id(caller)},
+           {'connection_id': run.connection_id, **written})
+
+
+#: Counted (namespace ``VoC``, the broker's service) at each accepted host write whose audit row could not be written;
+#: its log line and its write's done claim still say what was written.
+HOST_WRITE_UNAUDITED_METRIC: Final = 'EngineeringHostWriteUnaudited'
+
+
+def _audit(ledger: WriteLedger, partition: str, operation: str, actor: Mapping[str, object],
+           target: Mapping[str, object]) -> None:
+    """The audit row of a write the host accepted (TENETS.md D4; ``WriteLedger.audit``), in the write's own partition.
+    Never raises: the write was made, and its answer is the caller's whatever becomes of the row; one that cannot be
+    written is logged and counted (``HOST_WRITE_UNAUDITED_METRIC``)."""
+    try:
+        ledger.audit(partition, operation, actor, target)
+    except Unavailable:
+        logger.warning('broker write not audited', extra={'operation': operation, 'partition': partition})
+        metrics.add_metric(name=HOST_WRITE_UNAUDITED_METRIC, unit='Count', value=1)
+
+
+def _run_pull_request_number(connector: Connector, caller: Caller, run: RunRecord) -> int | None:
+    """The run's own pull request, the one its agents may comment on (8.00.00): the run record's number, else the pull
+    request recorded on the run (``WriteLedger.pull_request``, ``run_links.run_pull_request``: its row, else its newest
+    done write claim, only its own repository's); None before the run has one."""
+    if run.pull_request_number is not None:
+        return run.pull_request_number
+    recorded = connector.writes.pull_request(caller.run_id, run.repository)
+    return None if recorded is None else recorded.number
 
 
 def _active_run(connector: Connector, caller: Caller) -> RunRecord:
@@ -449,15 +484,15 @@ class Broker:
         connector, run = self._open(caller, POST_COMMENT)
         if issue and connection_kind(connector, run.connection_id) == FORK:
             raise NotNow(FORK_ISSUE)
-        own = run.issue_number if issue else run.pull_request_number
+        own = run.issue_number if issue else _run_pull_request_number(connector, caller, run)
         if own is None or number != own:
             raise NotPermitted(f"An agent comments only on its own run's {on.replace('_', ' ')}.")
-        check_text(body, run.cited_reviews, prose=True)
+        check_text(body, run.cited_reviews, prose=True, review_hashes=run.cited_review_hashes)
         marker = issue_marker(caller.run_id)
 
         def comment() -> dict[str, object]:
             url = connector.host.post_comment(run.connection_id, on, number, f'{body}\n\n{marker}' if issue else body)
-            _wrote(caller, POST_COMMENT, run, on=on, number=number)
+            _wrote(connector.writes, caller, POST_COMMENT, run, on=on, number=number)
             return {'url': url}
 
         def found() -> dict[str, object] | None:
@@ -491,7 +526,7 @@ class Broker:
 
         def label() -> dict[str, object]:
             added = connector.host.label_issue(run.connection_id, number, asked)
-            _wrote(caller, LABEL_ISSUE, run, on='issue', number=number, labels=list(added))
+            _wrote(connector.writes, caller, LABEL_ISSUE, run, on='issue', number=number, labels=list(added))
             return {'number': number, 'labels': list(added)}
 
         return _labels_of(_once(connector, caller, LABEL_ISSUE, key, label))
@@ -518,8 +553,10 @@ class Broker:
         check_ci_definitions(contents.changed_paths, ())
         for commit in contents.commits:
             check_commit_identities(commit.author, commit.committer, run.bot_addresses)
-            check_commit_message(commit.message, run.cited_reviews, run.bot_addresses)
-        check_text('\n'.join(contents.added_lines), run.cited_reviews, prose=False)
+            check_commit_message(commit.message, run.cited_reviews, run.bot_addresses,
+                                 review_hashes=run.cited_review_hashes)
+        check_text('\n'.join(contents.added_lines), run.cited_reviews, prose=False,
+                   review_hashes=run.cited_review_hashes)
 
         def push() -> dict[str, object]:
             used: dict[str, object] = {}
@@ -529,7 +566,8 @@ class Broker:
                 _token_writes(connector).push_bundle_as(run.connection_id, branch, contents, tree_hash,
                                                         run.default_branch, token.token)
                 used = {'with': _token_used(caller, PUSH_BUNDLE, run, token)}
-            _wrote(caller, PUSH_BUNDLE, run, branch=branch, tree_hash=tree_hash, commits=len(contents.commits))
+            _wrote(connector.writes, caller, PUSH_BUNDLE, run, branch=branch, tree_hash=tree_hash,
+                   commits=len(contents.commits))
             return {'branch': branch, 'tree_hash': tree_hash, 'ci': ci, **used}
 
         return str(_once(connector, caller, PUSH_BUNDLE, key, push)['tree_hash'])
@@ -545,7 +583,7 @@ class Broker:
         if first is not None:
             return self._upstream_after(caller, branch, _pull_request(first))
         connector, run, ci, token = self._open_write(caller, OPEN_OR_UPDATE_DRAFT_PR, branch)
-        check_text(f'{title}\n\n{body}', run.cited_reviews, prose=True)
+        check_text(f'{title}\n\n{body}', run.cited_reviews, prose=True, review_hashes=run.cited_review_hashes)
         tree_hash = connector.host.branch_tree_hash(run.connection_id, branch)
         if tree_hash is None:
             raise NotNow('The branch is not on the host yet; push it first.')
@@ -568,7 +606,8 @@ class Broker:
 
         def open_draft() -> dict[str, object]:
             ref, used = opened_or_updated()
-            _wrote(caller, OPEN_OR_UPDATE_DRAFT_PR, run, branch=branch, tree_hash=tree_hash, number=ref.number)
+            _wrote(connector.writes, caller, OPEN_OR_UPDATE_DRAFT_PR, run, branch=branch, tree_hash=tree_hash,
+                   number=ref.number)
             # (the host answered with it, so it stands: kept on the run's record; an answer that never came, an
             # outcome unknown, records nothing, and the next open or update finds it by its branch)
             _keep_pull_request(connector, caller, run, branch, ref)
@@ -739,7 +778,7 @@ class Broker:
         def open_pull_request() -> dict[str, object]:
             ref = connector.host.open_or_update_draft_pr(connection, branch, default, title, merge_is_human(body),
                                                          tree_hash, draft=request.draft)
-            _docs_wrote(OPEN_OR_UPDATE_DRAFT_PR, connection, kind=request.kind, version=recorded.version,
+            _docs_wrote(claims, OPEN_OR_UPDATE_DRAFT_PR, connection, kind=request.kind, version=recorded.version,
                         branch=branch, tree_hash=tree_hash, number=ref.number)
             return {'pr': {'number': ref.number, 'url': ref.url, 'branch': branch}, 'kind': request.kind,
                     'version': recorded.version, 'digest': recorded.digest, 'tree_hash': tree_hash,
@@ -836,8 +875,8 @@ def _docs_push(connector: Connector, request: DocsRequest, version: int, key: st
 
     def push() -> dict[str, object]:
         host.push_bundle(connection, branch, bundle, tree, default)
-        _docs_wrote(PUSH_BUNDLE, connection, kind=request.kind, version=version, branch=branch, tree_hash=tree,
-                    files=len(bundle.changed_paths))
+        _docs_wrote(connector.docs_writes, PUSH_BUNDLE, connection, kind=request.kind, version=version, branch=branch,
+                    tree_hash=tree, files=len(bundle.changed_paths))
         return {'branch': branch, 'tree_hash': tree, 'base': base, 'ci': ci}
 
     claims = connector.docs_writes
@@ -894,9 +933,13 @@ def docs_pull_request(kind: str, version: int, digest: str, paths: tuple[str, ..
     return DOCS_TITLES[kind].format(version=version), body
 
 
-def _docs_wrote(operation: str, connection: str, **written: object) -> None:
+def _docs_wrote(ledger: WriteLedger | None, operation: str, connection: str, **written: object) -> None:
+    """A docs write the host accepted: its log line and its audit row in the connection's docs partition (the start
+    function's, for the administrator whose request it is: the approval names them, the row does not)."""
     logger.info('broker wrote docs', extra={'operation': operation, 'role': START_ROLE, 'connection_id': connection,
                                             **written})
+    if ledger is not None:   # (always one here: the docs write is refused without it, before the host is asked)
+        _audit(ledger, connection, operation, {'role': START_ROLE}, {'connection_id': connection, **written})
 
 
 def _docs_repeated(connection: str, kind: str, version: int) -> None:

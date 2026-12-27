@@ -24,8 +24,11 @@ How a run uses it (``plan_for``), a step blocked within ``BLOCKED_SKIP_DAYS`` al
 
 After the target's read the record is updated with what each step got (``learned``): the first step that read reviews
 is the new best; when the known best fails now and nothing else reads the site, the best is ``none`` (the next run
-tries the whole cascade); a step skipped for time changes nothing. The ingestor writes the whole record (a put; of two
-runs at once the last one wins). ``GET /integrations/web_reviews/methods`` lists the request's workspace's records and
+tries the whole cascade); a step skipped for time changes nothing. The ingestor saves it with ``save_learned``: a
+strongly consistent read, its steps added, and a put conditioned on the record's ``revision`` being the one read;
+when another run saved meanwhile, the read and the merge run again (``SAVE_ATTEMPTS``), so of two runs at once
+neither run's steps are lost, and a step or a best another run learned later than this one's time stays as it is.
+``GET /integrations/web_reviews/methods`` lists the request's workspace's records and
 ``DELETE /integrations/web_reviews/methods/{domain}`` clears one (lambda/api/integrations_handler.py). A workspace's
 records go with its hard delete (lambda/jobs/workspace_delete/sweeps.py ``web_review_methods``); its export leaves them
 out (operational: its runs learn them again; lambda/jobs/workspace_export/entities.py ``NOT_EXPORTED``).
@@ -40,7 +43,10 @@ from decimal import Decimal
 from typing import Any, Final
 from urllib.parse import urlparse
 
+from botocore.exceptions import ClientError
+
 from shared.dynamo_values import text_or_none as _text
+from shared.dynamodb_errors import is_conditional_check_failure
 from shared.web_review_targets import METHOD_BEDROCK_WEB_SEARCH, METHOD_BROWSER
 from shared.ws_repo import WorkspaceScope
 
@@ -75,6 +81,9 @@ PLAN_CASCADE: Final = 'cascade'
 
 #: Records one listing answers at most (one per site a workspace reads).
 MAX_LISTED: Final = 200
+#: The stored record's save counter (``save_learned``'s condition), and the saves one run tries.
+REVISION_FIELD: Final = 'revision'
+SAVE_ATTEMPTS: Final = 3
 #: A record's domain: a DNS name, lower-case, at most 253 characters.
 _DOMAIN_RE: Final = re.compile(r'^(?=.{1,253}\Z)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\Z')
 _SECONDS_PER_DAY: Final = 86400
@@ -139,14 +148,20 @@ class Attempt:
     reviews: int = 0
 
 
-def _days_since(iso: str | None, now: datetime) -> float | None:
+def _aware(iso: str | None) -> datetime | None:
+    """*iso* as a time with its zone; None for nothing, an unreadable text or a time with no zone."""
     if not iso:
         return None
     try:
         then = datetime.fromisoformat(iso)
     except ValueError:
         return None
-    if then.tzinfo is None or now.tzinfo is None:
+    return then if then.tzinfo is not None else None
+
+
+def _days_since(iso: str | None, now: datetime) -> float | None:
+    then = _aware(iso)
+    if then is None or now.tzinfo is None:
         return None
     return (now - then).total_seconds() / _SECONDS_PER_DAY
 
@@ -176,20 +191,32 @@ def plan_for(record: MethodRecord | None, now: datetime) -> Plan:
     return Plan((best, *rest), PLAN_KNOWN, best, record.learned_at, blocked)
 
 
+def _is_later(stored: str | None, now: str) -> bool:
+    """Whether *stored* (a record's time) is after *now* (this run's): another run learned it later."""
+    then, current = _aware(stored), _aware(now)
+    return then is not None and current is not None and then > current
+
+
+def _step_after(before: StepStats | None, attempt: Attempt, now: str) -> StepStats:
+    """A step's numbers after *attempt*: its counts always add up; its last outcome is this run's, unless another run
+    tried the step later (that one is the last)."""
+    read = attempt.outcome == READABLE
+    successes = (before.successes if before else 0) + int(read)
+    failures = (before.failures if before else 0) + int(not read)
+    if before is not None and _is_later(before.last_at, now):
+        return StepStats(before.last_outcome, before.last_at, successes, failures, before.last_reviews)
+    return StepStats(attempt.outcome, now, successes, failures, attempt.reviews)
+
+
 def learned(record: MethodRecord | None, domain: str, attempts: Sequence[Attempt], now: str) -> MethodRecord | None:
     """*record* (None: the site's first) after *attempts*, at *now* (ISO); None when no step ran (nothing learned)."""
     if not attempts:
         return record
     steps = dict(record.steps) if record is not None else {}
     for attempt in attempts:
-        before = steps.get(attempt.step)
-        read = attempt.outcome == READABLE
-        steps[attempt.step] = StepStats(
-            last_outcome=attempt.outcome, last_at=now,
-            successes=(before.successes if before else 0) + int(read),
-            failures=(before.failures if before else 0) + int(not read),
-            last_reviews=attempt.reviews,
-        )
+        steps[attempt.step] = _step_after(steps.get(attempt.step), attempt, now)
+    if record is not None and _is_later(record.learned_at, now):
+        return MethodRecord(domain, record.best_method, record.learned_at, steps)  # another run's later learning
     winner = next((attempt.step for attempt in attempts if attempt.outcome == READABLE), None)
     if winner is not None:
         return MethodRecord(domain, winner, now, steps)
@@ -234,14 +261,18 @@ def _steps_out(record: MethodRecord) -> dict[str, dict[str, Any]]:
             for step, stats in record.steps.items()}
 
 
-def record_item(scope: WorkspaceScope | None, record: MethodRecord, now: str) -> dict[str, Any]:
-    """The stored form of *record* (its key, the best step, and each step's numbers; no review, no page content)."""
+def record_item(scope: WorkspaceScope | None, record: MethodRecord, now: str, *,
+                revision: int | None = None) -> dict[str, Any]:
+    """The stored form of *record* (its key, the best step, each step's numbers and, as saved, its ``revision``; no
+    review, no page content)."""
     item: dict[str, Any] = {
         **record_key(scope, record.domain), 'best_method': record.best_method, 'updated_at': now,
         'methods': _steps_out(record),
     }
     if record.learned_at:
         item['learned_at'] = record.learned_at
+    if revision is not None:
+        item[REVISION_FIELD] = revision
     return item
 
 
@@ -275,8 +306,45 @@ def read_record(view: Any, scope: WorkspaceScope | None, domain: str) -> MethodR
     return record_from_item(view.get_item(record_key(scope, domain)).get('Item'))
 
 
-def write_record(view: Any, scope: WorkspaceScope | None, record: MethodRecord, now: str) -> None:
-    view.put_item(record_item(scope, record, now))
+def _unchanged_since(item: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The put's condition: the record is still the one read (none; or its ``revision``, absent on one saved before
+    8.00.00)."""
+    if item is None:
+        return {'ConditionExpression': 'attribute_not_exists(pk)'}
+    if REVISION_FIELD not in item:
+        return {'ConditionExpression': 'attribute_exists(pk) AND attribute_not_exists(#revision)',
+                'ExpressionAttributeNames': {'#revision': REVISION_FIELD}}
+    return {'ConditionExpression': '#revision = :revision', 'ExpressionAttributeNames': {'#revision': REVISION_FIELD},
+            'ExpressionAttributeValues': {':revision': item[REVISION_FIELD]}}
+
+
+def _save_once(view: Any, scope: WorkspaceScope | None, domain: str, attempts: Sequence[Attempt],
+               now: str) -> MethodRecord | None:
+    """One read, merge and conditional put (a ``ClientError`` of a failed condition when another run saved first)."""
+    item = view.get_item(record_key(scope, domain), ConsistentRead=True).get('Item')
+    stored = record_from_item(item)
+    record = learned(stored, domain, attempts, now)
+    if record is None or record is stored:
+        return record
+    revision = _count(item.get(REVISION_FIELD)) if item else 0
+    view.put_item(record_item(scope, record, now, revision=revision + 1), **_unchanged_since(item))
+    return record
+
+
+def save_learned(view: Any, scope: WorkspaceScope | None, domain: str, attempts: Sequence[Attempt],
+                 now: str) -> MethodRecord | None:
+    """Add *attempts* (at *now*) to *domain*'s stored record and save it; the record as saved (None: no step ran on a
+    site with none). A run that lost the race reads and merges again, ``SAVE_ATTEMPTS`` times in all; the last
+    failed condition is raised."""
+    for _ in range(SAVE_ATTEMPTS - 1):
+        try:
+            saved = _save_once(view, scope, domain, attempts, now)
+        except ClientError as error:
+            if not is_conditional_check_failure(error):
+                raise
+            continue
+        return saved
+    return _save_once(view, scope, domain, attempts, now)
 
 
 def list_records(view: Any, scope: WorkspaceScope | None) -> list[MethodRecord]:

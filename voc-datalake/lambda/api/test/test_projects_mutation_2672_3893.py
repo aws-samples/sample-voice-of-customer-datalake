@@ -391,52 +391,59 @@ FULL_PERSONA_UPDATE = {
 
 
 class TestUpdatePersona:
+    """An edit keeps the persona it replaces as a revision (8.00.00, shared/persona_history.py, its own suite
+    test_persona_revisions.py against moto): what reaches ``replace_persona``, and when nothing does."""
+
+    STORED = {**PERSONA_KEY, 'persona_id': 'per_1', 'name': 'Old', 'updated_at': 'T0'}
+
+    @pytest.fixture
+    def replace(self, table: MagicMock) -> Iterator[MagicMock]:
+        table.get_item.return_value = {'Item': dict(self.STORED)}
+        with patch.object(projects.persona_history, 'replace_persona') as replace:
+            yield replace
+
     @pytest.mark.usefixtures('no_table')
     def test_without_a_table_the_refusal_names_it(self):
         with pytest.raises(ConfigurationError) as exc:
             projects.update_persona('p1', 'per_1', {}, workspace=None)
         assert str(exc.value) == TABLE_NOT_CONFIGURED
 
-    def test_every_field_is_aliased_in_declaration_order(self, table):
+    def test_every_field_is_sent_in_declaration_order_with_the_persona_read(self, table, replace):
         result = projects.update_persona('p1', 'per_1', dict(FULL_PERSONA_UPDATE), workspace=None)
-        fields = list(FULL_PERSONA_UPDATE)
-        assert _only_kwargs(table.update_item) == {
-            'Key': PERSONA_KEY,
-            'UpdateExpression': 'SET updated_at = :now, ' + ', '.join(
-                f'#{field} = :{field}' for field in fields),
-            'ConditionExpression': EXISTS,
-            'ExpressionAttributeValues': {
-                ':now': NOW, **{f':{field}': value for field, value in FULL_PERSONA_UPDATE.items()},
-                ':name': 'Ada Moreno',
-            },
-            'ExpressionAttributeNames': {f'#{field}': field for field in fields},
-        }
+        table.get_item.assert_called_once_with(Key=PERSONA_KEY)
+        args, kwargs = replace.call_args
+        assert args[:4] == (table, 'p1', 'per_1', self.STORED)
+        assert list(args[4]) == list(FULL_PERSONA_UPDATE)
+        assert args[4] == {**FULL_PERSONA_UPDATE, 'name': 'Ada Moreno'}
+        assert kwargs == {'now': NOW, 'workspace': None}
         assert result == {'success': True}
 
-    def test_with_no_known_field_only_the_timestamp_moves_and_no_names_are_sent(self, table):
-        projects.update_persona('p1', 'per_1', {'persona_id': 'forged', 'pk': 'x'}, workspace=None)
-        assert _only_kwargs(table.update_item) == {
-            'Key': PERSONA_KEY,
-            'UpdateExpression': 'SET updated_at = :now',
-            'ConditionExpression': EXISTS,
-            'ExpressionAttributeValues': {':now': NOW},
-        }
+    @pytest.mark.parametrize('body', [{'persona_id': 'forged', 'pk': 'x'}, {'name': 'Old'}],
+                             ids=['no known field', 'the stored value'])
+    def test_an_edit_that_changes_nothing_writes_nothing(self, replace, body):
+        assert projects.update_persona('p1', 'per_1', body, workspace=None) == {'success': True}
+        replace.assert_not_called()
 
     @pytest.mark.parametrize(('name', 'stored'), [
         ('AdaMoreno', 'Ada Moreno'), ('Ada', 'Ada'), ('', ''),
     ])
-    def test_a_camel_cased_name_is_spaced_and_an_empty_one_left_alone(self, table, name, stored):
+    def test_a_camel_cased_name_is_spaced_and_an_empty_one_left_alone(self, replace, name, stored):
         projects.update_persona('p1', 'per_1', {'name': name}, workspace=None)
-        assert table.update_item.call_args.kwargs['ExpressionAttributeValues'][':name'] == stored
+        assert replace.call_args.args[4] == {'name': stored}
 
-    def test_a_failed_write_is_logged_with_its_cause_and_reported(self, table, log):
+    def test_a_failed_write_is_logged_with_its_cause_and_reported(self, replace, log):
         error = RuntimeError('boom')
-        table.update_item.side_effect = error
+        replace.side_effect = error
         with pytest.raises(ServiceError) as exc:
             projects.update_persona('p1', 'per_1', {'tagline': 't'}, workspace=None)
         assert str(exc.value) == 'Failed to update persona'
         assert exc.value.__cause__ is error
         log.exception.assert_called_once_with('Failed to update persona: boom')
+
+    def test_a_stale_edit_is_its_409_not_a_500(self, replace):
+        replace.side_effect = ConflictError(projects.persona_history.STALE_PERSONA_MESSAGE)
+        with pytest.raises(ConflictError):
+            projects.update_persona('p1', 'per_1', {'tagline': 't'}, workspace=None)
 
 
 class TestAddPersonaNote:

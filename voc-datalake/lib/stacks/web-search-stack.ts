@@ -5,6 +5,8 @@ import { Construct } from 'constructs';
 import { AnthropicUseCaseSubmission, AnthropicUseCaseConfig } from './bedrock-access-stack';
 import { VocStack, VocStackProps } from '../utils/voc-stack';
 import { createCloudFrontWebAcl } from '../utils/waf';
+import { inferenceScopeOf } from '../utils/inference-scope';
+import { wafLogGroupName } from '../utils/waf-logging';
 import { WEB_SEARCH_CONFIGURATION_NAME, WEB_SEARCH_CONNECTOR_ID, pinWebSearchConnector } from './web-search-connector-pin';
 
 /**
@@ -99,7 +101,10 @@ export class VocWebSearchStack extends VocStack {
     }
 
     if (props.cloudFrontWebAcl === true) {
-      this.frontendWebAclArn = createCloudFrontWebAcl(this).attrArn;
+      // Its traffic log lives here too: WAF delivers only to a group in the ACL's own region (waf-logging.ts). An EU
+      // deployment logs none, since that region is us-east-1 (docs/eu-deployment.md); its API ACL logs in the EU.
+      const logGroupName = inferenceScopeOf(this) === 'eu' ? undefined : wafLogGroupName(this.uniqueName('voc-frontend-waf'));
+      this.frontendWebAclArn = createCloudFrontWebAcl(this, logGroupName).attrArn;
     }
 
     if (props.anthropicUseCase) {

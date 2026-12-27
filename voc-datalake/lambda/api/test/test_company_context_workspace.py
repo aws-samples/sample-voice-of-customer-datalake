@@ -254,7 +254,7 @@ def test_without_a_workspace_a_persons_objectives_stay_the_deployments(world: Wo
 # ── The design system ─────────────────────────────────────────────────────────────────────────────────────────────
 
 def _deployment_objects_unread(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The deployment's design-tool secret and its uploaded logo are configured, and reading either fails the test (the
+    """The deployment's design-tool tokens and its uploaded logo are configured, and reading either fails the test (the
     logo read of the request's own workspace goes on: since part 2a its logo is its own)."""
     def unread(*_args: Any, **_kwargs: Any) -> Any:
         raise AssertionError("a workspace read the deployment's design objects")
@@ -266,9 +266,9 @@ def _deployment_objects_unread(monkeypatch: pytest.MonkeyPatch) -> None:
             raise AssertionError("a workspace read the deployment's design objects")
         return own_logo(table, workspace)
 
-    monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:aws:secretsmanager:x:1:secret:d')
+    monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', '/voc/design/integrations')
     monkeypatch.setattr(settings_handler, 'RAW_DATA_BUCKET', 'raw-bucket')
-    monkeypatch.setattr(settings_handler, '_read_integration_secret', unread)
+    monkeypatch.setattr(settings_handler, '_read_deployment_tokens', unread)
     monkeypatch.setattr(settings_handler, '_current_logo_key', logo_key)
 
 

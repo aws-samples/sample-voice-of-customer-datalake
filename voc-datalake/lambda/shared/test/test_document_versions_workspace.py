@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 from moto import mock_aws
 
-from shared import document_history, document_series, document_versions, human_documents
+from shared import document_history, document_series, document_versions, human_documents, project_tables
 from shared.project_keys import (
     document_listing,
     document_revision_key,
@@ -278,7 +278,7 @@ def test_a_refused_revision_key_deletes_nothing(table):
     for key in rows:
         table.put_item(Item=key)
     client = table.meta.client
-    with (patch.object(document_history, 'iter_version_rows', return_value=iter(rows)),
+    with (patch.object(project_tables, 'iter_version_rows', return_value=iter(rows)),
           patch.object(client, 'batch_write_item', wraps=client.batch_write_item) as sent,
           pytest.raises(OutOfScopeError, match='a key outside the workspace')):
         document_history.delete_document_revisions(table, PROJECT, 'doc_1', workspace=A)

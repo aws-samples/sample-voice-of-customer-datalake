@@ -127,14 +127,18 @@ def split_versioned_title(title: object) -> tuple[str, int | None]:
 
     User input may include a suffix copied from a displayed title.  New writes
     ignore that requested number and allocate the next one; legacy reads use it
-    as historical evidence.  Internal ``v2`` text is never stripped.
+    as historical evidence.  Internal ``v2`` text is never stripped.  Every
+    trailing suffix goes (``'Plan (v2) (v3)'`` is the base ``'Plan'``, version 3),
+    so the base is a fixed point and a title stays in the series it names.
     """
     if not isinstance(title, str):
         raise ValidationError('Document title must be a string')
-    clean = ' '.join(unicodedata.normalize('NFKC', title).split())
-    match = VERSION_SUFFIX_RE.search(clean)
-    version = int(match.group(1)) if match else None
-    base_title = clean[:match.start()].rstrip() if match else clean
+    base_title = ' '.join(unicodedata.normalize('NFKC', title).split())
+    version: int | None = None
+    while match := VERSION_SUFFIX_RE.search(base_title):
+        if version is None:
+            version = int(match.group(1))
+        base_title = base_title[:match.start()].rstrip()
     if not base_title:
         raise ValidationError('Document title is required')
     return base_title, version

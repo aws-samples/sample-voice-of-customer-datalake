@@ -56,8 +56,8 @@ PARAMETER_PREFIX = '/voc/ws'
 INBOUND_DOMAIN = 'inbox.example.com'
 #: A PNG's magic bytes and a little body: what the logo checks read as an image.
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
-#: The deployment's design-tool tokens' secret (moto).
-DESIGN_TOKENS_NAME = 'voc-design-integrations'
+#: The deployment's design-tool tokens' SecureString (moto; since 8.00.00, lib/utils/deployment-parameters.ts).
+DESIGN_TOKENS_NAME = '/voc/design/integrations'
 #: Every guide revision seeded (the guide's PUT is made from it).
 SETUP_REVISION = 2
 
@@ -175,16 +175,17 @@ def settings_seam_world(lambda_context: Any) -> Generator[World]:
         aggregates = create_aggregates_table_with_metric_index('aggregates')
         s3 = boto3.client('s3', region_name='us-east-1')
         ssm = boto3.client('ssm', region_name='us-east-1')
-        secrets = boto3.client('secretsmanager', region_name='us-east-1')
-        secret = secrets.create_secret(Name=DESIGN_TOKENS_NAME,
-                                       SecretString=f'{{"figma_token": "figd_{DEPLOYMENT_MARK}"}}')['ARN']
+        ssm.put_parameter(Name=DESIGN_TOKENS_NAME, Value=f'{{"figma_token": "figd_{DEPLOYMENT_MARK}"}}',
+                          Type='SecureString')
         stack.enter_context(patch.dict('os.environ', {
             'WORKSPACE_PARAMETER_PREFIX': PARAMETER_PREFIX,
             'WORKSPACE_PARAMETER_KEY_ARN': 'arn:aws:kms:us-east-1:111111111111:key/k',
             'ASSIST_WORKER_FUNCTION': 'voc-settings-assist'}))
         invoke = MagicMock(name='invoke_lambda_async')
         for name, value in (('aggregates_table', aggregates), ('RAW_DATA_BUCKET', RAW_BUCKET),
-                            ('DESIGN_INTEGRATIONS_SECRET_ARN', secret), ('INBOUND_EMAIL_DOMAIN', INBOUND_DOMAIN),
+                            ('DESIGN_INTEGRATIONS_PARAMETER', DESIGN_TOKENS_NAME),
+                            ('DEPLOYMENT_PARAMETER_KEY', 'arn:aws:kms:us-east-1:111111111111:key/k'),
+                            ('INBOUND_EMAIL_DOMAIN', INBOUND_DOMAIN),
                             ('DESIGN_CAPTURE_FUNCTION', 'voc-design-capture'), ('invoke_lambda_async', invoke)):
             stack.enter_context(patch.object(settings_handler, name, value))
         stack.enter_context(patch.object(settings_handler, 'get_s3_client', lambda: s3))

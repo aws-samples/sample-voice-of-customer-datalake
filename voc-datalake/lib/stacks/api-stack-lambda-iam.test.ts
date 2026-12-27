@@ -338,10 +338,10 @@ describe.each([
     ]);
   });
 
-  it('holds no secret of a workspace any more, only the shared one\'s Get and Put', () => {
+  it('holds no secret of a workspace any more, only the shared one\'s Get, Put and (8.00.00) Describe', () => {
     const secrets = policyStatementsOf(apiTemplate(), role).filter((s) => s.actions.some((a) => a.startsWith('secretsmanager:')));
     expect(actionsWithPrefix(secrets, 'secretsmanager:'))
-      .toStrictEqual(['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
+      .toStrictEqual(['secretsmanager:DescribeSecret', 'secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
     expect(secrets.some((s) => s.resource.includes('voc/ws'))).toBe(false);
     expect(actionsWithPrefix(policyStatementsOf(apiTemplate(), role), 'ssm:DeleteParameter')).toStrictEqual([]);
   });
@@ -862,77 +862,34 @@ function allowedOriginOf(template: Template, serviceName: string): unknown {
 }
 
 
-describe('the two public sets get OPPOSITE origins, on purpose', () => {
-  // Both functions serve unauthenticated routes and they answer the CORS question
-  // differently — the forms Lambda takes '*', the ballots Lambda takes the site
-  // origin. That difference is a DECISION, not an oversight, so it is pinned from
-  // both sides: changing either value alone fails here, and whoever changes one
-  // has to say why the other stayed.
+describe('the public routes answer their own origin, the signed-in routes the site origin (8.00.00)', () => {
+  // Both functions serve unauthenticated routes beside signed-in ones. ALLOWED_ORIGIN is per FUNCTION, so it is the
+  // site origin on both: a '*' there would publish the signed-in routes' answers to any origin. The forms Lambda's
+  // four widget routes answer PUBLIC_ALLOWED_ORIGIN instead (shared/public_route_cors.py), '*', because the widget
+  // (lambda/api/static/feedback-widget.js) is embedded on CUSTOMER sites this stack cannot enumerate. The ballot page
+  // is a route of THIS SPA, so it needs no public origin at all.
   //
-  // Forms: the widget (lambda/api/static/feedback-widget.js) is embedded on
-  // CUSTOMER sites, so the Origin is a domain this stack cannot enumerate and no
-  // single value would work.
-  //
-  // Ballots: the ballot page is a route of THIS SPA served from its own
-  // CloudFront domain, so a phone opening it sends the same Origin every other
-  // page does — and '*' there would also loosen the three facilitator routes that
-  // share that function.
-  it('gives the feedback-form Lambda the deliberate wildcard', () => {
-    expect(allowedOriginOf(apiTemplate(), 'voc-feedback-form-api')).toBe('*');
+  // `https://app.example.invalid` is this fixture's `frontendDomainName` interpolated by `allowedOrigin`, i.e. the
+  // RESOLVED form of a value a real deploy carries as an Fn::Join over the CloudFront domain.
+  it('gives the feedback-form Lambda the site origin for its signed-in routes', () => {
+    expect(allowedOriginOf(apiTemplate(), 'voc-feedback-form-api')).toBe('https://app.example.invalid');
   });
 
-  it('gives the ballots Lambda the site origin', () => {
-    // `https://app.example.invalid` is this fixture's `frontendDomainName`
-    // interpolated by `allowedOrigin`, i.e. the RESOLVED form of a value a real
-    // deploy carries as an Fn::Join over the CloudFront domain. The assertion
-    // pins the derivation, not a literal any deployment ever sees.
-    expect(allowedOriginOf(apiTemplate(), 'voc-ballots-api')).toBe('https://app.example.invalid');
+  it('gives the feedback-form Lambda the wildcard for its public widget routes only', () => {
+    expect(serviceEnvironment(apiTemplate(), 'voc-feedback-form-api').PUBLIC_ALLOWED_ORIGIN).toBe('*');
   });
 
-  it('states the wildcard in the STACK, not in the handler default', () => {
-    // feedback_form_handler.py falls back to '*' when the variable is absent, so
-    // the effective value was already '*' before this was set — from a Python
-    // default, where no reader of the CDK could see it. Asserting the variable is
-    // PRESENT is therefore the whole point of this case: a value equal to the
-    // handler's fallback is indistinguishable from an omission unless presence is
-    // checked on its own.
-    expect(allowedOriginOf(apiTemplate(), 'voc-feedback-form-api')).toBeDefined();
+  it('gives the ballots Lambda the site origin and no public origin', () => {
+    const env = serviceEnvironment(apiTemplate(), 'voc-ballots-api');
+    expect(env.ALLOWED_ORIGIN).toBe('https://app.example.invalid');
+    expect(env.PUBLIC_ALLOWED_ORIGIN).toBeUndefined();
   });
 
-  it('keeps the two values distinct, so neither can be "fixed" into the other', () => {
-    // TRUE OF THE DEFAULT (PRODUCTION) SHAPE ONLY, and that is not a weakness of
-    // the test but a fact about the stack worth stating here: the ballots value
-    // comes from `allowedOrigin`, which is `isDev ? '*' : https://<frontend>`, so
-    // under `-c environment=dev` it also becomes '*' and the two coincide. The
-    // forms value is hardcoded and moves for neither context (see its comment in
-    // api-stack.ts). Asserting distinctness under `environment=dev` would
-    // therefore be asserting something false.
-    const template = apiTemplate();
-    const forms = allowedOriginOf(template, 'voc-feedback-form-api');
-    const ballots = allowedOriginOf(template, 'voc-ballots-api');
-
-    expect(forms).not.toBe(ballots);
-  });
-
-  it('leaves the forms wildcard unmoved by environment=dev, unlike every other Lambda', () => {
-    // The divergence the case above describes, asserted rather than only noted.
-    // This is the one API Lambda no deployment-time control can tighten: the dev
-    // switch that loosens every OTHER API Lambda (each takes
-    // `ALLOWED_ORIGIN: allowedOrigin`) reaches everything BUT this value, which is
-    // already at its loosest and stays there in both contexts. No count is stated
-    // here on purpose — a number drifts as Lambdas are added, and one of those
-    // others is not even a CORS consumer (the MCP Lambda uses ALLOWED_ORIGIN as
-    // its DNS-rebinding allowlist, see its comment in api-stack.ts).
-    const dev = apiTemplateDev();
-
-    expect(allowedOriginOf(dev, 'voc-feedback-form-api')).toBe('*');
-
-    // A FOIL, not a requirement of this change: it shows the switch does move a
-    // sibling on the same fixture, which is what makes the line above meaningful.
-    // This PR does not own dev-mode CORS, so a future decision to stop loosening
-    // `allowedOrigin` to '*' in dev should just update this line — it is not the
-    // asymmetry the describe block exists to protect.
-    expect(allowedOriginOf(dev, 'voc-ballots-api')).toBe('*');
+  it('moves the forms site origin with environment=dev, never the public one', () => {
+    // `-c environment=dev` loosens `allowedOrigin` to '*' for every API Lambda, the forms one now included; the
+    // public widget origin is '*' in both contexts.
+    const dev = serviceEnvironment(apiTemplateDev(), 'voc-feedback-form-api');
+    expect([dev.ALLOWED_ORIGIN, dev.PUBLIC_ALLOWED_ORIGIN]).toStrictEqual(['*', '*']);
   }, SYNTH_TIMEOUT_MS);
 });
 

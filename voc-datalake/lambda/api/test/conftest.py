@@ -55,6 +55,16 @@ def _fresh_response_cache():
 
 
 @pytest.fixture(autouse=True)
+def _handlers_without_the_write_audit(monkeypatch):
+    """The handler suites as they were written: no write audit row (shared/write_audit.py, 8.00.00) lands in the tables
+    they read whole, and none goes to a table no test made. The audit itself is pinned by
+    shared/test/test_write_audit.py (the middleware, behind a resolver) and api/test/test_write_audit_contract.py."""
+    from shared import write_audit
+
+    monkeypatch.setattr(write_audit, 'record_write', lambda **_row: None)
+
+
+@pytest.fixture(autouse=True)
 def _users_api_without_workspaces(monkeypatch):
     """The users API as these suites were written for it: no voc-workspaces (a deleted user's memberships are read
     only in test_users_delete_memberships.py, which wires its own table). lambda/conftest.py sets WORKSPACES_TABLE for
@@ -62,6 +72,50 @@ def _users_api_without_workspaces(monkeypatch):
     import users_handler  # imported here first, so a test that imports it later never sees the real table
 
     monkeypatch.setattr(users_handler, 'workspaces_table', None)
+
+
+@pytest.fixture(autouse=True)
+def held_leases():
+    """The leases (shared/leases.py, 8.00.00) the users routes and the shared secret's writes hold around a check and
+    its write, kept in memory instead of voc-aggregates, with the same rule: one holder per name, a second take a 409
+    until the first is given back. So the suites that predate them never reach DynamoDB. Yields the held names (name ->
+    holder): a test puts one in to stand for another request holding it. A test of the real rows takes
+    ``real_leases``."""
+    from shared import leases
+    from shared.exceptions import ConflictError
+
+    held: dict[str, str] = {}
+
+    def take(_table, name, *, busy, **_clock):
+        if name in held:
+            raise ConflictError(busy)
+        held[name] = f'holder-{len(held) + 1}'
+        return held[name]
+
+    def release(_table, name, holder, **_clock):
+        if held.get(name) == holder:
+            del held[name]
+
+    with patch.object(leases, 'take', side_effect=take), patch.object(leases, 'release', side_effect=release):
+        yield held
+
+
+@pytest.fixture
+def real_leases():
+    """The leases as deployed: their rows in the table the route was handed (a nested patch wins over
+    ``held_leases``)."""
+    from shared import leases
+
+    with patch.object(leases, 'take', _REAL_LEASE_TAKE), patch.object(leases, 'release', _REAL_LEASE_RELEASE):
+        yield
+
+
+def _real_lease_functions():
+    from shared import leases
+    return leases.take, leases.release
+
+
+_REAL_LEASE_TAKE, _REAL_LEASE_RELEASE = _real_lease_functions()
 
 
 @pytest.fixture

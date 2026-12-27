@@ -28,6 +28,7 @@ from shared import agents_on, agents_store, radar_store, workflow_schema
 from shared import feature_boards_store as feature_boards
 from shared import feature_requests_store as feature_requests
 from shared.adoption import rollup_partition
+from shared.aggregates_check import check_partition
 from shared.company_context import my_context_key, put_my_context
 from shared.conversations import conversant_key, conversation_partition
 from shared.document_comments import put_thread, thread_item, user_author
@@ -353,6 +354,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # The design system's partition also holds its references' rows (shared/company_context.py ``reference_key``).
     'SETTINGS#design_system': _design_reference,
     'COST': lambda w: _aggregate(w, cost_partition(SCOPE), '2026-11-01', schema=1, totals={'calls': 1}),
+    # The daily aggregates reconciliation's result row of a day (8.00.00, G134, shared/aggregates_check.py).
+    'AGGREGATES_CHECK': lambda w: _aggregate(w, check_partition(SCOPE), '2026-11-01', schema=1, status='match'),
     # A member's category access (7.456.00).
     'access_key': lambda w: _aggregate(w, f'WS#{WS}#CATEGORY_ACCESS', 'USER#sub-fam', categories=['delivery']),
     'ADOPTION': lambda w: _aggregate(w, rollup_partition(SCOPE), '2026-11-21', schema=1,

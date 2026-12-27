@@ -1,5 +1,6 @@
 """Create-never-overwrites and stale-update refusals on POST /scrapers and POST /integrations/{source}/apps
-(tenet 4; shared/config_write_guard.py, docs/scrapers.md → Write rules). Absent = the upsert."""
+(tenet 4; shared/config_write_guard.py, docs/scrapers.md → Write rules). `mode` is required since 8.00.00: a save
+without it is a 400 naming it, and nothing is read or written."""
 import json
 from unittest.mock import patch
 
@@ -67,13 +68,15 @@ class TestScrapers:
         assert status == 200
         assert written == [{'id': 's1', 'name': 'B'}]
 
-    def test_no_mode_is_the_upsert(self, api_gateway_event, lambda_context):
-        status, _, written = _scrapers(api_gateway_event, lambda_context, {'scraper': {'id': 's1', 'name': 'C'}})
-        assert (status, written) == (200, [{'id': 's1', 'name': 'C'}])
-
-    def test_an_unknown_mode_is_400(self, api_gateway_event, lambda_context):
-        status, _, _ = _scrapers(api_gateway_event, lambda_context, {'scraper': {'id': 's2'}, 'mode': 'replace'})
-        assert status == 400
+    @pytest.mark.parametrize('body', [{'scraper': {'id': 's1', 'name': 'C'}},
+                                      {'scraper': {'id': 's1', 'name': 'C'}, 'mode': None},
+                                      {'scraper': {'id': 's2'}, 'mode': 'replace'}])
+    def test_no_mode_or_another_one_is_a_400_naming_it_and_writes_nothing(self, api_gateway_event, lambda_context,
+                                                                           body):
+        # (8.00.00) Before, no mode was the upsert every older client relied on.
+        status, answer, written = _scrapers(api_gateway_event, lambda_context, body)
+        assert (status, answer['error'], written) == (400, guard.MODE_REQUIRED, None)
+        assert guard.MODE_REQUIRED == "mode is required: 'create' or 'update'"
 
     def test_the_list_carries_each_etag(self, api_gateway_event, lambda_context):
         secret = {'SecretString': json.dumps({'webscraper_configs': json.dumps([STORED_SCRAPER])})}
@@ -127,6 +130,15 @@ class TestAppConnectors:
         assert (status, written) == (409, False)
 
 
+class TestAppConnectorsNeedAMode:
+    @pytest.mark.parametrize('body', [{'app': {'app_name': 'New', 'app_id': '777'}},
+                                      {'app': {'app_name': 'New', 'app_id': '777'}, 'mode': 'upsert'}])
+    def test_no_mode_or_another_one_is_a_400_naming_it_and_writes_nothing(self, api_gateway_event, lambda_context,
+                                                                           body):
+        status, answer, written = _apps(api_gateway_event, lambda_context, body, STORED_APPS)
+        assert (status, answer['error'], written) == (400, guard.MODE_REQUIRED, False)
+
+
 class TestGuard:
     def test_the_etag_ignores_its_own_field(self):
         assert guard.etag({'id': 'x', 'etag': 'y'}) == guard.etag({'id': 'x'})
@@ -139,7 +151,8 @@ class TestGuard:
             guard.check_write({'id': 'x'}, mode='create', base=None, what='X')
         with pytest.raises(NotFoundError):
             guard.check_write(None, mode='update', base=None, what='X')
-        guard.check_write({'id': 'x'}, mode=None, base=None, what='X')
+        guard.check_write({'id': 'x'}, mode='update', base=None, what='X')
+        guard.check_write(None, mode='create', base=None, what='X')
 
     def test_a_long_base_etag_is_400(self):
         with pytest.raises(ValidationError):

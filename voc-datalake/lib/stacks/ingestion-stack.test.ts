@@ -249,7 +249,7 @@ describe('VocIngestionStack scheduled ingestion dead-letter queue', () => {
 // PLUGIN#{plugin}) and invokes its OWN function once per workspace
 // (plugins/_shared/base_ingestor.py fan_out_once), then runs its deployment-wide run.
 // So a scheduled role may put only its own claim keys, Query only the PLUGIN#
-// partitions and invoke only its own function, never on the shared role. A
+// partitions and invoke only its own function, on its own role (every plugin has one since 8.00.00). A
 // tripped breaker (a workspace's or the deployment's) stops only its own runs and
 // disables no rule (8.00.00: the rule fans out to every workspace), so no
 // ingestor role holds events:DisableRule.
@@ -447,7 +447,7 @@ describe('VocIngestionStack ingestor roles: the migration\'s rows', () => {
 
   it('lets every ingestor role GetItem the migration\'s freeze row and the cut-over\'s mark, their keys only', () => {
     // The synth's three ingestors each have a role of their own: webscraper's and app_reviews_ios' (scheduled) and
-    // s3_import's (unscheduled, its own for its job notices); no plugin here uses the shared IngestionLambdaRole, and
+    // s3_import's (unscheduled; every plugin has a role of its own since 8.00.00, ingestion-shared-secret.test.ts), and
     // synthetic_reviews (unscheduled, its own role for Bedrock) is not in this synth: newRole gives its role the same.
     const roleOf = (resource: unknown) => IngestorFunctionSchema.parse(resource).Properties.Role['Fn::GetAtt'][0];
     const roles = [...new Set(Object.entries(template.findResources('AWS::Lambda::Function'))
@@ -477,7 +477,7 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
     .filter(([id]) => id.startsWith('Ingestor'))
     .map(([, resource]) => IngestorFunctionSchema.parse(resource).Properties);
 
-  /** Each ingestor role and the plugins whose functions run as it (the shared role may serve several). */
+  /** Each ingestor role and the plugins whose functions run as it (one each since 8.00.00). */
   const pluginsByRole = (): Map<string, string[]> => {
     const functions = Object.entries(template.findResources('AWS::Lambda::Function'));
     const byRole = new Map<string, string[]>();
@@ -538,6 +538,16 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
       .flatMap((action) => grantsOf(template, action))
       .filter((grant) => grant.roles.some((role) => roleIds.has(role)) && JSON.stringify(grant).includes(':parameter/'));
     expect(touching).toStrictEqual([]);
+  });
+
+  it('encrypts the shared secret with the deployment key, never the AWS-managed one (8.00.00)', () => {
+    const SecretSchema = z.object({ Properties: z.object({ KmsKeyId: z.unknown() }) });
+    const secrets = Object.entries(template.findResources('AWS::SecretsManager::Secret'))
+      .filter(([id]) => id.startsWith('VocApiSecrets'))
+      .map(([, resource]) => SecretSchema.parse(resource).Properties.KmsKeyId);
+    expect(secrets).toHaveLength(1);
+    expect(JSON.stringify(secrets[0] ?? null)).toMatch(/Key/);
+    expect(JSON.stringify(secrets[0] ?? null)).not.toContain('aws/secretsmanager');
   });
 
   it('lets every ingestor role read the shared secret and no workspace secret, and write no secret', () => {

@@ -227,9 +227,9 @@ class TestLineage:
         handler.run_job({'job_id': _start(tables)['sk']}, worker_context)
         kept_versions.assert_not_called()
 
-    def test_a_review_a_manual_edit_won_meanwhile_keeps_no_version(self, tables, worker_context, kept_versions):
-        """The conditional update loses to a hand correction made during the job: no version of a change that
-        never happened (TENETS.md D4)."""
+    def test_a_review_a_manual_edit_won_meanwhile_keeps_it_as_read(self, tables, worker_context, kept_versions):
+        """The conditional update loses to a hand correction made during the job. The version is kept first
+        (8.00.00, TENETS.md D1): a copy of the review as the job read it, its change refused."""
         feedback = tables['feedback']
         feedback.put_item(Item=feedback_item('a'))
         real_update = feedback.update_item
@@ -245,7 +245,19 @@ class TestLineage:
             handler.run_job({'job_id': job['sk']}, worker_context)
         assert _items(feedback)['a']['category'] == 'billing'
         assert _view(tables, job['sk'])['skipped_manual'] == 1
-        kept_versions.assert_not_called()
+        [kept] = kept_versions.call_args_list
+        assert kept.args[0]['category'] == 'billing'
+
+    def test_a_review_whose_version_cannot_be_kept_is_failed_and_left_as_it_was(self, tables, worker_context,
+                                                                                kept_versions):
+        """TENETS.md D1 (8.00.00): no reprocessed review without its version."""
+        tables['feedback'].put_item(Item=feedback_item('a'))
+        kept_versions.side_effect = handler.silver_provenance.SilverVersionNotKept('not kept')
+        job = _start(tables)
+        handler.run_job({'job_id': job['sk']}, worker_context)
+        assert _items(tables['feedback'])['a']['category'] == 'billing'
+        assert 'updated_by' not in _items(tables['feedback'])['a']
+        assert _view(tables, job['sk'])['failed'] == 1
 
     def test_the_job_records_the_configuration_it_derived_with(self, tables, worker_context):
         tables['feedback'].put_item(Item=feedback_item('a'))

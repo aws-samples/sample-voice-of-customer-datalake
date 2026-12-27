@@ -21,6 +21,7 @@ from moto import mock_aws
 from shared.avatar import AVATAR_OWNER_METADATA_KEY
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
 from shared.test.moto_tables import create_pk_sk_table, gsi
+from shared.test.silver_fixtures import ensure_raw_bucket
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.service_resource import Table
@@ -85,10 +86,12 @@ CATEGORY_EDIT_ITEM = {
 
 def seeded_category_edit_tables(item: dict, categories_config: dict) -> tuple[Table, Table]:
     """(feedback, aggregates) for category-edit tests: ``item`` in feedback (with the
-    by-id index) and ``categories_config`` in aggregates. Call inside ``mock_aws()``."""
+    by-id index) and ``categories_config`` in aggregates, and the raw bucket the edit keeps the review's version in
+    (8.00.00: no edit without it). Call inside ``mock_aws()``."""
     feedback, aggregates = feedback_by_id_table(), pk_sk_table('aggregates')
     feedback.put_item(Item=item)
     aggregates.put_item(Item=categories_config)
+    ensure_raw_bucket()
     return feedback, aggregates
 
 

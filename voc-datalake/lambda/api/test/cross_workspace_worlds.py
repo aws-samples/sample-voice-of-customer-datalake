@@ -48,6 +48,7 @@ from shared.model_config import surface_default as _surface_default
 from shared.test.cognito_doubles import live_cognito
 from shared.test.mcp_oauth_fixtures import CLIENTS, WEB_CALLBACK, oauth_env
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
+from shared.test.silver_fixtures import ensure_raw_bucket
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -560,6 +561,9 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(settings_handler, '_erasure_workspace', RequestWorkspace(
             table=lambda: workspaces, confirm_platform_admin=no_platform_admin_entry)))
         stack.enter_context(patch.object(settings_handler, 'invoke_lambda_async', invoke))
+        # (8.00.00, G135) the counters' rebuild (shared/aggregates_rebuild_routes.py): its worker, by name.
+        stack.enter_context(patch('shared.aggregates_rebuild_routes.invoke_lambda_async', invoke))
+        stack.enter_context(patch.dict('os.environ', {'AGGREGATES_REBUILD_FUNCTION': 'voc-aggregates-rebuild'}))
         stack.enter_context(patch('shared.assist_jobs.get_jobs_table', return_value=jobs))
         assist = stack.enter_context(patch('shared.assist_jobs.invoke_lambda_async'))
         stack.enter_context(patch.dict('os.environ', {'ASSIST_WORKER_FUNCTION': 'voc-settings-assist'}))
@@ -1375,6 +1379,7 @@ def _seed_feedback_edit() -> None:
     feedback.put_item(Item=_review('', FEEDBACK_A, 'the deployment review'))
     feedback.put_item(Item=_review(f'WS#{WS_A}#', FEEDBACK_A, f'{A_MARK} parcel came late'))
     feedback.put_item(Item=_review(f'WS#{WS_B}#', FEEDBACK_B, f'{B_MARK} chain slipped'))
+    ensure_raw_bucket()  # (8.00.00: an edit is made only once the review's version is kept there)
 
 
 _FEEDBACK_EDIT_STORES = resolution_stores(_seed_feedback_edit)
@@ -2431,6 +2436,19 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('settings_handler.py', 'GET /settings/erasure'): RouteCase(
         no_ids="the header is its only id: check 1 (each workspace sees its own jobs and sources, never B's)",
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # Replay limits (8.00.00, G135): what a workspace's own reprocess job changed, and its own rebuild of its counters
+    # (one at a time with its reprocess); without the header the deployment's, for the deployment's admins.
+    ('aggregates_rebuild_routes.py', 'GET /settings/categories/reprocess/<job_id>/changes'): RouteCase(
+        ids=_REPROCESS_JOB_IDS, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('aggregates_rebuild_routes.py', 'POST /settings/aggregates/rebuild'): RouteCase(
+        no_ids='the job is new and rebuilds the workspace the header names: check 1 (A starts its own)',
+        body={'date_from': '2026-11-01', 'date_to': '2026-11-02'}, ok_status=202,
+        literals={'2026-11-01': 'a day of the calendar, the same in every workspace',
+                  '2026-11-02': 'a day of the calendar, the same in every workspace'},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('aggregates_rebuild_routes.py', 'GET /settings/aggregates/rebuild'): RouteCase(
+        no_ids="the header is its only id: check 1 (each workspace sees its own rebuild and check, never B's)",
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     # A feedback form's AI draft (7.55.00's AI review, round 1: served by the settings API): the workspace's own job,
     # started and polled by its editors and admins; without the header the deployment's, for any signed-in user.
     ('forms_v2_draft_routes.py', 'POST /settings/form-drafts'): RouteCase(
@@ -2780,8 +2798,9 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('scrapers_handler.py', 'POST /scrapers'): RouteCase(
         no_ids="the scraper is new in A's own list, the workspace is the header: check 1",
         body={'scraper': {'id': 'trail-reviews', 'name': 'Trail reviews', 'base_url': 'https://reviews.example.com/t',
-                          'extraction_method': 'jsonld'}},
+                          'extraction_method': 'jsonld'}, 'mode': 'create'},
         literals={'trail-reviews': "an id the admin chose, unique only within A's own list",
+                  'create': 'the write rule, a new record (required since 8.00.00), the same in every place',
                   'Trail reviews': 'the name the admin typed', 'https://reviews.example.com/t': 'the page to read',
                   'jsonld': 'an extraction method, the same in every place'},
         without_a_workspace=_DEPLOYMENT_SCRAPERS, deployment_admins_without_a_workspace=True),
@@ -2833,8 +2852,9 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('integrations_handler.py', 'POST /integrations/<source>/apps'): RouteCase(
         no_ids="the connector is new in A's own list, the header the only id: check 1",
         shared={'source': _CREDENTIALS_PLUGIN},
-        body={'app': {'id': 'trail-app', 'app_name': 'Trail app', 'app_id': '987654321'}},
+        body={'app': {'id': 'trail-app', 'app_name': 'Trail app', 'app_id': '987654321'}, 'mode': 'create'},
         literals={_CREDENTIALS_PLUGIN: _PLUGIN_OF_THE_CATALOGUE,
+                  'create': 'the write rule, a new record (required since 8.00.00), the same in every place',
                   'trail-app': "an id the admin chose, unique only within A's own list",
                   'Trail app': 'the name the admin typed', '987654321': "the app store's own id of the app"},
         without_a_workspace=_DEPLOYMENT_INTEGRATIONS, deployment_admins_without_a_workspace=True),

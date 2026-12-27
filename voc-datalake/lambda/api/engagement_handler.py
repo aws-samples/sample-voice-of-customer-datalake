@@ -21,6 +21,7 @@ an ask's emails in the background (shared/participants_send.py); ``{"engagement_
 Both are routed before the resolver.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from shared import (
@@ -33,9 +34,12 @@ from shared import (
     participants_ask_routes,
     participants_routes,
     participants_send,
+    write_audit,
 )
-from shared.api import api_handler, create_api_resolver
+from shared.api import api_handler, create_api_resolver, is_admin
 from shared.aws import get_dynamodb_resource, get_lambda_client
+from shared.engagement_identity import POOL_APP, issuer_pool
+from shared.project_access import claim_text, claims_from_event
 from shared.warm_init import warm_at_init
 
 app = create_api_resolver()
@@ -45,6 +49,22 @@ app.include_router(feature_boards_routes.app)
 app.include_router(feature_requests_insights_routes.app)
 app.include_router(feature_requests_search_routes.app)
 app.include_router(feature_requests_routes.app)
+
+
+def _app_pool_admin(event: Mapping[str, Any]) -> bool:
+    """An admin is an app-pool caller in ``admins``; a board pool's token never is, whatever groups it claims
+    (shared/engagement_identity.py)."""
+    return issuer_pool(claim_text(claims_from_event(event), 'iss')) == POOL_APP and is_admin(dict(event))
+
+
+# Every accepted write of the boards and the participants gets its audit row, in the request's workspace or the
+# deployment's own table (D4, G136, shared/write_audit.py); one-click unsubscribe is public and names no one.
+audit_writes = write_audit.middleware(
+    tables={'/participants': 'PARTICIPANTS_TABLE', '/unsubscribe': 'PARTICIPANTS_TABLE',
+            '/feature-requests': 'FEATURE_REQUESTS_TABLE'},
+    admin_of=_app_pool_admin,
+)
+app.use(middlewares=[audit_writes])
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).
 warm_at_init(get_dynamodb_resource, get_lambda_client, participant_mailer.get_sesv2_client)

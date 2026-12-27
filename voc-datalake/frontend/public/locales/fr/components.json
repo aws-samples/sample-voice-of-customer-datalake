@@ -158,7 +158,45 @@
       "ownersUnavailable": "La liste des utilisateurs n'a pas pu être chargée ; impossible d'ajouter des responsables pour le moment.",
       "ownersHint": "Les responsables voient automatiquement les retours de cette catégorie."
     },
+    "rebuild": {
+      "title": "Reconstruire les compteurs",
+      "description": "Les chiffres du tableau de bord sont tenus comme des compteurs à côté des avis. Chaque nuit, le rapprochement quotidien des agrégats recompte la veille à partir des avis stockés et indique ici si les compteurs concordent. Pour réparer une période, reconstruisez-la : les chiffres sont recalculés à partir des avis stockés et écrits tels qu'ils doivent être. Rien n'est supprimé et les avis ne sont pas modifiés.",
+      "workspaceDescription": "Les chiffres de cet espace de travail sont tenus comme des compteurs à côté de ses avis. Chaque nuit, le rapprochement quotidien des agrégats recompte la veille à partir de ses avis stockés et indique ici si les compteurs concordent. Pour réparer une période, reconstruisez-la : seuls les compteurs de cet espace de travail sont recalculés à partir de ses avis. Rien n'est supprimé et les autres espaces de travail ne sont pas touchés.",
+      "noCheck": "Aucune vérification quotidienne n'a encore été effectuée.",
+      "checkedDay": "Dernière vérification : {{day}}",
+      "mismatched": "Compteurs différents : {{count, number}}",
+      "check": {
+        "match": "Les compteurs concordent",
+        "mismatch": "Les compteurs diffèrent",
+        "unsettled": "Encore en arrivée",
+        "too_large": "Journée trop volumineuse pour être vérifiée"
+      },
+      "start": "Reconstruire les compteurs",
+      "rangeHint": "Jusqu'à {{max, number}} jours, aucun après aujourd'hui (UTC). Une journée avec des avis traités dans la dernière heure est ignorée et comptée, car leurs chiffres peuvent encore arriver.",
+      "confirmTitle": "Reconstruire les compteurs ?",
+      "confirmMessage": "Les compteurs du {{from}} au {{to}} sont recalculés à partir des avis stockés et écrits tels qu'ils doivent être. Les avis ne sont pas modifiés et rien n'est supprimé. Un retraitement des catégories ne pourra démarrer qu'à la fin.",
+      "progress": "{{from}} – {{to}} · {{done}} sur {{total}} jours",
+      "counters": {
+        "rows_written": "Compteurs écrits",
+        "rows_unchanged": "Déjà corrects",
+        "rows_zeroed": "Remis à zéro",
+        "rows_conflicted": "Modifiés entre-temps",
+        "days_unsettled": "Jours ignorés (récents)",
+        "days_too_large": "Jours trop volumineux",
+        "days_empty": "Jours sans avis"
+      },
+      "alreadyRunning": "Une reconstruction ou un retraitement de ces compteurs est déjà en cours. Attendez qu'il se termine.",
+      "startError": "La reconstruction n'a pas pu être lancée."
+    },
     "reprocess": {
+      "changes": {
+        "toggle": "Ce qui a changé",
+        "loading": "Chargement des modifications",
+        "error": "Les modifications de cette tâche n'ont pas pu être chargées.",
+        "none": "Cette tâche n'a modifié aucun avis.",
+        "truncated": "Les {{shown}} premiers des {{total}} avis modifiés sont affichés.",
+        "textChanged": "texte modifié (non copié ici)"
+      },
       "title": "Retraiter les retours existants",
       "description": "Après avoir modifié les catégories, recatégorisez les avis déjà enregistrés. Les avis sont mis à jour sur place — rien n'est supprimé.",
       "workspaceDescription": "Après avoir modifié les catégories ou les dimensions de cet espace de travail, recalculez avec elles ses avis enregistrés. Seuls les avis de cet espace de travail sont lus et mis à jour sur place — rien n'est supprimé, et les autres espaces de travail ne sont pas touchés.",

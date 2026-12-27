@@ -31,7 +31,7 @@ vi.mock('../../api/client', () => ({
 vi.mock('../../api/scrapersApi', () => ({
   scrapersApi: {
     getScrapers: () => mockGetScrapers(),
-    saveScraper: (s: unknown) => mockSaveScraper(s),
+    saveScraper: (s: unknown, rules: unknown) => mockSaveScraper(s, rules),
     deleteScraper: (id: string) => mockDeleteScraper(id),
     runScraper: (id: string) => mockRunScraper(id),
     getScraperStatus: (id: string) => mockGetScraperStatus(id),
@@ -453,6 +453,8 @@ describe('Scrapers', () => {
         expect(screen.queryByTestId('scraper-editor')).not.toBeInTheDocument()
       })
       expect(mockSaveScraper).toHaveBeenCalledTimes(1)
+      // A new scraper is sent as a create (`mode` required since 8.00.00, docs/scrapers.md → Write rules).
+      expect(mockSaveScraper.mock.calls[0]?.[1]).toStrictEqual({ mode: 'create' })
     })
 
     it("keeps the editor open with the server's message when the save is rejected", async () => {

@@ -10,6 +10,8 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 import { AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID, AUDIT_DENY_WRITE_SID } from '../utils/audit-row-guard';
 import { byCodeUnit } from '../utils/compare';
+import { HISTORY_DENY_SID } from '../utils/history-row-guard';
+import { ONE_WRITER_ROW_DENY_SID } from '../utils/one-writer-rows';
 import { itemAt } from './guards';
 
 /** The condition of the migration's freeze read (lib/utils/workspace-resolution-grants.ts
@@ -76,14 +78,16 @@ export const SLUG_GUARD_READ_CONDITION = {
 } as const;
 
 const AUDIT_ROW_GUARD_SIDS: ReadonlySet<string> = new Set([AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID,
-  AUDIT_DENY_OTHER_PARTITION_SID]);
+  AUDIT_DENY_OTHER_PARTITION_SID, HISTORY_DENY_SID, ONE_WRITER_ROW_DENY_SID]);
 
 /**
  * Whether a statement is one of the audit-row Denies (lib/utils/audit-row-guard.ts) that applyAppAspects adds to
- * every role writing a table that holds `AUDIT#*` rows. The statement readers here and in api-stack-template.ts
+ * every role writing a table that holds `AUDIT#*` rows, or (8.00.00) the plugin config history Deny
+ * (lib/utils/history-row-guard.ts) every voc-aggregates writer carries or attaches, or (8.00.00) the one-writer rows'
+ * Deny it adds beside them (lib/utils/one-writer-rows.ts). The statement readers here and in api-stack-template.ts
  * drop them: a per-role least-privilege case pins what the ROLE is granted, and those Denies are the same on every
- * writer, pinned once over the whole app by audit-row-guard.test.ts. The IAM-size cases read the raw template, so
- * they still count them.
+ * writer, pinned once over the whole app by audit-row-guard.test.ts, history-row-guard.test.ts and
+ * one-writer-rows.test.ts. The IAM-size cases read the raw template, so they still count them.
  */
 export function isAuditRowGuardStatement(statement: { readonly Sid?: string }): boolean {
   if (statement.Sid === undefined) return false;

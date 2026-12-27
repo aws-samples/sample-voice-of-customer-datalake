@@ -626,6 +626,7 @@ class TestClearingExistingPersonas:
         table.query.return_value = {'Items': items}
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
+                patch.object(projects, '_delete_persona_revisions'), \
                 patch.object(projects, '_after_personas_deleted') as audit:
             projects._clear_existing_personas('proj-1', workspace=None)
         return self.Cleared(table, sweep, audit)

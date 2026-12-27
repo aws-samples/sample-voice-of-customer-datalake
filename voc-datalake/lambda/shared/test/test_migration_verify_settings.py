@@ -43,19 +43,18 @@ def verify() -> Iterator[ModuleType]:
 
 def _wired(m2: ModuleType, found: Any, *, tokens: dict[str, str], exa_key: str | None) -> SimpleNamespace:
     """The script's store over ``copy_deployment``'s moto tables with the three steps' sources: the core stack's key,
-    the API secret and the workspaces API's ceiling (the plugins), the design integrations secret and the Exa key."""
+    the API secret and the workspaces API's ceiling (the plugins), the design-tool tokens' parameter and the Exa key."""
     kms, ssm = boto3.client('kms', region_name=REGION), boto3.client('ssm', region_name=REGION)
     secrets = boto3.client('secretsmanager', region_name=REGION)
     cmk = kms.create_key()['KeyMetadata']['KeyId']
     api = secrets.create_secret(Name='voc-api-secrets', SecretString=json.dumps(plugins.SECRET))['ARN']
-    design = secrets.create_secret(Name='voc-design-integrations', SecretString=json.dumps(tokens))['ARN']
+    # The deployment's design-tool tokens: its SecureString since 8.00.00 (lib/utils/deployment-parameters.ts).
+    ssm.put_parameter(Name='/voc/design/integrations', Value=json.dumps(tokens), Type='SecureString')
     if exa_key is not None:
         ssm.put_parameter(Name=EXA_PARAMETER, Value=exa_key, Type='SecureString')
     resources = [{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey1A2B3C4D', 'PhysicalResourceId': cmk},
                  {'ResourceType': 'AWS::SecretsManager::Secret', 'LogicalResourceId': 'VocApiSecrets5E6F7A8B',
                   'PhysicalResourceId': api},
-                 {'ResourceType': 'AWS::SecretsManager::Secret', 'LogicalResourceId': 'DesignIntegrationsSecret4B5A6978',
-                  'PhysicalResourceId': design},
                  {'ResourceType': 'AWS::Lambda::Function', 'LogicalResourceId': 'WorkspacesApi9C0D1E2F',
                   'PhysicalResourceId': plugins.FUNCTION}]
     deployment = m2.m1.Deployment(resources=resources, tables={'workspaces': 'voc-workspaces'},

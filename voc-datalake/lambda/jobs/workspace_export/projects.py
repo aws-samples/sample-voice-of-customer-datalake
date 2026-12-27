@@ -131,11 +131,13 @@ _JOB_KIND: Final = (_BEGINS, 'JOB#')
 #: The fields each allowlisted entity exports, and no other (a field added to these rows later never reaches the
 #: export by default).
 #: A version partition's rows: a series' counter (without its migration lease, ``migration_owner`` and
-#: ``migration_expires_at``), an allocation's history, a legacy assignment and an unmanaged document's saved revision.
+#: ``migration_expires_at``), an allocation's history, a legacy assignment, an unmanaged document's saved revision and
+#: (8.00.00, shared/persona_history.py) a persona's saved revision, its ``persona`` narrowed as a persona row is.
 VERSION_FIELDS: Final = (
     'pk', 'sk', 'document_id', 'document_type', 'base_title', 'normalized_base_title', 'title', 'version',
     'last_version', 'allocation_id', 'document_pk', 'document_sk', 'source_document_sk', 'revision', 'content',
-    'saved_at', 'replaced_at', 'edit_kind', 'restored_from_version', 'created_at', 'updated_at',
+    'saved_at', 'replaced_at', 'edit_kind', 'restored_from_version', 'created_at', 'updated_at', 'persona_id',
+    'persona',
 )
 #: A comment thread as the project's team sees it (shared/document_comments.py ``thread_view``, ``team``), plus its
 #: key, its project and its marks' history; ``author``, ``replies``, ``addressed`` and ``addressed_history`` are
@@ -203,11 +205,20 @@ def _job(item: Mapping[str, Any]) -> dict[str, Any] | None:
     return shown
 
 
+def _version(item: Mapping[str, Any]) -> dict[str, Any]:
+    """A version partition's row with ``VERSION_FIELDS`` only; a persona revision's ``persona`` with the attributes a
+    persona row exports only (project_fields.py ``EXPORTED``)."""
+    shown = only(item, VERSION_FIELDS)
+    if isinstance(shown.get('persona'), Mapping):
+        shown['persona'] = {name: value for name, value in shown['persona'].items() if name in EXPORTED}
+    return shown
+
+
 #: How each entity's rows are written (None: the row is left out), before the secret-name check of their nested
 #: maps (project_fields.py ``nested_scrubbed``; ``classified`` runs it itself).
 _SHOWN: Final[Mapping[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]]] = {
     'document_comments': _thread, 'project_jobs': _job,
-    'document_versions': lambda item: only(item, VERSION_FIELDS),
+    'document_versions': _version,
     'project_lists': lambda item: only(item, LIST_FIELDS),
 }
 #: The entities written through project_fields.py's classification.

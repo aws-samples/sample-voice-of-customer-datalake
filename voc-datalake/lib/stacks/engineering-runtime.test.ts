@@ -173,11 +173,16 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     expect(statements.map((statement) => statement.Sid ?? [statement.Action].flat().join()).sort((a, b) => a.localeCompare(b, 'en')))
       // (W7d: the writers' fence's read of a workspace's META status, no Sid: grantWorkspaceStatusRead)
       .toStrictEqual(['dynamodb:GetItem', 'HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
-        'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartFlowMonthTotal', 'StartHardCapSetting',
+        'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartBudgetHold', 'StartFlowMonthTotal', 'StartHardCapSetting',
         'StartReadsTheModelCheck', 'StartRunRows', 'StopRunReads', 'SwitchTheSupervisorOn']);
     // (7.616.00) the Kiro listing's rows, read only, at a start where a judgement seat on Kiro takes Fable
     expect(statements.find((statement) => statement.Sid === 'KiroListingReads')).toMatchObject({
       Action: 'dynamodb:GetItem', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['KIRO_LISTING#*'] } },
+    });
+    // (8.00.00) a hard-capped start's hold on its flow's month: updates of the spend partitions only
+    expect(statements.find((statement) => statement.Sid === 'StartBudgetHold')).toMatchObject({
+      Action: 'dynamodb:UpdateItem', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+        'WS#default#SPEND#20??-??', `WS#${ONE_WORKSPACE}#SPEND#20??-??`] } },
     });
     const invokes = statements.filter((statement) => JSON.stringify(statement.Action) === '"lambda:InvokeFunction"');
     // (the runtime by its function's name, the broker through its function URL alone)
@@ -535,11 +540,12 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     });
   });
 
-  it('lets the launch read the skills\' rows (the coach\'s statement), never delete one (7.50.00)', () => {
-    // The skills' rows: the launch's resolution reads them (GetItem), the coach's proposal writes them.
+  it('lets the launch read the skills\' rows (the coach\'s statement), never write or delete one (7.50.00, G155)', () => {
+    // The skills' rows: the launch's resolution reads them (GetItem); the coach's proposal is the writer's
+    // (voc-engineering-proposals, engineering-proposals.test.ts).
     expect(JSON.stringify(on.template.toJSON())).not.toMatch(/"dynamodb:DeleteItem"[^\]]*WS#\*#SKILL#\*/);
     expect(policiesWithStatement(on.template, 'EngineeringSupervisorRole', {
-      Sid: 'LearningCoachSkills', Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      Sid: 'LearningCoachSkills', Action: 'dynamodb:GetItem',
       Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*'] } },
     })).toHaveLength(1);
   });
@@ -624,6 +630,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
   it.each([
     ['SpendTotals', 'dynamodb:GetItem', 'WS#default#SPEND#20??-??'],
+    // (8.00.00) the hard cap's holds: a month's HOLD# rows, read to give back a dead run's hold
+    ['SpendHolds', 'dynamodb:Query', 'WS#default#SPEND#20??-??'],
     ['BudgetAlerts', ['dynamodb:GetItem', 'dynamodb:UpdateItem'], 'WS#default#BUDGET#20??-??'],
     ['HardCapSetting', 'dynamodb:GetItem', `SETTINGS#engineering,WS#${ONE_WORKSPACE}#SETTINGS#engineering`],
   ])('gives the supervisor alone %s (%s on %s): a flow\'s month total, the alerts\' own partition', (sid, action, keys) => {
@@ -674,11 +682,9 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     }
 
     it.each([
-      ['LearningCoachSkills', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], 'WS#*#SKILL#*'],
-      ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-        'WS#*#AMEM#ROLE#*'],
-      ['LearningScorecards', 'dynamodb:PutItem', 'WS#*#SCORE#*'],
-    ])('grants the runtime %s on those partitions only, never a delete', (sid, actions, partition) => {
+      ['LearningCoachSkills', 'dynamodb:GetItem', 'WS#*#SKILL#*'],
+      ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'], 'WS#*#AMEM#ROLE#*'],
+    ])('grants the runtime %s on those partitions only, reads only (G155: the writes are the writer\'s)', (sid, actions, partition) => {
       expect(statement(sid)).toMatchObject({
         Effect: 'Allow', Action: actions,
         Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] } },
@@ -722,8 +728,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(invoke).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
       expect(JSON.stringify(invoke?.Resource)).toMatch(/:function:voc-engineering-runtime"\]\]\}$/);
       // (the others: the checkout cache's writer, engineering-cache.test.ts; the broker, only through its function URL,
-      // for the reactions read, engineering-reactions.test.ts)
-      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(3);
+      // for the reactions read, engineering-reactions.test.ts; the learning loop's writer, engineering-proposals.test.ts)
+      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(4);
     });
 
     it('lets the runtime call the allowlisted Claude models (the coach), and the delivery none', () => {

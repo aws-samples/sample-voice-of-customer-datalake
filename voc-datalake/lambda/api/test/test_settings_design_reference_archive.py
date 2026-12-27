@@ -122,7 +122,7 @@ class TestTheSvgLogoHandOff:
                                                 'url': 'https://github.com/acme/ui'}}
         with patch.object(settings_handler, 'aggregates_table', table), \
                 patch.object(settings_handler, 'DESIGN_CAPTURE_FUNCTION', function), \
-                patch.object(settings_handler, '_read_integration_secret', return_value={}), \
+                patch.object(settings_handler, '_read_deployment_tokens', return_value={}), \
                 patch.object(settings_handler, 'get_s3_client'), \
                 patch.object(settings_handler.design_references, 'process_reference',
                              return_value={'status': 'ready'}) as process:

@@ -1,8 +1,8 @@
 /**
  * VocCoreStack's identity layer: the Cognito user pool (custom-message trigger,
  * web client, hosted-UI domain, groups), the greenfield admin bootstrap, the
- * opt-in global model pin, and the identity pool with its authenticated role (unused by the app since
- * 5.64.00; kept until a release removes it).
+ * opt-in global model pin, and (transitional, 8.00.00) the identity pool, with no role and unused since 5.64.00,
+ * kept one more release only for the export the deployed 7.x VocApiStack imports.
  * Created on the stack itself (not a child construct), so logical ids are unchanged.
  */
 import * as cdk from 'aws-cdk-lib';
@@ -26,6 +26,7 @@ import type { CoreBuildContext } from './core-cdn';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { isDevDeployment } from '../utils/context';
 import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
+import { appPoolSignIn, requireMfaEnabled } from '../utils/require-mfa';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 
 /** The Cognito group of platform admins (docs/multi-workspace.md). */
@@ -110,8 +111,9 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
     // stays the other first factor. Passkeys need the Essentials plan (the default for new pools; set here
     // so an older Lite pool moves too), or Plus with `-c cognitoPlus=true` / performanceTier (lib/utils/cognito-plus.ts).
     // The relying party is the site the SPA is served from.
+    // With `-c requireMfa=true` (lib/utils/require-mfa.ts) the password alone, then an authenticator-app code.
     ...userPoolFeaturePlan(stack),
-    signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
+    ...appPoolSignIn(stack),
     passkeyRelyingPartyId: frontendDomainName,
     passkeyUserVerification: cognito.PasskeyUserVerification.REQUIRED,
     removalPolicy: ctx.dataProtection.removalPolicy,
@@ -151,8 +153,10 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
   // Deleted with the stack (teardown), but KEPT if a change ever forces a replacement:
   // every user's `sub` keys project ownership, conversations, memory and plan approvals.
   retainOnReplace(userPool);
+  // COG2 (MFA required) passes with -c requireMfa=true, so its acknowledgement applies only while MFA is off.
   acknowledgeNagOnResource(userPool, [
-    ...cognitoSecuritySuppressions, ...(cognitoPlusEnabled(stack) ? [] : cognitoPlusOffSuppressions),
+    ...(requireMfaEnabled(stack) ? [] : cognitoSecuritySuppressions),
+    ...(cognitoPlusEnabled(stack) ? [] : cognitoPlusOffSuppressions),
   ]);
 
   // User Pool Client
@@ -346,8 +350,14 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
   }
 
   // ============================================
-  // COGNITO IDENTITY POOL (unused since 5.64.00: no app code exchanges tokens for AWS credentials)
+  // COGNITO IDENTITY POOL: TRANSITIONAL (8.00.00), kept only for its export (core-stack.ts)
   // ============================================
+  // Unused since 5.64.00: nothing exchanges a User Pool session for AWS credentials (chat streams over
+  // `POST /chat/stream` behind the Cognito authorizer; private CDN paths use signed URLs the API mints). Since 8.00.00
+  // it has no role: its authenticated role and the role attachment are deleted, so the pool hands no credentials to
+  // anyone (issue #254), and config.json no longer names it. The pool itself stays one more release only because the
+  // deployed 7.x VocApiStack imports its id and VocCoreStack deploys first: CloudFormation refuses to delete an export
+  // still in use. It goes, with that export, in the release after 8.00.00.
   const identityPool = new cognito.CfnIdentityPool(stack, 'VocIdentityPool', {
     identityPoolName: ctx.uniqueName('voc-identity-pool'),
     allowUnauthenticatedIdentities: false,
@@ -355,39 +365,6 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
       clientId: userPoolClient.userPoolClientId,
       providerName: userPool.userPoolProviderName,
     }],
-  });
-
-  // Create authenticated role for Identity Pool users
-  const authenticatedRole = new iam.Role(stack, 'CognitoAuthenticatedRole', {
-    assumedBy: new iam.FederatedPrincipal(
-      'cognito-identity.amazonaws.com',
-      {
-        StringEquals: {
-          'cognito-identity.amazonaws.com:aud': identityPool.ref,
-        },
-        'ForAnyValue:StringLike': {
-          'cognito-identity.amazonaws.com:amr': 'authenticated',
-        },
-      },
-      'sts:AssumeRoleWithWebIdentity'
-    ),
-    description: 'Role for authenticated Cognito Identity Pool users',
-  });
-
-  // NO PERMISSIONS BY DESIGN: since 5.61.00 the SPA configures Amplify with the
-  // user pool only, and since 5.64.00 it no longer reads identityPoolId (config.json
-  // still carries it for one release, for cached older pages), so nothing exchanges
-  // a User Pool session for Identity Pool credentials. Chat streams over
-  // `POST /chat/stream` behind the Cognito authorizer, and private CDN paths use
-  // signed URLs the API mints. The pool and role stay until the release that
-  // deletes them (CHANGELOG 5.64.00, Deprecated). See issue #254.
-
-  // Attach role to Identity Pool
-  new cognito.CfnIdentityPoolRoleAttachment(stack, 'IdentityPoolRoleAttachment', {
-    identityPoolId: identityPool.ref,
-    roles: {
-      authenticated: authenticatedRole.roleArn,
-    },
   });
 
   return {

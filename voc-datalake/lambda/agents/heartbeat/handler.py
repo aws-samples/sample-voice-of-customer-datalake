@@ -71,6 +71,7 @@ from shared.migration_mark import (
     marked_workspace,
 )
 from shared.request_workspace import is_current_member, is_live_workspace
+from shared.review_quotes import REVIEW_TEXT_FIELDS
 from shared.scheduled_runs import recorded_run
 from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import parse_iso
@@ -213,9 +214,10 @@ def walk_reviews(feedback_table: Any, scope: Mapping[str, Any], since: datetime,
     since = max(since, now - timedelta(days=MAX_NEW_REVIEW_DAYS))
     cursor_key = store.iso(since)
     count, kept = 0, []
-    # (only what the scope and the kind read: an agent's source scope its sources, an engineering agent its ids)
+    # (only what the scope and the kind read: an agent's source scope its sources, an engineering agent its ids and,
+    # 8.00.00, the texts its run keeps the sentence hashes of, never the texts themselves)
     fields = ['category', 'subcategory', 'tags', *(['source_platform'] if scope.get('sources') else []),
-              *(['feedback_id', '#dims'] if feedback_type else [])]
+              *(['feedback_id', '#dims', *REVIEW_TEXT_FIELDS] if feedback_type else [])]
     for day in store.iter_days(since.strftime('%Y-%m-%d'), now.strftime('%Y-%m-%d')):
         partition = f'DATE#{day}' if workspace is None else date_pk(workspace, day)
         kwargs: dict[str, Any] = {'IndexName': FEEDBACK_BY_DATE_INDEX, 'ProjectionExpression': ', '.join(fields)}

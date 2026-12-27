@@ -15,6 +15,7 @@ import { apiTemplate, apiTemplateEngineeringOff, policyStatementsOf } from '../t
 import { corePolicyIdsOf, corePolicyStatementsOf, coreTemplateOf } from '../test-support/core-held-policies';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
+import { HISTORY_POLICY_ID_PREFIX } from '../utils/history-row-guard';
 import { AGENTS_ENGINEERING_POLICY_ID } from './api-assistant-lambdas';
 import { coreStackOf } from './api-core-policies';
 import { WORKSPACE_JOBS_POLICY_ID } from './api-workspace-export';
@@ -77,8 +78,10 @@ describe('VocApiStack roles\' policies in VocCoreStack', { timeout: SYNTH_TIMEOU
   });
 
   it('holds the workspaces API\'s job starts, job reads and download signing in VocCoreStack, none of them inline', () => {
+    // (8.00.00, G136) And, as a writer of voc-aggregates that writes no plugin config history, the history guard's
+    // no-writes policy (lib/utils/history-row-guard.ts), attached by the aspects after the role's own.
     expect(corePolicyIdsOf(apiTemplate(), 'WorkspacesLambdaRole').map((id) => id.replace(/[0-9A-F]{8}$/, '')))
-      .toStrictEqual([WORKSPACE_JOBS_POLICY_ID]);
+      .toStrictEqual([WORKSPACE_JOBS_POLICY_ID, `${HISTORY_POLICY_ID_PREFIX}NoWrites`]);
     expect(sidsOf(corePolicyStatementsOf(apiTemplate(), 'WorkspacesLambdaRole'))).toStrictEqual(WORKSPACES_CORE_SIDS);
     expect(inlineSids(apiTemplate(), 'WorkspacesLambdaRole').filter((sid) => WORKSPACES_CORE_SIDS.includes(sid)))
       .toStrictEqual([]);
@@ -105,7 +108,7 @@ describe('VocApiStack roles\' policies in VocCoreStack', { timeout: SYNTH_TIMEOU
     expect(corePolicyIdsOf(off, 'AgentsLambdaRole')).toStrictEqual([]);
     expect(policyStatementsOf(off, 'AgentsLambdaRole').length).toBeGreaterThan(0);
     expect(corePolicyIdsOf(off, 'WorkspacesLambdaRole').map((id) => id.replace(/[0-9A-F]{8}$/, '')))
-      .toStrictEqual([WORKSPACE_JOBS_POLICY_ID]);
+      .toStrictEqual([WORKSPACE_JOBS_POLICY_ID, `${HISTORY_POLICY_ID_PREFIX}NoWrites`]);
   });
 
   it('refuses a KMS key of VocApiStack\'s own: the policies would land in VocApiStack', () => {

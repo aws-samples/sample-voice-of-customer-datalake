@@ -5,8 +5,9 @@
  * The list holds every workspace of the deployment by name, a page at a time; a row this build cannot read is left
  * out. Creating one makes the caller its admin. A trial workspace (7.71.00, docs/multi-workspace.md "Trial
  * workspaces") is created the same way with `trial: {days, pack}`, and extended (14, 30 or 60 more days) or converted
- * into a regular workspace with `POST /platform/workspaces/{id}/trial/extend` and `…/convert`; it never deletes itself. The answers still carry `secret_status` (always `ready` since decision
- * 19, docs/multi-workspace.md → Credentials: a workspace's credentials need no secret); the console reads nothing of it.
+ * into a regular workspace with `POST /platform/workspaces/{id}/trial/extend` and `…/convert`; it never deletes itself.
+ * Since 8.00.00 the answers carry no `secret_status` (always `ready` since decision 19, docs/multi-workspace.md →
+ * Credentials); an older API's answer that still sends it reads the same, the field dropped by the schemas below.
  *
  * @module api/platformWorkspacesApi
  */

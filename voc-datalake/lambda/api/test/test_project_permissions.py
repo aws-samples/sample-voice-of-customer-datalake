@@ -45,7 +45,7 @@ _SHARED_DIR = Path(__file__).resolve().parents[2] / 'shared'
 ROUTER_SOURCES = (_SHARED_DIR / 'document_review_routes.py', _SHARED_DIR / 'persona_copy_routes.py',
                   _SHARED_DIR / 'persona_grounding_routes.py', _SHARED_DIR / 'project_validation_routes.py',
                   _SHARED_DIR / 'voice_session_routes.py', _SHARED_DIR / 'product_source_routes.py',
-                  _SHARED_DIR / 'product_proposal_routes.py')
+                  _SHARED_DIR / 'product_proposal_routes.py', _SHARED_DIR / 'document_lineage_routes.py')
 _ROUTE_PATTERN = re.compile(r'@app\.(get|post|put|patch|delete)\(\s*"([^"]+)"')
 
 

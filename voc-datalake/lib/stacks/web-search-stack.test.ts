@@ -209,10 +209,11 @@ describe('VocWebSearchStack — the both-halves-off invariant is enforced, not j
     expect(() => construct({ deployWebSearch: false })).toThrow(/both halves are disabled/);
   });
 
-  it('holds only the CLOUDFRONT web ACL when that is all it is asked for (-c enableWaf=true, lib/utils/waf.ts)', () => {
+  it('holds only the CLOUDFRONT web ACL and its traffic log when that is all it is asked for (-c enableWaf=true, lib/utils/waf.ts)', () => {
     const stack = construct({ deployWebSearch: false, cloudFrontWebAcl: true });
     const resources = z.record(z.string(), z.object({ Type: z.string() })).parse(Template.fromStack(stack).toJSON().Resources);
-    expect(Object.values(resources).map((resource) => resource.Type)).toStrictEqual(['AWS::WAFv2::WebACL']);
+    expect(Object.values(resources).map((resource) => resource.Type).sort(byCodeUnit))
+      .toStrictEqual(['AWS::Logs::LogGroup', 'AWS::WAFv2::LoggingConfiguration', 'AWS::WAFv2::WebACL']);
     expect(stack.frontendWebAclArn).toBeDefined();
     expect(stack.gatewayUrl).toBeUndefined();
   });

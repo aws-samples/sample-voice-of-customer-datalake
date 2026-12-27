@@ -110,19 +110,23 @@ class TestKeepSilverVersion:
         assert uri.startswith('s3://raw-bucket/silver/webscraper/fb1/')
         failures.assert_not_called()
 
-    @pytest.mark.parametrize('error', [_client_error('AccessDenied'), BotoCoreError()])
-    def test_failure_never_raises_and_is_counted(self, s3, failures, error):
+    @pytest.mark.parametrize('error', [_client_error('AccessDenied'), BotoCoreError(), RuntimeError('no client')])
+    def test_a_failure_is_raised_and_counted_so_the_change_does_not_run(self, s3, failures, error):
+        """TENETS.md D1 (8.00.00): no in-place change without its version."""
         s3.put_object.side_effect = error
-        assert sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[]) is None
+        with pytest.raises(sp.SilverVersionNotKept):
+            sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[])
         failures.assert_called_once_with(name='SilverVersionFailures', unit='Count', value=1)
 
     def test_no_bucket(self, monkeypatch, failures):
         monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
-        assert sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[]) is None
+        with pytest.raises(sp.SilverVersionNotKept, match='no bucket'):
+            sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[])
         failures.assert_called_once()
 
     def test_no_feedback_id(self, s3, failures):
-        assert sp.keep_silver_version({'source_platform': 's'}, actor=ACTOR, reason='r', changed_fields=[]) is None
+        with pytest.raises(sp.SilverVersionNotKept):
+            sp.keep_silver_version({'source_platform': 's'}, actor=ACTOR, reason='r', changed_fields=[])
         s3.put_object.assert_not_called()
         failures.assert_called_once()
 
@@ -151,7 +155,8 @@ class TestAWorkspaceItem:
         (WS_ITEM, WorkspaceScope('ws_7ZZZZZZZZZZZZZZZZZZZZZZZZZ')),  # another workspace's
     ])
     def test_an_item_outside_its_scope_keeps_nothing_and_is_counted(self, s3, failures, item, scope):
-        assert sp.keep_silver_version(item, actor=ACTOR, reason='r', changed_fields=[], scope=scope) is None
+        with pytest.raises(sp.SilverVersionNotKept, match='not in the scope'):
+            sp.keep_silver_version(item, actor=ACTOR, reason='r', changed_fields=[], scope=scope)
         s3.put_object.assert_not_called()
         failures.assert_called_once_with(name='SilverVersionFailures', unit='Count', value=1)
 

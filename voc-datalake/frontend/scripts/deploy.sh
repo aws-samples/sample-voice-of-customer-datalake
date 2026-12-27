@@ -58,7 +58,6 @@ DISTRIBUTION_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="Distri
 COGNITO_USER_POOL_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="UserPoolId") | .OutputValue')
 COGNITO_CLIENT_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="UserPoolClientId") | .OutputValue')
 COGNITO_REGION=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="CognitoRegion") | .OutputValue // "us-west-2"')
-IDENTITY_POOL_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="IdentityPoolId") | .OutputValue')
 # The hosted-UI host the MCP OAuth consent page may navigate to (empty: the SPA refuses that redirect).
 HOSTED_UI_DOMAIN=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="UserPoolDomain") | .OutputValue // empty')
 # The host lib/stacks/api-mcp-oauth.ts cognitoHostedUiHost builds (lib/utils/deploy-scripts.test.ts pins this pattern).
@@ -119,19 +118,12 @@ if [ -z "$API_ENDPOINT" ] || [ "$API_ENDPOINT" = "null" ]; then
   exit 1
 fi
 
-# TRANSITIONAL (5.64.00): an empty value would break a cached pre-5.64 page just like a missing key.
-if [ -z "$IDENTITY_POOL_ID" ] || [ "$IDENTITY_POOL_ID" = "null" ]; then
-  echo "Error: Could not fetch IdentityPoolId from $CORE_STACK"
-  exit 1
-fi
-
 echo "  Bucket: $BUCKET_NAME"
 echo "  Distribution: $DISTRIBUTION_ID"
 echo "  API Endpoint: $API_ENDPOINT"
 echo "  Cognito Pool: $COGNITO_USER_POOL_ID"
 echo "  Cognito Client: $COGNITO_CLIENT_ID"
 echo "  Cognito Region: $COGNITO_REGION"
-echo "  Identity Pool: $IDENTITY_POOL_ID"
 echo "  Email: $EMAIL_AVAILABLE"
 echo "  Engineering: $ENGINEERING_AVAILABLE"
 echo "  Workspace delete: $WORKSPACE_DELETE_AVAILABLE"
@@ -147,8 +139,6 @@ npm run build
 echo ""
 echo "Step 3: Generating runtime config.json..."
 
-# cognito.identityPoolId is TRANSITIONAL (5.64.00): the SPA ignores it, but a cached pre-5.64 bundle
-# still requires it. It goes with the identity pool (lib/utils/deploy-scripts.test.ts).
 # Use jq to properly escape values and generate valid JSON. The same shape the
 # CDK deploy writes (VocApiStack runtimeConfig) and RuntimeConfigSchema reads
 # (frontend/src/runtimeConfig.ts); lib/utils/deploy-scripts.test.ts pins the three.
@@ -157,7 +147,6 @@ jq -n \
   --arg userPoolId "$COGNITO_USER_POOL_ID" \
   --arg clientId "$COGNITO_CLIENT_ID" \
   --arg region "$COGNITO_REGION" \
-  --arg identityPoolId "$IDENTITY_POOL_ID" \
   --arg hostedUiDomain "$HOSTED_UI_DOMAIN" \
   --argjson webSearch "$([ "$WEB_SEARCH_AVAILABLE" = "true" ] && echo true || echo false)" \
   --argjson email "$([ "$EMAIL_AVAILABLE" = "true" ] && echo true || echo false)" \
@@ -179,7 +168,6 @@ jq -n \
       userPoolId: $userPoolId,
       clientId: $clientId,
       region: $region,
-      identityPoolId: $identityPoolId,
       hostedUiDomain: $hostedUiDomain
     },
     features: {

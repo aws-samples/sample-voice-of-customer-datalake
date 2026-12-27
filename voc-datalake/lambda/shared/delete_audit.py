@@ -51,6 +51,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from botocore.exceptions import ClientError
 
+from shared.actor_stamp import PLAN_ACTOR_KIND, PLAN_ID_FIELD
 from shared.ai_writing import PLAN_PRINCIPAL_CLAIM, PLAN_PRINCIPAL_PREFIX
 from shared.api import get_caller_groups
 from shared.audit_rows import put_new_audit_row
@@ -88,7 +89,8 @@ def actor_from_event(event: Mapping[str, Any], *, admin: bool | None = None) -> 
     """``{sub, kind}`` of an API Gateway event's caller (never an email).
 
     ``agent`` / ``mcp`` for those synthetic subjects, ``plan`` for a plan step acting
-    for its approver (the sub is the approver's), ``admin`` / ``user`` for a person,
+    for its approver (the sub is the approver's, ``plan_id`` the plan's: shared/actor_stamp.py),
+    ``admin`` / ``user`` for a person,
     ``system`` when the event carries no subject. ``admin`` overrides the groups claim
     when the route decided it itself (a board-pool token's groups are never honoured).
     """
@@ -100,10 +102,21 @@ def actor_from_event(event: Mapping[str, Any], *, admin: bool | None = None) -> 
         return {'sub': sub, 'kind': 'agent'}
     if sub.startswith(DELEGATED_SUBJECT_PREFIX):
         return {'sub': sub, 'kind': 'mcp'}
-    if claim_text(claims, PLAN_PRINCIPAL_CLAIM).startswith(PLAN_PRINCIPAL_PREFIX):
-        return {'sub': sub, 'kind': 'plan'}
+    principal = claim_text(claims, PLAN_PRINCIPAL_CLAIM)
+    if principal.startswith(PLAN_PRINCIPAL_PREFIX):
+        return _plan_actor(sub, principal.removeprefix(PLAN_PRINCIPAL_PREFIX))
     is_admin = ADMIN_GROUP in get_caller_groups(dict(event)) if admin is None else admin
     return {'sub': sub, 'kind': 'admin' if is_admin else 'user'}
+
+
+def _plan_actor(sub: str, plan_id: str) -> dict[str, str]:
+    """A plan step's actor: the approver's ``sub``, ``kind: plan`` and the plan's id when it is one (``pl_…``)."""
+    # Imported here: only a plan step's write reads the plan contract (shared/plan_contract.json), not every route.
+    from shared.plan_schema import is_plan_id
+    actor = {'sub': sub, 'kind': PLAN_ACTOR_KIND}
+    if is_plan_id(plan_id):
+        actor[PLAN_ID_FIELD] = plan_id
+    return actor
 
 
 def _texts(values: Mapping[str, object]) -> dict[str, str]:

@@ -32,7 +32,7 @@ from shared.exceptions import ApiError, ConflictError, ServiceError, ValidationE
 from shared.feedback_partitions import category_partition
 from shared.logging import logger
 from shared.project_access import Caller
-from shared.silver_provenance import change_stamp, fields_of_update, keep_silver_version
+from shared.silver_provenance import SilverVersionNotKept, change_stamp, fields_of_update, keep_silver_version
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -189,15 +189,23 @@ def assignment_clauses(fields: Mapping[str, Any], prefix: str) -> tuple[list[str
     return sets, names, values
 
 
+#: The edit's answer when the review's version could not be kept: nothing was changed (TENETS.md D1).
+VERSION_NOT_KEPT_MESSAGE = "Could not keep this review's history, so nothing was changed. Please retry."
+
+
 def keep_before_edit(item: Mapping[str, Any], edit: ManualEdit, update_kwargs: Mapping[str, Any], *,
                      workspace: WorkspaceScope | None) -> None:
-    """Keep ``item`` as it was before ``update_kwargs`` ran (``shared.silver_provenance``; never raises); an item of
-    the workspace ``workspace`` under ``ws/{ws}/silver/``.
+    """Keep ``item`` as it was before ``update_kwargs`` runs (``shared.silver_provenance``); an item of the workspace
+    ``workspace`` under ``ws/{ws}/silver/``.
 
-    Called once the conditional update succeeded, so a refused edit leaves no version.
+    Called BEFORE the conditional update (8.00.00): a version that cannot be written is a ``ServiceError`` and the
+    edit is not made. An edit refused afterwards (a 409) leaves the copy of the review as it was read.
     """
-    keep_silver_version(item, actor=edit.actor, reason=edit.reason, changed_fields=fields_of_update(update_kwargs),
-                        scope=workspace)
+    try:
+        keep_silver_version(item, actor=edit.actor, reason=edit.reason,
+                            changed_fields=fields_of_update(update_kwargs), scope=workspace)
+    except SilverVersionNotKept as exc:
+        raise ServiceError(VERSION_NOT_KEPT_MESSAGE) from exc
 
 
 def update_expression(sets: list[str], removes: list[str]) -> str:

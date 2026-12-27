@@ -13,6 +13,12 @@ import {
 const form = { ...defaultSourceProfile('feedback_form', 'Feedback forms', 'allow') }
 
 describe('normalizeSourceSettings', () => {
+  it("keeps the row's version its editors read (8.00.00), to send back as base_etag", () => {
+    expect(normalizeSourceSettings({ sources: [], default_pii: 'redact', default_pii_saved: true, etag: 'abc123' }))
+      .toStrictEqual({ sources: [], defaultPii: 'redact', defaultPiiSaved: true, formsPii: null, etag: 'abc123' })
+    expect(normalizeSourceSettings({ sources: [], etag: 'x'.repeat(65) })).not.toHaveProperty('etag')
+  })
+
   it("reads an editor's answer: the profiles, the default and whether it was saved", () => {
     expect(normalizeSourceSettings({ sources: [form], default_pii: 'redact', default_pii_saved: true, feedback_form_pii: 'allow' }))
       .toStrictEqual({ sources: [form], defaultPii: 'redact', defaultPiiSaved: true, formsPii: 'allow' })

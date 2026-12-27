@@ -14,13 +14,23 @@ import {
   VERIFICATION_FIXTURE_PROVIDER_ASSET_EXCLUDES,
   WORKER_TREE_ASSET_EXCLUDES,
 } from '../utils/lambda-asset-excludes';
-import { grantKeyScopedWrites, grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
+import {
+  grantExactReads, grantKeyScopedWrites, grantWrites, type TableRead, type TableWrite,
+} from '../utils/table-write-grants';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { WORKSPACE_AUDIT_PARTITION, grantPinFormLookup } from '../utils/workspace-resolution-grants';
 import { wireFeatureRequestEvidence } from '../utils/feature-request-evidence-grant';
 
 /** Every job updates its own job row (shared/jobs.py: put + update); none deletes one. */
 const JOB_ROW_WRITES: readonly TableWrite[] = ['PutItem', 'UpdateItem'];
+/** (8.00.00, G148) What a job reads of voc-jobs: its own row, by key (shared/jobs.py get_scoped_item, the claim and its
+ *  recovery; shared/job_notices.py); no job lists jobs. */
+const JOB_ROW_READS: readonly TableRead[] = ['GetItem'];
+/** (8.00.00, G148) What the persona generator and the two document jobs read of voc-projects: the project's META by key
+ *  (shared/persona_save.py require_writable_project, shared/document_versions.py), the project's partition (Query) and
+ *  the project-writable ConditionCheck of META in their transactions (shared/project_writes.py
+ *  project_writable_condition: put_project_item, a document version's); no batch read, no Scan. */
+const JOB_PROJECT_READS: readonly TableRead[] = ['GetItem', 'Query', 'ConditionCheckItem'];
 /** What a job writes in voc-projects: new artifacts and their counters. */
 const JOB_PROJECT_WRITES: readonly TableWrite[] = ['PutItem', 'UpdateItem'];
 /** The persona generator's replace mode also deletes the personas it replaces. */
@@ -165,12 +175,15 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Persona Generator Job Lambda
   const personaGeneratorRole = ctx.role('PersonaGeneratorRole');
-  feedbackTable.grantReadData(personaGeneratorRole);
+  // (8.00.00, G148) a job's feedback reads: the window's projected Query and the sample's BatchGetItem
+  // (shared/feedback.py query_feedback_by_date, shared/feedback_sampling.py), a cited review's GetItem; never a Scan.
+  grantExactReads(feedbackTable, personaGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);
   // Personas (Put + Update) and, in replace mode, the personas it replaces (DeleteItem one by one,
   // shared/persona_replace.py clear_personas). No batch.
-  grantReadAndWrites(projectsTable, personaGeneratorRole, JOB_PROJECT_WRITES_WITH_DELETE);
-  grantReadAndWrites(jobsTable, personaGeneratorRole, JOB_ROW_WRITES);
-  aggregatesTable.grantReadData(personaGeneratorRole);
+  grantExactReads(projectsTable, personaGeneratorRole, JOB_PROJECT_READS, JOB_PROJECT_WRITES_WITH_DELETE);
+  grantExactReads(jobsTable, personaGeneratorRole, JOB_ROW_READS, JOB_ROW_WRITES);
+  // (G148) the settings rows (GetItem), a scope's rows (Query) and the cache versions (BatchGetItem); never a Scan.
+  grantExactReads(aggregatesTable, personaGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);
   kmsKey.grantEncryptDecrypt(personaGeneratorRole);
   grantClaudeModels(personaGeneratorRole, 'stream');
   personaGeneratorRole.addToPolicy(new iam.PolicyStatement({
@@ -204,12 +217,12 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Document Generator Job Lambda (PRD/PRFAQ)
   const documentGeneratorRole = ctx.role('DocumentGeneratorRole');
-  feedbackTable.grantReadData(documentGeneratorRole);
+  grantExactReads(feedbackTable, documentGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148, as the persona generator's)
   // New document versions (transactions of Put + Update, shared/document_versions.py); never a delete.
-  grantReadAndWrites(projectsTable, documentGeneratorRole, JOB_PROJECT_WRITES);
-  grantReadAndWrites(jobsTable, documentGeneratorRole, JOB_ROW_WRITES);
+  grantExactReads(projectsTable, documentGeneratorRole, JOB_PROJECT_READS, JOB_PROJECT_WRITES);
+  grantExactReads(jobsTable, documentGeneratorRole, JOB_ROW_READS, JOB_ROW_WRITES);
   // Model picker: read per-surface overrides (documents/prototype) from aggregates.
-  aggregatesTable.grantReadData(documentGeneratorRole);
+  grantExactReads(aggregatesTable, documentGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   // Prototype pin feedback (§6.2): each built prototype gets ONE `prototype_pin`
   // feedback form, created by a conditional put (attribute_not_exists) — so
   // PutItem only: no Update, no Delete, nothing that could change or remove an
@@ -226,8 +239,8 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // report, the extract's text sources, under extracted/) and, since 7.104.00, an uploaded image itself, which the
   // extract sends (owner decision 8: the copy the browser resized before its upload, under raw/;
   // lambda/shared/product_extract.py derives both keys and reads no other object). Never an upload under source/ (a
-  // PDF, DOCX or PPTX, read on the projects API's twin). No ListBucket here, but the role holds a bucket-wide one (the
-  // prototypes' statement below), so a missing key answers 404, not 403: a ClientError either way. ONE statement with
+  // PDF, DOCX or PPTX, read on the projects API's twin). No ListBucket anywhere on this role (8.00.00), so a missing key
+  // answers 403, not 404: a ClientError either way, and product_extract reads no source it has no row for. ONE statement with
   // the two object patterns, GetObject only: a second statement put this role's inline policy past 70% of its quota
   // (api-stack-mcp.test.ts). raw/* stays whole (it holds Markdown and text uploads too,
   // whose text extracted/* already grants): naming the four image extensions instead (raw/*.png, *.jpg, *.gif,
@@ -245,17 +258,18 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   }));
   // Prototype HTML: write new prototypes + read prior ones (feedback-driven
   // regeneration reads the prior prototype's HTML back out of S3). The object reads and puts are scoped to
-  // these prefixes; s3:ListBucket is on the bucket itself with no s3:prefix condition (it lists key names
-  // only, never objects: TENETS.md tenet 6). No delete: the job never removes a prototype (a document delete is the
-  // projects API's).
+  // these prefixes. No delete: the job never removes a prototype (a document delete is the projects API's).
   // Since 3h-S7's drafts part 2 a workspace's too: one workspace id's ws/{id}/prototypes/* (a draft job reads its base
-  // and writes its draft object there, keys built from its job's scope only). One statement for both prefixes, in the
-  // shape of the exact-grants rewrite of CDK's read and put (GetObject, ListBucket, PutObject; the key's encrypt and
-  // decrypt above): the role's inline policy is near its quota (api-stack-mcp.test.ts).
+  // and writes its draft object there, keys built from its job's scope only). One statement for both prefixes
+  // (GetObject, PutObject; the key's encrypt and decrypt above): the role's inline policy is near its quota
+  // (api-stack-mcp.test.ts).
+  // No s3:ListBucket (8.00.00, TENETS.md tenet 6): the job lists nothing, and a bucket-wide ListBucket let it list every
+  // key name of the raw bucket, every workspace's included. An s3:prefix condition would not keep the 404 a missing key
+  // answers (a GetObject carries no prefix), so the job reads a 403 on a key it is granted as missing
+  // (lambda/jobs/document_generator/handler.py `_s3`, shared/aws.py is_unlisted_missing_s3_object).
   documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: ['s3:GetObject', 's3:ListBucket', 's3:PutObject'],
-    resources: [rawDataBucket.bucketArn, ...['prototypes/*', WORKSPACE_PROTOTYPE_OBJECTS]
-      .map((key) => rawDataBucket.arnForObjects(key))],
+    actions: ['s3:GetObject', 's3:PutObject'],
+    resources: ['prototypes/*', WORKSPACE_PROTOTYPE_OBJECTS].map((key) => rawDataBucket.arnForObjects(key)),
   }));
   // The company logo (Company → Design system), inlined into a prototype as a data: URL
   // (lambda/shared/company_logo.py): VocCoreStack's read-only managed policy (KMS decrypt is granted above).
@@ -288,12 +302,12 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Document Merger Job Lambda
   const documentMergerRole = ctx.role('DocumentMergerRole');
-  feedbackTable.grantReadData(documentMergerRole);
+  grantExactReads(feedbackTable, documentMergerRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148, as the persona generator's)
   // The merged document (shared/project_writes.py create_counted_project_child: Put + Update); never a delete.
-  grantReadAndWrites(projectsTable, documentMergerRole, JOB_PROJECT_WRITES);
-  grantReadAndWrites(jobsTable, documentMergerRole, JOB_ROW_WRITES);
+  grantExactReads(projectsTable, documentMergerRole, JOB_PROJECT_READS, JOB_PROJECT_WRITES);
+  grantExactReads(jobsTable, documentMergerRole, JOB_ROW_READS, JOB_ROW_WRITES);
   // Model picker: read the documents-surface override from aggregates.
-  aggregatesTable.grantReadData(documentMergerRole);
+  grantExactReads(aggregatesTable, documentMergerRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   kmsKey.grantEncryptDecrypt(documentMergerRole);
   grantClaudeModels(documentMergerRole, 'invoke');
 
@@ -310,11 +324,13 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Persona Importer Job Lambda
   const personaImporterRole = ctx.role('PersonaImporterRole');
-  // Imported personas (put_project_item_and_increment: Put + Update); it never replaces or deletes one.
-  grantReadAndWrites(projectsTable, personaImporterRole, JOB_PROJECT_WRITES);
-  grantReadAndWrites(jobsTable, personaImporterRole, JOB_ROW_WRITES);
+  // Imported personas (put_project_item_and_increment: Put + Update); it never replaces or deletes one. (8.00.00, G148)
+  // and reads nothing of voc-projects: that one transaction is its only call there (the persona's conditional Put and
+  // META's conditional count, no ConditionCheck), so the grant is write-only, on the table alone.
+  grantWrites(projectsTable, personaImporterRole, JOB_PROJECT_WRITES);
+  grantExactReads(jobsTable, personaImporterRole, JOB_ROW_READS, JOB_ROW_WRITES);
   // Model picker: read the documents-surface override from aggregates.
-  aggregatesTable.grantReadData(personaImporterRole);
+  grantExactReads(aggregatesTable, personaImporterRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   kmsKey.grantEncryptDecrypt(personaImporterRole);
   grantClaudeModels(personaImporterRole, 'invoke');
   personaImporterRole.addToPolicy(new iam.PolicyStatement({
@@ -371,8 +387,13 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // its own Lambda invocation, so a long CJK document (whose steps auto-continue
   // past maxTokens and can run minutes each) never overruns the single 15-min
   // Lambda budget. Intermediate step text is stashed in S3 (claim-check) under
-  // scratch/document_jobs/* — SF state stays well under its 256KB ceiling.
-  rawDataBucket.grantReadWrite(documentGeneratorRole, 'scratch/document_jobs/*');
+  // scratch/document_jobs/* — SF state stays well under its 256KB ceiling. The object actions the job calls there
+  // (get, put, and the batch delete of its own scratch once saved), never CDK's grantReadWrite, whose s3:List* on the
+  // bucket is a bucket-wide ListBucket (8.00.00: the role lists nothing).
+  documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+    resources: [rawDataBucket.arnForObjects('scratch/document_jobs/*')],
+  }));
   const documentStateMachine = createDocumentStateMachine(ctx, documentGeneratorLambda);
   documentStateMachine.grantStartExecution(projectsRole);
   for (const fn of projectsFunctions) fn.addEnvironment('DOCUMENT_STATE_MACHINE_ARN', documentStateMachine.stateMachineArn);

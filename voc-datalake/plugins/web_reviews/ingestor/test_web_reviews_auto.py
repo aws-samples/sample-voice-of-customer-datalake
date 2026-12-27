@@ -310,10 +310,11 @@ class TestWhatTheWorkspaceLearned:
         assert table.puts[-1]['methods']['bedrock_web_search']['successes'] == 2
 
     def test_the_record_is_the_workspaces_own(self):
-        from shared.web_review_methods import MethodRecord, write_record
+        from shared.web_review_methods import Attempt, save_learned
 
         with pytest.raises(OutOfScopeError):
-            write_record(ws_table(SCOPE, AggregatesTable()), OTHER_SCOPE, MethodRecord(DOMAIN), '2026-11-16T00:00:00+00:00')
+            save_learned(ws_table(SCOPE, AggregatesTable()), OTHER_SCOPE, DOMAIN, [Attempt('browser', 'readable', 1)],
+                         '2026-11-16T00:00:00+00:00')
 
     def test_a_record_that_cannot_be_saved_does_not_fail_the_run(self):
         failing = AggregatesTable()

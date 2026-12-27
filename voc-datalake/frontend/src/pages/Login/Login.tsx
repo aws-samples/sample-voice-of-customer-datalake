@@ -4,6 +4,7 @@
  * Features:
  * - Username/password authentication
  * - New password challenge handling (first login)
+ * - Authenticator-app setup and codes, where the deployment requires MFA (TotpForm)
  * - Forgot password flow with verification code
  * - Redirect to original destination after login
  *
@@ -18,7 +19,9 @@ import {
   useNavigate, useLocation,
 } from 'react-router-dom'
 import ThemeMark from '../../components/ThemeMark/ThemeMark'
-import { AuthChallengeError, authService, isNewPasswordChallenge } from '../../services/auth'
+import {
+  AuthChallengeError, authService, isNewPasswordChallenge, totpChallengeOf, type TotpChallengeError,
+} from '../../services/auth'
 import { canUsePasskeys, passkeyAuth } from '../../services/passkeyAuth'
 import { passkeyErrorText } from '../../components/PasskeyPrompt/passkeyErrorText'
 import { isSessionExpiredRedirect } from '../../services/sessionExpiry'
@@ -30,6 +33,7 @@ import {
   ConfirmPasswordForm,
   type LoginFormProps,
 } from './LoginForms'
+import { TotpForm } from './TotpForm'
 
 type AuthMode = 'login' | 'newPassword' | 'forgotPassword' | 'confirmPassword'
 
@@ -190,6 +194,8 @@ export default function Login() {
   const [message, setMessage] = useState<string | null>(null)
   /** A sign-in waiting for its new password (Amplify keeps the challenge itself). */
   const [challengePending, setChallengePending] = useState(false)
+  /** A sign-in waiting for an authenticator-app code (and its setup first, when `setup` is set). */
+  const [totp, setTotp] = useState<TotpChallengeError | null>(null)
 
   /*
    * Arriving here because a session died is not the same as arriving here to
@@ -202,6 +208,21 @@ export default function Login() {
     ? t('errors.sessionExpired')
     : null
 
+  /** Moves to the form a sign-in challenge needs; false when `err` is none (a refusal to show). */
+  const followChallenge = (err: unknown): boolean => {
+    const totpStep = totpChallengeOf(err)
+    if (totpStep !== null) {
+      setTotp(totpStep)
+    } else if (isNewPasswordChallenge(err)) {
+      setChallengePending(true)
+      setMode('newPassword')
+    } else {
+      return false
+    }
+    setError(null)
+    return true
+  }
+
   const handleLogin = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError(null)
@@ -211,13 +232,7 @@ export default function Login() {
       await authService.signIn(username, password)
       continueAfterSignIn()
     } catch (err: unknown) {
-      if (isNewPasswordChallenge(err)) {
-        setChallengePending(true)
-        setMode('newPassword')
-        setError(null)
-      } else {
-        setError(extractErrorMessage(err, t('errors.loginFailed')))
-      }
+      if (!followChallenge(err)) setError(extractErrorMessage(err, t('errors.loginFailed')))
     } finally {
       setIsLoading(false)
     }
@@ -249,7 +264,8 @@ export default function Login() {
       await authService.completeNewPassword(newPassword)
       continueAfterSignIn()
     } catch (err: unknown) {
-      setError(extractErrorMessage(err, t('errors.failedNewPassword')))
+      // With MFA required, the authenticator app's setup follows the first-login password.
+      if (!followChallenge(err)) setError(extractErrorMessage(err, t('errors.failedNewPassword')))
     } finally {
       setIsLoading(false)
     }
@@ -311,12 +327,7 @@ export default function Login() {
       continueAfterSignIn()
     } catch (err: unknown) {
       // A first-login account must still set its password: the same form as after a password sign-in.
-      if (isNewPasswordChallenge(err)) {
-        setChallengePending(true)
-        setMode('newPassword')
-      } else {
-        setError(passkeyErrorText(t, err))
-      }
+      if (!followChallenge(err)) setError(passkeyErrorText(t, err))
     } finally {
       setIsLoading(false)
     }
@@ -329,6 +340,7 @@ export default function Login() {
   }
 
   const handleBackToLogin = () => {
+    setTotp(null)
     setMode('login')
     setError(null)
   }
@@ -349,32 +361,43 @@ export default function Login() {
         </div>
 
         <div className="bg-card border border-border rounded-xl shadow-2xl p-8">
-          <AuthFormContent
-            mode={mode}
-            username={username}
-            password={password}
-            newPassword={newPassword}
-            confirmNewPassword={confirmNewPassword}
-            verificationCode={verificationCode}
-            showPassword={showPassword}
-            isLoading={isLoading}
-            error={error ?? expiredNotice}
-            message={message}
-            onUsernameChange={setUsername}
-            onPasswordChange={setPassword}
-            onNewPasswordChange={setNewPassword}
-            onConfirmPasswordChange={setConfirmNewPassword}
-            onVerificationCodeChange={setVerificationCode}
-            onToggleShowPassword={handleToggleShowPassword}
-            onSetShowPassword={setShowPassword}
-            onLogin={(e) => void handleLogin(e)}
-            onNewPassword={(e) => void handleNewPassword(e)}
-            onForgotPassword={(e) => void handleForgotPassword(e)}
-            onConfirmPassword={(e) => void handleConfirmPassword(e)}
-            onSwitchToForgotPassword={handleSwitchToForgotPassword}
-            onBackToLogin={handleBackToLogin}
-            onPasskeySignIn={canUsePasskeys() ? () => void handlePasskeySignIn() : undefined}
-          />
+          {totp === null ? (
+            <AuthFormContent
+              mode={mode}
+              username={username}
+              password={password}
+              newPassword={newPassword}
+              confirmNewPassword={confirmNewPassword}
+              verificationCode={verificationCode}
+              showPassword={showPassword}
+              isLoading={isLoading}
+              error={error ?? expiredNotice}
+              message={message}
+              onUsernameChange={setUsername}
+              onPasswordChange={setPassword}
+              onNewPasswordChange={setNewPassword}
+              onConfirmPasswordChange={setConfirmNewPassword}
+              onVerificationCodeChange={setVerificationCode}
+              onToggleShowPassword={handleToggleShowPassword}
+              onSetShowPassword={setShowPassword}
+              onLogin={(e) => void handleLogin(e)}
+              onNewPassword={(e) => void handleNewPassword(e)}
+              onForgotPassword={(e) => void handleForgotPassword(e)}
+              onConfirmPassword={(e) => void handleConfirmPassword(e)}
+              onSwitchToForgotPassword={handleSwitchToForgotPassword}
+              onBackToLogin={handleBackToLogin}
+              onPasskeySignIn={canUsePasskeys() ? () => void handlePasskeySignIn() : undefined}
+            />
+          ) : (
+            // Keyed by its step, so the code field starts empty when the setup hands over to a code.
+            <TotpForm
+              key={totp.code}
+              challenge={totp}
+              onSignedIn={continueAfterSignIn}
+              onNextChallenge={setTotp}
+              onBackToLogin={handleBackToLogin}
+            />
+          )}
         </div>
 
         <p className="text-center text-muted text-sm mt-6">

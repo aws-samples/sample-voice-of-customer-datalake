@@ -322,6 +322,25 @@ class TestAnUnconfiguredSecretIsNamed:
         assert route(method, path, **kwargs) == (500, {'success': False, 'error': 'Secrets not configured'})
 
 
+class TestOnWorkspacesTheDeploymentHoldsNoPluginSettings:
+    """8.00.00 (G149/G151): a deployment on workspaces (``PROJECTS_RESOLVE`` on) has no shared secret (CDK hands no
+    ``SECRETS_ARN``), so a request naming no workspace is a 409 ``workspace_required``, never a read of a secret."""
+
+    @pytest.mark.parametrize(('method', 'path', 'kwargs'), [
+        ('GET', '/integrations/status', {}),
+        ('GET', '/integrations/webscraper/credentials', {'query_params': {'keys': 'configs'}}),
+        ('PUT', '/integrations/webscraper/credentials', {'body': {'configs': 'x'}}),
+    ])
+    @pytest.mark.usefixtures('no_secrets_arn')
+    def test_a_request_naming_no_workspace_is_refused(self, route, monkeypatch, secrets, method, path, kwargs):
+        monkeypatch.setenv('PROJECTS_RESOLVE', 'true')
+        status, body = route(method, path, **kwargs)
+        assert (status, body['code'], body['error']) == (
+            409, 'workspace_required', 'Plugin settings are kept in workspaces on this deployment: open a workspace first.')
+        secrets.get_secret_value.assert_not_called()
+        secrets.put_secret_value.assert_not_called()
+
+
 # ============================================
 # /integrations/<source>/credentials
 # ============================================
@@ -431,13 +450,13 @@ class TestAppConfigs:
                                                extra={'error_type': type(error).__name__})
 
     def test_saving_without_an_app_is_refused(self, route, put):
-        assert route('POST', '/integrations/app_reviews_ios/apps', body={'other': 1}) == (
+        assert route('POST', '/integrations/app_reviews_ios/apps', body={'other': 1, 'mode': 'create'}) == (
             400, {'success': False, 'error': 'No app config provided'},
         )
         put.assert_not_called()
 
     def test_saving_without_an_app_name_is_refused(self, route, put):
-        assert route('POST', '/integrations/app_reviews_ios/apps', body={'app': {'id': 'a1'}}) == (
+        assert route('POST', '/integrations/app_reviews_ios/apps', body={'app': {'id': 'a1'}, 'mode': 'create'}) == (
             400, {'success': False, 'error': 'app_name is required'},
         )
         put.assert_not_called()
@@ -448,7 +467,8 @@ class TestAppConfigs:
             'app_reviews_ios_configs': json.dumps(stored),
         })}
         with patch('uuid.uuid4', return_value=uuid.UUID('12345678-9abc-def0-1234-56789abcdef0')):
-            status, body = route('POST', '/integrations/app_reviews_ios/apps', body={'app': {'app_name': 'New'}})
+            status, body = route('POST', '/integrations/app_reviews_ios/apps', body={'app': {'app_name': 'New'},
+                                                                                 'mode': 'create'})
         new = {'app_name': 'New', 'id': '12345678'}
         assert (status, body) == (200, {'success': True, 'app': new, 'source_platform': 'New_iOS'})
         assert json.loads(_written(put)['app_reviews_ios_configs']) == [*stored, new]
@@ -459,7 +479,7 @@ class TestAppConfigs:
             'app_reviews_ios_configs': json.dumps(stored),
         })}
         edited = {'id': 'b', 'app_name': 'B2'}
-        assert route('POST', '/integrations/app_reviews_ios/apps', body={'app': edited}) == (
+        assert route('POST', '/integrations/app_reviews_ios/apps', body={'app': edited, 'mode': 'update'}) == (
             200, {'success': True, 'app': edited, 'source_platform': 'B2_iOS'},
         )
         assert json.loads(_written(put)['app_reviews_ios_configs']) == [stored[0], edited, stored[2]]
@@ -468,7 +488,8 @@ class TestAppConfigs:
     def test_a_failed_save_is_a_500_logged_with_the_cause(self, route, put, logger):
         error = aws_error('denied')
         put.side_effect = error
-        assert route('POST', '/integrations/app_reviews_ios/apps', body={'app': {'id': 'a', 'app_name': 'A'}}) == (
+        assert route('POST', '/integrations/app_reviews_ios/apps', body={'app': {'id': 'a', 'app_name': 'A'},
+                                                                     'mode': 'create'}) == (
             500, {'success': False, 'error': 'Failed to save app configuration'},
         )
         logger.warning.assert_called_once_with('Failed to save app config for app_reviews_ios',

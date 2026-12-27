@@ -26,7 +26,9 @@ import {
 } from '../plugin-loader';
 import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { pluginVersion } from '../utils/connector-version';
-import { apiSecretsSuppressions } from '../utils/nag-suppressions';
+import { apiSecretsSuppressions, retiredSecretSuppressions } from '../utils/nag-suppressions';
+import { dataProtectionOf } from '../utils/data-protection';
+import { workspacesNativeOf } from '../utils/workspaces-native';
 import { dependencyLayer } from '../utils/dependency-layers';
 import { rootPluginAssetExcludes } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
@@ -120,7 +122,10 @@ export interface VocIngestionStackProps extends VocStackProps {
 export class VocIngestionStack extends VocStack {
   public readonly ingestionLambdas: Map<string, lambda.Function> = new Map();
   public readonly processingQueue: sqs.Queue;
-  public readonly secretsArn: string;
+  /** The deployment's shared plugin-credentials secret, on a deployment NOT on workspaces only (an existing one before
+   *  its migration); undefined on workspaces (8.00.00, G149/G151), where every plugin reads its workspace's own
+   *  parameters and no role holds a grant on the secret. */
+  public readonly secretsArn?: string;
   public readonly s3ImportBucket: s3.Bucket;
 
   // Built in the constructor once the grant targets exist (see ingestion-roles.ts).
@@ -162,10 +167,15 @@ export class VocIngestionStack extends VocStack {
     // S3 Import Bucket
     this.s3ImportBucket = this.createS3ImportBucket(kmsKey, accessLogsBucket, corsAllowedOrigins);
 
-    // The deployment's shared API-credentials secret, aggregated from all plugins: the integrations API writes it,
-    // the webhooks and an ingestor's deployment-wide run read it; a run in a workspace reads that workspace's own
-    // parameters of its plugin instead (docs/multi-workspace.md, decision 19).
-    const apiSecrets = this.createApiSecrets(allPlugins);
+    // The deployment's shared API-credentials secret, aggregated from all plugins: on a deployment NOT on workspaces
+    // (`-c workspacesNative` off: an existing deployment before its migration) the integrations API writes it, the
+    // webhooks and an ingestor's deployment-wide run read it; a run in a workspace reads that workspace's own
+    // parameters of its plugin instead (docs/multi-workspace.md, decision 19). On workspaces (8.00.00, G149/G151) it
+    // is retired: no role reads or writes it, no Lambda is told its ARN, and it stays one release only for the
+    // deployed stacks that import its ARN (`retired`).
+    const workspacesNative = workspacesNativeOf(this);
+    const sharedSecret = this.createApiSecrets(allPlugins, kmsKey, workspacesNative);
+    const apiSecrets = workspacesNative ? undefined : sharedSecret;
     // The workspaces' parameters' base path (`voc/ws`, `<prefix>-voc/ws`): their first save in a workspace makes them.
     const workspaceParameterBasePath = this.prefixed(WORKSPACE_PARAMETER_BASE_PATH);
 
@@ -225,11 +235,11 @@ export class VocIngestionStack extends VocStack {
     // The email inbox: only with -c inboundEmailDomain (docs/email-intake.md)
     this.createEmailInbox({ watermarksTable, aggregatesTable, workspacesTable, accessLogsBucket, rawDataBucket, kmsKey, layer: dependenciesLayer });
 
-    // Expose secrets ARN for other stacks
-    this.secretsArn = apiSecrets.secretArn;
+    // Expose secrets ARN for other stacks (none on workspaces)
+    this.secretsArn = apiSecrets?.secretArn;
 
     // Outputs
-    new cdk.CfnOutput(this, 'ApiSecretsArn', { value: apiSecrets.secretArn });
+    new cdk.CfnOutput(this, 'ApiSecretsArn', { value: sharedSecret.secretArn });
     new cdk.CfnOutput(this, 'ProcessingQueueUrl', { value: this.processingQueue.queueUrl });
     new cdk.CfnOutput(this, 'DLQUrl', { value: dlq.queueUrl });
     new cdk.CfnOutput(this, 'S3ImportBucketName', { value: this.s3ImportBucket.bucketName });
@@ -329,7 +339,9 @@ export class VocIngestionStack extends VocStack {
     });
   }
 
-  private createApiSecrets(plugins: PluginManifest[]): secretsmanager.Secret {
+  /** The shared secret; `retired` (a deployment on workspaces): the same resource, read by nothing, its ARN exported
+   *  for the deployed VocApiStack and VocProcessingStack that import it, until the release after 8.00.00 removes it. */
+  private createApiSecrets(plugins: PluginManifest[], kmsKey: kms.IKey, retired: boolean): secretsmanager.Secret {
     // Aggregate secrets from all plugins
     const pluginSecrets = aggregateSecrets(plugins);
 
@@ -341,6 +353,12 @@ export class VocIngestionStack extends VocStack {
     const secret = new secretsmanager.Secret(this, 'VocApiSecrets', {
       secretName: this.uniqueName('voc-datalake/api-credentials'),
       description: 'API credentials for VoC data sources',
+      // The deployment's customer-managed key (8.00.00, TENETS.md tenet 6), as every other store of the platform:
+      // before, the AWS-managed aws/secretsmanager key. Changing it re-encrypts the stored versions (AWSCURRENT,
+      // AWSPREVIOUS) under the new key. Its readers and writers hold the key's decrypt (and the writers its encrypt)
+      // themselves; none is granted it through the secret, whose grants would name each role in VocCoreStack's key
+      // policy, a cross-stack cycle (core-stack.ts `cdnSigningParameterName`).
+      encryptionKey: kmsKey,
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
           ...legacySecrets,
@@ -348,10 +366,14 @@ export class VocIngestionStack extends VocStack {
         }),
         generateStringKey: 'placeholder',
       },
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      // (8.00.00) The data's removal policy (`-c protectData`), Delete before: the stack that removes it (the cut-over's
+      // deploy on workspaces, a release later) leaves it in the account under protectData, for an operator to delete
+      // once its values are in the workspaces' parameters (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM").
+      removalPolicy: dataProtectionOf(this).removalPolicy,
     });
 
-    acknowledgeNagOnResource(secret, apiSecretsSuppressions);
+    acknowledgeNagOnResource(secret, retired ? retiredSecretSuppressions : apiSecretsSuppressions);
+    if (retired) this.exportValue(secret.secretArn);
     return secret;
   }
 
@@ -368,7 +390,7 @@ export class VocIngestionStack extends VocStack {
   private buildCommonEnv(
     watermarksTable: dynamodb.Table,
     rawDataBucket: s3.Bucket,
-    apiSecrets: secretsmanager.Secret,
+    apiSecrets: secretsmanager.Secret | undefined,
     workspaceParameterBasePath: string,
     config: VocIngestionStackProps['config']
   ): Record<string, string> {
@@ -376,8 +398,9 @@ export class VocIngestionStack extends VocStack {
       WATERMARKS_TABLE: watermarksTable.tableName,
       PROCESSING_QUEUE_URL: this.processingQueue.queueUrl,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
-      // A deployment-wide run (an event that names no workspace) reads the shared secret, as before.
-      SECRETS_ARN: apiSecrets.secretArn,
+      // A deployment-wide run (an event that names no workspace) reads the shared secret, as before; on workspaces
+      // there is none (and no deployment-wide run: base_ingestor.py refuses a run naming no workspace there).
+      ...(apiSecrets ? { SECRETS_ARN: apiSecrets.secretArn } : {}),
       // A run in a workspace reads `{prefix}/{ws}/credentials/{plugin}` for the workspace its event names
       // (plugins/_shared/base_ingestor.py); the same environment its role's read grant names.
       ...workspaceParameterEnv(workspaceParameterBasePath),
@@ -435,14 +458,14 @@ export class VocIngestionStack extends VocStack {
     // Bundle plugin code from plugins/ directory
     const ingestorCode = this.bundlePluginCode(plugin.id, allPluginIds);
 
-    // Bedrock-capable and scheduled plugins get a dedicated, scoped role; the rest share one. A scheduled role
+    // Every plugin gets a role of its own (8.00.00, G149), scoped to what its manifest asks for. A scheduled role
     // may query voc-workspaces' PLUGIN# partitions and invoke its OWN function (the tick's fan-out, and the
     // app-review continuation parts, plugins/_shared/app_reviews_parts.py), built from the NAME: a grant that
     // GetAtts the function would be a cycle (the function depends on this role's policy).
     const functionName = this.uniqueName(ingestorFunctionBaseName(plugin.id));
     const role = this.ingestorRoles.roleFor(plugin.id, {
       bedrock: infra.bedrock, browser: infra.browser ? this.browser.get() : undefined, webSearch: infra.webSearch,
-      scheduleRuleName, functionName, jobNotices: infra.jobNotices,
+      scheduleRuleName, functionName,
     });
 
     const fn = new lambda.Function(this, `Ingestor${capitalize(plugin.id)}`, {

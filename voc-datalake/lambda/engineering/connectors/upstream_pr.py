@@ -164,7 +164,8 @@ class UpstreamPullRequests:
 
         description, title = without_broker_line(fork_pr.body, MERGE_IS_HUMAN), upstream_title(fork_pr.title)
         # (the agents' words are held to the write rules again; the upstream's template is its own text)
-        check_text(f'{title}\n\n{description}', run.cited_reviews, prose=True)
+        check_text(f'{title}\n\n{description}', run.cited_reviews, prose=True,
+                   review_hashes=run.cited_review_hashes)
         login = fork.repository.split('/', 1)[0]
         base = found.facts.default_branch or fork.upstream_default_branch
         try:

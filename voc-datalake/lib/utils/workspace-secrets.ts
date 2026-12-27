@@ -21,9 +21,9 @@
  * encryption context (`kms:EncryptionContext:PARAMETER_ARN`), so no `kms:GenerateDataKey` is needed.
  *
  * The SSM-only key statements are NOT a second layer: every one of these roles also holds the deployment key
- * unconditioned (`grantEncryptDecrypt`, for its queues, tables and the shared secret), so they record which names the
- * parameters' key use is for; the boundary is the `ssm:GetParameter` / `ssm:PutParameter` resources (and, between
- * the plugins of one shared role and between workspaces, the code-built name).
+ * unconditioned (`grantEncryptDecrypt`, for its queues, tables and buckets), so they record which names the
+ * parameters' key use is for; the boundary is the `ssm:GetParameter` / `ssm:PutParameter` resources (one plugin per
+ * ingestor role since 8.00.00, G149) and, between workspaces, the code-built name.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -70,7 +70,7 @@ function keyThroughSsm(stack: cdk.Stack, kmsKey: kms.IKey, actions: readonly str
  * Read `plugins`' credentials parameters in any one workspace (GetParameter, decrypted), and nothing else: an
  * ingestor role's plugins, the webhook role's plugins. The names a call reads are built from the run's or the
  * delivery's verified workspace (decision 1's soft isolation keeps one workspace from another; IAM keeps a role to its
- * own plugins, which on the shared ingestor role are several). Returns the environment the Lambda reads the prefix
+ * own plugins: one for an ingestor role, the webhook plugins for the webhook role). Returns the environment the Lambda reads the prefix
  * from.
  */
 export function grantWorkspaceParameterRead(

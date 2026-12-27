@@ -91,13 +91,52 @@ def test_apply_removes_ttl_conditionally_and_lowers_the_watermark(remove_ttl):
     assert report.watermark_written is True
 
 
-def test_only_metric_rows_are_selected_and_the_watermark_is_excluded(remove_ttl):
+def test_only_metric_and_import_history_rows_are_selected_and_the_watermark_is_excluded(remove_ttl):
     aggregates = _table([])
     remove_ttl.migrate_aggregates(aggregates, remove_ttl.Report(), apply=False)
 
     kwargs = aggregates.scan.call_args.kwargs
     assert 'begins_with(pk, :metric)' in kwargs['FilterExpression']
-    assert kwargs['ExpressionAttributeValues'] == {':metric': 'METRIC#', ':meta': 'METRIC#meta'}
+    assert 'pk = :imports OR begins_with(pk, :import_detail)' in kwargs['FilterExpression']
+    assert kwargs['ExpressionAttributeValues'] == {':metric': 'METRIC#', ':meta': 'METRIC#meta',
+                                                   ':imports': 'IMPORT_RUN', ':import_detail': 'IMPORT_RUN#'}
+
+
+def test_the_import_history_written_before_5_76_stops_expiring(remove_ttl):
+    """G142 (8.00.00): an import run's summary and detail rows of an older release kept a 90-day ``ttl``, the last
+    expiring around 2027-01-31; red before: the Scan selected METRIC# rows only."""
+    aggregates = _table([{'pk': 'METRIC#daily_total', 'sk': '2025-06-01'},
+                         {'pk': 'IMPORT_RUN', 'sk': '2026-10-01T00:00:00Z#run_1'},
+                         {'pk': 'IMPORT_RUN#run_1', 'sk': 'RUN'}])
+
+    report = remove_ttl.run(_table([]), aggregates, apply=True)
+
+    assert (report.aggregate_rows_with_ttl, report.aggregate_rows_updated) == (1, 1)
+    assert (report.import_rows_with_ttl, report.import_rows_updated) == (2, 2)
+    removed = [call.kwargs['Key'] for call in aggregates.update_item.call_args_list
+               if call.kwargs.get('UpdateExpression') == 'REMOVE #ttl']
+    assert removed == [{'pk': 'METRIC#daily_total', 'sk': '2025-06-01'},
+                       {'pk': 'IMPORT_RUN', 'sk': '2026-10-01T00:00:00Z#run_1'},
+                       {'pk': 'IMPORT_RUN#run_1', 'sk': 'RUN'}]
+
+
+def test_the_mcp_token_audit_written_before_5_76_stops_expiring(remove_ttl):
+    """The jobs table's MCPAUDIT# rows lose their ``ttl``; every other row there (jobs, OAuth relays) keeps its own."""
+    jobs = _table([{'pk': 'MCPAUDIT#tok_1', 'sk': '2026-10-01T00:00:00Z#a'}])
+
+    dry = remove_ttl.run(_table([]), _table([]), apply=False, jobs_table=jobs)
+    assert (dry.audit_rows_with_ttl, dry.audit_rows_updated) == (1, 0)
+    jobs.update_item.assert_not_called()
+
+    jobs = _table([{'pk': 'MCPAUDIT#tok_1', 'sk': '2026-10-01T00:00:00Z#a'}])
+    report = remove_ttl.run(_table([]), _table([]), apply=True, jobs_table=jobs)
+
+    assert (report.audit_rows_with_ttl, report.audit_rows_updated) == (1, 1)
+    kwargs = jobs.scan.call_args.kwargs
+    assert kwargs['FilterExpression'] == 'begins_with(pk, :audit) AND attribute_exists(#ttl)'
+    assert kwargs['ExpressionAttributeValues'] == {':audit': 'MCPAUDIT#'}
+    assert jobs.update_item.call_args.kwargs['Key'] == {'pk': 'MCPAUDIT#tok_1', 'sk': '2026-10-01T00:00:00Z#a'}
+    jobs.delete_item.assert_not_called()
 
 
 def test_nothing_is_ever_deleted(remove_ttl):

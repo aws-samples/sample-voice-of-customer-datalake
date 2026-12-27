@@ -101,6 +101,9 @@ const state = {
   // The default PII policy of the sources without a profile (7.122.00): absent, as on a deployment made before it,
   // so the Sources page shows Keep as received with its legacy hint until a save names one.
   sourcesDefaultPii: undefined,
+  // (8.00.00) The profiles row's version, answered as `etag`: each save moves it, and a save sent with another
+  // `base_etag` is a 409 (settings_handler.py `_sources_etag`).
+  sourcesRevision: 0,
   // The platform's retention defaults (`PLATFORM#retention`, shared/retention_defaults.py), as the upgrade step left
   // them (`stripped`): support_tickets' window, moved from a profile saved before 6.00.00 (no basis).
   windows: [{ id: 'support_tickets', retention_days: 365, retention_legal_basis: null }],
@@ -368,7 +371,17 @@ function putDimensions(body) {
 function defaultView() {
   const defaultPii = state.sourcesDefaultPii ?? 'allow';
   const forms = state.sources.find((p) => p.id === 'feedback_form');
-  return { default_pii: defaultPii, default_pii_saved: state.sourcesDefaultPii !== undefined, feedback_form_pii: forms?.pii ?? defaultPii };
+  return { default_pii: defaultPii, default_pii_saved: state.sourcesDefaultPii !== undefined, feedback_form_pii: forms?.pii ?? defaultPii,
+    etag: `sources-${state.sourcesRevision}` };
+}
+
+/** (8.00.00) A save's `base_etag` as put_sources_route reads it: absent, nothing to check; not a short string, 400;
+ *  another version than the stored one, 409. Null when the save may go on. */
+function staleSourcesBase(base) {
+  if (base === undefined) return null;
+  if (typeof base !== 'string' || base.length > 64) return [400, { success: false, error: 'base_etag must be a string of at most 64 characters' }];
+  if (base !== `sources-${state.sourcesRevision}`) return [409, { success: false, error: 'The source settings were changed by someone else meanwhile; reload and save again' }];
+  return null;
 }
 
 /**
@@ -387,6 +400,8 @@ function putSources(body) {
     if (read !== null && !PII.includes(read)) return [400, { success: false, error: `default_pii_read must be null or one of ${PII.join(', ')}` }];
     if (read !== (state.sourcesDefaultPii ?? null)) return [409, { success: false, error: 'The default PII policy was changed by someone else meanwhile; reload and save again' }];
   }
+  const stale = staleSourcesBase(body?.base_etag);
+  if (stale) return stale;
   const ids = new Set();
   for (const profile of sources) {
     const error = validateProfile(profile, ids);
@@ -397,6 +412,7 @@ function putSources(body) {
   const newPii = saved ?? 'redact';
   state.sources = sources.map((p) => normalizedProfile({ ...p, pii: p.pii ?? storedPii.get(p.id) ?? newPii }));
   state.sourcesDefaultPii = saved;
+  state.sourcesRevision += 1;
   return [200, { success: true, sources: state.sources, ...defaultView() }];
 }
 

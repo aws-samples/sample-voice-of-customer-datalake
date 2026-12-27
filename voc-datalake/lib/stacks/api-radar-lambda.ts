@@ -35,6 +35,7 @@ import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
 import { grantWorkspaceRadarExaKey, WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 import type { ApiStackContext } from './api-context';
+import { cleanUpRadarExaKeyOnStackDelete } from './radar-exa-key-cleanup';
 
 export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
   const { stack, allowedOrigin, apiLayer, apiCode, deploymentPrefix } = ctx;
@@ -71,6 +72,8 @@ export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
     ['ssm:PutParameter', 'ssm:DeleteParameter', 'ssm:GetParameter']));
   // Inside a workspace the key is its own (lambda/shared/radar_exa_routes.py): that one name in any one workspace.
   const workspaceExaEnv = grantWorkspaceRadarExaKey(stack, role, ctx.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey);
+  // The deployment's key goes with this stack under -c protectData=false (8.00.00, radar-exa-key-cleanup.ts).
+  cleanUpRadarExaKeyOnStackDelete(stack, deploymentPrefix, ctx.uniqueName);
 
   return new lambda.Function(stack, 'RadarApi', {
     functionName: ctx.uniqueName(RADAR_API_FUNCTION_BASE_NAME),

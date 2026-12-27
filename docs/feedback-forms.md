@@ -334,10 +334,16 @@ primary; the response records the one used (`language`).
 
 A form's `revision` starts at 1 and goes up by one on every save that changes its definition (`language`,
 `languages`, `welcome`, `questions`, `hidden_fields`, `endings`). The other fields (name, enabled, theme, routing,
-links, labels, dimension defaults, tags, test settings) change in place, without a revision: the form row keeps only
-who saved it last and when (`updated_by`, `updated_at`). That is a recorded gap of TENETS.md D1 (its table). Each
-response keeps what those fields decided for it (its `preset_category`, dimensions and tags are on the item), so a
-later change rewrites no stored response, but the form keeps no earlier copy of them.
+links, labels, dimension defaults, tags, test settings) change in place, without a revision, and the form row keeps
+who saved it last and when (`updated_by`, `updated_at`). Since 8.00.00 a save (or a test link issued or changed)
+that changes any of them first keeps the values it replaces as their own row, write-once, beside the form in its
+forms partition (`FORMSETTINGS#{form_id}#{replaced_at}#{random}`: the fields as they were, the names it changed, who
+replaced them and when, who had set them; the test settings' `link_enabled` and `record`, never the token;
+`lambda/shared/form_settings_history.py`, TENETS.md D1). Like a revision snapshot it is written before the save, so a
+save that fails afterwards leaves a copy of a state the form still holds. The form's delete removes these rows with its
+others; a workspace's export carries them with its forms, and its hard delete sweeps them. Each response also keeps
+what those fields decided for it (its `preset_category`, dimensions and tags are on the item), so a later change
+rewrites no stored response.
 
 Before a save replaces a revision, its definition is kept as a snapshot row (`FORMREV#{form_id}#{revision}` in the
 forms partition, the revision zero-padded to six digits). A response names the revision it answered
@@ -1597,7 +1603,7 @@ created there is that workspace's, and its submissions are ingested into that wo
 
 ## CORS Configuration
 
-The four public endpoints intentionally allow cross-origin requests from any origin so the widget can be embedded on customer-owned sites. `FeedbackFormApi` therefore uses `ALLOWED_ORIGIN=*`; changing the Lambda environment variable alone is not a supported per-form origin policy.
+The four public endpoints intentionally allow cross-origin requests from any origin so the widget can be embedded on customer-owned sites: since 8.00.00 they answer `FeedbackFormApi`'s `PUBLIC_ALLOWED_ORIGIN=*` (`lambda/shared/public_route_cors.py`), while every signed-in form route answers `ALLOWED_ORIGIN`, the app's own origin as on every other API Lambda (before 8.00.00 the Lambda's one origin, `*`, reached the signed-in routes too). Changing the Lambda environment variables alone is not a supported per-form origin policy.
 
 The widget file a script embed loads is not an API route: it is a static file of the app's own CloudFront distribution, with its own CORS (any origin, GET and HEAD, no credentials; [The script embed](#the-script-embed)).
 
@@ -1664,9 +1670,9 @@ shared across every form).
   from any origin passes. The POST answer echoes `Access-Control-Allow-Origin: null`
   with `Vary: Origin` (never `Access-Control-Allow-Credentials`) only when the
   request's Origin is exactly `null` AND the form is a `prototype_pin` form
-  (`lambda/shared/null_origin_cors.py`). Every other form and route keeps the
-  resolver's CORS unchanged: the form Lambda's `ALLOWED_ORIGIN` is `*`, so a
-  standard form keeps answering `*`.
+  (`lambda/shared/null_origin_cors.py`). Every other form and route keeps its usual
+  CORS: a standard form's public routes answer `*` (`PUBLIC_ALLOWED_ORIGIN`), its
+  signed-in routes the app's own origin.
 
 **The sandbox.** Prototypes are served from the same origin as the SPA, whose Cognito
 tokens live in `localStorage`. Every prototype's CSP therefore also carries
@@ -1714,10 +1720,10 @@ never logged. The server type-checks and size-caps every field, rejects bodies o
 24 KB, and screens the comment for prompt injection. A flagged pin is stored but
 kept away from the agents and the models. The element text, selector and route the browser
 sent with the pin are judged one by one in the prototype feedback tools (MCP
-`documents_list_prototype_feedback`, the assistant's `get_prototype_feedback`) and the incorporation
-block (`incorporation_pins_block`), and a field that reads like an instruction is left out there
-(`unsafe_anchor_fields`); the pin itself is not flagged for them. The agents' revision path
-(`lambda/agents/pins.py`) withholds flagged pins but does not screen the anchor fields. An erasure by email
+`documents_list_prototype_feedback`, the assistant's `get_prototype_feedback`), the incorporation
+block (`incorporation_pins_block`) and, since 8.00.00, the agents' revision brief (`lambda/agents/pins.py`
+`compact_pin`), and a field that reads like an instruction is left out there (`unsafe_anchor_fields`, judged on the
+whole text before any cap); the pin itself is not flagged for them. An erasure by email
 de-identifies a pin's replies that name the address, and never deletes the pin (`lambda/jobs/retention/pins.py`).
 
 **Validation answers.** The project's Validate step

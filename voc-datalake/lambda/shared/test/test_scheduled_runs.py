@@ -31,17 +31,38 @@ def table():
 
 
 def _rows(table) -> list[dict]:
-    return table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': runs.RUNS_PARTITION},
-                       ConsistentRead=True)['Items']
+    """Every run row, whichever job's partition it is in (the table holds nothing else)."""
+    return table.scan(ConsistentRead=True)['Items']
 
 
 def _run(table, job: str = 'memory_scanner', run_id: str = 'req-1', nonce: str = 'n1'):
     return runs.deployment_run(table, job, run_id, now=NOW, ends_by=LATER, clock=lambda: ENDED, nonce=lambda: nonce)
 
 
-def test_the_runs_are_a_partition_of_the_deployments_never_a_workspaces():
-    assert runs.RUNS_PARTITION == 'MIGRATION#job_runs'
-    assert not runs.RUNS_PARTITION.startswith('WS#')
+def test_the_runs_are_partitions_of_the_deployments_one_per_job_never_a_workspaces():
+    assert (runs.RUNS_PARTITION_PREFIX, runs.LEGACY_RUNS_PARTITION) == ('MIGRATION#job_runs#', 'MIGRATION#job_runs')
+    partitions = {runs.runs_partition(job) for job in runs.RECORDED_JOBS}
+    assert len(partitions) == len(runs.RECORDED_JOBS)
+    assert runs.runs_partition('memory_scanner') == 'MIGRATION#job_runs#memory_scanner'
+    assert not any(partition.startswith('WS#') for partition in partitions)
+
+
+def test_each_jobs_row_is_in_its_own_partition_so_iam_holds_its_put_to_it(table):
+    """8.00.00: before, every job's rows shared one partition and IAM, which cannot pin a sort key, let one job's role
+    overwrite another's live row."""
+    with _run(table, 'memory_scanner', 'req-1'), _run(table, 'radar_scan', 'req-2'):
+        seen = sorted((row['pk'], row['job']) for row in _rows(table))
+
+    assert seen == [('MIGRATION#job_runs#memory_scanner', 'memory_scanner'),
+                    ('MIGRATION#job_runs#radar_scan', 'radar_scan')]
+
+
+def test_a_live_row_an_earlier_release_wrote_in_the_shared_partition_still_counts(table):
+    """A migration started just after the upgrade still sees a run the earlier release recorded (at most MAX_RUN)."""
+    table.put_item(Item={'pk': runs.LEGACY_RUNS_PARTITION, 'sk': 'cost_rollup#req-old#n0', 'job': 'cost_rollup',
+                         'started_at': NOW.isoformat(), 'ends_by': LATER.isoformat()})
+
+    assert runs.live_runs(table, NOW, max_rows=50) == {'cost_rollup': 1}
 
 
 def test_a_run_is_recorded_live_while_it_runs(table):
@@ -154,7 +175,8 @@ def test_an_ended_run_no_longer_counts(table):
 
 def test_a_row_past_its_ends_by_no_longer_counts(table):
     """A run that died with its row live stops counting at its function's timeout."""
-    table.put_item(Item={'pk': runs.RUNS_PARTITION, 'sk': 'agent_heartbeat#dead', 'job': 'agent_heartbeat',
+    table.put_item(Item={'pk': runs.runs_partition('agent_heartbeat'), 'sk': 'agent_heartbeat#dead',
+                         'job': 'agent_heartbeat',
                          'started_at': (NOW - timedelta(hours=1)).isoformat(),
                          'ends_by': (NOW - timedelta(minutes=1)).isoformat()})
 
@@ -170,12 +192,25 @@ def test_live_runs_reads_strongly_consistent():
     table.query.return_value = {'Items': []}
     runs.live_runs(table, NOW, max_rows=3)
 
-    assert table.query.call_args.kwargs['ConsistentRead'] is True
+    calls = table.query.call_args_list
+    assert all(call.kwargs['ConsistentRead'] is True for call in calls)
+    # One Query per recorded job's partition and one of the shared partition of before 8.00.00.
+    assert [call.kwargs['ExpressionAttributeValues'][':p'] for call in calls] == [
+        *(runs.runs_partition(job) for job in runs.RECORDED_JOBS), runs.LEGACY_RUNS_PARTITION]
 
 
 def test_more_rows_than_the_cap_refuse_the_count_never_a_partial_one(table):
     for number in range(4):
         with _run(table, 'agent_heartbeat', f'req-{number}', f'n{number}'):
+            pass
+
+    with pytest.raises(runs.RowsExceeded, match='more than 3 rows'):
+        runs.live_runs(table, NOW, max_rows=3)
+
+
+def test_the_cap_holds_across_the_jobs_partitions(table):
+    for number, job in enumerate(('memory_scanner', 'memory_scanner', 'agent_heartbeat', 'agent_heartbeat')):
+        with _run(table, job, f'req-{number}', f'n{number}'):
             pass
 
     with pytest.raises(runs.RowsExceeded, match='more than 3 rows'):
@@ -229,8 +264,8 @@ def _grant_list(name: str) -> list[str]:
 
 
 def test_every_put_writes_only_the_fields_its_grant_allows():
-    """LOCKSTEP with lib/utils/scheduled-run-grant.ts ``SCHEDULED_RUN_ATTRIBUTES`` and ``SCHEDULED_RUNS_PARTITION``:
-    IAM refuses a put of any other field."""
+    """LOCKSTEP with lib/utils/scheduled-run-grant.ts ``SCHEDULED_RUN_ATTRIBUTES`` and
+    ``SCHEDULED_RUNS_PARTITION_PREFIX``: IAM refuses a put of any other field, or in any other partition."""
     table = MagicMock()
     with _run(table) as row:
         row.waiting(NOW)   # (7.612.00) the waiting mark's put too
@@ -239,7 +274,18 @@ def test_every_put_writes_only_the_fields_its_grant_allows():
     grants = GRANT_MODULE.read_text('utf-8')
 
     assert sorted(written) == sorted(_grant_list('SCHEDULED_RUN_ATTRIBUTES'))
-    assert f"SCHEDULED_RUNS_PARTITION = '{runs.RUNS_PARTITION}'" in grants
+    assert f"SCHEDULED_RUNS_PARTITION_PREFIX = '{runs.RUNS_PARTITION_PREFIX}'" in grants
+    partitions = {call.kwargs['Item']['pk'] for call in table.put_item.call_args_list}
+    assert partitions == {runs.runs_partition('memory_scanner')}
+
+
+def test_the_grants_jobs_are_the_recorded_jobs_but_the_retention_window():
+    """LOCKSTEP with lib/utils/scheduled-run-grant.ts ``ScheduledJob``: each job granted its own partition is a recorded
+    job; voc-retention's ``retention_window`` writes its rows through its own table-wide grant."""
+    declared = re.search(r"export type ScheduledJob =([^;]*);", GRANT_MODULE.read_text('utf-8'))
+    assert declared is not None
+
+    assert set(re.findall(r"'([a-z_]+)'", declared.group(1))) == set(runs.RECORDED_JOBS) - {'retention_window'}
 
 
 def test_each_recorded_job_is_a_schedule_m1_names_as_skipping_or_the_retention_window():
@@ -259,10 +305,11 @@ def test_m1_places_the_run_rows_as_kept_rows_of_the_deployment():
     path = repo_root() / 'scripts' / 'workspaces' / 'migration_families.py'
     placed = None
     for families in loaded_script('migration_families', path, ('migration_families',)):
-        form = families.classify('voc-aggregates', runs.RUNS_PARTITION, 'briefing_dispatch#req-1#n1', {})
-        placed = (form.family, form.kind, form.personal), families.KEPT
+        forms = [families.classify('voc-aggregates', partition, 'briefing_dispatch#req-1#n1', {})
+                 for partition in (runs.runs_partition('briefing_dispatch'), runs.LEGACY_RUNS_PARTITION)]
+        placed = [(form.family, form.kind, form.personal) for form in forms], families.KEPT
 
-    assert placed == (('migration_job_runs', 'kept', False), 'kept')
+    assert placed == ([('migration_job_runs', 'kept', False)] * 2, 'kept')
 
 
 def test_the_known_jobs_name_their_schedules():
@@ -275,6 +322,7 @@ def test_the_known_jobs_name_their_schedules():
         'adoption_rollup': 'AdoptionRollupWorkerAdoptionRollupSchedule',
         'retention_window': 'RetentionWorkerRetentionSchedule',
         'radar_scan': 'RadarScanWorkerRadarScanSchedule',
+        'aggregates_check': 'AggregatesCheckWorkerAggregatesCheckSchedule',
     }
 
 

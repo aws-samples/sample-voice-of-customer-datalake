@@ -81,18 +81,14 @@ export const apiSecretsSuppressions: NagAck[] = [
   },
 ];
 
-// CloudFront URL-signing key (issue #229)
-export const cdnSigningKeySuppressions: NagAck[] = [
+// A secret retired in 8.00.00 (G151): its values live in SSM SecureStrings, and no role reads it but the upgrade copy
+export const retiredSecretSuppressions: NagAck[] = [
   {
     id: 'AwsSolutions-SMG4',
-    reason:
-      'Automatic rotation would be actively harmful here. This secret holds the RSA private key '
-      + 'that signs /avatars/* and /prototypes/* URLs; rotating it invalidates every signed URL '
-      + 'already delivered to a browser, and the matching CloudFront PublicKey and KeyGroup would '
-      + 'have to be replaced in the same instant to stay consistent. Rotation is therefore a '
-      + 'deliberate, coordinated operation: delete the secret value and redeploy, which makes the '
-      + 'bootstrap custom resource mint a fresh keypair. Exposure is bounded instead by the '
-      + 'short signed-URL TTL (CDN_SIGNED_URL_TTL_SECONDS, 1h by default).',
+    reason: 'Retired in 8.00.00: its values live in SSM SecureStrings (the CDN signing key pair and the design-tool '
+      + 'tokens, copied once by the upgrade step; on a deployment on workspaces, every workspace\'s plugin '
+      + 'credentials), no role reads it but that copy, and it stays one release only so the deployed stacks that '
+      + 'import its ARN can update; rotating it would change nothing anything uses',
   },
 ];
 

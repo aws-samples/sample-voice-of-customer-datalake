@@ -14,7 +14,7 @@
 //   POST /platform/workspaces                    {name, slug, trial?} → 201 {workspace: {id, name, slug, role: 'admin', trial}}
 //   POST /platform/workspaces/{ws}/trial/extend|convert   (mock-trials.js)
 //   GET  /platform/costs                         (mock-costs.js, 7.83.00)
-//   (the server's answers also carry `secret_status`, always 'ready' since decision 19, which the app does not read)
+//   (no `secret_status`: the server stopped answering it in 8.00.00, and the app never read it)
 // The workspace routes answer 400 without X-Workspace-Id and one 404 for any workspace the caller cannot enter
 // (never "exists"); the writes refuse as workspace_members.py does (403 for a non-admin, 409 for the last admin, a
 // person already a member or an email spelt as another account's, 404 for a non-member). The /platform routes

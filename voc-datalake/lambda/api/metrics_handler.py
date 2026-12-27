@@ -28,8 +28,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import (
     adoption_metrics_routes,
     category_access,
+    data_catalogue,
     data_quality,
-    feedback_catalogue,
     other_category,
     release_watch,
     source_profile,
@@ -1514,8 +1514,8 @@ def get_entities():
         'is_partial': is_partial,
         # Rows written before the persona axis moved come back exactly as stored, so
         # this window can carry free-text names and a capitalised `Unknown` beside the
-        # enum's values. Reported, never repaired — see `has_legacy_persona_buckets`.
-        'has_legacy_persona_buckets': has_legacy_persona_buckets(persona_counts),
+        # enum's values. Reported, never repaired — see `has_legacy_persona_buckets` (a zeroed row is not flagged).
+        'has_legacy_persona_buckets': has_legacy_persona_buckets(name for name, n in persona_counts.items() if n),
         'entities': {
             **_entities_payload(category_counts, issues, persona_counts, source_totals),
             **classification,
@@ -1677,12 +1677,14 @@ def get_feedback_access():
 @app.get("/feedback/catalogue")
 @tracer.capture_method
 def get_feedback_catalogue():
-    """What every stored attribute of a feedback item means (TENETS.md D7; shared/feedback_catalogue.py).
+    """What every stored attribute of a feedback item means (TENETS.md D7; shared/feedback_catalogue.py); with
+    ``?dataset=projects|documents|aggregates`` (8.00.00) a project's META row's, a document row's or a Gold row's, in
+    the same shape (shared/data_catalogue.py; an unknown dataset is a 400).
 
     Any signed-in user; no data and no configuration, so no scope applies and the answer is the same for
     everyone (ETag-revalidated like every GET). Static route: never read as a feedback id.
     """
-    return feedback_catalogue.catalogue()
+    return data_catalogue.catalogue_for((app.current_event.query_string_parameters or {}).get('dataset'))
 
 
 @app.get("/feedback/<feedback_id>")
@@ -2103,8 +2105,8 @@ def get_persona_metrics():
         'period_days': days,
         'is_partial': is_partial,
         # The stored rows, as stored — so this window can mix the enum's values with
-        # buckets only the old derivation could write. See `has_legacy_persona_buckets`.
-        'has_legacy_persona_buckets': has_legacy_persona_buckets(personas),
+        # buckets only the old derivation could write. See `has_legacy_persona_buckets` (a zeroed row is not flagged).
+        'has_legacy_persona_buckets': has_legacy_persona_buckets(name for name, n in personas.items() if n),
         'personas': _ranked(personas)
     }
 

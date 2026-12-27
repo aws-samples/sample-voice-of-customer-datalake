@@ -1,5 +1,39 @@
 [
   {
+    "file": "api/aggregatesRebuildApi.ts",
+    "method": "GET",
+    "call": "REBUILD",
+    "probes": [
+      {
+        "path": "/settings/aggregates/rebuild"
+      }
+    ]
+  },
+  {
+    "file": "api/aggregatesRebuildApi.ts",
+    "method": "POST",
+    "call": "REBUILD",
+    "probes": [
+      {
+        "path": "/settings/aggregates/rebuild",
+        "body": {
+          "date_from": "2026-11-01",
+          "date_to": "2026-11-03"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/aggregatesRebuildApi.ts",
+    "method": "GET",
+    "call": "`/settings/categories/reprocess/${encodeURIComponent(jobId)}/changes`",
+    "probes": [
+      {
+        "path": "/settings/categories/reprocess/rp_unknown/changes"
+      }
+    ]
+  },
+  {
     "file": "api/adminEndpoints.ts",
     "method": "GET",
     "call": "'/users'",
@@ -2667,7 +2701,8 @@
           "app": {
             "app_name": "Probe",
             "app_id": "1"
-          }
+          },
+          "mode": "create"
         }
       }
     ]
@@ -4359,9 +4394,11 @@
         "path": "/scrapers",
         "body": {
           "scraper": {
+            "id": "probe",
             "name": "Probe",
             "base_url": "https://example.com"
-          }
+          },
+          "mode": "create"
         }
       }
     ]
@@ -6548,10 +6585,32 @@
   {
     "file": "api/feedbackCatalogueApi.ts",
     "method": "GET",
-    "call": "'/feedback/catalogue'",
+    "call": "cataloguePath(dataset)",
     "probes": [
       {
         "path": "/feedback/catalogue"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=projects"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=documents"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=aggregates"
+      }
+    ]
+  },
+  {
+    "file": "api/sentenceLineageApi.ts",
+    "method": "GET",
+    "call": "lineagePath(projectId, documentId, ids)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/documents/prd_1/lineage"
+      },
+      {
+        "path": "/projects/proj_1/documents/prd_1/lineage?ids=1%2C3"
       }
     ]
   },

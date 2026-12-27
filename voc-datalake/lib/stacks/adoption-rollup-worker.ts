@@ -75,8 +75,9 @@ export interface AdoptionRollupWorkerProps {
   agentsTable: dynamodb.ITable;
 }
 
-/** A projected Query: `actions` Query on `resource`, of `partitions` and `attributes` only. */
-function projectedQuery(sid: string, resource: string, partitions: string[], attributes: string[]): iam.PolicyStatement {
+/** A projected Query: `actions` Query on `resource`, of `partitions` and `attributes` only (also the counters' daily
+ *  check's listing read, aggregates-check-worker.ts). */
+export function projectedQuery(sid: string, resource: string, partitions: string[], attributes: string[]): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid,
     actions: ['dynamodb:Query'],
@@ -100,7 +101,7 @@ function grantRollupReads(role: iam.Role, props: AdoptionRollupWorkerProps): voi
   // `lambda_handler`, shared/scheduled_runs.py).
   grantMigrationFreezeRead(role, workspacesTable);
   grantMigrationMarkRead(role, workspacesTable);
-  grantScheduledRunRecord(role, props.aggregatesTable);
+  grantScheduledRunRecord(role, props.aggregatesTable, 'adoption_rollup');
   role.addToPolicy(projectedQuery('QueryProjects', projectsTable.tableArn, PROJECT_QUERY_PARTITIONS,
     PROJECT_QUERY_ATTRIBUTES));
   role.addToPolicy(new iam.PolicyStatement({

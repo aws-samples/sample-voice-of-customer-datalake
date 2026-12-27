@@ -7,8 +7,11 @@
  * before anything is read; it writes only `github_issues_repos`, `github_issues_repos_managed` and
  * `github_issues_github_app_id`, and answers no secret.
  *
- * Its own role holds exactly `secretsmanager:GetSecretValue` and `secretsmanager:PutSecretValue` on that one secret's
- * ARN (encrypted with Secrets Manager's own key: no KMS grant) and `events:DescribeRule` and `events:EnableRule` on the
+ * Its own role holds, on a deployment NOT on workspaces only (8.00.00: on workspaces there is no shared secret, the
+ * deployment's source is not followed, and the function answers a request naming no workspace as unavailable),
+ * exactly `secretsmanager:GetSecretValue` and `secretsmanager:PutSecretValue` on that one secret's
+ * ARN (encrypted with the deployment key since 8.00.00: its `kms:Decrypt` and `kms:GenerateDataKey` through Secrets
+ * Manager for that one secret only, `kms:EncryptionContext:SecretARN`) and `events:DescribeRule` and `events:EnableRule` on the
  * github_issues schedule rule alone (never DisableRule); and since 8.00.00 (a workspace's connections follow that
  * workspace's own source) `ssm:GetParameter` and `ssm:PutParameter` on the github_issues credentials parameter of any
  * one workspace (`{prefix}/ws_<id>/credentials/github_issues`) with the deployment key through SSM, never a delete: no
@@ -55,8 +58,8 @@ interface IssuesConfigProps {
   /** The owning stack's prefix-aware `uniqueName()`. */
   uniqueName: (baseName: string) => string;
   layer: lambda.ILayerVersion;
-  /** The shared API-credentials secret (VocIngestionStack's `secretsArn`). */
-  secretsArn: string;
+  /** The shared API-credentials secret (VocIngestionStack's `secretsArn`); undefined on workspaces (8.00.00). */
+  secretsArn: string | undefined;
   /** (8.00.00) The workspaces' parameters' prefixed base path (lib/utils/workspace-secrets.ts) and the key they are
    *  encrypted with: a workspace's own GitHub Issues source is its parameter of the plugin. */
   parameterBasePath: string;
@@ -66,12 +69,28 @@ interface IssuesConfigProps {
 /** The function's own role: the one secret read and written, the one rule described and turned on, and (8.00.00) the
  *  github_issues parameter of any one workspace read and written; nothing else. Returns the environment the grant
  *  names (the workspaces' parameter prefix and key). */
-function issuesConfigRole(scope: Construct, props: IssuesConfigProps, rule: string): [iam.Role, Record<string, string>] {
-  const role = workerRole(scope, 'EngineeringIssuesConfigRole');
+/** The deployment's own source's settings, in the shared secret (off workspaces only). */
+function grantSharedSettings(scope: Construct, role: iam.Role, secretsArn: string, kmsKey: kms.IKey): void {
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'IssuesSourceSettings', actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
-    resources: [props.secretsArn],
+    resources: [secretsArn],
   }));
+  // (8.00.00) The secret is encrypted with the deployment key: a read decrypts it and a write asks for a data key,
+  // through Secrets Manager and for this secret alone (Secrets Manager's encryption context names its ARN).
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'IssuesSourceSettingsKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [kmsKey.keyArn],
+    conditions: {
+      StringEquals: {
+        'kms:ViaService': `secretsmanager.${cdk.Stack.of(scope).region}.amazonaws.com`,
+        'kms:EncryptionContext:SecretARN': secretsArn,
+      },
+    },
+  }));
+}
+
+function issuesConfigRole(scope: Construct, props: IssuesConfigProps, rule: string): [iam.Role, Record<string, string>] {
+  const role = workerRole(scope, 'EngineeringIssuesConfigRole');
+  if (props.secretsArn !== undefined) grantSharedSettings(scope, role, props.secretsArn, props.kmsKey);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'IssuesSourceSchedule', actions: ['events:DescribeRule', 'events:EnableRule'],
     resources: [cdk.Stack.of(scope).formatArn({ service: 'events', resource: 'rule', resourceName: rule })],
@@ -88,7 +107,10 @@ export function createEngineeringIssuesConfig(scope: Construct, props: IssuesCon
     functionName: issuesConfigFunctionName(props.uniqueName), role, layer: props.layer,
     // Under the Agents API's wait: a few Secrets Manager or SSM calls and one EventBridge call per request.
     timeout: cdk.Duration.seconds(15),
-    environment: { ISSUES_SETTINGS_ARN: props.secretsArn, ISSUES_SCHEDULE_RULE: rule, ...parameters },
+    environment: {
+      ...(props.secretsArn === undefined ? {} : { ISSUES_SETTINGS_ARN: props.secretsArn }),
+      ISSUES_SCHEDULE_RULE: rule, ...parameters,
+    },
   };
   return connectorFunction(scope, 'EngineeringIssuesConfig', 'issues_config', 'voc-engineering-issues-config', spec);
 }

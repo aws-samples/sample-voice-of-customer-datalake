@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 from engineering.connectors.hosts import (
@@ -276,6 +277,12 @@ class FakeWrites:
         if claimed.state != WRITE_CLAIMED:
             raise ValueError(f'{key} is closed already')
         self.claims[(run_id, key)] = WriteClaim(state, result, claimed.at)
+
+    #: (8.00.00) Each accepted write's audit row, in order: ``(partition, operation, actor, target)``.
+    audits: list[tuple[str, str, dict[str, object], dict[str, object]]] = field(default_factory=list)
+
+    def audit(self, run_id: str, operation: str, actor: Mapping[str, object], target: Mapping[str, object]) -> None:
+        self.audits.append((run_id, operation, dict(actor), dict(target)))
 
     #: Each run's pull request as recorded (keyed on its head, as ``records.WriteClaims.record_pull_request``).
     pull_requests: dict[str, PullRequestLink] = field(default_factory=dict)

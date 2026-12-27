@@ -26,11 +26,13 @@ from shared import (
     methodology,
     persona_feedback_preview,
     persona_grounding,
+    persona_history,
     persona_overlap,
     persona_replace,
     persona_save,
     project_access,
 )
+from shared.actor_stamp import stamped_actor
 from shared.api import (
     FEEDBACK_REQUEST_DAYS,
     MAX_PERSONAS_PER_GENERATION,
@@ -2760,13 +2762,29 @@ def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str], *,
         )
 
 
+def _delete_persona_revisions(project_id: str, persona_ids: list[str], *, workspace: WorkspaceScope | None) -> None:
+    """Best effort: delete the saved revisions of personas whose rows were just removed (8.00.00,
+    shared/persona_history.py), as a document's delete removes its revisions. A failure is logged, never raised: the
+    persona's delete has already succeeded, and the project's delete (or a workspace's hard delete) removes what is
+    left of its version partition."""
+    for persona_id in persona_ids:
+        try:
+            persona_history.delete_revisions(projects_table, project_id, persona_id, workspace=workspace)
+        except Exception:
+            logger.exception('[PERSONA] Failed to delete the revisions of a removed persona (continuing)',
+                             extra={'project_id': project_id})
+
+
 def _requested_by(filters: Mapping[str, Any]) -> dict[str, str] | None:
-    """The ``{sub, kind}`` that started a generation (``REQUESTED_BY_FILTER``); None for an older job."""
+    """The ``{sub, kind}`` (and a plan step's ``plan_id``) that started a generation (``REQUESTED_BY_FILTER``); None
+    for an older job."""
     actor = filters.get(REQUESTED_BY_FILTER)
     if not isinstance(actor, Mapping):
         return None
     sub, kind = actor.get('sub'), actor.get('kind')
-    return {'sub': sub, 'kind': kind} if isinstance(sub, str) and isinstance(kind, str) else None
+    if not isinstance(sub, str) or not isinstance(kind, str):
+        return None
+    return stamped_actor(actor, fallback={'sub': sub, 'kind': kind})
 
 
 def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = None, *,
@@ -2798,6 +2816,7 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
         logger.info(f"[PERSONA] Cleared {len(cleared.deleted)} existing persona(s) before regeneration")
         removed = _persona_ids_of([{'sk': sk} for sk in cleared.deleted])
         _sweep_removed_persona_avatars(project_id, removed, workspace=workspace)
+        _delete_persona_revisions(project_id, removed, workspace=workspace)
         _after_personas_deleted(
             project_id,
             [DeletedSource('persona', pid, cleared.names.get(f'PERSONA#{pid}')) for pid in removed],
@@ -4035,54 +4054,43 @@ def duplicate_document(project_id: str, document_id: str, target_project_id: str
     return {'success': True, 'document': _duplicate_summary(item, target_project_id)}
 
 
+#: Every field a persona edit may set (``update_persona``), in the order it sets them.
+PERSONA_UPDATABLE_FIELDS: Final = (
+    'name', 'tagline', 'confidence',
+    'identity', 'goals_motivations', 'pain_points', 'behaviors',
+    'context_environment', 'quotes', 'scenario', 'research_notes',
+    'avatar_url', 'avatar_prompt', 'voice_id',
+)
+
+
 @tracer.capture_method
 def update_persona(project_id: str, persona_id: str, body: dict, *, workspace: WorkspaceScope | None) -> dict:
-    """Update a persona (of the project in ``workspace``) with support for all 8 sections."""
+    """Update a persona (of the project in ``workspace``) with support for all 8 sections.
+
+    The persona it replaces is kept first, as its revision (TENETS.md D1, 8.00.00: shared/persona_history.py), in one
+    transaction with the edit, conditioned on the revision read: a persona edited meanwhile is a 409, one the project
+    does not hold the 404. An edit that changes no field writes nothing.
+    """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
     # Fix persona name if provided
     if body.get('name'):
         body['name'] = fix_persona_name(body['name'])
-
-    now = now_iso()
-
-    update_expr = 'SET updated_at = :now'
-    expr_values = {':now': now}
-    expr_names = {}
-
-    # All updatable fields - use expression attribute names for ALL fields
-    # to avoid DynamoDB reserved keyword issues (identity, name, etc.)
-    updatable_fields = [
-        'name', 'tagline', 'confidence',
-        'identity', 'goals_motivations', 'pain_points', 'behaviors',
-        'context_environment', 'quotes', 'scenario', 'research_notes',
-        'avatar_url', 'avatar_prompt', 'voice_id',
-    ]
     # The voice it speaks with in a voice session (7.69.00): one of the model's voices, or null for its default.
     if 'voice_id' in body:
         body['voice_id'] = validated_voice_id(body['voice_id'])
+    fields = {field: body[field] for field in PERSONA_UPDATABLE_FIELDS if field in body}
 
-    for field in updatable_fields:
-        if field in body:
-            attr_name = f'#{field}'
-            update_expr += f', {attr_name} = :{field}'
-            expr_names[attr_name] = field
-            expr_values[f':{field}'] = body[field]
-
-    update_params = {
-        'Key': {'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
-        'UpdateExpression': update_expr,
-        'ConditionExpression': 'attribute_exists(pk) AND attribute_exists(sk)',
-        'ExpressionAttributeValues': expr_values,
-    }
-    if expr_names:
-        update_params['ExpressionAttributeNames'] = expr_names
-
+    stored = _stored_persona(project_id, persona_id, workspace)
+    if all(field in stored and stored[field] == value for field, value in fields.items()):
+        return {'success': True}
     try:
-        projects_table.update_item(**update_params)
+        persona_history.replace_persona(projects_table, project_id, persona_id, stored, fields, now=now_iso(),
+                                        workspace=workspace)
+    except ApiError:
+        raise
     except Exception as e:
-        _refuse_a_missing_persona(e)
         logger.exception(f"Failed to update persona: {e}")
         raise ServiceError('Failed to update persona') from e
     return {'success': True}
@@ -4363,6 +4371,7 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
         logger.exception(f"Failed to delete persona: {e}")
         raise ServiceError('Failed to delete persona') from e
     _sweep_removed_persona_avatars(project_id, [persona_id], workspace=workspace)
+    _delete_persona_revisions(project_id, [persona_id], workspace=workspace)
     kind = 'company_persona' if is_company_container(project_id) else 'persona'
     _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], kind=kind, actor=actor,
                             workspace=workspace)

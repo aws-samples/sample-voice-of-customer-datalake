@@ -67,17 +67,14 @@ REVERT MAP
     * Spell the partition prefix here instead of importing PERSONA_PREFIX — fails
       test_neither_side_spells_the_persona_partition_in_its_own_code, in that same
       file, which reads the parsed CODE of the four functions that spend it.
-    * Delete the reversal's pre-deploy fallback
-      (`_reverse_a_pre_deploy_persona_row`) — fails
-      TestAPreDeployImageIsReversedOnTheRowItsInsertCreated in test_handler.py, which
-      is where the cross-deploy case is pinned.
     * Open the axis — have `persona_bucket` interpolate `persona_type` verbatim
       instead of bucketing a value outside PERSONA_ARCHETYPES as the empty one — fails
       test_the_rows_this_deploy_writes_are_all_in_the_enum in test_handler.py and
       test_an_out_of_contract_archetype_is_counted_as_unclassified in
-      lambda/api/test/test_persona_dimension_lockstep.py. That closure is what makes
-      the reversal's collision guard a COMPLETE test of "is this row live?" rather
-      than one that misses every out-of-contract value.
+      lambda/api/test/test_persona_dimension_lockstep.py. That closure is what lets
+      `scripts/retention/rebuild_aggregates.py` zero every persona row outside the set
+      as one only the pre-6.x derivation wrote (there is no reversal path for those
+      rows since 8.00.00).
     * Add a value to `shared/feedback.py::PERSONA_ARCHETYPES` that the enrichment
       prompt does not admit, or drop one it does — fails
       test_the_shared_archetypes_are_the_ones_the_enrichment_enum_declares. That set
@@ -268,7 +265,7 @@ class TestThePersonaCounterReadsAFieldThatExists:
             f'{AGGREGATOR_SOURCE}::{DIMENSIONS_FUNCTION} does not call '
             f'{BUCKET_FUNCTION}. The write side and `metrics_handler`\'s scan path '
             f'must compute the bucket with ONE function, or the closed value space '
-            f'the reversal\'s collision guard depends on is only true on one side.'
+            f'the rebuild\'s zeroing of old-axis rows depends on is only true on one side.'
         )
 
 
@@ -356,8 +353,8 @@ class TestTheDefaultBucketIsStable:
         The bucket was `Unknown`, which appears in no contract — so a caller reading
         the axis got one value that was not from the enum and could not tell whether
         it meant "the model said unknown" or "we had nothing". Spelling it the
-        enum's way makes every bucket name, once the pre-deploy rows have aged out,
-        a value the contract declares.
+        enum's way makes every bucket name a value the contract declares, once the
+        rebuild zeroed the rows the old derivation wrote.
         """
         admitted = _processor_persona_type_enum()
 
@@ -372,11 +369,10 @@ class TestTheDefaultBucketIsStable:
         """`PERSONA_ARCHETYPES` is a COPY of the contract, so it is pinned to it.
 
         The prompt is the contract — it is what the model is told to return — and this
-        set exists only because a WRITE-side guard needs to recognise the value space
-        in code: `_reverse_a_pre_deploy_persona_row` refuses to aim its `-1` at a row
-        this deploy actively writes, which it can only know by membership. A copy that
-        drifted would break that guard in the more dangerous direction, admitting a
-        legacy decrement onto a live archetype row.
+        set exists because code needs to recognise the value space: `persona_bucket`
+        closes the axis with it, and `rebuild_aggregates.zero_targets` zeroes every
+        persona row outside it. A copy that drifted would have the rebuild zero a live
+        archetype row, or leave a row only the old derivation wrote standing.
 
         Compared as a whole set, not by membership of one value, so a value ADDED
         here that the contract never declares fails just as loudly as one dropped.
@@ -388,10 +384,10 @@ class TestTheDefaultBucketIsStable:
         assert set(PERSONA_ARCHETYPES) == admitted, (
             f'PERSONA_ARCHETYPES is {sorted(PERSONA_ARCHETYPES)} while the enrichment '
             f'contract in {PROCESSOR_SOURCE} admits {sorted(admitted)}. The set is a '
-            f'copy of the contract kept for the reversal\'s collision guard; if the '
-            f'prompt\'s enum moved, follow it here, and if a value was added here that '
-            f'the model is never told to return, remove it — the guard would refuse a '
-            f'legitimate legacy decrement, or admit one onto a live row.'
+            f'copy of the contract that closes the axis; if the prompt\'s enum moved, '
+            f'follow it here, and if a value was added here that the model is never '
+            f'told to return, remove it — the rebuild would zero a live row, or leave a '
+            f'row of the old derivation standing.'
         )
 
     def test_the_persona_dimension_is_never_absent(self):

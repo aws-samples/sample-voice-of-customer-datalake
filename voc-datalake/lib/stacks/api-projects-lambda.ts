@@ -7,10 +7,12 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { appVersion } from '../utils/connector-version';
+import { CDN_SIGNING_PARAMETER_ENV, grantDeploymentParameter } from '../utils/deployment-parameters';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
-import { TABLE_READS, grantKeyScopedWrites } from '../utils/table-write-grants';
+import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { grantProjectsApiTables } from './api-projects-tables';
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantPinFormLookup, grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
@@ -33,37 +35,26 @@ export interface ProjectsLambda {
   projectTablesEnvironment: Record<string, string>;
 }
 
-/** CDK's `grantWriteData` writes (its reads but the stream's: lib/utils/table-write-grants.ts TABLE_READS). */
-const TABLE_WRITES = ['dynamodb:BatchWriteItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'] as const;
-
 export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const {
     feedbackTable, aggregatesTable, projectsTable, jobsTable, kmsKey, rawDataBucket, researchStateMachine,
-    cdnSigningSecretArn, cdnSigningKeyPairId, avatarsCdnUrl, prototypesCdnUrl, userPool, boardUserPool,
+    cdnSigningParameterName, cdnSigningKeyPairId, avatarsCdnUrl, prototypesCdnUrl, userPool, boardUserPool,
     participantsTable,
   } = ctx.props;
 
   // Projects API
   const projectsRole = ctx.role('ProjectsLambdaRole');
-  // CDK's read grant without its stream reads: GetRecords and GetShardIterator act on a stream's ARN only, so on the
-  // table's and its indexes' they grant nothing and only cost the role's inline quota (api-stack-mcp.test.ts; 7.62.00
-  // made the room the Documents Library's grants need). The table's key: kmsKey.grantEncryptDecrypt below.
-  feedbackTable.grant(projectsRole, ...TABLE_READS);
-  // Prioritization rows, room votes, user flags (Put + Update). Its aggregates deletes are workspace rows only: a
-  // Prioritization row with its ballots (PRIORITIZATION) and a closed vote's pointer (VOTING_SESSION_ROW), the
-  // deployment's and, since 7.301.00's per-workspace votes, one workspace's (`WS#{one id}#…`: a workspace project's
-  // delete closes its board's vote and drops the pointer, 3h-S4; a workspace's row delete drops its row).
-  // Its reads as voc-feedback's above (TABLE_READS: no stream reads, which on a table's own ARN grant nothing), for the
-  // role's inline quota: under the size at which CDK splits off an overflow policy, a VocApiStack resource, with
-  // with the voice personas on too (voice-relay.test.ts). The table's key: kmsKey.grantEncryptDecrypt below.
-  aggregatesTable.grant(projectsRole, ...TABLE_READS, 'dynamodb:PutItem', 'dynamodb:UpdateItem');
+  // (8.00.00, G148) Its table reads, exactly those its code makes, in VocCoreStack's policy, and its voc-projects and
+  // voc-jobs writes pinned by LeadingKeys to the partition families it writes (api-projects-tables.ts; the families
+  // audited by lambda/api/test/test_projects_write_families.py), voc-aggregates' Put + Update.
+  grantProjectsApiTables(ctx, projectsRole);
+  // Its aggregates deletes are workspace rows only: a Prioritization row with its ballots (PRIORITIZATION) and a closed
+  // vote's pointer (VOTING_SESSION_ROW), the deployment's and, since 7.301.00's per-workspace votes, one workspace's
+  // (`WS#{one id}#…`: a workspace project's delete closes its board's vote and drops the pointer, 3h-S4; a workspace's
+  // row delete drops its row).
   grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW',
     `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#VOTING_SESSION_ROW`]);
-  // Workspace artifacts (owner decision: really deleted when their owner deletes them): every write, batches included
-  // (a project delete sweeps its rows and its jobs with batch_writer, lambda/api/projects.py delete_project).
-  projectsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
-  jobsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
   kmsKey.grantEncryptDecrypt(projectsRole);
   projectsRole.addToPolicy(new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [researchStateMachine.stateMachineArn] }));
   // Claude models through the stack's shared customer-managed policies (lib/utils/claude-model-grant.ts),
@@ -103,15 +94,10 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
     'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS,
     WORKSPACE_PROTOTYPE_OBJECTS,
     ...voice.objectGlobs], { tagging: voice.objectGlobs.length > 0 });
-  // Signs the avatar and prototype URLs returned by GET /projects/{id}.
-  // Explicit statement rather than secret.grantRead(): that adds a KMS
-  // key-policy entry naming this role, and the key lives in CoreStack, so it
-  // would create a CoreStack -> ApiStack cycle. KMS access already comes from
-  // kmsKey.grantEncryptDecrypt(projectsRole) above.
-  projectsRole.addToPolicy(new iam.PolicyStatement({
-    actions: ['secretsmanager:GetSecretValue'],
-    resources: [cdnSigningSecretArn],
-  }));
+  // Signs the avatar and prototype URLs returned by GET /projects/{id}: reads the key pair's SSM SecureString
+  // (8.00.00), GetParameter on that one name and the key's Decrypt through SSM for it alone. Exact statements rather
+  // than a construct grant, which would add a KMS key-policy entry naming this role (a CoreStack -> ApiStack cycle).
+  grantDeploymentParameter(stack, projectsRole, kmsKey, cdnSigningParameterName, 'read');
   // Member picker / invite resolution for per-project sharing. ListUsers
   // only: the projects Lambda never administers users (that stays with
   // UsersApi), it just resolves a sub/prefix to an enabled user.
@@ -165,7 +151,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       AVATARS_CDN_URL: avatarsCdnUrl,
       PROTOTYPES_CDN_URL: prototypesCdnUrl,
-      CDN_SIGNING_SECRET_ARN: cdnSigningSecretArn,
+      [CDN_SIGNING_PARAMETER_ENV]: cdnSigningParameterName,
       CDN_SIGNING_KEY_PAIR_ID: cdnSigningKeyPairId,
       USER_POOL_ID: userPool.userPoolId,
       // The two pools the /review routes' board authorizer accepts (shared/engagement_identity.py

@@ -53,10 +53,13 @@ Paths below are relative to `voc-datalake/`.
 - **Provenance fields.** Versions record how they were made (`lambda/shared/document_history.py`): `edit_kind`
   (`edit`, `restore`, `revise`), `edited_by` (`{sub, kind}`), `edited_from_id`, `restored_from_id`,
   `restored_from_version`, and for a model-written version `llm_metadata: {model, prompt_version}`
-  (`pass_llm_metadata`). A build or a revision through `build-prototype` sets none of them; Back to vN, an applied
-  draft and a walkthrough save do (part 2, "What an applied version records").
-- **No actor on a built row.** Who asked for a build or a `build-prototype` revision is on the job row only, which
-  is kept for its TTL; the document row has no `created_by`. This is the D4 gap TENETS.md lists for project writes.
+  (`pass_llm_metadata`). Back to vN, an applied draft and a walkthrough save set them (part 2, "What an applied
+  version records"); a build sets none of them but `edited_by` on a revision, below.
+- **The actor on a built row.** Since 8.00.00 a build records who asked for it: the route puts the caller's
+  `{sub, kind}` (a plan step's also its `plan_id`) in the job config as `requested_by` (`shared/actor_stamp.py`), and
+  the version keeps it as `created_by`, and a revision through `build-prototype` as `edited_by` too
+  (`_requested_by_fields` in `lambda/jobs/document_generator/handler.py`). The job row, which also names them, expires;
+  the version does not. A build started before the upgrade names nobody (no guess).
 
 ### Showing a prototype
 
@@ -695,7 +698,8 @@ Against [TENETS.md](../TENETS.md).
   walkthrough save is `edit` (with `edited_by` and `edited_from_id`), and Back to vN is `restore` (with `edited_by`,
   `edited_from_id`, `restored_from_id` and `restored_from_version`). An incorporation's outcome is on the pins:
   `addressed_by` for the Done ones, a reply marked as the model's for the Not done ones, with its `llm_metadata` and
-  the applier who approved it. A build through `build-prototype` still records no actor on its row.
+  the applier who approved it. A build through `build-prototype` records its requester as `created_by` (a revision
+  also as `edited_by`, since 8.00.00).
 - **Tenet 3, AI mode.** Prototypes are not a gated type (`GATED_DOC_TYPES` is `prfaq`, `prd`) and are AI-backed by
   design in every mode, so no step here asks `ai_writing`. The walkthrough draft, the chat draft and Incorporate
   are offered in every way of working, and each is a draft that only an editor saves or applies, AI-driven

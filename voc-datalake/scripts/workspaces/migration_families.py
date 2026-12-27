@@ -208,6 +208,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # (shared/manual_import_jobs.py), and one written before the upgrade names itself and expires within its hour
     *_forms(_AGG, TTL, 'manual_imports', 'MANUAL_IMPORT#', personal=True, owner='workspace_id'),
     *_forms(_AGG, REBUILT, 'adoption_rollup', 'ADOPTION#ROLLUP'),  # gold: its job rebuilds it (adoption.py)
+    # (8.00.00, G134) the daily aggregates reconciliation's result rows (shared/aggregates_check.py): counts only, each
+    # kept 90 days (ttl); default's own check writes its own after the move
+    *_forms(_AGG, TTL, 'aggregates_check', 'AGGREGATES_CHECK'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#erasure', personal=True),
     *_forms(_AGG, KEPT, 'platform', 'PLATFORM#retention', 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'),
@@ -216,12 +219,16 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, KEPT, 'platform', 'REVIEW_INDEX'),
     # the migration lock (shared/migration_lock.py, 7.316.00): the migration's own control row, never moved
     *_forms(_AGG, KEPT, 'migration_lock', 'MIGRATION#lock'),
+    # the leases around a check and its write (shared/leases.py, 8.00.00): the administrators' changes, the shared
+    # secret's saves; control rows of the deployment (a random holder token and times, no person's data), never moved
+    *_forms(_AGG, KEPT, 'leases', 'LEASE#'),
     # each applied M2 step's record (scripts/workspaces/migrate_copy.py ``record_run``, 7.334.00): who ran it, with which
     # release, and what it did; the deployment's, kept, outside every workspace's export
     *_forms(_AGG, KEPT, 'migration_runs', 'MIGRATION#runs'),
     # the scheduled jobs' run rows (shared/scheduled_runs.py, 7.405.00): the migration's reading of the runs under
-    # way, a job and its times, no person's data; they expire (ttl)
-    *_forms(_AGG, KEPT, 'migration_job_runs', 'MIGRATION#job_runs'),
+    # way, a job and its times, no person's data; they expire (ttl). One partition per job since 8.00.00
+    # (``MIGRATION#job_runs#<job>``), the shared one of before still read until its rows expire
+    *_forms(_AGG, KEPT, 'migration_job_runs', 'MIGRATION#job_runs', 'MIGRATION#job_runs#'),
     *_forms(_AGG, KEPT, 'audit', 'AUDIT#', personal=True),
     # voc-projects
     *_forms(_PRJ, MOVES, 'projects', 'PROJECT#', 'DOCUMENT_VERSIONS#PROJECT#', 'DCOMMENTS#', personal=True),

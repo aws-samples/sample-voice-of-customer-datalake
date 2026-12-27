@@ -111,6 +111,9 @@ export interface SourceSettings {
    *  scope's default), in every reader's answer, so the form builder's notice reaches everyone who builds a form.
    *  Null when the answer names none (a stored default nobody can read). */
   formsPii: PiiPolicy | null
+  /** (8.00.00) The row's version as its editors read it (`etag`), which a save sends back as `base_etag`: a save
+   *  made since then is a 409, never replaced by this page's whole list. Absent for everyone else. */
+  etag?: string
 }
 
 const SourceSettingsSchema = z.object({
@@ -118,11 +121,15 @@ const SourceSettingsSchema = z.object({
   default_pii: z.enum(PII_POLICIES).nullable().optional().catch(null),
   default_pii_saved: z.boolean().catch(false),
   feedback_form_pii: z.enum(PII_POLICIES).nullable().optional().catch(null),
+  etag: z.string().max(64).optional().catch(undefined),
 }).catch({ sources: [], default_pii: null, default_pii_saved: false, feedback_form_pii: null })
-  .transform(({ sources, default_pii: pii, default_pii_saved: saved, feedback_form_pii: forms }): SourceSettings => {
+  .transform(({ sources, default_pii: pii, default_pii_saved: saved, feedback_form_pii: forms, etag }): SourceSettings => {
     const defaultPii = pii ?? null
     // (a saved flag without a policy says nothing)
-    return { sources, defaultPii, defaultPiiSaved: defaultPii !== null && saved, formsPii: forms ?? null }
+    return {
+      sources, defaultPii, defaultPiiSaved: defaultPii !== null && saved, formsPii: forms ?? null,
+      ...(etag === undefined ? {} : { etag }),
+    }
   })
 
 export function normalizeSourceSettings(raw: unknown): SourceSettings {
@@ -147,6 +154,8 @@ export interface SourceSettingsWire {
   sources: SourceProfile[]
   default_pii?: PiiPolicy
   default_pii_read?: PiiPolicy | null
+  /** (8.00.00) The `etag` the page read: another save since is a 409. */
+  base_etag?: string
 }
 
 // ── Retention windows (7.133.00) ────────────────────────────────────────────

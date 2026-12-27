@@ -33,7 +33,7 @@ import math
 import os
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from functools import cache
 from typing import Any, Final, Literal
@@ -46,6 +46,8 @@ from shared.engineering_runs_scope import engineering_runs_workspace
 from shared.engineering_scope import current_scope, scoped_request
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
+from shared.review_quotes import review_texts
+from shared.review_sentences import REVIEW_HASHES_FIELD, review_hashes
 from shared.workflow_engineering import budget_of, flow_pushes
 
 
@@ -324,14 +326,19 @@ def run_goal(instructions: str, sentence: str) -> str:
 
 @dataclass(frozen=True)
 class Feedback:
-    """What a run started from reviews carries of them: ids, their top category and how many (never text)."""
+    """What a run started from reviews carries of them: ids, their top category and how many, and (8.00.00) per id the
+    hashes of its sentences the broker's write rules compare a write with (shared/review_sentences.py): never text."""
 
     ids: tuple[str, ...] = ()
     count: int = 0
     category: str | None = None
+    review_hashes: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def item(self) -> dict[str, Any]:
-        return {'ids': list(self.ids[:MAX_FEEDBACK_IDS]), 'count': self.count, 'category': self.category}
+        kept = self.ids[:MAX_FEEDBACK_IDS]
+        hashes = {review: list(self.review_hashes[review]) for review in kept if self.review_hashes.get(review)}
+        return {'ids': list(kept), 'count': self.count, 'category': self.category,
+                **({REVIEW_HASHES_FIELD: hashes} if hashes else {})}
 
 
 @dataclass(frozen=True)
@@ -612,7 +619,9 @@ def end_agent_run(table: Any, agent_id: str, run_id: str, status: str, *, now: A
 
 
 def feedback_of(items: Sequence[Mapping[str, Any]], count: int) -> Feedback:
-    """The run's feedback from the items a trigger counted (at most ``MAX_FEEDBACK_IDS`` ids, their top category)."""
+    """The run's feedback from the items a trigger counted (at most ``MAX_FEEDBACK_IDS`` ids, their top category), and
+    each id's sentence hashes from its words (8.00.00, shared/review_quotes.py ``review_texts``: the text itself is
+    never kept)."""
     ids = tuple(str(item['feedback_id']) for item in items if isinstance(item.get('feedback_id'), str))
     categories: dict[str, int] = {}
     for item in items:
@@ -620,4 +629,7 @@ def feedback_of(items: Sequence[Mapping[str, Any]], count: int) -> Feedback:
         if isinstance(name, str) and name:
             categories[name] = categories.get(name, 0) + 1
     top = max(categories, key=lambda name: (categories[name], name)) if categories else None
-    return Feedback(ids=ids[:MAX_FEEDBACK_IDS], count=count, category=top)
+    hashes = {str(item['feedback_id']): tuple(review_hashes(*review_texts(item)))
+              for item in items if isinstance(item.get('feedback_id'), str)}
+    return Feedback(ids=ids[:MAX_FEEDBACK_IDS], count=count, category=top,
+                    review_hashes={review: found for review, found in hashes.items() if found})

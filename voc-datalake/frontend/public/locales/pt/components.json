@@ -158,7 +158,45 @@
       "ownersUnavailable": "Não foi possível carregar a lista de usuários, então não é possível adicionar responsáveis agora.",
       "ownersHint": "Os responsáveis veem automaticamente o feedback desta categoria."
     },
+    "rebuild": {
+      "title": "Reconstruir os contadores",
+      "description": "Os números do painel são mantidos como contadores ao lado das avaliações. Toda noite, a conciliação diária dos agregados reconta o dia anterior a partir das avaliações armazenadas e mostra aqui se os contadores conferem. Para corrigir um intervalo, reconstrua-o: os números são recalculados a partir das avaliações armazenadas e gravados como devem ser. Nada é excluído e as avaliações não mudam.",
+      "workspaceDescription": "Os números deste espaço de trabalho são mantidos como contadores ao lado das suas avaliações. Toda noite, a conciliação diária dos agregados reconta o dia anterior a partir das suas avaliações armazenadas e mostra aqui se os contadores conferem. Para corrigir um intervalo, reconstrua-o: apenas os contadores deste espaço de trabalho são recalculados a partir das suas avaliações. Nada é excluído e os outros espaços de trabalho não são afetados.",
+      "noCheck": "Nenhuma verificação diária foi executada ainda.",
+      "checkedDay": "Última verificação: {{day}}",
+      "mismatched": "Contadores divergentes: {{count, number}}",
+      "check": {
+        "match": "Os contadores conferem",
+        "mismatch": "Os contadores divergem",
+        "unsettled": "Ainda chegando",
+        "too_large": "Dia grande demais para verificar"
+      },
+      "start": "Reconstruir os contadores",
+      "rangeHint": "Até {{max, number}} dias, nenhum depois de hoje (UTC). Um dia com avaliações processadas na última hora é ignorado e contado, pois seus números ainda podem estar chegando.",
+      "confirmTitle": "Reconstruir os contadores?",
+      "confirmMessage": "Os contadores de {{from}} a {{to}} são recalculados a partir das avaliações armazenadas e gravados como devem ser. As avaliações não mudam e nada é excluído. Um reprocessamento de categorias só poderá começar quando terminar.",
+      "progress": "{{from}} – {{to}} · {{done}} de {{total}} dias",
+      "counters": {
+        "rows_written": "Contadores gravados",
+        "rows_unchanged": "Já corretos",
+        "rows_zeroed": "Zerados",
+        "rows_conflicted": "Alterados nesse meio-tempo",
+        "days_unsettled": "Dias ignorados (recentes)",
+        "days_too_large": "Dias grandes demais",
+        "days_empty": "Dias sem avaliações"
+      },
+      "alreadyRunning": "Já há uma reconstrução ou um reprocessamento destes contadores em andamento. Aguarde até terminar.",
+      "startError": "Não foi possível iniciar a reconstrução."
+    },
     "reprocess": {
+      "changes": {
+        "toggle": "O que mudou",
+        "loading": "Carregando as alterações",
+        "error": "Não foi possível carregar as alterações deste trabalho.",
+        "none": "Este trabalho não alterou nenhuma avaliação.",
+        "truncated": "São mostradas as primeiras {{shown}} de {{total}} avaliações alteradas.",
+        "textChanged": "texto alterado (não copiado aqui)"
+      },
       "title": "Reprocessar o feedback existente",
       "description": "Depois de alterar as categorias, recategorize as avaliações já armazenadas. As avaliações são atualizadas no lugar — nada é excluído.",
       "workspaceDescription": "Depois de alterar as categorias ou dimensões deste espaço de trabalho, derive novamente com elas as avaliações armazenadas. Só as avaliações deste espaço de trabalho são lidas e atualizadas no lugar — nada é excluído e os outros espaços de trabalho não são afetados.",

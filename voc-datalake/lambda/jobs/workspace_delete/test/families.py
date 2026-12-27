@@ -61,6 +61,9 @@ FAMILIES: Final = {
     'COST': 'settings',
     # The workspace's leadership view rollup items (WS#{ws}#ADOPTION#ROLLUP, shared/adoption.py, 7.70.00), the same.
     'ADOPTION': 'settings',
+    # The daily aggregates reconciliation's result rows (WS#{ws}#AGGREGATES_CHECK, 8.00.00, shared/aggregates_check.py),
+    # the same.
+    'AGGREGATES_CHECK': 'settings',
     # Its members' morning briefs, org layers, subscriber rows and brief preferences (WS#{ws}#BRIEF, 8.00.00,
     # shared/briefing_store.py), swept with its settings.
     'BRIEF': 'settings',

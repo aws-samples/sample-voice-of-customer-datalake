@@ -45,7 +45,8 @@ class CatalogueField:
     steps: tuple[Step, ...]
     meaning: str
     pii: PiiClass = 'none'
-    #: On every stored item (the processor always writes it); otherwise present only when it applies.
+    #: On every item the processor stores (it always writes it); otherwise present only when it applies. An item
+    #: stored before the attribute existed lacks it where the meaning says so (``BEFORE_PROVENANCE``).
     always: bool = False
     #: A table or index key: how the item is found, not what it says.
     key: bool = False
@@ -57,6 +58,9 @@ def _f(name: str, type_: FieldType, steps: tuple[Step, ...], meaning: str, *, pi
 
 
 _P: Final[tuple[Step, ...]] = ('processor',)
+#: What an absent provenance attribute means (8.00.00): the item was stored before 6.03.00, which wrote none. Kept as
+#: stored by design, never backfilled (TENETS.md D1, D2: a compatibility rule over a migration of customer data).
+BEFORE_PROVENANCE: Final = 'absent = stored before 6.03.00, which wrote none (no backfill, by design: TENETS.md D2)'
 _E: Final[tuple[Step, ...]] = ('enrichment', 'source_update', 'reprocess', 'edit')
 
 FIELDS: Final[tuple[CatalogueField, ...]] = (
@@ -157,16 +161,17 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('category_reprocessed_at', 'string', ('reprocess',), 'When a reprocess job last re-categorised it'),
     _f('dimensions_reprocessed_at', 'string', ('reprocess',), 'When a dimensions reprocess job last re-ran it'),
     # ── provenance and policy ────────────────────────────────────────────────
-    _f('pipeline_version', 'string', ('provenance',), 'App release that enriched it (`unknown` when unset)',
+    _f('pipeline_version', 'string', ('provenance',),
+       f'App release that enriched it (`unknown` when unset); {BEFORE_PROVENANCE}', always=True),
+    _f('enrichment_mode', 'string', ('provenance',), f'How the enriched fields were made; {BEFORE_PROVENANCE}',
        always=True),
-    _f('enrichment_mode', 'string', ('provenance',), 'How the enriched fields were made', always=True),
     _f('enriched_at', 'string', ('provenance',), 'When the enriched fields were made (ISO 8601 UTC)', always=True),
     _f('llm_metadata', 'map', ('provenance',),
        '`{model_name, requested_model, prompt_version, latency_ms, error?}`: `model_name` answered, '
        '`requested_model` was asked (they differ after a capacity fallback)', always=True),
     _f('pii_policy', 'string', ('storage_policy', 'source_update'),
        'The PII policy the item was stored under; absent = `allow`'),
-    _f('updated_by', 'map', ('source_update', 'edit'), '`{sub, kind}` of the last in-place change (`system` for a source)',
+    _f('updated_by', 'map', ('source_update', 'edit'), '`{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`)',
        pii='personal'),
     _f('updated_at', 'string', ('source_update', 'edit'), 'When the item last changed in place (ISO 8601 UTC)'),
     _f('change_reason', 'string', ('source_update', 'reprocess', 'edit'), 'Why it last changed in place'),
