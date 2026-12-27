@@ -188,6 +188,23 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     }),
     # "Use Fable for the judgement seats" (7.616.00): an admin's, through the engineering gate.
     'agents_engineering_judgement_routes.py': frozenset({'PUT /agents/engineering/judgement-fable'}),
+    # A person's curation (8.00.00, G204), each through the engineering gate (``require_engineering_admin``): the agents'
+    # memory and its retention pass, a skill promoted to the shared skill, a knowledge pack edited, a run's caps raised
+    # and the cross-run Learn pass started by hand.
+    'agents_engineering_memory_routes.py': frozenset({
+        'POST /agents/engineering/memory/<connection_id>',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/approve',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/edit',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/forget',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/restore',
+        'POST /agents/engineering/memory/<connection_id>/retention',
+    }),
+    'agents_engineering_curation_routes.py': frozenset({
+        'POST /agents/engineering/skills/<role>/versions/<version>/promote',
+        'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/edit',
+    }),
+    'agents_engineering_caps_routes.py': frozenset({'POST /agents/engineering/<run_id>/caps'}),
+    'agents_engineering_learn_routes.py': frozenset({'POST /agents/engineering/learn'}),
     # The deployment's start theme (Administration → General): every person sees it until they pick their own.
     'appearance_routes.py': frozenset({'PUT /settings/appearance'}),
     # The platform's retention windows (7.133.00, included by settings_handler.py): the deployment's `admins` acting

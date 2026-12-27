@@ -39,6 +39,7 @@ import { grantIssuesSourceFollow } from './api-engineering-issues-sync';
 import { grantEngineeringRunReads } from './api-engineering-run-reads';
 import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
 import { grantEngineeringCredentialWrites } from './api-engineering-credential-writes';
+import { grantEngineeringCuration } from './api-engineering-curation';
 import { engineeringRunCaps } from './engineering-start';
 import { SKILL_PARTITIONS } from './engineering-runtime';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
@@ -217,10 +218,14 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   const prdCheck = grantPrdProjectCheck(role, ctx.props.projectsTable);
   // Who approved a pack or decided a tenets version, by name (the KB-1 P3, api-approver-names.ts).
   const approverNames = grantApproverNames(role, ctx.props.userPool);
+  // A person's curation: the agents' memory, a knowledge pack's edit, the Learn pass's setting (8.00.00, G204,
+  // api-engineering-curation.ts).
+  const curation = grantEngineeringCuration(role, corePolicy, engineeringTable, engineeringWorkspaceBucket);
   return {
     ...readiness,
     ...prdCheck,
     ...approverNames,
+    ...curation,
     ...issues,
     ...voice,
     ENGINEERING_AGENTS: 'on',
