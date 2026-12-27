@@ -55,9 +55,14 @@ truth). Its scrapers, app connectors, review pages and uploads may name a brand 
   save with a 400.
 - The brand list cannot drop a brand one of the workspace's saved scrapers, app connectors or review pages still
   names: the save is a 409 naming them (remove the brand from each source first; renaming a brand changes its key).
-  It is a check, then a write: a source saved naming a brand at the moment another admin drops it can pass both, and
-  its reviews are then dead-lettered as an unknown brand (failing closed). The deployment's list has no such check:
-  its sources live in the shared secret, which the Radar API does not read.
+  Since 8.00.00 a source saved naming a brand at the moment another admin drops it cannot pass both: the brand-list
+  save first writes a guard row in the sources' own partition (`WS#{ws}#PLUGIN_CONFIG` / `#RADAR_BRANDS`, the list's
+  brand keys), in one transaction with a check of each saved source's `updated_at` as it read it, and reads the
+  partition again for a source's first list saved meanwhile; a source save checks in its own transaction that the
+  guard still holds every brand it names. The loser of the race is a 409 (`lambda/shared/radar_brand_guard.py`,
+  `lambda/shared/plugin_configs.py`). The guard is written before the list, so a fault between the two leaves the
+  dropped brands refused to sources until the list is saved again (failing closed). The deployment's list has no such
+  check, by design: its sources live in the shared secret, which the Radar API does not read.
 
 ## How Radar data stays out of your numbers
 

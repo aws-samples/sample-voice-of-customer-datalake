@@ -33,6 +33,7 @@ import {
 } from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { grantBrandGuardCheck } from '../utils/radar-brand-guard-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
@@ -267,6 +268,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // (shared/plugin_circuit.py clear_circuit, the workspace segment one id), the only delete this role makes: the
   // ingestors' breaker rows, one list (lib/stacks/ingestion-roles.ts CIRCUIT_ROW_PARTITIONS).
   grantReadAndWrites(aggregatesTable, integrationsRole, ['PutItem']);
+  // A workspace's app connector save checks its Radar brand guard (lib/utils/radar-brand-guard-grants.ts).
+  grantBrandGuardCheck(aggregatesTable, integrationsRole);
   grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], CIRCUIT_ROW_PARTITIONS);
   // "Re-check methods" (DELETE /integrations/web_reviews/methods/{domain}): one site's learned-methods row, in the
   // deployment's WEB_REVIEWS#METHODS or the request's workspace's WS#{ws}#WEB_REVIEWS#METHODS only; while the plugin is
@@ -280,6 +283,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // SCRAPER_RUN#<id> run rows, deployment-wide and a workspace's WS#{ws}#SCRAPER_RUN#<id> (PutItem); no update, no delete.
   // The deployment key's encrypt and decrypt, unconditioned: the shared secret and the tables it reaches.
   grantReadAndWrites(aggregatesTable, scrapersRole, ['PutItem']);
+  // A workspace's scraper save checks its Radar brand guard (lib/utils/radar-brand-guard-grants.ts).
+  grantBrandGuardCheck(aggregatesTable, scrapersRole);
   scrapersRole.addToPolicy(new iam.PolicyStatement({
     actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
     resources: [secretsArn],
