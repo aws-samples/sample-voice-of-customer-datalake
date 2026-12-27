@@ -13,7 +13,9 @@ the writer adds:
   coach of the run the request names (``coach-<run>``), so a request cannot speak as another run's coach;
 - a lesson is a role's (never a repository's or a person's memory);
 - (8.00.00) a repository memory is the request's connection's, written as the run's step (the store's
-  ``engineering-run-<run>`` author, a run id the runtime's own check takes), never a person's or a role's memory.
+  ``engineering-run-<run>`` author, a run id the runtime's own check takes), never a person's or a role's memory; and
+  (the owner's decision of 2026-12-26) the run is the request's workspace's and started on that connection, read from
+  its own ``META`` row (its ``run_id`` and ``connection`` alone) before anything is written.
 
 What the writes are, in the stores' code: a skill proposal's version row and its ``RUN#`` guard, both create-only, and
 the version counter's ``ADD`` (``versions`` on ``HEAD`` alone: IAM holds that update to that attribute too); never an
@@ -53,9 +55,14 @@ from engineering.proposals.wire import (
     text,
     whole,
 )
+from engineering.rows import run_pk, string_attr
 from engineering.runtime.interface import RuntimeRefused, check_run_id
 from engineering.skills.store import SkillStore
 from engineering.workspace_fence import NOT_ACTIVE_MESSAGE, workspace_open
+
+#: The run row's attributes the ``repo_memory`` op reads (its own run id and connection), the only ones the writer's
+#: role may ask for on a run's ``META`` (lib/stacks/engineering-proposals.ts, ``ProposalRunConnection``).
+RUN_META_ATTRIBUTES: Final = ('run_id', 'connection')
 
 
 def _utc_now() -> datetime:
@@ -112,6 +119,19 @@ def _scorecard_human(request: Mapping[str, Any], client: Any, table: str,
     return {'ok': True, 'written': written}
 
 
+def _run_connection(client: Any, table: str, ws: str, run_id: str) -> str | None:
+    """The connection the run's own row (``WS#<ws>#RUN#<run>`` / ``META``, runtime/runs.py) names, read consistently
+    and projected to the two attributes IAM lets this role read there (``RUN_META_ATTRIBUTES``); None when there is no
+    such run, or the row names another run (the broker's rule, connectors/records.py ``run``)."""
+    item = client.get_item(TableName=table, Key={'pk': {'S': run_pk(ws, run_id)}, 'sk': {'S': 'META'}},
+                           ConsistentRead=True, ProjectionExpression='#r, #c',
+                           ExpressionAttributeNames={'#r': RUN_META_ATTRIBUTES[0], '#c': RUN_META_ATTRIBUTES[1]}
+                           ).get('Item')
+    if item is None or string_attr(item, 'run_id') != run_id:
+        return None
+    return string_attr(item, 'connection')
+
+
 def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
                  now: Callable[[], datetime]) -> dict[str, Any]:
     args = repo_memory_arguments(request)
@@ -119,6 +139,11 @@ def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
         check_run_id(args['run_id'])
     except RuntimeRefused as exc:
         raise ProposalRefused("a repository memory is written as a run's step, by its run id") from exc
+    # (the owner's decision of 2026-12-26) The run is this workspace's and started on the request's connection, read
+    # from its own row before anything is written: a request cannot write one repository's memory as another
+    # repository's run.
+    if _run_connection(client, table, text(request, 'ws'), args['run_id']) != args['connection']:
+        raise ProposalRefused("a repository memory is written by a run of that connection")
     # A repository's memories only: no person memory is written here, so no user is looked up.
     store = AgentMemoryStore(client, table, is_user=lambda _user: False, now=now)
     saved = store.remember_repository(text(request, 'ws'), args['connection'], args['entries'],

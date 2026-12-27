@@ -1,7 +1,9 @@
 """(8.00.00, G155 x the owner's decision of 2026-12-26) The proposal writer's ``repo_memory`` op on moto: a flow's memory
 write of scope ``repo`` made with the store's own ``remember_repository``, on the repository scope's partition alone,
-create-only rows and the head's update, never a delete; a request off its shape refused before any write; and the
-runtime's ``ProposingMemoryStore`` sending it through the writer, writing nothing itself."""
+create-only rows and the head's update, never a delete; a request off its shape, or of a run that is not the
+connection's (none, another connection's, another workspace's, a row naming another run), refused before any write,
+the run's row read projected to its run id and connection; and the runtime's ``ProposingMemoryStore`` sending it
+through the writer, writing nothing itself."""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -16,7 +18,7 @@ from engineering.board.test.table import TABLE, engineering_table
 from engineering.proposals import wire
 from engineering.proposals.stores import ProposalWriter, ProposingMemoryStore, local_sender
 from engineering.proposals.test.fixtures import AT, CONN, WS, Recording
-from engineering.proposals.writer import answer
+from engineering.proposals.writer import RUN_META_ATTRIBUTES, answer
 from engineering.skills.test.fixtures import RUN
 
 SHA = 'a' * 40
@@ -25,10 +27,25 @@ ENTRIES = (RepositoryEntry('build', 'The repository builds with npm run build.')
            RepositoryEntry('test', 'Its tests run with npm test.'))
 
 
+def _seed_run(dynamo: Any, *, ws: str = WS, run_id: str = RUN, connection: str = CONN, names: str = RUN) -> None:
+    """The run's own row as runtime/runs.py ``start`` writes it (the attributes this op reads, and one more)."""
+    dynamo.put_item(TableName=TABLE, Item={'pk': {'S': f'WS#{ws}#RUN#{run_id}'}, 'sk': {'S': 'META'},
+                                           'run_id': {'S': names}, 'connection': {'S': connection},
+                                           'status': {'S': 'active'}})
+
+
 @pytest.fixture
-def client() -> Iterator[Recording]:
+def bare() -> Iterator[Recording]:
+    """The table with no run in it."""
     with engineering_table() as dynamo:
         yield Recording(dynamo)
+
+
+@pytest.fixture
+def client(bare: Recording) -> Recording:
+    """The table holding the run, started on ``CONN`` in ``WS``."""
+    _seed_run(bare.client)
+    return bare
 
 
 def _request(**change: Any) -> dict[str, Any]:
@@ -86,3 +103,36 @@ def test_the_runtimes_store_sends_it_to_the_writer_and_writes_nothing_itself(cli
     assert runtime.writes == []
     assert client.writes != []
     assert store.remember_repository(WS, CONN, (), run_id=RUN, step='memory', commit=SHA) == []
+
+
+@pytest.mark.parametrize('seed', [
+    {},                                                    # (no run at all)
+    {'connection': 'conn-other'},                          # another connection's run
+    {'ws': 'ws_01JD0000000000000000000000'},               # the same run id in another workspace
+    {'names': '01JD0000000000000000000001'},               # a row naming another run is no run
+])
+def test_a_run_that_is_not_the_connections_is_refused_before_any_write(bare: Recording, seed: dict[str, str]) -> None:
+    if seed:
+        _seed_run(bare.client, **seed)
+    found = answer(_request(), bare, TABLE)
+    assert found['error'] == {'type': 'ProposalRefused',
+                              'message': 'a repository memory is written by a run of that connection'}
+    assert bare.writes == []
+    assert AgentMemoryStore(bare.client, TABLE, is_user=lambda _user: False).approved_heads(WS, [REPO]) == []
+
+
+def test_the_run_is_read_projected_to_its_run_id_and_connection(client: Recording) -> None:
+    reads: list[dict[str, Any]] = []
+    get_item = client.client.get_item
+
+    def recorded(**kwargs: Any) -> Any:
+        reads.append(kwargs)
+        return get_item(**kwargs)
+
+    client.client.get_item = recorded
+    assert answer(_request(), client, TABLE, now=lambda: AT)['ok'] is True
+    meta = [read for read in reads if read['Key']['sk']['S'] == 'META']
+    assert len(meta) == 1
+    assert meta[0]['Key']['pk']['S'] == f'WS#{WS}#RUN#{RUN}'
+    assert meta[0]['ConsistentRead'] is True
+    assert sorted(meta[0]['ExpressionAttributeNames'].values()) == sorted(RUN_META_ATTRIBUTES)
