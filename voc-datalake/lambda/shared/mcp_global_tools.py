@@ -207,7 +207,10 @@ def _project_overview(payload: object, _args: Mapping[str, Any]) -> dict:
     }
 
 
-def _one_document(payload: object, args: Mapping[str, Any]) -> dict:
+def _one_document(payload: object, args: Mapping[str, Any]) -> object:
+    """The document by id from the project's read; with ``lineage``, the lineage route's answer as it is (8.00.00)."""
+    if args.get('lineage') is True:
+        return stripped(payload, args)
     wanted = args.get('document_id')
     for document in rows_at(payload, 'documents'):
         if isinstance(document, Mapping) and document.get('document_id') == wanted:
@@ -471,7 +474,11 @@ def _get_project(_args: Mapping[str, Any], project: str | None) -> RouteRequest:
 
 
 def _get_document(args: Mapping[str, Any], project: str | None) -> RouteRequest:
-    id_arg(args, 'document_id')
+    document_id = id_arg(args, 'document_id')
+    if bool_arg(args, 'lineage'):
+        # Its cited sentences and their reviews' Silver rows and raw keys (shared/document_lineage.py, G138).
+        path = f'/projects/{require_project(project)}/documents/{document_id}/lineage'
+        return RouteRequest(DOMAIN_PROJECTS, 'GET', path)
     return _get_project(args, project)
 
 
@@ -626,9 +633,9 @@ _CATALOGUE: Final[tuple[GlobalTool, ...]] = (
         schema({'project_id': PROJECT_ID_SCHEMA}), _get_project, _project_overview, project_scoped=True),
     GlobalTool(
         'documents_get', 'Get a document',
-        'Read a project document in full by `document_id` (a PR/FAQ, PRD, research report or custom document): '
-        'type, title, version, content.',
-        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
+        'Read a document by `document_id`: type, title, version, content; `lineage`: cited reviews, S3 keys.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'lineage': {'type': 'boolean'}},
+               ('document_id',)),
         _get_document, _one_document, project_scoped=True),
     GlobalTool(
         'documents_list_prototype_feedback', 'List prototype feedback',
