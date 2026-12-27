@@ -177,7 +177,8 @@ describe('voc-retention worker', () => {
     expect(aggregatesDeletes().map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([
       [['dynamodb:DeleteItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
         'BRIEFCITE', `WS#ws_${'?'.repeat(26)}#BRIEFCITE`,
-        'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
+        'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#EMAIL_SENDER_KEYS`,
+        `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
         'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`] } }],
     ]);
   });

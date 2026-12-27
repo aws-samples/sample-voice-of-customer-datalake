@@ -15,6 +15,7 @@ from typing import Any
 import boto3
 import pytest
 
+from shared.email_intake_keys import directory_key
 from shared.email_intake_settings import DEFAULT_CAPS, caps_from_row, workspace_config_key, workspace_stats_key
 from shared.migration_writes import MIGRATED_AT
 from shared.test.migrate_scripts import (
@@ -26,7 +27,7 @@ from shared.test.migrate_scripts import (
     rows_by_source,
     run_copy_step,
 )
-from shared.ws_repo import WorkspaceScope, watermark_directory_key, watermark_key
+from shared.ws_repo import WorkspaceScope, watermark_key
 
 HOLDER = 'migration-m2-ei1234'
 #: The caps as the settings route saves them (shared/email_intake_settings.py ``CAP_BOUNDS``), none the default.
@@ -202,8 +203,9 @@ def test_each_dedupe_row_is_listed_in_defaults_watermark_directory_before_it(scr
     scope = WorkspaceScope(dedupe.ws)
     listed = {(row['pk'], row['sk']) for row in copies_of(dedupe).values()}
 
-    assert listed == {_pk_sk(watermark_directory_key(scope, 'email_intake', row['source'].removeprefix(
-        'email_intake#'))) for row in DEDUPE}
+    assert listed == {_pk_sk(directory_key(scope, row['source'].removeprefix('email_intake#'))) for row in DEDUPE}
+    # (8.00.00, G164) The sender's counter row in the senders' own listing, every other row in the watermarks'.
+    assert {pk for pk, _ in listed} == {f'WS#{dedupe.ws}#WATERMARK_KEYS', f'WS#{dedupe.ws}#EMAIL_SENDER_KEYS'}
     assert report['families'] == {'email_intake': {'read': 6, 'copied': 6, 'already': 0, 'changed': 0, 'listed': 6,
                                                    'listed_already': 0}}
     assert puts.index(('voc-aggregates', 'email_intake#thread#t-1')) < puts.index(
@@ -221,7 +223,7 @@ def test_each_directory_row_expires_the_workers_margin_after_its_row(script, ded
     margin = int(DIRECTORY_MARGIN.total_seconds())
 
     for row in DEDUPE:
-        key = _pk_sk(watermark_directory_key(scope, 'email_intake', row['source'].removeprefix('email_intake#')))
+        key = _pk_sk(directory_key(scope, row['source'].removeprefix('email_intake#')))
         assert rows[key]['ttl'] == row['ttl'] + margin, key
 
 

@@ -1439,6 +1439,25 @@
     ]
   },
   {
+    "file": "api/formDailyLimitApi.ts",
+    "method": "POST",
+    "call": "`/feedback-forms/${encodeURIComponent(formId)}/daily-limit`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_nps/daily-limit",
+        "body": {
+          "daily_limit": 20000
+        }
+      },
+      {
+        "path": "/feedback-forms/fv2_nps/daily-limit",
+        "body": {
+          "daily_limit": null
+        }
+      }
+    ]
+  },
+  {
     "file": "api/feedbackFormsV2Api.ts",
     "method": "DELETE",
     "call": "`${formPath(formId)}/responses?test=true`",

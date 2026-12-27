@@ -4,7 +4,8 @@ workspace").
 
 What the inbox keeps about a sender (voc-watermarks, keyed on ``source`` alone; email_intake/state.py): its per-sender
 daily count, ``email_intake#sender#<hash>#<day>`` (a workspace's ``WS#{ws}#email_intake#sender#…``, listed in
-voc-aggregates' ``WS#{ws}#WATERMARK_KEYS`` / ``email_intake#sender#…``), where ``<hash>`` is the unsalted SHA-256 of
+voc-aggregates' ``WS#{ws}#EMAIL_SENDER_KEYS`` / ``email_intake#sender#…``, since 8.00.00; ``WS#{ws}#WATERMARK_KEYS``
+before), where ``<hash>`` is the unsalted SHA-256 of
 the sender's address (its first 32 hex characters) when SPF or DKIM passed: pseudonymous personal data, a count and a
 ``ttl`` (``SENDER_TTL``, 2 days). The key is built by shared/email_intake_keys.py, the one source the intake writes it
 with, so the address leads to it: the address read as the intake reads a ``From`` header (``sender_address_of``:
@@ -41,9 +42,12 @@ default ``redact`` keeps no address), never for a forward (its content row is th
 original author's), and only in the items phase, while the item exists: a follow-up, not this phase.
 
 IAM (lib/stacks/retention-email-senders.ts): the DeleteItem on ``email_intake#sender#*`` reaches every sender's row,
-``domain:`` buckets included, and the one on voc-aggregates' ``WS#{ws}#WATERMARK_KEYS`` every plugin's directory rows
-of that workspace (a wrong delete would hide a live watermark from its hard delete): tenet 6's gap, held by this code
-to the erased address's keys only.
+``domain:`` buckets included, and the one on voc-aggregates' ``WS#{ws}#EMAIL_SENDER_KEYS`` every sender's directory
+rows of that workspace (8.00.00, G164: listed apart from every other plugin's watermarks); tenet 6's gap, held by this
+code to the erased address's keys only. For the upgrade, the role keeps its delete on ``WS#{ws}#WATERMARK_KEYS`` too,
+where the directory rows of before 8.00.00 are until they expire (``legacy_sender_directory_key``, at most
+``DIRECTORY_ERASURE_DAYS`` plus the TTL sweep): that one still reaches every plugin's listing of the workspace, and
+goes in the release after 8.00.00, once no such row can be left.
 
 No tombstone (as the asks' senders, participants.py, record each ask but not the address): a counter row is no item,
 it holds a count and a ``ttl``, and its only name is the address's hash, which a record of it would keep; the job and
@@ -51,7 +55,8 @@ audit rows carry the count (runs.py, as ``board_ballots_erased``). A workspace's
 never carries voc-watermarks (jobs/workspace_export/entities.py ``NOT_EXPORTED``).
 
 The cursor: the workspace walk's own state (workspaces.py) and, the deployment's, ``deployment_done``. One step deletes
-one scope's rows (at most ``SENDER_ERASURE_DAYS + DIRECTORY_ERASURE_DAYS`` DeleteItems: 15) or reads one page of the listing; a hand-over
+one scope's rows (at most ``SENDER_ERASURE_DAYS + 2 * DIRECTORY_ERASURE_DAYS`` DeleteItems: 24, each directory day in
+the senders' listing and in the one of before 8.00.00) or reads one page of the listing; a hand-over
 resumes at the next workspace (every delete is idempotent).
 """
 from __future__ import annotations
@@ -66,6 +71,7 @@ from jobs.retention.runs import email_without_source
 from shared.email_intake_keys import (
     DIRECTORY_ERASURE_DAYS,
     erasure_days,
+    legacy_sender_directory_key,
     sender_address_of,
     sender_directory_key,
     sender_row_key,
@@ -137,4 +143,8 @@ class SenderRowEraser:
                 if gone:
                     workspaces.count(self._run, EMAIL_SENDER_ROW_COUNTER)
             if scope is not None:
-                table_view(scope, self._aggregates).delete_item(sender_directory_key(address, day, scope))
+                # The senders' own listing since 8.00.00, and where a row of before the upgrade still is until its
+                # ``ttl`` (``legacy_sender_directory_key``): a delete of a key that is not there is a no-op.
+                view = table_view(scope, self._aggregates)
+                view.delete_item(sender_directory_key(address, day, scope))
+                view.delete_item(legacy_sender_directory_key(address, day, scope))

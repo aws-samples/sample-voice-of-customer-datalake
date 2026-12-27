@@ -551,6 +551,7 @@ embeddable widget calls from the customer's own site.
 | GET | `/feedback-forms/{id}/responses` | Cognito | The responses, paged, or as CSV (`format=csv`; `include_test=only` for the Test tab); also the MCP tool `forms_get_responses` (JSON only, never the CSV) |
 | DELETE | `/feedback-forms/{id}/responses?test=true` | Cognito | Delete the form's test responses (an admin or the form's creator; recorded first) |
 | POST | `/feedback-forms/{id}/test-link` | Cognito | Issue or rotate the test link and set its `link_enabled` / `record` (admins; the only answer with the token) |
+| POST | `/feedback-forms/{id}/daily-limit` | Cognito | Raise the form's daily response cap `{daily_limit: 10000–100000 \| null}` (admins acting as themselves; 8.00.00, `shared/form_submission_cap.py`); every signed-in form read shows `daily_limit` |
 | POST | `/feedback-forms/{id}/import` | Cognito | An imported form's rows `{rows (≤ 5,000), mapping, date_order?, offset?, dry_run?, file \| file_key}` → `{accepted, refused, refused_count, run_id, raw_s3_key}`: types and ranges checked, never the logic path; queued as responses with their own dates; the file kept write-once (admins acting as themselves; docs/import-wizard.md) |
 | GET | `/feedback-forms/{id}/report` | Cognito | The form's report: KPIs, heatmaps, segments, themes with real quotes, the AI summary (every member reads it, as Results; 8.00.00); also the MCP tool `forms_get_report` (the AI summary only on its own view) |
 | GET | `/feedback-forms/{id}/compare` | Cognito | The form beside up to 10 of the scope's forms (`with`), each split by `by=hidden.<id>` when asked (as Results; `by` without `with` is a 400) |
@@ -571,7 +572,7 @@ embeddable widget calls from the customer's own site.
 >
 > | Route | Rate / burst | Why |
 > |---|---|---|
-> | `POST /submit` | **20 rps / 40** | Each submission enqueues a record that drives Comprehend, Translate and a Bedrock invocation in the processor — a per-request model call against a shared quota. The in-app micro-feedback posts here too, so its thumbs share this budget with every form's respondents; a throttled answer is a 429, listed in Administration → System → Logs (warnings). Each form also takes at most 10,000 responses a UTC day (`lambda/shared/form_submission_cap.py`, 429 `form_daily_limit`, which the widget shows) |
+> | `POST /submit` | **20 rps / 40** | Each submission enqueues a record that drives Comprehend, Translate and a Bedrock invocation in the processor — a per-request model call against a shared quota. The in-app micro-feedback posts here too, so its thumbs share this budget with every form's respondents; a throttled answer is a 429, listed in Administration → System → Logs (warnings). Each form also takes at most 10,000 responses a UTC day, or the cap an admin raised it to (at most 100,000, `POST /feedback-forms/{id}/daily-limit`) (`lambda/shared/form_submission_cap.py`, 429 `form_daily_limit`, which the widget shows) |
 > | `GET /config`, `GET /iframe` | **100 rps / 200** | Fetched on every page load of every embed; cheap (one `get_item`, and a static HTML render, respectively) |
 > | `POST /events` | **100 rps / 200** | The widget's funnel beacons, at most two per visit: page-view demand, one or two `UpdateItem`s each, never a model call; a 429 costs one funnel count |
 >
@@ -764,7 +765,7 @@ Rows (projects table): `DCOMMENTS#{project}#{series}` / `C#{id}` (threads) and `
 | POST | `/voting-sessions` | Cognito | Open a vote for a row (edit on its project; an open vote of that row is returned instead) |
 | GET | `/voting-sessions` | Cognito | `?row_id=`: the row's open vote, or null |
 | GET | `/voting-sessions/{session_id}` | Cognito | Facilitator status (open, ballot count) |
-| POST | `/voting-sessions/{session_id}/close` | Cognito | Close the vote (revokes the ballot link) |
+| POST | `/voting-sessions/{session_id}/close` | Cognito | Close the vote (revokes the ballot link); an open and a close each leave one audit row (8.00.00, `shared/room_vote_audit.py`: the actor's kind, never the session id) |
 | GET | `/voting-sessions/{session_id}/config` | **public** | What the ballot page shows (20 rps / 40); 410 `gone` once its row or project is deleted |
 | POST | `/voting-sessions/{session_id}/submit` | **public** | One anonymous ballot (20 rps / 40); 410 `gone` once its row or project is deleted |
 

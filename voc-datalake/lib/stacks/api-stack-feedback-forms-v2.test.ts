@@ -51,6 +51,8 @@ describe('the schema version 2 routes', () => {
     ['GET', '/feedback-forms/{form_id}/responses', FORMS_HANDLER, 'GET'],
     ['DELETE', '/feedback-forms/{form_id}/responses', FORMS_HANDLER, 'DELETE'],
     ['POST', '/feedback-forms/{form_id}/test-link', FORMS_HANDLER, 'POST'],
+    // 8.00.00: a form's daily response cap (its admins), on the same proxy.
+    ['POST', '/feedback-forms/{form_id}/daily-limit', FORMS_HANDLER, 'POST'],
     // The settings API's own proxy (ANY): no resource of its own.
     ['POST', '/settings/form-drafts', SETTINGS_HANDLER, 'ANY'],
     ['GET', '/settings/form-drafts/job_0123456789abcdef', SETTINGS_HANDLER, 'ANY'],

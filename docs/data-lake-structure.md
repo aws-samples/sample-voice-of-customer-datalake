@@ -203,7 +203,7 @@ keys prefixed `WS#<ws>#` ([multi-workspace.md](multi-workspace.md)).
 
 | Table (base name) | Primary key | Purpose |
 |-------|-------------|---------|
-| `voc-feedback` | `pk=SOURCE#<brand_name, else source_platform>`, `sk=FEEDBACK#<id>` | Processed feedback and enrichment (`WS#<ws>#SOURCE#…` for a workspace's item). Producers send the deployment's brand name, so most items share one partition; filter by `source_platform` to select a source. Its stream (new and old images) feeds the aggregator |
+| `voc-feedback` | `pk=SOURCE#<brand_name, else source_platform>`, `sk=FEEDBACK#<id>` | Processed feedback and enrichment (`WS#<ws>#SOURCE#…` for a workspace's item). Producers send the deployment's brand name, so most items share one partition ([measure, then re-key](#the-feedback-key-measure-then-re-key-the-next-releases-work)); filter by `source_platform` to select a source. Its stream (new and old images) feeds the aggregator |
 | `voc-aggregates` | `pk`, `sk` | Daily metrics, settings, logs, form configs, source and scraper runs, prioritization rows, ballots and voting sessions |
 | `voc-watermarks` | `source` (`<plugin_id>#<key>`; `WS#<ws>#<plugin_id>#<key>` for a run in a workspace, [multi-workspace.md](multi-workspace.md)) | Per-source ingestion progress, and the email inbox's thread and dedupe rows (`ttl`) |
 | `voc-projects` | `pk`, `sk` | Project metadata, personas, artifacts, the product description, its sources, proposals and extract lock (`PRODUCT_CONTEXT`, `PRODUCT_DOC#`, `PRODUCT_PROPOSAL#`, `PRODUCT_EXTRACT`, below), document comments and review links, global MCP tokens (`MCPGTOKEN`), and managed-version state |
@@ -229,6 +229,54 @@ keys prefixed `WS#<ws>#` ([multi-workspace.md](multi-workspace.md)).
 | `gsi5-by-channel` | `gsi5pk = CHANNEL#<source_channel>` | `gsi1sk` (processing time) | Channel-filtered lists and metrics; slim projection (`CHANNEL_INDEX_FIELDS` in `lambda/shared/channel_index.py`, `source_channel` included), so a small channel in a big import is read without reading the whole day |
 
 The date index is keyed by when the processor stored the item, not by the review's own date.
+
+### The feedback key: measure, then re-key (the next release's work)
+
+The base table's key is `SOURCE#<brand_name, else source_platform>`, and the producers send the deployment's CDK
+`brandName`, a workspace's ingestors included (`plugins/_shared/base_ingestor.py`, `lambda/processor/handler.py`): most
+of a deployment's items share one partition, and a workspace's items carry the deployment's brand in their key and in
+`brand_handles_matched`, not the workspace's own. 8.00.00 keeps the key as it is (a re-key changes stored data) and
+measures first; the re-key below is the next release's work, built only if the measurement shows a hot partition.
+
+**How to measure.** DynamoDB serves at most 3,000 read units and 1,000 write units a second per partition
+([AWS: partition key design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html)),
+so the question is how close the busiest `SOURCE#` partition comes to that at peak.
+
+1. Free, already published: CloudWatch's `AWS/DynamoDB` metrics of voc-feedback and each of its indexes
+   (`ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents`, `ConsumedReadCapacityUnits`,
+   `ConsumedWriteCapacityUnits`, dimension `TableName`, and `GlobalSecondaryIndexName` for an index) over the busiest
+   week. No throttle at all means no partition reached its limit.
+2. Per operation, no fixed cost: in a test deployment loaded like production (the busiest import replayed), call the
+   processor's put and the metrics readers' queries with `ReturnConsumedCapacity='INDEXES'`, log the units per call
+   with its partition key, and sum them per partition and second. This is the measurement to rely on: it costs only
+   the calls.
+3. CloudWatch Contributor Insights for DynamoDB (opt-in, with a cost): it reports the most accessed and the most
+   throttled keys (`aws dynamodb update-contributor-insights --table-name <voc-feedback> --contributor-insights-action
+   ENABLE --contributor-insights-mode THROTTLED_KEYS`, then `DISABLE`). It is billed as a fixed monthly charge per rule
+   plus a charge per DynamoDB event processed (every item read or written is an event in the accessed-and-throttled
+   mode, two with a sort key; only throttled requests in the throttled-keys mode;
+   [AWS: Contributor Insights billing](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html#contributorinsights_HowItWorks.Billing),
+   priced on the [CloudWatch pricing page](https://aws.amazon.com/cloudwatch/pricing/)), so it is never on by default
+   (TENETS.md tenet 7), and it shows the keys in plaintext in CloudWatch, outside the table's customer-managed key,
+   which AWS advises against for a table that needs that key (tenet 6). Use it only with the operator's go, on
+   voc-feedback alone (its keys hold source and brand names and feedback ids, no personal data), for the measurement
+   window, and turn it off after.
+
+**The re-key plan (next release).** If a partition comes near its limit, or for G22's sake (a workspace's items keyed
+by the deployment's brand), the items move to `SOURCE#<source_platform>` (`WS#<ws>#SOURCE#<source_platform>` in a
+workspace), with no brand in the key; a workspace's `brand_handles_matched` then comes from its own brand
+(`WS#<ws>#SETTINGS#brand`), or none.
+
+1. New items are written under the new key; `shared/feedback_partitions.py` (`item_key`, `source_partition`) is the
+   one place that builds it, so every writer and reader switches together.
+2. A copy script, dry run by default, then `--apply`, scope by scope: each stored item is put again under its new key
+   (conditional on no item there), marked as a copy so the aggregator's stream handler counts nothing twice, and the
+   original keeps every attribute but its index keys, which move to the copy, so no index lists an item twice. Nothing
+   is deleted (TENETS.md D1); a done marker per scope records the end.
+3. Readers of a scope read the new partitions once its marker exists, both before (deduplicated by `feedback_id`);
+   the in-place updaters (the source updates, the feedback edits, the category reprocess) and `voc-retention` reach
+   both copies until then, and `voc-retention` erases both after (D5).
+4. Removing the originals once copied is a delete of stored items, the owner's decision, not part of the re-key.
 
 gsi4 and gsi5 are keyed on `gsi4pk` / `gsi5pk` (a workspace's item carries `WS#<ws>#…` in every key), not on
 `feedback_id` / `source_channel`: an older deployment whose indexes use those re-keys them in steps
@@ -262,6 +310,7 @@ deployment's rows carry no `ws_counter`. Common key families include:
 | `WS#<ws>#JOB#export` / `ex_<id>`, `LOCK` | A workspace's export jobs, one live at a time (`lambda/shared/export_jobs.py`) |
 | `WS#<ws>#PLUGIN_CONFIG` / `<plugin>`, `WS#<ws>#PLUGIN_CONFIG#HISTORY` | A workspace's scraper and connector lists, and every list a save replaced (kept, no TTL; `lambda/shared/plugin_configs.py`) |
 | `WS#<ws>#WATERMARK_KEYS` / `<plugin>#<key>` | The keys of a workspace's `voc-watermarks` rows, so its hard delete finds them without a Scan |
+| `WS#<ws>#EMAIL_SENDER_KEYS` / `email_intake#sender#<hash>#<day>` | The keys of a workspace's email senders' counter rows (8.00.00), listed apart so an erasure's delete there reaches no other plugin's listing; the hard delete reads both |
 | `AUDIT#platform-admins` / `<iso>#<random>` | Every grant and revoke of the `platform-admins` group (kept, no TTL; written only by the users API, [multi-workspace.md](multi-workspace.md#control-plane)) |
 | `LOGS#validation#<source>`, `LOGS#processing#<source>` | Validation and processing logs (7-day TTL); a workspace's under `WS#<ws>#LOGS#validation#<source>` and `WS#<ws>#LOGS#processing#<source>`, which `GET /logs/*` reads with `X-Workspace-Id` ([multi-workspace.md](multi-workspace.md)) |
 | `FEEDBACK_FORM` | Feedback-form configuration and statistics: each form (`FORM#<id>`), its revision snapshots (`FORMREV#`), its stored AI summaries (`FORMREPORT#`), its daily funnel counters (`FORMFUNNEL#`, kept) and per-visit dedupe rows (`FORMSESSION#`, 7-day TTL), and the AI drafts' hourly counters (`FORMDRAFT#`, 2-day TTL); a workspace's `WS#<ws>#FEEDBACK_FORM` ([feedback-forms.md](feedback-forms.md)) |

@@ -210,8 +210,11 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     # an admin or the form's creator.)
     # An imported form's rows (7.67.00, the import wizard, #242: importing writes customer data): an admin acting as
     # themselves (`_require_import_admin` -> `_require_test_link_admin`, and no delegated caller).
+    # A form's daily response cap (8.00.00): each response past it is a model call, so an admin acting as themselves
+    # (`_require_admin_acting_as_themselves` -> `_require_test_link_admin`, and no delegated caller).
     'feedback_form_handler.py': frozenset({'POST /feedback-forms/<form_id>/test-link',
-                                           'POST /feedback-forms/<form_id>/import'}),
+                                           'POST /feedback-forms/<form_id>/import',
+                                           'POST /feedback-forms/<form_id>/daily-limit'}),
     # Company personas (since 5.60.00): only admins write the shared library; promote copies into it.
     'company_personas_routes.py': frozenset({
         'POST /company-personas/generate', 'POST /company-personas/import',
@@ -915,6 +918,8 @@ WORKSPACE_SCOPED: dict[str, frozenset[str]] = {
         'GET /feedback-forms/<form_id>/report', 'GET /feedback-forms/<form_id>/compare',
         # 7.67.00: an imported form's rows, its admins (ADMIN_ONLY).
         'POST /feedback-forms/<form_id>/import',
+        # 8.00.00: a form's daily response cap, its admins (ADMIN_ONLY).
+        'POST /feedback-forms/<form_id>/daily-limit',
     }),
     # The manual import (7.67.00): every route imports into the request's workspace, its admins only (ADMIN_ONLY and
     # ADMIN_ONLY_READS, the two-path gate first), raw copies under the workspace's bronze root, each queued message

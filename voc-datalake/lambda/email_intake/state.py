@@ -25,7 +25,8 @@ In a workspace (E2, docs/multi-workspace.md "Email intake per workspace") the sa
 ``WS#{ws}#email_intake#…`` in voc-watermarks (``ws_repo.watermark_key``), its caps and counters in voc-aggregates
 (``workspace_config_key``, ``workspace_stats_key``), every call through the layer (``ws_table``: a key outside the
 workspace is refused before DynamoDB). Before each dedupe row is written its directory row is put
-(``WS#{ws}#WATERMARK_KEYS`` / ``email_intake#…``, ``ws_repo.watermark_directory_key``), so the workspace's hard
+(``WS#{ws}#WATERMARK_KEYS`` / ``email_intake#…``; a sender's counter row in its own listing, ``WS#{ws}#EMAIL_SENDER_KEYS``,
+since 8.00.00: shared/email_intake_keys.py ``directory_key``), so the workspace's hard
 delete finds and deletes every one; it expires ``DIRECTORY_MARGIN`` after its row, so the directory never grows past
 the rows that can still exist.
 """
@@ -39,7 +40,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
-from shared.email_intake_keys import DIRECTORY_MARGIN, SENDER_TTL, sender_tail
+from shared.email_intake_keys import DIRECTORY_MARGIN, SENDER_TTL, directory_key, sender_tail
 from shared.email_intake_keys import key_hash as _hash
 from shared.email_intake_settings import (
     ADDRESS_ENABLED,
@@ -52,7 +53,7 @@ from shared.email_intake_settings import (
 )
 from shared.timestamps import now_iso
 from shared.workspace_routing import RoutedWorkspace, route_inbox
-from shared.ws_repo import WATERMARK_PARTITION, WorkspaceScope, watermark_directory_key, watermark_key, ws_table
+from shared.ws_repo import WATERMARK_PARTITION, WorkspaceScope, watermark_key, ws_table
 
 __all__ = ['IntakeState']
 
@@ -149,7 +150,7 @@ class IntakeState:
         """``_key(tail)``, its directory row put first in a workspace (expiring after the row): the hard delete's way to
         it. Nothing for the deployment's rows, as before."""
         if self.workspace is not None:
-            self._aggregates.put({**watermark_directory_key(self.workspace, EMAIL_INTAKE_SOURCE, tail),
+            self._aggregates.put({**directory_key(self.workspace, tail),
                                   'ttl': ttl + int(DIRECTORY_MARGIN.total_seconds())})
         return self._key(tail)
 

@@ -97,7 +97,7 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       // 7.170.00: and the prioritization boards', the deployment's and one workspace's (an erased ballot's old key).
       scope: ['BRIEFCITE', 'WS#ws_??????????????????????????#BRIEFCITE',
         'FEEDBACK_FORM_TEST', 'WS#ws_??????????????????????????#FEEDBACK_FORM_TEST',
-        'WS#ws_??????????????????????????#WATERMARK_KEYS',
+        'WS#ws_??????????????????????????#EMAIL_SENDER_KEYS', 'WS#ws_??????????????????????????#WATERMARK_KEYS',
         'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION'],
       why: 'erasure requests and the feedback_form retention window reach the forms\' test responses (the '
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
@@ -319,6 +319,8 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // `FORM#pf_<16 hex>` row by the projects API's own policy; routing configuration, deleted only by a workspace's hard
   // delete (its DeleteRole's `FORM#*`, above).
   'VocApiStack/PinFormLookupPolicy': [`FORM#pf_${'?'.repeat(16)}`],
+  // The ballots API (8.00.00): a workspace's room vote opened or closed, its one audit row (lambda/shared/room_vote_audit.py).
+  'VocApiStack/BallotsLambdaRole': ['AUDIT#WS#*'],
   // A trial's end (7.71.00): its trial_paused and plugin_disabled audit rows, the `trial` map of META and the listing
   // row (attribute-limited), and a paused plugin's PLUGIN# row (its existing disable).
   [TRIAL_EXPIRY_ROLE]: ['AUDIT#WS#*', 'PLUGIN#*', 'WORKSPACES', 'WS#*'],

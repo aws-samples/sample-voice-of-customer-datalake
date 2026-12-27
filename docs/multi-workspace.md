@@ -356,7 +356,7 @@ Behind the projects seam (`workspacesNative` on; [email-intake.md](email-intake.
 - **Routing**: by the envelope recipients (`receipt.recipients`), never the visible To/Cc alone. A claimed local part
   is the workspace's only while it is active and its row reads on (`shared/workspace_routing.py` `route_inbox`), at
   most five workspaces an email, each with its own dedupe rows (`WS#{ws}#email_intake#…`, listed in
-  `WS#{ws}#WATERMARK_KEYS`), caps, profile and raw copy (`ws/{ws}/raw/email_intake/`). Aliases and unclaimed local
+  `WS#{ws}#WATERMARK_KEYS`, a sender's counter row in `WS#{ws}#EMAIL_SENDER_KEYS` since 8.00.00), caps, profile and raw copy (`ws/{ws}/raw/email_intake/`). Aliases and unclaimed local
   parts are the deployment's; an address off or a workspace not active decides nothing. A message with no envelope
   whose headers name a workspace inbox waits in `inbound/`, else ends in the alarmed intake DLQ.
 - **After the cut-over** (a mark naming default, no freeze row) aliases and unclaimed parts are default's; turning

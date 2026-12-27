@@ -10,7 +10,7 @@ from jobs.workspace_delete.sweeps import WORK_PARTITION, WORKSPACE_SETTINGS_KIND
 from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.import_runs import LIST_PK
 from shared.onboarding import FEEDBACK_FORM_PK
-from shared.ws_repo import WATERMARK_DIRECTORY
+from shared.ws_repo import SENDER_DIRECTORY, WATERMARK_DIRECTORY
 
 FAMILIES: Final = {
     'feedback_key': 'feedback', 'SOURCE': 'feedback',
@@ -40,6 +40,8 @@ FAMILIES: Final = {
     FEEDBACK_FORM_PK: 'feedback_forms', TEST_RESPONSES_PK: 'feedback_forms', 'pin_forms_pk': 'feedback_forms',
     'pins_pk': 'prototype_pins', LIST_PK: 'import_runs',
     'watermark_key': 'watermarks', 'watermark_directory_key': 'watermarks', WATERMARK_DIRECTORY: 'watermarks',
+    # (8.00.00, G164) The per-sender counter rows' own listing, apart from every other watermark's: the same sweep.
+    'sender_directory_row_key': 'watermarks', SENDER_DIRECTORY: 'watermarks',
     'delete_work_pk': WORK_PARTITION,
     's3_key': 'objects', 's3_prefix': 'objects', 'exports_prefix': 'objects',
     'control_partition': 'control_rows',

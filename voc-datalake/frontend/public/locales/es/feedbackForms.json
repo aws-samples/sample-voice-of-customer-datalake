@@ -2298,7 +2298,21 @@
       "routing": "Enrutamiento de categoría",
       "project": "Proyecto vinculado",
       "appearance": "Apariencia",
-      "danger": "Zona de peligro"
+      "danger": "Zona de peligro",
+      "limits": "Respuestas al día"
+    },
+    "limits": {
+      "current": "Este formulario acepta hasta {{formatted}} respuestas al día.",
+      "isDefault": "Es el valor predeterminado.",
+      "raised": "Un administrador lo subió por encima del valor predeterminado.",
+      "hint": "Pasado ese número, el formulario pide a quien responde que lo intente mañana, para que un formulario muy usado nunca agote las llamadas al modelo que comparten todos los formularios. La cuenta vuelve a empezar a medianoche UTC.",
+      "label": "Respuestas al día",
+      "save": "Guardar límite",
+      "reset": "Volver al valor predeterminado",
+      "range": "Un número entero de {{min}} a {{max}}. Se aplica al instante, sin Guardar.",
+      "saved": "Guardado.",
+      "failed": "No se pudo guardar el límite. Inténtalo de nuevo.",
+      "adminsOnly": "Solo un administrador puede subirlo."
     },
     "general": {
       "name": "Nombre interno",

@@ -76,6 +76,8 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
                     pk WS#{ws}#PLUGIN_CONFIG  sk {plugin} (a plugin's config list, shared/plugin_configs.py)
                     pk WS#{ws}#PLUGIN_CONFIG#HISTORY  sk {plugin}#{iso}#{random} (a replaced list, kept, no ttl)
                     pk WS#{ws}#WATERMARK_KEYS  sk {plugin}#{key} (lists a watermark, ``watermark_directory_key``)
+                    pk WS#{ws}#EMAIL_SENDER_KEYS  sk {plugin}#{key} (lists a per-sender counter row, 8.00.00,
+                       ``sender_directory_row_key``)
                     pk WS#{ws}#DELETE#PARTITIONS  sk {kind}#{name} (the hard delete's inventory, ``delete_work_pk``)
                     pk AUDIT#tombstone#{kind}  sk {ws}#{id} (a deleted item's or memory's, ``WorkspaceTombstones``)
                     pk WS#{ws}#USERCTX_SUBS  sk {sub} (who saved objectives, ``user_context_owners_pk``)
@@ -200,6 +202,7 @@ __all__ = [
     'scope_from_message',
     'scope_of',
     'scraper_run_pk',
+    'sender_directory_row_key',
     'source_run_pk',
     'urgency_pk',
     'user_context_owners_pk',
@@ -703,7 +706,29 @@ def watermark_directory_key(scope: WorkspaceScope, plugin: str, key: str) -> dic
     no row for them (no backfill; multi-workspace runs are new). Refuses (ValueError) an empty part."""
     if not (plugin and key):
         raise ValueError('a watermark directory key needs a plugin id and a key')
-    return {'pk': scope.key(WATERMARK_DIRECTORY), 'sk': f'{plugin}#{key}'}
+    return _listing_row(scope, WATERMARK_DIRECTORY, plugin, key)
+
+
+#: The voc-aggregates partition listing a workspace's per-sender counter rows apart from every other watermark
+#: (``sender_directory_row_key``, 8.00.00, G164): their erasure's DeleteItem is pinned to this partition alone.
+SENDER_DIRECTORY: Final = 'EMAIL_SENDER_KEYS'
+
+
+def sender_directory_row_key(scope: WorkspaceScope, plugin: str, key: str) -> dict[str, str]:
+    """The directory row of one per-sender counter row in voc-aggregates: ``WS#{ws}#EMAIL_SENDER_KEYS`` /
+    ``{plugin}#{key}``, the same sort key ``watermark_directory_key`` gives (the hard delete maps it to the watermark
+    the same way), in a partition of its own so voc-retention's delete of an erased address's rows reaches no other
+    plugin's watermark listing (IAM pins a delete to a partition, never to a sort key; TENETS.md tenet 6). Refuses
+    (ValueError) an empty part."""
+    if not (plugin and key):
+        raise ValueError('a sender directory key needs a plugin id and a key')
+    return _listing_row(scope, SENDER_DIRECTORY, plugin, key)
+
+
+def _listing_row(scope: WorkspaceScope, partition: str, plugin: str, key: str) -> dict[str, str]:
+    """A directory row: ``WS#{ws}#{partition}`` / ``{plugin}#{key}`` (the watermark's key is the scope's prefix and
+    the sort key)."""
+    return {'pk': scope.key(partition), 'sk': f'{plugin}#{key}'}
 
 
 def delete_work_pk(scope: WorkspaceScope) -> str:

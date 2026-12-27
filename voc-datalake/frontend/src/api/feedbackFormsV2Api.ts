@@ -55,6 +55,7 @@ import { parseFormResults, parseResponsesPage } from './feedbackFormsV2Results'
 import { adaptResponsesPage, adaptResults } from './feedbackFormsResultsAdapter'
 import type { FormResults, ResponsesPage } from './feedbackFormsV2Results'
 import { settleDraft } from './feedbackFormsDraftJob'
+import { dailyLimitSchema } from './formDailyLimitApi'
 import { FAMILIAR_CSV, dispositionFilename, csvParams } from './feedbackFormsCsv'
 import type { CsvChoice, CsvFile } from './feedbackFormsCsv'
 import { parseFormComparison, parseFormReport } from './feedbackFormsReport'
@@ -168,6 +169,8 @@ const metaSchema = z.object({
   language_unconfirmed: z.boolean().catch(false),
   // (part A's name for D15's flag: the primary was assumed from the deployment default)
   language_assumed: z.boolean().catch(false),
+  // (8.00.00) The form's daily response cap; absent from an older server's answer.
+  daily_limit: dailyLimitSchema.optional().catch(undefined),
 })
 
 /** The deployment's default language for a v1 form without one (D15): the app's UI language. */
@@ -200,6 +203,7 @@ export function parseStoredForm(raw: unknown): LoadedForm | null {
     can_delete_test_responses: meta.data.can_delete_test_responses,
     migrated_from_v1: migrated !== null || meta.data.migrated_from === 1,
     language_unconfirmed: migrated?.languageUnconfirmed ?? (meta.data.language_unconfirmed || meta.data.language_assumed),
+    ...(meta.data.daily_limit === undefined ? {} : { daily_limit: meta.data.daily_limit }),
   }
   return { form, meta: stored }
 }

@@ -393,6 +393,8 @@ EMPTY_WIDGET = {'enabled': False, 'schema_version': 2, 'revision': 1, **EMPTY_DE
 EMPTY_FORM = {
     'form_id': '', 'name': '', **EMPTY_WIDGET,
     'settings': {'test': {'link_enabled': False, 'record': 'tag', 'token_issued': False}},
+    # The form's daily response cap (8.00.00): the default until an admin raises it.
+    'daily_limit': {'limit': 10_000, 'default': 10_000, 'highest': 100_000, 'raised': False},
     'custom_fields': [], 'category': '', 'subcategory': '', 'project_id': '', 'document_id': '',
     'dimension_defaults': {}, 'tags': [], 'form_type': 'standard', 'brand_name': '', 'created_at': '',
     'updated_at': '', 'updated_by': '',
@@ -418,6 +420,7 @@ V2_ITEM = {
     'document_id': 'doc-1', 'dimension_defaults': {'product': 'app'}, 'tags': ['vip'], 'form_type': 'standard',
     'brand_name': 'Acme', 'created_at': 'c-at', 'updated_at': 'u-at', 'updated_by': 'sub-1', 'has_responses': True,
     'retired_ids': ['q_old'], 'write_count': 7,
+    'daily_response_limit': 40_000, 'daily_response_limit_set_by': 'sub-ad', 'daily_response_limit_set_at': 'l-at',
 }
 
 
@@ -461,6 +464,8 @@ class TestTheProjectionsDefaultEveryAbsentField:
             'questions': V2_ITEM['questions'], 'hidden_fields': V2_ITEM['hidden_fields'],
             'settings': {'test': {'link_enabled': True, 'record': 'drop', 'token_issued': True,
                                   'token_issued_at': '2026-11-17T10:00:00+00:00'}},
+            'daily_limit': {'limit': 40_000, 'default': 10_000, 'highest': 100_000, 'raised': True,
+                            'set_by': 'sub-ad', 'set_at': 'l-at'},
             **{key: V2_ITEM[key] for key in ('custom_fields', 'category', 'subcategory', 'project_id', 'document_id',
                                              'dimension_defaults', 'tags', 'form_type', 'brand_name', 'created_at',
                                              'updated_at', 'updated_by', 'has_responses', 'retired_ids',

@@ -165,6 +165,7 @@ from shared.workspace_settings import WORKSPACE_SETTINGS_KINDS, settings_key
 from shared.ws_repo import (
     LOOKUP_SORT_KEY,
     PROJECTS_TABLE_ENV,
+    SENDER_DIRECTORY,
     WATERMARK_DIRECTORY,
     ExportObjects,
     ObjectVersion,
@@ -217,6 +218,7 @@ __all__ = [
     'memory_pages',
     'partition_has_rows',
     'unthrottled',
+    'watermark_listings',
 ]
 
 #: Rows one page reads (and so deletes, tombstones first) at most.
@@ -489,8 +491,8 @@ def _plugins(ctx: Context) -> list[str]:
     config lists, watermarks), each a well-formed plugin id."""
     found = {*ctx.plugin_ids, *inventory(ctx, 'plugin')}
     found.update(str(row['sk']) for row in ctx.aggregates.iter_query('pk', plugin_config_pk(ctx.scope)))
-    found.update(str(row['sk']).split('#', 1)[0]
-                 for row in ctx.aggregates.iter_query('pk', ctx.scope.key(WATERMARK_DIRECTORY)))
+    found.update(str(row['sk']).split('#', 1)[0] for listing in watermark_listings(ctx.scope)
+                 for row in ctx.aggregates.iter_query('pk', listing))
     plugins = sorted(plugin for plugin in found if is_valid_plugin_identifier(plugin))
     # Listed, so a later sweep (the control rows', after the config lists and watermarks are gone) still finds them.
     note(ctx, 'plugin', plugins)
@@ -986,11 +988,25 @@ def _note_forms(ctx: Context, batch: Batch) -> int:
 
 # ── watermarks ─────────────────────────────────────────────────────────────────────────────────────────────────
 
+def watermark_listings(scope: WorkspaceScope) -> tuple[str, str]:
+    """The partitions that list a workspace's voc-watermarks rows, walked in this order: every plugin's watermarks,
+    then the inbox senders' counter rows (8.00.00, G164: listed apart, so their erasure's delete reaches nothing else)."""
+    return scope.key(WATERMARK_DIRECTORY), scope.key(SENDER_DIRECTORY)
+
+
 def _watermark_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
-    page = _page(ctx.aggregates, 'pk', ctx.scope.key(WATERMARK_DIRECTORY), (cursor or {}).get('start'), Limit=PAGE,
-                 ConsistentRead=True)
+    """One page of the workspace's watermark listings, listing by listing (``watermark_listings``)."""
+    listings = watermark_listings(ctx.scope)
+    here = cursor or {'stage': 0, 'start': None}
+    index = int(here.get('stage', 0))
+    if index >= len(listings):
+        return Batch([], None)
+    page = _page(ctx.aggregates, 'pk', listings[index], here.get('start'), Limit=PAGE, ConsistentRead=True)
     following = last_key(page)
-    return Batch(items(page), {'start': following} if following else None)
+    if following:
+        return Batch(items(page), {'stage': index, 'start': following})
+    done = index + 1 >= len(listings)
+    return Batch(items(page), None if done else {'stage': index + 1, 'start': None})
 
 
 def _delete_watermarks(ctx: Context, batch: Batch) -> int:

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';
 
-import { WATERMARK_DIRECTORY_PARTITION, WORKSPACE_RAW_EMAIL_PREFIX } from './email-intake';
+import { SENDER_DIRECTORY_PARTITION, WATERMARK_DIRECTORY_PARTITION, WORKSPACE_RAW_EMAIL_PREFIX } from './email-intake';
 import {
   MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
 } from '../test-support/iam-statements';
@@ -57,14 +57,16 @@ describe('email inbox: a workspace\'s mail (E2)', () => {
       .sort((a, b) => byCodeUnit(a.condition, b.condition)));
   });
 
-  it('puts a workspace\'s watermark directory rows, and nothing else, with PutItem on voc-aggregates', () => {
+  it('puts a workspace\'s watermark directory rows and its senders\' listing rows, and nothing else, with PutItem on voc-aggregates', () => {
     expect(() => ingestion.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
         Action: 'dynamodb:PutItem',
-        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WATERMARK_DIRECTORY_PARTITION] } },
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+          WATERMARK_DIRECTORY_PARTITION, SENDER_DIRECTORY_PARTITION] } },
       })]) },
     })).not.toThrow();
-    expect(WATERMARK_DIRECTORY_PARTITION).toBe('WS#*#WATERMARK_KEYS');
+    expect([WATERMARK_DIRECTORY_PARTITION, SENDER_DIRECTORY_PARTITION]).toStrictEqual([
+      'WS#*#WATERMARK_KEYS', 'WS#*#EMAIL_SENDER_KEYS']);
   });
 
   it('puts a workspace\'s raw copy under its own ws/*/raw/email_intake/ prefix', () => {

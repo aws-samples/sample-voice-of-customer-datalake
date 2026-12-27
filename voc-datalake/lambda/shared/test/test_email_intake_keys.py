@@ -8,8 +8,10 @@ from shared.email_intake_keys import (
     DIRECTORY_MARGIN,
     SENDER_ERASURE_DAYS,
     SENDER_TTL,
+    directory_key,
     erasure_days,
     key_hash,
+    legacy_sender_directory_key,
     sender_address_of,
     sender_directory_key,
     sender_row_key,
@@ -38,9 +40,23 @@ def test_a_workspaces_row_is_under_its_prefix():
         'source': f'WS#{WS}#email_intake#sender#{DIGEST}#2026-03-02'}
 
 
-def test_a_workspaces_directory_row_lists_the_row():
+def test_a_workspaces_directory_row_lists_the_row_in_the_senders_own_partition():
+    """8.00.00, G164: apart from every other watermark's listing, so an erasure's delete there reaches nothing else."""
     assert sender_directory_key('a@example.com', '2026-03-02', WorkspaceScope(WS)) == {
+        'pk': f'WS#{WS}#EMAIL_SENDER_KEYS', 'sk': f'email_intake#sender#{DIGEST}#2026-03-02'}
+
+
+def test_the_listing_of_before_the_upgrade_is_the_watermarks_one():
+    assert legacy_sender_directory_key('a@example.com', '2026-03-02', WorkspaceScope(WS)) == {
         'pk': f'WS#{WS}#WATERMARK_KEYS', 'sk': f'email_intake#sender#{DIGEST}#2026-03-02'}
+
+
+def test_an_inbox_row_is_listed_by_its_kind():
+    scope = WorkspaceScope(WS)
+    assert directory_key(scope, f'sender#{DIGEST}#2026-03-02') == sender_directory_key('a@example.com', '2026-03-02',
+                                                                                       scope)
+    for tail in ('thread#t-1', 'message#m-1', 'forward#f-1', 'content#c-1', 'subject#s-1', 'senders#x'):
+        assert directory_key(scope, tail) == {'pk': f'WS#{WS}#WATERMARK_KEYS', 'sk': f'email_intake#{tail}'}
 
 
 def test_an_erased_address_is_trimmed_and_lower_cased():
