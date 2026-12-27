@@ -127,8 +127,9 @@ and audited), the role read from the table:
                                          the checkpoint. Whatever the flag, as the cancel.
     POST /platform/workspaces/{ws}/delete/cancel   -> {delete}: a platform admin, until the job begins deleting
                                          (its 21-minute fence, or later for a job that never began; 409 once it
-                                         has), moves it back to `active` (audited); the messages dropped
-                                         meanwhile are lost and its counters are marked for a rebuild.
+                                         has), moves it back to `active` (audited); the messages held meanwhile are
+                                         replayed by the delete job (`held_replay` on the row, 8.01.00) and its
+                                         counters are marked for a rebuild.
     POST /platform/workspaces/{ws}/delete/resume   -> {delete}: a platform admin invokes a failed or stalled delete
                                          again from its checkpoint (409 for one still moving or finished; audited).
 The request and the resume answer 403 "not available in this deployment", writing nothing, when the deployment
@@ -620,8 +621,9 @@ def cancel_workspace_delete(ws: str) -> dict:
     require_live_platform_admin(event, FAILED_CANCEL_DELETE)
     _refuse_in_the_marked_workspace(ws)
     try:
+        # (8.01.00, G107) the delete job replays the messages held meanwhile; without it (the flag off) the row says so.
         job = cancel_delete(get_workspaces_table(), _workspace_aggregates, ws, get_caller_subject(event),
-                            datetime.now(UTC))
+                            datetime.now(UTC), replay=_start_delete_job if DELETE_FUNCTION else None)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error cancelling a workspace delete')
         raise ServiceError(FAILED_CANCEL_DELETE) from exc

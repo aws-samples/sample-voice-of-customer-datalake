@@ -39,8 +39,13 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
   ``fence_at`` when the job never began): one transaction: the row ``waiting`` (or ``failed`` while still in the
   fence phase) → ``cancelled``, ``META`` and the listing row back to ``active`` (each only from ``deleting``,
   the listing row's condition 7.497.00's), both audit rows; then both
-  locks are freed. The messages the processor dropped meanwhile are lost (docs/multi-workspace.md); with the flag on,
-  the processor adds them to the workspace's drop counter (``count_dropped``, once per SQS batch per workspace, only
+  locks are freed. (8.01.00, G107) The messages that arrived meanwhile were HELD, not dropped (shared/
+  held_messages.py: the processor keeps each in the workspace's own ``WS#{ws}`` / ``HELD#…`` rows while this row is
+  cancellable), so the cancel's transaction marks ``held_replay`` ``pending`` and then asks the delete job to send
+  them back to the processing queue (``start_replay``; the job records ``held_replay`` ``completed`` with its counts
+  and an audit row). The processor still drops a message it cannot hold (the hard delete off, one too large to hold,
+  one of a delete past its fence) and
+  adds it to the workspace's drop counter (``count_dropped``, once per SQS batch per workspace, only
   while the counter exists), and the cancel's audit rows record the count it read (``dropped_messages``), then the
   same transaction deletes the counter. It is a lower bound: counting is best effort, and a batch that lands after
   the cancel's read (a container keeps the not-active status up to 30 s, shared/ws_repo.py
@@ -108,9 +113,11 @@ __all__ = [
     'parse_delete_request',
     'read_delete',
     'record_progress',
+    'record_replay',
     'request_delete',
     'require_hard_delete',
     'resume_delete',
+    'start_replay',
 ]
 
 #: The job rows' partition and the platform audit partition (voc-workspaces).
@@ -291,7 +298,7 @@ def _read_job(workspaces: Any, ws: str) -> dict[str, Any] | None:
 # ── What a reader sees ─────────────────────────────────────────────────────────────────────────────────────────
 
 _VIEW_FIELDS: Final = ('phase', 'requested_at', 'deleting_at', 'fence_at', 'started_at', 'progress_at',
-                       'completed_at', 'cancelled_at', 'counts', 'error', 'counters_rebuild')
+                       'completed_at', 'cancelled_at', 'counts', 'error', 'counters_rebuild', 'held_replay')
 #: The metric a cancel adds: the workspace's counters wait for the operator's rebuild (``COUNTERS_REBUILD``).
 COUNTERS_REBUILD_METRIC: Final = 'WorkspaceCountersRebuildRequired'
 #: A job that has not moved for this long is stalled (its invocation died, or its hand-over was dropped).
@@ -873,21 +880,24 @@ def read_delete(workspaces: Any, ws: object, now: datetime) -> dict[str, Any]:
 
 
 def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], WorkspaceTable], ws: object, actor: str,
-                  now: datetime) -> dict[str, Any]:
+                  now: datetime, replay: Callable[[dict[str, Any]], Any] | None = None) -> dict[str, Any]:
     """Cancel a delete that has not begun deleting (the module docstring): the row ``cancelled``, ``META`` and the
     listing row ``active`` again, both audit rows, in one transaction; then both locks freed. ``aggregates`` makes the
     workspace's view of voc-aggregates (its locks). The row's own state decides, not the clock: ``waiting`` or
     ``failed`` in the ``fence`` phase has deleted nothing (only ``begin_sweeps`` leaves that phase, moving the same row
     to ``running``, so of the two one wins), also past ``fence_at`` (a start whose invoke failed, or a job the flag
     turned off, would otherwise leave the workspace ``deleting`` for good). 409 once the delete has begun; a repeat
-    answers the cancelled job."""
+    answers the cancelled job. (8.01.00, G107) The row's ``held_replay`` is ``pending`` in the same transaction, and
+    ``replay`` (the delete job's asynchronous invoke; None without the job) is then asked to send the messages held
+    meanwhile back to the processing queue (``start_replay``); a repeat asks again while that replay has not
+    completed."""
     row = _platform_job(workspaces, ws)
     scope = stored_scope(row)
     if is_discard(row):
         # A cancel moves META back to `active`: on a discard that would open the migration's half-swept copy.
         raise ConflictError(DISCARD_NOT_CANCELLABLE)
     if row.get('status') == CANCELLED:
-        return job_view(row, now)
+        return _repeated_cancel(workspaces, row, scope.ws, replay, now)
     at = now.isoformat()
     fields = {'actor': actor, 'platform_admin': True, 'slug': row.get('slug'), 'name': row.get('name'),
               # At least: a batch the processor counts after this read is not in it (the module docstring).
@@ -897,10 +907,12 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     job = {'Update': {
         'TableName': workspaces.name, 'Key': job_key(scope.ws),
         # Who cancelled is the audit rows' (below); the row says when, and what the counters need.
-        'UpdateExpression': 'SET #status = :cancelled, cancelled_at = :at, counters_rebuild = :rebuild',
+        'UpdateExpression': ('SET #status = :cancelled, cancelled_at = :at, counters_rebuild = :rebuild, '
+                             f'{HELD_REPLAY_FIELD} = :replay'),
         'ConditionExpression': '#status IN (:waiting, :failed) AND #phase = :fence',
         'ExpressionAttributeNames': {'#status': 'status', '#phase': 'phase'},
         'ExpressionAttributeValues': {':cancelled': CANCELLED, ':at': at, ':rebuild': fields['counters_rebuild'],
+                                      ':replay': {'status': REPLAY_PENDING, 'at': at},
                                       ':waiting': WAITING, ':failed': FAILED, ':fence': PHASE_FENCE}}}
     items = [
         job,
@@ -935,7 +947,65 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     metrics.add_metric(name=COUNTERS_REBUILD_METRIC, unit='Count', value=1)
     logger.info('Workspace delete cancelled; its counters need a rebuild',
                 extra={'workspace_id': scope.ws, 'counters_rebuild': fields['counters_rebuild']})
+    start_replay(workspaces, scope.ws, replay, now, pending=False)
     return job_view(_read_job(workspaces, scope.ws) or row, now)
+
+
+# ── The held messages' replay (8.01.00, G107; shared/held_messages.py, jobs/workspace_delete/held_replay.py) ──
+
+#: The job row's record of the replay: ``{status, at, replayed?, unreadable?, error?}``.
+HELD_REPLAY_FIELD: Final = 'held_replay'
+#: The delete job's event field that asks for the replay instead of a delete run.
+REPLAY_EVENT_FIELD: Final = 'replay_held'
+REPLAY_PENDING: Final = 'pending'
+REPLAY_RUNNING: Final = 'running'
+REPLAY_COMPLETED: Final = 'completed'
+REPLAY_NOT_STARTED: Final = 'not_started'
+#: Why a replay did not start (the row's ``held_replay.error``): what the platform admin can do.
+REPLAY_INVOKE_FAILED: Final = "The held messages' replay could not start: cancel the delete again to retry it"
+REPLAY_UNAVAILABLE: Final = ('The hard delete is off in this deployment: the messages held while it was on stay '
+                             'kept until it is on again, then cancel the delete again to replay them')
+
+
+def _repeated_cancel(workspaces: Any, row: Mapping[str, Any], ws: str,
+                     replay: Callable[[dict[str, Any]], Any] | None, now: datetime) -> dict[str, Any]:
+    """A cancel of a delete already cancelled: the cancelled job, its held messages' replay asked again first while
+    that replay has not completed (a row from before 8.01.00 names none: nothing was held)."""
+    previous = row.get(HELD_REPLAY_FIELD)
+    if isinstance(previous, Mapping) and previous.get('status') != REPLAY_COMPLETED:
+        start_replay(workspaces, ws, replay, now)
+        return job_view(_read_job(workspaces, ws) or row, now)
+    return job_view(row, now)
+
+
+def record_replay(workspaces: Any, ws: str, replay: Mapping[str, Any]) -> bool:
+    """Write the job row's ``held_replay`` while the row reads ``cancelled``; whether it was written."""
+    return _update(workspaces, ws, {HELD_REPLAY_FIELD: dict(replay)}, '#status = :cancelled', {'#status': 'status'},
+                   {':cancelled': CANCELLED}) is not None
+
+
+def start_replay(workspaces: Any, ws: str, replay: Callable[[dict[str, Any]], Any] | None, now: datetime, *,
+                 pending: bool = True) -> None:
+    """Ask the delete job to replay the workspace's held messages (``replay``: its asynchronous invoke with
+    ``{workspace_id, replay_held: true}``), the row's ``held_replay`` ``pending`` first (``pending``; the cancel's own
+    transaction wrote it already). Without the job (the flag off) or when the invoke fails, the row says
+    ``not_started`` and why, best effort: the cancel itself has succeeded, and a repeat of it asks again."""
+    at = now.isoformat()
+    try:
+        if replay is None:
+            record_replay(workspaces, ws, {'status': REPLAY_NOT_STARTED, 'at': at, 'error': REPLAY_UNAVAILABLE})
+            return
+        if pending:
+            record_replay(workspaces, ws, {'status': REPLAY_PENDING, 'at': at})
+        try:
+            replay({WORKSPACE_FIELD: ws, REPLAY_EVENT_FIELD: True})
+        except (ClientError, BotoCoreError) as error:
+            logger.warning('Could not start the held messages replay',
+                           extra={'workspace_id': ws, 'error_type': type(error).__name__})
+            record_replay(workspaces, ws, {'status': REPLAY_NOT_STARTED, 'at': at, 'error': REPLAY_INVOKE_FAILED})
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Could not record the held messages replay on the delete job row',
+                       extra={'workspace_id': ws, 'error_type': type(error).__name__})
 
 
 #: The delete job's Powertools service (lib/utils/function-names.ts ``WORKSPACE_DELETE_FUNCTION_BASE_NAME``, the same

@@ -503,6 +503,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/feedback.py': (2, {'METRIC#': 1}),
     'lambda/shared/feedback_form_participants.py': (2, {'Table': 1}),
     'lambda/shared/feedback_keys.py': (2, {'SOURCE#': 1}),
+    # (8.01.00, G107) a hold: one transaction of the delete job row's check and the held row (shared/held_messages.py).
+    'lambda/shared/held_messages.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/image_model_quota.py': (3, {'get_aggregates_table': 1}),
     'lambda/shared/job_knowledge.py': (3, {'get_aggregates_table': 1}),
     'lambda/shared/memory_store.py': (3, {'Table': 1, 'batch': 1, 'meta.client': 1}),

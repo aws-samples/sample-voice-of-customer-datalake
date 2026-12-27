@@ -189,7 +189,9 @@ workflows Query (keys only) and BatchWriteItem on `WS#{one id}#AGENT_REGISTRY`, 
 and `#RUN#*` in voc-agents (load: one keys-only Query a page per listed partition, then the registry); its feedback
 boards, Radar rows, library, plans and the S3 import bucket's staged files under `ws/{one id}/` by their own sweeps
 (the grants by sweep in `lib/utils/workspace-delete-grants.ts`); GetItem and UpdateItem of the migration lock's row
-(`MIGRATION#lock`); KMS; invoke itself. No Scan, with one exception: with the engineering agents (on unless
+(`MIGRATION#lock`); KMS; invoke itself; (8.01.00) SendMessage on the processing queue alone (a cancelled delete's
+held messages replayed, `lambda/jobs/workspace_delete/held_replay.py`, their `WS#{ws}` / `HELD#…` rows deleted with
+the control rows' DeleteItem). No Scan, with one exception: with the engineering agents (on unless
 `-c engineeringAgents=false`; every workspace has its own since 8.00.00, `lambda/shared/engineering_scope.py`
 `scope_of`), a keys-only Scan of voc-engineering and BatchWriteItem of `WS#{one id}#*` (LeadingKeys binds the write,
 not the Scan; the code's prefix filter and per-key check hold it to the deleted workspace's keys), the version deletes

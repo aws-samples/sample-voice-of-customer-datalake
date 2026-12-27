@@ -40,7 +40,7 @@ import { appVersion } from '../utils/connector-version';
 import { grantExactReads } from '../utils/table-write-grants';
 import { grantRealtimePublish, type RealtimePublishing } from '../utils/realtime';
 import { FEATURE_REQUESTS_TABLE_ENV, grantFeatureRequestEvidenceRead } from '../utils/feature-request-evidence-grant';
-import { createAggregatorRole, createProcessorRole, grantProcessorDropCount } from './processing-roles';
+import { createAggregatorRole, createProcessorRole, grantProcessorDropCount, grantProcessorHold } from './processing-roles';
 import { loadPlugins, pluginIdsWithCapability } from '../plugin-loader';
 import { WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 
@@ -367,10 +367,12 @@ export class VocProcessingStack extends VocStack {
       // WS#{ws} / WSDELETE_DROPS, never its job row (processing-roles.ts grantProcessorDropCount).
       this.processingLambda.addEnvironment(WORKSPACE_HARD_DELETE_ENV, 'true');
       grantProcessorDropCount(processingRole, props.workspacesTable);
+      // (8.01.00, G107) and holds a deleting workspace's messages while its delete can be cancelled (held_messages.py).
+      grantProcessorHold(processingRole, props.workspacesTable);
       createWorkspaceDeleteWorker(this, 'WorkspaceDeleteWorker', {
         uniqueName: (baseName) => this.uniqueName(baseName),
         parameterBasePath: this.prefixed(WORKSPACE_PARAMETER_BASE_PATH),
-        layer: processingLayer, featureRequestsTable: props.featureRequestsTable,
+        layer: processingLayer, featureRequestsTable: props.featureRequestsTable, processingQueue,
         kmsKey, feedbackTable, aggregatesTable, workspacesTable: props.workspacesTable,
         memoryTable: props.memoryTable, watermarksTable: props.watermarksTable, radarTable: props.radarTable,
         projectsTable, jobsTable, participantsTable: props.participantsTable, s3ImportBucket: props.s3ImportBucket,
