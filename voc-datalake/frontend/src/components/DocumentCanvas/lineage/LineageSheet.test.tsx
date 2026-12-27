@@ -153,7 +153,8 @@ describe('LineageSheet', () => {
       reviews: [RESOLVED, { feedback_id: 'r2', status: 'unavailable' }], pending_ids: [], pending_count: 0,
     })
     const list = await within(sheet).findByRole('list', { name: text.evidenceHeading })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    // One entry a review (each resolved one holds its own lists of keys, so count the list's own entries).
+    expect(list.children).toHaveLength(2)
     expect(within(sheet).getByText(/the 2 reviews it was written from/)).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: text.loadMore })).not.toBeInTheDocument()
   })

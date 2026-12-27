@@ -22,6 +22,13 @@ const ISSUE = { kind: 'github_issue', label: 'voc-agent', trusted_authors: false
 
 const draftWith = (triggers: AgentTrigger[]): AgentDraft => ({ ...draftOf(scoutAgent()), triggers })
 
+/** Add a trigger of the kind `name` from the one "Add a trigger" menu (design system rule 10: no button per kind). */
+async function addKind(name: string): Promise<void> {
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Add a trigger' }))
+  await user.click(screen.getByRole('menuitem', { name }))
+}
+
 function renderTriggers(triggers: AgentTrigger[], { readOnly = false, engineering = false } = {}) {
   const onChange = vi.fn<(draft: AgentDraft) => void>()
   render(<TriggersSection draft={draftWith(triggers)} readOnly={readOnly} onChange={onChange} engineering={engineering} />)
@@ -41,20 +48,20 @@ describe('TriggersSection — adding', () => {
     ['GitHub issue', true, ISSUE],
   ])('adds a "%s" trigger with its defaults', async (name, engineering, added) => {
     const { triggersSent } = renderTriggers([], { engineering })
-    await userEvent.setup().click(screen.getByRole('button', { name }))
+    await addKind(name)
     expect(triggersSent()).toStrictEqual([added])
   })
 
   it("adds a daily schedule in the browser's time zone", async () => {
     const { triggersSent } = renderTriggers([NEW_REVIEWS])
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Schedule' }))
+    await addKind('Schedule')
     const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
     expect(triggersSent()).toStrictEqual([NEW_REVIEWS, { kind: 'schedule', every: '24h', timezone: browserZone }])
   })
 
   it('offers no more kinds once the agent has five triggers', () => {
     renderTriggers(Array.from({ length: 5 }, () => NEW_REVIEWS))
-    expect(screen.queryByRole('button', { name: 'Schedule' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a trigger' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Remove trigger' })).toHaveLength(5)
   })
 })

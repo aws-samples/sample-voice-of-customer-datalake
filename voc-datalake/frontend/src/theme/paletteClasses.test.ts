@@ -2,8 +2,8 @@
  * Rule 1 (docs/kiro-design-system.md › Rules): app UI styles with semantic tokens, never a Tailwind palette class
  * (`bg-white`, `text-gray-600`, `bg-blue-600`). This is the residue grep of "Verifying a change" as a test, over the
  * same files: every production `.ts` / `.tsx` under src/ but the renderers the page puts out of scope (print/PDF,
- * the embeddable form themes, generated prototypes: test/appSources.ts) and the QR code, whose white ground keeps
- * it scannable.
+ * the embeddable form themes, generated prototypes: test/appSources.ts) and the QR codes, whose white ground keeps
+ * them scannable.
  */
 import { describe, expect, it } from 'vitest'
 import { appUiSources } from '@test/appSources'
@@ -20,8 +20,11 @@ const COLOURS = ['white', 'black', 'gray', 'slate', 'zinc', 'neutral', 'blue', '
  */
 const PALETTE = new RegExp(String.raw`\b(${UTILITIES.join('|')})(-[lrtbxy])?-(${COLOURS.join('|')})(-\d+)?\b`, 'gu')
 
-/** Out of scope by the page ("QR codes (white background for scannability)"): the one panel that draws a code. */
-const QR_CODE = 'components/FormQrCode/QrPanel.tsx'
+/**
+ * Out of scope by the page ("QR codes (white background for scannability)"): the files that draw a code, the feedback
+ * form's QR panel and the authenticator setup's code at sign-in (8.00.00, required MFA).
+ */
+const QR_CODES: ReadonlySet<string> = new Set(['components/FormQrCode/QrPanel.tsx', 'pages/Login/TotpForm.tsx'])
 
 /** Each palette class in `source`, as `line: class`. */
 function paletteClasses(source: string): string[] {
@@ -41,11 +44,11 @@ describe('rule 1: no Tailwind palette class in app UI', () => {
 
   it('scans the app (the walk itself works)', () => {
     expect(files.length).toBeGreaterThan(500)
-    expect(files.some((file) => file.at === QR_CODE)).toBe(true)
+    expect([...QR_CODES].filter((path) => !files.some((file) => file.at === path))).toStrictEqual([])
   })
 
   it('finds none outside the out-of-scope renderers', () => {
-    const found = files.filter((file) => file.at !== QR_CODE)
+    const found = files.filter((file) => !QR_CODES.has(file.at))
       .flatMap((file) => paletteClasses(file.source).map((hit) => `${file.at}:${hit}`))
     expect(found).toStrictEqual([])
   })

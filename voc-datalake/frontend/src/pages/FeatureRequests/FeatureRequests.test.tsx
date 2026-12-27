@@ -144,7 +144,7 @@ describe('the board cards', () => {
 describe('admin-only controls', () => {
   it('give an admin Edit (the board editor) and the gear to Boards', async () => {
     renderPage(ADMIN)
-    expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/admin/access/boards')
+    expect(await screen.findByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/admin/access/boards')
     expect(await editServiceBoard()).toStrictEqual(['/admin/access/boards/brd_service', '/admin/access/boards/brd_service'])
   })
 
@@ -173,7 +173,7 @@ describe('admin-only controls', () => {
     setCurrentWorkspace(ACME)
     try {
       renderPage(ADMIN)
-      expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/workspace-settings/boards')
+      expect(await screen.findByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/workspace-settings/boards')
       expect(await editServiceBoard()).toStrictEqual(['/workspace-settings/boards/brd_service', '/workspace-settings/boards/brd_service'])
     } finally {
       setCurrentWorkspace(null)
