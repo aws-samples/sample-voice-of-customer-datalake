@@ -35,6 +35,7 @@ import { scopedKey, useConfigScope } from '../../workspace/configScope'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import clsx from 'clsx'
 import type { PluginManifest } from '../../plugins/types'
+import type { RequestScope } from '../../api/baseUrl'
 
 // ============================================
 // Props Types
@@ -82,6 +83,15 @@ function useOpenedCard(opened: boolean) {
   return ref
 }
 
+/** Where the card's webhooks deliver: the API's `webhooks/` base and, in the workspace's scope, the workspace whose own
+ *  endpoint it is (`/webhooks/<id>/<ws>`); in the deployment's, or outside a workspace, none. */
+function useWebhookTarget(apiEndpoint: string, scope: RequestScope) {
+  const currentWorkspace = useCurrentWorkspace()
+  const webhookBaseUrl = apiEndpoint ? `${apiEndpoint}webhooks/` : ''
+  const webhookWorkspaceId = scope === 'workspace' ? currentWorkspace?.id ?? null : null
+  return { webhookBaseUrl, webhookWorkspaceId }
+}
+
 function AdvancedWhenRaw({ sourceId, children }: Readonly<{ sourceId: string; children: ReactNode }>) {
   const { t } = useTranslation('settings')
   if (!RAW_CONFIG_SOURCES.has(sourceId)) return <>{children}</>
@@ -126,10 +136,7 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
     },
   })
 
-  const webhookBaseUrl = apiEndpoint ? `${apiEndpoint}webhooks/` : ''
-  // (in the workspace's scope its own endpoint, `/webhooks/<id>/<ws>`; in the deployment's, or outside a workspace, none)
-  const currentWorkspace = useCurrentWorkspace()
-  const webhookWorkspaceId = scope === 'workspace' ? currentWorkspace?.id ?? null : null
+  const { webhookBaseUrl, webhookWorkspaceId } = useWebhookTarget(apiEndpoint, scope)
 
   return (
     <div ref={cardRef} className="border border-border rounded-lg overflow-hidden scroll-mt-4">

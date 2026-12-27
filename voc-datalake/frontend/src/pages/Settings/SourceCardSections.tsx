@@ -47,7 +47,7 @@ function getSaveButtonState(
  * endpoint, `<api>/webhooks/<id>/<workspace id>` (api-routes.ts `{ws}`, plugins/_shared/base_webhook.py: its deliveries
  * land in the workspace, signed with its own webhook secret); the deployment's (`workspaceId` null) as before.
  */
-export function webhookUrlOf(webhookBaseUrl: string, sourceKey: string, workspaceId: string | null): string {
+function webhookUrlOf(webhookBaseUrl: string, sourceKey: string, workspaceId: string | null): string {
   const deployment = `${webhookBaseUrl}${sourceKey}`
   return workspaceId === null ? deployment : `${deployment}/${encodeURIComponent(workspaceId)}`
 }
