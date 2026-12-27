@@ -68,6 +68,7 @@ from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
 from shared import agents_on, erased_items, plans_store
 from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
+from shared.agent_decision_mail import partition as decision_mail_partition
 from shared.agents_store import CONNECTION_ID_RE, META_SK
 from shared.briefing_citations import workspace_partition as brief_citations_partition
 from shared.briefing_store import brief_partition
@@ -2069,6 +2070,9 @@ def _settings(ctx: Context) -> Iterator[str]:
     # (8.00.00, W7b item 6) and its conversations' and memories' citation index, one partition each
     # (shared/review_citations.py): keys, review ids and the erasure marks' hashed runs only.
     yield from (family.partition(ctx.scope) for family in REVIEW_CITATION_FAMILIES)
+    # (8.00.00, G258) its members' agent decision email opt-ins and their send guards, one partition
+    # (shared/agent_decision_mail.py): a sub, a username, a language and the app's address each, personal (D5).
+    yield decision_mail_partition(workspace=ctx.scope)
 
 
 #: A board's listing row carries its slug, whose guard partition the sweep deletes with it (no other attribute read).

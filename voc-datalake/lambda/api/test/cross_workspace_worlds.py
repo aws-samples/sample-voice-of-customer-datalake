@@ -566,6 +566,8 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         # The morning brief's Refresh queues its build (moto's SQS, 8.00.00).
         queue = boto3.client('sqs', region_name='us-east-1').create_queue(QueueName='voc-briefing')['QueueUrl']
         stack.enter_context(patch.dict('os.environ', {'BRIEFING_QUEUE_URL': queue}))
+        # The agent decision email (8.00.00, G258) is on, as with -c emailFrom, so its PUT saves inside A.
+        stack.enter_context(patch.dict('os.environ', {'AGENT_DECISION_MAIL': 'on'}))
         # The AI model routes' calls to Bedrock and Service Quotas (8.00.00): one answer each, no AWS call.
         stack.enter_context(patch.object(settings_handler.model_capacity, 'probe_model',
                                          return_value={'model_id': _PICKED_MODEL, 'status': 'available', 'ok': True}))
@@ -2503,6 +2505,14 @@ CASES: dict[tuple[str, str], RouteCase] = {
         literals={BRIEF_DAY: 'a day of the calendar, the same in every workspace',
                   BRIEF_CARD: "a card id the brief writer makes from its kind and day, the same in every workspace",
                   'seen': 'a card state, the same word in every workspace'},
+        without_a_workspace=_AS_BEFORE),
+    # A person's agent decision email (8.00.00, G258): the caller's own opt-in in the header's workspace
+    # (WS#{ws}#AGENTMAIL); without the header the deployment's, as before.
+    ('agent_decision_mail_routes.py', 'GET /settings/my-decision-email'): RouteCase(
+        no_ids="the header is its only id: check 1 (the caller's own opt-in in A)", without_a_workspace=_AS_BEFORE),
+    ('agent_decision_mail_routes.py', 'PUT /settings/my-decision-email'): RouteCase(
+        no_ids="the choice is the caller's own, the workspace is the header: check 1",
+        body={'enabled': True, 'language': 'fr'}, literals={'fr': 'a UI language, the same in every workspace'},
         without_a_workspace=_AS_BEFORE),
     ('settings_handler.py', 'GET /settings/sources'): RouteCase(
         no_ids='the header is its only id: check 1 (each workspace has its own source profiles)',

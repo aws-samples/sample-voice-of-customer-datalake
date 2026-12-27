@@ -23,6 +23,7 @@ import { handleFormRoutes } from './mock-forms.js';
 import { SEED_FORMS as FORMS_V2_SEEDS, seedStats as formsV2SeedStats } from './mock-forms-seeds.js';
 import { brandFormTheme, listedForm, listedStats } from './mock-forms-v2.js';
 import { handleOnboardingRoutes } from './mock-onboarding.js';
+import { handleDecisionEmailRoutes } from './mock-decision-email.js';
 import { handleAppFeedbackRoutes } from './mock-app-feedback.js';
 import { handleAdoptionRoutes } from './mock-adoption.js';
 import { handleAppearanceRoutes } from './mock-appearance.js';
@@ -1627,6 +1628,7 @@ function handleDomainModules(req, res, url) {
     || handleValidationRoutes(req, res, url, send, shared)
     || handleProjectActionRoutes(req, res, url, send, shared)
     || handleOnboardingRoutes(req, res, url, send, shared)
+    || handleDecisionEmailRoutes(req, res, url, send, shared)
     || handleAppFeedbackRoutes(req, res, url, send, shared)
     || handleAdoptionRoutes(req, res, url, send, shared)
     || handleAppearanceRoutes(req, res, url, send, shared)

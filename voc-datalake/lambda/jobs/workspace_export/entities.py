@@ -189,6 +189,9 @@ NOT_EXPORTED: Final = {
                        "brief's subscriber rows, each member's brief preferences (BRIEF, 8.00.00) and their citation "
                        "index (BRIEFCITE) are the members' own, rebuilt from the exported data; each member "
                        'subscribes again where it is imported.'),
+    'agent_decision_mail': ("Personal: each member's choice of an email when an agent run waits for their decision, "
+                            'and the guards of the emails sent (AGENTMAIL, 8.00.00) are the members\' own; each '
+                            'turns it on again where it is imported.'),
     'radar_bookkeeping': ("Routing: the Radar's owner list (RADAR_OWNED), which names the partitions its scans wrote; "
                           "those partitions are in radar. Operational: the running scan's lock (RADARSCAN LOCK)."),
     'participant_bookkeeping': ("Routing: the participants' index (PARTICIPANTS), which names the partitions of "

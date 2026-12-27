@@ -610,6 +610,15 @@
       "bubbleDefault": "A bolha está no canto padrão.",
       "resetBubble": "Redefinir posição da bolha"
     },
+    "decisionEmail": {
+      "title": "Decisões de agentes por e-mail",
+      "hintDeployment": "Um e-mail quando uma execução de agente fora dos espaços de trabalho para e aguarda a sua decisão.",
+      "hintWorkspace": "Um e-mail quando uma execução de agente no espaço de trabalho {{workspace}} para e aguarda a sua decisão.",
+      "label": "Enviar-me um e-mail quando uma execução de agente aguardar a minha decisão",
+      "whoDeployment": "Vai para quem vê a execução no Início: os administradores da implantação para qualquer agente, os demais para os agentes que lhes pertencem. No máximo 10 por dia. Indica o agente e a etapa e leva à execução; não inclui avaliações nem texto da IA.",
+      "whoWorkspace": "Vai para quem vê a execução no Início: os administradores do espaço de trabalho para qualquer agente, os demais para os agentes que lhes pertencem. No máximo 10 por dia. Indica o agente e a etapa e leva à execução; não inclui avaliações nem texto da IA.",
+      "saveFailed": "Não foi possível salvar a sua escolha. Tente novamente."
+    },
     "access": {
       "hint": "O que você pode ver neste aplicativo. Um administrador altera isso em Administração → Privacidade e acesso → Usuários.",
       "categories": "Categorias",

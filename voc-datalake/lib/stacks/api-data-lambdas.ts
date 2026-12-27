@@ -46,6 +46,7 @@ import { DESIGN_ICONS_NAME, DESIGN_ICONS_PREFIX, LOGO_PREVIEW_NAME, LOGO_PREVIEW
 import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
+import { decisionMailSettingsEnv } from './agent-decision-mail';
 
 /**
  * The `_last_run` watermark keys the scrapers API reads (lambda/shared/connector_last_import.py `last_run_key`), the
@@ -558,6 +559,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       [ASSIST_WORKER_ENV]: settingsWorkerName,
       [WEB_SEARCH_OFFERED_ENV]: webSearchModels ? 'true' : 'false',
       ...briefing.environment,
+      // (G258) `PUT /settings/my-decision-email` saves only with -c emailFrom (agent-decision-mail.ts).
+      ...decisionMailSettingsEnv(stack.node),
       // Settings → Email inbox (docs/email-intake.md); nothing when the inbox is off.
       ...inboundEmailSettingsEnv(stack.node, () => ctx.uniqueName(INBOUND_EMAIL_RULE_BASE_NAME)),
     },

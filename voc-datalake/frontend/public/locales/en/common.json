@@ -606,6 +606,15 @@
       "bubbleDefault": "The bubble is in its default corner.",
       "resetBubble": "Reset bubble position"
     },
+    "decisionEmail": {
+      "title": "Agent decisions by email",
+      "hintDeployment": "An email when an agent run outside any workspace stops and waits for your decision.",
+      "hintWorkspace": "An email when an agent run in the {{workspace}} workspace stops and waits for your decision.",
+      "label": "Email me when an agent run waits for my decision",
+      "whoDeployment": "It goes to the people who see the run on Home: the deployment's administrators for every agent, everyone else for the agents they own. At most 10 a day. It names the agent and the step and links to the run; no review or AI text is in it.",
+      "whoWorkspace": "It goes to the people who see the run on Home: the workspace's admins for every agent, everyone else for the agents they own. At most 10 a day. It names the agent and the step and links to the run; no review or AI text is in it.",
+      "saveFailed": "Could not save your choice. Try again."
+    },
     "access": {
       "hint": "What you can see in this app. An administrator changes it in Administration → Privacy & access → Users.",
       "categories": "Categories",

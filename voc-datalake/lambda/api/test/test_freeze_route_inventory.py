@@ -220,6 +220,9 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
                            frozenset({'PUT /settings/adoption'})),
     'app_feedback_routes.py': ("request_workspace(fresh=True): the workspace's in-app feedback form",
                                frozenset({'PUT /settings/app-feedback'})),
+    'agent_decision_mail_routes.py': ("request_workspace(fresh=True): the person's own agent decision email opt-in in "
+                                      'the workspace (WS#{ws}#AGENTMAIL)',
+                                      frozenset({'PUT /settings/my-decision-email'})),
     'forms_v2_draft_routes.py': ("request_workspace: the workspace's draft jobs and charges",
                                  frozenset({'POST /settings/form-drafts'})),
     'forms_report_routes.py': ("request_workspace: the workspace's report jobs and charges",

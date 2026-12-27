@@ -574,6 +574,15 @@
       "bubbleDefault": "Dymek znajduje się w domyślnym rogu.",
       "resetBubble": "Zresetuj położenie dymka"
     },
+    "decisionEmail": {
+      "title": "Decyzje agentów e-mailem",
+      "hintDeployment": "E-mail, gdy przebieg agenta spoza obszarów roboczych zatrzyma się i czeka na Twoją decyzję.",
+      "hintWorkspace": "E-mail, gdy przebieg agenta w obszarze roboczym {{workspace}} zatrzyma się i czeka na Twoją decyzję.",
+      "label": "Wysyłaj mi e-mail, gdy przebieg agenta czeka na moją decyzję",
+      "whoDeployment": "Trafia do osób, które widzą przebieg na stronie głównej: administratorów wdrożenia dla każdego agenta, pozostałych dla ich własnych agentów. Najwyżej 10 dziennie. Zawiera nazwę agenta, krok i link do przebiegu; nie ma w nim opinii ani tekstu AI.",
+      "whoWorkspace": "Trafia do osób, które widzą przebieg na stronie głównej: administratorów obszaru roboczego dla każdego agenta, pozostałych dla ich własnych agentów. Najwyżej 10 dziennie. Zawiera nazwę agenta, krok i link do przebiegu; nie ma w nim opinii ani tekstu AI.",
+      "saveFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie."
+    },
     "access": {
       "hint": "Co widzisz w tej aplikacji. Administrator zmienia to w sekcji Administracja → Prywatność i dostęp → Użytkownicy.",
       "categories": "Kategorie",

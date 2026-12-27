@@ -1135,14 +1135,16 @@ voc-engineering's literal
 `WS#default#…` rows and voc-agents' `CONNECTIONS#default…`, `ISSUE_RUN#default`, `ISSUE_TRIAGE#default`.
 **Not copied, counted** (they expire): `LOGS#`, `FAILURES#`, `DCRATE#`, `PRODUCTURL#`, `PRODUCTFILE#`, `PRODUCTX#`,
 `FORMSESSION#`, `FORMDRAFT#`, `FORMREPORTRATE#`, `RUNCANCEL#`, voc-idempotency, voc-jobs (`ASSIST#`), `MANUAL_IMPORT#`,
-`SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes. **Rebuilt:** counters, `board_audience`,
+`SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes, the agent decision emails' send guards
+`AGENTMAIL` / `SENT#…`, `DAY#…` (`agent_decision_mail_guards`, 8.00.00 G258). **Rebuilt:** counters, `board_audience`,
 `ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
 `MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`,
 `AGENTS_ON` (`agents_on`), the briefs' citation backfill row `BRIEFINDEX`
 (`brief_index`), a workspace's runs' routing rows `RUN_SCOPE#` / `RUN_SCOPES` (`engineering_routing`), `PLANCAP#` and every plan row but its stamp
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
-`MCPTOKEN`. **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
+`MCPTOKEN`, a person's agent decision email opt-in `AGENTMAIL` / `USER#{sub}` (`agent_decision_mail`, 8.00.00 G258:
+the deployment's agents move into default, where each person turns it on again in their own `WS#{d}#AGENTMAIL`). **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
 `engineering_other`, and any unplaced row (today `SETTINGS#engineering_setup`).

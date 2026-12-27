@@ -2851,6 +2851,30 @@
     ]
   },
   {
+    "file": "api/decisionEmailApi.ts",
+    "method": "GET",
+    "call": "PATH",
+    "probes": [
+      {
+        "path": "/settings/my-decision-email"
+      }
+    ]
+  },
+  {
+    "file": "api/decisionEmailApi.ts",
+    "method": "PUT",
+    "call": "PATH",
+    "probes": [
+      {
+        "path": "/settings/my-decision-email",
+        "body": {
+          "enabled": true,
+          "language": "en"
+        }
+      }
+    ]
+  },
+  {
     "file": "api/onboardingApi.ts",
     "method": "GET",
     "call": "PATH",

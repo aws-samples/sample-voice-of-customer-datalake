@@ -67,6 +67,9 @@ FAMILIES: Final = {
     # shared/review_citations.py), the same.
     'CONVCITE': 'settings',
     'MEMCITE': 'settings',
+    # Its members' agent decision email opt-ins and send guards (WS#{ws}#AGENTMAIL, 8.00.00 G258,
+    # shared/agent_decision_mail.py), the same.
+    'AGENTMAIL': 'settings',
     # A member's category access in the workspace (WS#{ws}#CATEGORY_ACCESS / USER#{sub}, 7.456.00).
     'access_key': 'category_access',
     # A member's own objectives in the workspace (WS#{ws}#USERCTX#{sub}) and the list of who saved some.

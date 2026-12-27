@@ -610,6 +610,15 @@
       "bubbleDefault": "La bulle est dans son coin par défaut.",
       "resetBubble": "Réinitialiser la position de la bulle"
     },
+    "decisionEmail": {
+      "title": "Décisions des agents par e-mail",
+      "hintDeployment": "Un e-mail quand une exécution d'agent hors des espaces de travail s'arrête et attend votre décision.",
+      "hintWorkspace": "Un e-mail quand une exécution d'agent dans l'espace de travail {{workspace}} s'arrête et attend votre décision.",
+      "label": "M'envoyer un e-mail quand une exécution d'agent attend ma décision",
+      "whoDeployment": "Il va aux personnes qui voient l'exécution sur l'accueil : les administrateurs du déploiement pour chaque agent, les autres pour les agents qui leur appartiennent. 10 par jour au plus. Il nomme l'agent et l'étape et renvoie vers l'exécution ; aucun avis ni texte de l'IA n'y figure.",
+      "whoWorkspace": "Il va aux personnes qui voient l'exécution sur l'accueil : les administrateurs de l'espace de travail pour chaque agent, les autres pour les agents qui leur appartiennent. 10 par jour au plus. Il nomme l'agent et l'étape et renvoie vers l'exécution ; aucun avis ni texte de l'IA n'y figure.",
+      "saveFailed": "Impossible d'enregistrer votre choix. Réessayez."
+    },
     "access": {
       "hint": "Ce que vous pouvez voir dans cette application. Un administrateur le modifie dans Administration → Confidentialité et accès → Utilisateurs.",
       "categories": "Catégories",

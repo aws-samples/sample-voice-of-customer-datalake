@@ -606,6 +606,15 @@
       "bubbleDefault": "Die Blase ist in ihrer Standardecke.",
       "resetBubble": "Position der Blase zurücksetzen"
     },
+    "decisionEmail": {
+      "title": "Agent-Entscheidungen per E-Mail",
+      "hintDeployment": "Eine E-Mail, wenn ein Agentenlauf außerhalb der Arbeitsbereiche anhält und auf Ihre Entscheidung wartet.",
+      "hintWorkspace": "Eine E-Mail, wenn ein Agentenlauf im Arbeitsbereich {{workspace}} anhält und auf Ihre Entscheidung wartet.",
+      "label": "Mir eine E-Mail senden, wenn ein Agentenlauf auf meine Entscheidung wartet",
+      "whoDeployment": "Sie geht an die Personen, die den Lauf auf der Startseite sehen: die Administratoren der Bereitstellung für jeden Agenten, alle anderen für ihre eigenen Agenten. Höchstens 10 pro Tag. Sie nennt den Agenten und den Schritt und verlinkt den Lauf; sie enthält keine Bewertung und keinen KI-Text.",
+      "whoWorkspace": "Sie geht an die Personen, die den Lauf auf der Startseite sehen: die Administratoren des Arbeitsbereichs für jeden Agenten, alle anderen für ihre eigenen Agenten. Höchstens 10 pro Tag. Sie nennt den Agenten und den Schritt und verlinkt den Lauf; sie enthält keine Bewertung und keinen KI-Text.",
+      "saveFailed": "Ihre Auswahl konnte nicht gespeichert werden. Versuchen Sie es erneut."
+    },
     "access": {
       "hint": "Was Sie in dieser App sehen können. Ein Administrator ändert es unter Administration → Datenschutz & Zugriff → Benutzer.",
       "categories": "Kategorien",
