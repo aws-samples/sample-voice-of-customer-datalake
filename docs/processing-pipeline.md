@@ -430,8 +430,15 @@ For each date `D` in the window:
 4. **Zero the rows the rebuild did not write** for a date it did rebuild: `put_item` them with
    `count: 0` rather than deleting them. A bucket that has dropped to zero items still has a row
    holding its old count, and writing only the buckets that now have items leaves that stale row.
+5. **Zero a persona row of the old axis on every date** (8.00.00). A `METRIC#persona#…` row whose
+   bucket is not an archetype (`PERSONA_ARCHETYPES`, `voc-datalake/lambda/shared/feedback.py`) was
+   written by the pre-6.x `persona_name` derivation (free-text names and `Unknown`). No item
+   produces one now and no reversal brings one down, so the rebuild zeroes it on every date of its
+   window, a date with no feedback left included. Run it once with no window after upgrading a
+   deployment that has such rows (`/metrics/personas` answers `has_legacy_persona_buckets: true`;
+   a zeroed row no longer sets it).
 
-If the window is wide, do this against a copy of the table first: steps 2 and 4 overwrite counters
+If the window is wide, do this against a copy of the table first: steps 2, 4 and 5 overwrite counters
 by design, and they are the only steps that do.
 
 `voc-datalake/scripts/retention/rebuild_aggregates.py` implements this procedure (same CLI as

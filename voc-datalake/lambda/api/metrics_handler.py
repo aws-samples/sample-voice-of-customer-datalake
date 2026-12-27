@@ -1455,8 +1455,8 @@ def get_entities():
         'is_partial': is_partial,
         # Rows written before the persona axis moved come back exactly as stored, so
         # this window can carry free-text names and a capitalised `Unknown` beside the
-        # enum's values. Reported, never repaired — see `has_legacy_persona_buckets`.
-        'has_legacy_persona_buckets': has_legacy_persona_buckets(persona_counts),
+        # enum's values. Reported, never repaired — see `has_legacy_persona_buckets` (a zeroed row is not flagged).
+        'has_legacy_persona_buckets': has_legacy_persona_buckets(name for name, n in persona_counts.items() if n),
         'entities': {
             **_entities_payload(category_counts, issues, persona_counts, source_totals),
             **classification,
@@ -2044,8 +2044,8 @@ def get_persona_metrics():
         'period_days': days,
         'is_partial': is_partial,
         # The stored rows, as stored — so this window can mix the enum's values with
-        # buckets only the old derivation could write. See `has_legacy_persona_buckets`.
-        'has_legacy_persona_buckets': has_legacy_persona_buckets(personas),
+        # buckets only the old derivation could write. See `has_legacy_persona_buckets` (a zeroed row is not flagged).
+        'has_legacy_persona_buckets': has_legacy_persona_buckets(name for name, n in personas.items() if n),
         'personas': _ranked(personas)
     }
 

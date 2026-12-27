@@ -30,6 +30,11 @@ For each date D with dated feedback (optionally limited to `--from`/`--to`):
 3. ZERO, NEVER DELETE: a METRIC# row already stored for a rebuilt date that the
    recompute did not produce is written with `count: 0` (and `sum: 0` for the
    average), so a bucket that legitimately emptied stops reporting its old count.
+   A persona row whose bucket is not an archetype (`PERSONA_ARCHETYPES`) is zeroed on
+   EVERY date of the window, rebuilt or not: no item can produce one under the current
+   axis, so it is a row the pre-6.x `persona_name` derivation wrote, which no reversal
+   brings down since 8.00.00 (run once after the upgrade: CHANGELOG 8.00.00, Upgrade
+   notes).
 4. The earliest-data watermark (`METRIC#meta / earliest_date`) is lowered to the
    oldest rebuilt date, so `days=0` (all time) reaches it.
 
@@ -81,6 +86,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from retention_common import is_conditional_failure, resolve_tables, scan_all, table_parser
 
 from shared.earliest_date import lower_watermark_request, meta_partition, parse_iso_date
+from shared.feedback import PERSONA_ARCHETYPES, PERSONA_PREFIX
 from shared.metric_keys import (
     WORKSPACE_COUNTER_ATTRIBUTE,
     metric_partition,
@@ -113,6 +119,8 @@ class Plan:
     """What the recompute found, and what the writes did."""
     #: The counters rebuilt: the deployment's (None), or one workspace's (`--workspace`).
     scope: WorkspaceScope | None = None
+    #: `--from` / `--to` (None: open): the dates a persona row of the old axis is zeroed on (`zero_targets`).
+    window: tuple[str | None, str | None] = (None, None)
     feedback_scanned: int = 0
     #: Items of another scope (a workspace's in a deployment run; the deployment's or another workspace's in a
     #: workspace run, docs/multi-workspace.md): never in this run's counters.
@@ -184,8 +192,7 @@ def _bucket(agg: ModuleType, item: dict, plan: Plan, buckets: _Buckets, window: 
     if not isinstance(day, str) or parse_iso_date(day) is None:
         plan.undated_items += 1
         return
-    first, last = window
-    if (first and day < first) or (last and day > last):
+    if not _in_window(day, window):
         plan.outside_window += 1
         return
     plan.dates.add(day)
@@ -240,13 +247,30 @@ def load_existing(aggregates_table, plan: Plan, each: Callable[[], None] | None 
             plan.untouched_existing_dates.add(row['sk'])
 
 
+def is_old_axis_persona_row(pk: str) -> bool:
+    """A persona row whose bucket no item can produce under the current axis (`persona_bucket` closes it to
+    PERSONA_ARCHETYPES): one the pre-6.x `persona_name` derivation wrote. ``pk`` in the deployment's spelling."""
+    return pk.startswith(PERSONA_PREFIX) and pk.removeprefix(PERSONA_PREFIX) not in PERSONA_ARCHETYPES
+
+
+def _in_window(day: str, window: tuple[str | None, str | None]) -> bool:
+    first, last = window
+    return not ((first and day < first) or (last and day > last))
+
+
 def zero_targets(plan: Plan) -> None:
-    """A stored row on a rebuilt date that the recompute did not produce: count 0."""
+    """A stored row on a rebuilt date that the recompute did not produce: count 0. And a persona row of the old
+    axis on any date of the run's window, rebuilt or not (the module docstring's step 3)."""
     avg_pk = _aggregator().SENTIMENT_AVG_PK
     for pk, day in plan.existing:
-        if day in plan.dates and (pk, day) not in plan.targets:
+        if (pk, day) in plan.targets:
+            continue
+        if day in plan.dates:
             plan.targets[(pk, day)] = (
                 {'sum': Decimal('0'), 'count': 0} if pk == avg_pk else {'count': 0})
+            plan.zeroed[family(pk)] += 1
+        elif is_old_axis_persona_row(pk) and _in_window(day, plan.window):
+            plan.targets[(pk, day)] = {'count': 0}
             plan.zeroed[family(pk)] += 1
 
 
@@ -335,7 +359,7 @@ def run(feedback_table, aggregates_table, apply: bool, *,
     started = now()
     started_iso = started.isoformat()
     recent_cutoff = (started - timedelta(hours=settle_hours)).isoformat()
-    plan = Plan(scope=scope)
+    plan = Plan(scope=scope, window=window)
     recompute(scan_all(feedback_table), plan, window, recent_cutoff)
     if apply and plan.recent_items and not allow_recent:
         raise RecentFeedbackError(
@@ -380,7 +404,8 @@ def summary_lines(plan: Plan, apply: bool) -> list[str]:
         (f'  sum of daily totals:           {totals_sum}'
         f' ({"MATCHES" if totals_sum == dated else "DIFFERS FROM"} dated items)'),
         (f'  existing METRIC# rows:         {len(plan.existing)}'
-        f' ({len(plan.untouched_existing_dates)} dates with no dated feedback, left untouched)'),
+        f' ({len(plan.untouched_existing_dates)} dates with no dated feedback, left untouched'
+        ' but for old-axis persona rows)'),
         f'  rows written (dry run: would): {sum(plan.written.values())}',
         f'  rows already correct:          {sum(plan.unchanged.values())}',
         f'  rows zeroed (not deleted):     {sum(plan.zeroed.values())}',
