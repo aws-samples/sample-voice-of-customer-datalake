@@ -24,14 +24,22 @@ describe('voc-retention reaches the email inbox\'s sender rows', () => {
     expect(JSON.stringify(worker().Environment.Variables.EMAIL_SENDERS_TABLE)).toMatch(/Watermarks/);
   });
 
-  it('holds one statement on voc-watermarks: DeleteItem alone, on the sender rows\' partitions only', () => {
+  it('holds two statements on voc-watermarks: DeleteItem on the sender, content and copies rows, BatchGetItem on the copies rows (8.01.00)', () => {
     const onWatermarks = statements().filter((s) => /Watermarks/.test(s.resource)
       && s.actions.some((a) => a.startsWith('dynamodb:')));
-    expect(onWatermarks.map((s) => [s.effect, s.actions])).toStrictEqual([['Allow', ['dynamodb:DeleteItem']]]);
+    expect(onWatermarks.map((s) => [s.effect, s.actions[0]]).sort()).toStrictEqual([
+      ['Allow', 'dynamodb:BatchGetItem'], ['Allow', 'dynamodb:DeleteItem']]);
+    expect(onWatermarks.every((s) => s.actions.length === 1)).toBe(true);
+    const kinds = (names: string[]) => names.flatMap((kind) => [`email_intake#${kind}#*`,
+      `${ONE_WORKSPACE}#email_intake#${kind}#*`]);
     expect(JSON.stringify(template.toJSON())).toContain(JSON.stringify({
       Action: 'dynamodb:DeleteItem',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['email_intake#sender#*',
-        `${ONE_WORKSPACE}#email_intake#sender#*`] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...kinds(['sender']),
+        ...kinds(['content', 'copies', 'rawcopies'])] } },
+    }).slice(0, -1));
+    expect(JSON.stringify(template.toJSON())).toContain(JSON.stringify({
+      Action: 'dynamodb:BatchGetItem',
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': kinds(['copies', 'rawcopies']) } },
     }).slice(0, -1));
   });
 

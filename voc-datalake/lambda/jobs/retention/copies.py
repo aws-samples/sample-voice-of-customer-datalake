@@ -9,13 +9,15 @@ generation deletes it, and re-writes the same key), never a delete without a
 tombstone.
 
 Then (a review) every morning brief of its scope that cites it is redacted (briefs.py ``reach``: by the brief's
-citation index, before the item goes), and the item goes with its own raw archive (``retention.delete_item`` /
+citation index, before the item goes), an email item's original and content row go (email_copies.py, 8.01.00), and
+the item goes with its own raw archive (``retention.delete_item`` /
 ``retention.delete_radar_item``). The whole file an item came from (a CSV / JSON upload, a form import's original
 or a paste, in either scope) is deleted only by a whole-source erasure (the deployment's CSV / JSON upload; a paste
 file or a form import's original goes with that erasure's sweep of ``raw/{source}/``); any other run lists it for
 review. An S3 import's
-original file is linked from no row, so a run that deletes an S3 import's item lists the
-originals folder of the item's scope for review instead (``shared/retention.py``).
+original file is named by its items since 8.01.00 (``import_file_uri``), so a run that deletes one lists that file
+for review; an item stored before names none, and the originals folder of its scope is listed instead
+(``shared/retention.py``).
 
 While ``default`` holds the migration's copies (the deleter's ``copy``: shared/platform_workspaces.py
 ``migrating_default``, read by the handler: while default is migrating, or once M3's mark names it, up to the
@@ -32,7 +34,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, Final
 
-from jobs.retention import briefs, exports, review_reach, workspaces
+from jobs.retention import briefs, email_copies, exports, file_rewrite, review_reach, workspaces
 from jobs.retention.runs import (
     MODE_ERASE,
     job_scope,
@@ -139,7 +141,7 @@ class ItemDeleter:
     """Deletes one matched item of a store and every copy this run may reach, counting into ``run``."""
 
     def __init__(self, run: dict[str, Any], s3: Any, bucket: str, tables: Mapping[str, Any],
-                 copy: WorkspaceScope | None = None) -> None:
+                 copy: WorkspaceScope | None = None, value: str = '') -> None:
         self._run = run
         self._s3 = s3
         self._bucket = bucket
@@ -151,6 +153,11 @@ class ItemDeleter:
         # Folders already looked at in this invocation, listed once each: S3 import originals, and (follow-up d) the
         # upload folders of an item that was in more files than it records; and the migration's copies of whole files.
         self._originals_seen: set[str] = set()
+        # (8.01.00, G66, G67) An email item's original folder and content row (email_copies.py).
+        self._email = email_copies.EmailCopies(run, s3, tables, inbound=email_copies.inbound_bucket(),
+                                               raw_bucket=bucket)
+        # (8.01.00, G91) a whole file an erasure by ``value`` reaches is rewritten without its records (file_rewrite.py)
+        self._rewriter = file_rewrite.FileRewriter(run, s3, bucket, tables.get('aggregates'), value)
 
     def delete(self, item: Mapping[str, Any], store: str) -> None:
         """The item's whole-file upload (see the module docstring), then the item with its own archive."""
@@ -161,6 +168,10 @@ class ItemDeleter:
             exports.note_workspace(run, scope, self._tables['aggregates'])
         self._whole_upload(item)
         self._import_originals(item)
+        # (8.01.00, G94) an item with more date folders than it records: its source's raw folder, for review
+        unrecorded = retention.unrecorded_archives_folder(item, self._bucket)
+        if unrecorded is not None:
+            self._listed_folder(unrecorded)
         if store == STORE_RADAR:
             # (W7b item 6) The assistant's Radar tool quotes another brand's reviews too: its conversations and memories
             # citing this one first, as for an item (review_reach.py).
@@ -182,6 +193,8 @@ class ItemDeleter:
             briefs.reach(self._tables['aggregates'], run, _feedback_id(item), scope)
             # (W7b item 6) and the assistant conversations and memories citing it, the same way (review_reach.py).
             review_reach.reach(self._tables, run, item, _feedback_id(item), scope)
+            # (8.01.00, G66, G67) an email's original and content row, before it goes (email_copies.py)
+            self._email.reach_item(item)
             copied = self._delete_copies(item, silver=True)
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
             objects += copied
@@ -196,12 +209,22 @@ class ItemDeleter:
         note_erased_source(run, item_source(item))
 
     def _import_originals(self, item: Mapping[str, Any]) -> None:
-        """List the S3 import originals folder of the item's scope for review (no row says which file it came
-        from, shared/retention.py), when the folder holds any file."""
+        """The S3 import original the item came from, listed for review: since 8.01.00 (G93) the exact file its
+        ``import_file_uri`` names (``retention.import_original_key``), else (an item stored before, or a key outside
+        its scope's originals folder) the originals folder of the item's scope, when it holds any file."""
         prefix = retention.import_originals_prefix(item)
-        if prefix is not None:
-            self._listed_folder(prefix)
-            self._listed_copy(item, prefix)
+        if prefix is None:
+            return
+        key = retention.import_original_key(item, self._bucket)
+        if key is not None:
+            self._rewritten_or_listed(key, item_source(item))
+            copy = self._deployment_copy(item)
+            copied = retention.migration_copy_key(key, copy) if copy is not None else None
+            if copied is not None:
+                self._rewritten_or_listed(copied, item_source(item))
+            return
+        self._listed_folder(prefix)
+        self._listed_copy(item, prefix)
 
     def _delete_copies(self, item: Mapping[str, Any], *, silver: bool) -> int:
         """The migration's copies of the item's own objects (``retention.delete_copied_objects``), before the item;
@@ -294,7 +317,9 @@ class ItemDeleter:
             if swept is None or not key.startswith(swept):
                 note_review_file(self._run, key)
         elif not whole_source:
-            note_review_file(self._run, key)
+            # (8.01.00, G91) rewritten without the erased records, else listed for review as before
+            if not self._rewriter.rewrite(key, source):
+                note_review_file(self._run, key)
         elif key not in self._uploads_done:
             self._run['deleted_objects'] += retention.delete_whole_upload(self._s3, self._bucket, key, named)
             self._uploads_done.add(key)
@@ -318,4 +343,10 @@ class ItemDeleter:
         swept = retention.raw_source_prefix(item_source(item)) if whole_source else None
         if swept is not None and key.startswith(swept):
             return
-        self._listed_key(copied)
+        self._rewritten_or_listed(copied, item_source(item))
+
+    def _rewritten_or_listed(self, key: str, source: str) -> None:
+        """(8.01.00, G91) ``key`` rewritten without the erased records (file_rewrite.py), else listed for review once
+        a version holding data is at it (``_listed_key``)."""
+        if not self._rewriter.rewrite(key, source):
+            self._listed_key(key)

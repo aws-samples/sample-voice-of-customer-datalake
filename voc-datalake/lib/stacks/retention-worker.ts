@@ -27,10 +27,15 @@
  *     memberships' reads and updates and the participants' update, none a delete or a put, are in a second one,
  *     `RetentionReadsPolicy` (the walks' is near its own quota), so the inline policy stays whole with the engineering
  *     agents' puts and delete too;
+ *   - (8.01.00, G91, G92) raw bucket, the whole-file originals: GetObject (listings policy) and PutObject (inline,
+ *     `If-None-Match`) on the whole-file folders of `raw/` and one workspace id's `ws/{id}/raw/` and the deployment's
+ *     `raw/s3_import/` (retention-whole-files.ts): an erasure rewrites a file without the erased records, and a
+ *     whole-source erasure reads an upload's head to delete one no item points at;
  *   - raw bucket: DeleteObject + DeleteObjectVersion on `raw/*`, `silver/*` and each workspace's
  *     `ws/{ws}/raw/*` and `ws/{ws}/silver/*` (an erasure by email or a retention window reaches a workspace's copies; the workspace
- *     segment is one id, `WORKSPACE_ID_PATTERN`), and ListBucketVersions restricted to those prefixes — no read there
- *     (the reads are a workspace's text product documents and the deployment's extracted text, below), no put, no ListBucket. Also each workspace's `ws/{ws}/exports/*` (its export zips and work objects, a derived copy that an
+ *     segment is one id, `WORKSPACE_ID_PATTERN`), and ListBucketVersions restricted to those prefixes — no other read
+ *     there (the reads are the whole files above, a workspace's text product documents and the deployment's extracted
+ *     text, below), no other put, no ListBucket. Also each workspace's `ws/{ws}/exports/*` (its export zips and work objects, a derived copy that an
  *     erasure reaching the workspace deletes with every version), with AbortMultipartUpload there and
  *     ListBucketMultipartUploads on the bucket (that action takes no prefix condition: upload keys and ids only, no
  *     data; the code lists one workspace's exports) so its open export upload is aborted too. (8.00.00, G210) The
@@ -145,7 +150,9 @@
  *     the test responses' and the boards' names one workspace id's `WS#{ws}#WATERMARK_KEYS` (each row's directory row;
  *     the sort key cannot be pinned, the code deletes `email_intake#sender#…` sort keys only; both are tenet 6's
  *     gaps in TENETS.md); no GetItem, Query or Scan of voc-watermarks (the DeleteItem returns the deleted row only to
- *     count it); `EMAIL_SENDERS_TABLE`;
+ *     count it); `EMAIL_SENDERS_TABLE`; (8.01.00, G66, G67) the same DeleteItem on the inbox's content rows and copies
+ *     rows, a BatchGetItem of the copies rows (listings policy) and, with the email inbox, the inbound bucket's
+ *     `inbound-raw/` listing and deletes (retention-email-copies.ts);
  *   - (7.170.00) the user pool, in every build: AdminGetUser, one account by the erased address, at most two calls (as
  *     typed, then lower-cased; the prioritization ballots' person, and with the engineering agents their memory's), in
  *     the reads policy, and `USER_POOL_ID`;
@@ -189,7 +196,9 @@ import { grantErasureCopies } from './retention-person-data';
 import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, SENDER_DIRECTORY_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
+import { EMAIL_COPY_PARTITIONS, grantEmailCopies } from './retention-email-copies';
 import { grantQuarantineErasure } from './retention-quarantine';
+import { grantWholeFileRewrites } from './retention-whole-files';
 import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -479,6 +488,9 @@ export interface RetentionWorkerProps {
   /** (8.00.00, W7b) voc-conversations and voc-memory: an erasure by email deletes the person's own conversations and
    *  personal memories (lambda/jobs/retention/person_own_data.py), their partitions only. */
   conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable;
+  /** (8.01.00, G66) The email inbox's bucket, by name, only with `-c inboundEmailDomain`: an erasure deletes the
+   *  originals it reaches under `inbound-raw/` (retention-email-copies.ts). */
+  inboundEmailBucketName?: string;
 }
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
@@ -686,7 +698,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   role.addToPrincipalPolicy(keyScopedWriteStatement(workspacesTable, ['PutItem'], [ONE_WORKSPACE_AUDIT_PARTITION]));
   // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
   // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
-  grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'], EMAIL_SENDER_PARTITIONS);
+  // (8.01.00, G66, G67) and the content rows and copies rows an erasure reaches (retention-email-copies.ts)
+  grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'],
+    [...EMAIL_SENDER_PARTITIONS, ...EMAIL_COPY_PARTITIONS]);
   // voc-radar: its DeleteItem here, with every delete; its Scan (8.00.00, W7b) in the listings policy below, the inline
   // policy's margin under CDK's split.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [radarTable.tableArn] }));
@@ -881,6 +895,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf());   // (7.582.00)
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
+  grantWholeFileRewrites(role, listings, rawDataBucket);   // (8.01.00, G91, G92: retention-whole-files.ts)
+  // (8.01.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
+  const emailCopiesEnvironment = grantEmailCopies(role, listings, props.watermarksTable, props.inboundEmailBucketName);
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
   // be a CloudFormation cycle); (8.00.00, W7b) in the listings policy, the inline one's margin under CDK's split.
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [functionName], 'SelfInvoke'));
@@ -918,6 +935,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       AGENTS_TABLE: props.agentsTable.tableName,
       // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
       EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
+      ...emailCopiesEnvironment,   // (8.01.00, G66) the inbox's originals, with the email inbox only
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
       ...engineeringObjectEnvironment(props.engineering?.workspaceBucket),   // (7.582.00) its runs' objects
       ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with the voice personas

@@ -175,8 +175,9 @@ Set the budget to 0 to read no attachments and gate no replies at all (every suc
   inbound bucket for **90 days** (lifecycle rule), KMS-encrypted, never public, reachable only by the
   intake Lambda and account administrators. `metadata.attachments_key` points to it. Dropped and
   deduplicated emails keep no copy. The copy keeps the full attachments, which the item only
-  summarises, available for those 90 days. An erasure (`POST /settings/erasure`) does not reach this prefix;
-  it expires on its own.
+  summarises, available for those 90 days. Since 8.01.00 a workspace's email keeps its own copy,
+  `inbound-raw/ws/<ws>/<item id>/`, so an email to two workspaces is two copies, and an erasure reaches the copy
+  (below, [Erasure of the copies](#erasure-of-the-copies)).
 - <a id="raw-copies"></a>**Raw copies.** When the `email_intake` profile permits a raw copy (`pii: allow`; NOT the
   default `redact`, so by default nothing is written), the email as received goes to the raw lake:
   `raw/email_intake/{y}/{m}/{d}/<item id>/<sha16>.eml` (`message/rfc822`, connector `email_intake`), and the item's
@@ -184,8 +185,9 @@ Set the budget to 0 to read no attachments and gate no replies at all (every suc
   its thread, a reply without new information) is kept the same way with the S3 metadata `drop-reason`; spam, viruses,
   automatic and unreadable mail, duplicates and mail over the sender cap never are (so the caps still bound storage).
   The `inbound-raw/` copy above is unchanged. The copy is written before the item is queued (the queued item names
-  it); if queueing then fails, the copy stays with no item pointing at it, and a redelivery of the same mail maps to
-  the same key (its content hash), so it writes nothing new.
+  it); if queueing then fails, the copy stays with no item pointing at it (named, since 8.01.00, in its people's raw
+  copies row, so an erasure by email reaches it: [Erasure of the copies](#erasure-of-the-copies)), and a redelivery
+  of the same mail maps to the same key (its content hash), so it writes nothing new.
 - Customer data under `pii: redact` keeps no sender address, so an erasure by email cannot match it
   (there is nothing to match); under `allow` the lower-cased address is kept and erasure finds it.
 - <a id="erasure-of-the-state-rows"></a>**The state rows.** An erasure by email without a source (the deployment's,
@@ -210,7 +212,35 @@ Set the budget to 0 to read no attachments and gate no replies at all (every suc
   everyone's at the domain; no address leads to them without a Scan of voc-watermarks. A content row (the address
   hashed with the email's content hash) is left to its 14-day `ttl` by choice: its key could be built from an erased
   item's `metadata.message_hash`, but only for an item the erasure matches by address (`pii: allow`), never for a
-  forward (the row is the forwarder's), and only while the items phase holds the item; a follow-up.
+  forward (the row is the forwarder's), and only while the items phase holds the item: since 8.01.00 that phase
+  deletes it (below).
+- <a id="erasure-of-the-copies"></a>**Erasure of the copies** (8.01.00). Two ways reach what the inbox keeps beside
+  an item (`lambda/jobs/retention/email_copies.py`), each counted on the job and audit rows
+  (`email_copies_deleted`, the objects, also in `deleted_objects`; `email_content_rows_deleted`):
+  - *The item.* Every run that deletes an `email_intake` item (a retention window, an erasure by any field) first
+    deletes every version under its original folder in the inbound bucket and, when the item keeps the sender's
+    address (`pii: allow`), its content row, rebuilt from the address and `metadata.message_hash`, with its directory
+    rows. A forward's content row is the forwarder's and stays. A workspace item written before 8.01.00 has its
+    original at the deployment's shape, one object for every workspace the email reached: the deployment's run deletes
+    it; a workspace's own job lists it in `files_needing_review` instead (it never deletes another workspace's copy).
+  - *The address.* Before it queues a message the intake names its copies under each person the email names (its
+    sender, a forward's original author): the day's copies row (`email_intake#copies#<address hash>#<day>`, the
+    originals, its `ttl` 93 days) and, for a raw copy no item may name (filtered mail, a copy whose message was never
+    queued), the month's raw copies row (`email_intake#rawcopies#<address hash>#<YYYY-MM>`, no `ttl`, as the copy). An
+    erasure by email (without a source, or limited to `email_intake`) reads the address's rows of the last 97 days and
+    of every month since 2026-12, one BatchGetItem per 100 keys, in the deployment's scope and every listed
+    workspace's (a workspace's own job: its own), and deletes every version of each copy they name, each with a
+    tombstone first (`AUDIT#tombstone#email_intake` / `original#<item id>` or `rawcopy#<item id>`, a workspace's
+    `<ws>#…`: no address, no content), then the rows and their directory rows. So a redacted item's original, which
+    keeps the address the item does not, is reached too. A key a row names outside its scope's own shape is listed for
+    review, never deleted. An email accepted before 8.01.00 has no copies row: its original is reached through its item
+    and otherwise expires within the 90 days.
+  - IAM (`lib/stacks/retention-email-copies.ts`): with `-c inboundEmailDomain`, `s3:ListBucketVersions` held to
+    `inbound-raw/` and `s3:DeleteObject` / `s3:DeleteObjectVersion` on `inbound-raw/*` of the inbound bucket (never
+    `inbound/`, never a read); on voc-watermarks DeleteItem of the content and copies rows and BatchGetItem of the
+    copies rows, pinned by `dynamodb:LeadingKeys` to those kinds (every address's rows of a kind: the code builds the
+    erased address's keys only, TENETS.md tenet 6's gaps). In a workspace these rows are listed in the senders' own
+    listing (`WS#{ws}#EMAIL_SENDER_KEYS`), which the hard delete sweeps.
 
 ## Costs
 

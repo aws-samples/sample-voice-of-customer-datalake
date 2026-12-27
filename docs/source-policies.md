@@ -252,15 +252,28 @@ languages", shown under `redact` and `summary_only`). It is off by default.
 - **Limits.** The model can miss a name or flag a word that is not one; Comprehend's own limits apply to English
   and Spanish. For a source where no name may ever be stored, `summary_only` remains the strictest policy.
 
-### Limitation: CSV whole-file archives
+### Whole-file archives
+<a id="whole-files"></a>
 
 A CSV upload also archives the **whole file** under `raw/csv_upload/…` (a JSON upload under
 `raw/json_upload/…`) before its rows are split: one file per upload, every row filed under the one
-source the upload named. That archive is never redacted. Retention and a field erasure (author,
-email, …) never rewrite it: when they delete a row it holds, the file is kept and listed on the job
-(or retention audit row) as `files_needing_review` (keys only), because rewriting a CSV without the
-erased rows would mean re-parsing it with a column mapping that is not stored. A whole-source
-erasure deletes it, every version (see [Delete all data from a source](#delete-all-data-from-a-source)).
+source the upload named, which its S3 metadata names (`source_id`; a JSON upload's since 8.01.00). That archive is
+never redacted. Since 8.01.00 an erasure by a value (email, author, source id, CSV row id) that deletes a row it holds
+**rewrites the file** without the erased records (`lambda/jobs/retention/file_rewrite.py`,
+`lambda/shared/whole_file_rows.py`): a CSV data row, a JSON upload's or paste file's record, a JSONL line is left out
+when it holds the value as a whole value (a cell, or any string of the record; an email compared case-insensitively),
+never a part of one; the new version keeps the file's type and metadata (plus `erasure-rewrite-run`), every old
+version is deleted, and a tombstone records it (`AUDIT#tombstone#<source>` / `rewrite#<run id>#<key digest>`: the key,
+the records left out, the state, the legal basis; no content), counted on the job as `files_rewritten`. The same goes
+for a form import's CSV original, a paste's file and the deployment's S3 import originals. The write-once rule holds:
+the new bytes wait at a work key beside the file (`<key>.erasure-<run id>`, `If-None-Match`) while the old versions
+go, then are put at the file's key, so a crash at any step finishes on the next invocation. A file it cannot rewrite
+is kept and listed in `files_needing_review` as before: a kind it does not read (an XLSX form import), one over 64 MB,
+text it cannot judge, one where no record holds the value (a row whose item was named by a derived id: remove it by
+hand), a workspace's S3 import originals (IAM denies their delete, `DenyWorkspaceImportOriginalDeletes`), and every
+retention window's run (a window has no value; a source with a window keeps no whole file anyway). A whole-source
+erasure deletes the file, every version, and since 8.01.00 also its source's uploads no item points at
+(see [Delete all data from a source](#delete-all-data-from-a-source)).
 To keep personal data out of it, import a sensitive source with a source profile whose `pii` is not
 `allow` and whose `retention_days` is set: such sources archive per item, after redaction,
 and never as a whole file. A confirmed CSV correction ([csv-import.md](csv-import.md)) rewrites the
@@ -411,9 +424,12 @@ How it works:
 - Each deleted item's raw objects go with it, every version and delete marker, in both layouts
   ([data-lake-structure.md](data-lake-structure.md)): the legacy `…/<stem>.json` object and every
   object under the item's folder `…/<stem>/` (one per archived content version), whichever of the
-  two its `s3_raw_uri` names. `deleted_objects` counts the files removed. An API-side item received
-  again on a later day lands in a new date folder; that older folder is removed by a whole-source
-  erasure, not by the item's. Removing the item from DynamoDB moves the aggregate counters through
+  two its `s3_raw_uri` names. `deleted_objects` counts the files removed. An item received again on
+  a later day (a duplicate, an issue refreshed in place) lands in a new date folder: since 8.01.00 the processor
+  records that folder on the stored item (`also_archived_on`, up to 100, `lambda/shared/raw_archive_links.py`) and the
+  item's deletion takes each recorded folder with its own, every version; past 100 the item is marked
+  (`archived_more`) and its deletion lists its source's raw folder in `files_needing_review`. A folder written before
+  8.01.00 is recorded nowhere and is removed by a whole-source erasure only. Removing the item from DynamoDB moves the aggregate counters through
   the aggregator's REMOVE path.
 - **Silver history.** Each deleted item's kept versions go with it: every object version under
   `silver/<source>/<feedback_id>/` (the item as it was before each edit, refresh or reprocess,
@@ -511,9 +527,9 @@ How it works:
 - Whole-file archives, below the raw root of an item's own scope (`raw/`, or a workspace's `ws/<ws>/raw/`): a CSV
   or JSON upload (`csv_upload/…`, `json_upload/…`), a form import's original
   (`feedback_form/import/<form_id>/<run>.<ext>`) and a paste's whole file (`manual_import/<y>/<m>/<d>/<job_id>.json`),
-  each linked from its items by their `s3_raw_uri` (`lambda/shared/retention.py` `whole_upload_key`). A run that
-  deletes one of their items keeps the file and lists it for review (see the limitation above). Only a whole-source
-  erasure removes one, in its own scope: its source's CSV and JSON uploads (`delete_whole_upload`), and, with
+  each linked from its items by their `s3_raw_uri` (`lambda/shared/retention.py` `whole_upload_key`). An erasure by
+  a value that deletes one of their items rewrites the file without the erased records, or, when it cannot, keeps it
+  and lists it for review ([Whole-file archives](#whole-files)). Only a whole-source erasure removes one, in its own scope: its source's CSV and JSON uploads (`delete_whole_upload`), and, with
   everything else left under the source's raw folder (`_sweep_raw`), the paste files (`manual_import`) or form
   import originals (`feedback_form`); a whole file that sweep cannot reach is listed. A key outside the item's own
   root is listed as an unknown copy and kept.
@@ -1106,18 +1122,21 @@ How it works:
   row can outlive its counter row's window). The job counts `email_sender_rows_deleted` (the rows that
   existed); no tombstone (a counter is no item; its only name is the hash). A row DynamoDB's TTL sweep has not removed
   past its window (no documented bound) stays until it does. Left to their `ttl`: the forward, subject, thread and
-  message rows and the `domain:` buckets (no address leads to them), and by choice the content rows (14 days; their
-  key could be built from an erased item's `message_hash`). Without `EMAIL_SENDERS_TABLE` the phase does not
-  apply. Cost: at most 24 DeleteItems per scope (six counter rows; in a workspace, nine directory rows in the senders'
+  message rows and the `domain:` buckets (no address leads to them). Since 8.01.00 the step also reads the address's
+  copies rows and deletes the inbox's originals and unnamed raw copies they name, each with a tombstone, and an
+  erasure by email limited to `email_intake` walks it too; a deleted email item takes its original and its content row
+  with it ([email-intake.md](email-intake.md#erasure-of-the-copies), `email_copies_deleted`,
+  `email_content_rows_deleted`). Without `EMAIL_SENDERS_TABLE` the phase does not apply. Cost: at most 24 DeleteItems per scope (six counter rows; in a workspace, nine directory rows in the senders'
   own listing, `WS#{ws}#EMAIL_SENDER_KEYS` since 8.00.00, and the same nine in `WS#{ws}#WATERMARK_KEYS`, where rows
   of before the upgrade stay until their `ttl`).
 - **S3 import originals.** The `s3_import` plugin keeps each imported file as uploaded under
-  `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files,
-  and no row links an item to the file it came from. An erasure (by email, author, …) that deletes an S3 import's
-  item (its `source_platform` is `S3 - <folder>`) keeps the file and lists that scope's originals folder
-  (the `s3_import` folder under `raw/` or `ws/{ws}/raw/`) in `files_needing_review` when it holds any file
-  (listed once per folder and invocation, paging past delete markers): an admin removes the person's rows
-  by hand, as for a kept whole-file upload. A retention window never meets one: an import's
+  `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files.
+  Since 8.01.00 each row's item names the file (`import_file_uri`) and the import-history run that read it
+  (`import_run_id`). An erasure (by email, author, …) that deletes an S3 import's item (its `source_platform` is
+  `S3 - <folder>`) keeps the file and lists that one file in `files_needing_review`; an item stored before 8.01.00
+  names none, and its erasure lists that scope's originals folder (the `s3_import` folder under `raw/` or
+  `ws/{ws}/raw/`) when it holds any file (listed once per folder and invocation, paging past delete markers): an admin
+  removes the person's rows by hand, as for a kept whole-file upload. A retention window never meets one: an import's
   `S3 - <folder>` is no profile id, and a profile with a window keeps no originals.
 - **Voice sessions' scratch** (with the voice personas, on by default; `-c voicePersonas=false` leaves them out;
   `lambda/jobs/retention/voice_scratch.py`, [voice-personas.md](voice-personas.md)). A voice session's start writes
@@ -1188,7 +1207,8 @@ you no longer track.
 > schedule is on (from the `GET /sources/status` read the Sources page already makes; a source with no
 > schedule of its own, such as one Web Reviews page or a feedback form, gets the plain note only).
 > The CSV and JSON files uploaded to the source (`raw/csv_upload/…`, `raw/json_upload/…`) are
-> **deleted** with its reviews: every row of such a file is filed under the source its upload named.
+> **deleted** with its reviews: every row of such a file is filed under the source its upload named, and since
+> 8.01.00 so is an upload of the source no review points at (its metadata names the source).
 
 The request is `POST /settings/erasure` with
 `{field: 'source', value: '<source id>', confirm: '<source id>', legal_basis: '<why>'}`:
@@ -1236,11 +1256,17 @@ What the worker does:
    `silver/<source>/`, 1,000 at a time, including archives no item points at any more. The prefix ends in `/`, so
    erasing source `web` never reaches the folder of a source named `web_shop`. (A workspace's own job sweeps
    `ws/<ws>/raw/<source>/` and `ws/<ws>/silver/<source>/`; its `ws/<ws>/raw/s3_import/` is listed for review, never
-   deleted.)
+   deleted.) Since 8.01.00 the `orphan_uploads` phase then walks the scope's `csv_upload/` and `json_upload/` folders
+   (`lambda/jobs/retention/orphan_uploads.py`, one listing page and each current file's head a step) and deletes
+   every version of each upload whose S3 metadata names the source, no item pointing at it (all its rows refused,
+   its links expired, a confirm sent twice, a workspace's upload of before 7.109.00), with its copy in a migrating
+   default; a JSON upload whose head names no source (one of before 8.01.00) is listed for review; another source's
+   is left. The archives named before 3.06.00 (a sanitised or truncated id) are under `raw/<source>/` and go with this
+   sweep too.
 4. **Lineage.** It marks the personas and documents that cited a deleted review (see above).
 5. **Progress.** While it runs, the job row carries `deleted_items`, `deleted_objects`,
    `deleted_radar_items`, `artifacts_marked`, `phase` (`registries`, `items`, `form_tests`, `radar`, `raw`,
-   `exports`, then the lineage phases) and
+   `orphan_uploads`, `exports`, then the lineage phases) and
    `progress_at`, refreshed when the counts move and at least every
    minute. `deleted_objects` counts files: the per-item archives, the uploaded files, plus each key
    under the folder that still held a version (a delete marker alone is not counted). It hands over
@@ -1307,11 +1333,11 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A sentence of another person's assistant answer or memory that rewords or translates the review without six of its words in a row (its record, quotes and citations are removed, above) | `voc-conversations`, `voc-memory` | The conversation or memory carries `erased_evidence`. Its owner reads it and edits or deletes it (`DELETE /chat/conversations/{id}`, Memory page → edit or forget); an admin can ask them to |
 | A memory someone typed or imported themselves (`user_explicit`, an import's document) that quotes the review | `voc-memory` | Their own words, not derived from the lake: not indexed by review. An admin who knows of one asks its owner to edit or forget it |
 | Idempotency rows of the processor | `voc-idempotency` | Keyed by a hash of the message, they may cache the processor's response for up to an hour, then expire through the table's TTL (`expiration`); wait an hour, or delete the row by hand |
-| Whole-file CSV / JSON uploads that also hold rows that were not erased | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
-| An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | No row links an item to its file: the job lists the folder as `files_needing_review` when it deleted an import's item and the folder holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
+| Whole-file CSV / JSON uploads that also hold rows that were not erased, which the erasure could not rewrite (since 8.01.00 it rewrites the rest: [Whole-file archives](#whole-files)) | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
+| An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | Since 8.01.00 each item names its file (`import_file_uri`): the job lists that file as `files_needing_review` when it deleted an import's item; for an item stored before, the folder when it holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
 | A project's product documents (uploads and their extracted text, a PDF, DOCX or PPTX under `source/`, and a link's or an interview's text under `extracted/`) | a workspace's `ws/<ws>/projects/<id>/product_docs/`; the deployment's `projects/<id>/product_docs/` | An erasure by email without a source lists the documents whose filename or text holds the address as `files_needing_review`, and those it cannot judge as `files_not_checked` (in each workspace: images, other kinds, unreadable text; in the deployment's projects, judged by their extracted text of any kind, a document with none; both in the job view and Administration's erasure panel too). Look through each and delete a document that names the person from its project. A document not checked does not close the workspace's exports: its copy in an export's zip stays until the zip expires (10 days) |
 | A reviewer's comments, a review link's audience, a project's owner and member addresses in the deployment's own projects, for an erasure by email that finished on 7.09.05 or earlier | `voc-projects` (`DCOMMENTS#…`, `DOCSHARE#…`, a project's `META`) | Reached now: run such an erasure again (the job kept only the address's hash) |
-| Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | See the archive naming note above |
+| Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | An erasure of the item lists the key for review (it is not named after the item's stem); a whole-source erasure of the source deletes it with the rest of `raw/<source>/`. See the archive naming note above |
 | A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
 | A value a hand edit removed from an item's text | `silver/<source>/<feedback_id>/` | An edit changes the enrichment and the text, never a person field, so no erasure looks in that item's history (since 8.01.00 one by `author`, email or CSV row does reach a version whose item a CSV correction moved on: `silver_versions_erased`). Erase the value before editing it out, or delete every version under that item's folder with an admin role |

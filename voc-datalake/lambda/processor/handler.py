@@ -139,6 +139,7 @@ from shared.pii_redaction import EntityModelFailed
 from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
 from shared.radar_brands import brand_key
 from shared.radar_routing import BrandLabels
+from shared.raw_archive_links import link_archive
 from shared.raw_fallback import archive_inline_raw
 from shared.review_date_index import item_index_keys
 from shared.silver_provenance import (
@@ -925,6 +926,9 @@ def _handled_as_existing(raw_record: dict, source_display: str, feedback_id: str
         if stored is None:
             return _refresh_only_skipped(source_display, raw_record) if refresh_only else False
         _refresh(stored, raw_record, scope)
+        if not is_csv_replace(raw_record):
+            # (8.01.00, G94) a refreshed copy's own archive folder of the day, named on the item
+            _link_other_archive(raw_record, key, scope)
         return True
     if refresh_only:
         return _refresh_only_skipped(source_display, raw_record)
@@ -959,6 +963,27 @@ def _link_reupload(raw_record: dict, key: dict, scope: WorkspaceScope | None) ->
         logger.warning('An upload file was not linked to its stored item', extra={'error_type': 'ClientError'})
     except BotoCoreError as error:
         logger.warning('An upload file was not linked to its stored item', extra={'error_type': type(error).__name__})
+    _link_other_archive(raw_record, key, scope)
+
+
+def _link_other_archive(raw_record: dict, key: dict, scope: WorkspaceScope | None) -> None:
+    """(8.01.00, G94) A record received again on another day archived its copy in a new date folder: that folder joins
+    the stored item's ``also_archived_on`` (shared/raw_archive_links.py), one conditional write, so an erasure deletes
+    it with the item. Nothing for a record whose copy is not the item's own per-item archive (an upload file, another
+    stem). Best effort, as the upload file's link: a failed write is logged and counted, the record handled all the
+    same (the folder is then reached by a whole-source erasure only, as before)."""
+    try:
+        outcome = link_archive(table_view(scope, feedback_table), raw_record.get('s3_raw_uri'), key,
+                               os.environ.get('RAW_DATA_BUCKET', ''), raw_record.get('id'))
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('An archive folder was not linked to its stored item',
+                       extra={'error_type': type(error).__name__})
+        count_metric('ArchiveFolderNotLinked')
+        return
+    if outcome == 'linked':
+        count_metric('ArchiveFolderLinked')
+    elif outcome == 'past_the_cap':
+        count_metric('ArchiveFoldersPastTheCap')
 
 
 def _link_file(uri: object, key: dict, scope: WorkspaceScope | None) -> None:
@@ -1099,6 +1124,9 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
         # Ingestion-path provenance (e.g. 'manual', 'csv_upload', 'json_upload').
         # Optional: sources that don't send it omit the field via None-stripping.
         'ingestion_method': raw_record.get('ingestion_method'),
+        # (8.01.00, G93) An S3 import row's run and kept original file (shared/ingest_schemas.py); absent elsewhere.
+        'import_run_id': raw_record.get('import_run_id'),
+        'import_file_uri': raw_record.get('import_file_uri'),
         'source_url': raw_record.get('url'),
         'brand_name': source_display,
         'source_created_at': raw_record.get('created_at'),

@@ -98,6 +98,11 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('brand_name', 'string', _P, 'The label the item is filed under: the message `brand_name`, else the source',
        always=True),
     _f('ingestion_method', 'string', ('producer',), 'How the item entered: `manual`, `csv_upload`, `json_upload`, …'),
+    _f('import_run_id', 'string', ('producer',),
+       'An S3 import row: the import-history run that read its file (docs/import-history.md; 8.01.00)'),
+    _f('import_file_uri', 'string', ('producer',),
+       'An S3 import row: the kept copy of the file it came from (`s3://…/raw/s3_import/…`), when one was kept; '
+       'an erasure lists that file (8.01.00)'),
     _f('source_url', 'string', ('producer', 'source_update', 'edit'),
        'Link to the item at its source (http/https; redacted under a `redact` policy)', pii='personal'),
     _f('source_created_at', 'string', ('producer', 'source_update'), 'When the customer wrote it (ISO 8601, the source clock)'),
@@ -107,6 +112,11 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('date', 'string', _P, '`YYYY-MM-DD` of processing: the day the metrics count it under', always=True),
     _f('s3_raw_uri', 'string', ('producer', 'processor'),
        'The immutable raw copy (`s3://…/raw/{source}/…`); absent when the source policy archives nothing'),
+    _f('also_archived_on', 'list', _P,
+       'The other date folders its raw copy was archived in (`{source}/{y}/{m}/{d}`), each deleted with it '
+       '(8.01.00, shared/raw_archive_links.py)'),
+    _f('archived_more', 'boolean', _P,
+       'More date folders than `also_archived_on` holds: an erasure lists its source folder for review (8.01.00)'),
     _f('csv_row_id', 'string', ('producer', 'source_update'), "A CSV row's own id, unique only within its file"),
     _f('csv_dataset', 'string', ('producer', 'source_update'), 'The named CSV dataset the row belongs to (docs/csv-import.md)'),
     _f('csv_content_hash', 'string', ('producer', 'source_update'), "Digest of a dataset row's content, compared by the next upload"),

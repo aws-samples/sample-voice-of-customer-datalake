@@ -30,6 +30,11 @@ request's resolved membership only; resumed by ``POST /platform/workspaces/{ws}/
    (marked ``deleted_at``, reserved for good; a discard's ``default`` is released instead) and, until their TTL, the idempotency claims; backups and logs until
    they expire (TENETS.md D5's gaps).
 
+A late upload's event (``late_uploads``, shared/late_uploads.py; 8.01.00, G108), sent by the import trigger for a file
+that landed in the workspace while it was not active, claims no generation: once the delete has begun deleting and may
+have passed its ``import_objects`` sweep (``LATE_SWEPT_PHASES``), it sweeps the workspace's ``ws/{ws}/`` of the import
+bucket again and records the counts (late_uploads.py).
+
 Any failure (an AWS error, a refusal of the layer, too many hand-overs) ends the job ``failed`` with the error's type
 only and its checkpoint on the row: a platform admin resumes it from there (a hand-over whose invoke fails fails the
 row the same way, then raises). An invocation the timeout kills writes
@@ -60,6 +65,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.workspace_delete import discard_lock
+from jobs.workspace_delete.late_uploads import handle_late_uploads
 from jobs.workspace_delete.sweeps import (
     AGENTS_PARTITIONS_KIND,
     DROPPED_MESSAGES,
@@ -94,6 +100,7 @@ from shared.export_jobs import export_lock_key
 from shared.ingest_tables import ingest_table
 from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
+from shared.late_uploads import late_upload_count
 from shared.logging import logger
 from shared.project_keys import project_partitions, project_registry_pk, review_link_registry_pk
 from shared.tables import get_workspaces_table
@@ -161,6 +168,9 @@ COMPLETE: Final = 'complete'
 SWEEP_NAMES: Final = tuple(sweep.name for sweep in SWEEPS)
 #: Every phase of a run, in order, each named (a checkpoint names the one it is in).
 PHASES: Final = (PHASE_FENCE, *SWEEP_NAMES, VERIFY, WORK_PARTITION, COMPLETE)
+#: The phases of a delete that may have passed its import bucket's sweep (that sweep's own and every later one): a
+#: late upload's sweep runs only in them (late_uploads.py, 8.01.00 G108).
+LATE_SWEPT_PHASES: Final = PHASES[PHASES.index('import_objects'):]
 #: What the completed audit row says is kept, or left to expire (never content).
 KEPT: Final = {
     'audit': "AUDIT#WS#{ws} (the workspace's audit trail) and AUDIT#workspace-deletes, for good",
@@ -681,6 +691,13 @@ def handle_event(event: dict[str, Any], context: Any, *,
         logger.error('Delete event without a valid workspace')
         return {'status': 'ignored'}
     try:
+        late = late_upload_count(event)
+    except ValueError:
+        logger.warning('Late upload event without a valid count', extra={'workspace_id': scope.ws})
+        return {'status': 'ignored'}
+    if late is not None:
+        return _late_upload_sweep(scope, context)
+    try:
         generation = event_generation(event)
     except ValueError:
         logger.warning('Delete event without a valid generation', extra={'workspace_id': scope.ws})
@@ -697,6 +714,13 @@ def handle_event(event: dict[str, Any], context: Any, *,
     delete = DeleteRun(scope, row, run, context, sleep=sleep)
     refusal = _refused_before_any_sweep(delete, unreadable=unreadable)
     return delete.fail(refusal) if refusal is not None else delete.execute()
+
+
+def _late_upload_sweep(scope: WorkspaceScope, context: Any) -> dict[str, Any]:
+    """A late upload's sweep (8.01.00, G108): it never claims a generation of the job (late_uploads.py)."""
+    return handle_late_uploads(
+        scope, get_workspaces_table(), WorkspaceObjectVersions(scope, get_s3_client(), S3_IMPORT_BUCKET),
+        swept_phases=LATE_SWEPT_PHASES, time_left=lambda: has_time_left(context, TIME_RESERVE_MS), now=now_iso)
 
 
 def _refused_before_any_sweep(delete: DeleteRun, *, unreadable: bool) -> str | None:

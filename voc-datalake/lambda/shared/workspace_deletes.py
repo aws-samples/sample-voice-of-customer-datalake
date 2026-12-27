@@ -290,7 +290,9 @@ def _read_job(workspaces: Any, ws: str) -> dict[str, Any] | None:
 # ── What a reader sees ─────────────────────────────────────────────────────────────────────────────────────────
 
 _VIEW_FIELDS: Final = ('phase', 'requested_at', 'deleting_at', 'fence_at', 'started_at', 'progress_at',
-                       'completed_at', 'cancelled_at', 'counts', 'error', 'counters_rebuild')
+                       'completed_at', 'cancelled_at', 'counts', 'error', 'counters_rebuild',
+                       # A late upload's sweeps (8.01.00, G108: jobs/workspace_delete/late_uploads.py).
+                       'late_upload_sweeps', 'late_objects_deleted', 'late_uploads_aborted')
 #: The metric a cancel adds: the workspace's counters wait for the operator's rebuild (``COUNTERS_REBUILD``).
 COUNTERS_REBUILD_METRIC: Final = 'WorkspaceCountersRebuildRequired'
 #: A job that has not moved for this long is stalled (its invocation died, or its hand-over was dropped).
