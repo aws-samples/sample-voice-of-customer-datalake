@@ -1,4 +1,6 @@
 """`shared/usefulness.py`: the deterministic usefulness band (docs/data-quality.md)."""
+from pathlib import Path
+
 import pytest
 
 from shared.feedback_types import feedback_type_dimension
@@ -6,14 +8,20 @@ from shared.usefulness import (
     BAND_RANK,
     CJK_CHARS_PER_WORD,
     CONCRETE_TYPES,
+    CUE_ANYWHERE_LANGUAGES,
+    CUE_FALLBACK_LANGUAGE,
     DETAILED_WORDS,
     HIGH_POINTS,
     LONG_WORDS,
     MEDIUM_POINTS,
     MIN_CHARS,
     MIN_WORDS,
+    PRODUCT_CUE_WORDS,
+    SPECIFIC_TERMS,
     USEFULNESS_BANDS,
     USEFULNESS_UNRATED,
+    cue_language,
+    has_product_cue,
     item_usefulness,
     stored_band,
     usefulness_band,
@@ -109,6 +117,112 @@ class TestUnspacedScripts:
         assert usefulness_band('Login 登录失败了', feedback_type='bug') == 'medium'
 
 
+# The SPA's UI languages: one locale folder each (voc-datalake/frontend/public/locales/).
+LOCALES = Path(__file__).resolve().parents[3] / 'frontend' / 'public' / 'locales'
+UI_LANGUAGES = ('de', 'en', 'es', 'fr', 'ja', 'ko', 'pl', 'pt', 'zh')
+
+# (language, a short review naming a product term in that language and nothing else that scores: no number, under
+# DETAILED_WORDS words, no type). Read in its own language it earns the product-term point (medium); read with the
+# English words, which none of these holds, it earns nothing (low).
+CUE_REVIEWS = [
+    ('de', 'Die App stürzt beim Bezahlen ständig ab'),
+    ('es', 'No me llega el reembolso desde hace semanas'),
+    ('fr', 'Impossible de récupérer mon remboursement auprès du service client'),
+    ('pt', 'O aplicativo trava sempre que abro o carrinho'),
+    ('pl', 'Aplikacja wywala błąd przy każdej płatności kartą'),
+    ('ja', 'アプリを開くと毎回エラーが出て困っています'),
+    ('zh', '每次付款都失败，客服也不回复'),
+    ('ko', '결제 오류 때문에 주문을 못 하고 있어요'),
+]
+# The same kind of review with no product term in its language: low either way.
+PLAIN_REVIEWS = [
+    ('de', 'Die Leute sind immer sehr freundlich gewesen'),
+    ('es', 'La gente siempre fue muy amable conmigo'),
+    ('fr', 'Les gens ont toujours été très aimables'),
+    ('pt', 'As pessoas sempre foram muito simpáticas comigo'),
+    ('pl', 'Ludzie zawsze byli bardzo mili i uprzejmi'),
+    ('ja', '皆さんいつもとても親切で嬉しいです'),
+    ('zh', '大家一直都非常友好热情'),
+    ('ko', '사람들이 항상 정말 친절했어요'),
+]
+
+
+class TestCueWordsPerLanguage:
+    """(8.01.00, G230) The product-term point reads a fixed table of cue words per UI language."""
+
+    def test_the_table_has_exactly_the_ui_languages(self):
+        assert set(PRODUCT_CUE_WORDS) == set(UI_LANGUAGES)
+        assert CUE_FALLBACK_LANGUAGE == 'en'
+        assert PRODUCT_CUE_WORDS['en'] == SPECIFIC_TERMS
+
+    def test_the_table_follows_the_spa_locale_folders(self):
+        if not LOCALES.is_dir():
+            pytest.skip('the frontend is not next to this checkout')
+        assert {entry.name for entry in LOCALES.iterdir() if entry.is_dir()} == set(PRODUCT_CUE_WORDS)
+
+    @pytest.mark.parametrize('language', sorted(set(UI_LANGUAGES) - {'en'}))
+    def test_each_language_has_its_own_words_not_the_english_ones(self, language):
+        words = PRODUCT_CUE_WORDS[language]
+        assert len(words) >= 40
+        assert len(set(words)) == len(words)
+        assert all(word == word.lower() and word.strip() == word and word for word in words)
+        shared = set(words) & set(SPECIFIC_TERMS)
+        assert len(shared) <= len(words) // 10, shared
+
+    @pytest.mark.parametrize(('language', 'text'), CUE_REVIEWS)
+    def test_a_review_naming_a_product_term_in_its_language_earns_the_point(self, language, text):
+        assert has_product_cue(text, language)
+        assert usefulness_band(text, language=language) == 'medium'
+
+    @pytest.mark.parametrize(('language', 'text'), CUE_REVIEWS)
+    def test_the_same_review_read_with_the_english_words_does_not(self, language, text):
+        assert not has_product_cue(text, 'en')
+        assert usefulness_band(text) == 'low'
+        assert usefulness_band(text, language='en') == 'low'
+
+    @pytest.mark.parametrize(('language', 'text'), PLAIN_REVIEWS)
+    def test_a_review_with_no_product_term_in_its_language_stays_low(self, language, text):
+        assert not has_product_cue(text, language)
+        assert usefulness_band(text, language=language) == 'low'
+
+    @pytest.mark.parametrize(('language', 'text'), CUE_REVIEWS)
+    def test_a_type_and_the_cue_together_are_two_points(self, language, text):
+        assert usefulness_band(text, language=language, feedback_type='bug') == 'medium'
+        assert usefulness_band(f'{text} 42', language=language, feedback_type='bug') == 'high'
+
+    @pytest.mark.parametrize(('raw', 'expected'), [
+        ('es', 'es'), ('ES', 'es'), ('pt-BR', 'pt'), ('pt_PT', 'pt'), ('zh-TW', 'zh'), (' de ', 'de'),
+        ('it', 'en'), ('', 'en'), (None, 'en'), (42, 'en'), ('und', 'en'),
+    ])
+    def test_the_language_is_its_primary_subtag_with_english_as_the_fallback(self, raw, expected):
+        assert cue_language(raw) == expected
+
+    def test_a_language_without_a_table_is_read_with_the_english_words(self):
+        assert usefulness_band('Il refund non arriva mai', language='it') == 'medium'
+        assert usefulness_band('Il rimborso non arriva mai', language='it') == 'low'
+
+    def test_traditional_chinese_is_read_with_the_chinese_table(self):
+        assert usefulness_band('退款一直都沒有收到', language='zh-TW') == 'medium'
+
+    def test_a_cue_starts_a_word_in_a_spaced_language(self):
+        # `pago` (a payment) starts `pagos`; inside `apago` (I switch off) it is not a cue.
+        assert has_product_cue('Mis pagos nunca llegan', 'es')
+        assert not has_product_cue('Siempre apago el teléfono', 'es')
+
+    @pytest.mark.parametrize('language', sorted(CUE_ANYWHERE_LANGUAGES))
+    def test_a_cue_matches_inside_running_text_where_words_run_together(self, language):
+        cue = PRODUCT_CUE_WORDS[language][0]
+        assert has_product_cue(f'前後{cue}前後', language)
+
+    def test_case_is_ignored(self):
+        assert has_product_cue('ZAHLUNG fehlgeschlagen', 'de')
+        assert has_product_cue('BŁĄD przy logowaniu', 'pl')
+
+    @pytest.mark.parametrize('text', [None, '', 42])
+    def test_no_text_has_no_cue(self, text):
+        assert not has_product_cue(text, 'es')
+
+
 class TestItem:
     def test_the_translation_is_read_when_there_is_one(self):
         item = {
@@ -121,6 +235,28 @@ class TestItem:
     def test_the_original_text_and_summary_are_read_without_a_translation(self):
         item = {'original_text': 'Please make it better for me', 'problem_summary': 'Wants changes'}
         assert item_usefulness(item) == 'medium'
+
+    def test_an_untranslated_review_is_read_in_its_detected_language(self):
+        # (8.01.00, G230) Before, only the English words were read: this review earned no product-term point.
+        item = {'original_text': 'No me llega el reembolso desde hace semanas', 'original_language': 'es'}
+        assert item_usefulness(item) == 'medium'
+        assert item_usefulness({**item, 'original_language': 'en'}) == 'low'
+        assert item_usefulness({**item, 'original_language': None}) == 'low'
+
+    def test_the_original_in_its_language_and_the_translation_in_english_both_count(self):
+        original = 'La gente siempre fue muy amable conmigo'
+        translation = 'People were always very kind to me'
+        item = {'original_text': original, 'original_language': 'es', 'normalized_text': translation}
+        assert item_usefulness(item) == 'low'
+        # The cue in the original only (a translation that lost it), or in the translation only.
+        assert item_usefulness({**item, 'original_text': 'Mi reembolso nunca llegó a mi cuenta'}) == 'medium'
+        assert item_usefulness({**item, 'normalized_text': 'My refund never reached my account'}) == 'medium'
+
+    def test_a_translation_is_never_read_with_the_original_language_words(self):
+        # A Spanish cue word in the (English) translation earns nothing: the translation reads the English words.
+        item = {'original_text': 'La gente siempre fue muy amable conmigo', 'original_language': 'es',
+                'normalized_text': 'People said pago and reembolso to me'}
+        assert item_usefulness(item) == 'low'
 
     def test_an_item_with_no_text_is_low(self):
         assert item_usefulness({}) == 'low'

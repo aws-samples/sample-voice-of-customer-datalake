@@ -20,7 +20,7 @@ Each of these signals adds one point:
 | Detailed | at least 15 words (`DETAILED_WORDS`) |
 | Long | at least 50 words (`LONG_WORDS`), on top of the point above |
 | A number | a digit anywhere: a date, a version, an amount, an order or flight number |
-| A product term | one of `SPECIFIC_TERMS` (crash, error, login, refund, checkout, booking, ...) |
+| A product term | a cue word of the review's language (`PRODUCT_CUE_WORDS`, below; English `SPECIFIC_TERMS`: crash, error, login, refund, checkout, booking, ...) |
 | A concrete issue or request | the built-in `feedback_type` is a problem, a request or a question (`CONCRETE_TYPES`: not `praise` or `other`); with no type yet, the enrichment wrote a `problem_summary` |
 
 A review is `low` whatever its points when it is near-empty (fewer than 3 words or 12 characters,
@@ -28,12 +28,30 @@ A review is `low` whatever its points when it is near-empty (fewer than 3 words 
 Otherwise 3 points or more is `high` (`HIGH_POINTS`), 1 or 2 is `medium` (`MEDIUM_POINTS`), and 0 is
 `low`.
 
-The cue words are English, so the rule reads `normalized_text` (the translation the processor stores
-for a review in another language) when there is one. Length is script-aware: without a translation, a
-review in a script written without spaces (Chinese, Japanese, Thai, ...) counts every 2 characters
-(`CJK_CHARS_PER_WORD`) as one word and each character as 2 toward `MIN_CHARS`, so it is not rated
-`low` just because it has no spaces. Its product terms still only match in English. A `summary_only`
-source is rated on the full text at ingestion, before the storage policy replaces it with the summary.
+The product cue words come from a fixed table with one list per UI language (`PRODUCT_CUE_WORDS`, since
+8.01.00): the nine languages of the SPA's locale folders (`frontend/public/locales/`: German, English, Spanish,
+French, Japanese, Korean, Polish, Portuguese, Chinese), each written in that language (`reembols`, `rückerstatt`,
+`płatnoś`, `返金`, `退款`, `환불`, ...), not English copied. The rule reads:
+
+- the review's own text (`original_text`) with the list of its detected language (`original_language`, the
+  processor's language detection; its primary subtag, so `pt-BR` reads Portuguese and `zh-TW` Chinese, whose list
+  holds simplified and traditional forms);
+- the English list when the detected language has no list of its own, or none was detected
+  (`CUE_FALLBACK_LANGUAGE`);
+- and, when the review has a translation (`normalized_text`, stored for a review in another language than the
+  deployment's), the translation with the English list too, as before 8.01.00.
+
+Either match earns the point, so no review rates lower than it did before the table. In German, French, Polish,
+Portuguese and Spanish a cue must start a word (`pago` matches `pagos`, not `apago`); in Japanese, Chinese and
+Korean, whose words run together or take attached particles (`CUE_ANYWHERE_LANGUAGES`), it matches anywhere. A
+German compound counts by its first part only (`Zahlungsfehler` by `zahlung`). The table is part of the code: a
+change is a release, and a category reprocess re-rates stored reviews with it.
+
+Length, the number and the boilerplate check read the translation when there is one, else the original. Length
+is script-aware: without a translation, a review in a script written without spaces (Chinese, Japanese, Thai, ...)
+counts every 2 characters (`CJK_CHARS_PER_WORD`) as one word and each character as 2 toward `MIN_CHARS`, so it is
+not rated `low` just because it has no spaces. A `summary_only` source is rated on the full text at ingestion,
+before the storage policy replaces it with the summary.
 
 The band is stored as the top-level `usefulness` attribute of the feedback item. It is recomputed
 when the text changes: an in-place refresh of a GitHub issue (`shared/source_updates.py`) and every
