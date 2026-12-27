@@ -5,8 +5,8 @@ two opt-in modes and nothing else may call it:
 
 - ``retention``: items of a source whose window sets ``retention_days`` (the platform's row since 7.133.00,
   shared/retention_defaults.py) and whose ``date`` is older than that many days.
-- ``erase``: items whose ``author`` / ``source_id`` / ``csv_row_id`` equals a
-  value, or whose ``metadata.email`` / ``metadata.submitter_email`` does —
+- ``erase``: items whose ``author`` (or a form response's ``metadata.submitter_name``) / ``source_id`` /
+  ``csv_row_id`` equals a value, or whose ``metadata.email`` / ``metadata.submitter_email`` does —
   optionally within one source. ``field = 'source'`` is the whole-source
   erasure: every item whose ``source_platform`` is the value, then every
   remaining object under ``raw/{source}/`` (``raw_source_prefix``,
@@ -176,6 +176,8 @@ ERASURE_ID_RE: Final = re.compile(rf'\A{ERASURE_JOB_PREFIX}[0-9a-f]{{12}}\Z')
 # an export.
 REKEY_KEY_FIELD: Final = 'rekey_key'
 _EMAIL_PATHS: Final = ('metadata.email', 'metadata.submitter_email')
+#: (8.01.00, G65) Where a form response keeps its submitter's name: an erasure by ``author`` matches it too.
+_SUBMITTER_NAME_PATH: Final = 'metadata.submitter_name'
 FEEDBACK_SK_PREFIX: Final = 'FEEDBACK#'
 # The counters an erasure job's row records (voc-retention writes them, Settings lists them; 0 when absent).
 ERASURE_JOB_COUNTERS: Final = ('deleted_items', 'deleted_objects', 'deleted_radar_items', 'artifacts_marked')
@@ -448,6 +450,10 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
         match = Attr(_EMAIL_PATHS[0]).is_in(spellings) | Attr(_EMAIL_PATHS[1]).is_in(spellings)
     elif field == SOURCE_FIELD:
         match = Attr('source_platform').eq(value)
+    elif field == 'author':
+        # (8.01.00, G65) A form response keeps its submitter's name as ``metadata.submitter_name`` and carries no
+        # ``author`` (api/feedback_form_handler.py ``_ingest``): an erasure by name matches either, exactly.
+        match = Attr('author').eq(value) | Attr(_SUBMITTER_NAME_PATH).eq(value)
     else:
         match = Attr(field).eq(value)
     if scope is not None:
@@ -495,6 +501,10 @@ def erase_matches(item: Mapping[str, Any], field: str, value: str, source: str |
         metadata = item.get('metadata')
         names = [path.split('.', 1)[1] for path in _EMAIL_PATHS]
         found = isinstance(metadata, Mapping) and any(_string_in(metadata.get(name), spellings) for name in names)
+    elif field == 'author':
+        metadata = item.get('metadata')
+        found = _string_in(item.get('author'), {value}) or (
+            isinstance(metadata, Mapping) and _string_in(metadata.get(_SUBMITTER_NAME_PATH.split('.', 1)[1]), {value}))
     else:
         found = _string_in(item.get('source_platform' if field == SOURCE_FIELD else field), {value})
     if not found:

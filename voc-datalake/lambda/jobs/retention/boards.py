@@ -8,7 +8,10 @@ raw copies (``shared/feature_requests_raw.py``), in every version of those rows'
     raw/feature_requests/{YYYY}/{MM}/{DD}/{request or support id}/{sha16}.json
 
 An erasure job with ``field: 'email'`` (and no source, or the source ``feature_requests``) walks
-the table with a bounded, paged Scan (no index holds the email). For each matching row, in order:
+the table with a bounded, paged Scan (no index holds the email). Since 8.01.00 (G65) an erasure by name
+(``field: 'author'``) walks it too, matching a request's ``reporter_name`` and a +1's ``name`` exactly (``NAME_FIELD``):
+the deployment's job its own rows (``FR#…``, and the migrating default's copies), a workspace's own job its own; each
+matched row is the person's own and goes as an address match does. For each matching row, in order:
 
 1. a tombstone (``AUDIT#tombstone#feature_requests``; ids, the legal basis and ``deidentified_at`` only, never
    ``deleted_at``: the row stays; one PutItem, no ``ttl``), so nothing is changed without a record. A request's is
@@ -108,6 +111,14 @@ from shared.ws_repo import WorkspaceScope
 BOARDS_SOURCE: Final = FEATURE_REQUESTS_SOURCE
 STORE_BOARDS: Final = FEATURE_REQUESTS_SOURCE
 ERASE_FIELD: Final = 'email'
+#: (8.01.00, G65) An erasure by name: a request's ``reporter_name`` and a +1's ``name`` equal to the value, exactly
+#: (as an ``author`` erasure matches a review's ``author``). The deployment's job reaches the deployment's own boards
+#: (and the migrating default's copy of them), a workspace's own job that workspace's: a name is not unique across
+#: workspaces (shared/retention.py ``reaches_workspaces``).
+NAME_FIELD: Final = 'author'
+#: What a request (META) and a +1 store of their person's name.
+_REPORTER_NAME: Final = 'reporter_name'
+_SUPPORTER_NAME: Final = 'name'
 PAGE_SIZE: Final = 100
 #: How many times a +1's re-key is tried when the +1 changed between its read and the write (boards_rekey.rekey);
 #: past them the job fails (``boards_rekey.SupportKeptChanging``) and an admin runs it again.
@@ -122,7 +133,8 @@ _REPORTER_FIELDS: Final = ('reporter_email', 'reporter_name')
 #: A customer contact's address (shared/feature_board_fields.py ``EMAIL_FIELDS``): a +1's own field, a request's in
 #: its ``fields`` map; stored normalised (lower-cased).
 _CONTACT: Final = 'contact_email'
-_PROJECTION: Final = ('pk', 'sk', 'request_id', 'support_id', 'created_at', 'email', 'reporter_email', _CONTACT)
+_PROJECTION: Final = ('pk', 'sk', 'request_id', 'support_id', 'created_at', 'email', 'reporter_email', _CONTACT,
+                       _REPORTER_NAME, _SUPPORTER_NAME)
 #: What a named workspace's walk reads of the request listing (gsi1): the table's and the index's keys alone (LOCKSTEP
 #: with lib/stacks/retention-board-grants.ts ``BOARD_LISTING_ATTRIBUTES``, whose IAM refuses any other attribute).
 LISTING_KEYS: Final = ('pk', 'sk', 'gsi1pk', 'gsi1sk')
@@ -132,19 +144,25 @@ _PAGE_START: Final = 'from'
 
 
 def applies(run: Mapping[str, Any]) -> bool:
-    """An erasure by email that is not limited to another source."""
-    return (run.get('mode') == MODE_ERASE and run.get('field') == ERASE_FIELD
-            and erasure_reaches_boards(ERASE_FIELD, run.get('source')))
+    """An erasure by email or (8.01.00) by name that is not limited to another source."""
+    return run.get('mode') == MODE_ERASE and erasure_reaches_boards(run.get('field'), run.get('source'))
 
 
 def _spellings(value: str) -> list[str]:
     return list(dict.fromkeys([value.strip().lower(), value]))
 
 
-def erase_filter(value: str) -> ConditionBase:
+def erase_filter(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | None = None) -> ConditionBase:
     """Requests filed by, and +1s given by, the email, and (since 7.72.00) a +1 or a request naming it as its customer
     contact (``contact_email``, a +1's own field, a request's in ``fields``): case-insensitive, the boards store both
-    lower-cased."""
+    lower-cased. By name (``NAME_FIELD``, 8.01.00): a request whose ``reporter_name`` and a +1 whose ``name`` is the
+    value exactly, the deployment's own rows only (``FR#…``), and the migrating default's copies of them (``copy``)."""
+    if field == NAME_FIELD:
+        own = Attr('pk').begins_with(request_pk(''))
+        if copy is not None:
+            own = own | Attr('pk').begins_with(request_pk('', workspace=copy))
+        return own & ((Attr('sk').eq(_REQUEST_SK) & Attr(_REPORTER_NAME).eq(value))
+                      | (Attr('sk').begins_with(_SUPPORT_SK_PREFIX) & Attr(_SUPPORTER_NAME).eq(value)))
     spellings = _spellings(value)
     request = Attr('sk').eq(_REQUEST_SK) & (Attr('reporter_email').is_in(spellings)
                                             | Attr(f'fields.{_CONTACT}').is_in(spellings))
@@ -153,24 +171,28 @@ def erase_filter(value: str) -> ConditionBase:
     return request | support
 
 
-def _matching(value: str) -> dict[str, Any]:
+def _matching(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | None = None) -> dict[str, Any]:
     """The filter and projection of every read of matching rows: the keys and ids, and which address matched (a +1's
-    ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``)."""
+    ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``), or (by name) which name."""
     names = {f'#{name}': name for name in _PROJECTION}
-    return {'FilterExpression': erase_filter(value), 'ProjectionExpression': ', '.join([*names, '#fields.#contact']),
+    return {'FilterExpression': erase_filter(value, field, copy),
+            'ProjectionExpression': ', '.join([*names, '#fields.#contact']),
             'ExpressionAttributeNames': {**names, '#fields': 'fields', '#contact': _CONTACT}}
 
 
-def scan_page(table: Any, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
+def scan_page(table: Any, value: str, cursor: Mapping[str, Any] | None, field: str = ERASE_FIELD,
+              copy: WorkspaceScope | None = None) -> dict[str, Any]:
     """One page of matching rows, with only the fields this pass reads: every place's, the deployment's and each
-    workspace's (the deployment's erasure)."""
-    kwargs: dict[str, Any] = {'Limit': PAGE_SIZE, **_matching(value)}
+    workspace's (the deployment's erasure by email); by name the deployment's own (and ``copy``'s, the migrating
+    default's) only."""
+    kwargs: dict[str, Any] = {'Limit': PAGE_SIZE, **_matching(value, field, copy)}
     if cursor:
         kwargs['ExclusiveStartKey'] = dict(cursor)
     return table.scan(**kwargs)
 
 
-def workspace_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
+def workspace_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Mapping[str, Any] | None,
+                   field: str = ERASE_FIELD) -> dict[str, Any]:
     """One page of a named workspace's own matching rows (7.506.00, B4b), with no Scan: up to ``PAGE_SIZE`` of its
     requests from the listing (gsi1 ``WS#{ws}#FRS``, ``LISTING_KEYS`` only), then each request's own partition (its META
     and its +1s, every page) under the same filter and projection as ``scan_page``. A listed row outside the workspace's
@@ -191,23 +213,32 @@ def workspace_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Ma
         pk = row.get('pk')
         if not isinstance(pk, str) or not pk.startswith(own) or pk == own:
             continue
-        found, read = _partition_matches(table, pk, value)
+        found, read = _partition_matches(table, pk, value, field)
         items.extend(found)
         scanned += read
     # The listing's answer, its next key included, with the partitions' matches as its items.
     return {**listing, 'Items': items, 'ScannedCount': scanned, _PAGE_START: dict(cursor) if cursor else None}
 
 
-def _partition_matches(table: Any, pk: str, value: str) -> tuple[list[dict[str, Any]], int]:
+def _partition_matches(table: Any, pk: str, value: str, field: str = ERASE_FIELD) -> tuple[list[dict[str, Any]], int]:
     """One request partition's matching rows (every page of it), and how many rows it read. A Query's filter may not
     name the sort key, which ``erase_filter`` reads, so the partition (its META and its +1s, projected as the Scan's) is
-    matched here by ``address_roles``, the same rule."""
-    matching = _matching(value)
+    matched here by ``address_roles`` (by name: ``name_matches``), the same rule."""
+    matching = _matching(value, field)
     rows = query_all(table, {'KeyConditionExpression': Key('pk').eq(pk),
                              'ProjectionExpression': matching['ProjectionExpression'],
                              'ExpressionAttributeNames': matching['ExpressionAttributeNames']})
+    if field == NAME_FIELD:
+        return [row for row in rows if name_matches(row, value)], len(rows)
     wanted = frozenset(_spellings(value))
     return [row for row in rows if any(address_roles(row, wanted))], len(rows)
+
+
+def name_matches(row: Mapping[str, Any], value: str) -> bool:
+    """``erase_filter``'s rule by name on a read row (8.01.00, G65): a request whose ``reporter_name``, a +1 whose
+    ``name`` is ``value`` exactly (a string; a request's other rows read as a +1, as ``address_roles`` reads them)."""
+    held = row.get(_SUPPORTER_NAME if is_support(row) else _REPORTER_NAME)
+    return isinstance(held, str) and held == value
 
 
 def address_roles(row: Mapping[str, Any], wanted: frozenset[str]) -> tuple[bool, bool]:
@@ -388,7 +419,7 @@ class BoardEraser:
     """Erases the person from the matched board rows of one page, counting into ``run``."""
 
     def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], s3: Any, bucket: str, value: str = '',
-                 copy: WorkspaceScope | None = None) -> None:
+                 copy: WorkspaceScope | None = None, field: str = ERASE_FIELD) -> None:
         self._run = run
         self._table = tables[STORE_BOARDS]
         self._aggregates = tables['aggregates']
@@ -397,13 +428,18 @@ class BoardEraser:
         # The migrating default, whose object copy holds each folder's copy (``_sweep``; shared/retention.py
         # ``migration_copy_key``).
         self._copy = copy
-        # The erased address as the filter matched it (``_spellings``): which of a row's fields holds it.
-        self._wanted = frozenset(_spellings(value)) if value else frozenset()
+        # The erased address as the filter matched it (``_spellings``): which of a row's fields holds it. By name
+        # (8.01.00) the name itself: a row it matched is the person's own, never a contact.
+        self._field = field
+        self._name = value if field == NAME_FIELD else ''
+        self._wanted = frozenset(_spellings(value)) if value and not self._name else frozenset()
 
     def matched(self, row: Mapping[str, Any]) -> tuple[bool, bool]:
         """Whether the row holds the address as the person's own (a +1's ``email``, a request's ``reporter_email``)
         and as its customer contact (``contact_email``); a row the eraser cannot tell (no value given) reads as the
         person's own, as before 7.72.00."""
+        if self._name:
+            return name_matches(row, self._name), False
         if not self._wanted:
             return True, False
         return address_roles(row, self._wanted)
@@ -427,8 +463,9 @@ class BoardEraser:
                 # record (the lineage pass reads the key's existence alone); so each job also leaves its own record of
                 # each field it removes, its legal basis with it.
                 self._put_new(tombstone(self._run, row, now))
-                if own and self._wanted:
-                    self._aggregates.put_item(Item=job_tombstone(self._run, row, now, 'reporter_email'))
+                if own and (self._wanted or self._name):
+                    field = _REPORTER_NAME if self._name else 'reporter_email'
+                    self._aggregates.put_item(Item=job_tombstone(self._run, row, now, field))
                 if contact:
                     self._aggregates.put_item(Item=job_tombstone(self._run, row, now))
             elif not own:

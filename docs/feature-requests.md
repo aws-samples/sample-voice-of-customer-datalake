@@ -513,6 +513,8 @@ are closed at the job's start, as for every job that names a workspace. A change
 for the `workspace_lineage` pass, so that workspace's documents, personas and research results that read an erased
 request are marked too; a job that names a workspace walks that workspace alone.
 
+An erasure by name (`field: author`, 8.01.00) de-identifies the same way every request whose `reporter_name` and every +1 whose `name` is the value exactly: the deployment's job its own boards (and the migrating default's copy), a workspace's own job its own boards only.
+
 The job counts the rows in `board_items_deidentified`. Documents, personas and research results that read an
 erased person's request (`input_feature_request_ids`) lose that id and are marked `erased_evidence`, like for an
 erased review. On the table the worker holds `Scan`, `GetItem`, `Query` and `UpdateItem` (in its

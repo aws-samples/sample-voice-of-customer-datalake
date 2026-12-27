@@ -1084,12 +1084,16 @@ def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every board request and +1 of the erased email (``boards.py``): the deployment's
     job by its Scan (every place's rows), a job that names a workspace by that workspace's listing alone (7.506.00)."""
     table, value = walk.tables[boards.STORE_BOARDS], str(walk.event.get('value') or '')
-    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, _migration_copy(walk))
+    # (8.01.00, G65) by email, or by name (``boards.NAME_FIELD``: the deployment's own boards and default's copy)
+    field = str(walk.run.get('field') or boards.ERASE_FIELD)
+    copy = _migration_copy(walk)
+    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, copy, field)
     if walk.run.get('workspace_id'):
         place = _named_scope(walk)
-        return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.workspace_page(table, place, value, at),
+        return _erase_pages(walk, PHASE_BOARDS, cursor,
+                            lambda at: boards.workspace_page(table, place, value, at, field),
                             eraser.tombstones, eraser.erase, boards.listing_position)
-    return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
+    return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at, field, copy),
                         eraser.tombstones, eraser.erase)
 
 
@@ -1097,6 +1101,11 @@ def _erase_from_members(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every workspace membership row of the erased email (``members.py``)."""
     table, value = walk.tables[members.STORE_MEMBERS], str(walk.event.get('value') or '')
     eraser = members.MemberEraser(walk.run, walk.tables)
+    if members.applies_by_name(walk.run):
+        # (8.01.00, G65) a workspace's own erasure by name: its own memberships of that name
+        place = _named_scope(walk)
+        return _erase_pages(walk, PHASE_MEMBERS, cursor, lambda at: members.name_page(table, place, value, at),
+                            eraser.tombstones, eraser.erase)
     return _erase_pages(walk, PHASE_MEMBERS, cursor, lambda at: members.scan_page(table, value, at),
                         eraser.tombstones, eraser.erase)
 
@@ -1382,8 +1391,11 @@ def _phases(walk: Walk) -> list[str]:
         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
         engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
             engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
-        return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
-                *exports_phase, *workspace_lineage, *engineering_phase]
+        # (8.01.00, G65) a workspace's own erasure by name: its memberships of that name, after its boards.
+        members_phase = [PHASE_MEMBERS] if (members.STORE_MEMBERS in walk.tables
+                                            and members.applies_by_name(walk.run)) else []
+        return [*phases, *radar_phase, *boards_phase, *members_phase, *projects_phase, *memory_phase, *ballots_phase,
+                *raw_phase, *exports_phase, *workspace_lineage, *engineering_phase]
     phases.extend(radar_phase)
     phases.extend(boards_phase)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
