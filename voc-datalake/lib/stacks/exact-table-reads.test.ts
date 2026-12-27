@@ -8,7 +8,11 @@
  * - voc-plan-step (the same bundle's plan-step handler): voc-feedback Query;
  * - voc-data-explorer-api: voc-feedback GetItem, Query (beside its UpdateItem);
  * - voc-feedback-form-api: voc-feedback Query;
- * - voc-metrics-api: voc-feedback and voc-aggregates GetItem, Query, BatchGetItem.
+ * - voc-metrics-api: voc-feedback and voc-aggregates GetItem, Query, BatchGetItem;
+ * - the four project job Lambdas and voc-research-step: voc-feedback and voc-aggregates GetItem, Query, BatchGetItem
+ *   (a window's Query, a sample's BatchGetItem, a review's or a settings row's GetItem: shared/feedback.py,
+ *   shared/feedback_sampling.py); their voc-projects and voc-jobs grants are unchanged (their transactions condition
+ *   on a project's META: ConditionCheckItem).
  */
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -23,9 +27,10 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 const READS = new Set(['dynamodb:BatchGetItem', 'dynamodb:ConditionCheckItem', 'dynamodb:DescribeTable',
   'dynamodb:GetItem', 'dynamodb:GetRecords', 'dynamodb:GetShardIterator', 'dynamodb:Query', 'dynamodb:Scan']);
 
-/** The reads the role (its policies found by their id prefix) holds on the table whose reference names `table`. */
+/** The reads the role whose logical id starts with `rolePrefix` holds on the table whose reference names `table`:
+ *  its inline policy and the managed ones CDK moves a long inline policy's overflow into. */
 function readsOn(template: Template, rolePrefix: string, table: string): string[] {
-  return allowedActions(roleStatements(template, rolePrefix, { byIdPrefix: true }), 'dynamodb:', table)
+  return allowedActions(roleStatements(template, roleIdStartingWith(template, rolePrefix)), 'dynamodb:', table)
     .filter((action) => READS.has(action));
 }
 
@@ -36,29 +41,38 @@ function roleIdStartingWith(template: Template, prefix: string): string {
   return itemAt(ids, 0);
 }
 
+/** A role (its id prefix), a table (its reference's fragment) and the reads the role holds on it, sorted. */
+type ReadCase = [role: string, table: string, reads: string[]];
+const JOB_READS = ['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:Query'];
+const API_CASES: ReadCase[] = [
+  ['MetricsLambdaRole', 'Feedback', JOB_READS],
+  ['MetricsLambdaRole', 'Aggregates', JOB_READS],
+  ['DataExplorerLambdaRole', 'Feedback', ['dynamodb:GetItem', 'dynamodb:Query']],
+  ['FeedbackFormLambdaRole', 'Feedback', ['dynamodb:Query']],
+  ...['PersonaGeneratorRole', 'DocumentGeneratorRole', 'DocumentMergerRole']
+    .map((role): ReadCase => [role, 'Feedback', JOB_READS]),
+  ...['PersonaGeneratorRole', 'DocumentGeneratorRole', 'DocumentMergerRole', 'PersonaImporterRole']
+    .map((role): ReadCase => [role, 'Aggregates', JOB_READS]),
+];
+
 describe('exact table reads in VocApiStack', { timeout: SYNTH_TIMEOUT_MS }, () => {
   beforeAll(() => {
     apiTemplate();
   }, SYNTH_TIMEOUT_MS);
 
-  it.each([
-    ['MetricsLambdaRole', 'Feedback', ['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:Query']],
-    ['MetricsLambdaRole', 'Aggregates', ['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:Query']],
-    ['DataExplorerLambdaRole', 'Feedback', ['dynamodb:GetItem', 'dynamodb:Query']],
-    ['FeedbackFormLambdaRole', 'Feedback', ['dynamodb:Query']],
-  ])('%s reads %s with exactly the reads its code makes', (role, table, reads) => {
+  it.each(API_CASES)('%s reads %s with exactly the reads its code makes', (role, table, reads) => {
     expect(readsOn(apiTemplate(), role, table)).toStrictEqual(reads);
   });
 
   it('gives the chat stream Query on voc-feedback and GetItem + Query on voc-aggregates, nothing else', () => {
-    const role = roleIdStartingWith(apiTemplate(), 'ChatStreamApiServiceRole');
-    expect(readsOn(apiTemplate(), role, 'Feedback')).toStrictEqual(['dynamodb:Query']);
-    expect(readsOn(apiTemplate(), role, 'Aggregates')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query']);
+    expect(readsOn(apiTemplate(), 'ChatStreamApiServiceRole', 'Feedback')).toStrictEqual(['dynamodb:Query']);
+    expect(readsOn(apiTemplate(), 'ChatStreamApiServiceRole', 'Aggregates'))
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query']);
   });
 
   it('keeps each converted role\'s Query on the indexes it reads, each named (no /index/*)', () => {
-    for (const role of ['MetricsLambdaRole', 'FeedbackFormLambdaRole', roleIdStartingWith(apiTemplate(), 'ChatStreamApiServiceRole')]) {
-      const onFeedback = roleStatements(apiTemplate(), role, { byIdPrefix: true })
+    for (const role of ['MetricsLambdaRole', 'FeedbackFormLambdaRole', 'ChatStreamApiServiceRole']) {
+      const onFeedback = roleStatements(apiTemplate(), roleIdStartingWith(apiTemplate(), role))
         .filter((statement) => statement.resource.includes('Feedback') && statement.actions.includes('dynamodb:Query'))
         .map((statement) => statement.resource).join(' ');
       expect(onFeedback).toContain('/index/');
@@ -75,5 +89,9 @@ describe('exact table reads in VocProcessingStack', { timeout: SYNTH_TIMEOUT_MS 
 
   it('gives voc-plan-step Query alone on voc-feedback (a think step\'s search_feedback)', () => {
     expect(readsOn(template, 'AgentRuntimePlanStepRole', 'Feedback')).toStrictEqual(['dynamodb:Query']);
+  });
+
+  it.each(['Feedback', 'Aggregates'])('gives voc-research-step GetItem, Query and BatchGetItem on %s, no Scan', (table) => {
+    expect(readsOn(template, 'ResearchLambdaRole', table)).toStrictEqual(JOB_READS);
   });
 });

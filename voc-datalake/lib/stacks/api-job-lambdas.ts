@@ -14,7 +14,7 @@ import {
   VERIFICATION_FIXTURE_PROVIDER_ASSET_EXCLUDES,
   WORKER_TREE_ASSET_EXCLUDES,
 } from '../utils/lambda-asset-excludes';
-import { grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
+import { grantExactReads, grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantPinFormLookup } from '../utils/workspace-resolution-grants';
 import { wireFeatureRequestEvidence } from '../utils/feature-request-evidence-grant';
@@ -162,12 +162,15 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Persona Generator Job Lambda
   const personaGeneratorRole = ctx.role('PersonaGeneratorRole');
-  feedbackTable.grantReadData(personaGeneratorRole);
+  // (8.00.00, G148) a job's feedback reads: the window's projected Query and the sample's BatchGetItem
+  // (shared/feedback.py query_feedback_by_date, shared/feedback_sampling.py), a cited review's GetItem; never a Scan.
+  grantExactReads(feedbackTable, personaGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);
   // Personas (Put + Update) and, in replace mode, the personas it replaces (DeleteItem one by one,
   // shared/persona_replace.py clear_personas). No batch.
   grantReadAndWrites(projectsTable, personaGeneratorRole, JOB_PROJECT_WRITES_WITH_DELETE);
   grantReadAndWrites(jobsTable, personaGeneratorRole, JOB_ROW_WRITES);
-  aggregatesTable.grantReadData(personaGeneratorRole);
+  // (G148) the settings rows (GetItem), a scope's rows (Query) and the cache versions (BatchGetItem); never a Scan.
+  grantExactReads(aggregatesTable, personaGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);
   kmsKey.grantEncryptDecrypt(personaGeneratorRole);
   grantClaudeModels(personaGeneratorRole, 'stream');
   personaGeneratorRole.addToPolicy(new iam.PolicyStatement({
@@ -197,12 +200,12 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Document Generator Job Lambda (PRD/PRFAQ)
   const documentGeneratorRole = ctx.role('DocumentGeneratorRole');
-  feedbackTable.grantReadData(documentGeneratorRole);
+  grantExactReads(feedbackTable, documentGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148, as the persona generator's)
   // New document versions (transactions of Put + Update, shared/document_versions.py); never a delete.
   grantReadAndWrites(projectsTable, documentGeneratorRole, JOB_PROJECT_WRITES);
   grantReadAndWrites(jobsTable, documentGeneratorRole, JOB_ROW_WRITES);
   // Model picker: read per-surface overrides (documents/prototype) from aggregates.
-  aggregatesTable.grantReadData(documentGeneratorRole);
+  grantExactReads(aggregatesTable, documentGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   // Prototype pin feedback (§6.2): each built prototype gets ONE `prototype_pin`
   // feedback form, created by a conditional put (attribute_not_exists) — so
   // PutItem only: no Update, no Delete, nothing that could change or remove an
@@ -279,12 +282,12 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Document Merger Job Lambda
   const documentMergerRole = ctx.role('DocumentMergerRole');
-  feedbackTable.grantReadData(documentMergerRole);
+  grantExactReads(feedbackTable, documentMergerRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148, as the persona generator's)
   // The merged document (shared/project_writes.py create_counted_project_child: Put + Update); never a delete.
   grantReadAndWrites(projectsTable, documentMergerRole, JOB_PROJECT_WRITES);
   grantReadAndWrites(jobsTable, documentMergerRole, JOB_ROW_WRITES);
   // Model picker: read the documents-surface override from aggregates.
-  aggregatesTable.grantReadData(documentMergerRole);
+  grantExactReads(aggregatesTable, documentMergerRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   kmsKey.grantEncryptDecrypt(documentMergerRole);
   grantClaudeModels(documentMergerRole, 'invoke');
 
@@ -305,7 +308,7 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   grantReadAndWrites(projectsTable, personaImporterRole, JOB_PROJECT_WRITES);
   grantReadAndWrites(jobsTable, personaImporterRole, JOB_ROW_WRITES);
   // Model picker: read the documents-surface override from aggregates.
-  aggregatesTable.grantReadData(personaImporterRole);
+  grantExactReads(aggregatesTable, personaImporterRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   kmsKey.grantEncryptDecrypt(personaImporterRole);
   grantClaudeModels(personaImporterRole, 'invoke');
   personaImporterRole.addToPolicy(new iam.PolicyStatement({
