@@ -154,6 +154,8 @@
       "entry": "api/agents_handler.py",
       "grants": {
         "Agents": [
+          "dynamodb:BatchWriteItem",
+          "dynamodb:DeleteItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",

@@ -914,9 +914,9 @@ deployment's, as before (no source, upload or key may name `ws`).
 | Method | Path | Description |
 |--------|------|-------------|
 | GET/POST | `/agents` | List / create |
-| ANY | `/agents/{proxy+}` | `{id}` get/update/archive, `enable\|disable`, `run` (202), `runs`, `runs/{run_id}[/events\|/cancel\|/decision]` (a `needs_human` decision); with the engineering agents an automation's `pause\|resume` |
+| ANY | `/agents/{proxy+}` | `{id}` get/update/archive (a workspace's archived one deleted for good with `?permanent=true`, recorded first in its `AUDIT#WS#`, 8.01.00, `shared/agents_delete.py`), `enable\|disable`, `run` (202), `runs`, `runs/{run_id}[/events\|/cancel\|/decision]` (a `needs_human` decision); with the engineering agents an automation's `pause\|resume` |
 | GET/POST | `/workflows` | List / create |
-| ANY | `/workflows/{proxy+}` | `{id}` (+ revisions), `{id}/revisions/{revision}` (one revision with its definition, read like `{id}`; 400 bad number, 404 absent), `PUT {id}` (409 stale), `duplicate`, `rename`, `export`, `templates`, `validate` (answers `warnings` = methodology gaps of a valid graph, `shared/workflow_methodology.py`); with the engineering agents `{id}/expanded` (a flow's expansion, admin) |
+| ANY | `/workflows/{proxy+}` | `{id}` (+ revisions; `DELETE` archives, a workspace's archived one no agent names deleted for good with `?permanent=true`), `{id}/revisions/{revision}` (one revision with its definition, read like `{id}`; 400 bad number, 404 absent), `PUT {id}` (409 stale), `duplicate`, `rename`, `export`, `templates`, `validate` (answers `warnings` = methodology gaps of a valid graph, `shared/workflow_methodology.py`); with the engineering agents `{id}/expanded` (a flow's expansion, admin) |
 | POST/GET | `/agents/plans` | Approve + start an assistant plan `{plan, conversation_id?}` → 202 `{plan_id, status}` (any signed-in user = approver; 400 lists `errors`; 409 at 3 active) / the caller's plans `?limit=` — NOT admin-only (docs/assistant-plan-mode.md) |
 | GET | `/agents/plans/{plan_id}` | `{plan: PlanView}` (approver or admin, else 404) |
 | POST | `/agents/plans/{plan_id}/cancel`, `/steps/{step_id}/approve\|decline` | Cancel (approver or admin) / resolve a paused step (approver only; 409 unless `needs_approval`) |

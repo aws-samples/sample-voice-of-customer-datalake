@@ -159,6 +159,9 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // lambda/shared/delete_audit.py workspace_twin); the persona generator's the same for a workspace's replaced personas.
   { table: 'workspacesTable', rolePathSuffix: '/ChatLambdaRole', partitionKey: 'AUDIT#WS#*' },
   { table: 'workspacesTable', rolePathSuffix: '/PersonaGeneratorRole', partitionKey: 'AUDIT#WS#*' },
+  // (8.01.00, G118) The agents API: a workspace's agent or workflow deleted for good, its record in that workspace's own
+  // audit before anything goes (AUDIT#WS#* only, lambda/shared/agents_delete.py; lib/stacks/api-agents-delete.ts).
+  { table: 'workspacesTable', rolePathSuffix: '/AgentsLambdaRole', partitionKey: 'AUDIT#WS#*' },
   // A platform admin's entry into a workspace and a workspace's creation (AUDIT#WS#<ws>; the only audit partitions
   // its PutItem's LeadingKeys reach, lib/stacks/api-workspaces-lambda.ts).
   { table: 'workspacesTable', rolePathSuffix: '/WorkspacesLambdaRole' },

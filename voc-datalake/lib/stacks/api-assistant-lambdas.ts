@@ -42,6 +42,7 @@ import { SKILL_PARTITIONS } from './engineering-proposals';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
 import { grantExactReads } from '../utils/table-write-grants';
+import { grantAgentsDelete } from './api-agents-delete';
 
 /** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#<scope>#RUNREQ#queue`, the scope `default`
  *  or, since 8.00.00, a workspace's id). */
@@ -367,11 +368,13 @@ export function createAssistantLambdas(
 
   // Agents API — /agents/*, /workflows/* (docs/autonomous-agents.md). Writes
   // are admin-only in the handler. "Run now" writes the queued RUN row and
-  // starts voc-agent-run; cancel marks the run and stops the execution. No
-  // DeleteItem: DELETE /agents/{id} archives.
+  // starts voc-agent-run; cancel marks the run and stops the execution.
+  // DELETE /agents/{id} archives; with ?permanent=true (8.01.00) a workspace's archived agent or workflow is deleted
+  // for good, recorded first: its deletes pinned to one workspace id's partitions (api-agents-delete.ts).
   // (a fixed name with the engineering agents on, for the engineering bus's policy: api-engineering-voice.ts)
   const agentsRole = agentsApiRole(ctx);
   agentsTable.grant(agentsRole, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
+  grantAgentsDelete(agentsRole, agentsTable, ctx.props.workspacesTable);
   // (an issue's trusted triage rows: the engineering runtime's alone, 7.50.00)
   denyIssueTriageWrites(ctx.stack, agentsRole, agentsTable);
   // (a Kiro key's models listings: the engineering runtime's alone, 7.617.00; the Deny's policy is VocCoreStack's

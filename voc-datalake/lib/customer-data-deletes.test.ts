@@ -222,7 +222,8 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     // directory resolves for the address, verified and exact).
     [RETENTION_ROLE]: PERSON_OWN_ROWS,
   },
-  // Memory forgets by tombstone and agents archive; a workspace's hard delete removes a workspace's memory, and (8.00.00,
+  // Memory forgets by tombstone and agents archive (8.01.00: a workspace's archived one may be deleted for good, below);
+  // a workspace's hard delete removes a workspace's memory, and (8.00.00,
   // W7b) an erasure by email the erased person's own personal memories (person_own_data.py).
   MemoryTable: {
     [DELETE_ROLE]: WORKSPACE_DELETE,
@@ -244,6 +245,14 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         `WS#${ONE_WORKSPACE}#SETTINGS#engineering`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
       why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, (W6b) the plans approved in it, and (8.00.00) its engineering connections, issue claims and triage, and (W7d) its Kiro key\'s models listings',
+    },
+    // (8.01.00, G118) DELETE /agents/{id}?permanent=true and DELETE /workflows/{id}?permanent=true: a workspace's
+    // archived agent (its run journals and history) or workflow (its revisions), recorded first in the workspace's
+    // audit; one workspace id's partitions only, never its registry or the deployment's agents (lambda/shared/
+    // agents_delete.py, lib/stacks/api-agents-delete.ts).
+    'VocApiStack/AgentsLambdaRole': {
+      scope: [`WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#RUN#*`, `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
+      why: 'a workspace admin\'s delete for good of an archived agent or workflow of that workspace, recorded first',
     },
   },
   RadarTable: {
@@ -339,6 +348,9 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // personas a replace regeneration removes).
   'VocApiStack/ChatLambdaRole': ['AUDIT#WS#*'],
   'VocApiStack/PersonaGeneratorRole': ['AUDIT#WS#*'],
+  // (8.01.00, G118) A workspace's agent or workflow deleted for good: its record in the workspace's own audit, a new
+  // row's put only, before the delete (lambda/shared/agents_delete.py).
+  'VocApiStack/AgentsLambdaRole': ['AUDIT#WS#*'],
 };
 
 /** A sample object key per customer / workspace prefix of the raw bucket, matched against each grant's ARN glob. */

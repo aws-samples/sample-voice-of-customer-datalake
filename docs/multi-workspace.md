@@ -993,7 +993,7 @@ credentials.
 | 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |
 | 3g3, 3g3-a | Agents per workspace; 3g3-a the general agents and workflows, export and `agents` sweep | built |
 | 3g3-ui-agents | The Agents page gated by workspace role (`frontend/src/pages/Agents/useAgentsAdmin.ts`, 8.00.00) | built |
-| 3g3-delete | A real delete of one agent or workflow | open |
+| 3g3-delete | A real delete of one archived agent or workflow of a workspace (8.01.00, `?permanent=true`, `lambda/shared/agents_delete.py`; the registry kept) | built |
 | 3g3-r (r1, r2a–r2d), 3g3-plans | An agent's runs in its workspace: copied runs, start/cancel/decide, the heartbeat walk, plan steps (W1); plans in the agents registry, export and delete | built |
 | 3g3-b-old-runs, -versions, -accounts, -index, -paging, -text | Runs with no list row; a memory version's ids; a deleted account's memories; a reverse index; paging one erasure; run goals and transcripts | open |
 | 3g3-c (c1, parts 1–4, slice 2b), E1–E4 | Engineering data in default's workspace; `migrate_copy.py engineering`, `engineering-objects`, `engineering-agents`; E4 delete and erasure reach the copies | built |
