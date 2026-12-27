@@ -1977,47 +1977,48 @@ Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day reco
 the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
 stacks also removes the two SecureStrings (the custom resource's delete).
 
-### Upgrading from 7.09.05 or earlier: the workspace counters' backfill
+### Upgrading from 7.09.05 or earlier: the workspace counters' and the plans' registry backfills
 
-Each counter the aggregator writes for a workspace carries `ws_counter`, which a keys-only index
-(`gsi2-by-workspace-counter`) lists, so a workspace's hard delete removes every counter of it whatever its items.
-Rows written before the upgrade carry none: until the backfill has run, a workspace deleted keeps such an older
-counter that no stored item, setting or metric type names any more (at 0). Run it once after
-deploying (from `voc-datalake/`, with credentials for the target account). It costs one keys-only Scan of
-voc-aggregates and one UpdateItem per row it sets:
+Since 8.01.00 no operator step is needed: voc-retention runs both backfills itself
+(`lambda/jobs/retention/layout_backfills.py`). Every daily retention window starts them, in their own invocation,
+while a mark is missing:
+
+- **The counters' `ws_counter`.** Each counter the aggregator writes for a workspace carries `ws_counter`, which a
+  keys-only index (`gsi2-by-workspace-counter`) lists, so a workspace's hard delete removes every counter of it
+  whatever its items. Rows written before 7.616.00 carry none: the step sets it on each (one keys-only Scan of
+  voc-aggregates, one conditional UpdateItem per row it sets; a deployment's own `METRIC#…` rows and every other row
+  are left as they are).
+- **The plans' registry.** A plan approved in a workspace is listed in that workspace's agents registry, where the
+  workspace's export and hard delete find it. Plans approved before 7.617.00 are listed nowhere: the step lists each
+  (one Scan of voc-agents for the plans' `META` rows, three attributes read, one create-only PutItem per plan).
+
+Each step writes its mark (voc-agents, `PLAN#registry_backfill` / `WS_COUNTER` and `MARK`,
+`shared/plans_store.py`) only after a full pass that started at least 12 hours after its first: the first pass fixes
+what is there, the second, a later day's, what code older than the release (still running while it deployed) wrote
+meanwhile. So both marks are written within a day or two of the upgrade. Until then a workspace's export and hard
+delete refuse by name instead of missing rows: the export fails with "Plans approved in this workspace before
+7.617.00 are not all listed yet…" (export again later), the delete fails resumable in its counters or plans sweep
+(`CountersBackfillPending`, `PlansBackfillPending`; resume it once the mark is there). A deployment born on
+workspaces has the plans' mark from its creation (`born`), which stands for the counters' too. Progress is one row per
+step in voc-aggregates, `LAYOUTBACKFILL` / `ws_counter` and `plans_registry`. New grants: the retention role's Scan
+of voc-agents (the plans' keys and `workspace_id` alone, in its migration policy) and its PutItem there, held to a
+workspace's agents registry and the marks' partition (`lib/stacks/retention-layout-backfills.ts`); no fixed cost.
+
+The scripts stay as a manual fallback (from `voc-datalake/`, with credentials for the target account), for an
+operator who wants the marks before the job has written them; a mark they write is taken as done:
 
 ```bash
-# Dry run (default): counts the workspace counter rows without ws_counter. Writes nothing.
+# Dry runs (default): count the rows still in the old layout. Write nothing.
 .venv/bin/python scripts/retention/backfill_ws_counter.py --stack VocCoreStack --region us-east-1
-
-# Apply: set ws_counter on each of them (conditional: a row gone or already set is skipped).
-.venv/bin/python scripts/retention/backfill_ws_counter.py --stack VocCoreStack --region us-east-1 --apply
-```
-
-A deployment's own `METRIC#…` rows and every other row are left as they are. Every write is conditional and
-idempotent, so the script is safe to re-run or interrupt.
-
-### Upgrading from 7.09.05 or earlier: the plans' registry backfill
-
-A plan approved in a workspace is listed in that workspace's agents registry when it is approved, and
-the workspace's export and hard delete find its plans there. Plans approved before the upgrade are listed nowhere:
-until the backfill has run, a workspace's export may leave them out and its hard delete may keep them, and both say so
-(the export's manifest, `plans.backfill_note`; the delete's `plans_backfill_pending` count). Run it once, right after
-deploying (from `voc-datalake/`, with credentials for the target account). It costs one Scan of voc-agents, filtered
-to the plans' rows and read for three attributes, and one PutItem per plan it lists:
-
-```bash
-# Dry run (default): counts the plans approved in a workspace. Writes nothing.
 .venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table <voc-agents table> --region us-east-1
 
-# Apply: list each in its workspace's registry (conditional: one already listed is skipped), then write the mark.
+# Apply: fix them (conditional and create-only, so safe to re-run or interrupt).
+.venv/bin/python scripts/retention/backfill_ws_counter.py --stack VocCoreStack --region us-east-1 --apply
 .venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table <voc-agents table> --region us-east-1 --apply
 ```
 
-Run the dry run first: it prints the count. The script never deletes or updates a row: every put, the mark's too, is
-create-only, so a row already there stays as it is, the deployment's own plans and every other row are only read, and
-a second `--apply` writes nothing. It is safe to re-run or interrupt; the mark is written at the end of the first
-full `--apply`.
+The plans script writes its mark at the end of its first full `--apply`; the counters script writes none (the job's
+counters step marks after its own passes).
 
 ### Upgrading from a release with a 90-day TTL (before 2.03.00)
 

@@ -190,6 +190,7 @@ from jobs.retention import (
     form_tests,
     gone_copies,
     item_walk,
+    layout_backfills,
     lineage,
     members,
     migration_hold,
@@ -380,6 +381,14 @@ class Walk:
     @property
     def aggregates(self) -> Any:
         return self.tables['aggregates']
+
+
+def _start_layout_backfills(tables: Mapping[str, Any], context: Any) -> None:
+    """(8.01.00, G113) What every daily window starts first, retaining anything or not: the layout backfills
+    (layout_backfills.py: the counters' ``ws_counter`` and the plans' registry) while a mark is missing, so no operator
+    step stands between an upgrade and a complete workspace export or hard delete. Best effort, as the citation walks'
+    start: logged, the next window starts it again."""
+    layout_backfills.start_if_pending(tables, lambda payload: invoke_lambda_async(context.function_name, payload))
 
 
 def _start_citation_walks(tables: Mapping[str, Any], context: Any) -> None:
@@ -1607,6 +1616,8 @@ def _citation_walk_alone(mode: object, event: dict[str, Any], context: Any) -> d
         return brief_backfill.run_alone(_tables()['aggregates'], event, _lambda_clock(context), reinvoke)
     if mode == review_backfill.MODE:
         return review_backfill.run_alone(_tables(), event, _lambda_clock(context), reinvoke, workspaces.utc_now)
+    if mode == layout_backfills.MODE:   # 8.01.00, G113
+        return layout_backfills.run_alone(_tables(), event, _lambda_clock(context), reinvoke)
     return None
 
 
@@ -1768,12 +1779,15 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
             # backfill while it is not done (brief_backfill.py: no deployment waits for an erasure to finish it);
             # an erase event that cannot run leaves its job as it was.
             if mode == MODE_RETENTION:
+                _start_layout_backfills(tables, context)
                 _start_citation_walks(tables, context)
             return (_finish(aggregates_table, state, STATUS_COMPLETED) if mode == MODE_RETENTION
                     else {'status': 'nothing_to_do'})
         # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while
         # another holder has it, the run waits and hands over unchanged (migration_hold.py), up to MAX_LOCK_WAITS.
         starting_window = mode == MODE_RETENTION and state['generation'] == 0
+        if starting_window:
+            _start_layout_backfills(tables, context)
         # (7.612.00, voc-lead's 05:48, TENETS D5) a daily window starting marks the lock wanted and tries again within
         # its own invocation, as an erasure does: a holder that yields (M2's steps, the gone-copies job, at its next
         # page or record) lets it run that same day

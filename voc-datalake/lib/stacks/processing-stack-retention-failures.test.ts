@@ -3,7 +3,8 @@
  * is run (the export worker's figure and reason: with the 15-minute timeout a chain stays inside the erasure locks'
  * hour, STALE_AFTER in lambda/shared/source_erasure.py), no hidden retry, and an invocation that died or an event
  * dropped leaves a record in `voc-retention-failures`: CMK-encrypted, TLS only, kept one hour (an erasure's record holds
- * the erased value), its send in a managed policy of the role's own, the only SQS action the role holds. Its own file,
+ * the erased value), its send in the role's migration policy (no new managed policy: the role holds IAM's ten with the
+ * engineering agents, retention-layout-backfills.test.ts counts them), the only SQS action the role holds. Its own file,
  * so the other retention tests' registered digests stay.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -73,7 +74,7 @@ describe('voc-retention\'s invoke settings', () => {
     expect(destinations).toStrictEqual([{ 'Fn::GetAtt': [queueId, 'Arn'] }]);
   });
 
-  it('sends to it from a managed policy of the role\'s own, its only SQS action anywhere (G119)', () => {
+  it('sends to it from the role\'s migration policy (no new managed policy: IAM\'s ten per role), its only SQS action anywhere (G119)', () => {
     const [queueId] = failureQueue();
     const role = findWorkerFunction(template, 'voc-retention-').Role['Fn::GetAtt'][0];
     const statements = [...Object.entries(template.findResources('AWS::IAM::Policy')),
@@ -82,7 +83,7 @@ describe('voc-retention\'s invoke settings', () => {
       .filter(({ policy }) => isAttachedToRole(policy, role))
       .flatMap(({ logicalId, policy }) => policy.PolicyDocument.Statement.map((statement) => ({ logicalId, statement })))
       .filter(({ statement }) => statementActions(statement).some((action) => action.startsWith('sqs:')));
-    expect(statements.map(({ logicalId, statement }) => [logicalId.startsWith('RetentionWorkerRetentionUpkeepPolicy'),
+    expect(statements.map(({ logicalId, statement }) => [logicalId.startsWith('RetentionWorkerRetentionMigrationPolicy'),
       statementActions(statement), statement.Resource])).toStrictEqual([
       [true, ['sqs:SendMessage'], { 'Fn::GetAtt': [queueId, 'Arn'] }]]);
   });

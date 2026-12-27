@@ -90,11 +90,12 @@ The [migration into `default`](#the-migration-into-default-3h-m0-to-m4) does not
   voc-aggregates (`WS#{ws}#PLUGIN_CONFIG`). Nothing reads the older per-workspace Secrets Manager secrets
   `voc/ws/{ws}/credentials`, and they are not migrated: save each workspace's credentials, app connectors and
   scrapers again in it, then delete the `voc/ws/*` secrets by hand (about $0.40 a month each until deleted).
-- **Plans' registry.** A workspace's export manifest and its hard delete note `plans_backfill_pending` until
-  `.venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table <voc-agents> [--region R]` (a dry
-  run) and then the same with `--apply` have run to their end once: it lists any plan missing from its workspace's
-  registry and writes the mark they read (`plans_store.BACKFILL_MARK`). A deployment born on workspaces skips this
-  step: it holds no plan from before the registry, and VocCoreStack's creation writes the mark
+- **Plans' registry.** Since 8.01.00 voc-retention lists any plan missing from its workspace's registry on its own
+  and writes the mark (`plans_store.BACKFILL_MARK`; `lambda/jobs/retention/layout_backfills.py`, within a day or two
+  of the upgrade, [deployment.md](deployment.md)); until then a workspace's export and hard delete refuse by name
+  (`PlansBackfillPending`). `.venv/bin/python scripts/workspaces/plans_registry_backfill.py --agents-table
+  <voc-agents> [--region R]` (a dry run, then `--apply`) stays as a manual fallback. A deployment born on workspaces
+  skips this step: it holds no plan from before the registry, and VocCoreStack's creation writes the mark
   (`lambda/custom_resources/born_mark.py`, `PlansBackfillSeed`; only while the stack is being created on a
   voc-agents no older than it, never over a mark already there).
 - **Retention windows.** A deployment not born on workspaces runs `scripts/retention/move_windows.py` before its

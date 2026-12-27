@@ -21,9 +21,10 @@
  * count, never a lasting copy of the value; and its bodies are never shown: `GET /logs/system/queues` counts them only
  * (lambda/shared/system_queues.py; dlq-alarms.ts `COUNTED_ONLY_QUEUE_SLUGS`), and the logs API may not receive from it
  * (api-logs-diagnostics.ts). What failed is read from the job and audit rows and the worker's logs. CMK-encrypted like
- * every queue of the app, TLS only, no consumer, no fixed cost. Its send is in a managed policy of the role's own,
- * `RetentionUpkeepPolicy` (the inline policy is at its size margin, the others near their quota); the key's use is
- * the role's grant on the tables' CMK, which encrypts the queue too.
+ * every queue of the app, TLS only, no consumer, no fixed cost. Its send is a statement of one of the role's own
+ * managed policies (`host`: the migration policy, which has room; the inline policy is at its size margin, the walks'
+ * and reads' at their quota, and with the engineering agents the role holds IAM's ten managed policies, so a new one
+ * would fail the deploy); the key's use is the role's grant on the tables' CMK, which encrypts the queue too.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -48,9 +49,9 @@ export interface RetentionFailureRecord {
   policy: iam.ManagedPolicy;
 }
 
-/** The failure queue (its logical id `<worker>Failures…`) and the role's send, on that queue alone. Not
+/** The failure queue (its logical id `<worker>Failures…`) and the role's send, on that queue alone, in `host`. Not
  *  destinations.SqsDestination, whose grant adds every key action. */
-export function createRetentionFailureRecord(worker: Construct, role: iam.IRole,
+export function createRetentionFailureRecord(worker: Construct, host: iam.ManagedPolicy,
   uniqueName: (baseName: string) => string, key: kms.IKey): RetentionFailureRecord {
   const queue = new sqs.Queue(worker, 'Failures', {
     queueName: uniqueName(RETENTION_FAILURES_QUEUE_BASE_NAME),
@@ -65,14 +66,10 @@ export function createRetentionFailureRecord(worker: Construct, role: iam.IRole,
     reason: 'This queue IS the retention worker\'s terminal failure record (its async on-failure destination); '
       + 'nothing consumes it, so it has no DLQ of its own',
   }]);
-  const policy = new iam.ManagedPolicy(worker, 'RetentionUpkeepPolicy', {
-    description: 'The retention worker\'s own upkeep: the send of its failure record',
-    roles: [role],
-    statements: [new iam.PolicyStatement({
-      sid: 'RetentionFailureRecords', actions: ['sqs:SendMessage'], resources: [queue.queueArn],
-    })],
-  });
-  return { queue, policy };
+  host.addStatements(new iam.PolicyStatement({
+    sid: 'RetentionFailureRecords', actions: ['sqs:SendMessage'], resources: [queue.queueArn],
+  }));
+  return { queue, policy: host };
 }
 
 /** The worker's async invoke settings: no retry, the age above, the failure record as its on-failure destination,

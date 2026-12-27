@@ -3,9 +3,10 @@
 The pointer rows (``CREATOR#{sub}#TOKEN#{id}``, shared/mcp_global_tokens.py) turn
 "my tokens" into a key-condition Query on the caller's prefix plus a consistent
 BatchGetItem — no Scan and no read of the whole ``MCPGTOKEN`` partition once the
-backfill marker exists. Before it exists the old layout is merged in, so tokens
-minted before the index never vanish. The backfill script
-(scripts/mcp_tokens/backfill_creator_index.py) is exercised against the same table.
+index's mark exists. Before it exists the list completes the index itself (8.01.00,
+G113: shared/mcp_creator_index.py) and keeps the caller's pre-index tokens listed, so
+none vanishes. The manual backfill script (scripts/mcp_tokens/backfill_creator_index.py)
+is exercised against the same table.
 """
 from __future__ import annotations
 
@@ -16,8 +17,11 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from boto3.dynamodb.conditions import Key
 from global_mcp_world import World, global_mcp_world
 
+import mcp_tokens_handler
+from shared import mcp_creator_index
 from shared import mcp_global_tokens as gt
 from shared.test.repo_paths import load_module_from_path, repo_root
 
@@ -145,8 +149,75 @@ class TestTheOldLayoutUntilBackfilled:
         _mark_backfilled(world)
         spy = _QuerySpy(world.projects)
 
-        assert _list(world, 'alice', spy) == []  # not backfilled, so invisible: the script must run first
+        assert _list(world, 'alice', spy) == []  # marked, so the partition is never read again
         assert gt.token_sk('') not in spy.sort_key_prefixes()
+
+
+def _pointer(world: World, username: str, token_id: str) -> dict | None:
+    return world.projects.get_item(Key={'pk': gt.GLOBAL_TOKEN_PK,
+                                        'sk': gt.creator_index_sk(world.subs[username], token_id)}).get('Item')
+
+
+def _mark(world: World) -> dict | None:
+    return world.projects.get_item(Key=dict(mcp_creator_index.MARK_KEY)).get('Item')
+
+
+class TestTheListCompletesTheIndex:
+    """(8.01.00, G113) No operator step: the first list without the mark indexes every pre-index token, of every
+    minter, then marks; from then on the list reads the index alone."""
+
+    def test_one_list_indexes_every_minters_old_tokens_and_marks(self, world):
+        _legacy_token(world, 'alice', 'tok_legacy0000000001')
+        _legacy_token(world, 'bob', 'tok_legacy0000000002')
+
+        assert {t['token_id'] for t in _list(world, 'alice')} == {'tok_legacy0000000001'}
+
+        assert _pointer(world, 'alice', 'tok_legacy0000000001') is not None
+        assert _pointer(world, 'bob', 'tok_legacy0000000002') is not None
+        mark = _mark(world)
+        assert mark is not None
+        assert (mark['token_rows'], mark['skipped_malformed'], mark['by']) == (2, 0, 'voc-mcp-tokens-api')
+
+    def test_once_marked_the_next_list_reads_the_callers_prefix_alone(self, world):
+        _legacy_token(world, 'alice', 'tok_legacy0000000001')
+        _list(world, 'alice')
+        with patch.dict(mcp_tokens_handler._index_state, {'complete': False}):   # a cold container
+            spy = _QuerySpy(world.projects)
+            listed = _list(world, 'bob', spy) + _list(world, 'alice', spy)
+        assert [t['token_id'] for t in listed] == ['tok_legacy0000000001']
+        assert gt.token_sk('') not in spy.sort_key_prefixes()
+
+    def test_a_pass_over_its_cap_leaves_the_rest_and_the_mark_to_the_next_list(self, world):
+        _legacy_token(world, 'alice', 'tok_legacy0000000001')
+        _legacy_token(world, 'alice', 'tok_legacy0000000002')
+        with patch.object(mcp_creator_index, 'MAX_POINTERS_PER_PASS', 1):
+            first = {t['token_id'] for t in _list(world, 'alice')}
+            assert _mark(world) is None
+            second = {t['token_id'] for t in _list(world, 'alice')}
+        assert first == second == {'tok_legacy0000000001', 'tok_legacy0000000002'}
+        assert _pointer(world, 'alice', 'tok_legacy0000000002') is not None
+        assert _mark(world) is not None
+
+    def test_a_pointer_already_there_is_kept_byte_for_byte(self, world):
+        _legacy_token(world, 'alice', 'tok_legacy0000000001')
+        world.projects.put_item(Item=gt.creator_index_item(world.subs['alice'], 'tok_legacy0000000001', 'concurrent'))
+        _list(world, 'alice')
+        assert _pointer(world, 'alice', 'tok_legacy0000000001')['created_at'] == 'concurrent'
+
+    def test_a_row_no_pointer_can_key_is_counted_on_the_mark_never_indexed(self, world):
+        world.projects.put_item(Item={'pk': gt.GLOBAL_TOKEN_PK, 'sk': 'TOKEN#tok_x', 'token_id': 'tok_x'})
+        _list(world, 'alice')
+        assert _mark(world)['skipped_malformed'] == 1
+        pointers = world.projects.query(KeyConditionExpression=Key('pk').eq(gt.GLOBAL_TOKEN_PK)
+                                        & Key('sk').begins_with(gt.CREATOR_INDEX_SK_PREFIX))['Items']
+        assert pointers == []
+
+    def test_a_marked_deployment_writes_no_second_mark(self, world):
+        _mark_backfilled(world)
+        _legacy_token(world, 'alice', 'tok_legacy0000000001')
+        with patch.dict(mcp_tokens_handler._index_state, {'complete': False}):
+            _list(world, 'alice')
+        assert _mark(world) == {'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.CREATOR_INDEX_MARKER_SK}
 
 
 class TestTheBackfillScript:
@@ -166,8 +237,10 @@ class TestTheBackfillScript:
         assert backfill.parse_args(['--apply']).apply is True
 
     def test_apply_indexes_old_rows_writes_the_marker_and_is_idempotent(self, world, backfill):
-        _legacy_token(world, 'alice', 'tok_legacy0000000001')
         minted = world.mint('alice', scope='read')
+        # (8.01.00) The mint's own pass marked the index: a deployment the script runs on before any list has none.
+        world.projects.delete_item(Key={'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.CREATOR_INDEX_MARKER_SK})
+        _legacy_token(world, 'alice', 'tok_legacy0000000001')
 
         first = backfill.run(world.projects, apply=True)
         second = backfill.run(world.projects, apply=True)

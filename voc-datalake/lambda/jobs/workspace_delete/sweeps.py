@@ -797,10 +797,16 @@ def _counter_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     (7.616.00, P3-3) stage ``ws``: every counter partition the aggregator wrote for the workspace, read through its
     keys-only ``gsi2-by-workspace-counter`` index (``ws_counter`` = ``WS#{ws}#COUNTERS``), so a counter no stored item, setting
     or metric type names any more (a free-text subcategory whose items were erased, a category an item left, rows at
-    0: counter rows carry no TTL) goes too; then each listed partition's rows (``walk_listed``). Only a row written
-    before 7.616.00 carries no ``ws_counter``: such a row the other stages miss stays as counts (TENETS.md D5's gaps)
-    until an operator's backfill sets it."""
+    0: counter rows carry no TTL) goes too; then each listed partition's rows (``walk_listed``). A row written before
+    7.616.00 carries no ``ws_counter`` until voc-retention's layout backfill sets it (8.01.00, G113: its mark,
+    shared/plans_store.py ``COUNTERS_BACKFILL_MARK``, in the plans' key space this role reads); until then the sweep
+    refuses by name (``CountersBackfillPending``: the job fails resumable, nothing of the counters deleted yet) instead
+    of keeping such a row."""
     if cursor is None:
+        if ctx.plans is None:
+            ctx.count('counters_backfill_not_told')
+        elif not unthrottled(lambda: plans_store.counters_backfill_done(ctx.plans)):
+            raise plans_store.CountersBackfillPending('the counters backfill has not run yet')
         note(ctx, 'counter', (*(metric_partition(ctx.scope, pk) for pk in (*_FIXED_COUNTERS, *_closed_counters(ctx))),
                               meta_partition(ctx.scope)))
         return Batch([], {'stage': 'types', 'i': 0, 'start': None})
@@ -2021,8 +2027,9 @@ def _plans_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     stage = here.get(_STAGE_KEY)
     if stage == 'list':
         if here.get('reg') is None and not unthrottled(lambda: plans_store.backfill_done(table)):
-            # Plans approved before 7.617.00 may be in no registry until the backfill has run (counted, said).
-            ctx.counts['plans_backfill_pending'] = 1
+            # (8.01.00, G113) Plans approved before 7.617.00 may be in no registry until voc-retention's backfill has
+            # written its mark: refused by name, resumable once it has (never a plan kept unseen).
+            raise plans_store.PlansBackfillPending('the plans backfill has not run yet')
         rows, following = _registry_plans(ctx, here.get('reg'))
         _check_plans(ctx, table, rows)
         return Batch([], {_STAGE_KEY: 'list', 'reg': following} if following else {
@@ -2201,7 +2208,7 @@ SWEEPS: Final = (
     Sweep('feedback', 'feedback', _feedback_pages, delete_keys(lambda ctx: ctx.feedback),
           tombstone=_tombstone_feedback, note=_note_counters, grants=('feedback', 'aggregates', 'tombstones')),
     Sweep('counters', 'aggregates', _counter_pages, delete_keys(lambda ctx: ctx.aggregates),
-          grants=('aggregates', 'metricTypeIndex', 'workspaceCounterIndex')),
+          grants=('aggregates', 'metricTypeIndex', 'workspaceCounterIndex', 'plans')),   # plans: the G113 mark's read
     *(_family(name) for name in ('source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
                                  'prototype_pins', 'feedback_forms')),
     owner_list_sweep('import_runs', OWNER_LISTS['import_runs']),

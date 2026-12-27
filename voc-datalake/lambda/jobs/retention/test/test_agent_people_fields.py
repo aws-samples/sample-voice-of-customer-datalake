@@ -31,6 +31,7 @@ from jobs.retention.test.test_project_erasure import _list_workspace
 from jobs.retention.test.test_radar_people_fields import _job, erase_in_ws
 from jobs.retention.test.test_workspace_erasure import WS, WS_TWO
 from shared import agents_store
+from shared.test.layout_marks import seed_layout_marks
 from shared.test.moto_tables import create_table_with_gsi1
 from shared.ws_repo import WORKSPACE_FIELD, scope_from_message
 
@@ -51,6 +52,7 @@ def agents(aws) -> Iterator[Any]:
     """voc-agents with its listing index (core-stack.ts), the handler pointed at it."""
     resource = boto3.resource('dynamodb', region_name='us-east-1')
     table = create_table_with_gsi1(resource, AGENTS_TABLE, agents_store.AGENTS_INDEX)
+    seed_layout_marks(table)   # (8.01.00, G113) backfilled: no window here starts the layout backfills
     del aws
     with patch.object(handler, 'AGENTS_TABLE', AGENTS_TABLE):
         yield table

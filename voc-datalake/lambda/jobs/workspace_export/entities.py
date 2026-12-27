@@ -81,7 +81,6 @@ from jobs.workspace_export.participants import ENTITIES as PARTICIPANT_ENTITIES
 from jobs.workspace_export.participants import NOT_LISTED as PARTICIPANTS_NOT_LISTED
 from jobs.workspace_export.participants import SKIPPED as PARTICIPANTS_SKIPPED
 from jobs.workspace_export.participants import ParticipantsSource
-from jobs.workspace_export.plans import BACKFILL_PENDING as PLANS_BACKFILL
 from jobs.workspace_export.plans import ENTITIES as PLAN_ENTITIES
 from jobs.workspace_export.plans import LEFT_OUT as PLANS_LEFT_OUT
 from jobs.workspace_export.plans import NOT_THIS_WORKSPACES as PLANS_NOT_THIS
@@ -93,6 +92,7 @@ from jobs.workspace_export.project_fields import REFUSED, is_secret_name, nested
 from jobs.workspace_export.projects import DELETED_DURING, UNCLASSIFIED, ProjectSource
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
 from jobs.workspace_export.projects import check_cursor as check_project_walk
+from jobs.workspace_export.refusals import ExportRefused
 from shared.dynamo_values import as_count, plain
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, parse_iso_date
 from shared.form_test_responses import TEST_RESPONSES_PK
@@ -364,10 +364,6 @@ PLANS_NOTE: Final = (
     "each plan's row (the approved plan, its status and counts), its steps (with the writes the approver saw and "
     "accepted) and its journal. The approver is exported by their member id, not their name. A registry row naming a "
     'plan of another workspace, or of none, is counted and that plan not read (not_this_workspaces).')
-#: The sentence while the deployment's plans backfill has not run (plans.py ``BACKFILL_PENDING``).
-PLANS_BACKFILL_PENDING: Final = (
-    'Plans approved in this workspace before 7.617.00 may not be listed here: the deployment\'s plans backfill '
-    '(scripts/workspaces/plans_registry_backfill.py) has not run yet. Export again after it has.')
 #: What a reader of the prototypes' pins should know (7.353.00, 3h-S7).
 PINS_NOTE: Final = (
     "The testers' pins on the workspace's prototypes, with their threads (prototype_pins), found through the "
@@ -520,10 +516,6 @@ def check_settings_cursor(cursor: Mapping[str, Any]) -> str:
     if kind not in SETTINGS_KINDS:
         raise ValueError('the settings cursor names no settings kind')
     return str(kind)
-
-
-class ExportRefused(RuntimeError):
-    """The export cannot be made complete; its message names no row and says what to do (the job row's error)."""
 
 
 FEEDBACK_START_UNKNOWN: Final = ('The workspace counts feedback but records no first day for it (no earliest date '
@@ -889,13 +881,10 @@ def _entity_files(entity: str, files: Mapping[str, list[str]], counts: Mapping[s
 
 
 def _plans_section(counts: Mapping[str, int]) -> dict[str, Any]:
-    """The manifest's ``plans``: its note, the registry rows naming another workspace's plan or none, and while the
-    plans backfill has not run, the sentence that says what may be missing."""
-    section: dict[str, Any] = {'note': PLANS_NOTE, 'not_this_workspaces': int(counts.get(PLANS_NOT_THIS, 0)),
-                               'backfill_pending': bool(counts.get(PLANS_BACKFILL, 0))}
-    if section['backfill_pending']:
-        section['backfill_note'] = PLANS_BACKFILL_PENDING
-    return section
+    """The manifest's ``plans``: its note and the registry rows naming another workspace's plan or none.
+    ``backfill_pending`` stays for the format's readers, always False since 8.01.00 (G113): an export made before the
+    plans backfill's mark stops instead (refusals.py ``PLANS_BACKFILL_PENDING``), so a finished one misses no plan."""
+    return {'note': PLANS_NOTE, 'not_this_workspaces': int(counts.get(PLANS_NOT_THIS, 0)), 'backfill_pending': False}
 
 
 def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, Any], created_at: str,

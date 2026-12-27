@@ -56,6 +56,7 @@ from shared.retention import (
     ENGINEERING_MARK_COUNTER,
     ERASURE_JOB_PK,
 )
+from shared.test.layout_marks import seed_layout_marks
 from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 
 ENGINEERING_TABLE: Final = 'test-engineering'
@@ -128,6 +129,7 @@ def engineering(aws) -> Iterator[dict[str, Any]]:
     # voc-agents with its listing index, as core-stack.ts (VBF-2 part b: an erasure by email pages its listings).
     tables = {'engineering': create_pk_sk_table(ENGINEERING_TABLE, dynamodb),
               'agents': create_table_with_gsi1(dynamodb, AGENTS_TABLE, agents_store.AGENTS_INDEX)}
+    seed_layout_marks(tables['agents'])   # (8.01.00, G113) backfilled: no window here starts the layout backfills
     cognito, pool = _UserPool(), _UserPool.POOL
     # The memory's erasure writes typed values, through a low-level client of its own (the handler's).
     client = boto3.client('dynamodb', region_name=resource.region_name)

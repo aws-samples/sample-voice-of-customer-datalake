@@ -397,7 +397,12 @@ workspace's `ws/{ws}/raw/*` and `ws/{ws}/silver/*` and `ws/{ws}/exports/*` (one 
 pattern), `ListBucketVersions` on those prefixes, `AbortMultipartUpload` and `ListBucketMultipartUploads` for its
 exports, and an explicit Deny of any delete under `ws/{ws}/raw/s3_import/*` (`DenyWorkspaceImportOriginalDeletes`,
 `lib/stacks/retention-worker.ts`: import originals are listed for review), KMS,
-invoke itself; an erasure job's end notice to its starter (VocCoreStack's `jobs` publish managed policy,
+invoke itself; (8.01.00, G113) the layout backfills (`lambda/jobs/retention/layout_backfills.py`, started by every
+daily window while a mark is missing, in their own invocation: the counters' `ws_counter` through the keys-only Scan
+of voc-aggregates it holds, the plans' registry by a Scan of voc-agents for `pk`, `sk`, `workspace_id` and the index
+keys alone, in its migration policy, and a create-only PutItem there held to `WS#{one id}#AGENT_REGISTRY` and
+`PLAN#registry_backfill`, its marks, `lib/stacks/retention-layout-backfills.ts`; until they are written a
+workspace's export and hard delete refuse by name); an erasure job's end notice to its starter (VocCoreStack's `jobs` publish managed policy,
 `appsync:EventPublish` on `jobs` only; docs/realtime.md). Ingestion-side Lambdas (plugins, webhooks, manual import,
 feedback forms, data explorer) apply the source policy before archive/SQS and
 hold `comprehend:DetectPiiEntities` (docs/source-policies.md).
