@@ -98,6 +98,7 @@ from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_
 from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.ingest_tables import ScopedUpdates
 from shared.logging import logger, tracer
+from shared.pii_check import RECHECK_DELAY_SECONDS, Recheck, item_source, recheck_message
 from shared.project_gate import caller_from_event
 from shared.quarantine import QUARANTINE_PREFIX
 from shared.queued_stamp import stamped
@@ -142,6 +143,9 @@ ENGINEERING_PREFIX: Final = 'engineering/'
 FAILED_LIST = 'Failed to list S3 objects'
 FAILED_PREVIEW = 'Failed to preview file'
 FAILED_SAVE = 'Failed to save file'
+#: (8.01.00, G121) An edit whose owed name and address check could not be queued is not made.
+PII_CHECK_UNQUEUED = ('The name and address check of this edit could not be queued, so nothing was changed. '
+                      'Please retry.')
 # The connector a raw object created here records (shared/raw_versions.py), at the app release.
 DATA_EXPLORER_CONNECTOR = 'data_explorer'
 
@@ -694,6 +698,23 @@ def _update_kwargs(item: dict, key: dict, edits: FieldEdits, change: CategoryCha
     }
 
 
+def _queue_owed_check(item: dict) -> None:
+    """(8.01.00, G121) An edit whose redaction the entity model could not finish marks the item ``pii_check: pending``
+    (``shared.feedback_field_edits``); its recheck goes on the processing queue first, 15 minutes on, in the request's
+    workspace (shared/pii_check.py). No queue, or a send that fails, is a 503 and the edit is not made: a marked item
+    is never left without its check."""
+    if not PROCESSING_QUEUE_URL:
+        raise ServiceError(PII_CHECK_UNQUEUED)
+    message = workspace_payload(recheck_message(Recheck(item_source(item), str(item['feedback_id'])), None),
+                                _request.context())
+    try:
+        sqs_client.send_message(QueueUrl=PROCESSING_QUEUE_URL, MessageBody=json.dumps(message),
+                                DelaySeconds=RECHECK_DELAY_SECONDS)
+    except (ClientError, BotoCoreError) as e:
+        logger.warning(f"The owed name and address check could not be queued: {type(e).__name__}")
+        raise ServiceError(PII_CHECK_UNQUEUED) from e
+
+
 @app.put("/data-explorer/feedback")
 @tracer.capture_method
 def save_feedback():
@@ -750,6 +771,8 @@ def save_feedback():
     # The review as it was before the edit (TENETS.md D1), kept first: an edit whose version cannot be kept is not
     # made (a workspace's under its own silver tier).
     keep_before_edit(item, edit, kwargs, workspace=scope)
+    if edits.pii_pending:
+        _queue_owed_check(item)
     try:
         apply_conditional_update(view, kwargs)
     except ConflictError:

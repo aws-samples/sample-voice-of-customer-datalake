@@ -20,6 +20,7 @@ stored in `voc-aggregates` as `pk=SETTINGS#sources, sk=config`, up to 50 of them
 | `retention_days` | `null` (keep forever) or 30–3650. **A window, not a profile field** (below) | `null` |
 | `retention_legal_basis` | Why the source's items are deleted after `retention_days` (≤ 300 characters, for example "DPA with vendor X, 12 months"). **Required** with every window (400 otherwise); `null` without a period. A window saved before 6.00.00 with no basis keeps running: its audit rows and tombstones say `legal_basis: "not recorded (set before 6.00.00)"`, and the Sources page asks for one before the next save | `null` |
 | `restricted` | Hidden from users without an explicit grant | `false` |
+| `pii_llm` | `true`: under `redact` or `summary_only`, the enrichment model also finds names and addresses in the source's texts in a language Comprehend does not read ([below](#names-and-addresses-in-other-languages-pii_llm-80100)); stored only when on, anything but a boolean is a 400 | off |
 | `dimension_defaults` | `{key: value}` applied when the message sets none ([dimensions.md](dimensions.md)) | `{}` |
 | `tags` | Added to every item of the source | `[]` |
 
@@ -166,7 +167,8 @@ explorer. This is `shared/source_policy.apply_source_policy`.
   - Amazon Comprehend `DetectPiiEntities` additionally replaces names and addresses with
     `[NAME]` / `[ADDRESS]`. This runs only when `PII_COMPREHEND=1` (set on every ingestion
     Lambda) and only for a language Comprehend PII supports: **English and Spanish**. Text
-    in any other language, or longer than 100,000 bytes, gets the regex rules only.
+    in any other language, or longer than 100,000 bytes, gets the regex rules only, unless its
+    source opted in to the model's pass (`pii_llm`, below).
   - When Comprehend fails on a text it should have read (after its retries), every upload (a manual review
     import, a CSV or JSON upload, a form import) refuses that row and counts it with the skipped rows of its import
     history, never keeping the regex result alone (`shared/ingest_archive.py`). The upload's answer names
@@ -177,8 +179,34 @@ explorer. This is `shared/source_policy.apply_source_policy`.
     so: the CSV and JSON uploads name them by number ("3 rows were left out …: rows 2, 4, and 1 more", a
     JSON item by its place in the file, the items skipped before Import counted), a paste returns to its paste step,
     its source kept, naming each review by its number and opening words, each with "Send just those again to import
-    them"; the import wizard lists them with a survey's refused rows. One live record (a form submission, a Data
-    Explorer or field edit, a voice transcript) keeps the regex result, counted by the `PiiComprehendFailures` metric.
+    them"; the import wizard lists them with a survey's refused rows. A live record (a form submission, a plugin's
+    or a webhook's item, a Data Explorer field edit, a voice transcript) cannot be sent again by its author, so
+    since 8.01.00 it is never kept silently with the patterns' redaction alone (`lambda/shared/pii_check.py`):
+    - a queued record is marked `pii_check: pending` (counted by `PiiCheckPending`, beside
+      `PiiComprehendFailures`). The processor runs Comprehend on it again before it enriches it; when that passes,
+      the item is stored with the stricter redaction and no mark (`PiiCheckPassed`);
+    - when it fails again, the item is stored marked (the attribute shows in the Data Explorer and the data
+      catalogue) and the processor queues a recheck on the processing queue, 15 minutes on (`PiiCheckStillPending`).
+      The recheck reads the item, runs Comprehend over every text the policy redacts (the customer's text, the
+      title, the metadata and the enrichment's text made from them), keeps the item's Silver version first
+      ([Data lake structure → Silver history](data-lake-structure.md#silver-history-silver)), then writes the
+      stricter texts in place with `updated_by` system and `change_reason` `pii_check`, and removes the mark
+      (`PiiCheckPassed`). The version it keeps is redacted too (the owner's decision, 8.01.00): it holds the stricter
+      texts in the fields the recheck changes, so no history keeps a name or address the check found, and it records
+      the change (`reason` `pii_check`, `changed_fields`, and `redacted`: those fields and the recheck's stamp); a
+      recheck that finds nothing new keeps a true copy. A version kept before the recheck by another change (a
+      category edit, a reprocess) while the item was marked still holds the patterns' redaction alone. A recheck that
+      fails again queues the next one; after 7 days of tries the item keeps its mark and `PiiCheckExpired` is
+      counted and logged;
+    - a Data Explorer edit whose text Comprehend could not read is saved marked, and its recheck is queued before
+      the edit is written (a queue that cannot take it answers 503 and nothing changes);
+    - a voice transcript is not saved: the session goes back to ended with its scratch files kept (until the
+      scratch prefix expires them) and marked `pii_check: pending`, and its starter's next look at it saves it once
+      Comprehend reads it.
+
+    No fixed cost: one SQS message and one processor run per try, only while Comprehend fails. The kept Silver
+    version holds the patterns' redaction alone, like every earlier version of the item; only `voc-retention` deletes
+    it (with the item, or an erasure that matches it).
     The local mock leaves out a row whose text holds `#unreadable`, to see this without Comprehend.
 - **`summary_only`**:
   - The same redaction is applied, and then the processor stores **derived fields only**.
@@ -197,6 +225,32 @@ form submit, CSV/JSON upload and data explorer routes answer `503` with "Source 
 temporarily unavailable; please retry shortly". The processor uses the policy the message
 carries (`pii_policy_applied`); a message that carries none and whose profile cannot be read
 is raised back to SQS and retried.
+
+### Names and addresses in other languages (`pii_llm`, 8.01.00)
+
+Comprehend finds names and postal addresses only in English and Spanish. A source whose reviews come in other
+languages can opt in, per profile, to a second pass by the **enrichment model**: `pii_llm: true` (Administration →
+Privacy & access → Source policies, or a workspace's settings: the switch "Find names and addresses in other
+languages", shown under `redact` and `summary_only`). It is off by default.
+
+- **Where it runs.** In the feedback processor, before the review is enriched or stored
+  (`lambda/shared/pii_llm.py`, `processor/handler.py` `_with_owed_check`): for a redacted message of an opted-in
+  source whose `language` is not English or Spanish, or is unknown. The text, the title and every metadata string
+  are sent in one call (one per 20,000 characters); the model answers the names and the addresses as written, and
+  only a string the texts hold is replaced, with `[NAME]` / `[ADDRESS]`. The texts are data to the model, never
+  instructions. No ingestion Lambda calls the model, so the queue message still holds those names until the
+  processor reads it (as every message did before 8.01.00); nothing is stored before the pass.
+- **Which model.** The `enrichment` surface's (Administration → AI models: Haiku by default), resolved through
+  `shared/model_config.py` and called through `shared/converse.py`; the processor already holds that grant.
+- **A pass that fails** (a throttle, an answer that is not the object asked for) is counted (`PiiModelFailures`)
+  and handled like a Comprehend failure: the review is stored marked `pii_check: pending` and rechecked
+  ([above](#pii-handling-at-ingestion)), the recheck running the model's pass again. A Data Explorer edit of such a
+  review marks it the same way, so its recheck runs the pass on the edited text.
+- **Cost.** Pay per use, no fixed cost: one enrichment-model call per review of an opted-in source in another
+  language (a few hundred input tokens for a short review, under a hundred output tokens), plus one per recheck.
+  Nothing runs for a source that did not opt in, or for English and Spanish text.
+- **Limits.** The model can miss a name or flag a word that is not one; Comprehend's own limits apply to English
+  and Spanish. For a source where no name may ever be stored, `summary_only` remains the strictest policy.
 
 ### Limitation: CSV whole-file archives
 
@@ -367,8 +421,16 @@ How it works:
   `deleted_objects`. A whole-source erasure also sweeps what is left under `silver/<source>/`. A kept
   version holds only what its item held, and under a `summary_only` policy never the fields that policy
   drops (`normalized_text`, `direct_customer_quote`, `author`, `title`, `metadata`), even if an item from
-  before 6.03.00 still holds them. **Removing personal data by hand** (a Data Explorer edit of a leaked email)
-  keeps the version from before the edit, which still holds it. Erase the value BEFORE editing it out (the
+  before 6.03.00 still holds them. **A value only a kept version holds** (since 8.01.00): a CSV correction that
+  replaces an item's `author`, address (`metadata.email`, `submitter_email`) or `csv_row_id` names the field on the
+  item (`replaced_person_fields`, `lambda/shared/silver_people.py`), and an erasure by that field reads, beside its
+  matches, the kept versions of each such item (`lambda/jobs/retention/silver_history.py`: one listing of its folder
+  and one read of each version), and deletes every version of each kept file whose item matches the erasure by the
+  erasure's own rule, tombstoned first (`AUDIT#tombstone#<source>` / `[<ws>#]<feedback_id>#silver#<file>`), counted in
+  `silver_versions_erased`; the item and its other versions stay (in a workspace's own job, through its index walk:
+  its own items only). **Removing personal data by hand** (a Data Explorer edit of a leaked email
+  in the text) keeps the version from before the edit, which still holds it (an edit changes no person field, so no
+  erasure looks there). Erase the value BEFORE editing it out (the
   erasure matches the item while it still holds the value, and deletes the item with every kept version), or
   afterwards erase the item by a value it still holds (its `source_id`). An erasure by the removed value
   alone finds nothing, because it matches items as they are stored now (see "What erasure does not reach").
@@ -616,14 +678,17 @@ How it works:
   Query of the review's id partition and a GetItem per hit, whatever the table's size. **Consistency**: neither read
   is consistent at the index. The deployment's Scan reads eventually consistent pages too (`_scan_page` sets no
   `ConsistentRead`), and the walk adds the index's replication lag; each hit is decided on the row as a strongly
-  consistent read returns it. What remains: a review written, or reaching the index, after the walk passed its day
-  is left for the next erasure (as a review written behind a Scan's pages was), and so is a review written just
-  before the gsi4 Query but not yet in gsi4 (an erasure by source id), and so is a review whose matched attribute
-  (author, source id, CSV row, address) changed into the erased value within the index's replication lag: the
-  index's copy still holds the old value, its filter rules the review out, and it is never read again (the Scan's
-  eventually consistent pages had the same window, without the lag); a review with no `gsi1pk` is on no day, one
-  with no `gsi4pk` on no id partition (none is written so: only the processor's first put stamps them, tested both
-  ways). The two fallbacks Scan the table: a job handed over with a Scan cursor finishes as it
+  consistent read returns it. **The re-read** (since 8.01.00): once the walk reaches its end it waits a second
+  (once a job) and reads again what a late write or the index's lag could have kept from it, by source id the id
+  partition, by the day walk yesterday's and today's partitions (UTC), each hit decided the same way (a row already
+  erased is gone, one that no longer matches is left); one more Query of the id partition, or two days' Queries. So a
+  review written to today or yesterday after the walk read that day, one written just before the gsi4 Query but not
+  yet in gsi4, and one whose matched attribute (author, source id, CSV row, address) changed into the erased value
+  within the index's replication lag are erased too. What remains: a review written, or reaching the index, after the
+  re-read read its partition, and one whose processing day is older than yesterday that reached the index more than a
+  day late, left for the next erasure (as a review written behind a Scan's pages was); a review with no `gsi1pk` is on
+  no day, one with no `gsi4pk` on no id partition (none is written so: only the processor's first put stamps them,
+  tested both ways). The two fallbacks Scan the table: a job handed over with a Scan cursor finishes as it
   started, and a workspace whose `META` names no `created_at` (no first day; or voc-workspaces not configured: each
   logged with its own warning, and the job and audit rows say `workspace_item_scans: 1`). The deployment's
   erasures, an erasure by email that reaches every workspace included, and the retention window Scan the table.
@@ -649,15 +714,15 @@ How it works:
   workspace: every version of its raw objects under `ws/{ws}/raw/…` and every kept Silver version under
   `ws/{ws}/silver/<source>/<feedback_id>/`. A workspace item follows its `s3_raw_uri` only under its own
   `ws/{ws}/raw/` (a deployment item only under `raw/`), so no item reaches another scope's objects. A row
-  whose partition starts `WS#` but names no workspace is never handled as the deployment's: an erasure job
-  fails (`Run failed (ValueError)`) before that row, or anything after it on its page, is deleted, and stops
-  there; the daily retention run skips the row and counts it instead (`unscoped_rows_skipped` on its audit
-  row, metric `RetentionUnscopedRowsSkipped`; it may count a row more than once across a hand-over, above 0
-  is what matters), so the windows keep running. **Runbook:** an erasure that fails with
-  `Run failed (ValueError)` and does not name a whole source, or a retention audit row with
-  `unscoped_rows_skipped`, means such a row exists: find it (a Scan of `voc-feedback` for a `pk` that
-  starts `WS#` but has no `ws_` + 26-character id after it) and remove it by hand; until then every erasure
-  that matches that row (an erasure by email whose value it holds) stops at the same point. The job and audit rows count workspace items in `deleted_workspace_items` (part of
+  whose partition starts `WS#` but names no workspace is never handled as the deployment's, nor deleted or changed:
+  every run skips it (since 8.01.00 an erasure as well as the daily retention run; a feedback item, a Radar review
+  and a board request or +1 alike) and goes on, so one corrupt row never fails every erasure that matches it. The
+  run counts it (`unscoped_rows_skipped` on the job and audit rows, shown in Administration; it may count a row more
+  than once across a hand-over, above 0 is what matters) and prints `RetentionUnscopedRowsSkipped`, which the
+  `retention-runs` alarm sums. **Runbook:** a job or retention audit row with `unscoped_rows_skipped`, or that alarm,
+  means such a row exists: find it (a Scan of `voc-feedback`, `voc-radar` or `voc-feature-requests` for a `pk` that
+  starts `WS#` but has no `ws_` + 26-character id after it) and remove it by hand, then run again the erasures whose
+  value it holds (it is the only row they left). The job and audit rows count workspace items in `deleted_workspace_items` (part of
   `deleted_items`, shown once above 0, also in Administration). The deployment's lineage pass finds no workspace
   item: its lookup is by `{feedback_id}` tombstone keys, a workspace tombstone's is `<ws>#<feedback_id>`, it
   reads the deployment's own projects only (through their registry and each project's partition by
@@ -676,7 +741,9 @@ How it works:
   own, over that workspace) also reaches the addresses in the workspaces' projects: a review link's audience loses
   the address (its domains stay, and a domain may still admit the person; a link left admitting nobody is revoked);
   a review-link reviewer's comment threads and replies lose the author's email, email digest and name (a reviewer's
-  name is removed, not relabelled; the text stays, and is not searched); any other name field that is the address
+  name is removed, not relabelled; the text stays, but since 8.01.00 the address itself is taken out of every
+  thread's and reply's text, whoever wrote it: the literal, case-insensitive, becomes `[removed]`, counted in
+  `free_text_redacted`; a name in the text is not searched); any other name field that is the address
   (a member's or persona's author name, a resolver's, a link's creator or revoker, a persona research note's author)
   becomes "Team member"; a project's `owner_email` and the `members` entries whose email or name is the address lose
   them (the address and name are removed; the sub stays: an access entry, or a thread author's id). Each change is
@@ -709,7 +776,8 @@ How it works:
   (`--unmark`, then `--apply`). Every other run deletes and owes its lineage marks instead (above;
   docs/deployment.md, "The review registries' backfill"). The check cannot see an unlisted review link, an unlisted
   comment series or an unlisted deleted project; the marker is read again at each invocation's start.
-  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; a thread written to a series it already walked is the next erasure's). A
+  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; since 8.01.00 every series is read once more at the end of its scope's walk, so a thread written to a series after
+  its walk is de-identified too; one written after that re-read is the next erasure's). A
   product document is judged by its extracted text, whatever its kind (a PDF's text, an image's description): one
   whose filename, text or (a link's) address, final address or title holds the address is listed in
   `files_needing_review`, one with no text yet (pending, failed) in `files_not_checked`. A product proposal
@@ -744,8 +812,8 @@ How it works:
   120 characters) becomes "Team member", its text and writer id kept, each change recorded before and after in the
   projects walk's audit partition (`kind` `pin`) and counted in `pin_replies_deidentified`. A workspace's pins
   (`WS#<ws>#PINS#…`) are reached through the workspace layer only. Not
-  reached: a pin whose prototype row and pin form were both deleted; a reply's text that names the person
-  (never searched); a project bundle that copied pin replies, names included, onto an operator's machine.
+  reached: a pin whose prototype row and pin form were both deleted; a name a reply's text holds (since 8.01.00 the
+  erased address itself leaves every reply's text, counted in `free_text_redacted`); a project bundle that copied pin replies, names included, onto an operator's machine.
   The deployment's job says `pins_walked: true` once its walk has reached every pin it can: submit
   again an erasure by email without a source whose row does not say so, if the person replied to pins on 7.09.05 or earlier.
 - **Participants** ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). An `email`
@@ -937,7 +1005,10 @@ How it works:
   decided: …") names "Team member" there instead, the rest of the line kept, counted in `agent_people_fields_cleared`
   (matched by the username alone: the line holds no `sub`). Not reached: a run already under way when the erasure
   lands (a plain run's next steps act as no one; an engineering run keeps the person as its `actor` until it ends:
-  the engineering runs' actors below), and a journal's other free text. Cost: one paged Query of each agent's and workflow's partition per listed scope,
+  the engineering runs' actors below), and a name another journal line quotes. Since 8.01.00 the projects walk also
+  takes the erased address itself out of every run's journal (each event's `summary`, `[removed]` in its place, with
+  or without an account; `lambda/jobs/retention/journal_text.py`, after each scope's comment series: one Query per page
+  of agents, of each agent's runs and of each run's journal), counted in `free_text_redacted`. Cost: one paged Query of each agent's and workflow's partition per listed scope,
   billed on each row's whole size (a run's row carries its context), and of each decided run's journal.
 - **Plan mode's approvers** (`lambda/jobs/retention/person_walks.py`). In the deployment's own
   scope (a plan's keys carry no workspace, so a workspace's own erasure does not reach them), for each of the
@@ -1213,7 +1284,7 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
 | A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
-| An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |
+| A value a hand edit removed from an item's text | `silver/<source>/<feedback_id>/` | An edit changes the enrichment and the text, never a person field, so no erasure looks in that item's history (since 8.01.00 one by `author`, email or CSV row does reach a version whose item a CSV correction moved on: `silver_versions_erased`). Erase the value before editing it out, or delete every version under that item's folder with an admin role |
 | A workspace's engineering data for a workspace the listing no longer names | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. The walk pages the listing by workspace id (8.00.00 W7b: `gsi1-listing-by-id`), so a rename while it runs moves no workspace out of its reach |
 
 **The corpus ids on generated artefacts.** A persona, research report, PRD, PR/FAQ or

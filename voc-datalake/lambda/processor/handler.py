@@ -38,6 +38,7 @@ import json
 import os
 import re
 import threading
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -56,7 +57,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 
 from shared import erased_items, radar_store, workspace_deletes
-from shared.aws import consistent_item, get_bedrock_client, get_dynamodb_resource, is_conditional_check_failure
+from shared.aws import (
+    consistent_item,
+    get_bedrock_client,
+    get_dynamodb_resource,
+    get_sqs_client,
+    is_conditional_check_failure,
+)
 from shared.batch import ConcurrentSqsBatchProcessor, batch_lambda_handler
 from shared.categorization import (
     Enrichment,
@@ -113,10 +120,22 @@ from shared.ingest_schemas import (
     safe_validate_message,
     validate_link_batch,
 )
-from shared.ingest_tables import table_view, update_with_key
+from shared.ingest_tables import ScopedUpdates, table_view, update_with_key
 from shared.logging import logger, metrics, tracer
 from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.model_profile import PAYLOAD_KEY, model_profile_scope, profile_from_payload
+from shared.pii_check import (
+    PII_CHECK_FIELD,
+    PII_CHECK_PENDING,
+    PII_RECHECK,
+    Recheck,
+    is_pending,
+    item_source,
+    parse_recheck,
+)
+from shared.pii_llm import ModelCall, enrichment_model_call, model_redacted_message, needs_model
+from shared.pii_recheck import RecheckDeps, marked_update, run_recheck, send_recheck
+from shared.pii_redaction import EntityModelFailed
 from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
 from shared.radar_brands import brand_key
 from shared.radar_routing import BrandLabels
@@ -124,8 +143,10 @@ from shared.raw_fallback import archive_inline_raw
 from shared.review_date_index import item_index_keys
 from shared.silver_provenance import (
     REASON_CSV_CORRECTION,
+    REASON_PII_CHECK,
     REASON_SOURCE_UPDATE,
     SYSTEM_ACTOR,
+    SilverRedaction,
     fields_of_update,
     keep_silver_version,
     provenance,
@@ -140,6 +161,7 @@ from shared.source_profiles import (
     load_source_settings,
     profile_for,
 )
+from shared.source_policy import recheck_message_entities
 from shared.source_updates import (
     UPDATE_APPLY,
     UPDATE_STALE,
@@ -197,12 +219,99 @@ workspace_active = WorkspaceStatusCheck(workspaces_table)
 radar_brand_labels = BrandLabels()
 # Marked by every record that stored a Radar review; flushed once per batch.
 radar_changed = BatchBump(bump_radar_version)
+# (8.01.00, G121) The processing queue, for an item's owed name and address check (shared/pii_check.py): its client
+# built here, not on a worker thread (see get_bedrock_client above). Unset (a test), no check is queued.
+PROCESSING_QUEUE_URL = os.environ.get('PROCESSING_QUEUE_URL', '')
+if PROCESSING_QUEUE_URL:
+    get_sqs_client()
 
 
 def _update_in(scope: WorkspaceScope | None, update_kwargs: dict) -> None:
     """``update_item`` of an update built with its ``Key`` (shared/source_updates.py, shared/csv_updates.py)."""
     update_with_key(table_view(scope, feedback_table), update_kwargs)
 
+
+def _queue_recheck(item: dict, scope: WorkspaceScope | None, attempt: int = 0) -> None:
+    """(8.01.00, G121) The owed name and address check of ``item`` (marked ``pii_check: pending``), queued 15 minutes
+    on (shared/pii_check.py). A send that fails raises: the record is retried before anything is written."""
+    if not PROCESSING_QUEUE_URL:
+        logger.warning('No processing queue configured: the owed name and address check is not queued')
+        return
+    send_recheck(get_sqs_client(), PROCESSING_QUEUE_URL,
+                 Recheck(item_source(item), str(item['feedback_id']), attempt), scope)
+
+
+def _model_pass_wanted(source_platform: object, language: object, scope: WorkspaceScope | None) -> bool:
+    """(8.01.00, G122) Whether a redacted record's texts also go through the enrichment model's name and address
+    pass (shared/pii_llm.py): its language is one Comprehend does not read (unknown included) and its source's
+    profile in ``scope`` opted in (``pii_llm``). FAILS CLOSED like ``pii_policy_for``: unreadable profiles raise
+    ``SourceProfilesUnavailable`` (SQS retries), never a pass skipped by default."""
+    if not needs_model(language if isinstance(language, str) else None):
+        return False
+    settings = source_settings(scope)
+    if _sources_failed(scope):
+        raise SourceProfilesUnavailable
+    profile = profile_for(settings.profiles, str(source_platform or 'unknown'), default_pii=settings.default_pii,
+                          workspace=scope is not None)
+    return profile.get('pii_llm') is True
+
+
+def _with_owed_check(raw_record: dict, scope: WorkspaceScope | None) -> dict:
+    """A redacted message read again before anything else reads it: by Comprehend when the source policy marked it
+    ``pii_check: pending`` (shared/source_policy.py ``recheck_message_entities``), and by the enrichment model when
+    its source opted in for its language (``_model_pass_wanted``). A passing fault leaves no pattern-only item; a pass
+    that fails again keeps (or sets) the mark: the item is stored marked and its check queued. An ``allow`` message
+    carries no mark (the policy drops one a payload sent) and is never read again."""
+    unmarked = {key: value for key, value in raw_record.items() if key != PII_CHECK_FIELD}
+    if raw_record.get('pii_policy_applied') in (None, PII_ALLOW):
+        return unmarked
+    pending = is_pending(raw_record)
+    model = _model_pass_wanted(raw_record.get('source_platform'), raw_record.get('language'), scope)
+    if not pending and not model:
+        return unmarked
+    try:
+        checked = recheck_message_entities(raw_record) if pending else unmarked
+        if model:
+            checked = model_redacted_message(checked)
+    except EntityModelFailed:
+        count_metric('PiiCheckStillPending')
+        return {**unmarked, PII_CHECK_FIELD: PII_CHECK_PENDING}
+    count_metric('PiiCheckPassed')
+    return checked
+
+
+def _model_for(scope: WorkspaceScope | None) -> Callable[[Mapping[str, Any]], ModelCall | None]:
+    """A stored item's model pass (shared/pii_recheck.py ``RecheckDeps.model_for``): the enrichment model when the
+    item's source opted in for its language in ``scope``, else None."""
+    def model_for(item: Mapping[str, Any]) -> ModelCall | None:
+        language = item.get('original_language') or item.get('language')
+        return enrichment_model_call if _model_pass_wanted(item.get('source_platform'), language, scope) else None
+    return model_for
+
+
+def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
+    """(8.01.00, G121) A ``pii_recheck`` message: one try of a stored item's owed check (shared/pii_recheck.py), the
+    key derived here from the workspace the message names, the source and the id, as ``process_feedback`` keys an
+    item. A malformed message is rejected (the dead-letter queue)."""
+    try:
+        recheck = parse_recheck(raw_record)
+    except ValueError as error:
+        count_metric("ValidationFailures")
+        raise MessageRejectedError(PII_RECHECK, 'recheck', [str(error)]) from error
+
+    def keep_version(item: dict, kwargs: dict, redaction: SilverRedaction | None) -> None:
+        # The version holds the stricter texts the update writes (shared/silver_provenance.py SilverRedaction).
+        keep_silver_version(item, actor=SYSTEM_ACTOR, reason=REASON_PII_CHECK,
+                            changed_fields=fields_of_update(kwargs), scope=scope, redaction=redaction)
+
+    def requeue(next_try: Recheck) -> None:
+        if PROCESSING_QUEUE_URL:
+            send_recheck(get_sqs_client(), PROCESSING_QUEUE_URL, next_try, scope)
+
+    deps = RecheckDeps(ScopedUpdates(scope, feedback_table), keep_version, requeue, PRIMARY_LANGUAGE,
+                       _model_for(scope))
+    outcome = run_recheck(item_key(scope, recheck.source, recheck.feedback_id), recheck, deps)
+    return {"status": f"pii_check_{outcome}", "feedback_id": recheck.feedback_id}
 # Idempotency configuration - prevents duplicate processing on SQS retries
 # Records are tracked for 1 hour (3600 seconds) to handle delayed retries
 if IDEMPOTENCY_TABLE:
@@ -691,6 +800,7 @@ def refresh_stored_item(stored: dict, raw_record: dict, scope: WorkspaceScope | 
         kwargs = _reenrichment_update(stored, raw_record, refreshed_at, scope)
     else:
         kwargs = attributes_update(stored, raw_record, refreshed_at)
+    kwargs = _marked_if_owed(stored, raw_record, kwargs, scope)
     _keep_previous(stored, kwargs, REASON_SOURCE_UPDATE, scope)  # first: no update lands without its version
     try:
         _update_in(scope, kwargs)
@@ -747,6 +857,7 @@ def refresh_csv_item(stored: dict, raw_record: dict, scope: WorkspaceScope | Non
     enrichment_failed = wants_reenrichment and reenriched is None
     kwargs = csv_update(stored, raw_record, pii_policy, now_iso(), reenriched, moves_category, enrichment_failed,
                         scope)
+    kwargs = _marked_if_owed(stored, raw_record, kwargs, scope)
     _keep_previous(stored, kwargs, REASON_CSV_CORRECTION, scope)  # first: no update lands without its version
     try:
         _update_in(scope, kwargs)
@@ -757,6 +868,15 @@ def refresh_csv_item(stored: dict, raw_record: dict, scope: WorkspaceScope | Non
     logger.info(f"Updated stored feedback {stored.get('feedback_id')} from a corrected CSV row")
     count_metric(_csv_update_metric(wants_reenrichment, enrichment_failed))
     return decision
+
+
+def _marked_if_owed(stored: dict, raw_record: dict, update_kwargs: dict, scope: WorkspaceScope | None) -> dict:
+    """(8.01.00, G121) An in-place update from a copy whose name and address check is still owed: the item marked
+    ``pii_check: pending`` with it, and its check queued first (a failed send retries the record, nothing changed)."""
+    if not is_pending(raw_record):
+        return update_kwargs
+    _queue_recheck(stored, scope)
+    return marked_update(update_kwargs)
 
 
 def _keep_previous(stored: dict, update_kwargs: dict, reason: str, scope: WorkspaceScope | None = None) -> None:
@@ -1013,6 +1133,8 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
         'author': raw_record.get('author'),
         'title': raw_record.get('title'),
         'metadata': raw_record.get('metadata') or None,
+        # (8.01.00, G121) Its texts still owe the entity model's check (shared/pii_check.py); None-stripped otherwise.
+        'pii_check': raw_record.get('pii_check'),
         **classification_attributes(raw_record, categories_config, enrichment, scope),
     }
 
@@ -1364,6 +1486,8 @@ def _process_record(raw_record: dict) -> dict:
         return dropped
     if CSV_LINKS in raw_record:
         return _link_batch(raw_record, scope)
+    if PII_RECHECK in raw_record:
+        return _pii_recheck(raw_record, scope)
 
     # Validate the message before processing
     validated_record, validation_errors = validate_sqs_message(raw_record, scope)
@@ -1377,8 +1501,8 @@ def _process_record(raw_record: dict) -> dict:
         # exactly the messages it existed to catch.
         raise MessageRejectedError(source_platform, source_id, validation_errors or ['message did not validate'])
 
-    # Use validated record for processing
-    raw_record = validated_record
+    # Use validated record for processing; a message whose name and address check is owed is read again first.
+    raw_record = _with_owed_check(validated_record, scope)
 
     # Create idempotency key from source + id (+ a content fingerprint for issues,
     # so a genuinely newer copy is not answered by the first copy's record).
@@ -1541,6 +1665,10 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
     refused = _erased_check(raw_record, processed_item, scope).refused
     if refused is not None:
         raise _ErasedMeanwhile(refused)
+    if is_pending(processed_item):
+        # (8.01.00, G121) Queued BEFORE the put: a send that fails retries the record with nothing written, and a
+        # put lost to another copy leaves a check that finds the item clear or gone.
+        _queue_recheck(processed_item, scope)
     if not write_to_dynamodb(processed_item, scope):
         return _after_lost_put(raw_record, processed_item, scope)
     count_metric("FeedbackProcessed")

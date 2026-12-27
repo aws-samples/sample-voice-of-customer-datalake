@@ -375,3 +375,58 @@ class TestTheProductInterview:
             transcripts.finalize(product, {**PRODUCT_CONFIG, 'session_id': SID}, workspace=None)
         with pytest.raises(NotFoundError):
             transcripts.finalize(product, {**CONFIG, 'session_id': PRODUCT_SID}, workspace=None)
+
+    def test_a_failed_name_and_address_check_keeps_the_session_for_a_retry(self, product, monkeypatch):
+        # (8.01.00, G121) The same as a persona session's (TestAnOwedNameAndAddressCheck): nothing saved, ended, marked.
+        monkeypatch.setenv('PII_COMPREHEND', '1')
+        failing = Mock()
+        failing.detect_pii_entities.side_effect = RuntimeError('throttled')
+        with patch('shared.pii_redaction._comprehend', return_value=failing), \
+                patch.object(transcripts.product_sources, 'save_interview_source') as save, \
+                pytest.raises(transcripts.EntityModelFailed):
+            transcripts.finalize(product, PRODUCT_CONFIG, workspace=None)
+        save.assert_not_called()
+        session = product.projects.get_item(Key=voice.session_key(PRODUCT_SID))['Item']
+        assert (session['status'], session['pii_check']) == ('ended', 'pending')
+
+
+class TestAnOwedNameAndAddressCheck:
+    """(8.01.00, G121) Comprehend fails on the person's turns: nothing is saved with the patterns' redaction alone; the
+    session goes back to ``ended`` with its files kept and marked, so its starter's next read saves it."""
+
+    @staticmethod
+    def _comprehend(*, fails: bool) -> Mock:
+        client = Mock()
+        if fails:
+            client.detect_pii_entities.side_effect = RuntimeError('throttled')
+        else:
+            client.detect_pii_entities.return_value = {'Entities': []}
+        return client
+
+    def test_a_failed_check_keeps_the_session_for_a_retry(self, stores, monkeypatch):
+        monkeypatch.setenv('PII_COMPREHEND', '1')
+        with patch('shared.pii_redaction._comprehend', return_value=self._comprehend(fails=True)), \
+                patch.object(transcripts.usage_meter, 'log_stream_usage') as usage, \
+                pytest.raises(transcripts.EntityModelFailed):
+            transcripts.finalize(stores, CONFIG, workspace=None, summarize=lambda _p, _s: SUMMARY)
+        session = _session(stores)
+        assert (session['status'], session['pii_check']) == ('ended', 'pending')
+        assert 'transcript_document_id' not in session
+        listed = stores.s3.list_objects_v2(Bucket='raw', Prefix=voice.scratch_prefix(SID, workspace=None))
+        assert len(listed.get('Contents', [])) == 3  # the evidence and both parts, kept
+        usage.assert_not_called()
+
+    def test_the_retry_saves_it_and_removes_the_mark(self, stores, monkeypatch):
+        monkeypatch.setenv('PII_COMPREHEND', '1')
+        with patch('shared.pii_redaction._comprehend', return_value=self._comprehend(fails=True)), \
+                pytest.raises(transcripts.EntityModelFailed):
+            transcripts.finalize(stores, CONFIG, workspace=None, summarize=lambda _p, _s: SUMMARY)
+        # the starter's next read claims it again (shared/voice_sessions.py ``_finalize``: ended -> finalizing)
+        stores.projects.update_item(Key=voice.session_key(SID), UpdateExpression='SET #s = :f',
+                                    ExpressionAttributeNames={'#s': 'status'},
+                                    ExpressionAttributeValues={':f': 'finalizing'})
+        with patch('shared.pii_redaction._comprehend', return_value=self._comprehend(fails=False)):
+            result = _finalize(stores)
+        session = _session(stores)
+        assert (session['status'], session['transcript_document_id']) == ('finalized', result['document_id'])
+        assert 'pii_check' not in session

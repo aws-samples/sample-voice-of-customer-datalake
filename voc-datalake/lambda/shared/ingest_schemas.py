@@ -435,6 +435,9 @@ class IngestMessage(BaseModel):
     tags: list[str] | None = None
     # The source policy ingestion applied before archiving/queueing (shared.source_profiles).
     pii_policy_applied: str | None = Field(None, pattern=r"^(allow|redact|summary_only)$")
+    # (8.01.00, G121) The source policy's own mark: the entity model owed this message's texts a check it could not
+    # run (shared/pii_check.py). The processor runs it again, and stores the item marked when it fails again.
+    pii_check: str | None = Field(None, pattern=r"^pending$")
     # The Radar brand (shared.radar_brands brand list key) a scraper / web-review target / app
     # connector / CSV upload sends its reviews to. Server-built producers only (the public form and
     # manual paste never set it); the processor routes such a message to voc-radar or refuses it.

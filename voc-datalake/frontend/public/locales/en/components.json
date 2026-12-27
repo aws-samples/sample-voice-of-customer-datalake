@@ -732,6 +732,8 @@
     },
     "restrictedLabel": "Restricted",
     "restrictedHint": "Only admins and the people granted this source (Users → a person's access) see its reviews.",
+    "modelPassLabel": "Find names and addresses in other languages",
+    "modelPassHint": "Comprehend finds names and addresses in English and Spanish only. On, the enrichment model also reads this source's reviews in other languages (or an unknown one) and redacts the names and addresses it finds. Each such review costs one model call.",
     "defaultsTitle": "Dimension values for every review from this source",
     "noDefault": "No default",
     "defaultPii": {
@@ -893,7 +895,9 @@
       "engineeringObjects": "Engineering run files deleted, every version of each (a run that named the person): {{n, number}}",
       "voiceSessions": "Voice sessions deleted, every version of their files (their evidence cited an erased review): {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
-      "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
+      "unscopedRows": "Rows skipped that name no workspace: {{n, number}}",
+      "freeTextRedacted": "Rows whose free text lost the address: {{n, number}}",
+      "silverVersionsErased": "Older Silver versions holding the value deleted: {{n, number}}"
     },
     "notCheckedListed": "{{listed, number}} of {{total, number}} listed: the job keeps only the first ones. Check the rest by hand.",
     "lineageMadeLater": "A later run made the lineage marks this run owed.",

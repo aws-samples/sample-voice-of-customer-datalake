@@ -756,6 +756,8 @@
     },
     "restrictedLabel": "Restreinte",
     "restrictedHint": "Seuls les administrateurs et les personnes ayant accès à cette source (Utilisateurs → accès d’une personne) voient ses avis.",
+    "modelPassLabel": "Trouver les noms et adresses dans d’autres langues",
+    "modelPassHint": "Comprehend ne trouve les noms et adresses qu’en anglais et en espagnol. Activé, le modèle d’enrichissement lit aussi les avis de cette source dans d’autres langues (ou une langue inconnue) et masque les noms et adresses qu’il trouve. Chacun de ces avis coûte un appel au modèle.",
     "defaultsTitle": "Valeurs de dimension pour chaque avis de cette source",
     "noDefault": "Aucune valeur par défaut",
     "defaultPii": {
@@ -926,7 +928,9 @@
       "engineeringObjects": "Fichiers d'exécutions d'ingénierie supprimés, chaque version (une exécution qui nommait la personne) : {{n, number}}",
       "voiceSessions": "Sessions vocales supprimées, chaque version de leurs fichiers (leurs éléments citaient un avis effacé) : {{n, number}}",
       "engineeringRows": "Lignes d'exécutions d'ingénierie mises à jour : {{n, number}}",
-      "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}"
+      "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}",
+      "freeTextRedacted": "Lignes dont le texte libre a perdu l’adresse : {{n, number}}",
+      "silverVersionsErased": "Anciennes versions Silver contenant la valeur supprimées : {{n, number}}"
     },
     "notCheckedListed": "{{listed, number}} sur {{total, number}} listés : la tâche ne garde que les premiers. Vérifiez le reste à la main.",
     "lineageMadeLater": "Une exécution ultérieure a posé les marques de lignage que celle-ci devait.",

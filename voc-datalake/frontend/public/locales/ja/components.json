@@ -732,6 +732,8 @@
     },
     "restrictedLabel": "制限付き",
     "restrictedHint": "管理者と、このソースを許可されたユーザー(ユーザー → 各ユーザーのアクセス)だけがレビューを見られます。",
+    "modelPassLabel": "他の言語でも氏名と住所を検出",
+    "modelPassHint": "Comprehend が氏名と住所を検出できるのは英語とスペイン語のみです。オンにすると、エンリッチメントモデルがこのソースの他の言語(または不明な言語)のレビューも読み、見つけた氏名と住所を伏せ字にします。該当するレビューごとにモデル呼び出しが 1 回発生します。",
     "defaultsTitle": "このソースのすべてのレビューに付けるディメンションの値",
     "noDefault": "既定なし",
     "defaultPii": {
@@ -893,7 +895,9 @@
       "engineeringObjects": "削除したエンジニアリング実行のファイル（その人物を示していた実行、各バージョンを含む）: {{n, number}}",
       "voiceSessions": "削除した音声セッション（その根拠が消去したレビューを引用していたもの、ファイルの各バージョンを含む）: {{n, number}}",
       "engineeringRows": "更新したエンジニアリング実行の行: {{n, number}}",
-      "unscopedRows": "ワークスペースを示さないためスキップした行: {{n, number}}"
+      "unscopedRows": "ワークスペースを示さないためスキップした行: {{n, number}}",
+      "freeTextRedacted": "自由記述からアドレスを削除した行: {{n, number}}",
+      "silverVersionsErased": "値を保持していた以前の Silver バージョンを削除: {{n, number}}"
     },
     "notCheckedListed": "{{total, number}} 件中 {{listed, number}} 件を表示: ジョブは最初の分だけを保持します。残りは手作業で確認してください。",
     "lineageMadeLater": "後の実行が、この実行の未処理の系統マークを付けました。",

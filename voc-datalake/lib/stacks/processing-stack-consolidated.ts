@@ -14,6 +14,7 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
 import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { PII_REDACTION_ENV } from '../utils/pii-redaction';
 import { dependencyLayer } from '../utils/dependency-layers';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
@@ -188,6 +189,10 @@ export class VocProcessingStack extends VocStack {
         // A workspace message's META status (dropped when not active; lambda/shared/ws_repo.py workspace_is_active).
         WORKSPACES_TABLE: workspacesTable.tableName,
         PRIMARY_LANGUAGE: config.primaryLanguage,
+        // (8.01.00, G121) An owed name and address check: read again with Comprehend, its recheck queued on this
+        // queue (lambda/shared/pii_check.py).
+        ...PII_REDACTION_ENV,
+        PROCESSING_QUEUE_URL: processingQueue.queueUrl,
         ENRICHMENT_CONCURRENCY: String(PROCESSOR_ENRICHMENT_CONCURRENCY),
         // No BEDROCK_MODEL_ID env: the enrichment model resolves through the
         // per-surface AI-model picker (lambda/shared/model_config.py — the

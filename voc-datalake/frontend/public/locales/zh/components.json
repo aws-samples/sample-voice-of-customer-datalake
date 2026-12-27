@@ -732,6 +732,8 @@
     },
     "restrictedLabel": "受限",
     "restrictedHint": "仅管理员和获授此来源的用户(用户 → 某位用户的访问权限)可以看到其评价。",
+    "modelPassLabel": "在其他语言中查找姓名和地址",
+    "modelPassHint": "Comprehend 仅能在英语和西班牙语中查找姓名和地址。开启后,增强模型也会读取此来源其他语言(或未知语言)的评价,并遮盖找到的姓名和地址。每条此类评价需要调用一次模型。",
     "defaultsTitle": "此来源每条评价的维度值",
     "noDefault": "无默认值",
     "defaultPii": {
@@ -893,7 +895,9 @@
       "engineeringObjects": "已删除的工程运行文件（曾显示此人的运行，包括每个版本）：{{n, number}}",
       "voiceSessions": "已删除的语音会话（其依据引用了已删除的评价，包括文件的每个版本）：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
-      "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
+      "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}",
+      "freeTextRedacted": "已从自由文本中移除地址的行：{{n, number}}",
+      "silverVersionsErased": "已删除保存该值的旧 Silver 版本：{{n, number}}"
     },
     "notCheckedListed": "已列出 {{listed, number}} / {{total, number}}：作业只保留前面的部分。请手动检查其余文件。",
     "lineageMadeLater": "之后的一次运行完成了此次运行欠下的沿袭标记。",

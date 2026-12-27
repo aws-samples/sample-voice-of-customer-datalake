@@ -17,7 +17,8 @@ it archives anything and before it queues the message, and archives only what
   ``shared.message_fold``), so this redaction covers it. With
   ``strict`` (every redacting upload, shared/ingest_archive.py) a text the entity model should have read and could not
   raises ``EntityModelFailed`` instead of keeping its pattern-only redaction; one live record (``apply_source_policy``:
-  a form's submission, an edit, a voice transcript) keeps the pattern result.
+  a form's submission, a plugin's or a webhook's item, an edit) keeps the pattern result marked
+  ``pii_check: pending`` (8.01.00, G121: the processor runs the owed check again, shared/pii_check.py).
 - ``summary_only``: the same redaction; the processor then stores derived
   fields only (``shared.source_profiles`` contract).
 
@@ -31,11 +32,13 @@ of that source deletes (``shared/retention.py``).
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from typing import Any, Final
 
 from shared.ingest_schemas import MAX_METADATA_VALUE_LENGTH, MAX_TEXT_LENGTH, MAX_URL_LENGTH
 from shared.logging import logger, metrics
 from shared.message_fold import fold_unknown_fields
+from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING, count_pending
 from shared.pii_redaction import redact_text
 from shared.retention_defaults import WINDOW_UNKNOWN, refused
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SourceProfilesUnavailable, cached_source_profile_strict
@@ -50,6 +53,7 @@ __all__ = [
     'policy_message',
     'quiet_policy',
     'raw_archive_allowed',
+    'recheck_message_entities',
 ]
 
 ARCHIVE_NONE: Final = 'none'
@@ -109,18 +113,31 @@ def archive_mode(profile: Mapping[str, Any]) -> str:
     return ARCHIVE_ITEM if profile.get('retention_days') is not None else ARCHIVE_FILE
 
 
-def _redacted(value: object, language: str | None, free_text: FreeText = None, path: tuple[str, ...] = (), *,
-              strict: bool = False) -> object:
+@dataclass
+class _Check:
+    """One message's redaction: whether any text in it is still owed the entity model's check (8.01.00, G121)."""
+
+    strict: bool = False
+    pending: bool = False
+
+    def text(self, value: str, language: str | None, limit: int) -> str:
+        result = redact_text(value, language, strict=self.strict)
+        self.pending = self.pending or result.pending
+        return _bounded(result.text, limit)
+
+
+def _redacted(value: object, language: str | None, check: _Check, free_text: FreeText = None,
+              path: tuple[str, ...] = ()) -> object:
     """``value`` with every string redacted: recursing into maps and lists, author keys dropped; a string off
     ``free_text``'s paths by the patterns alone."""
     if isinstance(value, str):
         model_language = language if free_text is None or path in free_text else None
-        return _bounded(redact_text(value, model_language, strict=strict).text, MAX_METADATA_VALUE_LENGTH)
+        return check.text(value, model_language, MAX_METADATA_VALUE_LENGTH)
     if isinstance(value, Mapping):
-        return {key: _redacted(item, language, free_text, (*path, str(key)), strict=strict)
+        return {key: _redacted(item, language, check, free_text, (*path, str(key)))
                 for key, item in value.items() if key not in _AUTHOR_METADATA_FIELDS}
     if isinstance(value, list | tuple):
-        return [_redacted(item, language, free_text, path, strict=strict) for item in value]
+        return [_redacted(item, language, check, free_text, path) for item in value]
     return value
 
 
@@ -134,20 +151,21 @@ def _lower_cased_emails(message: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _redact_message(message: Mapping[str, Any], free_text: FreeText = None, *, strict: bool = False) -> dict[str, Any]:
+def _redact_message(message: Mapping[str, Any], check: _Check, free_text: FreeText = None) -> dict[str, Any]:
     language = message.get('language') if isinstance(message.get('language'), str) else None
     out = {key: value for key, value in message.items()
-           if key not in _AUTHOR_FIELDS and key not in _RAW_FIELDS}
+           if key not in _AUTHOR_FIELDS and key not in _RAW_FIELDS and key != PII_CHECK_FIELD}
     # The caller passes only a non-blank string ``text``, and a placeholder is never empty.
-    out['text'] = _bounded(redact_text(message['text'], language, strict=strict).text, MAX_TEXT_LENGTH)
+    out['text'] = check.text(message['text'], language, MAX_TEXT_LENGTH)
     if isinstance(message.get('title'), str):
-        out['title'] = _bounded(redact_text(message['title'], language, strict=strict).text, _MAX_TITLE_LENGTH)
+        out['title'] = check.text(message['title'], language, _MAX_TITLE_LENGTH)
     for field in _URL_FIELDS:
         if isinstance(message.get(field), str):
-            out[field] = _bounded(redact_text(message[field], language if free_text is None else None,
-                                              strict=strict).text, MAX_URL_LENGTH)
+            out[field] = check.text(message[field], language if free_text is None else None, MAX_URL_LENGTH)
     if 'metadata' in message:
-        out['metadata'] = _redacted(message['metadata'], language, free_text, strict=strict)
+        out['metadata'] = _redacted(message['metadata'], language, check, free_text)
+    if check.pending:
+        out[PII_CHECK_FIELD] = PII_CHECK_PENDING
     return out
 
 
@@ -161,15 +179,26 @@ def quiet_policy(message: Mapping[str, Any], profile: Mapping[str, Any], *,
     pii = _pii(profile)
     # (8.00.00, G208) A field the queue's schema does not declare goes into the metadata first, so the redaction
     # below covers it (shared/message_fold.py).
+    # (8.01.00, G121) ``pii_check`` is this policy's own mark: one the content carries is dropped, never trusted.
     message = {key: value for key, value in _lower_cased_emails(fold_unknown_fields(message)).items()
-               if key != WORKSPACE_FIELD}
+               if key not in (WORKSPACE_FIELD, PII_CHECK_FIELD)}
     if pii == PII_ALLOW:
         return {**message, 'pii_policy_applied': PII_ALLOW}
     if not isinstance(message.get('text'), str) or not message['text'].strip():
         return None
-    out = _redact_message(message, free_text, strict=strict)
+    out = _redact_message(message, _Check(strict=strict), free_text)
     out['pii_policy_applied'] = pii
     return out
+
+
+def recheck_message_entities(message: Mapping[str, Any]) -> dict[str, Any]:
+    """A policed message marked ``pii_check: pending`` with its texts read again, strictly (8.01.00, G121): the
+    patterns are kept (they find nothing new in their own placeholders) and the entity model reads every text it
+    owed, the mark removed. ``EntityModelFailed`` when the model fails again (the message keeps its mark). The
+    processor calls it before it enriches a marked message, so a passing fault leaves no pattern-only item."""
+    if not isinstance(message.get('text'), str) or not message['text'].strip():
+        return {key: value for key, value in message.items() if key != PII_CHECK_FIELD}
+    return _redact_message(message, _Check(strict=True))
 
 
 def apply_source_policy(message: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -187,6 +216,8 @@ def apply_source_policy(message: Mapping[str, Any], profile: Mapping[str, Any]) 
     out = quiet_policy(message, profile)
     if out is not None and out['pii_policy_applied'] != PII_ALLOW:
         metrics.add_metric(name='PiiPolicyApplied', unit='Count', value=1)
+        if out.get(PII_CHECK_FIELD) == PII_CHECK_PENDING:
+            count_pending()
     return out
 
 

@@ -161,13 +161,26 @@ that did not land; the item's own `updated_by` / `change_reason` say which chang
 
 ```
 silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json      (ws/{ws}/silver/… in a workspace)
-  {item, actor: {sub, kind}, reason, changed_fields, kept_at}
+  {item, actor: {sub, kind}, reason, changed_fields, kept_at, redacted?: {fields, stamp}}
 ```
+
+One version is not a true copy, by the owner's decision (8.01.00; TENETS.md tenet 6 over D1): the one the
+processor's `pii_check` recheck keeps when it redacts more. Its `item` holds the stricter texts in the fields the
+recheck changes, so no history keeps a name or address the check found; every other field is the item as it was
+(its `pii_check: pending` mark and its earlier stamp included). The version still records that the change happened:
+`reason` `pii_check`, the actor `system`, `changed_fields`, and `redacted` with those fields and the change's own
+stamp (`updated_by`, `updated_at`, `change_reason`, the values the item then carries). A recheck that finds nothing
+new keeps a true copy with no `redacted` (`lambda/shared/silver_provenance.py` `SilverRedaction`,
+`lambda/shared/pii_recheck.py`).
 
 - **Who writes it, and why** (`reason`): `PUT /feedback/{id}/category` (`category_edit`),
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
-  (`csv_correction`), and the category reprocess worker (`reprocess`). `actor.kind` is `user`, `admin`, `agent`,
+  (`csv_correction`), the processor's owed name and address check of a live record (`pii_check`, 8.01.00: the item
+  as it was with the stricter texts already in the fields the check changes, and `redacted`, above; [Source
+  policies → PII handling](source-policies.md#pii-handling-at-ingestion)), and the category reprocess worker
+  (`reprocess`).
+  `actor.kind` is `user`, `admin`, `agent`,
   `mcp`, `plan` (a plan step acting for its approver: `sub` is the approver's, and since 8.00.00 `plan_id` names the
   plan) or `system` (the queue; `lambda/shared/delete_audit.py` `actor_from_event`, `lambda/shared/actor_stamp.py`).
 - **Write-once and kept forever**, like `raw/`: every put sends `If-None-Match: *` and the bucket policy
@@ -175,6 +188,10 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
   anything under it. Only `voc-retention` deletes there (and `voc-workspace-delete` under a deleted workspace's
   `ws/<ws>/`): every version of an erased or expired item goes
   with it ([Source policies → Retention and erasure](source-policies.md#retention-and-erasure)).
+- **An erasure reaches a replaced value** (8.01.00). A CSV correction that replaces an item's `author`, address or
+  `csv_row_id` names the field on the item (`replaced_person_fields`); an erasure by that field deletes every version
+  of each kept file whose item holds the erased value, the item itself staying
+  ([Source policies](source-policies.md#retention-and-erasure)).
 - **The same data protection as the item.** A kept version is a copy of the Silver row, which is already
   policy-applied: for a `redact` or `summary_only` source it holds only what the item held (redacted text,
   or the summary and no customer words), never more.

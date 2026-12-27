@@ -201,6 +201,7 @@ from jobs.retention import (
     registries,
     review_backfill,
     saved_links,
+    silver_history,
     voice_scratch,
     workspaces,
 )
@@ -313,6 +314,9 @@ PHASE_SAVED_LINKS: Final = 'saved_links'
 PHASE_AGENT_MEMORY: Final = 'agent_memory'
 PHASE_BOARD_BALLOTS: Final = 'board_ballots'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
+#: (8.01.00, G97) Printed (registries.py ``emit``) each time a page skips rows under a ``WS#`` key naming no workspace:
+#: the ``retention-runs`` alarm sums it (shared/ops_alerts.py ``RETENTION_ALARM_METRICS``).
+UNSCOPED_ROWS_METRIC: Final = 'RetentionUnscopedRowsSkipped'
 _PHASE_STORES: Final = {PHASE_ITEMS: STORE_FEEDBACK, PHASE_RADAR: STORE_RADAR}
 
 PAGE_SIZE: Final = 100
@@ -872,11 +876,14 @@ def _erase_pages(walk: Walk, phase: str, cursor: dict | None, scan: Callable[[di
 
 
 def _without_unscoped_rows(run: dict[str, Any], page: dict) -> dict:
-    """A retention run's page without the rows whose partition starts ``WS#`` but names no workspace.
+    """A page without the rows whose partition starts ``WS#`` but names no workspace.
 
-    Such a row is never deleted as the deployment's (``shared/retention.item_scope``). An erasure fails closed on
-    it (the job stops and says so); the daily retention run skips and counts it instead (``UNSCOPED_ROW_COUNTER``,
-    metric ``RetentionUnscopedRowsSkipped``, logged by count only), so one bad row never stalls every window.
+    Such a row is never deleted, nor changed, as the deployment's (``shared/retention.item_scope``). Every run skips
+    it, the daily retention run and (8.01.00, G97) an erasure alike, so one bad row never fails every erasure that
+    matches it: counted on the job and audit rows (``UNSCOPED_ROW_COUNTER``, possibly more than once across a
+    hand-over: above 0 is what matters), logged by count only, and printed as ``UNSCOPED_ROWS_METRIC``, which the
+    ``retention-runs`` alarm sums (shared/ops_alerts.py), so an operator finds and removes the row (the runbook,
+    docs/source-policies.md). The items, Radar and boards phases read their pages through it.
     """
     items = page.get('Items', [])
     kept = [item for item in items if not _unscoped(item)]
@@ -884,7 +891,7 @@ def _without_unscoped_rows(run: dict[str, Any], page: dict) -> dict:
     if not skipped:
         return page
     run[UNSCOPED_ROW_COUNTER] = int(run.get(UNSCOPED_ROW_COUNTER) or 0) + skipped
-    metrics.add_metric(name='RetentionUnscopedRowsSkipped', unit='Count', value=skipped)
+    registries.emit(UNSCOPED_ROWS_METRIC, 'unscoped_row')
     logger.warning('Retention skipped rows whose WS# partition names no workspace', extra={'rows': skipped})
     return {**page, 'Items': kept}
 
@@ -916,9 +923,15 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
     # The copy only when one migrates: a filter built for one store alone (no copy to reach) is called as it was.
     condition = walk.filters(store) if copy is None else walk.filters(store, copy=copy)
     table, run = walk.tables[store], walk.run
-    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy)
-    retention_run = run['mode'] == MODE_RETENTION
     named = run.get('workspace_id')
+    # (8.01.00, G95) An erasure by a field a correction can replace also reaches the kept Silver versions that alone
+    # hold the value (silver_history.py): their items come back beside the matches, and only the matches are erased.
+    history = silver_history.for_run(run, str(walk.event.get('value') or ''), walk.s3, RAW_DATA_BUCKET,
+                                     walk.aggregates, _named_scope(walk) if named else None,
+                                     copy) if store == STORE_FEEDBACK else None
+    if history is not None:
+        condition = condition | history.candidates()
+    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy)
     def tombstones(items: list[dict]) -> None:
         write_tombstones(walk.aggregates, run, items, store)
 
@@ -930,10 +943,10 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
 
     # 7.96.00: a job that names a workspace reads that workspace's index partitions, filtered there, keys only, each
     # hit re-read (item_walk.py); it Scans only when handed over with a Scan cursor or its workspace names no creation time.
-    indexed = _workspace_index_walk(walk, cursor) if named and store == STORE_FEEDBACK else None
+    indexed = _workspace_index_walk(walk, cursor, history) if named and store == STORE_FEEDBACK else None
     if indexed is not None:
         def walk_page(at: dict | None) -> dict:
-            page = indexed.page(at)
+            page = _without_unscoped_rows(run, indexed.page(at))
             _only_in_workspace(str(named), page)
             return page
 
@@ -943,17 +956,19 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
         owned = radar_walk.owned_review_pages(table, _named_scope(walk), condition, PAGE_SIZE)
 
         def owned_page(at: dict | None) -> dict:
-            page = owned(at)
+            page = _without_unscoped_rows(run, owned(at))
             _only_in_workspace(str(named), page)
             return page
 
         return _erase_pages(walk, phase, cursor, owned_page, tombstones, erase)
 
     def scan(at: dict | None) -> dict:
-        page = _scan_page(table, condition, at)
+        page = _without_unscoped_rows(run, _scan_page(table, condition, at))
+        if history is not None:
+            page = history.split(page)
         if named:
             _only_in_workspace(str(named), page)
-        return _without_unscoped_rows(run, page) if retention_run else page
+        return page
 
     return _erase_pages(walk, phase, cursor, scan, tombstones, erase)
 
@@ -966,12 +981,14 @@ def _named_scope(walk: Walk) -> WorkspaceScope:
     return scope
 
 
-def _workspace_index_walk(walk: Walk, cursor: dict | None) -> item_walk.IndexWalk | None:
-    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``), or None to Scan."""
+def _workspace_index_walk(walk: Walk, cursor: dict | None,
+                          history: silver_history.SilverHistory | None = None) -> item_walk.IndexWalk | None:
+    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``; with ``history``, its
+    kept Silver versions' candidates too, 8.01.00), or None to Scan."""
     scope = _named_scope(walk)
     return item_walk.index_walk(walk.run, str(walk.event.get('value') or ''), walk.tables[STORE_FEEDBACK],
                                 walk.tables.get(members.STORE_MEMBERS), scope, cursor,
-                                walk.clock().astimezone(UTC).date(), PAGE_SIZE)
+                                walk.clock().astimezone(UTC).date(), PAGE_SIZE, history)
 
 
 def _migration_copy(walk: Walk) -> WorkspaceScope | None:
@@ -1087,9 +1104,12 @@ def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
     eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, _migration_copy(walk))
     if walk.run.get('workspace_id'):
         place = _named_scope(walk)
-        return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.workspace_page(table, place, value, at),
+        return _erase_pages(walk, PHASE_BOARDS, cursor,
+                            lambda at: _without_unscoped_rows(walk.run, boards.workspace_page(table, place, value, at)),
                             eraser.tombstones, eraser.erase, boards.listing_position)
-    return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
+    # (8.01.00, G97) A row under a WS# key naming no workspace is skipped and counted, never failing the job.
+    return _erase_pages(walk, PHASE_BOARDS, cursor,
+                        lambda at: _without_unscoped_rows(walk.run, boards.scan_page(table, value, at)),
                         eraser.tombstones, eraser.erase)
 
 

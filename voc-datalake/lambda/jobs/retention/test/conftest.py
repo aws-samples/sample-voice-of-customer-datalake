@@ -10,7 +10,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from jobs.retention import handler, runs
+from jobs.retention import handler, item_walk, runs
 from shared.briefing_citations import BACKFILL_DONE, BACKFILL_KEY
 from shared.digests import sha256_hex
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
@@ -130,6 +130,12 @@ def aws():
             # ``USER_POOL_ID`` empty.
             yield {'feedback': feedback, 'aggregates': aggregates, 'radar': radar, 'projects': projects, 's3': s3,
                    'feature_requests': feature_requests, 'workspaces': workspaces}
+
+
+@pytest.fixture(autouse=True)
+def _no_recheck_settle(monkeypatch):
+    """(8.01.00, G96) A workspace walk's re-read waits for the index's replication lag; moto has none."""
+    monkeypatch.setattr(item_walk, 'RECHECK_SETTLE_SECONDS', 0)
 
 
 @pytest.fixture

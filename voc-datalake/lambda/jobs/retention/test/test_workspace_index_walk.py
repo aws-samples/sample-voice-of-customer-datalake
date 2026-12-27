@@ -126,8 +126,9 @@ class TestEachFieldIsFoundByIndex:
         assert _items(aws) == {keys['other'], keys['deployment'], web}
         assert (result['deleted_items'], result['deleted_workspace_items']) == (1, 1)
         assert set(_tombstones(aws, 'tickets')) == {f'{WS}#{feedback_item_id("tickets", "12345")}'}
+        # The id partition, then (8.01.00, G96) once more at the walk's end: the re-read.
         assert [(index, partition) for index, partition, _ in queries.sent] == [
-            (FEEDBACK_BY_ID_INDEX, f'WS#{WS}#FEEDBACK#{feedback_item_id("tickets", "12345")}')]
+            (FEEDBACK_BY_ID_INDEX, f'WS#{WS}#FEEDBACK#{feedback_item_id("tickets", "12345")}')] * 2
         assert SCAN_COUNTER not in result
 
     def test_by_author_the_day_walk_in_every_source(self, aws, worker_context):
@@ -142,9 +143,10 @@ class TestEachFieldIsFoundByIndex:
         assert not {keys['ws'], web} & _items(aws)
         assert {keys['other'], keys['deployment'], john} <= _items(aws)
         assert result['deleted_workspace_items'] == 2
-        # One Query a day, from the day before created_at (5 days ago) to today: 7 days.
+        # One Query a day, from the day before created_at (5 days ago) to today: 7 days; then (8.01.00, G96) the
+        # re-read of yesterday and today.
         days = [partition for index, partition, _ in queries.sent if index == FEEDBACK_BY_DATE_INDEX]
-        assert days == [f'WS#{WS}#DATE#{days_ago(n)}' for n in range(6, -1, -1)]
+        assert days == [f'WS#{WS}#DATE#{days_ago(n)}' for n in (*range(6, -1, -1), 1, 0)]
 
     def test_by_csv_row_within_its_source(self, aws, worker_context):
         keys = _in_three_scopes(aws, 'tickets', 'c1', csv_row_id='row-7')
@@ -369,7 +371,10 @@ class TestAHandOverResumesTheWalk:
 
         assert result['status'] == 'completed'
         assert not set(names) & _items(aws)
-        assert [cursor['day'] for cursor in cursors] == [days_ago(n) for n in range(3, -1, -1)]
+        # Each day of the walk, then (8.01.00, G96) the re-read's start and its today.
+        walked = [days_ago(n) for n in range(3, -1, -1)]
+        assert [cursor.get('day') for cursor in cursors] == [*walked, None, days_ago(0)]
+        assert [cursor.get('recheck', False) for cursor in cursors] == [False] * 4 + [True, True]
         assert result['deleted_workspace_items'] == 3
 
     @staticmethod
@@ -409,10 +414,13 @@ class TestAHandOverResumesTheWalk:
 
         assert result['status'] == 'completed'
         assert not set(rows) & _items(aws)
-        # Pages of two: hand-overs after the first and the second page, each from the index's own key.
-        assert len(cursors) >= 2
-        assert all(set(cursor) == {'id_start'} for cursor in cursors)
-        assert len({tuple(sorted(cursor['id_start'].items())) for cursor in cursors}) == len(cursors)
+        # Pages of two: hand-overs after the first and the second page, each from the index's own key; then
+        # (8.01.00, G96) the re-read's start.
+        first_pass = [cursor for cursor in cursors if 'recheck' not in cursor]
+        assert len(first_pass) >= 2
+        assert all(set(cursor) == {'id_start'} for cursor in first_pass)
+        assert len({tuple(sorted(cursor['id_start'].items())) for cursor in first_pass}) == len(first_pass)
+        assert {'recheck': True} in cursors
         assert result['deleted_workspace_items'] == 5
 
 
@@ -485,6 +493,26 @@ class TestFallbacksKeepTheScan:
         assert (result['status'], result['deleted_items']) == ('completed', 0)
 
 
+class TestACorruptHitIsSkipped:
+    def test_a_hit_under_a_ws_key_naming_no_workspace_is_skipped_and_counted(self, aws, worker_context):
+        """(8.01.00, G97) An index hit whose table key starts ``WS#`` but names no workspace is never read through the
+        workspace layer (which would refuse it and fail the job): it is left, counted, and the walk goes on."""
+        _meta(aws)
+        good = _put(aws, WS, 'web', 'g1', author=JANE)
+        day = days_ago(1)
+        aws['feedback'].put_item(Item={'pk': 'WS#not-a-workspace#SOURCE#web', 'sk': 'FEEDBACK#bad', 'author': JANE,
+                                       'feedback_id': 'bad', 'source_platform': 'web', 'gsi1pk': f'WS#{WS}#DATE#{day}',
+                                       'gsi1sk': f'{day}T09:00:00+00:00#bad'})
+
+        with _no_scan():
+            result = handler.handle_event(_job(aws, 'author', JANE), worker_context)
+
+        assert (result['status'], result['deleted_workspace_items'], result['unscoped_rows_skipped']) == (
+            'completed', 1, 1)
+        assert good not in _items(aws)
+        assert ('WS#not-a-workspace#SOURCE#web', 'FEEDBACK#bad') in _items(aws)
+
+
 class TestTheDeploymentStillScans:
     def test_its_author_erasure_scans_exactly_as_before(self, aws, worker_context):
         _in_three_scopes(aws, 'tickets', 'a1', author=JANE)
@@ -547,6 +575,15 @@ class TestTheGrantsMatchTheReads:
                 # Top-level names only (``metadata.email``'s ``email`` is a path inside ``metadata``).
                 top = re.findall(r'(?<![.\w])(#n\d+)', built.condition_expression)
                 named |= {built.attribute_name_placeholders[placeholder] for placeholder in top}
+        # (8.01.00, G95) and the kept Silver history's candidates beside them (silver_history.py)
+        from jobs.retention.silver_history import FIELDS, SilverHistory
+
+        for field in sorted(FIELDS & set(retention.WORKSPACE_ERASE_FIELDS)):
+            for source in (None, 'tickets'):
+                history = SilverHistory({}, None, '', None, field, 'x@example.com', source, scope)
+                built = ConditionExpressionBuilder().build_expression(history.candidates())
+                top = re.findall(r'(?<![.\w])(#n\d+)', built.condition_expression)
+                named |= {built.attribute_name_placeholders[placeholder] for placeholder in top}
         allowed = self._list('FEEDBACK_ERASE_FILTER_ATTRIBUTES')
         assert named - {'pk', 'sk'} == set(allowed)
         assert {'pk', 'sk'} <= set(self._list('FEEDBACK_DAY_INDEX_KEYS')) & set(self._list('FEEDBACK_ID_INDEX_KEYS'))
@@ -556,7 +593,10 @@ class TestTheGrantsMatchTheReads:
 class TestTheWalksCursorIsTold:
     @pytest.mark.parametrize(('cursor', 'kind'), [
         (None, 'start'), ({'day': '2026-11-20'}, 'day'), ({'day': '2026-11-20', 'start': {'pk': 'x'}}, 'day'),
-        ({'id_start': {'pk': 'x'}}, 'id'), ({'pk': 'SOURCE#web', 'sk': 'FEEDBACK#a'}, 'scan')])
+        ({'id_start': {'pk': 'x'}}, 'id'), ({'pk': 'SOURCE#web', 'sk': 'FEEDBACK#a'}, 'scan'),
+        # (8.01.00, G96) the re-read's, as the read it repeats
+        ({'recheck': True}, 'start'), ({'day': '2026-11-20', 'recheck': True}, 'day'),
+        ({'id_start': {'pk': 'x'}, 'recheck': True}, 'id')])
     def test_each_shape(self, cursor, kind):
         from jobs.retention import item_walk
 

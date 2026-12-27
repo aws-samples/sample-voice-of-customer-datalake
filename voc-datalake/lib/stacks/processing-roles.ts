@@ -18,6 +18,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { piiDetectionStatement } from '../utils/pii-redaction';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX } from './core-buckets';
 import { grantSilverHistoryPut } from '../utils/silver-history-grants';
 import { grantExactReads, grantWrites } from '../utils/table-write-grants';
@@ -80,7 +81,9 @@ export interface ProcessorRoleProps {
  *   a workspace message's under ws/{ws}/raw/ (docs/multi-workspace.md);
  * - silver/: write-once Put of an item's kept version before an in-place refresh (shared/silver_provenance.py);
  *   a workspace item's under ws/{ws}/silver/;
- * - the processing queue, Bedrock (the 'enrichment' surface, any allowlisted model), Comprehend, Translate, KMS;
+ * - the processing queue (consume; since 8.01.00 also send: an item's owed name and address check, its own
+ *   `pii_recheck` message), Bedrock (the 'enrichment' surface, any allowlisted model), Comprehend (since 8.01.00 also
+ *   DetectPiiEntities: that check), Translate, KMS;
  * - voc-workspaces: GetItem of `WS#*` held to `pk`, `sk` and `status`, a workspace message's status check (a message
  *   of a workspace that is not active is dropped; lambda/shared/ws_repo.py `workspace_is_active`).
  */
@@ -96,6 +99,10 @@ export function createProcessorRole(scope: Construct, props: ProcessorRoleProps)
   grantExactReads(props.aggregatesTable, role, ['GetItem'], ['PutItem']);
   props.idempotencyTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem');
   props.processingQueue.grantConsumeMessages(role);
+  // (8.01.00, G121) A record whose name and address check Comprehend owed it: the processor reads it again
+  // (DetectPiiEntities) and queues its recheck on its own queue, 15 minutes on (lambda/shared/pii_check.py).
+  role.addToPolicy(piiDetectionStatement());
+  props.processingQueue.grantSendMessages(role);
   props.kmsKey.grantEncryptDecrypt(role);
   props.radarTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem');
   grantWorkspaceStatusRead(role, props.workspacesTable);

@@ -128,7 +128,8 @@ def test_comprehend_names_and_addresses_replace_after_patterns(monkeypatch):
     client.detect_pii_entities.assert_called_once_with(Text='Jane Doe at 1 Main St, [EMAIL]', LanguageCode='en')
 
 
-def test_comprehend_failure_keeps_the_pattern_result_and_counts_a_metric(monkeypatch):
+def test_comprehend_failure_keeps_the_pattern_result_says_it_is_pending_and_counts_a_metric(monkeypatch):
+    # (8.01.00, G121) The result says the check the model owed is still to come, so the live paths mark it.
     monkeypatch.setenv('PII_COMPREHEND', '1')
     client = MagicMock()
     client.detect_pii_entities.side_effect = RuntimeError('throttled')
@@ -136,9 +137,17 @@ def test_comprehend_failure_keeps_the_pattern_result_and_counts_a_metric(monkeyp
             patch.object(pii_redaction.metrics, 'add_metric') as add_metric, \
             patch.object(pii_redaction.logger, 'exception') as log:
         result = redact_text('Juan Pérez, juan@example.es', 'es')
-    assert result == RedactionResult('Juan Pérez, [EMAIL]', {'EMAIL': 1})
+    assert result == RedactionResult('Juan Pérez, [EMAIL]', {'EMAIL': 1}, pending=True)
     add_metric.assert_called_once_with(name='PiiComprehendFailures', unit='Count', value=1)
-    log.assert_called_once_with('Comprehend PII detection failed; keeping the pattern redaction')
+    log.assert_called_once_with('Comprehend PII detection failed; keeping the pattern redaction, its check pending')
+
+
+def test_a_text_comprehend_does_not_read_is_never_pending(monkeypatch):
+    monkeypatch.setenv('PII_COMPREHEND', '1')
+    with patch.object(pii_redaction.boto3, 'client') as factory:
+        result = redact_text('Jan Kowalski, jan@example.pl', 'pl')
+    assert result == RedactionResult('Jan Kowalski, [EMAIL]', {'EMAIL': 1}, pending=False)
+    factory.assert_not_called()
 
 
 def test_comprehend_is_skipped_for_text_over_its_byte_limit(monkeypatch):

@@ -520,8 +520,16 @@ erased review. On the table the worker holds `Scan`, `GetItem`, `Query` and `Upd
 `WS#<one id>#FR#*`, by `dynamodb:LeadingKeys`), for the re-key, and on the listing index one Query of
 `WS#<one id>#FRS` for its keys alone, a projection required (`lib/stacks/retention-worker.ts`,
 `lib/stacks/retention-board-grants.ts`). An `AUDIT#delete` row of a +1 removed before the erasure still names that
-+1's old id (audit rows are never changed). Text a person typed into a description or a free-text field (a name, a
-note) is not searched: edit or delete such a request by hand; a contact address is matched (below).
++1's old id (audit rows are never changed). **Free text** (since 8.01.00): the erased address itself is taken out of
+the text people typed on any request or +1, whoever filed it: a request's title, description and its `customer`,
+`deal`, `steps` and `note` fields, a +1's `customer`, `deal` and `note`. The address, matched as a literal and
+case-insensitively, becomes `[removed]`; the words around it, a name and every other address stay
+(`lambda/jobs/retention/board_text.py`, `lambda/shared/erasure_redact.py`). Before the page changes, such a row gets
+this job's own record (`{request id}#free#{token}`, field `free_text`: the job and its legal basis, never the text),
+then its raw copies are deleted (every version, as for a contact-only match: a raw object cannot lose a word), the
+texts are rewritten in one update conditioned on them as read, and the folder is swept again; the job counts the rows
+in `free_text_redacted`. A row matched by its text alone is not the person's: no id tombstone, no lineage mark. A name
+typed in a free-text field is not searched: edit such a request by hand; a contact address is matched (below).
 
 The erasure by email also matches a customer contact's address: a +1's `contact_email` and a request's
 `fields.contact_email`. A row that names the address only as its contact gets this job's record, keyed by its

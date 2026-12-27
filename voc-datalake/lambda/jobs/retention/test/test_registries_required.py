@@ -716,17 +716,20 @@ class TestTheAlarm:
         assert [(stat['Namespace'], stat['MetricName'], stat['Dimensions']) for stat in stats] == [
             (registries.METRICS_NAMESPACE, metric, [{'Name': 'Deployment', 'Value': self.DEPLOYMENT},
                                                     {'Name': 'service', 'Value': 'voc-retention'}])
-            for metric in (registries.FAILED_METRIC, registries.OWED_METRIC)]
-        assert ops_alerts.RETENTION_ALARM_METRICS == (registries.FAILED_METRIC, registries.OWED_METRIC)
+            for metric in (registries.FAILED_METRIC, registries.OWED_METRIC, handler.UNSCOPED_ROWS_METRIC)]
+        # (8.01.00, G97) and the pages that skipped a row under a WS# key naming no workspace
+        assert ops_alerts.RETENTION_ALARM_METRICS == (registries.FAILED_METRIC, registries.OWED_METRIC,
+                                                      handler.UNSCOPED_ROWS_METRIC)
         assert (alarm['Metrics'][-1]['Expression'], alarm['Threshold'], alarm['TreatMissingData']) == (
-            'SUM([m0,m1])', 0, 'notBreaching')
+            'SUM([m0,m1,m2])', 0, 'notBreaching')
         # q-6: the sum names exactly the metric ids it is given.
         ids = [metric['Id'] for metric in alarm['Metrics'] if 'MetricStat' in metric]
         assert alarm['Metrics'][-1]['Expression'] == f"SUM([{','.join(ids)}])"
-        assert ops_alerts.billed_metric_count([alarm]) == 2
+        assert ops_alerts.billed_metric_count([alarm]) == 3
         # R2-2: it names every failure it counts, an unexpected error and the hand-over cap included; fp-4: and what it
-        # cannot count (a run the handler never sees fail); q-1: an owed row that could not be written.
+        # cannot count (a run the handler never sees fail); q-1: an owed row that could not be written; G97: a skipped row.
         for words in ('an unexpected error', 'too many hand-overs', 'owes its lineage marks', 'as the worker saw it',
-                      'a timeout or a killed run shows in its Lambda Errors instead', 'its owed row could not be written'):
+                      'a timeout or a killed run shows in its Lambda Errors instead', 'its owed row could not be written',
+                      'skipped a row whose WS# key names no workspace'):
             assert words in alarm['AlarmDescription']
         assert len(alarm['AlarmDescription']) <= 1024

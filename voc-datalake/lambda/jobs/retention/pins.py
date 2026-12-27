@@ -13,7 +13,7 @@ are redacted of addresses when they are stored; a reply's ``by`` is a sub or an 
 What an erasure does to a pin, the threads' rule (project_people.py): the row is DE-IDENTIFIED, never deleted. Each
 reply whose ``name`` is the address (``casefold``, or its first ``MAX_NAME_CHARS`` characters) gets ``TEAM_MEMBER_NAME``
 instead; its text, writer id and time stay (the thread is the team's review of the prototype, and the replies around
-it are other people's). The writes, for one pin (``PinReplyEraser.erase``): its change is worked out from the row as
+it are other people's), but for the address itself, which becomes ``[removed]`` in any reply's text (8.01.00). The writes, for one pin (``PinReplyEraser.erase``): its change is worked out from the row as
 read; a record of the attempt is put (the projects walk's records, ``AUDIT#tombstone#deployment_projects`` or
 ``…#workspace_projects``, ``kind`` ``pin``, the form and pin ids: never the address); ONE UpdateItem sets ``replies``,
 conditioned on ``replies`` being as read; on success the outcome is put beside it (``#done``) and the pin counts once
@@ -39,8 +39,9 @@ its cursor):
   second walk finds nothing left to change (3g-pin-once).
 
 What it cannot reach: a pin whose prototype row is gone AND whose form was deleted from the forms page (3g-pin2: since
-7.55.00 that delete's ``AUDIT#delete`` row, ``feedback_form#{form}``, still names it, which the walk does not read yet);
-and a reply's text that names the person (never searched).
+7.55.00 that delete's ``AUDIT#delete`` row, ``feedback_form#{form}``, still names it, which the walk does not read yet).
+Since 8.01.00 (G90) a reply's text loses the address itself (the literal, case-insensitive), counted in
+``free_text_redacted``; a name in it stays.
 """
 from __future__ import annotations
 
@@ -54,10 +55,12 @@ from jobs.retention.deidentify import KEY_ONLY, MAX_TRIES, RowKeptChanging, id_r
 from shared.aws import is_conditional_check_failure
 from shared.digests import sha256_hex
 from shared.document_comments import TEAM_MEMBER_NAME
+from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.project_keys import PROTOTYPE_SK_PREFIX, project_pk
 from shared.project_walk import ID_PAGE, checked_ids, checked_key, is_project_id, merged, query_page, sort_key
 from shared.prototype_pins import (
+    MAX_REPLY_CHARS,
     PIN_FORM_FIELD,
     PIN_FORM_SK_PREFIX,
     PIN_SK_PREFIX,
@@ -67,7 +70,7 @@ from shared.prototype_pins import (
     pin_forms_pk,
     pins_pk,
 )
-from shared.retention import PIN_COUNTER
+from shared.retention import FREE_TEXT_COUNTER, PIN_COUNTER
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
 from shared.ws_repo import FORM_LOOKUP_PREFIX, WORKSPACE_KEY_PREFIX, OutOfScopeError, WorkspaceScope
 
@@ -90,16 +93,32 @@ Record = Callable[[WorkspaceScope | None, str, str], None]
 
 
 def replies_without(replies: object, value: str) -> list[Any] | None:
-    """The thread with each reply whose ``name`` is the address (``value``) renamed ``TEAM_MEMBER_NAME``, every other
-    field and reply as it was; None when no reply's name is the address."""
+    """The thread with each reply whose ``name`` is the address (``value``) renamed ``TEAM_MEMBER_NAME`` and (8.01.00,
+    G90) the address taken out of each reply's ``text`` (shared/erasure_redact.py: the literal address becomes
+    ``[removed]``), every other field and reply as it was; None when no reply changes."""
     if not isinstance(replies, list):
         return None
     wanted = value.strip().casefold()
-    hit = [isinstance(reply, Mapping) and same_name(reply.get('name'), wanted) for reply in replies]
-    if not any(hit):
-        return None
-    return [{**reply, 'name': TEAM_MEMBER_NAME} if matched else reply
-            for reply, matched in zip(replies, hit, strict=True)]
+    text = LiteralRedactor(value)
+    changed, out = False, []
+    for reply in replies:
+        if not isinstance(reply, Mapping):
+            out.append(reply)
+            continue
+        new = dict(reply)
+        if same_name(reply.get('name'), wanted):
+            new['name'] = TEAM_MEMBER_NAME
+        if isinstance(reply.get('text'), str) and text.holds(reply['text']):
+            new['text'] = text.text(reply['text'], MAX_REPLY_CHARS)[0]
+        changed = changed or new != reply
+        out.append(new if new != reply else reply)
+    return out if changed else None
+
+
+def holds_free_text(replies: object, value: str) -> bool:
+    """(8.01.00, G90) Whether a reply's ``text`` holds the address (``value``)."""
+    texts = [reply.get('text') for reply in replies if isinstance(reply, Mapping)] if isinstance(replies, list) else []
+    return LiteralRedactor(value).holds(texts)
 
 
 class PinReplyEraser:
@@ -186,6 +205,8 @@ class PinReplyEraser:
             if self._write(scope, current, replies):
                 self._record(scope, f'{record}#done', 'deidentified')
                 workspaces.count(self.run, PIN_COUNTER)
+                if holds_free_text(current.get(REPLIES), self._value):
+                    workspaces.count(self.run, FREE_TEXT_COUNTER)
                 return
             rows, _ = query_page(table_view(scope, self._aggregates), key['pk'], None, ConsistentRead=True,
                                  **merged(sort_key(SK_EQUALS, {':sk': key['sk']}), _PROJECTION))
