@@ -24,7 +24,9 @@ vi.mock('../../api/projectsApi', () => ({
   },
 }))
 
-vi.mock('../../runtimeConfig', () => ({ isWebSearchAvailable: () => false }))
+vi.mock('../../runtimeConfig', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../runtimeConfig')>(), isWebSearchAvailable: () => false,
+}))
 
 vi.mock('../../components/DataSourceWizard/DataSourceWizard', () => ({
   default: ({ title, renderFinalStep }: { title: string; renderFinalStep: () => ReactNode }) => (
