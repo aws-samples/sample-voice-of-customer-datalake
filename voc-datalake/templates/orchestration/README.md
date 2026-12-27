@@ -112,10 +112,11 @@ it uses.
    (where it came from: `this repository`, or for a vendored skill `<package> <version> (<author>), <path>`), `license`
    (MIT, MIT-0 or Apache-2.0) and `adapted` (what changed from the source, one line). Put its other files in
    `references/<file>.md`; nothing else may be in the folder.
-2. Write it for the platform's agents: their tools (`read_file`, `list_files`, `write_file`, `run` without a shell or
-   the network, `install_dependencies`, `read_skill`, ...), no deploy, push, `gh`, web fetch, sub-agent or slash
-   command, never an edit of CI definitions or a skipped gate. Name one of its files as `references/<file>.md`, and
-   another skill as "the `<name>` skill". The repository is public: no Amazon-internal host or system.
+2. Write it for the platform's agents: their tools (`read_file` in pages, `list_files`, `write_file`, `edit_file`, `run`
+   without a shell or the network, `install_dependencies`, `read_skill`, ...), no deploy, push, `gh`, web fetch,
+   sub-agent or slash command, never an edit of CI definitions or a skipped gate. Name one of its files as
+   `references/<file>.md`, and another skill as "the `<name>` skill". The repository is public: no Amazon-internal
+   host or system.
 3. Vendored from elsewhere: keep its licence's attribution, add the upstream (with its licence's text) to
    `THIRD-PARTY-LICENSES.md` at the repository's root (a test holds every skill's `source` to it), and scan every file
    for secrets (`scripts/gitleaks-tree.sh`) and internal references before it lands. Never run the upstream's scripts.
@@ -179,8 +180,9 @@ skill (`compile.py` `kiro_agent`). Do not edit them.
 - `tools` is `["@voc"]` and nothing else: the platform's tool server, started as the harness starts it
   (`mcpServers`, from `TOOL_SERVER` in `lambda/engineering/runtime/harness/tool_server.py`). No Kiro builtin is offered (no
   `read`, `write`, `shell`, `grep`, `glob`, web tool, `subagent` or `@builtin`): a read is the checkout's
-  `read_file`, a write the walled `write_file`, a command the sandbox runner's `run`, as on every harness. The
-  reasons: kiro-cli's V3 engine reads and writes outside its workspace without asking even when a deny rule matches
+  `read_file`, a write the walled `write_file` or `edit_file`, a command the sandbox runner's `run`, as on every
+  harness. The reasons: kiro-cli's V3 engine reads and writes outside its workspace without asking even when a deny
+  rule matches
   (`scripts/ai-review/lib.mjs`), a builtin command would run as the agent rather than the sandbox's `code`, and the
   skills name the harness's tools.
 - `allowedTools` is each card tool as `@voc/<tool>`, and `permissions.rules` one `mcp` allow rule matching

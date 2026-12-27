@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: fixer
-version: 6
+version: 7
 purpose: Smallest fix for one confirmed bug, with a test that fails without it.
 harness: converse
 model: {id: global.anthropic.claude-sonnet-5-5, kiro: {main: claude-sonnet-5.5, backup: claude-opus-5.5}}
@@ -12,8 +12,8 @@ inputs:
 outputs:
   - {name: patch, kind: submitted_patch, recorded_on: task}
   - {name: finish, kind: summary, recorded_on: task}
-tools: [read_file, list_files, kb_query, kb_changed_since, write_file, run, install_dependencies, submit_work,
-        read_issue, read_skill, report_progress, save_checkpoint, finish]
+tools: [read_file, list_files, kb_query, kb_changed_since, write_file, edit_file, run, install_dependencies,
+        submit_work, read_issue, read_skill, report_progress, save_checkpoint, finish]
 skills: [tdd, systematic-debugging, coding-standards, use-the-sdk, verification-before-completion, python-engineer,
          typescript-engineer]
 broker_ops: [read]

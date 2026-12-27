@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: mapper
-version: 7
+version: 8
 purpose: Maps one shard of one package, or one page of the repository's history or pull requests, for the repository's knowledge pack, one cited claim per note.
 harness: converse
 model: {id: global.anthropic.claude-haiku-5-5, kiro: {main: claude-haiku-5.5, backup: claude-sonnet-5.5}}

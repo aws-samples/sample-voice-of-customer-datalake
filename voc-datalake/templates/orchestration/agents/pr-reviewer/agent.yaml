@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: pr-reviewer
-version: 7
+version: 8
 purpose: Reviews a pull request with the repository's tenets and review guide and comments on it; never an approval.
 harness: converse
 model: {id: global.anthropic.claude-opus-5-5, effort: high, kiro: {main: claude-opus-5.5, backup: claude-sonnet-5.5}}

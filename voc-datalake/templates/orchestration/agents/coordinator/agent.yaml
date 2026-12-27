@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: coordinator
-version: 14
+version: 15
 purpose: Follows the run's flow, posts each step's tasks for the roles it takes and launches their agents; changes no code.
 harness: converse
 model: {id: global.anthropic.claude-opus-5-5, effort: high, kiro: {main: claude-opus-5.5, backup: claude-sonnet-5.5}}

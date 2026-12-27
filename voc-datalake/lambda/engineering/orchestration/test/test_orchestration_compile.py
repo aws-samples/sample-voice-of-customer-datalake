@@ -237,15 +237,17 @@ def test_the_fixers_kiro_config_offers_only_the_platforms_tool_server_each_card_
     assert KIRO['final-go']['model'] == 'claude-opus-5.5'
     # (7.53.00: no Kiro builtin at all: a read, a write and a command are the platform's, through its tool server)
     assert fixer['tools'] == ['@voc'] == list(KIRO_TOOLS)
-    assert fixer['allowedTools'] == ['@voc/read_file', '@voc/list_files', '@voc/write_file', '@voc/run',
-                                     '@voc/install_dependencies', '@voc/submit_work', '@voc/read_issue',
-                                     '@voc/read_skill', '@voc/report_progress', '@voc/save_checkpoint', '@voc/finish']
+    assert fixer['allowedTools'] == ['@voc/read_file', '@voc/list_files', '@voc/kb_query', '@voc/kb_changed_since',
+                                     '@voc/write_file', '@voc/edit_file', '@voc/run', '@voc/install_dependencies',
+                                     '@voc/submit_work', '@voc/read_issue', '@voc/read_skill', '@voc/report_progress',
+                                     '@voc/save_checkpoint', '@voc/finish']
     assert fixer['mcpServers'] == {'voc': {'command': '/usr/bin/python3',
                                            'args': ['-I', '/opt/voc/harness.py', 'tool-server']}}
     assert fixer['resources'] == []
     # (the mcp match sorted, as `kiro-cli agent upgrade` derives it from allowedTools; no fs_read, no skill allow)
     assert fixer['permissions'] == {'rules': [
-        {'capability': 'mcp', 'match': ['voc/finish', 'voc/install_dependencies', 'voc/list_files', 'voc/read_file',
+        {'capability': 'mcp', 'match': ['voc/edit_file', 'voc/finish', 'voc/install_dependencies',
+                                        'voc/kb_changed_since', 'voc/kb_query', 'voc/list_files', 'voc/read_file',
                                         'voc/read_issue', 'voc/read_skill', 'voc/report_progress', 'voc/run',
                                         'voc/save_checkpoint', 'voc/submit_work', 'voc/write_file'], 'effect': 'allow'}]}
     assert 'kiroUpgrade' not in fixer

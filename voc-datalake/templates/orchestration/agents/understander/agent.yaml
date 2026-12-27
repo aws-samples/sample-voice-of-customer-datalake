@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: understander
-version: 7
+version: 8
 purpose: Reads an issue, classifies it (bug, feature or investigation) with a severity, finds the code involved and writes the problem statement and acceptance criteria; in the Tenets flow, drafts the repository's tenets.
 harness: converse
 model: {id: global.anthropic.claude-haiku-5-5, kiro: {main: claude-haiku-5.5, backup: claude-sonnet-5.5}}
