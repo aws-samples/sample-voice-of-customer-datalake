@@ -1271,9 +1271,10 @@ def _erase_participants(walk: Walk, cursor: dict | None) -> dict | None:
 
 
 def _erase_email_senders(walk: Walk, cursor: dict | None) -> dict | None:
-    """Delete, by key, the email inbox's per-sender rows of the erased address (``email_senders.py``), a scope a step."""
+    """Delete, by key, the email inbox's per-sender rows of the erased address and (8.01.00, G66) the copies its copies
+    rows name (``email_senders.py``, ``email_copies.py``), a scope a step."""
     eraser = email_senders.SenderRowEraser(walk.run, walk.tables, str(walk.event.get('value') or ''),
-                                           clock=walk.clock)
+                                           clock=walk.clock, s3=walk.s3, raw_bucket=RAW_DATA_BUCKET)
     return _step_walk(walk, PHASE_EMAIL_SENDERS, cursor, eraser.step)
 
 

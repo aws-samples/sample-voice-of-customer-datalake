@@ -119,6 +119,8 @@ __all__ = [
     'copy_kept_by_iam',
     'delete_copied_objects',
     'delete_item',
+    'delete_key_versions',
+    'delete_prefix_versions',
     'delete_radar_item',
     'delete_raw_prefix_page',
     'delete_whole_upload',
@@ -249,6 +251,11 @@ AGENTS_TURNED_OFF_COUNTER: Final = 'agents_turned_off'
 # The email inbox's per-sender counter rows an erasure by email deleted (voc-watermarks, the address's rows of the
 # last days in the deployment's scope and the workspaces': jobs/retention/email_senders.py); only rows that existed.
 EMAIL_SENDER_ROW_COUNTER: Final = 'email_sender_rows_deleted'
+# (8.01.00, G66, G67) The email inbox's copies outside an item a run deleted: the objects of its originals (inbound
+# bucket) and raw copies no item names (also in ``deleted_objects``), and the content rows that existed
+# (jobs/retention/email_copies.py).
+EMAIL_COPIES_COUNTER: Final = 'email_copies_deleted'
+EMAIL_CONTENT_ROW_COUNTER: Final = 'email_content_rows_deleted'
 # (7.498.00, VBF-2) The personas an erasure by email took the person off as the one who copied them: a copy's
 # ``copied_from.copied_by`` (jobs/retention/person_walks.py, in the same walk).
 PERSONA_COPIERS_COUNTER: Final = 'persona_copiers_cleared'
@@ -292,7 +299,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
-                                    MEMORIES_REDACTED_COUNTER)
+                                    MEMORIES_REDACTED_COUNTER, EMAIL_COPIES_COUNTER, EMAIL_CONTENT_ROW_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'
@@ -606,6 +613,14 @@ def _delete_versions(s3: Any, bucket: str, prefix: str, matches: Callable[[str],
                 raise RuntimeError(f'{len(response["Errors"])} raw object versions could not be deleted')
         files.update(str(entry['Key']) for entry in data)
     return len(files)
+
+
+def delete_prefix_versions(s3: Any, bucket: str, prefix: str) -> int:
+    """Every version and delete marker of every key under ``prefix`` (a folder: it ends with ``/``); the files
+    deleted. ValueError for a prefix that is not a folder, so no caller can reach a sibling's keys."""
+    if not prefix.endswith('/') or '..' in prefix.split('/'):
+        raise ValueError('Not a folder prefix')
+    return _delete_versions(s3, bucket, prefix, lambda listed: listed.startswith(prefix))
 
 
 def delete_key_versions(s3: Any, bucket: str, key: str) -> int:

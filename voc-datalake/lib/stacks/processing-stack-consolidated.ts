@@ -28,7 +28,9 @@ import { ENGINEERING_ROLE_NAME_TEMPLATE as ROLE_NAMES } from './engineering-brok
 import { addProcessingEngineering } from './processing-engineering';
 import { createRadarScanWorker } from './radar-scan-worker';
 import { retentionEngineeringOf } from './retention-engineering-objects';
+import { INBOUND_EMAIL_BUCKET_BASE_NAME } from './retention-email-copies';
 import { createRetentionWorker } from './retention-worker';
+import { inboundEmailConfig } from '../utils/inbound-email';
 import { WORKSPACE_HARD_DELETE_ENV, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { engineeringReachOf } from './workspace-delete-engineering';
 import { createWorkspaceDeleteWorker, type WorkspaceDeleteWorkerProps } from './workspace-delete-worker';
@@ -334,6 +336,9 @@ export class VocProcessingStack extends VocStack {
       rawDataBucket, userPool: props.userPool, engineering: retentionEngineeringOf(this, props),
       // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories.
       conversationsTable: props.conversationsTable, memoryTable: props.memoryTable,
+      // (8.01.00, G66) the email inbox's originals, by the bucket's deterministic name, only with the inbox
+      inboundEmailBucketName: inboundEmailConfig(this.node) === undefined
+        ? undefined : this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),
     });
     // An erasure job's end reaches the admin who started it (jobs/retention/runs.py, docs/realtime.md): a publish
     // grant (the `jobs` managed policy) and the host only; nothing else on the only customer-data delete role changes (D5).

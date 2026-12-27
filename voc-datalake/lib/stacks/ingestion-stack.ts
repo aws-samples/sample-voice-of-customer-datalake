@@ -43,6 +43,7 @@ import { createProcessingQueues } from './ingestion-processing-queue';
 import { IngestorRoles } from './ingestion-roles';
 import { LazyIngestorBrowser, WEB_REVIEWS_BROWSER_BASE_NAME } from './ingestion-browser';
 import { createEmailIntake } from './email-intake';
+import { INBOUND_EMAIL_BUCKET_BASE_NAME } from './retention-email-copies';
 import { createDesignCapture } from './design-capture';
 import { DESIGN_CAPTURE_FUNCTION_BASE_NAME, INGESTOR_SERVICE_NAME } from '../utils/function-names';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailConfig } from '../utils/inbound-email';
@@ -271,7 +272,7 @@ export class VocIngestionStack extends VocStack {
     createEmailIntake(this, {
       ...deps, config, processingQueue: this.processingQueue, denyInsecureTransport,
       names: {
-        bucket: this.uniqueDnsName('voc-inbound-email'),
+        bucket: this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),
         queue: this.uniqueName('voc-email-intake'),
         dlq: this.uniqueName(EMAIL_INTAKE_DLQ_BASE_NAME),
         functionName: this.uniqueName('voc-email-intake'),

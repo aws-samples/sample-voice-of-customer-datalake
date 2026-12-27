@@ -9,7 +9,8 @@ generation deletes it, and re-writes the same key), never a delete without a
 tombstone.
 
 Then (a review) every morning brief of its scope that cites it is redacted (briefs.py ``reach``: by the brief's
-citation index, before the item goes), and the item goes with its own raw archive (``retention.delete_item`` /
+citation index, before the item goes), an email item's original and content row go (email_copies.py, 8.01.00), and
+the item goes with its own raw archive (``retention.delete_item`` /
 ``retention.delete_radar_item``). The whole file an item came from (a CSV / JSON upload, a form import's original
 or a paste, in either scope) is deleted only by a whole-source erasure (the deployment's CSV / JSON upload; a paste
 file or a form import's original goes with that erasure's sweep of ``raw/{source}/``); any other run lists it for
@@ -32,7 +33,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, Final
 
-from jobs.retention import briefs, exports, review_reach, workspaces
+from jobs.retention import briefs, email_copies, exports, review_reach, workspaces
 from jobs.retention.runs import (
     MODE_ERASE,
     job_scope,
@@ -151,6 +152,9 @@ class ItemDeleter:
         # Folders already looked at in this invocation, listed once each: S3 import originals, and (follow-up d) the
         # upload folders of an item that was in more files than it records; and the migration's copies of whole files.
         self._originals_seen: set[str] = set()
+        # (8.01.00, G66, G67) An email item's original folder and content row (email_copies.py).
+        self._email = email_copies.EmailCopies(run, s3, tables, inbound=email_copies.inbound_bucket(),
+                                               raw_bucket=bucket)
 
     def delete(self, item: Mapping[str, Any], store: str) -> None:
         """The item's whole-file upload (see the module docstring), then the item with its own archive."""
@@ -182,6 +186,8 @@ class ItemDeleter:
             briefs.reach(self._tables['aggregates'], run, _feedback_id(item), scope)
             # (W7b item 6) and the assistant conversations and memories citing it, the same way (review_reach.py).
             review_reach.reach(self._tables, run, item, _feedback_id(item), scope)
+            # (8.01.00, G66, G67) an email's original and content row, before it goes (email_copies.py)
+            self._email.reach_item(item)
             copied = self._delete_copies(item, silver=True)
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
             objects += copied
