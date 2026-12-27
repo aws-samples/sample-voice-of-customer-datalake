@@ -5,13 +5,17 @@ Wraps the library with pagination, error handling, and structured output.
 """
 
 import functools
+import typing
 from collections.abc import Callable
 
 from google_play_scraper import Sort, reviews
-from google_play_scraper.features.reviews import _ContinuationToken  # pyright: ignore[reportPrivateUsage]  (the library's own token type: `reviews` takes only it, and it exports no public name)
 
 from _shared.app_reviews_health import StorefrontFetch, failure_cause
 from _shared.base_ingestor import logger
+
+#: The library's continuation token class, as its public ``reviews`` declares its ``continuation_token`` (the class
+#: has no public name of its own); a backfill's first page goes on from one of these.
+_ContinuationToken = typing.get_type_hints(reviews)["continuation_token"]
 
 SORT_MAP = {
     "newest": Sort.NEWEST,

@@ -128,7 +128,7 @@ from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 
 # No sys.path shim: the asset bundles this file beside `shared/` (see the
-# CategoryReprocess bundling in processing-stack-consolidated.ts), and tests
+# CategoryReprocess bundling in lib/stacks/category-reprocess-worker.ts), and tests
 # import it as `jobs.category_reprocess.handler` from the lambda/ root.
 from shared.logging import logger, metrics
 from shared.model_pick import NO_MODEL, NoModelAvailable

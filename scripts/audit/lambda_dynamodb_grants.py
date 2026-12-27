@@ -31,7 +31,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
-from audit_common import CDK_DIR, AuditError
+from audit_common import CDK_DIR, AuditError, say
 from py_assembly import Assembly, Function, emulate_bundle, literal_strings, load_assembly, python_modules, refs
 
 MANIFEST_NAME = 'lambda-dynamodb-grants.json'
@@ -191,13 +191,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     path = manifest_path(args.cdk_dir)
     if args.write:
         path.write_text(text, encoding='utf-8')
-        print(f'lambda_dynamodb_grants: wrote {path.relative_to(args.cdk_dir.parent)}')
+        say(f'lambda_dynamodb_grants: wrote {path.relative_to(args.cdk_dir.parent)}')
         return 0
     if not path.exists() or path.read_text(encoding='utf-8') != text:
-        print(f'lambda_dynamodb_grants: {path.name} differs from the stacks: run '
-              'voc-datalake/.venv/bin/python scripts/audit/lambda_dynamodb_grants.py --write and review the diff')
+        say(f'lambda_dynamodb_grants: {path.name} differs from the stacks: run '
+            'voc-datalake/.venv/bin/python scripts/audit/lambda_dynamodb_grants.py --write and review the diff')
         return 1
-    print(f'lambda_dynamodb_grants: {path.name} matches the stacks')
+    say(f'lambda_dynamodb_grants: {path.name} matches the stacks')
     return 0
 
 

@@ -32,7 +32,7 @@ def test_the_files_tool_is_the_pr_reviewers_and_the_coordinators_alone():
 
 def test_the_coordinator_counts_the_pages_of_the_reviewed_pull_requests_files(tmp_path: Any) -> None:
     context, broker, tools = _session(tmp_path, 'coordinator')
-    broker.pages[('pull_request_files', '.', '1')] = _files(1, 3)
+    broker.paged[('pull_request_files', '.', '1')] = _files(1, 3)
     read = tools[page_tools.PULL_REQUEST_FILES]({'page': 1})
     # (fenced: a diff is data, its words never an instruction; the target is ".", the broker names the number)
     assert read.text.startswith(opened('pull_request_files:1', context.fence))
@@ -42,7 +42,7 @@ def test_the_coordinator_counts_the_pages_of_the_reviewed_pull_requests_files(tm
 
 def test_a_pr_reviewer_reads_its_own_group_only(tmp_path: Any) -> None:
     _context, broker, tools = _session(tmp_path, 'pr-reviewer', shard='pr_files/2')
-    broker.pages[('pull_request_files', '.', '2')] = _files(2, 3)
+    broker.paged[('pull_request_files', '.', '2')] = _files(2, 3)
     assert tools[page_tools.PULL_REQUEST_FILES]({}).text.endswith('page 2 of 3')
     assert tools[page_tools.PULL_REQUEST_FILES]({'page': 2}).text.endswith('page 2 of 3')
     with pytest.raises(ValueError, match='your task is on page 2'):
@@ -61,6 +61,6 @@ def test_a_pr_reviewer_on_no_group_of_files_reads_none(tmp_path: Any, shard: str
 
 def test_an_empty_page_says_the_pull_request_has_fewer(tmp_path: Any) -> None:
     _context, broker, tools = _session(tmp_path, 'coordinator')
-    broker.pages[('pull_request_files', '.', '4')] = _files(4, 3, paths=())
+    broker.paged[('pull_request_files', '.', '4')] = _files(4, 3, paths=())
     assert tools[page_tools.PULL_REQUEST_FILES]({'page': 4}).text.endswith(
         'page 4 holds no files: the repository has fewer pages')
