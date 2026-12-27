@@ -30,7 +30,7 @@ from typing import Any
 from aws_lambda_powertools.event_handler import Response
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
-from shared import category_gate, persona_grounding, project_access
+from shared import persona_grounding, persona_grounding_routes, project_access
 from shared.company_personas import (
     COMPANY_PERSONAS_CONTAINER,
     company_persona_items,
@@ -47,7 +47,7 @@ from shared.project_access import Caller
 from shared.project_gate import acts_as_admin, require_admin_caller
 from shared.project_request_scope import ProjectScope, held_scope
 from shared.request_body import json_object_body
-from shared.tables import configured_table, get_aggregates_table, get_feedback_table, get_projects_table
+from shared.tables import configured_table, get_projects_table
 
 app = Router()
 
@@ -158,11 +158,7 @@ def as_reader_sees(personas: list[dict], event: Mapping[str, Any], scope: Projec
     the library's read, and a copy of library personas into a project (shared/persona_copy_routes.py)."""
     if not any(names_evidence(persona) for persona in personas):
         return personas
-    reader = persona_grounding.Reader(
-        projects_table=projects_table(),
-        feedback_table=configured_table(get_feedback_table(), 'Feedback'),
-        scope=category_gate.scope_for_event(event, get_aggregates_table(), context=scope.context),
-    )
+    reader = persona_grounding_routes.grounding_reader(event, scope)
     if reader.scope.all:
         return personas
     named = sorted({one for persona in personas for one in shown_evidence_ids(persona)})

@@ -51,7 +51,7 @@ LIST_PARTITION_PREFIX: Final = 'LIST#'
 #: The start of a person's partition, and of a person's link in a project's partition.
 PERSON_PARTITION_PREFIX: Final = 'PERSON#'
 #: The start of an address guard's partition (``EMAIL#{sha256 of the lower-cased address}``).
-_EMAIL_GUARD_PREFIX: Final = 'EMAIL#'
+EMAIL_GUARD_PREFIX: Final = 'EMAIL#'
 #: The start of an ask's partition (its ``META`` and recipients), and of an ask's mirror in its person's partition.
 ASK_PARTITION_PREFIX: Final = 'ASK#'
 #: ``gsi1``'s partition of the asks (``gsi1sk`` ``{created_at}#{id}``).
@@ -65,7 +65,7 @@ PEOPLE_PARTITION: Final = 'PEOPLE'
 #: A workspace's index of its lists', people's, address guards' and asks' partitions (``WS#{ws}#PARTICIPANTS``).
 _PARTICIPANTS_INDEX: Final = 'PARTICIPANTS'
 #: The partitions the index may name, by how they start (inside the workspace).
-_INDEXED_PREFIXES: Final = (LIST_PARTITION_PREFIX, PERSON_PARTITION_PREFIX, _EMAIL_GUARD_PREFIX, ASK_PARTITION_PREFIX)
+_INDEXED_PREFIXES: Final = (LIST_PARTITION_PREFIX, PERSON_PARTITION_PREFIX, EMAIL_GUARD_PREFIX, ASK_PARTITION_PREFIX)
 #: The start of a token's index row's ``sk`` (``TOKEN#{sha}``): the token's own partition, deployment-wide by design.
 TOKEN_INDEX_PREFIX: Final = 'TOKEN#'
 
@@ -86,7 +86,7 @@ def person_key(person_id: str, *, workspace: WorkspaceScope | None) -> dict[str,
 
 def email_guard_key(email_lc: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The uniqueness guard of an address: one person per address in the scope."""
-    return {'pk': participants_partition(f'{_EMAIL_GUARD_PREFIX}{sha256_hex(email_lc)}', workspace=workspace),
+    return {'pk': participants_partition(f'{EMAIL_GUARD_PREFIX}{sha256_hex(email_lc)}', workspace=workspace),
             'sk': EMAIL_GUARD_SORT_KEY}
 
 

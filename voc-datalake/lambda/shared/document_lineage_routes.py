@@ -22,22 +22,17 @@ from typing import Any
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
-from shared import category_gate, document_lineage, document_series, persona_grounding
+from shared import document_lineage, document_series, persona_grounding, persona_grounding_routes
 from shared.aws import get_s3_client
 from shared.logging import tracer
 from shared.project_request_scope import ProjectScope, held_scope
-from shared.tables import configured_table, get_aggregates_table, get_feedback_table, get_projects_table
 
 app = Router()
 
 
 def _reader(scope: ProjectScope) -> persona_grounding.Reader:
     """The tables, and the caller's category scope in the request's ``scope`` (shared/persona_grounding_routes.py)."""
-    return persona_grounding.Reader(
-        projects_table=configured_table(get_projects_table(), 'Projects'),
-        feedback_table=configured_table(get_feedback_table(), 'Feedback'),
-        scope=category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(), context=scope.context),
-    )
+    return persona_grounding_routes.grounding_reader(app.current_event.raw_event, scope)
 
 
 def _lake() -> document_lineage.Lake:

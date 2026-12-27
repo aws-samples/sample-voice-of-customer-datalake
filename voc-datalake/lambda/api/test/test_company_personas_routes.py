@@ -69,7 +69,8 @@ def world(monkeypatch) -> Iterator[dict]:
         table.put_item(Item=_persona('p3', 'persona_c', name='Cy'))
         invoke = MagicMock()
         with ExitStack() as stack:
-            for target in ('projects_handler.get_projects_table', 'shared.company_personas_routes.get_projects_table'):
+            for target in ('projects_handler.get_projects_table', 'shared.company_personas_routes.get_projects_table',
+                           'shared.persona_grounding_routes.get_projects_table'):
                 stack.enter_context(patch(target, return_value=table))
             stack.enter_context(patch('projects.projects_table', table))
             for target in ('projects_handler.get_jobs_table', 'shared.jobs.get_jobs_table',
@@ -199,9 +200,9 @@ class TestLibraryEvidenceIsTheReaders:
             asked.append(list(ids))
             return [one for one in ids if one in visible]
 
-        with patch('shared.company_personas_routes.category_gate.scope_for_event', return_value=scope) as access, \
-                patch('shared.company_personas_routes.get_aggregates_table', return_value=object()), \
-                patch('shared.company_personas_routes.get_feedback_table', return_value=object()), \
+        with patch('shared.category_gate.scope_for_event', return_value=scope) as access, \
+                patch('shared.persona_grounding_routes.get_aggregates_table', return_value=object()), \
+                patch('shared.persona_grounding_routes.get_feedback_table', return_value=object()), \
                 patch('shared.company_personas_routes.persona_grounding.visible_ids', side_effect=visible_ids):
             status, body = call('GET', '/company-personas', STRANGER)
         assert status == 200
@@ -228,9 +229,9 @@ class TestLibraryEvidenceIsTheReaders:
 
     def test_a_copy_into_a_project_carries_only_the_reviews_the_copier_may_open(self, call, world):
         world['table'].put_item(Item=_persona(CONTAINER, 'cited', name='Cited', **EVIDENCE))
-        with patch('shared.company_personas_routes.category_gate.scope_for_event', return_value=NOTHING), \
-                patch('shared.company_personas_routes.get_aggregates_table', return_value=object()), \
-                patch('shared.company_personas_routes.get_feedback_table', return_value=object()), \
+        with patch('shared.category_gate.scope_for_event', return_value=NOTHING), \
+                patch('shared.persona_grounding_routes.get_aggregates_table', return_value=object()), \
+                patch('shared.persona_grounding_routes.get_feedback_table', return_value=object()), \
                 patch('shared.company_personas_routes.persona_grounding.visible_ids',
                       side_effect=lambda _reader, ids, **_scope: [one for one in ids if one == 'fb_open']):
             status, body = call('POST', '/projects/p2/personas/copy', OWNER,
@@ -245,7 +246,7 @@ class TestLibraryEvidenceIsTheReaders:
 
     def test_a_library_naming_no_review_reads_no_access(self, call, world):
         world['table'].put_item(Item=_persona(CONTAINER, 'plain', name='Plain'))
-        with patch('shared.company_personas_routes.category_gate.scope_for_event') as access:
+        with patch('shared.category_gate.scope_for_event') as access:
             assert call('GET', '/company-personas', STRANGER)[0] == 200
         access.assert_not_called()
 

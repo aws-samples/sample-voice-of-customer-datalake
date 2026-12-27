@@ -23,6 +23,7 @@ from shared.metric_keys import (
     DAILY_TOTAL_PK,
     DIMENSION_PREFIX,
     DIMENSION_SENTIMENT_PREFIX,
+    METRIC_PARTITION_PREFIX,
     PROFILE_LENGTH_PREFIX,
     PROFILE_RATING_PREFIX,
     PROFILE_SENTIMENT_PREFIX,
@@ -38,8 +39,9 @@ from shared.metric_keys import (
 )
 from shared.source_counters_from import SOURCE_COUNTERS_FROM_SK
 
-#: The category and sentiment pair's counters (aggregator ``counter_dimensions`` spells it there alone).
-CATEGORY_SENTIMENT_PREFIX: Final = 'METRIC#category_sentiment#'
+#: The category and sentiment pair's counters (aggregator ``counter_dimensions`` spells it there alone; built on the
+#: counters' prefix, as the hard delete's sweep builds it).
+CATEGORY_SENTIMENT_PREFIX: Final = f'{METRIC_PARTITION_PREFIX}category_sentiment#'
 
 #: Every counter partition, as its key is spelled: a fixed row, or a prefix and what follows it.
 FAMILIES: Final = (

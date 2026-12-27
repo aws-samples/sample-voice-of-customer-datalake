@@ -28,7 +28,7 @@ from test_project_routes_workspace import world as core_world
 from world_parts import refusing_reads
 
 import projects_handler
-from shared import document_lineage, document_lineage_routes
+from shared import category_gate, document_lineage, document_lineage_routes, persona_grounding_routes
 from shared.test.moto_tables import create_feedback_table_by_date_and_id
 from shared.ws_repo import WorkspaceScope
 
@@ -81,9 +81,10 @@ def world(decisions: World, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch)
                                        'document_type': 'focus_group', 'title': 'Round', 'created_at': NOW,
                                        'content': 'Delivery is slow. [fb:f1]', 'input_feedback_ids': ['f1']})
     aggregates = pk_sk_table('aggregates')
-    monkeypatch.setattr(document_lineage_routes, 'get_projects_table', lambda: decisions.table)
-    monkeypatch.setattr(document_lineage_routes, 'get_feedback_table', lambda: feedback)
-    monkeypatch.setattr(document_lineage_routes, 'get_aggregates_table', lambda: aggregates)
+    # (the lineage's reader is persona_grounding_routes' grounding_reader: its getters)
+    monkeypatch.setattr(persona_grounding_routes, 'get_projects_table', lambda: decisions.table)
+    monkeypatch.setattr(persona_grounding_routes, 'get_feedback_table', lambda: feedback)
+    monkeypatch.setattr(persona_grounding_routes, 'get_aggregates_table', lambda: aggregates)
     monkeypatch.setattr(document_lineage_routes, '_lake', lambda: document_lineage.Lake(bucket, BUCKET))
     return decisions
 
@@ -98,7 +99,7 @@ def _no_reads() -> ExitStack:
     return refusing_reads((projects_handler.project_gate, 'read_gate_meta'),
                           (document_lineage_routes.document_series, 'find_document'),
                           (document_lineage, 'lineage'),
-                          (document_lineage_routes.category_gate, 'scope_for_event'))
+                          (category_gate, 'scope_for_event'))
 
 
 def test_the_lineage_route_is_a_threaded_family_with_its_isolation_cases():
@@ -154,8 +155,8 @@ def test_another_workspaces_document_id_is_not_found_in_this_workspace(world):
 
 
 def test_the_lineage_reads_the_callers_category_scope_in_their_workspace(world):
-    with patch.object(document_lineage_routes.category_gate, 'scope_for_event',
-                      wraps=document_lineage_routes.category_gate.scope_for_event) as scope:
+    with patch.object(category_gate, 'scope_for_event',
+                      wraps=category_gate.scope_for_event) as scope:
         assert _call(world, ED, P_A, WS_A)[0] == 200
     assert scope.call_args.kwargs['context'].ws == WS_A
 

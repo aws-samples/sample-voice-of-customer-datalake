@@ -19,6 +19,7 @@ filters and the reviews are that workspace's, and the caller's category scope is
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
@@ -33,14 +34,20 @@ from shared.tables import configured_table, get_aggregates_table, get_feedback_t
 app = Router()
 
 
-def _reader(scope: ProjectScope) -> persona_grounding.Reader:
-    """The tables, and the caller's category scope in the request's ``scope`` (a restricted caller's access row is
-    read once a request; inside a workspace its admin role, never the deployment's ``admins``, sees everything)."""
+def grounding_reader(event: Mapping[str, Any], scope: ProjectScope) -> persona_grounding.Reader:
+    """The tables, and the caller of ``event``'s category scope in the request's ``scope`` (a restricted caller's
+    access row is read once a request; inside a workspace its admin role, never the deployment's ``admins``, sees
+    everything). The one builder of a request's reader: the evidence pack's, a document's lineage
+    (shared/document_lineage_routes.py) and the company personas' evidence (shared/company_personas_routes.py)."""
     return persona_grounding.Reader(
         projects_table=configured_table(get_projects_table(), 'Projects'),
         feedback_table=configured_table(get_feedback_table(), 'Feedback'),
-        scope=category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(), context=scope.context),
+        scope=category_gate.scope_for_event(event, get_aggregates_table(), context=scope.context),
     )
+
+
+def _reader(scope: ProjectScope) -> persona_grounding.Reader:
+    return grounding_reader(app.current_event.raw_event, scope)
 
 
 @app.post("/projects/<project_id>/personas/evidence-pack")

@@ -39,6 +39,7 @@ from shared.dynamodb_errors import is_conditional_check_failure
 from shared.earliest_date import lower_watermark_request, parse_iso_date
 from shared.feedback import PERSONA_ARCHETYPES, PERSONA_PREFIX
 from shared.metric_keys import (
+    METRIC_PARTITION_PREFIX,
     WORKSPACE_COUNTER_ATTRIBUTE,
     metric_partition,
     metric_type_partition,
@@ -47,7 +48,8 @@ from shared.metric_keys import (
 from shared.source_counters_from import lower_request as lower_source_counters_from_request
 from shared.ws_repo import WorkspaceScope, partition_scope, ws_table
 
-METRIC_PREFIX = 'METRIC#'
+#: Every counter partition's start (shared/metric_keys.py spells it).
+METRIC_PREFIX = METRIC_PARTITION_PREFIX
 TTL_ATTRIBUTE = 'ttl'
 
 RowKey = tuple[str, str]  # (pk, sk): the deployment's spelling of the pk, a date

@@ -612,9 +612,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/memory/retention/handler.py': (0, {'Table': 1}),
     'lambda/api/mcp_global_handler.py': (3, {'get_jobs_table': 2, 'get_projects_table': 3}),
     'lambda/shared/assist_jobs.py': (3, {'get_jobs_table': 1}),
-    # 8.00.00 (focus groups on the library): the grounding reader's feedback table and the category gate's
-    # aggregates, both read in the request's scope (persona_grounding.Reader).
-    'lambda/shared/company_personas_routes.py': (3, {'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_projects_table': 1}),
+    # (8.00.00, focus groups on the library: the grounding reader from shared/persona_grounding_routes.py
+    # grounding_reader, the one builder of a request's reader.)
+    'lambda/shared/company_personas_routes.py': (3, {'get_projects_table': 1}),
     'lambda/shared/document_review_routes.py': (3, {'get_projects_table': 1}),
     # (8.00.00: the gate and `project_stands` share one table read, `_projects_table`, -1.)
     'lambda/shared/engagement_identity.py': (3, {'get_projects_table': 1}),
@@ -746,17 +746,12 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/jobs/aggregates_check/handler.py': (2, {'Table': 1}),
     # 8.00.00 (S4d): the admin rebuild's two tables by name, in the request's scope.
     'lambda/jobs/aggregates_check/rebuild.py': (2, {'Table': 2}),
-    # 8.00.00: the prefix the export never reads (_NEVER_READ: a person's address hash), named to skip it.
-    'lambda/jobs/workspace_export/participants.py': (3, {'EMAIL#': 1}),
-    # 8.00.00 (G132, S4a): the rebuild's counter prefix, the deployment's or one workspace's (metric_partition).
-    'lambda/shared/aggregate_rebuild.py': (2, {'METRIC#': 1}),
-    # 8.00.00 (S4d): a recount's batched counter writes, in the scope it recounts.
-    'lambda/shared/aggregates_recount.py': (2, {'batch': 2}),
-    # 8.00.00 (S4f): the data catalogue's counter family prefix, a description (no read or write).
-    'lambda/shared/catalogue_aggregates.py': (2, {'METRIC#': 1}),
-    # 8.00.00 (G138, S4f): a document's lineage reads the projects, the cited reviews and the category gate, in
-    # the request's scope (persona_grounding.Reader).
-    'lambda/shared/document_lineage_routes.py': (3, {'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_projects_table': 1}),
+    # 8.00.00 (S4d): a recount's stored rows read in one batch in the scope it recounts (ingest_tables.table_view: the
+    # deployment's counters through its DeploymentTable when the scope is the deployment's, a workspace's through its
+    # WorkspaceTable); a workspace's window reads through ws_table.
+    'lambda/shared/aggregates_recount.py': (2, {'batch': 1}),
+    # (8.00.00, G138, S4f: a document's lineage takes its reader from shared/persona_grounding_routes.py
+    # grounding_reader; no entry.)
     # 8.00.00: the deployment's batch delete of a project's rows (a workspace's through WorkspaceTable.batch_delete).
     'lambda/shared/project_tables.py': (3, {'batch': 1}),
     # 8.00.00 (G136, G139): the write audit's table by its env name, its rows the scope's audit partition.

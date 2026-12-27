@@ -595,8 +595,9 @@ def _patch_routers(stack: ExitStack, table: Any, workspaces: Any) -> None:
     aggregates = boto3.resource('dynamodb', region_name='us-east-1').Table('aggregates')
     feedback = boto3.resource('dynamodb', region_name='us-east-1').Table('feedback')
     s3 = boto3.client('s3', region_name='us-east-1')
-    # (8.00.00, S4f: a document's lineage reads the same three tables and the raw bucket through its own getters)
-    for module in (persona_grounding_routes, project_validation_routes, document_lineage_routes):
+    # (8.00.00, S4f: a document's lineage reads the same three tables through persona_grounding_routes'
+    # grounding_reader, and the raw bucket through its own getter)
+    for module in (persona_grounding_routes, project_validation_routes):
         stack.enter_context(patch.object(module, 'get_projects_table', return_value=table))
         stack.enter_context(patch.object(module, 'get_aggregates_table', return_value=aggregates))
         stack.enter_context(patch.object(module, 'get_feedback_table', return_value=feedback))

@@ -27,7 +27,7 @@ from shared.indexes import AGGREGATES_BY_WORKSPACE_COUNTER_INDEX, FEEDBACK_BY_DA
 from shared.ingest_tables import table_view
 from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, metric_partition, workspace_counter_partition
 from shared.scoped_query import iter_partition
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WorkspaceScope, ws_table
 
 #: The figures compared: what the metrics reads sum (a row's other fields, the app feedback sentinel among them,
 #: are bookkeeping no reader adds up).
@@ -133,7 +133,7 @@ def _workspace_rows(aggregates: Any, scope: WorkspaceScope, first: str, last: st
         IndexName=AGGREGATES_BY_WORKSPACE_COUNTER_INDEX, FilterExpression='#day BETWEEN :first AND :last',
         ExpressionAttributeNames={'#day': 'sk'}, ExpressionAttributeValues={':first': first, ':last': last})]
     unique = list({(str(key['pk']), str(key['sk'])): key for key in keys}.values())
-    return table_view(scope, aggregates).batch_get_item(unique) if unique else []
+    return ws_table(scope, aggregates).batch_get_item(unique) if unique else []
 
 
 def existing_rows(aggregates: Any, scope: WorkspaceScope | None, first: str, last: str) -> list[dict[str, Any]]:

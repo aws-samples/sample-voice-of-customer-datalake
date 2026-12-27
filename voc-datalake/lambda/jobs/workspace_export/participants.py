@@ -37,9 +37,11 @@ from typing import Any, Final
 from jobs.workspace_export.pages import Page, classified_rows, items, last_key, only, start
 from shared.participants_keys import (
     ASK_PARTITION_PREFIX,
+    EMAIL_GUARD_PREFIX,
     LIST_PARTITION_PREFIX,
     META_SORT_KEY,
     PERSON_PARTITION_PREFIX,
+    TOKEN_INDEX_PREFIX,
     participants_index_pk,
     participants_partition,
 )
@@ -60,7 +62,7 @@ SKIPPED: Final = 'participants_rows_skipped'
 #: Index rows naming no person, list or ask (an address guard's and a token's are not counted: never read by design).
 NOT_LISTED: Final = 'participants_index_rows_skipped'
 #: The index's rows the export never follows (an address guard, a token): hashes of a person's values.
-_NEVER_READ: Final = ('EMAIL#', 'TOKEN#')
+_NEVER_READ: Final = (EMAIL_GUARD_PREFIX, TOKEN_INDEX_PREFIX)
 #: The partitions the export reads, by how their name starts inside the workspace.
 _READ_PREFIXES: Final = (PERSON_PARTITION_PREFIX, LIST_PARTITION_PREFIX, ASK_PARTITION_PREFIX)
 
