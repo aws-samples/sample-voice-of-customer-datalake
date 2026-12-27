@@ -75,7 +75,7 @@ _CARRIED_LISTS: Final = ('erased_sources', 'review_files')
 #: The counters the job and audit rows carry once above 0, the ones the settings API's job view reads (shared/
 #: retention.py ``ERASURE_OPTIONAL_COUNTERS``, the briefs redacted among them since 8.00.00).
 OPTIONAL_COUNTERS: Final = ERASURE_OPTIONAL_COUNTERS
-# ``ERASED_WORKSPACES`` (jobs/retention/exports.py): carried by a hand-over from before 8.01.00 only, the workspaces
+# ``ERASED_WORKSPACES`` (jobs/retention/exports.py): carried by a hand-over from before 8.00.00 only, the workspaces
 # whose exports that run still had to clear; since then the list is rows of the run's own job partition (exports.py,
 # run_lists.py: G81, a list of thousands of workspaces passed the invoke payload's 256 KB), the run carries only its
 # flags and cursors (``EXPORTS_FLAGS``, ``EXPORTS_CURSORS``), and the first read of the list moves a carried one into
@@ -159,7 +159,7 @@ _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, _HOLDING_MORE, DEPLOYMENT
                          WORKSPACE_LINEAGE_PASSED, ENGINEERING_RUNS_WALKED, *EXPORTS_FLAGS)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
 EMAIL_FIELD: Final = 'email'
-#: (8.01.00, G72) An erasure by email's address as it matches it, hashed (erasure_audit.py ``address_hash``): on the run
+#: (8.00.00, G72) An erasure by email's address as it matches it, hashed (erasure_audit.py ``address_hash``): on the run
 #: from its event's value at each claim (handler.py ``_erase_setup``), and on its audit rows, never the value.
 ADDRESS_HASH: Final = 'address_hash'
 # ``workspace_id``: the one workspace a job named and walked (its row's, checked by the handler's
@@ -200,7 +200,7 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
         run[LOCK_WAITS] = waits
     marked = checked_marked_at(carried.get(MARKED_AT))
     if marked is not None:
-        # (8.01.00, G88) when the run last first-closed a workspace's exports: its late sweep waits on it (exports.py)
+        # (8.00.00, G88) when the run last first-closed a workspace's exports: its late sweep waits on it (exports.py)
         run[MARKED_AT] = marked
     moved = carried.get(AS_DEPLOYMENT_OF)
     if isinstance(moved, str) and is_workspace_id(moved):
@@ -211,7 +211,7 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
 
 
 def _carry_export_cursors(carried: Mapping[str, Any], run: dict[str, Any]) -> None:
-    """(8.01.00, G81) The cursors into the run's exports list (exports.py ``CARRIED_CURSORS``), each a workspace id;
+    """(8.00.00, G81) The cursors into the run's exports list (exports.py ``CARRIED_CURSORS``), each a workspace id;
     anything else is not carried (the list is then read from its start, every step of it idempotent)."""
     for name in EXPORTS_CURSORS:
         if is_workspace_id(carried.get(name)):
@@ -480,7 +480,7 @@ UNFINISHED_JOB: Final = _UNFINISHED_JOB
 
 def claim_erasure_job(aggregates_table: Any, job_id: str, scope: WorkspaceScope | None = None) -> dict[str, Any] | None:
     """The job ``job_id`` in ``scope``'s job partition (the deployment's ``JOB#erasure`` for None), marked running,
-    its ``claimed_at`` now (8.01.00, G73: each invocation claims before it deletes, so a run killed before its audit row
+    its ``claimed_at`` now (8.00.00, G73: each invocation claims before it deletes, so a run killed before its audit row
     deletes nothing past this plus the worker's timeout, erasure_audit.py ``last_end``);
     None when it is missing or already finished. Its re-key secret is the erasure's own row's (``take_rekey_key``,
     7.538.00), never the job row's."""
@@ -683,7 +683,7 @@ def record_progress(aggregates_table: Any, run: dict[str, Any], phase: str, *, f
 
     Throttled: only when the counts moved since the last write or
     ``PROGRESS_EVERY_SECONDS`` passed, so a long scan with few matches still
-    shows it is alive without one write per page. ``force`` (8.01.00, G80: every hand-over, handler.py
+    shows it is alive without one write per page. ``force`` (8.00.00, G80: every hand-over, handler.py
     ``_hand_over``): written whatever the throttle says, so the next generation, which may start up to the worker's
     ``maxEventAge`` later, finds a row that moved at the hand-over (``erasure_jobs.job_stalled``).
     """
@@ -740,7 +740,7 @@ def note_waiting(aggregates_table: Any, run: Mapping[str, Any], *, waiting: bool
 
 
 def note_moved(aggregates_table: Any, run: Mapping[str, Any]) -> None:
-    """(8.01.00, G80) Move a running erasure job's ``progress_at`` alone: a hand-over that carries the run on unchanged
+    """(8.00.00, G80) Move a running erasure job's ``progress_at`` alone: a hand-over that carries the run on unchanged
     without waiting (handler.py ``_hand_over_unchanged``, the migration lock taken too late in the invocation), so its
     next generation never reads the row stale. A no-op for a retention run (no job row); a row gone or no longer
     running is left as it is."""
@@ -756,7 +756,7 @@ def note_moved(aggregates_table: Any, run: Mapping[str, Any]) -> None:
             raise
 
 
-#: An erasure job's id (one home since 8.01.00: handler.py ``JOB_ID_RE``, lineage_reowe.py).
+#: An erasure job's id (one home since 8.00.00: handler.py ``JOB_ID_RE``, lineage_reowe.py).
 ERASURE_JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 #: At most this many earlier runs a replayed mark names (``erased_mark``'s ``owed_by``).
 MAX_MARK_OWERS: Final = 20
@@ -766,7 +766,7 @@ def erased_mark(row: Mapping[str, Any], removed: int, run: Mapping[str, Any], *,
                 erased_by: Iterable[str] = ()) -> dict[str, Any]:
     """The row's ``erased_evidence`` once ``removed`` more of its ids went (``count`` adds up over runs): this run's
     job (or run) id, its mode and the time; lineage.py, engineering_lineage.py and briefs.py mark with it. A replay of
-    owed lineage (8.01.00, G76) also names the earlier jobs (or runs) whose deletions it records (``erased_by``, the
+    owed lineage (8.00.00, G76) also names the earlier jobs (or runs) whose deletions it records (``erased_by``, the
     tombstones' makers other than this run: ``owed_by``, sorted, at most ``MAX_MARK_OWERS``)."""
     previous = row.get(MARK_FIELD)
     before = previous.get('count') if isinstance(previous, Mapping) else 0

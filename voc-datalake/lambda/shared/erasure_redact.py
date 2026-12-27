@@ -1,4 +1,4 @@
-"""The erasure's free-text rule (8.01.00, G90; TENETS.md D5): the erased value taken out of text people typed.
+"""The erasure's free-text rule (8.00.00, G90; TENETS.md D5): the erased value taken out of text people typed.
 
 An erasure by email keeps the rows a person's address shows up in when they are the team's (a comment thread, a pin's
 replies, a run's journal, a board request, a product document's proposal), and takes the address out of their free

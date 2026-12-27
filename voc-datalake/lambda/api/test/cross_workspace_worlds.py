@@ -869,7 +869,7 @@ def tokens_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(mcp_tokens_handler, 'get_projects_table', return_value=projects))
         stack.enter_context(patch.object(mcp_tokens_handler, 'get_jobs_table', return_value=jobs))
         stack.enter_context(patch.dict(mcp_tokens_handler._index_state, {'complete': False}))
-        # (8.01.00, G113) A deployment whose creator index is complete: the list's own pass (shared/mcp_creator_index.py,
+        # (8.00.00, G113) A deployment whose creator index is complete: the list's own pass (shared/mcp_creator_index.py,
         # test_mcp_tokens_creator_index.py) never runs here, so no route case meets its deployment-wide mark.
         projects.put_item(Item={'pk': 'MCPGTOKEN', 'sk': 'MIGRATION#creator-index'})
         # The OAuth consent routes (the same Lambda): the deployment's OAuth configuration and the same tables.

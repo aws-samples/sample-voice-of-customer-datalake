@@ -48,7 +48,7 @@ def test_a_counter_at_zero_still_deletes_the_persona_and_pins_the_counter_at_zer
         'AND (attribute_not_exists(persona_count) OR persona_count < :one)')
     assert floor['ExpressionAttributeValues'][':zero'] == 0
     assert projects.PROJECT_WRITABLE_CONDITION in floor['ConditionExpression']
-    # Its objects before its rows (8.01.00, G117), its threads marked after.
+    # Its objects before its rows (8.00.00, G117), its threads marked after.
     table.objects.assert_called_once_with(table, 'p1', 'per_1', s3=projects.get_s3_client, workspace=None)
     table.marks.assert_called_once()
 

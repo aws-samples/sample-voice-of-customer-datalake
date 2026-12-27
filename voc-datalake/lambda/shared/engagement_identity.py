@@ -134,7 +134,7 @@ def project_stands(project_id: str, *, workspace: WorkspaceScope | None) -> bool
 
 def link_projects_table() -> Any:
     """voc-projects for a participant link's transaction (shared/participants_lists.py ``link_while_project_stands``,
-    8.01.00), which checks the project's ``META`` there beside the link (the engagement role's ConditionCheckItem,
+    8.00.00), which checks the project's ``META`` there beside the link (the engagement role's ConditionCheckItem,
     lib/stacks/api-participants-lambda.ts)."""
     return _projects_table()
 

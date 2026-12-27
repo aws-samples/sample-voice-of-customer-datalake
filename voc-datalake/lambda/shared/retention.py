@@ -30,10 +30,10 @@ when it is that item's OWN archive: under ``raw/``, in the configured bucket,
 outside the whole-upload archives (``csv_upload/``, ``json_upload/``, ``feedback_form/import/`` under its root),
 and named after the item's ``source_id`` the way every per-item archive is
 (``plugins/_shared/raw_archive``, ``shared/ingest_archive``). An item received again on
-a later day (a new ingest-date folder) records that folder since 8.01.00 (``also_archived_on``,
+a later day (a new ingest-date folder) records that folder since 8.00.00 (``also_archived_on``,
 shared/raw_archive_links.py), and each such folder goes with it (``other_archive_folders``); past the record's cap it
 is marked ``archived_more`` and its source's folder is listed for review (``unrecorded_archives_folder``); an item
-stored before 8.01.00 leaves its later folders to the whole-source erasure; a correction (CSV dataset update)
+stored before 8.00.00 leaves its later folders to the whole-source erasure; a correction (CSV dataset update)
 writes into the stored item's own folder, so it goes with the item. A whole-file archive shared by many items
 (a CSV / JSON upload, ``csv_upload/`` / ``json_upload/``, a form import's original,
 ``feedback_form/import/{form_id}/{run}.{ext}``, or a paste's ``manual_import/{y}/{m}/{d}/{job_id}.json``, in either
@@ -83,7 +83,7 @@ the deployment's); a workspace's own job may run one too, on that workspace's ow
 own; jobs/retention/handler.py ``_named_workspace`` and ``whole_source_targets``).
 
 An S3 import's original file (``{raw root}s3_import/…``, ``plugins/_shared/raw_original.py``, in either scope): since
-8.01.00 (G93) each item names it (``import_file_uri``, with its import-history run, ``import_run_id``), so a run that
+8.00.00 (G93) each item names it (``import_file_uri``, with its import-history run, ``import_run_id``), so a run that
 deletes an S3 import's item (``source_platform`` ``S3 - …``) lists that one file for review
 (``import_original_key``); an item stored before names none, and its run lists that scope's originals folder when it
 holds any object (``import_originals_prefix``), as it lists a whole-file upload it keeps.
@@ -157,7 +157,7 @@ __all__ = [
 # The whole-source erasure's field: the value IS a source id (``source_platform``).
 SOURCE_FIELD: Final = 'source'
 ERASE_FIELDS: Final = ('author', 'source_id', 'csv_row_id', 'email', SOURCE_FIELD)
-#: (8.01.00, G85) A room vote's ballot id (the voter's device keeps it; the vote page shows it): the prioritization
+#: (8.00.00, G85) A room vote's ballot id (the voter's device keeps it; the vote page shows it): the prioritization
 #: boards' anonymous ballots of that id, and nothing else (jobs/retention/room_ballots.py). Not an item field: an
 #: erasure by it reads no item (``erase_filter`` never sees it), so it is kept apart from ``ERASE_FIELDS``; the
 #: settings API takes it beside them (``REQUEST_FIELDS``), in a workspace too.
@@ -193,7 +193,7 @@ ERASURE_ID_RE: Final = re.compile(rf'\A{ERASURE_JOB_PREFIX}[0-9a-f]{{12}}\Z')
 # an export.
 REKEY_KEY_FIELD: Final = 'rekey_key'
 _EMAIL_PATHS: Final = ('metadata.email', 'metadata.submitter_email')
-#: (8.01.00, G65) Where a form response keeps its submitter's name: an erasure by ``author`` matches it too.
+#: (8.00.00, G65) Where a form response keeps its submitter's name: an erasure by ``author`` matches it too.
 _SUBMITTER_NAME_PATH: Final = 'metadata.submitter_name'
 FEEDBACK_SK_PREFIX: Final = 'FEEDBACK#'
 # The counters an erasure job's row records (voc-retention writes them, Settings lists them; 0 when absent).
@@ -268,12 +268,12 @@ AGENTS_TURNED_OFF_COUNTER: Final = 'agents_turned_off'
 # The email inbox's per-sender counter rows an erasure by email deleted (voc-watermarks, the address's rows of the
 # last days in the deployment's scope and the workspaces': jobs/retention/email_senders.py); only rows that existed.
 EMAIL_SENDER_ROW_COUNTER: Final = 'email_sender_rows_deleted'
-# (8.01.00, G66, G67) The email inbox's copies outside an item a run deleted: the objects of its originals (inbound
+# (8.00.00, G66, G67) The email inbox's copies outside an item a run deleted: the objects of its originals (inbound
 # bucket) and raw copies no item names (also in ``deleted_objects``), and the content rows that existed
 # (jobs/retention/email_copies.py).
 EMAIL_COPIES_COUNTER: Final = 'email_copies_deleted'
 EMAIL_CONTENT_ROW_COUNTER: Final = 'email_content_rows_deleted'
-# (8.01.00, G91) The whole-file originals an erasure rewrote without the erased records
+# (8.00.00, G91) The whole-file originals an erasure rewrote without the erased records
 # (jobs/retention/file_rewrite.py).
 FILES_REWRITTEN_COUNTER: Final = 'files_rewritten'
 # (7.498.00, VBF-2) The personas an erasure by email took the person off as the one who copied them: a copy's
@@ -305,28 +305,28 @@ PERSON_MEMORIES_COUNTER: Final = 'person_memories_erased'
 # ``erased_evidence`` (jobs/retention/review_reach.py, shared/review_copies.py).
 CONVERSATIONS_REDACTED_COUNTER: Final = 'conversations_redacted'
 MEMORIES_REDACTED_COUNTER: Final = 'memories_redacted'
-# (8.01.00, G90) The rows whose free text an erasure by email took the address out of (shared/erasure_redact.py): a
+# (8.00.00, G90) The rows whose free text an erasure by email took the address out of (shared/erasure_redact.py): a
 # comment thread or a pin's replies, a run's journal event, a board request or +1 (each walk counts the rows it
 # rewrote, a row once).
 FREE_TEXT_COUNTER: Final = 'free_text_redacted'
-# (8.01.00, G95) The kept Silver versions an erasure deleted because they held the erased value its item no longer
+# (8.00.00, G95) The kept Silver versions an erasure deleted because they held the erased value its item no longer
 # holds (jobs/retention/silver_history.py).
 SILVER_VERSIONS_COUNTER: Final = 'silver_versions_erased'
-# (8.01.00, G120, G79) The erased person's accounts the users API deleted (the app pool's and the board pool's), and
+# (8.00.00, G120, G79) The erased person's accounts the users API deleted (the app pool's and the board pool's), and
 # the app accounts its rules kept (the last administrator, platform admin or workspace admin; jobs/retention/accounts.py).
 ACCOUNTS_DELETED_COUNTER: Final = 'accounts_deleted'
 ACCOUNTS_REFUSED_COUNTER: Final = 'accounts_refused'
-# (8.01.00, G104) The +1 delete records whose email-derived id an erasure by email replaced (a workspace's copy of one
+# (8.00.00, G104) The +1 delete records whose email-derived id an erasure by email replaced (a workspace's copy of one
 # counted with it; jobs/retention/support_audit_ids.py).
 AUDIT_IDS_REPLACED_COUNTER: Final = 'audit_ids_replaced'
-# (8.01.00, G75) The persona jobs' results in voc-jobs an erasure took an erased id out of (jobs/retention/
+# (8.00.00, G75) The persona jobs' results in voc-jobs an erasure took an erased id out of (jobs/retention/
 # lineage_jobs.py).
 JOB_RESULTS_COUNTER: Final = 'job_results_filtered'
-# (8.01.00, G69) The plan approvers' cap rows an erasure by email deleted (jobs/retention/plan_approvers.py).
+# (8.00.00, G69) The plan approvers' cap rows an erasure by email deleted (jobs/retention/plan_approvers.py).
 PLAN_CAPS_COUNTER: Final = 'plan_caps_deleted'
-# (8.01.00, G69) The flag rows whose ``updated_by`` an erasure by email took off (jobs/retention/flag_editors.py).
+# (8.00.00, G69) The flag rows whose ``updated_by`` an erasure by email took off (jobs/retention/flag_editors.py).
 FLAG_EDITORS_COUNTER: Final = 'flag_editors_cleared'
-# (8.01.00, G99) The product rows (a document's record, a proposal, the product context) an erasure by email took the
+# (8.00.00, G99) The product rows (a document's record, a proposal, the product context) an erasure by email took the
 # address out of (jobs/retention/product_text.py), a row once.
 PRODUCT_TEXT_COUNTER: Final = 'product_texts_redacted'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
@@ -389,7 +389,7 @@ _IMPORT_ORIGINALS_FOLDER: Final = 's3_import/'
 _MAX_VERSIONS_PER_DELETE: Final = 1000
 #: What S3 answers a HeadObject of a key that holds no object.
 _NOT_FOUND_CODES: Final = ('404', 'NoSuchKey', 'NotFound')
-#: (8.01.00, G94) The other date folders an item's raw copy was archived in (shared/raw_archive_links.py writes them):
+#: (8.00.00, G94) The other date folders an item's raw copy was archived in (shared/raw_archive_links.py writes them):
 #: each ``{source}/{y}/{m}/{d}`` below the raw root of the item's scope; ``archived_more`` once past the cap.
 ALSO_ARCHIVED_ON: Final = 'also_archived_on'
 ARCHIVED_MORE: Final = 'archived_more'
@@ -510,7 +510,7 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
     elif field == SOURCE_FIELD:
         match = Attr('source_platform').eq(value)
     elif field == 'author':
-        # (8.01.00, G65) A form response keeps its submitter's name as ``metadata.submitter_name`` and carries no
+        # (8.00.00, G65) A form response keeps its submitter's name as ``metadata.submitter_name`` and carries no
         # ``author`` (api/feedback_form_handler.py ``_ingest``): an erasure by name matches either, exactly.
         match = Attr('author').eq(value) | Attr(_SUBMITTER_NAME_PATH).eq(value)
     else:
@@ -695,7 +695,7 @@ def _selected(entry: Mapping[str, Any], matches: Callable[[str], bool]) -> bool:
 
 
 def _delete_own_raw_objects(s3: Any, bucket: str, item: Mapping[str, Any]) -> int:
-    """Every version of ``item``'s own raw archive, in both layouts, and (8.01.00, G94) of each other date folder it
+    """Every version of ``item``'s own raw archive, in both layouts, and (8.00.00, G94) of each other date folder it
     records (``other_archive_folders``); the files deleted."""
     targets = item_raw_objects(item, bucket)
     objects = 0
@@ -716,7 +716,7 @@ def _delete_prefix(s3: Any, bucket: str, prefix: str) -> int:
 
 
 def unrecorded_archives_folder(item: Mapping[str, Any], bucket: str) -> str | None:
-    """(8.01.00, G94) For an item marked ``archived_more`` (more date folders than it records), its source's raw folder
+    """(8.00.00, G94) For an item marked ``archived_more`` (more date folders than it records), its source's raw folder
     below its own scope's root (``{root}{source}/``: the source of its recorded folders, else of its own archive in
     ``bucket``), to list for review; None for an unmarked item or one whose source folder cannot be told."""
     if item.get(ARCHIVED_MORE) is not True:
@@ -740,7 +740,7 @@ def is_archive_place(place: object) -> bool:
 
 
 def other_archive_folders(item: Mapping[str, Any]) -> list[ItemRawObjects]:
-    """(8.01.00, G94) Every other date folder the item records (``also_archived_on``), below the raw root of its own
+    """(8.00.00, G94) Every other date folder the item records (``also_archived_on``), below the raw root of its own
     scope and outside the whole-file folders, each with the item's stem (from its ``source_id``): the folder and, for a
     deployment item, the legacy ``{stem}.json`` beside it (``key``; '' in a workspace, which never wrote that layout).
     A malformed entry, or an item with no ``source_id``, gives none."""
@@ -795,7 +795,7 @@ def _delete_copied_raw_objects(s3: Any, bucket: str, item: Mapping[str, Any], co
     if copy is None or item_scope(item) is not None:
         return 0
     own = item_raw_objects(item, bucket)
-    # (8.01.00, G94) the copies of the other date folders the item records go the same way
+    # (8.00.00, G94) the copies of the other date folders the item records go the same way
     every = ([] if own is None else [own]) + other_archive_folders(item)
     objects = 0
     for targets in every:
@@ -996,9 +996,9 @@ def import_originals_prefix(item: Mapping[str, Any]) -> str | None:
 
 
 def import_original_key(item: Mapping[str, Any], bucket: str) -> str | None:
-    """(8.01.00, G93) The S3 import original ``item`` came from (its ``import_file_uri``, plugins/s3_import's
+    """(8.00.00, G93) The S3 import original ``item`` came from (its ``import_file_uri``, plugins/s3_import's
     ``import_link``), when it names an object in ``bucket`` under the originals folder of the item's own scope
-    (``import_originals_prefix``); None otherwise (an item stored before 8.01.00, or a key outside that folder:
+    (``import_originals_prefix``); None otherwise (an item stored before 8.00.00, or a key outside that folder:
     the folder is listed instead)."""
     prefix = import_originals_prefix(item)
     key = uri_key(item.get('import_file_uri'), bucket)
@@ -1033,7 +1033,7 @@ def delete_whole_upload_copy(s3: Any, bucket: str, key: str, copy: WorkspaceScop
 
 
 def object_head(s3: Any, bucket: str, key: str) -> dict[str, Any] | None:
-    """(8.01.00) The current object's head at ``key`` (``HeadObject``: its type, metadata and size), None when no
+    """(8.00.00) The current object's head at ``key`` (``HeadObject``: its type, metadata and size), None when no
     object is there; any other failure raises."""
     try:
         return s3.head_object(Bucket=bucket, Key=key)

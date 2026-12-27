@@ -1,4 +1,4 @@
-"""shared/project_object_retry.py (8.01.00, G100): a deleted project's objects that S3 refused to delete are recorded
+"""shared/project_object_retry.py (8.00.00, G100): a deleted project's objects that S3 refused to delete are recorded
 on its META tombstone and retried on the projects API's twin, which records the outcome (moto)."""
 from __future__ import annotations
 

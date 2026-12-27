@@ -1,5 +1,5 @@
 /**
- * voc-retention's reach for the layout backfills (8.01.00, G113; retention-layout-backfills.ts,
+ * voc-retention's reach for the layout backfills (8.00.00, G113; retention-layout-backfills.ts,
  * lambda/jobs/retention/layout_backfills.py): a keys-only Scan of voc-agents in the migration policy, a PutItem held to
  * a workspace's agents registry and the marks' partition in the role's own inline policy, nothing else new; and the
  * role stays within IAM's quota of ten managed policies in both builds (G119's failure record and G113 added none).

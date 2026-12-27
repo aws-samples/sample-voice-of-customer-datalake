@@ -1,4 +1,4 @@
-"""A stored item's owed name and address check, run again (8.01.00, G121; shared/pii_check.py).
+"""A stored item's owed name and address check, run again (8.00.00, G121; shared/pii_check.py).
 
 The processor runs one ``pii_recheck`` message (processor/handler.py ``_pii_recheck``) through ``run_recheck``:
 
@@ -19,7 +19,7 @@ The processor runs one ``pii_recheck`` message (processor/handler.py ``_pii_rech
    since it was read (``passed``). A change that landed meanwhile is a refused condition: the next try reads it again
    (``retry``).
 
-The kept version is redacted too (the owner's decision, 8.01.00; tenet 6 over D1): when the check redacts more, the
+The kept version is redacted too (the owner's decision, 8.00.00; tenet 6 over D1): when the check redacts more, the
 version holds the stricter texts in the fields the update changes (``SilverRedaction``), so the name or address the
 model found is kept nowhere, and it records that the change happened: its ``reason`` ``pii_check``, its
 ``changed_fields``, and under ``redacted`` those fields and the update's own stamp (shared/silver_provenance.py).

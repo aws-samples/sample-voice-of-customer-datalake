@@ -89,7 +89,7 @@ _REVIEWER_RATE_PREFIX: Final = 'DCRATE#'
 #: The kinds of voc-projects row a ``ttl`` expires (with ``-c enableProjectsTtl=true``, lib/stacks/core-stack.ts), by
 #: their partition's start once a workspace's ``WS#{ws}#`` is taken off: a review link's (its routing row shares the
 #: deployment link's key), a reviewer's rate row, a verification fixture's project row. The names the TTL removals'
-#: audit records give (lambda/jobs/projects_ttl_audit/handler.py, 8.01.00); any other row is ``other``.
+#: audit records give (lambda/jobs/projects_ttl_audit/handler.py, 8.00.00); any other row is ``other``.
 TTL_ROW_FAMILIES: Final = ((SHARE_PK_PREFIX, 'review_link'), (_REVIEWER_RATE_PREFIX, 'reviewer_rate'),
                            (PROJECT_PREFIX, 'project_row'))
 #: A workspace's registry of its review link ids, one row per link, ``WS#{ws}#DOCSHARE_IDS`` / ``{share id}``.

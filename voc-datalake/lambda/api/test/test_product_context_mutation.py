@@ -696,7 +696,7 @@ class TestDeleteDoc:
                 patch.object(pc, 'record_before_delete', side_effect=lambda *a, **kw: order('record', a, kw)), \
                 patch.object(pc, 'mark_citing_documents') as mark, patch.object(pc, 'forget_source') as forget:
             assert pc.delete_doc('p1', 'd1', actor=actor, workspace=None) == {'success': True}
-        # The record first (8.01.00, G115), once per document; then the row: an extraction that puts its text after
+        # The record first (8.00.00, G115), once per document; then the row: an extraction that puts its text after
         # the sweep finds the row gone and takes it back.
         assert order.call_args_list == [
             call('record', (table,), {'kind': 'product_doc', 'record_id': 'p1#d1',
@@ -717,7 +717,7 @@ class TestDeleteDoc:
         table.delete_item.assert_called_once_with(Key=DOC_KEY)
 
     def test_a_record_that_cannot_be_written_deletes_nothing(self, table):
-        """8.01.00, G115 (TENETS.md D5): the record first; its write refused, the 503 and no row or object deleted."""
+        """8.00.00, G115 (TENETS.md D5): the record first; its write refused, the 503 and no row or object deleted."""
         table.get_item.return_value = {'Item': {'s3_raw_key': 'raw/k'}}
         table.put_item.side_effect = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}},
                                                  'PutItem')

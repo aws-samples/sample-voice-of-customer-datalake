@@ -205,7 +205,7 @@ def test_a_ballot_is_cast_on_the_workspaces_board_only(world):
     status, _answer = world('PATCH', '/projects/prioritization', ED, ws=WS_A,
                             body={'scores': {row_id: {'impact': 4}}})
     assert status == 200
-    # (8.01.00, G164) in the board's ballots' own partition, and nowhere else
+    # (8.00.00, G164) in the board's ballots' own partition, and nowhere else
     ballots = [item for item in _board(world, f'{BOARD_A}_BALLOTS') if item['sk'].startswith('BALLOT#')]
     assert [(item['sk'].startswith(f'BALLOT#{row_id}#'), item['impact']) for item in ballots] == [(True, 4)]
     assert not [item for item in _board(world, BOARD_A) if item['sk'].startswith('BALLOT#')]

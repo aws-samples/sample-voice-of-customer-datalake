@@ -58,9 +58,9 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // Its aggregates deletes are workspace rows only: a Prioritization row with its ballots (PRIORITIZATION) and a closed
   // vote's pointer (VOTING_SESSION_ROW), the deployment's and, since 7.301.00's per-workspace votes, one workspace's
   // (`WS#{one id}#…`: a workspace project's delete closes its board's vote and drops the pointer, 3h-S4; a workspace's
-  // row delete drops its row). (8.01.00, G164) A row's ballots are in their own partition (PRIORITIZATION_BALLOTS,
+  // row delete drops its row). (8.00.00, G164) A row's ballots are in their own partition (PRIORITIZATION_BALLOTS,
   // lambda/shared/prioritization_ballots.py), where the row delete's one transaction removes them; the board's
-  // partition keeps its delete for the row and, in this release only, for the ballots written before 8.01.00 that
+  // partition keeps its delete for the row and, in this release only, for the ballots written before 8.00.00 that
   // scripts/projects/move_ballots.py has not moved yet (the release after drops those reads, docs/prioritization.md).
   grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'PRIORITIZATION_BALLOTS',
     'VOTING_SESSION_ROW', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION_BALLOTS`,
@@ -113,7 +113,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const projectsCore = corePolicyFor(ctx, projectsRole, PROJECTS_API_CORE_POLICY_ID,
     'The projects API\'s read of the URL-signing key pair, its member picker\'s user listing and its assist twin\'s invoke');
   projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, cdnSigningParameterName, 'read'));
-  // (8.01.00, G79) The deployment's digest key: a review link's reviewer counters (`DCRATE#`) name the reviewer's address
+  // (8.00.00, G79) The deployment's digest key: a review link's reviewer counters (`DCRATE#`) name the reviewer's address
   // by its HMAC (shared/deployment_digest.py, shared/document_share.py), the same exact statements on that one name.
   const digestKeyName = digestKeyParameterName(ctx.prefixed);
   projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, digestKeyName, 'read'));

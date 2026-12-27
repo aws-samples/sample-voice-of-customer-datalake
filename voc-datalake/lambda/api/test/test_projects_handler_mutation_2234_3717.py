@@ -390,13 +390,13 @@ class TestTheRecomposeRoute:
         assert (status, body['error']) == (500, 'Failed to read the recomposed row back')
 
 
-#: (8.01.00, G164) The ballots' own partition: with its done marker, the only one a row's ballots are read in.
+#: (8.00.00, G164) The ballots' own partition: with its done marker, the only one a row's ballots are read in.
 BALLOTS_PK = 'PRIORITIZATION_BALLOTS'
 
 
 def _paged_table(*pages):
     """A table whose `query` answers `pages` in order, then raises StopIteration (no infinite loop); its `get_item`
-    finds the ballots' done marker (8.01.00, G164), so a row's ballots are read in one partition, the ballots' own."""
+    finds the ballots' done marker (8.00.00, G164), so a row's ballots are read in one partition, the ballots' own."""
     table = MagicMock()
     table.query.side_effect = list(pages)
     table.get_item.return_value = {'Item': {'pk': BALLOTS_PK, 'sk': 'MOVED'}}

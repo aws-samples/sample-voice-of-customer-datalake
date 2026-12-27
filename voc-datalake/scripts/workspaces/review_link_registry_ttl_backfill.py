@@ -1,6 +1,6 @@
-"""Give each review link registry row written before 8.01.00 its ``ttl`` (8.01.00, G78).
+"""Give each review link registry row written before 8.00.00 its ``ttl`` (8.00.00, G78).
 
-Since 8.01.00 a review link's registry row (the deployment's ``DOCSHARE_IDS`` / ``{share id}``, a workspace's
+Since 8.00.00 a review link's registry row (the deployment's ``DOCSHARE_IDS`` / ``{share id}``, a workspace's
 ``WS#{ws}#DOCSHARE_IDS``: lambda/shared/document_share.py) carries a ``ttl`` a month past its link's own
 (``registry_ttl``), so with ``-c enableProjectsTtl=true`` the row, which holds the link's id (its URL's secret), goes a
 month after the link instead of staying for good, and never before the link (an erasure and the hard delete reach the
@@ -20,7 +20,7 @@ DRY RUN BY DEFAULT: one Scan of voc-projects filtered to the registry rows with 
 GetItem per row, counting what it would set: the count to post. Pass ``--apply`` to write. Safe to re-run or to
 interrupt: a row given its ``ttl`` is not read again.
 
-Run it once, after deploying 8.01.00 (CHANGELOG, Upgrade notes).
+Run it once, after deploying 8.00.00 (CHANGELOG, Upgrade notes).
 
 Usage (from voc-datalake/):
     .venv/bin/python scripts/workspaces/review_link_registry_ttl_backfill.py --projects-table <voc-projects> \\
@@ -133,7 +133,7 @@ def run(table: Any, *, apply: bool, now: int | None = None) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description='Give each review link registry row written before 8.01.00 its ttl')
+    parser = argparse.ArgumentParser(description='Give each review link registry row written before 8.00.00 its ttl')
     parser.add_argument('--projects-table', required=True, help='the voc-projects table name')
     parser.add_argument('--region', help='AWS region (default: the configured one)')
     parser.add_argument('--apply', action='store_true', help='write the ttl (default: dry run)')

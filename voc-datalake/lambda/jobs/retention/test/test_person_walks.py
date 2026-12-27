@@ -2,7 +2,7 @@
 
 The erasure's own cases, end to end: test_persona_copier_erasure.py, test_plan_approver_erasure.py and
 test_run_journal_erasure.py. Here, ``scope_start`` / ``scope_step`` alone, in moto: the walks in their order (the
-agents', the personas', the plans' (a workspace's by its registry since 8.01.00), each part carried as JSON (a hand-over may come at
+agents', the personas', the plans' (a workspace's by its registry since 8.00.00), each part carried as JSON (a hand-over may come at
 any step); a persona partition and the person's plans listing longer than a page; a scope with neither table walks
 nothing; a carried part of the wrong shape fails the job.
 """
@@ -42,7 +42,7 @@ class TestTheOrder:
         assert list(dict.fromkeys(next(iter(part)) for part in parts)) == ['fields', 'personas', 'plans']
 
     def test_a_workspace_s_scope_walks_its_own_plans_too(self, aws, agents):
-        """8.01.00 (G68): by its agents registry (plan_approvers.py)."""
+        """8.00.00 (G68): by its agents registry (plan_approvers.py)."""
         parts = _walk(_run(), {'agents': agents, 'projects': aws['projects']}, WorkspaceScope(WS), [PERSON])
 
         assert list(dict.fromkeys(next(iter(part)) for part in parts)) == ['fields', 'personas', 'plans']
@@ -72,7 +72,7 @@ class TestAcrossPages:
 
         assert any(part.get('plans', {}).get('from') is not None for part in parts)
         assert [('approver_sub' in _meta(agents, plan_id)) for plan_id in plans] == [False, False, False]
-        # 8.01.00 (G69): each sub's listing, then its hidden listing, then its cap row, deleted.
+        # 8.00.00 (G69): each sub's listing, then its hidden listing, then its cap row, deleted.
         listings = [part['plans'].get('listing') for part in parts if 'plans' in part]
         assert listings[0] == 'live'
         assert {'hidden', 'cap'} <= set(listings)

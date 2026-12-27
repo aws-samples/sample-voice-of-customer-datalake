@@ -1,4 +1,4 @@
-"""voc-aggregates-rebuild's daily run after cancelled deletes (8.01.00, G114; shared/workspace_deletes.py, "Cancel").
+"""voc-aggregates-rebuild's daily run after cancelled deletes (8.00.00, G114; shared/workspace_deletes.py, "Cancel").
 
 While a workspace is ``deleting`` the aggregator skips its stream records, and records each one's day
 (shared/stale_counter_days.py, ``WSDELETE`` / ``{ws}#STALE``). A cancel brings the workspace back with those days'
@@ -18,7 +18,7 @@ still owed, and only while its workspace reads ``active``:
    invokes it, the window's days and the job's id on the row (``running``);
 3. with no stale day left, ends the rebuild ``completed``.
 
-A marker written before 8.01.00 (a string: the operator's command) names no stale days: its delete's days are taken as
+A marker written before 8.00.00 (a string: the operator's command) names no stale days: its delete's days are taken as
 the fence's and the cancel's (``deleting_at`` an hour before to ``FENCE`` after, and the cancel's day), added to the
 stale days once. Reads and writes: a Query of ``WSDELETE`` (projected), each row's stale days (GetItem), the job row's
 ``counters_rebuild`` and the stale days (UpdateItem of those alone), the rebuild job's own rows (shared/
@@ -94,7 +94,7 @@ def _days_between(first: date, last: date) -> set[str]:
 
 
 def legacy_days(row: Mapping[str, Any]) -> set[str]:
-    """The days a delete cancelled before 8.01.00 may have left stale: the fence's (from an hour before ``deleting_at``
+    """The days a delete cancelled before 8.00.00 may have left stale: the fence's (from an hour before ``deleting_at``
     to ``FENCE`` after it) and the cancel's day (the module docstring)."""
     days: set[str] = set()
     started = _time(row.get('deleting_at'))

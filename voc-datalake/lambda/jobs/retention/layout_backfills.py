@@ -1,4 +1,4 @@
-"""voc-retention: the layout backfills (8.01.00, G113; TENETS.md D5, D8), run by the worker itself, no operator step.
+"""voc-retention: the layout backfills (8.00.00, G113; TENETS.md D5, D8), run by the worker itself, no operator step.
 
 Two releases moved rows to a layout that a workspace's export and hard delete read, and left the rows written before
 them in the old one until an operator's script ran:

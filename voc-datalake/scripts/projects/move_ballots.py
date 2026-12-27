@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Move the prioritization ballots written before 8.01.00 into their own partition (8.01.00, G164;
+"""Move the prioritization ballots written before 8.00.00 into their own partition (8.00.00, G164;
 docs/prioritization.md "Storage", docs/deployment.md's upgrade step).
 
-Since 8.01.00 every ballot is written to the ballots' own partition (``PRIORITIZATION_BALLOTS``, a workspace's
+Since 8.00.00 every ballot is written to the ballots' own partition (``PRIORITIZATION_BALLOTS``, a workspace's
 ``WS#{ws}#PRIORITIZATION_BALLOTS``; shared/prioritization_ballots.py), and every reader and deleter reaches the board's
 partition (``PRIORITIZATION``) too until the scope's done marker exists. This script moves each earlier ballot, for one
 board (the deployment's, ``--workspace ws_…``'s, or with ``--all`` the deployment's and every workspace the platform
@@ -34,7 +34,7 @@ Idempotent and resumable: a copy already verified is not written again, each rec
 stopped between its record and its delete writes no second row), and a board already marked is skipped. It never
 touches a row, the scoring setup, the legacy scores or another board.
 
-Run from voc-datalake/ after the 8.01.00 deploy: ``.venv/bin/python scripts/projects/move_ballots.py [--workspace ws_…
+Run from voc-datalake/ after the 8.00.00 deploy: ``.venv/bin/python scripts/projects/move_ballots.py [--workspace ws_…
 | --all]`` (a dry run), then the same with ``--apply --operator ID``; the table is ``--aggregates-table``, else the
 core stack's ``AggregatesTableName`` output (``--stack``, ``--region``); ``--workspaces-table`` names voc-workspaces,
 which ``--all`` lists and where a workspace's records are copied (its ``AUDIT#WS#{ws}``). Not while the workspace

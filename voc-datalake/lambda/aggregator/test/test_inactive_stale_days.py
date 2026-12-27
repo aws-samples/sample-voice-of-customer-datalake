@@ -1,4 +1,4 @@
-"""(8.01.00, G114) A stream record the aggregator skips for a workspace that is not active records the day it would
+"""(8.00.00, G114) A stream record the aggregator skips for a workspace that is not active records the day it would
 have counted under on the workspace's stale counter days (shared/stale_counter_days.py, ``WSDELETE`` / ``{ws}#STALE``),
 so the rebuild after a cancelled delete recounts exactly those days (jobs/aggregates_check/after_cancel.py). With the
 real status check and a real recorder, which conftest.py otherwise stands in for."""

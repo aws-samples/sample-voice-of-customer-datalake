@@ -29,9 +29,9 @@ Rows (``voc-agents``):
          a plan adds 1 in the SAME transaction as its rows, on the condition ``active < MAX_ACTIVE_PLANS``
          (so concurrent approvals can never pass the cap); every terminal transition of a plan whose
          META has ``holds_slot`` subtracts 1 in the same transaction as that transition, while the row is there
-         and counts one (8.01.00, G69: an erasure deletes the row, jobs/retention/person_walks.py, so a plan that
+         and counts one (8.00.00, G69: an erasure deletes the row, jobs/retention/person_walks.py, so a plan that
          ends afterwards gives its slot back to no row and ends all the same; a take on no row starts it at 1).
-- hidden ``gsi1pk=PLANSHIDDEN#{approver_sub}`` (8.01.00, G69): a plan its approver or an admin took off the list
+- hidden ``gsi1pk=PLANSHIDDEN#{approver_sub}`` (8.00.00, G69): a plan its approver or an admin took off the list
          (``hide_plan``) keeps a listing key of its own, off ``list_plans``' partition, so an erasure finds it.
 - listed ``WS#{ws}#AGENT_REGISTRY`` / ``PLAN#{plan_id}`` (W6, 7.617.00): a plan approved in a workspace, put in its
          create's transaction, so that workspace's export and hard delete find it (``registry_row``); each checks
@@ -79,7 +79,7 @@ from shared.ws_repo import WORKSPACE_FIELD, agent_registry_pk, scope_from_messag
 STEP_SK_PREFIX: Final = 'STEP#'
 EVENT_SK_PREFIX: Final = 'EVT#'
 CALLER_INDEX_PREFIX: Final = 'PLANS#'
-#: (8.01.00, G69) A hidden plan's listing key's prefix (``hide_plan``): its approver's, off ``list_plans``' partition.
+#: (8.00.00, G69) A hidden plan's listing key's prefix (``hide_plan``): its approver's, off ``list_plans``' partition.
 HIDDEN_INDEX_PREFIX: Final = 'PLANSHIDDEN#'
 CAP_PREFIX: Final = 'PLANCAP#'
 #: A plan's own partition key's prefix (``plan_key``).
@@ -232,14 +232,14 @@ def in_workspace(meta: Mapping[str, Any] | None, ws: str) -> bool:
     return meta is not None and bool(ws) and meta.get('workspace_id') == ws
 
 
-#: (W6b) The mark the plans' registry backfill writes at its end: since 8.01.00 (G113) voc-retention's own step
+#: (W6b) The mark the plans' registry backfill writes at its end: since 8.00.00 (G113) voc-retention's own step
 #: (lambda/jobs/retention/layout_backfills.py; scripts/workspaces/plans_registry_backfill.py stays a manual fallback),
 #: and VocCoreStack's creation on a deployment born on workspaces (custom_resources/born_mark.py: it has no older
 #: plan, its mark carries ``born``). Until it exists, plans approved in a workspace before 7.617.00 may be in no
 #: registry, and the workspace's export and hard delete refuse (``PlansBackfillPending``). In the plans' own key space
 #: (``PLAN#``, no plan id's shape, and no ``META``), so the roles that read plans read it.
 BACKFILL_MARK: Final = {'pk': f'{PLAN_PK_PREFIX}registry_backfill', 'sk': 'MARK'}
-#: (8.01.00, G113) The mark of the counters' ``ws_counter`` backfill (voc-retention, layout_backfills.py): every
+#: (8.00.00, G113) The mark of the counters' ``ws_counter`` backfill (voc-retention, layout_backfills.py): every
 #: workspace counter row written before 7.616.00 carries ``ws_counter``, so a workspace's hard delete finds each of its
 #: counters through ``gsi2-by-workspace-counter``. Beside the plans' mark, in the plans' key space, because the
 #: hard delete's role reads voc-aggregates only on a workspace's own keys and reads ``PLAN#*`` here already.
@@ -249,13 +249,13 @@ BORN_FIELD: Final = 'born'
 
 
 class PlansBackfillPending(RuntimeError):
-    """(8.01.00, G113) The plans backfill has not written its mark: a workspace's export and hard delete stop here,
+    """(8.00.00, G113) The plans backfill has not written its mark: a workspace's export and hard delete stop here,
     by this name, instead of leaving out a plan no registry lists yet (voc-retention writes the mark within a day or
     two of the upgrade; then export again, or resume the delete)."""
 
 
 class CountersBackfillPending(RuntimeError):
-    """(8.01.00, G113) The counters' ``ws_counter`` backfill has not written its mark: a workspace's hard delete stops
+    """(8.00.00, G113) The counters' ``ws_counter`` backfill has not written its mark: a workspace's hard delete stops
     here, by this name, instead of keeping a counter written before 7.616.00 (resume it once the mark is written)."""
 
 
@@ -491,7 +491,7 @@ def finish_step(table: Any, plan_id: str, step_id: str, status: str, *, now: dat
 
 
 def _release_slot(table: Any, sub: str, stamp: str) -> dict:
-    """The transaction item that gives one slot back, only while the cap row is there and counts one (8.01.00, G69:
+    """The transaction item that gives one slot back, only while the cap row is there and counts one (8.00.00, G69:
     an erasure deletes the row; an ``ADD`` on no row would make one at -1, a slot for good)."""
     return {'Update': {
         'TableName': table.name, 'Key': cap_key(sub), 'UpdateExpression': 'ADD #active :minus SET #updated = :now',
@@ -528,7 +528,7 @@ def _end_plan(table: Any, plan_id: str, sets: Mapping[str, Any], when: Iterable[
         codes = cancellation_codes(exc)
         if codes[:1] == [CONDITION_FAILED] or codes[1:2] != [CONDITION_FAILED]:
             return None
-        # Only the slot's condition refused (8.01.00, G69): no cap row counts it (an erasure deleted the row), so the
+        # Only the slot's condition refused (8.00.00, G69): no cap row counts it (an erasure deleted the row), so the
         # plan ends alone, its META still conditional on its status.
         return _apply(table, plan_key(plan_id), change)
     except BotoCoreError as exc:
@@ -573,7 +573,7 @@ def hide_plan(table: Any, plan_id: str, *, hidden_by: str, now: datetime) -> dic
         return meta  # only a finished plan is ever hidden
     approver = (meta or {}).get('approver_sub')
     if isinstance(approver, str) and approver:
-        # (8.01.00, G69) Off its approver's list, onto their hidden listing: an erasure of the approver finds it.
+        # (8.00.00, G69) Off its approver's list, onto their hidden listing: an erasure of the approver finds it.
         return update_meta(table, plan_id, Change(
             {'hidden_at': iso(now), 'hidden_by': hidden_by, 'gsi1pk': f'{HIDDEN_INDEX_PREFIX}{approver}'},
             TERMINAL_PLAN_STATUSES, match={'approver_sub': approver}), now=now)
@@ -582,7 +582,7 @@ def hide_plan(table: Any, plan_id: str, *, hidden_by: str, now: datetime) -> dic
     ), now=now)
 
 
-# ── An erasure's writes (8.01.00, G68 and G69: jobs/retention/plan_approvers.py) ──────────────────────────────────
+# ── An erasure's writes (8.00.00, G68 and G69: jobs/retention/plan_approvers.py) ──────────────────────────────────
 
 def erase_approver(table: Any, plan_id: str, sub: str) -> bool:
     """The plan's approver and listing key REMOVEd while ``approver_sub`` is ``sub``; False when it no longer is."""

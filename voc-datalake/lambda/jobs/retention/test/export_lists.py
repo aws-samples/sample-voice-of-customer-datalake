@@ -1,4 +1,4 @@
-"""Test support (8.01.00, G81): the workspaces a run noted for the ``exports`` phase, read back from its list's rows
+"""Test support (8.00.00, G81): the workspaces a run noted for the ``exports`` phase, read back from its list's rows
 (jobs/retention/run_lists.py), in the list's order."""
 from __future__ import annotations
 

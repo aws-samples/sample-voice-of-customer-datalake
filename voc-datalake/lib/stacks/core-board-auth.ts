@@ -278,7 +278,7 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     disableOAuth: true,
     preventUserExistenceErrors: true,
     generateSecret: false,
-    // (8.01.00, G64) a board user writes their name, never their address (core-auth.ts `selfWritableAttributes`)
+    // (8.00.00, G64) a board user writes their name, never their address (core-auth.ts `selfWritableAttributes`)
     writeAttributes: selfWritableAttributes(),
     authSessionValidity: cdk.Duration.minutes(10),
     accessTokenValidity: cdk.Duration.hours(1),

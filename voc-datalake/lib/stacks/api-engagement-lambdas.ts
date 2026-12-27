@@ -184,10 +184,10 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // lets this role put (lib/utils/audit-row-guard.ts); GetItem reads one back after a retried put.
   // The platform-admin route needs no new Cognito action: AdminAddUserToGroup, AdminRemoveUserFromGroup,
   // AdminListGroupsForUser and ListUsersInGroup are in the statement above.
-  // (8.01.00, G64) and `IDENTITY#{hash}` / `{sub}`: which account an address named, remembered at a create and before a
+  // (8.00.00, G64) and `IDENTITY#{hash}` / `{sub}`: which account an address named, remembered at a create and before a
   // delete (lambda/shared/identity_rows.py); a Query reads them back for an erasure's accounts (below).
   aggregatesTable.grant(usersRole, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:BatchGetItem', 'dynamodb:Query');
-  // (8.01.00, G79) An erasure's accounts request (lambda/shared/erasure_accounts.py, voc-retention's `accounts` phase):
+  // (8.00.00, G79) An erasure's accounts request (lambda/shared/erasure_accounts.py, voc-retention's `accounts` phase):
   // the board pool's account of the erased address, read and deleted; no other action on that pool.
   usersRole.addToPolicy(new iam.PolicyStatement({
     actions: ['cognito-idp:AdminGetUser', 'cognito-idp:AdminDeleteUser'],

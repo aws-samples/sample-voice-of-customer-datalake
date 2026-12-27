@@ -5,7 +5,7 @@
  * builds the worker and calls `peopleFieldsPolicy`. The split left the statements as they were, adding the hard-cap
  * Denies every voc-agents writer carries (lib/stacks/hard-cap-guard.test.ts); 7.462.00 (part b2) then adds an agent's
  * owner to what is read and written, and its on and pause fields to what is written; 7.498.00 a decided run's journal
- * lines, plan mode's approvers (lambda/jobs/retention/person_walks.py) and a persona's copier on voc-projects; 8.01.00
+ * lines, plan mode's approvers (lambda/jobs/retention/person_walks.py) and a persona's copier on voc-projects; 8.00.00
  * a hidden plan's listing and hider (G69), a workspace's plans by its registry and the cap row's key (G68, G69; the
  * cap row's delete is in the role's inline policy, retention-worker.ts).
  */
@@ -27,7 +27,7 @@ const RADAR_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'updated_by', 'requested_by'];
 /** voc-agents' listing index (lambda/shared/indexes.py `AGENTS_LISTING_INDEX`). */
 const AGENTS_LISTING_INDEX = 'gsi1-by-agents-listing';
 /** Its listing partitions an erasure pages, the deployment's and one workspace id's (lambda/shared/agents_store.py),
- *  and (7.498.00) a plan approver's, the deployment's only (`PLANS#{sub}`, lambda/shared/plans_store.py), and (8.01.00,
+ *  and (7.498.00) a plan approver's, the deployment's only (`PLANS#{sub}`, lambda/shared/plans_store.py), and (8.00.00,
  *  G69) the plans they took off their list (`PLANSHIDDEN#{sub}`): the person's plans
  *  (lambda/jobs/retention/plan_approvers.py). */
 const AGENT_LISTING_PARTITIONS = ['AGENTS', 'WORKFLOWS', `WS#${WORKSPACE_ID_PATTERN}#AGENTS`,
@@ -63,9 +63,9 @@ const RUN_JOURNAL_WRITE_ATTRIBUTES = ['pk', 'sk', 'summary'];
  *  and listing key REMOVEd. IAM cannot pin the sort key or the values (TENETS.md tenet 6's gap): the code removes them
  *  from a plan's META only, while it still names the person. */
 const PLAN_APPROVER_PARTITIONS = ['PLAN#*'];
-/** (8.01.00, G69) and who took a hidden plan off its list (`hidden_by`), REMOVEd while it names the person. */
+/** (8.00.00, G69) and who took a hidden plan off its list (`hidden_by`), REMOVEd while it names the person. */
 const PLAN_APPROVER_ATTRIBUTES = ['pk', 'sk', 'approver_sub', 'approver_username', 'gsi1pk', 'hidden_by'];
-/** (8.01.00, G68) A workspace's own erasure: its agents registry (`WS#{ws}#AGENT_REGISTRY`, its `PLAN#` rows' keys),
+/** (8.00.00, G68) A workspace's own erasure: its agents registry (`WS#{ws}#AGENT_REGISTRY`, its `PLAN#` rows' keys),
  *  then each listed plan's META, read whole (lambda/shared/plans_store.py `workspace_plan`: only once it names that
  *  workspace is anything of it used); and (G69) the approver's cap row's key, read before the inline policy's delete. */
 const PLAN_REGISTRY_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#AGENT_REGISTRY`];

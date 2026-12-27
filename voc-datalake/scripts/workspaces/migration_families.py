@@ -152,7 +152,7 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMDRAFT#', personal=True),
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMREPORTRATE#', personal=True),
     *_forms(_AGG, MOVES, 'prototype_pins', 'PINS#', personal=True),
-    # (8.01.00, G77) the deployment's pin form registry (shared/prototype_pins.py ``list_pin_form``): form ids alone,
+    # (8.00.00, G77) the deployment's pin form registry (shared/prototype_pins.py ``list_pin_form``): form ids alone,
     # moved with the pins as default's ``WS#{d}#PIN_FORM_IDS``.
     *_forms(_AGG, MOVES, 'prototype_pins', 'PIN_FORM_IDS'),
     # A person's own objectives move (``config``); the rest of their ``USERCTX#{sub}`` (the onboarding checklist, the
@@ -191,7 +191,7 @@ FORMS: Final[tuple[Form, ...]] = (
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs
     *_forms(_AGG, KEPT, 'person_flags', 'USERFLAGS#', personal=True),
-    # (8.01.00, G164) and its ballots' own partition (shared/prioritization_ballots.py), moved as the board's is
+    # (8.00.00, G164) and its ballots' own partition (shared/prioritization_ballots.py), moved as the board's is
     *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', 'PRIORITIZATION_BALLOTS', personal=True),
     # a room vote lives at most a day: every session and its row's pointer carries the session's ttl (V1, 7.301.00)
     *_forms(_AGG, TTL, 'voting_sessions', 'VOTING_SESSION', 'VOTING_SESSION_ROW', personal=True),

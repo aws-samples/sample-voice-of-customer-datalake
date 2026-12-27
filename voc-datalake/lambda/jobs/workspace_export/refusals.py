@@ -1,6 +1,6 @@
 """Why a workspace export stops before it is complete (``ExportRefused``), and the sentences it says so with.
 
-Its own module (8.01.00, G113) so a source module (plans.py) raises it without importing entities.py, which imports
+Its own module (8.00.00, G113) so a source module (plans.py) raises it without importing entities.py, which imports
 every source; entities.py re-exports it for the handler."""
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ class ExportRefused(RuntimeError):
     """The export cannot be made complete; its message names no row and says what to do (the job row's error)."""
 
 
-#: (8.01.00, G113) While the deployment's plans backfill has not written its mark (shared/plans_store.py
+#: (8.00.00, G113) While the deployment's plans backfill has not written its mark (shared/plans_store.py
 #: ``BACKFILL_MARK``): plans approved before 7.617.00 may be in no registry, so the export stops instead of leaving
 #: them out (plans.py).
 PLANS_BACKFILL_PENDING: Final = (

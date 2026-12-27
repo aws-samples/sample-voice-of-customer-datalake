@@ -4,7 +4,7 @@
  * An ended run's starter (`started_by`), its Stop's asker (`stop_requested_by`), a child run's restarter (`parent.by`,
  * on its META and its runs list row), every status change's and signal's `actor` and its board's people (`posted_by`,
  * `updated_by`, `lease_agent`, a task history's `actor`, a go's, a direction's, a step decision's, a child row's and the
- * reactions' ask's `by`) become the erased marker where they are the person's sub; since 8.01.00 (G70) a reactions
+ * reactions' ask's `by`) become the erased marker where they are the person's sub; since 8.00.00 (G70) a reactions
  * read's `asked_by` too, and a conversation message's sender, its summary losing the erased address.
  * Split out of retention-worker.ts (its `grantEngineeringAccess` adds these to `RetentionEngineeringPolicy`), each list
  * held to the Python's by lambda/jobs/retention/test/test_engineering_actor_erasure.py.
@@ -14,7 +14,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { keyScopedWriteStatement } from '../utils/table-write-grants';
 
 /** What the walk writes (engineering_actors.py's `META_PATHS` and `ROW_FIELDS`): the key and the attributes that name
- *  who acted (`parent` for its nested `by`; since 8.01.00 a reactions read's `asked_by`) and (8.01.00, G70) a
+ *  who acted (`parent` for its nested `by`; since 8.00.00 a reactions read's `asked_by`) and (8.00.00, G70) a
  *  conversation row's `message` (engineering_messages.py: its sender's id and the erased address in its summary),
  *  never a run's status. */
 const ENGINEERING_ACTOR_ATTRIBUTES = ['pk', 'sk', 'started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by',

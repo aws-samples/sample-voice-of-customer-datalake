@@ -1,5 +1,5 @@
 /**
- * The engineering agents' transcripts' expiry (8.01.00, G124; lib/stacks/retention-engineering-transcripts.ts;
+ * The engineering agents' transcripts' expiry (8.00.00, G124; lib/stacks/retention-engineering-transcripts.ts;
  * lambda/jobs/retention/engineering_transcripts.py): with the engineering agents, one daily rule invokes voc-retention
  * with `{mode: 'engineering_transcripts'}` and the worker is told the lifetime, 365 days unless
  * `-c engineeringTranscriptDays` says otherwise; anything but a whole number of days from 1 to 36,500 fails the synth.
@@ -27,7 +27,7 @@ function scopeWith(value?: unknown): cdk.Stack {
   return new cdk.Stack(app, 'Transcripts');
 }
 
-describe('the engineering transcripts\' lifetime (8.01.00)', () => {
+describe('the engineering transcripts\' lifetime (8.00.00)', () => {
   it('is 365 days unless set', () => {
     expect(engineeringTranscriptDays(scopeWith())).toBe(DEFAULT_ENGINEERING_TRANSCRIPT_DAYS);
     expect(DEFAULT_ENGINEERING_TRANSCRIPT_DAYS).toBe(365);

@@ -760,7 +760,7 @@ class TestRecordHandlerRoutesByKind:
         assert set(extractor._ROUTES) == {'session', 'project_chat', 'agent_run', 'import', 'reembed'}
 
     def test_a_reembed_message_reaches_the_re_embedding_with_the_memory_table(self, monkeypatch):
-        """(8.01.00, G101) shared/memory_reembed.py ``process``, the message's workspace by name."""
+        """(8.00.00, G101) shared/memory_reembed.py ``process``, the message's workspace by name."""
         called = MagicMock()
         monkeypatch.setattr(extractor.memory_reembed, 'process', called)
         monkeypatch.setattr(extractor.store, 'get_memory_table', lambda: 'the table')

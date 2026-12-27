@@ -1,5 +1,5 @@
 /**
- * voc-projects-ttl-audit (8.01.00, G123; lib/stacks/projects-ttl-audit.ts, lambda/jobs/projects_ttl_audit/handler.py):
+ * voc-projects-ttl-audit (8.00.00, G123; lib/stacks/projects-ttl-audit.ts, lambda/jobs/projects_ttl_audit/handler.py):
  * built only on a voc-projects with its stream (VocCoreStack gives it one only with `-c enableProjectsTtl=true`), it
  * reads the stream through a filter that passes TTL's own removals alone, puts one AUDIT#delete row each (its only
  * write, the audit-row guard naming it that partition's writer), and sends what it gives up on to its failure queue.

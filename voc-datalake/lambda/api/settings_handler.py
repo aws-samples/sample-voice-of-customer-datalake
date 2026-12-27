@@ -598,7 +598,7 @@ UNREAD_WHY: Final = ('The model check could not be read just now; the last readi
 
 def _start_if_stale(now: int, order: list[str], by: str) -> tuple[model_check.Check | None, str | None]:
     """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader's
-    kind (``by``: an admin's read or a picker's, never their id, 8.01.00) logged as its starter; and the start's
+    kind (``by``: an admin's read or a picker's, never their id, 8.00.00) logged as its starter; and the start's
     outcome. Both reads of the check, an admin's and a picker's, start it here."""
     return model_check.start_if_stale(_configured_table(), now=now, release=model_pick.release_now(), by=by,
                                       invoke=_model_check_invoke, offered_ids=frozenset(order))
@@ -2378,9 +2378,9 @@ REFERENCE_COPIES_NOT_RECORDED: Final = 'The reference is archived, but its copie
 def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> None:
     """Delete a reference's read copies in its scope (its logo previews and icons) and record it; 503 when S3
     refuses. The record is written BEFORE the delete, in both scopes (a workspace's since 7.323.00, in its own audit;
-    the deployment's since 8.01.00, G115, in ``AUDIT#delete``, a new row per attempt), so no delete is ever without
+    the deployment's since 8.00.00, G115, in ``AUDIT#delete``, a new row per attempt), so no delete is ever without
     its row: a record that cannot be written is the 503 ``REFERENCE_COPIES_NOT_RECORDED`` with every copy kept (a 500
-    before 8.01.00), and an S3 refusal after it leaves the attempt recorded (a retry records again)."""
+    before 8.00.00), and an S3 refusal after it leaves the attempt recorded (a retry records again)."""
     actor = actor_from_event(app.current_event.raw_event)
     target = {'ref_id': ref_id}
     try:
@@ -3197,7 +3197,7 @@ def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, 
         source_value, source_id = _whole_source_request(body, value.strip(), source, context)
         return field, source_value, source_id
     if field == BALLOT_FIELD:
-        # (8.01.00, G85) a room vote's ballot id, as the vote page shows it: the boards' room ballots only, no source
+        # (8.00.00, G85) a room vote's ballot id, as the vote page shows it: the boards' room ballots only, no source
         if source is not None or not ROOM_BALLOT_ID_RE.fullmatch(value.strip().lower()):
             raise ValidationError('ballot_id must be the 32-character id the vote page shows, with no source')
         return field, value.strip().lower(), None
@@ -3291,7 +3291,7 @@ def erasure_job_view(item: dict) -> dict:
     code = _owed_code(item)
     if code is not None:
         view[lineage_owed.OWED_REASON] = code
-    # (8.01.00, G80) A queued or running job that has not moved for an hour stopped (its invocation died, its hand-over
+    # (8.00.00, G80) A queued or running job that has not moved for an hour stopped (its invocation died, its hand-over
     # was dropped past the worker's maxEventAge): shown failed, with why, as an export is (shared/erasure_jobs.py).
     if job_stalled(item, datetime.now(UTC)):
         view.update(status='failed', error=stalled_error(item))
@@ -3315,7 +3315,7 @@ def _restart_hash(field: str, value: str) -> str:
 
 def _continued_erasure(request: ErasureRequest, context: WorkspaceContext | None) -> str | None:
     """(7.538.00) The erasure a restart continues: when the newest job of the same erasure (value hash, field and
-    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed (or, 8.01.00, G80,
+    source, as ``_restart_hash`` and ``_restart_source`` read them) in the request's scope failed (or, 8.00.00, G80,
     stalled: ``erasure_job_view`` shows it failed), its ``erasure_id`` (a row from before 7.538.00 has none: its own job id);
     None otherwise (none of the newest ``MAX_LISTED_ERASURE_JOBS``, or one completed, queued or running), so the new
     job is an erasure of its own. The list's one Query of the scope's own partition (shared/erasure_scope.py

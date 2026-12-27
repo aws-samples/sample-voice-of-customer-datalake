@@ -34,7 +34,7 @@ describe('normalizeSourceProfiles', () => {
     expect(rest).toStrictEqual([])
   })
 
-  it('reads the model pass only when it is on (8.01.00)', () => {
+  it('reads the model pass only when it is on (8.00.00)', () => {
     const [on, off, junk] = normalizeSourceProfiles({ sources: [
       { id: 'de_reviews', pii: 'redact', pii_llm: true }, { id: 'plain', pii: 'redact', pii_llm: false },
       { id: 'odd', pii: 'redact', pii_llm: 'yes' },

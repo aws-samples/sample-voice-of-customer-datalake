@@ -38,7 +38,7 @@ ROW_A, ROW_B, ROW_DEP = 'row-alderbrook', 'row-bramblewood', 'row-deployment'
 #: One row id on two boards: A's and the deployment's.
 ROW_SHARED = 'row-shared'
 BOARDS: Final = {WS_A: f'WS#{WS_A}#PRIORITIZATION', WS_B: f'WS#{WS_B}#PRIORITIZATION', None: 'PRIORITIZATION'}
-#: (8.01.00, G164) Each board's ballots' own partition, where a ballot is written.
+#: (8.00.00, G164) Each board's ballots' own partition, where a ballot is written.
 BALLOTS: Final = {ws: f'{pk}_BALLOTS' for ws, pk in BOARDS.items()}
 #: A well-formed session id no table holds.
 SESSION_UNKNOWN = 'vs_' + 'ee' * 16

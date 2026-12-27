@@ -44,7 +44,7 @@ def _every_workspace_is_active(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_stale_day_writes(monkeypatch):
-    """(8.01.00, G114) The days of a skipped record are not written, unless a test restores a recorder of its own
+    """(8.00.00, G114) The days of a skipped record are not written, unless a test restores a recorder of its own
     (test_inactive_stale_days.py): the suites here have no voc-workspaces table."""
     from aggregator import handler
 

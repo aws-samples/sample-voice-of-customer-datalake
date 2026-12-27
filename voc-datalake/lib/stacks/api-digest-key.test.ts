@@ -1,5 +1,5 @@
 /**
- * (8.01.00, G79) The deployment's digest key's readers in VocApiStack (lib/utils/deployment-parameters.ts
+ * (8.00.00, G79) The deployment's digest key's readers in VocApiStack (lib/utils/deployment-parameters.ts
  * `DIGEST_KEY_PARAMETER_PATH`, lambda/shared/deployment_digest.py): the projects API (a review link's reviewer
  * counters) and the engagement API (an `anyone` board's counters, a +1's delete record) read the one parameter, and
  * the key through SSM for it alone; no one writes it but the `CdnSigningKeys` custom resource (VocCoreStack).
@@ -19,7 +19,7 @@ const READERS = [
   { role: 'EngagementLambdaRole', service: 'voc-engagement-api' },
 ] as const;
 
-describe('the digest key (8.01.00, G79)', () => {
+describe('the digest key (8.00.00, G79)', () => {
   for (const { role, service } of READERS) {
     it(`${role} reads the digest key's one parameter, and never writes it`, () => {
       const permissions = rolePermissionsOf(apiTemplate(), role);

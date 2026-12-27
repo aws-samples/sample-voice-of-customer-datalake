@@ -123,7 +123,7 @@ or support.
 
 ### Deleting
 
-Every delete is recorded in the feature-requests table, one row per artifact, written BEFORE the delete (8.01.00: a
+Every delete is recorded in the feature-requests table, one row per artifact, written BEFORE the delete (8.00.00: a
 row that cannot be written deletes nothing, the `503` `delete_not_recorded`): `pk AUDIT#delete` / `sk` (a request's
 `feature_request#<id>`, once however often its delete is retried, a workspace's `feature_request#<ws>#<id>`; a +1's
 and a board's `<iso time>#<uuid>`, a new row each time) with `kind`, `target` (ids only, plus `workspace` for a workspace's delete; the row stays in
@@ -132,7 +132,7 @@ voc-workspaces, which its export carries and its hard delete keeps), `actor` (`{
 `deleted_at` and no `ttl` (`lambda/shared/delete_audit.py`, [project-workspace.md](project-workspace.md#deleting)).
 The kinds: `feature_request` (`{request_id, board_id}`, its +1s and kept enrichments go with it;
 `reason: board deleted` when its board was deleted with its requests), `feature_request_support`
-(`{request_id, support_ref}`, a +1 removed by its owner or an admin; since 8.01.00 the +1 is named by `support_ref`, `sup_` + an HMAC of the request and the +1's id under the deployment's digest key, never by its id, which derives from the supporter's address; a record written before keeps `support_id` until an erasure by email of that address replaces it, see Erasure) and `feature_board` (`{board_id}`, written when
+(`{request_id, support_ref}`, a +1 removed by its owner or an admin; since 8.00.00 the +1 is named by `support_ref`, `sup_` + an HMAC of the request and the +1's id under the deployment's digest key, never by its id, which derives from the supporter's address; a record written before keeps `support_id` until an erasure by email of that address replaces it, see Erasure) and `feature_board` (`{board_id}`, written when
 the board itself goes).
 
 A request's delete first marks its row (`delete_started_at`, never shown), so a +1 that arrives while it runs is
@@ -515,9 +515,9 @@ are closed at the job's start, as for every job that names a workspace. A change
 for the `workspace_lineage` pass, so that workspace's documents, personas and research results that read an erased
 request are marked too; a job that names a workspace walks that workspace alone.
 
-An erasure by name (`field: author`, 8.01.00) de-identifies the same way every request whose `reporter_name` and every +1 whose `name` is the value exactly: the deployment's job its own boards (and the migrating default's copy), a workspace's own job its own boards only.
+An erasure by name (`field: author`, 8.00.00) de-identifies the same way every request whose `reporter_name` and every +1 whose `name` is the value exactly: the deployment's job its own boards (and the migrating default's copy), a workspace's own job its own boards only.
 
-A `list` board's audience (since 8.01.00, `lambda/jobs/retention/board_audiences.py`): an erasure by email takes the address out of every board's `audience.emails` that lists it (the deployment's erasure: every place's board, the migrating default's copies included; a workspace's own erasure: its own boards, read from their listing, keys only), and out of the scope's board sign-up row in voc-participants (`SETTINGS` / `board_audience`, a workspace's `WS#{ws}#SETTINGS`), each update conditioned on the list as read. The job's record comes first (`AUDIT#tombstone#feature_requests` / `{board id}#audience#{token}`, `field: audience.emails`, no address). A board's other addresses, its domains and its `updated_at` stay; a domain names no one, so a board that admits the person by domain still does. Each board changed counts in `board_items_deidentified`.
+A `list` board's audience (since 8.00.00, `lambda/jobs/retention/board_audiences.py`): an erasure by email takes the address out of every board's `audience.emails` that lists it (the deployment's erasure: every place's board, the migrating default's copies included; a workspace's own erasure: its own boards, read from their listing, keys only), and out of the scope's board sign-up row in voc-participants (`SETTINGS` / `board_audience`, a workspace's `WS#{ws}#SETTINGS`), each update conditioned on the list as read. The job's record comes first (`AUDIT#tombstone#feature_requests` / `{board id}#audience#{token}`, `field: audience.emails`, no address). A board's other addresses, its domains and its `updated_at` stay; a domain names no one, so a board that admits the person by domain still does. Each board changed counts in `board_items_deidentified`.
 
 The job counts the rows in `board_items_deidentified`. Documents, personas and research results that read an
 erased person's request (`input_feature_request_ids`) lose that id and are marked `erased_evidence`, like for an
@@ -526,7 +526,7 @@ erased review. On the table the worker holds `Scan`, `GetItem`, `Query` and `Upd
 `WS#<one id>#FR#*`, by `dynamodb:LeadingKeys`), for the re-key, and on the listing index one Query of
 `WS#<one id>#FRS` for its keys alone, a projection required (`lib/stacks/retention-worker.ts`,
 `lib/stacks/retention-board-grants.ts`). The `AUDIT#delete` record of a +1 removed before the erasure, written
-before 8.01.00, still names that +1's old, address-derived id (`target.support_id`): since 8.01.00 the erasure by email
+before 8.00.00, still names that +1's old, address-derived id (`target.support_id`): since 8.00.00 the erasure by email
 replaces it (`lambda/jobs/retention/support_audit_ids.py`). It reads the records' partition once a job (one strongly
 consistent page of 100 a step, the +1 records that still name an id), and for each record whose id is the erased
 address's: a tombstone first (`AUDIT#tombstone#feature_requests` / `audit#{new reference}`, `kind: delete_record_id`,
@@ -536,7 +536,7 @@ the request id, the job and its legal basis, never the old id), then the record'
 exports closed first); counted in `audit_ids_replaced`. A workspace's own erasure replaces its own records only. It
 is the one change of an audit row the audit-row guard lets through: an UpdateItem of those attributes on those two
 partitions by the retention worker's role, nothing else (`lib/utils/audit-row-guard.ts` `AUDIT_ID_REPLACERS`).
-**Free text** (since 8.01.00): an erasure by email takes the erased address itself out of the text people typed on
+**Free text** (since 8.00.00): an erasure by email takes the erased address itself out of the text people typed on
 any request or +1, whoever filed it: a request's title, description and its `customer`, `deal`, `steps` and `note`
 fields, a +1's `customer`, `deal` and `note`. The address, matched as a literal and case-insensitively, becomes
 `[removed]`; the words around it, a name and every other address stay (`lambda/jobs/retention/board_text.py`,
@@ -577,7 +577,7 @@ A promote makes each supporter and each +1's contact a participant (above; a req
 promoted). The same erasure by email, after the boards, also erases the participant the address names, in the
 deployment and in every workspace ([source-policies.md](source-policies.md#retention-and-erasure)); its +1s
 de-identified first, a later promote of the request finds no address to make a participant of again. A promote
-already running while the erasure runs (since 8.01.00, `lambda/shared/feature_requests_promote.py`) reads each
+already running while the erasure runs (since 8.00.00, `lambda/shared/feature_requests_promote.py`) reads each
 supporter's +1s again by key right before it writes the person: a +1 the erasure re-keyed meanwhile is not promoted, and
 its address is in no answer. After the add it reads them once more: a person the promote created whose +1 was re-keyed
 between the two reads is erased again at once (the participant erasure's tombstone and delete record first, actor

@@ -118,7 +118,7 @@ def csv_update(
     """
     update = ItemUpdate(stored)
     fields = _row_fields(raw_record, pii_policy, now_iso, scope)
-    # (8.01.00, G95) A replaced author, address or CSV row id then lives only in the version kept before this change:
+    # (8.00.00, G95) A replaced author, address or CSV row id then lives only in the version kept before this change:
     # the item names the field, so an erasure of the old value reads that version (shared/silver_people.py).
     fields.update(replaced_people_marker(stored, fields))
     # The review's day moves with its date, so the review-date index never keeps it under the old day.

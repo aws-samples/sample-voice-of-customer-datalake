@@ -16,10 +16,10 @@
  *   returned values), a chat record's `kind` stamped, and the one keys-only Scan that finds the records with none;
  *   voc-memory's status index Queried for keys, each memory and session cursor read by key of the fields the walk
  *   needs, and a memory rewritten of its words, its embedding's removal and its marks only. Every partition held to
- *   the deployment's and one workspace id's forms. (8.01.00, G98) A workspace's own erasure indexes its own
+ *   the deployment's and one workspace id's forms. (8.00.00, G98) A workspace's own erasure indexes its own
  *   conversations: its list of conversation owners (`WS#{ws}#CONVERSANTS`) Queried for keys alone, then each owner's
  *   partition there through the person-data listings' Query (retention-person-data.ts).
- * - (8.01.00, G75) voc-jobs: the lineage passes read each project's job rows for their results' personas
+ * - (8.00.00, G75) voc-jobs: the lineage passes read each project's job rows for their results' personas
  *   (lambda/jobs/retention/lineage_jobs.py `JOB_ATTRIBUTES`) and rewrite a persona job's `result` without an erased
  *   id, a Query and an UpdateItem of those attributes only, on the deployment's and one workspace id's project
  *   partitions, asking for no returned values. IAM cannot hold the update to `result.personas`: the code writes no
@@ -33,9 +33,9 @@ import { keyScopedWriteStatement } from '../utils/table-write-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 const ONE_WORKSPACE = `WS#${WORKSPACE_ID_PATTERN}#`;
-/** (8.01.00, G98) One workspace id's list of conversation owners (lambda/shared/ws_repo.py `conversants_pk`). */
+/** (8.00.00, G98) One workspace id's list of conversation owners (lambda/shared/ws_repo.py `conversants_pk`). */
 const CONVERSANTS_PARTITIONS = [`${ONE_WORKSPACE}CONVERSANTS`];
-/** (8.01.00, G75) A project's jobs in voc-jobs, the deployment's and one workspace id's (lambda/shared/jobs.py). */
+/** (8.00.00, G75) A project's jobs in voc-jobs, the deployment's and one workspace id's (lambda/shared/jobs.py). */
 const JOB_PARTITIONS = ['PROJECT#*', `${ONE_WORKSPACE}PROJECT#*`];
 /** What the lineage reads and rewrites of a job row (lambda/jobs/retention/lineage_jobs.py `JOB_ATTRIBUTES`). */
 const JOB_RESULT_ATTRIBUTES = ['pk', 'sk', 'result'];

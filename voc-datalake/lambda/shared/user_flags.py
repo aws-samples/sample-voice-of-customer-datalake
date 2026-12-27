@@ -2,7 +2,7 @@
 
     USERFLAGS#{sub}         / config  {fallback_owner: bool, memory_reviewer: bool, updated_at, updated_by}
     SETTINGS#fallback_owner / config  {sub, username, updated_at}   — the ONE fallback owner
-    USERFLAGS#{actor}       / EDITED#{sub}#{flag row's sk}  {at}   — who edited whose flags (8.01.00, G69)
+    USERFLAGS#{actor}       / EDITED#{sub}#{flag row's sk}  {at}   — who edited whose flags (8.00.00, G69)
 
 The last is put with every write that stamps ``updated_by`` (here and shared/ai_mode.py, in the same transaction or
 just before it), so an erasure by email of the editor finds the flag rows that name them and takes ``updated_by``
@@ -38,7 +38,7 @@ _BATCH_GET_LIMIT = 100
 _BATCH_GET_ROUNDS = 5
 
 
-#: (8.01.00, G69) The sort key prefix of an editor's rows (the module docstring).
+#: (8.00.00, G69) The sort key prefix of an editor's rows (the module docstring).
 EDITED_SK_PREFIX = 'EDITED#'
 
 
@@ -197,7 +197,7 @@ def set_flags(
         items.append(_put(table_name, _flags_row(previous_sub, previous_flags, actor_sub)))
         edited.append(previous_sub)
     if actor_sub:
-        # Who edited each flag row the transaction stamps (8.01.00, G69), in the same transaction.
+        # Who edited each flag row the transaction stamps (8.00.00, G69), in the same transaction.
         items.extend(_put(table_name, editor_row(actor_sub, one, CONFIG_SK)) for one in edited)
     try:
         table.meta.client.transact_write_items(TransactItems=items)

@@ -808,7 +808,7 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
       ['/voc/cdn/signing-key', '/voc/design/integrations', 'false']);
   });
 
-  it('names the digest key the same custom resource mints once (8.01.00, G79)', () => {
+  it('names the digest key the same custom resource mints once (8.00.00, G79)', () => {
     expect(itemAt(signingKeyProps(), 0)['DigestParameterName']).toBe('/voc/digest/key');
   });
 
@@ -1135,7 +1135,7 @@ describe('DynamoDB TTL on the tables that expire rows', () => {
     }
   });
 
-  it('streams Projects\' keys alone only with enableProjectsTtl: its TTL removals are recorded (8.01.00, G123)', () => {
+  it('streams Projects\' keys alone only with enableProjectsTtl: its TTL removals are recorded (8.00.00, G123)', () => {
     const streamOf = (context: Record<string, unknown>) => {
       const entries = Object.entries(synthCoreTemplate(context).findResources('AWS::DynamoDB::Table'))
         .filter(([logicalId]) => logicalId.startsWith('ProjectsTable'));

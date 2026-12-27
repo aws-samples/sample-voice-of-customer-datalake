@@ -67,11 +67,11 @@ function logicalIdStartingWith(template: Template, type: string, prefix: string)
 
 /** The deletes a role of the manifest holds, each in a statement of its own, its key condition pinned elsewhere: the
  *  brief worker's citation index rows on voc-aggregates (W7b, `BRIEFCITE_PARTITIONS`, briefing-worker.test.ts; a
- *  brief row is never deleted) and (8.01.00) the agents API's on voc-agents (lib/customer-data-deletes.test.ts).
+ *  brief row is never deleted) and (8.00.00) the agents API's on voc-agents (lib/customer-data-deletes.test.ts).
  *  Every other role holds no delete. */
 const PINNED_DELETES: Readonly<Record<string, ReadonlyArray<[string[], boolean]>>> = {
   BriefingWorkerBriefingRole: [[['dynamodb:DeleteItem'], true]],
-  // (8.01.00, G118) A workspace's archived agent or workflow deleted for good, one workspace id's partitions only
+  // (8.00.00, G118) A workspace's archived agent or workflow deleted for good, one workspace id's partitions only
   // (lib/stacks/api-agents-delete.ts).
   AgentsLambdaRole: [[['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem'], false]],
 };
@@ -581,7 +581,7 @@ const WORKSPACES_ACTIONS: Record<string, string[]> = {
   MemoryWorkersMemoryScannerRole: ['dynamodb:GetItem'],
   MemoryWorkersMemoryRetentionRole: ['dynamodb:GetItem', 'dynamodb:Query'],
   AgentRuntimeAgentConductorRole: ['dynamodb:GetItem'],
-  // (8.01.00, G118) and PutItem of a workspace's agent or workflow delete record (AUDIT#WS#* only).
+  // (8.00.00, G118) and PutItem of a workspace's agent or workflow delete record (AUDIT#WS#* only).
   AgentsLambdaRole: ['dynamodb:GetItem', 'dynamodb:PutItem'],
   // The brief dispatch's freeze read (3h-M3s-4); a workspace's brief (3h-S10): its reader's membership and the
   // platform's listing of the active workspaces.

@@ -1,9 +1,9 @@
-"""A whole-source erasure reaches the source's uploads no item points at (8.01.00, G92; jobs/retention/orphan_uploads.py).
+"""A whole-source erasure reaches the source's uploads no item points at (8.00.00, G92; jobs/retention/orphan_uploads.py).
 
 On the old code a CSV / JSON upload no item pointed at (its rows all refused, its links expired, a confirm sent twice)
 stayed under ``csv_upload/`` / ``json_upload/`` after its source's whole-source erasure. Now the ``orphan_uploads``
 phase deletes each one whose S3 metadata names the erased source, every version; leaves another source's; and lists a
-JSON upload whose head names no source (one of before 8.01.00).
+JSON upload whose head names no source (one of before 8.00.00).
 """
 from __future__ import annotations
 

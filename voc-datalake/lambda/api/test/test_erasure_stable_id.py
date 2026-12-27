@@ -71,7 +71,7 @@ class TestARestart:
     @pytest.mark.parametrize('status', ['completed', 'queued', 'running'])
     def test_after_a_job_not_failed_gets_its_own(self, world, route, ws, status):
         aggregates, _, _ = world
-        # (8.01.00, G80) a queued or running job that moved within the hour: live, not stalled
+        # (8.00.00, G80) a queued or running job that moved within the hour: live, not stalled
         _put(aggregates, ws, FAILED_ID, status, EMAIL, erasure_id=FIRST_ID, created_at=_moments_ago())
 
         job = _started(route, ws, EMAIL)
@@ -80,7 +80,7 @@ class TestARestart:
 
     @pytest.mark.parametrize('status', ['queued', 'running'])
     def test_after_a_job_that_stopped_moving_carries_its_erasure_id(self, world, route, ws, status):
-        """(8.01.00, G80) A queued or running job whose row has not moved for an hour stopped (its hand-over was
+        """(8.00.00, G80) A queued or running job whose row has not moved for an hour stopped (its hand-over was
         dropped): the view shows it failed, and a restart continues its erasure as after a failure."""
         aggregates, _, _ = world
         _put(aggregates, ws, FAILED_ID, status, EMAIL, erasure_id=FIRST_ID,

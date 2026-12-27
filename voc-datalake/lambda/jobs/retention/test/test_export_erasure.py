@@ -1,6 +1,6 @@
 """voc-retention reaches a workspace's exports (TENETS.md D5; jobs/retention/exports.py): an erasure that deleted any
 item of a workspace, or de-identified one of its memberships, marks its exports erased, aborts its open export upload and deletes every version of every
-object under ``ws/{ws}/exports/``; a workspace it did not reach keeps theirs. Since 8.01.00 (G87) a daily retention
+object under ``ws/{ws}/exports/``; a workspace it did not reach keeps theirs. Since 8.00.00 (G87) a daily retention
 window clears the exports of each workspace whose item it deleted, and keeps every other's."""
 from __future__ import annotations
 
@@ -182,7 +182,7 @@ def test_an_export_started_between_the_member_and_exports_phases_cannot_keep_the
 
 def test_a_resumed_exports_phase_finishes_counts_once_and_keeps_its_list(aws):
     """A real resume: the time runs low between two delete pages; the carried run (through the hand-over's
-    state) finishes the workspace, counts each object once, and leaves it off the list. The run began before 8.01.00
+    state) finishes the workspace, counts each object once, and leaves it off the list. The run began before 8.00.00
     (its list carried in the payload): the first read moved it into rows, which no hand-over carries."""
     for n in range(3):
         aws['s3'].put_object(Bucket=BUCKET, Key=f'ws/{WS}/exports/{DONE}/work/cd-{n}', Body=b'records')
@@ -387,14 +387,14 @@ def test_the_exports_phase_hands_over_when_the_time_runs_low_and_resumes(aws, wo
         assert first['status'] == 'continued'
         [(_name, payload)] = [call.args for call in invoke_mock.call_args_list]
         assert payload['phase'] == 'exports'
-        assert 'erased_workspaces' not in payload['run']   # (8.01.00, G81) rows of the job's partition, not the payload
+        assert 'erased_workspaces' not in payload['run']   # (8.00.00, G81) rows of the job's partition, not the payload
         assert payload['run'][exports.NOTED] is True
         assert noted_workspaces(aws['aggregates'], runs.new_run(payload, 'erase')) == [WS]
         assert handler.handle_event(payload, worker_context)['status'] == 'completed'
     assert clear.call_count == 2
 
 
-# ── (8.01.00, G88) The late sweep ──────────────────────────────────────────────────────────────────────────────────
+# ── (8.00.00, G88) The late sweep ──────────────────────────────────────────────────────────────────────────────────
 
 def _race_leftovers(aws: dict[str, Any]) -> None:
     """What an export invocation running at the close may leave after the first sweep: a part of a killed export's

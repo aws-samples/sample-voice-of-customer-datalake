@@ -1,8 +1,8 @@
 """voc-retention's ``engineering_transcripts`` mode: the engineering agents' transcripts expire after their lifetime,
-each delete recorded first (8.01.00, G124; the owner's answer of 2026-12-27: 365 days by default,
+each delete recorded first (8.00.00, G124; the owner's answer of 2026-12-27: 365 days by default,
 ``-c engineeringTranscriptDays``; TENETS.md D5; jobs/retention/engineering_transcripts.py).
 
-Before 8.01.00 nothing in voc-eng-workspace expired. In moto (voc-eng-workspace versioned, voc-engineering, the runs
+Before 8.00.00 nothing in voc-eng-workspace expired. In moto (voc-eng-workspace versioned, voc-engineering, the runs
 written by the runtime's own store), the clock moved past the lifetime:
 
 - an ended run's transcripts lose every version and delete marker, its other objects (a finding, its manifest) stay,

@@ -1,4 +1,4 @@
-"""scripts/workspaces/hidden_plans_listing_backfill.py (8.01.00, G69): a plan hidden before 8.01.00 (no listing key)
+"""scripts/workspaces/hidden_plans_listing_backfill.py (8.00.00, G69): a plan hidden before 8.00.00 (no listing key)
 put on its approver's hidden listing, so an erasure of the approver finds it; dry by default, idempotent, a plan with
 no approver left, a listed one and every other row untouched (moto)."""
 from __future__ import annotations
@@ -30,7 +30,7 @@ def table():
 
 
 def _hidden_before_8_01(table, sub: str) -> str:
-    """A finished plan hidden as a release before 8.01.00 left it: ``hidden_at``, no listing key."""
+    """A finished plan hidden as a release before 8.00.00 left it: ``hidden_at``, no listing key."""
     plan_id = str(ps.create_plan(table, fixture_plan(), approver=ps.Approver(sub=sub, username=sub),
                                  conversation_id=None, now=NOW)['plan_id'])
     ps.cancel_plan(table, plan_id, now=NOW)

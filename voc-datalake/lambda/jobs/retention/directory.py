@@ -13,7 +13,7 @@ its ``email`` is the address (compared lower-cased), its ``sub`` is a sub, and t
 verified (which the alias rule rules out) is taken for none. The accounts that hold the address but are not taken are
 the phase's to count (``held``). A directory error other than "no such user" is raised: the job fails.
 
-Remembered accounts (8.01.00, G64, ``with_identities``): the users API remembers which account an address named when it
+Remembered accounts (8.00.00, G64, ``with_identities``): the users API remembers which account an address named when it
 creates or deletes one (shared/identity_rows.py); each such account is taken for the person beside the pool's own
 answer, so a deleted account, or one whose email changed, is still found by its ``sub`` and username.
 
@@ -57,7 +57,7 @@ class Account:
     verified: bool
     username: str = ''
     name: str = ''
-    #: (8.01.00, G64) an account the address is remembered for (shared/identity_rows.py), not one the pool answered
+    #: (8.00.00, G64) an account the address is remembered for (shared/identity_rows.py), not one the pool answered
     remembered: bool = False
 
 
@@ -116,7 +116,7 @@ def resolve(directory: Directory, typed: str, address: str) -> Resolved:
 
 
 def with_identities(directory: Directory, aggregates: Any) -> Directory:
-    """(8.01.00, G64) ``directory`` and the accounts the address is remembered for (shared/identity_rows.py: written by
+    """(8.00.00, G64) ``directory`` and the accounts the address is remembered for (shared/identity_rows.py: written by
     the users API when it creates an account and before it deletes one), so an erasure still finds a deleted account's
     ``sub`` and username, or an account whose email changed since: each such account is taken for the person."""
     def lookup(address: str) -> list[Account]:

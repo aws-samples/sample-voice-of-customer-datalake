@@ -48,7 +48,7 @@ describe('queueNamesOf', () => {
     expect(queueNamesOf('')).toStrictEqual([]);
   });
 
-  it('leaves the queues counted only out of those the logs API peeks into (8.01.00, G119)', () => {
+  it('leaves the queues counted only out of those the logs API peeks into (8.00.00, G119)', () => {
     expect(peekedQueueNamesOf('processing-dlq=voc-processing-dlq-1,retention-failures=voc-retention-failures-1'))
       .toStrictEqual(['voc-processing-dlq-1']);
     expect(peekedQueueNamesOf('')).toStrictEqual([]);

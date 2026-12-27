@@ -49,7 +49,7 @@ export const USER_POOL_STANDARD_ATTRIBUTES: cognito.StandardAttributes = {
 };
 
 /**
- * (8.01.00, G64; TENETS.md D5) What a signed-in person may write of their own account through a client (Cognito's
+ * (8.00.00, G64; TENETS.md D5) What a signed-in person may write of their own account through a client (Cognito's
  * UpdateUserAttributes with their access token): their name only, never their email. An erasure by email finds the
  * rows keyed by a person's `sub` through their address (lambda/jobs/retention/directory.py); an address its owner
  * changed in the pool would leave those rows unreached. No screen writes an attribute (the users API sets them as an
@@ -191,7 +191,7 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
     },
     preventUserExistenceErrors: true,
     generateSecret: false,
-    // (8.01.00, G64) a person writes their name, never their address (`selfWritableAttributes`)
+    // (8.00.00, G64) a person writes their name, never their address (`selfWritableAttributes`)
     writeAttributes: selfWritableAttributes(),
     accessTokenValidity: cdk.Duration.hours(1),
     idTokenValidity: cdk.Duration.hours(1),

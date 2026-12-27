@@ -26,7 +26,7 @@ every other run owes its lineage marks. The rows the stores had written when the
 provided every writer since the backfill ran 7.48.00 or later (a VocApiStack-only rollback below it, or a bundle
 imported from an older checkout, breaks this until the backfill's ``--unmark``; the check catches a live project such
 a writer left unlisted, never an unlisted review link, an unlisted series or an unlisted deleted project); a thread
-written to a series after its walk is reached by the scope's re-read of its series at the end of the walk (8.01.00,
+written to a series after its walk is reached by the scope's re-read of its series at the end of the walk (8.00.00,
 jobs/retention/project_people.py ``_series_recheck_step``), as in a workspace; one written after that, the next
 erasure's.
 

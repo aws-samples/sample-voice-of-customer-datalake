@@ -1,4 +1,4 @@
-"""(8.01.00, G119) A retention run that died alarms, and its failure record is counted, never shown.
+"""(8.00.00, G119) A retention run that died alarms, and its failure record is counted, never shown.
 
 A retention run killed by its timeout, an out-of-memory or a kill prints nothing (the worker's ``RetentionRunFailed``
 line never runs), and an event Lambda drops never runs at all. So alerting's ``retention-runs`` alarm (shared/

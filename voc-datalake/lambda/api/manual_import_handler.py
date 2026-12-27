@@ -1169,7 +1169,7 @@ def _json_upload_message(item: dict, s3_uri: str | None, source_id: str = DEFAUL
 def _archive_json_file(items: list, job_id: str, user_id: str, now: datetime,
                        scope: WorkspaceScope | None = None, source_id: str = '') -> str | None:
     """Keep the whole uploaded JSON (allow + keep-forever sources only; under ``scope``'s root); its URI, or None.
-    (8.01.00, G92) Its S3 metadata names the source its rows are filed under (``source_id``), as a CSV upload's does,
+    (8.00.00, G92) Its S3 metadata names the source its rows are filed under (``source_id``), as a CSV upload's does,
     so a whole-source erasure finds the file even when no item points at it (jobs/retention/orphan_uploads.py)."""
     if not RAW_DATA_BUCKET:
         return None

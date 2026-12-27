@@ -93,7 +93,7 @@
  *     `pk`, `sk`, the index's own keys and `slug`, then GetItem, Query and BatchWriteItem of `WS#{id}#*` partitions (its boards, slug guards,
  *     seed marker and requests; the statement Radar's shares), never the deployment's boards (sweeps.py
  *     `feedback_boards`).
- *   - `mcpTokens` (the `mcp_tokens` sweep, 8.01.00, G111, before `controlRows`): in voc-projects, a Query of the global
+ *   - `mcpTokens` (the `mcp_tokens` sweep, 8.00.00, G111, before `controlRows`): in voc-projects, a Query of the global
  *     MCP credentials' one partition `MCPGTOKEN` (every token's and OAuth grant's row, the deployment's and every
  *     workspace's: keyed by no workspace), held to the attributes `pk`, `sk`, `token_id`, `created_by` and `workspace`
  *     (never a `secret_hash`), filtered by the code to the rows naming the workspace; DeleteItem (no other write) in
@@ -113,7 +113,7 @@ export type DeleteGrant =
  *  (lambda/shared/agents_on.py): DeleteItem alone there, the code's condition keeping it to the workspace's own row. */
 export const AGENTS_ON_PARTITIONS: readonly string[] = ['AGENTS_ON'];
 
-/** (8.01.00, G111) The `mcpTokens` grant's one partition, the global MCP credentials' (lambda/shared/mcp_global_tokens.py
+/** (8.00.00, G111) The `mcpTokens` grant's one partition, the global MCP credentials' (lambda/shared/mcp_global_tokens.py
  *  GLOBAL_TOKEN_PK), and the only attributes its Query reads (lambda/jobs/workspace_delete/mcp_tokens.py TOKEN_FIELDS). */
 export const MCP_TOKEN_PARTITIONS: readonly string[] = ['MCPGTOKEN'];
 export const MCP_TOKEN_ATTRIBUTES: readonly string[] = ['pk', 'sk', 'workspace', 'token_id', 'created_by'];
@@ -129,13 +129,13 @@ export const PLAN_GRANTS: readonly (readonly [readonly string[], readonly string
   [['dynamodb:UpdateItem'], PLAN_SLOT_PARTITIONS],
 ];
 
-/** Each sweep (SWEEPS' names, in order) and the grants it needs. Since 8.01.00 (G109) every owner-list entry and the
+/** Each sweep (SWEEPS' names, in order) and the grants it needs. Since 8.00.00 (G109) every owner-list entry and the
  *  projects entry also list what they reach in the inventory (voc-aggregates' `WS#{id}#DELETE#PARTITIONS`, the
  *  `aggregates` grant), so the verify pass checks each of those partitions is empty. */
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
   credentials: ['credentials', 'aggregates'],
   feedback: ['feedback', 'aggregates', 'tombstones'],
-  // (8.01.00, G113) plans: the counters backfill's mark, read in the plans' key space (shared/plans_store.py).
+  // (8.00.00, G113) plans: the counters backfill's mark, read in the plans' key space (shared/plans_store.py).
   counters: ['aggregates', 'metricTypeIndex', 'workspaceCounterIndex', 'plans'],
   source_runs: ['aggregates'],
   failures: ['aggregates'],
@@ -150,7 +150,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   erasure_jobs: ['aggregates'],
   reprocess_jobs: ['aggregates'],
   web_review_methods: ['aggregates'],
-  // The board's partitions: its room votes, its rows and (until moved) older ballots, and (8.01.00, G164) its ballots'
+  // The board's partitions: its room votes, its rows and (until moved) older ballots, and (8.00.00, G164) its ballots'
   // own `WS#{id}#PRIORITIZATION_BALLOTS`, all under the `aggregates` grant's `WS#{id}#*` (no new statement).
   board: ['aggregates'],
   watermarks: ['aggregates', 'watermarks'],

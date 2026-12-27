@@ -1,5 +1,5 @@
 /**
- * voc-retention's grants for an erasure by email's walk of the engineering agents' knowledge packs (8.01.00, G70;
+ * voc-retention's grants for an erasure by email's walk of the engineering agents' knowledge packs (8.00.00, G70;
  * TENETS.md D5; lambda/jobs/retention/engineering_knowledge.py), with the engineering agents only. A knowledge pack's
  * version row keeps its author, approver and rejecter (`author`, `approved_by`, `rejected_by`), its log rows who
  * approved or rejected it (`by`), and the tenets' and the agent docs' rows beside them in the connection's partition who

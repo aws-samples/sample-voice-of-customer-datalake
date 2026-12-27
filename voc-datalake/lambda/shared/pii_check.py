@@ -1,4 +1,4 @@
-"""A record whose name and address check is still owed (8.01.00, G121; TENETS.md D5, tenet 1).
+"""A record whose name and address check is still owed (8.00.00, G121; TENETS.md D5, tenet 1).
 
 Names and postal addresses are found by Amazon Comprehend (shared/pii_redaction.py). Every upload refuses a row
 Comprehend could not read (strict, shared/ingest_archive.py). A live record cannot be sent again by its author (a form

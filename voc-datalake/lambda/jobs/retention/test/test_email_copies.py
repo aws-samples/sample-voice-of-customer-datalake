@@ -1,4 +1,4 @@
-"""voc-retention reaches an email's copies outside its item (8.01.00, G66 and G67; jobs/retention/email_copies.py).
+"""voc-retention reaches an email's copies outside its item (8.00.00, G66 and G67; jobs/retention/email_copies.py).
 
 End to end in moto: the inbound bucket and the raw bucket versioned, voc-watermarks keyed on ``source`` alone, the
 copies rows written by the intake itself (email_intake/state.py ``record_copies``), the content row too

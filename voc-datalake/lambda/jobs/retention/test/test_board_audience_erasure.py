@@ -1,7 +1,7 @@
-"""An erasure by email takes the address off a ``list`` board's audience and its scope's sign-up row (8.01.00, G83;
+"""An erasure by email takes the address off a ``list`` board's audience and its scope's sign-up row (8.00.00, G83;
 jobs/retention/board_audiences.py).
 
-Before 8.01.00 a list board's ``audience.emails`` (and the board pool's sign-up row, the union of a scope's list
+Before 8.00.00 a list board's ``audience.emails`` (and the board pool's sign-up row, the union of a scope's list
 boards' addresses in voc-participants) kept an erased address in every scope. Now the deployment's erasure by email
 reaches every place's board through the boards phase's Scan, and a workspace's own erasure its own boards through their
 listing; each change is recorded first.

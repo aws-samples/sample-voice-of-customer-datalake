@@ -9,7 +9,7 @@ so a page of up to 500 people shows their lists from the one read that fetched t
 ``LIST#{list}`` or ``PERSON#{person}``; the linked list / person keeps the project in
 its ``project_ids`` set, so deleting a list or erasing a person can find its links, and a project's delete
 removes them all (``delete_project_links``, since 7.558.00). A link route puts each link in one transaction with a
-check that its project stands (``link_while_project_stands``, since 8.01.00), so none outlives its project.
+check that its project stands (``link_while_project_stands``, since 8.00.00), so none outlives its project.
 
 Its scope works as shared/participants_store.py's docstring says: a required keyword-only ``workspace``, and with
 ``workspace=None`` each request is the one sent before. In a workspace every key is the workspace's (shared/participants_keys.py: a project link in ``WS#{ws}#PROJECT#{project}``,
@@ -278,13 +278,13 @@ def link(table: Any, project_id: str, kind: str, target_id: str, added_by: str, 
 
 def link_while_project_stands(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
                               projects: Any, workspace: WorkspaceScope | None) -> bool:
-    """Link each ``(kind, target)`` of ``targets`` to the scope's project, each in ONE transaction (8.01.00) of its
+    """Link each ``(kind, target)`` of ``targets`` to the scope's project, each in ONE transaction (8.00.00) of its
     link row, the list's or person's ``project_ids`` and a check that the project stands in voc-projects
     (``projects``: its ``META`` under shared/project_writes.py ``PROJECT_WRITABLE_CONDITION``, the view's own in a
     workspace). The project's delete fences its ``META`` before it reads the links (api/projects.py
     ``delete_project``, strongly consistent): a link committed before the fence is read and removed by it, and one
     sent after it is refused whole, so no link outlives its project, a writer killed mid-call included (before
-    8.01.00 the links were put, then taken back after a second read, and a writer killed in between left them).
+    8.00.00 the links were put, then taken back after a second read, and a writer killed in between left them).
 
     True when every target was linked (a list or person gone meanwhile is not linked, and the rest go on); False at
     the first refusal for the project (the caller answers the project's 404): nothing more is linked, and the links

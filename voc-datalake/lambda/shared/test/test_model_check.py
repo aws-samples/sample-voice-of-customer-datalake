@@ -551,10 +551,10 @@ def test_the_worker_runs_the_check_its_starter_asked_for_with_the_deployments_re
     assert (_row(table)['by'], _row(table)['trigger'], _row(table)['release']) == ('member', 'age', RELEASE)
 
 
-# --- the starter is a kind, never a person's id (8.01.00, G86) ------------------------------------------------------
+# --- the starter is a kind, never a person's id (8.00.00, G86) ------------------------------------------------------
 
 def test_a_starter_named_by_an_id_is_stored_and_handed_on_as_not_named(table):
-    # (an event from before 8.01.00 named the reader's sub: no erasure reaches this row or its logs, TENETS.md D5)
+    # (an event from before 8.00.00 named the reader's sub: no erasure reaches this row or its logs, TENETS.md D5)
     _run_as(table, 'sub-of-a-person')
     assert _row(table)['by'] == model_check.NOT_NAMED
     invoke = MagicMock()

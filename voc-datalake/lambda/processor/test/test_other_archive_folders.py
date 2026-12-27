@@ -1,4 +1,4 @@
-"""An item received again on a later day records that day's archive folder (8.01.00, G94; shared/raw_archive_links.py).
+"""An item received again on a later day records that day's archive folder (8.00.00, G94; shared/raw_archive_links.py).
 
 On moto, through the real ``record_handler``: a plugin's review fetched again the next day is a duplicate, and its new
 archive folder joins the stored item's ``also_archived_on``, so an erasure deletes it with the item

@@ -2,7 +2,7 @@
  * The plans backfill mark of a deployment born on workspaces (8.00.00; creation-seed-grants.ts createBornMarkSeed,
  * its handler lambda/custom_resources/born_mark.py; docs/multi-workspace.md, "Upgrading").
  *
- * A workspace's export and hard delete refuse (`PlansBackfillPending`, since 8.01.00) until the plans' registry
+ * A workspace's export and hard delete refuse (`PlansBackfillPending`, since 8.00.00) until the plans' registry
  * backfill (voc-retention's own step, lambda/jobs/retention/layout_backfills.py, or by hand
  * scripts/workspaces/plans_registry_backfill.py) has written its mark (lambda/shared/plans_store.py `BACKFILL_MARK`;
  * its `born` also stands for the counters' mark).

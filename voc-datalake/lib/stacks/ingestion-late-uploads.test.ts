@@ -1,5 +1,5 @@
 /**
- * VocIngestionStack: an S3-triggered ingestor (s3_import) hands a late upload to the workspace's delete (8.01.00,
+ * VocIngestionStack: an S3-triggered ingestor (s3_import) hands a late upload to the workspace's delete (8.00.00,
  * G108; ingestion-late-uploads.ts): with the hard delete (on by default) it is told the job's name and its own role
  * may invoke exactly that function, by name; it still holds no delete in the import bucket; no other ingestor gains
  * either. Without the hard delete (`-c workspaceHardDelete=false`) nothing is granted or told.

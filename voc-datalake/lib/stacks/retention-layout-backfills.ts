@@ -1,5 +1,5 @@
 /**
- * voc-retention's reach for the layout backfills (8.01.00, G113; lambda/jobs/retention/layout_backfills.py, TENETS.md
+ * voc-retention's reach for the layout backfills (8.00.00, G113; lambda/jobs/retention/layout_backfills.py, TENETS.md
  * D5): the counters' `ws_counter` and the plans' registry, run by the worker itself instead of an operator's script.
  *
  * - The counters need nothing new: their Scan is the worker's keys-only Scan of voc-aggregates (`ScanBriefKeys`,

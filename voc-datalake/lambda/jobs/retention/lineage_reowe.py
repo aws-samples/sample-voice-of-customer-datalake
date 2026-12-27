@@ -1,8 +1,8 @@
-"""voc-retention: the retry of an owe that could not be written (8.01.00, G76; registries.py, TENETS.md D4 and D5).
+"""voc-retention: the retry of an owe that could not be written (8.00.00, G76; registries.py, TENETS.md D4 and D5).
 
 A run that deleted and then failed before its deployment lineage pass owes that pass (handler.py
 ``_owe_after_failure``, registries.py ``owe``). When that write fails too (DynamoDB throttled, the row kept changing),
-the run says so (``OWE_FAILED_REASON``), and until 8.01.00 nothing ever wrote the owed row: no later run replayed its
+the run says so (``OWE_FAILED_REASON``), and until 8.00.00 nothing ever wrote the owed row: no later run replayed its
 marks. Now the failed run also queues this retry (``queue``: one async invocation of the worker, ``MODE``, carrying the
 sources, the run's id, its mode and its registries' result only, never a value), and each retry writes the owed row
 (registries.py ``record_owed``); a retry that fails waits (``BACKOFF_SECONDS``, doubled each try, at most

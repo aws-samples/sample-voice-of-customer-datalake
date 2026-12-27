@@ -1,5 +1,5 @@
 /**
- * @fileoverview 8.01.00 (G66): with the email inbox, voc-retention reaches its originals under `inbound-raw/` (the
+ * @fileoverview 8.00.00 (G66): with the email inbox, voc-retention reaches its originals under `inbound-raw/` (the
  * inbound bucket, by its deterministic name): it lists their versions there only and deletes them there only, never
  * SES's `inbound/`, and never reads one; without the inbox it is handed no inbound bucket at all.
  */
@@ -23,7 +23,7 @@ function inboundStatements(template: Template) {
     .filter((s) => s.resource.includes('voc-inbound-email'));
 }
 
-describe('voc-retention and the email inbox\'s originals (8.01.00, G66)', () => {
+describe('voc-retention and the email inbox\'s originals (8.00.00, G66)', () => {
   it('is handed the inbound bucket by name with the inbox', () => {
     const worker = findWorkerFunction(withInbox(), 'voc-retention-');
     expect(JSON.stringify(worker.Environment.Variables[INBOUND_BUCKET_ENV])).toMatch(/voc-inbound-email/);

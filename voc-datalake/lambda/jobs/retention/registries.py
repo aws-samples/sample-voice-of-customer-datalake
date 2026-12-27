@@ -108,7 +108,7 @@ OWED_SOURCES: Final = 'owed_sources'
 OWED_VERSION: Final = 'owed_version'
 #: The owed row, in voc-aggregates (the worker's GetItem and PutItem there; never an ``AUDIT#`` row).
 OWED_KEY: Final = {'pk': 'JOB#retention', 'sk': 'LINEAGE_OWED'}
-#: (8.01.00, G76) On the run (and its job and audit rows): its owe failed, and its retry was queued.
+#: (8.00.00, G76) On the run (and its job and audit rows): its owe failed, and its retry was queued.
 OWE_RETRY_QUEUED: Final = 'lineage_owe_retry_queued'
 MAX_OWED_RUNS: Final = 50
 #: The sources a row may owe: a deployment's configured sources, far fewer (past it ``owe`` raises
@@ -288,7 +288,7 @@ def owe(aggregates_table: Any, run: dict[str, Any]) -> None:
 def record_owed(aggregates_table: Any, sources: list[str], who: str) -> None:
     """The owed row with ``sources`` added and ``who`` among its runs, put on the version read (read again and tried
     again at most ``_OWE_TRIES`` times); ``TooManyOwedSources`` past ``MAX_OWED_SOURCES``. Also the retry of an owe that
-    failed (8.01.00, G76: lineage_reowe.py)."""
+    failed (8.00.00, G76: lineage_reowe.py)."""
     for _try in range(_OWE_TRIES):
         read = _owed_row(aggregates_table)
         owed = sorted({*_strings((read or {}).get('sources')), *sources})
@@ -380,6 +380,6 @@ def fields(run: Mapping[str, Any]) -> dict[str, Any]:
     if run.get(REPLAYED) is True:
         out[REPLAYED] = True
     if run.get(OWE_RETRY_QUEUED) is True:
-        # (8.01.00, G76) its owe failed and a retry was queued (lineage_reowe.py): the owed row may yet be written.
+        # (8.00.00, G76) its owe failed and a retry was queued (lineage_reowe.py): the owed row may yet be written.
         out[OWE_RETRY_QUEUED] = True
     return out

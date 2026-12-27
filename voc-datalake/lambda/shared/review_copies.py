@@ -9,7 +9,7 @@ never another person's artifact deleted; docs/source-policies.md "Erasure", docs
   by the stream or the browser is not refused, and if that client still held the review, the save is indexed again
   and meets the erasure's mark (shared/review_citations.py).
 - A memory (voc-memory, ``MEM#…`` / ``MEM#{id}``): its ``statement`` loses the review's quotes and citations; when it
-  did, ``search_text`` follows and its ``embedding`` (made from the old words) is removed, and (8.01.00, G101) its
+  did, ``search_text`` follows and its ``embedding`` (made from the old words) is removed, and (8.00.00, G101) its
   re-embedding is queued (shared/memory_reembed.py: the memory extractor embeds the new words, so the memory is
   recalled again). Either way the memory gets ``erased_evidence``: it was learned from what cited the review.
   Conditional on its ``statement`` as read.

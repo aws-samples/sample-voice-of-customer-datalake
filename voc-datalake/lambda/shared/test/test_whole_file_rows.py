@@ -1,4 +1,4 @@
-"""A whole file's records without the erased person's (8.01.00, G91; shared/whole_file_rows.py)."""
+"""A whole file's records without the erased person's (8.00.00, G91; shared/whole_file_rows.py)."""
 from __future__ import annotations
 
 import json

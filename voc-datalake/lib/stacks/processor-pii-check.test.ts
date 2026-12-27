@@ -1,8 +1,8 @@
 /**
- * (8.01.00, G121) A live record whose name and address check Comprehend owed it is marked `pii_check: pending`, and
+ * (8.00.00, G121) A live record whose name and address check Comprehend owed it is marked `pii_check: pending`, and
  * the processor runs that check again (lambda/shared/pii_check.py): it reads the record with Comprehend
  * DetectPiiEntities and queues the stored item's recheck on its own processing queue. Without either the check could
- * never run, and the record would stay pattern-only, as before 8.01.00.
+ * never run, and the record would stay pattern-only, as before 8.00.00.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';

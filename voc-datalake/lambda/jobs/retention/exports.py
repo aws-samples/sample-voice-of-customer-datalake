@@ -3,7 +3,7 @@ docs/multi-workspace.md, "Export and delete").
 
 A workspace's export (``ws/{ws}/exports/{export id}/…``, the zip and its work objects) is a derived copy of its
 feedback and members. So once an erasure deleted any item of a workspace (by email, author, source id or CSV row;
-the deployment's erasure by email or the workspace's own), or (8.01.00, G87) a daily retention window deleted one
+the deployment's erasure by email or the workspace's own), or (8.00.00, G87) a daily retention window deleted one
 past its source's period, or an erasure de-identified one of its membership rows (an erasure
 by email: the export's ``members/`` holds the email), it closes that workspace's exports as soon as it first meets
 the workspace, before it deletes the item or changes the row (``note_workspace``: step 1 below; a job that names
@@ -20,7 +20,7 @@ such workspace:
    the aborts, deletes a zip completed in that window;
 3. deletes every version of every object under ``ws/{ws}/exports/`` (shared/retention.py ``delete_raw_prefix_page``,
    page by page), counted in ``deleted_export_objects``;
-4. (8.01.00, G88) waits until ``LATE_SWEEP_SECONDS`` (16 minutes) have passed since the run last closed a
+4. (8.00.00, G88) waits until ``LATE_SWEEP_SECONDS`` (16 minutes) have passed since the run last closed a
    workspace's exports for the first time (``MARKED_AT``, carried across hand-overs): by then every export invocation
    that was running at that close has ended (an invocation lasts at most 15 minutes, and the next one reads its row
    erased and never writes), whether it stopped by itself, completed a large zip, or was killed by its timeout or
@@ -33,10 +33,10 @@ such workspace:
 
 A workspace leaves the list (``CLEARED_THROUGH``, the last workspace cleared, carried) only once all of it is done, so a
 hand-over mid-way resumes it from step 1 (every step is idempotent; only objects actually deleted are counted). A
-daily retention window runs this phase too (8.01.00, G87), for the workspaces whose item it deleted only: a window
+daily retention window runs this phase too (8.00.00, G87), for the workspaces whose item it deleted only: a window
 that deleted none of a workspace's items leaves its exports as they are.
 
-The list (8.01.00, G81): rows of the run's own job partition (run_lists.py), never the hand-over's payload, which
+The list (8.00.00, G81): rows of the run's own job partition (run_lists.py), never the hand-over's payload, which
 Lambda caps at 256 KB (about 8,000 workspace ids before); a run that reaches every workspace of a large deployment
 carries only ``NOTED``, ``CLEARED``, its two cursors and ``MARKED_AT``. ``note_workspace`` adds a workspace once per
 run (a put only while absent, remembered for the invocation), and closes its exports the first time (and sets
@@ -45,7 +45,7 @@ most ``RENEW_PER_HAND_OVER`` workspaces not yet cleared, from where the last ren
 and starts over past the last: every lock is renewed within the hour while a run has at most four times that many
 pending (a hand-over about every 14 minutes); past that a lock may go stale before the phase reaches its workspace,
 an export may then start there, and the phase closes it and deletes it like any other (step 1). A hand-over from
-before 8.01.00 carries the list itself (``ERASED_WORKSPACES``): the first read moves it into rows.
+before 8.00.00 carries the list itself (``ERASED_WORKSPACES``): the first read moves it into rows.
 """
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ from shared.ws_repo import (
     ws_table,
 )
 
-#: A hand-over from before 8.01.00 carries the list itself (the first read moves it into rows: ``_adopt``).
+#: A hand-over from before 8.00.00 carries the list itself (the first read moves it into rows: ``_adopt``).
 ERASED_WORKSPACES: Final = 'erased_workspaces'
 #: The run's list of the workspaces whose exports it has to clear (run_lists.py), by this name.
 EXPORTS_LIST: Final = 'exports'
@@ -90,7 +90,7 @@ RENEW_PER_HAND_OVER: Final = 200
 CLEAR_PAGE: Final = 100
 #: This invocation's noted workspaces (never carried: the rows are the list).
 _SEEN: Final = '_exports_seen'
-#: (8.01.00, G88) The run's carried time it last closed a workspace's exports for the first time (ISO 8601, UTC).
+#: (8.00.00, G88) The run's carried time it last closed a workspace's exports for the first time (ISO 8601, UTC).
 MARKED_AT: Final = 'exports_marked_at'
 #: How long after ``MARKED_AT`` the last sweep runs: past an export invocation's 15-minute timeout (step 4).
 LATE_SWEEP_SECONDS: Final = 16 * 60
@@ -144,7 +144,7 @@ def _list(run: Mapping[str, Any], aggregates: Any) -> RunList:
 
 
 def _adopt(run: dict[str, Any], aggregates: Any) -> None:
-    """A list a hand-over from before 8.01.00 carried, moved into rows (no close: each was closed when noted, and the
+    """A list a hand-over from before 8.00.00 carried, moved into rows (no close: each was closed when noted, and the
     phase closes it again); none: nothing."""
     carried = run.pop(ERASED_WORKSPACES, None) or []
     if not carried:
@@ -168,7 +168,7 @@ def note_workspace(run: dict[str, Any], scope: WorkspaceScope, aggregates: Any) 
         return
     if _list(run, aggregates).add(scope.ws, datetime.now(UTC)):
         _close(run, scope, aggregates)
-        # (8.01.00, G88) the first close in this run: the last sweep waits from here (step 4)
+        # (8.00.00, G88) the first close in this run: the last sweep waits from here (step 4)
         run[MARKED_AT] = datetime.now(UTC).isoformat()
     run[NOTED] = True
     seen.add(scope.ws)

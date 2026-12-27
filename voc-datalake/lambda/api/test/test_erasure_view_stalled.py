@@ -1,4 +1,4 @@
-"""(8.01.00, G80) ``GET /settings/erasure`` shows a job that stopped moving as failed, as the export's view does
+"""(8.00.00, G80) ``GET /settings/erasure`` shows a job that stopped moving as failed, as the export's view does
 (shared/export_jobs.py ``job_view``): a queued or running erasure job whose row has not moved (``progress_at``, else
 ``created_at``) for ``STALE_AFTER`` (an hour) died or had its hand-over dropped past the worker's ``maxEventAge``, so
 the admin is told to start it again (shared/erasure_jobs.py ``job_stalled``). A job that moved within the hour, and a

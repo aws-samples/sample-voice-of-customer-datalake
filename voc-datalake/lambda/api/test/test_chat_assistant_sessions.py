@@ -58,7 +58,7 @@ class FakeConversationsTable:
     @staticmethod
     def _revision_holds(stored: dict, condition, values) -> bool:
         if condition == 'attribute_not_exists(pk)':
-            # A delete's record (shared/delete_audit.py, 8.01.00: written before the delete), a new key only.
+            # A delete's record (shared/delete_audit.py, 8.00.00: written before the delete), a new key only.
             return not stored
         if condition == 'attribute_not_exists(#rev)':
             return 'revision' not in stored
@@ -293,7 +293,7 @@ class TestConversationIdOnGetAndDelete:
         assert (f'USER#{USER_A}', f'CONV#{legacy_id}') not in table.items
 
     def test_a_conversation_whose_delete_record_cannot_be_written_is_kept_with_the_503(self, table):
-        """8.01.00, G115 (TENETS.md D5): the record first; refused, the 503 and the conversation kept."""
+        """8.00.00, G115 (TENETS.md D5): the record first; refused, the 503 and the conversation kept."""
         _save(USER_A, _body())
         table.put_item = MagicMock(side_effect=ClientError(
             {'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem'))

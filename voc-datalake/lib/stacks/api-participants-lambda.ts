@@ -38,7 +38,7 @@ const ENGAGEMENT_MEMORY_MB = 1024;
 /** A queued send continuation older than this is dropped to the failure destination. */
 const ENGAGEMENT_MAX_EVENT_AGE = cdk.Duration.hours(1);
 
-/** (8.01.00, G103) The erasure job partitions a participant's erasure by id writes its boards erasure's job row in
+/** (8.00.00, G103) The erasure job partitions a participant's erasure by id writes its boards erasure's job row in
  *  (lambda/shared/participant_supports.py, as the settings API writes one): the deployment's, and one workspace id's
  *  (its row and its one-live-erasure lock, LOCK). PutItem and UpdateItem only (the lock's take and release, a job the
  *  worker never received marked failed); no delete. */
@@ -64,14 +64,14 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   }
   // shared/project_access.py: the project's META, which holds its owner and members (view / edit checks:
   // shared/project_gate.py read_gate_meta, shared/project_writes.py project_live): GetItem (G148). And a participant
-  // link's transaction checks that META beside the link (8.01.00, G116: shared/participants_lists.py
+  // link's transaction checks that META beside the link (8.00.00, G116: shared/participants_lists.py
   // link_while_project_stands, shared/project_writes.py project_writable_condition): ConditionCheckItem, which reads
   // no more than the GetItem. No write.
   grantExactReads(projectsTable, role, ['GetItem', 'ConditionCheckItem']);
   // The brand name (default sender name), the categories config and the model picker (the board requests'
   // enrichment, lambda/shared/feature_requests_enrich.py): single items, no index.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn] }));
-  // (8.01.00, G103) A participant erased by id: the boards erasure of their stored address, started as the settings
+  // (8.00.00, G103) A participant erased by id: the boards erasure of their stored address, started as the settings
   // API starts one (its job row, then the retention worker invoked by name, below).
   grantKeyScopedWrites(aggregatesTable, role, ['PutItem', 'UpdateItem'], ERASURE_JOB_PARTITIONS);
   const retentionFunctionName = ctx.uniqueName(RETENTION_FUNCTION_BASE_NAME);
@@ -96,7 +96,7 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   rawDataBucket.grantPut(role, 'raw/feature_requests/*');
   rawDataBucket.grantPut(role, WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS);
   if (sender !== undefined) role.addToPolicy(sesSendStatement(stack, sender));
-  // (8.01.00, G79) The deployment's digest key (lib/utils/deployment-parameters.ts): an `anyone` board's daily counters
+  // (8.00.00, G79) The deployment's digest key (lib/utils/deployment-parameters.ts): an `anyone` board's daily counters
   // and a +1's delete record name a person's address by its HMAC (shared/deployment_digest.py); GetParameter on that
   // one name and the key's Decrypt through SSM for it alone.
   const digestKeyName = digestKeyParameterName(ctx.prefixed);
@@ -136,7 +136,7 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
       // The board pool exists on every deployment since 5.45.00 (core-board-auth.ts).
       BOARD_USER_POOL_ID: boardUserPool.userPoolId,
       ENGAGEMENT_FUNCTION: functionName,
-      // (8.01.00, G103) the retention worker (VocProcessingStack), by name: a participant's erasure by id starts it
+      // (8.00.00, G103) the retention worker (VocProcessingStack), by name: a participant's erasure by id starts it
       RETENTION_FUNCTION: retentionFunctionName,
       [DIGEST_KEY_PARAMETER_ENV]: digestKeyName,
       ALLOWED_ORIGIN: allowedOrigin,

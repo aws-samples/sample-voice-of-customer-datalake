@@ -1,7 +1,7 @@
-"""One person's erasure from the agents' memory, a page a step across hand-overs (8.01.00, G74; TENETS.md D5;
+"""One person's erasure from the agents' memory, a page a step across hand-overs (8.00.00, G74; TENETS.md D5;
 engineering/agent_memory/erasure.py ``erase_person_page``, jobs/retention/agent_memory.py).
 
-Before 8.01.00 one person's erasure in one scope was one call (``whole_partition`` of their partition and of each
+Before 8.00.00 one person's erasure in one scope was one call (``whole_partition`` of their partition and of each
 partition their ``REF#`` rows name, then a delete per row) with no hand-over inside it, so a large memory timed out
 every try. Now each step does one bounded page and answers where the next resumes. In moto, the pages forced to one
 row each:

@@ -33,7 +33,7 @@ from moto import mock_aws
 from moto_helpers import invoke, pk_sk_table, rest_event
 
 PARTITION = 'PRIORITIZATION'
-#: (8.01.00, G164) The board's ballots' own partition, where every ballot is written.
+#: (8.00.00, G164) The board's ballots' own partition, where every ballot is written.
 BALLOTS = 'PRIORITIZATION_BALLOTS'
 AXES = {'impact': 4, 'time_to_market': 3, 'confidence': 2, 'strategic_fit': 5}
 
@@ -197,7 +197,7 @@ class TestTheRowLifecycleAgainstARealTable:
         row = _stored(aggregates, f'ROW#{row_id}')
         assert row['first_ballot_at']
         assert row['ballot_writes'] == Decimal(1)
-        ballot = aggregates.get_item(  # (8.01.00, G164) in the ballots' own partition
+        ballot = aggregates.get_item(  # (8.00.00, G164) in the ballots' own partition
             Key={'pk': BALLOTS, 'sk': f'BALLOT#{row_id}#user:alice'})['Item']
         assert ballot['impact'] == Decimal(4)
         assert ballot['notes'] == 'ship it'

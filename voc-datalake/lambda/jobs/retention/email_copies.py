@@ -1,10 +1,10 @@
-"""voc-retention: an email's own copies outside its feedback item (8.01.00, G66 and G67; TENETS.md D5;
+"""voc-retention: an email's own copies outside its feedback item (8.00.00, G66 and G67; TENETS.md D5;
 docs/email-intake.md#erasure-of-the-copies).
 
 What the email inbox keeps of one accepted email beside its item (email_intake/intake.py):
 
 - its original, attachments included and unredacted, under ``inbound-raw/<item id>/`` in the inbound bucket (a
-  workspace's ``inbound-raw/ws/<ws>/<item id>/`` since 8.01.00; shared/email_intake_keys.py ``original_prefix``),
+  workspace's ``inbound-raw/ws/<ws>/<item id>/`` since 8.00.00; shared/email_intake_keys.py ``original_prefix``),
   expired by the bucket's 90-day lifecycle;
 - its content row in voc-watermarks (``email_intake#content#<hash of sender|content hash>``, 14 days): the sender's
   address hashed with the email's content hash, which the item keeps as ``metadata.message_hash``;
@@ -18,9 +18,9 @@ Two ways reach them:
    every run that deletes an ``email_intake`` item, whatever matched it (a window, an erasure by any field), deletes
    every version under the item's original folder and, when the item keeps its sender's address (``metadata.email``,
    a source under ``pii: allow``), its content row, rebuilt from the address and ``metadata.message_hash``, with its
-   directory rows in a workspace (both listings: a row listed before 8.01.00 is in ``WS#{ws}#WATERMARK_KEYS``). A
+   directory rows in a workspace (both listings: a row listed before 8.00.00 is in ``WS#{ws}#WATERMARK_KEYS``). A
    forward's item keeps the original author's address while its content row is the forwarder's: not that person's,
-   left to its ``ttl``. A workspace item written before 8.01.00 has its original at the deployment's shape, one object
+   left to its ``ttl``. A workspace item written before 8.00.00 has its original at the deployment's shape, one object
    for every workspace the email reached: a deployment-wide run deletes it (it reaches the person wherever they are);
    a job that names one workspace lists it for review instead (it never deletes another workspace's copy, D8).
 2. **The index path** (``erase_indexed``, from email_senders.py, an erasure by email): the intake names every copy
@@ -122,7 +122,7 @@ class EmailCopies:
         self._delete_folder(original_prefix(item_id, scope))
         if scope is None:
             return
-        # A workspace item of before 8.01.00: its original is at the deployment's shape, shared by every workspace the
+        # A workspace item of before 8.00.00: its original is at the deployment's shape, shared by every workspace the
         # email reached (the module docstring).
         shared = original_prefix(item_id, None)
         if workspaces.named(self._run) is None:
@@ -194,7 +194,7 @@ class EmailCopies:
         self._tables['aggregates'].put_item(Item=record)
 
     def _unlist(self, tail: str, scope: WorkspaceScope | None) -> None:
-        """A workspace row's directory rows, in the senders' listing and where a row of before 8.01.00 is: a delete
+        """A workspace row's directory rows, in the senders' listing and where a row of before 8.00.00 is: a delete
         of a key that is not there is a no-op."""
         if scope is None:
             return

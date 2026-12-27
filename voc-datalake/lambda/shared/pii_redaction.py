@@ -20,7 +20,7 @@ and the text's language is one Comprehend supports for PII (``en``, ``es``:
 ``comprehend_language``). An unknown language skips it. ``redact_text`` never
 raises: when Comprehend fails, the pattern result stands, the
 ``PiiComprehendFailures`` metric counts it and the result says so
-(``RedactionResult.pending``: the check the model owed is still to come, 8.01.00, G121; the live paths mark their
+(``RedactionResult.pending``: the check the model owed is still to come, 8.00.00, G121; the live paths mark their
 record ``pii_check: pending`` and run it again later, shared/pii_check.py). A caller that must not keep a
 pattern-only result of a text the model should have read asks for
 ``strict=True`` and gets ``EntityModelFailed`` instead (every redacting upload

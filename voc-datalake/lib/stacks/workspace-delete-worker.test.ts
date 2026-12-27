@@ -151,7 +151,7 @@ describe('-c workspaceHardDelete=true (owner decision, 7.40.00)', () => {
 describe('the feedback processor with the hard delete built', () => {
   it('adds its drops to the workspace\'s counter alone: UpdateItem of `dropped` on WS#{one id}, nothing returned, no job row', () => {
     expect(PROCESSOR_DROP_COUNT_ATTRIBUTES).toStrictEqual(['dropped', 'pk', 'sk']);
-    // (8.01.00, G107) and holds a message while the delete can be cancelled: the held row's three attributes alone.
+    // (8.00.00, G107) and holds a message while the delete can be cancelled: the held row's three attributes alone.
     expect(PROCESSOR_HOLD_ATTRIBUTES).toStrictEqual(['held_at', 'held_body', 'held_sent', 'pk', 'sk']);
     expect(processorDropCount(template)).toStrictEqual({ env: 'true', statements: [{
       actions: ['dynamodb:UpdateItem'],
@@ -165,7 +165,7 @@ describe('the feedback processor with the hard delete built', () => {
     expect(JSON.stringify(processorDropCount(template).statements)).not.toContain(DELETE_JOB_PARTITION);
   });
 
-  it('(8.01.00, G107) reaches the job rows only by a ConditionCheckItem of WSDELETE, which reads and writes nothing', () => {
+  it('(8.00.00, G107) reaches the job rows only by a ConditionCheckItem of WSDELETE, which reads and writes nothing', () => {
     const processor = findWorkerFunction(template, 'voc-feedback-processor-');
     const checks = Object.values(template.findResources('AWS::IAM::Policy'))
       .map((resource) => IamPolicySchema.parse(resource).Properties)
@@ -290,7 +290,7 @@ describe('the voc-workspace-delete job', () => {
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['DOCSHARE#*']) },
       // Deployment-wide keys: the code deletes a row only while it names the workspace and its project; no read.
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['VOICE#*']) },
-      // (8.01.00, G111) the MCP credentials acting in the workspace: their one partition read for five attributes,
+      // (8.00.00, G111) the MCP credentials acting in the workspace: their one partition read for five attributes,
       // never a secret_hash, and DeleteItem alone there (the code's condition keeps it to the workspace's rows).
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['MCPGTOKEN']) },
       { actions: ['dynamodb:Query'], index: null, condition: { ...keys(['MCPGTOKEN']),
@@ -464,7 +464,7 @@ describe('the voc-workspace-delete job', () => {
 
   it('never reads a secret, and reaches nothing else', () => {
     const services = new Set(allowed().flatMap((s) => s.actions).map((action) => action.split(':')[0] ?? ''));
-    // sqs (8.01.00, G107): a cancelled delete's held messages sent back to the processing queue, nothing else of SQS.
+    // sqs (8.00.00, G107): a cancelled delete's held messages sent back to the processing queue, nothing else of SQS.
     expect([...services].sort(byCodeUnit)).toStrictEqual(['dynamodb', 'kms', 'lambda', 'logs', 's3', 'sqs', 'ssm']);
     expect(allowed().flatMap((s) => s.actions).filter((action) => action.startsWith('sqs:')).sort(byCodeUnit))
       .toStrictEqual(['sqs:GetQueueAttributes', 'sqs:GetQueueUrl', 'sqs:SendMessage']);

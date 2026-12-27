@@ -1,4 +1,4 @@
-"""voc-retention: an erasure reaches a value kept only in an item's Silver history (8.01.00, G95; TENETS.md D1, D5).
+"""voc-retention: an erasure reaches a value kept only in an item's Silver history (8.00.00, G95; TENETS.md D1, D5).
 
 A field erasure (by ``author``, ``email`` or ``csv_row_id``) matches items as they are stored now. An item whose value
 a CSV correction replaced keeps the old value only in the Silver version kept before that change

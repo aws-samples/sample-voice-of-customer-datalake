@@ -1,4 +1,4 @@
-"""voc-retention: an erasure by email takes the address out of the agents' run journals (8.01.00, G90; TENETS.md D5).
+"""voc-retention: an erasure by email takes the address out of the agents' run journals (8.00.00, G90; TENETS.md D5).
 
 An agent run journals what each node did as one line per event (voc-agents, ``RUN#{run}`` / ``EVT#…``, a workspace's
 ``WS#{ws}#RUN#{run}``; shared/agents_store.py), a node's summary among them, which can quote a person's address (a

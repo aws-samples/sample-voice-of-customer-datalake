@@ -1,4 +1,4 @@
-"""The other date folders an item's raw copy was archived in (8.01.00, G94; TENETS.md D5): kept on the item, so an
+"""The other date folders an item's raw copy was archived in (8.00.00, G94; TENETS.md D5): kept on the item, so an
 erasure or a retention window deletes each with it.
 
 An ingestor archives each fetched item under the day it read it (``raw/{source}/{y}/{m}/{d}/{stem}/{sha16}.json``,
@@ -15,7 +15,7 @@ raw root of the item's own scope, outside the whole-file folders, named after th
 deployment item, the legacy
 ``{stem}.json`` there) with the item's own. Past the cap the folder is not recorded and the item says so,
 ``archived_more`` (True): its erasure lists its source's raw folder for review (jobs/retention/copies.py), so no
-copy is kept unsaid. Items stored before 8.01.00 carry no folders: their later copies are reached by a whole-source
+copy is kept unsaid. Items stored before 8.00.00 carry no folders: their later copies are reached by a whole-source
 erasure only, as before.
 """
 from __future__ import annotations

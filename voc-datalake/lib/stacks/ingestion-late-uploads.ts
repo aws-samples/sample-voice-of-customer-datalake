@@ -1,5 +1,5 @@
 /**
- * A late upload's hand-off (8.01.00, G108; docs/multi-workspace.md "Export and delete", step 4): an S3-triggered
+ * A late upload's hand-off (8.00.00, G108; docs/multi-workspace.md "Export and delete", step 4): an S3-triggered
  * ingestor that refuses a file in a workspace whose hard delete has begun, or that is gone, invokes the workspace's
  * delete, `voc-workspace-delete` (VocProcessingStack, workspace-delete-worker.ts), by name (Processing deploys after
  * this stack), with `{workspace_id, late_uploads}` only (plugins/_shared/late_uploads.py). The delete sweeps the

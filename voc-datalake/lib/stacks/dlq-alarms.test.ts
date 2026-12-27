@@ -277,7 +277,7 @@ describe('the logs API is wired to run alerting', () => {
       'memory-extract-dlq': rendered(queueNameOf(processing, 'MemoryWorkersMemoryExtractDLQ')),
       'briefing-dlq': rendered(queueNameOf(processing, 'BriefingWorkerDLQ')),
       'api-async-failures': rendered(queueNameOf(synthCoreTemplate(), 'ApiAsyncInvokeFailures')),
-      // (8.01.00, G119) voc-retention's failure record, in every build
+      // (8.00.00, G119) voc-retention's failure record, in every build
       'retention-failures': rendered(queueNameOf(processing, 'RetentionWorkerFailures')),
       // the engineering agents' bus (on by default)
       'engineering-dlq': rendered(queueNameOf(processing, 'EngineeringBusDLQ')),
@@ -289,7 +289,7 @@ describe('the logs API is wired to run alerting', () => {
     const processing = synthProcessingTemplate();
     expect(rendered(env().OPS_ALERTS_PROCESSOR_FUNCTION)).toBe(rendered(functionNameOf(processing, 'FeedbackProcessor')));
     expect(rendered(env().OPS_ALERTS_AGGREGATOR_FUNCTION)).toBe(rendered(functionNameOf(processing, 'AggregationProcessor')));
-    // (8.01.00, G119) the retention worker: its Lambda Errors and dropped events join its alarm
+    // (8.00.00, G119) the retention worker: its Lambda Errors and dropped events join its alarm
     expect(rendered(env().OPS_ALERTS_RETENTION_FUNCTION))
       .toBe(rendered(functionNameOf(processing, 'RetentionWorkerRetention')));
     const ingestors = Object.entries(ingestion.findResources('AWS::Lambda::Function'))

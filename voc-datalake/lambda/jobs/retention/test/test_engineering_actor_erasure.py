@@ -302,7 +302,7 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     from jobs.retention import engineering_messages
 
     writes = {'pk', 'sk', *(path[0] for path in engineering_actors.META_PATHS), *engineering_actors.ROW_FIELDS,
-              engineering_messages.MESSAGE}   # (8.01.00, G70: the conversation's messages)
+              engineering_messages.MESSAGE}   # (8.00.00, G70: the conversation's messages)
     assert _granted('ENGINEERING_ACTOR_READ_ATTRIBUTES') == {*writes, 'status', 'feedback'}   # (7.589.00: cites)
     assert _granted('ENGINEERING_ACTOR_ATTRIBUTES') == writes
     assert (engineering_actors.PERSON_PREFIX, engineering_actors.ENDED) == (PERSON_PREFIX, engineering_runs.ENDED)
@@ -311,7 +311,7 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     assert directions.PREFIX in prefixes
     found = [next(p for p in prefixes if sk.startswith(p))
              for sk in (PERSON_GO_SK, 'CHILD#x', 'TASKLOG#x', ASK_SK, f'{READ_PREFIX}x', 'MSG#00000001')]
-    assert found == ['GO#', 'CHILD#', 'TASK', 'REACTIONS_ASK', READ_PREFIX, 'MSG#']   # (8.01.00, G70: reads, messages)
+    assert found == ['GO#', 'CHILD#', 'TASK', 'REACTIONS_ASK', READ_PREFIX, 'MSG#']   # (8.00.00, G70: reads, messages)
     assert 'asked_by' in engineering_actors.ROW_FIELDS
     assert prefixes[-1] == engineering_messages.PREFIX   # (last: a part carried from before keeps its stage)
 

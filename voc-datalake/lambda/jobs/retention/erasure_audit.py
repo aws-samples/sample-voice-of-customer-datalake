@@ -1,4 +1,4 @@
-"""voc-retention: the retention audit's erasure runs as the engineering phases read them (8.01.00, G72 and G73;
+"""voc-retention: the retention audit's erasure runs as the engineering phases read them (8.00.00, G72 and G73;
 TENETS.md D4 and D5).
 
 The engineering phases ask two things of an earlier erasure (engineering_citations.py ``person_state``,
@@ -6,18 +6,18 @@ engineering_lineage.py ``_unsettled``): was it of the same address, and can it s
 
 **The address (G72).** A job's ``value_hash`` is the SHA-256 of the value as typed, so an erasure of "A@x" and a later
 one of "a@x", which erase the same items (shared/retention.py ``erase_filter`` matches ``strip().lower()``), had two.
-Since 8.01.00 an erasure by email keeps, on its run and its audit rows, ``address_hash``: the hash of the address as
+Since 8.00.00 an erasure by email keeps, on its run and its audit rows, ``address_hash``: the hash of the address as
 the erasure matches it, trimmed and lower-cased (``address_hash``; never ``casefold``, which would make one erasure of
 addresses ``lower`` keeps apart, ß and ss among them: api/settings_handler.py ``_restart_hash``). An earlier run's
 audit row has none: its job row's ``restart_hash`` (7.550.00, the value lower-cased: the same hash for an address typed
 without spaces around it) stands for it, read by its key (``job_id`` and the row's workspace, one ``BatchGetItem`` a
 hundred rows). Two runs are of the same address when they share one hash (``same_address``: the value's or the
 address's). Not matched: an erasure before 7.550.00 typed in another case (its job row has no ``restart_hash``), and
-one typed with spaces around it before 8.01.00.
+one typed with spaces around it before 8.00.00.
 
 **The start (G73).** An erasure's tombstones name the run that wrote them (``run_id``), and its audit row is written
 when it ends (runs.py ``write_audit``). An invocation killed before that row left tombstones no row explained, so its
-ids stayed on the engineering runs for good. Since 8.01.00 an erasure first puts a ``started`` row (``write_started``:
+ids stayed on the engineering runs for good. Since 8.00.00 an erasure first puts a ``started`` row (``write_started``:
 in its own partition, ``STARTED_PK`` / ``{started_at}#{run_id}``, ``status`` ``started``, written once, before its
 first phase and so before any tombstone; apart from ``AUDIT#retention``, whose one row per run its readers count),
 naming its job; and each invocation's claim of its job sets the job row's ``claimed_at`` before it
@@ -140,7 +140,7 @@ def _rows(aggregates_table: Any, partition: str, max_rows: int, too_many: str) -
 
 def _needs_job(row: Mapping[str, Any]) -> bool:
     """Whether ``row`` is read with its job row: a run known by its start alone, or an erasure by email's end from
-    before 8.01.00 (no ``address_hash``)."""
+    before 8.00.00 (no ``address_hash``)."""
     return row.get('status') == STARTED or (row.get('field') == EMAIL_FIELD and not row.get(ADDRESS_HASH))
 
 

@@ -2,7 +2,7 @@
 docs/prioritization.md "Storage", docs/multi-workspace.md 3h-S3c).
 
 What a board holds about a signed-in person (voc-aggregates, the deployment's ``PRIORITIZATION`` and each workspace's
-``WS#{ws}#PRIORITIZATION``, and since 8.01.00 (G164) its ballots' own partition, ``PRIORITIZATION_BALLOTS`` /
+``WS#{ws}#PRIORITIZATION``, and since 8.00.00 (G164) its ballots' own partition, ``PRIORITIZATION_BALLOTS`` /
 ``WS#{ws}#PRIORITIZATION_BALLOTS``, shared/prioritization_keys.py; a board's walk reads the board's partition, then the
 ballots' own, board_partitions.py, so a ballot not moved yet and its copy both go): their ballot on each row they scored,
 ``BALLOT#{row_id}#user:{sub}`` (its ``reviewer`` ``user:{sub}``, the axis numbers, ``notes``, free text, and
@@ -25,7 +25,7 @@ editor was the person; in the same conditioned update, their ``acknowledged_at``
 The editor is matched by the sub the setup keeps beside its label (``updated_by_sub``, shared/prioritization_axes.py
 ``EDITOR_SUB_FIELD``, the ballots' subject), REMOVEd with it: a colleague of the very same name is never taken for them.
 A setup saved before that sub was kept holds a label only (compared stripped and cut as the setup stores it,
-``value.strip()[:128].rstrip()``). Since 8.01.00 (G102) a label that is the person's username, unique in the user pool,
+``value.strip()[:128].rstrip()``). Since 8.00.00 (G102) a label that is the person's username, unique in the user pool,
 is theirs and becomes "Team member" the same way (``updated_at`` cut to the day), in one update conditioned on the label
 as read and no sub kept since. A label that is only their directory ``name``, which a colleague may share, is left and
 listed on the job's review list by its route (``prioritization/config``, a workspace's under ``ws/{ws}/``), as a whole
@@ -75,10 +75,10 @@ user pool configured (``USER_POOL_ID`` empty) the phase does not apply. The subs
 (``BOARD_BALLOTS#{sha256 of the address}`` in the job's own scope's partition) and taken off once every board is walked,
 so a job cut short is finished by the next erasure of the address in the same scope, even once the account is gone. The
 username and name travel in the cursor only, never saved: a rerun after the account is deleted no longer lists a legacy
-setup's label (a setup with a sub is matched from the saved subs). Since 8.01.00 an account the users
+setup's label (a setup with a sub is matched from the saved subs). Since 8.00.00 an account the users
 API remembered for the address (directory.py ``with_identities``) is taken too, so a deleted account's ballots, or those
 of an account whose email changed, are reached by its remembered sub and username. Not reached either: an account
-deleted, or whose email changed, before 8.01.00 remembered it and before any erasure of the address reached its
+deleted, or whose email changed, before 8.00.00 remembered it and before any erasure of the address reached its
 ballots (no account, no saved sub: the job reads complete; the operator's path in the upgrade notes).
 
 Which boards: the deployment's erasure by email without a source walks the deployment's board, then every workspace's
@@ -216,7 +216,7 @@ class BoardBallotEraser(PersonPhase):
         self._recorded = False
         # (7.582.00) The engineering runs' object erasure, for the actors walk (engineering_actors.py).
         self._objects = objects
-        # (8.01.00, G70) The address in the engineering runs' conversations (engineering_messages.py), the shared rule.
+        # (8.00.00, G70) The address in the engineering runs' conversations (engineering_messages.py), the shared rule.
         self._text = LiteralRedactor(value)
 
     # ── The walk ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -349,7 +349,7 @@ class BoardBallotEraser(PersonPhase):
         return {**rest, **workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
 
     def _board_page(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any] | None:
-        """One strongly consistent page of the scope's board, each row judged: its partition, then (8.01.00, G164) its
+        """One strongly consistent page of the scope's board, each row judged: its partition, then (8.00.00, G164) its
         ballots' own (board_partitions.py); the board's part for its next page, None at its end (a page answering with
         the key it started from fails the job: ``StuckQuery``)."""
         pk = ballots_pk(scope) if at[BALLOTS] else scoped_pk(scope, PRIORITIZATION_PK)
@@ -394,7 +394,7 @@ class BoardBallotEraser(PersonPhase):
                 if editor in self._people:   # the editor by their sub: a namesake is never taken for them
                     self._replace_editor(scope, item, editor)
             elif (label := _label(item.get('updated_by'))) is not None and label in self._username_labels():
-                # (8.01.00, G102) Saved before its editor's sub was kept, a label only: the person's username, unique in
+                # (8.00.00, G102) Saved before its editor's sub was kept, a label only: the person's username, unique in
                 # the user pool, so it is theirs: rewritten to "Team member" while it still reads so.
                 self._replace_legacy_label(scope, item)
             elif label is not None and label in self._labels:
@@ -500,7 +500,7 @@ class BoardBallotEraser(PersonPhase):
         return frozenset(label for label in (_label(name) for name in self._usernames) if label is not None)
 
     def _replace_legacy_label(self, scope: WorkspaceScope | None, config: Mapping[str, Any]) -> None:
-        """(8.01.00, G102) A legacy setup's ``updated_by`` (no editor's sub) that is the person's username set to "Team
+        """(8.00.00, G102) A legacy setup's ``updated_by`` (no editor's sub) that is the person's username set to "Team
         member", ``updated_at`` cut to the day, while it still holds that label and no sub (a setup saved since is
         left)."""
         self._started()

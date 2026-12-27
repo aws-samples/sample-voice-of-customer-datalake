@@ -405,7 +405,7 @@ def _may_delete(context: WorkspaceContext | None, caller: Caller, item: Mapping[
 def _record_delete(scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
     """``AUDIT#delete`` (voc-projects) for the deployment's item, ``AUDIT#WS#{ws}`` (voc-workspaces) for a
     workspace's, kind ``library_item``, with the actor and the item (its id and short name, never its text). Written
-    BEFORE the delete (8.01.00, G115): the deployment's once per item (a delete retried until it finishes keeps one
+    BEFORE the delete (8.00.00, G115): the deployment's once per item (a delete retried until it finishes keeps one
     row), a workspace's a new row per attempt; one that cannot be written is ``DeleteNotRecorded`` (503), nothing
     deleted."""
     target = {'item_id': str(item['item_id']), 'slug': str(item.get('slug') or '')}

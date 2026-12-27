@@ -1,4 +1,4 @@
-"""``POST /settings/erasure`` takes a room vote's ballot id (8.01.00, G85; api/settings_handler.py ``_erasure_target``).
+"""``POST /settings/erasure`` takes a room vote's ballot id (8.00.00, G85; api/settings_handler.py ``_erasure_target``).
 
 The vote page shows the voter their ballot's id; an admin erases that anonymous ballot by it (``field: 'ballot_id'``,
 jobs/retention/room_ballots.py). Only the id's own shape is taken (32 hex characters, as the vote page shows it, any

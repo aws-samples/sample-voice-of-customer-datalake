@@ -58,7 +58,7 @@ def _row(sub: str, **flags: bool) -> dict:
 
 
 def _editor(sub: str) -> dict:
-    """The row that says ``admin`` edited ``sub``'s flags (8.01.00, G69)."""
+    """The row that says ``admin`` edited ``sub``'s flags (8.00.00, G69)."""
     return {'pk': 'USERFLAGS#admin', 'sk': f'EDITED#{sub}#config', 'at': NOW}
 
 

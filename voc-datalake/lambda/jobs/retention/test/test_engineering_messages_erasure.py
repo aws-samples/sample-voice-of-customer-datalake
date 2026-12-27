@@ -1,7 +1,7 @@
-"""voc-retention: an erasure by email reaches an engineering run's conversation and its reactions reads (8.01.00, G70;
+"""voc-retention: an erasure by email reaches an engineering run's conversation and its reactions reads (8.00.00, G70;
 TENETS.md D5; jobs/retention/engineering_messages.py, in engineering_actors.py's walk).
 
-Before 8.01.00 the actors walk never read a run's ``MSG#`` rows (a person's steering: their sub as the sender, their
+Before 8.00.00 the actors walk never read a run's ``MSG#`` rows (a person's steering: their sub as the sender, their
 own words) or its ``REACTIONS#`` reads (``asked_by``, ``human:<sub>`` for a person's hand trigger), so both kept the
 person after a completed erasure, and a live run naming them only there was not counted. End to end in moto, the
 messages written as the conversation store writes them (voc-msg/1 JSON in ``message``), the reads as the reactions

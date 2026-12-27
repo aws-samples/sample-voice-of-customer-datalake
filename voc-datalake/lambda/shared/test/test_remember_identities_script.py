@@ -1,5 +1,5 @@
 """``scripts/retention/remember_identities.py``: every account of the app pool remembered for its address
-(8.01.00, G64; lambda/shared/identity_rows.py), so a later erasure by that address finds a deleted account's rows.
+(8.00.00, G64; lambda/shared/identity_rows.py), so a later erasure by that address finds a deleted account's rows.
 Against moto for voc-aggregates and a fake pool paged as ``ListUsers`` pages; the script is loaded by path."""
 from __future__ import annotations
 

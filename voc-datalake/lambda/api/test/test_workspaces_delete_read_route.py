@@ -1,4 +1,4 @@
-"""workspaces_handler.py: GET /platform/workspaces/{ws}/delete (8.01.00, G110), a platform admin's read of a workspace's
+"""workspaces_handler.py: GET /platform/workspaces/{ws}/delete (8.00.00, G110), a platform admin's read of a workspace's
 delete job once the workspace answers its one 404 to everyone else (moto-backed; shared/workspace_deletes.py
 ``read_delete``; docs/multi-workspace.md, "Export and delete")."""
 from collections.abc import Iterator

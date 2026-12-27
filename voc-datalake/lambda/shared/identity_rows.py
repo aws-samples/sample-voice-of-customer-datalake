@@ -1,4 +1,4 @@
-"""Who an address belonged to, kept for erasure (8.01.00, G64; TENETS.md D5; docs/source-policies.md "Who an erasure
+"""Who an address belonged to, kept for erasure (8.00.00, G64; TENETS.md D5; docs/source-policies.md "Who an erasure
 by email finds").
 
 An erasure by email reaches the rows keyed by a signed-in person's Cognito ``sub`` or username (their ballots, the
@@ -10,7 +10,7 @@ per account in voc-aggregates, ``IDENTITY#{sha256 of the lower-cased, trimmed ad
 (api/users_handler.py, shared/erasure_accounts.py). The erasure takes every remembered account of the address beside the
 pool's own answer, and deletes the address's rows once its accounts phase has run (jobs/retention/accounts.py).
 
-Since 8.01.00 no person can change their own address (both clients write the name only, lib/stacks/core-auth.ts
+Since 8.00.00 no person can change their own address (both clients write the name only, lib/stacks/core-auth.ts
 ``selfWritableAttributes``), and the accounts there at the upgrade are remembered once by
 scripts/retention/remember_identities.py. Not remembered: an account created and deleted in the Cognito console, or
 whose email an operator changed there, before that script ran (erase by the current address).

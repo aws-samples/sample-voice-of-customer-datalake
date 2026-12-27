@@ -1,4 +1,4 @@
-"""shared/memory_reembed.py (8.01.00, G101): a memory whose statement an erasure redacted is embedded again by the
+"""shared/memory_reembed.py (8.00.00, G101): a memory whose statement an erasure redacted is embedded again by the
 memory extractor, so recall finds it with its new words (moto: the memory world's table, queue and embedder)."""
 from __future__ import annotations
 

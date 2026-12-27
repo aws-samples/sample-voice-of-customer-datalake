@@ -1,4 +1,4 @@
-"""voc-projects-ttl-audit (lambda/jobs/projects_ttl_audit/handler.py, 8.01.00, G123): each row DynamoDB's TTL removes
+"""voc-projects-ttl-audit (lambda/jobs/projects_ttl_audit/handler.py, 8.00.00, G123): each row DynamoDB's TTL removes
 from voc-projects gets one ``AUDIT#delete`` record, ids only (the key's digest, never a link id in clear), once however
 often the stream redelivers it; any other stream record writes nothing; a failed write is the batch item's failure, so
 the event source retries it (and finally sends its range to the failure queue)."""

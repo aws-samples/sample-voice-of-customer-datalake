@@ -121,14 +121,14 @@ and audited), the role read from the table:
                                          AUDIT#workspace-deletes; then invokes voc-workspace-delete. A repeat that
                                          meets the same job answers it; once the workspace is `deleting`, every route
                                          (this one too) answers the workspace's one 404.
-    GET /platform/workspaces/{ws}/delete   -> {delete}: a platform admin reads the job as it is now (8.01.00, G110:
+    GET /platform/workspaces/{ws}/delete   -> {delete}: a platform admin reads the job as it is now (8.00.00, G110:
                                          status, phase, its times, counts, error, counters_rebuild; `failed` when it
                                          has not moved for an hour; 404 for no delete); never the requester's sub or
                                          the checkpoint. Whatever the flag, as the cancel.
     POST /platform/workspaces/{ws}/delete/cancel   -> {delete}: a platform admin, until the job begins deleting
                                          (its 21-minute fence, or later for a job that never began; 409 once it
                                          has), moves it back to `active` (audited); the messages held meanwhile are
-                                         replayed by the delete job (`held_replay` on the row, 8.01.00) and its
+                                         replayed by the delete job (`held_replay` on the row, 8.00.00) and its
                                          counters are marked for a rebuild.
     POST /platform/workspaces/{ws}/delete/resume   -> {delete}: a platform admin invokes a failed or stalled delete
                                          again from its checkpoint (409 for one still moving or finished; audited).
@@ -621,7 +621,7 @@ def cancel_workspace_delete(ws: str) -> dict:
     require_live_platform_admin(event, FAILED_CANCEL_DELETE)
     _refuse_in_the_marked_workspace(ws)
     try:
-        # (8.01.00, G107) the delete job replays the messages held meanwhile; without it (the flag off) the row says so.
+        # (8.00.00, G107) the delete job replays the messages held meanwhile; without it (the flag off) the row says so.
         job = cancel_delete(get_workspaces_table(), _workspace_aggregates, ws, get_caller_subject(event),
                             datetime.now(UTC), replay=_start_delete_job if DELETE_FUNCTION else None)
     except (ClientError, BotoCoreError) as exc:

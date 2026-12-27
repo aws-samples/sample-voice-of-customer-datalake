@@ -1,4 +1,4 @@
-"""What a persona's delete removes and marks beside its row (8.01.00, G117, TENETS.md D5).
+"""What a persona's delete removes and marks beside its row (8.00.00, G117, TENETS.md D5).
 
 api/projects.py ``delete_persona`` (a project's persona, or a company persona in the scope's reserved container,
 shared/company_personas.py) calls this module twice:
@@ -8,7 +8,7 @@ shared/company_personas.py) calls this module twice:
    projects, so an object stamped by another project is kept, and so is an unstamped one the row does not name, as
    the project's own delete keeps them; the image the row names is the container's even unstamped, as
    ``delete_superseded_avatars`` reads it), under the scope's avatar prefix, then the persona's saved revisions
-   (shared/persona_history.py). Before 8.01.00 both were swept after the row, best effort: a failure was logged and the
+   (shared/persona_history.py). Before 8.00.00 both were swept after the row, best effort: a failure was logged and the
    objects stayed for good (the raw bucket has no lifecycle expiration, and no row named them for a retry). Now any
    object the bucket refuses (a version's delete, or the HEAD that reads its owner: 403) stops the delete with a
    ``ServiceError`` before the row goes, so the route answers 500 and its retry finds the persona and deletes again.

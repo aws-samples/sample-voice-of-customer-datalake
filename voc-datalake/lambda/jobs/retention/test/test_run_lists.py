@@ -1,4 +1,4 @@
-"""(8.01.00, G81) A retention run's exports list lives in rows of its own job partition, never in its hand-over's
+"""(8.00.00, G81) A retention run's exports list lives in rows of its own job partition, never in its hand-over's
 payload (jobs/retention/run_lists.py, exports.py; TENETS.md D5).
 
 Before, the workspaces whose exports an erasure had to clear travelled in every hand-over's payload, which Lambda caps

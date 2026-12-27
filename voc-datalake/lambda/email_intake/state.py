@@ -8,9 +8,9 @@ Two tables, no new one (plan, "Dedupe and threading"):
   - ``email_intake#subject#<hash>``: the subject fallback (normalised subject + sender
     domain) -> ``thread_id``, honoured for ``SUBJECT_WINDOW`` only.
   - ``email_intake#content#<hash>``: sender address + content hash -> ``thread_id`` for
-    ``SUBJECT_WINDOW``, so a re-sent copy under a new ``Message-ID`` joins its first thread. Since 8.01.00 (G67) an
+    ``SUBJECT_WINDOW``, so a re-sent copy under a new ``Message-ID`` joins its first thread. Since 8.00.00 (G67) an
     erasure of the item deletes it, its key rebuilt from the item's ``metadata.message_hash``.
-  - ``email_intake#copies#<address hash>#<day>`` and ``email_intake#rawcopies#<address hash>#<month>`` (8.01.00,
+  - ``email_intake#copies#<address hash>#<day>`` and ``email_intake#rawcopies#<address hash>#<month>`` (8.00.00,
     G66; ``record_copies``): the ``inbound-raw/`` originals (``ttl`` ``COPIES_TTL``) and the raw-lake ``.eml`` copies
     no item may name (no ``ttl``, as the copies) of the emails that named the address, its sender's or a forward's
     original author's: an erasure by email reads them to reach those copies, even for a redacted item.
@@ -92,7 +92,7 @@ def _subject_tail(normalised_subject: str, domain: str) -> str:
 
 
 def _content_tail(sender: str, content_hash: str) -> str:
-    # (8.01.00, G67) shared/email_intake_keys.py's, which voc-retention rebuilds from an erased item
+    # (8.00.00, G67) shared/email_intake_keys.py's, which voc-retention rebuilds from an erased item
     return content_tail(sender, content_hash)
 
 
@@ -307,7 +307,7 @@ class IntakeState:
             **self._listed(_content_tail(sender, content_hash), ttl), 'thread_id': thread_id, 'ttl': ttl,
         })
 
-    # -- copies (8.01.00, G66) ------------------------------------------------------------
+    # -- copies (8.00.00, G66) ------------------------------------------------------------
 
     def record_copies(self, people: tuple[str, ...], *, original: str | None = None,
                       raw_key: str | None = None) -> None:

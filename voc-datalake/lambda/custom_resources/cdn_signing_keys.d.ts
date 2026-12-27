@@ -33,7 +33,7 @@ export interface CdnSigningKeysDeps {
   parameters?: CdnSigningParametersClient;
   secrets?: CdnSigningLegacySecretsClient;
   generateKeyPair?: () => CdnSigningKeyPair;
-  /** (8.01.00, G79) The digest key's minting: 32 random bytes, hex. */
+  /** (8.00.00, G79) The digest key's minting: 32 random bytes, hex. */
   generateDigestKey?: () => string;
 }
 
@@ -53,7 +53,7 @@ export interface CdnSigningKeysProperties {
   DesignParameterName?: string;
   /** The old design secret's name (`voc/design-integrations-<account>-<region>`): copied once. */
   LegacyDesignSecretName?: string;
-  /** (8.01.00, G79) The deployment's digest key's parameter, `/[<prefix>-]voc/digest/key`: minted once. */
+  /** (8.00.00, G79) The deployment's digest key's parameter, `/[<prefix>-]voc/digest/key`: minted once. */
   DigestParameterName?: string;
   /** 'true' with `-c protectData=false`: the stack's delete removes every parameter. */
   RemoveOnDelete?: string;

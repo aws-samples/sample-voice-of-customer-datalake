@@ -19,7 +19,7 @@ partition and, for a start, the exception a held lock raises: a workspace's eras
 ``WorkspaceErasureRunning``) and its export (``WS#{ws}#JOB#export``, shared/export_jobs.py ``ExportRunning``) share
 them.
 
-A stalled job (8.01.00, G80): a queued or running job row that has not moved (``progress_at``, else ``created_at``)
+A stalled job (8.00.00, G80): a queued or running job row that has not moved (``progress_at``, else ``created_at``)
 for ``STALE_AFTER`` (``job_stalled``, the rule of shared/source_erasure.py ``blocking_job`` and of the export's
 ``progress_stalled``). voc-retention moves the row at every hand-over and drops an event older than its
 ``maxEventAge`` (40 minutes, lib/stacks/retention-worker.ts), so an hour without a move means its invocation died or

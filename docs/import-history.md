@@ -111,5 +111,5 @@ pages): the summaries without `actor`, `actor_email` and `raw_s3_key`, at most 2
 
 To find which run created a feedback item, use the archived raw file for CSV and JSON uploads
 (`raw_s3_key`), the item's `manual_import_job_id` for pastes, `metadata.form_import_run` for a survey import's
-responses, and since 8.01.00 an S3 import's `import_run_id` (the run's `run_id`; with `import_file_uri`, the kept copy
+responses, and since 8.00.00 an S3 import's `import_run_id` (the run's `run_id`; with `import_file_uri`, the kept copy
 of its file, when the source keeps whole files); other items do not carry a `run_id`.

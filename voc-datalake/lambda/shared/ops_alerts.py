@@ -32,7 +32,7 @@ What is alarmed, and from where, comes from CDK as environment variables:
   ``ENGINEERING_DENIED_READS_THRESHOLD``: a plain missing object counts too, so a few a period are normal, and a
   broken bucket or key policy shows as the count rising well above that.
 * ``OPS_ALERTS_RETENTION_SERVICE`` — the retention worker's Powertools service name (7.93.00): ONE metric math alarm
-  SUMs its ``RetentionRunFailed``, ``RetentionLineageOwed`` and (8.01.00) ``RetentionUnscopedRowsSkipped`` (a page that
+  SUMs its ``RetentionRunFailed``, ``RetentionLineageOwed`` and (8.00.00) ``RetentionUnscopedRowsSkipped`` (a page that
   skipped a row under a ``WS#`` key naming no workspace) (namespace ``VoC``, EMF lines the worker prints,
   jobs/retention/registries.py ``emit``) over 5 minutes above 0: every failure the handler sees in an erasure or a
   retention window (a named failure, an unexpected error, which the worker counts before it raises it, and a run
@@ -41,7 +41,7 @@ What is alarmed, and from where, comes from CDK as environment variables:
   review registries are not backfilled or miss a live project, the run failed before its lineage pass, its owed row
   could not be written, or it could not replay what an earlier run owes). Both are printed with an ``error_type``
   dimension too, for the console; the alarm reads the ``service`` set only. With ``OPS_ALERTS_RETENTION_FUNCTION``
-  (8.01.00, G119: the worker's physical function name) the same alarm also SUMs the worker's own ``AWS/Lambda``
+  (8.00.00, G119: the worker's physical function name) the same alarm also SUMs the worker's own ``AWS/Lambda``
   ``Errors`` (a timeout, an out-of-memory, a kill, an unexpected error it raised) and ``AsyncEventsDropped`` (an event
   older than its ``maxEventAge``, a hand-over that never ran): a run that died prints nothing, and now alarms. Its
   failure record queue (``retention-failures``, in ``OPS_ALERTS_QUEUES``) alarms as every failure queue does, and its
@@ -137,13 +137,13 @@ ENGINEERING_DENIED_READS_METRIC: Final = 'EngineeringWorkspaceDeniedReads'
 ENGINEERING_DENIED_READS_THRESHOLD: Final = 20   # per 5 minutes, across the readers
 
 # The retention worker's failures and owed lineage passes (jobs/retention/registries.py FAILED_METRIC, OWED_METRIC),
-# and (8.01.00, G97) its pages that skipped a row under a WS# key naming no workspace (jobs/retention/handler.py
+# and (8.00.00, G97) its pages that skipped a row under a WS# key naming no workspace (jobs/retention/handler.py
 # UNSCOPED_ROWS_METRIC: the run goes on without it; an operator removes the row).
 RETENTION_METRICS_NAMESPACE: Final = 'VoC'
 RETENTION_ALARM_METRICS: Final = ('RetentionRunFailed', 'RetentionLineageOwed', 'RetentionUnscopedRowsSkipped')
-#: (8.01.00, G119) The worker's own Lambda metrics the same alarm sums, when its function is named.
+#: (8.00.00, G119) The worker's own Lambda metrics the same alarm sums, when its function is named.
 RETENTION_FUNCTION_METRICS: Final = ('Errors', 'AsyncEventsDropped')
-#: (8.01.00, G119) The watched queues whose bodies are counted only, never shown (LOCKSTEP with lib/stacks/dlq-alarms.ts
+#: (8.00.00, G119) The watched queues whose bodies are counted only, never shown (LOCKSTEP with lib/stacks/dlq-alarms.ts
 #: ``COUNTED_ONLY_QUEUE_SLUGS``): voc-retention's failure record holds an erasure's event, its erased value too.
 COUNTED_ONLY_QUEUES: Final = frozenset({'retention-failures'})
 # M3's hold past its end (7.534.00: jobs/retention/migration_hold.py HOLD_PAST_MAX_METRIC, printed by the retention
@@ -211,7 +211,7 @@ class AlertTargets:
     mcp_service: str = ''
     engineering_services: tuple[str, ...] = ()
     retention_service: str = ''
-    #: (8.01.00, G119) The retention worker's physical function name: its Lambda Errors and dropped events.
+    #: (8.00.00, G119) The retention worker's physical function name: its Lambda Errors and dropped events.
     retention_function: str = ''
     workspace_delete_service: str = ''
     freeze_services: tuple[str, ...] = ()

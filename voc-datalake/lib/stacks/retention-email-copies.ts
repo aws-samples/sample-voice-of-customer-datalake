@@ -1,5 +1,5 @@
 /**
- * voc-retention's grants for the email inbox's copies outside an item (8.01.00, G66 and G67; TENETS.md D5;
+ * voc-retention's grants for the email inbox's copies outside an item (8.00.00, G66 and G67; TENETS.md D5;
  * lambda/jobs/retention/email_copies.py, docs/email-intake.md#erasure-of-the-copies).
  *
  * - voc-watermarks: DeleteItem on the content rows and the copies rows (`EMAIL_COPY_PARTITIONS`, the deployment's and

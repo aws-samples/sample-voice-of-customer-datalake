@@ -1,4 +1,4 @@
-"""The deployment's digest key and the keyed digest of an address (shared/deployment_digest.py, 8.01.00, G79).
+"""The deployment's digest key and the keyed digest of an address (shared/deployment_digest.py, 8.00.00, G79).
 
 The suite's autouse fixture (lambda/conftest.py) pins the key; these tests take the real reader back and run it against
 moto's SSM, as a deployed Lambda reads the parameter the ``CdnSigningKeys`` custom resource minted.

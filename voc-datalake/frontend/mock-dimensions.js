@@ -52,7 +52,7 @@ const SOURCE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 const RESERVED = new Set(['category', 'subcategory', 'source', 'channel', 'tag', 'tags', 'sentiment', 'urgency', 'days', 'limit', 'offset', 'q']);
 const PII = ['allow', 'redact', 'summary_only'];
 const ERASURE_FIELDS = ['author', 'source_id', 'csv_row_id', 'email', 'ballot_id', 'source'];
-/** A room vote's ballot id (8.01.00, shared/prioritization_keys.py `ROOM_BALLOT_ID_RE`): 32 lowercase hex. */
+/** A room vote's ballot id (8.00.00, shared/prioritization_keys.py `ROOM_BALLOT_ID_RE`): 32 lowercase hex. */
 const ROOM_BALLOT_ID = /^[0-9a-f]{32}$/;
 const SENTIMENTS = ['positive', 'negative', 'neutral', 'mixed'];
 const CALLER = 'admin-demo';
@@ -214,7 +214,7 @@ function validateProfile(profile, ids) {
   const defaults = profile.dimension_defaults ?? {};
   if (Object.entries(defaults).some(([key, value]) => !resolves(key, value))) return `Unknown dimension default on "${profile.id}"`;
   if (!validTags(profile.tags ?? [])) return `Invalid tags on "${profile.id}"`;
-  // (8.01.00) The model's name and address pass: a real boolean or absent (shared/dimension_config.py strict_bool).
+  // (8.00.00) The model's name and address pass: a real boolean or absent (shared/dimension_config.py strict_bool).
   if (profile.pii_llm !== undefined && profile.pii_llm !== null && typeof profile.pii_llm !== 'boolean') {
     return `Source "${profile.id}" pii_llm must be true or false`;
   }
@@ -271,7 +271,7 @@ function normalizedProfile(p) {
     pii: p.pii ?? 'allow',
     restricted: p.restricted === true,
     dimension_defaults: { ...(p.dimension_defaults ?? {}) }, tags: [...(p.tags ?? [])],
-    // (8.01.00) Stored only when on, like shared/source_profiles.py.
+    // (8.00.00) Stored only when on, like shared/source_profiles.py.
     ...(p.pii_llm === true ? { pii_llm: true } : {}),
     // Radar fields only on a Radar source, like shared/radar_brands.radar_profile_fields.
     ...(brand ? { radar_brand: brand, radar_domains: [...(p.radar_domains ?? [])] } : {}),

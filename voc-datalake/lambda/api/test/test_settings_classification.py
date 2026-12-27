@@ -120,7 +120,7 @@ class TestSources:
         assert (response['statusCode'], [source['id'] for source in body['sources']]) == (200, ['csv_upload', 'web'])
 
     def test_the_model_pass_is_stored_only_when_on_and_only_as_a_boolean(self, route):
-        """(8.01.00, G122) ``pii_llm``: opt-in, kept only when true; anything but a boolean is a 400."""
+        """(8.00.00, G122) ``pii_llm``: opt-in, kept only when true; anything but a boolean is a 400."""
         response, body = route('PUT', '/settings/sources', body={'sources': [
             {'id': 'de_reviews', 'pii': 'redact', 'pii_llm': True}, {'id': 'web', 'pii': 'redact', 'pii_llm': False}]})
         assert response['statusCode'] == 200

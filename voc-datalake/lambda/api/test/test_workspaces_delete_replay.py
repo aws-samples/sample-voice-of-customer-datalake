@@ -1,4 +1,4 @@
-"""workspaces_handler.py: a cancelled delete's held messages (8.01.00, G107): the cancel marks the job row's
+"""workspaces_handler.py: a cancelled delete's held messages (8.00.00, G107): the cancel marks the job row's
 ``held_replay`` pending in its own transaction and asks the delete job to replay them; a repeat asks again until the
 replay completes; a replay that cannot start is said on the row, never failing the cancel (moto-backed;
 shared/workspace_deletes.py ``start_replay``, the job: lambda/jobs/workspace_delete/held_replay.py)."""
@@ -59,7 +59,7 @@ def test_a_repeat_after_the_replay_completed_asks_nothing(world, lambda_context)
 
 
 def test_a_repeat_of_a_cancel_from_before_holds_asks_nothing(world, lambda_context):
-    """A row cancelled before 8.01.00 names no replay: nothing was ever held for it."""
+    """A row cancelled before 8.00.00 names no replay: nothing was ever held for it."""
     request_delete(world, lambda_context)
     _cancel(world, lambda_context)
     row = job_row(world)

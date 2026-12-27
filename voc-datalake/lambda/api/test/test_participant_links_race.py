@@ -1,9 +1,9 @@
-"""A link put while the project's delete runs never outlives the project (7.558.00; one transaction since 8.01.00,
+"""A link put while the project's delete runs never outlives the project (7.558.00; one transaction since 8.00.00,
 G116, TENETS.md D5).
 
 ``POST /participants/projects/{id}`` and a feature request's promote check the project at their gate, then upsert
 people before they link, which can take seconds. A delete whose fence lands in between reads the project's links
-after its fence. Since 8.01.00 each link is put in one transaction with a check of the project's ``META``
+after its fence. Since 8.00.00 each link is put in one transaction with a check of the project's ``META``
 (shared/participants_lists.py ``link_while_project_stands``), so a link sent after the fence is refused whole and the
 route answers the project's 404; nothing is put and nothing taken back, so a writer killed mid-call leaves nothing
 either. Here the fence lands just before the route's first link, against the real routes and the real ``META``.
@@ -91,7 +91,7 @@ def test_a_promote_racing_the_delete_answers_404_and_leaves_no_link(world, lambd
 
 
 def test_a_link_whose_transaction_fails_leaves_neither_the_link_nor_the_lists_project_ids(world, lambda_context):
-    """8.01.00: the link row and the list's ``project_ids`` go in one transaction, so a failure writes neither (before,
+    """8.00.00: the link row and the list's ``project_ids`` go in one transaction, so a failure writes neither (before,
     the put landed and the update after it could fail, which the take-back had to undo)."""
     from botocore.exceptions import ClientError
 

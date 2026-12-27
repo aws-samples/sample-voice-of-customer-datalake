@@ -31,8 +31,8 @@ owner's call; the dry run is read-only. Both tables are the one core stack's (``
 the command line is scripts/projects/one_off_cli.py's. It may be rerun at any time: it acts on every finished
 delete with links. Run it once 7.558.00 is deployed to every writer (the projects API and the engagement API): a
 delete an older function finished during the rollout, or a link an older writer put during a delete, is found only by
-a run after that. Since 8.01.00 a link writer puts each link in one transaction with its project's check
-(shared/participants_lists.py ``link_while_project_stands``), so a writer killed mid-call leaves none: once 8.01.00
+a run after that. Since 8.00.00 a link writer puts each link in one transaction with its project's check
+(shared/participants_lists.py ``link_while_project_stands``), so a writer killed mid-call leaves none: once 8.00.00
 is deployed to the engagement API, a run that finds nothing need not be repeated.
 """
 from __future__ import annotations

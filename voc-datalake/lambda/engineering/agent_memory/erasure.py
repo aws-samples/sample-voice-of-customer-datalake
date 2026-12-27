@@ -21,7 +21,7 @@ row naming the person in another partition names one random ``erased-…`` id of
 re-keyed: its key hashes its source), then every row of the person's own partition is deleted. Nothing else is ever
 deleted.
 
-(8.01.00, G74) One page a step: ``erase_person_page`` does one bounded piece (the tombstone; a page of the count, at
+(8.00.00, G74) One page a step: ``erase_person_page`` does one bounded piece (the tombstone; a page of the count, at
 most ``COUNT_PAGE`` keys; one ``REF#`` row's partition's page of at most ``ROW_PAGE`` rows de-identified; or a page of
 at most ``ROW_PAGE`` of the person's rows deleted) and answers where the next resumes (``Page.position``, None once the
 person is erased in the scope), so a person with a large memory (about 12,500 rows a connection at the store's caps) is
@@ -57,7 +57,7 @@ PERSON_ATTRS: Final = ('author', 'prov_person', 'approved_by', 'by')
 #: A confirmation row's attributes (store.py ``_confirmation_item``): the only ones a re-keyed confirmation is put with
 #: (the retention worker's PutItem on the memory partitions is held to them, lib/stacks/retention-worker.ts).
 CONFIRMATION_ATTRIBUTES: Final = ('pk', 'sk', 'source', 'comment_url', 'at')
-#: (8.01.00, G74) The keys one count page reads, and the rows one de-identify or delete page reads.
+#: (8.00.00, G74) The keys one count page reads, and the rows one de-identify or delete page reads.
 COUNT_PAGE: Final = 1000
 ROW_PAGE: Final = 100
 #: The phases of a position (the module docstring), in order.

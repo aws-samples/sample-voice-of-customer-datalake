@@ -23,7 +23,7 @@
  *
  *   - a table the role is that table's audit writer for: Deny DeleteItem, UpdateItem and BatchWriteItem (no audit
  *     row is ever changed or removed, a batch delete included; every writer puts its rows one PutItem at a time; the one
- *     exception since 8.01.00, G104: voc-retention's replacement of a +1 delete record's email-derived id,
+ *     exception since 8.00.00, G104: voc-retention's replacement of a +1 delete record's email-derived id,
  *     {@link AUDIT_ID_REPLACERS}, an update of that one partition's named attributes only);
  *   - every other table it writes: ONE Deny of those actions plus PutItem (it cannot forge, overwrite, change or
  *     remove one). Each table's ARN appears in one of the two statements only, to keep the policies small;
@@ -107,7 +107,7 @@ export interface NamedAuditWriter {
 export interface AuditGuardOptions {
   readonly tables: readonly dynamodb.ITable[];
   readonly writers: readonly NamedAuditWriter[];
-  /** (8.01.00, G104) The id replacements allowed ({@link AuditIdReplacer}); none when absent. */
+  /** (8.00.00, G104) The id replacements allowed ({@link AuditIdReplacer}); none when absent. */
   readonly idReplacers?: readonly GuardIdReplacer[];
 }
 
@@ -151,7 +151,7 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // a replace regeneration's removed personas (the persona generator).
   { table: 'projectsTable', rolePathSuffix: '/ProjectsLambdaRole' },
   { table: 'projectsTable', rolePathSuffix: '/PersonaGeneratorRole' },
-  // (8.01.00, G123) voc-projects' TTL removals, each recorded (kind ttl_expired, put only if new): its AUDIT#delete
+  // (8.00.00, G123) voc-projects' TTL removals, each recorded (kind ttl_expired, put only if new): its AUDIT#delete
   // only, built only with -c enableProjectsTtl=true (lib/stacks/projects-ttl-audit.ts).
   { table: 'projectsTable', rolePathSuffix: '/ProjectsTtlAudit/Role', partitionKey: 'AUDIT#delete' },
   // Lists, people (participant erasure tombstones too), boards, requests and +1s.
@@ -173,7 +173,7 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // lambda/shared/delete_audit.py workspace_twin); the persona generator's the same for a workspace's replaced personas.
   { table: 'workspacesTable', rolePathSuffix: '/ChatLambdaRole', partitionKey: 'AUDIT#WS#*' },
   { table: 'workspacesTable', rolePathSuffix: '/PersonaGeneratorRole', partitionKey: 'AUDIT#WS#*' },
-  // (8.01.00, G118) The agents API: a workspace's agent or workflow deleted for good, its record in that workspace's own
+  // (8.00.00, G118) The agents API: a workspace's agent or workflow deleted for good, its record in that workspace's own
   // audit before anything goes (AUDIT#WS#* only, lambda/shared/agents_delete.py; lib/stacks/api-agents-delete.ts).
   { table: 'workspacesTable', rolePathSuffix: '/AgentsLambdaRole', partitionKey: 'AUDIT#WS#*' },
   // A platform admin's entry into a workspace and a workspace's creation (AUDIT#WS#<ws>; the only audit partitions
@@ -217,7 +217,7 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // partitions, as its reads policy is in voc-participants.
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionEngineeringPolicy',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
-  // (8.01.00, G70) And its knowledge packs' policy (lib/stacks/retention-engineering-knowledge.ts), the same way.
+  // (8.00.00, G70) And its knowledge packs' policy (lib/stacks/retention-engineering-knowledge.ts), the same way.
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionKnowledgePolicy',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
   // The settings API (8.00.00): an admin's lift of a person's refusal to the agents' memory puts one lift row
@@ -240,7 +240,7 @@ const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'fe
   'conversationsTable', 'workspacesTable', 'engineeringTable'] as const satisfies readonly (keyof AuditRowTables)[];
 
 /**
- * (8.01.00, G104; TENETS.md D4, D5) The one change an audit row may take: voc-retention, in an erasure by email,
+ * (8.00.00, G104; TENETS.md D4, D5) The one change an audit row may take: voc-retention, in an erasure by email,
  * replaces the email-derived id a +1's delete record kept (`target.support_id`, lambda/shared/feature_requests_store.py
  * `support_id_for`: anyone who knows the address could recompute it) with a reference keyed by the erasure's own secret
  * (`target.support_ref`), and records the replacement (`id_replaced_at`, `id_replaced_by`, and a tombstone first:
@@ -386,7 +386,7 @@ export function applyAuditRowGuard(scope: IConstruct, options: AuditGuardOptions
 }
 
 /**
- * (8.01.00, G104) The Denies of the tables whose audit ids `holder` replaces, the same as {@link guardHolder}'s but for
+ * (8.00.00, G104) The Denies of the tables whose audit ids `holder` replaces, the same as {@link guardHolder}'s but for
  * the one UpdateItem an id replacement makes: every change but an update (and every put, for a table it is no audit
  * writer of) on any audit row; an update on any audit partition but the replaced ones; and on those, an update of any
  * attribute but {@link AUDIT_ID_REPLACEMENT_ATTRIBUTES} (both operators of a statement must hold). One statement each,

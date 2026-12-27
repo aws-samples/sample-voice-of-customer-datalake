@@ -121,7 +121,7 @@ class TestTheRule:
         assert not retention.erase_matches({**base, 'metadata': JANE_EMAIL}, 'email', JANE_EMAIL, None, scope)
 
     def test_an_author_erasure_also_matches_a_form_submitters_name_exactly(self):
-        # 8.01.00 (G65): a form response keeps the name as metadata.submitter_name and carries no author.
+        # 8.00.00 (G65): a form response keeps the name as metadata.submitter_name and carries no author.
         row = {'pk': 'SOURCE#feedback_form', 'sk': 'FEEDBACK#a', 'source_platform': 'feedback_form',
                'metadata': {'submitter_name': JANE}}
         assert retention.erase_matches(row, 'author', JANE, None)

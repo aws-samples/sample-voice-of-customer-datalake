@@ -127,7 +127,7 @@ class TestBothWritersAgreeOnWhereABallotLives:
             assert_imported_not_defined(read_source(where), 'shared.prioritization_keys', names, where)
 
     def test_both_writers_take_the_ballots_partition_from_its_one_home(self):
-        # (8.01.00, G164) Every ballot is written to the ballots' own partition, which both readers read: a writer
+        # (8.00.00, G164) Every ballot is written to the ballots' own partition, which both readers read: a writer
         # spelling it itself, or still writing beside the rows, would put a ballot where the move's marker says none is.
         for where in (BALLOTS_SOURCE, PROJECTS_SOURCE):
             assert_imported_not_defined(read_source(where), 'shared.prioritization_ballots', ('ballots_pk',), where)

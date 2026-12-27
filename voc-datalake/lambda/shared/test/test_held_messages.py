@@ -1,4 +1,4 @@
-"""A deleting workspace's held messages (8.01.00, G107; shared/held_messages.py): held while the delete can still be
+"""A deleting workspace's held messages (8.00.00, G107; shared/held_messages.py): held while the delete can still be
 cancelled, never after it began; write-once; sent back oldest first by a replay, each row then deleted (moto)."""
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""voc-retention: an erasure by email takes the address off a ``list`` board's audience (8.01.00, G83; TENETS.md D5;
+"""voc-retention: an erasure by email takes the address off a ``list`` board's audience (8.00.00, G83; TENETS.md D5;
 docs/feature-requests.md -> Erasure).
 
 A feedback board's ``audience`` (voc-feature-requests, ``BOARD#{id}`` / ``META``, a workspace's ``WS#{ws}#BOARD#{id}``)

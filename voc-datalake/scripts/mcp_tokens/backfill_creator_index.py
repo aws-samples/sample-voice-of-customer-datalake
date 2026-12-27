@@ -24,7 +24,7 @@ re-running writes nothing new. It never updates or deletes a token row.
 Run it AFTER the release is fully deployed (an old Lambda still minting would
 create rows without pointers after the marker).
 
-Since 8.01.00 (G113) the list route completes the index itself while the marker is
+Since 8.00.00 (G113) the list route completes the index itself while the marker is
 missing (lambda/shared/mcp_creator_index.py): no operator needs to run this script. It
 stays usable by hand; unlike the route's pass, it withholds the marker while a malformed
 token row is there.

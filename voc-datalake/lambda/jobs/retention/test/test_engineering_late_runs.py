@@ -1,7 +1,7 @@
-"""voc-retention: engineering runs that race an erasure are read again at the end of each scope's walk (8.01.00, G71;
+"""voc-retention: engineering runs that race an erasure are read again at the end of each scope's walk (8.00.00, G71;
 TENETS.md D5; jobs/retention/engineering_late.py, in engineering_actors.py's walk).
 
-Before 8.01.00 a run under way the walk read clean, on which the person then acted on a prefix the walk had passed,
+Before 8.00.00 a run under way the walk read clean, on which the person then acted on a prefix the walk had passed,
 and a run the person started after the walk had listed its month, both kept the person past a job that read complete.
 Now the walk notes when it began in a scope and the runs under way it read clean, and ends the scope with a late pass
 that reads them again, then every run started since it began, read-only, counting each that names the person under

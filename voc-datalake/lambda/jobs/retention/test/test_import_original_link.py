@@ -1,7 +1,7 @@
-"""An S3 import's item names its original file (8.01.00, G93): an erasure lists that one file, not the folder.
+"""An S3 import's item names its original file (8.00.00, G93): an erasure lists that one file, not the folder.
 
 On the old code no item named its file, so every erasure of an S3 import's item listed the whole originals folder of
-its scope (``raw/s3_import/``). Since 8.01.00 the ingestor stamps ``import_file_uri`` (and ``import_run_id``) on each
+its scope (``raw/s3_import/``). Since 8.00.00 the ingestor stamps ``import_file_uri`` (and ``import_run_id``) on each
 row's item, and copies.py lists exactly that key; an item stored before keeps the folder's listing.
 """
 from __future__ import annotations

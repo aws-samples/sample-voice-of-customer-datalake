@@ -1,5 +1,5 @@
 """voc-retention: an erasure by email takes the person's id off the engineering agents' knowledge packs, in place
-(8.01.00, G70's last part; TENETS.md D5; the owner's precedents: the actors walk's marker, engineering_actors.py).
+(8.00.00, G70's last part; TENETS.md D5; the owner's precedents: the actors walk's marker, engineering_actors.py).
 
 A connection's partition in voc-engineering (``WS#<scope>#REPO#<connection>``, engineering/knowledge/store.py,
 tenets.py, docs.py) keeps who acted on its knowledge, each as the person's Cognito ``sub`` (the Agents API's

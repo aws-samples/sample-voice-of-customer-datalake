@@ -1,4 +1,4 @@
-"""(8.01.00, G80) voc-retention's hand-overs and a stalled job, as the export job's are (shared/export_jobs.py).
+"""(8.00.00, G80) voc-retention's hand-overs and a stalled job, as the export job's are (shared/export_jobs.py).
 
 The worker drops an invoke older than its ``maxEventAge`` (40 minutes, lib/stacks/retention-worker.ts): with the
 15-minute timeout a chain stays inside the erasure locks' hour (``STALE_AFTER``). So:

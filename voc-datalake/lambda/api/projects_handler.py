@@ -794,7 +794,7 @@ def _board_admin(caller: Caller) -> bool:
 
 
 def _ballots_pk() -> str:
-    """(8.01.00, G164) The ballots' own partition for the request's scope (``PRIORITIZATION_BALLOTS``, a workspace's
+    """(8.00.00, G164) The ballots' own partition for the request's scope (``PRIORITIZATION_BALLOTS``, a workspace's
     ``WS#{ws}#PRIORITIZATION_BALLOTS``; shared/prioritization_ballots.py): where every ballot is written."""
     return ballots_pk(_request_scope().workspace)
 
@@ -2513,8 +2513,8 @@ def _score_payload(row_id: str, entry: Any, axis_ids: Iterable[str] = DEFAULT_SC
 
 def _read_prioritization_partition() -> list[dict]:
     """Every item of the board: its partition (`pk = 'PRIORITIZATION'`: rows, setup, legacy scores) and, since
-    8.01.00 (G164), its ballots' own (`PRIORITIZATION_BALLOTS`), each in ONE logical paginated query. A ballot written
-    before 8.01.00 and not moved yet is still in the board's partition: read there and merged with its copy, the
+    8.00.00 (G164), its ballots' own (`PRIORITIZATION_BALLOTS`), each in ONE logical paginated query. A ballot written
+    before 8.00.00 and not moved yet is still in the board's partition: read there and merged with its copy, the
     ballots' partition's fields over it (shared/prioritization_ballots.py ``board_ballots``), until the ballots'
     partition holds its done marker; then only the ballots' partition's ballots count.
 
@@ -3759,7 +3759,7 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
     here, because "could not enumerate the ballots" must not be read as "there are
     none" by a route about to recompose the row.
     """
-    # (8.01.00, G164) A row's ballots are in the ballots' own partition, and in the board's while the move is not done:
+    # (8.00.00, G164) A row's ballots are in the ballots' own partition, and in the board's while the move is not done:
     # a value in either copy is a value of the ballot as read (shared/prioritization_ballots.py ``merged_ballot``).
     return any(_partition_holds_a_value(table, pk, row_id) for pk in _ballot_partitions(table))
 
@@ -3931,7 +3931,7 @@ def _row_count_decrement(table, row: dict, *, is_default: bool) -> dict | None:
 
 
 def _row_ballot_keys(table, row_id: str) -> list[dict[str, str]]:
-    """The key of every ballot keyed to one row, in each partition its ballots are in (8.01.00, G164: the ballots' own,
+    """The key of every ballot keyed to one row, in each partition its ballots are in (8.00.00, G164: the ballots' own,
     and the board's while the scope's move is not done, ``_ballot_partitions``; a ballot in both is two keys, both
     deleted).
 
@@ -4258,7 +4258,7 @@ def api_delete_prioritization_row(row_id: str):
 
     ballot_keys = _row_ballot_keys(table, path_row_id)
     _transact_delete_row(table, row, path_row_id, ballot_keys, count_entry)
-    # A ballot found in both partitions while it moves (8.01.00, G164) is one ballot: counted once.
+    # A ballot found in both partitions while it moves (8.00.00, G164) is one ballot: counted once.
     ballots_deleted = len({key['sk'] for key in ballot_keys})
     # Its open room vote ends with it (best effort, `shared.voting_session_close`), on this row's own board: a
     # workspace's row id never closes the deployment's vote of the same id, nor the other way round.
@@ -4676,7 +4676,7 @@ def _ballot_update_kwargs(row_id: str, subject: str, entry: dict, now: str,
         values[':notes'] = notes
 
     return {
-        # (8.01.00, G164) The ballots' own partition, never the board's: a ballot written before stays readable there
+        # (8.00.00, G164) The ballots' own partition, never the board's: a ballot written before stays readable there
         # until it is moved, and the read lays this one's fields over it (shared/prioritization_ballots.py).
         'Key': {'pk': _ballots_pk(), 'sk': _ballot_sk(row_id, subject)},
         'UpdateExpression': 'SET ' + ', '.join(assignments),
@@ -6236,7 +6236,7 @@ def lambda_handler(event: dict, context: Any) -> dict:
     if product_source_worker.is_extract_event(event):
         return product_source_worker.run(event)
     if project_object_retry.is_retry_event(event):
-        # (8.01.00, G100) a deleted project's objects S3 refused to delete, swept again on the twin.
+        # (8.00.00, G100) a deleted project's objects S3 refused to delete, swept again on the twin.
         return project_object_retry.run(
             event, lambda project_id, persona_ids, workspace: projects._sweep_project_objects(
                 project_id, persona_ids, workspace=workspace), get_projects_table())

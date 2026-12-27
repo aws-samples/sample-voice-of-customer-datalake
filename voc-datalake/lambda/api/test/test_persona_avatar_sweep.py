@@ -1,4 +1,4 @@
-"""Removed personas take their avatar objects with them (QA track s3; a deleted one's before its row since 8.01.00).
+"""Removed personas take their avatar objects with them (QA track s3; a deleted one's before its row since 8.00.00).
 
 Regenerating personas (replace semantics) and deleting one persona removed the
 PERSONA# rows but left `avatars/{persona_id}.*` in the raw-data bucket. The
@@ -57,7 +57,7 @@ class TestRegenerationSweepsTheReplacedAvatars:
 
 @pytest.mark.usefixtures('bucket_env')
 class TestDeletingOnePersonaDeletesItsObjectsFirst:
-    """8.01.00 (G117): a persona's delete removes its objects BEFORE its row (shared/persona_delete.py, whose own
+    """8.00.00 (G117): a persona's delete removes its objects BEFORE its row (shared/persona_delete.py, whose own
     suite tests what goes), so a refused object keeps the persona for the retry instead of an object left for good."""
 
     def test_the_objects_go_before_the_rows_transaction(self):

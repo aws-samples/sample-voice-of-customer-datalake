@@ -1,4 +1,4 @@
-"""The ballots' own partition (8.01.00, G164; docs/prioritization.md "Storage"): every ballot is written to
+"""The ballots' own partition (8.00.00, G164; docs/prioritization.md "Storage"): every ballot is written to
 ``PRIORITIZATION_BALLOTS``, and the board's read and a row's delete reach the board's partition too until the move's
 done marker exists (shared/prioritization_ballots.py). Against the ballot suite's fake, which filters by partition and
 enforces conditions (test_projects_prioritization_ballots.py ``FakeAggregatesTable``)."""
@@ -26,12 +26,12 @@ def _ballot(table: FakeAggregatesTable, partition: str, sort_key: str, **fields)
 
 
 def _old_ballot(table: FakeAggregatesTable, sort_key: str, **fields) -> None:
-    """A ballot written before 8.01.00, scored on every axis: in the board's partition, beside the rows."""
+    """A ballot written before 8.00.00, scored on every axis: in the board's partition, beside the rows."""
     _ballot(table, PARTITION, sort_key, **AXES, **fields)
 
 
 def _new_ballot(table: FakeAggregatesTable, sort_key: str, **fields) -> None:
-    """A ballot written since 8.01.00: in the ballots' own partition."""
+    """A ballot written since 8.00.00: in the ballots' own partition."""
     _ballot(table, BALLOTS_PARTITION, sort_key, **fields)
 
 
@@ -136,7 +136,7 @@ class TestARowsDeleteReachesBothPartitionsUntilTheMarker:
 
 class TestARoomBallotGoesToTheBallotsOwnPartition:
     """api/ballots_handler.py: a phone's ballot is written to the ballots' own partition, and a correction finds a
-    ballot cast before 8.01.00 in the board's partition until the move's marker exists."""
+    ballot cast before 8.00.00 in the board's partition until the move's marker exists."""
 
     BALLOT_ID = 'ab' * 16
     KEY = f'BALLOT#row_proj_20260817_default#anon:{"ab" * 16}'

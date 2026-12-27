@@ -1,9 +1,9 @@
-"""voc-retention: an erasure by email takes the person off plan mode's plans (7.498.00, VBF-2; 8.01.00, G68 and G69;
+"""voc-retention: an erasure by email takes the person off plan mode's plans (7.498.00, VBF-2; 8.00.00, G68 and G69;
 TENETS.md D5, D8), the ``plans`` part of person_walks.py's walk, a page a step.
 
 The rows (voc-agents, shared/plans_store.py): an approved plan's ``PLAN#{plan}`` / ``META`` keeps its approver
 (``approver_sub``, ``approver_username``, never returned by a view) and lists it by ``gsi1pk`` ``PLANS#{sub}``; since
-8.01.00 a plan taken off its list keeps ``gsi1pk`` ``PLANSHIDDEN#{sub}`` (``hide_plan``) and who took it off
+8.00.00 a plan taken off its list keeps ``gsi1pk`` ``PLANSHIDDEN#{sub}`` (``hide_plan``) and who took it off
 (``hidden_by``); the approver's cap row ``PLANCAP#{sub}`` / ``META`` counts their active plans; a plan approved in a
 workspace names it (``workspace_id``) and is listed in that workspace's agents registry (``WS#{ws}#AGENT_REGISTRY`` /
 ``PLAN#{plan}``).

@@ -52,7 +52,7 @@ A persona's evidence refreshes (``evidence_updates``, 7.64.00: ``{at, by, reason
 marked the same way: an erased review leaves an entry's ``feedback_ids`` (the entry, its actor and time, stays), and
 counts in the mark like a listed id.
 
-Since 8.01.00 (G75) both passes also read the board requests a document's ``derivation`` names
+Since 8.00.00 (G75) both passes also read the board requests a document's ``derivation`` names
 (``derivation.input_feature_request_ids``, beside the top-level list: the document generator writes both), dropped and
 counted in the mark like a listed id, and, after each project's own partition, its jobs partition in voc-jobs
 (``lineage_jobs.py``: a persona job's ``result`` holds its personas' id lists until the row's 7-day ``ttl``), each
@@ -92,11 +92,11 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, 
 # a request whose reporter an erasure de-identified has a tombstone under ``feature_requests`` (boards.py).
 ID_FIELDS: Final = lineage_jobs.ID_FIELDS
 PAGE_SIZE: Final = 100
-#: The cursor's mark that the first project's own partition is done and its jobs are being read (8.01.00, G75).
+#: The cursor's mark that the first project's own partition is done and its jobs are being read (8.00.00, G75).
 _JOBS_PART: Final = 'jobs'
 #: The attributes a mark's UpdateItem names, with the key: lib/stacks/retention-worker.ts grants them on the
 #: deployment's and one workspace id's ``PROJECT#*`` partitions only (since 7.48.00: no pass Scans any more), in a
-#: statement of their own (a test holds the two to each other). ``derivation`` (8.01.00, G75): its board requests only
+#: statement of their own (a test holds the two to each other). ``derivation`` (8.00.00, G75): its board requests only
 #: (``derivation.input_feature_request_ids``; IAM names the top-level attribute).
 LINEAGE_UPDATE_ATTRIBUTES: Final = ('pk', 'sk', *ID_FIELDS, EVIDENCE_UPDATES_FIELD, MARK_FIELD, DERIVATION_FIELD)
 #: What both passes read of a row, and the names they read it by.
@@ -150,7 +150,7 @@ def erased_makers(aggregates_table: Any, sources: Sequence[str], ids: Iterable[s
                    scope: WorkspaceScope | None = None) -> dict[str, str]:
     """The ``ids`` that have a tombstone under one of ``sources`` (the deployment's ``{id}``, or, given a workspace,
     that workspace's ``{ws}#{id}``, copies.py ``tombstone_key``), each with the job (or run) whose deletion wrote it
-    (8.01.00, G76: a replayed mark names the run that owed it)."""
+    (8.00.00, G76: a replayed mark names the run that owed it)."""
     wanted = list(dict.fromkeys(ids))
     keys = [tombstone_key(source, feedback_id, scope) for source in sources for feedback_id in wanted]
     if not keys:

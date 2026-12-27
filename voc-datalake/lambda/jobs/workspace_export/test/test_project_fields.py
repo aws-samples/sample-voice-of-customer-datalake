@@ -85,7 +85,7 @@ NOT_PROJECT_ROW_WRITERS: Final = {
     'lambda/shared/document_comments.py': ("comment threads (document_comments, THREAD_FIELDS) and a series' row in "
                                            "a project's series list or the deployment's series registry (keys only)"),
     'lambda/jobs/workspace_delete/handler.py': "the hard delete's job row and audit rows",
-    'lambda/shared/persona_delete.py': ("a persona's delete (8.01.00): deletes its avatar objects and saved revisions "
+    'lambda/shared/persona_delete.py': ("a persona's delete (8.00.00): deletes its avatar objects and saved revisions "
                                         "before its row, then marks its comment threads (author_deleted_at, "
                                         'THREAD_FIELDS)'),
     'lambda/shared/comment_series_delete.py': ("a deployment project's delete (7.200.00): deletes its comment threads "

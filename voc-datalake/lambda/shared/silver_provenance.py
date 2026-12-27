@@ -28,7 +28,7 @@ Because the version is written first, a change that is then refused (a 409, the 
 true copy of a state the item held, of a change that did not land; the item's own ``updated_by`` / ``change_reason``
 say which change did.
 
-One version is not a true copy, by the owner's decision (8.01.00, tenet 6 over D1): the one a ``pii_check`` recheck
+One version is not a true copy, by the owner's decision (8.00.00, tenet 6 over D1): the one a ``pii_check`` recheck
 keeps before it writes stricter texts (shared/pii_recheck.py). It holds those stricter texts in the fields the recheck
 changes (``SilverRedaction``), so no history keeps a name or address the check found, and it says so: its body's
 ``redacted`` names those fields and the change's stamp (``updated_by``, ``updated_at``, ``change_reason``), beside the
@@ -92,7 +92,7 @@ REASON_DATA_EXPLORER_EDIT: Final = 'data_explorer_edit'
 REASON_CSV_CORRECTION: Final = 'csv_correction'
 REASON_SOURCE_UPDATE: Final = 'source_update'
 REASON_REPROCESS: Final = 'reprocess'
-#: (8.01.00, G121) The owed name and address check of a live record, run again and passed (shared/pii_recheck.py).
+#: (8.00.00, G121) The owed name and address check of a live record, run again and passed (shared/pii_recheck.py).
 REASON_PII_CHECK: Final = 'pii_check'
 #: Every reason a change may give: a kept version with another one is still kept, and logged.
 CHANGE_REASONS: Final = frozenset({
@@ -120,7 +120,7 @@ class SilverVersionNotKept(Exception):
 
 @dataclass(frozen=True)
 class SilverRedaction:
-    """(8.01.00) What a privacy change writes, applied to the version it keeps first (the module docstring).
+    """(8.00.00) What a privacy change writes, applied to the version it keeps first (the module docstring).
 
     ``fields``: the changed fields' stricter values, written over the item's in the version; ``stamp``: the change
     stamp the change writes (``change_stamp``), recorded in the version's ``redacted``.

@@ -1,4 +1,4 @@
-"""An erasure by ``ballot_id`` deletes a room vote's anonymous ballots of that id (8.01.00, G85;
+"""An erasure by ``ballot_id`` deletes a room vote's anonymous ballots of that id (8.00.00, G85;
 jobs/retention/room_ballots.py).
 
 A room vote's ballot (``BALLOT#{row}#anon:{ballot_id}``) holds the axis numbers, notes and an optional

@@ -1,4 +1,4 @@
-"""A workspace's agent or workflow deleted for good (8.01.00, G118; TENETS.md D5; docs/autonomous-agents.md,
+"""A workspace's agent or workflow deleted for good (8.00.00, G118; TENETS.md D5; docs/autonomous-agents.md,
 "Deleting").
 
 ``DELETE /agents/{id}`` and ``DELETE /workflows/{id}`` archive (never delete): the row is hidden, disabled and

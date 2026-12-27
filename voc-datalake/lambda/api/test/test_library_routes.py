@@ -472,7 +472,7 @@ def test_a_delete_whose_object_versions_were_refused_is_503_and_keeps_the_rows(l
 
 
 def test_a_delete_whose_record_cannot_be_written_is_503_and_deletes_nothing(library):
-    """8.01.00, G115 (TENETS.md D5): the record is written before anything goes; refused, the 503 and the item, its
+    """8.00.00, G115 (TENETS.md D5): the record is written before anything goes; refused, the 503 and the item, its
     slug, its passages and its file all kept, and a later delete records and deletes it."""
     item = library.upload(REPORT)
     item_id, path = item['item_id'], f"/projects/library/{item['item_id']}"

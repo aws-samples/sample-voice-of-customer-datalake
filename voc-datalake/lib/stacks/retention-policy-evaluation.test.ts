@@ -322,7 +322,7 @@ const EVERY_BUILD: readonly Request[] = [
   // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (lambda/jobs/retention/
   // review_lists.py): a put on a new key, no Deny of the reads' or the migration's policy cancelling it.
   { what: 'a workspace job\'s review lists', action: 'dynamodb:PutItem', table: 'Workspaces', key: `AUDIT#WS#${WS}` },
-  // (8.01.00, G104) a +1 delete record's email-derived id replaced, the deployment's record and a workspace's copy
+  // (8.00.00, G104) a +1 delete record's email-derived id replaced, the deployment's record and a workspace's copy
   // (lambda/jobs/retention/support_audit_ids.py): the one change of an audit row the guard lets through.
   { what: 'a +1 record\'s id replaced', action: 'dynamodb:UpdateItem', table: 'FeatureRequests', key: 'AUDIT#delete',
     attributes: AUDIT_ID_REPLACEMENT_ATTRIBUTES, context: NONE },
@@ -573,7 +573,7 @@ const WORKSPACE_AUDIT_REFUSED: readonly Request[] = [
     attributes: ['pk', 'sk', 'files_needing_review'], context: SPECIFIC },
   ...CHANGES.filter((action) => action !== 'dynamodb:UpdateItem').map((action): Request => ({
     what: `${action} of a workspace's audit row`, action, table: 'Workspaces', key: `AUDIT#WS#${WS}`, attributes: [] })),
-  // (8.01.00, G104) an update only to replace a +1 record's id (lambda/jobs/retention/support_audit_ids.py): of any
+  // (8.00.00, G104) an update only to replace a +1 record's id (lambda/jobs/retention/support_audit_ids.py): of any
   // other attribute, or of a review list's, it is refused
   { what: 'an update of a workspace audit row\'s other attribute', action: 'dynamodb:UpdateItem', table: 'Workspaces',
     key: `AUDIT#WS#${WS}`, attributes: ['pk', 'sk', 'files_needing_review'], context: NONE },

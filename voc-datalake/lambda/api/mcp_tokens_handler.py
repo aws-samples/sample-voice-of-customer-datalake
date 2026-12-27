@@ -22,7 +22,7 @@ UpdateItem on the ``MCPGTOKEN`` partition only, plus GetItem on ``PROJECT#…`` 
 "My tokens" is a key-condition Query on the caller's creator-scoped pointer rows
 (``CREATOR#{sub}#TOKEN#{id}``, written with the token in one transaction) plus a
 consistent BatchGetItem of the token rows — never a read of other users' rows.
-Until the index's mark exists, the list completes the index itself (8.01.00, G113:
+Until the index's mark exists, the list completes the index itself (8.00.00, G113:
 shared/mcp_creator_index.py; scripts/mcp_tokens/backfill_creator_index.py stays a
 manual fallback) and keeps the caller's pre-index tokens listed meanwhile.
 """
@@ -136,7 +136,7 @@ def _rows_minted_by(subject: str) -> list[dict]:
 
     The pointer rows say WHICH tokens; the token rows themselves are still checked
     for ``created_by``, so a stray pointer can never surface someone else's token.
-    (8.01.00, G113) Until the index's mark exists, this read completes the index itself
+    (8.00.00, G113) Until the index's mark exists, this read completes the index itself
     (shared/mcp_creator_index.py ``index_pass``, which also keeps the caller's own rows,
     so a token minted before the index stays listed); once marked, the index alone.
     """

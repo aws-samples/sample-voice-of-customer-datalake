@@ -230,7 +230,7 @@ class TestErasureReachesWorkspaces:
 
     def test_a_ws_key_that_names_no_workspace_is_skipped_counted_and_alarmed_never_failing_the_job(
             self, aws, worker_context):
-        """(8.01.00, G97) One corrupt row no longer fails every erasure that matches it: the job goes on, the row stays,
+        """(8.00.00, G97) One corrupt row no longer fails every erasure that matches it: the job goes on, the row stays,
         untombstoned, counted on the job and audit rows and printed for the retention-runs alarm."""
         aws['feedback'].put_item(Item={'pk': 'WS#not-a-workspace#SOURCE#web', 'sk': 'FEEDBACK#f1',
                                        'feedback_id': 'f1', 'source_platform': 'web', 'metadata': JANE})
@@ -312,7 +312,7 @@ class TestRetentionWindowsReachWorkspaces:
         assert (result['status'], result['deleted_items'], result['unscoped_rows_skipped']) == ('completed', 1, 1)
         assert _items(aws) == {('WS#not-a-workspace#SOURCE#web', 'FEEDBACK#bad')}
         assert set(_tombstones(aws)) == {'old'}
-        # (8.01.00, G97) printed for the retention-runs alarm (shared/ops_alerts.py RETENTION_ALARM_METRICS)
+        # (8.00.00, G97) printed for the retention-runs alarm (shared/ops_alerts.py RETENTION_ALARM_METRICS)
         emit.assert_any_call('RetentionUnscopedRowsSkipped', 'unscoped_row')
         [audit] = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#retention'))['Items']
         assert audit['unscoped_rows_skipped'] == 1

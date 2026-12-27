@@ -1,4 +1,4 @@
-"""A deleting workspace's held messages (8.01.00, G107; docs/multi-workspace.md, "Export and delete", step 3): the
+"""A deleting workspace's held messages (8.00.00, G107; docs/multi-workspace.md, "Export and delete", step 3): the
 processing queue's messages of a workspace whose hard delete is still in its fence are held, not dropped, so a cancel
 loses none of them; they are dropped only once the delete has begun deleting (its sweeps then remove what was held).
 

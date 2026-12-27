@@ -197,7 +197,7 @@ def test_the_real_store_reads_the_claim_the_projects_step_puts(script, monkeypat
         next(deployments, None)
 
 
-# ── (8.01.00, G164) The ballots' own partition moves with the board ────────────────────────────────────────────────
+# ── (8.00.00, G164) The ballots' own partition moves with the board ────────────────────────────────────────────────
 
 BALLOTS = 'PRIORITIZATION_BALLOTS'
 OWN_BALLOTS = [
@@ -209,7 +209,7 @@ OWN_BALLOTS = [
 
 @pytest.fixture
 def moved_deployment(script):
-    """The board as an 8.01.00 deployment holds it once its ballots moved: rows and setup in ``PRIORITIZATION``, the
+    """The board as an 8.00.00 deployment holds it once its ballots moved: rows and setup in ``PRIORITIZATION``, the
     ballots and the done marker in ``PRIORITIZATION_BALLOTS``."""
     board = [row for row in ROWS if not str(row['sk']).startswith('BALLOT#')]
     deployments = copy_deployment(script, [*board, *OWN_BALLOTS, *LEFT])

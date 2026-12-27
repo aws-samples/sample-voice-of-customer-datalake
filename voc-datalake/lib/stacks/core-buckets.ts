@@ -187,7 +187,7 @@ export const VOICE_SCRATCH_TAG_VALUE = 'voice';
  * With the engineering agents (on by default; docs/autonomous-engineering.md): the connections' caches,
  * `engineering/cache/`, a rebuildable copy of repository code, expire after ENGINEERING_CACHE_EXPIRATION_DAYS, their
  * noncurrent versions ENGINEERING_NONCURRENT_DAYS later. The runs' objects are in voc-eng-workspace and kept: they are
- * workspace artifacts, never expired by a lifecycle rule (it records nothing); since 8.01.00 an ended run's transcripts
+ * workspace artifacts, never expired by a lifecycle rule (it records nothing); since 8.00.00 an ended run's transcripts
  * are deleted after their lifetime by voc-retention, each delete recorded first (retention-engineering-transcripts.ts).
  * Since 7.582.00 an erasure by email deletes a reached run's (retention-engineering-objects.ts).
  */
@@ -215,7 +215,7 @@ const ENGINEERING_NONCURRENT_DAYS = 1;
 /**
  * The engineering workspace bucket (with the engineering agents; lambda/engineering/workspace/layout.py):
  * `ws/<ws>/runs/<run>/<agent>/commits/…`, an agent's findings, gate records, logs and patches, and
- * `ws/<ws>/reports/<run>/…`, the commit, PR and goal reports. No lifecycle rule expires anything in it; since 8.01.00
+ * `ws/<ws>/reports/<run>/…`, the commit, PR and goal reports. No lifecycle rule expires anything in it; since 8.00.00
  * voc-retention deletes an ended run's transcripts after their lifetime, each delete's `AUDIT#delete` row first
  * (TENETS.md D5; retention-engineering-transcripts.ts). The scope is spelled out in every grant, never a bare `*`: an IAM
  * wildcard crosses `/`, so a wildcard in place of the workspace would let the reports' keys match a run object whose

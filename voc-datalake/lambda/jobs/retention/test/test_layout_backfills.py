@@ -1,4 +1,4 @@
-"""voc-retention's layout backfills (8.01.00, G113; jobs/retention/layout_backfills.py), on moto: the counters'
+"""voc-retention's layout backfills (8.00.00, G113; jobs/retention/layout_backfills.py), on moto: the counters'
 ``ws_counter`` and the plans' registry, run by the worker itself, in order, each marked only by a pass that started at
 least ``SETTLE`` (12 hours) after its first; a born deployment needs no counters mark; every daily window starts them
 while a mark is missing."""

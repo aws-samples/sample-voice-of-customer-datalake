@@ -11,7 +11,7 @@ The row (voc-watermarks, keyed on ``source`` alone): ``email_intake#sender#<hash
 (email_intake/guards.py ``sender_address``), when SPF or DKIM passed, else ``domain:<sender domain>``
 (email_intake/intake.py ``_sender_bucket``), which everyone at that domain shares.
 
-Since 8.01.00 (G66, G67) it is also the one source of the rows that lead an erasure to an email's copies: the content
+Since 8.00.00 (G66, G67) it is also the one source of the rows that lead an erasure to an email's copies: the content
 row (``content_tail``: the sender's address hashed with the email's content hash, which an erased item's
 ``metadata.message_hash`` rebuilds), and the per-person copies index (``copies_tail``, ``raw_copies_tail``: the
 address's hash, then the UTC day or month): the ``inbound-raw/`` originals of the emails that named the address (a
@@ -91,7 +91,7 @@ SENDER_ERASURE_DAYS: Final = (timedelta(days=1) + SENDER_TTL + TTL_SWEEP_ALLOWAN
 #: so the window holds ``1 day + SENDER_TTL + DIRECTORY_MARGIN + TTL_SWEEP_ALLOWANCE`` days. So a directory row of a day older than the counter window can still exist after its counter
 #: row is gone.
 DIRECTORY_ERASURE_DAYS: Final = (timedelta(days=1) + SENDER_TTL + DIRECTORY_MARGIN + TTL_SWEEP_ALLOWANCE).days
-#: (8.01.00, G66) A copies row's ``ttl``: the ``inbound-raw/`` originals it names expire 90 days after they are written
+#: (8.00.00, G66) A copies row's ``ttl``: the ``inbound-raw/`` originals it names expire 90 days after they are written
 #: (lib/stacks/email-intake.ts ``INBOUND_RETENTION_DAYS``), and S3 may take a few days more to remove one, so the row
 #: outlives the last original it names by ``TTL_SWEEP_ALLOWANCE``. Put again at each email of the day.
 #: The ``inbound-raw/`` originals' lifecycle (LOCKSTEP: lib/stacks/email-intake.ts ``INBOUND_RETENTION_DAYS``).
@@ -100,10 +100,10 @@ COPIES_TTL: Final = INBOUND_RETENTION + TTL_SWEEP_ALLOWANCE
 #: The UTC days whose copies rows an erasure by email reads: a row of day D exists until the end of D plus
 #: ``COPIES_TTL``, then up to ``TTL_SWEEP_ALLOWANCE`` for DynamoDB's sweep: 97 days, one BatchGetItem (100 keys).
 COPIES_ERASURE_DAYS: Final = (timedelta(days=1) + COPIES_TTL + TTL_SWEEP_ALLOWANCE).days
-#: (8.01.00, G66) The first month a raw copies row can name (the release that writes them): an erasure reads every
+#: (8.00.00, G66) The first month a raw copies row can name (the release that writes them): an erasure reads every
 #: month from it to today's, since those rows carry no ``ttl`` (the raw lake keeps its copies, TENETS.md D1).
 RAW_COPIES_FIRST_MONTH: Final = '2026-12'
-#: (8.01.00, G66) The inbound bucket's folder of accepted emails' originals (lib/stacks/email-intake.ts
+#: (8.00.00, G66) The inbound bucket's folder of accepted emails' originals (lib/stacks/email-intake.ts
 #: ``INBOUND_RAW_PREFIX``, whose lifecycle rule expires everything under it).
 INBOUND_RAW_PREFIX: Final = 'inbound-raw/'
 _SENDER_KIND: Final = 'sender'
@@ -172,10 +172,10 @@ def legacy_sender_directory_key(bucket: str, day: str, scope: WorkspaceScope) ->
 
 def directory_key(scope: WorkspaceScope, tail: str) -> dict[str, str]:
     """The directory row of one inbox row of ``scope`` named ``email_intake#<tail>``: a row a person's address leads to
-    (a sender's counter, and since 8.01.00 a content row and the copies rows: ``_PERSON_KINDS``) in the senders' own
+    (a sender's counter, and since 8.00.00 a content row and the copies rows: ``_PERSON_KINDS``) in the senders' own
     listing (``sender_directory_row_key``), whose erasure delete reaches no other plugin's listing; every other row's
     (threads, messages, subjects, forwards) in the workspace's watermark listing, as before
-    (``watermark_directory_key``). A content row listed before 8.01.00 is in the watermark listing until its ``ttl``."""
+    (``watermark_directory_key``). A content row listed before 8.00.00 is in the watermark listing until its ``ttl``."""
     if tail.split('#', 1)[0] in _PERSON_KINDS:
         return sender_directory_row_key(scope, EMAIL_INTAKE_SOURCE, tail)
     return watermark_directory_key(scope, EMAIL_INTAKE_SOURCE, tail)
@@ -183,7 +183,7 @@ def directory_key(scope: WorkspaceScope, tail: str) -> dict[str, str]:
 
 def legacy_directory_key(scope: WorkspaceScope, tail: str) -> dict[str, str]:
     """Where the row named ``email_intake#<tail>`` was listed before its kind moved to the senders' listing (a sender
-    row before 8.00.00, a content row before 8.01.00): ``WS#{ws}#WATERMARK_KEYS``."""
+    row before 8.00.00, a content row before 8.00.00): ``WS#{ws}#WATERMARK_KEYS``."""
     return watermark_directory_key(scope, EMAIL_INTAKE_SOURCE, tail)
 
 
@@ -201,9 +201,9 @@ def sender_address_of(value: str) -> str | None:
 
 def original_prefix(item_id: str, workspace: WorkspaceScope | None) -> str:
     """The folder of an accepted email's original in the inbound bucket (email_intake/intake.py ``_archive``):
-    ``inbound-raw/<item id>/``, or (8.01.00, G66) a workspace's own ``inbound-raw/ws/<ws>/<item id>/``, so one email
+    ``inbound-raw/<item id>/``, or (8.00.00, G66) a workspace's own ``inbound-raw/ws/<ws>/<item id>/``, so one email
     decided for two workspaces keeps a copy each and an erasure in one never deletes another's (TENETS.md D8). Before
-    8.01.00 a workspace's original was at the deployment's shape too (one object for every workspace it reached)."""
+    8.00.00 a workspace's original was at the deployment's shape too (one object for every workspace it reached)."""
     scoped = '' if workspace is None else s3_prefix(workspace)
     return f'{INBOUND_RAW_PREFIX}{scoped}{item_id}/'
 

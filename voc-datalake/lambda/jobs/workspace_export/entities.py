@@ -48,7 +48,7 @@ workspace layer (shared/ws_repo.py):
   (never an address guard or a token's hash);
 * from voc-aggregates (8.00.00, jobs/workspace_export/prioritization.py): ``prioritization``, its board
   (``WS#{ws}#PRIORITIZATION``: the scoring setup, rows and ballots, a signed-in reviewer's by member id, a room vote's
-  as ``anon``; since 8.01.00 the ballots' own partition too, ``WS#{ws}#PRIORITIZATION_BALLOTS``, each ballot once).
+  as ``anon``; since 8.00.00 the ballots' own partition too, ``WS#{ws}#PRIORITIZATION_BALLOTS``, each ballot once).
 
 The members' conversations in voc-conversations are their own: not included; only how many people have any is
 counted (7.24.00, jobs/workspace_export/conversations.py).
@@ -374,7 +374,7 @@ PINS_NOTE: Final = (
     "text snippet, console lines and route were cleared of email addresses when stored; a reply names its writer by "
     "their id and username (a reply written before 7.48.00 may name them by their address), exported as the "
     "workspace's own collaboration data. A pin form deleted from the forms page keeps its pins, which are found "
-    "through the workspace's list of pin forms (every form that held a pin since 8.01.00, and the older ones once the "
+    "through the workspace's list of pin forms (every form that held a pin since 8.00.00, and the older ones once the "
     "deployment's backfill has run), else through its prototype while its prototype and project are live. A form "
     'deleted from the forms page while the export runs may have its pins in it twice. What every pin leaves out is '
     'in excluded.')
@@ -456,7 +456,7 @@ def pin_shown(item: Mapping[str, Any]) -> dict[str, Any]:
 
 #: The prototype_pins cursor's last stage (VBF-4): the forms the projects' prototype rows name.
 PINS_FROM_PROTOTYPES: Final = 'prototypes'
-#: (8.01.00, G77) Its middle stage: the forms the workspace's pin form registry lists (shared/prototype_pins.py
+#: (8.00.00, G77) Its middle stage: the forms the workspace's pin form registry lists (shared/prototype_pins.py
 #: ``list_pin_form``) that the forms partition no longer holds.
 PINS_FROM_REGISTRY: Final = 'registry'
 
@@ -751,7 +751,7 @@ class Source:
         (``WS#{ws}#PINS#{form}``), a page of them at a time; then (``_prototype_pins_page``) those of each form a
         project's prototype row names that the forms partition no longer holds. The cursor names the form reached
         (``form``, None between forms), where the forms' walk resumes (``forms_start``), the pin after the last
-        (``start``) and, once the forms are done, its ``stage``: (8.01.00, G77) the registry's (``_registry_pins_page``),
+        (``start``) and, once the forms are done, its ``stage``: (8.00.00, G77) the registry's (``_registry_pins_page``),
         then the prototypes'."""
         if cursor.get('stage') == PINS_FROM_PROTOTYPES:
             return self._prototype_pins_page(cursor)
@@ -785,7 +785,7 @@ class Source:
         return Page(rows, {**here, 'start': last} if last else done)
 
     def _registry_pins_page(self, cursor: Mapping[str, Any]) -> Page:
-        """(8.01.00, G77) The middle stage: the workspace's pin form registry (``WS#{ws}#PIN_FORM_IDS``) one form at a
+        """(8.00.00, G77) The middle stage: the workspace's pin form registry (``WS#{ws}#PIN_FORM_IDS``) one form at a
         time, each one the forms partition no longer holds having its pins exported (one it holds was, in the first
         stage). The cursor: where the registry resumes (``listed_start``), the form reached and the pin after the
         last; at its end the prototypes' stage, told the registry was walked (``registry_done``)."""
@@ -920,7 +920,7 @@ def _entity_files(entity: str, files: Mapping[str, list[str]], counts: Mapping[s
 
 def _plans_section(counts: Mapping[str, int]) -> dict[str, Any]:
     """The manifest's ``plans``: its note and the registry rows naming another workspace's plan or none.
-    ``backfill_pending`` stays for the format's readers, always False since 8.01.00 (G113): an export made before the
+    ``backfill_pending`` stays for the format's readers, always False since 8.00.00 (G113): an export made before the
     plans backfill's mark stops instead (refusals.py ``PLANS_BACKFILL_PENDING``), so a finished one misses no plan."""
     return {'note': PLANS_NOTE, 'not_this_workspaces': int(counts.get(PLANS_NOT_THIS, 0)), 'backfill_pending': False}
 

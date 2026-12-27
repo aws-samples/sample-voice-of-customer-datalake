@@ -16,7 +16,7 @@ rows and timeline; one that is not a workspace id is refused, never scanned as t
 not active is not scanned, and one that stops being active mid-scan gets nothing more written.
 
 One scan at a time per scope (a lock row with an expiry, the deployment's and each workspace's). A "Scan now" names
-its requester on the lock (``requested_by``, beside ``expires_at``) for as long as it runs, and (8.01.00, G71; TENETS.md
+its requester on the lock (``requested_by``, beside ``expires_at``) for as long as it runs, and (8.00.00, G71; TENETS.md
 D5) its outcome keeps the requester only while the lock still names them: ``LAST`` is put in one transaction with a
 check that the lock's ``requested_by`` is the scan's, and without ``requested_by`` once it is not. An erasure by email
 that reaches the scope while the scan runs removes the person from the lock before ``LAST`` (jobs/retention/
@@ -103,7 +103,7 @@ def _put_scan_row(table: Any, item: dict[str, Any], workspace: WorkspaceScope | 
 
 
 def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None, requested_by: str = '') -> bool:
-    """The scope's lock, while none is held or the last one expired, naming a "Scan now"'s requester (8.01.00, G71)."""
+    """The scope's lock, while none is held or the last one expired, naming a "Scan now"'s requester (8.00.00, G71)."""
     claim: dict[str, Any] = {**scan_key('LOCK', workspace=workspace), 'expires_at': int(now.timestamp()) + LOCK_SECONDS}
     if requested_by:
         claim[REQUESTED_BY] = requested_by
@@ -146,7 +146,7 @@ def _record(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | Non
 
 
 def _put_last(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | None) -> None:
-    """(8.01.00, G71) ``LAST`` with its requester, in one transaction with a check that the lock still names them; once
+    """(8.00.00, G71) ``LAST`` with its requester, in one transaction with a check that the lock still names them; once
     it does not (an erasure removed them while the scan ran), ``LAST`` without ``requested_by``. Both keys are the
     scope's own (``scan_key``), so a workspace's scan writes its own rows only."""
     lock = scan_key('LOCK', workspace=workspace)

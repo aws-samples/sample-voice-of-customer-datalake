@@ -127,7 +127,7 @@ def test_a_workspace_s_scope_walks_its_own_runs_only(engineering):
     tables = {'engineering': engineering['engineering']}
     assert engineering_actors.actor_scopes({}, scope) == (WS,)
     assert engineering_actors.actors_start({}, tables, scope, lambda: NOW) == engineering_actors._scope_start(
-        0, '2026-12-08T12:00:00Z')   # (8.01.00, G71: since when the walk began there)
+        0, '2026-12-08T12:00:00Z')   # (8.00.00, G71: since when the walk began there)
     assert engineering_actors.actors_start({}, {}, None) is None
     other = {WORKSPACE_FIELD: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}
     assert engineering_actors.actors_start(other, tables, scope) is None

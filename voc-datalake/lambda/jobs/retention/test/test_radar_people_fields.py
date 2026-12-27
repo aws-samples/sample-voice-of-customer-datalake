@@ -111,7 +111,7 @@ class TestTheDeploymentsErasure:
         assert named(aws, None) == NOBODY
 
     def test_a_running_scan_now_s_lock_loses_its_requester(self, aws, pool, worker_context):
-        """(8.01.00, G71) A "Scan now" still running names its requester on the lock; the erasure removes them there
+        """(8.00.00, G71) A "Scan now" still running names its requester on the lock; the erasure removes them there
         before ``LAST``, so the scan's outcome is then written without them (jobs/radar_scan/handler.py
         ``_put_last``)."""
         avery = _account(pool, ADDRESS, username=USERNAME)

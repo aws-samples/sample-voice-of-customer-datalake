@@ -1,7 +1,7 @@
-"""A memory whose words an erasure changed is embedded again (8.01.00, G101; TENETS.md D5; docs/memory.md "Erasure").
+"""A memory whose words an erasure changed is embedded again (8.00.00, G101; TENETS.md D5; docs/memory.md "Erasure").
 
 When an erasure takes an erased review's quotes out of a memory's ``statement`` (shared/review_copies.py
-``redact_memory``), the memory's ``embedding``, made from the old words, is removed with them. Until 8.01.00 the
+``redact_memory``), the memory's ``embedding``, made from the old words, is removed with them. Until 8.00.00 the
 memory was then never recalled (retrieval ranks by the embedding) until someone edited it. Since then the same write
 queues ``{kind: 'reembed', pk, sk, workspace_id?}`` on the memory-extract queue (``request``; the queue's URL in
 ``MEMORY_EXTRACT_QUEUE_URL``, which voc-retention and the memory extractor both carry), and the extractor

@@ -1,6 +1,6 @@
 /**
  * voc-retention's asynchronous invocations (an erasure's start, every hand-over, the daily window): how old an event
- * may run, and what is left when one fails (8.01.00, G80 and G119; TENETS.md D5).
+ * may run, and what is left when one fails (8.00.00, G80 and G119; TENETS.md D5).
  *
  * **Their age (G80).** An event older than `RETENTION_MAX_EVENT_AGE_MINUTES` is dropped, never run late: the export
  * worker's figure and reason (workspace-export-worker.ts `WORKSPACE_EXPORT_MAX_EVENT_AGE_MINUTES`): 40 minutes of

@@ -1,4 +1,4 @@
-"""A deleted workspace's MCP credentials (8.01.00, G111; shared/mcp_global_tokens.py, shared/mcp_oauth_grants.py).
+"""A deleted workspace's MCP credentials (8.00.00, G111; shared/mcp_global_tokens.py, shared/mcp_oauth_grants.py).
 
 A personal MCP token and an OAuth grant minted or approved inside a workspace act in it (its row's ``workspace``,
 ``WORKSPACE_ATTRIBUTE``) and live, keyed by no workspace, in voc-projects' one ``MCPGTOKEN`` partition: the token row

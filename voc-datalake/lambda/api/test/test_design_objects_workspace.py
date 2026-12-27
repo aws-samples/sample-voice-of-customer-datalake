@@ -256,7 +256,7 @@ def test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry(world: W
 
 def test_a_workspaces_archive_whose_record_cannot_be_written_deletes_nothing(world: World,
                                                                             monkeypatch: pytest.MonkeyPatch):
-    """The workspace's record is written before its delete: a record refused is a 503 (a 500 before 8.01.00) with
+    """The workspace's record is written before its delete: a record refused is a 503 (a 500 before 8.00.00) with
     every copy kept, and a retry records and deletes (never a delete without its row)."""
     own = _copies(A_PREFIX, REF_A)
     for key in own:

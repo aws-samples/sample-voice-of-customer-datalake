@@ -1,7 +1,7 @@
 """voc-retention: an erasure by email takes the person's id off the engineering agents' knowledge packs, in place
-(8.01.00, G70's last part; TENETS.md D5; jobs/retention/engineering_knowledge.py, after engineering_actors.py's walk).
+(8.00.00, G70's last part; TENETS.md D5; jobs/retention/engineering_knowledge.py, after engineering_actors.py's walk).
 
-Before 8.01.00 no walk read a connection's partition (``WS#<scope>#REPO#<connection>``), so a knowledge pack's version
+Before 8.00.00 no walk read a connection's partition (``WS#<scope>#REPO#<connection>``), so a knowledge pack's version
 row kept its author (an administrator's edit), approver and rejecter, its log rows who approved or rejected it, and the
 tenets' and agent docs' rows beside them who decided, accepted or approved them, each the person's sub, after a
 completed erasure. End to end in moto, the rows written as engineering/knowledge/store.py writes them (an approval and
@@ -183,7 +183,7 @@ class TestTheDeploymentsErasure:
 
 
 class TestARejectionsReason:
-    """(8.01.00, G90's rule on K3c's walk) The free text a rejection keeps: the address goes, the rest stays."""
+    """(8.00.00, G90's rule on K3c's walk) The free text a rejection keeps: the address goes, the rest stays."""
 
     def test_the_address_leaves_the_reason_on_the_version_and_its_log_row(self, aws, engineering, worker_context):
         dana, oscar = dana_and_oscar(engineering)

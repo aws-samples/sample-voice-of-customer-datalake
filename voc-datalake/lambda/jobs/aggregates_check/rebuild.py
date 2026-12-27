@@ -3,7 +3,7 @@ Administration (8.00.00, G135; ``POST /settings/aggregates/rebuild``, shared/agg
 shared/aggregates_rebuild_jobs.py; docs/processing-pipeline.md "Rebuilding aggregates from Administration").
 
 Async invoke ``{job_id, workspace_id?, worker_token?}`` from the settings API (the workspace from the caller's resolved
-membership, never a body), and (8.01.00, G114) from its own daily run after cancelled workspace deletes, ``{"mode":
+membership, never a body), and (8.00.00, G114) from its own daily run after cancelled workspace deletes, ``{"mode":
 "after_cancel"}`` from an EventBridge rule (after_cancel.py: the jobs it starts are invoked here like any other).
 Each invocation claims the job (shared/reprocess_jobs.py: one owner, a fresh worker token), reads the scope's stored counter rows of the days left once (shared/aggregates_recount.py ``existing_rows``), then
 rebuilds day by day, the operator script's procedure (shared/aggregate_rebuild.py): the day's items from its gsi1 day
@@ -188,6 +188,6 @@ def run_job(event: dict[str, Any], context: Any) -> dict[str, Any]:
 @instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
     if isinstance(event, dict) and event.get('mode') == after_cancel.MODE:
-        # (8.01.00, G114) the daily run after cancelled workspace deletes (after_cancel.py)
+        # (8.00.00, G114) the daily run after cancelled workspace deletes (after_cancel.py)
         return after_cancel.run(get_workspaces_table(), _tables()[1], context)
     return run_job(event or {}, context)

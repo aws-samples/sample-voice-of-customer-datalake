@@ -1,5 +1,5 @@
 /**
- * voc-retention's grants for the whole-file originals (8.01.00; TENETS.md D5; docs/source-policies.md#whole-files):
+ * voc-retention's grants for the whole-file originals (8.00.00; TENETS.md D5; docs/source-policies.md#whole-files):
  *
  * - G91: an erasure by a value rewrites a whole file it reaches without the erased records
  *   (lambda/jobs/retention/file_rewrite.py): it reads the file (GetObject, which HeadObject needs too) and puts the new

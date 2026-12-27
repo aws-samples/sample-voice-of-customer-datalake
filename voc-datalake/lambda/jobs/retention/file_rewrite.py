@@ -1,7 +1,7 @@
-"""voc-retention: a whole-file original rewritten without the erased person's records (8.01.00, G91; TENETS.md D5,
+"""voc-retention: a whole-file original rewritten without the erased person's records (8.00.00, G91; TENETS.md D5,
 the owner's decision of the K wave; docs/source-policies.md#whole-files).
 
-Before 8.01.00 an erasure that deleted an item of a whole file (a CSV / JSON upload, a paste's file, a form import's
+Before 8.00.00 an erasure that deleted an item of a whole file (a CSV / JSON upload, a paste's file, a form import's
 original, an S3 import's original) kept the file and listed it in ``files_needing_review`` for an admin to edit by
 hand. Now an erasure by a value (``email``, ``author``, ``source_id``, ``csv_row_id``) rewrites the file: a new
 version holding every record but those of the erased value (shared/whole_file_rows.py), every old version deleted,

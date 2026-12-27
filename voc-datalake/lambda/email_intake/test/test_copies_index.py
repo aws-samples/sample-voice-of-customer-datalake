@@ -1,4 +1,4 @@
-"""The intake names every copy of an email under its people (8.01.00, G66; email_intake/state.py ``record_copies``).
+"""The intake names every copy of an email under its people (8.00.00, G66; email_intake/state.py ``record_copies``).
 
 An accepted email's original (``inbound-raw/<item id>/``, a workspace's own ``inbound-raw/ws/<ws>/<item id>/``) goes in
 its sender's copies row of the day (and, for a forward, the original author's), before the message is queued, so an

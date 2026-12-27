@@ -316,7 +316,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # voc-retention's walk of the board (7.170.00): a signed-in reviewer's ballot, as the erasure reads it.
     '_board_page': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'BALLOT#row_fam#user:sub-fam', impact=3),
     'PRIORITIZATION': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'ROW#row_fam2', project_id='proj_fam'),
-    # (8.01.00, G164) The ballots' own partition: a signed-in reviewer's ballot written since, and the move's marker.
+    # (8.00.00, G164) The ballots' own partition: a signed-in reviewer's ballot written since, and the move's marker.
     'ballots_pk': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION_BALLOTS', 'BALLOT#row_fam#user:sub-fam2', impact=5),
     'PRIORITIZATION_BALLOTS': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION_BALLOTS', 'MOVED'),
     # Its room votes (7.301.00): a session, a row's open-vote pointer, and an anonymous ballot beside the row.
@@ -410,7 +410,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # A pin form (in the forms partition) and a pin of it, in the pin form's own partition (7.98.00, 3g-pin).
     'pin_forms_pk': lambda w: _aggregate(w, pin_forms_pk(workspace=SCOPE), f'FORM#{PIN_FORM}', form_id=PIN_FORM),
     'pins_pk': _pin,
-    # (8.01.00, G77) the pin form's registry row.
+    # (8.00.00, G77) the pin form's registry row.
     'pin_form_ids_pk': lambda w: _aggregate(w, pin_form_ids_pk(workspace=SCOPE), PIN_FORM, first_at='2026-11-01'),
     LIST_PK: lambda w: _aggregate(w, SCOPE.key(LIST_PK), '2026-11-02T00:00:00+00:00#runfam', run_id='runfam'),
     MANUAL_IMPORT_JOBS_PK: lambda w: _aggregate(w, SCOPE.key(MANUAL_IMPORT_JOBS_PK), 'JOB#job-fam', status='completed',

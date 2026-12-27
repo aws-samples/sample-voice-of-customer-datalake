@@ -1,9 +1,9 @@
-"""(8.01.00, G114) voc-aggregates-rebuild's daily run after cancelled workspace deletes (jobs/aggregates_check/
+"""(8.00.00, G114) voc-aggregates-rebuild's daily run after cancelled workspace deletes (jobs/aggregates_check/
 after_cancel.py) on moto: from a cancelled delete's ``counters_rebuild`` and the days the aggregator skipped
 (shared/stale_counter_days.py), it starts one rebuild job (the 8.00.00 job) for the ended days, reads its outcome the
 next day, takes the recounted days out, and ends ``completed``; it waits for today's days, for a workspace deleting
 again and for the scope's replay lock; it tries a failed job again, then ends ``failed`` with what to do; a delete
-cancelled before 8.01.00 (a string marker) gets its fence's and cancel's days."""
+cancelled before 8.00.00 (a string marker) gets its fence's and cancel's days."""
 from __future__ import annotations
 
 from collections.abc import Iterator

@@ -55,7 +55,7 @@ export interface SourceProfile {
   restricted: boolean
   dimension_defaults: Record<string, string>
   tags: string[]
-  /** (8.01.00) The enrichment model's name and address pass for languages Comprehend does not read; absent = off. */
+  /** (8.00.00) The enrichment model's name and address pass for languages Comprehend does not read; absent = off. */
   pii_llm?: boolean
   /** Radar source (docs/radar.md): the OTHER brand it tracks; absent on an ordinary source. */
   radar_brand?: string
@@ -224,7 +224,7 @@ export function defaultSourceProfile(id: string, label = id, pii: PiiPolicy = 'r
 // ── Erasure ─────────────────────────────────────────────────────────────────
 
 /** The person fields of the erasure form. */
-// (8.01.00, G85) and a room vote's ballot id (the vote page shows it): the boards' anonymous ballots, never a source.
+// (8.00.00, G85) and a room vote's ballot id (the vote page shows it): the boards' anonymous ballots, never a source.
 export const ERASURE_FIELDS = ['author', 'source_id', 'csv_row_id', 'email', 'ballot_id'] as const
 export type ErasureField = typeof ERASURE_FIELDS[number]
 /** A job's field: a person field, or `source` for a whole-source erasure. */
@@ -311,20 +311,20 @@ const OutcomeCountersSchema = z.object({
   /** The owner's "Fix it first" (12-13, TENETS.md D5): the voice sessions whose scratch (evidence and transcript parts,
    *  every version) the erasure deleted, their evidence citing what it erased (lambda/jobs/retention/voice_scratch.py). */
   voice_sessions_erased: count,
-  /** 8.01.00 (G120, G79): the person's accounts the users API deleted (the app pool's and the board pool's), and the
+  /** 8.00.00 (G120, G79): the person's accounts the users API deleted (the app pool's and the board pool's), and the
    *  app accounts its rules kept (the last administrator, platform admin or workspace admin;
    *  lambda/jobs/retention/accounts.py). */
   accounts_deleted: count,
   accounts_refused: count,
-  /** 8.01.00 (G104): the +1 delete records whose address-derived id the erasure replaced
+  /** 8.00.00 (G104): the +1 delete records whose address-derived id the erasure replaced
    *  (lambda/jobs/retention/support_audit_ids.py). */
   audit_ids_replaced: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,
-  /** 8.01.00 (G90): the rows whose free text the erasure took the address out of (lambda/shared/erasure_redact.py). */
+  /** 8.00.00 (G90): the rows whose free text the erasure took the address out of (lambda/shared/erasure_redact.py). */
   free_text_redacted: count,
-  /** 8.01.00 (G95): the kept Silver versions that alone held the erased value (lambda/jobs/retention/silver_history.py). */
+  /** 8.00.00 (G95): the kept Silver versions that alone held the erased value (lambda/jobs/retention/silver_history.py). */
   silver_versions_erased: count,
 })
 /** Those counters, in the order the panel lists them. */

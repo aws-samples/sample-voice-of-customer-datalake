@@ -7,7 +7,7 @@ One ACTIVE link per series. Rows in the projects table:
   PreSignUp trigger (``shared.review_share_audience``). Kept after revocation or expiry, with a
   DynamoDB ``ttl`` 30 days past expiry, so an old link answers "no longer valid" for a while.
 - ``DCOMMENTS#{project_id}#{series_id}`` / ``SHARE``: which link is the series' current one.
-- ``DCRATE#{share_id}#{reviewer digest}`` / ``{UTC day}``: a reviewer's comments that day (``ttl``; since 8.01.00 the
+- ``DCRATE#{share_id}#{reviewer digest}`` / ``{UTC day}``: a reviewer's comments that day (``ttl``; since 8.00.00 the
   digest is the address's HMAC under the deployment's digest key, ``reviewer_digest``).
 
 Anyone who can EDIT the project creates or revokes the link (the route's gate); a reviewer signs
@@ -83,7 +83,7 @@ MAX_AUDIENCE_EMAILS: Final = 200
 # A reviewer's new threads + replies per UTC day on one link (an `anyone` link is open to the world).
 MAX_REVIEWER_WRITES_PER_DAY: Final = 40
 KEPT_AFTER_EXPIRY_SECONDS: Final = 30 * 86_400
-#: (8.01.00, G78) How long a link's registry row outlives the link's own ``ttl``: DynamoDB's TTL removes each row on
+#: (8.00.00, G78) How long a link's registry row outlives the link's own ``ttl``: DynamoDB's TTL removes each row on
 #: its own, within days, so the registry row (an erasure's and the hard delete's way to the link) is never removed
 #: before the link it names, and the link's id (its URL's secret) is not kept for good once the link is gone.
 REGISTRY_KEPT_AFTER_LINK_SECONDS: Final = 30 * 86_400
@@ -209,7 +209,7 @@ def create_share(table: Any, *, project_id: str, series: Mapping[str, str], docu
 
 
 def registry_ttl(link_ttl: int) -> int:
-    """A link's registry row's ``ttl`` (8.01.00, G78): ``REGISTRY_KEPT_AFTER_LINK_SECONDS`` past the link's own."""
+    """A link's registry row's ``ttl`` (8.00.00, G78): ``REGISTRY_KEPT_AFTER_LINK_SECONDS`` past the link's own."""
     return int(link_ttl) + REGISTRY_KEPT_AFTER_LINK_SECONDS
 
 
@@ -218,7 +218,7 @@ def _workspace_rows(table: Any, project_id: str, series_id: str, share_id: str, 
     """A workspace link's other two rows: its series among the project's commented ones (shared/project_keys.py
     ``comment_series_item``, which says why this put is unconditioned) and the link in the workspace's registry (only
     if new), naming the link's project and series, so the per-project delete (3h) reaches a project's links, revoked
-    ones too, and prunes their registry rows. Its ``ttl`` (8.01.00, G78: ``registry_ttl``) is a month past the link's
+    ones too, and prunes their registry rows. Its ``ttl`` (8.00.00, G78: ``registry_ttl``) is a month past the link's
     own, so the workspace's delete and an erasure always find the link while any row of it is left, and its id goes
     once the link has gone (with ``-c enableProjectsTtl=true``; without it no row of the link expires)."""
     listing = comment_series_item(project_id, series_id, at, workspace=workspace)
@@ -234,7 +234,7 @@ def _deployment_rows(table: Any, project_id: str, series_id: str, share_id: str,
     deployment's series registry (unconditioned, for ``comment_series_item``'s reason) and the link in the
     deployment's link registry (only if new), naming its project and series. An erasure by email finds every link of
     the deployment there, a revoked one too, whose series' pointer the revoke deleted; its ``ttl`` a workspace's
-    (``registry_ttl``, 8.01.00)."""
+    (``registry_ttl``, 8.00.00)."""
     registry = {**deployment_link_registry_key(share_id), 'created_at': at, 'project_id': project_id,
                 'series_id': series_id, 'ttl': ttl}
     return [{'Put': {'TableName': table.name, 'Item': deployment_series_item(project_id, series_id, at)}},
@@ -394,9 +394,9 @@ REVIEWER_DIGEST_CHARS: Final = 24
 
 
 def reviewer_digest(email_lc: str) -> str:
-    """(8.01.00, G79) A reviewer's address in a daily counter's key: keyed by the deployment's digest key
+    """(8.00.00, G79) A reviewer's address in a daily counter's key: keyed by the deployment's digest key
     (shared/deployment_digest.py), so no one who reads the table and knows an address can tell whether that person
-    reviewed; before 8.01.00 a bare SHA-256 (those rows expire with their ``ttl``)."""
+    reviewed; before 8.00.00 a bare SHA-256 (those rows expire with their ``ttl``)."""
     return address_digest(email_lc, length=REVIEWER_DIGEST_CHARS)
 
 

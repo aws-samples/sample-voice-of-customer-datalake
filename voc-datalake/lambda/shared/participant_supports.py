@@ -1,4 +1,4 @@
-"""A participant erased by id loses their feedback-board +1s too (8.01.00, G103; TENETS.md D5; docs/participants.md
+"""A participant erased by id loses their feedback-board +1s too (8.00.00, G103; TENETS.md D5; docs/participants.md
 -> Erasure).
 
 ``DELETE /participants/people/{id}`` erases one person from voc-participants (shared/participants_erasure.py). Their

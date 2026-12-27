@@ -191,7 +191,7 @@ export class VocProcessingStack extends VocStack {
         // A workspace message's META status (dropped when not active; lambda/shared/ws_repo.py workspace_is_active).
         WORKSPACES_TABLE: workspacesTable.tableName,
         PRIMARY_LANGUAGE: config.primaryLanguage,
-        // (8.01.00, G121) An owed name and address check: read again with Comprehend, its recheck queued on this
+        // (8.00.00, G121) An owed name and address check: read again with Comprehend, its recheck queued on this
         // queue (lambda/shared/pii_check.py).
         ...PII_REDACTION_ENV,
         PROCESSING_QUEUE_URL: processingQueue.queueUrl,
@@ -278,7 +278,7 @@ export class VocProcessingStack extends VocStack {
     });
 
     // Records the stream source gives up on (#253) go to a failure queue, and a poison record retries alone: the
-    // shared stream consumer's shape (lib/utils/stream-source.ts, also voc-projects' TTL audit's since 8.01.00).
+    // shared stream consumer's shape (lib/utils/stream-source.ts, also voc-projects' TTL audit's since 8.00.00).
     const aggregatorFailureQueue = streamFailureQueue(this, 'AggregatorStreamFailures',
       this.uniqueName(AGGREGATOR_STREAM_FAILURES_BASE_NAME), kmsKey);
     this.aggregationLambda.addEventSource(retriedStreamSource(feedbackTable, aggregatorFailureQueue));
@@ -308,10 +308,10 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, agentsTable: props.agentsTable,
       // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).
       rawDataBucket, userPool: props.userPool, engineering: retentionEngineeringOf(this, props),
-      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories; (8.01.00,
+      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories; (8.00.00,
       // G75) the lineage passes rewrite a persona job's result in voc-jobs.
       conversationsTable: props.conversationsTable, memoryTable: props.memoryTable, jobsTable,
-      // (8.01.00, G66) the email inbox's originals, by the bucket's deterministic name, only with the inbox
+      // (8.00.00, G66) the email inbox's originals, by the bucket's deterministic name, only with the inbox
       inboundEmailBucketName: inboundEmailConfig(this.node) === undefined
         ? undefined : this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),
     });
@@ -347,7 +347,7 @@ export class VocProcessingStack extends VocStack {
       // WS#{ws} / WSDELETE_DROPS, never its job row (processing-roles.ts grantProcessorDropCount).
       this.processingLambda.addEnvironment(WORKSPACE_HARD_DELETE_ENV, 'true');
       grantProcessorDropCount(processingRole, props.workspacesTable);
-      // (8.01.00, G107) and holds a deleting workspace's messages while its delete can be cancelled (held_messages.py).
+      // (8.00.00, G107) and holds a deleting workspace's messages while its delete can be cancelled (held_messages.py).
       grantProcessorHold(processingRole, props.workspacesTable);
       createWorkspaceDeleteWorker(this, 'WorkspaceDeleteWorker', {
         uniqueName: (baseName) => this.uniqueName(baseName),
@@ -376,7 +376,7 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable,
     });
     this.memoryExtractQueue = memoryWorkers.extractQueue;
-    // (8.01.00, G101) An erasure that took an erased review's quotes out of a memory queues its re-embedding for the
+    // (8.00.00, G101) An erasure that took an erased review's quotes out of a memory queues its re-embedding for the
     // extractor (lambda/shared/memory_reembed.py): the retention worker's one SQS action, SendMessage to this queue
     // alone (the queue's key is the tables' key, which the worker's role holds already).
     retentionWorker.addToRolePolicy(new iam.PolicyStatement({

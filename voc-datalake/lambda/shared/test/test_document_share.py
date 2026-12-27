@@ -45,7 +45,7 @@ def _rate_key(share_id, email, day):
 
 
 def test_a_reviewers_counter_key_is_keyed_by_the_deployment_digest_key_not_a_bare_sha256():
-    """(8.01.00, G79) Anyone who reads the table and knows an address cannot recompute the counter's key."""
+    """(8.00.00, G79) Anyone who reads the table and knows an address cannot recompute the counter's key."""
     digest = ds.reviewer_digest(REVIEWER)
     assert len(digest) == ds.REVIEWER_DIGEST_CHARS
     assert digest != hashlib.sha256(REVIEWER.encode()).hexdigest()[:24]

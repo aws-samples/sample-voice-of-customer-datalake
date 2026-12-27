@@ -1,7 +1,7 @@
-"""voc-retention: an erasure by email takes the person off the flag rows they edited (8.01.00, G69; TENETS.md D5;
+"""voc-retention: an erasure by email takes the person off the flag rows they edited (8.00.00, G69; TENETS.md D5;
 jobs/retention/flag_editors.py, the ``flags`` part of person_walks.py's walk).
 
-An admin who sets another person's flags or way of working is stamped on that row as ``updated_by``, and since 8.01.00
+An admin who sets another person's flags or way of working is stamped on that row as ``updated_by``, and since 8.00.00
 the same write puts the admin's editor row ``USERFLAGS#{admin}`` / ``EDITED#{person}#{flag sk}`` (shared/user_flags.py
 ``editor_row``). End to end in moto:
 

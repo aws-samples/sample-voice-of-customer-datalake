@@ -222,7 +222,7 @@ def delete_document_comment(project_id: str, document_id: str, comment_id: str):
     if not own and not _can_edit():
         raise AuthorizationError('Only the comment author or a project editor can delete this comment')
     table = _table()
-    # Recorded before the delete, once (8.01.00, G115): a record that cannot be written deletes nothing (the 503).
+    # Recorded before the delete, once (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
     record_before_delete(table, kind='document_comment', actor=actor_from_event(app.current_event.raw_event),
                          record_id=scoped_record_id(workspace, project_id, comment_id),
                          target=delete_target(workspace, project_id=project_id, document_id=document_id,

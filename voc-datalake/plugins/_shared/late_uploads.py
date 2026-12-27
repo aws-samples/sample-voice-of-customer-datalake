@@ -1,4 +1,4 @@
-"""Hand a workspace's late upload to its hard delete (8.01.00, G108; docs/multi-workspace.md, "Export and delete"
+"""Hand a workspace's late upload to its hard delete (8.00.00, G108; docs/multi-workspace.md, "Export and delete"
 step 4; the event: lambda/shared/late_uploads.py).
 
 An S3-triggered ingestor refuses a run in a workspace that is not active (base_ingestor.py ``run_in_workspace``). When

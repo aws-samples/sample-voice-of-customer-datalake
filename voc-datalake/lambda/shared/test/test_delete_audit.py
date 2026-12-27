@@ -122,7 +122,7 @@ class TestRecordDeleteFirst:
 
 
 class TestRecordBeforeDelete:
-    """What a route calls before it deletes (8.01.00, G115): its record written first, or the 503 and nothing more."""
+    """What a route calls before it deletes (8.00.00, G115): its record written first, or the 503 and nothing more."""
 
     def test_without_a_record_id_writes_a_new_row_each_time_without_ttl(self):
         table = MagicMock()

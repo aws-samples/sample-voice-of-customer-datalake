@@ -1,5 +1,5 @@
 /**
- * The retention worker's grants for an erasure by email's walk of the engineering agents' knowledge packs (8.01.00,
+ * The retention worker's grants for an erasure by email's walk of the engineering agents' knowledge packs (8.00.00,
  * G70; TENETS.md D5; lambda/jobs/retention/engineering_knowledge.py; lib/stacks/retention-engineering-knowledge.ts),
  * with -c engineeringAgents=true: in `RetentionKnowledgePolicy`, attached to the retention role alone, a Query of the
  * scopes' connection partitions in voc-agents for their keys only, a Query of the connections' partitions in
@@ -48,7 +48,7 @@ function tableOf(statement: IamStatement): string {
   return found?.[1] ?? '';
 }
 
-describe('the engineering knowledge packs\' people (8.01.00, G70)', () => {
+describe('the engineering knowledge packs\' people (8.00.00, G70)', () => {
   it('is a policy of its own, only with the engineering agents, attached to the retention role alone', () => {
     expect(knowledgePolicies(plain)).toStrictEqual([]);
     const policies = knowledgePolicies(engineering);

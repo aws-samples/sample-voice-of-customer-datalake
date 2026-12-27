@@ -361,7 +361,7 @@ class Context:
     #: ``PLAN#{id}`` outside every workspace's keys, each read and written only once its ``META`` names this workspace
     #: (shared/plans_store.py ``workspace_plan``). None: not told (counted, nothing done).
     plans: Any = None
-    #: voc-projects itself (8.01.00, G111, the ``mcp_tokens`` entry): the MCP tokens and OAuth grants that act in the
+    #: voc-projects itself (8.00.00, G111, the ``mcp_tokens`` entry): the MCP tokens and OAuth grants that act in the
     #: workspace, in the deployment's one ``MCPGTOKEN`` partition by design (mcp_tokens.py), each deleted only while
     #: it names this workspace. None: not told (counted, nothing done).
     mcp_tokens: Any = None
@@ -554,7 +554,7 @@ def owner_list_sweep(name: str, owners: OwnerList) -> Sweep:
     same table (``owners.listed``). Stage ``list``: the list a page at a time, then each partition it names deleted
     in full, a page at a time (``{list_start, list_done, todo, start}``); stage ``drop``: the list itself, LAST, so a
     sweep stopped anywhere (a hand-over, a failure and its resume, a verify pass sending the job back) still finds
-    every partition from it; each named partition is also listed in the inventory under the entry's name (8.01.00).
+    every partition from it; each named partition is also listed in the inventory under the entry's name (8.00.00).
     The import runs use it (``IMPORT_RUN`` lists each run's ``IMPORT_RUN#{run}``), the
     members' objectives (``USERCTX_SUBS``), the people, lists and asks (``PARTICIPANTS`` lists each ``LIST#``,
     ``PERSON#``, ``EMAIL#`` and, since 7.454.00, ``ASK#`` partition) and the conversations (``CONVERSANTS`` lists each owner's
@@ -571,7 +571,7 @@ def owner_list_sweep(name: str, owners: OwnerList) -> Sweep:
         def named(rows: list[dict[str, Any]]) -> list[str]:
             partitions = sorted({partition for row in rows for partition in owners.listed(ctx.scope, row)
                                  if ctx.scope.owns(partition) and partition != owned})
-            # (8.01.00, G109) Listed under the entry's name too, so the verify pass checks each one is empty, not only
+            # (8.00.00, G109) Listed under the entry's name too, so the verify pass checks each one is empty, not only
             # that the list is gone.
             note(ctx, name, partitions)
             return partitions
@@ -812,7 +812,7 @@ def _counter_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     keys-only ``gsi2-by-workspace-counter`` index (``ws_counter`` = ``WS#{ws}#COUNTERS``), so a counter no stored item, setting
     or metric type names any more (a free-text subcategory whose items were erased, a category an item left, rows at
     0: counter rows carry no TTL) goes too; then each listed partition's rows (``walk_listed``). A row written before
-    7.616.00 carries no ``ws_counter`` until voc-retention's layout backfill sets it (8.01.00, G113: its mark,
+    7.616.00 carries no ``ws_counter`` until voc-retention's layout backfill sets it (8.00.00, G113: its mark,
     shared/plans_store.py ``COUNTERS_BACKFILL_MARK``, in the plans' key space this role reads); until then the sweep
     refuses by name (``CountersBackfillPending``: the job fails resumable, nothing of the counters deleted yet) instead
     of keeping such a row."""
@@ -900,7 +900,7 @@ PIN_FAMILY: Final = 'prototype_pins'
 #: rows (``walk_listed``).
 _PIN_FORMS_STAGE: Final = 'forms'
 _PIN_PROTOTYPES_STAGE: Final = 'prototypes'
-#: (8.01.00, G77) then the scope's pin form registry's pages (``_pin_pages``).
+#: (8.00.00, G77) then the scope's pin form registry's pages (``_pin_pages``).
 _PIN_REGISTRY_STAGE: Final = 'registry'
 
 
@@ -924,19 +924,19 @@ def _pin_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     """``PINS#{form}`` of every pin form the workspace has (7.98.00, 3g-pin: a pin form's pins live in a partition of
     their own, which no other row names), found three ways, before any goes, then each deleted in full. Stage
     ``forms``: the forms partition's ``FORM#pf_…`` rows a page at a time (before ``feedback_forms``, after this entry).
-    Stage ``prototypes`` (8.01.00, G112: paged, so a registry of any size hands over like any other sweep instead of
+    Stage ``prototypes`` (8.00.00, G112: paged, so a registry of any size hands over like any other sweep instead of
     restarting its listing each try, M4's discard of the migration's default the largest): the pin form each
     prototype row names (``prototype_row_form``: its stored form since 3h-S7, else the deployment's ``pin_form_id`` of
     its document), as voc-retention's erasure finds them (jobs/retention/pins.py), from each project the registry
     ``WS#{ws}#PROJECT_IDS`` lists, a page of the registry or of one project's ``PROTOTYPE#`` rows (their key and
     stored form alone, strongly consistent) a step, before ``projects`` (``list_stage``: the registry is not this
-    entry's to delete). Stage ``registry`` (8.01.00, G77): every form the workspace's pin form registry lists
+    entry's to delete). Stage ``registry`` (8.00.00, G77): every form the workspace's pin form registry lists
     (``WS#{ws}#PIN_FORM_IDS``, shared/prototype_pins.py ``list_pin_form``: put before a form's first pin), a page a
     step, which reaches the pins of a form deleted from the forms page whose prototype row is gone too; the
     registry's own partition is listed with them and sorts after every ``PINS#`` partition, so it is the entry's last
     partition deleted and a retried listing still finds every form. The forms page's delete removes a form's row and
     keeps its pins, and a project's or a prototype's delete keeps its form and pins, so any one way alone leaves some
-    behind (VBF-4). Then each listed partition's rows (``walk_listed``). A pin written before 8.01.00 under a form
+    behind (VBF-4). Then each listed partition's rows (``walk_listed``). A pin written before 8.00.00 under a form
     whose prototype row and form row are both gone is reached once scripts/workspaces/pin_form_ids_backfill.py has
     listed its form."""
     here = cursor or {'stage': _PIN_FORMS_STAGE, 'start': None}
@@ -1676,7 +1676,7 @@ _COMMENTS_DONE: Final = 'comments_done'
 _PROJECT: Final = 'project'
 
 
-#: The projects entry's kind in the inventory: each registered project id it met (8.01.00, G109).
+#: The projects entry's kind in the inventory: each registered project id it met (8.00.00, G109).
 PROJECTS_KIND: Final = 'projects'
 
 
@@ -1702,7 +1702,7 @@ def _project_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
         # No cursor into the registry: an id's row is deleted when it is done, so each page reads what is left.
         ids = list(islice(iter_registered_project_ids(ctx.project_claims, workspace=ctx.scope), PAGE))
         if ids:
-            # (8.01.00, G109) Each id listed, so the verify pass checks its partitions are empty after the registry
+            # (8.00.00, G109) Each id listed, so the verify pass checks its partitions are empty after the registry
             # row is gone (an id not shaped like one names no partition: never listed).
             note(ctx, PROJECTS_KIND, (project_id for project_id in ids if LONG_OPAQUE_ID_RE.fullmatch(project_id)))
             return Batch([], {'todo': ids, 'part': 0, 'start': None})
@@ -1917,7 +1917,7 @@ def _release_tokens(ctx: Context, batch: Batch) -> int:
 # ── MCP credentials ────────────────────────────────────────────────────────────────────────────────────────────
 
 def _mcp_token_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
-    """(8.01.00, G111) A page of the ``MCPGTOKEN`` partition's credential rows naming the workspace (mcp_tokens.py
+    """(8.00.00, G111) A page of the ``MCPGTOKEN`` partition's credential rows naming the workspace (mcp_tokens.py
     ``token_page``: their keys, id, creator and workspace alone), from the cursor's ``start``: a page released keeps
     the next page's start (a key's position holds once its row is gone), so the other rows of the partition are read
     once a pass. Not told the table: counted, nothing read."""
@@ -2127,7 +2127,7 @@ def _plans_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     stage = here.get(_STAGE_KEY)
     if stage == 'list':
         if here.get('reg') is None and not unthrottled(lambda: plans_store.backfill_done(table)):
-            # (8.01.00, G113) Plans approved before 7.617.00 may be in no registry until voc-retention's backfill has
+            # (8.00.00, G113) Plans approved before 7.617.00 may be in no registry until voc-retention's backfill has
             # written its mark: refused by name, resumable once it has (never a plan kept unseen).
             raise plans_store.PlansBackfillPending('the plans backfill has not run yet')
         rows, following = _registry_plans(ctx, here.get('reg'))
@@ -2258,7 +2258,7 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     # the sessions, then the rows' open-vote pointers), then its rows, ballots, scoring setup and legacy scores, one
     # partition (WS#{ws}#PRIORITIZATION, api/projects_handler.py ``_board_pk``, shared/prioritization_axes.py). A
     # vote's routing row (VOTE#{id} / META, shared/workspace_routing.py) is not the workspace's partition: it expires
-    # with its session, and routes nowhere once the workspace is not active. (8.01.00, G164) Then its ballots' own
+    # with its session, and routes nowhere once the workspace is not active. (8.00.00, G164) Then its ballots' own
     # partition (WS#{ws}#PRIORITIZATION_BALLOTS, shared/prioritization_ballots.py: every ballot written since, those
     # moved there, and the move's done marker), whether or not the move ran: the board's partition still holds the
     # ballots not moved yet, so both go.
@@ -2290,7 +2290,7 @@ PARTITION_FAMILY_GRANTS: Final = {'feedback_boards': 'featureRequests'}
 #: role's Query there requires it, and no address of the boards' audience is ever read).
 PARTITION_FAMILY_QUERIES: Final[Mapping[str, Mapping[str, Any]]] = {'participant_settings': KEYS_ONLY}
 #: The tables an entry's listing reads beside its own, by grant: the pins' through the projects' prototype rows
-#: (``_pin_pages``, VBF-4; its own entry since 8.01.00, G112).
+#: (``_pin_pages``, VBF-4; its own entry since 8.00.00, G112).
 PARTITION_FAMILY_READS: Final[Mapping[str, tuple[str, ...]]] = {'prototype_pins': ('projects',)}
 
 
@@ -2311,7 +2311,7 @@ SWEEPS: Final = (
           grants=('aggregates', 'metricTypeIndex', 'workspaceCounterIndex', 'plans')),   # plans: the G113 mark's read
     *(_family(name) for name in ('source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs')),
     # The prototype pins of each pin form (7.98.00, 3g-pin), found through the forms partition and the projects'
-    # prototype rows (VBF-4), so before either goes; its listing paged (8.01.00, G112).
+    # prototype rows (VBF-4), so before either goes; its listing paged (8.00.00, G112).
     Sweep(PIN_FAMILY, 'aggregates', _pin_pages, delete_keys(lambda ctx: ctx.aggregates),
           grants=('aggregates', *PARTITION_FAMILY_READS[PIN_FAMILY])),
     _family('feedback_forms'),
@@ -2381,7 +2381,7 @@ SWEEPS: Final = (
     # role's Query grant there requires too). The deployment's partition of a person is never named, and the layer's
     # view refuses any key outside the workspace. Only partitions the list names are reached (see the docs' step 4).
     owner_list_sweep('conversations', OWNER_LISTS['conversations']),
-    # (8.01.00, G111) The MCP tokens and OAuth grants acting in the workspace (their rows name it, shared/
+    # (8.00.00, G111) The MCP tokens and OAuth grants acting in the workspace (their rows name it, shared/
     # mcp_global_tokens.py ``token_workspace``), in the deployment's MCPGTOKEN partition: each token's creator pointer,
     # then its row, only while the row names this workspace (mcp_tokens.py). Their audit trails (MCPAUDIT#{id}) are
     # kept.

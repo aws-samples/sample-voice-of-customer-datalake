@@ -23,7 +23,7 @@
  *       `METRIC#meta` (the earliest-date watermark, the data version);
  *     - voc-workspaces: a workspace's status (it stops for one being deleted);
  *     - its own async invoke, the Core key, the `jobs` publish (its end notice). No delete anywhere.
- *   (8.01.00, G114) It also runs once a day at 05:10 UTC (an EventBridge rule, `{mode: after_cancel}`: pay per use) to
+ *   (8.00.00, G114) It also runs once a day at 05:10 UTC (an EventBridge rule, `{mode: after_cancel}`: pay per use) to
  *   rebuild the days a cancelled workspace delete left stale (after_cancel.py; its grants: `grantAfterCancel`).
  * Neither has reserved concurrency (free; one rebuild per scope by the lock; the check is one run a day). No async
  * retry: the check's next day reads again, a rebuild's job row says how it ended.
@@ -65,7 +65,7 @@ export const JOB_PARTITIONS = ['JOB#category_reprocess', `WS#${WORKSPACE_ID_PATT
 export const META_PARTITIONS = ['METRIC#meta', `WS#${WORKSPACE_ID_PATTERN}#METRIC#meta`];
 /** A workspace's counters index partition (lambda/shared/metric_keys.py `workspace_counter_partition`). */
 const WORKSPACE_COUNTERS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#COUNTERS`;
-/** (8.01.00, G114) The daily run after cancelled workspace deletes (lambda/jobs/aggregates_check/after_cancel.py, LOCKSTEP:
+/** (8.00.00, G114) The daily run after cancelled workspace deletes (lambda/jobs/aggregates_check/after_cancel.py, LOCKSTEP:
  * `MODE`, `ROW_ATTRIBUTES`; the stale days: lambda/shared/stale_counter_days.py). At 05:10 UTC, after the check. */
 export const AFTER_CANCEL_MODE = 'after_cancel';
 const AFTER_CANCEL_DAILY = { hour: '5', minute: '10' };
@@ -76,7 +76,7 @@ export const AFTER_CANCEL_ROW_ATTRIBUTES = ['pk', 'sk', 'status', 'workspace_id'
   'cancelled_at'];
 /** What it reads of a workspace's stale days row (`WSDELETE` / `{ws}#STALE`). */
 export const STALE_DAYS_READ_ATTRIBUTES = ['pk', 'sk', 'stale_days'];
-/** What it writes: the job row's `counters_rebuild`, the stale days (taken out, or a pre-8.01.00 delete's added). */
+/** What it writes: the job row's `counters_rebuild`, the stale days (taken out, or a pre-8.00.00 delete's added). */
 export const AFTER_CANCEL_WRITE_ATTRIBUTES = ['pk', 'sk', 'counters_rebuild', 'stale_days'];
 /** A workspace's job partition (the rebuild jobs it starts: their rows, and the replay lock a dead holder frees). */
 const WORKSPACE_JOB_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#JOB#category_reprocess`;
@@ -118,7 +118,7 @@ function workerEnvironment(props: AggregatesWorkersProps): Record<string, string
   };
 }
 
-/** (8.01.00, G114) What the daily run after cancelled deletes adds to the rebuild worker's role, no delete anywhere:
+/** (8.00.00, G114) What the daily run after cancelled deletes adds to the rebuild worker's role, no delete anywhere:
  * - voc-workspaces: a Query of the delete rows' partition `WSDELETE`, projected to the job row's state; a GetItem there
  *   of the stale days alone; an UpdateItem there of `counters_rebuild` and `stale_days` alone, nothing returned (IAM
  *   cannot pin the sort key: the code writes the job row's `counters_rebuild` only while it has one, and the
@@ -213,7 +213,7 @@ export function createAggregatesRebuildWorker(scope: Construct, id: string,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     }),
   });
-  // (8.01.00, G114) the daily run after cancelled workspace deletes: an EventBridge rule, pay per use (its name no
+  // (8.00.00, G114) the daily run after cancelled workspace deletes: an EventBridge rule, pay per use (its name no
   // longer than the check's own schedule rule, so the deployment prefix budget is unchanged).
   scheduleWorker(worker, 'AggregatesRebuildAfterCancelSchedule', fn,
     props.uniqueName(`${AGGREGATES_REBUILD_FUNCTION_BASE_NAME}-daily`), events.Schedule.cron(AFTER_CANCEL_DAILY),

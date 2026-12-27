@@ -1,4 +1,4 @@
-"""shared/prioritization_ballots.py: where a board's ballots are while they move to their own partition (8.01.00,
+"""shared/prioritization_ballots.py: where a board's ballots are while they move to their own partition (8.00.00,
 G164; docs/prioritization.md "Storage")."""
 from typing import Any, Final
 

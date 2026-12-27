@@ -104,7 +104,7 @@ def transact(table: Any, entries: Sequence[Mapping[str, Any]], *, workspace: Wor
     entry naming the table. ``project_in``: ``(voc-projects, project id)``: the transaction also checks, last, that
     the scope's project stands (shared/project_writes.py ``project_writable_condition``, its ``META``; in a workspace
     the view builds it, shared/ws_repo.py ``project_in``), so a write beside it never lands once the project's delete
-    has fenced it (8.01.00, a participant link)."""
+    has fenced it (8.00.00, a participant link)."""
     if workspace is not None:
         return ws_table(workspace, table).transact_write_items(entries, project_in=project_in)
     named = [{action: {'TableName': table.name, **body} for action, body in entry.items()} for entry in entries]

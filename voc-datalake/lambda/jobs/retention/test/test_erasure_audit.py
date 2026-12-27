@@ -1,8 +1,8 @@
-"""voc-retention: the engineering phases' reading of earlier erasures (8.01.00, G72 and G73; jobs/retention/
+"""voc-retention: the engineering phases' reading of earlier erasures (8.00.00, G72 and G73; jobs/retention/
 erasure_audit.py, TENETS.md D5).
 
 - G72: an earlier erasure of the same address typed in another case is the same person's, by the address's hash
-  (its own ``address_hash``, or for a run before 8.01.00 its job row's ``restart_hash``): its citations are the
+  (its own ``address_hash``, or for a run before 8.00.00 its job row's ``restart_hash``): its citations are the
   person's (engineering_citations.py ``person_state``) and its unsettled ids settle with a later complete walk of the
   address (engineering_lineage.py ``_unsettled``).
 - G73: an erasure puts a ``started`` row before its first phase, in its own partition (``AUDIT#retention`` keeps one
@@ -33,7 +33,7 @@ KILLED_JOB: Final = 'er_0000000000a2'
 
 def _end_row(run_id: str, value: str, *, started: str, finished: str, complete: bool, job_id: str | None = None,
              address: bool = True) -> dict[str, Any]:
-    """An erasure by email's audit row (runs.py ``write_audit``); ``address`` False: one from before 8.01.00."""
+    """An erasure by email's audit row (runs.py ``write_audit``); ``address`` False: one from before 8.00.00."""
     return {'pk': AUDIT_PK, 'sk': f'{finished}#{run_id}', 'run_id': run_id, 'mode': 'erase', 'status': 'completed',
             'field': 'email', 'value_hash': sha256_hex(value), 'erased_sources': ['web'], 'started_at': started,
             'finished_at': finished, 'engineering_runs_complete': complete,
@@ -110,7 +110,7 @@ class TestAnEarlierErasureInAnotherCase:
 
     def test_its_ids_settle_with_a_later_complete_walk_of_the_other_case(self, aws):
         """The earlier run did not complete the engineering runs; a later one of the address in the other case did,
-        having started after it ended: the earlier run's tombstones are settled (before 8.01.00 they were not)."""
+        having started after it ended: the earlier run's tombstones are settled (before 8.00.00 they were not)."""
         aws['aggregates'].put_item(Item=_end_row('r_old', UPPER, started='2026-12-01T09:00:00+00:00',
                                                  finished='2026-12-01T09:05:00+00:00', complete=False,
                                                  job_id=OLD_JOB, address=False))

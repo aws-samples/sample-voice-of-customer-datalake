@@ -1,6 +1,6 @@
 /**
  * A DynamoDB stream's consumer that loses nothing in silence (#253): the feedback aggregator's and, with
- * `-c enableProjectsTtl=true`, voc-projects' TTL audit (lib/stacks/projects-ttl-audit.ts, 8.01.00).
+ * `-c enableProjectsTtl=true`, voc-projects' TTL audit (lib/stacks/projects-ttl-audit.ts, 8.00.00).
  *
  * Records the stream source gives up on (after `retryAttempts`) are otherwise DROPPED. The on-failure destination
  * keeps a pointer to each discarded shard range (shard id + sequence numbers, not the record bodies), so the gap is

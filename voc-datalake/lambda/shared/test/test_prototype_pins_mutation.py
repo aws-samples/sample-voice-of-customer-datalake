@@ -515,7 +515,7 @@ class TestThePinRow:
             PIN_ID, NOW_ISO, '', '', True)
 
     def test_put_is_conditional_and_lists_the_form_first(self):
-        """8.01.00 (G77): the form's registry row, put if absent, then the pin."""
+        """8.00.00 (G77): the form's registry row, put if absent, then the pin."""
         table = MagicMock()
         item = {'pk': 'a', 'form_id': FORM, 'created_at': NOW_ISO}
         pins.put_pin(table, item, workspace=None)

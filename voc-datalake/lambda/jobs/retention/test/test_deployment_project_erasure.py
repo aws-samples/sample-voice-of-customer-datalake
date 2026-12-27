@@ -214,7 +214,7 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
                                                  's3_extracted_key': 'elsewhere/b.txt'})
         read.assert_not_called()
         assert eraser._run[runs.UNCHECKED_FILES] == [f'{folder}raw/a.md', f'{folder}raw/b.png']
-        # (8.01.00, G99) A filename that holds the address is rewritten, and the file judged as any other.
+        # (8.00.00, G99) A filename that holds the address is rewritten, and the file judged as any other.
         record = {'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_DOC#c', 'filename': f'{REVIEWER}.pdf',
                   's3_raw_key': f'{folder}raw/c.pdf'}
         aws['projects'].put_item(Item=record)
@@ -239,7 +239,7 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
              's3_extracted_key': f'{folder}extracted/t1.txt', 'content_type': 'text/markdown'},
             # A link that failed (or is still being read) has no text to judge: not checked, by its text's key.
             {'sk': 'PRODUCT_DOC#l2', 'status': 'failed', 'filename': 'https://example.com/gone'},
-            # A link whose address names the person: its record rewritten (8.01.00, G99), its text judged as above.
+            # A link whose address names the person: its record rewritten (8.00.00, G99), its text judged as above.
             {'sk': 'PRODUCT_DOC#l3', 'status': 'failed', 'filename': f'https://example.com/?ref={REVIEWER}'},
         )
         for row in rows:
@@ -256,7 +256,7 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
     @pytest.mark.parametrize('field', ['url', 'final_url', 'title'])
     def test_a_links_address_where_it_ended_or_its_title_loses_the_address(self, aws, field):
         # Review Q10 (7.104.00 round 1): only `filename` was read, so a link whose redirect or title named the person
-        # (a profile page, `?ref=`) was judged by its text alone. Since 8.01.00 (G99) each is rewritten, every other
+        # (a profile page, `?ref=`) was judged by its text alone. Since 8.00.00 (G99) each is rewritten, every other
         # field kept, and the failed link (no text) is not checked.
         row = {'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_DOC#l9', 'status': 'failed',
                'source_kind': 'url', 'url': 'https://example.com/team', 'filename': 'https://example.com/team',
@@ -270,7 +270,7 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
 
     def test_a_product_proposal_holding_the_address_loses_it(self, aws, worker_context):
         # Review S3 (7.104.00 round 1): an extract's proposal keeps its sources' words (values, notes, quotes,
-        # questions) and names, which the erasure never judged; since 8.01.00 (G99) the address is taken out of each,
+        # questions) and names, which the erasure never judged; since 8.00.00 (G99) the address is taken out of each,
         # every other word and field kept.
         _seed_deployment(aws)
         gap = {'status': 'gap', 'value': '', 'citations': [], 'note': ''}
@@ -316,7 +316,7 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
     ], ids=['a-value', 'a-list-line', 'none', 'not-a-text-field'])
     def test_a_product_context_holding_the_address_loses_it(self, aws, worker_context, stored, after):
         # Review S8 (7.104.00 round 2): an accepted value copies a proposal's words into the product context. Since
-        # 8.01.00 (G99) the address is taken out of its text fields, never listed for review.
+        # 8.00.00 (G99) the address is taken out of its text fields, never listed for review.
         _seed_deployment(aws)
         row = {'pk': project_pk(DEP_LIVE, workspace=None), 'sk': 'PRODUCT_CONTEXT', **stored}
         aws['projects'].put_item(Item=row)
@@ -565,12 +565,12 @@ class TestTheDeploymentsWalkHandsOver:
          'library'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True,
           'library': True}, 'documents_library'),
-        # (8.01.00, G96) the scope's series read once more before it is done
+        # (8.00.00, G96) the scope's series read once more before it is done
         ({'links_done': True, 'pairs_done': True, 'projects_done': True,
           'library': True, 'documents_library_done': True, 'pin_forms_done': True}, 'series_recheck'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
           'documents_library_done': True, 'pin_forms_done': True, 'series_recheck': {}}, 'series_recheck'),
-        # (8.01.00, G90) then the scope's agents' run journals
+        # (8.00.00, G90) then the scope's agents' run journals
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
           'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True}, 'run_journals'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,

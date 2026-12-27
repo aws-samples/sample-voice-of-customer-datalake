@@ -27,7 +27,7 @@
  *     memberships' reads and updates and the participants' update, none a delete or a put, are in a second one,
  *     `RetentionReadsPolicy` (the walks' is near its own quota), so the inline policy stays whole with the engineering
  *     agents' puts and delete too;
- *   - (8.01.00, G91, G92) raw bucket, the whole-file originals: GetObject (listings policy) and PutObject (inline,
+ *   - (8.00.00, G91, G92) raw bucket, the whole-file originals: GetObject (listings policy) and PutObject (inline,
  *     `If-None-Match`) on the whole-file folders of `raw/` and one workspace id's `ws/{id}/raw/` and the deployment's
  *     `raw/s3_import/` (retention-whole-files.ts): an erasure rewrites a file without the erased records, and a
  *     whole-source erasure reads an upload's head to delete one no item points at;
@@ -150,7 +150,7 @@
  *     the test responses' and the boards' names one workspace id's `WS#{ws}#WATERMARK_KEYS` (each row's directory row;
  *     the sort key cannot be pinned, the code deletes `email_intake#sender#…` sort keys only; both are tenet 6's
  *     gaps in TENETS.md); no GetItem, Query or Scan of voc-watermarks (the DeleteItem returns the deleted row only to
- *     count it); `EMAIL_SENDERS_TABLE`; (8.01.00, G66, G67) the same DeleteItem on the inbox's content rows and copies
+ *     count it); `EMAIL_SENDERS_TABLE`; (8.00.00, G66, G67) the same DeleteItem on the inbox's content rows and copies
  *     rows, a BatchGetItem of the copies rows (listings policy) and, with the email inbox, the inbound bucket's
  *     `inbound-raw/` listing and deletes (retention-email-copies.ts);
  *   - (7.170.00) the user pool, in every build: AdminGetUser, one account by the erased address, at most two calls (as
@@ -250,14 +250,14 @@ const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID
  * the setup's `updated_by`) and the job's records' puts (`AUDIT#tombstone#prioritization`, the role is
  * voc-aggregates' audit writer) are the table's already.
  * IAM cannot pin the sort key: the delete reaches any row of a board (its rows, its setup, a room vote); the code
- * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps). (8.01.00, G164) The ballots' own partitions
+ * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps). (8.00.00, G164) The ballots' own partitions
  * (`PRIORITIZATION_BALLOTS`, `WS#{ws}#PRIORITIZATION_BALLOTS`, lambda/shared/prioritization_ballots.py), which hold
  * ballots and the move's marker only, so the delete there reaches no row and no setup; the board's own stay in this
  * release for the ballots scripts/projects/move_ballots.py has not moved yet, and the release after drops them.
  */
 const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, 'PRIORITIZATION_BALLOTS',
   `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION_BALLOTS`];
-/** (8.01.00, G64) The accounts an address is remembered for (lambda/shared/identity_rows.py, written by the users API):
+/** (8.00.00, G64) The accounts an address is remembered for (lambda/shared/identity_rows.py, written by the users API):
  *  deleted once an erasure by email's accounts phase ran (lambda/jobs/retention/accounts.py). */
 const IDENTITY_PARTITIONS = ['IDENTITY#*'];
 /**
@@ -306,7 +306,7 @@ const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by
   'deleted_at', 'deletion_started_at', 'completed_at', 'release',
   'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
   'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
-  // (8.01.00, G75) a document's derivation, of which the lineage reads its board requests only (lineage.py).
+  // (8.00.00, G75) a document's derivation, of which the lineage reads its board requests only (lineage.py).
   'derivation',
   // The provenance of a copied persona, of which the people fields walk reads `copied_by` (7.498.00, person_walks.py).
   'copied_from'];
@@ -359,7 +359,7 @@ const FEEDBACK_ID_INDEX_KEYS = ['pk', 'sk', 'gsi4pk'];
  * `dynamodb:Attributes` beside the keys, since that key may count a filter's names and the Query must never be refused
  * for them. Nothing is returned but the keys: `SPECIFIC_ATTRIBUTES` stays required, `ALL_ATTRIBUTES` refused.
  */
-// (8.01.00, G95) `replaced_person_fields`: an item whose replaced value only a kept Silver version holds
+// (8.00.00, G95) `replaced_person_fields`: an item whose replaced value only a kept Silver version holds
 // (lambda/jobs/retention/silver_history.py `candidates`).
 const FEEDBACK_ERASE_FILTER_ATTRIBUTES = ['author', 'csv_row_id', 'metadata', 'replaced_person_fields', 'source_id',
   'source_platform'];
@@ -377,10 +377,10 @@ const PROJECT_REGISTRY_KEYS = ['pk', 'sk'];
  */
 const LINEAGE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'input_feedback_ids', 'evidence_feedback_ids',
   'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation'];
-// (8.01.00, G90) a thread's `text`: the erased address taken out of it (lambda/shared/erasure_redact.py).
+// (8.00.00, G90) a thread's `text`: the erased address taken out of it (lambda/shared/erasure_redact.py).
 const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience', 'created_by_name',
   'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];
-/** (8.01.00, G99) The product rows' text an erasure by email takes the address out of (a document's record, a proposal,
+/** (8.00.00, G99) The product rows' text an erasure by email takes the address out of (a document's record, a proposal,
  * the product context: lambda/jobs/retention/product_text.py ``PRODUCT_TEXT_UPDATE_ATTRIBUTES``, which a test holds equal),
  * on the deployment's and one workspace id's `PROJECT#*` partitions only. */
 const PRODUCT_TEXT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'filename', 'url', 'final_url', 'title', 'fields', 'questions',
@@ -388,9 +388,9 @@ const PRODUCT_TEXT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'filename', 'url', 'final_ur
   'key_features', 'differentiators', 'known_limitations', 'non_goals', 'success_metrics', 'free_form_notes'];
 /** The partitions the lineage marks write: the deployment's and one workspace id's projects (their libraries too). */
 const LINEAGE_UPDATE_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
-/** (8.01.00, G69) The plan approvers' cap rows an erasure by email deletes (voc-agents, lambda/shared/plans_store.py). */
+/** (8.00.00, G69) The plan approvers' cap rows an erasure by email deletes (voc-agents, lambda/shared/plans_store.py). */
 const PLAN_CAP_PARTITIONS = ['PLANCAP#*'];
-/** (8.01.00, G69) The flag rows' partitions, whose editor rows an erasure by email deletes (lambda/shared/user_flags.py). */
+/** (8.00.00, G69) The flag rows' partitions, whose editor rows an erasure by email deletes (lambda/shared/user_flags.py). */
 const FLAG_EDITOR_PARTITIONS = ['USERFLAGS#*'];
 /** The partitions the de-identification writes: the deployment's and one workspace id's projects, comment threads and
  * review links. */
@@ -503,10 +503,10 @@ export interface RetentionWorkerProps {
   /** (8.00.00, W7b) voc-conversations and voc-memory: an erasure by email deletes the person's own conversations and
    *  personal memories (lambda/jobs/retention/person_own_data.py), their partitions only. */
   conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable;
-  /** (8.01.00, G66) The email inbox's bucket, by name, only with `-c inboundEmailDomain`: an erasure deletes the
+  /** (8.00.00, G66) The email inbox's bucket, by name, only with `-c inboundEmailDomain`: an erasure deletes the
    *  originals it reaches under `inbound-raw/` (retention-email-copies.ts). */
   inboundEmailBucketName?: string;
-  /** (8.01.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id
+  /** (8.00.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id
    *  (lambda/jobs/retention/lineage_jobs.py; retention-review-copies.ts holds the grants). */
   jobsTable: dynamodb.ITable;
 }
@@ -553,7 +553,7 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
   // (7.499.00, TENETS.md D5) An erasure by email's marker on an ended run's actors: retention-engineering-actors.ts.
   walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads));
-  // (8.01.00, G70) The knowledge packs' people, in place, in a policy of its own: retention-engineering-knowledge.ts.
+  // (8.00.00, G70) The knowledge packs' people, in place, in a policy of its own: retention-engineering-knowledge.ts.
   knowledgePackPolicy(worker, role, engineeringTable, agentsTable, partitions);
   walks.addStatements(new iam.PolicyStatement({
     sid: 'QueryAgentMemory',
@@ -616,7 +616,7 @@ function grantProjectsAccess(walk: iam.ManagedPolicy, projectsTable: dynamodb.IT
     },
   }));
   // UpdateItem in two statements (7.43.00; jobs/retention/project_people.py, which a test holds to both; a third since
-  // 8.01.00, product_text.py): the
+  // 8.00.00, product_text.py): the
   // lineage marks and the de-identification, each on the deployment's and one workspace id's partitions of its rows
   // only (7.48.00); no other attribute of a project row can be rewritten.
   // Neither asks for returned values (`dynamodb:ReturnValues` `NONE`), so neither reads a row back beyond its attributes.
@@ -625,7 +625,7 @@ function grantProjectsAccess(walk: iam.ManagedPolicy, projectsTable: dynamodb.IT
     LINEAGE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], PEOPLE_UPDATE_PARTITIONS,
     PEOPLE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
-  // (8.01.00, G99) and the product rows' text, a third statement on the projects' partitions alone.
+  // (8.00.00, G99) and the product rows' text, a third statement on the projects' partitions alone.
   walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], LINEAGE_UPDATE_PARTITIONS,
     PRODUCT_TEXT_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   // 7.43.00 (projects 3g-b): a workspace's projects are read by Query only, of that workspace's partitions on the
@@ -714,7 +714,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only);
   // since 8.00.00 (G164) the senders' own listing (`SENDER_DIRECTORY_PARTITIONS`), the watermarks' one kept for the
   // rows of before the upgrade until they expire.
-  // (8.01.00, G69) and the erased person's editor rows of other people's flags (`USERFLAGS#{sub}` / `EDITED#…`,
+  // (8.00.00, G69) and the erased person's editor rows of other people's flags (`USERFLAGS#{sub}` / `EDITED#…`,
   // lambda/jobs/retention/flag_editors.py): IAM cannot pin the sort key, the code deletes `EDITED#` rows only, never a
   // flag row (the person's way of working stays: tenet 3).
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
@@ -726,10 +726,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   role.addToPrincipalPolicy(keyScopedWriteStatement(workspacesTable, ['PutItem'], [ONE_WORKSPACE_AUDIT_PARTITION]));
   // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
   // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
-  // (8.01.00, G66, G67) and the content rows and copies rows an erasure reaches (retention-email-copies.ts)
+  // (8.00.00, G66, G67) and the content rows and copies rows an erasure reaches (retention-email-copies.ts)
   grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'],
     [...EMAIL_SENDER_PARTITIONS, ...EMAIL_COPY_PARTITIONS]);
-  // (8.01.00, G69) An erasure by email deletes the approver's plan cap row (voc-agents `PLANCAP#{sub}` / `META`, a count
+  // (8.00.00, G69) An erasure by email deletes the approver's plan cap row (voc-agents `PLANCAP#{sub}` / `META`, a count
   // of their active plans, after its tombstone: lambda/jobs/retention/plan_approvers.py), by key, on those partitions
   // only (shared/plans_store.py takes and gives back a slot on no row safely).
   grantKeyScopedWrites(props.agentsTable, role, ['DeleteItem'], PLAN_CAP_PARTITIONS);
@@ -812,7 +812,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       goneReadStatement(workspacesTable, `WS#${WORKSPACE_ID_PATTERN}`),   // 7.611.00: erase_gone_copies' records
       // 7.506.00: and a workspace's own erasure's Query of its board listing, keys alone (retention-board-grants.ts).
       workspaceBoardListingStatement(featureRequestsTable),
-      // (8.01.00, G104) A +1 delete record's workspace copy (`AUDIT#WS#{one id}`) has its email-derived id replaced,
+      // (8.00.00, G104) A +1 delete record's workspace copy (`AUDIT#WS#{one id}`) has its email-derived id replaced,
       // the copy's own update (lambda/jobs/retention/support_audit_ids.py): those attributes only, no returned values.
       // The deployment's record is updated by `ReadAndDeidentifyBoards` (the reads policy); the audit-row guard denies
       // every other change of an audit row (lib/utils/audit-row-guard.ts AUDIT_ID_REPLACERS).
@@ -823,7 +823,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of
   // its own (the walks' and reads' policies are at their quota): lib/stacks/retention-people-fields.ts.
   const peopleFields = peopleFieldsPolicy(worker, role, radarTable, props.agentsTable, projectsTable);
-  // (8.01.00, G113) The layout backfills' plans step: its Scan in the migration policy, its put inline.
+  // (8.00.00, G113) The layout backfills' plans step: its Scan in the migration policy, its put inline.
   grantLayoutBackfills(role, migration, props.agentsTable);
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
   grantParticipantsAccess(role, walks, reads, participantsTable);
@@ -847,7 +847,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // for review those that hold the address (lambda/jobs/retention/project_people.py); read only, nothing written.
   // 7.48.00: and the deployment's product documents' extracted text (every kind has one there), never an upload.
   // In the erasure walks' policy (7.72.00).
-  // (8.01.00, G95) An erasure by author, email or CSV row reads the kept Silver versions of the items whose such value
+  // (8.00.00, G95) An erasure by author, email or CSV row reads the kept Silver versions of the items whose such value
   // a correction replaced, to delete those that hold the erased value (lambda/jobs/retention/silver_history.py); read
   // only, of the Silver history's prefixes: the listing and the deletes are the raw deletes' grants.
   walks.addStatements(new iam.PolicyStatement({
@@ -932,13 +932,13 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf());   // (7.582.00)
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
-  grantWholeFileRewrites(role, listings, rawDataBucket);   // (8.01.00, G91, G92: retention-whole-files.ts)
-  // (8.01.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
+  grantWholeFileRewrites(role, listings, rawDataBucket);   // (8.00.00, G91, G92: retention-whole-files.ts)
+  // (8.00.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
   const emailCopiesEnvironment = grantEmailCopies(role, listings, props.watermarksTable, props.inboundEmailBucketName);
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
   // be a CloudFormation cycle); (8.00.00, W7b) in the listings policy, the inline one's margin under CDK's split.
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [functionName], 'SelfInvoke'));
-  // (8.01.00, G120 and G79) The erased person's accounts are deleted by the users API (VocApiStack), invoked by name, one
+  // (8.00.00, G120 and G79) The erased person's accounts are deleted by the users API (VocApiStack), invoked by name, one
   // synchronous call per erasure by email (lambda/jobs/retention/accounts.py): the worker holds no Cognito delete.
   const usersFunctionName = uniqueName(USERS_API_FUNCTION_BASE_NAME);
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [usersFunctionName], 'InvokeUsersForAccounts'));
@@ -953,14 +953,14 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     timeout: cdk.Duration.minutes(15),
     memorySize: 512,
     // No hidden re-drive, no event older than 40 minutes, a failure record of an invocation that died or an event
-    // dropped late, its send in the migration policy (8.01.00, G80, G119: retention-invoke.ts).
+    // dropped late, its send in the migration policy (8.00.00, G80, G119: retention-invoke.ts).
     ...retentionInvokeSettings(createRetentionFailureRecord(worker, migration, uniqueName, kmsKey)),
     environment: {
       FEEDBACK_TABLE: feedbackTable.tableName,
       AGGREGATES_TABLE: aggregatesTable.tableName,
       // (8.00.00, W7b) the person's own conversations and personal memories (person_own_data.py)
       CONVERSATIONS_TABLE: props.conversationsTable.tableName, MEMORY_TABLE: props.memoryTable.tableName,
-      // (8.01.00, G75) the persona jobs' results the lineage passes rewrite (lineage_jobs.py)
+      // (8.00.00, G75) the persona jobs' results the lineage passes rewrite (lineage_jobs.py)
       JOBS_TABLE: props.jobsTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       RADAR_TABLE: radarTable.tableName,
@@ -974,13 +974,13 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       AGENTS_TABLE: props.agentsTable.tableName,
       // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
       EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
-      ...emailCopiesEnvironment,   // (8.01.00, G66) the inbox's originals, with the email inbox only
+      ...emailCopiesEnvironment,   // (8.00.00, G66) the inbox's originals, with the email inbox only
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
-      // (7.582.00) its runs' objects; (8.01.00, G124) the transcripts' lifetime (-c engineeringTranscriptDays)
+      // (7.582.00) its runs' objects; (8.00.00, G124) the transcripts' lifetime (-c engineeringTranscriptDays)
       ...engineeringObjectEnvironment(props.engineering?.workspaceBucket, worker),
       ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with the voice personas
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
-      // (8.01.00, G120 and G79) the users API, by name: the erased person's accounts (accounts.py)
+      // (8.00.00, G120 and G79) the users API, by name: the erased person's accounts (accounts.py)
       USERS_FUNCTION: usersFunctionName,
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
@@ -1003,7 +1003,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     // 04:15 UTC — after the memory retention run (03:15), off the quarter-hour ticks.
     events.Schedule.cron({ hour: '4', minute: '15' }),
     events.RuleTargetInput.fromObject({ mode: 'retention' }));
-  // (8.01.00, G124) the engineering transcripts' daily expiry, its deletes recorded first (no fixed cost).
+  // (8.00.00, G124) the engineering transcripts' daily expiry, its deletes recorded first (no fixed cost).
   scheduleEngineeringTranscripts(worker, fn, uniqueName, props.engineering?.workspaceBucket);
   return fn;
 }

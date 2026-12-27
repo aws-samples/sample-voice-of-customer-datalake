@@ -1,4 +1,4 @@
-"""voc-retention: an erasure by email takes the address out of a project's product rows (8.01.00, G99; TENETS.md D5;
+"""voc-retention: an erasure by email takes the address out of a project's product rows (8.00.00, G99; TENETS.md D5;
 the projects walk's product parts, project_people.py).
 
 A project's product documents' records (``PRODUCT_DOC#``: a file's ``filename``, a link's ``url``, ``final_url`` and
@@ -7,7 +7,7 @@ A project's product documents' records (``PRODUCT_DOC#``: a file's ``filename``,
 (``PRODUCT_CONTEXT``: its text fields, shared/product_fields.py ``STRING_FIELDS``) are the team's words, and copies of
 the sources'. An erasure by email keeps each row and takes the address out of its text (shared/erasure_redact.py: the
 literal address, case-insensitive, becomes ``[removed]``; a name or the words around it stay; a product context field
-is cut to its own length). Before 8.01.00 these rows were only listed for review.
+is cut to its own length). Before 8.00.00 these rows were only listed for review.
 
 The writes, for one row (``ProductTextEraser.erase``), the projects walk's rule (project_people.py "The writes"): its
 change is worked out from the row as read (``PRODUCT_TEXT_ATTRIBUTES`` of its kind, each one ``redacted``); the

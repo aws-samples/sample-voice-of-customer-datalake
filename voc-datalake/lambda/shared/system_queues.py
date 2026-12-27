@@ -9,7 +9,7 @@ For each queue: the message count, the age of the oldest message (CloudWatch
 `ApproximateAgeOfOldestMessage`, omitted when CloudWatch has no point) and up to three bodies,
 redacted and cut. A body is shown only when it parses and names no workspace (shared/system_log_scope.py,
 TENETS.md D8: the deployment's admins read this, and their group grants nothing inside a workspace); every
-other sampled message is counted in `withheld`, never shown. A queue counted only (8.01.00: voc-retention's failure
+other sampled message is counted in `withheld`, never shown. A queue counted only (8.00.00: voc-retention's failure
 record, whose erasure events carry the erased value; ops_alerts.py `COUNTED_ONLY_QUEUES`) is never received from at
 all: its every message is `withheld`. The peek is a `ReceiveMessage` with `VisibilityTimeout=0`: nothing is
 deleted and the messages stay visible, but each peek raises their receive count by one. These
@@ -73,7 +73,7 @@ def _sample(sqs: Any, url: str) -> tuple[list[str], list[str], int, list[str]]:
 
 def _read_queue(sqs: Any, slug: str, queue_name: str) -> tuple[dict[str, Any], list[str]]:
     """(the queue's answer, every sampled message's sent time: the withheld ones' too, for its age). A queue counted
-    only (``COUNTED_ONLY_QUEUES``, 8.01.00) is never received from: every message is withheld, its age CloudWatch's."""
+    only (``COUNTED_ONLY_QUEUES``, 8.00.00) is never received from: every message is withheld, its age CloudWatch's."""
     try:
         url = sqs.get_queue_url(QueueName=queue_name)['QueueUrl']
         attributes = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=list(_COUNT_ATTRIBUTES))

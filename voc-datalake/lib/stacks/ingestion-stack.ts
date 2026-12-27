@@ -579,7 +579,7 @@ export class VocIngestionStack extends VocStack {
     // The ingestor reads only records naming this bucket: the API also invokes it
     // directly (POST /s3-import/reprocess), so the bucket in an event is not trusted.
     fn.addEnvironment(S3_IMPORT_BUCKET_ENV, this.s3ImportBucket.bucketName);
-    // A refused upload in a workspace being deleted goes to its delete (8.01.00, G108; ingestion-late-uploads.ts).
+    // A refused upload in a workspace being deleted goes to its delete (8.00.00, G108; ingestion-late-uploads.ts).
     grantLateUploadHandOff(this, fn, (baseName) => this.uniqueName(baseName));
 
     // Add event notifications for each suffix

@@ -199,7 +199,7 @@ function BallotRecorded({ title, text, erasureNote }: {
       <div className="space-y-1">
         <h2 className="text-sm font-semibold text-text-strong">{title}</h2>
         <p className="text-sm text-text">{text}</p>
-        {/* (8.01.00) The ballot's id, the one way to ask for this anonymous ballot's erasure. */}
+        {/* (8.00.00) The ballot's id, the one way to ask for this anonymous ballot's erasure. */}
         {erasureNote === null ? null : <p className="text-xs text-muted break-all">{erasureNote}</p>}
       </div>
     </div>

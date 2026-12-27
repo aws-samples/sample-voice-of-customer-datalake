@@ -1,4 +1,4 @@
-"""A retention run's long lists, kept in rows of its own job partition, never in its hand-over's payload (8.01.00, G81;
+"""A retention run's long lists, kept in rows of its own job partition, never in its hand-over's payload (8.00.00, G81;
 TENETS.md D5).
 
 A run hands over to a fresh invocation with its state in the invoke payload, which Lambda caps at 256 KB. A list that

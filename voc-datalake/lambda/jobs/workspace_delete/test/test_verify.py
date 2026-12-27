@@ -1,4 +1,4 @@
-"""The hard delete's verify pass checks every sweep positively, and reports what is left per sweep (8.01.00, G109; the
+"""The hard delete's verify pass checks every sweep positively, and reports what is left per sweep (8.00.00, G109; the
 owner's decision): each prefix and partition a sweep of ``SWEEPS`` named must hold nothing, read one by one (not only
 that a list or a registry is gone), and the job row and the platform's completed audit row carry ``verified``, every
 sweep named with what was found left (counts, never a key)."""
@@ -93,7 +93,7 @@ def test_the_report_names_every_sweep_and_folds_a_part_into_its_sweep():
 # ── Positive checks: what a sweep named, not only its list or registry ──────────────────────────────────────────
 
 def test_a_row_written_late_into_a_partition_an_owner_list_named_is_found_after_the_list_is_gone(seeded):
-    """The conversations list is deleted last; before 8.01.00 the check read only the list, so a partition it had
+    """The conversations list is deleted last; before 8.00.00 the check read only the list, so a partition it had
     named and that holds a row again (a write that raced the fence) passed."""
     _run(seeded, 'conversations')
     assert _check(seeded, 'conversations') == 0

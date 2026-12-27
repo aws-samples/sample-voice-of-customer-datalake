@@ -1,7 +1,7 @@
-"""Where a board's ballots are while they move to a partition of their own (8.01.00, G164; docs/prioritization.md
+"""Where a board's ballots are while they move to a partition of their own (8.00.00, G164; docs/prioritization.md
 "Storage", shared/prioritization_keys.py).
 
-Since 8.01.00 both ballot writers (api/projects_handler.py, a signed-in reviewer's; api/ballots_handler.py, a room
+Since 8.00.00 both ballot writers (api/projects_handler.py, a signed-in reviewer's; api/ballots_handler.py, a room
 vote's) write each ballot to the ballots' own partition, ``PRIORITIZATION_BALLOTS`` (a workspace's
 ``WS#{ws}#PRIORITIZATION_BALLOTS``: ``ballots_pk``), never beside the rows in ``PRIORITIZATION``. A ballot written
 before stays where it is until scripts/projects/move_ballots.py copies it, reads the copy back, records the old one's

@@ -2,11 +2,11 @@
 to take the person off the rows that record who did something (VBF-2, TENETS.md D5; board_ballots.py runs them in its
 walk, each scope's part carrying the current one): the scope's agents and workflows (``fields``: person_fields.py
 ``agents_step``, their decided runs' journals among them), then (7.498.00) its personas' copiers (``personas``) and
-plan mode's approvers (``plans``: plan_approvers.py; a workspace's own job's since 8.01.00), then (8.01.00, the
+plan mode's approvers (``plans``: plan_approvers.py; a workspace's own job's since 8.00.00), then (8.00.00, the
 deployment's scope only) the flag rows the person edited (``flags``: flag_editors.py), then (8.00.00, W7b) the person's own
 conversations and personal memories, deleted (``own``: person_own_data.py), and (7.499.00, with voc-engineering) the ended
 engineering runs' starters and actors, set to the erased marker (``engineering``: engineering_actors.py, the owner's
-decision of 2026-12-08; a run still under way left and counted), then (8.01.00, G70, with voc-engineering and
+decision of 2026-12-08; a run still under way left and counted), then (8.00.00, G70, with voc-engineering and
 voc-agents) the knowledge packs' people, the same marker in place (``knowledge``: engineering_knowledge.py), where the
 job walks engineering runs (engineering_actors.py ``actor_scopes``: the job's own scope, and, 8.00.00 per workspace,
 for the deployment's job each listed workspace's own). The engineering walk is here, not in engineering_lineage.py's
@@ -28,7 +28,7 @@ project_people.py walks the same rows for the address; this walk has the subs (b
 after that phase), and its grants are the people fields policy's.
 
 The plans (voc-agents, shared/plans_store.py): plan_approvers.py (the deployment's job by the person's listings and
-their cap row; since 8.01.00 a workspace's own job by its agents registry too).
+their cap row; since 8.00.00 a workspace's own job by its agents registry too).
 
 The audit trail is board_ballots.py's: ``started`` puts the job's record before the first change.
 
@@ -70,12 +70,12 @@ __all__ = ['carries', 'scope_start', 'scope_step']
 FIELDS_PART: Final = 'fields'
 PERSONAS_PART: Final = 'personas'
 PLANS_PART: Final = 'plans'
-#: (8.01.00, G69) the flag rows the person edited, the deployment's scope only (flag_editors.py)
+#: (8.00.00, G69) the flag rows the person edited, the deployment's scope only (flag_editors.py)
 FLAGS_PART: Final = 'flags'
 #: (8.00.00, W7b) the person's own conversations and personal memories, deleted (person_own_data.py)
 OWN_PART: Final = 'own'
 ENGINEERING_PART: Final = 'engineering'
-#: (8.01.00, G70) the knowledge packs' people, last, so a part carried from before keeps its place
+#: (8.00.00, G70) the knowledge packs' people, last, so a part carried from before keeps its place
 KNOWLEDGE_PART: Final = 'knowledge'
 _ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, FLAGS_PART, OWN_PART, ENGINEERING_PART, KNOWLEDGE_PART)
 #: voc-projects in the walk's tables (handler.py ``_tables``, which names it by this literal; project_people.py's
@@ -110,7 +110,7 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
                text: LiteralRedactor | None = None) -> dict[str, Any] | None:
     """One step of the scope's current walk (``carried``: one part, ``carries``); the scope's next part, None once its
     last walk is done. ``clock``: the wall clock the engineering runs' last month is read from; ``objects``: the
-    engineering runs' object erasure (engineering_actors.py); ``text`` (8.01.00, G70): the erased address's free-text
+    engineering runs' object erasure (engineering_actors.py); ``text`` (8.00.00, G70): the erased address's free-text
     rule, for the engineering runs' conversations and the knowledge packs' rejection reasons. A part of the wrong
     shape fails the job (ValueError)."""
     name, part = next(iter(carried.items()), ('', None))

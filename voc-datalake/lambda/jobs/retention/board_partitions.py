@@ -1,14 +1,14 @@
-"""voc-retention: the two partitions a board's ballot walk reads while the ballots move (8.01.00, G164;
+"""voc-retention: the two partitions a board's ballot walk reads while the ballots move (8.00.00, G164;
 shared/prioritization_ballots.py, docs/prioritization.md "Storage").
 
-Since 8.01.00 a board's ballots are written to their own partition (``PRIORITIZATION_BALLOTS``, a workspace's
+Since 8.00.00 a board's ballots are written to their own partition (``PRIORITIZATION_BALLOTS``, a workspace's
 ``WS#{ws}#PRIORITIZATION_BALLOTS``), and the ones written before stay in the board's (``PRIORITIZATION``) until
 scripts/projects/move_ballots.py moves them and writes the scope's done marker. A board's walk (board_ballots.py, a
 signed-in person's ballots and the rows' and setup's labels; room_ballots.py, a room vote's ballot) is one part a
 step, ``{from: key, ballots: bool}``: the board's partition first (``ballots`` false), then the ballots' own
 (``ballots`` true). The signed-in walk always reads the board's partition (its rows and setup hold the labels it
 clears); the room walk, which looks at ballots only, starts in the ballots' own partition once the scope's marker
-exists (``start_part``). A part carried from before 8.01.00 (``{from}`` alone) is a part of the board's partition.
+exists (``start_part``). A part carried from before 8.00.00 (``{from}`` alone) is a part of the board's partition.
 """
 from __future__ import annotations
 

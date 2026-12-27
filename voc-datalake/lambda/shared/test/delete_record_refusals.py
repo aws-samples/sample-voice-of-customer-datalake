@@ -1,4 +1,4 @@
-"""A table whose delete records cannot be written (8.01.00, G115): the doubles the record-first tests share.
+"""A table whose delete records cannot be written (8.00.00, G115): the doubles the record-first tests share.
 
 Every delete is recorded before it runs (shared/delete_audit.py ``record_before_delete``), so a test proves that a
 record refused (as a throttle or a missing grant would refuse it) deletes nothing. The refusal is only for the

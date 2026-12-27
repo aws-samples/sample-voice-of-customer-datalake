@@ -315,7 +315,7 @@ describe('handler: delete', () => {
   });
 });
 
-describe('handler: the digest key (8.01.00, G79)', () => {
+describe('handler: the digest key (8.00.00, G79)', () => {
   const withDigest = { DigestParameterName: DIGEST_PARAMETER };
 
   it('mints 32 random bytes as hex, distinct each call', () => {

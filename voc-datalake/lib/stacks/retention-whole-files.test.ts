@@ -1,5 +1,5 @@
 /**
- * @fileoverview 8.01.00 (G91, G92): voc-retention reads and rewrites the whole-file originals an erasure reaches,
+ * @fileoverview 8.00.00 (G91, G92): voc-retention reads and rewrites the whole-file originals an erasure reaches,
  * only in their own folders of the deployment's `raw/` and one workspace id's `ws/{id}/raw/` (and the deployment's
  * S3 import originals), never a workspace's import originals, never another prefix; the read in its listings policy,
  * the put in its inline policy.
@@ -24,7 +24,7 @@ const statements = () => roleStatements(template,
   findWorkerFunction(template, 'voc-retention-').Role['Fn::GetAtt'][0]);
 const paths = (resource: string) => [...resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? []);
 
-describe('voc-retention and the whole-file originals (8.01.00, G91, G92)', () => {
+describe('voc-retention and the whole-file originals (8.00.00, G91, G92)', () => {
   it('reads and puts in the whole-file folders only', () => {
     for (const action of ['s3:GetObject', 's3:PutObject']) {
       const found = statements().filter((s) => s.effect === 'Allow' && s.actions.length === 1

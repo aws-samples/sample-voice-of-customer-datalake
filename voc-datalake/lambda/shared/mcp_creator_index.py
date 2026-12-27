@@ -1,8 +1,8 @@
-"""The global MCP tokens' creator index, completed by the tokens API itself (8.01.00, G113; docs/mcp.md).
+"""The global MCP tokens' creator index, completed by the tokens API itself (8.00.00, G113; docs/mcp.md).
 
 Every global token is minted with a keys-only pointer row (shared/mcp_global_tokens.py ``creator_index_item``:
 ``MCPGTOKEN`` / ``CREATOR#{sub}#TOKEN#{id}``), so "my tokens" is a key-condition Query on the caller's prefix. A token
-minted before the index has no pointer until the index is complete. Before 8.01.00 an operator's script completed it
+minted before the index has no pointer until the index is complete. Before 8.00.00 an operator's script completed it
 (scripts/mcp_tokens/backfill_creator_index.py, still usable by hand); since then the list route does, as a step of its
 own read while the mark (``CREATOR_INDEX_MARKER_SK``) is missing: ``index_pass``.
 

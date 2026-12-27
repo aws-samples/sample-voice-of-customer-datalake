@@ -17,7 +17,7 @@ Cheapest first, so nothing is spent on mail that is dropped (docs/email-intake.m
    DEFERRED (left in ``inbound/``, retried the next day), never lost;
 8. the message goes through the source policy (``pii: redact`` by default) and the queue
    schema, the original is kept under ``inbound-raw/<item id>/`` (a workspace's ``inbound-raw/ws/<ws>/<item id>/``
-   since 8.01.00; 90-day lifecycle), its copies named under its people (``IntakeState.record_copies``), and the
+   since 8.00.00; 90-day lifecycle), its copies named under its people (``IntakeState.record_copies``), and the
    ``inbound/`` copy is deleted. When the source profile permits a raw copy (not by default:
    ``pii: redact``), the email is also kept in the raw lake (``email_intake.raw_keep``), and so is
    filtered mail (``FILTERED_REASONS``) with its ``drop-reason``.
@@ -285,7 +285,7 @@ def _queue(ctx: IntakeContext, message: dict[str, Any]) -> bool:
 
 
 def _archive(ctx: IntakeContext, key: str, item_id: str) -> str:
-    # (8.01.00, G66) a workspace's own folder: shared/email_intake_keys.py ``original_prefix``
+    # (8.00.00, G66) a workspace's own folder: shared/email_intake_keys.py ``original_prefix``
     prefix = original_prefix(item_id, ctx.state.workspace)
     ctx.s3.copy_object(Bucket=ctx.bucket, Key=f'{prefix}message.eml',
                        CopySource={'Bucket': ctx.bucket, 'Key': key})
@@ -411,7 +411,7 @@ def _accept(ctx: IntakeContext, prepared: _Prepared, key: str, thread_id: str, i
     raw_uri = keep_raw(ctx.s3, ctx.raw_bucket, prepared.raw, prepared.item_id, scope=ctx.state.workspace)
     if raw_uri:
         message['s3_raw_uri'] = raw_uri
-    # (8.01.00, G66) Every copy named under the email's people before the message is queued: an erasure by email
+    # (8.00.00, G66) Every copy named under the email's people before the message is queued: an erasure by email
     # reaches the original (and a raw copy a failed queueing leaves unnamed) even when the item keeps no address.
     ctx.state.record_copies(_people(prepared), original=attachments_key, raw_key=_raw_key(raw_uri))
     if not _queue(ctx, message):
@@ -484,7 +484,7 @@ def _decided(ctx: IntakeContext, prepared: _Prepared, key: str) -> Outcome:
     if outcome.status != 'accepted' and outcome.reason in FILTERED_REASONS:
         raw_uri = keep_raw(ctx.s3, ctx.raw_bucket, prepared.raw, prepared.item_id, outcome.reason,
                            scope=ctx.state.workspace)
-        # (8.01.00, G66) No item ever names a filtered email's copy: its people's raw copies row does.
+        # (8.00.00, G66) No item ever names a filtered email's copy: its people's raw copies row does.
         ctx.state.record_copies(_people(prepared), raw_key=_raw_key(raw_uri))
     return outcome
 

@@ -202,7 +202,7 @@ def put_list(list_id: str):
 @tracer.capture_method
 def remove_list(list_id: str):
     """Admin: the list, its memberships and project links go; the people stay. Recorded before anything goes, once
-    per list (8.01.00, G115: a record that cannot be written deletes nothing, the 503)."""
+    per list (8.00.00, G115: a record that cannot be written deletes nothing, the 503)."""
     scope = require_participants_reader(_event(), write=True)
     table = _table()
     require_list(table, _list_id(list_id), workspace=scope.workspace)
@@ -245,7 +245,7 @@ def delete_member(list_id: str, person_id: str):
     require_list(table, _list_id(list_id), workspace=scope.workspace)
     person = _person_id(person_id)
     if _is_member(table, list_id, person, scope.workspace):
-        # Recorded before the removal (8.01.00, G115), a new row each time (a person may be added again): a record
+        # Recorded before the removal (8.00.00, G115), a new row each time (a person may be added again): a record
         # that cannot be written removes nothing (the 503).
         record_before_delete(table, kind='participant_list_member',
                              target=delete_target(scope.workspace, list_id=list_id, person_id=person),
@@ -356,7 +356,7 @@ def put_person(person_id: str):
 @tracer.capture_method
 def erase_person_route(person_id: str):
     """Admin: erase the scope's person under the body's ``legal_basis`` (docs/participants.md -> Erasure). First
-    (8.01.00, G103) the erasure of their stored address on the scope's feedback boards starts, under the same basis
+    (8.00.00, G103) the erasure of their stored address on the scope's feedback boards starts, under the same basis
     (shared/participant_supports.py: voc-retention re-keys their +1s), so a later promote finds no address to make a
     participant of again; a person already gone (a cut erasure's tail) starts none."""
     event = _event()

@@ -161,7 +161,7 @@ def post_project_participants(project_id: str):
         raise NotFoundError(PROJECT_NOT_FOUND)
     intake = collect_people(table, branded_scope_settings(table, workspace=workspace), body, created_by=sub, workspace=workspace,
                             reader=admin)
-    # Each link checks the project in its own transaction (8.01.00): a delete begun since the read above is refused
+    # Each link checks the project in its own transaction (8.00.00): a delete begun since the read above is refused
     # every link it would not read.
     targets = [*(('LIST', list_id) for list_id in list_ids), *(('PERSON', person_id) for person_id in intake.person_ids)]
     if not link_while_project_stands(table, project_id, targets, sub, projects=link_projects_table(),

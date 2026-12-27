@@ -72,7 +72,7 @@ def clear_personas(table: Any, project_id: str, *, workspace: WorkspaceScope | N
                    before_delete: Callable[[str], None] | None = None) -> ClearedPersonas:
     """Delete every unprotected persona row of the project, one by one; a failed delete never stops the rest. A key
     the workspace layer refuses (``OutOfScopeError``) is a programming error: raised, never counted as failed.
-    ``before_delete(sort_key)`` runs right before each delete (8.01.00, G115: its record, written first); when it
+    ``before_delete(sort_key)`` runs right before each delete (8.00.00, G115: its record, written first); when it
     raises, that persona is kept and counted as failed, the rest still go."""
     result = ClearedPersonas()
     for row in _persona_rows(table, project_id, workspace=workspace):

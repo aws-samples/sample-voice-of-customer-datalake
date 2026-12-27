@@ -1,4 +1,4 @@
-"""An erasure by email takes the address out of the free text people typed (8.01.00, G90; TENETS.md D5;
+"""An erasure by email takes the address out of the free text people typed (8.00.00, G90; TENETS.md D5;
 shared/erasure_redact.py: the literal address, case-insensitive, becomes ``[removed]``; the words around it, and every
 other address, stay).
 

@@ -7,7 +7,7 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
   count), each ballot ``BALLOT#{row}#user:{sub}`` (a signed-in reviewer's) or ``#anon:{id}`` (a room's), the scoring
   setup ``CONFIG`` (``config_version``, the next edit's base, shared/prioritization_axes.py), the legacy scores
   ``SCORES`` and (8.00.00) each project's row count ``ROWCOUNT#{project}`` (shared/prioritization_row_counts.py); and
-  (8.01.00, G164) the ballots' own partition ``PRIORITIZATION_BALLOTS``: each ballot written since 8.01.00 or moved
+  (8.00.00, G164) the ballots' own partition ``PRIORITIZATION_BALLOTS``: each ballot written since 8.00.00 or moved
   there (scripts/projects/move_ballots.py), and the move's done marker ``MOVED``. Each moves to
   ``WS#{d}#PRIORITIZATION`` / ``WS#{d}#PRIORITIZATION_BALLOTS`` with every attribute as it is (``board_item``): the
   marker too, so default's board reads as moved exactly when the deployment's did (its old partition then holds no
@@ -78,7 +78,7 @@ def board_item(item: dict[str, Any]) -> dict[str, Any]:
         raise Refused(VERIFICATION_FIXTURE)
     sk = str(item[copier.MIGRATED_FROM]['sk'])
     if str(item[copier.MIGRATED_FROM].get('pk', '')) == PRIORITIZATION_BALLOTS_PK:
-        # (8.01.00, G164) The ballots' own partition holds ballots and the move's marker, nothing else.
+        # (8.00.00, G164) The ballots' own partition holds ballots and the move's marker, nothing else.
         if sk == BALLOTS_MOVED_SK:
             return item
         if not sk.startswith(BALLOT_SK_PREFIX):

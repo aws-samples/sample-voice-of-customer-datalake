@@ -1,4 +1,4 @@
-"""The processor HOLDS a deleting workspace's messages while its delete can still be cancelled (8.01.00, G107;
+"""The processor HOLDS a deleting workspace's messages while its delete can still be cancelled (8.00.00, G107;
 shared/held_messages.py), so a cancel replays them: before, they were dropped and lost. Driven through the real
 ``lambda_handler`` and status check (test_workspace_status.py's world), with the hard delete on."""
 import gzip

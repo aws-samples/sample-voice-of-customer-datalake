@@ -21,7 +21,7 @@ Otherwise ``HIGH_POINTS`` or more points is ``high``, ``MEDIUM_POINTS`` or more 
 The cue words are read in the review's own language: ``original_text`` against the table of its detected
 ``original_language`` (the primary subtag: ``pt-BR`` reads ``pt``, ``zh-TW`` ``zh``), English when the table has no
 such language or none was detected (``CUE_FALLBACK_LANGUAGE``); a translation (``normalized_text``) is read against
-the English words too, as before 8.01.00. Length, the number and the boilerplate check read the translation when the
+the English words too, as before 8.00.00. Length, the number and the boilerplate check read the translation when the
 review has one, else the original.
 Length is script-aware: in scripts written without spaces between words (Chinese, Japanese
 kana, Thai, ...) every ``CJK_CHARS_PER_WORD`` characters count as one word and each such
@@ -94,7 +94,7 @@ SPECIFIC_TERMS: Final = (
     'baggage', 'luggage', 'ticket', 'support', 'agent', 'wait', 'delay', 'cancel',
 )
 
-# (8.01.00, G230) The same kinds of concrete product and service terms in each UI language other than English: real
+# (8.00.00, G230) The same kinds of concrete product and service terms in each UI language other than English: real
 # words of that language, written by hand (a fixed table, no model call). Prefixes, like the English ones: each
 # matches the word it starts (``reembols`` matches reembolso, reembolsaron, ...). A noun that is short or means
 # something else on its own (French ``vol``, Polish ``lot``: a flight, and a theft or ``lot`` in other words) is

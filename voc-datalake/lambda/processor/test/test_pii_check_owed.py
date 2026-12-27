@@ -1,4 +1,4 @@
-"""(8.01.00, G121) A live record whose name and address check Comprehend owed it (``pii_check: pending``, set by the
+"""(8.00.00, G121) A live record whose name and address check Comprehend owed it (``pii_check: pending``, set by the
 source policy): the processor reads it again before enriching it, stores it marked only when the model fails again,
 queues its recheck first, and the recheck applies the stricter texts in place, its Silver version kept first, the
 change stamped and the mark removed. On moto, through the real ``record_handler`` (shared/pii_check.py)."""
@@ -95,7 +95,7 @@ def test_the_recheck_applies_the_stricter_text_in_place_with_its_version_and_sta
     (version,) = versions
     assert (version['reason'], version['item']['pii_check']) == ('pii_check', 'pending')
     assert 'original_text' in version['changed_fields']
-    # (8.01.00, the owner's decision) The version kept first holds the stricter text too, and records the change.
+    # (8.00.00, the owner's decision) The version kept first holds the stricter text too, and records the change.
     assert version['item']['original_text'] == '[NAME] here: the app crashes, mail [EMAIL]'
     assert 'Jane Doe' not in json.dumps(version)
     assert 'original_text' in version['redacted']['fields']
@@ -135,7 +135,7 @@ GERMAN = 'Max Mustermann wartet seit Tagen auf die Lieferung'
 
 @pytest.fixture
 def opted_in() -> None:
-    """(8.01.00, G122) The forms source redacts and opted in to the model's pass (``pii_llm``)."""
+    """(8.00.00, G122) The forms source redacts and opted in to the model's pass (``pii_llm``)."""
     profile = {'id': 'feedback_form', 'label': 'Forms', 'pii': 'redact', 'pii_llm': True}
     handler._settings_cache['sources'] = (float('inf'), SourceSettings([profile], None))
 

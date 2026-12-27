@@ -70,7 +70,7 @@ def test_a_workspace_link_is_its_row_its_pointer_its_listing_its_registry_row_an
     [route] = partition_items(table, f'DOCSHARE#{share_id}')
     assert set(route) == {'pk', 'sk', 'workspace_id', 'routed_at', 'ttl'}
     assert route['workspace_id'] == A.ws
-    # The route expires with the link (its ttl), leaving an expired link dark; the registry row (8.01.00, G78) a month
+    # The route expires with the link (its ttl), leaving an expired link dark; the registry row (8.00.00, G78) a month
     # after it, so the workspace's delete always finds the link while any row of it is left.
     [registry] = partition_items(table, review_link_registry_pk(workspace=A))
     assert (registry['sk'], registry['ttl'], route['ttl']) == (

@@ -129,7 +129,7 @@ def engineering(aws) -> Iterator[dict[str, Any]]:
     # voc-agents with its listing index, as core-stack.ts (VBF-2 part b: an erasure by email pages its listings).
     tables = {'engineering': create_pk_sk_table(ENGINEERING_TABLE, dynamodb),
               'agents': create_table_with_gsi1(dynamodb, AGENTS_TABLE, agents_store.AGENTS_INDEX)}
-    seed_layout_marks(tables['agents'])   # (8.01.00, G113) backfilled: no window here starts the layout backfills
+    seed_layout_marks(tables['agents'])   # (8.00.00, G113) backfilled: no window here starts the layout backfills
     cognito, pool = _UserPool(), _UserPool.POOL
     # The memory's erasure writes typed values, through a low-level client of its own (the handler's).
     client = boto3.client('dynamodb', region_name=resource.region_name)
@@ -375,7 +375,7 @@ class TestTheLineagePassReachesTheEngineeringRuns:
         with recorded_calls(aws, engineering['client']) as calls:
             result = handler.handle_event(_job(aws, 'email', ADDRESS), worker_context)
 
-        # (8.01.00, G70: and its own connections' listing, ``CONNECTIONS#{WS}``, the knowledge packs' walk)
+        # (8.00.00, G70: and its own connections' listing, ``CONNECTIONS#{WS}``, the knowledge packs' walk)
         own = (f'WS#{WS}#', f'ISSUE_RUN#{WS}', memory_erasure.TOMBSTONE_PK, f'CONNECTIONS#{WS}')
         assert result['status'] == 'completed'
         assert [call for call in calls if call[1] in (ENGINEERING_TABLE, AGENTS_TABLE)
@@ -545,7 +545,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
         carried = runs.new_run({'run': runs.carried_state(run)}, 'erase')
         carried.update(field='email', job_id=JOB_ID, legal_basis=BASIS, started_by_sub='sub-admin')
         eraser = agent_memory.AgentMemoryEraser(carried, tables, ADDRESS, directory, client=engineering['client'])
-        for _step in range(60):   # (8.01.00, G74: one page a step)
+        for _step in range(60):   # (8.00.00, G74: one page a step)
             cursor = eraser.step(json.loads(json.dumps(cursor)))
             if cursor is None:
                 break
@@ -879,7 +879,7 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     source = RETENTION_WORKER.read_text(encoding='utf-8')
     claims, runs_read = _ts_partitions('issueClaims'), _ts_partitions('runReads')
     run_updates, memory = _ts_partitions('runUpdates'), _ts_partitions('agentMemory')
-    # (8.01.00, G70) The knowledge packs' walk: the scopes' connections, then each connection's partition
+    # (8.00.00, G70) The knowledge packs' walk: the scopes' connections, then each connection's partition
     # (lib/stacks/retention-engineering-knowledge.ts).
     connections, repos = _ts_partitions('connections'), _ts_partitions('repos')
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
@@ -906,7 +906,7 @@ def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set
     if request.get('IndexName'):
         return listing
     if 'CONNECTIONS#' in json.dumps(request.get('ExpressionAttributeValues') or {}):
-        return {'pk', 'sk'}   # (8.01.00, G70: the knowledge packs' walk lists a scope's connections by their keys)
+        return {'pk', 'sk'}   # (8.00.00, G70: the knowledge packs' walk lists a scope's connections by their keys)
     return claims if 'ISSUE_RUN#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues')) \
         else people
 

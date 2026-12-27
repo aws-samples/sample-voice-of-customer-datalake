@@ -1,4 +1,4 @@
-"""scripts/workspaces/pin_form_ids_backfill.py (8.01.00, G77): every pin form holding pins before 8.01.00 is listed in
+"""scripts/workspaces/pin_form_ids_backfill.py (8.00.00, G77): every pin form holding pins before 8.00.00 is listed in
 its own scope's pin form registry, so an erasure, an export and a workspace's delete reach its pins after its form
 row and prototype are gone; dry by default, idempotent, the pins never written (moto)."""
 from __future__ import annotations

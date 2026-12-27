@@ -63,7 +63,7 @@ def test_check_again_answers_its_outcome_and_audits_the_ask(route, table, outcom
     row = audit['Item']
     assert (row['pk'], row['kind'], row['outcome'], row['actor']['kind'], row.get('release')) == (
         'AUDIT#model_check', 'model_check.start', outcome, 'admin', '7.618.0')
-    # (8.01.00, G86) the audit row names the admin; the check, its event and its logs only the kind
+    # (8.00.00, G86) the audit row names the admin; the check, its event and its logs only the kind
     assert (bool(row['actor']['sub']), start.call_args.kwargs['by']) == (True, model_check.BY_ADMIN)
 
 

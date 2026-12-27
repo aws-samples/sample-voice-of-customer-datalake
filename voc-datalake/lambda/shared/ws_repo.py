@@ -1926,7 +1926,7 @@ class WorkspaceTable:
         condition. A cancelled transaction's error propagates: its reasons name the caller's entries first and the
         check last.
 
-        ``project_in``: ``(voc-projects, project id)`` (8.01.00): the transaction also checks, last of all, that this
+        ``project_in``: ``(voc-projects, project id)`` (8.00.00): the transaction also checks, last of all, that this
         view's OWN workspace's project stands (``_project_check``), so a participant link put beside it never lands
         once the project's delete has fenced it (shared/participants_lists.py ``link_while_project_stands``).
         """

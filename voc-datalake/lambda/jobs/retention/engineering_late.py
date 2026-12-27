@@ -1,4 +1,4 @@
-"""voc-retention: the engineering actors walk's late pass, for runs that race an erasure (8.01.00, G71; TENETS.md D5).
+"""voc-retention: the engineering actors walk's late pass, for runs that race an erasure (8.00.00, G71; TENETS.md D5).
 
 The actors walk (engineering_actors.py) reads each scope's runs month by month, each run once. Two races were left
 (7.500.00): a run under way read clean on which the person then acts on a prefix the walk had passed, and a run started
@@ -20,7 +20,7 @@ now ends with a late pass, read-only, before the next scope:
 
 What is left: a run read clean by the late pass itself on which the person acts before the job ends (its window is the
 late pass's own length, a page of META and prefix reads per run, not the whole walk's), and a run started after the
-late pass listed its last month. A part carried from before 8.01.00 has no ``since``: that scope's late pass is skipped
+late pass listed its last month. A part carried from before 8.00.00 has no ``since``: that scope's late pass is skipped
 (once, across the deploy).
 """
 from __future__ import annotations

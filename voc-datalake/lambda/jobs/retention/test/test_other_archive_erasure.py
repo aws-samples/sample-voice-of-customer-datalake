@@ -1,4 +1,4 @@
-"""An item's other date folders go with it (8.01.00, G94; shared/retention.py ``other_archive_folders``).
+"""An item's other date folders go with it (8.00.00, G94; shared/retention.py ``other_archive_folders``).
 
 On the old code a run deleted only the folder the item's ``s3_raw_uri`` names, so a later day's copy of the same review
 stayed until a whole-source erasure. Now every folder the item records (``also_archived_on``) goes, every version, in

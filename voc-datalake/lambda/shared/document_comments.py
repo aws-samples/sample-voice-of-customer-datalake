@@ -452,7 +452,7 @@ def _author_view(author: object, *, team: bool) -> dict[str, Any]:
 
 def thread_view(item: Mapping[str, Any], *, team: bool) -> dict[str, Any]:
     """A thread as the API returns it. Only the project's team sees a reviewer's address. A thread whose persona was
-    deleted since carries ``author_deleted_at`` (shared/persona_delete.py, 8.01.00)."""
+    deleted since carries ``author_deleted_at`` (shared/persona_delete.py, 8.00.00)."""
     raw_replies = item.get('replies')
     replies = raw_replies if isinstance(raw_replies, list) else []
     view = {key: item.get(key) for key in (

@@ -24,7 +24,7 @@ describe('voc-retention reaches the email inbox\'s sender rows', () => {
     expect(JSON.stringify(worker().Environment.Variables.EMAIL_SENDERS_TABLE)).toMatch(/Watermarks/);
   });
 
-  it('holds two statements on voc-watermarks: DeleteItem on the sender, content and copies rows, BatchGetItem on the copies rows (8.01.00)', () => {
+  it('holds two statements on voc-watermarks: DeleteItem on the sender, content and copies rows, BatchGetItem on the copies rows (8.00.00)', () => {
     const onWatermarks = statements().filter((s) => /Watermarks/.test(s.resource)
       && s.actions.some((a) => a.startsWith('dynamodb:')));
     expect(onWatermarks.map((s) => [s.effect, s.actions[0]]).sort()).toStrictEqual([

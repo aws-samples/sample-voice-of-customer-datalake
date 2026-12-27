@@ -473,7 +473,7 @@ class TestTheWalkHandsOver:
          'pin_form_pages'),
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
           'pin_forms': ['pf_' + 'a' * 16]}, 'pin_forms'),
-        # (8.01.00, G77) then the forms only the scope's pin form registry names.
+        # (8.00.00, G77) then the forms only the scope's pin form registry names.
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
           'pin_forms_done': True}, 'pin_form_id_pages'),
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
@@ -526,7 +526,7 @@ def _pin_records_after_an_erasure(aws, worker_context) -> list[dict]:
 
 
 def _list_form(aws, document_id: str, scope: WorkspaceScope | None) -> None:
-    """The form's pin form registry row (8.01.00, G77: put before its first pin, shared/prototype_pins.py
+    """The form's pin form registry row (8.00.00, G77: put before its first pin, shared/prototype_pins.py
     ``list_pin_form``)."""
     prototype_pins.list_pin_form(aws['aggregates'], prototype_pins.pin_form_id(document_id), workspace=scope,
                                  at=STAMP)
@@ -545,7 +545,7 @@ def pin_reads(aws) -> Generator[list[str]]:
 
 @pytest.mark.usefixtures('projects_env')
 class TestTheRegistryReachesOrphanPins:
-    """8.01.00, G77: a pin form whose row the forms page deleted and whose prototype row is gone too is named by no
+    """8.00.00, G77: a pin form whose row the forms page deleted and whose prototype row is gone too is named by no
     row but its scope's pin form registry; the walk reads it last, and reads each form's pins once."""
 
     def test_an_orphan_form_s_pins_are_reached_in_every_scope(self, aws, worker_context):

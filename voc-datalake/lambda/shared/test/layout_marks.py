@@ -1,4 +1,4 @@
-"""Test support (8.01.00, G113): both layout backfills' marks in a voc-agents table, as voc-retention writes them
+"""Test support (8.00.00, G113): both layout backfills' marks in a voc-agents table, as voc-retention writes them
 (jobs/retention/layout_backfills.py): a world whose export and hard delete run as on an upgraded deployment once the
 backfills have finished. A test of the refusal before them deletes the mark it needs gone."""
 from __future__ import annotations

@@ -29,7 +29,7 @@ read and its delete is still deleted. A row the index's filter rules out is neve
 full size of the index items it reads, filtered or not (both project every attribute): keys only saves the bytes
 returned, not read units.
 
-The re-read (8.01.00, G96): once the walk reaches its end, it reads once more what a late write or the index's
+The re-read (8.00.00, G96): once the walk reaches its end, it reads once more what a late write or the index's
 replication lag could have kept from it: by source id the id partition again, by the day walk yesterday's and today's
 partitions (UTC, as of that invocation), after a short settle (``RECHECK_SETTLE_SECONDS``, once a job), each hit decided
 as the first pass decides it (a row already erased is gone, a row that no longer matches is left). Its cursor is the
@@ -75,7 +75,7 @@ DAY_KEYS: Final = FEEDBACK_BY_DATE_POSITION
 ID_KEYS: Final = FEEDBACK_BY_ID_POSITION
 #: A by-id read's cursor: the Query's ``LastEvaluatedKey``.
 ID_START: Final = 'id_start'
-#: (8.01.00, G96) Set on the cursor of the walk's re-read (the module docstring), and how long the re-read waits first
+#: (8.00.00, G96) Set on the cursor of the walk's re-read (the module docstring), and how long the re-read waits first
 #: (once a job: the index's replication lag is usually well under a second).
 RECHECK: Final = 'recheck'
 RECHECK_SETTLE_SECONDS = 1.0
@@ -139,7 +139,7 @@ class IndexWalk:
     matches: Callable[[Mapping[str, Any]], bool]
     recheck_read: IndexRead
     settle: Callable[[], None] = _settle
-    #: (8.01.00, G95) The job's reach into the kept Silver versions (silver_history.py), or None: a hit that does not
+    #: (8.00.00, G95) The job's reach into the kept Silver versions (silver_history.py), or None: a hit that does not
     #: match but names the job's field as replaced has its matching versions erased, the item itself left.
     history: SilverHistory | None = None
     _positions: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
@@ -160,7 +160,7 @@ class IndexWalk:
         for hit in hits:
             key = {'pk': hit['pk'], 'sk': hit['sk']}
             if _names_no_workspace(key):
-                # (8.01.00, G97) Never read through the workspace layer (it would refuse the key): handed on unread, for
+                # (8.00.00, G97) Never read through the workspace layer (it would refuse the key): handed on unread, for
                 # the caller to skip and count (handler.py ``_without_unscoped_rows``), never erased.
                 rows.append(key)
                 continue
@@ -257,7 +257,7 @@ def index_walk(run: dict[str, Any], value: str, feedback: Any, workspaces_table:
         raise ValueError('The erasure cursor is not the one its job reads')
     hits = erase_filter(field_name, value, source, STORE_FEEDBACK, scope)
     if history is not None:
-        # (8.01.00, G95) and the items whose replaced value only a kept Silver version holds (silver_history.py)
+        # (8.00.00, G95) and the items whose replaced value only a kept Silver version holds (silver_history.py)
         hits = hits | history.candidates()
     if by_id:
         partition = feedback_id_partition(scope, feedback_item_id(str(source), value))

@@ -172,7 +172,7 @@ class TestThePartitionRead:
         assert raised.value.message == 'Aggregates table not configured'
 
     def test_the_query_names_the_partition_key(self):
-        """The board's partition, then (8.01.00, G164) its ballots' own."""
+        """The board's partition, then (8.00.00, G164) its ballots' own."""
         table = MagicMock()
         table.query.side_effect = [{'Items': [{'sk': 'ROW#row-1'}]}, {'Items': []}]
         with patch('projects_handler.get_aggregates_table', return_value=table):

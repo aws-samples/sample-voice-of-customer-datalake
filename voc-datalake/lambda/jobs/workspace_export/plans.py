@@ -16,7 +16,7 @@ never ``approver_username``, the listing index's keys, the slot flag, the journa
 ``test_run`` (``LEFT_OUT``).
 
 Plans approved before 7.617.00 have no registry row until the deployment's backfill has written its mark
-(``plans_store.BACKFILL_MARK``; since 8.01.00, G113, voc-retention runs it on its own:
+(``plans_store.BACKFILL_MARK``; since 8.00.00, G113, voc-retention runs it on its own:
 jobs/retention/layout_backfills.py, scripts/workspaces/plans_registry_backfill.py stays a manual fallback): until then
 the registry's first page stops the export by name (refusals.py ``ExportRefused``, ``PLANS_BACKFILL_PENDING``) instead
 of leaving such a plan out.

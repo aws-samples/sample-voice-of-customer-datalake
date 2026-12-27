@@ -43,7 +43,7 @@
  * exists but holds no usable key pair (a hand edit) is never overwritten: the
  * create refuses it (ParameterAlreadyExists) and the deploy stops, naming it.
  *
- * THE DIGEST KEY (8.01.00, G79). The same resource mints, once, the
+ * THE DIGEST KEY (8.00.00, G79). The same resource mints, once, the
  * deployment's digest key (`DigestParameterName`, `/[<prefix>-]voc/digest/key`):
  * 32 random bytes, hex, that keys the HMAC a short-lived row names a person's
  * address by (lambda/shared/deployment_digest.py). An existing value is never

@@ -1,6 +1,6 @@
-"""voc-retention reaches a board's ballots in both partitions while they move (8.01.00, G164;
+"""voc-retention reaches a board's ballots in both partitions while they move (8.00.00, G164;
 jobs/retention/board_partitions.py, shared/prioritization_ballots.py): an erasure by email and an erasure by
-``ballot_id`` delete the ballot written since 8.01.00 in the ballots' own partition, and the copy written before still in
+``ballot_id`` delete the ballot written since 8.00.00 in the ballots' own partition, and the copy written before still in
 the board's, until the scope's done marker exists. End to end in moto, as test_board_ballots.py and
 test_room_ballot_erasure.py."""
 from __future__ import annotations
@@ -112,7 +112,7 @@ class TestAnErasureByBallotId:
         assert board_partitions.start_part(view, scope, {}, 'bad') == {'from': None, 'ballots': True}
         assert board_partitions.start_part(table_view(None, aws['aggregates']), None, {}, 'bad') == {
             'from': None, 'ballots': False}
-        # A part already under way is carried as it is, and a part from before 8.01.00 is the board's.
+        # A part already under way is carried as it is, and a part from before 8.00.00 is the board's.
         assert board_partitions.start_part(view, scope, {'from': None, 'ballots': True}, 'bad')['ballots']
         assert board_partitions.board_part({'from': {'pk': 'x', 'sk': 'y'}}, 'bad') == {
             'from': {'pk': 'x', 'sk': 'y'}, 'ballots': False}

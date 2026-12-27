@@ -1,5 +1,5 @@
 """Feedback-board and participant deletes are recorded (shared/delete_audit.py): requests, +1s, boards, lists and
-their members. Since 8.01.00 (G115) each record is written BEFORE its delete, and a record that cannot be written
+their members. Since 8.00.00 (G115) each record is written BEFORE its delete, and a record that cannot be written
 deletes nothing: the 503 ``delete_not_recorded``."""
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def test_a_removed_support_is_recorded_as_its_board_pool_owner_never_admin(world
                     body=body)['support']['support_id']
     ok(lambda_context, 'DELETE', f'/feature-requests/{request_id}/supports/{support_id}', claims=BOARD_2)
     [row] = _audit(world)
-    # (8.01.00, G104) the +1 by its keyed reference: its id (derived from the supporter's address) is never kept
+    # (8.00.00, G104) the +1 by its keyed reference: its id (derived from the supporter's address) is never kept
     assert (row['kind'], row['target'], row['actor']) == (
         'feature_request_support', {'request_id': request_id, 'support_ref': support_ref(request_id, support_id)},
         {'sub': 'board-sub-2', 'kind': 'user'})

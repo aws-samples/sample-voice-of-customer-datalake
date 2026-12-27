@@ -54,7 +54,7 @@ const FIELD_COPY: Record<ErasureJobField, { labelKey: string }> = {
 
 /** An item id / CSV row id is unique only within a source, so the API requires `source` for these. */
 const SOURCE_SCOPED_FIELDS: ReadonlySet<ErasureField> = new Set<ErasureField>(['source_id', 'csv_row_id'])
-/** A room vote's ballot id (8.01.00) names no source: the API refuses one, so none is offered or sent. */
+/** A room vote's ballot id (8.00.00) names no source: the API refuses one, so none is offered or sent. */
 const SOURCELESS_FIELDS: ReadonlySet<ErasureField> = new Set<ErasureField>(['ballot_id'])
 
 function isErasureField(value: string): value is ErasureField {

@@ -1,4 +1,4 @@
-"""voc-workspace-delete and a workspace's MCP credentials (8.01.00, G111), on moto: a personal MCP token and an OAuth
+"""voc-workspace-delete and a workspace's MCP credentials (8.00.00, G111), on moto: a personal MCP token and an OAuth
 grant minted or approved inside a workspace name it (``workspace``, shared/mcp_global_tokens.py) and live in
 voc-projects' one ``MCPGTOKEN`` partition, keyed by no workspace, a token with its creator pointer beside it. The
 ``mcp_tokens`` entry (jobs/workspace_delete/mcp_tokens.py) deletes the workspace's, pointer first, each row only while

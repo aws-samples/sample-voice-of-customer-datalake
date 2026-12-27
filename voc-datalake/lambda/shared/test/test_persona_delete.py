@@ -1,7 +1,7 @@
-"""shared/persona_delete.py: a persona's objects deleted before its row, its review threads marked after (8.01.00,
+"""shared/persona_delete.py: a persona's objects deleted before its row, its review threads marked after (8.00.00,
 G117, TENETS.md D5).
 
-Before 8.01.00 a persona's delete swept its avatars and revisions after the row, best effort, so an object the bucket
+Before 8.00.00 a persona's delete swept its avatars and revisions after the row, best effort, so an object the bucket
 refused stayed for good, and its review threads were not marked. Here, against moto: what the persona's container
 owns goes (every version), another project's and an unstamped object the row does not name stay; a refused object is
 a ``ServiceError`` with nothing deleted; and the deleted persona's threads, the project's own or (a company persona)

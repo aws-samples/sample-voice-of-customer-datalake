@@ -1,4 +1,4 @@
-"""voc-workspace-delete's replay of a cancelled delete's held messages (8.01.00, G107; held_replay.py): each held body
+"""voc-workspace-delete's replay of a cancelled delete's held messages (8.00.00, G107; held_replay.py): each held body
 sent back to the processing queue as SQS first gave it, oldest first, its row then deleted; only while the delete
 reads cancelled and the workspace active; recorded on the job row and in the platform's audit (moto)."""
 from __future__ import annotations

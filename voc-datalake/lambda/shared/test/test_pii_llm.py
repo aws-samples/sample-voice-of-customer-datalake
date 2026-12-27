@@ -1,7 +1,7 @@
-"""(8.01.00, G122) The enrichment model's name and address pass for a language Comprehend does not read
+"""(8.00.00, G122) The enrichment model's name and address pass for a language Comprehend does not read
 (shared/pii_llm.py), opted in per source profile (``pii_llm``), and its place in the recheck and the edits.
 
-Before 8.01.00 a German or French review kept every name and address: only the regex rules ran on it.
+Before 8.00.00 a German or French review kept every name and address: only the regex rules ran on it.
 """
 from __future__ import annotations
 

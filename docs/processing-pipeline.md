@@ -541,7 +541,7 @@ started, the earliest-date watermark lowered, the scope's data version bumped. I
   `gsi2-by-workspace-counter`, then by key) through the workspace layer, and stops, cancelled, once
   the workspace is being deleted. The deployment's job finds its stored counters with a filtered Scan
   of voc-aggregates (they have no listing index), as the script does.
-- **After a cancelled workspace delete** (8.01.00). While a workspace is `deleting` the aggregator skips
+- **After a cancelled workspace delete** (8.00.00). While a workspace is `deleting` the aggregator skips
   its stream records, and records each one's day on the workspace's stale days (`WSDELETE` /
   `{ws}#STALE` in voc-workspaces, day strings only; `lambda/shared/stale_counter_days.py`). A cancel marks
   the delete's job row `counters_rebuild` `pending`. Once a day at 05:10 UTC (an EventBridge rule, pay per
@@ -551,7 +551,7 @@ started, the earliest-date watermark lowered, the scope's data version bumped. I
   out and ends `completed`, the job's id and outcome on the row (`job_id`, `last_job_id`, `rebuilt_days`).
   It waits while the workspace is deleting again or another replay holds its lock; a job that did not
   recount every day is tried again, three times, then the rebuild ends `failed` with what to do
-  (`WorkspaceCountersRebuildFailed`). A delete cancelled before 8.01.00 (its marker a string) gets the
+  (`WorkspaceCountersRebuildFailed`). A delete cancelled before 8.00.00 (its marker a string) gets the
   days of its fence and its cancel. No operator step.
 
 Least privilege (`lib/stacks/aggregates-check-worker.ts`): the day Query, the Scan, the workspace

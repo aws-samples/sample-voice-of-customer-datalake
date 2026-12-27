@@ -8,7 +8,7 @@ remain the board is kept and the answer says how many (``done: false``); the cal
 and resumes where the last one stopped. When none remain the board itself is deleted.
 
 Each deleted request and the board itself are recorded (``shared.delete_audit``, ``AUDIT#delete`` in
-the feature-requests table) as the admin who deleted them, BEFORE each delete (8.01.00, G115): a request once
+the feature-requests table) as the admin who deleted them, BEFORE each delete (8.00.00, G115): a request once
 (a delete resumed after it stopped writes no second row), the board a new row each time (the seeded board's id can
 come back); a record that cannot be written deletes nothing more (``DeleteNotRecorded``, the 503), and the call that
 repeats resumes. In a workspace (``workspace``) every row read and deleted is the workspace's own, and its records

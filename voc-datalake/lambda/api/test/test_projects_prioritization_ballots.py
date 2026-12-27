@@ -42,7 +42,7 @@ from botocore.exceptions import ClientError
 from shared import project_gate as _gate_module
 
 PARTITION = 'PRIORITIZATION'
-#: (8.01.00, G164) Where a ballot is written: the ballots' own partition (shared/prioritization_ballots.py).
+#: (8.00.00, G164) Where a ballot is written: the ballots' own partition (shared/prioritization_ballots.py).
 BALLOTS_PARTITION = 'PRIORITIZATION_BALLOTS'
 LEGACY_SK = 'SCORES'
 
@@ -247,7 +247,7 @@ class FakeAggregatesTable(ConditionalFakeTable):
 
     # -- helpers -----------------------------------------------------------
     def find_ballot(self, row_id, subject) -> dict | None:
-        """The ballot as the board reads it (8.01.00, G164): its copy in the ballots' own partition over one written
+        """The ballot as the board reads it (8.00.00, G164): its copy in the ballots' own partition over one written
         before in the board's (shared/prioritization_ballots.py ``merged_ballot``)."""
         sort_key = f'BALLOT#{row_id}#user:{subject}'
         old, new = self.items.get((PARTITION, sort_key)), self.items.get((BALLOTS_PARTITION, sort_key))
@@ -528,7 +528,7 @@ class TestTwoReviewersBothPersist:
     def test_the_read_is_a_single_query_on_one_partition(self, api_gateway_event, lambda_context):
         """One read for the whole page, not one per document: this page already
         fans out per project, so a per-document partition would multiply reads. Since
-        8.01.00 (G164) that is one read per partition, the board's and its ballots' own."""
+        8.00.00 (G164) that is one read per partition, the board's and its ballots' own."""
         table = FakeAggregatesTable()
         for document_id in ('row-1', 'row-2', 'row-3'):
             _patch_scores(table, api_gateway_event, lambda_context,
@@ -2162,7 +2162,7 @@ class TestTheResponseIsThreeMapsKeyedByRow:
         assert status == 200
         assert body['rows']['row-1']['project_id'] == 'proj-1'
         assert body['rows']['row-1']['document_ids'] == ['prd-1', 'prfaq-1']
-        assert len(table.query_calls) == 2  # the board's partition and its ballots' own (8.01.00, G164)
+        assert len(table.query_calls) == 2  # the board's partition and its ballots' own (8.00.00, G164)
 
     def test_a_ballot_naming_a_row_that_no_longer_resolves_is_ignored(
         self, api_gateway_event, lambda_context

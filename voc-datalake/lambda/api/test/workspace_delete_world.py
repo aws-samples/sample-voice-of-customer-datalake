@@ -1,4 +1,4 @@
-"""The world of the platform's workspace delete route tests (8.01.00: the read, G110, and the cancel's replay, G107):
+"""The world of the platform's workspace delete route tests (8.00.00: the read, G110, and the cancel's replay, G107):
 voc-workspaces and voc-aggregates in moto behind workspaces_handler.py, the workspace Acme Outfitters (``acme``) with
 its listing row, its admin ADA and the platform admin PAT, the hard delete on and the delete job's invoke a mock."""
 from __future__ import annotations

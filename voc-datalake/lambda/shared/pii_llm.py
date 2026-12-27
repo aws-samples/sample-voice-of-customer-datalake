@@ -1,4 +1,4 @@
-"""The enrichment model's name and address pass, for a language Comprehend does not read (8.01.00, G122; tenet 1).
+"""The enrichment model's name and address pass, for a language Comprehend does not read (8.00.00, G122; tenet 1).
 
 Amazon Comprehend finds names and postal addresses in English and Spanish only (shared/pii_redaction.py). A source
 profile may opt in, ``pii_llm: true`` (shared/source_profiles.py; off by default), to have the enrichment model find

@@ -129,7 +129,7 @@ def test_comprehend_names_and_addresses_replace_after_patterns(monkeypatch):
 
 
 def test_comprehend_failure_keeps_the_pattern_result_says_it_is_pending_and_counts_a_metric(monkeypatch):
-    # (8.01.00, G121) The result says the check the model owed is still to come, so the live paths mark it.
+    # (8.00.00, G121) The result says the check the model owed is still to come, so the live paths mark it.
     monkeypatch.setenv('PII_COMPREHEND', '1')
     client = MagicMock()
     client.detect_pii_entities.side_effect = RuntimeError('throttled')

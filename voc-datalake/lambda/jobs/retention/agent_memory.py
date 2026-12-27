@@ -42,7 +42,7 @@ who started the job, ``kind`` ``erasure``, the job id; a rerun keeps the first) 
 then every row naming them in another scope de-identified, then their partition deleted. The tombstone also refuses
 the person to the memory from then on (store.py ``_erased``), a lasting refusal even for a person the memory never
 held (no delete record is written then: nothing was deleted); an operator lifts it only by deleting that one
-tombstone row with the account's own credentials (no role of the app may: the audit-row guard). (8.01.00, G74) One
+tombstone row with the account's own credentials (no role of the app may: the audit-row guard). (8.00.00, G74) One
 page of one person's erasure in one scope a step (erasure.py ``erase_person_page``: the tombstone, a page of the count,
 of one partition's de-identification or of the deletes), its position carried in the cursor (``page``), so a person
 with a large memory is erased across hand-overs; a job cut short is finished by the next (the erasure reads what is
@@ -66,7 +66,7 @@ one scope a step; a workspace's own job in its own scope only, its tombstone key
 them everywhere).
 
 The cursor: ``{resolved: true, pending: [sub, …]}``, and while the first is being erased, ``scopes`` (its position,
-engineering_scopes.py), ``deleted`` (whether a scope walked so far deleted a row of theirs) and (8.01.00) ``page``
+engineering_scopes.py), ``deleted`` (whether a scope walked so far deleted a row of theirs) and (8.00.00) ``page``
 (where their erasure in that scope resumes, erasure.py ``checked_position``); one of the wrong shape fails the job
 (ValueError).
 """
@@ -102,7 +102,7 @@ _BAD_STATE: Final = 'a carried agent memory person is not one'
 #: any scope walked so far deleted a row of theirs.
 SCOPES: Final = 'scopes'
 DELETED: Final = 'deleted'
-#: (8.01.00, G74) Where the first pending person's erasure in the current scope resumes (erasure.py).
+#: (8.00.00, G74) Where the first pending person's erasure in the current scope resumes (erasure.py).
 PAGE: Final = 'page'
 _CURSOR_KEYS: Final = frozenset({'resolved', 'pending', SCOPES, DELETED, PAGE})
 
@@ -186,7 +186,7 @@ class AgentMemoryEraser(PersonPhase):
         is taken off the saved row, counted erased when any row of theirs was deleted in any scope (``deleted``, carried
         between scopes), else refused (the tombstone only), on the deployment's job only (a workspace's own job counts
         neither: whether the deployment's directory holds the person is not its admins' to learn). A step cut short is
-        finished by the next: each erasure reads what is left. (8.01.00, G74) One page a step (``page``: where the
+        finished by the next: each erasure reads what is left. (8.00.00, G74) One page a step (``page``: where the
         person's erasure in the scope resumes): the scope is left once its last page is done."""
         sub = pending[0]
         fixed = engineering_lineage.fixed_scopes(self._run)

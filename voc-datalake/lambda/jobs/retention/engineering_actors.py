@@ -44,9 +44,9 @@ show the count; stop or finish those runs (the run
 monitor's Stop), then run the erasure again. An ended run whose Stop is still closing its tasks as the walk passes
 keeps the person on those few rows (a rerun reaches them). Two races were left (7.500.00): a run under way read
 clean on which the person then acts on a prefix the walk has passed, before the job ends, and a run the person starts
-after the walk has passed its month. Since 8.01.00 (G71) each scope's walk ends with a late pass that reads both
+after the walk has passed its month. Since 8.00.00 (G71) each scope's walk ends with a late pass that reads both
 again, read-only, and counts each that names the person under way (engineering_late.py).
-(8.01.00, G70) The run's reactions reads and its conversation are walked too, so a live run naming the person only
+(8.00.00, G70) The run's reactions reads and its conversation are walked too, so a live run naming the person only
 there is counted.
 
 Each value is changed in its own UpdateItem, conditioned on it still holding the value read (person_fields.py
@@ -66,7 +66,7 @@ that workspace (but one among the deployment's scopes, walked already), each mon
 runs list, 7.47.00 to 7.50.00, is not reached), then each listed run: its ``META`` by one Query (``sk`` = ``META``),
 then, an ended run, its rows by one Query page a step for each sort-key prefix of ``ROW_PREFIXES`` (never its
 records or spend rows), every read strongly consistent and projected to its keys and those fields (META's ``status``
-too). (8.01.00, G70) Its reactions reads (``REACTIONS#…``: a person's hand trigger's ``asked_by``, ``human:<sub>``,
+too). (8.00.00, G70) Its reactions reads (``REACTIONS#…``: a person's hand trigger's ``asked_by``, ``human:<sub>``,
 becomes ``human:erased:person``) and, last, its conversation (``MSG#…``, projected to ``message``:
 engineering_messages.py, a person's sender id the marker and the erased address in a summary ``[removed]``, counted in
 ``free_text_redacted``).
@@ -108,7 +108,7 @@ child's seeds again against its ``CHILD#`` row before they go), S3's markers (``
 at past a page of kept versions only (None: its start), and whether a child under way kept its seeds). A part
 carried without ``mode`` (from before
 7.582.00) at stage 0 is read as ``detect``, past it as ``clear``: its META was cleared already, so that one run's
-objects are not reached (once, across the deploy). (8.01.00, G71) ``since``, ``recheck``, ``recheck_over`` and
+objects are not reached (once, across the deploy). (8.00.00, G71) ``since``, ``recheck``, ``recheck_over`` and
 ``late``: the scope's late pass (engineering_late.py). One of the wrong shape fails the job (ValueError).
 """
 from __future__ import annotations
@@ -168,7 +168,7 @@ ROW_FIELDS: Final = ('actor', 'posted_by', 'updated_by', 'lease_agent', 'by', 'a
 _ROW_PATHS: Final = tuple((field,) for field in ROW_FIELDS)
 #: The sort-key prefixes of a run's rows that hold a person's id, in the order walked: the status history and signals,
 #: the board's tasks and their history (``TASK`` holds both), the step records, a person's go, the directions, a
-#: parent's child rows, the reactions' hand trigger (learning/reactions.py ``ASK_SK``), (8.01.00, G70) the reactions
+#: parent's child rows, the reactions' hand trigger (learning/reactions.py ``ASK_SK``), (8.00.00, G70) the reactions
 #: reads (``REACTIONS#<read_at>``, their ``asked_by``: ``human:<sub>`` for a person's hand trigger) and the run's
 #: conversation (``MSG#``, engineering_messages.py: last, so a part carried from before keeps its stage).
 ROW_PREFIXES: Final = ('RUNLOG#', 'TASK', 'STEP#', 'GO#', 'DIRECTION#v', 'CHILD#', 'REACTIONS_ASK', 'REACTIONS#',
@@ -269,7 +269,7 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
     """One step from ``carried``: of the first listed run (its META, a page of one of its prefixes, of its children or
     of its objects), of the month's runs list, or none (the next month or scope); the part for the next step, None
     once every scope is walked. ``objects`` deletes a reached run's objects (None: the bucket is not configured, and a
-    reached run fails the job); ``text`` (8.01.00, G70) the erased address's free-text rule, for the run's
+    reached run fails the job); ``text`` (8.00.00, G70) the erased address's free-text rule, for the run's
     conversation (None: no address, so a message names the person by its sender alone). A part of the wrong shape, or one carried in a scope the run does not walk them in
     (``walks_here``: another workspace's, or a scope other than the job's own), fails the job (ValueError)."""
     if not walks_here(run, scope):
@@ -286,7 +286,7 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
             return _objects_step(run, view, tables, walked, part, objects, started, people)
         return _run_step(run, view, tables, walked, part, people, started, text or LiteralRedactor(''))
     if not part['listed']:
-        # (8.01.00, G71) In the late pass only the runs started since the walk began (engineering_late.py).
+        # (8.00.00, G71) In the late pass only the runs started since the walk began (engineering_late.py).
         condition, values = engineering_late.listing_condition(part)
         rows, following = query_page(view, runlist_partition(walked, part['month']), part['from'], Limit=PAGE,
                                      **merged(sort_key(condition, values), _LIST_READ))
@@ -352,7 +352,7 @@ def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked:
     if following is not None:
         return {**part, 'at': following}
     # Past the last prefix: a run read to its end naming nobody is done (nothing to clear), as is one cleared; one under
-    # way read clean is noted for the scope's late pass (8.01.00, G71: engineering_late.py).
+    # way read clean is noted for the scope's late pass (8.00.00, G71: engineering_late.py).
     if stage < len(ROW_PREFIXES):
         return {**part, 'stage': stage + 1, 'at': None}
     return _next_run(engineering_late.noted_clean(part) if part.get(_LIVE) else part)
@@ -393,7 +393,7 @@ def _meta_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked
         return _next_run(part)   # (listed, but no META: nothing of it to reach)
     meta = rows[0]
     if meta.get('status') not in ENDED or part.get(engineering_late.LATE):
-        # (8.01.00, G71) The late pass reads every run as one under way: read, counted, never written.
+        # (8.00.00, G71) The late pass reads every run as one under way: read, counted, never written.
         return _live_meta_step(run, tables, walked, part, people, meta)
     if part[_MODE] == DETECT:
         if _names(meta, META_PATHS, people):
@@ -552,7 +552,7 @@ def _page_names(rows: Sequence[Mapping[str, Any]], conversation: bool, people: C
 
 def _clear_message(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Collection[str],
                    text: LiteralRedactor, started: Callable[[], None]) -> None:
-    """(8.01.00, G70) A conversation row that names the person written back without them (engineering_messages.py
+    """(8.00.00, G70) A conversation row that names the person written back without them (engineering_messages.py
     ``rewrite``) while it still holds the body read (``started`` called first): its sender counted as an actor cleared,
     its summary as free text redacted; a row whose body differs, or that is gone, is left."""
     change = engineering_messages.rewrite(row, people, text, ERASED_ACTOR)
@@ -574,7 +574,7 @@ def _checked(carried: object, scopes: Sequence[str]) -> dict[str, Any]:
     if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, REACHED_OBJECTS, CITES,
                                                                   *engineering_late.KEYS} != _PART:
         raise ValueError(_BAD_PART)
-    late = engineering_late.checked(carried, _LISTED, _BAD_PART)   # (8.01.00, G71)
+    late = engineering_late.checked(carried, _LISTED, _BAD_PART)   # (8.00.00, G71)
     mode = carried.get(_MODE, DETECT if carried['stage'] == 0 else CLEAR)   # (a part from before 7.582.00)
     if mode not in _MODES or (mode == REACHED_OBJECTS) != (REACHED_OBJECTS in carried) or (
             mode == REACHED_OBJECTS and (_LIVE in carried or not carried['runs'] or engineering_late.LATE in late)):

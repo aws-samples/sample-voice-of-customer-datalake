@@ -1,4 +1,4 @@
-"""(8.01.00, G114) shared/stale_counter_days.py on moto: the days of the stream records the aggregator skips while a
+"""(8.00.00, G114) shared/stale_counter_days.py on moto: the days of the stream records the aggregator skips while a
 workspace is not active, kept on ``WSDELETE`` / ``{ws}#STALE`` (day strings only), added without a read, taken out
 only as recounted, and written by a warm container once per (workspace, day) within the hour. The aggregator's own use:
 lambda/aggregator/test/test_inactive_stale_days.py."""

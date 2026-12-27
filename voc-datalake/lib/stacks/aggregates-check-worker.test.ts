@@ -82,7 +82,7 @@ describe('the voc-aggregates-rebuild worker', () => {
     expect([rebuild().Handler, rebuild().Timeout]).toStrictEqual(['jobs/aggregates_check/rebuild.lambda_handler', 900]);
   });
 
-  it('puts counters and (8.01.00) a workspace\'s rebuild jobs only, and updates its job partitions, the watermark row and the delete rows\' rebuild state', () => {
+  it('puts counters and (8.00.00) a workspace\'s rebuild jobs only, and updates its job partitions, the watermark row and the delete rows\' rebuild state', () => {
     expect(withAction(role(), 'dynamodb:PutItem').map((s) => s.condition))
       .toStrictEqual([leading(COUNTER_PARTITIONS), leading([`WS#${ONE}#JOB#category_reprocess`])]);
     expect(withAction(role(), 'dynamodb:UpdateItem').map((s) => s.condition))
@@ -96,7 +96,7 @@ describe('the voc-aggregates-rebuild worker', () => {
   });
 });
 
-/** (8.01.00, G114) The after-cancel run's UpdateItem: the delete rows' partition, the rebuild state and the stale days. */
+/** (8.00.00, G114) The after-cancel run's UpdateItem: the delete rows' partition, the rebuild state and the stale days. */
 const AFTER_CANCEL_UPDATE = {
   'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WSDELETE'],
     'dynamodb:Attributes': ['pk', 'sk', 'counters_rebuild', 'stale_days'] },
@@ -106,7 +106,7 @@ const onDeleteRows = (roleId: string) => dynamodb(roleId)
   .filter((s) => JSON.stringify(s.condition ?? {}).includes('"WSDELETE"'))
   .map((s) => ({ actions: s.actions, condition: s.condition }));
 
-describe('(8.01.00, G114) the counters rebuild after a cancelled workspace delete', () => {
+describe('(8.00.00, G114) the counters rebuild after a cancelled workspace delete', () => {
   const role = () => rebuild().Role['Fn::GetAtt'][0];
 
   it('names what the code reads and writes, LOCKSTEP with after_cancel.py and stale_counter_days.py', () => {

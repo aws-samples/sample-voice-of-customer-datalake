@@ -478,7 +478,7 @@ class TestWhoTheAddressNames:
     def test_a_legacy_setup_label_is_compared_stripped_and_cut_and_listed_and_odd_values_are_left_alone(
             self, aws, pool, worker_context):
         """A setup saved before its editor's sub was kept: its label is compared as the setup stores it; a match of the
-        person's username is rewritten (8.01.00, G102: a username is unique), a match of their name only is listed for
+        person's username is rewritten (8.00.00, G102: a username is unique), a match of their name only is listed for
         review, never rewritten (a name cannot be tied to the person)."""
         long_name = 'A' * 127 + ' Reviewer'
         avery = _account(pool, ADDRESS, name=long_name, username='  avery ')
@@ -546,7 +546,7 @@ class TestWhoTheAddressNames:
             assert row['files_needing_review']['keys'] == ['prioritization/config']
 
     def test_the_person_s_own_legacy_username_label_becomes_team_member(self, aws, pool, worker_context):
-        """8.01.00 (G102): a legacy label that is the person's username (unique in the user pool) is theirs: it reads
+        """8.00.00 (G102): a legacy label that is the person's username (unique in the user pool) is theirs: it reads
         "Team member", its time cut to the day, and is not listed; a colleague's username label stays."""
         _account(pool, ADDRESS, name='Avery Reviewer')
         _account(pool, OTHER_ADDRESS, username='blake.two')
@@ -762,7 +762,7 @@ class TestWhenThePhaseApplies:
         from shared.prioritization_keys import PRIORITIZATION_PK
         source = (Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-worker.ts').read_text()
         from shared.prioritization_keys import PRIORITIZATION_BALLOTS_PK
-        # (8.01.00, G164) and the ballots' own partitions, the board's kept this release for the ballots not moved yet
+        # (8.00.00, G164) and the ballots' own partitions, the board's kept this release for the ballots not moved yet
         assert (f"const BOARD_PARTITIONS = ['{PRIORITIZATION_PK}', "
                 f"`WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_PK}`, '{PRIORITIZATION_BALLOTS_PK}',\n"
                 f"  `WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_BALLOTS_PK}`];") in source

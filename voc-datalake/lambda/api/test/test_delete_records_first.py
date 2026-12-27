@@ -1,6 +1,6 @@
-"""Every project delete is recorded BEFORE it runs (8.01.00, G115; TENETS.md D4, D5; shared/delete_audit.py).
+"""Every project delete is recorded BEFORE it runs (8.00.00, G115; TENETS.md D4, D5; shared/delete_audit.py).
 
-Before 8.01.00 a document's, a persona's and a replaced persona's delete wrote its ``AUDIT#delete`` row after the
+Before 8.00.00 a document's, a persona's and a replaced persona's delete wrote its ``AUDIT#delete`` row after the
 delete, best effort: a failed write left a delete without its record. Now the row goes first (once per artifact, so
 the delete's own retry writes no second row), and a row that cannot be written deletes nothing: the route's 503
 (``DeleteNotRecorded``). Against moto, the deployment's project ``proj-1`` with one document and one persona; the

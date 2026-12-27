@@ -35,7 +35,7 @@ missing copy can be found. A target that names its workspace in ``workspace_id``
 participant's erasure and an ask's delete, also run by voc-retention, whose grants reach only the participants'
 audit partitions) is left as it was: the erasure keeps the workspace's own tombstone already.
 
-Every delete is recorded BEFORE it runs (8.01.00, G115: until then most kinds were recorded after their delete, best
+Every delete is recorded BEFORE it runs (8.00.00, G115: until then most kinds were recorded after their delete, best
 effort, so a failed write left a delete without its row). ``record_delete_once`` and ``record_delete_first`` raise when
 their record cannot be written; ``record_before_delete`` is what a route calls: with a ``record_id`` once (a delete that
 may be retried until it finishes keeps one row), without one a new row each time (a +1 or a list member removed, which
@@ -91,7 +91,7 @@ _TWIN_DIGEST_CHARS: Final = 16
 #: Each target id / actor field / reason is cut to this many characters.
 _MAX_TEXT: Final = 300
 #: The one answer of a delete whose record could not be written first (TENETS.md D5): a retryable 503, nothing
-#: deleted (8.01.00, G115).
+#: deleted (8.00.00, G115).
 DELETE_NOT_RECORDED: Final = 'The delete could not be recorded, so nothing was deleted. Try again.'
 #: Its machine-readable word, the answer's ``code``.
 DELETE_NOT_RECORDED_CODE: Final = 'delete_not_recorded'
@@ -187,7 +187,7 @@ def record_delete_first(
     reason: str | None = None,
 ) -> None:
     """The ``AUDIT#delete`` row of a delete that is recorded BEFORE it runs and may happen again later (a form's test
-    responses, since 7.55.00: each delete is its own event; since 8.01.00 a +1 or a list member removed, a
+    responses, since 7.55.00: each delete is its own event; since 8.00.00 a +1 or a list member removed, a
     conversation, a board): a new row each time (``sk`` ``{iso}#{uuid4 hex}``), with ``count`` when given, the rows
     the delete is about to remove. It RAISES on any failure: the caller deletes nothing without its record."""
     item = _record_item(lambda now: f'{now}#{uuid.uuid4().hex}', kind=kind, target=target, actor=actor,
@@ -205,7 +205,7 @@ def record_before_delete(
     record_id: str | None = None,
     reason: str | None = None,
 ) -> None:
-    """Record a delete BEFORE it runs (8.01.00, G115), in ``table``'s ``AUDIT#delete`` (and its workspace's copy when
+    """Record a delete BEFORE it runs (8.00.00, G115), in ``table``'s ``AUDIT#delete`` (and its workspace's copy when
     ``target`` names one): with ``record_id`` once (``record_delete_once``: a delete retried until it finishes keeps
     one row; ``scoped_record_id`` builds it), without one a new row each time (``record_delete_first``: something that
     can come back and be deleted again). A record that cannot be written raises ``DeleteNotRecorded`` (the route's

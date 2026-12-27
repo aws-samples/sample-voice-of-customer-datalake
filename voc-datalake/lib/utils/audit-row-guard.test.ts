@@ -73,7 +73,7 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // (8.00.00, G18) The chat API and the persona generator: a workspace's delete record's copy in its own audit
   // (AUDIT#WS#* only, lambda/shared/delete_audit.py workspace_twin). The ballots API (8.00.00): a room vote opened or
   // closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in voc-aggregates only, lambda/shared/write_audit.py).
-  // (8.01.00, G118) The agents API: a workspace's agent or workflow deleted for good (AUDIT#WS#* only).
+  // (8.00.00, G118) The agents API: a workspace's agent or workflow deleted for good (AUDIT#WS#* only).
   WorkspacesTable: ['VocApiStack/AgentsLambdaRole', 'VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole',
     'VocApiStack/FeedbackFormLambdaRole',
     'VocApiStack/PersonaGeneratorRole', 'VocApiStack/UsersLambdaRole',
@@ -114,7 +114,7 @@ function writtenBy(statements: Statement[]): string[] {
 /** What {@link denied} answers when the role has no statement with that sid. */
 const NO_STATEMENT: Statement = { Action: [], Resource: undefined };
 const denied = (statements: Statement[], sid: string): Statement => statements.find((s) => s.Sid === sid) ?? NO_STATEMENT;
-/** (8.01.00, G104) A holder's id-replacement Denies of one kind: `sid`, or `sid` numbered (one per replaced table). */
+/** (8.00.00, G104) A holder's id-replacement Denies of one kind: `sid`, or `sid` numbered (one per replaced table). */
 const idDeniesOf = (statements: Statement[], sid: string): Statement[] =>
   statements.filter((s) => s.Sid === sid || new RegExp(`^${sid}\\d+$`).test(s.Sid ?? ''));
 
@@ -142,7 +142,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   it.each(writers)('%s may not change or remove an audit row in any table it writes', (_role, statements) => {
     // Each written table sits in ONE of the two Denies (its ARN written once): the change-Deny for the tables the
     // role writes audit rows in, the write-Deny (change actions + puts) for every other one. Both carry the change
-    // actions and the AUDIT# condition, so together they cover every table the role writes. (8.01.00, G104) A table
+    // actions and the AUDIT# condition, so together they cover every table the role writes. (8.00.00, G104) A table
     // whose audit ids the retention worker replaces sits in a third, without the update, which its own two Denies hold
     // to the id replacement alone (the next case).
     const changeActions = ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem'];
@@ -162,7 +162,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect([...denies, ...replaced].flatMap(tablesOf).sort(byCodeUnit)).toStrictEqual(writtenBy(statements));
   });
 
-  it.each(writers)('%s may update an audit row only to replace a +1 record\'s id, if at all (8.01.00, G104)', (role, statements) => {
+  it.each(writers)('%s may update an audit row only to replace a +1 record\'s id, if at all (8.00.00, G104)', (role, statements) => {
     const replaced = idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID).flatMap(tablesOf).sort(byCodeUnit);
     if (replaced.length > 0) expect(role).toMatch(/^VocProcessingStack\/RetentionWorker/);
     for (const table of replaced) {
@@ -174,7 +174,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   });
 
   it.each(GUARDED_TABLES)('%s: only its audit writers may put (or batch-write) an audit row', (table) => {
-    // (8.01.00, G104) a non-writer's put Deny of a table whose ids it replaces is in its change-but-id Deny
+    // (8.00.00, G104) a non-writer's put Deny of a table whose ids it replaces is in its change-but-id Deny
     const putDenied = (statements: Statement[]): string[] => [denied(statements, AUDIT_DENY_WRITE_SID),
       ...idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID).filter((s) => actionsOf(s).includes('dynamodb:PutItem'))]
       .flatMap(tablesOf);
@@ -352,7 +352,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy'])(
     '%s may put no audit row in voc-workspaces but a workspace\'s own, and change or remove none', (holder) => {
       const statements = byRole.get(holder) ?? [];
-      // (8.01.00, G104) voc-workspaces in its change-but-id Deny: every change but the id replacement's update
+      // (8.00.00, G104) voc-workspaces in its change-but-id Deny: every change but the id replacement's update
       const change = denied(statements, AUDIT_DENY_CHANGE_BUT_ID_SID);
       expect(tablesOf(change)).toContain('WorkspacesTable');
       expect(actionsOf(change).sort(byCodeUnit))
@@ -479,7 +479,7 @@ describe('applyAuditRowGuard (one stack)', () => {
     expect(managedSids(['/M'], 'AUDIT#WS#*')).toStrictEqual([AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID]);
   });
 
-  // (8.01.00, G104) An id replacer (the retention worker's holders): its update of the one partition's named attributes
+  // (8.00.00, G104) An id replacer (the retention worker's holders): its update of the one partition's named attributes
   // is the only change of an audit row its Denies let through.
   it('an id replacer is denied every change but an update of the replaced partition\'s named attributes', () => {
     const { app, stack, table } = guardedTableStack();
@@ -542,7 +542,7 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
     // Its engineering policy updates voc-engineering, so it is guarded in itself: named a writer of the role's two
     // partitions, never a Deny of the role's own puts (a Deny in any policy of the role would cancel them).
     const ENGINEERING_POLICY = 'VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy';
-    // (8.01.00, G70) Its knowledge packs' policy updates voc-engineering too: named the same way.
+    // (8.00.00, G70) Its knowledge packs' policy updates voc-engineering too: named the same way.
     const KNOWLEDGE_POLICY = 'VocProcessingStack/RetentionWorkerRetentionKnowledgePolicy';
     const SETTINGS = 'VocApiStack/SettingsLambdaRole';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID

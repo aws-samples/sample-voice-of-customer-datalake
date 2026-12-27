@@ -251,7 +251,7 @@ def fan_out_once(plugin_id: str, event: Mapping) -> None:
 
 
 #: The reason a run in a workspace that is not active is refused with (``run_in_workspace``); an S3-triggered plugin
-#: reads it to hand a late upload to the workspace's delete (_shared/late_uploads.py, 8.01.00 G108).
+#: reads it to hand a late upload to the workspace's delete (_shared/late_uploads.py, 8.00.00 G108).
 WORKSPACE_NOT_ACTIVE = "workspace_not_active"
 
 

@@ -321,7 +321,7 @@ def test_erasing_a_workspaces_board_rows_clears_that_workspaces_exports_only(aws
 
 
 def test_a_ws_key_naming_no_workspace_is_skipped_and_counted_never_changed(aws, worker_context):
-    """(8.01.00, G97) A corrupt row no longer fails every erasure that matches it: the job completes, the row stays as
+    """(8.00.00, G97) A corrupt row no longer fails every erasure that matches it: the job completes, the row stays as
     it was, untombstoned, counted in ``unscoped_rows_skipped``."""
     table = aws['feature_requests']
     row = {'pk': f'WS#not-a-workspace#FR#{REQUEST}', 'sk': 'META', 'request_id': REQUEST, 'created_at': CREATED,
@@ -335,7 +335,7 @@ def test_a_ws_key_naming_no_workspace_is_skipped_and_counted_never_changed(aws, 
 
 
 def test_a_malformed_support_is_skipped_while_the_rest_of_its_page_is_erased(aws, worker_context):
-    """(8.01.00, G97) A +1 under a ``WS#`` key naming no workspace is left out of its page, before any record or
+    """(8.00.00, G97) A +1 under a ``WS#`` key naming no workspace is left out of its page, before any record or
     change: it keeps everything and gets no record, while the good deployment request beside it is de-identified."""
     table = aws['feature_requests']
     _seed(table, None, reporter=ADDRESS, supporter=OTHER)

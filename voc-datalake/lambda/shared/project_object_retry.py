@@ -1,10 +1,10 @@
-"""A deleted project's objects that S3 refused to delete: retried on the projects API's twin, and recorded (8.01.00,
+"""A deleted project's objects that S3 refused to delete: retried on the projects API's twin, and recorded (8.00.00,
 G100; TENETS.md D5; docs/project-workspace.md).
 
 A project's delete (api/projects.py ``delete_project``) sweeps its objects before its rows: its prototypes, its product
 documents (``product_docs/``: uploads and their extracted text) and the avatars it owns, every version. S3 may refuse
 some (throttling, a KMS error), and the delete still finishes, so the objects could outlive the project's record.
-Since 8.01.00 the delete, when anything was refused:
+Since 8.00.00 the delete, when anything was refused:
 
 1. records on the project's ``META`` tombstone how many of each kind were left (``OBJECTS_LEFT``: ``{prototypes,
    product_docs, avatars}``, counts only, never a key), with when (``OBJECTS_LEFT_AT``);

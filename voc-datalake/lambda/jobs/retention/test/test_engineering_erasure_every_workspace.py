@@ -276,7 +276,7 @@ class TestEachScopeOnceAcrossHandOvers:
 
         def spied(client: Any, table: str, ws: str, person: str, **named: Any) -> memory_erasure.Page:
             assert person == dana
-            if not walked or walked[-1] != ws:   # (8.01.00, G74: one page a step, a scope's pages in a row)
+            if not walked or walked[-1] != ws:   # (8.00.00, G74: one page a step, a scope's pages in a row)
                 walked.append(ws)
             return real(client, table, ws, person, **named)
 

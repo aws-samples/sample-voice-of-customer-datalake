@@ -99,7 +99,7 @@ def set_ai_mode(table: Any, *, sub: str, changes: dict[str, Any], actor_sub: str
     }
     row = {'mode': mode, **unlocks}
     if actor_sub:
-        # Who edited this row (8.01.00, G69: shared/user_flags.py ``editor_row``), put first, so an erasure of the
+        # Who edited this row (8.00.00, G69: shared/user_flags.py ``editor_row``), put first, so an erasure of the
         # editor finds every row that names them.
         table.put_item(Item=editor_row(actor_sub, sub, AI_MODE_SK))
     table.put_item(Item={**ai_mode_key(sub), **row, 'updated_at': now_iso(), 'updated_by': actor_sub})

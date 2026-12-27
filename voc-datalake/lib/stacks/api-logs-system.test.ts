@@ -110,7 +110,7 @@ describe('the logs API peeks the failure queues', () => {
     const arns = queueArns();
     expect(arns.length).toBeGreaterThanOrEqual(5);
     expect(sqs.get('sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage')?.resources).toStrictEqual(arns);
-    // (8.01.00, G119) voc-retention's failure record: its count only (an erasure's record holds the erased value).
+    // (8.00.00, G119) voc-retention's failure record: its count only (an erasure's record holds the erased value).
     expect(countedArns()).toStrictEqual([expect.stringContaining(':voc-retention-failures-')]);
     expect(sqs.get('sqs:GetQueueAttributes,sqs:GetQueueUrl')?.resources).toStrictEqual(countedArns());
   }, SYNTH_TIMEOUT_MS);

@@ -717,7 +717,7 @@ class TestTheAlarm:
             (registries.METRICS_NAMESPACE, metric, [{'Name': 'Deployment', 'Value': self.DEPLOYMENT},
                                                     {'Name': 'service', 'Value': 'voc-retention'}])
             for metric in (registries.FAILED_METRIC, registries.OWED_METRIC, handler.UNSCOPED_ROWS_METRIC)]
-        # (8.01.00, G97) and the pages that skipped a row under a WS# key naming no workspace
+        # (8.00.00, G97) and the pages that skipped a row under a WS# key naming no workspace
         assert ops_alerts.RETENTION_ALARM_METRICS == (registries.FAILED_METRIC, registries.OWED_METRIC,
                                                       handler.UNSCOPED_ROWS_METRIC)
         assert (alarm['Metrics'][-1]['Expression'], alarm['Threshold'], alarm['TreatMissingData']) == (
@@ -726,7 +726,7 @@ class TestTheAlarm:
         ids = [metric['Id'] for metric in alarm['Metrics'] if 'MetricStat' in metric]
         assert alarm['Metrics'][-1]['Expression'] == f"SUM([{','.join(ids)}])"
         assert ops_alerts.billed_metric_count([alarm]) == 3
-        # R2-2: it names every failure it counts, an unexpected error and the hand-over cap included; fp-4 (8.01.00,
+        # R2-2: it names every failure it counts, an unexpected error and the hand-over cap included; fp-4 (8.00.00,
         # G119: counted now, with the worker's function named): a run the handler never sees fail; q-1: an owed row
         # that could not be written; G97: a skipped row.
         for words in ('an unexpected error', 'too many hand-overs', 'owes its lineage marks',

@@ -1,6 +1,6 @@
-"""List every pin form that holds pins in its scope's pin form registry (8.01.00, G77).
+"""List every pin form that holds pins in its scope's pin form registry (8.00.00, G77).
 
-Since 8.01.00 the public submit lists a prototype pin's form in its scope's registry before it stores the pin
+Since 8.00.00 the public submit lists a prototype pin's form in its scope's registry before it stores the pin
 (``PIN_FORM_IDS`` / ``{form}``, a workspace's ``WS#{ws}#PIN_FORM_IDS``: lambda/shared/prototype_pins.py
 ``list_pin_form``). An erasure (lambda/jobs/retention/pins.py), a workspace's export and its hard delete read the
 registry to reach the pins of a form whose row the forms page deleted and whose prototype row is gone too, which no
@@ -15,7 +15,7 @@ DRY RUN BY DEFAULT: one Scan of voc-aggregates filtered to the pins (their keys 
 list: the count to post. Pass ``--apply`` to write. Safe to re-run or to interrupt: a listed form's row exists, so a
 second run writes nothing.
 
-Run it once, right after deploying 8.01.00 (CHANGELOG, Upgrade notes). It costs one Scan of voc-aggregates (filtered
+Run it once, right after deploying 8.00.00 (CHANGELOG, Upgrade notes). It costs one Scan of voc-aggregates (filtered
 to the pins) and one PutItem per pin form it lists.
 
 Usage (from voc-datalake/):
@@ -51,7 +51,7 @@ class Report:
     forms: int = 0
     #: Each one's registry row put (or, dry, that would be).
     listed: int = 0
-    #: Already listed (a pin since 8.01.00, or an earlier run).
+    #: Already listed (a pin since 8.00.00, or an earlier run).
     present: int = 0
     #: A partition of no pin form's shape: left, counted.
     left: int = 0

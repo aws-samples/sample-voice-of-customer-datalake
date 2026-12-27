@@ -713,7 +713,7 @@ def update_agent(agent_id: str):
 @app.delete('/agents/<agent_id>')
 @tracer.capture_method
 def archive_agent(agent_id: str):
-    """Archive (never delete) an agent (admin): disabled, hidden, its runs kept. With ``?permanent=true`` (8.01.00,
+    """Archive (never delete) an agent (admin): disabled, hidden, its runs kept. With ``?permanent=true`` (8.00.00,
     G118) a workspace's archived agent is deleted for good, recorded first (shared/agents_delete.py)."""
     context = _agents_workspace(write=True)
     caller = _caller()
@@ -1414,7 +1414,7 @@ def archive_workflow(workflow_id: str):
     """Archive (never delete) a workflow (admin): hidden from the library and read-only.
 
     Refused (409) while an active agent still runs it — archive or repoint that
-    agent first — and for the built-in template. Archiving twice is a no-op. With ``?permanent=true`` (8.01.00, G118)
+    agent first — and for the built-in template. Archiving twice is a no-op. With ``?permanent=true`` (8.00.00, G118)
     a workspace's archived workflow no agent names is deleted for good, recorded first (shared/agents_delete.py).
     """
     context = _agents_workspace(write=True)

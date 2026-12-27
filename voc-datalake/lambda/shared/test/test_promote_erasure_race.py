@@ -1,4 +1,4 @@
-"""A board promote running while an erasure re-keys a supporter's +1 never makes them a participant again (8.01.00,
+"""A board promote running while an erasure re-keys a supporter's +1 never makes them a participant again (8.00.00,
 G84; shared/feature_requests_promote.py; TENETS.md D5).
 
 The erasure by email re-keys the person's +1s without their address (its ``boards`` phase), then erases them in

@@ -347,7 +347,7 @@ def test_the_pins_of_a_form_the_forms_page_deleted_are_exported_through_its_prot
     assert json.loads(files['manifest.json'])['entities']['prototype_pins']['count'] == 7
 
 
-#: (8.01.00, G77) A form only the workspace's pin form registry names: its row deleted from the forms page and its
+#: (8.00.00, G77) A form only the workspace's pin form registry names: its row deleted from the forms page and its
 #: prototype row gone with its project.
 ORPHAN_FORM: Final = 'pf_00000000000000e5'
 

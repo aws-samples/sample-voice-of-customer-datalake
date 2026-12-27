@@ -16,7 +16,7 @@ import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { engineeringTranscriptEnvironment } from './retention-engineering-transcripts';
 
-/** (8.01.00, G124) The transcripts' daily expiry, wired by retention-worker.ts with the bucket only. */
+/** (8.00.00, G124) The transcripts' daily expiry, wired by retention-worker.ts with the bucket only. */
 export { scheduleEngineeringTranscripts } from './retention-engineering-transcripts';
 
 /** The prefixes of one engineering scope the erasure lists and deletes in (engineering_objects.py `run_prefix`,
@@ -25,7 +25,7 @@ export function engineeringObjectPrefixes(scope: string): string[] {
   return [`ws/${scope}/runs/*`, `ws/${scope}/reports/*`];
 }
 
-/** The worker's variable naming the bucket (engineering_objects.py `BUCKET_ENV`), with it only, and (8.01.00, G124)
+/** The worker's variable naming the bucket (engineering_objects.py `BUCKET_ENV`), with it only, and (8.00.00, G124)
  *  given the construct the context is read from, the transcripts' lifetime beside it
  *  (retention-engineering-transcripts.ts). */
 export function engineeringObjectEnvironment(bucket: s3.IBucket | undefined,

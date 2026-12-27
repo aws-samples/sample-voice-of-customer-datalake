@@ -1,4 +1,4 @@
-"""A whole file's records without the erased person's (8.01.00, G91; TENETS.md D5, the owner's decision of the K wave).
+"""A whole file's records without the erased person's (8.00.00, G91; TENETS.md D5, the owner's decision of the K wave).
 
 voc-retention rewrites a whole-file original an erasure reaches (a CSV / JSON upload, a paste's file, a form import's
 original, an S3 import's original: jobs/retention/file_rewrite.py) as a new version holding every record but those of

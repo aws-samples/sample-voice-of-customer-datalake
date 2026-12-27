@@ -14,7 +14,7 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
                                                not active (``count_dropped``); put at 0 by the request, deleted by a
                                                cancel and swept by the delete with the workspace's control rows
     WSDELETE                / {ws}#STALE       stale_days: the days of the stream records the aggregator skipped while
-                                               the workspace was not active (8.01.00, G114), taken out as the rebuild
+                                               the workspace was not active (8.00.00, G114), taken out as the rebuild
                                                after a cancel recounts them; kept for good beside the job row
     AUDIT#workspace-deletes / {iso}#{random}   kind requested, cancelled, resumed or completed: the workspace's id,
                                                name and slug, the actor, the basis, the counts; never a row's content
@@ -42,7 +42,7 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
   ``fence_at`` when the job never began): one transaction: the row ``waiting`` (or ``failed`` while still in the
   fence phase) → ``cancelled``, ``META`` and the listing row back to ``active`` (each only from ``deleting``,
   the listing row's condition 7.497.00's), both audit rows; then both
-  locks are freed. (8.01.00, G107) The messages that arrived meanwhile were HELD, not dropped (shared/
+  locks are freed. (8.00.00, G107) The messages that arrived meanwhile were HELD, not dropped (shared/
   held_messages.py: the processor keeps each in the workspace's own ``WS#{ws}`` / ``HELD#…`` rows while this row is
   cancellable), so the cancel's transaction marks ``held_replay`` ``pending`` and then asks the delete job to send
   them back to the processing queue (``start_replay``; the job records ``held_replay`` ``completed`` with its counts
@@ -54,7 +54,7 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
   the cancel's read (a container keeps the not-active status up to 30 s, shared/ws_repo.py
   ``INACTIVE_STATUS_TTL_SECONDS``) is not counted. The completed audit row carries the count the delete read when it
   swept the counter, a lower bound too. The counters are
-  marked for a rebuild (``counters_rebuild`` ``{status: pending, requested_at}``, 8.01.00, G114): the aggregator
+  marked for a rebuild (``counters_rebuild`` ``{status: pending, requested_at}``, 8.00.00, G114): the aggregator
   recorded the day of every stream record it skipped while the workspace was not active (shared/stale_counter_days.py),
   and
   the daily ``voc-aggregates-rebuild`` run (jobs/aggregates_check/after_cancel.py) rebuilds those days once each has
@@ -178,8 +178,8 @@ DROPS_SORT_KEY: Final = 'WSDELETE_DROPS'
 DROPPED_FIELD: Final = 'dropped'
 #: How long a failed request waits before it reads the job row again and frees its locks (``_after_failed_request``).
 CONFIRM_FAILURE_WAIT_SECONDS: Final = 1.0
-#: The cancel's counters rebuild, on the job row and its audit rows (8.01.00, G114: ``{status, requested_at, …}``,
-#: moved by the daily ``voc-aggregates-rebuild`` run, jobs/aggregates_check/after_cancel.py; before 8.01.00 a string
+#: The cancel's counters rebuild, on the job row and its audit rows (8.00.00, G114: ``{status, requested_at, …}``,
+#: moved by the daily ``voc-aggregates-rebuild`` run, jobs/aggregates_check/after_cancel.py; before 8.00.00 a string
 #: naming the operator's script, read as pending).
 COUNTERS_REBUILD_FIELD: Final = 'counters_rebuild'
 REBUILD_PENDING: Final = 'pending'
@@ -297,10 +297,10 @@ def read_dropped(workspaces: Any, ws: str) -> int:
     return int((consistent_item(workspaces, drops_key(ws)) or {}).get(DROPPED_FIELD) or 0)
 
 
-# ── The counters after a cancel (8.01.00, G114; the stale days: shared/stale_counter_days.py) ────────────────────
+# ── The counters after a cancel (8.00.00, G114; the stale days: shared/stale_counter_days.py) ────────────────────
 
 def rebuild_state(value: object) -> dict[str, Any] | None:
-    """A job row's ``counters_rebuild`` as a state ``{status, …}``: a map as stored, a string written before 8.01.00
+    """A job row's ``counters_rebuild`` as a state ``{status, …}``: a map as stored, a string written before 8.00.00
     (the operator's command) as ``pending`` and ``legacy``, None for none."""
     if isinstance(value, Mapping):
         return dict(value)
@@ -340,9 +340,9 @@ def _read_job(workspaces: Any, ws: str) -> dict[str, Any] | None:
 
 _VIEW_FIELDS: Final = ('phase', 'requested_at', 'deleting_at', 'fence_at', 'started_at', 'progress_at',
                        'completed_at', 'cancelled_at', 'counts', 'error', 'counters_rebuild', 'held_replay',
-                       # A late upload's sweeps (8.01.00, G108: jobs/workspace_delete/late_uploads.py).
+                       # A late upload's sweeps (8.00.00, G108: jobs/workspace_delete/late_uploads.py).
                        'late_upload_sweeps', 'late_objects_deleted', 'late_uploads_aborted')
-#: The metric a cancel adds: the workspace's counters are scheduled for the daily rebuild (8.01.00: no operator step).
+#: The metric a cancel adds: the workspace's counters are scheduled for the daily rebuild (8.00.00: no operator step).
 COUNTERS_REBUILD_METRIC: Final = 'WorkspaceCountersRebuildRequired'
 #: A job that has not moved for this long is stalled (its invocation died, or its hand-over was dropped).
 STALLED: Final = 'The delete stopped before it finished. A platform admin can resume it.'
@@ -893,7 +893,7 @@ def audit_completed(workspaces: Any, row: Mapping[str, Any], counts: Mapping[str
                     at: str, dropped: int = 0, verified: Mapping[str, int] | None = None) -> None:
     """The platform's ``completed`` row: the workspace's id, name and slug, who asked, the basis, the counts, at
     least how many of its messages the processor dropped while it was deleting (``dropped_messages``, the counter as
-    the delete read it before sweeping it), what the verify pass found left per sweep (``verified``, 8.01.00, G109:
+    the delete read it before sweeping it), what the verify pass found left per sweep (``verified``, 8.00.00, G109:
     every sweep named, 0 each on a completion) and what is kept or left to expire; never a row's content. Put once (a
     retried put of the same row passes)."""
     put_new_audit_row(workspaces, {
@@ -917,7 +917,7 @@ def _platform_job(workspaces: Any, ws: object) -> dict[str, Any]:
 
 
 def read_delete(workspaces: Any, ws: object, now: datetime) -> dict[str, Any]:
-    """``GET /platform/workspaces/{ws}/delete`` (8.01.00, G110): the workspace's delete as ``job_view`` shows it (a
+    """``GET /platform/workspaces/{ws}/delete`` (8.00.00, G110): the workspace's delete as ``job_view`` shows it (a
     stalled one ``failed``, with ``STALLED``), so a platform admin sees its progress once the workspace answers its one
     404 to everyone else; the one 404 ``NO_DELETE`` for a workspace with no delete or an id that is not one. Reads
     only: one strongly consistent GetItem of the job row, never the requester's sub, the checkpoint or the request's
@@ -933,7 +933,7 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     ``failed`` in the ``fence`` phase has deleted nothing (only ``begin_sweeps`` leaves that phase, moving the same row
     to ``running``, so of the two one wins), also past ``fence_at`` (a start whose invoke failed, or a job the flag
     turned off, would otherwise leave the workspace ``deleting`` for good). 409 once the delete has begun; a repeat
-    answers the cancelled job. (8.01.00, G107) The row's ``held_replay`` is ``pending`` in the same transaction, and
+    answers the cancelled job. (8.00.00, G107) The row's ``held_replay`` is ``pending`` in the same transaction, and
     ``replay`` (the delete job's asynchronous invoke; None without the job) is then asked to send the messages held
     meanwhile back to the processing queue (``start_replay``); a repeat asks again while that replay has not
     completed."""
@@ -948,7 +948,7 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     fields = {'actor': actor, 'platform_admin': True, 'slug': row.get('slug'), 'name': row.get('name'),
               # At least: a batch the processor counts after this read is not in it (the module docstring).
               'dropped_messages': read_dropped(workspaces, scope.ws),
-              # (8.01.00, G114) rebuilt by the daily voc-aggregates-rebuild run once the stream has settled
+              # (8.00.00, G114) rebuilt by the daily voc-aggregates-rebuild run once the stream has settled
               # (jobs/aggregates_check/after_cancel.py), from the days the aggregator skipped
               # (shared/stale_counter_days.py)
               COUNTERS_REBUILD_FIELD: {'status': REBUILD_PENDING, 'requested_at': at},
@@ -1000,7 +1000,7 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     return job_view(_read_job(workspaces, scope.ws) or row, now)
 
 
-# ── The held messages' replay (8.01.00, G107; shared/held_messages.py, jobs/workspace_delete/held_replay.py) ──
+# ── The held messages' replay (8.00.00, G107; shared/held_messages.py, jobs/workspace_delete/held_replay.py) ──
 
 #: The job row's record of the replay: ``{status, at, replayed?, unreadable?, error?}``.
 HELD_REPLAY_FIELD: Final = 'held_replay'
@@ -1019,7 +1019,7 @@ REPLAY_UNAVAILABLE: Final = ('The hard delete is off in this deployment: the mes
 def _repeated_cancel(workspaces: Any, row: Mapping[str, Any], ws: str,
                      replay: Callable[[dict[str, Any]], Any] | None, now: datetime) -> dict[str, Any]:
     """A cancel of a delete already cancelled: the cancelled job, its held messages' replay asked again first while
-    that replay has not completed (a row from before 8.01.00 names none: nothing was held)."""
+    that replay has not completed (a row from before 8.00.00 names none: nothing was held)."""
     previous = row.get(HELD_REPLAY_FIELD)
     if isinstance(previous, Mapping) and previous.get('status') != REPLAY_COMPLETED:
         start_replay(workspaces, ws, replay, now)

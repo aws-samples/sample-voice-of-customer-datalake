@@ -140,8 +140,8 @@ class TestTheCredentialsSweep:
 
 
 class TestTheCountersRebuildState:
-    """(8.01.00, G114) A cancel's ``counters_rebuild``: a map the daily run after cancelled deletes moves; a string
-    marker written before 8.01.00 (the operator's command) read as owed."""
+    """(8.00.00, G114) A cancel's ``counters_rebuild``: a map the daily run after cancelled deletes moves; a string
+    marker written before 8.00.00 (the operator's command) read as owed."""
 
     @pytest.mark.parametrize(('stored', 'state', 'owed'), [
         ({'status': 'pending', 'requested_at': 'x'}, {'status': 'pending', 'requested_at': 'x'}, True),

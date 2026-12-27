@@ -350,7 +350,7 @@ PLATFORM_ADMIN_ONLY: dict[str, frozenset[str]] = {
     'workspaces_handler.py': frozenset({
         'POST /platform/workspaces', 'GET /platform/workspaces', 'POST /platform/workspaces/<ws>/delete/cancel',
         'POST /platform/workspaces/<ws>/delete/resume', 'GET /platform/costs',
-        # (8.01.00, G110) a workspace's delete job, read by a platform admin once the workspace answers its one 404.
+        # (8.00.00, G110) a workspace's delete job, read by a platform admin once the workspace answers its one 404.
         'GET /platform/workspaces/<ws>/delete',
         'POST /platform/workspaces/<ws>/trial/extend', 'POST /platform/workspaces/<ws>/trial/convert',
     }),
@@ -1321,7 +1321,7 @@ ADMIN_ONLY_READS: dict[str, frozenset[str]] = {
     }),
     # Every workspace of the deployment (the platform console, docs/multi-workspace.md): platform admins only.
     # Every workspace's cost estimate too (docs/multi-workspace.md, "Cost per workspace").
-    # (8.01.00, G110) a workspace's delete job (its phase, times, counts, error): platform admins only.
+    # (8.00.00, G110) a workspace's delete job (its phase, times, counts, error): platform admins only.
     'workspaces_handler.py': frozenset({'GET /platform/workspaces', 'GET /platform/costs',
                                         'GET /platform/workspaces/<ws>/delete'}),
     # Which credentials are set, and their non-secret values: administrators (in a workspace, its admins).

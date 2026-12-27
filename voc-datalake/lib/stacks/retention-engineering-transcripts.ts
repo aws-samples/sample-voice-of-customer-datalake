@@ -1,5 +1,5 @@
 /**
- * The engineering agents' transcripts expire (8.01.00, G124; the owner's answer of 2026-12-27; TENETS.md D1, D5, tenet
+ * The engineering agents' transcripts expire (8.00.00, G124; the owner's answer of 2026-12-27; TENETS.md D1, D5, tenet
  * 7): once a day voc-retention deletes, in voc-eng-workspace, every version of an ended run's transcripts
  * (`ws/<scope>/runs/<run>/<agent>/commits/<sha>/_transcripts/…`) older than their lifetime, each page's `AUDIT#delete`
  * row in voc-engineering first (lambda/jobs/retention/engineering_transcripts.py). Never S3's lifecycle: a lifecycle

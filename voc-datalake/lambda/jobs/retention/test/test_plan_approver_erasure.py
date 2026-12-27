@@ -1,8 +1,8 @@
-"""voc-retention: an erasure by email takes the person off the plans they approved (7.498.00, VBF-2; 8.01.00, G68 and
+"""voc-retention: an erasure by email takes the person off the plans they approved (7.498.00, VBF-2; 8.00.00, G68 and
 G69; TENETS.md D5, D8; jobs/retention/plan_approvers.py, in board_ballots.py's walk).
 
 Plan mode keeps the approver on the plan's ``META`` (``approver_sub``, ``approver_username``, never shown) and lists it
-by ``gsi1pk`` ``PLANS#{sub}`` (a hidden plan, since 8.01.00, by ``PLANSHIDDEN#{sub}``); their cap row is
+by ``gsi1pk`` ``PLANS#{sub}`` (a hidden plan, since 8.00.00, by ``PLANSHIDDEN#{sub}``); their cap row is
 ``PLANCAP#{sub}`` (shared/plans_store.py). End to end in moto, as test_agent_people_fields.py:
 
 - each plan the person approved loses its approver and its listing key, every other field kept (its steps too), so it

@@ -13,7 +13,7 @@ are redacted of addresses when they are stored; a reply's ``by`` is a sub or an 
 What an erasure does to a pin, the threads' rule (project_people.py): the row is DE-IDENTIFIED, never deleted. Each
 reply whose ``name`` is the address (``casefold``, or its first ``MAX_NAME_CHARS`` characters) gets ``TEAM_MEMBER_NAME``
 instead; its text, writer id and time stay (the thread is the team's review of the prototype, and the replies around
-it are other people's), but for the address itself, which becomes ``[removed]`` in any reply's text (8.01.00). The writes, for one pin (``PinReplyEraser.erase``): its change is worked out from the row as
+it are other people's), but for the address itself, which becomes ``[removed]`` in any reply's text (8.00.00). The writes, for one pin (``PinReplyEraser.erase``): its change is worked out from the row as
 read; a record of the attempt is put (the projects walk's records, ``AUDIT#tombstone#deployment_projects`` or
 ``…#workspace_projects``, ``kind`` ``pin``, the form and pin ids: never the address); ONE UpdateItem sets ``replies``,
 conditioned on ``replies`` being as read; on success the outcome is put beside it (``#done``) and the pin counts once
@@ -36,17 +36,17 @@ its cursor):
 - the scope's pin forms (``FORM#pf_…`` of its forms partition, ``FEEDBACK_FORM`` / ``WS#{ws}#FEEDBACK_FORM``, keys only),
   after its projects: a project's or a prototype's delete leaves its pin form and its pins (only the forms page's delete
   removes a form, and it leaves the pins);
-- (8.01.00, G77) the scope's pin form registry (``PIN_FORM_IDS`` / ``WS#{ws}#PIN_FORM_IDS``, shared/prototype_pins.py
+- (8.00.00, G77) the scope's pin form registry (``PIN_FORM_IDS`` / ``WS#{ws}#PIN_FORM_IDS``, shared/prototype_pins.py
   ``list_pin_form``: every form that ever held a pin, put before its first pin), last: the forms whose prototype row
   AND form row are both gone, which nothing else names.
 
-Each form's pins are read once (8.01.00, G77): a prototype's form is walked there only while the forms partition and
+Each form's pins are read once (8.00.00, G77): a prototype's form is walked there only while the forms partition and
 the registry hold no row of it (one GetItem each), and a registry entry only while the forms partition holds none (it
 was walked there). A form deleted from the forms page between two passes may be walked twice (nothing left to change
 the second time); one made after the forms pass holds pins written since 7.48.00, whose replies never name an address.
 
-What it cannot reach: a pin written before 8.01.00 whose prototype row and form are both gone, until
-``voc-datalake/scripts/workspaces/pin_form_ids_backfill.py --apply`` has listed its form. Since 8.01.00 (G90) a reply's
+What it cannot reach: a pin written before 8.00.00 whose prototype row and form are both gone, until
+``voc-datalake/scripts/workspaces/pin_form_ids_backfill.py --apply`` has listed its form. Since 8.00.00 (G90) a reply's
 text loses the address itself (the literal, case-insensitive), counted in ``free_text_redacted``; a name in it stays.
 """
 from __future__ import annotations
@@ -101,7 +101,7 @@ Record = Callable[[WorkspaceScope | None, str, str], None]
 
 
 def replies_without(replies: object, value: str) -> list[Any] | None:
-    """The thread with each reply whose ``name`` is the address (``value``) renamed ``TEAM_MEMBER_NAME`` and (8.01.00,
+    """The thread with each reply whose ``name`` is the address (``value``) renamed ``TEAM_MEMBER_NAME`` and (8.00.00,
     G90) the address taken out of each reply's ``text`` (shared/erasure_redact.py: the literal address becomes
     ``[removed]``), every other field and reply as it was; None when no reply changes."""
     if not isinstance(replies, list):
@@ -124,7 +124,7 @@ def replies_without(replies: object, value: str) -> list[Any] | None:
 
 
 def holds_free_text(replies: object, value: str) -> bool:
-    """(8.01.00, G90) Whether a reply's ``text`` holds the address (``value``)."""
+    """(8.00.00, G90) Whether a reply's ``text`` holds the address (``value``)."""
     texts = [reply.get('text') for reply in replies if isinstance(reply, Mapping)] if isinstance(replies, list) else []
     return LiteralRedactor(value).holds(texts)
 
@@ -170,7 +170,7 @@ class PinReplyEraser:
                 'pin_forms_done': following is None, 'pins_from': None}
 
     def registry_page(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
-        """(8.01.00, G77) The next page of the scope's pin form registry (``PIN_FORM_IDS``, keys only), each form the
+        """(8.00.00, G77) The next page of the scope's pin form registry (``PIN_FORM_IDS``, keys only), each form the
         forms partition no longer holds to walk (one it holds was walked by the forms pass)."""
         rows, following = query_page(table_view(scope, self._aggregates), pin_form_ids_pk(workspace=scope),
                                      checked_key(at.get('pin_form_ids_from')), Limit=ID_PAGE, ConsistentRead=True,

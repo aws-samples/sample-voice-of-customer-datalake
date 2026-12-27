@@ -31,7 +31,7 @@
  * With `-c protectData=false` the custom resource's delete removes every parameter (a full cleanup); otherwise they
  * stay with the deployment's other data.
  *
- * (8.01.00, G79) The same resource mints the deployment's digest key once (`/[<prefix>-]voc/digest/key`, 32 random
+ * (8.00.00, G79) The same resource mints the deployment's digest key once (`/[<prefix>-]voc/digest/key`, 32 random
  * bytes as hex: lambda/shared/deployment_digest.py), never replacing a value that is there.
  */
 import * as cdk from 'aws-cdk-lib';
@@ -58,7 +58,7 @@ export const LEGACY_DESIGN_INTEGRATIONS_SECRET_BASE_NAME = 'voc/design-integrati
 export interface DeploymentParameterNames {
   cdnSigningKey: string;
   designIntegrations: string;
-  /** (8.01.00, G79) The digest key, minted once by the same custom resource. */
+  /** (8.00.00, G79) The digest key, minted once by the same custom resource. */
   digestKey: string;
 }
 

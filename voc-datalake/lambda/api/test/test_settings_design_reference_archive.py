@@ -109,7 +109,7 @@ def test_an_s3_failure_is_a_503_and_a_retry_cleans_up(world, api_gateway_event, 
 
 
 def test_a_record_that_cannot_be_written_is_a_503_that_keeps_every_copy(world, api_gateway_event, lambda_context):
-    """8.01.00, G115 (TENETS.md D5): the deployment's record is written before the copies go (after them before):
+    """8.00.00, G115 (TENETS.md D5): the deployment's record is written before the copies go (after them before):
     refused, the 503, the reference archived and its preview kept; a retry records and removes it."""
     table, s3 = world
     _row(table, {'source_url': 'https://kirocrew.dev/logo.png', 'content_type': 'image/png', 'preview_key': PREVIEW})

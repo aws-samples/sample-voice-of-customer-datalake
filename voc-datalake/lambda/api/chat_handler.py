@@ -669,7 +669,7 @@ def _save_legacy_conversation(caller: _Caller, path_id: str, body: dict) -> dict
 @tracer.capture_method
 def delete_conversation(conversation_id: str):
     """Delete a chat conversation; a delete of one that exists is recorded BEFORE it runs (``shared.delete_audit``,
-    in the deployment's audit partition, naming the workspace the conversation was in; 8.01.00, G115: a new row each
+    in the deployment's audit partition, naming the workspace the conversation was in; 8.00.00, G115: a new row each
     delete, as a conversation's id may be saved again, and a record that cannot be written deletes nothing, the 503).
     An id that names no conversation records nothing and answers success, as before."""
     caller = _caller(fresh=True)

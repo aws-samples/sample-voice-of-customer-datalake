@@ -11,7 +11,7 @@
  *     completed row, read back after a retried put);
  *   - voc-aggregates: GetItem and UpdateItem of the migration lock's one row (`MIGRATION#lock`, M4's discard: the job
  *     holds it page by page while it deletes the migration's default, lambda/jobs/workspace_delete/discard_lock.py);
- *   - (8.01.00, G107) SendMessage on the processing queue alone: a cancelled delete's held messages sent back to it
+ *   - (8.00.00, G107) SendMessage on the processing queue alone: a cancelled delete's held messages sent back to it
  *     (lambda/jobs/workspace_delete/held_replay.py), their rows deleted with the control rows' DeleteItem;
  *   - KMS (the tables' and the raw bucket's key; its S3 calls on the raw and the import bucket decrypt nothing), with
  *     kms:Decrypt denied where kms:ViaService is SSM; its own invoke. No Scan but the one keys-only Scan of
@@ -166,7 +166,7 @@ export interface WorkspaceDeleteWorkerProps {
   agentsTable: dynamodb.ITable;
   /** voc-feature-requests: the workspace's feedback boards and their requests (the `featureRequests` grant). */
   featureRequestsTable: dynamodb.ITable;
-  /** (8.01.00, G107) The processing queue: a cancelled delete's held messages are sent back to it
+  /** (8.00.00, G107) The processing queue: a cancelled delete's held messages are sent back to it
    * (lambda/jobs/workspace_delete/held_replay.py; SendMessage only, the queue's own key through SQS). */
   processingQueue: sqs.IQueue;
   rawDataBucket: s3.IBucket;
@@ -443,7 +443,7 @@ const GRANTS_OF_THEIR_OWN: Partial<Record<DeleteGrant,
   ...PROJECTS_TABLE_GRANTS,
   participantTokens: (role, { participantsTable }) => onKeys(role, participantsTable, PARTICIPANT_TOKEN_PARTITIONS),
   agentsOn: (role, { agentsTable }) => onKeys(role, agentsTable, AGENTS_ON_PARTITIONS),
-  // (8.01.00, G111) The MCP tokens and OAuth grants acting in the workspace, in the deployment's one MCPGTOKEN
+  // (8.00.00, G111) The MCP tokens and OAuth grants acting in the workspace, in the deployment's one MCPGTOKEN
   // partition: read for their keys, id, creator and workspace alone (never a secret_hash), each deleted only while it
   // names the workspace (the code's condition; a token's creator pointer by the key its row gives).
   mcpTokens: (role, { projectsTable }) => {
@@ -564,7 +564,7 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
   });
   // (last: reads only, so an overflow into the role's managed policy never takes a delete; 7.80.00)
   addDeferredReads(role);
-  // (8.01.00, G107) a cancelled delete's held messages back to the processing queue (held_replay.py): SendMessage on
+  // (8.00.00, G107) a cancelled delete's held messages back to the processing queue (held_replay.py): SendMessage on
   // that one queue (CDK's grant: its GetQueueAttributes and GetQueueUrl, and its key's GenerateDataKey and Decrypt).
   props.processingQueue.grantSendMessages(role);
 
@@ -597,7 +597,7 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
       FEATURE_REQUESTS_TABLE: props.featureRequestsTable.tableName,
       RAW_DATA_BUCKET: props.rawDataBucket.bucketName,
       [S3_IMPORT_BUCKET_ENV]: props.s3ImportBucket.bucketName,
-      // (8.01.00, G107) where a cancelled delete's held messages go back to (held_replay.py).
+      // (8.00.00, G107) where a cancelled delete's held messages go back to (held_replay.py).
       PROCESSING_QUEUE_URL: props.processingQueue.queueUrl,
       // The engineering sweep's table and bucket, parameters' paths, Kiro key and discard id
       // (lambda/jobs/workspace_delete/handler.py), with the agents only.

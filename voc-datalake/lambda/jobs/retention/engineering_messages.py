@@ -1,4 +1,4 @@
-"""voc-retention: an erasure by email takes the person out of an engineering run's conversation (8.01.00, G70;
+"""voc-retention: an erasure by email takes the person out of an engineering run's conversation (8.00.00, G70;
 TENETS.md D5; the owner's decision of 2026-12-08, option C, and the K wave's free-text rule, G90).
 
 A run's conversation is one row per message in its partition, ``WS#<scope>#RUN#<run>`` / ``MSG#<seq:08d>``

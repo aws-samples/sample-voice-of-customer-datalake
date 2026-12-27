@@ -1,5 +1,5 @@
 """voc-retention's ``engineering_transcripts`` mode: the engineering agents' transcripts expire, each delete recorded
-first (8.01.00, G124; the owner's answer of 2026-12-27; TENETS.md D1, D5 and tenet 7).
+first (8.00.00, G124; the owner's answer of 2026-12-27; TENETS.md D1, D5 and tenet 7).
 
 An engineering agent's session writes its transcript in voc-eng-workspace, under its run, agent, commit and attempt:
 ``ws/<scope>/runs/<run>/<agent>/commits/<sha>/_transcripts/attempt-<n>/<chunk>.jsonl`` (engineering/runtime/harness/

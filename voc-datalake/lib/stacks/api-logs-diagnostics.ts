@@ -50,7 +50,7 @@ export function queueNamesOf(opsAlertsQueues: string): string[] {
   return opsAlertsQueues.split(',').map((pair) => pair.split('=')[1] ?? '').filter((name) => name !== '');
 }
 
-/** The names of the queues the logs API peeks into: every one but those counted only (8.01.00, G119:
+/** The names of the queues the logs API peeks into: every one but those counted only (8.00.00, G119:
  *  dlq-alarms.ts `COUNTED_ONLY_QUEUE_SLUGS`, whose bodies it never receives). */
 export function peekedQueueNamesOf(opsAlertsQueues: string): string[] {
   const peeked = opsAlertsQueues.split(',')
@@ -99,7 +99,7 @@ function grantQueuePeek(ctx: ApiStackContext, role: iam.Role, inputs: LogsDiagno
     actions: ['sqs:GetQueueUrl', 'sqs:GetQueueAttributes', 'sqs:ReceiveMessage'],
     resources: queueArns,
   }));
-  // (8.01.00, G119) A queue counted only: its count, never a body (no ReceiveMessage, no decrypt).
+  // (8.00.00, G119) A queue counted only: its count, never a body (no ReceiveMessage, no decrypt).
   const countedArns = queueNamesOf(inputs.opsAlertsQueues).filter((name) => !peekedNames.includes(name)).map(arnOf);
   if (countedArns.length > 0) {
     role.addToPolicy(new iam.PolicyStatement({

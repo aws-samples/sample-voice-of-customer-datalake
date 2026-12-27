@@ -18,7 +18,7 @@ export function isPiiPolicy(value: string): value is PiiPolicy {
   return PII_POLICIES.some((p) => p === value)
 }
 
-/** The profile with the enrichment model's name and address pass on (8.01.00), or without the field: the server
+/** The profile with the enrichment model's name and address pass on (8.00.00), or without the field: the server
  *  stores it only when on (lambda/shared/source_profiles.py), so a draft switched on and off again is unchanged. */
 export function withModelPass(profile: SourceProfile, on: boolean): SourceProfile {
   if (on) return { ...profile, pii_llm: true }

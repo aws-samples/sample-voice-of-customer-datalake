@@ -1,5 +1,5 @@
 /**
- * The audit of voc-projects' TTL removals, `voc-projects-ttl-audit` (8.01.00, G123, TENETS.md D5; VocProcessingStack,
+ * The audit of voc-projects' TTL removals, `voc-projects-ttl-audit` (8.00.00, G123, TENETS.md D5; VocProcessingStack,
  * added by bin/voc-datalake.ts through {@link addProjectsTtlAudit} only with `-c enableProjectsTtl=true`, so a default
  * deployment gains nothing; handler lambda/jobs/projects_ttl_audit/handler.py; docs/deployment.md "Projects TTL"):
  *
@@ -7,7 +7,7 @@
  *     ──REMOVE by dynamodb.amazonaws.com / Service only (an event filter)──▶ voc-projects-ttl-audit
  *     ──▶ one `AUDIT#delete` row per removed key in voc-projects (kind `ttl_expired`, ids only), put only if absent
  *
- * Before 8.01.00 the TTL removed rows with no record, which is why the flag waited for the owner's go. The role, pinned
+ * Before 8.00.00 the TTL removed rows with no record, which is why the flag waited for the owner's go. The role, pinned
  * by projects-ttl-audit.test.ts: the stream's reads (the event source's own grant), PutItem on voc-projects held to the
  * `AUDIT#delete` partition (the audit-row guard names this role that partition's writer, lib/utils/audit-row-guard.ts),
  * the Core key, the failure queue's send; no read of any row, no update, no delete. A batch that fails is retried,

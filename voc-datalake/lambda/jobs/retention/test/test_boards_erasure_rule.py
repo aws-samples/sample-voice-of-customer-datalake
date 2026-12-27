@@ -22,6 +22,6 @@ def test_the_boards_phase_reads_the_rule(field, source):
 
 
 def test_the_rule_reaches_exactly_an_erasure_by_email_or_name_unlimited_or_limited_to_the_boards():
-    # 8.01.00 (G65): an erasure by name (author) reaches the boards' reporter and supporter names too.
+    # 8.00.00 (G65): an erasure by name (author) reaches the boards' reporter and supporter names too.
     assert [erasure_reaches_boards(field, source) for field, source in CASES] == [
         True, True, True, False, True, True, False]

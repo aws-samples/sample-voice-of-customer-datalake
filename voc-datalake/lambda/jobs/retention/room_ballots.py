@@ -1,8 +1,8 @@
-"""voc-retention: an erasure by ``ballot_id`` deletes a room vote's anonymous ballots (8.01.00, G85; TENETS.md D5;
+"""voc-retention: an erasure by ``ballot_id`` deletes a room vote's anonymous ballots (8.00.00, G85; TENETS.md D5;
 docs/prioritization.md "Storage").
 
 A room vote (api/ballots_handler.py) stores each phone's ballot on the board as ``BALLOT#{row_id}#anon:{ballot_id}``
-(voc-aggregates, the deployment's ``PRIORITIZATION``, a workspace's ``WS#{ws}#PRIORITIZATION``, and since 8.01.00
+(voc-aggregates, the deployment's ``PRIORITIZATION``, a workspace's ``WS#{ws}#PRIORITIZATION``, and since 8.00.00
 (G164) the ballots' own partition, ``PRIORITIZATION_BALLOTS`` / ``WS#{ws}#PRIORITIZATION_BALLOTS``; default's copy of a
 room vote is default's own board): the axis numbers, ``notes`` and an optional ``display_name``, the voter's own free
 text. No person key ties it to anyone, but the voter's device keeps the ballot id the API minted (the vote page shows
@@ -105,7 +105,7 @@ class RoomBallotEraser:
         return workspaces.page_step(here, page, here.get('at') or {}, self._board_page)
 
     def _board_page(self, scope: WorkspaceScope | None, at: Mapping[str, Any]) -> dict[str, Any] | None:
-        """One strongly consistent page of the scope's board, each ballot of the id deleted: its partition, then (8.01.00,
+        """One strongly consistent page of the scope's board, each ballot of the id deleted: its partition, then (8.00.00,
         G164) its ballots' own, or the ballots' own only once the scope's move is done (board_partitions.py); the
         board's part for its next page, None at its end."""
         view = table_view(scope, self._aggregates)

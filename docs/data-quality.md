@@ -29,7 +29,7 @@ Otherwise 3 points or more is `high` (`HIGH_POINTS`), 1 or 2 is `medium` (`MEDIU
 `low`.
 
 The product cue words come from a fixed table with one list per UI language (`PRODUCT_CUE_WORDS`, since
-8.01.00): the nine languages of the SPA's locale folders (`frontend/public/locales/`: German, English, Spanish,
+8.00.00): the nine languages of the SPA's locale folders (`frontend/public/locales/`: German, English, Spanish,
 French, Japanese, Korean, Polish, Portuguese, Chinese), each written in that language (`reembols`, `rückerstatt`,
 `płatnoś`, `返金`, `退款`, `환불`, ...), not English copied. The rule reads:
 
@@ -39,7 +39,7 @@ French, Japanese, Korean, Polish, Portuguese, Chinese), each written in that lan
 - the English list when the detected language has no list of its own, or none was detected
   (`CUE_FALLBACK_LANGUAGE`);
 - and, when the review has a translation (`normalized_text`, stored for a review in another language than the
-  deployment's), the translation with the English list too, as before 8.01.00.
+  deployment's), the translation with the English list too, as before 8.00.00.
 
 Either match earns the point, so no review rates lower than it did before the table. In German, French, Polish,
 Portuguese and Spanish a cue must start a word (`pago` matches `pagos`, not `apago`); in Japanese, Chinese and

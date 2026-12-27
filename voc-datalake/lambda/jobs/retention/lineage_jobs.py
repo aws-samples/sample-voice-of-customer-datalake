@@ -1,4 +1,4 @@
-"""voc-retention: a persona job's result in voc-jobs loses the erased ids its personas list (8.01.00, G75; TENETS.md
+"""voc-retention: a persona job's result in voc-jobs loses the erased ids its personas list (8.00.00, G75; TENETS.md
 D4, D5; lineage.py, which walks it).
 
 A persona generation's job row (``PROJECT#{id}`` / ``JOB#{job}`` in voc-jobs, a workspace's ``WS#{ws}#PROJECT#{id}``;

@@ -1,4 +1,4 @@
-"""scripts/workspaces/flag_editors_backfill.py (8.01.00, G69): a flag row an admin saved before 8.01.00 (``updated_by``,
+"""scripts/workspaces/flag_editors_backfill.py (8.00.00, G69): a flag row an admin saved before 8.00.00 (``updated_by``,
 no editor row) gets its editor row, so an erasure of the admin finds it; dry by default, idempotent, the flag rows
 never written, a self-edit and every other row left (moto)."""
 from __future__ import annotations
@@ -30,7 +30,7 @@ def table() -> Iterator[Any]:
 
 
 def _saved_before_8_01(table: Any, sub: str, sk: str, editor: str) -> dict[str, Any]:
-    """A flag row as a release before 8.01.00 saved it: ``updated_by``, no editor row."""
+    """A flag row as a release before 8.00.00 saved it: ``updated_by``, no editor row."""
     row = {'pk': f'USERFLAGS#{sub}', 'sk': sk, 'memory_reviewer': True, 'updated_at': '2026-11-01T00:00:00+00:00',
            'updated_by': editor}
     table.put_item(Item=row)

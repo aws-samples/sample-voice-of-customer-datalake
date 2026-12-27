@@ -1,4 +1,4 @@
-"""The counter days the aggregator leaves stale while a workspace is not active (8.01.00, G114).
+"""The counter days the aggregator leaves stale while a workspace is not active (8.00.00, G114).
 
 While a workspace is ``deleting`` the aggregator skips its stream records (lambda/aggregator/handler.py
 ``_skip_inactive_workspace_record``): its counters stop moving, so a delete that is then cancelled leaves them out of

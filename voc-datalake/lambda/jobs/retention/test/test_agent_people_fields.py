@@ -52,7 +52,7 @@ def agents(aws) -> Iterator[Any]:
     """voc-agents with its listing index (core-stack.ts), the handler pointed at it."""
     resource = boto3.resource('dynamodb', region_name='us-east-1')
     table = create_table_with_gsi1(resource, AGENTS_TABLE, agents_store.AGENTS_INDEX)
-    seed_layout_marks(table)   # (8.01.00, G113) backfilled: no window here starts the layout backfills
+    seed_layout_marks(table)   # (8.00.00, G113) backfilled: no window here starts the layout backfills
     del aws
     with patch.object(handler, 'AGENTS_TABLE', AGENTS_TABLE):
         yield table

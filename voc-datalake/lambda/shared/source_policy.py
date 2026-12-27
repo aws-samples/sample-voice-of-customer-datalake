@@ -18,7 +18,7 @@ it archives anything and before it queues the message, and archives only what
   ``strict`` (every redacting upload, shared/ingest_archive.py) a text the entity model should have read and could not
   raises ``EntityModelFailed`` instead of keeping its pattern-only redaction; one live record (``apply_source_policy``:
   a form's submission, a plugin's or a webhook's item, an edit) keeps the pattern result marked
-  ``pii_check: pending`` (8.01.00, G121: the processor runs the owed check again, shared/pii_check.py).
+  ``pii_check: pending`` (8.00.00, G121: the processor runs the owed check again, shared/pii_check.py).
 - ``summary_only``: the same redaction; the processor then stores derived
   fields only (``shared.source_profiles`` contract).
 
@@ -115,7 +115,7 @@ def archive_mode(profile: Mapping[str, Any]) -> str:
 
 @dataclass
 class _Check:
-    """One message's redaction: whether any text in it is still owed the entity model's check (8.01.00, G121)."""
+    """One message's redaction: whether any text in it is still owed the entity model's check (8.00.00, G121)."""
 
     strict: bool = False
     pending: bool = False
@@ -179,7 +179,7 @@ def quiet_policy(message: Mapping[str, Any], profile: Mapping[str, Any], *,
     pii = _pii(profile)
     # (8.00.00, G208) A field the queue's schema does not declare goes into the metadata first, so the redaction
     # below covers it (shared/message_fold.py).
-    # (8.01.00, G121) ``pii_check`` is this policy's own mark: one the content carries is dropped, never trusted.
+    # (8.00.00, G121) ``pii_check`` is this policy's own mark: one the content carries is dropped, never trusted.
     message = {key: value for key, value in _lower_cased_emails(fold_unknown_fields(message)).items()
                if key not in (WORKSPACE_FIELD, PII_CHECK_FIELD)}
     if pii == PII_ALLOW:
@@ -192,7 +192,7 @@ def quiet_policy(message: Mapping[str, Any], profile: Mapping[str, Any], *,
 
 
 def recheck_message_entities(message: Mapping[str, Any]) -> dict[str, Any]:
-    """A policed message marked ``pii_check: pending`` with its texts read again, strictly (8.01.00, G121): the
+    """A policed message marked ``pii_check: pending`` with its texts read again, strictly (8.00.00, G121): the
     patterns are kept (they find nothing new in their own placeholders) and the entity model reads every text it
     owed, the mark removed. ``EntityModelFailed`` when the model fails again (the message keeps its mark). The
     processor calls it before it enriches a marked message, so a passing fault leaves no pattern-only item."""

@@ -1,7 +1,7 @@
-"""An erasure by email replaces the email-derived id a +1's delete record kept (8.01.00, G104;
+"""An erasure by email replaces the email-derived id a +1's delete record kept (8.00.00, G104;
 jobs/retention/support_audit_ids.py).
 
-A +1's id is ``support_id_for(request, address)``, and a record of its delete written before 8.01.00 kept it
+A +1's id is ``support_id_for(request, address)``, and a record of its delete written before 8.00.00 kept it
 (``AUDIT#delete`` in voc-feature-requests, a workspace's also copied into its ``AUDIT#WS#{ws}``). The erasure replaces
 it by a reference keyed by the erasure's own secret, a tombstone first, in the record and in its workspace's copy; a
 record of another address, or one already replaced, stays as it is. In moto, through the handler.
@@ -104,7 +104,7 @@ def test_a_workspaces_own_erasure_replaces_its_own_records_only(aws, worker_cont
 
 
 def test_a_record_written_since_8_01_names_no_id_and_is_not_read_as_one(aws, worker_context):
-    """A record with ``support_ref`` only (the route's since 8.01.00) is left as it is."""
+    """A record with ``support_ref`` only (the route's since 8.00.00) is left as it is."""
     row = {'pk': 'AUDIT#delete', 'sk': '2026-12-01T10:00:00#d', 'kind': 'feature_request_support',
            'target': {'request_id': REQUEST, 'support_ref': 'sup_0123456789abcdef'},
            'actor': {'sub': 'board-sub', 'kind': 'user'}, 'deleted_at': '2026-12-01T10:00:00+00:00'}

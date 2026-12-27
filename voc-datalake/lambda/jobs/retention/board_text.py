@@ -1,4 +1,4 @@
-"""voc-retention: an erasure by email takes the address out of the feedback boards' free text (8.01.00, G90; TENETS.md
+"""voc-retention: an erasure by email takes the address out of the feedback boards' free text (8.00.00, G90; TENETS.md
 D5; docs/feature-requests.md -> Erasure).
 
 A board request or +1 is the board's shared content; the person who filed or supported it is de-identified by

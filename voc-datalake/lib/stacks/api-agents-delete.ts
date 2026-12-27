@@ -1,5 +1,5 @@
 /**
- * A workspace's agent or workflow deleted for good (8.01.00, G118; lambda/shared/agents_delete.py): the Agents API's
+ * A workspace's agent or workflow deleted for good (8.00.00, G118; lambda/shared/agents_delete.py): the Agents API's
  * `DELETE /agents/{id}?permanent=true` and `DELETE /workflows/{id}?permanent=true`, an archived one of a workspace,
  * recorded first.
  *

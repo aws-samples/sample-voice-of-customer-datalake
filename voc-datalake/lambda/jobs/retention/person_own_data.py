@@ -29,7 +29,7 @@ delete. The job's audit record is put before the first change
 meets the rows left in the next generation (a tombstone written twice keeps the same key).
 
 Not reached: a conversation or memory of an account the directory holds unverified, or no longer names and the users
-API never remembered for the address (8.01.00, directory.py ``with_identities``: a deleted account, or one whose address
+API never remembered for the address (8.00.00, directory.py ``with_identities``: a deleted account, or one whose address
 changed, is found by its remembered ``sub``); erase by the account's current, verified address. Other people's conversations
 and memories that cite or quote a review the erasure deletes are redacted, never deleted (review_reach.py).
 """

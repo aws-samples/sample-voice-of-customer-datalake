@@ -36,7 +36,7 @@ describe('PII_COPY', () => {
   })
 })
 
-describe('withModelPass (8.01.00)', () => {
+describe('withModelPass (8.00.00)', () => {
   const profile = defaultSourceProfile('support_tickets')
 
   it('turns the model pass on, and off by leaving the field out, as the server stores it', () => {

@@ -1,4 +1,4 @@
-"""An erasure reaches a value kept only in an item's Silver history (8.01.00, G95; jobs/retention/silver_history.py).
+"""An erasure reaches a value kept only in an item's Silver history (8.00.00, G95; jobs/retention/silver_history.py).
 
 A CSV correction that replaced an item's author (or address, or CSV row id) names the field on the item
 (``replaced_person_fields``). An erasure by that field reads the kept versions of such an item that no longer matches,

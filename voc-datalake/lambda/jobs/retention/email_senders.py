@@ -15,7 +15,7 @@ with, so the address leads to it: the address read as the intake reads a ``From`
 DynamoDB's TTL sweep, the arithmetic beside the constant) deleted by its exact key, one DeleteItem each (``ReturnValues`` ``ALL_OLD``: the deleted row comes back only to be counted, so only a row that
 existed is, ``email_sender_rows_deleted``); no GetItem, Query or Scan of voc-watermarks. DynamoDB documents no bound
 on its TTL sweep ("typically within a few days"): a row it has not removed past its window is left, until it does.
-Since 8.01.00 (G66) each scope's step first reads the address's copies rows and deletes the copies they name (the
+Since 8.00.00 (G66) each scope's step first reads the address's copies rows and deletes the copies they name (the
 inbox's originals, the raw copies no item names: email_copies.py ``erase_indexed``), and an erasure by email limited to
 the source ``email_intake`` walks this phase too (``applies``). A DeleteItem that fails raises: the step, and the job,
 fail with it (nothing counted for that row), and the next
@@ -31,7 +31,7 @@ workspace's (workspaces.py ``listing_page``, its re-walk too: every one, as a fo
 inbox): the migrating default is listed, so M2's ``email-intake-dedupe`` copies (``WS#{d}#email_intake#sender#…``,
 each listed in default's directory) go as a workspace's. A workspace's own erasure by email deletes its own rows only
 (its cursor may name no other, ``workspaces.checked_page``). Without voc-workspaces the deployment's job deletes its own
-scope's only. An erasure by email limited to ``email_intake`` walks the same (8.01.00). Every other erasure (by
+scope's only. An erasure by email limited to ``email_intake`` walks the same (8.00.00). Every other erasure (by
 author, source id, CSV row, by email limited to another source, or of one source) and a retention window do not apply; nor does a build without ``EMAIL_SENDERS_TABLE``.
 
 Not reached, left to their ``ttl`` (TENETS.md D5): the rows no address leads to, because their key is a hash of
@@ -39,7 +39,7 @@ something else, so finding them would need a Scan of voc-watermarks: a forward (
 ``forwarded_by`` the forwarders' domains, 180 days), a subject row (subject and domain, 14 days), a thread and a
 message (ids; 90 and 30 days). Nor the ``domain:<domain>`` bucket an unauthenticated sender is counted in: shared by
 everyone at the domain, no one person's. A content row (``content#<hash of address|content hash>``, 14 days) is
-reached by the items phase since 8.01.00 (G67, email_copies.py ``reach_item``): its key rebuilt from an erased item's
+reached by the items phase since 8.00.00 (G67, email_copies.py ``reach_item``): its key rebuilt from an erased item's
 ``metadata.message_hash`` and kept address (a source under ``pii: allow``; never a forward's, whose content row is the
 forwarder's address); with the default ``redact`` the item keeps no address and the row is left to its ``ttl``.
 
@@ -91,7 +91,7 @@ DEPLOYMENT_DONE: Final = workspaces.DEPLOYMENT_DONE
 
 
 def applies(run: Mapping[str, Any], tables: Mapping[str, Any]) -> bool:
-    """An erasure by email not limited to a source, or (8.01.00) limited to the inbox's own (``email_intake``: its
+    """An erasure by email not limited to a source, or (8.00.00) limited to the inbox's own (``email_intake``: its
     copies index is that source's), the deployment's or a workspace's own, with voc-watermarks configured
     (``EMAIL_SENDERS_TABLE``)."""
     inbox_only = email_without_source({**run, 'source': None}) and run.get('source') == EMAIL_INTAKE_SOURCE
@@ -106,7 +106,7 @@ class SenderRowEraser:
         # The address first: None (no '@') makes every step a no-op.
         self._address = sender_address_of(value)
         self._run, self._clock = run, clock
-        # (8.01.00, G66) the copies the intake named under the address (email_copies.py ``erase_indexed``); none
+        # (8.00.00, G66) the copies the intake named under the address (email_copies.py ``erase_indexed``); none
         # without an S3 client
         self._copies = None if s3 is None else email_copies.EmailCopies(
             run, s3, tables, inbound=email_copies.inbound_bucket(), raw_bucket=raw_bucket)
@@ -146,7 +146,7 @@ class SenderRowEraser:
         address = str(self._address)
         today = self._clock().astimezone(UTC).date()
         if self._copies is not None:
-            # (8.01.00, G66) first the copies the address's rows name, each with its tombstone, then those rows
+            # (8.00.00, G66) first the copies the address's rows name, each with its tombstone, then those rows
             self._copies.erase_indexed(address, scope, today)
         counted = set(erasure_days(today))
         for day in erasure_days(today, DIRECTORY_ERASURE_DAYS):

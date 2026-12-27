@@ -1,4 +1,4 @@
-"""An item's other date folders (8.01.00, G94; shared/raw_archive_links.py and shared/retention.py).
+"""An item's other date folders (8.00.00, G94; shared/raw_archive_links.py and shared/retention.py).
 
 Only the item's own per-item archive of another day counts (its scope's raw root, its stem, outside the whole-file
 folders); the record is a set capped at ``MAX_ARCHIVE_FOLDERS``, past which the item is marked ``archived_more``; and

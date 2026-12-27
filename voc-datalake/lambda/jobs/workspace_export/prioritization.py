@@ -21,7 +21,7 @@ docs/prioritization.md "Storage").
   pointers (``WS#{ws}#VOTING_SESSION``, ``#VOTING_SESSION_ROW``) are not exported: each expires with its session and its
   id is the QR's secret; the ballots they took are here (entities.py ``NOT_EXPORTED``).
 
-Since 8.01.00 (G164) the board's ballots have a partition of their own, ``WS#{ws}#PRIORITIZATION_BALLOTS``
+Since 8.00.00 (G164) the board's ballots have a partition of their own, ``WS#{ws}#PRIORITIZATION_BALLOTS``
 (shared/prioritization_ballots.py), and the ones written before stay in the board's partition until
 scripts/projects/move_ballots.py moves them and writes the scope's done marker. The entity reads the board's partition,
 then the ballots' own (the cursor's ``ballots``), each ballot once: while the marker is missing, a ballot of the board's
@@ -56,7 +56,7 @@ from shared.ws_repo import WorkspaceScope, WorkspaceTable
 __all__ = ['ENTITIES', 'SKIPPED', 'PrioritizationSource']
 
 ENTITIES: Final = ('prioritization',)
-#: (8.01.00, G164) The cursor's flag: True while the entity reads the ballots' own partition.
+#: (8.00.00, G164) The cursor's flag: True while the entity reads the ballots' own partition.
 BALLOTS_PART: Final = 'ballots'
 #: The board's rows of a kind this release does not list: skipped, counted.
 SKIPPED: Final = 'prioritization_rows_skipped'

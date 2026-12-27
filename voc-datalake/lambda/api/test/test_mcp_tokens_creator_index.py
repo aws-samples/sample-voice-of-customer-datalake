@@ -3,7 +3,7 @@
 The pointer rows (``CREATOR#{sub}#TOKEN#{id}``, shared/mcp_global_tokens.py) turn
 "my tokens" into a key-condition Query on the caller's prefix plus a consistent
 BatchGetItem — no Scan and no read of the whole ``MCPGTOKEN`` partition once the
-index's mark exists. Before it exists the list completes the index itself (8.01.00,
+index's mark exists. Before it exists the list completes the index itself (8.00.00,
 G113: shared/mcp_creator_index.py) and keeps the caller's pre-index tokens listed, so
 none vanishes. The manual backfill script (scripts/mcp_tokens/backfill_creator_index.py)
 is exercised against the same table.
@@ -163,7 +163,7 @@ def _mark(world: World) -> dict | None:
 
 
 class TestTheListCompletesTheIndex:
-    """(8.01.00, G113) No operator step: the first list without the mark indexes every pre-index token, of every
+    """(8.00.00, G113) No operator step: the first list without the mark indexes every pre-index token, of every
     minter, then marks; from then on the list reads the index alone."""
 
     def test_one_list_indexes_every_minters_old_tokens_and_marks(self, world):
@@ -238,7 +238,7 @@ class TestTheBackfillScript:
 
     def test_apply_indexes_old_rows_writes_the_marker_and_is_idempotent(self, world, backfill):
         minted = world.mint('alice', scope='read')
-        # (8.01.00) The mint's own pass marked the index: a deployment the script runs on before any list has none.
+        # (8.00.00) The mint's own pass marked the index: a deployment the script runs on before any list has none.
         world.projects.delete_item(Key={'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.CREATOR_INDEX_MARKER_SK})
         _legacy_token(world, 'alice', 'tok_legacy0000000001')
 

@@ -1,4 +1,4 @@
-"""voc-workspace-delete's replay of a cancelled delete's held messages (8.01.00, G107; shared/held_messages.py).
+"""voc-workspace-delete's replay of a cancelled delete's held messages (8.00.00, G107; shared/held_messages.py).
 
 Started by the cancel (shared/workspace_deletes.py ``start_replay``) with ``{workspace_id, replay_held: true}``, the
 workspace named by the cancel's stored job row, never a body. It runs only while that row reads ``cancelled`` and the

@@ -1,6 +1,6 @@
-"""``scripts/projects/move_ballots.py``: each prioritization ballot written before 8.01.00 copied into the ballots' own
+"""``scripts/projects/move_ballots.py``: each prioritization ballot written before 8.00.00 copied into the ballots' own
 partition, the copy read back, the old one's removal recorded first and the old one removed only if unchanged, then
-the board marked moved (8.01.00, G164; docs/prioritization.md "Storage"). Against moto; the script is loaded by path
+the board marked moved (8.00.00, G164; docs/prioritization.md "Storage"). Against moto; the script is loaded by path
 (``scripts/`` is not a package)."""
 import sys
 from collections.abc import Iterator
@@ -41,7 +41,7 @@ def table() -> Iterator[Any]:
 
 
 def _board(table: Any, pk: str = OLD) -> None:
-    """A board with one row, two ballots on it written before 8.01.00, its setup and an orphan room ballot."""
+    """A board with one row, two ballots on it written before 8.00.00, its setup and an orphan room ballot."""
     table.put_item(Item={'pk': pk, 'sk': 'ROW#r1', 'row_id': 'r1', 'ballot_writes': 2})
     table.put_item(Item={'pk': pk, 'sk': 'CONFIG', 'config_version': 1})
     for sk, impact in ((ALICE, 4), ('BALLOT#r1#user:sub-b', 2), (GONE, 3)):

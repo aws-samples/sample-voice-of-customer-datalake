@@ -1,5 +1,5 @@
 """A stand-in Comprehend client for the PII tests (shared/pii_redaction.py ``_comprehend``): one that fails as a
-throttled call does, or one that finds every occurrence of a name (8.01.00, G121)."""
+throttled call does, or one that finds every occurrence of a name (8.00.00, G121)."""
 from __future__ import annotations
 
 from typing import Any

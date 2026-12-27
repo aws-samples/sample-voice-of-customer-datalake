@@ -148,7 +148,7 @@ PLAIN_REVIEWS = [
 
 
 class TestCueWordsPerLanguage:
-    """(8.01.00, G230) The product-term point reads a fixed table of cue words per UI language."""
+    """(8.00.00, G230) The product-term point reads a fixed table of cue words per UI language."""
 
     def test_the_table_has_exactly_the_ui_languages(self):
         assert set(PRODUCT_CUE_WORDS) == set(UI_LANGUAGES)
@@ -237,7 +237,7 @@ class TestItem:
         assert item_usefulness(item) == 'medium'
 
     def test_an_untranslated_review_is_read_in_its_detected_language(self):
-        # (8.01.00, G230) Before, only the English words were read: this review earned no product-term point.
+        # (8.00.00, G230) Before, only the English words were read: this review earned no product-term point.
         item = {'original_text': 'No me llega el reembolso desde hace semanas', 'original_language': 'es'}
         assert item_usefulness(item) == 'medium'
         assert item_usefulness({**item, 'original_language': 'en'}) == 'low'

@@ -366,7 +366,7 @@ function buildProcessingStack(coreStack: VocCoreStack, ingestionStack: VocIngest
     deploymentPrefix, workspacesTable: coreStack.workspacesTable, aggregatesTable: coreStack.aggregatesTable,
     kmsKey: coreStack.kmsKey, enabledSources,
   });
-  // voc-projects' TTL removals, each recorded (8.01.00, G123, lib/stacks/projects-ttl-audit.ts): only with
+  // voc-projects' TTL removals, each recorded (8.00.00, G123, lib/stacks/projects-ttl-audit.ts): only with
   // -c enableProjectsTtl=true, which also gives the table its TTL and its stream (VocCoreStack); nothing without it.
   if (projectsTtlEnabled(app.node)) {
     addProjectsTtlAudit(processingStack, {

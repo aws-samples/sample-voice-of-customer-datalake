@@ -1,11 +1,11 @@
-"""voc-retention: an erasure by email takes the person off the flag rows they edited (8.01.00, G69; TENETS.md D5), the
+"""voc-retention: an erasure by email takes the person off the flag rows they edited (8.00.00, G69; TENETS.md D5), the
 ``flags`` part of person_walks.py's walk, in the deployment's scope only (a person's flags are keyed alike in every
 scope: shared/user_flags.py, shared/ai_mode.py).
 
 An admin who sets another person's flags (``PUT /users/{username}/flags``: the fallback owner, the memory reviewer,
-the way of working) is stamped on that person's row as ``updated_by`` (their ``sub``), and since 8.01.00 the same write
+the way of working) is stamped on that person's row as ``updated_by`` (their ``sub``), and since 8.00.00 the same write
 puts the editor's row ``USERFLAGS#{editor}`` / ``EDITED#{person}#{flag row's sk}`` (shared/user_flags.py
-``editor_row``). Rows stamped before 8.01.00 are listed so by ``voc-datalake/scripts/workspaces/flag_editors_backfill.py``.
+``editor_row``). Rows stamped before 8.00.00 are listed so by ``voc-datalake/scripts/workspaces/flag_editors_backfill.py``.
 
 For each of the person's subs (sorted): their editor rows a page a step (a strongly consistent Query of their own
 ``USERFLAGS#{sub}`` partition, ``EDITED#`` sort keys, keys only); each named flag row loses ``updated_by`` in one update

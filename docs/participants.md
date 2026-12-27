@@ -224,7 +224,7 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `SETTINGS` | `engagement` | the settings above |
 | `SENDCOUNT#{day}` | `COUNT` / `SENDER#{sub}` | emails sent that UTC day, every scope's, and those of one sender's asks (each expires after 3 days; `lambda/shared/participants_asks.py`) |
 | `SENDCOUNT#{day}` | `SCOPE#{ws}` | one workspace's emails that UTC day, held to its own `daily_send_cap` (expires after 3 days) |
-| `AUDIT#delete` | `participant_list#{list_id}` or `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`, once however often its delete is retried; a workspace's key `participant_list#{ws}#{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`, a new row each removal): ids and the actor's `{sub, kind}` only, no `ttl`, written before the delete (8.01.00: one that cannot be written deletes nothing, the `503` `delete_not_recorded`; [project-workspace.md](project-workspace.md#deleting)) |
+| `AUDIT#delete` | `participant_list#{list_id}` or `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`, once however often its delete is retried; a workspace's key `participant_list#{ws}#{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`, a new row each removal): ids and the actor's `{sub, kind}` only, no `ttl`, written before the delete (8.00.00: one that cannot be written deletes nothing, the `503` `delete_not_recorded`; [project-workspace.md](project-workspace.md#deleting)) |
 | `AUDIT#delete` | `participant_ask#{ask_id}` | one row per deleted ask (`participant_ask`, `{ask_id, created_by, created_at, project_id?}`, the actor, its counts), put only if absent, so a retried delete keeps one |
 | `AUDIT#delete` | `participant#{sha256(person id)}` | one row per erased person (`participant`, `{person_id}`, the legal basis as `reason`), put only if absent, so a retried erasure keeps exactly one |
 
@@ -279,7 +279,7 @@ address guard (`EMAIL#…`) or a token's row, a person's `email_lc`, `token_hash
   deployment's job every scope's, a workspace's own job its own boards' through its request listing:
   `jobs/retention/boards.py`), its customer contacts included, so a
   later promote of a request they supported, or named as its contact, does not make them a participant again. Since
-  8.01.00 an erasure by id here does too: before the person is erased, the route starts one erasure job of the
+  8.00.00 an erasure by id here does too: before the person is erased, the route starts one erasure job of the
   address their row stores, limited to the boards' own source (`feature_requests`), under the same legal basis and in
   the same scope (`lambda/shared/participant_supports.py`; listed with the scope's erasures, `origin: participant`), so
   voc-retention re-keys their +1s and removes the address from the requests they filed, their contacts and the list

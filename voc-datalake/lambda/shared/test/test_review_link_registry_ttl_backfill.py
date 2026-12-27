@@ -1,5 +1,5 @@
-"""scripts/workspaces/review_link_registry_ttl_backfill.py (8.01.00, G78): a review link registry row written before
-8.01.00 gets a ``ttl`` a month past its link's (a month from now once its link row is gone), in the deployment's and
+"""scripts/workspaces/review_link_registry_ttl_backfill.py (8.00.00, G78): a review link registry row written before
+8.00.00 gets a ``ttl`` a month past its link's (a month from now once its link row is gone), in the deployment's and
 each workspace's registry; dry by default, idempotent, a marker row and the link rows untouched (moto)."""
 from __future__ import annotations
 

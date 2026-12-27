@@ -369,7 +369,7 @@ export class VocCoreStack extends VocStack {
     // its routing row, a reviewer's daily rate row, a verification fixture's rows (lambda/shared/document_share.py,
     // ws_repo.py, api/verification_fixture_provider.py). Rows kept on purpose (registries, pointers, projects, audit)
     // carry none. Read once, only `true`/'true' (CLI context arrives as a string): anything else is off, today's table.
-    // With it the table streams its keys alone (8.01.00, G123): voc-projects-ttl-audit records each TTL removal
+    // With it the table streams its keys alone (8.00.00, G123): voc-projects-ttl-audit records each TTL removal
     // (lib/stacks/projects-ttl-audit.ts); a stream has no fixed cost, and without the flag there is none.
     this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects', projectsTtlEnabled(this.node)
       ? { timeToLiveAttribute: 'ttl', stream: dynamodb.StreamViewType.KEYS_ONLY } : {});

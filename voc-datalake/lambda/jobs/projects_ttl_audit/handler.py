@@ -1,11 +1,11 @@
-"""voc-projects-ttl-audit: the ``AUDIT#delete`` record of each row DynamoDB's TTL removes from voc-projects (8.01.00,
+"""voc-projects-ttl-audit: the ``AUDIT#delete`` record of each row DynamoDB's TTL removes from voc-projects (8.00.00,
 G123, TENETS.md D5; docs/deployment.md, "Projects TTL").
 
 With ``-c enableProjectsTtl=true`` voc-projects expires the rows that carry a ``ttl`` (a review link 30 days past its
 expiry and its routing row, a reviewer's daily rate row, a verification fixture's rows: lib/stacks/core-stack.ts) and
 streams their keys alone (``KEYS_ONLY``) to this function, through an event filter that passes only TTL's own removals
 (a ``REMOVE`` whose ``userIdentity`` is ``dynamodb.amazonaws.com`` / ``Service``; lib/stacks/projects-ttl-audit.ts).
-Before 8.01.00 such a removal left no record: the delete was real (D5) but unrecorded, which is why the flag waited.
+Before 8.00.00 such a removal left no record: the delete was real (D5) but unrecorded, which is why the flag waited.
 Each now writes one ``AUDIT#delete`` row in voc-projects (shared/delete_audit.py ``record_delete_once``):
 
 - ``kind`` ``ttl_expired``, ``actor`` ``{sub: dynamodb.amazonaws.com, kind: system}``, ``reason`` ``ttl``;

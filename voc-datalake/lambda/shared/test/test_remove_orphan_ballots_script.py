@@ -111,7 +111,7 @@ def test_a_workspaces_board_is_swept_alone_and_its_records_name_it(script, table
 
 
 def test_an_orphan_in_the_ballots_own_partition_is_found_and_removed_there(script, table):
-    """(8.01.00, G164) A ballot written since goes to the ballots' own partition: an orphan there is found and removed
+    """(8.00.00, G164) A ballot written since goes to the ballots' own partition: an orphan there is found and removed
     there, beside the board's own until the move's marker; the rows stay in the board's partition."""
     _board(table, 'PRIORITIZATION')
     for sk in ('BALLOT#r1#user:sub-c', 'BALLOT#gone2#user:sub-d'):

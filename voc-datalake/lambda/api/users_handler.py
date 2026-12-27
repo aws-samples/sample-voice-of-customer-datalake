@@ -296,7 +296,7 @@ def create_user():
 
 
 def _remember_created(email: str, user: dict, username: str) -> None:
-    """(8.01.00, G64) Remember which account the address names (shared/identity_rows.py), so an erasure by email finds
+    """(8.00.00, G64) Remember which account the address names (shared/identity_rows.py), so an erasure by email finds
     its rows once the account is gone. Best effort here: the account is made either way (a delete remembers it again
     before it goes, strictly)."""
     sub = next((a.get('Value') for a in user.get('Attributes', []) if isinstance(a, dict) and a.get('Name') == 'sub'), '')
@@ -307,7 +307,7 @@ def _remember_created(email: str, user: dict, username: str) -> None:
 
 
 def _remember_deleted(username: str) -> None:
-    """(8.01.00, G64) Remember the account's address before it is deleted (shared/identity_rows.py); a fault refuses
+    """(8.00.00, G64) Remember the account's address before it is deleted (shared/identity_rows.py); a fault refuses
     the delete with the route's fixed 500, so no account goes unremembered."""
     try:
         user = cognito.admin_get_user(UserPoolId=USER_POOL_ID, Username=username)
@@ -1059,7 +1059,7 @@ def put_my_ai_mode():
 
 @api_handler
 def lambda_handler(event: dict, context: Any) -> dict:
-    """Main Lambda handler. (8.01.00, G120 and G79) voc-retention's request to delete an erased person's accounts is
+    """Main Lambda handler. (8.00.00, G120 and G79) voc-retention's request to delete an erased person's accounts is
     routed first (shared/erasure_accounts.py: honoured only for a running erasure job of the address)."""
     if erasure_accounts.is_erasure_event(event):
         return erasure_accounts.handle(event, cognito=cognito, user_pool=USER_POOL_ID,

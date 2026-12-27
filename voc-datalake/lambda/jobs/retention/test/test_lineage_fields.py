@@ -1,4 +1,4 @@
-"""voc-retention's lineage passes (jobs/retention/lineage.py, lineage_jobs.py, lineage_reowe.py), on moto, what 8.01.00
+"""voc-retention's lineage passes (jobs/retention/lineage.py, lineage_jobs.py, lineage_reowe.py), on moto, what 8.00.00
 changes (TENETS.md D4 and D5). G75: the board requests a document's ``derivation`` names, and the id lists a persona
 job's ``result`` holds in voc-jobs until its 7-day ``ttl``, each lose the erased ids, every other field kept, the
 deployment's pass and a workspace's alike. G76: a replayed mark names the run that owed it (``owed_by``), and an owe

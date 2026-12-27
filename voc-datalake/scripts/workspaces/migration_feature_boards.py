@@ -86,7 +86,7 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
   M3; if it re-keyed default's copy and the deployment's job then re-keys the deployment's +1 (default's, already
   without the address, is not re-keyed again), the keys differ in the same way and M3 refuses in the same way.
 - **A list board's audience:** a ``list`` board may list addresses (``audience.emails``), and the copy makes a second
-  one, in default's board; since 8.01.00 an erasure by email takes the address off both (the deployment's erasure
+  one, in default's board; since 8.00.00 an erasure by email takes the address off both (the deployment's erasure
   reaches every place's board, jobs/retention/board_audiences.py), with each scope's sign-up row.
 """
 from __future__ import annotations

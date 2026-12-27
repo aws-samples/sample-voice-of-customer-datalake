@@ -1,8 +1,8 @@
-"""(8.01.00, G121) A live record whose name and address check Comprehend could not run: marked ``pii_check: pending``,
+"""(8.00.00, G121) A live record whose name and address check Comprehend could not run: marked ``pii_check: pending``,
 read again, and the stricter result applied through the in-place update path (shared/pii_check.py,
 shared/pii_recheck.py, shared/source_policy.py, shared/feedback_field_edits.py).
 
-Before 8.01.00 each of these kept the patterns' redaction alone, with nothing on the record to say so.
+Before 8.00.00 each of these kept the patterns' redaction alone, with nothing on the record to say so.
 """
 from __future__ import annotations
 
@@ -167,7 +167,7 @@ class TestTheStoredItemsRecheck:
         assert 'sentiment_label' not in written
 
     def test_the_version_is_given_the_stricter_texts_and_the_updates_own_stamp(self, comprehend_on):
-        # (8.01.00, owner's decision) The version kept first is redacted too: the writer gets the item as read, the
+        # (8.00.00, owner's decision) The version kept first is redacted too: the writer gets the item as read, the
         # update, and the stricter texts with the very stamp the update writes.
         table, order, kept = _Table(_item()), [], []
         deps, _sent = _deps(table, order, kept)

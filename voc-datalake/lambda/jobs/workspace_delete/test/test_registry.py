@@ -210,7 +210,7 @@ def test_the_gaps_only_shrink():
 
 
 def test_no_entry_is_reserved_any_more():
-    """(8.01.00, G111) The MCP tokens entry, the last one reserved, runs, before the control rows; the projects,
+    """(8.00.00, G111) The MCP tokens entry, the last one reserved, runs, before the control rows; the projects,
     participants and conversations entries run; no family waits for a reserved entry."""
     names = [sweep.name for sweep in SWEEPS]
     assert {'mcp_tokens', 'projects', 'participants', 'conversations'} <= set(names)

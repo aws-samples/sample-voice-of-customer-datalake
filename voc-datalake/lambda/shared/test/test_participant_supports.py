@@ -1,4 +1,4 @@
-"""A participant erased by id starts the boards erasure of their stored address (8.01.00, G103;
+"""A participant erased by id starts the boards erasure of their stored address (8.00.00, G103;
 shared/participant_supports.py, shared/participants_routes.py ``erase_person_route``).
 
 The route reads the person's address before it erases them and starts ONE erasure job of it, limited to the boards'

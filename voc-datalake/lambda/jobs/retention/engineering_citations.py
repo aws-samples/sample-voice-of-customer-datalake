@@ -9,8 +9,8 @@ objects go before the lineage pass, the job's last phase, removes the erased ids
 
 The person's reviews are those an erasure of the same address deleted: a tombstone (copies.py ``tombstone_record``)
 names the run that wrote it (``run_id``), so an id is the person's when its tombstone's run is this run or an earlier
-erasure of the same address (8.01.00, G72: erasure_audit.py ``same_address``, its value's or its address's hash, so an
-earlier erasure typed in another case is one too) whose audit row (runs.py ``write_audit``; since 8.01.00 a run's
+erasure of the same address (8.00.00, G72: erasure_audit.py ``same_address``, its value's or its address's hash, so an
+earlier erasure typed in another case is one too) whose audit row (runs.py ``write_audit``; since 8.00.00 a run's
 ``started`` row too, so one killed before its end is the person's as well) says so. Those runs and the sources they
 erased from are read once per job (``person_state``: the retention audit's one partition, as engineering_lineage.py's
 ``audited_sources`` reads it) and carried; each run's ids are then looked up by ``BatchGetItem`` of their tombstones
@@ -30,7 +30,7 @@ by them once it
 ends, whatever other jobs ran between; so does a run a failed job, or an erasure that walks none, never reached.
 
 Not reached (named in D5): an erasure before 7.550.00 typed in another case, and one typed with spaces around the
-address before 8.01.00 (erasure_audit.py: neither keeps a hash of the address); the sources a run killed before its
+address before 8.00.00 (erasure_audit.py: neither keeps a hash of the address); the sources a run killed before its
 end deleted from (its started row names none: only its job's ``source``).
 """
 from __future__ import annotations

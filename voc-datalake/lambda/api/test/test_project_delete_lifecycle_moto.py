@@ -169,7 +169,7 @@ class TestRowsAndTombstone:
         assert world.stored_keys() == set()
 
     def test_objects_s3_refused_are_recorded_on_the_tombstone_and_retried_on_the_twin(self, world, monkeypatch):
-        """8.01.00 (G100): the delete still finishes; its META says what is left, and the twin is asked to sweep
+        """8.00.00 (G100): the delete still finishes; its META says what is left, and the twin is asked to sweep
         again (shared/project_object_retry.py)."""
         import projects
 

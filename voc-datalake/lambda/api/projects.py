@@ -1663,7 +1663,7 @@ def _sweep_project_objects(project_id: str, persona_ids: list[str], *,
                            workspace: WorkspaceScope | None) -> dict[str, int]:
     """Every S3 object the project owns: prototypes, product docs, its own avatars (under ``ws/{ws}/`` for a
     workspace's project, since 3h-S4 part 2; the deployment's prefixes otherwise); how many of each S3 refused
-    (8.01.00, G100: the delete records them and retries on the twin, shared/project_object_retry.py, which calls this
+    (8.00.00, G100: the delete records them and retries on the twin, shared/project_object_retry.py, which calls this
     again).
 
     The raw-data bucket has no lifecycle expiration, so an object missed here is
@@ -1867,7 +1867,7 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
     # its objects, which an erasure by email lists as not checked, never its extracted text without a record, which
     # no erasure would list. An object S3 refuses to delete is logged and the delete still finishes (``deleted``); the
     # erasure lists a deleted project's product documents folder as not checked, since objects may outlive it. Since
-    # 8.01.00 (G100) what S3 refused is recorded on META and retried on the twin (shared/project_object_retry.py;
+    # 8.00.00 (G100) what S3 refused is recorded on META and retried on the twin (shared/project_object_retry.py;
     # ``source``: the request's resolved membership, which names a workspace project's workspace in that event).
     refused = _sweep_project_objects(project_id, persona_ids, workspace=workspace)
     project_object_retry.after_sweep(projects_table, project_id, persona_ids, refused, workspace=workspace,
@@ -2817,7 +2817,7 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
     is logged and the rest still go. Only the personas actually deleted take their
     avatar objects with them. Protected personas are kept (``shared.persona_replace``).
     Each persona is recorded before its delete (``persona_replaced``, by the person who started the
-    generation, the workspace's delete; 8.01.00, G115: one whose record cannot be written is kept, counted as
+    generation, the workspace's delete; 8.00.00, G115: one whose record cannot be written is kept, counted as
     failed) and the workspace's documents written from it say so.
     """
     def record(sort_key: str) -> None:
@@ -3821,7 +3821,7 @@ def delete_document(
                 projects_table, project_id, document, workspace=workspace,
             )
 
-    # Recorded before the delete (8.01.00, G115): a record that cannot be written deletes nothing (the 503).
+    # Recorded before the delete (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
     _record_document_delete(project_id, document_id, revisions=not is_managed, actor=actor, workspace=workspace)
     try:
         table_name = projects_table_name(projects_table)
@@ -4356,7 +4356,7 @@ def _persona_name(project_id: str, persona_id: str, *, workspace: WorkspaceScope
 def _record_persona_deletes(project_id: str, persona_ids: list[str], *, kind: str, actor: Mapping[str, str] | None,
                             workspace: WorkspaceScope | None) -> None:
     """Each persona's ``AUDIT#delete`` row (naming ``workspace``), written BEFORE its delete, once
-    (``record_before_delete``, 8.01.00, G115); ``DeleteNotRecorded`` (503) when one cannot be written, and the caller
+    (``record_before_delete``, 8.00.00, G115); ``DeleteNotRecorded`` (503) when one cannot be written, and the caller
     deletes nothing more. The row records the decision to delete: a persona protected in the moment between it and
     the replace's conditional delete is kept beside it."""
     for persona_id in persona_ids:
@@ -4367,7 +4367,7 @@ def _record_persona_deletes(project_id: str, persona_ids: list[str], *, kind: st
 
 def _after_personas_deleted(project_id: str, deleted: list[DeletedSource], *, workspace: WorkspaceScope | None) -> None:
     """Mark ``workspace``'s documents that cited a deleted persona (``shared.deleted_sources``); each delete was
-    recorded before it ran (``_record_persona_deletes``, 8.01.00)."""
+    recorded before it ran (``_record_persona_deletes``, 8.00.00)."""
     if not deleted:
         return
     mark_citing_documents(projects_table, project_id, deleted, deleted_at=now_iso(), workspace=workspace)
@@ -4379,7 +4379,7 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     """Delete a persona of ``workspace``'s project (None: the deployment's), keeping the project's ``persona_count``
     at zero or above.
 
-    The delete is recorded first (``_record_persona_deletes``, 8.01.00: a record that cannot be written is the 503 and
+    The delete is recorded first (``_record_persona_deletes``, 8.00.00: a record that cannot be written is the 503 and
     deletes nothing); then its avatar objects (every version, under the scope's avatar prefix) and saved revisions go
     BEFORE its row (shared/persona_delete.py ``delete_persona_objects``: one the bucket refused is the 500, the persona
     kept for the retry); then the row, and the documents that were written from it gain a ``deleted_sources`` entry
@@ -4391,9 +4391,9 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
 
     name = _persona_name(project_id, persona_id, workspace=workspace)
     kind = 'company_persona' if is_company_container(project_id) else 'persona'
-    # Recorded before the delete (8.01.00, G115): a record that cannot be written deletes nothing (the 503).
+    # Recorded before the delete (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
     _record_persona_deletes(project_id, [persona_id], kind=kind, actor=actor, workspace=workspace)
-    # Its objects next (8.01.00, G117): a refused one stops the delete here, the persona kept for the retry.
+    # Its objects next (8.00.00, G117): a refused one stops the delete here, the persona kept for the retry.
     delete_persona_objects(projects_table, project_id, persona_id, s3=get_s3_client, workspace=workspace)
     try:
         now = now_iso()

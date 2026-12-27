@@ -41,7 +41,7 @@ def _job_row(aws: dict[str, Any]) -> dict:
 
 @pytest.mark.parametrize(('field', 'value', 'source'), [
     ('csv_row_id', 'row-7', None),
-    ('author', 'Jane Doe', 'web'),   # (8.01.00: a name limited to a source other than the boards')
+    ('author', 'Jane Doe', 'web'),   # (8.00.00: a name limited to a source other than the boards')
     ('email', 'dana@example.com', 'web'),   # (limited to a source other than the boards')
 ])
 def test_an_erasure_that_reaches_no_board_takes_no_secret(aws, worker_context, field, value, source):
@@ -62,7 +62,7 @@ def test_an_erasure_by_email_takes_one(aws, worker_context, source):
 
 
 def test_an_erasure_by_name_takes_one(aws, worker_context):
-    """8.01.00 (G65): an erasure by name reaches the boards' reporter and supporter names, so it re-keys too."""
+    """8.00.00 (G65): an erasure by name reaches the boards' reporter and supporter names, so it re-keys too."""
     assert _erase(aws, worker_context, 'author', 'Jane Doe')['status'] == 'completed'
 
     [row] = _secret_rows(aws)

@@ -1,4 +1,4 @@
-"""A refused upload in a workspace whose hard delete has begun, or that is gone, is handed to that delete (8.01.00,
+"""A refused upload in a workspace whose hard delete has begun, or that is gone, is handed to that delete (8.00.00,
 G108; plugins/_shared/late_uploads.py).
 
 The trigger still refuses to ingest it (nothing built, read or written: the shared not-active refusal), then, with

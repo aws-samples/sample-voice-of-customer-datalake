@@ -138,7 +138,7 @@ def test_a_registry_row_naming_another_workspaces_plan_or_none_leaves_that_plan_
 
 
 def test_until_the_backfill_has_run_the_export_refuses_by_name(world):
-    """(8.01.00, G113) Without the plans backfill's mark the export stops, with the sentence that says what to do,
+    """(8.00.00, G113) Without the plans backfill's mark the export stops, with the sentence that says what to do,
     instead of leaving out a plan approved before 7.617.00 that no registry lists yet."""
     seed(world)
     remove_layout_mark(world.agents, ps.BACKFILL_MARK)

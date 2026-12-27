@@ -1,4 +1,4 @@
-"""shared/ws_repo.py ``WorkspaceTable.transact_write_items``'s ``project_in`` (8.01.00, G116).
+"""shared/ws_repo.py ``WorkspaceTable.transact_write_items``'s ``project_in`` (8.00.00, G116).
 
 A participant link in a workspace is put in one transaction with a check that its project stands
 (shared/participants_lists.py ``link_while_project_stands``). The view builds that check itself from its own scope:

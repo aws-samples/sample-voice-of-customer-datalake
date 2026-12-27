@@ -93,7 +93,7 @@ def test_the_pins_listing_names_each_form_once_from_both_ways(world):
                       pin_form_ids_pk(workspace=SCOPE)]
 
 
-#: (8.01.00, G77) A form whose row the forms page deleted and whose prototype went with its project.
+#: (8.00.00, G77) A form whose row the forms page deleted and whose prototype went with its project.
 ORPHAN: Final = 'pf_' + 'e' * 16
 
 
@@ -113,7 +113,7 @@ def test_a_form_only_the_registry_names_leaves_no_pins_after_the_hard_delete(wor
     assert _there(world, pins['other'])
 
 
-# ── G112 (8.01.00): the listing is paged, one Query a step, and hands over like any other sweep ─────────────────────
+# ── G112 (8.00.00): the listing is paged, one Query a step, and hands over like any other sweep ─────────────────────
 
 #: Projects past one registry page and one forms page at the patched ``PAGE`` of 2 (``_seed_many``).
 MANY: Final = 5
@@ -182,7 +182,7 @@ def test_the_listing_reads_one_page_a_step_and_resumes_from_its_stored_cursor(wo
 
     expected = {pins_pk(STORED, workspace=SCOPE), pins_pk(pin_form_id(LEGACY_DOC), workspace=SCOPE),
                 *(pins_pk(_form(n + 1), workspace=SCOPE) for n in range(MANY)),
-                # (8.01.00, G77) and the pin form registry's own partition, last
+                # (8.00.00, G77) and the pin form registry's own partition, last
                 pin_form_ids_pk(workspace=SCOPE)}
     assert listed == sorted(expected)
     # At least: 2 forms pages, 3 registry pages (6 ids), one prototype page for each of the 6 projects.

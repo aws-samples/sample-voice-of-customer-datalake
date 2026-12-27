@@ -13,7 +13,7 @@ deployment-wide run as before. The key is trusted for this because only the S3 i
 workspace: a presigned, create-only PUT for one exact key it built from the resolved membership) and the
 deployment's own IAM principals write under ``ws/{ws}/``. An event that carries ``workspace_id``, ``execution_id`` or
 ``reprocess`` is never routed by its keys. A workspace's records refused because it is not active are handed to its
-hard delete when it is deleting or gone (8.01.00, G108: ``_run_place``, _shared/late_uploads.py), which removes them.
+hard delete when it is deleting or gone (8.00.00, G108: ``_run_place``, _shared/late_uploads.py), which removes them.
 A workspace's files sit under its own ``ws/{ws}/`` in the import bucket (``ws/{ws}/{folder}/file.csv``, the folder
 rule read after that prefix); a run in a workspace refuses any other key unread, and any key with an empty, ``.`` or
 ``..`` segment after the prefix (``process_file``). A deployment-wide run refuses unread any key of three or more
@@ -31,7 +31,7 @@ a deeper one) is read by no path, its rows imported when it was staged.
 Raw copies: the staged file as uploaded goes to ``raw/s3_import/...`` (a workspace run: ``ws/{ws}/raw/s3_import/...``)
 before it is read
 (``_shared/raw_original.py``, only when the s3_import source keeps whole files), and each item's
-own archive carries its source row (the CSV row / JSON object, ``raw_content``). Since 8.01.00 (G93) each row's item
+own archive carries its source row (the CSV row / JSON object, ``raw_content``). Since 8.00.00 (G93) each row's item
 also names the file's import-history run (``import_run_id``) and the kept original (``import_file_uri``):
 ``import_link``.
 """
@@ -182,7 +182,7 @@ def _normalize_row(row: dict, source_name: str, default_channel: str) -> dict | 
 
 
 def import_link(run_id: str, original_uri: str | None) -> dict:
-    """(8.01.00, G93) What links one row's item to its file: ``import_run_id``, the file's import-history run (its
+    """(8.00.00, G93) What links one row's item to its file: ``import_run_id``, the file's import-history run (its
     ``run_id``, shared/import_runs.py), and ``import_file_uri``, the raw-lake copy of the file when one was kept
     (``archive_original``; none under a policy that keeps no whole file). An erasure of the item then lists that one
     file for review rather than the whole originals folder (lambda/jobs/retention/copies.py)."""
@@ -337,7 +337,7 @@ class S3ImportIngestor(BaseIngestor):
                 method="s3", source=source, actor=S3_UPLOAD_ACTOR, started_at=started_at,
                 counts=counts, source_id=self.source_platform, warnings=report.warnings, errors=report.errors,
                 raw_s3_key=raw_s3_key, warnings_not_kept=report.warnings_not_kept,
-                # (8.01.00, G93) the id every row of the file carries (``import_run_id``); a refused file's own
+                # (8.00.00, G93) the id every row of the file carries (``import_run_id``); a refused file's own
                 run_id=run_id or str(uuid.uuid4()),
             ))
         except Exception:
@@ -433,7 +433,7 @@ class S3ImportIngestor(BaseIngestor):
         original_uri = archive_original(s3_client, os.environ.get("RAW_DATA_BUCKET", ""), staged, body,
                                         scope=self.scope)
         stream = io.BytesIO(body)
-        # (8.01.00, G93) every row names this read's history run and the kept original (``import_link``)
+        # (8.00.00, G93) every row names this read's history run and the kept original (``import_link``)
         run_id = str(uuid.uuid4())
         link = import_link(run_id, original_uri)
 
@@ -670,7 +670,7 @@ def _run_upload_groups(event: Mapping, groups: list[tuple[str | None, list]]) ->
 
 def _run_place(event: Mapping, ws: str | None) -> dict:
     """One place's run (``_run_event``); for a workspace refused as not active, its objects are handed to the
-    workspace's hard delete when it is deleting or gone (8.01.00, G108: _shared/late_uploads.py), and the answer says
+    workspace's hard delete when it is deleting or gone (8.00.00, G108: _shared/late_uploads.py), and the answer says
     so (``handed_to_delete``). A failed hand-over raises, so Lambda retries the S3 event."""
     answer = _run_event(event)
     if ws is None or answer.get("reason") != WORKSPACE_NOT_ACTIVE:

@@ -1,4 +1,4 @@
-"""The users API deletes an erased person's accounts for a running erasure job, under its own rules (8.01.00, G120 and
+"""The users API deletes an erased person's accounts for a running erasure job, under its own rules (8.00.00, G120 and
 G79; shared/erasure_accounts.py).
 
 voc-retention's ``accounts`` phase asks; only a running erasure by email of the deployment, of that address, stands

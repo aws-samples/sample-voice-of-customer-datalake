@@ -185,7 +185,7 @@ def test_meta_goes_after_every_step_and_journal_row_of_its_plan_across_pages(wor
 
 
 def test_the_delete_refuses_by_name_until_the_plans_backfill_has_run(world):
-    """(8.01.00, G113) Without the plans backfill's mark the delete stops at the plans sweep, by name and resumable,
+    """(8.00.00, G113) Without the plans backfill's mark the delete stops at the plans sweep, by name and resumable,
     and deletes none of the plan's rows (a plan approved before 7.617.00 may be in no registry yet)."""
     event = _world(world)
     plan_id = _plan(world, 'sub-ada', WS, finished=True)
@@ -204,7 +204,7 @@ def test_once_the_backfill_has_run_the_delete_reports_nothing_pending(world):
 
 
 def test_the_delete_refuses_by_name_until_the_counters_backfill_has_run(world):
-    """(8.01.00, G113) Without the counters backfill's mark the counters sweep stops before it lists a counter (a
+    """(8.00.00, G113) Without the counters backfill's mark the counters sweep stops before it lists a counter (a
     row written before 7.616.00 may carry no ``ws_counter`` yet), by name and resumable."""
     event = _world(world)
     remove_layout_mark(world.agents, ps.COUNTERS_BACKFILL_MARK)

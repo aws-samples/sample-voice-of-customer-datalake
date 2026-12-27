@@ -7,15 +7,15 @@ test; they import them from here instead.
 
     pk = PRIORITIZATION
     sk = ROW#{row_id}                        one record per row (a project's documents)
-    sk = BALLOT#{row_id}#{kind}:{subject}    a ballot written before 8.01.00 (moved out, below)
+    sk = BALLOT#{row_id}#{kind}:{subject}    a ballot written before 8.00.00 (moved out, below)
     sk = ROWCOUNT#{project_id}               how many rows the project holds (8.00.00)
 
-    pk = PRIORITIZATION_BALLOTS              (8.01.00, G164) the board's ballots, a partition of their own
+    pk = PRIORITIZATION_BALLOTS              (8.00.00, G164) the board's ballots, a partition of their own
     sk = BALLOT#{row_id}#{kind}:{subject}    one ballot per reviewer per row
     sk = MOVED                               the move's done marker: no ballot is left under PRIORITIZATION
 
 A workspace's board is the same keys under its prefix (``WS#{ws}#PRIORITIZATION``, ``WS#{ws}#PRIORITIZATION_BALLOTS``,
-shared/scoped_keys.py ``scoped_pk``). Until 8.01.00 the ballots shared the rows' partition, so a delete that IAM can
+shared/scoped_keys.py ``scoped_pk``). Until 8.00.00 the ballots shared the rows' partition, so a delete that IAM can
 pin only to a partition (an erased person's ballot, a row's) reached every row and the scoring setup too. Every
 ballot is written to the ballots' own partition now; the ones written before stay readable where they are until
 scripts/projects/move_ballots.py copies each, verifies the copy and removes the old one (recorded, TENETS.md D5),
@@ -28,14 +28,14 @@ import re
 from typing import Final
 
 PRIORITIZATION_PK: Final = 'PRIORITIZATION'
-#: (8.01.00, G164) The board's ballots' own partition (a workspace's: ``WS#{ws}#PRIORITIZATION_BALLOTS``), and its done
+#: (8.00.00, G164) The board's ballots' own partition (a workspace's: ``WS#{ws}#PRIORITIZATION_BALLOTS``), and its done
 #: marker's sort key: written by scripts/projects/move_ballots.py once no ballot is left in ``PRIORITIZATION``.
 PRIORITIZATION_BALLOTS_PK: Final = 'PRIORITIZATION_BALLOTS'
 BALLOTS_MOVED_SK: Final = 'MOVED'
 BALLOT_SK_PREFIX: Final = 'BALLOT#'
 #: A room vote's reviewer kind (``anon:{ballot_id}``, api/ballots_handler.py ``REVIEWER_KIND_ANON``) and its ballot id's
 #: shape: 32 lowercase hex characters (``BALLOT_ID_BYTES`` 16, ``secrets.token_hex``). An erasure by ``ballot_id``
-#: (8.01.00, G85; jobs/retention/room_ballots.py) takes one of that shape only.
+#: (8.00.00, G85; jobs/retention/room_ballots.py) takes one of that shape only.
 ROOM_BALLOT_KIND: Final = 'anon'
 ROOM_BALLOT_ID_RE: Final = re.compile(r'\A[0-9a-f]{32}\Z')
 ROW_SK_PREFIX: Final = 'ROW#'

@@ -1,4 +1,4 @@
-"""The erased person's accounts, deleted by the users API for an erasure job (8.01.00, G120 and G79; TENETS.md D5;
+"""The erased person's accounts, deleted by the users API for an erasure job (8.00.00, G120 and G79; TENETS.md D5;
 docs/source-policies.md "The person's accounts").
 
 voc-retention's ``accounts`` phase (jobs/retention/accounts.py) invokes ``voc-users-api`` by name with

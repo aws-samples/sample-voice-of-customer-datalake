@@ -8,7 +8,7 @@ A row's delete takes its ballots in the same transaction, so a ballot with no ro
 logs a warning on every page load (api/projects_handler.py ``api_get_prioritization_scores``) until it is removed;
 this script removes them, for one board:
 
-1. reads the board's partition whole (strongly consistent Queries, paged): its row ids and its ballots; and (8.01.00,
+1. reads the board's partition whole (strongly consistent Queries, paged): its row ids and its ballots; and (8.00.00,
    G164) the ballots' own partition (``PRIORITIZATION_BALLOTS``, shared/prioritization_ballots.py): its ballots, and
    while its done marker is missing (move_ballots.py writes it) the board's partition's ballots too;
 2. lists every ballot whose row id names no row there (a verification fixture's row is a row: its ballots stay);
@@ -62,7 +62,7 @@ class Ballot:
     sk: str
     row_id: str
     reviewer: str
-    #: The partition it is in: the board's, or (8.01.00, G164) the ballots' own.
+    #: The partition it is in: the board's, or (8.00.00, G164) the ballots' own.
     pk: str = PRIORITIZATION_PK
 
 
@@ -112,7 +112,7 @@ def find_orphans(table: Any, workspace: WorkspaceScope | None) -> Sweep:
 
 
 def _own_ballots(table: Any, workspace: WorkspaceScope | None) -> tuple[list[Ballot], bool]:
-    """(8.01.00, G164) The ballots of the board's own ballot partition, and whether its done marker is there (the
+    """(8.00.00, G164) The ballots of the board's own ballot partition, and whether its done marker is there (the
     board's partition then holds no ballot: move_ballots.py)."""
     pk = ballots_pk(workspace)
     ballots: list[Ballot] = []

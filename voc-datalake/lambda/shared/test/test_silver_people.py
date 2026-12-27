@@ -1,4 +1,4 @@
-"""Which person fields an in-place change replaced (shared/silver_people.py, 8.01.00 G95): a CSV correction that
+"""Which person fields an in-place change replaced (shared/silver_people.py, 8.00.00 G95): a CSV correction that
 replaces an author, an address or a CSV row id names the field on the item, so an erasure of the old value reads the
 Silver version that alone holds it."""
 from __future__ import annotations

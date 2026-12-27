@@ -1,4 +1,4 @@
-"""voc-retention: a whole-source erasure's uploads no item points at (8.01.00, G92; TENETS.md D5;
+"""voc-retention: a whole-source erasure's uploads no item points at (8.00.00, G92; TENETS.md D5;
 docs/source-policies.md#delete-all-data-from-a-source).
 
 A whole-source erasure deletes the CSV / JSON upload each of the source's items points at (copies.py, the items
@@ -10,8 +10,8 @@ workspace whose own profile allowed personal data, on a source with a deployment
 This phase (``orphan_uploads``, after ``raw``) walks the scope's upload folders (the deployment's ``raw/csv_upload/``
 and ``raw/json_upload/``, a workspace's own job its ``ws/{ws}/raw/…``) a listing page at a time, reads each current
 file's head, and deletes every version of each file whose S3 metadata names the erased source (``source_id``: every
-CSV upload's, and a JSON upload's since 8.01.00; api/manual_import_handler.py), with its copy in the migrating default
-(``delete_whole_upload_copy``). A JSON upload whose head names no source (one of before 8.01.00) cannot be told to be
+CSV upload's, and a JSON upload's since 8.00.00; api/manual_import_handler.py), with its copy in the migrating default
+(``delete_whole_upload_copy``). A JSON upload whose head names no source (one of before 8.00.00) cannot be told to be
 this source's: it is listed in ``files_needing_review``, never deleted. Another source's file is left as it is, and so
 is a CSV upload whose head names none (no release kept one so: only a file put there by hand).
 
@@ -35,7 +35,7 @@ __all__ = ['PHASE', 'UPLOAD_FOLDERS', 'OrphanUploads', 'applies']
 PHASE: Final = 'orphan_uploads'
 #: The CSV / JSON upload folders below a scope's raw root (shared/retention.py ``_WHOLE_UPLOAD_PREFIXES``).
 UPLOAD_FOLDERS: Final = ('csv_upload/', 'json_upload/')
-#: The folder whose files named no source before 8.01.00 (a CSV upload's head names its source in every release that
+#: The folder whose files named no source before 8.00.00 (a CSV upload's head names its source in every release that
 #: kept one: api/manual_import_handler.py ``_archive_csv_file``).
 JSON_FOLDER: Final = UPLOAD_FOLDERS[1]
 #: The S3 metadata key a writer names the upload's source in.
@@ -84,7 +84,7 @@ class OrphanUploads:
         named = _named_source(self._s3, self._bucket, key)
         if named is None:
             if f'/{JSON_FOLDER}' in f'/{key}':
-                note_review_file(self._run, key)   # a JSON upload of before 8.01.00: maybe this source's
+                note_review_file(self._run, key)   # a JSON upload of before 8.00.00: maybe this source's
             return
         if named != self._source:
             return

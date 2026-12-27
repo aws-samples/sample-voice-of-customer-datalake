@@ -134,13 +134,13 @@ def aws():
 
 @pytest.fixture(autouse=True)
 def _no_recheck_settle(monkeypatch):
-    """(8.01.00, G96) A workspace walk's re-read waits for the index's replication lag; moto has none."""
+    """(8.00.00, G96) A workspace walk's re-read waits for the index's replication lag; moto has none."""
     monkeypatch.setattr(item_walk, 'RECHECK_SETTLE_SECONDS', 0)
 
 
 @pytest.fixture(autouse=True)
 def no_late_export_sweep_wait(monkeypatch):
-    """(8.01.00, G88) The exports phase's last sweep runs at once in every test (exports.py ``LATE_SWEEP_SECONDS``);
+    """(8.00.00, G88) The exports phase's last sweep runs at once in every test (exports.py ``LATE_SWEEP_SECONDS``);
     test_export_erasure.py's late sweep cases set the real wait back."""
     monkeypatch.setattr(exports, 'LATE_SWEEP_SECONDS', 0)
 

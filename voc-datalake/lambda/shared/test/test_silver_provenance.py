@@ -201,7 +201,7 @@ class TestSummaryOnlyVersions:
 
 
 class TestRedactedVersions:
-    """(8.01.00, the owner's decision; tenet 6 over D1) The version a ``pii_check`` recheck keeps holds its stricter
+    """(8.00.00, the owner's decision; tenet 6 over D1) The version a ``pii_check`` recheck keeps holds its stricter
     texts, and says so."""
 
     ITEM: ClassVar[dict] = {**ITEM, 'original_text': 'Jane Doe called', 'problem_summary': 'Jane Doe waits',

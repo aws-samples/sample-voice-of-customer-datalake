@@ -1,6 +1,6 @@
-"""List each plan taken off its approver's list before 8.01.00 under its approver's hidden listing (8.01.00, G69).
+"""List each plan taken off its approver's list before 8.00.00 under its approver's hidden listing (8.00.00, G69).
 
-Since 8.01.00 a plan its approver or an admin takes off the list (``DELETE /agents/plans/{id}``,
+Since 8.00.00 a plan its approver or an admin takes off the list (``DELETE /agents/plans/{id}``,
 lambda/shared/plans_store.py ``hide_plan``) moves to its approver's hidden listing (``gsi1pk`` ``PLANSHIDDEN#{sub}``)
 instead of leaving the listing index, so an erasure by email of the approver finds it
 (lambda/jobs/retention/plan_approvers.py). A plan hidden BEFORE the deploy has no listing key: until this script has
@@ -15,7 +15,7 @@ DRY RUN BY DEFAULT: one Scan of voc-agents for the plans' ``META`` rows (their k
 ``gsi1pk``, ``created_at`` and ``plan_id`` alone), counting what it would list: the count to post. Pass ``--apply`` to
 write. Safe to re-run or to interrupt: a listed plan has a listing key, so a second run writes nothing.
 
-Run it once, right after deploying 8.01.00 (CHANGELOG, Upgrade notes). It costs one Scan of voc-agents (filtered to the
+Run it once, right after deploying 8.00.00 (CHANGELOG, Upgrade notes). It costs one Scan of voc-agents (filtered to the
 hidden plans' ``META`` rows) and one UpdateItem per plan it lists.
 
 Usage (from voc-datalake/):
@@ -110,7 +110,7 @@ def run(table: Any, *, apply: bool) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="List the plans hidden before 8.01.00 under their approver's hidden "
+    parser = argparse.ArgumentParser(description="List the plans hidden before 8.00.00 under their approver's hidden "
                                                  'listing')
     parser.add_argument('--agents-table', required=True, help='the voc-agents table name')
     parser.add_argument('--region', help='AWS region (default: the configured one)')

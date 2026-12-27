@@ -1,5 +1,5 @@
 """A project's delete takes its links to lists and people in voc-participants (7.558.00, TENETS.md D5), and since
-8.01.00 (G116) a link route puts each link in one transaction with its project's check, so no link outlives it.
+8.00.00 (G116) a link route puts each link in one transaction with its project's check, so no link outlives it.
 
 shared/participants_lists.py ``delete_project_links``: every row of the project's partition (``PROJECT#{p}``, or
 ``WS#{ws}#PROJECT#{p}`` in a workspace) that is a link, its list's or person's ``project_ids`` first, then the link;
@@ -229,7 +229,7 @@ def test_a_link_to_a_standing_project_is_put_with_its_list_and_persons_project_i
 @pytest.mark.parametrize('meta', [_FENCED, _DELETED, None], ids=['fenced', 'deleted', 'no-meta'])
 @pytest.mark.parametrize('scope', [None, A], ids=['deployment', 'workspace'])
 def test_a_link_to_a_project_its_delete_fenced_writes_nothing(table, projects, scope, meta):
-    """8.01.00 (G116): the project's check is in the link's own transaction, so a delete's fence, its tombstone or no
+    """8.00.00 (G116): the project's check is in the link's own transaction, so a delete's fence, its tombstone or no
     row refuses the whole link: no row put, no ``project_ids`` moved, nothing for a later sweep to find."""
     _put_meta(projects, NEW, meta, scope)
     before = _rows(table, scope)
@@ -298,7 +298,7 @@ def _recording(transact: Any = None) -> MagicMock:
 
 
 def test_each_link_is_one_transaction_with_its_projects_check_last_and_nothing_else_is_written():
-    """The writer a timeout kills mid-call leaves nothing (the gap before 8.01.00: puts, then a second read and a
+    """The writer a timeout kills mid-call leaves nothing (the gap before 8.00.00: puts, then a second read and a
     take-back): the link row, its list's ``project_ids`` and the project's check go in one TransactWriteItems, and no
     single-item write is sent."""
     from shared.project_writes import PROJECT_WRITABLE_CONDITION

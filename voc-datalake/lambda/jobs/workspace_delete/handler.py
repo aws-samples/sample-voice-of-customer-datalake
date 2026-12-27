@@ -19,7 +19,7 @@ request's resolved membership only; resumed by ``POST /platform/workspaces/{ws}/
    less than ``TIME_RESERVE_MS`` left it records its checkpoint on the row and re-invokes itself, the event carrying
    the next generation only (the next invocation reads the checkpoint from the row). Every invocation past the fence
    first reads the workspace's ``META``: one that reads ``active`` stops the job (``failed``), whatever the phase;
-4. **verifies** (``verify``; 8.01.00, G109: at least one check for every sweep of ``SWEEPS``, ``VERIFY_CHECKS``):
+4. **verifies** (``verify``; 8.00.00, G109: at least one check for every sweep of ``SWEEPS``, ``VERIFY_CHECKS``):
    each prefix and partition a sweep named must hold nothing, checked positively one by one: every partition the
    inventory lists (each partition family's, the counters' with the workspace's every-counter index, each owner
    list's named partitions with the list, each listed project's partitions with the registry), each fixed partition,
@@ -35,7 +35,7 @@ request's resolved membership only; resumed by ``POST /platform/workspaces/{ws}/
    (marked ``deleted_at``, reserved for good; a discard's ``default`` is released instead) and, until their TTL, the idempotency claims; backups and logs until
    they expire (TENETS.md D5's gaps).
 
-A late upload's event (``late_uploads``, shared/late_uploads.py; 8.01.00, G108), sent by the import trigger for a file
+A late upload's event (``late_uploads``, shared/late_uploads.py; 8.00.00, G108), sent by the import trigger for a file
 that landed in the workspace while it was not active, claims no generation: once the delete has begun deleting and may
 have passed its ``import_objects`` sweep (``LATE_SWEPT_PHASES``), it sweeps the workspace's ``ws/{ws}/`` of the import
 bucket again and records the counts (late_uploads.py).
@@ -181,7 +181,7 @@ SWEEP_NAMES: Final = tuple(sweep.name for sweep in SWEEPS)
 #: Every phase of a run, in order, each named (a checkpoint names the one it is in).
 PHASES: Final = (PHASE_FENCE, *SWEEP_NAMES, VERIFY, WORK_PARTITION, COMPLETE)
 #: The phases of a delete that may have passed its import bucket's sweep (that sweep's own and every later one): a
-#: late upload's sweep runs only in them (late_uploads.py, 8.01.00 G108).
+#: late upload's sweep runs only in them (late_uploads.py, 8.00.00 G108).
 LATE_SWEPT_PHASES: Final = PHASES[PHASES.index('import_objects'):]
 #: What the completed audit row says is kept, or left to expire (never content).
 KEPT: Final = {
@@ -243,7 +243,7 @@ class RunState:
     counts: dict[str, int] = field(default_factory=dict)
     #: What the verify pass under way found left, per check (a count, never a key).
     leftovers: dict[str, int] = field(default_factory=dict)
-    #: (8.01.00, G109) What the last finished verify pass found left, per sweep (every sweep named, 0 for one found
+    #: (8.00.00, G109) What the last finished verify pass found left, per sweep (every sweep named, 0 for one found
     #: empty; a count, never a key): on the job row and the platform's completed audit row.
     verified: dict[str, int] = field(default_factory=dict)
 
@@ -291,7 +291,7 @@ class DeleteRun:
         self.workspaces = get_workspaces_table()
         resource = get_dynamodb_resource()
         s3 = get_s3_client()
-        # voc-projects itself: the project claims and routes, and (8.01.00, G111) the MCP credentials' partition.
+        # voc-projects itself: the project claims and routes, and (8.00.00, G111) the MCP credentials' partition.
         projects_itself = resource.Table(PROJECTS_TABLE)
         self.ctx = Context(
             scope=scope, feedback=ingest_table(scope, resource, FEEDBACK_TABLE),
@@ -590,7 +590,7 @@ def _watermark_listings_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
 
 
 def _owner_list_left(name: str, owners: OwnerList) -> Check:
-    """(8.01.00, G109) Each partition an owner-list entry named (listed in the inventory under its name), one inventory
+    """(8.00.00, G109) Each partition an owner-list entry named (listed in the inventory under its name), one inventory
     page a step, then with the last page its list itself (deleted last, so a list still there means its sweep did
     not finish)."""
     def check(run: DeleteRun, start: Any) -> tuple[int, Any]:
@@ -603,7 +603,7 @@ def _owner_list_left(name: str, owners: OwnerList) -> Check:
 
 
 def _counters_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
-    """Each counter partition the sweep listed, one inventory page a step; with the last page (8.01.00, G109) any row
+    """Each counter partition the sweep listed, one inventory page a step; with the last page (8.00.00, G109) any row
     still on the workspace's every-counter index (``WS#{ws}#COUNTERS``, keys only: one row is enough), the rows no
     item, setting or metric type named."""
     left, following = listed_left(run.ctx, run.ctx.aggregates, 'counter', start)
@@ -615,7 +615,7 @@ def _counters_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
 
 
 def _participant_tokens_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
-    """(8.01.00, G109) An index row still naming a token (``WS#{ws}#PARTICIPANTS`` / ``TOKEN#…``, keys only): the
+    """(8.00.00, G109) An index row still naming a token (``WS#{ws}#PARTICIPANTS`` / ``TOKEN#…``, keys only): the
     entry deletes each only once its token is released. A token's own row (``TOKEN#{sha}``) the role may delete but
     never read, so its release's condition is what holds it."""
     page = run.ctx.participants.query('pk', participants_index_pk(workspace=run.scope), Limit=1, ConsistentRead=True,
@@ -625,7 +625,7 @@ def _participant_tokens_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
 
 
 def _agents_on_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
-    """(8.01.00, G109) The heartbeat's registry row of the workspace, checked by the one call the role holds on it: a
+    """(8.00.00, G109) The heartbeat's registry row of the workspace, checked by the one call the role holds on it: a
     delete conditional on the row naming this workspace (``agents_on.release``), which removes one found (counted
     left, so the sweeps run again) and changes nothing otherwise; nothing without the table."""
     table = run.ctx.agents_on
@@ -703,7 +703,7 @@ def _credentials_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
 
 
 def _projects_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
-    """(8.01.00, G109) Each project the sweep listed (its id, in the inventory): every partition ``project_partitions``
+    """(8.00.00, G109) Each project the sweep listed (its id, in the inventory): every partition ``project_partitions``
     names for it in its table, one inventory page a step; with the last page the registry (its rows go last, each
     after its project's partitions and its claim, so a registry still holding a row means the sweep did not
     finish)."""
@@ -732,13 +732,13 @@ def _control_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
     return len(items(control_query(run.scope, run.workspaces, 'meta', Limit=1, ConsistentRead=True))), None
 
 
-#: The verify pass's checks, in order (8.01.00, G109: at least one for every sweep, by its name; test_verify.py holds
+#: The verify pass's checks, in order (8.00.00, G109: at least one for every sweep, by its name; test_verify.py holds
 #: them to ``SWEEPS``).
 VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('credentials', _credentials_left),
     ('feedback', _listed('feedback', 'feedback')),
     ('counters', _counters_left),
-    # (8.01.00, G112) the pins' own entry, its listing paged: each pin partition it listed
+    # (8.00.00, G112) the pins' own entry, its listing paged: each pin partition it listed
     (PIN_FAMILY, _listed(PIN_FAMILY, 'aggregates')),
     *((name, _listed(name, PARTITION_FAMILY_TABLES.get(name, 'aggregates'))) for name in PARTITION_FAMILIES),
     *((name, _owner_list_left(name, owners)) for name, owners in OWNER_LISTS.items()),
@@ -755,7 +755,7 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('persona_library', _library_left),
     ('participant_tokens', _participant_tokens_left),
     ('agents_on', _agents_on_left),
-    # (8.01.00, G111) the MCP credentials still naming the workspace, one page a step
+    # (8.00.00, G111) the MCP credentials still naming the workspace, one page a step
     ('mcp_tokens', lambda run, start: mcp_tokens_left(run.ctx, start)),
     ('control_rows', _control_left),
 )
@@ -783,7 +783,7 @@ def handle_event(event: dict[str, Any], context: Any, *,
         logger.error('Workspace hard delete is turned off in this deployment; the event is refused')
         return {'status': 'disabled'}
     if event.get(workspace_deletes.REPLAY_EVENT_FIELD) is True:
-        # (8.01.00, G107) a cancelled delete's held messages, sent back to the processing queue (held_replay.py).
+        # (8.00.00, G107) a cancelled delete's held messages, sent back to the processing queue (held_replay.py).
         return held_replay.handle(event, context)
     refused, scope = message_scope(event)
     if refused or scope is None:
@@ -816,7 +816,7 @@ def handle_event(event: dict[str, Any], context: Any, *,
 
 
 def _late_upload_sweep(scope: WorkspaceScope, context: Any) -> dict[str, Any]:
-    """A late upload's sweep (8.01.00, G108): it never claims a generation of the job (late_uploads.py)."""
+    """A late upload's sweep (8.00.00, G108): it never claims a generation of the job (late_uploads.py)."""
     return handle_late_uploads(
         scope, get_workspaces_table(), WorkspaceObjectVersions(scope, get_s3_client(), S3_IMPORT_BUCKET),
         swept_phases=LATE_SWEPT_PHASES, time_left=lambda: has_time_left(context, TIME_RESERVE_MS), now=now_iso)

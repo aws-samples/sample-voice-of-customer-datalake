@@ -69,7 +69,7 @@ const engineeringErasurePartitions = (workspace: string) => ({
   runReads: [`WS#${workspace}#RUNLIST#*`, `WS#${workspace}#RUN#*`],
   runUpdates: [`WS#${workspace}#RUN#*`],
   agentMemory: [`WS#${workspace}#AMEM#*`],
-  // (8.01.00, G70) The knowledge packs' walk (lib/stacks/retention-engineering-knowledge.ts): the scope's connections
+  // (8.00.00, G70) The knowledge packs' walk (lib/stacks/retention-engineering-knowledge.ts): the scope's connections
   // in voc-agents, then each connection's partition in voc-engineering.
   connections: [`CONNECTIONS#${workspace}`],
   repos: [`WS#${workspace}#REPO#*`],

@@ -458,10 +458,10 @@ def pin_item(form: dict, pin: dict, now: datetime | None = None, *, workspace: W
     }
 
 
-#: (8.01.00, G77) The scope's registry of every pin form that ever held a pin: ``PIN_FORM_IDS`` / ``{form_id}`` (a
+#: (8.00.00, G77) The scope's registry of every pin form that ever held a pin: ``PIN_FORM_IDS`` / ``{form_id}`` (a
 #: workspace's ``WS#{ws}#PIN_FORM_IDS``), ``{first_at}``. Put before a form's first pin (``put_pin``), never removed but
 #: by the workspace's own delete, so an erasure, an export and the delete reach a form's pins after the form and its
-#: prototype are both deleted (no other row names them then). Rows of before 8.01.00:
+#: prototype are both deleted (no other row names them then). Rows of before 8.00.00:
 #: scripts/workspaces/pin_form_ids_backfill.py.
 PIN_FORM_IDS_PK = 'PIN_FORM_IDS'
 

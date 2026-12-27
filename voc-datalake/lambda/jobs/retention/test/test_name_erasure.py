@@ -1,7 +1,7 @@
-"""An erasure by name (``author``) reaches every place the platform keeps a person's name as typed (8.01.00, G65;
+"""An erasure by name (``author``) reaches every place the platform keeps a person's name as typed (8.00.00, G65;
 TENETS.md D5; docs/source-policies.md "Erasure by name").
 
-Before 8.01.00 an erasure by author matched a review's ``author`` only: a feedback form's response, which keeps its
+Before 8.00.00 an erasure by author matched a review's ``author`` only: a feedback form's response, which keeps its
 submitter's name as ``metadata.submitter_name`` and no ``author``, was never reached, nor a board request's
 ``reporter_name``, a +1's ``name`` or a membership's ``name``. Now, matched exactly as ``author`` is:
 

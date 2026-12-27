@@ -1,4 +1,4 @@
-"""An erasure rewrites a whole-file original without the erased records (8.01.00, G91; jobs/retention/file_rewrite.py).
+"""An erasure rewrites a whole-file original without the erased records (8.00.00, G91; jobs/retention/file_rewrite.py).
 
 End to end on moto, a versioned raw bucket: the CSV upload an erased item came from is put again holding only the
 other records, every old version gone, the run's ``files_rewritten`` counted and a tombstone recording it (the key,

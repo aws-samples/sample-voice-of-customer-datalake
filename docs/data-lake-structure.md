@@ -74,7 +74,7 @@ failed write is logged, never a lost item (`lambda/shared/raw_copy.py`). An uplo
 the same keys under `ws/<ws>/raw/`. Whole-file copies (an import file, a mail) are deleted by a whole-source
 erasure of their source, except a workspace's S3 import originals (`ws/<ws>/raw/s3_import/`), which are only
 listed for review (IAM denies their delete, `DenyWorkspaceImportOriginalDeletes` in
-`lib/stacks/retention-worker.ts`). Since 8.01.00 an erasure by a value rewrites a whole file it reaches without the
+`lib/stacks/retention-worker.ts`). Since 8.00.00 an erasure by a value rewrites a whole file it reaches without the
 erased records, a new version, the old ones deleted ([source-policies.md](source-policies.md#whole-files)); the one
 exception to "never overwritten", carried out by voc-retention alone for an erasure (TENETS.md D5). An email's copy
 also goes with its item (its `s3_raw_uri`).
@@ -167,7 +167,7 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
   {item, actor: {sub, kind}, reason, changed_fields, kept_at, redacted?: {fields, stamp}}
 ```
 
-One version is not a true copy, by the owner's decision (8.01.00; TENETS.md tenet 6 over D1): the one the
+One version is not a true copy, by the owner's decision (8.00.00; TENETS.md tenet 6 over D1): the one the
 processor's `pii_check` recheck keeps when it redacts more. Its `item` holds the stricter texts in the fields the
 recheck changes, so no history keeps a name or address the check found; every other field is the item as it was
 (its `pii_check: pending` mark and its earlier stamp included). The version still records that the change happened:
@@ -179,7 +179,7 @@ new keeps a true copy with no `redacted` (`lambda/shared/silver_provenance.py` `
 - **Who writes it, and why** (`reason`): `PUT /feedback/{id}/category` (`category_edit`),
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
-  (`csv_correction`), the processor's owed name and address check of a live record (`pii_check`, 8.01.00: the item
+  (`csv_correction`), the processor's owed name and address check of a live record (`pii_check`, 8.00.00: the item
   as it was with the stricter texts already in the fields the check changes, and `redacted`, above; [Source
   policies → PII handling](source-policies.md#pii-handling-at-ingestion)), and the category reprocess worker
   (`reprocess`).
@@ -191,7 +191,7 @@ new keeps a true copy with no `redacted` (`lambda/shared/silver_provenance.py` `
   anything under it. Only `voc-retention` deletes there (and `voc-workspace-delete` under a deleted workspace's
   `ws/<ws>/`): every version of an erased or expired item goes
   with it ([Source policies → Retention and erasure](source-policies.md#retention-and-erasure)).
-- **An erasure reaches a replaced value** (8.01.00). A CSV correction that replaces an item's `author`, address or
+- **An erasure reaches a replaced value** (8.00.00). A CSV correction that replaces an item's `author`, address or
   `csv_row_id` names the field on the item (`replaced_person_fields`); an erasure by that field deletes every version
   of each kept file whose item holds the erased value, the item itself staying
   ([Source policies](source-policies.md#retention-and-erasure)).
@@ -564,7 +564,7 @@ write there; the presigned PUT is for one exact key), a workspace that is not ac
 `ws/` whose id is malformed is refused unread. Its raw copy is under `ws/{ws}/raw/s3_import/…`, its import history
 in `WS#{ws}#IMPORT_RUN`. The workspace's hard delete removes every version, delete marker and open upload under its
 `ws/{ws}/` of this bucket (the `import_objects` sweep), and a file that lands there after that sweep (an upload begun
-just before the delete) is handed to the delete by the trigger and removed too (8.01.00, docs/multi-workspace.md
+just before the delete) is handed to the delete by the trigger and removed too (8.00.00, docs/multi-workspace.md
 "Export and delete", step 4). A workspace's staged files are not in its export: the export
 holds the raw copy when the source keeps whole files, as the bucket is an inbox.
 
@@ -672,7 +672,7 @@ existing deployments: [Deployment → Data Retention](deployment.md#data-retenti
 - **Daily aggregate metrics:** no expiry; the table is deleted with the stack only under `-c protectData=false`.
 - **Projects:** no expiry; the table is deleted with the stack only under `-c protectData=false`. With
   `-c enableProjectsTtl=true` the table expires the rows that carry a `ttl` (expired review links and their
-  routing rows, reviewers' daily rate rows, verification fixtures), each removal recorded since 8.01.00 (an
+  routing rows, reviewers' daily rate rows, verification fixtures), each removal recorded since 8.00.00 (an
   `AUDIT#delete` row of kind `ttl_expired`, ids only, by `voc-projects-ttl-audit` from the table's stream:
   [deployment.md](deployment.md#enableprojectsttl)); projects and their documents carry none.
 - **Processing logs:** seven-day TTL.

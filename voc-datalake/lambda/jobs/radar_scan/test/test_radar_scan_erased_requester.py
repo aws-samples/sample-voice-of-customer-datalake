@@ -1,7 +1,7 @@
-"""voc-radar-scan: a "Scan now" whose requester an erasure removes while it runs never writes them back (8.01.00, G71;
+"""voc-radar-scan: a "Scan now" whose requester an erasure removes while it runs never writes them back (8.00.00, G71;
 TENETS.md D5; jobs/radar_scan/handler.py ``_put_last``, jobs/retention/person_fields.py ``_RADAR_ROWS``).
 
-Before 8.01.00 the scan put ``LAST`` whole when it ended, ``requested_by`` included, so an erasure that passed the scope
+Before 8.00.00 the scan put ``LAST`` whole when it ended, ``requested_by`` included, so an erasure that passed the scope
 while the scan ran left the person on the page's "last scan" row. Now the lock names the requester while the scan runs,
 the erasure clears the lock before ``LAST``, and the scan puts ``LAST`` with its requester only in one transaction that
 checks the lock still names them:

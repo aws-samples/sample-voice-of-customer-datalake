@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Remember which account each address of the app user pool names (8.01.00, G64; docs/source-policies.md "Who an
+"""Remember which account each address of the app user pool names (8.00.00, G64; docs/source-policies.md "Who an
 erasure by email finds").
 
 An erasure by email reaches the rows keyed by a person's Cognito ``sub`` or username (their ballots, the agents'
 memory, their own conversations and memories, the people fields) through the address, which the user pool resolves
-while the account is there. Since 8.01.00 the users API remembers the account each address names when it creates one
+while the account is there. Since 8.00.00 the users API remembers the account each address names when it creates one
 and before it deletes one (lambda/shared/identity_rows.py: ``IDENTITY#{sha256 of the address}`` / ``{sub}`` in
 voc-aggregates, no address stored), so a later erasure by that address still finds a deleted account's rows. An
-account made before 8.01.00 is remembered only when the users API deletes it; one deleted in the Cognito console is
+account made before 8.00.00 is remembered only when the users API deletes it; one deleted in the Cognito console is
 never. This script remembers every account the pool holds now, once, after the upgrade:
 
 1. pages the pool's accounts (``ListUsers``, 60 a page: the address, the sub and the username, nothing else);

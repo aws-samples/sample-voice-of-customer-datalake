@@ -147,7 +147,7 @@ tool results, an agent run's journal: `lambda/shared/review_citations.py`, voc-a
 indexed by, `cited_feedback_ids`. The memories written before 8.00.00 are indexed by voc-retention's walk from their
 `sources` (`lambda/jobs/retention/memory_sources.py`). When an erasure deletes such a review, each memory found by
 Query of the index is kept: its statement loses the review's quotes and `[fb:<id>]` citations (then `search_text`
-follows and its embedding, made from the old words, is removed; since 8.01.00 its re-embedding is queued on the
+follows and its embedding, made from the old words, is removed; since 8.00.00 its re-embedding is queued on the
 memory-extract queue, and the extractor embeds the new statement, so it is retrieved again: `lambda/shared/memory_reembed.py`;
 a queue that fails is logged and counted, `MemoryReembedNotQueued`, and that memory is not retrieved until it is
 edited) and it is marked `erased_evidence`

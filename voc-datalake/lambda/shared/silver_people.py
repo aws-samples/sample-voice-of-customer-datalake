@@ -1,4 +1,4 @@
-"""Which person fields an in-place change replaced (8.01.00, G95; TENETS.md D1, D5).
+"""Which person fields an in-place change replaced (8.00.00, G95; TENETS.md D1, D5).
 
 An erasure by ``author``, ``email`` or ``csv_row_id`` matches a feedback item as it is stored now
 (shared/retention.py ``erase_filter``). A change that replaces one of those values in place keeps the item as it was

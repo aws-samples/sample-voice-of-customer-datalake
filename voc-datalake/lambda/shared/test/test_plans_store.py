@@ -83,7 +83,7 @@ def test_cancel_closes_open_steps_and_refuses_a_second_cancel(table):
 
 
 def test_hide_plan_takes_a_finished_plan_off_the_list_onto_its_approvers_hidden_listing(table):
-    """8.01.00 (G69): off ``list_plans``, but listed under ``PLANSHIDDEN#{approver}``, where an erasure finds it."""
+    """8.00.00 (G69): off ``list_plans``, but listed under ``PLANSHIDDEN#{approver}``, where an erasure finds it."""
     plan_id = _create(table)['plan_id']
     ps.cancel_plan(table, plan_id, now=NOW)
     hidden = ps.hide_plan(table, plan_id, hidden_by='admin-sub', now=NOW) or {}
@@ -102,7 +102,7 @@ def test_a_plan_whose_approver_was_erased_is_hidden_off_every_listing(table):
 
 
 def test_a_plan_ending_after_its_cap_row_was_erased_ends_and_makes_no_row(table):
-    """8.01.00 (G69): the erasure deletes ``PLANCAP#{sub}``; the release then refuses (no row to count from), and the
+    """8.00.00 (G69): the erasure deletes ``PLANCAP#{sub}``; the release then refuses (no row to count from), and the
     plan ends alone, its status conditional as before; no row at -1 is made."""
     plan_id = _create(table)['plan_id']
     table.delete_item(Key=ps.cap_key(APPROVER.sub))

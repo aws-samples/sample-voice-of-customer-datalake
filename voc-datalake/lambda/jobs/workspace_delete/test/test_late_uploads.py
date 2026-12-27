@@ -1,4 +1,4 @@
-"""A late upload's event (8.01.00, G108; jobs/workspace_delete/late_uploads.py): an upload that lands in a workspace
+"""A late upload's event (8.00.00, G108; jobs/workspace_delete/late_uploads.py): an upload that lands in a workspace
 after its delete passed the ``import_objects`` sweep is removed by the delete, and recorded.
 
 Before this, the file stayed in the import bucket until its 90-day expiry: the trigger only refused to ingest it.

@@ -1,4 +1,4 @@
-"""The erasure's free-text rule (shared/erasure_redact.py, 8.01.00 G90): the erased value, matched as a literal and
+"""The erasure's free-text rule (shared/erasure_redact.py, 8.00.00 G90): the erased value, matched as a literal and
 case-insensitively, becomes ``[removed]``; nothing else in the text changes."""
 from __future__ import annotations
 

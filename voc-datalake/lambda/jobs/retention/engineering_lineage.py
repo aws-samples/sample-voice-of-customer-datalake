@@ -38,10 +38,10 @@ Which tombstones a cited id is looked up under (``sources``):
   nothing here).
 
 Not yet (7.589.00, the engineering bucket's erasure, part B): an id whose tombstone an erasure by email wrote, while
-that erasure is not settled (``_unsettled``): its run has no audit row and is not this one (one from before 8.01.00
-killed before its end); or (8.01.00, G73) only its ``started`` row, and it may still run (erasure_audit.py
+that erasure is not settled (``_unsettled``): its run has no audit row and is not this one (one from before 8.00.00
+killed before its end); or (8.00.00, G73) only its ``started`` row, and it may still run (erasure_audit.py
 ``effective``: until its job's last claim plus the worker's timeout; past it, read as ended then, its walk not
-complete); or it did not complete the engineering runs itself and no job of its address (8.01.00, G72: the same value
+complete); or it did not complete the engineering runs itself and no job of its address (8.00.00, G72: the same value
 or address hash, erasure_audit.py ``same_address``, so another case of it too) that walks them completed them having
 started once it had ended (one that started before may have walked before its deletes), a job that walked the tombstone's scope (8.00.00 per workspace, ``covers``: the
 deployment's job every scope, a workspace's own its own). Only an erasure by email without a source that walks them
@@ -54,8 +54,8 @@ them still finds the runs that cite it (engineering_actors.py: one still
 under way, one a failed job never reached, one an erasure that walks none left), whatever other jobs' lineage passes
 ran between. A retention window's tombstone, an erasure's by another field and one from before 7.84.00 (no
 ``run_id``) go as before. The cost, named: the person's ids stay on the runs already reached until then; after an
-invocation killed before its audit row (8.01.00), until a job of the address completes the runs having started past
-that run's bound; only a run from before 8.01.00 killed so keeps them for good (no row names its job). Read for it:
+invocation killed before its audit row (8.00.00), until a job of the address completes the runs having started past
+that run's bound; only a run from before 8.00.00 killed so keeps them for good (no row names its job). Read for it:
 each id's tombstones' ``mode`` and ``run_id`` (the lookup's own ``BatchGetItem``) and, once an invocation meets an
 erasure's tombstone it cannot settle by itself, one Query of the audit partition and one of the started rows'
 (erasure_audit.py ``AUDIT_FIELDS``, ``STARTED_PK``; at most ``MAX_AUDIT_ROWS`` each) and the job rows of the runs
@@ -611,7 +611,7 @@ class EngineeringLineage:
         if not writers or (writers == {mine} and _walk_complete(own) is not False):   # (complete, or no such walk)
             return set()
         if self._audited is None:
-            # (8.01.00, G72 and G73) each run's address, and a run known by its start alone with its job's last claim
+            # (8.00.00, G72 and G73) each run's address, and a run known by its start alone with its job's last claim
             self._audited = erasure_audit.erasure_runs(
                 self._aggregates, MAX_AUDIT_ROWS,
                 'The retention audit holds more runs than an erasure reads the walks of')
@@ -628,7 +628,7 @@ class EngineeringLineage:
         now = self._clock()
 
         def read(one: str) -> Mapping[str, Any] | None:
-            # (G73) None: no row (a run before 8.01.00 killed before its end), or one that may still be running
+            # (G73) None: no row (a run before 8.00.00 killed before its end), or one that may still be running
             row = known.get(one)
             return None if row is None else erasure_audit.effective(row, now)
 

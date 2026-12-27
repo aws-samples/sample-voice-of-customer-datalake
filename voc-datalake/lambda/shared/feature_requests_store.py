@@ -349,11 +349,11 @@ def erased_support_id(secret: bytes, request_id: str, old_support_id: str) -> st
 
 
 def support_ref(request_id: str, support_id: str) -> str:
-    """(8.01.00, G104) How a +1's delete record names the +1 (``target.support_ref``): ``sup_`` + the first 16 hex of
+    """(8.00.00, G104) How a +1's delete record names the +1 (``target.support_ref``): ``sup_`` + the first 16 hex of
     HMAC-SHA256(the deployment's digest key, the request id, unit separator, the support id), shaped as every support
     id. The support id may derive from its supporter's address (``support_id_for``), so a record that kept it would let
     anyone who knows the address tell that this person removed a +1 here; the deployment's key hides it. Records
-    written before 8.01.00 keep ``support_id``: an erasure by email of that address replaces it
+    written before 8.00.00 keep ``support_id``: an erasure by email of that address replaces it
     (jobs/retention/support_audit_ids.py)."""
     keyed = keyed_digest(f'{request_id}\x1f{support_id}', length=ID_HEX_BYTES * 2)
     return f'{SUPPORT_PREFIX}_{keyed}'

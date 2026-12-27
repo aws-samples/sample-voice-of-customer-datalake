@@ -815,7 +815,7 @@ admins can still read and export it, and its revisions and past runs keep their 
 `wf_default` and while a non-archived agent still runs it. The Agents page lists the library for admins with Open,
 Rename and Archive.
 
-Deleting for good (8.01.00, `lambda/shared/agents_delete.py`): inside a workspace, its admin deletes an ARCHIVED agent
+Deleting for good (8.00.00, `lambda/shared/agents_delete.py`): inside a workspace, its admin deletes an ARCHIVED agent
 or workflow of that workspace with `DELETE /agents/{id}?permanent=true` or `DELETE /workflows/{id}?permanent=true`
 (the archive's own gate; an API capability, the Agents page offers only Archive). Refused, writing nothing: 409
 `not_archived` for one still active (archive it first), `engineering_kept` for an engineering agent or flow (their runs
@@ -1119,7 +1119,7 @@ is conditional on the row's current status, so the API and the runtime never wri
 `PLANCAP#{approver_sub}` / `META` counts the approver's active plans: `create_plan` adds 1 in the same
 transaction as the plan rows, on the condition `active < 3` (409 beyond it, so concurrent approvals cannot pass
 the cap), and every terminal transition of a plan marked `holds_slot` (finish, cancel, expiry, a failed start)
-subtracts 1 in the same transaction as that transition, while the row is there and counts one (8.01.00: an erasure by
+subtracts 1 in the same transaction as that transition, while the row is there and counts one (8.00.00: an erasure by
 email deletes the row; a plan that ends after it ends all the same, and the next approval starts the count at 1).
 
 Routes (Agents API, under the existing `/agents/{proxy+}` — no new API Gateway resource; NOT admin-only, owner

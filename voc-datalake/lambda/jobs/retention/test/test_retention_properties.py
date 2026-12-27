@@ -160,7 +160,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                         time_left=MagicMock())
     erase = mode == MODE_ERASE
     by_email = erase and field == 'email'
-    # 8.01.00 (G65): an erasure by name reaches the boards' names too (the deployment's own, a workspace's own), and a
+    # 8.00.00 (G65): an erasure by name reaches the boards' names too (the deployment's own, a workspace's own), and a
     # workspace's own erasure by name without a source its memberships of that name. (G104) An erasure by email then
     # replaces the derived ids the +1 delete records kept (support_audit_ids.py).
     boards = erase and field in ('email', 'author') and STORE_BOARDS in stores and source in (None, BOARDS_SOURCE)
@@ -183,7 +183,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['members'] if STORE_MEMBERS in stores and erase and field == 'author' and not source else []),
                     *(['workspace_projects'] if walks_projects else []), *ballots,
                     *(['raw', 'orphan_uploads'] if field == 'source' else []),
-                    # 8.01.00 (G87): the exports phase in every run (a window's too): it decides what it reaches.
+                    # 8.00.00 (G87): the exports phase in every run (a window's too): it decides what it reaches.
                     'exports', *(['workspace_lineage'] if projects else [])]
     else:
         # 7.93.00 (3g-d2): a run naming no workspace first checks the deployment's review registries.

@@ -1,6 +1,6 @@
-"""List who edited each person's flag rows before 8.01.00, so an erasure of the editor finds them (8.01.00, G69).
+"""List who edited each person's flag rows before 8.00.00, so an erasure of the editor finds them (8.00.00, G69).
 
-Since 8.01.00 an admin's write of another person's flags (``PUT /users/{username}/flags``: shared/user_flags.py
+Since 8.00.00 an admin's write of another person's flags (``PUT /users/{username}/flags``: shared/user_flags.py
 ``set_flags``, shared/ai_mode.py ``set_ai_mode``) also puts the editor's row ``USERFLAGS#{editor}`` /
 ``EDITED#{person}#{flag row's sk}``, and an erasure by email of the editor walks those rows to take ``updated_by`` off
 the flag rows they name (lambda/jobs/retention/flag_editors.py). A flag row saved BEFORE the deploy has no editor row:
@@ -14,7 +14,7 @@ DRY RUN BY DEFAULT: one Scan of voc-aggregates filtered to the flag rows that na
 ``updated_by`` alone), counting what it would list: the count to post. Pass ``--apply`` to write. Safe to re-run or to
 interrupt: a listed row's editor row exists, so a second run writes nothing.
 
-Run it once, right after deploying 8.01.00 (CHANGELOG, Upgrade notes). It costs one Scan of voc-aggregates (filtered
+Run it once, right after deploying 8.00.00 (CHANGELOG, Upgrade notes). It costs one Scan of voc-aggregates (filtered
 to the flag rows) and one PutItem per flag row it lists.
 
 Usage (from voc-datalake/):
@@ -50,7 +50,7 @@ class Report:
     stamped: int = 0
     #: Each one's editor row put (or, dry, that would be).
     listed: int = 0
-    #: Already listed (a write since 8.01.00, or an earlier run): the condition refused the put.
+    #: Already listed (a write since 8.00.00, or an earlier run): the condition refused the put.
     present: int = 0
     #: A self-edit, or an ``updated_by`` that is not a sub: left, counted.
     left: int = 0
@@ -112,7 +112,7 @@ def run(table: Any, *, apply: bool) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description='List who edited each flag row before 8.01.00, for the erasure')
+    parser = argparse.ArgumentParser(description='List who edited each flag row before 8.00.00, for the erasure')
     parser.add_argument('--aggregates-table', required=True, help='the voc-aggregates table name')
     parser.add_argument('--region', help='AWS region (default: the configured one)')
     parser.add_argument('--apply', action='store_true', help='write the editor rows (default: dry run)')

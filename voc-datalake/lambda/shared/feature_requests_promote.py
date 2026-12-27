@@ -8,7 +8,7 @@ the request's ``list_id``), which is linked to the project. The request records
 ``project_id`` / ``list_id`` and, on a board with a ``planned`` status, moves to it when it was
 in the board's first status or ``under_review``.
 
-An erasure running meanwhile (8.01.00, G84; TENETS.md D5): the erasure by email re-keys the person's +1s without
+An erasure running meanwhile (8.00.00, G84; TENETS.md D5): the erasure by email re-keys the person's +1s without
 their address (its ``boards`` phase), then erases them in voc-participants (its ``participants`` phase). So each
 supporter's +1s are read again, by key and strongly consistent, right before the person is written: a +1 that no longer
 names the address (re-keyed, or gone) is not promoted, and the address is in no answer. And once the person is added,
@@ -121,7 +121,7 @@ def _add_supporters(requests_table: Any, participants: Any, request_id: str, lis
     for email, name in promoted_emails(supports):
         ids = naming.get(email, [])
         if not _still_named(requests_table, request_id, email, ids, workspace=workspace):
-            # (8.01.00, G84) re-keyed by an erasure since the read: not promoted, and never in the answer
+            # (8.00.00, G84) re-keyed by an erasure since the read: not promoted, and never in the answer
             logger.info('A supporter erased meanwhile was not promoted', extra={'request_id': request_id})
             continue
         try:
@@ -137,7 +137,7 @@ def _add_supporters(requests_table: Any, participants: Any, request_id: str, lis
             logger.info('A supporter erased meanwhile was not added', extra={'request_id': request_id})
             continue
         if created and not _still_named(requests_table, request_id, email, ids, workspace=workspace):
-            # (8.01.00, G84) the erasure re-keyed the +1 between the two reads and may have passed voc-participants
+            # (8.00.00, G84) the erasure re-keyed the +1 between the two reads and may have passed voc-participants
             # before this write: the person this promote made is erased again, recorded first
             erase_person(participants, person_id, legal_basis=PROMOTE_ERASURE_BASIS,
                          actor={'sub': created_by, 'kind': 'system'}, workspace=workspace)
@@ -156,7 +156,7 @@ def promote(requests_table: Any, participants: Any, request: Mapping[str, Any], 
     list_id = str(the_list['list_id'])
     added, skipped = _add_supporters(requests_table, participants, request_id, list_id, settings, created_by,
                                      workspace=workspace)
-    # The link checks the project in its own transaction (8.01.00): a delete begun since the route's gate refuses it.
+    # The link checks the project in its own transaction (8.00.00): a delete begun since the route's gate refuses it.
     # Refused, the requesters' list and its members stay (people, as after any promote), linked to no project.
     if not link_while_project_stands(participants, project_id, [('LIST', list_id)], created_by,
                                      projects=link_projects_table(), workspace=workspace):

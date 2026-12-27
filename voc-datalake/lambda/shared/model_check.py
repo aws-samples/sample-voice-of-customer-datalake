@@ -41,7 +41,7 @@ pickers can be traced after the row is rewritten. Its words are given at read ti
   changed); a full check ``STALE_SECONDS`` old (``full_at``: hourly retries never put the day off); or
   ``RETRY_SECONDS`` old holding a transient read. The reads that start it: an admin's ``GET /settings/model/check``
   and every picker load (``GET /settings/model``); the row and the logs keep the starter's kind (``STARTERS``:
-  ``admin`` or ``member``), never who (8.01.00).
+  ``admin`` or ``member``), never who (8.00.00).
 
 So a check costs one probe per web search GPT model (five today), and checks run at most: one a day; one per release,
 per change of the offered models, and per admin's ask; and the hour's retries: a Claude model's reads every hour while
@@ -120,10 +120,10 @@ RETRY: Final = 'retry'
 FIRST: Final = 'first'
 #: An event that named no starter or trigger.
 NOT_NAMED: Final = 'unknown'
-#: (8.01.00, G86) Who started a check, as the row, its event and its logs keep it: the starter's kind, never a person's
+#: (8.00.00, G86) Who started a check, as the row, its event and its logs keep it: the starter's kind, never a person's
 #: id (TENETS.md D5: this cache row and its log lines are no erasure's; an admin's Check again names its admin in its
 #: audit row, ``AUDIT#model_check``, D4). ``admin``: an admin's ask or read; ``member``: a picker's load, any signed-in
-#: reader. Any other value (an event from before 8.01.00 named the reader's ``sub``) is kept as ``NOT_NAMED``.
+#: reader. Any other value (an event from before 8.00.00 named the reader's ``sub``) is kept as ``NOT_NAMED``.
 BY_ADMIN: Final = 'admin'
 BY_MEMBER: Final = 'member'
 STARTERS: Final = frozenset({BY_ADMIN, BY_MEMBER})

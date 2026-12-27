@@ -1,5 +1,5 @@
 /**
- * voc-retention's async invoke settings (8.01.00, G80 and G119; retention-invoke.ts): no event older than 40 minutes
+ * voc-retention's async invoke settings (8.00.00, G80 and G119; retention-invoke.ts): no event older than 40 minutes
  * is run (the export worker's figure and reason: with the 15-minute timeout a chain stays inside the erasure locks'
  * hour, STALE_AFTER in lambda/shared/source_erasure.py), no hidden retry, and an invocation that died or an event
  * dropped leaves a record in `voc-retention-failures`: CMK-encrypted, TLS only, kept one hour (an erasure's record holds

@@ -1,4 +1,4 @@
-"""An erasure reads again what a late write or an index's lag could have kept from its first walk (8.01.00, G96;
+"""An erasure reads again what a late write or an index's lag could have kept from its first walk (8.00.00, G96;
 TENETS.md D5).
 
 - A workspace's item walk (item_walk.py): once it reaches its end it reads once more, after a short settle, the id

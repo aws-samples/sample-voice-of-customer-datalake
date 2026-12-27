@@ -1,4 +1,4 @@
-"""Who an erasure by email finds, and the person's accounts (8.01.00, G64, G120, G79; jobs/retention/accounts.py,
+"""Who an erasure by email finds, and the person's accounts (8.00.00, G64, G120, G79; jobs/retention/accounts.py,
 directory.py ``with_identities``, shared/identity_rows.py).
 
 - An account the users API remembered for the address (created, or deleted since) is the person's: its ballots are

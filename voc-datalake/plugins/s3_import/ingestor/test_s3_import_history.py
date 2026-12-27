@@ -228,7 +228,7 @@ def test_the_same_file_in_two_workspaces_keeps_two_histories(mock_s3):
     assert not {r["pk"] for r in rows[WS]} & {r["pk"] for r in rows[OTHER_WS]}
 
 
-# ── (8.01.00, G93) every row's item names its file's run and the kept original ──
+# ── (8.00.00, G93) every row's item names its file's run and the kept original ──
 
 
 def _sent_items(ingestor) -> list[dict]:

@@ -188,7 +188,7 @@ def test_a_deleted_thread_is_recorded_as_its_deleter(call, table):
 
 
 def test_a_thread_whose_delete_record_cannot_be_written_is_kept_with_the_503(call, table):
-    """8.01.00, G115 (TENETS.md D5): the record is written before the thread goes, once (a retry keeps one row);
+    """8.00.00, G115 (TENETS.md D5): the record is written before the thread goes, once (a retry keeps one row);
     refused, the 503 and the thread kept."""
     thread = _comment(call, VIEWER)
     with patch.object(table, 'put_item', side_effect=refusing_delete_records(table.put_item)):

@@ -1,9 +1,9 @@
-"""A keyed digest of a person's address, decided once (8.01.00, G79; TENETS.md D5; docs/deployment.md "The digest key").
+"""A keyed digest of a person's address, decided once (8.00.00, G79; TENETS.md D5; docs/deployment.md "The digest key").
 
 Where the platform keys a short-lived row by a person's address without storing it (a review link's daily write
 counters, ``DCRATE#{share}#{digest}``; a public board's daily counters, ``RATE#{board}#{digest}#{day}``), a bare SHA-256
 of the address lets anyone who reads the table and knows an address tell whether that person reviewed or posted. Since
-8.01.00 those keys hold an HMAC-SHA256 of the address under the deployment's own digest key instead: 32 random bytes,
+8.00.00 those keys hold an HMAC-SHA256 of the address under the deployment's own digest key instead: 32 random bytes,
 hex, in the SSM SecureString ``/[<prefix>-]voc/digest/key`` (standard tier, no monthly fee, the deployment's
 customer-managed key), minted once at deploy by the ``CdnSigningKeys`` custom resource (lib/stacks/core-cdn-signing.ts)
 and never rotated by the platform (a new key starts every counter again, which is harmless). Its readers name it in

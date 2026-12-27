@@ -277,7 +277,7 @@ aggregates_table = dynamodb.Table(AGGREGATES_TABLE)
 WORKSPACES_TABLE = os.environ['WORKSPACES_TABLE']
 workspaces_table = dynamodb.Table(WORKSPACES_TABLE)
 workspace_active = WorkspaceStatusCheck(workspaces_table)
-# (8.01.00, G114) The days of the records skipped for a workspace that is not active, so the rebuild after a cancelled
+# (8.00.00, G114) The days of the records skipped for a workspace that is not active, so the rebuild after a cancelled
 # delete recounts them (shared/stale_counter_days.py: one UpdateItem per new day per container; a failed one fails the
 # record, retried).
 note_stale_days = StaleDayRecorder(workspaces_table)

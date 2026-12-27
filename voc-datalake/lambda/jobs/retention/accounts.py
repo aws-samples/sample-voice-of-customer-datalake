@@ -1,4 +1,4 @@
-"""voc-retention: an erasure by email deletes the person's accounts, through the users API (8.01.00, G120 and G79;
+"""voc-retention: an erasure by email deletes the person's accounts, through the users API (8.00.00, G120 and G79;
 TENETS.md D5; docs/source-policies.md "The person's accounts").
 
 The deployment's erasure by email without a source ends its people phases with ``accounts``: after every phase that

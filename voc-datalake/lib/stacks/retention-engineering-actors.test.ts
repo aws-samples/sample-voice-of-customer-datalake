@@ -15,7 +15,7 @@ import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import { byCodeUnit } from '../utils/compare';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
-/** (8.01.00, G70: a reactions read's `asked_by` and a conversation row's `message` too.) */
+/** (8.00.00, G70: a reactions read's `asked_by` and a conversation row's `message` too.) */
 const ACTORS = ['started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by', 'updated_by', 'lease_agent', 'by',
   'asked_by', 'message'];
 /** `default`'s, then (8.00.00 per workspace) any one workspace id's (26 characters, never `*`). */

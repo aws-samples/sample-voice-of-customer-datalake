@@ -143,7 +143,7 @@ ENGINEERING_PREFIX: Final = 'engineering/'
 FAILED_LIST = 'Failed to list S3 objects'
 FAILED_PREVIEW = 'Failed to preview file'
 FAILED_SAVE = 'Failed to save file'
-#: (8.01.00, G121) An edit whose owed name and address check could not be queued is not made.
+#: (8.00.00, G121) An edit whose owed name and address check could not be queued is not made.
 PII_CHECK_UNQUEUED = ('The name and address check of this edit could not be queued, so nothing was changed. '
                       'Please retry.')
 # The connector a raw object created here records (shared/raw_versions.py), at the app release.
@@ -699,7 +699,7 @@ def _update_kwargs(item: dict, key: dict, edits: FieldEdits, change: CategoryCha
 
 
 def _queue_owed_check(item: dict) -> None:
-    """(8.01.00, G121) An edit whose redaction the entity model could not finish marks the item ``pii_check: pending``
+    """(8.00.00, G121) An edit whose redaction the entity model could not finish marks the item ``pii_check: pending``
     (``shared.feedback_field_edits``); its recheck goes on the processing queue first, 15 minutes on, in the request's
     workspace (shared/pii_check.py). No queue, or a send that fails, is a 503 and the edit is not made: a marked item
     is never left without its check."""

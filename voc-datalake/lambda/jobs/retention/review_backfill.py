@@ -25,7 +25,7 @@ read (``step_no``), so two runners never move it back:
    (memory_sources.py), marked, and settled the same way.
 
 It is a phase of every run of the deployment's scope (handler.py ``_phases``), and a retention window with nothing to
-retain starts it on its own (``MODE``), so it runs at least daily. A workspace's own erasure (8.01.00, G98) runs the
+retain starts it on its own (``MODE``), so it runs at least daily. A workspace's own erasure (8.00.00, G98) runs the
 same phase in its own scope only (``workspace_step``), never the kind index, which reads every scope's conversations:
 
 4. ``owners``: the workspace's list of conversation owners (``WS#{ws}#CONVERSANTS``, keys only) a page a step, then
@@ -284,7 +284,7 @@ def step(tables: Mapping[str, Any], cursor: Mapping[str, Any] | None, clock: Clo
     return None
 
 
-# ── 4 and 5. A workspace's own erasure (8.01.00, G98) ─────────────────────────────────────────────────────────────
+# ── 4 and 5. A workspace's own erasure (8.00.00, G98) ─────────────────────────────────────────────────────────────
 
 _OWNERS: Final = 'owners'
 _MEMORIES: Final = 'memories'

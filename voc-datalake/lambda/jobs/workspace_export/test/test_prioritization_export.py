@@ -103,7 +103,7 @@ def test_ballot_shown_reads_a_reviewer_of_no_known_kind_as_anon() -> None:
     assert shown == {'row_id': ROW, 'reviewer': prioritization.ANON_REVIEWER}
 
 
-# ── (8.01.00, G164) The ballots' own partition ─────────────────────────────────────────────────────────────────────
+# ── (8.00.00, G164) The ballots' own partition ─────────────────────────────────────────────────────────────────────
 
 BALLOTS = f'WS#{WS}#PRIORITIZATION_BALLOTS'
 

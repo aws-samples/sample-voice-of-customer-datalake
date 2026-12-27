@@ -8,7 +8,7 @@ raw copies (``shared/feature_requests_raw.py``), in every version of those rows'
     raw/feature_requests/{YYYY}/{MM}/{DD}/{request or support id}/{sha16}.json
 
 An erasure job with ``field: 'email'`` (and no source, or the source ``feature_requests``) walks
-the table with a bounded, paged Scan (no index holds the email). Since 8.01.00 (G65) an erasure by name
+the table with a bounded, paged Scan (no index holds the email). Since 8.00.00 (G65) an erasure by name
 (``field: 'author'``) walks it too, matching a request's ``reporter_name`` and a +1's ``name`` exactly (``NAME_FIELD``):
 the deployment's job its own rows (``FR#…``, and the migrating default's copies), a workspace's own job its own; each
 matched row is the person's own and goes as an address match does. For each matching row, in order:
@@ -28,7 +28,7 @@ matched row is the person's own and goes as an address match does. For each matc
    job walks, so M3's delta meets default's copy at the deployment's key) and deletes the old row, then the
    request's totals are recomputed (the +1 still counts). The request's
    title, description and +1 count stay: they are the board's shared content, and the erased person
-   can no longer be tied to them; since 8.01.00 (G90) the address itself is taken out of the free text of every row
+   can no longer be tied to them; since 8.00.00 (G90) the address itself is taken out of the free text of every row
    (board_text.py: a request's title, description and text fields, a +1's; whoever filed it).
 
 A customer contact (since 7.72.00): a +1's own ``contact_email`` and a request's ``fields.contact_email`` (an address
@@ -72,7 +72,7 @@ filter reads the sort key and the address only), so the deployment's erasure by 
 boards. A job that names a workspace walks its own boards (7.506.00, B4b), with no Scan: ``workspace_page`` reads its
 request listing (gsi1 ``WS#{ws}#FRS``, keys only) a page at a time and each request's own partition, so it never
 reaches the deployment's rows or another workspace's (test_board_own_workspace_erasure.py). Each row is changed in
-its own place, read from its ``pk`` (shared/retention.py ``item_scope``; since 8.01.00 a row under a ``WS#`` key naming
+its own place, read from its ``pk`` (shared/retention.py ``item_scope``; since 8.00.00 a row under a ``WS#`` key naming
 no workspace is left out of its page and counted before it reaches this module, handler.py ``_without_unscoped_rows``):
 a request's REMOVE by its own key, a +1's re-key, read and recount under the workspace's keys
 (``boards_rekey.py``). A workspace's row's raw copies are under its own ``ws/{ws}/raw/feature_requests/…``
@@ -113,7 +113,7 @@ from shared.ws_repo import WorkspaceScope
 BOARDS_SOURCE: Final = FEATURE_REQUESTS_SOURCE
 STORE_BOARDS: Final = FEATURE_REQUESTS_SOURCE
 ERASE_FIELD: Final = 'email'
-#: (8.01.00, G65) An erasure by name: a request's ``reporter_name`` and a +1's ``name`` equal to the value, exactly
+#: (8.00.00, G65) An erasure by name: a request's ``reporter_name`` and a +1's ``name`` equal to the value, exactly
 #: (as an ``author`` erasure matches a review's ``author``). The deployment's job reaches the deployment's own boards
 #: (and the migrating default's copy of them), a workspace's own job that workspace's: a name is not unique across
 #: workspaces (shared/retention.py ``reaches_workspaces``).
@@ -148,7 +148,7 @@ _PAGE_START: Final = 'from'
 
 
 def applies(run: Mapping[str, Any]) -> bool:
-    """An erasure by email or (8.01.00) by name that is not limited to another source."""
+    """An erasure by email or (8.00.00) by name that is not limited to another source."""
     return run.get('mode') == MODE_ERASE and erasure_reaches_boards(run.get('field'), run.get('source'))
 
 
@@ -159,7 +159,7 @@ def _spellings(value: str) -> list[str]:
 def erase_filter(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | None = None) -> ConditionBase:
     """Requests filed by, and +1s given by, the email, and (since 7.72.00) a +1 or a request naming it as its customer
     contact (``contact_email``, a +1's own field, a request's in ``fields``): case-insensitive, the boards store both
-    lower-cased. By name (``NAME_FIELD``, 8.01.00): a request whose ``reporter_name`` and a +1 whose ``name`` is the
+    lower-cased. By name (``NAME_FIELD``, 8.00.00): a request whose ``reporter_name`` and a +1 whose ``name`` is the
     value exactly, the deployment's own rows only (``FR#…``), and the migrating default's copies of them (``copy``)."""
     if field == NAME_FIELD:
         own = Attr('pk').begins_with(request_pk(''))
@@ -172,14 +172,14 @@ def erase_filter(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | No
                                             | Attr(f'fields.{_CONTACT}').is_in(spellings))
     support = Attr('sk').begins_with(_SUPPORT_SK_PREFIX) & (Attr('email').is_in(spellings)
                                                             | Attr(_CONTACT).is_in(spellings))
-    # (8.01.00, G83) and a board whose list audience names the address (board_audiences.py)
+    # (8.00.00, G83) and a board whose list audience names the address (board_audiences.py)
     return request | support | board_audiences.board_condition(spellings[0])
 
 
 def _matching(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | None = None) -> dict[str, Any]:
     """The filter and projection of every read of matching rows: the keys and ids, and which address matched (a +1's
     ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``), or (by name) which name;
-    (8.01.00, G90) by email also the rows whose free text could hold it, with that text (board_text.py: ``kept``
+    (8.00.00, G90) by email also the rows whose free text could hold it, with that text (board_text.py: ``kept``
     decides on each)."""
     condition = erase_filter(value, field, copy)
     if field != NAME_FIELD:
@@ -188,8 +188,8 @@ def _matching(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | None 
 
 
 def _read_projection() -> dict[str, Any]:
-    """What every read of a board row projects: the keys and ids, the addresses, a board's audience (8.01.00, G83), and
-    (8.01.00, G90) the free text."""
+    """What every read of a board row projects: the keys and ids, the addresses, a board's audience (8.00.00, G83), and
+    (8.00.00, G90) the free text."""
     names = {f'#{name}': name for name in (*_PROJECTION, _AUDIENCE)}
     return {'ProjectionExpression': ', '.join([*names, '#fields.#contact', *board_text.projection_paths()]),
             'ExpressionAttributeNames': {**names, '#fields': 'fields', '#contact': _CONTACT,
@@ -197,9 +197,9 @@ def _read_projection() -> dict[str, Any]:
 
 
 def kept(row: Mapping[str, Any], value: str, field: str = ERASE_FIELD) -> bool:
-    """Whether a read row is the job's: by name (8.01.00, G65) a row whose name is the value (``name_matches``); by
-    email a board the filter's audience clause returned (8.01.00, G83: the only clause that returns a board row), a row
-    that holds the address as the person's own or as its contact (``address_roles``, the filter's rule) or (8.01.00,
+    """Whether a read row is the job's: by name (8.00.00, G65) a row whose name is the value (``name_matches``); by
+    email a board the filter's audience clause returned (8.00.00, G83: the only clause that returns a board row), a row
+    that holds the address as the person's own or as its contact (``address_roles``, the filter's rule) or (8.00.00,
     G90) in its free text, case-insensitively (board_text.py)."""
     if field == NAME_FIELD:
         return name_matches(row, value)
@@ -247,7 +247,7 @@ def workspace_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Ma
         items.extend(found)
         scanned += read
     if field == ERASE_FIELD and 'LastEvaluatedKey' not in listing:
-        # (8.01.00, G83) once its requests are listed, the workspace's own boards whose list audience names the address
+        # (8.00.00, G83) once its requests are listed, the workspace's own boards whose list audience names the address
         audiences, read = board_audiences.workspace_boards(table, workspace, _spellings(value)[0])
         items.extend(audiences)
         scanned += read
@@ -267,7 +267,7 @@ def _partition_matches(table: Any, pk: str, value: str, field: str = ERASE_FIELD
 
 
 def name_matches(row: Mapping[str, Any], value: str) -> bool:
-    """``erase_filter``'s rule by name on a read row (8.01.00, G65): a request whose ``reporter_name``, a +1 whose
+    """``erase_filter``'s rule by name on a read row (8.00.00, G65): a request whose ``reporter_name``, a +1 whose
     ``name`` is ``value`` exactly (a string; a request's other rows read as a +1, as ``address_roles`` reads them)."""
     held = row.get(_SUPPORTER_NAME if is_support(row) else _REPORTER_NAME)
     return isinstance(held, str) and held == value
@@ -461,14 +461,14 @@ class BoardEraser:
         # ``migration_copy_key``).
         self._copy = copy
         # The erased address as the filter matched it (``_spellings``): which of a row's fields holds it. By name
-        # (8.01.00) the name itself: a row it matched is the person's own, never a contact.
+        # (8.00.00) the name itself: a row it matched is the person's own, never a contact.
         self._field = field
         self._name = value if field == NAME_FIELD else ''
         self._wanted = frozenset(_spellings(value)) if value and not self._name else frozenset()
-        # (8.01.00, G83) a list board's audience, by email only
+        # (8.00.00, G83) a list board's audience, by email only
         self._audiences = (board_audiences.AudienceEraser(run, tables, self._table, _spellings(value)[0])
                            if self._wanted else None)
-        # (8.01.00, G90) The address in the rows' free text (board_text.py), by email only.
+        # (8.00.00, G90) The address in the rows' free text (board_text.py), by email only.
         self._text = board_text.BoardText(value if not self._name else '')
 
     def matched(self, row: Mapping[str, Any]) -> tuple[bool, bool]:
@@ -485,8 +485,8 @@ class BoardEraser:
         """One tombstone per request row, one PutItem each, before any row changes (copies.write_tombstones'
         rule). A +1's is written in ``erase``, right before its re-key: its new id is decided there. First, every row's
         place (shared/retention.py ``item_scope``): a ``WS#`` key naming no workspace (which the handler already left
-        out of the page, 8.01.00) would fail the job here, before any record is put or any row of the page changes;
-        then each workspace's exports are closed (exports.py ``note_workspace``). (8.01.00, G90) A row whose free text
+        out of the page, 8.00.00) would fail the job here, before any record is put or any row of the page changes;
+        then each workspace's exports are closed (exports.py ``note_workspace``). (8.00.00, G90) A row whose free text
         holds the address gets this job's own record of it (board_text.py); one matched by that text alone gets no
         other record."""
         places = {place for place in (retention.item_scope(row) for row in rows) if place is not None}
@@ -502,7 +502,7 @@ class BoardEraser:
                 continue
             own, contact = self.matched(row)
             if self._text.holds(row):
-                # (8.01.00, G90) This job's own record of the free text it rewrites, before anything changes.
+                # (8.00.00, G90) This job's own record of the free text it rewrites, before anything changes.
                 self._aggregates.put_item(Item=job_tombstone(self._run, row, now, board_text.FREE_TEXT_FIELD))
             if not (own or contact):
                 # Matched by its free text alone: not the person's row, so no id tombstone and no lineage.
@@ -536,14 +536,14 @@ class BoardEraser:
         row changed or went since, and a crash between the sweep and the change leaves a row a rerun still matches.
         The second sweep takes what a route's edit archived meanwhile, the change held or not (the module's docstring
         says what remains). A row whose change does not hold (gone, or its contact changed meanwhile) is not
-        counted. (A ``WS#`` key naming no workspace already failed the job in ``tombstones``.) A board row (8.01.00,
+        counted. (A ``WS#`` key naming no workspace already failed the job in ``tombstones``.) A board row (8.00.00,
         G83) has no raw copies: the address leaves its audience and its scope's sign-up row (board_audiences.py)."""
         if board_audiences.is_board(row):
             if self._audiences is not None and self._audiences.erase(row):
                 self._run[BOARD_COUNTER] = int(self._run.get(BOARD_COUNTER) or 0) + 1
             return
         self._sweep(row)
-        # (8.01.00, G90) The address out of its free text first: a +1's re-key below copies the row as it then is.
+        # (8.00.00, G90) The address out of its free text first: a +1's re-key below copies the row as it then is.
         if self._text.rewrite(self._table, row, lambda: self._read_again(row), self._writer(row)):
             workspaces.count(self._run, FREE_TEXT_COUNTER)
         changed = self._erase_row(row) if any(self.matched(row)) else False

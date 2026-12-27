@@ -104,7 +104,7 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   // 'utility' surface (release extraction, repointable via the picker) + the Titan embedder (dedupe).
   grantClaudeModels(role, 'invoke');
   grantEmbeddingModel(role, region);
-  // (8.01.00, G71) ConditionCheckItem: a "Scan now"'s outcome keeps its requester only while the lock still names them
+  // (8.00.00, G71) ConditionCheckItem: a "Scan now"'s outcome keeps its requester only while the lock still names them
   // (handler.py `_put_last`, one transaction with the LAST put).
   radarTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:ConditionCheckItem');
   // The Radar version bump after the scan records its outcome (docs/caching.md): the deployment's, or the

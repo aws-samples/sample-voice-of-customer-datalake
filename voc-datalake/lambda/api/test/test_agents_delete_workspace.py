@@ -1,4 +1,4 @@
-"""A workspace's agent or workflow deleted for good (8.01.00, G118; shared/agents_delete.py, TENETS.md D5).
+"""A workspace's agent or workflow deleted for good (8.00.00, G118; shared/agents_delete.py, TENETS.md D5).
 
 ``DELETE /agents/{id}?permanent=true`` and ``DELETE /workflows/{id}?permanent=true``: a workspace admin's delete of an
 ARCHIVED one of that workspace, recorded first in the workspace's own audit (``AUDIT#WS#{ws}``), its rows removed

@@ -1,12 +1,12 @@
-"""voc-retention: an erasure by email replaces the email-derived id a +1's delete record kept (8.01.00, G104; TENETS.md
+"""voc-retention: an erasure by email replaces the email-derived id a +1's delete record kept (8.00.00, G104; TENETS.md
 D4, D5; docs/feature-requests.md "Erasure").
 
 A +1's id derives from its supporter's address (shared/feature_requests_store.py ``support_id_for``: sha256 of the
-request id and the lower-cased address), and until 8.01.00 the record of a +1's delete kept it
+request id and the lower-cased address), and until 8.00.00 the record of a +1's delete kept it
 (``AUDIT#delete`` in voc-feature-requests, ``kind: feature_request_support``, ``target.support_id``; a workspace's
 record also copied into its own ``AUDIT#WS#{ws}`` in voc-workspaces, shared/delete_audit.py ``workspace_twin``). The +1
 itself is gone, so the boards phase never meets it, but anyone who reads the record and knows the address can
-recompute the id and tell that this person once supported, then withdrew from, that request. Since 8.01.00 a new
+recompute the id and tell that this person once supported, then withdrew from, that request. Since 8.00.00 a new
 record names the +1 by a reference keyed by the deployment's digest key (``support_ref``); an erasure by email replaces
 each older record that names the erased address's id:
 

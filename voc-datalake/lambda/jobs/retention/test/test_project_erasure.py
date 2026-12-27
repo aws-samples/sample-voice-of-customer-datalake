@@ -408,7 +408,7 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
         # 7.109.01: since 7.106.00 (3h-S3b) a workspace's project holds its own product context, and its proposals once
         # the extract's job moves (3h-S8). They are judged as the deployment's are (test_deployment_project_erasure.py):
         # a list field by its one reader's rule (shared/product_proposals.py `text_of`) and the name of a source the
-        # extract left out (`skipped_sources`); since 8.01.00 (G99) the address is taken out of each, the exports closed
+        # extract left out (`skipped_sources`); since 8.00.00 (G99) the address is taken out of each, the exports closed
         # first, nothing listed for review.
         _list_workspace(aws, WS, 'Alpha')
         create_workspace_project(aws['projects'], {'pk': project_pk(LIVE, workspace=A), 'sk': 'META',
@@ -436,7 +436,7 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
         assert result[PRODUCT_TEXT_COUNTER] == 2
 
     @pytest.mark.parametrize(('record', 'reviewed', 'unchecked'), [
-        # A filename that holds the address: rewritten (8.01.00, G99), then judged as any other (an image: its folder
+        # A filename that holds the address: rewritten (8.00.00, G99), then judged as any other (an image: its folder
         # not checked).
         ({'filename': f'For {REVIEWER}.png', 'content_type': 'image/png', 's3_raw_key': 'raw/a.png'},
          [], ['']),
@@ -698,7 +698,7 @@ class TestTheWrites:
             'added_by': "the sub of who added a member", 'members.added_by': "the sub of who added the member",
             'edited_by': "a revision's {sub, kind}, never an address",
             'thread.replies': 'each reply author is erased (replies.author.*)',
-            'thread.author_deleted_at': "when the thread's persona was deleted (8.01.00): a time, no person's",
+            'thread.author_deleted_at': "when the thread's persona was deleted (8.00.00): a time, no person's",
             'link.created_by_sub': "the creator's sub",
         }
         wanted = {aliases.get(name, name) for name in carried if personal.search(name.rsplit('.', 1)[-1])}
@@ -730,7 +730,7 @@ class TestTheWrites:
         assert (result[PROJECT_COUNTER] > 0, result['artifacts_marked'] > 0) == (True, True)
         lineage_names, people_names = set(lineage.LINEAGE_UPDATE_ATTRIBUTES), set(
             project_people.PEOPLE_UPDATE_ATTRIBUTES)
-        # (8.01.00, G99) the product rows' text, a statement of its own (``PROJECT#`` partitions only).
+        # (8.00.00, G99) the product rows' text, a statement of its own (``PROJECT#`` partitions only).
         product_names = set(product_text.PRODUCT_TEXT_UPDATE_ATTRIBUTES)
         scopes = rf'(WS#{WS}#|WS#{WS_TWO}#)?'
         people_partition = re.compile(rf'^{scopes}(PROJECT|DCOMMENTS|DOCSHARE)#')
@@ -821,7 +821,7 @@ class TestTheWalkHandsOver:
         assert run[DOCS_NOT_CHECKED_COUNTER] == one_run[DOCS_NOT_CHECKED_COUNTER] == 3
         assert run['review_files'] == one_run['review_files'] == [f'{_docs(LIVE, A)}raw/pd_1.md']
         assert run[runs.UNCHECKED_FILES] == one_run[runs.UNCHECKED_FILES]
-        # (8.01.00, G81) the exports list is rows of the run's job partition, read back in order
+        # (8.00.00, G81) the exports list is rows of the run's job partition, read back in order
         assert noted_workspaces(aws['aggregates'], run) == [WS, WS_TWO]
 
     def test_a_carried_thread_start_key_resumes_after_that_thread(self, aws):
@@ -1294,7 +1294,7 @@ class TestRound2:
         assert eraser._label('r' * 10) is None
 
     def test_a_malformed_record_whose_filename_holds_the_address_is_rewritten_and_its_folder_not_checked(self, aws):
-        """(8.01.00, G99) Its filename loses the address (its id named by a digest in the record), the exports closed
+        """(8.00.00, G99) Its filename loses the address (its id named by a digest in the record), the exports closed
         first; its upload is no key of its folder, so the folder is not checked, and the id counted malformed."""
         record = {'pk': project_pk(LIVE, workspace=A), 'sk': 'PRODUCT_DOC#bad#id', 'filename': f'{REVIEWER}.md',
                   's3_raw_key': 'elsewhere/a.md'}

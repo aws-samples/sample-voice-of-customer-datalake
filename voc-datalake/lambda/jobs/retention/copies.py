@@ -9,13 +9,13 @@ generation deletes it, and re-writes the same key), never a delete without a
 tombstone.
 
 Then (a review) every morning brief of its scope that cites it is redacted (briefs.py ``reach``: by the brief's
-citation index, before the item goes), an email item's original and content row go (email_copies.py, 8.01.00), and
+citation index, before the item goes), an email item's original and content row go (email_copies.py, 8.00.00), and
 the item goes with its own raw archive (``retention.delete_item`` /
 ``retention.delete_radar_item``). The whole file an item came from (a CSV / JSON upload, a form import's original
 or a paste, in either scope) is deleted only by a whole-source erasure (the deployment's CSV / JSON upload; a paste
 file or a form import's original goes with that erasure's sweep of ``raw/{source}/``); any other run lists it for
 review. An S3 import's
-original file is named by its items since 8.01.00 (``import_file_uri``), so a run that deletes one lists that file
+original file is named by its items since 8.00.00 (``import_file_uri``), so a run that deletes one lists that file
 for review; an item stored before names none, and the originals folder of its scope is listed instead
 (``shared/retention.py``).
 
@@ -153,10 +153,10 @@ class ItemDeleter:
         # Folders already looked at in this invocation, listed once each: S3 import originals, and (follow-up d) the
         # upload folders of an item that was in more files than it records; and the migration's copies of whole files.
         self._originals_seen: set[str] = set()
-        # (8.01.00, G66, G67) An email item's original folder and content row (email_copies.py).
+        # (8.00.00, G66, G67) An email item's original folder and content row (email_copies.py).
         self._email = email_copies.EmailCopies(run, s3, tables, inbound=email_copies.inbound_bucket(),
                                                raw_bucket=bucket)
-        # (8.01.00, G91) a whole file an erasure by ``value`` reaches is rewritten without its records (file_rewrite.py)
+        # (8.00.00, G91) a whole file an erasure by ``value`` reaches is rewritten without its records (file_rewrite.py)
         self._rewriter = file_rewrite.FileRewriter(run, s3, bucket, tables.get('aggregates'), value)
 
     def delete(self, item: Mapping[str, Any], store: str) -> None:
@@ -165,11 +165,11 @@ class ItemDeleter:
         scope = retention.item_scope(item)
         if scope is not None:
             # Its exports hold a copy of the item: closed before any of it goes, cleared by the `exports` phase, in an
-            # erasure and (8.01.00, G87) a retention window alike: a window's deleted item stays in no export.
+            # erasure and (8.00.00, G87) a retention window alike: a window's deleted item stays in no export.
             exports.note_workspace(run, scope, self._tables['aggregates'])
         self._whole_upload(item)
         self._import_originals(item)
-        # (8.01.00, G94) an item with more date folders than it records: its source's raw folder, for review
+        # (8.00.00, G94) an item with more date folders than it records: its source's raw folder, for review
         unrecorded = retention.unrecorded_archives_folder(item, self._bucket)
         if unrecorded is not None:
             self._listed_folder(unrecorded)
@@ -194,7 +194,7 @@ class ItemDeleter:
             briefs.reach(self._tables['aggregates'], run, _feedback_id(item), scope)
             # (W7b item 6) and the assistant conversations and memories citing it, the same way (review_reach.py).
             review_reach.reach(self._tables, run, item, _feedback_id(item), scope)
-            # (8.01.00, G66, G67) an email's original and content row, before it goes (email_copies.py)
+            # (8.00.00, G66, G67) an email's original and content row, before it goes (email_copies.py)
             self._email.reach_item(item)
             copied = self._delete_copies(item, silver=True)
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
@@ -210,7 +210,7 @@ class ItemDeleter:
         note_erased_source(run, item_source(item))
 
     def _import_originals(self, item: Mapping[str, Any]) -> None:
-        """The S3 import original the item came from, listed for review: since 8.01.00 (G93) the exact file its
+        """The S3 import original the item came from, listed for review: since 8.00.00 (G93) the exact file its
         ``import_file_uri`` names (``retention.import_original_key``), else (an item stored before, or a key outside
         its scope's originals folder) the originals folder of the item's scope, when it holds any file."""
         prefix = retention.import_originals_prefix(item)
@@ -318,7 +318,7 @@ class ItemDeleter:
             if swept is None or not key.startswith(swept):
                 note_review_file(self._run, key)
         elif not whole_source:
-            # (8.01.00, G91) rewritten without the erased records, else listed for review as before
+            # (8.00.00, G91) rewritten without the erased records, else listed for review as before
             if not self._rewriter.rewrite(key, source):
                 note_review_file(self._run, key)
         elif key not in self._uploads_done:
@@ -347,7 +347,7 @@ class ItemDeleter:
         self._rewritten_or_listed(copied, item_source(item))
 
     def _rewritten_or_listed(self, key: str, source: str) -> None:
-        """(8.01.00, G91) ``key`` rewritten without the erased records (file_rewrite.py), else listed for review once
+        """(8.00.00, G91) ``key`` rewritten without the erased records (file_rewrite.py), else listed for review once
         a version holding data is at it (``_listed_key``)."""
         if not self._rewriter.rewrite(key, source):
             self._listed_key(key)

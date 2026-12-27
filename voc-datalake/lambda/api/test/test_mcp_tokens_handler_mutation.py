@@ -230,7 +230,7 @@ class TestRowsMintedBy:
         assert keys == [{'pk': 'MCPGTOKEN', 'sk': 'TOKEN#tok_a'}]  # a malformed pointer id is never read
 
     def test_without_the_marker_the_list_completes_the_index_and_merges_the_callers_rows(self):
-        # (8.01.00, G113) The pass (shared/mcp_creator_index.py, its own tests in test_mcp_tokens_creator_index.py)
+        # (8.00.00, G113) The pass (shared/mcp_creator_index.py, its own tests in test_mcp_tokens_creator_index.py)
         # takes the old layout's place: its rows for the caller are merged once, its outcome remembered.
         legacy = {'token_id': 'tok_old', 'created_by': 'me'}
         indexed = {'token_id': 'tok_a', 'created_by': 'me'}

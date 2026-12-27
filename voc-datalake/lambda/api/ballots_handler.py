@@ -84,7 +84,7 @@ IN A WORKSPACE
 A room vote scores ONE board: the deployment's, or a workspace's own
 (`WS#{ws}#PRIORITIZATION`, which `projects_handler` reads). Its session, the row's
 pointer and every ballot are rows of that board's scope (`WS#{ws}#VOTING_SESSION`,
-`WS#{ws}#VOTING_SESSION_ROW`; since 8.01.00 the ballots in the ballots' own partition,
+`WS#{ws}#VOTING_SESSION_ROW`; since 8.00.00 the ballots in the ballots' own partition,
 `WS#{ws}#PRIORITIZATION_BALLOTS`, shared/prioritization_ballots.py), and its scoring setup is
 that board's. The facilitator routes take their workspace where every project route
 does (`shared.project_request_scope`, the deployment's until the flip), and are gated
@@ -438,12 +438,12 @@ def _now() -> datetime:
 def _board_pk(workspace: 'WorkspaceScope | None') -> str:
     """The board a room vote scores: the deployment's ``PRIORITIZATION``, or the workspace's own copy of it
     (``WS#{ws}#PRIORITIZATION``, which projects_handler.py's board reads), where its rows are (and, until they are
-    moved, the ballots written before 8.01.00: ``_ballot_pk``)."""
+    moved, the ballots written before 8.00.00: ``_ballot_pk``)."""
     return scoped_pk(workspace, PRIORITIZATION_PK)
 
 
 def _ballot_pk(workspace: 'WorkspaceScope | None') -> str:
-    """(8.01.00, G164) Where a room vote's ballot is written: the ballots' own partition, ``PRIORITIZATION_BALLOTS``
+    """(8.00.00, G164) Where a room vote's ballot is written: the ballots' own partition, ``PRIORITIZATION_BALLOTS``
     (a workspace's ``WS#{ws}#PRIORITIZATION_BALLOTS``; shared/prioritization_ballots.py), never beside the rows."""
     return ballots_pk(workspace)
 
@@ -1272,8 +1272,8 @@ def _existing_ballot(row_id: str, session_id: str, raw_ballot_id: Any,
 
 
 def _stored_ballot(row_id: str, ballot_id: str, workspace: 'WorkspaceScope | None') -> dict | None:
-    """The ballot as the board reads it (8.01.00, G164): its copy in the ballots' own partition, over the one written
-    before 8.01.00 in the board's partition while the scope's move is not done (shared/prioritization_ballots.py
+    """The ballot as the board reads it (8.00.00, G164): its copy in the ballots' own partition, over the one written
+    before 8.00.00 in the board's partition while the scope's move is not done (shared/prioritization_ballots.py
     ``merged_ballot``). A copy in the ballots' partition decides alone: every room write sets ``voting_session``, the
     one field asked, so it is the merged ballot's."""
     table = _table()
@@ -1513,7 +1513,7 @@ def _write_ballot(
     transact_items: list[TransactWriteItemTypeDef] = [
         {'Update': {
             'TableName': table.name,
-            # (8.01.00, G164) The ballots' own partition; a correction of a ballot cast before stays readable where it
+            # (8.00.00, G164) The ballots' own partition; a correction of a ballot cast before stays readable where it
             # was, this copy's fields read over it, until it is moved (shared/prioritization_ballots.py).
             'Key': {'pk': _ballot_pk(workspace), 'sk': _ballot_sk(row_id, ballot_id)},
             'UpdateExpression': 'SET ' + ', '.join(assignments),

@@ -6,7 +6,7 @@ counts each as cleared, named apart from the skips:
   runs nothing (``skipped: migration_lock``), and a later invocation waits, so its run is late, never inside the freeze;
 - the trial expiry (``SCHEDULE_NO_DEPLOYMENT_BRANCH``): each tick pauses due trial workspaces only (their plugins and
   forms, through the workspace layer), so it runs nothing of the deployment's to skip;
-- (8.01.00, G114) the counters rebuild after cancelled workspace deletes (``SCHEDULE_NO_DEPLOYMENT_BRANCH``): each run
+- (8.00.00, G114) the counters rebuild after cancelled workspace deletes (``SCHEDULE_NO_DEPLOYMENT_BRANCH``): each run
   rebuilds the workspaces whose delete was cancelled, never the deployment's counters.
 Each is held to its schedule's construct ids and to the code that makes it safe."""
 from __future__ import annotations
@@ -138,7 +138,7 @@ def test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause():
 
 
 def test_the_rebuild_after_cancel_reaches_only_the_workspaces_of_cancelled_deletes():
-    """(8.01.00, G114) Its run reads the delete rows (``WSDELETE``) and starts each rebuild in the workspace a cancelled
+    """(8.00.00, G114) Its run reads the delete rows (``WSDELETE``) and starts each rebuild in the workspace a cancelled
     delete's row names (a ``WorkspaceScope``, never the deployment's scope, None); its grants: the rebuild worker's
     ``grantAfterCancel`` (lib/stacks/aggregates-check-worker.test.ts pins them)."""
     run = (repo_root() / 'lambda' / 'jobs' / 'aggregates_check' / 'after_cancel.py').read_text(encoding='utf-8')

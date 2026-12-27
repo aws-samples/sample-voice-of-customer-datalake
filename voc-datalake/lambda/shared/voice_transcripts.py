@@ -189,7 +189,7 @@ def read_turns(stores: Stores, row: Mapping[str, Any], allowed: frozenset[str]) 
 def _redacted(turns: Sequence[Turn], language: str, *, every_turn: bool = False) -> list[Turn]:
     """The person's turns through the PII redaction, the persona's as spoken (it speaks from redacted evidence); with
     ``every_turn`` (a product interview, 7.104.00 round 2) the interviewer's too: it confirms in a few words what it
-    heard, so it repeats the person's words, an address or a number among them. Strict (8.01.00, G121): a turn the
+    heard, so it repeats the person's words, an address or a number among them. Strict (8.00.00, G121): a turn the
     entity model should have read and could not raises ``EntityModelFailed`` (``finalize`` keeps the session for a
     retry) instead of saving the patterns' redaction alone."""
     return [dataclasses.replace(t, text=redact_text(t.text, language, strict=True).text)
@@ -197,7 +197,7 @@ def _redacted(turns: Sequence[Turn], language: str, *, every_turn: bool = False)
 
 
 def _owe_check(stores: Stores, row: Mapping[str, Any]) -> None:
-    """(8.01.00, G121) The entity model could not read a turn: nothing is saved, the session goes back to ``ended``
+    """(8.00.00, G121) The entity model could not read a turn: nothing is saved, the session goes back to ``ended``
     with its scratch files kept and marked ``pii_check: pending`` (counted, ``PiiCheckPending``), so its starter's
     next read claims it again and the transcript is saved once the model reads it (shared/voice_sessions.py
     ``status``). The scratch prefix's own expiry still bounds how long the files wait."""
@@ -299,7 +299,7 @@ _CLOSE_EXPRESSIONS: Final = {
     SAVED_DOCUMENT: 'SET #status = :status, transcript_document_id = :saved, finalized_at = :at',
     SAVED_SOURCE: 'SET #status = :status, source_doc_id = :saved, finalized_at = :at',
 }
-#: (8.01.00, G121) A closed session owes no check: a mark a retried save left is removed with the close.
+#: (8.00.00, G121) A closed session owes no check: a mark a retried save left is removed with the close.
 _CLOSE_REMOVES: Final = ' REMOVE pii_check'
 
 

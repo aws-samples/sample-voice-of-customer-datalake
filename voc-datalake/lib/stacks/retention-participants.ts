@@ -46,7 +46,7 @@ const PARTICIPANT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'list_ids', 'member_count', '
  * REMOVE from a SET). */
 const PARTICIPANT_ASK_SENDER_PARTITIONS = ['ASK#*', `WS#${WORKSPACE_ID_PATTERN}#ASK#*`];
 const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
-/** (8.01.00, G83) An erasure by email's removal of the address from a scope's board sign-up row (`SETTINGS` /
+/** (8.00.00, G83) An erasure by email's removal of the address from a scope's board sign-up row (`SETTINGS` /
  * `board_audience`, a workspace's `WS#{one id}#SETTINGS`: the union of its list boards' addresses,
  * lambda/shared/feature_boards_audience.py `write_derived_row`), read then rewritten of `emails` alone, conditioned on
  * the list as read (lambda/jobs/retention/board_audiences.py): its keys and that attribute only, nothing returned, so no

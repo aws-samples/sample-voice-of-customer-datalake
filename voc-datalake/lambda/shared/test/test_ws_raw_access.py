@@ -383,7 +383,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3h-S8 part 5: -1 each, the merge's and the import's accessor calls take the job's scope.
     'lambda/jobs/document_merger/handler.py': (3, {'Table': 2}),
     'lambda/jobs/persona_importer/handler.py': (3, {'Table': 1}),
-    # 8.01.00 (G123): voc-projects' TTL removals, recorded in the deployment's AUDIT#delete whichever scope's row the
+    # 8.00.00 (G123): voc-projects' TTL removals, recorded in the deployment's AUDIT#delete whichever scope's row the
     # TTL removed (a workspace's named by its id in the record): table-wide by design, as the TTL is.
     'lambda/jobs/projects_ttl_audit/handler.py': (0, {'get_projects_table': 1}),
     'lambda/jobs/radar_scan/handler.py': (3, {'Table': 1}),
@@ -511,7 +511,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/feedback.py': (2, {'METRIC#': 1}),
     'lambda/shared/feedback_form_participants.py': (2, {'Table': 1}),
     'lambda/shared/feedback_keys.py': (2, {'SOURCE#': 1}),
-    # (8.01.00, G107) a hold: one transaction of the delete job row's check and the held row (shared/held_messages.py).
+    # (8.00.00, G107) a hold: one transaction of the delete job row's check and the held row (shared/held_messages.py).
     'lambda/shared/held_messages.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/image_model_quota.py': (3, {'get_aggregates_table': 1}),
     'lambda/shared/job_knowledge.py': (3, {'get_aggregates_table': 1}),

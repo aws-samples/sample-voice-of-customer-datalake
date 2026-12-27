@@ -377,7 +377,7 @@ class TestTheProductInterview:
             transcripts.finalize(product, {**CONFIG, 'session_id': PRODUCT_SID}, workspace=None)
 
     def test_a_failed_name_and_address_check_keeps_the_session_for_a_retry(self, product, monkeypatch):
-        # (8.01.00, G121) The same as a persona session's (TestAnOwedNameAndAddressCheck): nothing saved, ended, marked.
+        # (8.00.00, G121) The same as a persona session's (TestAnOwedNameAndAddressCheck): nothing saved, ended, marked.
         monkeypatch.setenv('PII_COMPREHEND', '1')
         failing = Mock()
         failing.detect_pii_entities.side_effect = RuntimeError('throttled')
@@ -391,7 +391,7 @@ class TestTheProductInterview:
 
 
 class TestAnOwedNameAndAddressCheck:
-    """(8.01.00, G121) Comprehend fails on the person's turns: nothing is saved with the patterns' redaction alone; the
+    """(8.00.00, G121) Comprehend fails on the person's turns: nothing is saved with the patterns' redaction alone; the
     session goes back to ``ended`` with its files kept and marked, so its starter's next read saves it."""
 
     @staticmethod

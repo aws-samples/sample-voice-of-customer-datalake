@@ -263,7 +263,7 @@ def reaching_past(calls: list[tuple[str, str, list[str]]], ws: str) -> list[tupl
     workspace its own engineering runs, runs lists and memory, and 7.451.00's attribution erasure of its agents and
     workflows; and its own issues' run claims, ``ISSUE_RUN#{ws}``; and the memory's refusal partition, whose row a
     workspace's job keys by its own id, ``{ws}#<hash>``: erasure.py ``tombstone_sks``), so an unkeyed one (a Scan, a
-    PartiQL statement) counts; and any call whose table could not be read (``'None'``). (8.01.00, G70) And its own
+    PartiQL statement) counts; and any call whose table could not be read (``'None'``). (8.00.00, G70) And its own
     connections' listing, ``CONNECTIONS#{ws}`` (the knowledge packs' walk)."""
     own = (f'WS#{ws}#', f'ISSUE_RUN#{ws}', memory_erasure.TOMBSTONE_PK, f'CONNECTIONS#{ws}')
 
@@ -574,7 +574,7 @@ class TestDefaultsOwnErasure:
                                                 client=engineering['client'])
 
         cursor = eraser.step(None)
-        for _step in range(60):   # (8.01.00, G74: one page a step)
+        for _step in range(60):   # (8.00.00, G74: one page a step)
             if cursor is None:
                 break
             cursor = eraser.step(json.loads(json.dumps(cursor)))

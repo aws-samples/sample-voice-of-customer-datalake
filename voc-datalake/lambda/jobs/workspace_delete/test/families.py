@@ -34,7 +34,7 @@ FAMILIES: Final = {
     # (8.00.00) its partition by its one constant (shared/prioritization_keys.py PRIORITIZATION_PK), as the export
     # and the hard delete spell it.
     'PRIORITIZATION': 'board',
-    # (8.01.00, G164) its ballots' own partition (WS#{ws}#PRIORITIZATION_BALLOTS): its builder
+    # (8.00.00, G164) its ballots' own partition (WS#{ws}#PRIORITIZATION_BALLOTS): its builder
     # (shared/prioritization_ballots.py ``ballots_pk``) and its constant, as the hard delete spells it.
     'ballots_pk': 'board', 'PRIORITIZATION_BALLOTS': 'board',
     # Its room votes (7.301.00, shared/voting_session_close.py): the sessions and the rows' open-vote pointers, and a
@@ -49,7 +49,7 @@ FAMILIES: Final = {
     'plugin_config_history_pk': 'plugin_configs', 'plugin_config_history_key': 'plugin_configs',
     FEEDBACK_FORM_PK: 'feedback_forms', TEST_RESPONSES_PK: 'feedback_forms', 'pin_forms_pk': 'feedback_forms',
     'pins_pk': 'prototype_pins', LIST_PK: 'import_runs',
-    # (8.01.00, G77) the pin form registry (WS#{ws}#PIN_FORM_IDS, shared/prototype_pins.py ``list_pin_form``): last of
+    # (8.00.00, G77) the pin form registry (WS#{ws}#PIN_FORM_IDS, shared/prototype_pins.py ``list_pin_form``): last of
     # the pins' family.
     'pin_form_ids_pk': 'prototype_pins',
     # Its paste parse jobs (WS#{ws}#MANUAL_IMPORT / JOB#{job}, 8.00.00 G7, shared/manual_import_jobs.py): the pasted

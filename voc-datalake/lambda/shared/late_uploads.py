@@ -1,4 +1,4 @@
-"""The event by which an S3-triggered ingestor hands a workspace's late upload to its hard delete (8.01.00, G108;
+"""The event by which an S3-triggered ingestor hands a workspace's late upload to its hard delete (8.00.00, G108;
 docs/multi-workspace.md, "Export and delete" step 4).
 
 An upload link minted just before a workspace's delete (15 minutes in a workspace; S3 checks the expiry when the PUT

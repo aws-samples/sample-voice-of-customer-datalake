@@ -32,7 +32,7 @@ from ballots_fixtures import ConditionalFakeTable, cancelled_transaction, thrott
 
 SESSION_PK = 'VOTING_SESSION'
 PRIORITIZATION_PK = 'PRIORITIZATION'
-#: (8.01.00, G164) Where a room ballot is written: the ballots' own partition.
+#: (8.00.00, G164) Where a room ballot is written: the ballots' own partition.
 BALLOTS_PK = 'PRIORITIZATION_BALLOTS'
 OPEN_SESSION_ID = 'vs_' + '1a' * 16
 AXES = {'impact': 4, 'time_to_market': 3, 'confidence': 2, 'strategic_fit': 5}
@@ -168,7 +168,7 @@ class FakeAggregatesTable(ConditionalFakeTable):
         })
 
     def find_ballot(self, sort_key) -> dict | None:
-        """The ballot as the board reads it (8.01.00, G164): its copy in the ballots' own partition over one left in
+        """The ballot as the board reads it (8.00.00, G164): its copy in the ballots' own partition over one left in
         the board's (shared/prioritization_ballots.py ``merged_ballot``)."""
         old, new = self.items.get((PRIORITIZATION_PK, sort_key)), self.items.get((BALLOTS_PK, sort_key))
         if old is None and new is None:

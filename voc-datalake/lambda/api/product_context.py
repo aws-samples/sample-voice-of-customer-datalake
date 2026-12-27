@@ -680,7 +680,7 @@ def delete_doc(project_id: str, doc_id: str, *, actor: Mapping[str, str] | None 
     is swept here. A failed object delete is logged, as before; the row is deleted either way.
 
     The delete is recorded before it runs, once (``shared.delete_audit`` ``record_before_delete``: a record that
-    cannot be written deletes nothing, the 503, 8.01.00), a document that used it as a
+    cannot be written deletes nothing, the 503, 8.00.00), a document that used it as a
     visual says so (``shared.deleted_sources``), and every product proposal that cited it
     loses those citations, the words they quoted from it (``forget_source``).
 
@@ -698,7 +698,7 @@ def delete_doc(project_id: str, doc_id: str, *, actor: Mapping[str, str] | None 
     if not item:
         raise NotFoundError('document not found')
 
-    # Recorded before the delete, once (8.01.00, G115): a record that cannot be written deletes nothing (the 503).
+    # Recorded before the delete, once (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
     record_before_delete(projects_table, kind='product_doc', record_id=scoped_record_id(workspace, project_id, doc_id),
                          target=delete_target(workspace, project_id=project_id, doc_id=doc_id), actor=actor)
     projects_table.delete_item(

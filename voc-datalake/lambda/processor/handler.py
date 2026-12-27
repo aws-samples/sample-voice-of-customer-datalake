@@ -29,7 +29,7 @@ Two paths (docs/multi-workspace.md, phase 2), chosen per message by ``workspace_
   (``MessageRejectedError``: the DLQ after its retries), never stored deployment-wide instead.
 * A message of a workspace that is not active (``deleting``, or no ``META``) is dropped before anything is read or
   written: counted, logged without its content, and acked, never sent to the DLQ (``_drop_for_an_inactive_workspace``
-  says why), unless (8.01.00, G107) the hard delete is on and the workspace's delete can still be cancelled: then it
+  says why), unless (8.00.00, G107) the hard delete is on and the workspace's delete can still be cancelled: then it
   is HELD, its body kept as SQS gave it in the workspace's own control partition (``_hold_or_drop``,
   shared/held_messages.py), so a cancel replays it; a message whose workspace reads active when asked afresh (a cancel
   the cached status had not seen) is processed. The status is one GetItem per workspace per 300 s per container (30 s
@@ -225,7 +225,7 @@ workspace_active = WorkspaceStatusCheck(workspaces_table)
 radar_brand_labels = BrandLabels()
 # Marked by every record that stored a Radar review; flushed once per batch.
 radar_changed = BatchBump(bump_radar_version)
-# (8.01.00, G121) The processing queue, for an item's owed name and address check (shared/pii_check.py): its client
+# (8.00.00, G121) The processing queue, for an item's owed name and address check (shared/pii_check.py): its client
 # built here, not on a worker thread (see get_bedrock_client above). Unset (a test), no check is queued.
 PROCESSING_QUEUE_URL = os.environ.get('PROCESSING_QUEUE_URL', '')
 if PROCESSING_QUEUE_URL:
@@ -238,7 +238,7 @@ def _update_in(scope: WorkspaceScope | None, update_kwargs: dict) -> None:
 
 
 def _queue_recheck(item: dict, scope: WorkspaceScope | None, attempt: int = 0) -> None:
-    """(8.01.00, G121) The owed name and address check of ``item`` (marked ``pii_check: pending``), queued 15 minutes
+    """(8.00.00, G121) The owed name and address check of ``item`` (marked ``pii_check: pending``), queued 15 minutes
     on (shared/pii_check.py). A send that fails raises: the record is retried before anything is written."""
     if not PROCESSING_QUEUE_URL:
         logger.warning('No processing queue configured: the owed name and address check is not queued')
@@ -248,7 +248,7 @@ def _queue_recheck(item: dict, scope: WorkspaceScope | None, attempt: int = 0) -
 
 
 def _model_pass_wanted(source_platform: object, language: object, scope: WorkspaceScope | None) -> bool:
-    """(8.01.00, G122) Whether a redacted record's texts also go through the enrichment model's name and address
+    """(8.00.00, G122) Whether a redacted record's texts also go through the enrichment model's name and address
     pass (shared/pii_llm.py): its language is one Comprehend does not read (unknown included) and its source's
     profile in ``scope`` opted in (``pii_llm``). FAILS CLOSED like ``pii_policy_for``: unreadable profiles raise
     ``SourceProfilesUnavailable`` (SQS retries), never a pass skipped by default."""
@@ -296,7 +296,7 @@ def _model_for(scope: WorkspaceScope | None) -> Callable[[Mapping[str, Any]], Mo
 
 
 def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
-    """(8.01.00, G121) A ``pii_recheck`` message: one try of a stored item's owed check (shared/pii_recheck.py), the
+    """(8.00.00, G121) A ``pii_recheck`` message: one try of a stored item's owed check (shared/pii_recheck.py), the
     key derived here from the workspace the message names, the source and the id, as ``process_feedback`` keys an
     item. A malformed message is rejected (the dead-letter queue)."""
     try:
@@ -877,7 +877,7 @@ def refresh_csv_item(stored: dict, raw_record: dict, scope: WorkspaceScope | Non
 
 
 def _marked_if_owed(stored: dict, raw_record: dict, update_kwargs: dict, scope: WorkspaceScope | None) -> dict:
-    """(8.01.00, G121) An in-place update from a copy whose name and address check is still owed: the item marked
+    """(8.00.00, G121) An in-place update from a copy whose name and address check is still owed: the item marked
     ``pii_check: pending`` with it, and its check queued first (a failed send retries the record, nothing changed)."""
     if not is_pending(raw_record):
         return update_kwargs
@@ -932,7 +932,7 @@ def _handled_as_existing(raw_record: dict, source_display: str, feedback_id: str
             return _refresh_only_skipped(source_display, raw_record) if refresh_only else False
         _refresh(stored, raw_record, scope)
         if not is_csv_replace(raw_record):
-            # (8.01.00, G94) a refreshed copy's own archive folder of the day, named on the item
+            # (8.00.00, G94) a refreshed copy's own archive folder of the day, named on the item
             _link_other_archive(raw_record, key, scope)
         return True
     if refresh_only:
@@ -972,7 +972,7 @@ def _link_reupload(raw_record: dict, key: dict, scope: WorkspaceScope | None) ->
 
 
 def _link_other_archive(raw_record: dict, key: dict, scope: WorkspaceScope | None) -> None:
-    """(8.01.00, G94) A record received again on another day archived its copy in a new date folder: that folder joins
+    """(8.00.00, G94) A record received again on another day archived its copy in a new date folder: that folder joins
     the stored item's ``also_archived_on`` (shared/raw_archive_links.py), one conditional write, so an erasure deletes
     it with the item. Nothing for a record whose copy is not the item's own per-item archive (an upload file, another
     stem). Best effort, as the upload file's link: a failed write is logged and counted, the record handled all the
@@ -1129,7 +1129,7 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
         # Ingestion-path provenance (e.g. 'manual', 'csv_upload', 'json_upload').
         # Optional: sources that don't send it omit the field via None-stripping.
         'ingestion_method': raw_record.get('ingestion_method'),
-        # (8.01.00, G93) An S3 import row's run and kept original file (shared/ingest_schemas.py); absent elsewhere.
+        # (8.00.00, G93) An S3 import row's run and kept original file (shared/ingest_schemas.py); absent elsewhere.
         'import_run_id': raw_record.get('import_run_id'),
         'import_file_uri': raw_record.get('import_file_uri'),
         'source_url': raw_record.get('url'),
@@ -1166,7 +1166,7 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
         'author': raw_record.get('author'),
         'title': raw_record.get('title'),
         'metadata': raw_record.get('metadata') or None,
-        # (8.01.00, G121) Its texts still owe the entity model's check (shared/pii_check.py); None-stripped otherwise.
+        # (8.00.00, G121) Its texts still owe the entity model's check (shared/pii_check.py); None-stripped otherwise.
         'pii_check': raw_record.get('pii_check'),
         **classification_attributes(raw_record, categories_config, enrichment, scope),
     }
@@ -1456,7 +1456,7 @@ def record_handler(record: SQSRecord) -> dict:
     raw_record = json.loads(record.body)
     # (7.604.00) SQS's own queued time, for the erased-item rule (``_erased_check``): this thread's record only
     sent = _SQS_SENT.set(str((record.raw_event.get('attributes') or {}).get('SentTimestamp') or '') or None)
-    # (8.01.00, G107) the delivery as SQS gave it, so a deleting workspace's message can be held as it came
+    # (8.00.00, G107) the delivery as SQS gave it, so a deleting workspace's message can be held as it came
     delivery = _SQS_DELIVERY.set(held_messages.held_message(getattr(record, 'message_id', None), _SQS_SENT.get(),
                                                             getattr(record, 'body', None)))
     try:
@@ -1504,12 +1504,12 @@ def _active_scope(raw_record: dict) -> tuple[WorkspaceScope | None, dict | None]
     return scope, None
 
 
-#: (8.01.00, G107) What a hold answers for the record: SQS deletes the message, its copy kept in the workspace.
+#: (8.00.00, G107) What a hold answers for the record: SQS deletes the message, its copy kept in the workspace.
 HELD_ANSWER: Final = {"status": "held", "reason": "workspace_deleting"}
 
 
 def _hold_or_drop(scope: WorkspaceScope) -> dict | None:
-    """A message of a workspace that is not active (8.01.00, G107; shared/held_messages.py): held while its delete can
+    """A message of a workspace that is not active (8.00.00, G107; shared/held_messages.py): held while its delete can
     still be cancelled, so a cancel replays it; dropped as before (``_drop_for_an_inactive_workspace``) once the delete
     has begun (its sweeps remove what it holds), with no delete at all, with the hard delete off, for a delivery that
     cannot be keyed or a body too large to hold. None when the workspace reads active again when asked afresh (a
@@ -1731,7 +1731,7 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
     if refused is not None:
         raise _ErasedMeanwhile(refused)
     if is_pending(processed_item):
-        # (8.01.00, G121) Queued BEFORE the put: a send that fails retries the record with nothing written, and a
+        # (8.00.00, G121) Queued BEFORE the put: a send that fails retries the record with nothing written, and a
         # put lost to another copy leaves a check that finds the item clear or gone.
         _queue_recheck(processed_item, scope)
     if not write_to_dynamodb(processed_item, scope):
@@ -1747,7 +1747,7 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
 
 #: (7.604.00) The SQS SentTimestamp of the record this thread processes (``record_handler`` sets it).
 _SQS_SENT: ContextVar[str | None] = ContextVar('sqs_sent', default=None)
-#: (8.01.00, G107) The delivery this thread processes, as SQS gave it (``record_handler`` sets it; None when it cannot
+#: (8.00.00, G107) The delivery this thread processes, as SQS gave it (``record_handler`` sets it; None when it cannot
 #: be keyed): what a deleting workspace's hold keeps (``_hold_or_drop``).
 _SQS_DELIVERY: ContextVar[held_messages.HeldMessage | None] = ContextVar('sqs_delivery', default=None)
 

@@ -16,7 +16,7 @@ request path, and voc-workspaces is the control plane's table (workspaces, membe
 the feedback tables the job already scans. The match is made here, case-insensitively, because a member's email is
 stored as Cognito spelled it (DynamoDB cannot lower-case in a filter).
 
-A workspace's own erasure by name without a source (8.01.00, G65, ``applies_by_name``) reaches its own membership
+A workspace's own erasure by name without a source (8.00.00, G65, ``applies_by_name``) reaches its own membership
 rows whose ``name`` is the value exactly, by the same Scan, filtered to its own partition (``name_page``): a name is not
 unique across workspaces, so the deployment's erasure by name reaches no workspace's memberships.
 
@@ -46,7 +46,7 @@ from shared.workspace_ids import is_workspace_id
 from shared.workspace_members import MEMBER_PREFIX as _MEMBER_SK_PREFIX
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-#: An erasure by name (``shared/retention.py`` ``ERASE_FIELDS``' ``author``): the membership's ``name`` (8.01.00).
+#: An erasure by name (``shared/retention.py`` ``ERASE_FIELDS``' ``author``): the membership's ``name`` (8.00.00).
 NAME_FIELD: Final = 'author'
 #: The tables key of voc-workspaces in ``Walk.tables``, and the tombstones' source.
 STORE_MEMBERS: Final = 'workspace_members'
@@ -63,7 +63,7 @@ def applies(run: Mapping[str, Any]) -> bool:
 
 
 def applies_by_name(run: Mapping[str, Any]) -> bool:
-    """(8.01.00, G65) A workspace's own erasure by name (``author``) not limited to a source: its memberships whose
+    """(8.00.00, G65) A workspace's own erasure by name (``author``) not limited to a source: its memberships whose
     ``name`` is the value exactly. Only the workspace's own job: a name is not unique across workspaces, so the
     deployment's erasure by name reaches no workspace's rows (shared/retention.py ``reaches_workspaces``)."""
     return (run.get('mode') == MODE_ERASE and run.get('field') == NAME_FIELD and not run.get('source')
@@ -95,7 +95,7 @@ def scan_page(table: Any, value: str, cursor: Mapping[str, Any] | None) -> dict[
 
 
 def name_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
-    """(8.01.00, G65) One page of the table, its ``Items`` narrowed to ``workspace``'s own membership rows whose
+    """(8.00.00, G65) One page of the table, its ``Items`` narrowed to ``workspace``'s own membership rows whose
     ``name`` is ``value`` exactly: the same paged Scan as by email (the role's one read of the table's members, no
     index holds a name), filtered by DynamoDB to the workspace's partition, so no other workspace's row is returned;
     the keys alone travel on."""

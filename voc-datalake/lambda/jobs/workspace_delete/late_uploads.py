@@ -1,4 +1,4 @@
-"""A late upload's sweep (8.01.00, G108; docs/multi-workspace.md, "Export and delete" step 4; the event:
+"""A late upload's sweep (8.00.00, G108; docs/multi-workspace.md, "Export and delete" step 4; the event:
 shared/late_uploads.py).
 
 An upload link minted just before a workspace's delete can land its file after the ``import_objects`` sweep and its

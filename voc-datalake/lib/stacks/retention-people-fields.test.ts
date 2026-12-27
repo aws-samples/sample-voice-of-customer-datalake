@@ -1,6 +1,6 @@
 /**
  * The retention worker's people fields policy (lib/stacks/retention-people-fields.ts), 7.498.00's statements: a decided
- * run's journal lines, plan mode's approver (8.01.00: its hidden plans, a workspace's plans by its registry and the cap
+ * run's journal lines, plan mode's approver (8.00.00: its hidden plans, a workspace's plans by its registry and the cap
  * row's key, read for the inline policy's delete), a persona's copier. Each is pinned exactly here,
  * on a stack of its own (the whole worker's policies are processing-stack-retention.test.ts's): attribute-limited, the
  * update asking for nothing back, and nothing in the policy deletes or puts.
@@ -55,7 +55,7 @@ describe('the people fields policy (7.498.00)', () => {
       ...attributes(['pk', 'sk', 'approver_sub', 'approver_username', 'gsi1pk', 'hidden_by']), ...NO_RETURN }]);
   });
 
-  it('reads a workspace\'s plan registry for keys, a plan\'s META, and the cap row\'s key only (8.01.00)', () => {
+  it('reads a workspace\'s plan registry for keys, a plan\'s META, and the cap row\'s key only (8.00.00)', () => {
     const registry = [`${WS}#AGENT_REGISTRY`];
     expect(conditionsOf('dynamodb:Query', registry)).toStrictEqual([{ ...keys(registry),
       ...attributes(['pk', 'sk']), StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]);
