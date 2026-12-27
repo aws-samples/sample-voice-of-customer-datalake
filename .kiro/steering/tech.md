@@ -156,7 +156,7 @@ handler `jobs/category_reprocess/handler.lambda_handler`, the job's package bund
 the processor stored `enrichment: 'pending'` on a Bedrock outage, in place (Silver version first, `change_reason`
 `enrichment_retry`), with its own grants: voc-aggregates Query and DeleteItem held by `dynamodb:LeadingKeys` to
 `ENRICH_PENDING` and one workspace id's `WS#{ws}#ENRICH_PENDING` (the registry, `lambda/shared/enrichment_pending.py`;
-its lease row an UpdateItem, the table's already), and a Query of voc-workspaces' `WORKSPACES` listing only. The
+its lease row claimed by the table's UpdateItem, deleted at the pass's end by that DeleteItem), and a Query of voc-workspaces' `WORKSPACES` listing only. The
 processor puts each pending review's registry row first (PutItem held to the same partitions,
 `lib/stacks/processing-roles.ts`), voc-retention deletes it with the review (its one key-scoped aggregates
 DeleteItem statement names those partitions too), and a workspace's hard delete sweeps it (family

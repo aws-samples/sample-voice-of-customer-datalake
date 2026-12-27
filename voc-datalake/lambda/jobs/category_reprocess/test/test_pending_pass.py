@@ -234,7 +234,22 @@ class TestAnOutageAgain:
         _register(tables, pending_item('a'))
         nlp.side_effect = BedrockThrottlingError('throttled')
         run_pass({'mode': 'pending'}, worker_context)
-        assert 'token' not in tables['aggregates'].get_item(Key={'pk': 'ENRICH_PENDING', 'sk': 'LEASE'})['Item']
+        # deleted, not emptied: an idle registry partition holds no row (the migration's blocker family)
+        assert 'Item' not in tables['aggregates'].get_item(Key={'pk': 'ENRICH_PENDING', 'sk': 'LEASE'})
+
+
+@pytest.mark.usefixtures('workspaces', 'hand_over')
+def test_a_failed_model_call_that_is_no_outage_guesses_nothing_and_leaves_the_row(tables, nlp, worker_context):
+    item = pending_item('a')
+    _register(tables, item)
+    nlp.side_effect = None
+    nlp.return_value = ConverseResult(text='not json', model_id='test-model', requested_model_id='test-model')
+
+    result = run_pass({'mode': 'pending'}, worker_context)
+
+    assert (result['status'], result['failed']) == ('completed', 1)
+    assert _item(tables, item) == item  # no fallback 'other', still pending
+    assert _row(tables, 'a') is not None
 
 
 @pytest.mark.usefixtures('workspaces', 'nlp')

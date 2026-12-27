@@ -141,8 +141,8 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
 /**
  * (8.01.00, G177) The re-enrich pass's own grants (lambda/jobs/category_reprocess/pending.py): a Query of the
  * pending registry's partitions in voc-aggregates (the deployment's and one workspace id's) and the DeleteItem of a
- * row once its review is enriched or gone, both held there by `dynamodb:LeadingKeys` (its lease row is an UpdateItem,
- * the table's already); and the workspaces' listing in voc-workspaces, that one partition
+ * row once its review is enriched or gone, both held there by `dynamodb:LeadingKeys` (its lease row, `ENRICH_PENDING` /
+ * `LEASE`: claimed and renewed by the table's UpdateItem, deleted at the pass's end by this DeleteItem); and the workspaces' listing in voc-workspaces, that one partition
  * (lambda/shared/workspace_listing.py, as the memory retention's and the Radar scan's fan-outs read it). Its item reads and
  * in-place updates, raw reads, Silver puts, model and Comprehend calls are the job's grants above.
  */

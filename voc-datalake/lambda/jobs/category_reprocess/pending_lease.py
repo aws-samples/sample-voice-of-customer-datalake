@@ -2,8 +2,8 @@
 
 One row in the deployment's registry partition, ``ENRICH_PENDING`` / ``LEASE`` (``token``, ``until``), never a
 registry row (those are ``FEEDBACK#…``). The schedule's invocation claims it when none holds it or it lapsed, each
-hand-over renews it with the pass's token, the pass's end frees it; a pass that stopped unseen lets it lapse after
-``LEASE_FOR``.
+hand-over renews it with the pass's token, the pass's end deletes it (a DeleteItem held to the registry's partitions,
+as the rows'); a pass that stopped unseen lets it lapse after ``LEASE_FOR``.
 """
 from __future__ import annotations
 
@@ -42,11 +42,11 @@ def claim_lease(aggregates: Any, token: str, now: datetime, *, renew: bool) -> b
 
 
 def release_lease(aggregates: Any, token: str) -> None:
-    """Free the lease while ``token`` holds it (a lapsed one another pass took is left)."""
+    """Delete the lease row while ``token`` holds it (a lapsed one another pass took is left), so an idle registry
+    partition holds no row at all (the migration into default refuses while it holds one)."""
     try:
-        aggregates.update_item(Key=dict(_LEASE_KEY), UpdateExpression='REMOVE #token, #until',
-                               ConditionExpression='#token = :token', ExpressionAttributeNames=dict(_LEASE_NAMES),
-                               ExpressionAttributeValues={':token': token})
+        aggregates.delete_item(Key=dict(_LEASE_KEY), ConditionExpression='#token = :token',
+                               ExpressionAttributeNames={'#token': 'token'}, ExpressionAttributeValues={':token': token})
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise

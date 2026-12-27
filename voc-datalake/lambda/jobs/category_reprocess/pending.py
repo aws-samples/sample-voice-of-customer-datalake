@@ -6,7 +6,7 @@ EventBridge schedule (``{mode: 'pending'}``, lib/stacks/category-reprocess-worke
 each tick one invocation and one Query per registry partition, a model call only per pending review):
 
 1. One pass at a time: a lease row (``ENRICH_PENDING`` / ``LEASE``, ``token`` and ``until``) claimed by the schedule's
-   invocation, renewed by each hand-over, freed at the end; a tick that finds it held does nothing.
+   invocation, renewed by each hand-over, deleted at the end; a tick that finds it held does nothing.
 2. The registry partitions in order: the deployment's (``ENRICH_PENDING``), then each active workspace's
    (``WS#{ws}#ENRICH_PENDING``, by workspace id), from the ``WORKSPACES`` listing of voc-workspaces
    (shared/workspace_listing.py). A workspace not active (deleting) is passed over: its hard delete sweeps its rows.
@@ -17,7 +17,8 @@ each tick one invocation and one Query per registry partition, a model call only
    pending (counted ``no_text``) without one.
 4. Its enrichment is the processor's (handler.py ``enrichment_steps``, the scope's categories and dimensions): the
    fields the outage left out, the ``gsi2`` / ``gsi3`` keys, the dimensions re-inferred, the usefulness band, the
-   provenance (``llm``, or ``defaults`` for a failed call that is no outage: the processor's rule), and under
+   provenance (``llm``; a failed call that is no outage writes nothing and leaves the row: no fallback category is
+   ever guessed), and under
    ``summary_only`` the model's summary as its text. Written in place, the review AS IT WAS kept first (Silver
    history, reason ``enrichment_retry``), conditional on ``enrichment = 'pending'``, which it REMOVEs; stamped
    ``updated_by`` ``{sub: enrichment_retry, kind: job}``, ``change_reason`` ``enrichment_retry``. The aggregator's
@@ -164,8 +165,7 @@ def enriched_fields(item: Mapping[str, Any], enrichment: Enrichment, raw_record:
         'gsi3sk': processed_at,
         'dimensions': dimensions or None,
         'dimension_sources': sources or None,
-        **silver_provenance.provenance('defaults' if enrichment.llm_failed else 'llm',
-                                       llm_metadata=enrichment.llm_result.get('metadata') or {}, at=at),
+        **silver_provenance.provenance('llm', llm_metadata=enrichment.llm_result.get('metadata') or {}, at=at),
         **silver_provenance.change_stamp(ACTOR, REASON, at),
     }
     # The band is read off the customer's own words and the enrichment, before a summary-only text is reduced (the
@@ -243,6 +243,11 @@ class Pass:
             if cause is not None:
                 raise _Outage(cause) from error
             raise
+        if enrichment.llm_failed:
+            # A failed model call that is no outage (an unreadable answer, a refused request): nothing is guessed
+            # (a reprocess never files a review under a fallback category); the review and its row stay for the next
+            # tick.
+            return FAILED
         fields = enriched_fields(item, enrichment, raw_record, configs, now_iso())
         silver_provenance.keep_silver_version(item, actor=ACTOR, reason=REASON, scope=scope,
                                               changed_fields=sorted([*fields, ENRICHMENT_FIELD]))

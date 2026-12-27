@@ -286,7 +286,7 @@ started every hour by its EventBridge schedule `voc-pending-enrichment-schedule`
 has no charge; each tick is one invocation and one Query per registry partition, and a model call only per pending
 review (pay per use, TENETS.md tenet 7).
 
-1. One pass at a time: a lease (`ENRICH_PENDING` / `LEASE`) the tick claims, each hand-over renews, the end frees; a
+1. One pass at a time: a lease (`ENRICH_PENDING` / `LEASE`) the tick claims, each hand-over renews, the end deletes; a
    tick that finds it held does nothing, and a lease left by a stopped pass lapses after 20 minutes.
 2. The deployment's partition, then each active workspace's, by workspace id (the `WORKSPACES` listing). A workspace
    that is not active is passed over: its hard delete sweeps its rows.
@@ -295,8 +295,9 @@ review (pay per use, TENETS.md tenet 7).
    raw object only; without one it stays pending, counted `NoText`).
 4. Enriched by the processor's path with the scope's categories and dimensions: the fields the outage left out, the
    `gsi2` / `gsi3` keys, the dimensions re-inferred (source, profile and manual values kept), the usefulness band and
-   the provenance (`llm`, or `defaults` for a failed call that is no outage); under `summary_only` the model's summary
-   as its text. A category a person set while it waited is kept. The review as it was is kept first (Silver history,
+   the provenance (`llm`); under `summary_only` the model's summary as its text. A failed model call that is no outage
+   (an unreadable answer, a refused request) writes nothing: no fallback category is guessed, and the review and its
+   row stay for the next tick (`PendingEnrichmentFailed`). A category a person set while it waited is kept. The review as it was is kept first (Silver history,
    reason `enrichment_retry`), then the in-place update, conditional on `enrichment = 'pending'`, which it removes,
    stamped `updated_by` `{sub: enrichment_retry, kind: job}` and `change_reason` `enrichment_retry`. The aggregator's
    MODIFY then counts the review in every family it skipped.
