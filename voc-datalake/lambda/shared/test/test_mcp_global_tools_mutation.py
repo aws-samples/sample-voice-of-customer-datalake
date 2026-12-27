@@ -170,7 +170,7 @@ CATALOGUE: dict[str, tuple[str, str, dict, bool, bool, bool]] = {
         False, False, False),
     'projects_get': (
         'Get a project',
-        ('A research project: details, personas (id, name, tagline), `document_sections` prd, prfaq, prototypes, '
+        ('A research project: details, personas (id, name, tagline), `document_sections` prfaq, prd, prototypes, '
          'documents, last edit first (ids, types, titles, versions; bodies via documents_get). '
          '`persona_ids` (1-6): their evidence pack instead (cited, refreshed, fresh reviews; '
          '`question` ranks the fresh, `limit` 0-8 each); `fresh_for` a persona id: how many new matching reviews '
@@ -771,10 +771,10 @@ class TestProjections:
             'project': {'project_id': 'p1', 'name': 'N'},
             'personas': [{'persona_id': 'pe1', 'name': 'Pat', 'tagline': 'Busy'}],
             'document_sections': [
+                {'section': 'prfaq', 'documents': []},
                 {'section': 'prd', 'documents': [{'document_id': 'd1', 'document_type': 'prd', 'title': 'T',
                                                   'base_title': 'B', 'version': 2, 'created_at': 'c',
                                                   'updated_at': 'u'}]},
-                {'section': 'prfaq', 'documents': []},
                 {'section': 'prototypes', 'documents': []},
                 {'section': 'documents', 'documents': [{'document_id': 'd2', 'version': 0}]},
             ],
@@ -791,7 +791,7 @@ class TestProjections:
         ]}
         sections = _shape('projects_get', payload)['document_sections']
         assert [[d['document_id'] for d in s['documents']] for s in sections] == [
-            ['edited', 'made-late', 'tie-a', 'tie-b'], [], [], ['notes']]
+            [], ['edited', 'made-late', 'tie-a', 'tie-b'], [], ['notes']]
 
     def test_project_overview_puts_a_legacy_row_with_no_type_in_its_sort_keys_section(self):
         """A managed row awaiting the metadata backfill, as `GET /projects/{id}` files it."""
@@ -799,17 +799,17 @@ class TestProjections:
                                  {'document_id': 'l', 'sk': 'PRFAQ#l'}, {'document_id': 'm', 'sk': 'DOC#m'}]}
         sections = _shape('projects_get', payload)['document_sections']
         assert [(s['section'], [d['document_id'] for d in s['documents']]) for s in sections] == [
-            ('prd', ['j']), ('prfaq', ['l']), ('prototypes', ['k']), ('documents', ['m'])]
+            ('prfaq', ['l']), ('prd', ['j']), ('prototypes', ['k']), ('documents', ['m'])]
 
     def test_project_overview_groups_documents_in_section_order(self):
-        """Part 4 (docs/prototype-builder.md): prd, prfaq, prototypes, documents; an unknown type in Documents."""
+        """Part 4 (docs/prototype-builder.md): prfaq, prd, prototypes, documents; an unknown type in Documents."""
         types = ['custom', 'prototype', 'prd', 'decision', 'future_kind', 'prototype', 'research', 'product_report',
                  'prd', 7]
         payload = {'documents': [{'document_id': f'd{i}', 'document_type': t} for i, t in enumerate(types)]}
         sections = _shape('projects_get', payload)['document_sections']
         assert [(s['section'], [d['document_id'] for d in s['documents']]) for s in sections] == [
-            ('prd', ['d2', 'd8']),
             ('prfaq', []),
+            ('prd', ['d2', 'd8']),
             ('prototypes', ['d1', 'd5']),
             ('documents', ['d0', 'd3', 'd4', 'd6', 'd7', 'd9']),
         ]
@@ -819,7 +819,7 @@ class TestProjections:
     def test_project_overview_of_an_unreadable_body_is_empty(self):
         assert _shape('projects_get', ['x']) == {
             'project': {}, 'personas': [],
-            'document_sections': [{'section': s, 'documents': []} for s in ('prd', 'prfaq', 'prototypes', 'documents')]}
+            'document_sections': [{'section': s, 'documents': []} for s in ('prfaq', 'prd', 'prototypes', 'documents')]}
 
     def test_one_document_is_found_by_id_and_stripped(self):
         payload = {'documents': ['junk', {'document_id': 'd1', 'title': 'one'},

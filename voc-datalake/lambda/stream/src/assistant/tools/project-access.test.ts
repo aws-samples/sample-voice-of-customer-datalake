@@ -63,8 +63,8 @@ describe('project reads surface the caller access', () => {
       project: { project_id: 'proj_1', name: 'Checkout', visibility: 'private' },
       personas: [{ persona_id: 'p1', name: 'Pat' }],
       document_sections: [
-        { section: 'prd', documents: [] },
         { section: 'prfaq', documents: [] },
+        { section: 'prd', documents: [] },
         { section: 'prototypes', documents: [] },
         { section: 'documents', documents: [] },
       ],

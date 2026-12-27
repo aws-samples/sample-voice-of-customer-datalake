@@ -1,6 +1,6 @@
 /**
  * DocumentList - the selectable document rail of the Documents tab, in the project's four sections
- * (docs/prototype-builder.md "Part 4"): PRD, PR/FAQ, Prototypes and Documents, always in that order
+ * (docs/prototype-builder.md "Part 4"): PR/FAQ, PRD, Prototypes and Documents, always in that order
  * (api/documentSections.ts), each newest first by last edit. A PRD / PR/FAQ series is one row, its newest version
  * (seriesHeads; the page has the older ones), selected while any version of it is.
  *

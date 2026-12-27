@@ -58,7 +58,7 @@ describe('options', () => {
     expect(documentMentionOptions(DOCUMENTS, '', []).map((o) => o.label)).toStrictEqual(['Delivery updates (v2)', 'Delivery updates (v1)', 'Interview notes'])
   })
 
-  it('groups by section in order (PRD, PR/FAQ, Documents), the read’s section first, an unknown type in Documents', () => {
+  it('groups by section in order (PR/FAQ, PRD, Documents), the read’s section first, an unknown type in Documents', () => {
     const documents: DocumentSource[] = [
       { document_id: 'notes', document_type: 'custom', title: 'Notes', created_at: '2026-05-01T00:00:00Z' },
       { document_id: 'faq', document_type: 'prfaq', title: 'FAQ', created_at: '2026-04-01T00:00:00Z' },
@@ -68,8 +68,8 @@ describe('options', () => {
     ]
     const options = documentMentionOptions(documents, '', [])
     expect(options.map((o) => (o.kind === 'document' ? `${o.section}:${o.documentId}` : o.key)))
-      .toStrictEqual(['prd:prd', 'prd:filed', 'prfaq:faq', 'documents:notes', 'documents:later'])
-    expect(options.map((_o, index) => sectionStartingAt(options, index))).toStrictEqual(['prd', null, 'prfaq', 'documents', null])
+      .toStrictEqual(['prfaq:faq', 'prd:prd', 'prd:filed', 'documents:notes', 'documents:later'])
+    expect(options.map((_o, index) => sectionStartingAt(options, index))).toStrictEqual(['prfaq', 'prd', null, 'documents', null])
   })
 
   it('offers the newest eight before grouping them, so a section never pushes newer documents out', () => {

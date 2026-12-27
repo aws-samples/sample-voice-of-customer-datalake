@@ -142,7 +142,7 @@ type DocumentOption = Extract<MentionOption, { kind: 'document' }>
 
 /**
  * The most recently edited matching documents (at most MAX_OPTIONS), listed in the project's sections in order
- * (PRD, PR/FAQ, Documents), last edit first within each (`byNewestEdit`, the Documents tab's order); prototypes are left out (their HTML is not text a persona can read).
+ * (PR/FAQ, PRD, Documents), last edit first within each (`byNewestEdit`, the Documents tab's order); prototypes are left out (their HTML is not text a persona can read).
  */
 export function documentMentionOptions(documents: readonly DocumentSource[], query: string, picks: readonly MentionPick[]): MentionOption[] {
   const taken = pickedKeys(picks)
