@@ -24,6 +24,8 @@ from shared.ws_repo import WorkspaceScope
 
 CONNECTOR: Final = Connector('test_source', '1.0.0')
 JANE_EMAIL: Final = 'jane@example.com'
+#: A completed export's id, in the shape shared/export_jobs.py ``is_export_id`` reads (any other is skipped).
+EXPORT_ID: Final = 'ex_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 OLD: Final = datetime.now(UTC) - timedelta(days=400)
 NEW: Final = datetime.now(UTC) - timedelta(days=1)
 
@@ -85,7 +87,7 @@ class TestAnErasureByEmail:
         _listed(aws, WS, WS_TWO)
         for ws in (WS, WS_TWO):
             aws['workspaces'].put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'status': 'active'})
-            aws['aggregates'].put_item(Item={'pk': f'WS#{ws}#JOB#export', 'sk': 'ex_1', 'export_id': 'ex_1',
+            aws['aggregates'].put_item(Item={'pk': f'WS#{ws}#JOB#export', 'sk': EXPORT_ID, 'export_id': EXPORT_ID,
                                              'status': 'completed', 'workspace_id': ws})
         _keep(aws, 'b', ws=WS, metadata={'email': JANE_EMAIL})
 
@@ -93,7 +95,7 @@ class TestAnErasureByEmail:
                                       worker_context)
 
         assert result['status'] == 'completed'
-        statuses = [aws['aggregates'].get_item(Key={'pk': f'WS#{ws}#JOB#export', 'sk': 'ex_1'})['Item']['status']
+        statuses = [aws['aggregates'].get_item(Key={'pk': f'WS#{ws}#JOB#export', 'sk': EXPORT_ID})['Item']['status']
                     for ws in (WS, WS_TWO)]
         assert statuses == ['erased', 'completed']
 
