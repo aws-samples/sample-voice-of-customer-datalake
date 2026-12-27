@@ -172,6 +172,7 @@ from shared.ingest_tables import scoped_calls
 from shared.jobs import create_job
 from shared.logging import logger, tracer
 from shared.persona_import import validate_import_config
+from shared.prioritization_ballots import ballots_moved, ballots_pk, board_ballots, is_ballot, is_moved_marker
 from shared.prioritization_keys import (
     BALLOT_SK_PREFIX,
     BALLOT_TRANSACT_ROW_INDEX,
@@ -791,9 +792,24 @@ def _board_admin(caller: Caller) -> bool:
     return project_access.admin_bypass(caller, _request_scope().membership)
 
 
-def _row_ballots_condition(row_id: str) -> Any:
-    """The key condition of one row's ballots on the request's scope's board (``BALLOT#{row_id}#…``)."""
-    return Key('pk').eq(_board_pk()) & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
+def _ballots_pk() -> str:
+    """(8.01.00, G164) The ballots' own partition for the request's scope (``PRIORITIZATION_BALLOTS``, a workspace's
+    ``WS#{ws}#PRIORITIZATION_BALLOTS``; shared/prioritization_ballots.py): where every ballot is written."""
+    return ballots_pk(_request_scope().workspace)
+
+
+def _ballot_partitions(table) -> tuple[str, ...]:
+    """The partitions a row's ballots are read and deleted in: the ballots' own, and the board's while the scope's
+    move is not done (its marker, one strongly consistent GetItem; scripts/projects/move_ballots.py writes it once no
+    ballot is left in the board's partition)."""
+    if ballots_moved(table, _request_scope().workspace):
+        return (_ballots_pk(),)
+    return (_ballots_pk(), _board_pk())
+
+
+def _row_ballots_condition(pk: str, row_id: str) -> Any:
+    """The key condition of one row's ballots in one of the scope's ballot partitions (``BALLOT#{row_id}#…``)."""
+    return Key('pk').eq(pk) & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
 
 
 def _require_board_admin() -> None:
@@ -2494,7 +2510,11 @@ def _score_payload(row_id: str, entry: Any, axis_ids: Iterable[str] = DEFAULT_SC
 
 
 def _read_prioritization_partition() -> list[dict]:
-    """Every item under `pk = 'PRIORITIZATION'`, in ONE logical paginated query.
+    """Every item of the board: its partition (`pk = 'PRIORITIZATION'`: rows, setup, legacy scores) and, since
+    8.01.00 (G164), its ballots' own (`PRIORITIZATION_BALLOTS`), each in ONE logical paginated query. A ballot written
+    before 8.01.00 and not moved yet is still in the board's partition: read there and merged with its copy, the
+    ballots' partition's fields over it (shared/prioritization_ballots.py ``board_ballots``), until the ballots'
+    partition holds its done marker; then only the ballots' partition's ballots count.
 
     Paginated because DynamoDB caps a query page at 1MB: without following
     LastEvaluatedKey a large-enough backlog would silently return only the
@@ -2511,9 +2531,18 @@ def _read_prioritization_partition() -> list[dict]:
     table = get_aggregates_table()
     if not table:
         raise ConfigurationError('Aggregates table not configured')
+    board = _read_whole_partition(table, _board_pk())
+    ballots = _read_whole_partition(table, _ballots_pk())
+    moved = any(is_moved_marker(item) for item in ballots)
+    return [item for item in board if not is_ballot(item)] + board_ballots(board, ballots, moved=moved)
+
+
+def _read_whole_partition(table, pk: str) -> list[dict]:
+    """Every item of one partition, paginated, bounded at MAX_PRIORITIZATION_PAGES and then RAISED (the reasons:
+    ``_read_prioritization_partition``)."""
     items: list[dict] = []
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(_board_pk()),
+        'KeyConditionExpression': Key('pk').eq(pk),
     }
     for _ in range(MAX_PRIORITIZATION_PAGES):
         response = table.query(**query_kwargs)
@@ -3722,14 +3751,22 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
     `test_a_row_holding_only_a_legacy_scores_value_is_not_frozen`.
 
     Strongly consistent and projected to the value fields, for the same reasons
-    `_row_ballot_sort_keys` states: this read GATES a write, and a ballot's note
+    `_row_ballot_keys` states: this read GATES a write, and a ballot's note
     is content this question has no use for beyond its presence. Short-circuits on
     the first value found; past the page budget it RAISES like every bounded read
     here, because "could not enumerate the ballots" must not be read as "there are
     none" by a route about to recompose the row.
     """
+    # (8.01.00, G164) A row's ballots are in the ballots' own partition, and in the board's while the move is not done:
+    # a value in either copy is a value of the ballot as read (shared/prioritization_ballots.py ``merged_ballot``).
+    return any(_partition_holds_a_value(table, pk, row_id) for pk in _ballot_partitions(table))
+
+
+def _partition_holds_a_value(table, pk: str, row_id: str) -> bool:
+    """Whether a ballot of the row in partition ``pk`` carries a reviewer value (``_row_holds_a_value_bearing_ballot``
+    states why, and why past the page budget it RAISES)."""
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': _row_ballots_condition(row_id),
+        'KeyConditionExpression': _row_ballots_condition(pk, row_id),
         # Aliased wholesale rather than checked one by one against the reserved-word
         # list: the axes are the built-ins (`_ballot_expressed_a_value` explains why
         # only those), and an id must never collide with a word DynamoDB reserves.
@@ -3759,7 +3796,7 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
         'recompose a row that may hold real votes.',
         MAX_PRIORITIZATION_PAGES,
     )
-    # Its own words, not `_row_ballot_sort_keys`' — that helper's docstring states
+    # Its own words, not `_row_ballot_keys`' — that helper's docstring states
     # the rule this follows: the messages differ because the remedies would. Its
     # 500 is about a delete that cannot enumerate; this one is about a composition
     # change refused on unreadable history.
@@ -3806,7 +3843,7 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     PROJECTED to `sk` and `project_id`, which is everything either caller reads.
     Without it every row of every project crossed the wire with its `document_ids`
     inline to answer a question about one project's row COUNT — the same cost
-    `_row_ballot_sort_keys` projects away one screen down.
+    `_row_ballot_keys` projects away one screen down.
 
     Filtered on the stored `project_id` field rather than by parsing the row id: a
     minted id says nothing about its project, which is exactly why the record carries
@@ -3823,7 +3860,7 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     is.
 
     WHERE THE PAGE BUDGET ACTUALLY BINDS, in the style of the 98/20 arithmetic on
-    `_row_ballot_sort_keys` — reachable there was ruled out; here it is NOT. The 1MB
+    `_row_ballot_keys` — reachable there was ruled out; here it is NOT. The 1MB
     page is spent on items as STORED, before the projection: a row record is its
     keys, flags and timestamps (~0.3KB) plus up to MAX_ROW_DOCUMENT_IDS document
     ids, so call it 0.5KB typically and ~4KB adversarially. That is ~2,000 rows per
@@ -3891,8 +3928,10 @@ def _row_count_decrement(table, row: dict, *, is_default: bool) -> dict | None:
     return decrement_entry(table, _board_pk(), project_id, keep=1 if is_default else None)
 
 
-def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
-    """The sort key of every ballot keyed to one row.
+def _row_ballot_keys(table, row_id: str) -> list[dict[str, str]]:
+    """The key of every ballot keyed to one row, in each partition its ballots are in (8.01.00, G164: the ballots' own,
+    and the board's while the scope's move is not done, ``_ballot_partitions``; a ballot in both is two keys, both
+    deleted).
 
     `begins_with(sk, 'BALLOT#{row_id}#')` — the trailing '#' is what keeps the prefix
     from also matching a row id this one is a prefix of, which minted ids make
@@ -3924,19 +3963,27 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
     single message covering both would name the wrong cause for whichever case it was
     not written about.
     """
+    keys: list[dict[str, str]] = []
+    for pk in _ballot_partitions(table):
+        _append_row_ballot_keys(table, pk, row_id, keys)
+    return keys
+
+
+def _append_row_ballot_keys(table, pk: str, row_id: str, keys: list[dict[str, str]]) -> None:
+    """Append the key of every ballot of the row in partition ``pk`` to ``keys``, the bound counted over every
+    partition's (``_row_ballot_keys`` states both refusals)."""
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': _row_ballots_condition(row_id),
+        'KeyConditionExpression': _row_ballots_condition(pk, row_id),
         'ProjectionExpression': 'sk',
         'ConsistentRead': True,
     }
-    sort_keys: list[str] = []
     for _ in range(MAX_PRIORITIZATION_PAGES):
         response = table.query(**query_kwargs)
-        sort_keys.extend(
-            str(item['sk']) for item in response.get('Items', [])
+        keys.extend(
+            {'pk': pk, 'sk': str(item['sk'])} for item in response.get('Items', [])
             if isinstance(item, dict) and item.get('sk')
         )
-        if len(sort_keys) > MAX_ROW_BALLOTS_PER_DELETE:
+        if len(keys) > MAX_ROW_BALLOTS_PER_DELETE:
             logger.error(
                 'A prioritization row holds more than the %d ballots one atomic '
                 'delete can remove. Deleting it in several writes would leave '
@@ -3950,7 +3997,7 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
             )
         last_key = response.get('LastEvaluatedKey')
         if not last_key:
-            return sort_keys
+            return
         query_kwargs['ExclusiveStartKey'] = last_key
     logger.error(
         "A prioritization row's ballots exceed %d query pages, so the delete cannot "
@@ -3962,7 +4009,7 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
 
 
 def _transact_delete_row(
-    table, row: dict, row_id: str, ballot_sks: list[str], count_entry: dict | None
+    table, row: dict, row_id: str, ballot_keys: list[dict[str, str]], count_entry: dict | None
 ) -> None:
     """Remove the row record and every listed ballot in ONE transaction.
 
@@ -4020,9 +4067,9 @@ def _transact_delete_row(
     items.extend(
         {'Delete': {
             'TableName': table.name,
-            'Key': {'pk': _board_pk(), 'sk': sort_key},
+            'Key': dict(key),
         }}
-        for sort_key in ballot_sks
+        for key in ballot_keys
     )
 
     try:
@@ -4207,8 +4254,10 @@ def api_delete_prioritization_row(row_id: str):
     if is_default and count_entry is None:
         raise ConflictError(_ONLY_ROW_MESSAGE)
 
-    ballot_sks = _row_ballot_sort_keys(table, path_row_id)
-    _transact_delete_row(table, row, path_row_id, ballot_sks, count_entry)
+    ballot_keys = _row_ballot_keys(table, path_row_id)
+    _transact_delete_row(table, row, path_row_id, ballot_keys, count_entry)
+    # A ballot found in both partitions while it moves (8.01.00, G164) is one ballot: counted once.
+    ballots_deleted = len({key['sk'] for key in ballot_keys})
     # Its open room vote ends with it (best effort, `shared.voting_session_close`), on this row's own board: a
     # workspace's row id never closes the deployment's vote of the same id, nor the other way round.
     close_row_sessions(table, [path_row_id], workspace=_request_scope().workspace)
@@ -4225,12 +4274,12 @@ def api_delete_prioritization_row(row_id: str):
     # is not.
     logger.info(
         'Deleted prioritization row %s (default: %s) with %d ballot(s)',
-        path_row_id, is_default, len(ballot_sks),
+        path_row_id, is_default, ballots_deleted,
     )
     return {
         'success': True,
         'row_id': path_row_id,
-        'ballots_deleted': len(ballot_sks),
+        'ballots_deleted': ballots_deleted,
     }
 
 
@@ -4625,7 +4674,9 @@ def _ballot_update_kwargs(row_id: str, subject: str, entry: dict, now: str,
         values[':notes'] = notes
 
     return {
-        'Key': {'pk': _board_pk(), 'sk': _ballot_sk(row_id, subject)},
+        # (8.01.00, G164) The ballots' own partition, never the board's: a ballot written before stays readable there
+        # until it is moved, and the read lays this one's fields over it (shared/prioritization_ballots.py).
+        'Key': {'pk': _ballots_pk(), 'sk': _ballot_sk(row_id, subject)},
         'UpdateExpression': 'SET ' + ', '.join(assignments),
         'ExpressionAttributeNames': names,
         'ExpressionAttributeValues': values,
