@@ -114,7 +114,7 @@ def test_a_stored_items_recheck_runs_the_model_pass_for_an_opted_in_source():
             'original_language': 'de', 'original_text': GERMAN, 'normalized_text': 'Mr Max Mustermann waits.',
             'pii_check': 'pending'}
     table, call = _Table(item), _answer(['Max Mustermann'], ['Hauptstraße 5, 10115 Berlin'])
-    deps = pii_recheck.RecheckDeps(table, lambda _item, _kwargs: None, lambda _next: None, 'en',
+    deps = pii_recheck.RecheckDeps(table, lambda _item, _kwargs, _redaction: None, lambda _next: None, 'en',
                                    lambda _item: call)
     assert pii_recheck.run_recheck(KEY, Recheck('de_reviews', 'fb1'), deps) == 'passed'
     (kwargs,) = table.updates
@@ -129,7 +129,7 @@ def test_a_stored_items_recheck_runs_the_model_pass_for_an_opted_in_source():
 def test_a_failed_model_pass_in_the_recheck_is_the_next_try():
     item = {**KEY, 'feedback_id': 'fb1', 'original_language': 'de', 'original_text': GERMAN, 'pii_check': 'pending'}
     sent: list[Recheck] = []
-    deps = pii_recheck.RecheckDeps(_Table(item), lambda _item, _kwargs: None, sent.append, 'en',
+    deps = pii_recheck.RecheckDeps(_Table(item), lambda _item, _kwargs, _redaction: None, sent.append, 'en',
                                    lambda _item: Mock(side_effect=RuntimeError('throttled')))
     assert pii_recheck.run_recheck(KEY, Recheck('de_reviews', 'fb1'), deps) == 'retry'
     assert sent == [Recheck('de_reviews', 'fb1', 1)]

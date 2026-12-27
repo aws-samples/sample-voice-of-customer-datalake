@@ -95,6 +95,11 @@ def test_the_recheck_applies_the_stricter_text_in_place_with_its_version_and_sta
     (version,) = versions
     assert (version['reason'], version['item']['pii_check']) == ('pii_check', 'pending')
     assert 'original_text' in version['changed_fields']
+    # (8.01.00, the owner's decision) The version kept first holds the stricter text too, and records the change.
+    assert version['item']['original_text'] == '[NAME] here: the app crashes, mail [EMAIL]'
+    assert 'Jane Doe' not in json.dumps(version)
+    assert 'original_text' in version['redacted']['fields']
+    assert version['redacted']['stamp'] == {name: item[name] for name in ('updated_by', 'updated_at', 'change_reason')}
 
 
 def test_a_recheck_that_fails_again_queues_the_next_try() -> None:

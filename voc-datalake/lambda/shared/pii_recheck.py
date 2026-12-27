@@ -12,15 +12,19 @@ The processor runs one ``pii_recheck`` message (processor/handler.py ``_pii_rech
    in (``pii_llm``, shared/pii_llm.py), the enrichment model reads the texts in a language Comprehend does not;
 3. the model failing again is the next try (``requeue``, ``attempt`` + 1; ``retry``), until ``MAX_RECHECK_ATTEMPTS``
    (``expired``, counted ``PiiCheckExpired``: the item keeps its mark);
-4. the model passing goes through the in-place update path (TENETS.md D1, D4): the item as it was kept under Silver
+4. the model passing goes through the in-place update path (TENETS.md D1, D4): the item's Silver version kept
    FIRST (``keep_version``: a version that cannot be kept raises, nothing changes and SQS retries the message), then
    ONE conditional update: the changed texts, the change stamp (``updated_by`` system, ``updated_at``,
    ``change_reason`` ``pii_check``) and the mark removed, on the condition that the item is still marked and unchanged
    since it was read (``passed``). A change that landed meanwhile is a refused condition: the next try reads it again
    (``retry``).
 
-The kept version is a true copy of the item as it was: it holds the text the model had not read yet, like every
-earlier version, and only ``voc-retention`` deletes it (with the item, or an erasure that matches it).
+The kept version is redacted too (the owner's decision, 8.01.00; tenet 6 over D1): when the check redacts more, the
+version holds the stricter texts in the fields the update changes (``SilverRedaction``), so the name or address the
+model found is kept nowhere, and it records that the change happened: its ``reason`` ``pii_check``, its
+``changed_fields``, and under ``redacted`` those fields and the update's own stamp (shared/silver_provenance.py).
+Every other field is the item as it was, its mark included. A check that finds nothing new keeps a true copy. Only
+``voc-retention`` deletes a version (with the item, or an erasure that matches it).
 """
 from __future__ import annotations
 
@@ -47,13 +51,19 @@ from shared.pii_check import (
 )
 from shared.pii_llm import ModelCall, model_entities, needs_model, redact_entities, texts_of
 from shared.pii_redaction import EntityModelFailed, redact_text
-from shared.silver_provenance import REASON_PII_CHECK, SYSTEM_ACTOR, change_stamp, fields_of_update
+from shared.silver_provenance import (
+    REASON_PII_CHECK,
+    SYSTEM_ACTOR,
+    SilverRedaction,
+    change_stamp,
+    fields_of_update,
+)
 from shared.source_profiles import PII_SUMMARY_ONLY
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['Outcome', 'RecheckDeps', 'marked_update', 'recheck_update', 'rechecked_fields', 'run_recheck',
-           'send_recheck']
+__all__ = ['Outcome', 'RecheckDeps', 'marked_update', 'recheck_stamp', 'recheck_update', 'rechecked_fields',
+           'run_recheck', 'send_recheck']
 
 Outcome = Literal['gone', 'clear', 'passed', 'retry', 'expired']
 
@@ -75,11 +85,13 @@ PASSED_METRIC: Final = 'PiiCheckPassed'
 @dataclass(frozen=True)
 class RecheckDeps:
     """What a check needs from its caller: the item's table (boto3 shape, ``get_item(Key=…)``, ``update_item(Key=…)``,
-    already held to the item's scope), the Silver version's writer (``(item, update kwargs) -> None``, raising when it
-    cannot keep it), the next try's sender and the deployment's primary language."""
+    already held to the item's scope), the Silver version's writer (``(item as read, update kwargs, redaction) ->
+    None``, raising when it cannot keep it; ``redaction`` the stricter texts and the update's stamp, to keep in the
+    version instead of the item's, or None when the check changes no text), the next try's sender and the deployment's
+    primary language."""
 
     table: Any
-    keep_version: Callable[[Mapping[str, Any], Mapping[str, Any]], None]
+    keep_version: Callable[[Mapping[str, Any], Mapping[str, Any], SilverRedaction | None], None]
     requeue: Callable[[Recheck], None]
     primary_language: str
     #: The model's name and address pass for an item whose source opted in (``pii_llm``), else None (Comprehend
@@ -155,11 +167,17 @@ def _assignments(fields: Mapping[str, Any], prefix: str) -> tuple[list[str], dic
     return sets, names, values
 
 
-def recheck_update(key: Mapping[str, Any], item: Mapping[str, Any], changed: Mapping[str, Any]) -> dict[str, Any]:
-    """The one conditional ``update_item`` (boto3 shape) applying ``changed`` with the change stamp, the mark
-    removed; conditional on the item still marked and unchanged since it was read."""
+def recheck_stamp() -> dict[str, Any]:
+    """The change stamp of a recheck that passes: ``updated_by`` system, now, ``change_reason`` ``pii_check``."""
+    return change_stamp(SYSTEM_ACTOR, REASON_PII_CHECK, now_iso())
+
+
+def recheck_update(key: Mapping[str, Any], item: Mapping[str, Any], changed: Mapping[str, Any],
+                   stamp: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The one conditional ``update_item`` (boto3 shape) applying ``changed`` with the change stamp (``stamp``, else a
+    new ``recheck_stamp``), the mark removed; conditional on the item still marked and unchanged since it was read."""
     sets, names, values = _assignments(changed, 'pii')
-    stamp_sets, stamp_names, stamp_values = _assignments(change_stamp(SYSTEM_ACTOR, REASON_PII_CHECK, now_iso()),
+    stamp_sets, stamp_names, stamp_values = _assignments(dict(stamp) if stamp is not None else recheck_stamp(),
                                                          'stamp')
     return {
         'Key': dict(key),
@@ -191,8 +209,10 @@ def run_recheck(key: Mapping[str, Any], recheck: Recheck, deps: RecheckDeps) -> 
         changed = rechecked_fields(item, deps.primary_language, deps.model_for(item))
     except EntityModelFailed:
         return _next_try(recheck, deps)
-    kwargs = recheck_update(key, item, changed)
-    deps.keep_version(item, kwargs)  # first: no update lands without its version (TENETS.md D1)
+    stamp = recheck_stamp()
+    kwargs = recheck_update(key, item, changed, stamp)
+    # First: no update lands without its version (TENETS.md D1); the version holds the stricter texts (tenet 6).
+    deps.keep_version(item, kwargs, SilverRedaction(changed, stamp) if changed else None)
     try:
         deps.table.update_item(**kwargs)
     except ClientError as error:

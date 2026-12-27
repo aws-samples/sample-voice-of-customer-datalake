@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import json
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import ClientError
 
 from shared import feedback_field_edits, pii_check, pii_recheck, pii_redaction
+from shared import silver_provenance as sp
 from shared.pii_check import MAX_RECHECK_ATTEMPTS, PII_RECHECK, Recheck, parse_recheck, recheck_message
 from shared.pii_redaction import EntityModelFailed
 from shared.source_policy import apply_source_policy, quiet_policy, recheck_message_entities
@@ -120,11 +121,20 @@ class _Table:
         return {}
 
 
-def _deps(table: _Table, order: list[str]) -> tuple[pii_recheck.RecheckDeps, list[Recheck]]:
+def _written(kwargs: dict[str, Any]) -> dict[str, Any]:
+    """The fields an ``update_item`` call SETs, by name, and the values it sets them to."""
+    names, values = kwargs['ExpressionAttributeNames'], kwargs['ExpressionAttributeValues']
+    return {names[alias]: values[alias.replace('#', ':')] for alias in names if alias.replace('#', ':') in values}
+
+
+def _deps(table: _Table, order: list[str],
+          kept: list[tuple[Any, Any, Any]] | None = None) -> tuple[pii_recheck.RecheckDeps, list[Recheck]]:
     sent: list[Recheck] = []
 
-    def keep(_item: Any, _kwargs: Any) -> None:
+    def keep(item: Any, kwargs: Any, redaction: Any) -> None:
         order.append('version')
+        if kept is not None:
+            kept.append((item, kwargs, redaction))
 
     def requeue(next_try: Recheck) -> None:
         sent.append(next_try)
@@ -147,14 +157,75 @@ class TestTheStoredItemsRecheck:
             assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == 'passed'
         assert (order, sent) == (['version', 'update'], [])
         (kwargs,) = table.updates
-        names, values = kwargs['ExpressionAttributeNames'], kwargs['ExpressionAttributeValues']
-        written = {names[alias]: values[alias.replace('#', ':')] for alias in names if alias.replace('#', ':') in values}
+        names = kwargs['ExpressionAttributeNames']
+        written = _written(kwargs)
         assert written['original_text'] == '[NAME] says hi, [EMAIL]'
         assert written['problem_summary'] == '[NAME] waits'
         assert written['metadata'] == {'note': 'ask [NAME]', 'seats': 5}
         assert (written['change_reason'], written['updated_by']) == ('pii_check', {'sub': 'system', 'kind': 'system'})
         assert kwargs['UpdateExpression'].endswith('REMOVE #piicheck') and names['#piicheck'] == 'pii_check'
         assert 'sentiment_label' not in written
+
+    def test_the_version_is_given_the_stricter_texts_and_the_updates_own_stamp(self, comprehend_on):
+        # (8.01.00, owner's decision) The version kept first is redacted too: the writer gets the item as read, the
+        # update, and the stricter texts with the very stamp the update writes.
+        table, order, kept = _Table(_item()), [], []
+        deps, _sent = _deps(table, order, kept)
+        with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
+            assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == 'passed'
+        ((item, kwargs, redaction),) = kept
+        assert item == _item()
+        assert kwargs == table.updates[0]
+        assert redaction.fields == {'original_text': '[NAME] says hi, [EMAIL]', 'problem_summary': '[NAME] waits',
+                                    'metadata': {'note': 'ask [NAME]', 'seats': 5}}
+        written = _written(kwargs)
+        assert dict(redaction.stamp) == {name: written[name] for name in ('updated_by', 'updated_at', 'change_reason')}
+
+    def test_a_check_that_finds_nothing_new_keeps_a_true_copy(self, comprehend_on):
+        clean = _item(original_text='[NAME] says hi, [EMAIL]', problem_summary='[NAME] waits',
+                      metadata={'note': 'ask [NAME]', 'seats': 5})
+        table, order, kept = _Table(clean), [], []
+        deps, _sent = _deps(table, order, kept)
+        with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
+            assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == 'passed'
+        ((item, _kwargs, redaction),) = kept
+        assert (item, redaction) == (clean, None)
+
+    def test_the_kept_version_holds_the_stricter_texts_and_records_the_change(self, comprehend_on, monkeypatch):
+        """Through the real writer (shared/silver_provenance.py): no name the check found is kept in the history."""
+        monkeypatch.setenv('RAW_DATA_BUCKET', 'raw-bucket')
+        s3 = MagicMock()
+        table = _Table(_item())
+
+        def keep(item: Any, kwargs: Any, redaction: Any) -> None:
+            sp.keep_silver_version(item, actor=sp.SYSTEM_ACTOR, reason=sp.REASON_PII_CHECK,
+                                   changed_fields=sp.fields_of_update(kwargs), redaction=redaction)
+
+        deps = pii_recheck.RecheckDeps(table, keep, lambda _next: None, 'en')
+        with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)), \
+                patch.object(sp, '_s3', return_value=s3):
+            assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == 'passed'
+        raw = s3.put_object.call_args.kwargs['Body'].decode('utf-8')
+        assert 'Jane Doe' not in raw
+        body = json.loads(raw)
+        version = body['item']
+        assert version['original_text'] == '[NAME] says hi, [EMAIL]'
+        assert version['problem_summary'] == '[NAME] waits'
+        assert version['metadata'] == {'note': 'ask [NAME]', 'seats': 5}
+        # Every other field is the item as it was: its mark and its earlier stamp included.
+        assert (version['pii_check'], version['updated_at'], version['sentiment_label']) == (
+            'pending', '2026-12-01T00:00:00+00:00', 'negative')
+        # The history still says a pii_check change happened, with its stamp.
+        (update,) = table.updates
+        written = _written(update)
+        assert body['reason'] == 'pii_check'
+        assert body['actor'] == {'sub': 'system', 'kind': 'system'}
+        assert set(body['changed_fields']) >= {'original_text', 'problem_summary', 'metadata', 'pii_check'}
+        assert body['redacted'] == {
+            'fields': ['metadata', 'original_text', 'problem_summary'],
+            'stamp': {'updated_by': written['updated_by'], 'updated_at': written['updated_at'],
+                      'change_reason': 'pii_check'},
+        }
 
     def test_a_second_failure_queues_the_next_try_and_changes_nothing(self, comprehend_on):
         table, order = _Table(_item()), []

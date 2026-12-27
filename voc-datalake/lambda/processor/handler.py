@@ -146,6 +146,7 @@ from shared.silver_provenance import (
     REASON_PII_CHECK,
     REASON_SOURCE_UPDATE,
     SYSTEM_ACTOR,
+    SilverRedaction,
     fields_of_update,
     keep_silver_version,
     provenance,
@@ -298,9 +299,10 @@ def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
         count_metric("ValidationFailures")
         raise MessageRejectedError(PII_RECHECK, 'recheck', [str(error)]) from error
 
-    def keep_version(item: dict, kwargs: dict) -> None:
+    def keep_version(item: dict, kwargs: dict, redaction: SilverRedaction | None) -> None:
+        # The version holds the stricter texts the update writes (shared/silver_provenance.py SilverRedaction).
         keep_silver_version(item, actor=SYSTEM_ACTOR, reason=REASON_PII_CHECK,
-                            changed_fields=fields_of_update(kwargs), scope=scope)
+                            changed_fields=fields_of_update(kwargs), scope=scope, redaction=redaction)
 
     def requeue(next_try: Recheck) -> None:
         if PROCESSING_QUEUE_URL:
