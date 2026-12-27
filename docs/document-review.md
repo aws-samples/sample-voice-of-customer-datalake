@@ -238,7 +238,7 @@ or keeps it but one:
   own id, in constant time. A stored hash presented as an id opens nothing (only an `shr_` id is looked up).
 - **Links made before 8.00.00 (the legacy window).** There is no migration: such a link keeps its id as its stored
   id and works until it expires, found by the id when its hash finds no row. A link expires at most 90 days after it
-  was made (the longest expiry, `LEGACY_WINDOW_DAYS`), so **90 days after the 8.00.00 deploy** no raw-keyed link admits
+  was made (the longest expiry, `MAX_EXPIRY_DAYS` in `lambda/shared/document_share.py`), so **90 days after the 8.00.00 deploy** no raw-keyed link admits
   anyone; its rows go with their `ttl` (30 days past expiry for the link, a month more for its registry row, with
   `-c enableProjectsTtl=true`), its project's delete, its workspace's delete or an erasure, which all read both shapes
   (`is_stored_share_id`). A later release can drop the raw lookup. Its reviewers' new counters and threads are keyed

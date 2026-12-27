@@ -92,6 +92,9 @@ from shared.workspace_config import get_scoped_item
 from shared.ws_repo import WorkspaceScope, find_share_route, release_share_route, route_share_id
 
 DEFAULT_EXPIRY_DAYS: Final = 30
+#: The longest a link can be made for, and so (8.00.00, G78) the legacy window: a link made before 8.00.00, keyed by
+#: its raw id, admits no one later than this many days after the 8.00.00 deploy; a later release can drop the raw
+#: lookup (shared/review_share_audience.py ``first_stored``).
 MAX_EXPIRY_DAYS: Final = 90
 MAX_AUDIENCE_DOMAINS: Final = 20
 MAX_AUDIENCE_EMAILS: Final = 200

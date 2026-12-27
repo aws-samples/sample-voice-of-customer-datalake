@@ -35,7 +35,8 @@ PreSignUp trigger (this stdlib bundle) computes it with no key to read, and no k
 the series' ``SHARE`` pointer keeps the id itself (``RAW_SHARE_ID_FIELD``), and only while the link is
 active (shared/document_share.py). A link made before 8.00.00 keeps its raw id as its stored id, and works until it
 expires: a presented id is looked up by its hash first, then as itself (``first_stored``). Its longest expiry is
-``LEGACY_WINDOW_DAYS`` (90, the longest a link can be made for), so 90 days after 8.00.00 is deployed no raw-keyed link
+shared/document_share.py ``MAX_EXPIRY_DAYS`` (90, the longest a link can be made for), so 90 days after 8.00.00 is
+deployed no raw-keyed link
 admits anyone; its rows go with their ``ttl`` (30 days past expiry, with ``-c enableProjectsTtl=true``), the project's
 delete, the workspace's delete or an erasure, which all read both shapes (``is_stored_share_id``). A presented id is
 never a stored one: only an ``shr_`` id (``is_share_id``) is ever looked up, so a hash read from the table opens
@@ -64,11 +65,6 @@ SHARE_KEY_ID_RE: Final = re.compile(r'^shk_[0-9a-f]{64}\Z')
 RAW_SHARE_ID_FIELD: Final = 'raw_share_id'
 #: How many hex characters of the id's SHA-256 name a link in an audit or erasure record (``link_digest``).
 LINK_DIGEST_CHARS: Final = 24
-#: The legacy window (8.00.00): a link made before 8.00.00 keeps its raw id in its keys, and is found by it
-#: (``first_stored``) until it expires, at most this many days after it was made: shared/document_share.py
-#: ``MAX_EXPIRY_DAYS``, the longest expiry (a test holds the two equal). 90 days after 8.00.00 is deployed no raw-keyed
-#: link admits anyone, and a later release can drop the raw lookup.
-LEGACY_WINDOW_DAYS: Final = 90
 MODE_ANYONE: Final = 'anyone'
 MODE_LIST: Final = 'list'
 MODES: Final = (MODE_ANYONE, MODE_LIST)
@@ -132,7 +128,8 @@ def share_key(share_id: str) -> dict[str, str]:
 def first_stored(share_id: str, read: Callable[[dict[str, str]], object]) -> tuple[str, object]:
     """The ``DOCSHARE#`` row of a presented id ``share_id`` (``is_share_id``, checked by the caller) and the stored id
     it was found under: ``read`` of the hashed key first (every link since 8.00.00), then, only when there is no row,
-    of the id itself (a link made before: the legacy window, ``LEGACY_WINDOW_DAYS``). ``(the hashed id, None)`` when
+    of the id itself (a link made before: the legacy window, which ends 90 days after the 8.00.00 deploy, the longest
+    expiry, shared/document_share.py ``MAX_EXPIRY_DAYS``). ``(the hashed id, None)`` when
     neither holds a row. Both are point reads of the key, so no stored value is compared here."""
     hashed = share_key_id(share_id)
     item = read(share_key(hashed))

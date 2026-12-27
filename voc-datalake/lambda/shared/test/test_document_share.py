@@ -16,7 +16,6 @@ from shared import document_share as ds
 from shared.document_comments import comments_pk
 from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.review_share_audience import (
-    LEGACY_WINDOW_DAYS,
     RAW_SHARE_ID_FIELD,
     is_share_id,
     is_share_key_id,
@@ -445,5 +444,8 @@ def test_a_reviewers_counter_is_keyed_by_the_links_hash_a_legacy_links_too(table
         assert [row for row in table.scan()['Items'] if row['pk'].startswith('DCRATE#') and share_id in row['pk']] == []
 
 
-def test_the_legacy_window_is_the_longest_expiry():
-    assert LEGACY_WINDOW_DAYS == ds.MAX_EXPIRY_DAYS == 90
+def test_the_legacy_window_is_the_longest_expiry_ninety_days():
+    """The docs' end of the window (90 days after the 8.00.00 deploy) is the longest a link can be made for."""
+    assert ds.MAX_EXPIRY_DAYS == 90
+    with pytest.raises(ValidationError):
+        ds.validate_share_body({'expires_in_days': ds.MAX_EXPIRY_DAYS + 1})
