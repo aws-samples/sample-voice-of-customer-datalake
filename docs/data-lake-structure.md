@@ -146,8 +146,8 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
   (`csv_correction`), and the category reprocess worker (`reprocess`). `actor.kind` is `user`, `admin`, `agent`,
-  `mcp`, `plan` (a plan step acting for its approver) or `system` (the queue; `lambda/shared/delete_audit.py`
-  `actor_from_event`).
+  `mcp`, `plan` (a plan step acting for its approver: `sub` is the approver's, and since 8.00.00 `plan_id` names the
+  plan) or `system` (the queue; `lambda/shared/delete_audit.py` `actor_from_event`, `lambda/shared/actor_stamp.py`).
 - **Write-once and kept forever**, like `raw/`: every put sends `If-None-Match: *` and the bucket policy
   denies one without it (`lib/stacks/core-buckets.ts` `APPEND_ONLY_PREFIXES`); no lifecycle rule expires
   anything under it. Only `voc-retention` deletes there (and `voc-workspace-delete` under a deleted workspace's

@@ -85,6 +85,16 @@ def test_a_plan_step_is_told_apart_from_the_person(tables, lambda_context):
     assert _kept()[0]['actor']['kind'] == 'plan'
 
 
+def test_a_plan_steps_edit_names_the_plan(tables, lambda_context):
+    """D4 (8.00.00): a plan step's edit records the plan beside its approver, on the item and its kept version."""
+    claims = {**ADMIN_CLAIMS, PLAN_PRINCIPAL_CLAIM: 'plan:pl_0123456789ab'}
+    put_category(tables, lambda_context, {'category': 'billing'}, claims=claims)
+
+    expected = {'sub': 'sub-admin', 'kind': 'plan', 'plan_id': 'pl_0123456789ab'}
+    assert tables[0].get_item(Key=KEY)['Item']['updated_by'] == expected
+    assert _kept()[0]['actor'] == expected
+
+
 def _assert_moved_to_billing(tables, lambda_context) -> None:
     """The category edit to `billing` answers 200 and lands on the review."""
     status, _ = put_category(tables, lambda_context, {'category': 'billing'})

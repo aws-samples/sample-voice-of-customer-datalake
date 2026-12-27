@@ -31,6 +31,7 @@ from shared import (
     persona_save,
     project_access,
 )
+from shared.actor_stamp import stamped_actor
 from shared.api import (
     FEEDBACK_REQUEST_DAYS,
     MAX_PERSONAS_PER_GENERATION,
@@ -2757,12 +2758,15 @@ def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str], *,
 
 
 def _requested_by(filters: Mapping[str, Any]) -> dict[str, str] | None:
-    """The ``{sub, kind}`` that started a generation (``REQUESTED_BY_FILTER``); None for an older job."""
+    """The ``{sub, kind}`` (and a plan step's ``plan_id``) that started a generation (``REQUESTED_BY_FILTER``); None
+    for an older job."""
     actor = filters.get(REQUESTED_BY_FILTER)
     if not isinstance(actor, Mapping):
         return None
     sub, kind = actor.get('sub'), actor.get('kind')
-    return {'sub': sub, 'kind': kind} if isinstance(sub, str) and isinstance(kind, str) else None
+    if not isinstance(sub, str) or not isinstance(kind, str):
+        return None
+    return stamped_actor(actor, fallback={'sub': sub, 'kind': kind})
 
 
 def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = None, *,
