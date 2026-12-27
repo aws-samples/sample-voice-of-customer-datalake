@@ -71,8 +71,63 @@ function History({ connection, memory, place }: Readonly<{ connection: string; m
   )
 }
 
-export function AgentMemoryItem({ connection, memory }: Readonly<{ connection: string; memory: AgentMemory }>) {
+/** The memory's status, subject, review date and, when the retention pass would hide it, why. */
+function MemoryMeta({ memory }: Readonly<{ memory: AgentMemory }>) {
   const { t, i18n } = useTranslation('agents')
+  const status = STATUSES.has(memory.status) ? t(`curation.memory.status.${memory.status}`) : memory.status
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+      <span className={memory.status === 'archived' ? 'badge badge-muted' : 'badge badge-info'}>{status}</span>
+      <span className="break-words">{memory.subject}</span>
+      {memory.review_by !== null && (
+        <span>{t('curation.memory.reviewBy', { day: formatCalendarDay(memory.review_by, i18n.language) })}</span>
+      )}
+      {isDueReason(memory.due) && <span className="badge badge-warn">{t(`curation.memory.due.${memory.due}`)}</span>}
+    </p>
+  )
+}
+
+interface MemoryActionsProps {
+  readonly memory: AgentMemory
+  /** A newer draft waits for approval. */
+  readonly waiting: boolean
+  readonly busy: boolean
+  /** The history is open. */
+  readonly history: boolean
+  readonly onAct: (kind: MemoryChange) => void
+  readonly onEdit: () => void
+  readonly onToggleHistory: () => void
+}
+
+/** Approve (a waiting draft), edit (not forgotten), forget or restore, and the history's toggle. */
+function MemoryActions({ memory, waiting, busy, history, onAct, onEdit, onToggleHistory }: MemoryActionsProps) {
+  const { t } = useTranslation('agents')
+  const archived = memory.status === 'archived'
+  return (
+    <div className="flex flex-wrap gap-2">
+      {waiting && (
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => { onAct('approve') }}>
+          {t('curation.memory.approve', { version: memory.latest_version })}
+        </button>
+      )}
+      {!archived && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}>
+          {t('curation.memory.edit')}
+        </button>
+      )}
+      <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+        onClick={() => { onAct(archived ? 'restore' : 'forget') }}>
+        {archived ? t('curation.memory.restore') : t('curation.memory.forget')}
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" aria-expanded={history} onClick={onToggleHistory}>
+        {t('curation.memory.history')}
+      </button>
+    </div>
+  )
+}
+
+export function AgentMemoryItem({ connection, memory }: Readonly<{ connection: string; memory: AgentMemory }>) {
+  const { t } = useTranslation('agents')
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [history, setHistory] = useState(false)
@@ -88,18 +143,10 @@ export function AgentMemoryItem({ connection, memory }: Readonly<{ connection: s
   const act = (kind: MemoryChange, statement = '') => { change.mutate({ kind, statement }) }
   const archived = memory.status === 'archived'
   const waiting = !archived && memory.latest_version > memory.approved_version
-  const status = STATUSES.has(memory.status) ? t(`curation.memory.status.${memory.status}`) : memory.status
   const shown = memory.statement === '' ? memory.latest_statement : memory.statement
   return (
     <li className="space-y-2 border-t border-border py-3 first:border-t-0">
-      <p className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-        <span className={archived ? 'badge badge-muted' : 'badge badge-info'}>{status}</span>
-        <span className="break-words">{memory.subject}</span>
-        {memory.review_by !== null && (
-          <span>{t('curation.memory.reviewBy', { day: formatCalendarDay(memory.review_by, i18n.language) })}</span>
-        )}
-        {isDueReason(memory.due) && <span className="badge badge-warn">{t(`curation.memory.due.${memory.due}`)}</span>}
-      </p>
+      <MemoryMeta memory={memory} />
       {editing ? (
         <Editor memory={memory} busy={change.isPending} onSave={(statement) => { act('edit', statement) }}
           onCancel={() => { setEditing(false) }} />
@@ -111,26 +158,8 @@ export function AgentMemoryItem({ connection, memory }: Readonly<{ connection: s
               {t('curation.memory.draft', { version: memory.latest_version, statement: memory.latest_statement })}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {waiting && (
-              <button type="button" className="btn btn-primary btn-sm" disabled={change.isPending} onClick={() => { act('approve') }}>
-                {t('curation.memory.approve', { version: memory.latest_version })}
-              </button>
-            )}
-            {!archived && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditing(true) }}>
-                {t('curation.memory.edit')}
-              </button>
-            )}
-            <button type="button" className="btn btn-ghost btn-sm" disabled={change.isPending}
-              onClick={() => { act(archived ? 'restore' : 'forget') }}>
-              {archived ? t('curation.memory.restore') : t('curation.memory.forget')}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" aria-expanded={history}
-              onClick={() => { setHistory((open) => !open) }}>
-              {t('curation.memory.history')}
-            </button>
-          </div>
+          <MemoryActions memory={memory} waiting={waiting} busy={change.isPending} history={history} onAct={act}
+            onEdit={() => { setEditing(true) }} onToggleHistory={() => { setHistory((open) => !open) }} />
           {history && <History connection={connection} memory={memory} place={place} />}
         </>
       )}

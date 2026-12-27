@@ -24,6 +24,9 @@ import type { MemoryScope, MemoryScopeView, NewMemory, RetentionPass } from '../
 /** Waiting drafts first, then the live ones, the forgotten last. */
 const ORDER: Readonly<Record<string, number>> = { proposed: 0, active: 1, archived: 2 }
 
+/** The message key that says why the retention pass would hide a memory. */
+const dueKey = (due: string): string => `curation.memory.due.${due}`
+
 function ScopeSection({ connection, view }: Readonly<{ connection: string; view: MemoryScopeView }>) {
   const { t } = useTranslation('agents')
   const title = view.scope === 'role'
@@ -125,7 +128,7 @@ function Retention({ connection }: Readonly<{ connection: string }>) {
             {preview.due.map((memory) => (
               <li key={memory.memory_id} className="break-words">
                 {memory.statement === '' ? memory.latest_statement : memory.statement}
-                {isDueReason(memory.due) && ` (${t(`curation.memory.due.${memory.due}`)})`}
+                {isDueReason(memory.due) && ` (${t(dueKey(memory.due))})`}
               </li>
             ))}
           </ul>
