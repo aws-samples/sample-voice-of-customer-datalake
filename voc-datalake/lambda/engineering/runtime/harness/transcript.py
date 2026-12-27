@@ -48,6 +48,7 @@ MAX_CHUNK: Final = 9_999
 TOOL_KINDS: Final = {
     'read_file': 'read', 'list_files': 'read', 'read_board': 'read', 'read_flow': 'read', 'read_gate_record': 'read',
     'read_findings': 'read', 'read_knowledge': 'fetch', 'read_issue': 'fetch', 'write_file': 'edit', 'run': 'execute',
+    'edit_file': 'edit',
     'install_dependencies': 'execute', 'run_gate': 'execute', 'read_skill': 'read', 'kb_query': 'search',
     'kb_changed_since': 'read', 'read_history_page': 'fetch', 'read_pull_requests': 'fetch',
     'read_pull_request_files': 'fetch',

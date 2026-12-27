@@ -228,6 +228,7 @@ def build_session(env: Mapping[str, str], *, s3: Any, ports: Ports, runner: Runs
         workspace=Workspace(checkout), runner=runner,
         board=ports.board, broker=ports.broker, store=store, status=StatusReport(home),
         patch_dir=os.path.join(home, '.voc', 'patches'), own_prefix=prefix,
+        outputs_dir=os.path.join(home, '.voc', 'outputs'),
         checkpoints_prefix=checkpoints,
         patches_prefix=artifact_prefix(run_id, agent_id, commit, attempt, 'patches'),
         transcript=Transcript(store, artifact_prefix(run_id, agent_id, commit, attempt, 'transcripts')),
