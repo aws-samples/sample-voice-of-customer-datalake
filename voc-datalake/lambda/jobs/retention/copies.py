@@ -15,8 +15,9 @@ the item goes with its own raw archive (``retention.delete_item`` /
 or a paste, in either scope) is deleted only by a whole-source erasure (the deployment's CSV / JSON upload; a paste
 file or a form import's original goes with that erasure's sweep of ``raw/{source}/``); any other run lists it for
 review. An S3 import's
-original file is linked from no row, so a run that deletes an S3 import's item lists the
-originals folder of the item's scope for review instead (``shared/retention.py``).
+original file is named by its items since 8.01.00 (``import_file_uri``), so a run that deletes one lists that file
+for review; an item stored before names none, and the originals folder of its scope is listed instead
+(``shared/retention.py``).
 
 While ``default`` holds the migration's copies (the deleter's ``copy``: shared/platform_workspaces.py
 ``migrating_default``, read by the handler: while default is migrating, or once M3's mark names it, up to the
@@ -202,12 +203,22 @@ class ItemDeleter:
         note_erased_source(run, item_source(item))
 
     def _import_originals(self, item: Mapping[str, Any]) -> None:
-        """List the S3 import originals folder of the item's scope for review (no row says which file it came
-        from, shared/retention.py), when the folder holds any file."""
+        """The S3 import original the item came from, listed for review: since 8.01.00 (G93) the exact file its
+        ``import_file_uri`` names (``retention.import_original_key``), else (an item stored before, or a key outside
+        its scope's originals folder) the originals folder of the item's scope, when it holds any file."""
         prefix = retention.import_originals_prefix(item)
-        if prefix is not None:
-            self._listed_folder(prefix)
-            self._listed_copy(item, prefix)
+        if prefix is None:
+            return
+        key = retention.import_original_key(item, self._bucket)
+        if key is not None:
+            self._listed_key(key)
+            copy = self._deployment_copy(item)
+            copied = retention.migration_copy_key(key, copy) if copy is not None else None
+            if copied is not None:
+                self._listed_key(copied)
+            return
+        self._listed_folder(prefix)
+        self._listed_copy(item, prefix)
 
     def _delete_copies(self, item: Mapping[str, Any], *, silver: bool) -> int:
         """The migration's copies of the item's own objects (``retention.delete_copied_objects``), before the item;

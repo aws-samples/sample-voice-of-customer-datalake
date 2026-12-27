@@ -979,6 +979,9 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
         # Ingestion-path provenance (e.g. 'manual', 'csv_upload', 'json_upload').
         # Optional: sources that don't send it omit the field via None-stripping.
         'ingestion_method': raw_record.get('ingestion_method'),
+        # (8.01.00, G93) An S3 import row's run and kept original file (shared/ingest_schemas.py); absent elsewhere.
+        'import_run_id': raw_record.get('import_run_id'),
+        'import_file_uri': raw_record.get('import_file_uri'),
         'source_url': raw_record.get('url'),
         'brand_name': source_display,
         'source_created_at': raw_record.get('created_at'),

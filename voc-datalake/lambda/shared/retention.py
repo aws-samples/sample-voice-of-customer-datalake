@@ -80,10 +80,11 @@ the deployment's); a workspace's own job may run one too, on that workspace's ow
 (``NAMED_ERASE_FIELDS``: any workspace but default its own sources, and default the migration's own once it is its
 own; jobs/retention/handler.py ``_named_workspace`` and ``whole_source_targets``).
 
-An S3 import's original file (``{raw root}s3_import/…``, ``plugins/_shared/raw_original.py``, in either scope) is
-linked from no row, so no run can tell which file an item came from: a run that deletes an S3 import's item
-(``source_platform`` ``S3 - …``) lists that scope's originals folder for review when it holds any object
-(``import_originals_prefix``), as it lists a whole-file upload it keeps.
+An S3 import's original file (``{raw root}s3_import/…``, ``plugins/_shared/raw_original.py``, in either scope): since
+8.01.00 (G93) each item names it (``import_file_uri``, with its import-history run, ``import_run_id``), so a run that
+deletes an S3 import's item (``source_platform`` ``S3 - …``) lists that one file for review
+(``import_original_key``); an item stored before names none, and its run lists that scope's originals folder when it
+holds any object (``import_originals_prefix``), as it lists a whole-file upload it keeps.
 
 The same filters and deletes reach Radar (``voc-radar``: other brands' reviews,
 ``STORE_RADAR``): a review, its dedupe marker and its own raw archive.
@@ -129,6 +130,7 @@ __all__ = [
     'erase_matches',
     'holds_files',
     'holds_key',
+    'import_original_key',
     'import_originals_prefix',
     'is_deletable_upload',
     'is_upload_file',
@@ -878,6 +880,16 @@ def import_originals_prefix(item: Mapping[str, Any]) -> str | None:
     if not isinstance(source, str) or not source.startswith(S3_IMPORT_LABEL_PREFIX):
         return None
     return raw_root(item_scope(item)) + _IMPORT_ORIGINALS_FOLDER
+
+
+def import_original_key(item: Mapping[str, Any], bucket: str) -> str | None:
+    """(8.01.00, G93) The S3 import original ``item`` came from (its ``import_file_uri``, plugins/s3_import's
+    ``import_link``), when it names an object in ``bucket`` under the originals folder of the item's own scope
+    (``import_originals_prefix``); None otherwise (an item stored before 8.01.00, or a key outside that folder:
+    the folder is listed instead)."""
+    prefix = import_originals_prefix(item)
+    key = uri_key(item.get('import_file_uri'), bucket)
+    return key if prefix is not None and key is not None and key.startswith(prefix) else None
 
 
 def holds_files(s3: Any, bucket: str, prefix: str) -> bool:

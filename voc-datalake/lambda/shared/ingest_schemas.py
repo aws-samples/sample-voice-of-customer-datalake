@@ -413,6 +413,12 @@ class IngestMessage(BaseModel):
     ingestion_method: str | None = Field(None, max_length=MAX_INGESTION_METHOD_LENGTH)
     source_origin: str | None = Field(None, max_length=MAX_ID_LENGTH)
     manual_import_job_id: str | None = Field(None, max_length=MAX_ID_LENGTH)
+    # (8.01.00, G93) An S3 import row's link to its file: the import-history run that read it (shared/import_runs.py
+    # ``run_id``) and the raw-lake copy of the file it came from, when one was kept (plugins/_shared/raw_original.py).
+    # Never redacted (an id and an archive key, as ``s3_raw_uri`` is not); stored on the item, so an erasure lists
+    # that one file for review (jobs/retention/copies.py) and the history traces the item to its run.
+    import_run_id: str | None = Field(None, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+    import_file_uri: str | None = Field(None, max_length=512, pattern=r"^s3://")
     # Feedback-form category routing, read by shared/categorization.run_enrichment.
     # The form sends '' when no category is preset.
     preset_category: str | None = Field(None, max_length=MAX_CATEGORY_LENGTH)

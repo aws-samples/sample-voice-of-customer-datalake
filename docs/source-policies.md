@@ -1003,18 +1003,21 @@ How it works:
   row can outlive its counter row's window). The job counts `email_sender_rows_deleted` (the rows that
   existed); no tombstone (a counter is no item; its only name is the hash). A row DynamoDB's TTL sweep has not removed
   past its window (no documented bound) stays until it does. Left to their `ttl`: the forward, subject, thread and
-  message rows and the `domain:` buckets (no address leads to them), and by choice the content rows (14 days; their
-  key could be built from an erased item's `message_hash`). Without `EMAIL_SENDERS_TABLE` the phase does not
-  apply. Cost: at most 24 DeleteItems per scope (six counter rows; in a workspace, nine directory rows in the senders'
+  message rows and the `domain:` buckets (no address leads to them). Since 8.01.00 the step also reads the address's
+  copies rows and deletes the inbox's originals and unnamed raw copies they name, each with a tombstone, and an
+  erasure by email limited to `email_intake` walks it too; a deleted email item takes its original and its content row
+  with it ([email-intake.md](email-intake.md#erasure-of-the-copies), `email_copies_deleted`,
+  `email_content_rows_deleted`). Without `EMAIL_SENDERS_TABLE` the phase does not apply. Cost: at most 24 DeleteItems per scope (six counter rows; in a workspace, nine directory rows in the senders'
   own listing, `WS#{ws}#EMAIL_SENDER_KEYS` since 8.00.00, and the same nine in `WS#{ws}#WATERMARK_KEYS`, where rows
   of before the upgrade stay until their `ttl`).
 - **S3 import originals.** The `s3_import` plugin keeps each imported file as uploaded under
-  `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files,
-  and no row links an item to the file it came from. An erasure (by email, author, …) that deletes an S3 import's
-  item (its `source_platform` is `S3 - <folder>`) keeps the file and lists that scope's originals folder
-  (the `s3_import` folder under `raw/` or `ws/{ws}/raw/`) in `files_needing_review` when it holds any file
-  (listed once per folder and invocation, paging past delete markers): an admin removes the person's rows
-  by hand, as for a kept whole-file upload. A retention window never meets one: an import's
+  `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files.
+  Since 8.01.00 each row's item names the file (`import_file_uri`) and the import-history run that read it
+  (`import_run_id`). An erasure (by email, author, …) that deletes an S3 import's item (its `source_platform` is
+  `S3 - <folder>`) keeps the file and lists that one file in `files_needing_review`; an item stored before 8.01.00
+  names none, and its erasure lists that scope's originals folder (the `s3_import` folder under `raw/` or
+  `ws/{ws}/raw/`) when it holds any file (listed once per folder and invocation, paging past delete markers): an admin
+  removes the person's rows by hand, as for a kept whole-file upload. A retention window never meets one: an import's
   `S3 - <folder>` is no profile id, and a profile with a window keeps no originals.
 - **Voice sessions' scratch** (with the voice personas, on by default; `-c voicePersonas=false` leaves them out;
   `lambda/jobs/retention/voice_scratch.py`, [voice-personas.md](voice-personas.md)). A voice session's start writes
@@ -1205,7 +1208,7 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A memory someone typed or imported themselves (`user_explicit`, an import's document) that quotes the review | `voc-memory` | Their own words, not derived from the lake: not indexed by review. An admin who knows of one asks its owner to edit or forget it |
 | Idempotency rows of the processor | `voc-idempotency` | Keyed by a hash of the message, they may cache the processor's response for up to an hour, then expire through the table's TTL (`expiration`); wait an hour, or delete the row by hand |
 | Whole-file CSV / JSON uploads that also hold rows that were not erased | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
-| An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | No row links an item to its file: the job lists the folder as `files_needing_review` when it deleted an import's item and the folder holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
+| An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | Since 8.01.00 each item names its file (`import_file_uri`): the job lists that file as `files_needing_review` when it deleted an import's item; for an item stored before, the folder when it holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
 | A project's product documents (uploads and their extracted text, a PDF, DOCX or PPTX under `source/`, and a link's or an interview's text under `extracted/`) | a workspace's `ws/<ws>/projects/<id>/product_docs/`; the deployment's `projects/<id>/product_docs/` | An erasure by email without a source lists the documents whose filename or text holds the address as `files_needing_review`, and those it cannot judge as `files_not_checked` (in each workspace: images, other kinds, unreadable text; in the deployment's projects, judged by their extracted text of any kind, a document with none; both in the job view and Administration's erasure panel too). Look through each and delete a document that names the person from its project. A document not checked does not close the workspace's exports: its copy in an export's zip stays until the zip expires (10 days) |
 | A reviewer's comments, a review link's audience, a project's owner and member addresses in the deployment's own projects, for an erasure by email that finished on 7.09.05 or earlier | `voc-projects` (`DCOMMENTS#…`, `DOCSHARE#…`, a project's `META`) | Reached now: run such an erasure again (the job kept only the address's hash) |
 | Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | See the archive naming note above |
