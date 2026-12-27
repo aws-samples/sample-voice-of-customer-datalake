@@ -73,8 +73,9 @@ DAILY_CAP_REFUSAL: Final = 'daily_cap'
 SEND_COUNT_TTL: Final = timedelta(days=3)
 #: The limit on every scope's emails of a day together, when a workspace's ask counts one (8.00.00, G24): the most
 #: any one scope's ``daily_send_cap`` may be (shared/participants_settings.py), the total the shared count already held
-#: before (a cap was checked against every scope's count). The SES account's own quota stays the deployment's, by
-#: design.
+#: before (a cap was checked against every scope's count). Decided (owner, 2026-12-26): 5,000 a UTC day for every scope
+#: together, fixed here and not a setting, since every scope sends from the one SES account and shares its sending
+#: reputation (docs/participants.md). The SES account's own quota stays the deployment's, by design.
 DEPLOYMENT_DAILY_CEILING: Final = MAX_DAILY_CAP
 RCPT_QUEUED: Final = 'queued'
 RCPT_SENT: Final = 'sent'

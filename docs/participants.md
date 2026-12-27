@@ -45,7 +45,9 @@ the workspace's forms (`form_not_found` otherwise), and its emails use the works
 cap). The cap counts the workspace's own emails (`SENDCOUNT#{day}` / `SCOPE#{ws}`), so another workspace's sends never
 use it up; every scope's emails together stay under the deployment's ceiling of 5,000 a day (`DEPLOYMENT_DAILY_CEILING`
 in `shared/participants_asks.py`, the most one scope may set), on the deployment's one sending account, whose SES quota
-stays the deployment's by design. A person's own 50 a day is theirs whichever scope they send in. The admin rules below ("admin", "an administrator's") mean
+stays the deployment's by design. The ceiling is decided (owner, 2026-12-26): 5,000 emails a UTC day for every scope
+together, fixed in code, not a setting, because every scope sends from the one SES account and its sending reputation
+is shared; a deployment that needs more raises its SES quota and the constant together, in a release. A person's own 50 a day is theirs whichever scope they send in. The admin rules below ("admin", "an administrator's") mean
 the workspace's admin there.
 
 **Outside a workspace** access is "every signed-in user" unless the table says otherwise; every read of people,
