@@ -1375,12 +1375,6 @@ _DEPLOYMENT_COPIES = (FORM_A, FORM_A2)
 _FORM_IDS = {'A': {'form_id': FORM_A}, 'B': {'form_id': FORM_B}, UNKNOWN: {'form_id': 'ff_' + 'f' * 32}}
 #: The second forms (and the deployment's second) were made by the import wizard: the import takes their rows.
 _IMPORTED_FORMS = frozenset({FORM_A2, FORM_B2, FORM_DEPLOYMENT2})
-#: Without the header, a delete of A's id is the 404 (``_refuse_a_workspaces_id``), of an unknown one the
-#: deployment's idempotent success.
-_DELETE_GAP = KnownGap(
-    reason="reported to voc-lead 2026-11-26 (~/reports/mut-voc-mp2.md, item 6): it tells a workspace's form ids from "
-           'unknown ones; nothing read or changed',
-    a_answer=(404, {'success': False, 'error': 'Form not found'}), unknown_answer=(200, {'success': True}))
 _IMPORTED_IDS = {'A': {'form_id': FORM_A2}, 'B': {'form_id': FORM_B2}, UNKNOWN: {'form_id': 'ff_' + 'e' * 32}}
 _COMPARED_IDS = {'A': {'form_id': FORM_A, 'other': FORM_A2}, 'B': {'form_id': FORM_B, 'other': FORM_B2},
                  UNKNOWN: {'form_id': 'ff_' + 'f' * 32, 'other': 'ff_' + 'e' * 32}}
@@ -1445,9 +1439,10 @@ def feedback_forms_world(lambda_context: Any) -> Generator[World]:
 
 # ── voc-manual-import-api (lambda/api/manual_import_handler.py): the import wizard and its history ──
 
-#: A parse job and an import run of each workspace and of the deployment. A job's key is its id alone
-#: (``MANUAL_IMPORT#{id}``), so only the job's ``workspace_id`` keeps it where it started (``_require_job``): without
-#: the header A's job is refused as an unknown one, and the deployment's own is read. A run lives in its place's
+#: A parse job and an import run of each workspace and of the deployment. A workspace's job is in its own partition
+#: (``WS#{ws}#MANUAL_IMPORT`` / ``JOB#{id}``, shared/manual_import_jobs.py, 8.00.00), the deployment's at
+#: ``MANUAL_IMPORT#{id}``, and each names where it started (``_require_job``): without the header A's job is refused
+#: as an unknown one, and the deployment's own is read. A run lives in its place's
 #: partitions (shared/import_runs.py), so the deployment has its own run under A's run id, which a request without
 #: the header reads. Run ids are UUIDs (``get_import_run`` reads no other).
 JOB_A, JOB_B, JOB_DEPLOYMENT = 'job-a1', f'job-{B_MARK}1', 'job-d1'
@@ -1475,14 +1470,15 @@ def _import_profile(_table: object, source_id: object = None, scope: Any = None)
 def _seed_imports(aggregates: Any) -> None:
     """The three places' parse jobs (completed) and import runs (summary and detail rows)."""
     from shared.import_runs import ImportCounts, ImportRun, _rows
+    from shared.manual_import_jobs import job_key
     from shared.ws_repo import WorkspaceScope
 
     for ws, job, run, mark in ((WS_A, JOB_A, RUN_A, A_MARK), (WS_B, JOB_B, RUN_B, B_MARK),
                                (None, JOB_DEPLOYMENT, RUN_A, 'before_workspaces')):
-        job_row = {'pk': f'MANUAL_IMPORT#{job}', 'sk': 'JOB', 'status': 'completed', 'source_origin': 'example',
+        scope = WorkspaceScope(ws) if ws is not None else None
+        job_row = {**job_key(job, scope), 'status': 'completed', 'source_origin': 'example',
                    'source_url': f'https://reviews.example.com/{mark}', 'raw_text': f'{mark} reviews', 'reviews': []}
         aggregates.put_item(Item=job_row if ws is None else {**job_row, 'workspace_id': ws})
-        scope = WorkspaceScope(ws) if ws is not None else None
         for row in _rows(ImportRun(method='csv', source=f'{mark} file', actor='sub-ada', started_at='2026-11-01T00:00:00+00:00',
                                    counts=ImportCounts(received=1, imported=1), run_id=run),
                          datetime(2026, 11, 1, tzinfo=UTC), scope):
@@ -2607,7 +2603,7 @@ CASES: dict[tuple[str, str], RouteCase] = {
         without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,
         deployment_admins_without_a_workspace=True),
     ('feedback_form_handler.py', 'DELETE /feedback-forms/<form_id>'): RouteCase(
-        ids=_FORM_IDS, without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM, known_gap=_DELETE_GAP,
+        ids=_FORM_IDS, without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,
         deployment_admins_without_a_workspace=True),
     # The admin-only writes (``_require_test_link_admin``, ``_require_import_admin``; deleting test responses, an admin
     # or the form's creator): without the header only a deployment admin may make them.

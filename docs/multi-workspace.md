@@ -183,8 +183,9 @@ checks `ws_repo.workspace_is_active` before it writes.
   `WS#{ws}#CONVERSANTS` / `{sub}` (`first_at`) lists every owner, put if absent first and never removed (`ws_repo.py`
   `conversants_pk`, `conversations.py` `record_conversant`, `record.ts` `conversantKey`; lockstep in
   `voc-datalake/schemas/conversation-keys-cases.json`). Older conversations show read-only as "Conversations from
-  before workspaces". Known gap: a deleted conversation's or product document's `AUDIT#delete` row sits in the
-  deployment's audit partition, outside the workspace's export.
+  before workspaces". A deleted conversation's or product document's `AUDIT#delete` row (in the deployment's
+  partition, naming the workspace) is copied into the workspace's own `AUDIT#WS#{ws}` since 8.00.00
+  (`lambda/shared/delete_audit.py` `workspace_twin`), which its export carries and its hard delete keeps.
 - **Memory** (`lambda/shared/memory_store.py`): `WS#{ws}#MEM#company`, `WS#{ws}#MEM#user#{sub}`,
   `WS#{ws}#MEMSTATUS#…` in `gsi1pk`, `WS#{ws}#MEMEVT#…`, `WS#{ws}#MEMCURSOR`, `WS#{ws}#MEMIMPORT`. The `/memory` routes
   resolve the workspace (`lambda/api/memory_handler.py`): its admins curate, a viewer reads only, imports go under
@@ -446,7 +447,8 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
 - **IAM** (`lib/utils/workspace-secrets.ts`), each grant on one workspace id segment (`ws_` and 26 `?`): an ingestor role
   may `ssm:GetParameter` only its plugins' names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
   (`lib/stacks/api-stack.ts`), the integrations and scrapers roles Get/Put on `…/credentials/*` and GetParametersByPath,
-  no delete. The workspaces API holds no SSM or Secrets Manager grant. IAM never separates workspaces, and plugins on
+  no delete, and an explicit Deny on `…/credentials/_*` (the design-tool tokens, the Radar Exa key) and the key's use
+  for those names (8.00.00); their status lists the path without decryption, then reads each plugin's own name. The workspaces API holds no SSM or Secrets Manager grant. IAM never separates workspaces, and plugins on
   `IngestionLambdaRole` can read each other's: the code, which builds each name from the verified scope, is the boundary.
 - **Limits** per account and region ([deployment.md](deployment.md#ssm-parameter-store-limits-a-workspaces-credentials)):
   GetParameter about 40 TPS, 10,000 standard parameters. Runs retry throttles up to 10 attempts (`get_ssm_run_client`);
@@ -470,8 +472,8 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `resolve_workspace`, `request_workspace` (`DEPLOYMENT` when no workspace is named), `ws_repo.message_scope`,
   `design_references.attributed_event_scope`, `request_workspace.board_page_workspace` and
   `email_intake.intake._model_scope` (a workspace's email: the relevance gate and the attachment summaries); a plan
-  step counts to its plan's workspace. The manual import processor attributes a paste parse by its job row's
-  `workspace_id` (`ws_repo.message_scope`), and the product-doc extractor's usage line names an admitted upload's
+  step counts to its plan's workspace. The manual import processor attributes a paste parse by the workspace its invoke names, whose
+  own partition holds the job row (`ws_repo.message_scope`), and the product-doc extractor's usage line names an admitted upload's
   workspace. Every invocation starts `UNATTRIBUTED` (`measure_invocation_cost`). A thread pool's workers run in a copy
   of the caller's context (`shared/concurrency.py` `ordered_map`, or `contextvars.copy_context().run`), so a
   workspace's parallel persona, review and avatar calls read its picks and count to it; a bare pool would start each
@@ -508,8 +510,10 @@ shows an estimate from list prices, never a bill. No `-c` flag.
 - **Not counted:** image calls (`shared/avatar.py`, `shared/image_model_status.py`: a workspace's avatar calls count to
   no workspace, and the image quota is the account's); the product-document extractor's line (its log group is
   VocCoreStack's). Ingested reviews, browser sessions, Comprehend and Translate are not metered.
-- **Known gaps.** During a delete's 21-minute fence a day can be counted twice (own row and `deleted_workspaces`). The
-  Product tab's per-person daily caps are per workspace, so a person in N workspaces gets N times a cap.
+- **Known gaps.** During a delete's 21-minute fence a day can be counted twice (own row and `deleted_workspaces`).
+- **One cap a person.** The Product tab's per-person daily caps (link reads, file reads, extracts) are counted
+  deployment-wide since 8.00.00 (`shared/product_sources.py` `person_counter_key`), so a person in N workspaces has
+  each cap once; a project's caps stay its workspace's.
 
 ## Export and delete
 
@@ -613,7 +617,7 @@ of the workspace, every key the workspace's).
    - **The sweeps**, in order, a page at a time from a checkpoint (`SWEEPS` in `sweeps.py`; the grants in
      `lib/utils/workspace-delete-grants.ts`, kept equal by a test): credentials; feedback (one tombstone per item,
      `AUDIT#tombstone#<source>` / `{ws}#{id}`, paced near 800 a second, then batch deletes); counters; run, breaker, log,
-     config, form, import and job rows; watermarks; memory (tombstone `AUDIT#tombstone#memory` / `{ws}#{memory id}`);
+     config, form, import and job rows (with the paste parse jobs, `WS#{ws}#MANUAL_IMPORT`, since 8.00.00); watermarks; memory (tombstone `AUDIT#tombstone#memory` / `{ws}#{memory id}`);
      exports; every version and open upload under `ws/{ws}/` of the raw bucket, then the S3 import bucket; Radar;
      feedback boards; settings, `USERCTX` rows and the members' morning briefs (`WS#{ws}#BRIEF`); review links (`release_share_route`); projects (registry
      `WS#{ws}#PROJECT_IDS`, `release_project_claim`) and the company persona library; participants; the Documents

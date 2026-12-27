@@ -144,6 +144,10 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   { table: 'featureRequestsTable', rolePathSuffix: '/EngagementLambdaRole' },
   // A deleted conversation.
   { table: 'conversationsTable', rolePathSuffix: '/ChatLambdaRole' },
+  // (8.00.00, G18) A workspace's deleted conversation's record copied into its own audit (AUDIT#WS#<ws> only,
+  // lambda/shared/delete_audit.py workspace_twin); the persona generator's the same for a workspace's replaced personas.
+  { table: 'workspacesTable', rolePathSuffix: '/ChatLambdaRole', partitionKey: 'AUDIT#WS#*' },
+  { table: 'workspacesTable', rolePathSuffix: '/PersonaGeneratorRole', partitionKey: 'AUDIT#WS#*' },
   // A platform admin's entry into a workspace and a workspace's creation (AUDIT#WS#<ws>; the only audit partitions
   // its PutItem's LeadingKeys reach, lib/stacks/api-workspaces-lambda.ts).
   { table: 'workspacesTable', rolePathSuffix: '/WorkspacesLambdaRole' },

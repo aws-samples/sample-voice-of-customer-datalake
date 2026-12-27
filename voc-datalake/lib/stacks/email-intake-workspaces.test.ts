@@ -64,11 +64,15 @@ describe('email inbox: a workspace\'s mail (E2)', () => {
         Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WATERMARK_DIRECTORY_PARTITION] } },
       })]) },
     })).not.toThrow();
-    expect(WATERMARK_DIRECTORY_PARTITION).toBe('WS#*#WATERMARK_KEYS');
+    expect(WATERMARK_DIRECTORY_PARTITION).toBe(`WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`);
   });
 
-  it('puts a workspace\'s raw copy under its own ws/*/raw/email_intake/ prefix', () => {
-    expect(WORKSPACE_RAW_EMAIL_PREFIX).toBe('ws/*/raw/email_intake/');
+  it('puts a workspace\'s raw copy under its own ws/{one id}/raw/email_intake/ prefix, never ws/*', () => {
+    // G16 (8.00.00): `ws/*/raw/…`'s `*` crosses `/`, so it reached any prefix ending in `/raw/email_intake/`.
+    expect(WORKSPACE_RAW_EMAIL_PREFIX).toBe(`ws/ws_${'?'.repeat(26)}/raw/email_intake/`);
     expect(policies()).toContain(`/${WORKSPACE_RAW_EMAIL_PREFIX}*`);
+    const intake = JSON.stringify(Object.values(ingestion.findResources('AWS::IAM::Policy'))
+      .filter((policy) => JSON.stringify(policy.Properties.Roles).includes('EmailIntakeRole')));
+    expect(intake).not.toContain('/ws/*/');
   });
 });

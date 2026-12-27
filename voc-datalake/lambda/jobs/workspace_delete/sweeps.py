@@ -100,6 +100,7 @@ from shared.indexes import (
 )
 from shared.library_keys import library_pk, listed_chunk_partitions
 from shared.logging import logger
+from shared.manual_import_jobs import MANUAL_IMPORT_JOBS_PK
 from shared.memory_partitions import memory_partitions
 from shared.metric_keys import (
     CATEGORY_PREFIX,
@@ -2115,6 +2116,9 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     # The forms partition and, beside it, the forms' test responses (7.55.00's AI review: their own partition, so
     # voc-retention's delete names it alone, shared/form_test_responses.py).
     'feedback_forms': lambda ctx: [ctx.scope.key(FEEDBACK_FORM_PK), ctx.scope.key(TEST_RESPONSES_PK)],
+    # A workspace's paste parse jobs (8.00.00, G7, shared/manual_import_jobs.py): one partition, each job's pasted
+    # text and its parsed reviews (their hour's ttl aside, the delete does not wait for it).
+    'manual_import_jobs': lambda ctx: [ctx.scope.key(MANUAL_IMPORT_JOBS_PK)],
     'erasure_jobs': lambda ctx: [erasure_job_pk(ctx.scope)],
     # A workspace's category reprocess jobs and their LOCK (7.13.00, shared/reprocess_jobs.py).
     'reprocess_jobs': lambda ctx: [reprocess_job_pk(ctx.scope)],
@@ -2175,6 +2179,7 @@ SWEEPS: Final = (
     *(_family(name) for name in ('source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
                                  'prototype_pins', 'feedback_forms')),
     owner_list_sweep('import_runs', OWNER_LISTS['import_runs']),
+    _family('manual_import_jobs'),
     _family('erasure_jobs'),
     _family('reprocess_jobs'),
     _family('web_review_methods'),

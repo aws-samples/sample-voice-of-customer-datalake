@@ -9,6 +9,7 @@ from typing import Final
 from jobs.workspace_delete.sweeps import WORK_PARTITION, WORKSPACE_SETTINGS_KINDS
 from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.import_runs import LIST_PK
+from shared.manual_import_jobs import MANUAL_IMPORT_JOBS_PK
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.ws_repo import WATERMARK_DIRECTORY
 
@@ -41,6 +42,9 @@ FAMILIES: Final = {
     'plugin_config_history_pk': 'plugin_configs', 'plugin_config_history_key': 'plugin_configs',
     FEEDBACK_FORM_PK: 'feedback_forms', TEST_RESPONSES_PK: 'feedback_forms', 'pin_forms_pk': 'feedback_forms',
     'pins_pk': 'prototype_pins', LIST_PK: 'import_runs',
+    # Its paste parse jobs (WS#{ws}#MANUAL_IMPORT / JOB#{job}, 8.00.00 G7, shared/manual_import_jobs.py): the pasted
+    # text, swept rather than left to its hour's ttl.
+    MANUAL_IMPORT_JOBS_PK: 'manual_import_jobs',
     'watermark_key': 'watermarks', 'watermark_directory_key': 'watermarks', WATERMARK_DIRECTORY: 'watermarks',
     'delete_work_pk': WORK_PARTITION,
     's3_key': 'objects', 's3_prefix': 'objects', 'exports_prefix': 'objects',
@@ -100,11 +104,9 @@ FAMILIES: Final = {
     # shared/product_proposals.py): a count only each, kept two days (shared/aws.py count_once's ttl).
     'link_reads_key': ('TTL: voc-aggregates WS#{ws}#PRODUCTURL#PROJECT#{id}#{day} counters hold a count only and '
                        'expire two days after their day'),
-    'link_read_counters': ('TTL: voc-aggregates WS#{ws}#PRODUCTURL#USER#{sub}#{day} counters hold a count only and '
-                           'expire two days after their day'),
-    'file_read_counters': ('TTL: voc-aggregates WS#{ws}#PRODUCTFILE#USER#{sub}#{day} counters hold a count only and '
-                           'expire two days after their day'),
-    'extract_counter_keys': ('TTL: voc-aggregates WS#{ws}#PRODUCTX#… counters hold a count or the last extract\'s '
+    # (A person's own counters, PRODUCTURL#USER#… and PRODUCTFILE#USER#…, are deployment-wide since 8.00.00, G17: one
+    # cap a person across every workspace, no family of a workspace.)
+    'extract_counter_keys': ('TTL: voc-aggregates WS#{ws}#PRODUCTX#PROJECT#… counters hold a count or the last extract\'s '
                              'time only and expire two days after they were written (an extract started in a '
                              'workspace counts them there, since 3h-S8)'),
     # A workspace's people and lists in voc-participants (7.31.00, shared/participants_keys.py): every LIST#, PERSON#

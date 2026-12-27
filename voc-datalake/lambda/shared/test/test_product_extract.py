@@ -3,6 +3,7 @@ refusal, timeout and cut, and the proposal it writes. The answer's validation is
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -124,6 +125,31 @@ def test_a_workspace_job_reads_writes_and_releases_in_its_workspace_only(world):
     assert 'lock_id' not in lock
     assert world.s3.reads == [f'{folder}/extracted/a1.txt']
     assert [item for item in world.table.scan()['Items'] if not item['pk'].startswith('WS#')] == deployment
+
+
+#: The document generator's GetObject of a workspace's image upload (lib/stacks/api-job-lambdas.ts
+#: WORKSPACE_PRODUCT_SOURCE_IMAGE_READ, pinned there to this string by api-product-extract.test.ts).
+WORKSPACE_IMAGE_GRANT = f"ws/ws_{'?' * 26}/projects/*/product_docs/raw/*"
+
+
+def test_a_workspace_jobs_image_is_sent_itself_from_its_workspaces_key_which_the_role_may_read(world):
+    """G2 (8.00.00): a workspace takes an image upload as the deployment does, so its extract sends the image read at
+    ``ws/{ws}/projects/{id}/product_docs/raw/{doc}.png``; the role's grant names that key's pattern (before, only the
+    deployment's ``projects/*/product_docs/raw/*``: the read was AccessDenied)."""
+    scope = WorkspaceCtx().workspace
+    assert scope is not None
+    pk, folder = f'WS#{scope.ws}#PROJECT#{PROJECT}', f'ws/{scope.ws}/{FOLDER}'
+    world.table.put_item(Item={'pk': pk, 'sk': 'META', 'project_id': PROJECT, 'name': 'Orbit in A'})
+    world.s3.objects[f'{folder}/raw/shot.png'] = PNG
+    world.s3.objects[f'{folder}/extracted/shot.txt'] = b'A design description'
+    world.table.put_item(Item={'pk': pk, 'sk': 'PRODUCT_DOC#shot', 'doc_id': 'shot', 'status': 'ready',
+                               'source_kind': 'file', 'content_type': 'image/png', 'filename': 'shot.png',
+                               'created_at': '2026-11-01T00:00:00+00:00'})
+    assert proposals.take_lock(world.table, PROJECT, 'lock-1', 'sub', datetime.now(UTC), workspace=scope)
+    _result, ask = _run(world, ctx=WorkspaceCtx())
+    assert {'image': {'format': 'png', 'source': {'bytes': PNG}}} in _call(ask).content
+    assert world.s3.reads == [f'{folder}/raw/shot.png']
+    assert [fnmatch.fnmatchcase(key, WORKSPACE_IMAGE_GRANT) for key in world.s3.reads] == [True]
 
 
 class TestTheSources:

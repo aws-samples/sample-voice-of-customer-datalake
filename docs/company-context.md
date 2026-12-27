@@ -152,8 +152,9 @@ and `icons_*` only (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern, nev
 `ssm:GetParameter`/`PutParameter` on `/voc/ws/{one id}/credentials/_design_tools` only, with the deployment key
 through SSM for that name (`lib/utils/workspace-secrets.ts` `grantWorkspaceDesignToolsReadWrite`; no plugin's
 credentials, no delete). The other way round, the integrations and scrapers APIs' grant on every plugin's
-`credentials/*` reaches that name in IAM too; only their code, which builds plugin ids only, keeps them from it
-(soft isolation, as between plugins). Its environment gains `DESIGN_INTEGRATIONS_SECRET_ARN`, `DESIGN_CAPTURE_FUNCTION`,
+`credentials/*` would reach that name too: since 8.00.00 an explicit Deny on `credentials/_*` (their
+`ssm:GetParameter`/`PutParameter`, and `kms:Decrypt`/`Encrypt` for those names by the parameter's encryption context)
+keeps them off it in IAM, and their status read lists the path without decryption. Its environment gains `DESIGN_INTEGRATIONS_SECRET_ARN`, `DESIGN_CAPTURE_FUNCTION`,
 `RAW_DATA_BUCKET`, `WORKSPACE_PARAMETER_PREFIX` and `WORKSPACE_PARAMETER_KEY_ARN`. The users Lambda's aggregates grant
 stays item-level (`GetItem`, `PutItem`, `BatchGetItem` and the cache version bump).
 

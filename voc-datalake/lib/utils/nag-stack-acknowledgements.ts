@@ -9,7 +9,7 @@
  * IAM is scoped to the concrete gateway ARN), and the use-case half carries its own resource-scoped
  * acknowledgements inside AnthropicUseCaseSubmission.
  */
-import { WORKSPACE_PRODUCT_SOURCE_TEXT_READ } from '../stacks/api-job-lambdas';
+import { WORKSPACE_PRODUCT_SOURCE_IMAGE_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ } from '../stacks/api-job-lambdas';
 import type { VocApiStack } from '../stacks/api-stack';
 import type { VocCoreStack } from '../stacks/core-stack';
 import type { VocIngestionStack } from '../stacks/ingestion-stack';
@@ -21,6 +21,7 @@ import {
   WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_VOICE_SCRATCH_PREFIX,
 } from '../stacks/core-buckets';
 import { DESIGN_ICONS_NAME, LOGO_PREVIEW_NAME } from '../stacks/design-capture';
+import { WORKSPACE_RAW_EMAIL_PREFIX } from '../stacks/email-intake';
 import { DEPLOYMENT_PRODUCT_DOC_READS, LIBRARY_TEXT_READS, WORKSPACE_PRODUCT_DOC_READS } from '../stacks/retention-worker';
 import { acknowledgeNag } from './nag-ack';
 import {
@@ -47,7 +48,7 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`),
       // (E2, 7.331.00) a workspace's email: the email inbox's write-once Put of its raw copy under ws/{one id}/raw/email_intake/
       // (email-intake.ts WORKSPACE_RAW_EMAIL_PREFIX).
-      raw.arnForObjects('ws/*/raw/email_intake/*'),
+      raw.arnForObjects(`${WORKSPACE_RAW_EMAIL_PREFIX}*`),
     ]),
     ...rawDataPrefixSuppressions(raw, [
       'company-context/design/logo_preview_*', 'company-context/design/icons_*', 'raw/email_intake/*',
@@ -134,6 +135,9 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       // ws/{one id}/projects/*/product_docs/extracted/*: the document generator's read of a workspace's product
       // sources' text (3h-S8: the extract runs in its job's workspace), beside the deployment's below.
       raw.arnForObjects(WORKSPACE_PRODUCT_SOURCE_TEXT_READ),
+      // ws/{one id}/projects/*/product_docs/raw/*: its read of a workspace's image upload (8.00.00: the extract sends
+      // a workspace's image as the deployment's), beside the deployment's below.
+      raw.arnForObjects(WORKSPACE_PRODUCT_SOURCE_IMAGE_READ),
       // ws/{one id}/raw/feature_requests/*: the engagement API's write-once Puts of a workspace's board copies, as
       // raw/feature_requests/* below for the deployment's (7.494.00).
       raw.arnForObjects(WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS),
@@ -144,7 +148,7 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       'avatars/*', 'company-context/*', 'company-context/design/logo_preview_*', 'company-context/design/icons_*',
       'library/*', 'memory-imports/*', 'projects/*/product_docs/*',
       // The document generator's read of an image upload (7.104.00), never source/, and of the deployment's sources'
-      // text (a workspace's: WORKSPACE_PRODUCT_SOURCE_TEXT_READ, above).
+      // text (a workspace's: WORKSPACE_PRODUCT_SOURCE_TEXT_READ and WORKSPACE_PRODUCT_SOURCE_IMAGE_READ, above).
       'projects/*/product_docs/raw/*', 'projects/*/product_docs/extracted/*',
       'prototypes/*', 'raw/github_issues/*', 'raw/feedback_form/*', 'raw/feature_requests/*', 'scratch/document_jobs/*',
       // With the voice personas (7.69.00): the projects API's voice sessions' scratch files.

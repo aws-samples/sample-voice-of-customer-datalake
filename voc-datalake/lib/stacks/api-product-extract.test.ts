@@ -16,7 +16,9 @@ import { itemAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
-import { PRODUCT_SOURCE_IMAGE_READ, PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ } from './api-job-lambdas';
+import {
+  PRODUCT_SOURCE_IMAGE_READ, PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_IMAGE_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ,
+} from './api-job-lambdas';
 
 beforeAll(() => {
   apiTemplate();
@@ -61,15 +63,17 @@ describe('the document generator streams the product extract', () => {
     expect(s3Reads('product_docs/source/')).toStrictEqual([]);
   });
 
-  it("reads a workspace's sources' text by its own pattern in the same statement (3h-S8: the extract runs in its job's workspace)", () => {
+  it("reads a workspace's sources' text and image by their own patterns in the same statement (the extract runs in its job's workspace)", () => {
     const product = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('/product_docs/'));
     expect(product).toHaveLength(1);
-    // `projects/{id}/…` and `ws/{one ws id}/projects/{id}/…`, each by its own pattern, the text only (an image is refused
-    // at upload in a workspace until the model picks move, decision 6, so only the deployment's raw/ is read).
+    // `projects/{id}/…` and `ws/{one ws id}/projects/{id}/…`, each by its own pattern: the text (3h-S8) and, since
+    // 8.00.00, a workspace's image upload, which the extract sends as the deployment's (before, AccessDenied).
     expect(WORKSPACE_PRODUCT_SOURCE_TEXT_READ).toBe(`ws/ws_${'?'.repeat(26)}/${PRODUCT_SOURCE_TEXT_READ}`);
+    expect(WORKSPACE_PRODUCT_SOURCE_IMAGE_READ).toBe(`ws/ws_${'?'.repeat(26)}/${PRODUCT_SOURCE_IMAGE_READ}`);
     const resource = itemAt(product, 0).resource;
-    expect([PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ]
-      .filter((key) => !resource.includes(`/${key}"`))).toStrictEqual([]);
+    expect([
+      PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ, WORKSPACE_PRODUCT_SOURCE_IMAGE_READ,
+    ].filter((key) => !resource.includes(`/${key}"`))).toStrictEqual([]);
   });
 
   // The job row of a workspace is WS#{ws}#PROJECT#{id} / JOB#… and its index partition WS#{ws}#STATUS#… (lambda/shared/

@@ -415,7 +415,10 @@ describe('cdk-nag acknowledgements', () => {
       // are each workspace's own segments, `…/engineering/ws/ws_<26 ?>/*`, `…/engineering-token/ws/ws_<26 ?>/*` and
       // `…/engineering-kiro/ws/ws_<26 ?>/*` (whatever the harness), in place of the two paths whole (now only with
       // -c engineeringWorkspace) and a workspace's Kiro key's one name, three findings for two.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 214, used: 214 });
+      // 214 -> 215 (8.00.00 per workspace, X5 G2): the document generator's read of a workspace's image upload,
+      // `ws/{one id}/projects/*/product_docs/raw/*` (api-job-lambdas.ts WORKSPACE_PRODUCT_SOURCE_IMAGE_READ), a finding
+      // of VocApiStack's objects' acknowledgement.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 215, used: 215 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

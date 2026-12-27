@@ -67,7 +67,10 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // voc-workspaces (voc-retention's de-identification) gets the forge Deny.
   // The projects API's pin form lookup policy (3h-S7): named a writer of AUDIT#WS#* only so that no forge Deny in it
   // cancels the resolution policy's put the same role holds; it puts FORM#pf_ rows alone.
-  WorkspacesTable: ['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/UsersLambdaRole',
+  // (8.00.00, G18) The chat API and the persona generator: a workspace's delete record's copy in its own audit
+  // (AUDIT#WS#* only, lambda/shared/delete_audit.py workspace_twin).
+  WorkspacesTable: ['VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole',
+    'VocApiStack/PersonaGeneratorRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
     // A trial's end (7.71.00): its trial_paused and plugin_disabled rows (AUDIT#WS#* only).
     'VocProcessingStack/TrialExpiryRole',
@@ -191,10 +194,11 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect(deniedPut('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context')).toBe(true);
   });
 
-  it('only the settings, users, logs and feedback-form APIs, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
+  it('only the settings, users, logs, feedback-form and chat APIs, the persona generator, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
     const holders = [...byRole].filter(([, statements]) => denied(statements, AUDIT_DENY_OTHER_PARTITION_SID) !== NO_STATEMENT);
-    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/FeedbackFormLambdaRole',
-      'VocApiStack/LogsLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/SettingsLambdaRole',
+    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/ChatLambdaRole',
+      'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole', 'VocApiStack/PersonaGeneratorRole',
+      'VocApiStack/PinFormLookupPolicy', 'VocApiStack/SettingsLambdaRole',
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy',
       'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionRole',
       'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole']);
@@ -224,6 +228,14 @@ describe('audit rows (AUDIT#*) across every stack', () => {
         'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
     ]);
   });
+
+  it.each(['VocApiStack/ChatLambdaRole', 'VocApiStack/PersonaGeneratorRole'])(
+    '%s puts no audit row in voc-workspaces but a workspace delete record\'s copy in AUDIT#WS#* (G18)', (role) => {
+      expect(partitionLimits(role)).toStrictEqual([
+        { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+          'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
+      ]);
+    });
 
   it('the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)', () => {
     expect(partitionLimits('VocApiStack/PinFormLookupPolicy')).toStrictEqual([

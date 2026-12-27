@@ -38,9 +38,10 @@ other's marks) and an audit row (ids only, never content; ``audit_pk``: ``AUDIT#
 under ``WS#{ws}#``), all in the one transaction; an accepted value the reviewer edited is
 recorded as theirs (``by`` ``person``, or ``assistant`` for an autonomous caller), the proposal's id and sources kept.
 
-The limits are shared/aws.py ``count_once`` counters in voc-aggregates (``extract_counter_keys``, a workspace's under
-``WS#{ws}#``), all three counted at once or none: 1 extract a minute and 10 a day per project, 20 a day per person
-(429 ``rate_limited``).
+The limits are shared/aws.py ``count_once`` counters in voc-aggregates (``extract_counter_keys``: a project's in its
+scope, a workspace's under ``WS#{ws}#``; a person's deployment-wide since 8.00.00, one cap across every workspace),
+all three counted at once or none: 1 extract a minute and 10 a day per project, 20 a day per person (429
+``rate_limited``).
 """
 from __future__ import annotations
 
@@ -711,13 +712,15 @@ def extract_counter_keys(project_id: str, subject: str, now: datetime, *,
                          workspace: WorkspaceScope | None) -> tuple[tuple[dict[str, str], int], ...]:
     """The extract limits' rows and their limits in voc-aggregates: the project's last extract (one in any rolling
     ``EXTRACT_WINDOW``, 7.135.00: the UTC calendar minute let 12:00:59.9 and 12:01:00.1 both pass) and its count of
-    ``now``'s UTC day, and the person's of that day, in ``workspace`` (``WS#{ws}#…``; None: the deployment's)."""
+    ``now``'s UTC day, in ``workspace`` (``WS#{ws}#…``; None: the deployment's), and the person's of that day across
+    every scope (8.00.00, G17: counted per workspace, a person in N workspaces had N times the cap; a count keyed by
+    their sub only, expiring with the counters' ttl, as shared/product_sources.py ``person_counter_key``)."""
     day = f'{now:%Y-%m-%d}'
     return (({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#LAST'), 'sk': 'LAST'},
              ONE_PER_WINDOW),
             ({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#{day}'), 'sk': 'COUNT'},
              PROJECT_EXTRACTS_PER_DAY),
-            ({'pk': scoped_pk(workspace, f'PRODUCTX#USER#{subject}#{day}'), 'sk': 'COUNT'}, PERSON_EXTRACTS_PER_DAY))
+            ({'pk': f'PRODUCTX#USER#{subject}#{day}', 'sk': 'COUNT'}, PERSON_EXTRACTS_PER_DAY))
 
 
 def count_extract(aggregates: Any, project_id: str, subject: str, now: datetime, *,

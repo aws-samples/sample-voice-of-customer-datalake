@@ -102,7 +102,8 @@ def _stopped_partway(world: World, name: str) -> None:
 def test_the_entries_run_in_the_designs_order():
     assert [sweep.name for sweep in SWEEPS] == [
         'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs',
-        'plugin_configs', 'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods',
+        'plugin_configs', 'prototype_pins', 'feedback_forms', 'import_runs', 'manual_import_jobs', 'erasure_jobs',
+        'reprocess_jobs', 'web_review_methods',
         'board',
         'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
         'category_access', 'user_contexts', 'docshares', 'projects',
@@ -355,6 +356,7 @@ class TestCounters:
     ('plugin_configs', ['PLUGIN_CONFIG', 'PLUGIN_CONFIG#HISTORY']),
     ('feedback_forms', ['FEEDBACK_FORM', 'FEEDBACK_FORM_TEST']),
     ('import_runs', ['IMPORT_RUN', 'IMPORT_RUN#run1']),
+    ('manual_import_jobs', ['MANUAL_IMPORT']),
     ('erasure_jobs', ['JOB#erasure']),
     ('web_review_methods', ['WEB_REVIEWS#METHODS']),
 ])

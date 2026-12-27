@@ -96,26 +96,40 @@ def read_credentials(client: Any, prefix: str, ws: str, plugin: str) -> dict:
     return _keys_of(_read_parameter(client, credentials_parameter_name(prefix, ws, plugin)))
 
 
+def _listed_plugins(client: Any, path: str) -> list[str]:
+    """The plugin ids among the names directly under ``path``: one paged GetParametersByPath WITHOUT decryption (names
+    only, no key use), so a parameter that is no plugin's (``_design_tools``, ``_radar_exa``) is never decrypted here."""
+    plugins: list[str] = []
+    for page in client.get_paginator('get_parameters_by_path').paginate(
+            Path=path, Recursive=False, WithDecryption=False):
+        for parameter in page.get('Parameters', []):
+            plugin = str(parameter.get('Name') or '')[len(path) + 1:]
+            if is_valid_plugin_identifier(plugin):
+                plugins.append(plugin)
+    return plugins
+
+
 def read_workspace(client: Any, prefix: str, ws: str) -> dict[str, dict]:
-    """Every plugin's bare keys in workspace ``ws``, by plugin id (only plugins with something saved): one paged
-    GetParametersByPath of that workspace's credentials path only (the integrations status). A plugin whose parameter
-    is not a JSON object is left out, with a warning naming the plugin and the error type, so one hand-edited value
-    does not hide every other plugin's status."""
+    """Every plugin's bare keys in workspace ``ws``, by plugin id (only plugins with something saved): the plugin names
+    under that workspace's credentials path (``_listed_plugins``, never decrypted), then one decrypted GetParameter of
+    each plugin's own name (the integrations status). Since 8.00.00 (G15) the operator roles are denied the
+    ``credentials/_*`` names and their key use (lib/utils/workspace-secrets.ts), so the path is no longer read
+    decrypted whole: that read would decrypt them too. A plugin whose parameter is not a JSON object is left out, with
+    a warning naming the plugin and the error type, so one hand-edited value does not hide every other plugin's
+    status; one removed between the listing and its read is left out as nothing saved."""
     path = credentials_path(prefix, ws)
     found: dict[str, dict] = {}
-    for page in client.get_paginator('get_parameters_by_path').paginate(
-            Path=path, Recursive=False, WithDecryption=True):
-        for parameter in page.get('Parameters', []):
-            plugin = parameter['Name'][len(path) + 1:]
-            if not is_valid_plugin_identifier(plugin):
-                continue
-            try:
-                found[plugin] = _keys_of(parameter['Value'])
-            except MalformedCredentials as error:
-                logger.warning("A workspace's credentials parameter is not a JSON object: left out",
-                               extra={'plugin_id': plugin, 'error_type': type(error).__name__})
-                # The metric the webhooks count for the same fault (plugins/_shared/base_webhook.py).
-                metrics.add_metric(name='WorkspaceCredentialsMalformed', unit='Count', value=1)
+    for plugin in _listed_plugins(client, path):
+        raw = _read_parameter(client, credentials_parameter_name(prefix, ws, plugin))
+        if raw is None:
+            continue
+        try:
+            found[plugin] = _keys_of(raw)
+        except MalformedCredentials as error:
+            logger.warning("A workspace's credentials parameter is not a JSON object: left out",
+                           extra={'plugin_id': plugin, 'error_type': type(error).__name__})
+            # The metric the webhooks count for the same fault (plugins/_shared/base_webhook.py).
+            metrics.add_metric(name='WorkspaceCredentialsMalformed', unit='Count', value=1)
     return found
 
 

@@ -212,8 +212,23 @@ class TestAPasteInAWorkspace:
         assert _call(lambda_context, 'GET', path, claims=ADMIN_B, ws=WS_B, path_params={'job_id': job})[0] == 404
         assert _call(lambda_context, 'GET', path, claims=DEPLOYMENT_ADMIN, ws=None, path_params={'job_id': job})[0] == 404
 
+    def test_a_parse_job_and_its_text_are_kept_in_the_workspaces_own_partition(self, world, lambda_context):
+        """G7 (8.00.00): the job row, its pasted text included, is ``WS#{ws}#MANUAL_IMPORT`` / ``JOB#{job}``, never a
+        deployment-wide ``MANUAL_IMPORT#{job}`` row; the processor is told the workspace, so it reads it there."""
+        with patch.object(h, 'invoke_lambda_async') as invoke, patch.object(h, 'MANUAL_IMPORT_PROCESSOR_FUNCTION', 'parser'):
+            status, started = _call(lambda_context, 'POST', '/scrapers/manual/parse', claims=ADMIN_A, ws=WS_A,
+                                    body={'source_url': 'https://g2.com/x', 'raw_text': 'Great product'})
+        assert status == 200
+        job = started['job_id']
+        rows = [item for item in world.aggregates.scan()['Items'] if item.get('raw_text') == 'Great product']
+        assert [(row['pk'], row['sk'], row['workspace_id']) for row in rows] == [
+            (f'WS#{WS_A}#MANUAL_IMPORT', f'JOB#{job}', WS_A)]
+        assert [pk for pk in world.partitions() if pk.startswith('MANUAL_IMPORT#')] == []
+        assert invoke.call_args.args[1]['job_id'] == job
+        assert invoke.call_args.args[1]['workspace_id'] == WS_A
+
     def test_a_confirm_queues_into_the_workspace_and_keeps_its_copy_there(self, world, lambda_context):
-        world.aggregates.put_item(Item={'pk': 'MANUAL_IMPORT#job-a', 'sk': 'JOB', 'status': 'completed',
+        world.aggregates.put_item(Item={'pk': f'WS#{WS_A}#MANUAL_IMPORT', 'sk': 'JOB#job-a', 'status': 'completed',
                                         'source_url': 'https://g2.com/x', 'source_origin': 'g2', 'raw_text': 't',
                                         'reviews': [], 'workspace_id': WS_A})
         status, _body = _call(lambda_context, 'POST', '/scrapers/manual/confirm', claims=ADMIN_A, ws=WS_A,

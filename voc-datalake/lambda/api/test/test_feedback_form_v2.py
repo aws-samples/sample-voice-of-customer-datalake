@@ -381,9 +381,16 @@ class TestEveryFormDeleteIsRecorded:
         assert _tests_of(world, fid, WS) == []
         assert _delete_audit_rows(world) == []
 
-    def test_a_delete_of_an_unknown_id_still_succeeds_and_records_nothing(self, world, lambda_context):
-        assert _call(lambda_context, 'DELETE', '/feedback-forms/f_gone')[0] == 200
+    def test_a_delete_of_an_unknown_id_is_the_404_and_records_nothing(self, world, lambda_context):
+        # G14 (8.00.00): once a success, which told a workspace's form ids (the 404) from unknown ones.
+        assert _call(lambda_context, 'DELETE', '/feedback-forms/f_gone')[0] == 404
         assert _delete_audit_rows(world) == []
+
+    def test_a_second_delete_of_a_deleted_form_is_the_404_and_keeps_its_one_row(self, world, lambda_context):
+        fid = _create(lambda_context)['form_id']
+        assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}')[0] == 200
+        assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}')[0] == 404
+        assert [row['sk'] for row in _delete_audit_rows(world)] == [f'feedback_form#{fid}']
 
     def test_a_delete_whose_record_cannot_be_written_deletes_nothing(self, world, lambda_context):
         fid = _create(lambda_context)['form_id']

@@ -15,9 +15,10 @@ admin or an entered platform admin; the deployment's `admins` group grants nothi
 source profiles (a source it saved none for redacts), its raw copies under `ws/{ws}/raw/…`, every queued message
 stamped with its `workspace_id` (`workspace_payload`, set last), its dataset rows read in its own partitions, its
 import runs in `WS#{ws}#IMPORT_RUN` and its history read from there; a Radar brand only of its own brand list (any
-other key is a 400: `ResolvedRoutes.check_radar_brand`, 7.339.00). A paste's parse job row stays deployment-wide for its hour (`MANUAL_IMPORT#{job}`, ttl) and names the
-workspace it was started in: read or confirmed from any other place it is the unknown job's 404. Without the header,
-everything is deployment-wide as before.
+other key is a 400: `ResolvedRoutes.check_radar_brand`, 7.339.00). A paste's parse job row (its hour, ttl) is kept in
+the workspace's own partition since 8.00.00, `WS#{ws}#MANUAL_IMPORT` / `JOB#{job}` through the workspace layer
+(shared/manual_import_jobs.py), and names the workspace it was started in: read or confirmed from any other place it
+is the unknown job's 404. Without the header, everything is deployment-wide as before (`MANUAL_IMPORT#{job}`).
 
 The import wizard (7.67.00): `POST /scrapers/manual/detect` reads a sample of a file and says what each column holds
 (shared/import_wizard.py `detect_view`, deterministic, nothing stored), and `POST /scrapers/manual/csv-upload` takes
@@ -79,6 +80,7 @@ from shared.import_runs import (
 from shared.import_wizard import check_reviews_mapping, detect_view, reviews_fields
 from shared.ingest_archive import DEFAULT_UPLOAD_SOURCE, prepare_messages, stamp_file_archive, upload_profile
 from shared.logging import logger, tracer
+from shared.manual_import_jobs import PasteJobs
 from shared.model_profile import payload_fields
 from shared.producer_labels import clean_tags, message_labels
 from shared.queued_stamp import stamped
@@ -90,7 +92,7 @@ from shared.timestamps import now_iso
 from shared.workspace import WorkspaceContext
 from shared.workspace_request import ResolvedRoutes
 from shared.workspace_routing import workspace_payload
-from shared.ws_repo import WorkspaceScope, scope_of, ws_table
+from shared.ws_repo import WorkspaceScope, optional_scope, scope_of, ws_table
 
 dynamodb = get_dynamodb_resource()
 sqs = get_sqs_client()
@@ -184,9 +186,12 @@ def _radar_key(radar: dict[str, str] | None) -> str:
     return radar.get('radar_brand_key', '') if radar else ''
 
 
-def _job_key(job_id: str) -> dict:
-    """Generate DynamoDB key for a manual import job."""
-    return {'pk': f'MANUAL_IMPORT#{job_id}', 'sk': 'JOB'}
+def _jobs(context: WorkspaceContext | None) -> PasteJobs:
+    """The paste jobs of the request's scope (shared/manual_import_jobs.py): a workspace's in its own partition,
+    through its view; the deployment's in the table, as before."""
+    if aggregates_table is None:
+        raise ConfigurationError('Table not configured')
+    return PasteJobs(aggregates_table, optional_scope(context))
 
 def extract_source_from_url(url: str) -> str:
     """Extract source origin from URL domain."""
@@ -247,10 +252,11 @@ def start_parse():
     now = datetime.now(UTC)
     ttl = int(time.time()) + JOB_TTL_SECONDS
 
-    # Create job record (in a workspace, naming it: only that workspace reads or confirms the job, _require_job)
-    aggregates_table.put_item(Item=workspace_payload({
-        'pk': _job_key(job_id)['pk'],
-        'sk': 'JOB',
+    # Create job record (in a workspace, in its own partition and naming it: only that workspace reads or confirms the
+    # job, _require_job)
+    context = _request.context()
+    jobs = _jobs(context)
+    jobs.put(job_id, workspace_payload({
         'status': 'processing',
         'source_url': source_url,
         'source_origin': source_origin,
@@ -262,17 +268,18 @@ def start_parse():
         'ttl': ttl,
         # Who the processor tells when the parse ends (docs/realtime.md); never in the status view.
         'started_by_sub': get_caller_subject(app.current_event.raw_event),
-    }, _request.context()))
+    }, context))
 
-    # Invoke async processing
+    # Invoke async processing (naming the workspace, set last: the processor reads the job in its partition)
     try:
-        invoke_lambda_async(MANUAL_IMPORT_PROCESSOR_FUNCTION, {'job_id': job_id, **payload_fields()})
+        invoke_lambda_async(MANUAL_IMPORT_PROCESSOR_FUNCTION,
+                            workspace_payload({'job_id': job_id, **payload_fields()}, context))
     except Exception as e:
         logger.exception("Failed to invoke processor")
         # The stored reason is fixed text (BE-9): the boto message names the function ARN,
         # account and request id, and GET /scrapers/manual/parse/{job_id} returns it.
-        aggregates_table.update_item(
-            Key=_job_key(job_id),
+        jobs.update(
+            job_id,
             UpdateExpression='SET #status = :status, #error = :error',
             ExpressionAttributeNames={'#status': 'status', '#error': 'error'},
             ExpressionAttributeValues={':status': 'failed', ':error': FAILED_START_PROCESSING}
@@ -284,10 +291,9 @@ def start_parse():
 
 def _require_job(job_id: str, not_found_message: str, context: WorkspaceContext | None = None) -> dict:
     """The job record for `job_id`; NotFoundError when there is none, or when it was started in another place than
-    ``context``'s (a workspace's job read from another workspace or deployment-wide, a deployment job in a workspace)."""
-    if aggregates_table is None:
-        raise ConfigurationError('Table not configured')
-    item = aggregates_table.get_item(Key=_job_key(job_id)).get('Item')
+    ``context``'s (a workspace's job read from another workspace or deployment-wide, a deployment job in a workspace):
+    each scope reads its own key only (``_jobs``), and the row must name the same place."""
+    item = _jobs(context).get(job_id)
     if not item or item.get('workspace_id') != (context.ws if context is not None else None):
         raise NotFoundError(not_found_message)
     return item
@@ -410,17 +416,16 @@ def _import_confirmed_reviews(job: dict, job_id: str, reviews: list[dict], conte
             logger.warning(f"Failed to send review {idx} to SQS: {e}")
             errors.append(f"Review {idx}: {e!s}")
 
-    if aggregates_table is None:
-        raise ConfigurationError('Table not configured')
+    jobs = _jobs(context)
     if errors:
         # (7.184.00) a review the queue refused: the paste stays confirmable, so confirming it again sends it (the
         # reviews queued already are skipped as duplicates, each naming the file it was queued with)
-        aggregates_table.update_item(
-            Key=_job_key(job_id), UpdateExpression='SET imported_count = :count, imported_at = :at REMOVE confirming_at',
+        jobs.update(
+            job_id, UpdateExpression='SET imported_count = :count, imported_at = :at REMOVE confirming_at',
             ExpressionAttributeValues={':count': imported_count, ':at': now.isoformat()})
     else:
-        aggregates_table.update_item(
-            Key=_job_key(job_id),
+        jobs.update(
+            job_id,
             UpdateExpression='SET #status = :status, imported_count = :count, imported_at = :at',
             ExpressionAttributeNames={'#status': 'status'},
             ExpressionAttributeValues={
@@ -453,18 +458,17 @@ PASTE_IMPORTING = 'This paste is being imported, or its import stopped. Try agai
 CLAIM_STALE_MINUTES = 15
 
 
-def _claim_job(job_id: str, now: datetime) -> None:
+def _claim_job(job_id: str, now: datetime, context: WorkspaceContext | None = None) -> None:
     """(7.184.00, TENETS.md D5) Claim the job for this confirm before anything is archived or queued: one conditional
     write, refused once the job is imported or another confirm holds it, so a paste is imported (and its file
     written) once. A second confirm before, a retry after a lost answer, or two racing: 409, with the first import's
     count and time (``imported``) once it is imported. A claim older than ``CLAIM_STALE_MINUTES`` (a confirm that
     stopped mid-way) is taken over."""
-    if aggregates_table is None:
-        raise ConfigurationError('Table not configured')
+    jobs = _jobs(context)
     stale = now - timedelta(minutes=CLAIM_STALE_MINUTES)
     try:
-        aggregates_table.update_item(
-            Key=_job_key(job_id), UpdateExpression='SET confirming_at = :at',
+        jobs.update(
+            job_id, UpdateExpression='SET confirming_at = :at',
             ConditionExpression=('attribute_exists(pk) AND (attribute_not_exists(confirming_at) OR confirming_at < :stale) '
                                  'AND (attribute_not_exists(#status) OR #status <> :imported)'),
             ExpressionAttributeNames={'#status': 'status'},
@@ -472,7 +476,7 @@ def _claim_job(job_id: str, now: datetime) -> None:
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
-        job = aggregates_table.get_item(Key=_job_key(job_id), ConsistentRead=True).get('Item') or {}
+        job = jobs.get(job_id, ConsistentRead=True) or {}
         if job.get('status') == 'imported':
             raise ConflictError(PASTE_IMPORTED_ALREADY, code='paste_imported',
                                 details={'imported': _first_import(job)}) from e
@@ -485,14 +489,13 @@ def _first_import(job: Mapping[str, Any]) -> dict[str, Any]:
     return {'count': as_count(job.get('imported_count')), 'at': at if isinstance(at, str) else ''}
 
 
-def _release_job(job_id: str) -> None:
+def _release_job(job_id: str, context: WorkspaceContext | None = None) -> None:
     """A confirm that failed after its claim, before it wrote anything, lets it go (best effort), so the paste can be
     confirmed again at once."""
-    if aggregates_table is None:
-        raise ConfigurationError('Table not configured')
+    jobs = _jobs(context)
     try:
-        aggregates_table.update_item(
-            Key=_job_key(job_id), UpdateExpression='REMOVE confirming_at',
+        jobs.update(
+            job_id, UpdateExpression='REMOVE confirming_at',
             ConditionExpression='attribute_exists(pk) AND (attribute_not_exists(#status) OR #status <> :imported)',
             ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues={':imported': 'imported'})
     except _AWS_WRITE_ERRORS as e:
@@ -526,19 +529,19 @@ def confirm_import():
     progress = {'claimed': False, 'written': False}
     try:
         job = _require_job(job_id, 'Job not found', context)
-        _claim_job(job_id, datetime.now(UTC))
+        _claim_job(job_id, datetime.now(UTC), context)
         progress['claimed'] = True
         return _import_confirmed_reviews(job, job_id, reviews, context, progress)
     except ConflictError:
         raise
     except (ValidationError, ConfigurationError, NotFoundError):
         if progress['claimed'] and not progress['written']:
-            _release_job(job_id)
+            _release_job(job_id, context)
         raise
     except Exception as e:
         logger.exception(f"Failed to confirm import: {e}")
         if progress['claimed'] and not progress['written']:
-            _release_job(job_id)
+            _release_job(job_id, context)
         raise ServiceError('Failed to import reviews') from e
 
 

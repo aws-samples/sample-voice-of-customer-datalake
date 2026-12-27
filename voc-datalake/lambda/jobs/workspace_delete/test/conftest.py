@@ -340,6 +340,7 @@ def seed_workspace(world: World, ws: str, *, status: str) -> None:
         {'pk': f'{p}FEEDBACK_FORM_TEST', 'sk': 'ff_1#2026-11-01T10:00:00+00:00#r1', 'form_id': 'ff_1', 'is_test': True},
         {'pk': f'{p}IMPORT_RUN', 'sk': '2026-11-01T10:00:00+00:00#run1', 'run_id': 'run1'},
         {'pk': f'{p}IMPORT_RUN#run1', 'sk': 'RUN', 'run_id': 'run1', 'errors': ['row 3: empty']},
+        {'pk': f'{p}MANUAL_IMPORT', 'sk': 'JOB#job-1', 'status': 'completed', 'raw_text': 'Great product'},
         {'pk': f'{p}JOB#erasure', 'sk': 'er_0123456789ab', 'status': 'completed', 'value_hash': 'f' * 64},
         {'pk': f'{p}JOB#erasure', 'sk': 'LOCK', 'job_id': f'delete-{ws}', 'locked_at': now().isoformat()},
         {'pk': f'{p}WEB_REVIEWS#METHODS', 'sk': 'g2.com', 'best_method': 'bedrock_web_search'},

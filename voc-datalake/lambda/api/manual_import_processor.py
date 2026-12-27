@@ -1,6 +1,8 @@
 """
 Manual Import Processor Lambda - Async LLM parsing of pasted reviews.
-Invoked asynchronously by manual_import_handler.py
+Invoked asynchronously by manual_import_handler.py, with the job's id and, for a workspace's paste, its
+``workspace_id`` (set last by the handler, ``workspace_payload``): the job row is read and written in that workspace's
+own partition (shared/manual_import_jobs.py, 8.00.00), the deployment's in ``MANUAL_IMPORT#{job}`` as before.
 """
 
 import json
@@ -20,8 +22,9 @@ from shared.converse import bedrock_call_with_retry, run_on_data_path
 from shared.exceptions import ValidationError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, tracer
+from shared.manual_import_jobs import PasteJobs
 from shared.model_config import anthropic_model, uses_adaptive_thinking
-from shared.ws_repo import message_scope
+from shared.ws_repo import WorkspaceScope, message_scope
 
 dynamodb = get_dynamodb_resource()
 bedrock = get_bedrock_client()
@@ -66,10 +69,10 @@ Return JSON in this exact format:
 Remember: Do NOT modify the review text. Extract it exactly as written."""
 
 
-def _mark_job_failed(table: Any, job_id: str, error: str) -> None:
+def _mark_job_failed(jobs: PasteJobs, job_id: str, error: str) -> None:
     """Record `error` on the job and set its status to failed."""
-    table.update_item(
-        Key={'pk': f'MANUAL_IMPORT#{job_id}', 'sk': 'JOB'},
+    jobs.update(
+        job_id,
         UpdateExpression='SET #status = :status, #error = :error',
         ExpressionAttributeNames={'#status': 'status', '#error': 'error'},
         ExpressionAttributeValues={':status': 'failed', ':error': error}
@@ -189,27 +192,25 @@ PARSE_JOB_TYPE = 'manual_import_parse'
 
 
 @tracer.capture_method
-def process_job(job_id: str) -> None:
-    """Process a manual import job with LLM parsing, then tell its starter how it ended (best effort)."""
+def process_job(job_id: str, scope: WorkspaceScope | None = None) -> None:
+    """Process a manual import job with LLM parsing, then tell its starter how it ended (best effort). ``scope``: the
+    workspace the invoke names, whose own partition holds the job (None: the deployment's)."""
     table = aggregates_table
     if not table:
         logger.error("Aggregates table not configured")
         return
-    status, starter = _parse_job(table, job_id)
+    status, starter = _parse_job(PasteJobs(table, scope), job_id, scope)
     if status is not None:
         job_notices.notify(starter, job_id, status, job_type=PARSE_JOB_TYPE)
 
 
-def _parse_job(table: Any, job_id: str) -> tuple[str | None, object]:
+def _parse_job(jobs: PasteJobs, job_id: str, scope: WorkspaceScope | None) -> tuple[str | None, object]:
     """Parse the job's text; ``(final status, starter sub)``, the status None when the job row was not moved."""
     starter: object = None
 
-    # Get job details
+    # Get job details (in ``scope``'s own partition: another workspace's job is never at this key)
     try:
-        response = table.get_item(
-            Key={'pk': f'MANUAL_IMPORT#{job_id}', 'sk': 'JOB'}
-        )
-        job = response.get('Item')
+        job = jobs.get(job_id)
 
         if not job:
             logger.error(f"Job {job_id} not found")
@@ -218,16 +219,17 @@ def _parse_job(table: Any, job_id: str) -> tuple[str | None, object]:
         starter = job.get('started_by_sub')
         # (8.00.00) A workspace's paste (its job row names it, written by the server: manual_import_handler.py
         # ``workspace_payload``): the parse runs that workspace's AI-model picks and is counted to it; a job naming
-        # none is the deployment's, as before; a malformed one is refused, never parsed as the deployment's.
-        refused, _scope = message_scope(job)
-        if refused:
-            _mark_job_failed(table, job_id, 'The job names no valid workspace')
+        # none is the deployment's, as before; a malformed one, or one naming another place than the partition it was
+        # read from (8.00.00: a workspace's job is in its own), is refused, never parsed as the deployment's.
+        refused, named = message_scope(job)
+        if refused or named != scope:
+            _mark_job_failed(jobs, job_id, 'The job names no valid workspace')
             return 'failed', starter
         raw_text = job.get('raw_text', '')
         source_origin = job.get('source_origin', 'unknown')
 
         if not raw_text:
-            _mark_job_failed(table, job_id, 'No raw text to parse')
+            _mark_job_failed(jobs, job_id, 'No raw text to parse')
             return 'failed', starter
 
         # Build prompt
@@ -285,8 +287,8 @@ def _parse_job(table: Any, job_id: str) -> tuple[str | None, object]:
         logger.info(f"Job {job_id}: Parsed {len(sanitized_reviews)} reviews, {len(unparsed_sections)} unparsed sections")
 
         # Update job with results
-        table.update_item(
-            Key={'pk': f'MANUAL_IMPORT#{job_id}', 'sk': 'JOB'},
+        jobs.update(
+            job_id,
             UpdateExpression='SET #status = :status, reviews = :reviews, unparsed_sections = :unparsed',
             ExpressionAttributeNames={'#status': 'status'},
             ExpressionAttributeValues={
@@ -300,7 +302,7 @@ def _parse_job(table: Any, job_id: str) -> tuple[str | None, object]:
         logger.exception(f"Failed to process job {job_id}: {e}")
 
         try:
-            _mark_job_failed(table, job_id, str(e))
+            _mark_job_failed(jobs, job_id, str(e))
         except (ClientError, BotoCoreError) as mark_error:
             # The job stays 'processing' and expires with its TTL.
             logger.warning(f"Could not mark job {job_id} failed: {mark_error}")
@@ -317,7 +319,13 @@ def lambda_handler(event: dict, context: Any) -> dict:
     if not job_id:
         logger.error("No job_id in event")
         raise ValidationError('No job_id provided')
+    # The workspace the handler named (its resolved request's, set last); a malformed name is refused, never run as
+    # the deployment's (the job row stays as written and expires with its ttl).
+    refused, scope = message_scope(event)
+    if refused:
+        logger.error("The invoke names no valid workspace")
+        raise ValidationError('The invoke names no valid workspace')
 
-    process_job(job_id)
+    process_job(job_id, scope)
 
     return {'success': True, 'job_id': job_id}

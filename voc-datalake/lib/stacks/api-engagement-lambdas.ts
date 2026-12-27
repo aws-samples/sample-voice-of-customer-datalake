@@ -416,6 +416,10 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2): a save outside a workspace, or in
   // default's workspace (the one the mark or the guard names), is refused while the freeze stands.
   const chatWorkspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, chatRole);
+  // (8.00.00, G18) A deleted conversation's record in a workspace is also copied into that workspace's own audit,
+  // AUDIT#WS#{ws} (lambda/shared/delete_audit.py workspace_twin): a new row's put there only (the audit-row guard
+  // names this role that partition's writer, lib/utils/audit-row-guard.ts).
+  grantKeyScopedWrites(ctx.props.workspacesTable, chatRole, ['PutItem'], [WORKSPACE_AUDIT_PARTITION]);
   grantFreezeRefusalReads(chatRole, ctx.props.workspacesTable);
 
   const chatLambda = new lambda.Function(stack, 'ChatApi', {

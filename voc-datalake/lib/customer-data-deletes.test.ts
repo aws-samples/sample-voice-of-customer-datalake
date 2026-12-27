@@ -322,6 +322,11 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // A trial's end (7.71.00): its trial_paused and plugin_disabled audit rows, the `trial` map of META and the listing
   // row (attribute-limited), and a paused plugin's PLUGIN# row (its existing disable).
   [TRIAL_EXPIRY_ROLE]: ['AUDIT#WS#*', 'PLUGIN#*', 'WORKSPACES', 'WS#*'],
+  // (8.00.00, G18) A workspace's delete record copied into its own audit, a new row's put only
+  // (lambda/shared/delete_audit.py workspace_twin): the chat API's (a conversation) and the persona generator's (the
+  // personas a replace regeneration removes).
+  'VocApiStack/ChatLambdaRole': ['AUDIT#WS#*'],
+  'VocApiStack/PersonaGeneratorRole': ['AUDIT#WS#*'],
 };
 
 /** A sample object key per customer / workspace prefix of the raw bucket, matched against each grant's ARN glob. */
