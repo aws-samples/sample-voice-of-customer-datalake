@@ -24,7 +24,7 @@ An existing deployment moves its own data into `default`: [the migration](#the-m
 | # | Topic | Decision |
 |---|---|---|
 | 1 | Isolation | Soft isolation: enforced in code, not by per-workspace IAM roles |
-| 2 | Platform admin | A top-level role. Sees every workspace and can enter one with full admin rights; every entry is audited. **Open, for the maintainers**: under decision 25 whether this entry stands as an explicit, audited grant or goes |
+| 2 | Platform admin | A top-level role. Sees every workspace and can enter one with full admin rights; every entry is audited. Settled in 8.00.00: under decision 25 the entry stays as an explicit grant, live-checked against the `platform-admins` group (`shared/platform_admin.py`) and audited per entry (`AUDIT#WS#{ws}`), the cross-workspace suite's one sanctioned way in |
 | 3 | Membership | One Cognito user, many workspaces, a different role in each |
 | 4 | Invites | Only workspace admins and platform admins invite. An invitee may already have an account |
 | 5 | Creating workspaces | Only platform admins |
@@ -36,7 +36,7 @@ An existing deployment moves its own data into `default`: [the migration](#the-m
 | 11 | Delete | Hard delete of a whole workspace, after offering an export (the controller's own request, D5: [settled](#tenet-questions-settled-owner-2026-11-12)) |
 | 12 | Existing deployments | Superseded in part by decision 25 (their data moves into `default`); still holds for what decision 21 names |
 | 13 | Radar | Per workspace |
-| 14 | Sharing (later) | Workspaces stay separate. Workspace B imports from A through a plugin that A approved |
+| 14 | Sharing (not in this release) | Workspaces stay separate. Not in 8.00.00: sharing would be a new feature, workspace B importing from A through a plugin that A approved ([below](#workspace-import-plugin-not-in-this-release)) |
 | 15 | URL | `/workspace/{slug}/…`; the slug is fixed when the workspace is created |
 | 16 | Repository | Superseded: a branch of this sample, keeping its version line and CHANGELOG rule |
 | 17 | Workspace delete | The data controller's own request: stated basis, the slug typed, an audit row, a tombstone per deleted item, the export offered first ([settled](#tenet-questions-settled-owner-2026-11-12)) |
@@ -1609,7 +1609,6 @@ for the 30 days.
 - A late write found after writes open: the cleanup's comparison reports it; its handling is undecided.
 - The public intake's freeze: the window chosen, or the forms' widget keeping and retrying a submission.
 - A deployment whose workspace already took the slug `default`: a second reserved slug, if any.
-- Decision 2's audited platform-admin entry under decision 25: kept as an explicit, audited grant, or removed.
 - Families an owner may delete beyond the delta's list between M2's copy and the freeze.
 - The migration lock's lease renewed at each hand-over and never taken over a live job row.
 - Addition 1's interleaving test for each kind of erasure (email, author, source id, CSV row, window).
@@ -1641,7 +1640,7 @@ for the 30 days.
 | 2. Data path | Ingestion → processor → feedback → aggregator → read APIs by workspace; the tick's fan-out; public routes; the [configuration cut-over](#the-configuration-cut-over-70800); imports; erasure and reprocess in a workspace | Done; email intake: [Email intake per workspace](#email-intake-per-workspace) |
 | 3. Everything else | Settings, Radar, projects, the assistant, memory, agents, plans, MCP tokens, cache counters, logs; ends with 3h (new deployments born on workspaces, existing ones moved into `default`) | In progress: [the project plan](#the-project-plan-phase-3), [the migration](#the-migration-into-default-3h-m0-to-m4) |
 | 4. Lifecycle and cost | Export (4a–4c), status check (4d-1), hard delete (4d-2), cost (slices A, B), a workspace's whole-source erasure | Done; hard delete on by default (`-c workspaceHardDelete=false` turns it off) |
-| 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-later)) | Later |
+| 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-not-in-this-release)) | Not in this release |
 
 Browser state not keyed by workspace: `voc-memory-imports`, `voc-onboarding:{sub}`, and by design the session, language,
 theme and workspace records. Deleted slugs stay reserved, so no later workspace inherits a slug's state.
@@ -1653,8 +1652,8 @@ one table: workspace-scoped (a two-workspace case in `cross_workspace_worlds.py`
 unclassified route fails. A platform admin entering B (decision 2, audited) is the one sanctioned way in. The end-to-end
 check is `frontend/e2e/tests/cross-workspace.spec.ts`.
 
-## Workspace import plugin (later)
+## Workspace import plugin (not in this release)
 
-Sharing is an import. A's admin approves B for one source (`WS#{A}` / `SHARE#{source}#{B}`, audited); B's admin adds a
+Not in 8.00.00: a new feature, deferred, so no workspace reads another's data. The design, if it is built: sharing is an import. A's admin approves B for one source (`WS#{A}` / `SHARE#{source}#{B}`, audited); B's admin adds a
 `workspace_import` connector, `raw` (through B's own pipeline, B pays) or `categorised` (items copied as they are). The
 copies are B's (`source = ws_<A-slug>_<source>`, `imported_from`), read-only in B, and nothing done in A reaches them (D8).
