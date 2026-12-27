@@ -584,8 +584,11 @@ def spend_rekey_key(aggregates_table: Any, run: Mapping[str, Any], now: datetime
 
 
 def _counter_sets(run: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
-    """``SET`` clauses and values for the job's moving counters."""
-    counts = {**{counter: run[counter] for counter in ERASURE_JOB_COUNTERS}, **optional_counts(run)}
+    """``SET`` clauses and values for the job's moving counters: every optional one the run has moved, at 0 too (a
+    participants' retry pass takes its refusals back off, 8.00.00, so a count a progress write recorded may end at 0
+    and must be written so)."""
+    moved = {counter: int(run.get(counter) or 0) for counter in OPTIONAL_COUNTERS if counter in run}
+    counts = {**{counter: run[counter] for counter in ERASURE_JOB_COUNTERS}, **moved}
     clauses = ', '.join(f'{counter} = :{counter}' for counter in counts)
     return clauses, {f':{counter}': value for counter, value in counts.items()}
 
