@@ -69,6 +69,10 @@ const engineeringErasurePartitions = (workspace: string) => ({
   runReads: [`WS#${workspace}#RUNLIST#*`, `WS#${workspace}#RUN#*`],
   runUpdates: [`WS#${workspace}#RUN#*`],
   agentMemory: [`WS#${workspace}#AMEM#*`],
+  // (8.01.00, G70) The knowledge packs' walk (lib/stacks/retention-engineering-knowledge.ts): the scope's connections
+  // in voc-agents, then each connection's partition in voc-engineering.
+  connections: [`CONNECTIONS#${workspace}`],
+  repos: [`WS#${workspace}#REPO#*`],
 });
 /** The partitions an erasure walks under every scope it reads (D5; voc-retention's grants, lib/stacks/retention-worker.ts):
  *  `erasureScopesOf` (`default`, then any one workspace id), each list in that order. */
@@ -79,5 +83,7 @@ export function engineeringErasurePartitionsOf(): ReturnType<typeof engineeringE
     runReads: each.flatMap((partitions) => partitions.runReads),
     runUpdates: each.flatMap((partitions) => partitions.runUpdates),
     agentMemory: each.flatMap((partitions) => partitions.agentMemory),
+    connections: each.flatMap((partitions) => partitions.connections),
+    repos: each.flatMap((partitions) => partitions.repos),
   };
 }

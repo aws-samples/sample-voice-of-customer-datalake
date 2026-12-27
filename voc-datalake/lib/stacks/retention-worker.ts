@@ -171,6 +171,7 @@ import {
 import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
+import { knowledgePackPolicy } from './retention-engineering-knowledge';
 import { engineeringObjectEnvironment, grantEngineeringObjects, scheduleEngineeringTranscripts } from './retention-engineering-objects';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
@@ -511,6 +512,8 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
   // (7.499.00, TENETS.md D5) An erasure by email's marker on an ended run's actors: retention-engineering-actors.ts.
   walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads));
+  // (8.01.00, G70) The knowledge packs' people, in place, in a policy of its own: retention-engineering-knowledge.ts.
+  knowledgePackPolicy(worker, role, engineeringTable, agentsTable, partitions);
   walks.addStatements(new iam.PolicyStatement({
     sid: 'QueryAgentMemory',
     actions: ['dynamodb:Query'],

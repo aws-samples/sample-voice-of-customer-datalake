@@ -263,8 +263,9 @@ def reaching_past(calls: list[tuple[str, str, list[str]]], ws: str) -> list[tupl
     workspace its own engineering runs, runs lists and memory, and 7.451.00's attribution erasure of its agents and
     workflows; and its own issues' run claims, ``ISSUE_RUN#{ws}``; and the memory's refusal partition, whose row a
     workspace's job keys by its own id, ``{ws}#<hash>``: erasure.py ``tombstone_sks``), so an unkeyed one (a Scan, a
-    PartiQL statement) counts; and any call whose table could not be read (``'None'``)."""
-    own = (f'WS#{ws}#', f'ISSUE_RUN#{ws}', memory_erasure.TOMBSTONE_PK)
+    PartiQL statement) counts; and any call whose table could not be read (``'None'``). (8.01.00, G70) And its own
+    connections' listing, ``CONNECTIONS#{ws}`` (the knowledge packs' walk)."""
+    own = (f'WS#{ws}#', f'ISSUE_RUN#{ws}', memory_erasure.TOMBSTONE_PK, f'CONNECTIONS#{ws}')
 
     def owned(pk: str) -> bool:
         return pk.startswith(own[0]) or pk in own[1:]

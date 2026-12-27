@@ -200,6 +200,9 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // partitions, as its reads policy is in voc-participants.
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionEngineeringPolicy',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
+  // (8.01.00, G70) And its knowledge packs' policy (lib/stacks/retention-engineering-knowledge.ts), the same way.
+  { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionKnowledgePolicy',
+    partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
   // The settings API (8.00.00): an admin's lift of a person's refusal to the agents' memory puts one lift row
   // (AUDIT#tombstone_lift#agent_memory_person, put only if new; lambda/shared/agent_memory_lifts.py), never a
   // tombstone; lib/stacks/api-agent-memory-lift.ts.
