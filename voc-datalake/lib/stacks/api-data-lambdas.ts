@@ -33,7 +33,7 @@ import {
   WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceDesignToolsReadWrite, grantWorkspaceParametersReadWrite,
 } from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
-import { grantExactReads, grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites } from '../utils/table-write-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
@@ -271,8 +271,11 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // SOURCE_RUN#<source> run rows, deployment-wide and a workspace's WS#{ws}#SOURCE_RUN#<source> (PutItem); a tripped
   // circuit is cleared by deleting its CIRCUIT#<plugin> row, or in a workspace its WS#{ws}#CIRCUIT#<plugin> row
   // (shared/plugin_circuit.py clear_circuit, the workspace segment one id), the only delete this role makes: the
-  // ingestors' breaker rows, one list (lib/stacks/ingestion-roles.ts CIRCUIT_ROW_PARTITIONS).
-  grantReadAndWrites(aggregatesTable, integrationsRole, ['PutItem']);
+  // ingestors' breaker rows, one list (lib/stacks/ingestion-roles.ts CIRCUIT_ROW_PARTITIONS). (8.00.00, G148) Exactly
+  // the reads it makes: GetItem (a config, a run, a settings row), Query (run rows, shared/run_rows.py; the learned
+  // methods, shared/web_review_methods.py) and BatchGetItem (every source's breaker in one read, shared/plugin_circuit.py
+  // read_circuits); no Scan, no ConditionCheckItem (its transactions put only, shared/plugin_configs.py).
+  grantExactReads(aggregatesTable, integrationsRole, ['GetItem', 'Query', 'BatchGetItem'], ['PutItem']);
   grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], CIRCUIT_ROW_PARTITIONS);
   // "Re-check methods" (DELETE /integrations/web_reviews/methods/{domain}): one site's learned-methods row, in the
   // deployment's WEB_REVIEWS#METHODS or the request's workspace's WS#{ws}#WEB_REVIEWS#METHODS only; while the plugin is
@@ -285,7 +288,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const scrapersRole = ctx.role('ScrapersLambdaRole');
   // SCRAPER_RUN#<id> run rows, deployment-wide and a workspace's WS#{ws}#SCRAPER_RUN#<id> (PutItem); no update, no delete.
   // The deployment key's encrypt and decrypt, unconditioned: the shared secret and the tables it reaches.
-  grantReadAndWrites(aggregatesTable, scrapersRole, ['PutItem']);
+  // (8.00.00, G148) Its reads: GetItem (a config or run row) and Query (run rows, shared/run_rows.py; the learned
+  // methods); no BatchGetItem here (its one batch read is voc-watermarks', below), no Scan.
+  grantExactReads(aggregatesTable, scrapersRole, ['GetItem', 'Query'], ['PutItem']);
   // (8.00.00) DescribeSecret: a save's version checks, as the integrations API's above (its lease: the PutItem above).
   scrapersRole.addToPolicy(new iam.PolicyStatement({
     actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue', 'secretsmanager:DescribeSecret'],
@@ -359,7 +364,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const manualImportRole = ctx.role('ManualImportLambdaRole');
   // MANUAL_IMPORT#<job> rows and import runs (shared/import_runs.py): Put + Update, no delete. In a workspace (7.67.00)
   // its runs are its WS#{ws}#IMPORT_RUN rows and its source profiles its own settings row, in the same grants.
-  grantReadAndWrites(aggregatesTable, manualImportRole, ['PutItem', 'UpdateItem']);
+  // (8.00.00, G148) Its reads: GetItem (a job, a run, a settings row) and Query (the import history,
+  // shared/import_runs.py); its one batch read is voc-feedback's (a CSV dataset's rows, below), no Scan.
+  grantExactReads(aggregatesTable, manualImportRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
   kmsKey.grantEncryptDecrypt(manualImportRole);
   // A CSV dataset upload (issue #411, docs/csv-import.md) reads the rows it names to tell new,
   // changed and unchanged apart. Keyed reads only: no Scan/Query, no feedback write.
@@ -412,8 +419,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
 
   // Manual Import Processor (async)
   const manualImportProcessorRole = ctx.role('ManualImportProcessorRole');
-  // Updates its MANUAL_IMPORT#<job> row only.
-  grantReadAndWrites(aggregatesTable, manualImportProcessorRole, ['UpdateItem']);
+  // Updates its MANUAL_IMPORT#<job> row only. (8.00.00, G148) Its one read: GetItem (the job row; the model settings and
+  // the model check's row, shared/model_config.py, shared/model_check.py); no Query, no batch read, no Scan.
+  grantExactReads(aggregatesTable, manualImportProcessorRole, ['GetItem'], ['UpdateItem']);
   kmsKey.grantEncryptDecrypt(manualImportProcessorRole);
   grantClaudeModels(manualImportProcessorRole, 'invoke');
 
@@ -440,7 +448,10 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // subscriber row (BRIEFSUB / USER#<sub>, shared/briefing_subscription.py) when a user turns the brief off, and a
   // workspace inbox's claim of its address (E1, EMAIL_INBOX#{local} / META, shared/workspace_routing.py release_inbox,
   // conditional on the row naming the workspace) when its admins turn it off. Its put is the PutItem above.
-  grantReadAndWrites(aggregatesTable, settingsRole, ['PutItem', 'UpdateItem']);
+  // (8.00.00, G148) Its reads: GetItem (settings rows, jobs, locks) and Query (erasure and reprocess jobs, briefs,
+  // import runs); no BatchGetItem (the cache versions' batch read is the read routes' of shared/response_cache.py,
+  // which the settings routes do not use), no Scan.
+  grantExactReads(aggregatesTable, settingsRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
   grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB', INBOX_CLAIM_PARTITION]);
   kmsKey.grantEncryptDecrypt(settingsRole);
   // POST /settings/categories/reprocess starts the worker asynchronously.

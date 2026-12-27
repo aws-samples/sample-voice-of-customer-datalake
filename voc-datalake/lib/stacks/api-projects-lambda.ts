@@ -10,7 +10,8 @@ import { appVersion } from '../utils/connector-version';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
-import { TABLE_READS, grantKeyScopedWrites } from '../utils/table-write-grants';
+import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { grantProjectsApiTables } from './api-projects-tables';
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantPinFormLookup, grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
@@ -33,9 +34,6 @@ export interface ProjectsLambda {
   projectTablesEnvironment: Record<string, string>;
 }
 
-/** CDK's `grantWriteData` writes (its reads but the stream's: lib/utils/table-write-grants.ts TABLE_READS). */
-const TABLE_WRITES = ['dynamodb:BatchWriteItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'] as const;
-
 export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const {
@@ -46,24 +44,16 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
 
   // Projects API
   const projectsRole = ctx.role('ProjectsLambdaRole');
-  // CDK's read grant without its stream reads: GetRecords and GetShardIterator act on a stream's ARN only, so on the
-  // table's and its indexes' they grant nothing and only cost the role's inline quota (api-stack-mcp.test.ts; 7.62.00
-  // made the room the Documents Library's grants need). The table's key: kmsKey.grantEncryptDecrypt below.
-  feedbackTable.grant(projectsRole, ...TABLE_READS);
-  // Prioritization rows, room votes, user flags (Put + Update). Its aggregates deletes are workspace rows only: a
-  // Prioritization row with its ballots (PRIORITIZATION) and a closed vote's pointer (VOTING_SESSION_ROW), the
-  // deployment's and, since 7.301.00's per-workspace votes, one workspace's (`WS#{one id}#…`: a workspace project's
-  // delete closes its board's vote and drops the pointer, 3h-S4; a workspace's row delete drops its row).
-  // Its reads as voc-feedback's above (TABLE_READS: no stream reads, which on a table's own ARN grant nothing), for the
-  // role's inline quota: under the size at which CDK splits off an overflow policy, a VocApiStack resource, with
-  // with the voice personas on too (voice-relay.test.ts). The table's key: kmsKey.grantEncryptDecrypt below.
-  aggregatesTable.grant(projectsRole, ...TABLE_READS, 'dynamodb:PutItem', 'dynamodb:UpdateItem');
+  // (8.00.00, G148) Its table reads, exactly those its code makes, in VocCoreStack's policy, and its voc-projects and
+  // voc-jobs writes pinned by LeadingKeys to the partition families it writes (api-projects-tables.ts; the families
+  // audited by lambda/api/test/test_projects_write_families.py), voc-aggregates' Put + Update.
+  grantProjectsApiTables(ctx, projectsRole);
+  // Its aggregates deletes are workspace rows only: a Prioritization row with its ballots (PRIORITIZATION) and a closed
+  // vote's pointer (VOTING_SESSION_ROW), the deployment's and, since 7.301.00's per-workspace votes, one workspace's
+  // (`WS#{one id}#…`: a workspace project's delete closes its board's vote and drops the pointer, 3h-S4; a workspace's
+  // row delete drops its row).
   grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW',
     `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#VOTING_SESSION_ROW`]);
-  // Workspace artifacts (owner decision: really deleted when their owner deletes them): every write, batches included
-  // (a project delete sweeps its rows and its jobs with batch_writer, lambda/api/projects.py delete_project).
-  projectsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
-  jobsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
   kmsKey.grantEncryptDecrypt(projectsRole);
   projectsRole.addToPolicy(new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [researchStateMachine.stateMachineArn] }));
   // Claude models through the stack's shared customer-managed policies (lib/utils/claude-model-grant.ts),

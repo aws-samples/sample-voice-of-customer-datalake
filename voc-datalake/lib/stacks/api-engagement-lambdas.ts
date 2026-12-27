@@ -14,7 +14,7 @@ import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction
 import { FEEDBACK_FORM_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump } from '../utils/cache-version-grants';
 import { appVersion } from '../utils/connector-version';
-import { TABLE_READS, grantExactReads, grantKeyScopedWrites, grantReadAndWrites, grantWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites, grantWrites } from '../utils/table-write-grants';
 import {
   grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution,
 } from '../utils/workspace-resolution-grants';
@@ -114,9 +114,11 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // Alert settings (UpdateItem, shared/ops_alerts_service.py); DELETE /logs/validation/{source} clears that
   // source's LOGS#validation#<source> rows, or one workspace's WS#{ws}#LOGS#validation#<source> for its admins,
   // with batches of deletes (BatchWriteItem), after its record (the PutItem below).
-  // The reads without CDK's stream reads (lib/utils/table-write-grants.ts TABLE_READS: room in the role's inline quota
-  // for the clear's audit grant and its guard), then the alerts row's UpdateItem with the key's write actions.
-  aggregatesTable.grant(logsRole, ...TABLE_READS);
+  // (8.00.00, G148) Exactly the reads it makes: GetItem (the alert settings, a run), Query (a source's or a workspace's
+  // LOGS#validation#<source> rows, the processing logs) and BatchGetItem (every source's breaker in one read for System
+  // → Environment, shared/system_environment.py read_circuits); no Scan, no stream read, no DescribeTable. Then the
+  // alerts row's UpdateItem with the key's write actions.
+  grantExactReads(aggregatesTable, logsRole, ['GetItem', 'Query', 'BatchGetItem']);
   grantWrites(aggregatesTable, logsRole, ['UpdateItem']);
   grantKeyScopedWrites(aggregatesTable, logsRole, ['BatchWriteItem'],
     ['LOGS#validation#*', `WS#${WORKSPACE_ID_PATTERN}#LOGS#validation#*`]);
@@ -222,8 +224,10 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // …/responses?test=true deletes the test ones alone. The funnel's visit rows (FORMSESSION#) expire by ttl. No other
   // delete. The PutItem also writes a deployment form's delete record and its test responses' (AUDIT#delete, before
   // the delete; the audit-row guard names this role that partition's writer, lib/utils/audit-row-guard.ts); a
-  // workspace form's go in voc-workspaces' AUDIT#WS#* (the workspace-resolution policy below).
-  grantReadAndWrites(aggregatesTable, feedbackFormRole, ['PutItem', 'UpdateItem']);
+  // workspace form's go in voc-workspaces' AUDIT#WS#* (the workspace-resolution policy below). (8.00.00, G148) Its
+  // reads: GetItem (a form, a revision, a settings row) and Query (a form partition's rows, its revisions and funnel
+  // counters); no batch read of voc-aggregates, no Scan.
+  grantExactReads(aggregatesTable, feedbackFormRole, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
   grantKeyScopedWrites(aggregatesTable, feedbackFormRole, ['DeleteItem'], [
     'FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`,
     'FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`]);

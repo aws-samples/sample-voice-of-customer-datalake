@@ -38,7 +38,7 @@ import { PROCESSOR_BATCHING_WINDOW, PROCESSOR_MAX_CONCURRENCY, PROCESSOR_TIMEOUT
 import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
-import { grantExactReads, grantReadAndWrites } from '../utils/table-write-grants';
+import { grantExactReads } from '../utils/table-write-grants';
 import { grantWorkspaceStatusAndCreatedAtReads } from '../utils/workspace-resolution-grants';
 import { grantRealtimePublish, type RealtimePublishing } from '../utils/realtime';
 import { FEATURE_REQUESTS_TABLE_ENV, grantFeatureRequestEvidenceRead } from '../utils/feature-request-evidence-grant';
@@ -443,8 +443,12 @@ export class VocProcessingStack extends VocStack {
     // (shared/feedback.py get_feedback_context); never a Scan.
     grantExactReads(feedbackTable, researchRole, ['GetItem', 'Query', 'BatchGetItem']);
     // The research document and its job row (Put + Update); the research workflow deletes nothing in DynamoDB.
-    grantReadAndWrites(projectsTable, researchRole, ['PutItem', 'UpdateItem']);
-    grantReadAndWrites(jobsTable, researchRole, ['PutItem', 'UpdateItem']);
+    // (8.00.00, G148) Its reads there: the project's partition, its personas and documents (one Query a page,
+    // research_step_handler.py _project_items), and its job row by key (shared/jobs.py, shared/job_notices.py). The
+    // document's write is one transaction of a conditional Put and META's conditional count (shared/project_writes.py
+    // create_counted_project_child), no ConditionCheck; no batch read, no Scan.
+    grantExactReads(projectsTable, researchRole, ['Query'], ['PutItem', 'UpdateItem']);
+    grantExactReads(jobsTable, researchRole, ['GetItem'], ['PutItem', 'UpdateItem']);
     grantExactReads(aggregatesTable, researchRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148: settings rows, a scope's rows, versions)
     kmsKey.grantEncryptDecrypt(researchRole);
     // Board requests as a separate evidence source (opt-in per research job, read-only).

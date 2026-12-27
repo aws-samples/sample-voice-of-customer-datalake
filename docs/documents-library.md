@@ -170,8 +170,11 @@ Lambda: no vector database, nothing running when nobody asks (the memory store's
 **IAM** (`lib/stacks/api-projects-lambda.ts`): the projects role, which its assist twin shares, holds the raw bucket's
 `library/*` and `ws/{one id}/library/*` (read, write, every version's delete) in its workspace-objects
 statement, `bedrock:InvokeModel` on the in-Region Titan V2 model beside the avatar model, and the stack's one
-workspace-resolution policy (an attachment: GetItem of a member's row, a workspace's audit row). voc-projects stays
-table-wide for this role (a gap TENETS.md records). The stream Lambda's role holds no library grant: it reads the
+workspace-resolution policy (an attachment: GetItem of a member's row, a workspace's audit row). Since 8.00.00 its
+voc-projects writes are pinned by `dynamodb:LeadingKeys` to the partition families it writes, the Library's among
+them (`LIBRARY`, `LIBRARY_CHUNKS#*` and one workspace id's `WS#{id}#LIBRARY`, `WS#{id}#LIBRARY_CHUNKS#*`:
+`lib/stacks/api-projects-tables.ts`), and its reads are exactly those its code makes, in a VocCoreStack policy; which
+workspace's Library a request reaches is still the code's (IAM names any one workspace id). The stream Lambda's role holds no library grant: it reads the
 library through the projects API and fetches a file with the presigned link. No feedback role, the metrics API or
 the forms Lambda reaches a library key (`lib/customer-data-deletes.test.ts`).
 
