@@ -31,7 +31,7 @@ export interface ResourceStarGrant {
 
 const NO_RESOURCE_TYPE = 'has no resource type in the Service Authorization Reference, so it can only be granted on "*"';
 
-const COMPREHEND_DETECT = `Comprehend real-time detection without a custom endpoint ${NO_RESOURCE_TYPE}; stateless text analysis (processor, category reprocess, source PII policy)`;
+const COMPREHEND_DETECT = `Comprehend real-time detection without a custom endpoint ${NO_RESOURCE_TYPE}; stateless text analysis (processor, category reprocess, source PII policy, voc-retention's strict pass over kept Silver versions)`;
 const SFN_LOG_DELIVERY = 'CloudWatch Logs vended log delivery: the Step Functions logging role CDK generates for a state machine with `logs` set; the Step Functions developer guide (cw-logs.html) documents these actions on "*" because log delivery APIs have no resource type';
 const SFN_TRACING = `X-Ray tracing for a state machine with \`tracingEnabled\` (CDK-generated); the action ${NO_RESOURCE_TYPE}`;
 const WEB_SEARCH = 'Amazon Bedrock web search for a Web Reviews target read with method bedrock_web_search: the web search IAM guide (security-web-search.html) grants search and cached fetch on "*" and documents aws:RequestedRegion as their condition key, which holds them to the one region every web search request goes to (WEB_SEARCH_REGION, us-east-1); ExternalWebAccess is never granted';

@@ -16,8 +16,9 @@
  * Limits: it reads each policy document when it is called, so call it after the stack is fully built. A
  * `"*"` statement added to an already-acknowledged policy LATER (an Aspect, a grant made after this call)
  * is covered by that policy's acknowledgement and cdk-nag stays quiet about it; lib/app-template-gates.test.ts,
- * which reads the final synthesized templates, is the gate that still catches it. Only `iam.Policy`
- * documents are read; CDK puts every role grant in one.
+ * which reads the final synthesized templates, is the gate that still catches it. Inline (`iam.Policy`) and, since
+ * 8.00.00, customer-managed (`iam.ManagedPolicy`) documents are read: voc-retention's listings policy holds its
+ * Silver pass's Comprehend grant (lib/stacks/retention-silver-pii.ts).
  */
 import type { Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -57,8 +58,11 @@ function statementStarActions(statement: Statement): string[] | null {
   return listed.every((action) => isReviewedResourceStarAction(action, statement.Condition)) ? listed : null;
 }
 
+/** An identity policy whose document the helper reads. */
+type IdentityPolicy = iam.Policy | iam.ManagedPolicy;
+
 /** The `"*"` actions of `policy`, or null when one of them is not reviewed (the finding must surface). */
-function reviewedStarActions(policy: iam.Policy): string[] | null {
+function reviewedStarActions(policy: IdentityPolicy): string[] | null {
   const statements = DocumentSchema.parse(policy.document.toJSON() ?? {}).Statement ?? [];
   const actions = new Set<string>();
   for (const statement of statements) {
@@ -70,14 +74,16 @@ function reviewedStarActions(policy: iam.Policy): string[] | null {
 }
 
 /** Whether the policy's CloudFormation resource already has `Resource::*` acknowledged (on it or an ancestor). */
-function alreadySuppressed(policy: iam.Policy): boolean {
+function alreadySuppressed(policy: IdentityPolicy): boolean {
   return isNagAcknowledged(policy.node.defaultChild ?? policy, `${RULE}[${RESOURCE_STAR_FINDING}]`);
 }
 
 /** Suppress `Resource::*` on every policy of `stack` whose `"*"` grants are all reviewed. */
 export function suppressReviewedResourceStar(stack: Stack): void {
   for (const construct of stack.node.findAll()) {
-    if (!(construct instanceof iam.Policy) || alreadySuppressed(construct)) continue;
+    if (!(construct instanceof iam.Policy || construct instanceof iam.ManagedPolicy) || alreadySuppressed(construct)) {
+      continue;
+    }
     const actions = reviewedStarActions(construct);
     if (actions === null || actions.length === 0) continue;
     const reasons = [...new Set(actions.map((action) => RESOURCE_STAR_ACTIONS[action]?.reason ?? ''))];

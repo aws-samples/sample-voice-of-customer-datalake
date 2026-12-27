@@ -317,6 +317,8 @@ export class VocProcessingStack extends VocStack {
       // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories; (8.00.00,
       // G75) the lineage passes rewrite a persona job's result in voc-jobs.
       conversationsTable: props.conversationsTable, memoryTable: props.memoryTable, jobsTable,
+      // (8.00.00, M3b) the Silver pass's enrichment texts' language
+      primaryLanguage: config.primaryLanguage,
       // (8.00.00, G66) the email inbox's originals, by the bucket's deterministic name, only with the inbox
       inboundEmailBucketName: inboundEmailConfig(this.node) === undefined
         ? undefined : this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),

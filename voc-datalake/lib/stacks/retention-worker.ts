@@ -34,7 +34,9 @@
  *   - (8.00.00) raw bucket, the Silver history: GetObject (walks policy, `ReadSilverHistory`) and PutObject (listings
  *     policy, `RedactSilverVersions`, `If-None-Match`) on `silver/*` and one workspace id's `ws/{id}/silver/*`: the
  *     versions kept while an item's `pii_check` was pending, rewritten redacted once it passes
- *     (lambda/jobs/retention/silver_redaction.py);
+ *     (lambda/jobs/retention/silver_redaction.py), each checked strictly on its own text first: Comprehend
+ *     DetectPiiEntities (`"*"`) and, for a `pii_llm` source, InvokeModel on the enrichment surface's pinned Haiku line,
+ *     both in the listings policy (retention-silver-pii.ts);
  *   - raw bucket: DeleteObject + DeleteObjectVersion on `raw/*`, `silver/*` and each workspace's
  *     `ws/{ws}/raw/*` and `ws/{ws}/silver/*` (an erasure by email or a retention window reaches a workspace's copies; the workspace
  *     segment is one id, `WORKSPACE_ID_PATTERN`), and ListBucketVersions restricted to those prefixes — no other read
@@ -206,6 +208,7 @@ import { EMAIL_COPY_PARTITIONS, grantEmailCopies } from './retention-email-copie
 import { grantQuarantineErasure } from './retention-quarantine';
 import { grantLayoutBackfills } from './retention-layout-backfills';
 import { grantWholeFileRewrites } from './retention-whole-files';
+import { grantSilverPiiPass, silverPiiPassFunction } from './retention-silver-pii';
 import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -517,6 +520,8 @@ export interface RetentionWorkerProps {
   /** (8.00.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id
    *  (lambda/jobs/retention/lineage_jobs.py; retention-review-copies.ts holds the grants). */
   jobsTable: dynamodb.ITable;
+  /** (8.00.00, M3b) The deployment's primary language: the Silver pass's enrichment texts' (retention-silver-pii.ts). */
+  primaryLanguage: string;
 }
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
@@ -949,6 +954,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   listings.addStatements(new iam.PolicyStatement({
     sid: 'RedactSilverVersions', actions: ['s3:PutObject'], resources: silverHistoryObjects(rawDataBucket),
   }));
+  // (8.00.00, M3b) and checks each such version strictly on its own text first: Comprehend and, for a `pii_llm` source,
+  // the enrichment surface's pinned model, in the listings policy too (retention-silver-pii.ts).
+  const silverPiiEnvironment = grantSilverPiiPass(listings, props.primaryLanguage);
   // (8.00.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
   const emailCopiesEnvironment = grantEmailCopies(role, listings, props.watermarksTable, props.inboundEmailBucketName);
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
@@ -998,6 +1006,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // (8.00.00, G120 and G79) the users API, by name: the erased person's accounts (accounts.py)
       USERS_FUNCTION: usersFunctionName,
+      ...silverPiiEnvironment,   // (8.00.00, M3b) the Silver pass's entity pass and primary language
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',
@@ -1013,6 +1022,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // would fail its first read: the walks' Query, the migration's guard GetItem).
   fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
+  silverPiiPassFunction(fn);
 
   createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end
   scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),

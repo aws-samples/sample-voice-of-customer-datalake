@@ -34,7 +34,7 @@ import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { IConstruct } from 'constructs';
 
 import { customModelArns, type CustomModel, markCustomModelRole, stackCustomModels } from './custom-models';
-import { type ClaudeModelArns, stackAgentModelArns, stackModelArns } from './model-allowlist';
+import { type ClaudeModelArns, stackAgentModelArns, stackModelArns, toFoundationModelId } from './model-allowlist';
 import { markModelRole } from './workspace-token-cap';
 
 /** Models per managed policy; measured sizes in lib/utils/claude-model-grant.test.ts. */
@@ -242,4 +242,24 @@ export function grantClaudeModelsToFunction(fn: lambda.IFunction, variant: Claud
   options: ClaudeGrantOptions = {}): iam.ManagedPolicy[] {
   if (fn.role === undefined) throw new Error(`${fn.node.path} has no execution role to grant Claude models to`);
   return grantClaudeModels(fn.role, variant, options);
+}
+
+/**
+ * (8.00.00) The three-part statements of {@link grantClaudeModels} on the allowlisted `modelIds` alone (each must be
+ * on the allowlist under the app's inference scope, or this throws), their Sids prefixed `sid`, for a caller that
+ * pins its model and adds the statements to a policy of its own: voc-retention's Silver pass
+ * (lib/stacks/retention-silver-pii.ts), whose role is at IAM's quota of ten managed policies, so the shared ones (two
+ * for the allowlist) cannot be attached. No custom model and no workspace token cap: the caller never resolves a
+ * picker's model.
+ */
+export function claudeModelStatementsFor(scope: IConstruct, variant: ClaudeInvokeVariant, modelIds: readonly string[],
+  sid: string): iam.PolicyStatement[] {
+  const allowlisted = stackModelArns(scope);
+  const models = modelIds.map((id) => {
+    const suffix = `/foundation-model/${toFoundationModelId(id)}`;
+    const found = allowlisted.find((model) => model.regionalModels.some((arn) => arn.endsWith(suffix)));
+    if (found === undefined) throw new Error(`${id} is not an allowlisted Claude model under this inference scope`);
+    return found;
+  });
+  return claudeModelStatements(models, CLAUDE_INVOKE_ACTIONS[variant], sid);
 }

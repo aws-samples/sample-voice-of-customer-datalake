@@ -64,4 +64,21 @@ describe('suppressReviewedResourceStar', () => {
     const entries = suppressionsFor([star(['comprehend:DetectSentiment'])], true);
     expect(entries.map((e) => e.reason)).toStrictEqual(['A hand-written reason the helper must not shadow']);
   });
+
+  it('reads a customer-managed policy too (8.00.00: voc-retention\'s listings policy holds DetectPiiEntities)', () => {
+    const stack = new cdk.Stack(new cdk.App(), 'Probe');
+    const reviewed = new iam.ManagedPolicy(stack, 'Reviewed', { statements: [star(['comprehend:DetectPiiEntities'])] });
+    const unreviewed = new iam.ManagedPolicy(stack, 'Unreviewed', { statements: [star(['s3:ListAllMyBuckets'])] });
+    suppressReviewedResourceStar(stack);
+    const reasons = [managedSuppressions(reviewed), managedSuppressions(unreviewed)]
+      .map((entries) => entries.map((ack) => ack.reason.includes('comprehend:DetectPiiEntities')));
+    expect(reasons).toStrictEqual([[true], []]);
+  });
 });
+
+/** The `Resource::*` acknowledgements over a managed policy's CfnManagedPolicy (it and its ancestors). */
+function managedSuppressions(policy: iam.ManagedPolicy) {
+  const resource = policy.node.defaultChild;
+  if (!(resource instanceof cdk.CfnResource)) throw new Error('no CfnManagedPolicy');
+  return resource.node.scopes.flatMap(acknowledgementsOn).filter((ack) => ack.id === RESOURCE_STAR);
+}

@@ -657,10 +657,14 @@ describe('voc-retention worker', () => {
     // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
     // (8.00.00, W7b) voc-conversations and voc-memory only through the erased person's own partitions, the test below.
     // (8.00.00, G101) SQS only to queue a redacted memory's re-embedding, the next test; (8.00.00, G119) and to send
-    // its own failure record (processing-stack-retention-failures.test.ts pins it).
+    // its own failure record (processing-stack-retention-failures.test.ts pins it). (8.00.00, M3b) Bedrock only to
+    // invoke the Silver pass's Haiku line, never to stream (retention-silver-pii.test.ts pins its three parts).
     const failureRecord = (s: { actions: string[]; resource: string }) =>
       s.actions.join() === 'sqs:SendMessage' && s.resource.includes('RetentionWorkerFailures');
-    const offenders = statements().filter((s) => !failureRecord(s) && (s.actions.some((a) =>
+    const silverPass = (s: { actions: string[]; resource: string }) =>
+      s.actions.join() === 'bedrock:InvokeModel' && s.resource.includes('claude-haiku')
+      && !/claude-(sonnet|opus)/.test(s.resource);
+    const offenders = statements().filter((s) => !failureRecord(s) && !silverPass(s) && (s.actions.some((a) =>
       a.startsWith('bedrock:') || (a.startsWith('sqs:') && !s.resource.includes('MemoryExtractQueue')) || a.endsWith(':*'))
       || reachesTable(s, ['Jobs'])));
     expect(offenders).toStrictEqual([]);
