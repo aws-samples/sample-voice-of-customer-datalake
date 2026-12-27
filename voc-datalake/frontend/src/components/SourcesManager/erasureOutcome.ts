@@ -118,7 +118,7 @@ export type FollowUp =
   | { kind: 'engineeringRuns'; runs: number }
   | { kind: 'engineeringRunsHeld'; runs: number; holding: readonly string[]; more: boolean }
   | { kind: 'unverifiedAccounts'; accounts: number }
-  | { kind: 'lineageOwed'; code?: ErasureJob['lineage_owed_reason']; reason: string }
+  | { kind: 'lineageOwed'; code?: NonNullable<ErasureJob['lineage_owed_reason']>; reason: string }
   | { kind: 'filesToReview' }
 
 type Kind = FollowUp['kind']

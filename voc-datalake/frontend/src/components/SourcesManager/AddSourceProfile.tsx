@@ -36,17 +36,38 @@ function problemText(problem: string | null, copy: AddSourceProfileProps['copy']
   return problem === DUPLICATE_KEY && copy !== undefined ? copy.duplicate : tAll(problem)
 }
 
+interface PendingAdd {
+  readonly trimmed: string
+  /** The id the field adds: a profile binds a name outside the id format through its key; the windows' editor keeps
+   *  the id as typed. */
+  readonly candidate: string
+  /** The message key of what is wrong with it; null with nothing typed or nothing wrong. */
+  readonly problem: string | null
+  /** Whether a valid id is added under another id than the one typed. */
+  readonly renamed: boolean
+}
+
+/** What adding the typed `id` would add, and what stands in its way. */
+function pendingAdd(id: string, draft: readonly DraftProfile[], keepTyped: boolean): PendingAdd {
+  const trimmed = id.trim()
+  const candidate = keepTyped ? trimmed : newProfileId(trimmed)
+  const problem = trimmed === '' ? null : newIdProblem(candidate, draft)
+  return { trimmed, candidate, problem, renamed: problem === null && candidate !== trimmed }
+}
+
+/** The field's hint: `copy`'s own, else the profiles' `fallback`. */
+function hintText(copy: AddSourceProfileProps['copy'], fallback: string): string {
+  return copy === undefined ? fallback : copy.hint
+}
+
 export default function AddSourceProfile({ knownIds, draft, disabled, onAdd, copy }: Readonly<AddSourceProfileProps>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourcesManager' })
   const { t: tAll } = useTranslation()
   const inputId = useId()
   const listId = useId()
   const [id, setId] = useState('')
-  const trimmed = id.trim()
-  // (a profile binds a name outside the id format through its key; the windows' editor keeps the id as typed)
-  const candidate = copy === undefined ? newProfileId(trimmed) : trimmed
-  const problem = trimmed === '' ? null : newIdProblem(candidate, draft)
-  const savedAs = problem === null && candidate !== trimmed ? t('savedAs', { id: candidate }) : null
+  const { trimmed, candidate, problem, renamed } = pendingAdd(id, draft, copy !== undefined)
+  const savedAs = renamed ? t('savedAs', { id: candidate }) : null
   const unprofiled = knownIds.filter((known) => !draft.some((d) => d.profile.id === known))
 
   const add = () => {
@@ -57,7 +78,7 @@ export default function AddSourceProfile({ knownIds, draft, disabled, onAdd, cop
 
   return (
     <div>
-      <label htmlFor={inputId} className="block text-xs font-medium text-text mb-1">{copy?.label ?? t('addLabel')}</label>
+      <label htmlFor={inputId} className="block text-xs font-medium text-text mb-1">{copy === undefined ? t('addLabel') : copy.label}</label>
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           id={inputId}
@@ -78,7 +99,7 @@ export default function AddSourceProfile({ knownIds, draft, disabled, onAdd, cop
         </button>
       </div>
       <p className={problem === null ? 'text-xs text-muted mt-1' : 'text-xs text-danger mt-1'}>
-        {problemText(problem, copy, tAll) ?? savedAs ?? copy?.hint ?? t('addHint')}
+        {problemText(problem, copy, tAll) ?? savedAs ?? hintText(copy, t('addHint'))}
       </p>
       {copy === undefined && <p className="text-xs text-muted mt-1">{t('scraperHint')}</p>}
     </div>

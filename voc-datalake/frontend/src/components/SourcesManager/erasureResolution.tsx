@@ -16,16 +16,12 @@ import type { HeaderScope } from '../../api/baseUrl'
 import { MAX_RESOLUTION_REASON_CHARS, resolveErasureParticipants } from '../../api/erasureResolutionApi'
 import { erasureJobsKey } from '../../api/sourceProfilesApi'
 import type { ErasureJob } from '../../api/sourceProfilesApi'
+import { participantsResolvable } from './participantsResolvable'
 import { errorReason } from './useErasureJobs'
 
 /** The scope a job's request is sent in: its own workspace's, or the deployment's. */
 function jobScope(job: ErasureJob): HeaderScope {
   return job.workspace_id === undefined ? 'deployment' : { workspaceId: job.workspace_id }
-}
-
-/** Whether the job's participants part is left for an admin to resolve: completed, not complete, not resolved. */
-export function participantsResolvable(job: ErasureJob): boolean {
-  return job.status === 'completed' && job.participants_complete === false && job.participants_resolution === undefined
 }
 
 function ResolutionForm({ job, onClose }: Readonly<{ job: ErasureJob; onClose: () => void }>) {
