@@ -19,6 +19,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
+from shared import feedback_sampling
 from shared.category_access import CategoryScope, scope_to_config
 from shared.channel_index import CHANNEL_INDEX_FIELDS
 from shared.feedback import feedback_context_exists, get_feedback_context, query_feedback_by_date
@@ -28,12 +29,14 @@ from shared.feedback_sampling import (
     fetch_full,
     input_feedback_fields,
     input_feedback_ids,
+    read_channel_pool,
     received_input_feedback_ids,
     sample_evenly,
     spread_order,
 )
 from shared.test.walk_fixtures import day as walk_day
 from shared.test.walk_fixtures import unhurried_walks
+from shared.time_budget import WalkBudget
 
 BIG_DAY = 1_500     # the bulk import, today
 SMALL_DAY = 50      # each of the six older days
@@ -79,14 +82,14 @@ def _projection(fields) -> dict:
         'ProjectionType': 'INCLUDE', 'NonKeyAttributes': list(fields)}
 
 
-def _feedback_table():
+def _feedback_table(table_name: str = 'feedback'):
     keys = sorted({'pk', 'sk', *(k for _, h, r, _ in _INDEXES for k in (h, r))})
     indexes: list[Any] = [
         {'IndexName': name, 'KeySchema': _key(h, r), 'Projection': _projection(fields)}
         for name, h, r, fields in _INDEXES
     ]
     return boto3.resource('dynamodb', region_name='us-east-1').create_table(
-        TableName='feedback', BillingMode='PAY_PER_REQUEST', KeySchema=_key('pk', 'sk'),
+        TableName=table_name, BillingMode='PAY_PER_REQUEST', KeySchema=_key('pk', 'sk'),
         AttributeDefinitions=[{'AttributeName': k, 'AttributeType': 'S'} for k in keys],
         GlobalSecondaryIndexes=indexes,
     )
@@ -257,6 +260,39 @@ class TestUsefulnessTiebreak:
     def test_a_full_sample_is_every_row_once(self):
         rows = _banded('d1', ['low', 'high', None]) + _banded('d2', ['medium', 'low'])
         assert sorted(row['n'] for row in sample_evenly(rows, 10)) == sorted(row['n'] for row in rows)
+
+
+class TestTheChannelPoolCarriesTheBand:
+    """G229: ``gsi5-by-channel`` does not project ``usefulness``, so a channel pool reads each row's band from the
+    table by its key; a channel-filtered sample then breaks its ties like the day walk's."""
+
+    @staticmethod
+    def _emailed(table_name: str, bands: dict[int, str | None]) -> Any:
+        """A fresh table holding one email review per ``n`` (a multiple of 5: ``_review``'s email rows), each with
+        its band (None: unrated). Its own name: a nested ``mock_aws`` shares the module fixture's backend, which
+        holds ``feedback`` already."""
+        table = _feedback_table(table_name)
+        for n, band in bands.items():
+            table.put_item(Item={**_review(n, 0), **({'usefulness': band} if band else {})})
+        return table
+
+    def test_each_rows_stored_band_reaches_the_pool_and_an_unrated_one_stays_unrated(self):
+        with mock_aws():
+            table = self._emailed('channel-bands', {0: 'high', 5: 'low', 10: None})
+            pool = read_channel_pool(table, 'email', walk_day(0), admit=lambda _row: True, budget=WalkBudget(),
+                                     scope=None)
+        assert pool is not None
+        assert {row['feedback_id']: row.get('usefulness') for row in pool.rows} == {
+            'r0-00000': 'high', 'r0-00005': 'low', 'r0-00010': None}
+
+    def test_a_pool_past_the_band_cap_keeps_no_band_at_all(self, monkeypatch):
+        monkeypatch.setattr(feedback_sampling, 'CHANNEL_BAND_MAX_ROWS', 1)
+        with mock_aws():
+            table = self._emailed('channel-bands-capped', {0: 'high', 5: 'low'})
+            pool = read_channel_pool(table, 'email', walk_day(0), admit=lambda _row: True, budget=WalkBudget(),
+                                     scope=None)
+        assert pool is not None
+        assert [row.get('usefulness') for row in pool.rows] == [None, None]
 
 
 class TestPagesTileOneSample:
