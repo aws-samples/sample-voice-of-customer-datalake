@@ -206,9 +206,8 @@ CATALOGUE: dict[str, tuple[str, str, dict, bool, bool, bool]] = {
         True, False, True),
     'documents_get': (
         'Get a document',
-        ('Read a project document in full by `document_id` (a PR/FAQ, PRD, research report or custom document): '
-         'type, title, version, content.'),
-        _object({'project_id': ID, 'document_id': ID}, 'document_id'),
+        'Read a document by `document_id`: type, title, version, content; `lineage`: cited reviews, S3 keys.',
+        _object({'project_id': ID, 'document_id': ID, 'lineage': {'type': 'boolean'}}, 'document_id'),
         False, False, True),
     'documents_list_prototype_feedback': (
         'List prototype feedback',
@@ -577,6 +576,10 @@ class TestEachToolBuildsItsRoute:
         ('projects_list', {}, None, ('projects', 'GET', '/projects', {}, None)),
         ('projects_get', {}, 'proj_1', ('projects', 'GET', '/projects/proj_1', {}, None)),
         ('documents_get', {'document_id': 'doc_1'}, 'proj_1', ('projects', 'GET', '/projects/proj_1', {}, None)),
+        ('documents_get', {'document_id': 'doc_1', 'lineage': False}, 'proj_1',
+         ('projects', 'GET', '/projects/proj_1', {}, None)),
+        ('documents_get', {'document_id': 'doc_1', 'lineage': True}, 'proj_1',
+         ('projects', 'GET', '/projects/proj_1/documents/doc_1/lineage', {}, None)),
         ('documents_list_prototype_feedback', {'document_id': 'doc_1'}, 'proj_1',
          ('projects', 'GET', '/projects/proj_1/prototypes/doc_1/feedback', {'status': None}, None)),
         ('documents_list_prototype_feedback', {'document_id': 'doc_1', 'status': 'addressed'}, 'proj_1',
@@ -839,6 +842,17 @@ class TestProjections:
         with pytest.raises(tools.InvalidToolArgument) as caught:
             _shape('documents_get', {'documents': [{'document_id': 'd1'}]}, {'document_id': 'd9'})
         assert str(caught.value) == 'document d9 is not in this project'
+
+    def test_a_lineage_read_is_the_lineage_routes_answer_without_storage_keys(self):
+        payload = {'document_id': 'd2', 'reviews': [{'feedback_id': 'f1', 'status': 'resolved', 'pk': 'P'}],
+                   'pk': 'P', 'documents': [{'document_id': 'd9'}]}
+        assert _shape('documents_get', payload, {'document_id': 'd2', 'lineage': True}) == {
+            'document_id': 'd2', 'reviews': [{'feedback_id': 'f1', 'status': 'resolved'}],
+            'documents': [{'document_id': 'd9'}]}
+
+    def test_a_lineage_flag_that_is_not_a_boolean_is_refused(self):
+        with pytest.raises(tools.InvalidToolArgument):
+            tools.TOOLS_BY_NAME['documents_get'].build({'document_id': 'd2', 'lineage': 'yes'}, 'proj_1')
 
     def test_prototype_feedback_keeps_a_flagged_items_place_but_never_its_text_or_replies(self):
         reply = {'by': 'u1', 'name': 'Rae', 'text': 'Looked at it', 'at': 'r'}

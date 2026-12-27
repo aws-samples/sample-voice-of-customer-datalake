@@ -607,6 +607,32 @@ PRDs, PR/FAQs, and prototypes are version-managed. Documents with the same type 
 
 Version counters and allocation-history records are platform-managed. Do not delete rows under the `DOCUMENT_VERSIONS#PROJECT#<id>` partition (a workspace's `WS#{ws}#DOCUMENT_VERSIONS#PROJECT#<id>`); see [Data Lake Structure](data-lake-structure.md#projects-table).
 
+## Lineage
+
+Any sentence of a document can be traced back to the reviews behind it, and each review to where the lake keeps it
+(TENETS.md D4; 8.00.00). `GET /projects/{id}/documents/{doc}/lineage` (view level, so everyone who may read the
+document may trace it; MCP: `documents_get` with `lineage: true`; `lambda/shared/document_lineage.py`) answers:
+
+- `sentences`: each sentence that cites reviews as `[fb:<id>]` (the citation the persona focus groups, the voice
+  transcripts and "Revise from comments" write), with `index` (its place among the document's sentences), `text` (its
+  words as a reader sees them, the citations taken out) and `feedback_ids`; at most 300 (`sentences_truncated`);
+- `reviews`: each cited review in the order first cited, `resolved` to its Silver row's provenance (`source_platform`,
+  `source_channel`, `source_created_at`, `processed_at`, `category`, `subcategory`, `sentiment_label`, `pii_policy`,
+  `pipeline_version`, `enrichment_mode`, `updated_at`, `change_reason`; never its words, author or contact fields) and
+  its raw bucket keys: `raw` (the archived key `s3_raw_uri` names as `current`, and every Bronze version in the item's
+  folder, `raw/…/{stem}/{sha16}.json`, a legacy `{stem}.json` first; `archived: false` when the source's policy kept
+  no raw copy) and `silver` (every version kept before an in-place change, `silver/{source}/{id}/…`), at most 50 keys
+  each (`truncated`). Keys only: no object is read;
+- `traced_by`: `citations`, or `evidence` for a document that cites nothing inline (a PR/FAQ or PRD the generator
+  wrote): its reviews are then the ones it was written from (`input_feedback_ids`, `evidence_count`).
+
+A review the caller may not see (their category and source access, in the request's workspace), one erased since and
+an unknown id all answer `{feedback_id, status: unavailable}` alike, so the read never tells that a hidden review
+exists; its keys are listed only under the review's own scope (`raw/` and `silver/` for the deployment's,
+`ws/{ws}/raw/` and `ws/{ws}/silver/` for a workspace's). One call resolves at most 25 reviews within 15 seconds; the
+rest are `pending_ids` (at most 500, with `pending_count`), to ask for with `?ids=a,b` (each one the document cites or
+was written from, else a 400). Load per resolved review: one by-id Query and at most two one-page ListObjectsV2.
+
 ## Prioritization rows
 
 A Prioritization row is a concrete set of scorable documents from one project, not a moving pointer to "the latest"

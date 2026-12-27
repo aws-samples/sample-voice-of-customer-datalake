@@ -91,6 +91,7 @@ from shared import (
     decision_records,
     document_comments,
     document_history,
+    document_lineage_routes,
     document_review,
     document_review_routes,
     document_revision,
@@ -303,6 +304,11 @@ GROUNDING_ROUTES: Final = frozenset({
     ('POST', f'{_PERSONA}/evidence/refresh'),
 })
 
+#: A document's lineage (8.00.00, G138): its cited sentences and their reviews' Silver rows and raw bucket keys
+#: (shared/document_lineage_routes.py) read the document, the reviews and the caller's category scope in the request's
+#: scope.
+LINEAGE_ROUTES: Final = frozenset({('GET', f'{_DOC}/lineage')})
+
 #: The prioritization board (3h-S3c, part 3): its rows, the ballots cast on the page and its scoring setup are rows of
 #: the request's scope's own board partition (``_board_pk``), a row's project is read and gated in that scope, and the
 #: "every row" bypass is that scope's admin (``_board_admin``). The room votes (api/ballots_handler.py) score the same
@@ -466,6 +472,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_product_routes_workspace.py': PRODUCT_ROUTES,
     'test_decision_routes_workspace.py': DECISION_ROUTES,
     'test_persona_grounding_workspace.py': GROUNDING_ROUTES,
+    'test_document_lineage_workspace.py': LINEAGE_ROUTES,
     'test_board_routes_workspace.py': BOARD_ROUTES,
     'test_deletes_workspace.py': DELETE_ROUTES,
     'test_comment_routes_workspace.py': COMMENT_ROUTES,
@@ -6056,6 +6063,8 @@ app.include_router(company_personas_routes.app)
 app.include_router(persona_copy_routes.app)
 # The personas' evidence pack, freshness and refresh (shared/persona_grounding_routes.py, 7.64.00 focus groups).
 app.include_router(persona_grounding_routes.app)
+# A document's lineage: its cited sentences traced to the lake (shared/document_lineage_routes.py, 8.00.00).
+app.include_router(document_lineage_routes.app)
 # The Validate step: criteria, plan, synthetic run, the testers' card and the report (7.68.00).
 app.include_router(project_validation_routes.app)
 # Talk to the personas by voice (shared/voice_session_routes.py, 7.69.00; on by default in the voice Regions).
