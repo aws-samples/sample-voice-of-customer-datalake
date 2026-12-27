@@ -2706,7 +2706,8 @@ be written starts nothing), and on the first read of the stored check once it is
 check of other models than those offered now (an inference scope or a web search plugin changed), a full check 24 h
 old (hourly retries never put it off: the row keeps the last full check's time), or an hour old with a transient read
 in it (`GET /settings/model/check`, an admin's read, and every picker load, `GET /settings/model`,
-any signed-in reader's; whoever starts it is logged as its starter). So a check's probes run at
+any signed-in reader's; the row and its log lines keep the starter's kind, `admin` or `member`, never who: since
+8.01.00 no person's id is in them, and an admin's ask names its admin in its audit row only). So a check's probes run at
 most once a day, once per release, per change of the offered models and per admin's ask, and once more for a transient
 GPT model; a Claude model's reads also every hour while one stays transient. One runs at a time per deployment (a
 15-minute claim on the row), a read never starts one over a check that landed after it read the row, and the twin runs

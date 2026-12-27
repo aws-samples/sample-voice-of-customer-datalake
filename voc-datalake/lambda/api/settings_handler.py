@@ -548,11 +548,11 @@ def get_model_check():
     """Which models this deployment can call (shared/model_check.py): the stored check, each model with its verdict in
     words, and whether one is under way. A stale check starts a new one (none yet, another release's, one of other
     models than those offered now, 24 h old, or an hour old holding a transient read: ``model_check._stale_by``), the
-    reader logged as its starter; the answer is the stored one meanwhile. Admin-only: the deployment's ``admins``,
+    reader's kind logged as its starter; the answer is the stored one meanwhile. Admin-only: the deployment's ``admins``,
     in a workspace too (the check is the AWS account's, no workspace's)."""
     require_admin(app.current_event.raw_event)
     now, order = model_check.epoch_now(), [model_id for model_id, _ in model_check.offered_now()]
-    check, started = _start_if_stale(now, order)
+    check, started = _start_if_stale(now, order, model_check.BY_ADMIN)
     answer = model_check.view(check, now=now, order=order)
     answer['under_way'] = answer['under_way'] or started in (model_check.STARTED, model_check.UNDER_WAY)
     return answer
@@ -577,11 +577,11 @@ def start_model_check():
                                   'outcome': outcome, 'actor': actor, 'release': release, 'at': at})
 
     try:
-        outcome = model_check.start(table, now=model_check.epoch_now(), by=actor['sub'], trigger=model_check.ADMIN,
-                                    invoke=_model_check_invoke, record=record)
+        outcome = model_check.start(table, now=model_check.epoch_now(), by=model_check.BY_ADMIN,
+                                    trigger=model_check.ADMIN, invoke=_model_check_invoke, record=record)
     except (ClientError, BotoCoreError) as error:  # (the ask's audit row or its claim unwritable: nothing started)
         logger.warning('Check again not started: its start failed (the audit row or the claim)',
-                       extra={'error_code': error_code(error), 'by': actor['sub'], 'release': release})
+                       extra={'error_code': error_code(error), 'by': model_check.BY_ADMIN, 'release': release})
         outcome = model_check.NOT_STARTED
     status, reason = _MODEL_CHECK_ANSWERS[outcome]
     return Response(status_code=status, content_type=content_types.APPLICATION_JSON,
@@ -593,16 +593,16 @@ UNREAD_WHY: Final = ('The model check could not be read just now; the last readi
                      'Look again in a minute.')
 
 
-def _start_if_stale(now: int, order: list[str]) -> tuple[model_check.Check | None, str | None]:
-    """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader
-    logged as its starter; and the start's outcome. Both reads of the check, an admin's and a picker's, start it here."""
-    by = get_caller_subject(app.current_event.raw_event) or model_check.NOT_NAMED
+def _start_if_stale(now: int, order: list[str], by: str) -> tuple[model_check.Check | None, str | None]:
+    """The stored check, a new one started when it is stale (shared/model_check.py ``start_if_stale``), the reader's
+    kind (``by``: an admin's read or a picker's, never their id, 8.01.00) logged as its starter; and the start's
+    outcome. Both reads of the check, an admin's and a picker's, start it here."""
     return model_check.start_if_stale(_configured_table(), now=now, release=model_pick.release_now(), by=by,
                                       invoke=_model_check_invoke, offered_ids=frozenset(order))
 
 
 def _picker_check() -> tuple[model_check.Check | None, dict[str, bool] | None, bool]:
-    """The model check a picker reads, started by this read when stale (any signed-in reader, logged as its starter;
+    """The model check a picker reads, started by this read when stale (any signed-in reader, logged as ``member``;
     ``under_way`` then true), its verdicts (``{model id: usable}``, shared/model_pick.py; None: no check yet or
     enforcement off, every model usable) and whether the row was read. Each read is kept as the call path keeps its own
     (shared/model_config.py ``kept_verdicts``): a row that cannot be read answers what this container last read of it,
@@ -611,7 +611,8 @@ def _picker_check() -> tuple[model_check.Check | None, dict[str, bool] | None, b
     started = None
     try:
         if os.environ.get('ASSIST_WORKER_FUNCTION'):
-            check, started = _start_if_stale(now, [model_id for model_id, _ in model_check.offered_now()])
+            check, started = _start_if_stale(now, [model_id for model_id, _ in model_check.offered_now()],
+                                             model_check.BY_MEMBER)
         else:  # (no worker twin to hand a check to: a local run reads what is stored)
             check = model_check.stored(_configured_table(), now=now)
     except (ClientError, BotoCoreError) as error:  # (kept_verdicts logs it, with its code)
