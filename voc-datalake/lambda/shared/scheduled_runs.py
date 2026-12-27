@@ -56,6 +56,9 @@ RECORDED_JOBS: Final[Mapping[str, str]] = {
     'adoption_rollup': 'AdoptionRollupWorkerAdoptionRollupSchedule',
     'retention_window': 'RetentionWorkerRetentionSchedule',
     'radar_scan': 'RadarScanWorkerRadarScanSchedule',
+    # (8.00.00, G134) the daily aggregates reconciliation: it leaves the deployment's scope under the freeze or once
+    # moved (jobs/aggregates_check/handler.py), and writes only its result rows.
+    'aggregates_check': 'AggregatesCheckWorkerAggregatesCheckSchedule',
 }
 
 

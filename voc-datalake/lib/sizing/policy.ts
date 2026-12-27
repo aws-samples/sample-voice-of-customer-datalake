@@ -81,6 +81,8 @@ export const VARIABLE_PAYLOAD: Readonly<Record<string, string>> = {
   'voc-job-persona-importer': 'an uploaded persona document',
   'voc-job-document-merger': 'merges every version of a document series',
   'voc-category-reprocess': 'pages through stored feedback and raw objects',
+  'voc-aggregates-check': "holds one scope's day of feedback items while it recounts them",
+  'voc-aggregates-rebuild': "holds a scope's stored counter rows of the range and a day of its feedback items",
   'voc-ingestor-s3_import': 'reads whole uploaded files from S3',
   'voc-product-doc-extractor': 'reads an uploaded document or image (up to the size cap)',
 };
@@ -422,6 +424,12 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // The leadership view's daily rollup (7.70.00): paged projected Queries of every live project, a few at once, and one
   // whole item per scope; I/O-bound, no model call (unmeasured, new).
   'voc-adoption-rollup': 512,
+  // The daily aggregates reconciliation (8.00.00, G134): one day's items of each scope (at most 20,000) bucketed in
+  // memory and its counter rows read by key; I/O-bound, no model call (unmeasured, new).
+  'voc-aggregates-check': 512,
+  // The rebuild an admin starts (8.00.00, G135): the scope's stored counter rows of the range (at most 92 days) held,
+  // then a day's items at a time; I/O-bound, no model call (unmeasured, new).
+  'voc-aggregates-rebuild': 1024,
   // A trial workspace's end (7.71.00): a few GetItems, one Query and one write per plugin and live form; I/O-bound, no
   // model call (unmeasured, new).
   'voc-trial-expiry': 256,

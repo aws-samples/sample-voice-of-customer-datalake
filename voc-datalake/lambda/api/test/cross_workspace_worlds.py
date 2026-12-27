@@ -552,6 +552,9 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         invoke = MagicMock(name='invoke_lambda_async')
         stack.enter_context(patch.object(settings_handler, 'CATEGORY_REPROCESS_FUNCTION', 'voc-category-reprocess'))
         stack.enter_context(patch.object(settings_handler, 'invoke_lambda_async', invoke))
+        # (8.00.00, G135) the counters' rebuild (shared/aggregates_rebuild_routes.py): its worker, by name.
+        stack.enter_context(patch('shared.aggregates_rebuild_routes.invoke_lambda_async', invoke))
+        stack.enter_context(patch.dict('os.environ', {'AGGREGATES_REBUILD_FUNCTION': 'voc-aggregates-rebuild'}))
         stack.enter_context(patch('shared.assist_jobs.get_jobs_table', return_value=jobs))
         assist = stack.enter_context(patch('shared.assist_jobs.invoke_lambda_async'))
         stack.enter_context(patch.dict('os.environ', {'ASSIST_WORKER_FUNCTION': 'voc-settings-assist'}))
@@ -2385,6 +2388,19 @@ CASES: dict[tuple[str, str], RouteCase] = {
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     ('settings_handler.py', 'POST /settings/categories/reprocess/<job_id>/cancel'): RouteCase(
         ids=_REPROCESS_JOB_IDS, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # Replay limits (8.00.00, G135): what a workspace's own reprocess job changed, and its own rebuild of its counters
+    # (one at a time with its reprocess); without the header the deployment's, for the deployment's admins.
+    ('aggregates_rebuild_routes.py', 'GET /settings/categories/reprocess/<job_id>/changes'): RouteCase(
+        ids=_REPROCESS_JOB_IDS, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('aggregates_rebuild_routes.py', 'POST /settings/aggregates/rebuild'): RouteCase(
+        no_ids='the job is new and rebuilds the workspace the header names: check 1 (A starts its own)',
+        body={'date_from': '2026-11-01', 'date_to': '2026-11-02'}, ok_status=202,
+        literals={'2026-11-01': 'a day of the calendar, the same in every workspace',
+                  '2026-11-02': 'a day of the calendar, the same in every workspace'},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('aggregates_rebuild_routes.py', 'GET /settings/aggregates/rebuild'): RouteCase(
+        no_ids="the header is its only id: check 1 (each workspace sees its own rebuild and check, never B's)",
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     # A feedback form's AI draft (7.55.00's AI review, round 1: served by the settings API): the workspace's own job,
     # started and polled by its editors and admins; without the header the deployment's, for any signed-in user.
     ('forms_v2_draft_routes.py', 'POST /settings/form-drafts'): RouteCase(

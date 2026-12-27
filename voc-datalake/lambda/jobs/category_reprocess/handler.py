@@ -43,6 +43,10 @@ Invariants:
     ``provenance(...)`` (pipeline version, mode, the model that answered, prompt
     version), ``updated_by`` / ``updated_at`` / ``change_reason``. The job row
     records the configuration it derived with (``shared.reprocess_lineage``).
+  * Comparison (8.00.00, G135, ``shared/reprocess_changes.py``): each review rewritten is recorded, after its
+    update landed, with the fields it changed before and after (labels only; a text field is named, never copied),
+    the first 200 listed and every one counted, in the job's ``CHANGES#{job_id}`` row beside it, written at each
+    checkpoint and at the invocation's end (best effort: ``ReprocessChangesNotKept``).
   * Raw mode replays the archived raw item; a review with none readable (CSV /
     JSON uploads and other imports archive whole files, not per-item raw items) is
     replayed from its stored text and counted in ``raw_fallback`` (with its
@@ -86,12 +90,14 @@ Invariants:
 import functools
 import json
 import os
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from typing import Any
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import reprocess_changes
 from shared import reprocess_jobs as jobs
 from shared import silver_provenance
 from shared.aws import (
@@ -183,6 +189,9 @@ SUMMARY_ONLY_WITHHELD = ('normalized_text', 'direct_customer_quote')
 
 _comprehend = None
 _translate = None
+#: (8.00.00, G135) The running job's old/new comparison (shared/reprocess_changes.py): set by ``run_job`` for its
+#: invocation, recorded into by ``keep_then_update``, written at each checkpoint and at the invocation's end.
+_CHANGES: ContextVar[reprocess_changes.ChangeLog | None] = ContextVar('reprocess_changes', default=None)
 
 
 def _comprehend_client():
@@ -513,6 +522,10 @@ def keep_then_update(feedback_table: Any, item: dict, update: dict, changed: dic
         silver_provenance.keep_silver_version(item, actor=actor, reason=SILVER_REASON, changed_fields=changed_fields,
                                               scope=scope)
     feedback_table.update_item(**update)
+    log = _CHANGES.get()
+    if log is not None:
+        # (8.00.00, G135) the job's old/new comparison: recorded once the update landed (shared/reprocess_changes.py).
+        log.add(item, changed)
 
 
 def enrichment_stamps(mode: str, actor: dict, now: str, llm_metadata: dict | None) -> dict:
@@ -694,6 +707,7 @@ def run_job(event: dict, context: Any) -> dict:
         # Before any read or write (and no data_version bump): the workspace is being deleted, or gone.
         return _stop_for_workspace(aggregates_table, job_id, counters, token, scope)
     stopped_for_workspace = False
+    changes = _CHANGES.set(_load_changes(aggregates_table, job_id, scope))
     try:
         return _reprocess_pages(
             feedback_table, aggregates_table, context, job_id, job, counters, cursor, throttle_restarts, token,
@@ -710,6 +724,8 @@ def run_job(event: dict, context: Any) -> dict:
                         error=f'Reprocess failed ({type(e).__name__})', worker_token=token, **jobs.scope_option(scope))
         return {'status': jobs.STATUS_FAILED}
     finally:
+        flush_changes(aggregates_table)
+        _CHANGES.reset(changes)
         # Completion, hand-over, cancel or failure: whatever this invocation rewrote is
         # visible to cached reads from now on (docs/caching.md): the workspace's own counter for its job. Not for a
         # workspace that is not active: its delete sweeps that counter, and a bump would write it again.
@@ -719,6 +735,34 @@ def run_job(event: dict, context: Any) -> dict:
 
 class _WorkspaceNotActive(Exception):
     """A workspace's job found its workspace not active between two pages (``workspace_active``)."""
+
+
+def _load_changes(aggregates_table: Any, job_id: str,
+                  scope: WorkspaceScope | None) -> reprocess_changes.ChangeLog | None:
+    """The job's comparison as stored (a hand-over goes on from it); None, logged, when it cannot be read: the job
+    still runs, recording nothing this invocation rather than overwriting what an earlier one kept."""
+    try:
+        return reprocess_changes.load(aggregates_table, job_id, scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('The reprocess comparison could not be read', extra={
+            'job_id': job_id, 'error_type': type(error).__name__})
+        metrics.add_metric(name='ReprocessChangesNotKept', unit='Count', value=1)
+        return None
+
+
+def flush_changes(aggregates_table: Any) -> None:
+    """Write the job's comparison when it recorded anything since the last write. Best effort: a failed write is
+    logged and counted (``ReprocessChangesNotKept``), never the job's failure (its reviews were rewritten, and each
+    kept its Silver version, whatever the comparison holds)."""
+    log = _CHANGES.get()
+    if log is None:
+        return
+    try:
+        log.flush(aggregates_table)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('The reprocess comparison was not written', extra={
+            'job_id': log.job_id, 'error_type': type(error).__name__})
+        metrics.add_metric(name='ReprocessChangesNotKept', unit='Count', value=1)
 
 
 #: What a workspace job's row says when it stops because its workspace is being deleted (or is gone).
@@ -818,6 +862,7 @@ def _reprocess_pages(
             # over between pages too, from the page's cursor (run_job's bump follows).
             return _checkpoint_and_hand_over(aggregates_table, context, job_id, counters, cursor, throttle_restarts,
                                              token, **jobs.scope_option(scope))
+        flush_changes(aggregates_table)
         if jobs.checkpoint(aggregates_table, job_id, counters, cursor, token, **jobs.scope_option(scope)) is None:
             logger.info("Reprocess job cancelled or claimed by another delivery", extra={'job_id': job_id})
             return {'status': jobs.STATUS_CANCELLED}

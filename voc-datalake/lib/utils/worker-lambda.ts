@@ -177,12 +177,14 @@ export function scheduleWorker(
   });
 }
 
-/** Only `jobs/<job>`, `jobs/__init__.py` and `shared/` reach a job's bundle (and its hash). */
-function jobLambdaCode(job: string): lambda.Code {
+/** Only `jobs/<job>`, `jobs/__init__.py` and `shared/` reach a job's bundle (and its hash); with `withAggregator`
+ *  (8.00.00, the counters' check and rebuild, jobs/aggregates_check/) `aggregator/` too, whose bucketing they import
+ *  (shared/aggregate_rebuild.py). */
+export function jobLambdaCode(job: string, withAggregator = false): lambda.Code {
   return pythonLambdaAsset('lambda', {
     exclude: [
       '/jobs/*', '!/jobs/__init__.py', `!/jobs/${job}/`,
-      '/aggregator/', '/api/', '/processor/', '/research/',
+      ...(withAggregator ? [] : ['/aggregator/']), '/api/', '/processor/', '/research/',
       ...WORKER_TREE_ASSET_EXCLUDES, ...PY_LAMBDA_ASSET_EXCLUDES,
     ],
     copy: [
@@ -190,6 +192,7 @@ function jobLambdaCode(job: string): lambda.Code {
       'cp /asset-input/jobs/__init__.py /asset-output/jobs/',
       `cp -r /asset-input/jobs/${job} /asset-output/jobs/`,
       'cp -r /asset-input/shared /asset-output/',
+      ...(withAggregator ? ['cp -r /asset-input/aggregator /asset-output/'] : []),
     ],
   });
 }
@@ -217,6 +220,8 @@ export interface DailyJobSpec {
   partitions: readonly string[];
   /** The job's own reads, granted on its role before the write. */
   grant: (role: iam.Role, scope: Construct) => void;
+  /** Ship `aggregator/` in the bundle (the counters' check, 8.00.00: it imports the aggregator's bucketing). */
+  withAggregator?: boolean;
 }
 
 /**
@@ -236,7 +241,7 @@ export function createDailyJob(scope: Construct, id: string, props: DailyJobProp
     runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: `jobs/${spec.job}/handler.lambda_handler`,
-    code: jobLambdaCode(spec.job),
+    code: jobLambdaCode(spec.job, spec.withAggregator),
     role,
     timeout: cdk.Duration.minutes(15),
     memorySize: spec.memorySize,

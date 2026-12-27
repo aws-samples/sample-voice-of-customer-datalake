@@ -200,6 +200,9 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     # The leadership view's time-saved baselines (7.70.00): the scope's admins (require_settings_admin), acting as
     # themselves (a delegated caller is refused); without a workspace the deployment's `admins`.
     'adoption_routes.py': frozenset({'PUT /settings/adoption'}),
+    # Replay limits (8.00.00, G135): the rebuild of a scope's counters, its admins acting through
+    # require_settings_admin (without a workspace the deployment's `admins`), as the reprocess it shares a lock with.
+    'aggregates_rebuild_routes.py': frozenset({'POST /settings/aggregates/rebuild'}),
     # The Data Explorer (raw objects cannot be filtered by category access): each route's first statement is the
     # two-path gate (since it learned workspaces: in one, the caller's admin role there; without the header the
     # deployment's admins, as before). Its reads are in TWO_PATH_ADMIN_READS.
@@ -1289,6 +1292,11 @@ ADMIN_ONLY_READS: dict[str, frozenset[str]] = {
     'settings_handler.py': frozenset({'GET /settings/erasure'}),
     # The platform's retention windows and their legal bases (7.133.00): the deployment's `admins`.
     'retention_windows_routes.py': frozenset({'GET /settings/retention-windows'}),
+    # (8.00.00, G135) what a reprocess rewrote (review ids, labels before and after) and the rebuilds with the daily
+    # check's result: the scope's admins, as the reprocess job itself.
+    'aggregates_rebuild_routes.py': frozenset({
+        'GET /settings/categories/reprocess/<job_id>/changes', 'GET /settings/aggregates/rebuild',
+    }),
     # The run workspace's reads (7.51.00, included by agents_handler.py): the runs list, an agent's thread and its
     # inspector's tabs (its transcripts, patches and gate records), a run's assertions; administrators acting for
     # themselves, like every engineering run read.

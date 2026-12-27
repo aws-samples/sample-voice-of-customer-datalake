@@ -23,6 +23,7 @@ from aws_lambda_powertools.event_handler import Response, content_types
 
 from shared import (
     adoption_routes,
+    aggregates_rebuild_routes,
     app_feedback_routes,
     appearance_routes,
     assist_jobs,
@@ -300,6 +301,9 @@ app.include_router(forms_report_routes.app)
 app.include_router(app_feedback_routes.app)
 # The leadership view's time-saved baselines (7.70.00), GET and PUT /settings/adoption (shared/adoption_routes.py).
 app.include_router(adoption_routes.app)
+# Replay limits (8.00.00, G135; shared/aggregates_rebuild_routes.py): what a reprocess job changed, item by item, and
+# the admin-started rebuild of a scope's counters for a date range, on the drafts' table binding.
+app.include_router(aggregates_rebuild_routes.app)
 
 
 def _configured_table():
