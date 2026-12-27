@@ -81,6 +81,7 @@ from engineering.connectors.hosts import (
     NotFound,
     OutcomeUnknown,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     StoredBranchMissing,
@@ -88,6 +89,7 @@ from engineering.connectors.hosts import (
     file_page,
     fresh,
     keep,
+    pull_request_state_of,
     read_page,
     repository_path,
     require_base,
@@ -106,13 +108,14 @@ from engineering.connectors.transport import (
     items_of,
     json_of,
     marked_comment,
+    pull_request_files_page,
     pull_requests_page,
     text_of,
     text_or_empty,
     text_unless_missing,
 )
 from engineering.connectors.write_policy import BrokerError, WriteRefused, check_ci_definitions
-from engineering.runtime.outputs import HISTORY_PAGE_COMMITS, PULL_REQUEST_PAGE
+from engineering.runtime.outputs import HISTORY_PAGE_COMMITS, PULL_REQUEST_FILES_PAGE, PULL_REQUEST_PAGE
 from shared.logging import logger
 
 PAGE_SIZE: Final = 30
@@ -173,6 +176,22 @@ _MERGE_REQUEST_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
     'number': ('iid',), 'title': ('title',), 'state': ('state',), 'draft': ('draft',),
     'author': ('author', 'username'), 'created_at': ('created_at',), 'merged_at': ('merged_at',),
     'merge_commit_sha': ('merge_commit_sha',), 'url': ('web_url',), 'body': ('description',)}
+
+
+#: (8.00.00) A merge request's states as a review run's start reads them (``hosts.PULL_REQUEST_STATES``): ``locked``,
+#: a merge under way, is no longer open.
+_MERGE_REQUEST_STATES: Final[Mapping[str, str]] = {'opened': 'open', 'closed': 'closed', 'locked': 'closed',
+                                                   'merged': 'merged'}
+
+
+def merge_request_file(item: object) -> dict[str, object]:
+    """(8.00.00) One changed file of a merge request's diffs, named as GitHub's are: its path, earlier path, status
+    (``added``, ``removed``, ``renamed`` or ``modified``) and diff; nothing else of GitLab's answer."""
+    flags = item if isinstance(item, dict) else {}
+    status = next((name for key, name in (('new_file', 'added'), ('deleted_file', 'removed'),
+                                          ('renamed_file', 'renamed')) if flags.get(key) is True), 'modified')
+    return {'path': dig(item, 'new_path'), 'previous_path': dig(item, 'old_path') if status == 'renamed' else None,
+            'status': status, 'patch': dig(item, 'diff')}
 
 
 def total_pages(headers: Mapping[str, str]) -> str | None:
@@ -377,7 +396,8 @@ class GitLabHost:
                          lambda: file_page(self._raw(connection_id, target, branch or 'HEAD', 'the file read')),
                          lambda page: self._read_history(connection_id, target, page, branch),
                          lambda number, page: self._read_thread(connection_id, kind, number, page),
-                         lambda page: self._read_merge_requests(connection_id, page))
+                         lambda page: self._read_merge_requests(connection_id, page),
+                         lambda iid, page: self._read_merge_request_diffs(connection_id, iid, page))
 
     def _raw(self, connection_id: str, path: str, ref: str, what: str) -> bytes | None:
         response = self._api(connection_id, 'GET',
@@ -406,6 +426,17 @@ class GitLabHost:
         response = self._api(connection_id, 'GET', f'/merge_requests?{query}', 'the merge requests read')
         return pull_requests_page(items_of(json_of(response), _MERGE_REQUEST_FIELDS), page,
                                   next_page(response.headers), total_pages(response.headers))
+
+    def _read_merge_request_diffs(self, connection_id: str, iid: str, page: str) -> ReadPage:
+        """(8.00.00) Page ``page`` of merge request ``iid``'s changed files with their diff (the merge request diffs
+        API), ``PULL_REQUEST_FILES_PAGE`` a page: a map's ``pr_files/<n>`` shard, named as GitHub's are."""
+        query = urlencode({'per_page': PULL_REQUEST_FILES_PAGE, 'page': page})
+        response = self._api(connection_id, 'GET', f'/merge_requests/{int(iid)}/diffs?{query}',
+                             'the merge request files read')
+        found = json_of(response)
+        files = [merge_request_file(item) for item in (found if isinstance(found, list) else [])]
+        return pull_request_files_page(int(iid), files, page, next_page(response.headers),
+                                       total_pages(response.headers))
 
     def _read_thread(self, connection_id: str, kind: ReadKind, iid: str, page: str) -> ReadPage:
         """An issue or a merge request (its ``iid``, the number GitLab shows), with a page of its notes (a merge
@@ -506,6 +537,17 @@ class GitLabHost:
         data = json_of(response) if response.status == 200 else None
         state = {'opened': 'open', 'closed': 'closed'}.get(str(dig(data, 'state')))
         return state if isinstance(data, dict) else None
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        """(8.00.00) Merge request ``number``'s state (``_MERGE_REQUEST_STATES``), head commit and target branch:
+        None for no such merge request."""
+        response = self._api(connection_id, 'GET', f'/merge_requests/{int(number)}', 'the merge request read',
+                             ok=(200, 404))
+        data = json_of(response) if response.status == 200 else None
+        if not isinstance(data, dict):
+            return None
+        return pull_request_state_of(_MERGE_REQUEST_STATES.get(str(data.get('state'))), data.get('sha'),
+                                     data.get('target_branch'))
 
     def _listing(self, connection_id: str, ref: str, directory: str,
                  pages_by: float | None = None) -> dict[str, TreeEntry]:

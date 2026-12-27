@@ -120,7 +120,7 @@
         "map": {
           "type": "object", "additionalProperties": false, "required": ["shard_by", "shard_cap"],
           "properties": {
-            "shard_by": {"enum": ["packages", "history", "pr_pages"]},
+            "shard_by": {"enum": ["packages", "history", "pr_pages", "pr_files"]},
             "shard_cap": {"type": "integer", "minimum": 1, "maximum": 200}
           }
         },

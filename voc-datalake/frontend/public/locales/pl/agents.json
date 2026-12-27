@@ -672,7 +672,8 @@
       "shardByOptions": {
         "packages": "Pakietów",
         "history": "Okien historii",
-        "pr_pages": "Stron PR"
+        "pr_pages": "Stron PR",
+        "pr_files": "Zmienionych plików PR"
       },
       "shardCap": "Najwięcej części",
       "posters": "Kto publikuje zadania",
@@ -708,26 +709,30 @@
     "action": "Uruchom przebieg",
     "title": "Uruchom przebieg: {{name}}",
     "description": "Przebieg uruchamia ten przepływ w ostatnio zapisanej wersji, na jednym commicie połączonego repozytorium. Dociera do repozytorium dopiero wtedy, gdy dane uwierzytelniające połączenia są zapisane.",
+    "reviewDescription": "Uruchamia tę recenzję: recenzuje jeden otwarty pull request połączonego repozytorium, na jego głowie. Do repozytorium sięga dopiero, gdy dane uwierzytelniające połączenia są zapisane.",
     "fields": {
       "connection": "Połączenie z repozytorium",
       "commit": "Commit",
       "language": "Język",
       "goal": "Cel",
-      "issue": "Zgłoszenie (opcjonalnie)"
+      "issue": "Zgłoszenie (opcjonalnie)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "Identyfikator połączenia: litery, cyfry i łączniki, najwyżej 63.",
       "commit": "Pełny identyfikator commita, od którego zaczyna się przebieg: 40 znaków szesnastkowych.",
       "language": "Narzędzia repozytorium: agenci pracują w odizolowanym obrazie tego języka.",
       "goal": "Do czego służy przebieg, w jednym wierszu, najwyżej 500 znaków.",
-      "issue": "Numer zgłoszenia w repozytorium, od którego wychodzi przebieg. Zapisywany tak, jak go podano."
+      "issue": "Numer zgłoszenia w repozytorium, od którego wychodzi przebieg. Zapisywany tak, jak go podano.",
+      "pullRequest": "Numer otwartego pull requesta repozytorium, który recenzuje uruchomienie. Uruchomienie sprawdza, że jest otwarty, i recenzuje jego głowę."
     },
     "invalid": {
       "connection": "Wpisz identyfikator połączenia: od 1 do 63 liter, cyfr lub łączników.",
       "commit": "Wpisz pełny identyfikator commita: 40 znaków, od 0 do 9 i od a do f.",
       "goalEmpty": "Napisz, do czego służy przebieg.",
       "goalLong": "Cel może mieć najwyżej {{max, number}} znaków.",
-      "issue": "Wpisz numer zgłoszenia, liczbę całkowitą od 1, albo zostaw pole puste."
+      "issue": "Wpisz numer zgłoszenia, liczbę całkowitą od 1, albo zostaw pole puste.",
+      "pullRequest": "Wpisz numer pull requesta, liczbę całkowitą od 1."
     },
     "languages": {
       "java": "Java",

@@ -35,8 +35,13 @@ code writes; the broker writes none of them:
 * the run's issue (META's ``issue``, since 7.47.00: ``run_links.issue_of``, its own repository's only): the one issue
   its agents comment on (``issue_number``), and its host, which says how its pull request names it.
 
-Not read: its pull request as the one an agent may comment on (7.09.00: recorded for the run monitor, the reports and
-the learning loop, not yet taken as that, so no comment on it is accepted), and the reviews behind its feedback ids
+* (8.00.00) the pull request a review run was started on (META's ``review``: ``run_links.review_of``, its own
+  repository's only, read open on the host by the start): the one pull request its review roles comment on and whose
+  changed files a ``pr_files`` map reads (``pull_request_number``).
+
+Not read: the pull request a run opens as one an agent may comment on (7.09.00: recorded for the run monitor, the
+reports and the learning loop, not taken as that, so no comment on it is accepted: a review comments only on the pull
+request its run was started on), and the reviews behind its feedback ids
 (not recorded yet, so the write rules have no review text to compare: their personal-data checks still run).
 """
 from __future__ import annotations
@@ -75,6 +80,7 @@ from engineering.run_links import (
     PullRequestLink,
     issue_of,
     merged,
+    review_of,
     run_pull_request,
     stored_link,
     writes_pk,
@@ -108,13 +114,15 @@ class RunRecords:
         status, connection = string_attr(item, 'status'), string_attr(item, 'connection')
         if status == ACTIVE and not connection:
             raise NoConnection(NO_CONNECTION)
-        # (7.47.00: the issue the run starts from, its own repository's only: the one issue its agents comment on)
-        issue = issue_of(item)
+        # (7.47.00: the issue the run starts from, its own repository's only: the one issue its agents comment on;
+        # 8.00.00: the pull request a review run was started on, the one pull request its review roles comment on)
+        issue, review = issue_of(item), review_of(item)
         return RunRecord(
             connection_id=connection, default_branch='', stored_default_branch=string_attr(item, 'default_branch'),
             status=status, ci_attested=False, cited_reviews=(), bot_addresses=(AUTHOR,),
             commit=string_attr(item, 'commit'), started_by=string_attr(item, 'started_by'),
             repository=string_attr(item, 'repo'), issue_number=None if issue is None else issue.number,
+            pull_request_number=None if review is None else review.number,
             issue_host='' if issue is None else issue.host,
             # (7.50.00: the flow's ``pr``; a run started before it, with no such attribute, opens it ready too)
             draft_pr=string_attr(item, 'pull_request') == PULL_REQUEST_DRAFT)

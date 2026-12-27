@@ -5,7 +5,8 @@
   the record shows what ran (D1, D4). ``{kind: flow_copy, workflow_id, revision, definition (the stored JSON text),
   copied_at}``. A run started without a flow has no such row, and runs as before: its coordinator plans from its goal.
 - ``STEP#<step>#<kind>`` (``#<at>#<hex>`` for a decision): create-only rows, each with who wrote it and when (D4):
-  ``fan_out`` (a map's shards, as the run coordinator listed them), ``done`` (a step the coordinator did itself, a
+  ``fan_out`` (a map's shards, as the run coordinator listed them; 8.00.00, for a map a compatibility rule read, its
+  ``source``, ``rule`` and ``reason``: ``conductor.map_source``), ``done`` (a step the coordinator did itself, a
   board it closed, or (8.00.00) a memory or learning loop step the platform ran, with what it did in ``memory``:
   ``flow/step_memory.py``), ``not_yet_run`` (a step the flow went on without, recorded by the board when the conductor
   first says so; read back since 8.00.00: a memory or learning loop step a run started before recorded so stays
@@ -47,6 +48,7 @@ from engineering.flow.conductor import (
 )
 from engineering.flow.ledger import ReadRecord, newest_final_go, verdict
 from engineering.rows import get_row, number_value, run_pk, run_rows, string_attr
+from engineering.run_links import review_of
 from engineering.runtime.outputs import (
     APPROVE,
     MAX_REVIEW_RECORD_BYTES,
@@ -226,10 +228,11 @@ def _latest(*moments: datetime | None) -> datetime | None:
 
 def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap_reached: bool,
                 verdicts: Mapping[str, str] | None = None, draft_pr: bool = False,
-                plan_rounds: Mapping[str, tuple[str, ...]] | None = None) -> BoardState:
+                plan_rounds: Mapping[str, tuple[str, ...]] | None = None, review: bool = False) -> BoardState:
     """The conductor's view of a run: its tasks (each with its step), its step rows and its gates' verdicts; and
-    (7.71.04) whether its pull request opens as a draft (``draft_pull_request``). A step's decisions are what its
-    latest one covers (7.104.00, ``conductor.decided_until``: through the end of the second it was recorded in)."""
+    (7.71.04) whether its pull request opens as a draft (``draft_pull_request``); (8.00.00) whether it was started on
+    a pull request it reviews (``started_on_pull_request``). A step's decisions are what its latest one covers
+    (7.104.00, ``conductor.decided_until``: through the end of the second it was recorded in)."""
     fanned: dict[str, tuple[str, ...]] = {}
     done: set[str] = set()
     inherited: set[str] = set()
@@ -250,13 +253,19 @@ def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap
     return BoardState(tasks=tuple(step_task(task) for task in tasks if task.flow_step), fanned_out=fanned,
                       completed=frozenset(done), decisions=decisions, cap_reached=cap_reached,
                       verdicts=dict(verdicts or {}), inherited=frozenset(inherited), draft_pr=draft_pr,
-                      plan_rounds=dict(plan_rounds or {}), not_yet_run=frozenset(unrun))
+                      plan_rounds=dict(plan_rounds or {}), not_yet_run=frozenset(unrun), review=review)
 
 
 def draft_pull_request(meta: Mapping[str, Any] | None) -> bool:
     """The run's pull request opens as a draft: its ``META``'s ``pull_request`` (a low-level row), as its start wrote
     it from the flow's settings (``runs.pull_request_mode``)."""
     return string_attr(meta or {}, 'pull_request') == PULL_REQUEST_DRAFT
+
+
+def started_on_pull_request(meta: Mapping[str, Any] | None) -> bool:
+    """(8.00.00) The run was started on a pull request it reviews: its ``META``'s ``review`` (a low-level row) reads
+    as the run's own repository's (``run_links.review_of``), as its start wrote it."""
+    return review_of(meta or {}) is not None
 
 
 def cap_reached(meta: Mapping[str, Any] | None) -> bool:
@@ -363,7 +372,7 @@ class FlowRecord:
         rows = self.rows(ws, run_id)
         verdicts = gate_verdicts(flow, tasks, ws, run_id, read, recorded_verdicts(rows))
         return conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(meta), verdicts=verdicts,
-                                         draft_pr=draft_pull_request(meta),
+                                         draft_pr=draft_pull_request(meta), review=started_on_pull_request(meta),
                                          plan_rounds=plan_rounds(flow, tasks, ws, run_id, reviews,
                                                                  recorded_plan_rounds(rows))))
 

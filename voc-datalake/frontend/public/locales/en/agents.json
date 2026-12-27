@@ -615,7 +615,8 @@
       "shardByOptions": {
         "packages": "Packages",
         "history": "History windows",
-        "pr_pages": "PR pages"
+        "pr_pages": "PR pages",
+        "pr_files": "The PR's changed files"
       },
       "shardCap": "Most shards",
       "posters": "Who posts tasks",
@@ -651,26 +652,30 @@
     "action": "Start a run",
     "title": "Start a run of {{name}}",
     "description": "The run starts this flow as last saved, on one commit of a connected repository. It reaches the repository only once the connection’s credential is stored.",
+    "reviewDescription": "Start a run of this review: it reviews one open pull request of a connected repository, on its head. It reaches the repository only once the connection’s credential is stored.",
     "fields": {
       "connection": "Repository connection",
       "commit": "Commit",
       "language": "Language",
       "goal": "Goal",
-      "issue": "Issue (optional)"
+      "issue": "Issue (optional)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "The connection’s id: letters, digits and hyphens, at most 63.",
       "commit": "The full commit id the run starts from: 40 hexadecimal characters.",
       "language": "The repository’s toolchain: the agents work in that language’s sandbox image.",
       "goal": "What the run is for, on one line of at most 500 characters.",
-      "issue": "The number of the repository’s issue the run works from. It is recorded as given."
+      "issue": "The number of the repository’s issue the run works from. It is recorded as given.",
+      "pullRequest": "The number of the repository’s open pull request the run reviews. The run checks it is open and reviews its head."
     },
     "invalid": {
       "connection": "Enter the connection’s id: 1 to 63 letters, digits or hyphens.",
       "commit": "Enter the full commit id: 40 characters, 0 to 9 and a to f.",
       "goalEmpty": "Say what the run is for.",
       "goalLong": "Keep the goal to {{max, number}} characters or fewer.",
-      "issue": "Enter the issue’s number, a whole number from 1, or leave it empty."
+      "issue": "Enter the issue’s number, a whole number from 1, or leave it empty.",
+      "pullRequest": "Enter the pull request’s number, a whole number from 1."
     },
     "languages": {
       "java": "Java",

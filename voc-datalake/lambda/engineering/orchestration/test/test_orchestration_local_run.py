@@ -124,35 +124,32 @@ def test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_tha
                                      'patch.touches_tests, gate: gate.pack_checks_ran, gate: gate.passed')), text
 
 
-def test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of() -> None:
-    """(7.608.00 E2) The compiled PR review flow on its eval case, on the local fake runtime: its map stops at a person
-    (8.00.00, G248: pr_pages is a shard source now, but its pages are read by the mapper alone, and the step after the
-    map is the pr-reviewer's); after their Resume a new coordinator runs the comment step, whose
-    pr-reviewer reads the change and writes the case's three known findings (their round trip through the record
-    judged by the benchmark's own rule), then asks
-    to comment on the run's pull request: the broker refuses, since a run carries no pull request yet (its start takes
-    none, and the broker's run record has none), so review.commented fails though the flow reaches its end. That gap
-    is the owner's open question: this test changes with its answer, never a regression."""
+def test_the_pr_review_case_maps_its_pull_requests_files_reviews_them_and_comments_on_that_pull_request() -> None:
+    """(7.608.00 E2; 8.00.00) The compiled PR review flow on its eval case, on the local fake runtime, started on its
+    pull request (its start reads it open through the broker and runs on its head): the coordinator records the
+    pull request's changed files as one page (``pr_files/1``), the PR reviewer of that group writes the case's three
+    known findings (their round trip through the record judged by the benchmark's own rule), and the comment step's
+    PR reviewer comments on the pull request the run reviews, the one its record names: review.commented passes and
+    the flow reaches its end with no person."""
     lines: list[str] = []
     code = cli.main(['run', '--flow', 'pr-review', '--repo', str(PAGINATION), '--models', 'fake'], lines.append)
     text = '\n'.join(lines)
-    assert ('step map: stopped: a map by pr_pages gives each shard a page, which only a mapper task reads, and step '
-            'review after it is not one: a person decides') in lines, text
-    assert '    the run is needs_human at flow:map; a person resumes it' in lines, text
-    assert '  coordinator-2 waited for pr-reviewer-3: news (task.done)' in lines, text
+    assert 'step map: done' in lines, text
+    assert '  coordinator-1 waited for pr-reviewer-2: news (task.done)' in lines, text
     assert ("    the recorded findings, by the benchmark's rule: pass (every expected finding reported (3), 0 "
             "other(s))") in lines, text
-    assert ("    the PR reviewer's comment: post_comment refused: the broker refused (403): An agent comments only on "
-            "its own run's pull request.") in lines, text
-    assert '    assert review.commented: FAIL (0 review comment(s) on the pull request)' in lines, text
-    assert 'flow: start done, map passed, review not_yet_run, reduce done, comment done, end done' in lines, text
-    assert (code, lines[-1]) == (1, 'result: reached its end; 1 blocking assertion(s) failed: comment: review.commented')
+    assert any(line.startswith('    assert findings.cite_evidence: pass') for line in lines), text
+    assert "    the PR reviewer's comment: on pull_request #1" in lines, text
+    assert any(line.startswith('    assert review.commented: pass') for line in lines), text
+    assert 'flow: start done, map done, review done, reduce done, comment done, end done' in lines, text
+    assert (code, lines[-1]) == (0, 'result: reached its end; every blocking assertion passed'), text
 
 
 def test_a_stored_7_47_pr_review_runs_its_memory_step_unchanged_and_its_reviewer_recalls_what_it_recalled() -> None:
     """(8.00.00) The PR review flow as 7.47.00 shipped it (a stored flow, never edited): its memory step (a read of the
-    repository's memory) runs as the coordinator first reads the flow, then the flow goes on as the template's does,
-    and the comment step's pr-reviewer has the recalled memory in its brief, fenced as data."""
+    repository's memory) runs as the coordinator first reads the flow, then the flow goes on as the template's does
+    (its map by pr_pages read as pr_files, rule pr_pages_review), and the comment step's pr-reviewer has the recalled
+    memory in its brief, fenced as data."""
     from engineering.flow.test.fixtures import STORED_7_47
     remembered = 'The export paginates from page one and counts sizes in kibibytes.'
     flow = {'template_id': 'pr-review', 'version': 1, 'definition': STORED_7_47['pr-review']}
@@ -162,9 +159,10 @@ def test_a_stored_7_47_pr_review_runs_its_memory_step_unchanged_and_its_reviewer
     [recalled] = [line for line in lines if line.startswith('    the memory step: ')]
     assert recalled.startswith('    the memory step: recalled 1 agent memory and 0 company memories; company memory '
                                'not recalled: no memory API is wired to this runtime (agent memories: amem_'), text
-    assert ('flow: start done, memory done, map passed, review not_yet_run, reduce done, comment done, end done'
+    assert "    the PR reviewer's comment: on pull_request #1" in lines, text
+    assert ('flow: start done, memory done, map done, review done, reduce done, comment done, end done'
             in lines), text
-    assert (code, lines[-1]) == (1, 'result: reached its end; 1 blocking assertion(s) failed: comment: review.commented')
+    assert (code, lines[-1]) == (0, 'result: reached its end; every blocking assertion passed'), text
     assert "    the PR reviewer's brief holds the recalled memory: yes" in lines, text
 
 

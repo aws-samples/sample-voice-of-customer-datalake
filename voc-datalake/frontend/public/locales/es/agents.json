@@ -632,7 +632,8 @@
       "shardByOptions": {
         "packages": "Paquetes",
         "history": "Ventanas del historial",
-        "pr_pages": "Páginas de PR"
+        "pr_pages": "Páginas de PR",
+        "pr_files": "Archivos cambiados del PR"
       },
       "shardCap": "Máximo de partes",
       "posters": "Quién publica tareas",
@@ -829,26 +830,30 @@
     "action": "Iniciar una ejecución",
     "title": "Iniciar una ejecución de {{name}}",
     "description": "La ejecución inicia este flujo tal como se guardó por última vez, sobre un commit de un repositorio conectado. Solo llega al repositorio cuando la credencial de la conexión está guardada.",
+    "reviewDescription": "Inicia una ejecución de esta revisión: revisa un pull request abierto de un repositorio conectado, en su head. Solo llega al repositorio cuando la credencial de la conexión está guardada.",
     "fields": {
       "connection": "Conexión al repositorio",
       "commit": "Commit",
       "language": "Lenguaje",
       "goal": "Objetivo",
-      "issue": "Incidencia (opcional)"
+      "issue": "Incidencia (opcional)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "El id de la conexión: letras, dígitos y guiones, 63 como máximo.",
       "commit": "El id completo del commit desde el que parte la ejecución: 40 caracteres hexadecimales.",
       "language": "Las herramientas del repositorio: los agentes trabajan en la imagen aislada de ese lenguaje.",
       "goal": "Para qué es la ejecución, en una línea de 500 caracteres como máximo.",
-      "issue": "El número de la incidencia del repositorio de la que parte la ejecución. Se guarda tal como se indica."
+      "issue": "El número de la incidencia del repositorio de la que parte la ejecución. Se guarda tal como se indica.",
+      "pullRequest": "El número del pull request abierto del repositorio que revisa la ejecución. La ejecución comprueba que está abierto y revisa su head."
     },
     "invalid": {
       "connection": "Escribe el id de la conexión: de 1 a 63 letras, dígitos o guiones.",
       "commit": "Escribe el id completo del commit: 40 caracteres, de 0 a 9 y de a a f.",
       "goalEmpty": "Di para qué es la ejecución.",
       "goalLong": "El objetivo no puede pasar de {{max, number}} caracteres.",
-      "issue": "Escribe el número de la incidencia, un número entero desde 1, o déjalo vacío."
+      "issue": "Escribe el número de la incidencia, un número entero desde 1, o déjalo vacío.",
+      "pullRequest": "Introduce el número del pull request, un número entero desde 1."
     },
     "languages": {
       "java": "Java",

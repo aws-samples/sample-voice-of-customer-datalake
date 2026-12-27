@@ -200,6 +200,8 @@ class AgentSession:
                                               'patch': context.brief.patch[:MAX_PATCH_KEY],
                                               'issue': context.brief.issue,
                                               'pull_request': context.brief.pull_request,
+                                              # (8.00.00: the pull request a review run reviews)
+                                              'review': context.brief.review,
                                               # (7.216.00: the map's shard, a mapper's package)
                                               'shard': context.brief.shard},
                                     # (7.71.02) The host writes the broker made for this task (a writer's finish

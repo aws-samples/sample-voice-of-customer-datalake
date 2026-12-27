@@ -50,6 +50,7 @@ TOOL_KINDS: Final = {
     'read_findings': 'read', 'read_knowledge': 'fetch', 'read_issue': 'fetch', 'write_file': 'edit', 'run': 'execute',
     'install_dependencies': 'execute', 'run_gate': 'execute', 'read_skill': 'read', 'kb_query': 'search',
     'kb_changed_since': 'read', 'read_history_page': 'fetch', 'read_pull_requests': 'fetch',
+    'read_pull_request_files': 'fetch',
 }
 #: A tool call's statuses as ACP names them (``tool_call_update``'s ``status``).
 TOOL_STATUSES: Final = ('pending', 'in_progress', 'completed', 'failed')

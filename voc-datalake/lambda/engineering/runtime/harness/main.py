@@ -121,6 +121,10 @@ PATCH_HANDED: Final = PATCH_READERS | {'committer'}
 #: (7.71.02) How the run's pull request opens, as the harness's brief has it (``TaskBrief.pull_request``), handed to
 #: the tool server the same way, for the PR author's ``open_draft_pr``.
 PULL_REQUEST_ENV: Final = 'VOC_PULL_REQUEST'
+#: (8.00.00) The number of the pull request the run reviews, as the brief has it (``TaskBrief.review``), handed to the
+#: tool server the same way, for the PR reviewer's ``post_comment``.
+REVIEW_ENV: Final = 'VOC_REVIEW'
+_HANDED_NUMBER: Final = re.compile(r'[1-9][0-9]{0,9}')
 #: (7.71.03) The host writes the session made before (its checkpoint's), handed to the tool server the same way
 #: (comma-separated, ``review_tools.WRITE_TOOLS`` only), so a continued writer's finish on the CLI or Kiro counts them.
 HOST_WRITES_ENV: Final = 'VOC_HOST_WRITES'
@@ -218,7 +222,8 @@ def build_session(env: Mapping[str, str], *, s3: Any, ports: Ports, runner: Runs
         brief=saved or (ports.board.brief(run_id=run_id, task_id=task_id) if restore
                         else TaskBrief(task_id, '', '', patch=_handed_patch(env, run_id, commit),
                                        shard=task_shard(env.get(SHARD_ENV)),
-                                       **run_facts({'pull_request': env.get(PULL_REQUEST_ENV)}))),
+                                       **run_facts({'pull_request': env.get(PULL_REQUEST_ENV),
+                                                    'review': _handed_number(env.get(REVIEW_ENV))}))),
         workspace=Workspace(checkout), runner=runner,
         board=ports.board, broker=ports.broker, store=store, status=StatusReport(home),
         patch_dir=os.path.join(home, '.voc', 'patches'), own_prefix=prefix,
@@ -365,6 +370,11 @@ def _read(store: S3Store, checkpoints: str, key: str | None) -> tuple[str, dict[
         return None
     body = store.get(key, MAX_CHECKPOINT_BYTES)
     return (name, json.loads(body)) if is_valid(body) else None
+
+
+def _handed_number(raw: str | None) -> int:
+    """(8.00.00) A number the harness handed its tool server (``REVIEW_ENV``): a whole number from 1, else 0."""
+    return int(raw) if raw is not None and _HANDED_NUMBER.fullmatch(raw) else 0
 
 
 def _saved_brief(restored: tuple[str, dict[str, Any]] | None, task_id: str) -> TaskBrief | None:
@@ -548,7 +558,7 @@ def default_ports(env: Mapping[str, str], credentials: Any = None) -> Ports:
 #: What the tool server a CLI or kiro-cli starts gets of the harness's environment (its ids, its session, its fence).
 TOOL_ENV: Final = ('VOC_RUN_ID', 'VOC_AGENT_ID', 'VOC_TASK_ID', 'VOC_ROLE', 'VOC_WORKSPACE_BUCKET', 'VOC_COMMIT',
                    'VOC_ATTEMPT', 'VOC_BOARD_URL', 'VOC_BROKER_URL', 'VOC_MODEL', GATE_TREE_ENV, FENCE_ENV,
-                   PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV, READS_ENV, SHARD_ENV, 'VOC_GATES_DIR',
+                   PATCH_KEY_ENV, PULL_REQUEST_ENV, REVIEW_ENV, HOST_WRITES_ENV, READS_ENV, SHARD_ENV, 'VOC_GATES_DIR',
                    'AWS_REGION', 'AWS_CONFIG_FILE', 'HOME', WORKSPACE_ENV)
 #: How long the harness's Bedrock client waits for a Converse answer, which comes once the whole reply is written (a
 #: reply of ``converse_loop.MAX_TOKENS`` tokens, thinking included, at 54 tokens a second or more), and for its
@@ -699,11 +709,12 @@ def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any =
 def _tool_environment(env: Mapping[str, str], context: AgentContext) -> dict[str, str]:
     """What the session's tool server is started with: the harness's environment, with the tree this harness hashed,
     the patch and the pull request's mode its brief names (7.71.02), the host writes its checkpoint names (7.71.03),
-    the map's shard its brief names (7.216.00), a final go's reads its checkpoint names (7.610.00) and its fence,
+    the map's shard its brief names (7.216.00), a final go's reads its checkpoint names (7.610.00), the pull request
+    the run reviews (8.00.00) and its fence,
     never ones the session's start named."""
     tool_env = {name: value for name, value in env.items()
-                if name not in (GATE_TREE_ENV, FENCE_ENV, PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV,
-                                READS_ENV, SHARD_ENV)}
+                if name not in (GATE_TREE_ENV, FENCE_ENV, PATCH_KEY_ENV, PULL_REQUEST_ENV, REVIEW_ENV,
+                                HOST_WRITES_ENV, READS_ENV, SHARD_ENV)}
     if context.brief.shard:
         tool_env[SHARD_ENV] = context.brief.shard
     if context.host_writes:
@@ -716,6 +727,8 @@ def _tool_environment(env: Mapping[str, str], context: AgentContext) -> dict[str
         tool_env[PATCH_KEY_ENV] = context.brief.patch
     if context.brief.pull_request:
         tool_env[PULL_REQUEST_ENV] = context.brief.pull_request
+    if context.brief.review:
+        tool_env[REVIEW_ENV] = str(context.brief.review)
     tool_env[FENCE_ENV] = context.fence
     return tool_env
 

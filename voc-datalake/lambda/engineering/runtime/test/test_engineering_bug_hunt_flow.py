@@ -33,6 +33,7 @@ from engineering.connectors.hosts import (
     Connector,
     FileChange,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     RunRecord,
@@ -176,6 +177,9 @@ class GitHost:
 
     def issue_state(self, connection_id: str, number: int) -> str | None:
         raise AssertionError(f'no issue read in this flow ({connection_id}, #{number})')
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        raise AssertionError(f'no pull request read in this flow ({connection_id}, #{number})')
 
     def label_issue(self, connection_id: str, number: int, labels: tuple[str, ...]) -> tuple[str, ...]:
         raise AssertionError(f'no issue labelled in this flow ({connection_id}, #{number}, {len(labels)} labels)')

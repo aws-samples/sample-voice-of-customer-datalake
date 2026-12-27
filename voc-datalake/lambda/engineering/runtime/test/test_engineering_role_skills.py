@@ -656,9 +656,11 @@ def test_a_fixers_submitted_patch_is_recorded_on_its_task(tmp_path):
 
 
 def reviewer_commented(tmp_path: Path) -> Any:
-    """A PR reviewer's session that commented on the run's pull request, its comment there as written."""
+    """A PR reviewer's session that commented on the pull request its run reviews, its comment there as written."""
     reviewer = world(tmp_path / 'reviewer', role='pr-reviewer')
-    reviewer.session.tools.call('post_comment', {'number': 7, 'body': 'One blocking finding.'})
+    # (8.00.00: the pull request the run reviews, as the board's claim reads it from the run's record)
+    reviewer.session.context.brief = replace(reviewer.session.context.brief, review=7)
+    reviewer.session.tools.call('post_comment', {'body': 'One blocking finding.'})
     assert reviewer.broker.writes[0][3] == {'on': 'pull_request', 'number': 7, 'body': 'One blocking finding.'}
     return reviewer
 
@@ -678,8 +680,14 @@ def test_the_pr_author_opens_the_pull_request_and_the_pr_reviewer_comments_throu
     assert not draft.session.tools.call('open_draft_pr', {'title': 't', 'body': 'b'}).error
     assert draft.board.progress_seen[-1][3] == 'opened the pull request, a draft'
     reviewer = reviewer_commented(tmp_path)
-    for number in (0, '7', True):
-        assert reviewer.session.tools.call('post_comment', {'number': number, 'body': 'b'}).error
+    # (8.00.00) The pull request is the run's, never a number the model gives: one it types is not used.
+    for number in (0, '7', True, 99):
+        assert not reviewer.session.tools.call('post_comment', {'number': number, 'body': 'b'}).error
+    assert {write[3]['number'] for write in reviewer.broker.writes} == {7}
+    # A run that reviews no pull request has none to comment on: refused before the broker is asked.
+    unstarted = world(tmp_path / 'unstarted', role='pr-reviewer')
+    told = unstarted.session.tools.call('post_comment', {'body': 'b'})
+    assert (told.error, role_tools.NO_REVIEW in told.text, unstarted.broker.writes) == (True, True, [])
 
 
 @dataclass

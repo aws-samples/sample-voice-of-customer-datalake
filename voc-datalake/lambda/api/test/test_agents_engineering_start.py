@@ -26,8 +26,10 @@ from botocore.exceptions import (
 from test_agents_engineering_agents import START_FUNCTION, Start, wire_start
 
 import agents_handler
+from engineering.flow.test.fixtures import STORED_7_47
 from engineering.test.run_fixture import LambdaClient
 from shared import engineering_agent_runs as eng_runs
+from shared.exceptions import ConflictError
 from shared.test.test_workflow_engineering import bug_fix
 
 PATH = '/agents/engineering/runs'
@@ -443,3 +445,109 @@ def test_the_start_client_waits_under_api_gateways_limit_and_never_retries() -> 
     assert (config.read_timeout, config.retries['total_max_attempts']) == (
         eng_runs.START_READ_TIMEOUT_SECONDS, 1)
     assert eng_runs.START_READ_TIMEOUT_SECONDS < 29
+
+
+# --- (8.00.00) a review run: a flow that reviews a pull request names it in place of the commit -------------------
+
+#: A flow that reviews a pull request: its inputs take a pull_request_ref (the PR review flow's own).
+REVIEW_INPUTS = {'pull_request': {'type': eng_runs.PULL_REQUEST_INPUT, 'required': True}}
+
+
+def _review_flow(lambda_context: Any) -> str:
+    definition = {**bug_fix(), 'inputs': REVIEW_INPUTS}
+    status, body = _call(lambda_context, 'POST', '/workflows', body={'definition': definition})
+    assert status == 201, body
+    return str(body['workflow']['workflow_id'])
+
+
+def _review_body(workflow_id: str, **change: Any) -> dict[str, Any]:
+    body = _body(workflow_id, pull_request=7, **change)
+    del body['commit']
+    return body
+
+
+@pytest.mark.parametrize(('connection', 'host'), [('conn-1', 'github'), ('lab-shop', 'gitlab')])
+def test_a_review_run_sends_its_pull_request_and_the_connections_host_and_no_commit(
+        lambda_context: Any, start: tuple[Start, str], connection: str, host: str) -> None:
+    client, _ = start
+    workflow_id = _review_flow(lambda_context)
+    status, body = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id, connection=connection))
+    assert status == 202, body
+    sent = _sent(client)
+    # (the start function reads it through the broker, open or refused, and runs on its head: the commit is its)
+    assert (sent['pull_request'], sent['host'], sent['commit'], 'issue' in sent) == (7, host, '', False)
+
+
+@pytest.mark.parametrize('change', [
+    {'pull_request': 0}, {'pull_request': '7'}, {'pull_request': True}, {'pull_request': 1.5},
+    {'pull_request': None}, {'pull_request': 2_147_483_648},
+    {'commit': COMMIT},                    # a review runs on its pull request's head: no commit beside it
+    {'issue': 12},                         # a review starts from its pull request alone
+], ids=['zero', 'text', 'bool', 'fraction', 'null', 'too large', 'with a commit', 'with an issue'])
+def test_a_review_runs_pull_request_off_its_rule_is_400_and_nothing_is_started(
+        lambda_context: Any, start: tuple[Start, str], change: dict[str, Any]) -> None:
+    client, _ = start
+    workflow_id = _review_flow(lambda_context)
+    status, _ = _call(lambda_context, 'POST', PATH, body={**_review_body(workflow_id), **change})
+    assert (status, client.requests) == (400, [])
+
+
+def test_a_flow_that_reviews_a_pull_request_needs_one_and_another_flow_takes_none(
+        lambda_context: Any, start: tuple[Start, str]) -> None:
+    client, commit_flow = start
+    review_flow = _review_flow(lambda_context)
+    status, body = _call(lambda_context, 'POST', PATH, body=_body(review_flow))
+    assert (status, 'this flow reviews a pull request' in body['error'], client.requests) == (400, True, [])
+    status, body = _call(lambda_context, 'POST', PATH, body=_review_body(commit_flow))
+    assert (status, 'pull_request is for a flow that reviews' in body['error'], client.requests) == (400, True, [])
+
+
+def test_a_pull_request_the_start_finds_closed_or_missing_is_409_in_its_words(lambda_context: Any,
+                                                                             start: tuple[Start, str]) -> None:
+    client, _ = start
+    workflow_id = _review_flow(lambda_context)
+    message = 'pull request #7 of example-org/shop is merged: only an open one is reviewed'
+    client.payload, client.function_error = {'errorType': 'RuntimeRefused', 'errorMessage': message}, 'Unhandled'
+    status, body = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id))
+    assert (status, body['error']) == (409, message)
+
+
+@pytest.mark.parametrize('caller', [USER, DELEGATED_ADMIN], ids=['a user', 'a delegated admin'])
+def test_only_an_admin_acting_for_themselves_starts_a_review(lambda_context: Any, start: tuple[Start, str],
+                                                             caller: dict[str, str]) -> None:
+    client, _ = start
+    workflow_id = _review_flow(lambda_context)
+    status, _ = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id), claims=caller)
+    assert (status, client.requests) == (403, [])
+
+
+def test_an_engineering_agent_never_starts_a_flow_that_reviews_a_pull_request() -> None:
+    flow = eng_runs.StoredFlow(50.0, '{}', 1, reviews=True)
+    plan = eng_runs.StartPlan(run_id='01JD3R4NZXQ7Y2W8K4M6P9T0GH', workflow_id='wf_0123456789ab', flow=flow,
+                              connection_id='conn-1', connection={'repository': 'example-org/shop'},
+                              language='python', goal='Review it', actor='admin-sub')
+    with pytest.raises(ConflictError, match='starts from Start a run'):
+        eng_runs.start_request(plan)
+    assert eng_runs.reviews_pull_request({'inputs': REVIEW_INPUTS})
+    assert not eng_runs.reviews_pull_request({'inputs': {'issue': {'type': 'issue_ref'}}})
+    assert not eng_runs.reviews_pull_request({})
+
+
+def test_a_pr_review_flow_saved_before_its_input_starts_on_a_pull_request_never_on_a_commit(
+        lambda_context: Any, start: tuple[Start, str]) -> None:
+    # (8.00.00, shared/review_flows.py's rule pr_pages_review: the PR review flow as 7.47.00 saved it declares no
+    # input; its map by pr_pages for the PR reviewer makes it a review flow, started on its pull request's head)
+    client, _ = start
+    definition = STORED_7_47['stored-pr-review']
+    assert 'inputs' not in definition
+    status, body = _call(lambda_context, 'POST', '/workflows', body={'definition': definition})
+    assert status == 201, body
+    workflow_id = str(body['workflow']['workflow_id'])
+    status, body = _call(lambda_context, 'POST', PATH, body=_body(workflow_id))
+    assert (status, 'this flow reviews a pull request' in body['error'], client.requests) == (400, True, [])
+    status, body = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id))
+    assert status == 202, body
+    sent = _sent(client)
+    assert (sent['pull_request'], sent['host'], sent['commit']) == (7, 'github', '')
+    # (its stored flow reads as a review flow, so an engineering agent's start refuses it: start_request)
+    assert eng_runs.stored_flow({'definition': json.dumps(definition), 'revision': 1}).reviews

@@ -340,15 +340,21 @@ export const engineeringRunsKeys = {
 
 const engineeringRunPath = (runId: string, suffix = '') => `/agents/engineering/${encodeURIComponent(runId)}${suffix}`
 
-/** A run's start (`POST /agents/engineering/runs`): a saved engineering flow, on a repository's commit. */
+/**
+ * A run's start (`POST /agents/engineering/runs`): a saved engineering flow, on a repository's commit, or (8.00.00) a
+ * flow that reviews a pull request, on the pull request it names (the server reads it open and runs on its head).
+ */
 export interface StartRunRequest {
   workflow_id: string
   connection: string
-  commit: string
+  /** The commit the run starts from (left out for a review run, which names its pull request instead). */
+  commit?: string
   language: string
   goal: string
   /** The number of the issue the run starts from (left out for none). */
   issue?: number
+  /** (8.00.00) The number of the pull request a review run reviews (only a flow that reviews one takes it). */
+  pull_request?: number
   /** (7.58.00) One model for every role of the run (pages/Agents/modelChoice.ts; left out: each role's own). */
   model?: string
 }

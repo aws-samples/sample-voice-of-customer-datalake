@@ -13,7 +13,7 @@ beside it) only.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from engineering.connectors.identity import current_ws
@@ -188,21 +188,28 @@ def encode_package(package: str) -> str:
 #: gitlab.py). The run coordinator lists them (``fan_out``), the conductor holds them to their map
 #: (flow/conductor.py ``fan_out_refusal``), a mapper on one reads its page alone (harness/page_tools.py) and writes its
 #: notes under the repository's root: a page is the repository's, no package's (``shard_package``; the run's end
-#: drafts them into the root's pack, runtime/understand_end.py).
-PAGE_SOURCES: Final = ('history', 'pr_pages')
+#: drafts them into the root's pack, runtime/understand_end.py). (8.00.00) ``pr_files/<n>``, page ``n`` of the changed
+#: files of the pull request the run reviews (``PULL_REQUEST_FILES_PAGE`` files a page, with their diff, as the host
+#: lists them), the one its start recorded (META's ``review``): a PR reviewer on one reads that group alone.
+PAGE_SOURCES: Final = ('history', 'pr_pages', 'pr_files')
 HISTORY_PAGE_COMMITS: Final = 50
 PULL_REQUEST_PAGE: Final = 20
-#: The roles whose task on a page shard reads its page (harness/page_tools.py): the conductor runs a map by pages only
-#: when every step after it is one of theirs.
-PAGE_READERS: Final = frozenset({'mapper'})
+PULL_REQUEST_FILES_PAGE: Final = 10
+#: The most of one changed file's diff a ``pr_files`` page carries (its whole file is read from the checkout, which is
+#: the pull request's head): ten files a page stay within a reviewer's context.
+MAX_FILE_PATCH: Final = 12_000
+#: The roles whose task on a page shard reads its page (harness/page_tools.py), by the map's source: the conductor runs
+#: a map by pages only when every step after it is one of its readers'.
+PAGE_READERS: Final[Mapping[str, frozenset[str]]] = {
+    'history': frozenset({'mapper'}), 'pr_pages': frozenset({'mapper'}), 'pr_files': frozenset({'pr-reviewer'})}
 #: The repository's root as a package path (knowledge/workspaces.py ``ROOT``; this module imports no reader's).
 REPOSITORY_ROOT: Final = '.'
 _PAGE_SHARD: Final = re.compile(rf'({"|".join(PAGE_SOURCES)})/([1-9][0-9]{{0,2}})\Z')
 
 
 def page_shard(shard: str) -> tuple[str, int] | None:
-    """``shard``'s source and page number when it is a page shard (``history/<n>`` or ``pr_pages/<n>``, ``n`` a whole
-    number from 1 to 999 with no leading zero), else None."""
+    """``shard``'s source and page number when it is a page shard (``history/<n>``, ``pr_pages/<n>`` or
+    ``pr_files/<n>``, ``n`` a whole number from 1 to 999 with no leading zero), else None."""
     match = _PAGE_SHARD.fullmatch(shard)
     return None if match is None else (match[1], int(match[2]))
 

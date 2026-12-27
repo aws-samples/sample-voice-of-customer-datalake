@@ -126,7 +126,9 @@ MAX_NAME: Final = 1024
 _READ_KINDS: Final[Mapping[str, ReadKind]] = {
     'file': 'file', 'history': 'history', 'issue': 'issue', 'pull_request': 'pull_request',
     # (8.00.00, G248: a page of the repository's pull requests, a map's pr_pages/<n> shard)
-    'pull_requests': 'pull_requests'}
+    'pull_requests': 'pull_requests',
+    # (8.00.00: a page of the changed files of the pull request the run reviews, a map's pr_files/<n> shard)
+    'pull_request_files': 'pull_request_files'}
 _COMMENT_TARGETS: Final[Mapping[str, CommentTarget]] = {'issue': 'issue', 'pull_request': 'pull_request'}
 #: The stores the run's record, the GO ledger, the patches and the dial live in (set by engineering-broker.ts).
 TABLE_ENV: Final = ENGINEERING_TABLE_ENV
@@ -259,12 +261,11 @@ def _read(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[st
 
 
 def _post_comment(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[str, object]:
-    _keys(args, {'on', 'number', 'body'}, _ATTEMPT)
-    number = args['number']
-    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
-        raise BadRequest('number is a positive integer.')
-    url = broker.post_comment(caller, _choice(args, 'on', _COMMENT_TARGETS), number, _text(args, 'body', MAX_TEXT),
-                              _attempt(args))
+    """``{on, number?, body, attempt?}``: ``{"url"}``. (8.00.00) ``number`` may be left out on a pull request: the
+    broker comments on the one the run reviews, from its record; an issue's is named."""
+    _keys(args, {'on', 'body'}, _ATTEMPT | {'number'})
+    url = broker.post_comment(caller, _choice(args, 'on', _COMMENT_TARGETS), _optional_number(args, 'number'),
+                              _text(args, 'body', MAX_TEXT), _attempt(args))
     return {'url': url}
 
 
@@ -333,18 +334,27 @@ def _reactions(broker: Broker, caller: Caller, args: Mapping[str, object]) -> di
 
 
 
+def _optional_number(args: Mapping[str, object], key: str) -> int | None:
+    """``args[key]`` when it is a whole number from 1 below 2**31, None when left out; ``BadRequest`` otherwise."""
+    value = args.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value < 2 ** 31:
+        raise BadRequest(f'{key} is a positive integer.')
+    return value
+
+
 def _head(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[str, object]:
-    """``{connection, repository, branch, issue?}`` (voc-engineering-start's alone): ``{"commit", "issue": {number,
-    state} | null}``, the state null when the repository has no such issue."""
-    _keys(args, {'connection', 'repository', 'branch'}, frozenset({'issue'}))
+    """``{connection, repository, branch, issue?, pull_request?}`` (voc-engineering-start's alone): ``{"commit",
+    "issue": {number, state} | null, "pull_request": {number, state, head_commit, base} | null}``, the issue's state
+    null when the repository has no such issue, and the pull request null when it has no such pull request (8.00.00,
+    a review run's start)."""
+    _keys(args, {'connection', 'repository', 'branch'}, frozenset({'issue', 'pull_request'}))
     connection = _text(args, 'connection', MAX_NAME)
     if not CONNECTION_ID.fullmatch(connection):
         raise BadRequest('connection is a connection id.')
-    issue = args.get('issue')
-    if issue is not None and (isinstance(issue, bool) or not isinstance(issue, int) or not 0 < issue < 2 ** 31):
-        raise BadRequest('issue is a positive integer.')
     return broker.head(caller, connection, _text(args, 'repository', MAX_NAME), _text(args, 'branch', MAX_NAME),
-                       issue if isinstance(issue, int) else None)
+                       _optional_number(args, 'issue'), _optional_number(args, 'pull_request'))
 
 
 def _push_approved_docs(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[str, object]:

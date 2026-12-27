@@ -100,7 +100,7 @@ class FlakyHost(FakeHost):
 
 REVIEW: Final = 'One nit, no blocker.'
 #: The claim keys of the PR reviewer's comment and the committer's push below (broker.write_key).
-COMMENT_KEY: Final = write_key(Caller('pr-reviewer', RUN, 5), 1, 'post_comment', 'pull_request', 7, REVIEW)
+COMMENT_KEY: Final = write_key(Caller('pr-reviewer', RUN, 5), 1, 'post_comment', 'pull_request', REVIEW)
 PUSH_KEY: Final = write_key(Caller('committer', RUN, 3), 1, 'push_bundle', BRANCH, PATCH, TREE, 'Fix the refund total')
 
 
@@ -483,6 +483,9 @@ def _writer(tmp_path: Any, role: str) -> Any:
         w.session.context.brief = replace(
             w.session.context.brief, patch=f'{artifact_prefix(RUN_ID, "fixer-2", HARNESS_COMMIT, 1, "patches")}t.diff')
         w.session.context.gate_tree = TREE
+    if role == 'pr-reviewer':
+        # (8.00.00: the pull request the run reviews, as the board's claim reads it from the run's record)
+        w.session.context.brief = replace(w.session.context.brief, review=7)
     return w
 
 

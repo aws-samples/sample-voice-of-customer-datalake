@@ -2857,17 +2857,20 @@ def put_engineering_fork_upstream(connection_id: str):
 #: start's wait, which an engineering agent's runs use too).
 MAX_RUN_GOAL = eng_runs.MAX_RUN_GOAL
 _START_FIELDS = frozenset({'workflow_id', 'connection', 'commit', 'language', 'goal'})
-#: The start's optional fields: the issue the run starts from (a number, ``_start_issue``), and (7.58.00) one model for
-#: every role of the run (``agents_engineering_run_routes.requested_model``).
-_START_OPTIONAL = frozenset({'issue', 'model'})
+#: The start's optional fields: the issue the run starts from (a number, ``_start_issue``), (7.58.00) one model for
+#: every role of the run (``agents_engineering_run_routes.requested_model``) and (8.00.00) the pull request a review
+#: run reviews (a number, ``_start_pull_request``), which takes the place of the commit.
+_START_OPTIONAL = frozenset({'issue', 'model', 'pull_request'})
 _RUN_COMMIT = re.compile(r'[0-9a-f]{40}\Z')
 
 
-def _run_connection(connection: str, issue: int | None = None, *, pushes: bool) -> dict[str, Any]:
-    """The run's ``repo`` and ``default_branch`` (and, with an ``issue``, it and the connection's ``host``): the stored
-    connection's (``eng_runs.run_connection``); 400 for a connection that is not stored: its broker would refuse every
-    operation; 409 on an expired or unset fine-grained token when the flow ``pushes``."""
-    return eng_runs.run_connection(eng_runs.connection_row(_agents_table(), connection), issue, pushes=pushes)
+def _run_connection(connection: str, issue: int | None = None, *, pushes: bool,
+                    pull_request: int | None = None) -> dict[str, Any]:
+    """The run's ``repo`` and ``default_branch`` (and, with an ``issue`` or a ``pull_request``, it and the connection's
+    ``host``): the stored connection's (``eng_runs.run_connection``); 400 for a connection that is not stored: its
+    broker would refuse every operation; 409 on an expired or unset fine-grained token when the flow ``pushes``."""
+    return eng_runs.run_connection(eng_runs.connection_row(_agents_table(), connection), issue, pushes=pushes,
+                                   pull_request=pull_request)
 
 
 def _start_issue(body: Mapping[str, Any]) -> int | None:
@@ -2882,25 +2885,46 @@ def _start_issue(body: Mapping[str, Any]) -> int | None:
     return issue if isinstance(issue, int) else None
 
 
+def _start_pull_request(body: Mapping[str, Any]) -> int | None:
+    """(8.00.00) The optional ``pull_request`` a review run reviews: a whole number from 1 to ``run_links.MAX_NUMBER``
+    (400 otherwise), None when left out. The start function reads it through the broker (it must exist and be open)
+    and starts the run on its head commit, so a body that names it names no commit."""
+    from engineering.run_links import MAX_NUMBER, valid_number
+
+    if 'pull_request' not in body:
+        return None
+    number = body['pull_request']
+    if not valid_number(number):
+        raise ValidationError('pull_request is the number of an open pull request of the repository: a whole number '
+                              f'from 1 to {MAX_NUMBER}')
+    if 'commit' in body:
+        raise ValidationError('a review runs on its pull request\'s head commit: a body that names pull_request '
+                              'names no commit')
+    return number if isinstance(number, int) else None
+
+
 def _start_body(body: Mapping[str, Any]) -> dict[str, str]:
     """The request's fields, each checked (400 for anything off): a workflow id, a connection's short id, a commit of
-    40 hexadecimal characters (lower-cased), a language with an agent image, and a goal on one line, at most
-    ``MAX_RUN_GOAL`` characters, credential-shaped text redacted (the optional ``issue``: ``_start_issue``)."""
+    40 hexadecimal characters (lower-cased; none, and '' here, for a review run: ``_start_pull_request``), a language
+    with an agent image, and a goal on one line, at most ``MAX_RUN_GOAL`` characters, credential-shaped text redacted
+    (the optional ``issue``: ``_start_issue``)."""
     from engineering.quality_gate.text import redact
     from engineering.runtime.egress import REGISTRY_HOSTS
     from engineering.runtime.interface import RuntimeRefused, check_id
 
-    strings = all(isinstance(body.get(name), str) for name in _START_FIELDS)
+    required = _START_FIELDS - {'commit'} if 'pull_request' in body else _START_FIELDS
+    strings = all(isinstance(body.get(name), str) for name in required)
     if not set(body) <= _START_FIELDS | _START_OPTIONAL or not strings:
         raise ValidationError('the body is {workflow_id, connection, commit, language, goal}, each a string, an '
-                              'optional issue number and an optional model')
-    fields = {name: str(body[name]).strip() for name in _START_FIELDS}
+                              'optional issue number and an optional model; a review run names its pull_request '
+                              'number in place of the commit')
+    fields = {name: str(body.get(name, '')).strip() for name in _START_FIELDS}
     try:
         check_id('connection', fields['connection'])
     except RuntimeRefused as refused:
         raise ValidationError(f'{refused} (a connection id)') from refused
     commit = fields['commit'].lower()
-    if not _RUN_COMMIT.fullmatch(commit):
+    if 'commit' in required and not _RUN_COMMIT.fullmatch(commit):
         raise ValidationError('commit is a full commit id: 40 hexadecimal characters')
     if fields['language'] not in REGISTRY_HOSTS:
         raise ValidationError(f'language is one of {", ".join(sorted(REGISTRY_HOSTS))}')
@@ -2908,6 +2932,22 @@ def _start_body(body: Mapping[str, Any]) -> dict[str, str]:
     if not goal or len(goal) > MAX_RUN_GOAL:
         raise ValidationError(f'goal says what the run is for, in 1 to {MAX_RUN_GOAL} characters')
     return {**fields, 'commit': commit, 'goal': redact(goal)}
+
+
+def _check_review(flow: eng_runs.StoredFlow, pull_request: int | None, issue: int | None) -> None:
+    """(8.00.00) A review run names its pull request, and only a flow that reviews one takes it (400 otherwise): its
+    ``definition.inputs`` declare a ``pull_request_ref``, or it holds the PR review flow's map from before 8.00.00, by
+    ``pr_pages`` for the PR reviewer (``eng_runs.reviews_pull_request``; ``shared/review_flows.py``).
+    A review starts from its pull request alone, never from an issue."""
+    if flow.reviews and pull_request is None:
+        raise ValidationError('this flow reviews a pull request: name its number (pull_request) in place of the '
+                              'commit')
+    if pull_request is not None and not flow.reviews:
+        raise ValidationError('pull_request is for a flow that reviews a pull request (its inputs take a '
+                              f'{eng_runs.PULL_REQUEST_INPUT}, or its map by pr_pages is for the PR reviewer): this '
+                              'flow starts on a commit')
+    if pull_request is not None and issue is not None:
+        raise ValidationError('a review starts from its pull request alone: leave the issue out')
 
 
 def _stored_flow(workflow_id: str) -> eng_runs.StoredFlow:
@@ -2955,7 +2995,9 @@ def start_engineering_run():
     """``{workflow_id, connection, commit, language, goal, issue?, model?}`` → 202 ``{run: {run_id, status, workflow_id,
     started_by}}`` (``issue``, 7.09.00: the number of the issue the run starts from, recorded as given; ``model``,
     7.58.00: one model for every role of the run, ``agents_engineering_run_routes.requested_model``, the start's
-    ``model_choice``):
+    ``model_choice``; 8.00.00 ``pull_request`` in place of ``commit`` for a flow that reviews one, ``_check_review``:
+    the start function reads it through the broker, refuses one that is not an open pull request of the repository,
+    409 in its words, and runs on its head, the pull request on META's ``review``):
     an administrator acting for themselves (a delegated credential gets 403) starts a saved engineering flow (404 while
     the module is off). The run's id is minted here; its flow's budget is the stored workflow's, its caps the
     deployment's; the runtime records who started it and when (META's ``started_by``, its ``RUNLOG#`` row: D4). 202:
@@ -2967,17 +3009,19 @@ def start_engineering_run():
     if not function:
         raise ServiceUnavailableError('runs cannot be started from here: the deployment names no start function')
     raw = json_object_body(app)
-    fields, issue = _start_body(raw), _start_issue(raw)
+    fields, issue, reviewed = _start_body(raw), _start_issue(raw), _start_pull_request(raw)
     model = agents_engineering_run_routes.requested_model(raw)
     flow = _stored_flow(fields['workflow_id'])
+    _check_review(flow, reviewed, issue)
     request: dict[str, Any] = {
         'action': 'start_run', 'run_id': eng_runs.new_run_id(), 'flow': fields['workflow_id'],
         # The flow as stored now: the run copies it and follows its copy (a later edit is the next run's).
         'flow_definition': flow.definition, 'flow_revision': flow.revision,
         'connection': fields['connection'], 'commit': fields['commit'], 'language': fields['language'],
-        # (with an issue, it and the stored connection's host: the start records it with its address)
+        # (with an issue, it and the stored connection's host: the start records it with its address; 8.00.00 with a
+        # pull request to review, it and the host, and no commit: the start reads it open and runs on its head)
         'goal': fields['goal'], 'actor': caller.subject,
-        **_run_connection(fields['connection'], issue, pushes=flow.pushes),
+        **_run_connection(fields['connection'], issue, pushes=flow.pushes, pull_request=reviewed),
         **eng_runs.run_caps(),
     }
     if flow.budget_usd is not None:

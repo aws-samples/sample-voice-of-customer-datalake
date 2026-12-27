@@ -632,7 +632,8 @@
       "shardByOptions": {
         "packages": "Pacotes",
         "history": "Janelas do histórico",
-        "pr_pages": "Páginas de PR"
+        "pr_pages": "Páginas de PR",
+        "pr_files": "Arquivos alterados do PR"
       },
       "shardCap": "Máximo de partes",
       "posters": "Quem publica tarefas",
@@ -829,26 +830,30 @@
     "action": "Iniciar uma execução",
     "title": "Iniciar uma execução de {{name}}",
     "description": "A execução inicia este fluxo como foi salvo por último, em um commit de um repositório conectado. Ela só chega ao repositório quando a credencial da conexão estiver armazenada.",
+    "reviewDescription": "Inicia uma execução desta revisão: ela revisa um pull request aberto de um repositório conectado, no seu head. Só chega ao repositório depois que a credencial da conexão estiver salva.",
     "fields": {
       "connection": "Conexão do repositório",
       "commit": "Commit",
       "language": "Linguagem",
       "goal": "Objetivo",
-      "issue": "Issue (opcional)"
+      "issue": "Issue (opcional)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "O id da conexão: letras, dígitos e hifens, no máximo 63.",
       "commit": "O id completo do commit de onde a execução parte: 40 caracteres hexadecimais.",
       "language": "As ferramentas do repositório: os agentes trabalham na imagem isolada dessa linguagem.",
       "goal": "Para que serve a execução, em uma linha de no máximo 500 caracteres.",
-      "issue": "O número da issue do repositório da qual a execução parte. É registrado como informado."
+      "issue": "O número da issue do repositório da qual a execução parte. É registrado como informado.",
+      "pullRequest": "O número do pull request aberto do repositório que a execução revisa. A execução confirma que está aberto e revisa o seu head."
     },
     "invalid": {
       "connection": "Informe o id da conexão: de 1 a 63 letras, dígitos ou hifens.",
       "commit": "Informe o id completo do commit: 40 caracteres, de 0 a 9 e de a a f.",
       "goalEmpty": "Diga para que serve a execução.",
       "goalLong": "O objetivo pode ter no máximo {{max, number}} caracteres.",
-      "issue": "Informe o número da issue, um número inteiro a partir de 1, ou deixe em branco."
+      "issue": "Informe o número da issue, um número inteiro a partir de 1, ou deixe em branco.",
+      "pullRequest": "Digite o número do pull request, um número inteiro a partir de 1."
     },
     "languages": {
       "java": "Java",
