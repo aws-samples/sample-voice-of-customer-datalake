@@ -170,8 +170,8 @@ def settings_seam_world(lambda_context: Any) -> Generator[World]:
 
     with ExitStack() as stack:
         workspaces, cognito = _places(stack)
-        # As in core-stack.ts, with its metric-type index: GET /settings/erasure lists each scope's counted sources
-        # (7.613.00 `person_sources`, `_seed_settings` counts one per place, named with its word).
+        # As in core-stack.ts, with its metric-type index (the counted sources' reads; `_seed_settings` counts one per
+        # place, named with its word).
         aggregates = create_aggregates_table_with_metric_index('aggregates')
         s3 = boto3.client('s3', region_name='us-east-1')
         ssm = boto3.client('ssm', region_name='us-east-1')

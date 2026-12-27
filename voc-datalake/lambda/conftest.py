@@ -91,8 +91,8 @@ def _strict_dynamodb_queries(monkeypatch):
 
     - A Query FilterExpression on a key attribute -> ValidationException (the
       /memory 502). See shared/test/strict_dynamodb.py.
-    - A memory/agents Lambda calling a DynamoDB action its role lacks ->
-      AccessDeniedException (the memory-scanner outage). See shared/test/strict_iam.py.
+    - A Lambda calling a DynamoDB action its role lacks -> AccessDeniedException
+      (the memory-scanner outage), for every Python Lambda role. See shared/test/strict_iam.py.
     """
     from shared.test import strict_dynamodb, strict_iam
 

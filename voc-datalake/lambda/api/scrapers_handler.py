@@ -777,8 +777,9 @@ def analyze_url():
     before any job exists — re-run on every redirect hop, plus connect-time
     address pinning in `_SAFE_OPENER`. The fetch and the model call run in the
     scrapers worker (`analyze_url_work`); the caller polls
-    `GET /scrapers/jobs/{job_id}` for the old body. In a workspace: its admins
-    (the job reads and writes no workspace data; it stays the caller's own).
+    `GET /scrapers/jobs/{job_id}` for the old body. In a workspace: its admins, and the job is the workspace's
+    (``WS#{ws}#ASSIST#{sub}``, its model call counted to it; the work reads only the URL it is handed); without the
+    header the deployment's admins and the caller's own job outside any workspace, as before.
     """
     _request.require_request_admin()
     # A malformed body (not JSON, or JSON that is not an object) is the caller's
@@ -786,15 +787,18 @@ def analyze_url():
     body = json_object_body(app)
     url = _validated_analyze_url(body.get('url'))
     subject = get_caller_subject(app.current_event.raw_event)
-    return assist_jobs.accepted(assist_jobs.start_owned(subject, ANALYZE_URL_JOB, {'url': url}, workspace=None))
+    return assist_jobs.accepted(assist_jobs.start_owned(subject, ANALYZE_URL_JOB, {'url': url},
+                                                        workspace=_request.context()))
 
 
 @app.get("/scrapers/jobs/<job_id>")
 @tracer.capture_method
 def get_scrapers_assist_job(job_id: str):
-    """Poll one of the caller's own scraper assists (404 for anyone else's)."""
-    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event), workspace=None),
-                           job_id, workspace=None)
+    """Poll one of the caller's own scraper assists in the request's scope (404 for anyone else's, and for one of
+    another scope: a workspace's job is polled inside it, the deployment's without the header)."""
+    context = _request.context()
+    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event), workspace=context),
+                           job_id, workspace=context)
 
 
 def _validated_analyze_url(url: object) -> str:
@@ -831,7 +835,8 @@ def analyze_url_work(config: dict) -> dict:
     return {'success': True, 'selectors': selectors}
 
 
-ASSIST_WORK = {ANALYZE_URL_JOB: assist_jobs.Work(analyze_url_work, ANALYZE_URL_FAILURE)}
+# ``per_workspace``: the work reads only its job's URL, so the twin runs a workspace's job too (counted to it).
+ASSIST_WORK = {ANALYZE_URL_JOB: assist_jobs.Work(analyze_url_work, ANALYZE_URL_FAILURE, per_workspace=True)}
 
 
 @api_handler

@@ -39,9 +39,9 @@ parsed, and each raw access is counted by its kind:
   another, whose writer only the review link create calls (``ROUTE_WRITER``).
 
 ``ALLOWED`` names, per module, the phase that moves it (2: the data path, 3: everything else; docs/multi-workspace.md
-"Phases"; 0: it stays raw by design, the control plane and the handle plumbing) and how many of EACH kind it still holds. A module's counts must match exactly: a new raw access fails
-(also one that replaces another kind in the same module) unless its entry is raised in the same change, which
-review refuses, and one removed without lowering its count fails too: every change to the list shows in the diff. Only the layer itself (``LAYER``) is exempt.
+"Phases"; 0: it stays raw by design, the control plane and the handle plumbing) and how many of EACH kind it still holds. A module's counts must match exactly, and they only shrink: a new raw access fails
+(also one that replaces another kind in the same module), and is built on the layer instead (raising an entry is
+refused in review), and one removed without lowering its count fails too: every change to the list shows in the diff. Only the layer itself (``LAYER``) is exempt.
 
 Two more rules hold everywhere: a ``WorkspaceScope`` is built only inside the layer (``scope_of``,
 ``scope_from_message``, ``scope_from_key``; aliases included), and no request-facing module (``lambda/api/``, the
@@ -223,7 +223,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (lambda/agents/context_blocks.py has no entry since the merge of main 7.09.04: its one `Table` call moved into
     # `shared.tables.optional_aggregates_table`.)
     # 7.47.00: an engineering agent's run status, one GetItem of voc-engineering's run META (the engineering agents'
-    # own table, the deployment's like every agents module's until agents move per workspace: 3g3).
+    # own table, keyed in the current engineering scope: every workspace's own since 8.00.00, W4).
     # S1c-b: +1 accessor call, the engineering heartbeat's workflow read.
     'lambda/agents/heartbeat/engineering.py': (3, {'Table': 1}),  # (7.590.00: its workflow read is their scope's)
     # S1c-b: +3 accessor calls, the heartbeat's run, workflow and agents reads. 3h-M3s-5: one `_table` opens its
@@ -261,8 +261,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # Phase 0 since 7.76.02 (handle plumbing): every route is proved on both paths by the cross-workspace suite
     # (lambda/api/test/cross_workspace_worlds.py CASES), and every use of its two handles passes the request's
     # scope on (query_partition, table_view, ScopedUpdates, the scoped config readers, bump_data_version and
-    # scope_for_caller); no raw call on it. scope_for_caller reads the caller's category-access row, which stays the
-    # deployment's on both paths: an access-control row (control plane), moved with the users API in phase 3.
+    # scope_for_caller); no raw call on it. scope_for_caller reads the caller's category-access row in the request's
+    # scope (shared/category_gate.py: a workspace's own row inside it, since 7.456.00).
     'lambda/api/feedback_edit_handler.py': (0, {'get_aggregates_table': 1, 'get_feedback_table': 1}),
     # Both paths since the public routes' slice: a workspace's forms through `ws_table`, its stats' partition from
     # shared/feedback_partitions.py `source_partition` (its two SOURCE# literals moved there). Table: the
@@ -329,9 +329,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # Phase 0 since 7.76.02 (handle plumbing): every route is proved on both paths by the cross-workspace suite
     # (lambda/api/test/cross_workspace_worlds.py CASES), and every use of `_aggregates()` passes the request's
     # scope on (table_view, run_status and normalise_label_fields with the scope); no raw call on it.
-    # 3h-S1b: +3 accessor calls, the URL analysis assist's start and poll (`start_owned`, `owner_pk`, `get`), the
-    # caller's own assist outside any project.
-    'lambda/api/scrapers_handler.py': (0, {'get_aggregates_table': 1, 'project accessor(workspace=None)': 3}),
+    # (3h-S1b's 3 accessor calls, the URL analysis assist's start and poll: the request's scope since 8.00.00.)
+    'lambda/api/scrapers_handler.py': (0, {'get_aggregates_table': 1}),
     # (3h-S1b's 3 accessor calls, the categories assist's start and poll: the request's scope since 8.00.00.)
     'lambda/api/settings_handler.py': (3, {'Table': 1, 'generate_presigned_url': 3, 'put_object': 1}),
     'lambda/api/users_handler.py': (3, {'Table': 2}),
@@ -402,8 +401,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # A trial's end (7.71.00): voc-workspaces for the trial, its plugin rows and audit rows (the control plane); its
     # forms go through ws_table (shared/trial_pause.py).
     'lambda/jobs/trial_expiry/handler.py': (0, {'Table': 1}),
-    # 4d-2: the deployment's category and dimension settings (SETTINGS#categories, SETTINGS#dimensions), read for
-    # the closed counter families the delete lists; they move to the workspace with the settings (phase 3).
+    # 4d-2: `ingest_table(None)` is voc-aggregates handed to the closed counter families' readers, which load the
+    # workspace's OWN category and dimension settings through it (sweeps.py `_closed_counters`, in the job's scope).
     # Table: voc-projects (7.28.00), handed only to the layer's own project-id calls, which build their keys
     # themselves: the registry's scoped Query (iter_registered_project_ids) and the claim's read and conditional
     # delete (project_claim, release_project_claim), outside every workspace by design; and (the entry after
@@ -450,17 +449,17 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3g3-c (c1): the engineering settings' transaction (shared/engineering_settings_rows.py) is sent by
     # shared/agents_store.py's `transact`, counted there.
     # 7.51.00: the run workspace's steering and restart read the supervisor's session rows (voc-engineering, as the
-    # Agents API's run monitor does): the deployment's, like the engineering agents (phase 3).
+    # Agents API's run monitor does), keyed in the current engineering scope (every workspace's own since 8.00.00, W4).
     'lambda/shared/agents_engineering_run_routes.py': (3, {'Table': 1}),
     # 7.52.00: the docs' publish reads the requesting administrator's way of working (USERFLAGS#{sub} in voc-aggregates,
-    # a person's flag, the deployment's on this branch, as the broker's dial reads it).
+    # a person's own row, the same in every workspace, as the broker's dial reads it).
     'lambda/shared/agents_engineering_knowledge_routes.py': (3, {'get_aggregates_table': 1}),
-    # 7.52.00: the Registry's read of the month's spend ledger by role (voc-engineering, the engineering agents'
-    # fixed scope, as GET /agents/engineering/spend reads it): the deployment's, like the engineering agents (phase 3).
+    # 7.52.00: the Registry's read of the month's spend ledger by role (voc-engineering, as GET
+    # /agents/engineering/spend reads it), keyed in the current engineering scope (every workspace's own since 8.00.00).
     # S1c-b: +2 accessor calls, the engineering registry's revision and workflow reads.
     'lambda/shared/agents_engineering_registry_routes.py': (3, {'Table': 1}),  # (7.590.00: their scope's)
     # 7.60.00: a fine-grained token connection's save reads the connection's live runs (voc-engineering's run registry, as
-    # the connections' own store does in agents_handler.py): the deployment's, like every connection (phase 3).
+    # the connections' own store does in agents_handler.py), keyed in the current engineering scope (8.00.00, W4).
     'lambda/shared/agents_engineering_token_routes.py': (3, {'Table': 1}),
     # (7.80.00, 3g3-a: the deployment's four transactions, an agent's pause with its history row among them, go through
     # one helper, ``_transact``; in a workspace every call goes through the layer)
@@ -677,8 +676,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/library_objects.py': (3, {'generate_presigned_url': 2, 'put_object': 1}),
     # The autonomous engineering agents (voc-autonomous, merged in 7.35.00; built with the engineering agents, on by default,
     # administrators only): their own tables and objects (voc-engineering, voc-agents' engineering rows, the
-    # voc-eng-workspace bucket, the raw bucket's engineering/ prefix), the deployment's, as every agents module's until
-    # agents move per workspace (phase 3). The Agents API's three Table calls are the engineering views' handles.
+    # voc-eng-workspace bucket, the raw bucket's engineering/ prefix), keyed in the current engineering scope (every
+    # workspace's own since 8.00.00, W4: shared/engineering_scope.py). The Agents API's three Table calls are the
+    # engineering views' handles.
     'lambda/engineering/agent_memory/store.py': (3, {'transact': 1}),
     'lambda/engineering/board/store.py': (3, {'transact': 2}),
     # 7.51.00: a run's direction, a create-only DIRECTION#v<n> row with META's version, one transaction.
@@ -688,17 +688,17 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # written through connections.put_with_audit since 7.54.00)
     'lambda/engineering/connectors/connections.py': (3, {'meta.client': 3, 'transact': 3}),
     # The broker's one Table call is voc-aggregates: the starter's way of working (USERFLAGS#{sub}, shared/ai_mode.py),
-    # a person's flag, the deployment's on this branch; when the dial moves per workspace, the push gate moves with it.
+    # a person's own row, the same in every workspace (the users API's flags are by design deployment-wide).
     'lambda/engineering/connectors/handler.py': (3, {'Table': 1}),
     # 8.00.00 (W3b): voc-agents for an App's `removed` mark in its scope's connections (app_belongs_to), one GetItem.
     'lambda/engineering/connectors/app_tokens.py': (3, {'Table': 1}),
     'lambda/engineering/conversation/store.py': (3, {'transact': 1}),
     'lambda/engineering/flow/record.py': (3, {'transact': 1}),
     # 7.52.00: a tenets version's draft and decisions, each with its log row, in the connection's partition (the
-    # engineering agents' own table, the deployment's until agents move: 3g3).
+    # engineering agents' own table, in the current engineering scope).
     'lambda/engineering/knowledge/tenets.py': (3, {'transact': 2}),
     # 7.50.00: Learn's spend, its LEARN#spend row in the run's partition with its spend ledger rows, one transaction
-    # (the engineering agents' own table, the deployment's like the sessions' metering until agents move: 3g3).
+    # (the engineering agents' own table, in the current engineering scope, as the sessions' metering).
     # (7.53.00: also the scheduled cross-run Learn pass's spend, its flow's SPEND# row and the ledger in one
     # transaction, through budget.spent_with_ledger since 7.54.00)
     'lambda/engineering/learning/budget.py': (3, {'meta.client': 1, 'transact': 1}),

@@ -223,8 +223,8 @@ def _grounding_key(job_id: str) -> str:
 def _research_grounding(job_id: str, config: dict, *, workspace: WorkspaceScope | None) -> Grounding:
     """Company knowledge for the research question, stashed for the model steps.
 
-    ``workspace``'s own company context, and no memory there (``shared.grounding.build_grounding``: the memory store
-    has no workspace path yet). Best effort end to end: a failed stash costs the report its company
+    ``workspace``'s own company context, and no memory there (``shared.grounding.build_grounding``: the coordinator's
+    decision of 2026-12-02). Best effort end to end: a failed stash costs the report its company
     knowledge (and records none of it), never the job.
     """
     grounding = shared_grounding(

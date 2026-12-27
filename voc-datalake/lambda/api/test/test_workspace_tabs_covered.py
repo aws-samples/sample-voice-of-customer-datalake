@@ -9,9 +9,10 @@ So until a live run, each skipped tab's server side must be proven by this suite
   included; with the projects' switch on, test_cross_workspace_switch_on.py ``SWITCHED_CASES``) or deployment-wide by
   design with its reason (``BY_DESIGN``);
 - or it is a known gap: a route in one of item 1's tables whose check is not in yet (``NOT_BUILT``, still the
-  deployment's with the slice that moves it; ``BY_DESIGN_SWITCHED`` and ``NOT_YET_SWITCHED``, whose no-leak check is
-  its S3), which its tab declares in ``knownGap`` and the walk's summary names. A gap is never counted as proof, and a
-  declared one that has left those tables fails here, so it is taken off (or proven) when its check lands.
+  deployment's with the slice that moves it; ``NOT_YET_SWITCHED``, refused by name in a workspace), which its tab
+  declares in ``knownGap`` and the walk's summary names. (``BY_DESIGN_SWITCHED``'s routes are ``BY_DESIGN``'s.) A
+  gap is never counted as proof, and a declared one that has left those tables fails here, so it is taken off (or
+  proven) when its check lands.
 
 Item 1's ``CASES_TO_WRITE`` is never counted: a route there has no case yet.
 """
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 import json
 
-from cross_workspace_switch_on_tables import BY_DESIGN_SWITCHED, NOT_BUILT, NOT_YET_SWITCHED
+from cross_workspace_switch_on_tables import NOT_BUILT, NOT_YET_SWITCHED
 from cross_workspace_worlds import CASES
 from engineering_cross_workspace import ENGINEERING_CASES
 from test_cross_workspace_routes import BY_DESIGN
@@ -37,9 +38,9 @@ def _routes(*tables: dict) -> frozenset[str]:
 
 #: The routes a two-workspace check proves today.
 COVERED = _routes(CASES, BY_DESIGN, SWITCHED_CASES, ENGINEERING_CASES)
-#: Item 1's tables whose check is not in yet (their no-leak check is its S3): the not-built routes, still the
-#: deployment's, and the deployment-wide and refused ones. A read in one is a known gap, never proof.
-UNPROVEN = _routes(NOT_BUILT, BY_DESIGN_SWITCHED, NOT_YET_SWITCHED)
+#: Item 1's tables whose routes no two-workspace case proves: the not-built routes, still the deployment's, and the
+#: refused ones. A read in one is a known gap, never proof.
+UNPROVEN = _routes(NOT_BUILT, NOT_YET_SWITCHED)
 
 
 def _gaps(tab: dict) -> list[str]:

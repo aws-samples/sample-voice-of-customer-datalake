@@ -590,7 +590,7 @@ class TestHandleJob:
                                                          workspace=None)
         mocks['_product_context'].assert_called_once_with(PROJECT, workspace=None)
         mocks['_document_grounding'].assert_called_once_with(config, workspace=None)
-        mocks['_with_org_context'].assert_called_once_with('PCTX', GROUNDED)
+        mocks['_with_org_context'].assert_called_once_with('PCTX', GROUNDED, workspace=None)
         mocks['_generate_chain_document'].assert_called_once_with(
             ctx, spec, 'idea', 'FB', 'PE', config, 'PCTX+ORG', grounding=GROUNDED,
         )

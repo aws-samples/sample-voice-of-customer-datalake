@@ -508,8 +508,9 @@ def _seed_settings() -> None:
     # A form of the deployment (A's id) and of each workspace, for a report's AI summary (7.63.00). In-app
     # micro-feedback (7.66.00): a form fit to receive it and the settings naming it, of the deployment (A's id) and
     # of each workspace. The leadership view's baselines (7.70.00), of the deployment and of each workspace, each
-    # note its scope's.
-    for row in (*_reprocess_jobs(), *_report_forms(), *_app_feedback_rows(), *_adoption_rows(), *_brief_rows()):
+    # note its scope's. Each scope's finished erasure (8.00.00: the erasure routes' cases).
+    for row in (*_reprocess_jobs(), *_report_forms(), *_app_feedback_rows(), *_adoption_rows(), *_brief_rows(),
+                *_erasure_jobs()):
         aggregates.put_item(Item=row)
     # A feedback form's AI draft (shared/forms_v2_draft_routes.py, on this Lambda since 7.55.00's AI review): an
     # assist job of the deployment and of each workspace, each in its starter's own partition of voc-jobs.
@@ -543,6 +544,8 @@ _SETTINGS_STORES = resolution_stores(_seed_settings)
 @contextmanager
 def settings_world(lambda_context: Any) -> Generator[World]:
     import settings_handler
+    from shared.erasure_scope import no_platform_admin_entry
+    from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
         cognito = _domain_resolution(stack, _SETTINGS_STORES)
@@ -550,6 +553,12 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(settings_handler, 'aggregates_table', aggregates))
         invoke = MagicMock(name='invoke_lambda_async')
         stack.enter_context(patch.object(settings_handler, 'CATEGORY_REPROCESS_FUNCTION', 'voc-category-reprocess'))
+        # The erasure's worker (its async invoke is the ``lambda`` double, like the reprocess's) and the erasure routes'
+        # own resolver over the world's voc-workspaces, members only as in the module (shared/erasure_scope.py).
+        stack.enter_context(patch.object(settings_handler, 'RETENTION_FUNCTION', 'voc-retention'))
+        (workspaces,) = _tables('workspaces')
+        stack.enter_context(patch.object(settings_handler, '_erasure_workspace', RequestWorkspace(
+            table=lambda: workspaces, confirm_platform_admin=no_platform_admin_entry)))
         stack.enter_context(patch.object(settings_handler, 'invoke_lambda_async', invoke))
         stack.enter_context(patch('shared.assist_jobs.get_jobs_table', return_value=jobs))
         assist = stack.enter_context(patch('shared.assist_jobs.invoke_lambda_async'))
@@ -737,6 +746,29 @@ def _reprocess_jobs() -> list[dict[str, Any]]:
     return [row('JOB#category_reprocess', REPROCESS_JOB_A, 'before-workspaces-admin', None),
             row(f'WS#{WS_A}#JOB#category_reprocess', REPROCESS_JOB_A, 'ada', WS_A),
             row(f'WS#{WS_B}#JOB#category_reprocess', REPROCESS_JOB_B, f'{B_MARK}-bea', WS_B)]
+
+
+#: The erasure cases' request (8.00.00): an address no seeded row holds, and a basis without personal data.
+ERASED_EMAIL = 'pat@example.com'
+ERASURE_BASIS = 'GDPR art. 17 request #123'
+
+
+def _erasure_jobs() -> list[dict[str, Any]]:
+    """A finished erasure of the deployment (``JOB#erasure``) and of each workspace (its own partition, naming it:
+    shared/erasure_jobs.py ``job_key``), each started by someone of its own scope, so a list shows its own only."""
+    from shared.erasure_jobs import job_key
+    from shared.ws_repo import WorkspaceScope
+
+    def row(ws: str | None, job_id: str, started_by: str) -> dict[str, Any]:
+        stored = {**job_key(job_id, None if ws is None else WorkspaceScope(ws)), 'job_id': job_id,
+                  'status': 'completed', 'field': 'email', 'value_hash': '0' * 64, 'legal_basis': ERASURE_BASIS,
+                  'deleted_items': 1, 'deleted_objects': 1, 'started_by': started_by, 'erasure_id': job_id,
+                  'created_at': '2026-11-12T00:00:00+00:00', 'finished_at': '2026-11-12T00:05:00+00:00'}
+        return stored if ws is None else {**stored, 'workspace_id': ws}
+
+    return [row(None, 'er_0000000000d1', 'before-workspaces-admin'),
+            row(WS_A, 'er_0000000000a1', f'{A_MARK}-ada'),
+            row(WS_B, 'er_0000000000b1', f'{B_MARK}-bea')]
 
 
 def _config_rows(settings_handler: Any, mark: str) -> list[tuple[str, dict[str, str], dict[str, Any]]]:
@@ -1672,7 +1704,8 @@ def data_explorer_world(lambda_context: Any) -> Generator[World]:
 #: connector and a learned review-site method of each place. The parameters' prefix and key are CDK's.
 SCRAPER_A, SCRAPER_B = 'acme-reviews', f'{B_MARK}-reviews'
 _SCRAPER_IDS = {'A': {'scraper_id': SCRAPER_A}, 'B': {'scraper_id': SCRAPER_B}, UNKNOWN: {'scraper_id': 'nowhere'}}
-#: An assist (the URL analysis) of A's admin and of B's: the caller's own, in its starter's ``ASSIST#{sub}``.
+#: An assist (the URL analysis) of A's admin and of B's, each in its workspace's ``WS#{ws}#ASSIST#{sub}``; the
+#: deployment's under A's id, its starter's ``ASSIST#{sub}``.
 ASSIST_A, ASSIST_B = 'job_00000000000000c1', 'job_00000000000000c2'
 _ASSIST_IDS = {'A': {'job_id': ASSIST_A}, 'B': {'job_id': ASSIST_B}, UNKNOWN: {'job_id': 'job_00000000000000cf'}}
 #: The deployment's shared credentials store (a Secrets Manager name, made up; it holds no credential here).
@@ -1680,8 +1713,9 @@ _DEPLOYMENT_STORE = 'shared-api-credentials'
 _PARAMETER_PREFIX = '/voc/ws'
 #: Without the header the scrapers are the deployment's, in its shared secret, as before (ResolvedRoutes).
 _DEPLOYMENT_SCRAPERS = "the deployment as before: its shared secret's scrapers and its run rows (ResolvedRoutes)"
-#: An assist is its starter's own (``ASSIST#{sub}``), the same in every place (scrapers_handler.py ``analyze_url``).
-_OWN_ASSIST = "the caller's own assist (ASSIST#{sub}), the same in every place, as before"
+#: Without the header an assist is its starter's own outside any workspace (``ASSIST#{sub}``), as before; inside one
+#: it is that workspace's (scrapers_handler.py ``analyze_url``, 8.00.00).
+_OWN_ASSIST = "the deployment as before: the caller's own assist outside any workspace (ASSIST#{sub})"
 #: What every deployment row of the scrapers world holds (``World.deployment_mark``).
 _DEPLOYMENT_MARK = 'deploymentonly'
 
@@ -1710,9 +1744,12 @@ def _seed_scrapers(aggregates: Any, workspaces: Any, jobs: Any) -> dict[str, str
     # (its sk is what the status answers as execution_id: the mark shows there)
     aggregates.put_item(Item={'pk': f'SCRAPER_RUN#{SCRAPER_A}', 'sk': f'run_{_DEPLOYMENT_MARK}', 'status': 'completed',
                               'pages_scraped': 1, 'errors': []})
-    # (A's admin's own assist is the person's, not A's: it holds no mark; B's admin's holds B's, so a leak shows.)
-    for sub, job_id, mark in (('sub-ada', ASSIST_A, 'trail'), (BEA['sub'], ASSIST_B, B_MARK)):
-        jobs.put_item(Item={'pk': f'ASSIST#{sub}', 'sk': f'JOB#{job_id}', 'job_id': job_id,
+    # The URL analysis's assist of the deployment's (A's id, no mark of A's) and of each workspace (each the admin's own
+    # in its workspace's partition, holding its mark), so a request without the header reaches the deployment's.
+    for pk, job_id, mark in (('ASSIST#sub-ada', ASSIST_A, _DEPLOYMENT_MARK),
+                             (f'WS#{WS_A}#ASSIST#sub-ada', ASSIST_A, A_MARK),
+                             (f'WS#{WS_B}#ASSIST#{BEA["sub"]}', ASSIST_B, B_MARK)):
+        jobs.put_item(Item={'pk': pk, 'sk': f'JOB#{job_id}', 'job_id': job_id,
                             'job_type': 'assist_analyze_url', 'status': 'completed',
                             'created_at': '2026-11-18T00:00:00+00:00', 'updated_at': '2026-11-18T00:01:00+00:00',
                             'result': {'success': True, 'container_selector': f'.{mark}-review'}})
@@ -2379,6 +2416,19 @@ CASES: dict[tuple[str, str], RouteCase] = {
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     ('settings_handler.py', 'POST /settings/categories/reprocess/<job_id>/cancel'): RouteCase(
         ids=_REPROCESS_JOB_IDS, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # The erasure (7.09.00, shared/erasure_scope.py): inside a workspace its member admins start one of its own (its
+    # job partition and one-live-erasure lock, the worker's event naming it) and see its own jobs and sources; without
+    # the header the deployment's admins and the deployment's jobs, as before.
+    ('settings_handler.py', 'POST /settings/erasure'): RouteCase(
+        no_ids="the job is new and erases in the header's workspace only: check 1 (B finished one; A starts its own)",
+        body={'field': 'email', 'value': ERASED_EMAIL, 'legal_basis': ERASURE_BASIS}, ok_status=202,
+        literals={'email': 'a field an erasure matches on, the same in every workspace',
+                  ERASED_EMAIL: "the person's address to erase, hashed on the job row, never a row's id",
+                  ERASURE_BASIS: 'the legal basis the admin typed, not a row of a workspace'},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True, payload_names_a='lambda'),
+    ('settings_handler.py', 'GET /settings/erasure'): RouteCase(
+        no_ids="the header is its only id: check 1 (each workspace sees its own jobs and sources, never B's)",
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     # A feedback form's AI draft (7.55.00's AI review, round 1: served by the settings API): the workspace's own job,
     # started and polled by its editors and admins; without the header the deployment's, for any signed-in user.
     ('forms_v2_draft_routes.py', 'POST /settings/form-drafts'): RouteCase(
@@ -2737,11 +2787,12 @@ CASES: dict[tuple[str, str], RouteCase] = {
         echoes_its_ids="the status view names the scraper id asked about ({'scraper_id': …, 'status': 'never_run'}): "
                        'a view of the id, no refusal; nothing of B'),
     ('scrapers_handler.py', 'POST /scrapers/analyze-url'): RouteCase(
-        no_ids="the URL is new, the assist the caller's own: check 1", body={'url': 'https://reviews.example.com/t'},
+        no_ids="the URL is new, the assist the header's workspace's: check 1",
+        body={'url': 'https://reviews.example.com/t'},
         literals={'https://reviews.example.com/t': 'the page the admin wants read'}, ok_status=202,
-        without_a_workspace=_OWN_ASSIST, deployment_admins_without_a_workspace=True,
-        outside_a={('ASSIST#', 'JOB#'): _OWN_ASSIST}),
-    # The caller's own assist: B's admin's is not A's admin's to read, in A as nowhere (the unknown job's 404).
+        without_a_workspace=_OWN_ASSIST, deployment_admins_without_a_workspace=True, payload_names_a='assist'),
+    # The caller's own assist in the header's workspace: B's admin's is not A's admin's to read, in A as nowhere (the
+    # unknown job's 404).
     ('scrapers_handler.py', 'GET /scrapers/jobs/<job_id>'): RouteCase(
         ids=_ASSIST_IDS, without_a_workspace=_OWN_ASSIST),
     # The integrations (``ResolvedRoutes.middleware`` before every route): A's admins manage A's credentials,

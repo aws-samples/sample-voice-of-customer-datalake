@@ -154,10 +154,12 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 4. Data access goes through `lambda/shared/ws_repo.py`: a verified `WorkspaceScope`, key builders over
    `ws_key(ws, …)`, `s3_key(scope, …)` and `ws_table(scope, table)`. `lambda/shared/test/test_ws_raw_access.py`
    counts every raw table or bucket call and unscoped key outside it, per module and kind, against an exact
-   allowlist: a new raw access raises its entry in the same change, a removed one lowers it.
+   allowlist: the counts only shrink (a new raw access is built on the layer instead), and a removed one lowers its
+   entry.
 5. Gates: `require_workspace_admin` (`workspace.py`), `require_settings_admin`, `require_workspace_writer`
    (`request_workspace.py`). `lambda/api/test/test_route_admin_gates.py` classifies every route, and
-   `lambda/api/test/test_cross_workspace_routes.py` puts each in one table (workspace-scoped, by design, pending).
+   `lambda/api/test/test_cross_workspace_routes.py` puts each in one table (workspace-scoped, by design, behind the
+   projects switch).
 
 Asynchronous paths carry the workspace explicitly, never inferred from the caller: SQS messages, Step Functions
 inputs, async payloads, Stream records (from the key prefix), memory extraction, agent runs, plan steps, assist jobs.
@@ -884,7 +886,7 @@ credentials.
 | 3h, "3h, the switch" | Projects per workspace, ending in S12a or the migration (S12b) | see S rows |
 | 3h-S0, S0-history | The upgrade check, now the migration's precondition; keeping a replaced switch row | built; open |
 | 3h-S1, S1b | Required `workspace` keyword in the gate and project stores | built |
-| 3h-S1c (S1c-a, S1c-b, S1c-c) | Other phases' stores in `GUARDED`: participants, Library; memory, agents, company context, onboarding's `objectives_set`; Radar, `category_gate.py` | built; S1c-c access part open |
+| 3h-S1c (S1c-a, S1c-b, S1c-c) | Other phases' stores in `GUARDED`: participants, Library; memory, agents, company context, onboarding's `objectives_set`; Radar, `category_gate.py`; S1c-c's access part: a workspace's own category access (7.456.00) | built |
 | 3h-S2, 3h-S11 | Access gate on workspace membership; web app picker, first workspace, `workspaces_required` | built |
 | 3h-S3a, S3b, S3c | Core project routes; product docs; decisions, grounding, prioritization, voice, Validate, persona library and copy | built |
 | 3h-S4, S5 | Deletes in a workspace; reviewer routes and board trigger check the workspace's status | built |
@@ -892,7 +894,7 @@ credentials.
 | 3h-S8 (S8a, S8b, parts 1–5), S9 | Jobs and assists per workspace; a credential's pin in its own workspace | built |
 | 3h-S10 | The briefing per workspace: its rows `WS#{ws}#BRIEF`, the build's reads, the dispatch's walk ([briefing.md](briefing.md#in-a-workspace)) | built |
 | 3h-S12, S12a (S12a-1, -2a, -2b, agent part), S12b | The flip: `workspacesNative` and its record, the first run, agents' header; S12b via the migration | S12a built; S12b with M3 |
-| Owner per literal None | Each `LITERAL_NONE` entry names the slice that lowers it | open |
+| Owner per literal None | Each `LITERAL_NONE` entry names why it stays (the deployment's by design, marked `# deployment:` where a scope is held) or the slice that lowers it | built |
 
 ### The slices of 3h, re-planned (2026-11-28)
 
@@ -1665,8 +1667,9 @@ list and the onboarding cache are each workspace's own since 8.00.00 (`voc-memor
 
 **Guards:** the raw-access test (`lambda/shared/test/test_ws_raw_access.py`); the cross-workspace suite
 (`voc-datalake/lambda/api/test/test_cross_workspace_routes.py`, its docstring has the rules), which puts every route in
-one table: workspace-scoped (a two-workspace case in `cross_workspace_worlds.py`), by design, or pending
-(`cross_workspace_pending.py`). B's workspace or ids under A's header are refused exactly as ids that exist nowhere; an
+one table: workspace-scoped (a two-workspace case in `cross_workspace_worlds.py`), by design, or behind the projects
+switch (`cross_workspace_pending.py`, proven with the switch on in `test_cross_workspace_switch_on.py`). B's workspace
+or ids under A's header are refused exactly as ids that exist nowhere; an
 unclassified route fails. A platform admin entering B (decision 2, audited) is the one sanctioned way in. The end-to-end
 check is `frontend/e2e/tests/cross-workspace.spec.ts`.
 

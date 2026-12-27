@@ -103,6 +103,12 @@ reports everything.
 | `py_route_callers.py` | `@app.<verb>(path)` with no caller in the SPA, stream tools and plan writes, MCP tools, agent runtime, plan-step delegates, the static widget or Python delegates; the method is read near the literal. The inverse: a request no route serves (`route_targets.py`, below) | `no-caller`, `weak-caller-only`, `method-uncalled`, `called-no-route` |
 | `py_stored_attrs.py` | attributes in `put_item` / `update_item` items, `Item=` builders, write-helper arguments and `SET` / `ADD` targets that no reader names (Python, stream, SPA, widget, JSON) | `written-never-read` |
 
+**`lambda_dynamodb_grants.py`: the strict IAM manifest (not a detector).** From the same assembly it derives every
+Python Lambda role's entry files, the tables its functions name by env var and its DynamoDB actions per table
+(inline, attached and managed policies, in any stack), into `voc-datalake/lib/stacks/lambda-dynamodb-grants.json`
+(`--write`), which `lambda/shared/test/strict_iam.py` enforces on every moto call of the backend suite;
+`test_lambda_dynamodb_grants.py` (the detector tests' step) fails when the file differs from the stacks.
+
 **`py_layers.py`: what the dependency layers ship.** `py_assembly` also records each `LayerVersion`: its
 source dir and bundling command. Per layer, `requirements.txt` is resolved offline against the installed metadata
 of the interpreter running the detector. In the gate that is `voc-datalake/.venv`, which CI installs from the

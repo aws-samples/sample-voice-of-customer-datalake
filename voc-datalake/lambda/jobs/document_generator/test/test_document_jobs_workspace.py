@@ -4,7 +4,7 @@ A workspace's job (its event's ``workspace_id`` on the direct path, its state's 
 path) reads and writes that workspace's rows only: the project's partition, its feedback window and labels, its product
 context, its document's allocation and save, and its job row's progress and outcome. Its grounding is the workspace's
 own company context, never the deployment's or another workspace's, with no memory recalled (the coordinator's
-decision, 2026-12-02; the memory store has no workspace path yet). A workspace with no company context gets none and
+decision, 2026-12-02, shared/grounding.py ``build_grounding``). A workspace with no company context gets none and
 the document is still generated. Without a workspace every call names the deployment, memories as before.
 
 The stores are patched on the handler module (each call's ``workspace`` is what is pinned); the grounding runs on real

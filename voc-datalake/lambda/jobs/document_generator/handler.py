@@ -215,7 +215,8 @@ def _chain_inputs(
         raise ValidationError(methodology.DOCUMENT_NO_FEEDBACK_MESSAGE)
     product_context_str, included = _product_context(project_id, workspace=workspace)
     grounding = _document_grounding(doc_config, workspace=workspace)
-    return ChainInputs(gathered, _with_org_context(product_context_str, grounding), included, grounding)
+    return ChainInputs(gathered, _with_org_context(product_context_str, grounding, workspace=workspace), included,
+                       grounding)
 
 
 def _grounded_in_nothing(doc_config: dict, gathered: GatheredContext) -> bool:
@@ -510,18 +511,17 @@ def _document_grounding(doc_config: dict, fallback_query: str = '', *,
     return shared_grounding(query, doc_config.get(category_access.SCOPE_CONFIG_KEY), workspace=workspace)
 
 
-def _company_knowledge(grounding: Grounding | None = None, table: object = None) -> str:
+def _company_knowledge(grounding: Grounding | None = None, table: object = None, *,
+                       workspace: WorkspaceScope | None) -> str:
     """The company knowledge block, '' when nothing is configured or the read fails.
 
     ``grounding.text`` (company context + company memories) when a grounding is
-    given; otherwise the company context alone (from ``table``, else the aggregates
+    given; otherwise ``workspace``'s company context alone (from ``table``, else the aggregates
     table), read WITHOUT a sub — a shared document must never carry anyone's own objectives.
     """
     if grounding is not None:
         return grounding.text
-    # deployment: no production path reaches here without a grounding (both prototype builds pass theirs); a caller
-    # that ever does gets the deployment's company context.
-    return company_context_block(table if table is not None else _aggregates_table(), workspace=None)
+    return company_context_block(table if table is not None else _aggregates_table(), workspace=workspace)
 
 
 def _org_context_blocks(grounding: Grounding | None = None, *, with_design_system: bool = True,
@@ -535,12 +535,13 @@ def _org_context_blocks(grounding: Grounding | None = None, *, with_design_syste
     # cannot see is left out (``shared.scope_names.scoped_design_system``).
     hidden = grounding.hidden if grounding is not None else None
     design = design_system_block(table, hidden, workspace=workspace) if with_design_system else ''
-    return _company_knowledge(grounding, table), design
+    return _company_knowledge(grounding, table, workspace=workspace), design
 
 
-def _with_org_context(product_context: str, grounding: Grounding | None = None) -> str:
+def _with_org_context(product_context: str, grounding: Grounding | None = None, *,
+                      workspace: WorkspaceScope | None) -> str:
     """The PRD / PR-FAQ product-context prompt value with the company knowledge
-    appended as a DATA block. Unchanged when none is configured, so an unconfigured
+    appended as a DATA block (``workspace``'s: the job's). Unchanged when none is configured, so an unconfigured
     deployment's PRD/PR-FAQ prompts stay byte-identical.
 
     The company design system is deliberately NOT appended: it describes how a
@@ -548,7 +549,7 @@ def _with_org_context(product_context: str, grounding: Grounding | None = None) 
     prototype build reads it (``_prototype_org_sections``). In a written document
     the model treated the reference summaries as product requirements.
     """
-    company = _company_knowledge(grounding)
+    company = _company_knowledge(grounding, workspace=workspace)
     return f'{product_context}\n\n{company}' if company else product_context
 
 

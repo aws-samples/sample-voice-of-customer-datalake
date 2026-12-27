@@ -77,10 +77,17 @@ INSTANCE_RESOLVER_METHODS = frozenset({'context', 'scope'})
 #: the module (test_cross_workspace_routes.py proves it); followed in the same files.
 ROUTES_RESOLVER: FunctionKey = ('shared.workspace_request', 'ResolvedRoutes')
 ROUTES_RESOLVER_MIDDLEWARE = 'middleware'
-#: Seams whose resolution waits behind a module flag that is off in production, each with its flag (since 7.103.00,
-#: 3h-S3a: the projects API's shared/project_request_scope.py ``project_scope``, ``RESOLVE`` off until the flip,
-#: 3h-S12): not followed, so the routes behind one stay in cross_workspace_pending.py while it is off. The suite holds
-#: each flag off (test_cross_workspace_routes.py ``test_every_seam_the_scan_skips_is_off``); the flip removes the entry.
+#: Gates handed a module-level ``RequestWorkspace`` as their first argument, whose first statement resolves it
+#: (``context = workspace.context(event, fresh=True)``): a call of one in a file followed (``instance_files``) whose
+#: first argument is that module's instance counts as the resolver. shared/erasure_scope.py ``require_erasure_admin``
+#: (the erasure routes, settings_handler.py ``_erasure_workspace``). Pinned by test_cross_workspace_routes.py
+#: ``test_an_instance_gate_resolves_the_workspace_it_is_handed_first``.
+INSTANCE_GATES: frozenset[FunctionKey] = frozenset({('shared.erasure_scope', 'require_erasure_admin')})
+#: Seams whose resolution waits behind a module flag that is off by default, each with its flag (since 7.103.00,
+#: 3h-S3a: the projects API's shared/project_request_scope.py ``project_scope``, ``RESOLVE`` on only in a deployment
+#: born with ``-c workspacesNative=true``): not followed, so the routes behind one stay in cross_workspace_pending.py
+#: ``BEHIND_THE_SWITCH`` (their cases with it on: test_cross_workspace_switch_on.py). The suite holds each flag off by
+#: default (test_cross_workspace_routes.py ``test_every_seam_the_scan_skips_is_off``).
 SEAMS_OFF: dict[FunctionKey, str] = {('shared.project_request_scope', 'project_scope'): 'RESOLVE'}
 #: Helpers whose resolve is reached only once a deployment setting no native deployment has is set, each with that
 #: setting, or only for some of the routes they reach: not followed, so their routes keep the tables' places. Since
@@ -112,13 +119,22 @@ def _resolver_instances(module: _Module, cls: FunctionKey = INSTANCE_RESOLVER) -
             and module.names.get(stmt.value.func.id) == cls}
 
 
+def _hands_an_instance_to_a_gate(module: _Module, call: ast.Call, instances: frozenset[str]) -> bool:
+    """Whether ``call`` is ``gate(<instance>, …)``: an ``INSTANCE_GATES`` gate, by the name the module imports it
+    under, handed one of ``instances`` (the module's own ``RequestWorkspace`` objects, in a file followed) first."""
+    return (isinstance(call.func, ast.Name) and module.names.get(call.func.id) in INSTANCE_GATES
+            and bool(call.args) and isinstance(call.args[0], ast.Name) and call.args[0].id in instances)
+
+
 def _callees(module_name: str, module: _Module, fn: _Function, instances: frozenset[str] = frozenset()) -> set[FunctionKey]:
     """Every function ``fn`` calls, or is wrapped by as a bare decorator (``@in_workspace``, which calls it), that
     the module's own names and imports resolve to; a resolving method of one of ``instances`` (the module's
-    ``RequestWorkspace`` objects, in a file followed) as the resolver itself."""
-    targets = [node.func for node in ast.walk(fn) if isinstance(node, ast.Call)]
+    ``RequestWorkspace`` objects, in a file followed), or an ``INSTANCE_GATES`` gate handed one of them as its first
+    argument, as the resolver itself."""
+    calls = [node for node in ast.walk(fn) if isinstance(node, ast.Call)]
+    targets = [call.func for call in calls]
     targets += [d for d in fn.decorator_list if isinstance(d, ast.Name | ast.Attribute)]
-    found: set[FunctionKey] = set()
+    found: set[FunctionKey] = {RESOLVER for call in calls if _hands_an_instance_to_a_gate(module, call, instances)}
     for target in targets:
         if isinstance(target, ast.Name):
             name = target.id

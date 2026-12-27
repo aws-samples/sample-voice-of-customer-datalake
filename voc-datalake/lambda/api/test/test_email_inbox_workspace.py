@@ -18,7 +18,7 @@ from collections.abc import Generator
 from typing import Any, Final
 
 import pytest
-from cross_workspace_pending import PHASE_3
+from cross_workspace_pending import BEHIND_THE_SWITCH
 from cross_workspace_worlds import ADA, BEA, WS_A, WS_B, World, settings_world
 
 import settings_handler
@@ -75,9 +75,10 @@ def world(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> Generator[Wor
 
 
 def test_every_inbox_route_is_listed_and_waits_for_the_flip():
-    """The inbox's routes are ``INBOX_ROUTES``, each still pending in the cross-workspace suite until the flip turns
-    the seam on (their two-workspace cases are this file's)."""
-    pending = {r for r in PHASE_3['settings_handler.py'] if r.split(' ', 1)[1].startswith('/settings/email-inbox')}
+    """The inbox's routes are ``INBOX_ROUTES``, each behind the projects switch in the cross-workspace suite (their
+    two-workspace cases are this file's)."""
+    pending = {r for r in BEHIND_THE_SWITCH['settings_handler.py']
+               if r.split(' ', 1)[1].startswith('/settings/email-inbox')}
     assert {f'{method} {path}' for method, path in settings_handler.INBOX_ROUTES} == pending
 
 

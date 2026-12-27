@@ -15,6 +15,7 @@ from shared.category_access import CategoryScope
 from shared.company_context import COMPANY_CONTEXT_PK, user_context_pk
 from shared.grounding import POLICY_PRIVATE, POLICY_SHARED, build_grounding, memory_block
 from shared.test.memory_fixtures import candidate, memory_world
+from shared.ws_repo import WorkspaceScope
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 
@@ -93,6 +94,16 @@ class TestDegrades:
         with patch.object(grounding.memory_store, 'retrieve', return_value=[]) as retrieve:
             _ground(world, POLICY_SHARED, scope=scope)
         assert retrieve.call_args.kwargs['scope'] is scope
+
+    def test_the_recall_reads_the_store_of_the_scope_it_is_handed(self, world):
+        """(8.00.00) ``_recall`` passes the workspace it is handed on to the memory store, never a literal
+        deployment in its place (build_grounding hands it the deployment's, the only one it recalls in today)."""
+        workspace = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        with patch.object(grounding.memory_store, 'retrieve', return_value=[]) as retrieve:
+            grounding._recall(world.memory, 'refunds', policy=POLICY_SHARED, caller_sub=None, scope=None,
+                              hidden=None, kinds=None, k=3, workspace=workspace)
+            _ground(world, POLICY_SHARED)
+        assert [call.kwargs['workspace'] for call in retrieve.call_args_list] == [workspace, None]
 
 
 class TestMemoryBlock:

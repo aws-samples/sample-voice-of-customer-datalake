@@ -95,7 +95,8 @@ def memory_block(items: Iterable[object]) -> str:
 
 def _recall(memory_table: Any, query: str, *, policy: str, caller_sub: str | None,
             scope: CategoryScope | None, hidden: HiddenNames | None, kinds: Iterable[str] | None,
-            k: int) -> list[dict]:
+            k: int, workspace: WorkspaceScope | None) -> list[dict]:
+    """The memories recalled for ``query`` in ``workspace``'s store (``scope`` is the category scope)."""
     if memory_table is None or not query.strip() or k <= 0:
         return []
     try:
@@ -103,8 +104,7 @@ def _recall(memory_table: Any, query: str, *, policy: str, caller_sub: str | Non
             memory_table, query[:MAX_QUERY_CHARS],
             caller_sub=caller_sub if policy == POLICY_PRIVATE else None,
             include_personal=policy == POLICY_PRIVATE and bool(caller_sub),
-            k=k, scope=scope, kinds=kinds, hidden=hidden,
-            workspace=None,  # deployment: `scope` is the category scope; recall reads the deployment's memory
+            k=k, scope=scope, kinds=kinds, hidden=hidden, workspace=workspace,
         )
     except Exception as exc:  # noqa: BLE001 - recall is optional prompt context
         logger.warning('Memory recall unavailable for prompt', extra={'error_type': type(exc).__name__})
@@ -143,10 +143,10 @@ def build_grounding(*, query: str, policy: str, aggregates_table: Any = None,
             that NAME such a category, are left out.
         kinds: restrict memories to these kinds (personas: product, customer).
         workspace: whose company knowledge (None: the deployment's; required, so a caller cannot forget it). In a
-            workspace the company context and the
-            category names are that workspace's own (none there: no block), and NO memory is recalled: the memory
-            store has no workspace path yet (docs/multi-workspace.md, 3h-S1c-b), so recalling would put the
-            deployment's memories into a workspace's document (3h-S8, the coordinator's decision of 2026-12-02).
+            workspace the company context and the category names are that workspace's own (none there: no block),
+            and NO memory is recalled (3h-S8, the coordinator's decision of 2026-12-02): a workspace's documents
+            carry its company context only. The recall itself reads the store of the scope it is handed
+            (``_recall``), only the deployment's today.
 
     Raises:
         ValueError: for an unknown policy (a literal at every call site).
@@ -157,7 +157,8 @@ def build_grounding(*, query: str, policy: str, aggregates_table: Any = None,
     hidden = _hidden_for(scope, aggregates_table, workspace=workspace)
     context = company_context_block(aggregates_table, personal_sub, hidden, workspace=workspace)
     recalled = [] if workspace is not None else _recall(
-        memory_table, query, policy=policy, caller_sub=personal_sub, scope=scope, hidden=hidden, kinds=kinds, k=k)
+        memory_table, query, policy=policy, caller_sub=personal_sub, scope=scope, hidden=hidden, kinds=kinds, k=k,
+        workspace=workspace)
     memories = memory_block(recalled)
     company_ids = [r['memory_id'] for r in recalled
                    if not _is_personal(r) and isinstance(r.get('memory_id'), str)]

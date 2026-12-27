@@ -22,7 +22,7 @@ from typing import Any, Final
 
 import pytest
 from boto3.dynamodb.conditions import Key
-from cross_workspace_pending import PHASE_3
+from cross_workspace_pending import BEHIND_THE_SWITCH
 from cross_workspace_worlds import A_MARK, ADA, B_MARK, BEA, WS_A, WS_B, WS_UNKNOWN, World, settings_world
 
 import settings_handler
@@ -111,7 +111,7 @@ def _pending(route: tuple[str, str]) -> str:
 
 def test_every_company_context_and_design_route_is_classified_once():
     """Every route of the families is a ``CONTEXT_ROUTES`` route (the design-tool tokens the last to join, part 2b)."""
-    pending = {r for r in PHASE_3['settings_handler.py'] if r.split(' ', 1)[1].startswith(_FAMILIES)}
+    pending = {r for r in BEHIND_THE_SWITCH['settings_handler.py'] if r.split(' ', 1)[1].startswith(_FAMILIES)}
     assert {_pending(r) for r in settings_handler.CONTEXT_ROUTES} == pending
 
 

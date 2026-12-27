@@ -1225,7 +1225,8 @@ def _process_record(record: dict, *, moved: bool) -> None:
         if moved:
             _refuse_moved()
             return
-        _extract_document(project_id, doc_id, bucket, key, obj, workspace=None)
+        _extract_document(project_id, doc_id, bucket, key, obj,
+                          workspace=None)  # deployment: a `projects/…` key is the deployment's own upload
     finally:
         # LOAD-BEARING, not tidiness. A batch loops records (see lambda_handler),
         # so a context left in place would attribute the NEXT document's lines —

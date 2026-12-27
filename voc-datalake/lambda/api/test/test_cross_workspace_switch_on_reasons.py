@@ -4,37 +4,30 @@ test_cross_workspace_switch_on.py):
 
 * ``NOT_YET_SWITCHED``: refused by name in a workspace, after resolving it. Naming B answers the one 404, byte for
   byte a made-up workspace's, and changes nothing; inside A the refusal is exactly its status and code
-  ``not_per_workspace_yet`` (Promote's: 400 ``shared_in_every_workspace``), never an answer on the deployment's
-  rows, and changes nothing.
-* ``BY_DESIGN_SWITCHED`` (deployment-wide on purpose, or routed by a row) and ``NOT_BUILT`` (still the deployment's):
-  a request of A's member naming B, and one inside A, answer nothing of B's (its word, its id, its fixed values) and
-  change no row of B's.
+  ``not_per_workspace_yet``, never an answer on the deployment's rows, and changes nothing. (Empty since 8.00.00.)
+* ``BY_DESIGN_SWITCHED`` (by-design routes routed by a row, or the users API's accounts) and ``NOT_BUILT`` (still the
+  deployment's; empty since 8.00.00): a request of A's member naming B, and one inside A, answer nothing of B's (its
+  word, its id, its fixed values) and change no row of B's.
 
-Each route is sent with A's ids where its world holds them (A's vote, project, design reference, thread, form, and
-review link) and a made-up id otherwise (``_PARAMS``), the body ``{}`` (a write's own validation may refuse it: the
+Each route is sent with A's ids where its world holds them (A's vote, thread, form and review link) and a made-up id
+otherwise (``_PARAMS``), the body ``{}`` (a write's own validation may refuse it: the
 check is what the answer holds and what changes, not that the route answers as its table says). The routes that must
 reach A's rows for that to mean something are pinned to their answer (``_REACHES``): the public form's config and
 page, and the reviewer routes, sent as a reviewer signed in through the board's pool (``_reviewer``) with a body that
-passes, the reply on a thread that reviewer opened on A's link.
+passes, the reply on a thread that reviewer opened on A's link. A world or a parameter no table's route needs fails
+``test_every_reason_route_has_a_world_and_its_ids``, so none outlives its routes.
 """
 from __future__ import annotations
 
 import json
 import re
 from collections.abc import Callable, Generator
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
-import boto3
 import pytest
-from cross_workspace_switch_on_s3_worlds import (
-    REFERENCE,
-    VOTE,
-    ballots_seam_world,
-    engineering_seam_world,
-    settings_seam_world,
-)
+from cross_workspace_switch_on_s3_worlds import VOTE, ballots_seam_world
 from cross_workspace_switch_on_tables import BY_DESIGN_SWITCHED, NOT_BUILT, NOT_YET_SWITCHED
 from cross_workspace_switch_on_worlds import BOARD_POOL, PLACES, projects_world
 from cross_workspace_worlds import (
@@ -46,13 +39,12 @@ from cross_workspace_worlds import (
     WS_A,
     WS_B,
     World,
-    agents_world,
     engagement_world,
     feedback_forms_world,
     table_snapshot,
     users_world,
 )
-from moto_helpers import pk_sk_table, rest_event
+from moto_helpers import rest_event
 from test_cross_workspace_routes import NOT_FOUND, WS_UNKNOWN, _holds_b
 
 from shared.project_request_scope import NOT_PER_WORKSPACE_YET_CODE
@@ -73,34 +65,10 @@ def _on(factory: Callable[[Any], Any]) -> Callable[[Any], Any]:
     return lambda lambda_context: _seam_on(factory, lambda_context)
 
 
-@contextmanager
-def _settings_not_built(lambda_context: Any) -> Generator[World]:
-    """The settings world, with what its not-built routes reach besides: the retention worker's name, the morning
-    brief's queue (moto), the settings jobs' table, and the image model's quota and availability (read-only doubles:
-    the deployment's account, no place's)."""
-    with settings_seam_world(lambda_context) as world, ExitStack() as stack:
-        import settings_handler
-        from shared import image_model_quota, image_model_status
-
-        queue = boto3.client('sqs', region_name='us-east-1').create_queue(QueueName='voc-briefing')['QueueUrl']
-        pk_sk_table('jobs')
-        stack.enter_context(patch.dict('os.environ', {'BRIEFING_QUEUE_URL': queue, 'JOBS_TABLE': 'jobs'}))
-        stack.enter_context(patch.object(settings_handler, 'RETENTION_FUNCTION', 'voc-retention'))
-        quotas = MagicMock(name='service-quotas')
-        quotas.get_paginator.return_value.paginate.return_value = [{'Quotas': []}]
-        stack.enter_context(patch.object(image_model_quota, '_quotas_client', lambda _region: quotas))
-        bedrock = MagicMock(name='bedrock')
-        bedrock.get_foundation_model_availability.return_value = {}
-        stack.enter_context(patch.object(image_model_status, '_client', lambda _service, _region: bedrock))
-        yield world
-
-
 #: The world each reason table's routes run in, by (table, file): the switch-on worlds where one serves the file,
-#: else the seam-off suite's with the seam on.
+#: else the seam-off suite's with the seam on. Only the files a table's routes name (a world for none fails
+#: ``test_every_reason_route_has_a_world_and_its_ids``).
 _WORLDS: dict[tuple[str, str], Callable[[Any], Any]] = {
-    **{('NOT_YET_SWITCHED', file): engineering_seam_world for file, _ in NOT_YET_SWITCHED
-       if file.startswith('agents_')},
-    ('NOT_YET_SWITCHED', 'feature_requests_routes.py'): _on(engagement_world),
     ('BY_DESIGN_SWITCHED', 'ballots_handler.py'): ballots_seam_world,
     ('BY_DESIGN_SWITCHED', 'document_review_routes.py'): projects_world,
     ('BY_DESIGN_SWITCHED', 'feedback_form_handler.py'): _on(feedback_forms_world),
@@ -108,19 +76,12 @@ _WORLDS: dict[tuple[str, str], Callable[[Any], Any]] = {
     # The public opt-out: its workspace comes from the emailed token's row, never a header (8.00.00: participants
     # are per workspace, so the other participants routes are scoped and run in participants_cross_workspace.py).
     ('BY_DESIGN_SWITCHED', 'participants_ask_routes.py'): _on(engagement_world),
-    ('NOT_BUILT', 'agents_handler.py'): _on(agents_world),
-    ('NOT_BUILT', 'settings_handler.py'): _settings_not_built,
 }
 #: The id a reason route's path carries: A's where the route's world holds one, a made-up one of the right shape
-#: otherwise (each named; a route of another param fails ``test_every_reason_route_has_a_world_and_its_ids``).
-_PARAMS = {'session_id': VOTE['A'], 'project_id': PLACES['A'].project, 'ref_id': REFERENCE['A'],
-           'share_id': 'shr_' + 'a1' * 16, 'comment_id': PLACES['A'].thread, 'form_id': FORM_A,
-           'username': 'ada', 'plan_id': 'plan_a1', 'step_id': 'step_1', 'agent_id': 'agent_a1', 'app_id': '101',
-           'ask_id': 'ask_a1', 'brief_id': 'brief_a1', 'card': 'bug_fixer', 'connection_id': 'conn_a1',
-           'job_id': 'job_a1', 'kind': 'agent', 'level': 'run', 'list_id': 'list_a1', 'name': 'skill_a1',
-           'package': 'core', 'person_id': 'person_a1', 'ref': 'main', 'request_id': 'req_a1', 'role': 'bug_fixer',
-           'run_id': 'run_a1', 'subject': 'summary', 'template_id': 'tpl_a1', 'version': '1',
-           'workflow_id': 'wf_a1'}
+#: otherwise (each named; a route of another param fails ``test_every_reason_route_has_a_world_and_its_ids``, and so
+#: does a param no route carries).
+_PARAMS = {'session_id': VOTE['A'], 'share_id': 'shr_' + 'a1' * 16, 'comment_id': PLACES['A'].thread,
+           'form_id': FORM_A, 'username': 'ada'}
 _TABLES = {'NOT_YET_SWITCHED': NOT_YET_SWITCHED, 'BY_DESIGN_SWITCHED': BY_DESIGN_SWITCHED, 'NOT_BUILT': NOT_BUILT}
 
 
@@ -194,10 +155,14 @@ def _rows_of_b() -> dict[str, list[str]]:
 
 
 def test_every_reason_route_has_a_world_and_its_ids():
+    """Each table's files have a world and each route's params a value; and no world or param outlives the routes
+    that need it (a table emptied leaves no world behind)."""
     for table in _TABLES:
         assert sorted({file for file, _ in _TABLES[table]} - {file for t, file in _WORLDS if t == table}) == [], table
+    assert sorted(key for key in _WORLDS if key[1] not in {file for file, _ in _TABLES[key[0]]}) == []
     params = {param for table in _TABLES.values() for _, route in table for param in re.findall(r'<([a-z_]+)>', route)}
     assert sorted(params - set(_PARAMS)) == []
+    assert sorted(set(_PARAMS) - params) == []
 
 
 @_CALLERS

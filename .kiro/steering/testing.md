@@ -117,7 +117,10 @@ The conftest files are layered; read them before adding a fixture of your own:
 - `lambda/conftest.py` sets the environment every handler reads at import (`FEEDBACK_TABLE`, `AGGREGATES_TABLE`,
   `WORKSPACES_TABLE`, `PROJECTS_TABLE`, `ALLOWED_ORIGIN`, …), replaces the AWS credentials with fakes, and installs
   `lambda/shared/test/strict_dynamodb.py` and `strict_iam.py` (autouse): moto then refuses a Query filter on a key
-  attribute and a memory or agents Lambda calling a DynamoDB action its role lacks.
+  attribute and a Lambda calling a DynamoDB action its role lacks (every Python Lambda role: the memory, agents and
+  brief roles from `lib/stacks/memory-agents-dynamodb-grants.json`, every other from
+  `lib/stacks/lambda-dynamodb-grants.json`, which `scripts/audit/lambda_dynamodb_grants.py --write` derives from the
+  synthesized stacks and `scripts/audit/test_lambda_dynamodb_grants.py` pins; regenerate it with a grant change).
 - `lambda/api/test/conftest.py` adds the API fixtures: `api_gateway_event` (a factory: `method`, `path`,
   `query_params`, `body`, `path_params`, `headers`, `resource`, `claims`; the caller is an admin unless `claims` says
   otherwise), `lambda_context`, `sample_feedback_item(s)`, `existing_project`, `deployment_wide_metrics_request`, and
@@ -315,7 +318,7 @@ route through `lambda_handler`, and assert on the response shape plus the prompt
 - [ ] `lambda/api/test/test_route_admin_gates.py`: a mutating route is listed as admin-only (or platform-admin /
   workspace-admin only) or open by decision, with its reason
 - [ ] `lambda/api/test/test_cross_workspace_routes.py`: the route is in exactly one table (workspace-scoped, by
-  design, or pending)
+  design, or behind the projects switch, `cross_workspace_pending.py`)
 - [ ] A frontend call to it has a mock route and a `frontend/mock-coverage.json` entry (`npm run check:mock`)
 
 ### Property Tests (Hypothesis)
