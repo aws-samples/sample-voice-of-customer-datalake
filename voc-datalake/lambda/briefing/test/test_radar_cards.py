@@ -2,7 +2,7 @@
 from dataclasses import replace
 from datetime import datetime, timedelta, tzinfo
 from decimal import Decimal
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -143,9 +143,20 @@ class TestBeatsUs:
         _beats_us(world, radar, 'billing')
         assert radar_cards.beats_us_cards(_ctx(world, radar, SHIPPING_ONLY)) == []
 
-    def test_no_us_side_when_the_source_grant_list_hides_our_sources(self, world, radar):
+    def test_a_source_grant_list_compares_only_the_sources_it_may_see(self, world, radar):
+        """G226 (8.00.00): "us" is the visible sources' per-source counters, not the counters of every source."""
         _beats_us(world, radar)
-        assert radar_cards.beats_us_cards(_ctx(world, radar, ONLY_WEB)) == []
+        for ago in range(5):
+            world.counter('METRIC#daily_source_category_sentiment#webscraper#shipping#positive', _day(ago), 1)
+            world.counter('METRIC#daily_source_category_sentiment#webscraper#shipping#negative', _day(ago), 3)
+        with patch.object(radar_cards, 'visible_own_sources', return_value=('webscraper',)):
+            [card] = radar_cards.beats_us_cards(_ctx(world, radar, ONLY_WEB))
+        assert card.facts['comparison'][0]['our_reviews'] == 20
+
+    def test_no_card_when_the_reader_may_see_none_of_our_sources(self, world, radar):
+        _beats_us(world, radar)
+        with patch.object(radar_cards, 'visible_own_sources', return_value=()):
+            assert radar_cards.beats_us_cards(_ctx(world, radar, ONLY_WEB)) == []
 
 
 class TestProvider:
