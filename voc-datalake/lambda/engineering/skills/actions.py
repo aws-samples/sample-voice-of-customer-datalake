@@ -35,9 +35,11 @@ from engineering.skills.store import (
     PROPOSED,
     REJECTED,
     ROLLED_BACK,
+    SHARED,
     Announcement,
     SkillConflict,
     SkillNotFound,
+    SkillRef,
     SkillStore,
 )
 from engineering.skills.views import (
@@ -181,13 +183,10 @@ class SkillActions:
         scope, role = check_connection(connection), check_role(role)
         _fields(body, frozenset({'base_version', 'instructions', 'examples', 'summary'}),
                 '{base_version, instructions, examples, summary, reason?}')
-        shown, reason = body.get('base_version'), _reason(body)
+        shown = body.get('base_version')
         if isinstance(shown, bool) or not isinstance(shown, int) or shown < 0:
             raise SkillError('base_version is the version the scope runs, as the screen showed it (0 for none)')
-        summary_line = body.get('summary')
-        if not isinstance(summary_line, str) or not 0 < len(summary_line.strip()) <= MAX_SUMMARY \
-                or '\n' in summary_line.strip():
-            raise SkillError(f'summary is one line of 1-{MAX_SUMMARY} characters: what the version changes')
+        why = self._why(body)
         base = self.skills.resolved(current_ws(), scope, role)
         if (base.version if base else 0) != shown:
             now = f'v{base.version}' if base else 'none'
@@ -200,9 +199,6 @@ class SkillActions:
                           examples=_examples(body.get('examples')))
         if content == base_content:
             raise SkillError('the version changes nothing: edit its instructions or its examples')
-        why = redact(summary_line.strip()) + (f'\n\n{reason}' if reason else '')
-        if len(why) > MAX_COMMENT:
-            raise SkillError(f'the summary and the reason are at most {MAX_COMMENT} characters together')
         proposed = self.skills.propose_version(current_ws(), scope, role, content, proposer=self.actor,
                                                reason=Reason(comment=why), base=base)
         return self._answer(scope, role, proposed.version.version, PROPOSED, proposed.announcement)
@@ -281,3 +277,40 @@ class SkillActions:
         self._check_status(scope, role, number, status)
         self.skills.record_benchmark(current_ws(), scope, role, number, run, self.actor, reason)
         return self._answer(scope, role, number, BENCHMARKED)
+
+    def promote(self, connection: str, role: str, version: str, body: Mapping[str, Any]) -> dict[str, Any]:
+        """``{expected_shared, instructions, examples, summary, reason?}`` (8.00.00, G204): a connection's accepted
+        version written again as the shared skill's next version, PROPOSED on the shared version the screen showed
+        (``expected_shared``, 0 for none) and never applied here: an administrator accepts it as any other proposal
+        (the precedent: a person accepts every skill version). The source's tools, model and harness with the
+        administrator's own text, which the store refuses when it copies the connection's own lines
+        (``SkillStore.promote_version``: the shared skill names no repository); the source is kept on the version's
+        ``promoted_from`` log row only. 409 when the shared version moved or the source is not accepted."""
+        source, role, number = self._scope(connection, role, version)
+        if not source:
+            raise SkillError("a promotion is written from a connection's version: name the connection")
+        _fields(body, frozenset({'expected_shared', 'instructions', 'examples', 'summary'}),
+                '{expected_shared, instructions, examples, summary, reason?}')
+        shown = body.get('expected_shared')
+        if isinstance(shown, bool) or not isinstance(shown, int) or shown < 0:
+            raise SkillError('expected_shared is the shared version the screen showed (0 for none)')
+        why = self._why(body)
+        self._check_current(SHARED, role, shown)
+        found = self.skills.version(current_ws(), source, role, number)
+        content = replace(found.skill.content, instructions=_text(body.get('instructions'), 'instructions'),
+                          examples=_examples(body.get('examples')))
+        base = SkillRef(SHARED, shown) if shown else None
+        proposed = self.skills.promote_version(current_ws(), role, SkillRef(source, number), content, by=self.actor,
+                                               reason=Reason(comment=why), base=base)
+        return self._answer(SHARED, role, proposed.version.version, PROPOSED, proposed.announcement)
+
+    def _why(self, body: Mapping[str, Any]) -> str:
+        """A person's version's why: its one-line ``summary`` (required), then the optional ``reason``."""
+        summary_line, reason = body.get('summary'), _reason(body)
+        if not isinstance(summary_line, str) or not 0 < len(summary_line.strip()) <= MAX_SUMMARY \
+                or '\n' in summary_line.strip():
+            raise SkillError(f'summary is one line of 1-{MAX_SUMMARY} characters: what the version changes')
+        why = redact(summary_line.strip()) + (f'\n\n{reason}' if reason else '')
+        if len(why) > MAX_COMMENT:
+            raise SkillError(f'the summary and the reason are at most {MAX_COMMENT} characters together')
+        return why

@@ -125,7 +125,16 @@ from engineering.connectors.cache_layout import FSCK_REJECTED, NO_COMMIT
 from engineering.connectors.identity import AGENT_ROLES, current_ws
 from engineering.flow.conductor import HUMAN, FlowError
 from engineering.flow.settings import LearnSettings, learn_settings
-from engineering.runtime import caps, egress, harness_switch, kiro_models_run, model_check_start, run_signals
+from engineering.runtime import (
+    caps,
+    egress,
+    harness_switch,
+    kiro_models_run,
+    learn_now,
+    model_check_start,
+    run_caps_raise,
+    run_signals,
+)
 from engineering.runtime import stop as run_stop
 from engineering.runtime.checkout import checkout_commands
 from engineering.runtime.checkout_cache import (
@@ -161,6 +170,7 @@ from engineering.runtime.runs import (
     hard_capped,
     meta_key,
     run_pk,
+    utc,
 )
 from engineering.runtime.sessions import (
     LIVE_STATUSES,
@@ -2374,6 +2384,13 @@ def _beside_a_start(event: Mapping[str, Any]) -> dict[str, Any] | None:
         return publish_docs(event)
     if action == LIST_KIRO_MODELS_ACTION:
         return list_kiro_models(event)
+    if action == run_caps_raise.ACTION:
+        # (8.00.00, G204) a person's raise of a live run's caps: the run's rows, which this role writes already
+        return run_caps_raise.raise_caps(_runs(), run_caps_raise.parse(event), hard_cap_on=_hard_cap_on,
+                                         now=int(clock()))
+    if action == learn_now.ACTION:
+        # (8.00.00, G204) a person's start of a flow's cross-run Learn pass this week, handed on to the runtime
+        return learn_now.learn_now(event, hand_on=_hand_on_runtime, now=utc(clock()))
     return None
 
 
@@ -2393,7 +2410,10 @@ def _start(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     (``restart_run``), since 7.51.02 a person's signal to a live run or one of its agents (``signal_run``:
     ``signal_from_api``, checked here, then handed on) and since 7.52.00 an administrator's request for the approved
     docs' pull request (``publish_docs``), and since 7.615.00 a Kiro key's models listing, checked and handed on
-    (``list_kiro_models``). Every other action, and an event naming none, is refused before anything is
+    (``list_kiro_models``), and since 8.00.00 (G204) a person's raise of a live run's caps (``raise_caps``,
+    runtime/run_caps_raise.py) and a flow's cross-run Learn pass started by hand (``learn_now``, runtime/learn_now.py,
+    handed on as the schedule's ``learn_cross_run``). Every other action, and an event naming none, is refused
+    before anything is
     read: the API's role may invoke this function only (engineering-start.ts, pinned by its test), so it can start a
     run, restart an ended one, ask for an ended run's reactions, stop a run, hand a person's checked signal on and
     publish approved docs, and never tick, launch, end a run or send the runtime anything else.

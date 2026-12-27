@@ -3225,5 +3225,114 @@
       "notOffered": "{{model}} ne s’exécute pas ici sur les rôles de cette exécution : choisissez un autre modèle.",
       "fableRetention": "Fable a besoin que la conservation des données Bedrock de ce compte soit réglée sur aws_review (Orchestration d'agents → Automatisations → Configurer ou Modifier la configuration… → Avant de pouvoir tourner), ou choisissez un autre modèle ; enregistrée comme {{mode}} au dernier déploiement. Modifiée depuis ? Lancez votre déploiement complet habituel (npm run deploy:infra avec les mêmes options -c, pas CDK_DEPLOY_CHANGED=1) avec un nouveau -c modelAgreementRetry=<value> (lettres, chiffres, . _ - ; p. ex. 20261218) ; interrupteur activé, inherit ou default passe à aws_review ; ajoutez -c engineeringFableRetention=false pour seulement la lire."
     }
+  },
+  "curation": {
+    "retry": "réessayez dans un instant",
+    "memory": {
+      "title": "Mémoire des agents",
+      "hint": "Ce que les agents retiennent de ce dépôt et les leçons de chaque rôle. Les agents ne font que proposer ; un administrateur approuve. Une modification est une nouvelle version, et un souvenir oublié peut être restauré : rien n’est supprimé.",
+      "pending": "{{number}} en attente de revue",
+      "loading": "Chargement de la mémoire des agents",
+      "loadFailed": "La mémoire des agents n’a pas pu être chargée. Réessayez dans un instant.",
+      "repositoryScope": "Ce dépôt",
+      "roleScope": "Leçons de {{role}}",
+      "none": "Aucun souvenir pour l’instant.",
+      "statement": "Ce qu’il faut retenir",
+      "editHint": "Enregistrer crée une nouvelle version, approuvée aussitôt ; les précédentes restent dans l’historique. Réenregistrer les mêmes mots repousse sa date de revue.",
+      "save": "Enregistrer comme nouvelle version",
+      "status": {
+        "proposed": "Brouillon",
+        "active": "Approuvé",
+        "archived": "Oublié"
+      },
+      "reviewBy": "À revoir avant le {{day}}",
+      "due": {
+        "past_review": "Revue dépassée",
+        "unapproved_draft": "Jamais approuvé"
+      },
+      "draft": "Brouillon en attente, version {{version}} : {{statement}}",
+      "approve": "Approuver la version {{version}}",
+      "edit": "Modifier",
+      "forget": "Oublier",
+      "restore": "Restaurer",
+      "history": "Historique",
+      "versionLine": "v{{version}} · {{status}} · {{when}} :",
+      "versionApproved": "approuvée",
+      "versionDraft": "brouillon",
+      "failed": "Non enregistré : {{reason}}",
+      "add": "Ajouter un souvenir",
+      "scope": "Où",
+      "scopes": {
+        "repository": "Ce dépôt",
+        "role": "Les leçons d’un rôle"
+      },
+      "role": "Rôle",
+      "kind": "Type",
+      "kinds": {
+        "convention": "Convention",
+        "reviewer_preference": "Préférence des relecteurs",
+        "recurring_bug": "Bogue récurrent",
+        "flaky_test": "Test instable",
+        "gate_catch": "Ce que les contrôles détectent",
+        "lesson": "Leçon"
+      },
+      "subject": "Sujet",
+      "subjectHint": "quelques mots en minuscules",
+      "addButton": "Ajouter, approuvé",
+      "retention": {
+        "preview": "Masquer ce qui a dépassé sa revue…",
+        "hint": "Oublie les souvenirs dont la revue est dépassée de plus de 90 jours et les brouillons que personne n’a approuvés en 90 jours. Vous voyez la liste d’abord. Rien n’est supprimé.",
+        "nothing": "Rien n’a dépassé sa revue.",
+        "done": "Masqués : {{number}}. Chacun peut être restauré ici.",
+        "confirmTitle": "Masquer ces souvenirs ?",
+        "confirmMessage": "{{number}} souvenirs seront oubliés : hors de tout rappel, restaurables ici.",
+        "apply": "Les masquer"
+      }
+    },
+    "promote": {
+      "button": "Proposer au partagé…",
+      "title": "Proposer {{role}} v{{version}} comme compétence partagée",
+      "hint": "Réécrivez la version de {{connection}} en termes généraux, comme prochaine version de la compétence partagée qu’utilise toute connexion sans la sienne. C’est une proposition : un administrateur l’accepte dans les compétences partagées.",
+      "general": "La compétence partagée ne nomme aucun dépôt : réécrivez toute ligne propre à ce dépôt, sinon elle est refusée.",
+      "send": "La proposer à la compétence partagée",
+      "sent": "Proposée comme version partagée {{version}}. Acceptez-la dans les compétences partagées.",
+      "refused": "Non proposée : {{reason}}"
+    },
+    "packEdit": {
+      "title": "Ajouter une affirmation à {{document}}",
+      "hint": "Votre affirmation est ajoutée à la version {{version}} comme nouveau brouillon, dont vous êtes l’auteur, issu du même commit. Approuvez-le comme tout brouillon ; la prochaine actualisation la conserve.",
+      "send": "Enregistrer comme nouveau brouillon",
+      "drafted": "Version {{version}} rédigée. Relisez-la et approuvez-la ci-dessus.",
+      "refused": "Non enregistré : {{reason}}"
+    },
+    "caps": {
+      "title": "Relever les plafonds de cette exécution",
+      "spent": "{{spent}} $ dépensés sur un plafond de {{cap}} $.",
+      "cost": "Nouveau plafond de coût (USD)",
+      "tokens": "Nouveau plafond de jetons",
+      "reason": "Pourquoi (conservé avec la hausse)",
+      "hint": "Un plafond ne fait que monter, jamais au-delà des plafonds de ce déploiement et, avec le plafond strict activé, jamais au-delà de ce qu’il reste au flux ce mois-ci. Reprenez ensuite l’exécution depuis ses commandes.",
+      "send": "Relever les plafonds",
+      "raised": "Relevé : le plafond de coût est maintenant de {{cost}} $ (le déploiement autorise jusqu’à {{ceiling}} $). Reprenez l’exécution depuis ses commandes.",
+      "refused": "Non relevé : {{reason}}"
+    },
+    "learn": {
+      "title": "Apprentissage hebdomadaire entre exécutions : {{flow}}",
+      "week": "Semaine",
+      "loading": "Chargement de l’enregistrement d’apprentissage",
+      "none": "Pas encore d’enregistrement hebdomadaire pour ce flux.",
+      "loadFailed": "L’enregistrement d’apprentissage n’a pas pu être chargé. Réessayez dans un instant.",
+      "written": "Écrit {{when}} · résultat : {{outcome}}",
+      "failures": "Ce qui se répète",
+      "proposals": "Proposé : {{lessons}} leçons et {{skills}} ajouts de compétence. Chacun attend un administrateur.",
+      "lesson": "Leçon pour {{role}} : {{statement}}",
+      "skill": "Ajout de compétence pour {{role}} ({{why}}) :",
+      "spend": "{{cost}} $ dépensés sur les {{cap}} $ de l’apprentissage ce mois-ci.",
+      "start": "Lancer l’apprentissage de cette semaine",
+      "confirmTitle": "Lancer l’apprentissage de cette semaine ?",
+      "confirmMessage": "Le passage a lieu une fois par semaine et par flux, avec un appel au modèle imputé à la part du budget du flux réservée à l’apprentissage. Ses propositions attendent un administrateur.",
+      "started": "Lancé pour {{week}}. L’enregistrement apparaît ici quand le passage se termine.",
+      "refused": "Non lancé : {{reason}}"
+    }
   }
 }

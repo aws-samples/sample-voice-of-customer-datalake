@@ -7068,5 +7068,161 @@
         }
       }
     ]
+  },
+  {
+    "file": "api/engineeringMemoryApi.ts",
+    "method": "GET",
+    "call": "memoryPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/memory/storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringMemoryApi.ts",
+    "method": "POST",
+    "call": "memoryPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/memory/storefront",
+        "body": {
+          "scope": "repository",
+          "subject": "release notes",
+          "kind": "convention",
+          "statement": "Release notes go in the changelog."
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringMemoryApi.ts",
+    "method": "GET",
+    "call": "memoryDetailPath(connection, memoryId, place)",
+    "probes": [
+      {
+        "path": "/agents/engineering/memory/storefront/amem_0000000000000001?scope=repository"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringMemoryApi.ts",
+    "method": "POST",
+    "call": "changePath(connection, memoryId, change)",
+    "probes": [
+      {
+        "path": "/agents/engineering/memory/storefront/amem_0000000000000002/approve",
+        "body": {
+          "scope": "repository",
+          "version": 1
+        }
+      },
+      {
+        "path": "/agents/engineering/memory/storefront/amem_0000000000000001/edit",
+        "body": {
+          "scope": "repository",
+          "base_version": 1,
+          "statement": "Tests run in a container."
+        }
+      },
+      {
+        "path": "/agents/engineering/memory/storefront/amem_0000000000000003/forget",
+        "body": {
+          "scope": "role",
+          "role": "fixer"
+        }
+      },
+      {
+        "path": "/agents/engineering/memory/storefront/amem_0000000000000003/restore",
+        "body": {
+          "scope": "role",
+          "role": "fixer"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringMemoryApi.ts",
+    "method": "POST",
+    "call": "retentionPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/memory/storefront/retention",
+        "body": {
+          "apply": false
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringCurationApi.ts",
+    "method": "POST",
+    "call": "promotePath(connection, role, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills/fixer/versions/2/promote?connection=storefront",
+        "body": {
+          "expected_shared": 0,
+          "instructions": "Fix the bug the task names, with a failing test first.",
+          "examples": [],
+          "summary": "The shared Fixer"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringCurationApi.ts",
+    "method": "POST",
+    "call": "packEditPath(connection, segment, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/knowledge/storefront/%3D2E/versions/2/edit",
+        "body": {
+          "edits": [
+            {
+              "kind": "convention",
+              "claim": "The code is formatted by the build."
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringCurationApi.ts",
+    "method": "POST",
+    "call": "capsPath(runId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/caps",
+        "body": {
+          "max_cost_usd": 40,
+          "reason": "More room for the fix."
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringCurationApi.ts",
+    "method": "GET",
+    "call": "learnPath(flow, week)",
+    "probes": [
+      {
+        "path": "/agents/engineering/learn?flow=wf_7c2d9e41a0b3"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringCurationApi.ts",
+    "method": "POST",
+    "call": "'/agents/engineering/learn'",
+    "probes": [
+      {
+        "path": "/agents/engineering/learn",
+        "body": {
+          "flow": "wf_7c2d9e41a0b3"
+        }
+      }
+    ]
   }
 ]

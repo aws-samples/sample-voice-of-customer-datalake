@@ -19,6 +19,7 @@ import type { VocApiStack } from './api-stack';
 import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
 import { engineeringRunCaps } from './engineering-start';
 import { AGENTS_ENGINEERING_POLICY_ID, RUN_REQUEST_PARTITIONS } from './api-assistant-lambdas';
+import { agentMemoryPartitions } from './api-engineering-curation';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { ONE_WORKSPACE } from '../test-support/iam-conditions';
@@ -35,7 +36,7 @@ const inEveryScope = (key: string): string[] => [`ws/default/${key}`, `ws/${ONE_
 // 7.616.00: by its record's parameter name, read at request time; 7.617.00: and the Fable price record's, which
 // readiness reads)
 const ENGINEERING_ENV = ['ENGINEERING_AGENTS', 'ENGINEERING_AGENT_NETWORK', 'ENGINEERING_APP_TOKENS_FUNCTION',
-  'ENGINEERING_BOARD_FUNCTION', 'ENGINEERING_BUILD_MEMORY_MIB', 'ENGINEERING_BUS_NAME',
+  'ENGINEERING_BOARD_FUNCTION', 'ENGINEERING_BUILD_MEMORY_MIB', 'ENGINEERING_BUS_NAME', 'ENGINEERING_CROSS_RUN_LEARN',
   'ENGINEERING_FABLE_PRICE_PARAMETER', 'ENGINEERING_FABLE_RETENTION_PARAMETER',
   'ENGINEERING_HARNESS',
   'ENGINEERING_IMAGE_LANGUAGES', 'ENGINEERING_KIRO_CREDIT_PRICE', 'ENGINEERING_KIRO_KEY_PARAMETER',
@@ -98,8 +99,10 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
       expect.stringMatching(/"\/ws\/default\/knowledge\/\*"/), expect.stringMatching(/"\/ws\/default\/reports\/\*"/),
       expect.stringMatching(/_transcripts/)]);
     const puts = statements.filter((statement) => statement.actions.includes('s3:PutObject'));
+    // (8.00.00, G204: and a person's knowledge pack edit, a new version's objects alone, api-engineering-curation.ts)
     expect(puts.map((statement) => [statement.actions, statement.resource])).toStrictEqual(
-      [[['s3:PutObject'], expect.stringMatching(/"\/ws\/default\/_readiness\/\*"/)]]);
+      [[['s3:PutObject'], expect.stringMatching(/"\/ws\/default\/_readiness\/\*"/)],
+        [['s3:PutObject'], expect.stringMatching(/"\/ws\/default\/knowledge\/\*\/\*\/v\*\/\*"/)]]);
   });
 
   it('read the run workspace\'s objects exactly: transcripts, patches, gate records and manifests, no write', () => {
@@ -148,16 +151,18 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     // and the run requests' partition, below, in a statement of its own)
     const writes = agentsGrants(on()).filter((statement) => /Engineering/.test(statement.resource)
       && statement.actions.some((action) => /^dynamodb:(Put|Update|ConditionCheck)/.test(action)));
-    // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below)
+    // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below; 8.00.00, G204: and the agent
+    // memory's, a person's curation: below)
     expect(writes.map((statement) => [...statement.actions].sort(byCodeUnit))).toStrictEqual(
       [['dynamodb:ConditionCheckItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-        ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem']]);
+        ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+        ['dynamodb:PutItem', 'dynamodb:UpdateItem']]);
     expect(writes[0]?.condition).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AGENTCARD#*'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     expect(writes.map((statement) => statement.resource)).toStrictEqual(
-      Array.from({ length: 3 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
+      Array.from({ length: 4 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
     // (the Registry is in-app only, owner decision 7.52.00: no AWS Agent Registry client, so no grant of it)
     expect(JSON.stringify(agentsGrants(on()))).not.toMatch(/agent-registry|bedrock-agentcore:.*Registry/);
   });
@@ -187,9 +192,25 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     expect(RUN_REQUEST_PARTITIONS).toBe('WS#*#RUNREQ#*');
   });
 
+  it('write the agent memory\'s partitions alone, PutItem and UpdateItem by dynamodb:LeadingKeys, no delete (8.00.00, G204)', () => {
+    // (an administrator's write, approval, edit, forget and restore of a repository's or a role's memory, and their own
+    // REF# row: agent_memory/store.py's transactions; the retention pass forgets, it deletes nothing)
+    const writes = engineeringGrantsNaming('AMEM');
+    expect(writes.map((statement) => [[...statement.actions].sort(byCodeUnit), statement.condition])).toStrictEqual([[
+      ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`] },
+        Null: { 'dynamodb:LeadingKeys': 'false' } },
+    ]]);
+    expect(agentMemoryPartitions(onStack())).toStrictEqual(['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`]);
+  });
+
+  it('send the cross-run Learn pass\'s setting, so a hand start is refused while it is off (8.00.00, G204)', () => {
+    expect(serviceEnvironment(on(), 'voc-agents-api').ENGINEERING_CROSS_RUN_LEARN).toBe('weekly');
+  });
+
   it('give the agents API no write of the engineering table while the module is off', () => {
     const statements = agentsGrants(apiTemplateEngineeringOff());
-    expect(JSON.stringify(statements)).not.toMatch(/SKILL|AGENTCARD|RUNREQ|ConditionCheckItem/);
+    expect(JSON.stringify(statements)).not.toMatch(/SKILL|AGENTCARD|RUNREQ|AMEM|ConditionCheckItem/);
   });
 
   it('send a person\'s go on a run to the board\'s function, by its name, which its own role writes', () => {

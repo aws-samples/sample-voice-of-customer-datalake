@@ -42,7 +42,6 @@ PackVersion.approved_at
 # the bus, and the history's page cursor.
 SkillStore.accept_version
 SkillStore.reject_version
-SkillStore.promote_version
 SkillStore.roll_back_to
 SkillStore.promotion_source
 SkillVersion.proposed_by
@@ -81,17 +80,11 @@ VersionCard.latest_written_by
 VersionCard.latest_written_at
 
 # The agents' memory store, written by the learning loop's lesson drafts (wired), read by the harness's recall for a
-# task (phase 4's agents) and approved, edited, forgotten and restored through the people's and the administrators'
-# routes (phase 5), and erased by the platform's erasure of a person (not wired yet); its tests drive it until then.
-# Recall.left_out: how many applicable memories the bounds left out, for the run journal.
+# task (phase 4's agents; the administrators' curation routes write, approve, edit, forget and restore since 8.00.00),
+# confirmed by agents and people (not wired yet) and erased by the platform's erasure of a person; its tests drive the
+# rest until then. Recall.left_out: how many applicable memories the bounds left out, for the run journal.
 AgentMemoryStore.erase_person_memories
-AgentMemoryStore.write_agent_memory
 AgentMemoryStore.confirm_agent_memory
-AgentMemoryStore.approve_agent_memory
-AgentMemoryStore.edit_agent_memory
-AgentMemoryStore.forget_agent_memory
-AgentMemoryStore.restore_agent_memory
-AgentMemoryStore.agent_memory_history
 AgentMemoryStore.pending_agent_memories
 AgentMemoryStore.recall_for_task
 Recall.left_out

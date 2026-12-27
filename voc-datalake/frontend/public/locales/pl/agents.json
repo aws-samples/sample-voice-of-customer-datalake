@@ -3304,5 +3304,114 @@
       "notOffered": "{{model}} nie działa tu na rolach tego uruchomienia: wybierz inny model.",
       "fableRetention": "Fable wymaga, by retencja danych Bedrock na tym koncie była ustawiona na aws_review (Orkiestracja agentów → Automatyzacje → Skonfiguruj lub Zmień konfigurację… → Zanim będzie mogła działać) albo wybierz inny model; przy ostatnim wdrożeniu zapisano {{mode}}. Zmieniono od tego czasu? Uruchom swoje zwykłe pełne wdrożenie (npm run deploy:infra z tymi samymi flagami -c, nie CDK_DEPLOY_CHANGED=1) z nowym -c modelAgreementRetry=<value> (litery, cyfry, . _ -; np. 20261218); przy włączonym przełączniku inherit lub default zostanie ustawione na aws_review; dodaj -c engineeringFableRetention=false, by tylko ją odczytać."
     }
+  },
+  "curation": {
+    "retry": "spróbuj ponownie za chwilę",
+    "memory": {
+      "title": "Pamięć agentów",
+      "hint": "Co agenci pamiętają o tym repozytorium i lekcje każdej roli. Agenci tylko tworzą szkice; zatwierdza administrator. Edycja to nowa wersja, a zapomniany wpis można przywrócić: nic nie jest usuwane.",
+      "pending": "Oczekuje na przegląd: {{number}}",
+      "loading": "Wczytywanie pamięci agentów",
+      "loadFailed": "Nie udało się wczytać pamięci agentów. Spróbuj ponownie za chwilę.",
+      "repositoryScope": "To repozytorium",
+      "roleScope": "Lekcje roli {{role}}",
+      "none": "Brak wpisów.",
+      "statement": "Co zapamiętać",
+      "editHint": "Zapisanie tworzy nową, od razu zatwierdzoną wersję; wcześniejsze zostają w historii. Ponowne zapisanie tych samych słów przesuwa datę przeglądu.",
+      "save": "Zapisz jako nową wersję",
+      "status": {
+        "proposed": "Szkic",
+        "active": "Zatwierdzony",
+        "archived": "Zapomniany"
+      },
+      "reviewBy": "Przejrzeć do {{day}}",
+      "due": {
+        "past_review": "Po terminie przeglądu",
+        "unapproved_draft": "Nigdy niezatwierdzony"
+      },
+      "draft": "Oczekujący szkic, wersja {{version}}: {{statement}}",
+      "approve": "Zatwierdź wersję {{version}}",
+      "edit": "Edytuj",
+      "forget": "Zapomnij",
+      "restore": "Przywróć",
+      "history": "Historia",
+      "versionLine": "v{{version}} · {{status}} · {{when}}:",
+      "versionApproved": "zatwierdzona",
+      "versionDraft": "szkic",
+      "failed": "Nie zapisano: {{reason}}",
+      "add": "Dodaj wpis",
+      "scope": "Gdzie",
+      "scopes": {
+        "repository": "To repozytorium",
+        "role": "Lekcje roli"
+      },
+      "role": "Rola",
+      "kind": "Rodzaj",
+      "kinds": {
+        "convention": "Konwencja",
+        "reviewer_preference": "Preferencja recenzentów",
+        "recurring_bug": "Powracający błąd",
+        "flaky_test": "Niestabilny test",
+        "gate_catch": "Co wykrywają bramki",
+        "lesson": "Lekcja"
+      },
+      "subject": "Temat",
+      "subjectHint": "kilka słów małymi literami",
+      "addButton": "Dodaj jako zatwierdzony",
+      "retention": {
+        "preview": "Ukryj wpisy po terminie przeglądu…",
+        "hint": "Zapomina wpisy ponad 90 dni po dacie przeglądu oraz szkice, których nikt nie zatwierdził przez 90 dni. Najpierw zobaczysz listę. Nic nie jest usuwane.",
+        "nothing": "Żaden wpis nie jest po terminie przeglądu.",
+        "done": "Ukryte: {{number}}. Każdy można tu przywrócić.",
+        "confirmTitle": "Ukryć te wpisy?",
+        "confirmMessage": "Liczba wpisów do zapomnienia: {{number}}. Nie trafią do żadnego przywołania; można je tu przywrócić.",
+        "apply": "Ukryj je"
+      }
+    },
+    "promote": {
+      "button": "Przenieś do wspólnej…",
+      "title": "Przenieś {{role}} v{{version}} do wspólnej umiejętności",
+      "hint": "Napisz wersję połączenia {{connection}} ponownie, ogólnie, jako następną wersję wspólnej umiejętności, z której korzysta każde połączenie bez własnej. To propozycja: administrator zatwierdza ją we wspólnych umiejętnościach.",
+      "general": "Wspólna umiejętność nie wymienia żadnego repozytorium: przepisz każdy wiersz dotyczący tylko tego repozytorium, inaczej zostanie odrzucona.",
+      "send": "Zaproponuj wspólnej umiejętności",
+      "sent": "Zaproponowano jako wspólną wersję {{version}}. Zatwierdź ją we wspólnych umiejętnościach.",
+      "refused": "Nie zaproponowano: {{reason}}"
+    },
+    "packEdit": {
+      "title": "Dodaj twierdzenie do: {{document}}",
+      "hint": "Twoje twierdzenie trafi na wersję {{version}} jako nowy szkic, z tobą jako autorem, z tego samego commita. Zatwierdź go jak każdy szkic; następne odświeżenie je zachowa.",
+      "send": "Zapisz jako nowy szkic",
+      "drafted": "Utworzono szkic wersji {{version}}. Przejrzyj i zatwierdź go powyżej.",
+      "refused": "Nie zapisano: {{reason}}"
+    },
+    "caps": {
+      "title": "Podnieś limity tego przebiegu",
+      "spent": "Wydano {{spent}} USD z limitu {{cap}} USD.",
+      "cost": "Nowy limit kosztu (USD)",
+      "tokens": "Nowy limit tokenów",
+      "reason": "Dlaczego (zapisane z podwyżką)",
+      "hint": "Limit można tylko podnieść, nigdy ponad limity tego wdrożenia, a przy włączonym twardym limicie nigdy ponad to, co zostało przepływowi w tym miesiącu. Potem wznów przebieg z jego kontrolek.",
+      "send": "Podnieś limity",
+      "raised": "Podniesiono: limit kosztu to teraz {{cost}} USD (wdrożenie pozwala do {{ceiling}} USD). Wznów przebieg z jego kontrolek.",
+      "refused": "Nie podniesiono: {{reason}}"
+    },
+    "learn": {
+      "title": "Tygodniowa nauka między przebiegami: {{flow}}",
+      "week": "Tydzień",
+      "loading": "Wczytywanie zapisu nauki",
+      "none": "Ten przepływ nie ma jeszcze zapisu tygodniowego.",
+      "loadFailed": "Nie udało się wczytać zapisu nauki. Spróbuj ponownie za chwilę.",
+      "written": "Zapisano {{when}} · wynik: {{outcome}}",
+      "failures": "Co się powtarza",
+      "proposals": "Zaproponowano lekcje: {{lessons}}, uzupełnienia umiejętności: {{skills}}. Każda propozycja czeka na administratora.",
+      "lesson": "Lekcja dla roli {{role}}: {{statement}}",
+      "skill": "Uzupełnienie umiejętności dla roli {{role}} ({{why}}):",
+      "spend": "Wydano {{cost}} USD z {{cap}} USD przeznaczonych na naukę w tym miesiącu.",
+      "start": "Uruchom teraz naukę z tego tygodnia",
+      "confirmTitle": "Uruchomić teraz naukę z tego tygodnia?",
+      "confirmMessage": "Przebieg odbywa się raz w tygodniu dla każdego przepływu, z jednym wywołaniem modelu doliczonym do części budżetu przepływu na naukę. Jego propozycje czekają na administratora.",
+      "started": "Uruchomiono dla {{week}}. Zapis pojawi się tu po zakończeniu przebiegu.",
+      "refused": "Nie uruchomiono: {{reason}}"
+    }
   }
 }
