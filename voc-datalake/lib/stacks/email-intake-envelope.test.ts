@@ -89,14 +89,14 @@ describe('email inbox: routed on the envelope (E3)', () => {
     expect(Object.keys(ingestion.findResources('Custom::S3BucketNotifications'))).toHaveLength(0);
   });
 
-  it('lets S3 neither send to the queue nor use the platform key for it: the cut-over statements went in 8.00.00', () => {
-    const queueStatements = Object.values(ingestion.findResources('AWS::SQS::QueuePolicy'))
-      .filter((policy) => JSON.stringify(policy.Properties.Queues).includes(queueId))
-      .flatMap((policy): Statement[] => policy.Properties.PolicyDocument.Statement);
-    expect(queueStatements.length).toBeGreaterThan(0);
-    expect(queueStatements.filter((statement) => JSON.stringify(statement.Principal).includes('s3.amazonaws.com')))
-      .toStrictEqual([]);
-    expect(keyStatement('InboundEmailS3NotifiesTheIntakeQueue')).toBeUndefined();
+  it('keeps S3\'s queue and key statements one release, for the cut-over (VocCoreStack deploys first)', () => {
+    expect(() => ingestion.hasResourceProperties('AWS::SQS::QueuePolicy', {
+      Queues: [{ Ref: queueId }],
+      PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+        Principal: { Service: 's3.amazonaws.com' }, Action: Match.arrayWith(['sqs:SendMessage']),
+      })]) },
+    })).not.toThrow();
+    expect(keyStatement('InboundEmailS3NotifiesTheIntakeQueue')?.Principal?.Service).toBe('s3.amazonaws.com');
   });
 
   it('denies a publish to the topic from anything but this rule', () => {
