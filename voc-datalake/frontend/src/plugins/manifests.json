@@ -23,6 +23,22 @@
         "secret": false
       },
       {
+        "key": "lang",
+        "label": "Review Language (optional: reads only reviews written in it, e.g. ko)",
+        "type": "text",
+        "required": false,
+        "placeholder": "en",
+        "secret": false
+      },
+      {
+        "key": "country",
+        "label": "Store Country (optional, e.g. kr)",
+        "type": "text",
+        "required": false,
+        "placeholder": "us",
+        "secret": false
+      },
+      {
         "key": "sort_by",
         "label": "Review Sort Order",
         "type": "select",

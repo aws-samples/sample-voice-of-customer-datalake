@@ -81,13 +81,16 @@ Radar, not to your own feedback ([radar.md](radar.md)).
 |-------|-----|------|---------|-------------|
 | App Name | `app_name` | text | none | Logical app name (required) |
 | Package Name | `package_name` | text | none | Android package name (required), for example `com.example.air` |
+| Review Language | `lang` | text | `en` | Optional (Android): the language whose reviews are read, for example `ko` or `pt-br` |
+| Store Country | `country` | text | `us` | Optional (Android): the store country, for example `kr` |
 | Review Sort Order | `sort_by` | select | `newest` | `newest` or `rating` |
 | Max Reviews Per Run | `max_reviews_per_run` | text | `500` | Max reviews to collect per run |
 | Run Frequency | `frequency_minutes` | select | the plugin's top-level value | See below |
 
-An Android app entry may also carry `lang` and `country` (not shown in the form). With either set, the plugin
-reads that one locale, for example `ko` / `kr` for a Korean app, because Google Play filters reviews by language.
-A missing half defaults to `en` (language) or `us` (country).
+With `lang` or `country` set, the Android plugin reads that one locale, for example `ko` / `kr` for a Korean app,
+because Google Play filters reviews by language. A missing half defaults to `en` (language) or `us` (country). The
+apps route stores them trimmed and lower-cased (`pt_BR` as `pt-br`), drops a blank one, and refuses anything that is
+not a language code (two or three letters, optionally a region) or a two-letter country code with a 400.
 
 ### Run Frequency Options
 

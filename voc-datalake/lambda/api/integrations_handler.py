@@ -50,6 +50,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import config_write_guard, deployment_freeze
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin
+from shared.app_review_locale import with_review_locale
 from shared.audit_rows import put_new_audit_row
 from shared.aws import get_dynamodb_resource, get_secrets_client, get_ssm_client, put_secret_json
 from shared.enabled_sources import default_source_ids
@@ -751,7 +752,8 @@ APP_CONFIG_PLUGINS = {'app_reviews_ios', 'app_reviews_android', 'web_reviews'}
 
 def _validated_app_config(source: str, app_config: dict) -> dict:
     """The config as stored. A web_reviews target is checked in full (https, public host, bounds —
-    `shared.web_review_targets`); the app-review connectors keep their app_name-only check.
+    `shared.web_review_targets`); an app-review connector's optional review locale (`lang`, `country`) is checked
+    and its Radar brand too.
 
     A client's `source_id` is dropped: the route mints it (`_with_source_id`). A method this deployment cannot run
     (Bedrock web search under the EU inference scope) is a 400."""
@@ -762,7 +764,16 @@ def _validated_app_config(source: str, app_config: dict) -> dict:
         except TargetError as error:
             raise ValidationError(str(error)) from error
         return cleaned
-    return _with_radar_brand(app_config)
+    return _with_radar_brand(_with_locale(app_config))
+
+
+def _with_locale(app_config: dict) -> dict:
+    """An app-review connector with its optional review locale (`lang`, `country`) checked: kept when set, dropped
+    when blank, a 400 when malformed (shared/app_review_locale.py)."""
+    try:
+        return with_review_locale(app_config)
+    except ValueError as error:
+        raise ValidationError(str(error)) from error
 
 
 def _check_app_review_name(source: str, app_config: dict) -> None:
