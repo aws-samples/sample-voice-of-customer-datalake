@@ -15,6 +15,10 @@ marked ``pii_check: pending`` (``PII_CHECK_FIELD``), never left silently pattern
 - the recheck applies the stricter result through the in-place update path: the item as it was kept under Silver
   first (shared/silver_provenance.py), then one conditional update with the change stamp (``updated_by`` system,
   ``change_reason`` ``pii_check``) that removes the mark (``PiiCheckPassed``);
+- (8.00.00, the owner's decision of 2026-12-27) the item records when it was first marked, ``pii_pending_since``
+  (``PII_PENDING_SINCE_FIELD``: set with the mark where the mark is set, never moved while it stands, removed with
+  it). A recheck that redacts more asks voc-retention to redact the Silver versions other changes kept since then
+  (shared/pii_silver_rewrite.py);
 - a check that fails again sends the next message (``attempt`` + 1), up to ``MAX_RECHECK_ATTEMPTS`` (7 days of
   15-minute tries); after that the item keeps its mark (it stays visible on the item and in the Data Explorer), and
   ``PiiCheckExpired`` is counted and logged.
@@ -34,6 +38,7 @@ __all__ = [
     'MAX_RECHECK_ATTEMPTS',
     'PII_CHECK_FIELD',
     'PII_CHECK_PENDING',
+    'PII_PENDING_SINCE_FIELD',
     'PII_RECHECK',
     'RECHECK_DELAY_SECONDS',
     'Recheck',
@@ -47,6 +52,9 @@ __all__ = [
 #: The attribute (on a queue message and on a stored item) that says the name and address check is owed.
 PII_CHECK_FIELD: Final = 'pii_check'
 PII_CHECK_PENDING: Final = 'pending'
+#: (8.00.00) When the item was first marked (ISO 8601 UTC): the start of the window whose Silver versions a passing
+#: recheck has redacted too (shared/pii_silver_rewrite.py).
+PII_PENDING_SINCE_FIELD: Final = 'pii_pending_since'
 #: The processing queue's message kind that runs a stored item's owed check.
 PII_RECHECK: Final = 'pii_recheck'
 #: SQS's longest per-message delay: one try every 15 minutes while Comprehend fails.

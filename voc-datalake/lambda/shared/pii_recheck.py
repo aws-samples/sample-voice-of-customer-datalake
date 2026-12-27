@@ -25,6 +25,12 @@ model found is kept nowhere, and it records that the change happened: its ``reas
 ``changed_fields``, and under ``redacted`` those fields and the update's own stamp (shared/silver_provenance.py).
 Every other field is the item as it was, its mark included. A check that finds nothing new keeps a true copy. Only
 ``voc-retention`` deletes a version (with the item, or an erasure that matches it).
+
+The versions OTHER changes kept while the item was marked (a category edit, a reprocess, a source update) are
+redacted too (the owner's decision of 2026-12-27): a check that redacts more asks voc-retention, after its own version
+and before its update (``RecheckDeps.request_rewrite``, shared/pii_silver_rewrite.py), to rewrite the versions kept
+from the item's ``pii_pending_since`` on with the stricter texts in the changed fields; the update removes the mark
+and its start together. A check that changes nothing asks nothing.
 """
 from __future__ import annotations
 
@@ -44,6 +50,7 @@ from shared.pii_check import (
     MAX_RECHECK_ATTEMPTS,
     PII_CHECK_FIELD,
     PII_CHECK_PENDING,
+    PII_PENDING_SINCE_FIELD,
     RECHECK_DELAY_SECONDS,
     Recheck,
     is_pending,
@@ -51,6 +58,7 @@ from shared.pii_check import (
 )
 from shared.pii_llm import ModelCall, model_entities, needs_model, redact_entities, texts_of
 from shared.pii_redaction import EntityModelFailed, redact_text
+from shared.pii_silver_rewrite import SilverRewrite, rewrite_request
 from shared.silver_provenance import (
     REASON_PII_CHECK,
     SYSTEM_ACTOR,
@@ -97,6 +105,10 @@ class RecheckDeps:
     #: The model's name and address pass for an item whose source opted in (``pii_llm``), else None (Comprehend
     #: only): read from the item's own source profile.
     model_for: Callable[[Mapping[str, Any]], ModelCall | None] = lambda _item: None
+    #: (8.00.00) The request to voc-retention to redact the Silver versions other changes kept while the item was
+    #: marked (shared/pii_silver_rewrite.py), sent only when the check changes a text; raising when it cannot be sent.
+    #: The processor sends it (processor/handler.py ``_pii_recheck``); a caller without one sends none.
+    request_rewrite: Callable[[SilverRewrite], None] = lambda _rewrite: None
 
 
 def send_recheck(sqs: Any, queue_url: str, recheck: Recheck, scope: WorkspaceScope | None) -> None:
@@ -108,15 +120,17 @@ def send_recheck(sqs: Any, queue_url: str, recheck: Recheck, scope: WorkspaceSco
 
 def marked_update(kwargs: Mapping[str, Any]) -> dict[str, Any]:
     """An in-place update (boto3 shape: a newer copy from the source) that also marks the item ``pii_check:
-    pending``: the copy's own texts are still owed their check, so the item says so until its recheck passes."""
-    clause = '#piimark = :piimark'
+    pending``: the copy's own texts are still owed their check, so the item says so until its recheck passes. The
+    mark's start, ``pii_pending_since``, is set only when absent (an item already marked keeps its window's start)."""
+    clause = '#piimark = :piimark, #piisince = if_not_exists(#piisince, :piisince)'
     expression = str(kwargs['UpdateExpression'])
     marked = (expression.replace('SET ', f'SET {clause}, ', 1) if expression.startswith('SET ')
               else f'SET {clause} {expression}')
     return {**kwargs, 'UpdateExpression': marked,
-            'ExpressionAttributeNames': {**kwargs.get('ExpressionAttributeNames', {}), '#piimark': PII_CHECK_FIELD},
+            'ExpressionAttributeNames': {**kwargs.get('ExpressionAttributeNames', {}), '#piimark': PII_CHECK_FIELD,
+                                         '#piisince': PII_PENDING_SINCE_FIELD},
             'ExpressionAttributeValues': {**kwargs.get('ExpressionAttributeValues', {}),
-                                          ':piimark': PII_CHECK_PENDING}}
+                                          ':piimark': PII_CHECK_PENDING, ':piisince': now_iso()}}
 
 
 def _redacted(value: object, language: str | None, limit: int) -> object:
@@ -175,15 +189,17 @@ def recheck_stamp() -> dict[str, Any]:
 def recheck_update(key: Mapping[str, Any], item: Mapping[str, Any], changed: Mapping[str, Any],
                    stamp: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The one conditional ``update_item`` (boto3 shape) applying ``changed`` with the change stamp (``stamp``, else a
-    new ``recheck_stamp``), the mark removed; conditional on the item still marked and unchanged since it was read."""
+    new ``recheck_stamp``), the mark and its start removed; conditional on the item still marked and unchanged since
+    it was read."""
     sets, names, values = _assignments(changed, 'pii')
     stamp_sets, stamp_names, stamp_values = _assignments(dict(stamp) if stamp is not None else recheck_stamp(),
                                                          'stamp')
     return {
         'Key': dict(key),
-        'UpdateExpression': f"SET {', '.join([*sets, *stamp_sets])} REMOVE #piicheck",
+        'UpdateExpression': f"SET {', '.join([*sets, *stamp_sets])} REMOVE #piicheck, #piisince",
         'ConditionExpression': Attr(PII_CHECK_FIELD).eq(PII_CHECK_PENDING) & _unchanged_since_read(item),
-        'ExpressionAttributeNames': {**names, **stamp_names, '#piicheck': PII_CHECK_FIELD},
+        'ExpressionAttributeNames': {**names, **stamp_names, '#piicheck': PII_CHECK_FIELD,
+                                     '#piisince': PII_PENDING_SINCE_FIELD},
         'ExpressionAttributeValues': {**values, **stamp_values},
     }
 
@@ -213,6 +229,12 @@ def run_recheck(key: Mapping[str, Any], recheck: Recheck, deps: RecheckDeps) -> 
     kwargs = recheck_update(key, item, changed, stamp)
     # First: no update lands without its version (TENETS.md D1); the version holds the stricter texts (tenet 6).
     deps.keep_version(item, kwargs, SilverRedaction(changed, stamp) if changed else None)
+    # Then (8.00.00) the versions other changes kept while the item was marked are owed the same texts: voc-retention
+    # rewrites them from the version just kept (shared/pii_silver_rewrite.py). Before the update: a send that fails
+    # fails this try with nothing changed.
+    rewrite = rewrite_request(item, changed, stamp, now_iso())
+    if rewrite is not None:
+        deps.request_rewrite(rewrite)
     try:
         deps.table.update_item(**kwargs)
     except ClientError as error:
