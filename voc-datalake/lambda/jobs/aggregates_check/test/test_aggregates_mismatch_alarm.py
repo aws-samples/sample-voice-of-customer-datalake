@@ -35,7 +35,8 @@ def test_the_check_prints_the_metric_the_alarm_reads(capsys: pytest.CaptureFixtu
     assert handler.SERVICE == SERVICE
     aggregates_check.emit_mismatches(SERVICE, 3)
     line = json.loads(capsys.readouterr().out.strip())
-    assert line['service'] == SERVICE and line['AggregatesMismatch'] == 3
+    assert line['service'] == SERVICE
+    assert line['AggregatesMismatch'] == 3
     metric = line['_aws']['CloudWatchMetrics'][0]
     assert (metric['Namespace'], metric['Dimensions'], metric['Metrics']) == (
         'VoC', [['service']], [{'Name': 'AggregatesMismatch', 'Unit': 'Count'}])

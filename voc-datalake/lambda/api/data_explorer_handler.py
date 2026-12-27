@@ -99,11 +99,11 @@ from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.ingest_tables import ScopedUpdates
 from shared.logging import logger, tracer
 from shared.project_gate import caller_from_event
+from shared.quarantine import QUARANTINE_PREFIX
 from shared.queued_stamp import stamped
 from shared.raw_object_summary import add_summaries
 from shared.raw_versions import app_connector, raw_root
 from shared.request_body import json_object_body
-from shared.quarantine import QUARANTINE_PREFIX
 from shared.retention import RAW_PREFIX
 from shared.scoped_keys import link_seconds
 from shared.scoped_query import query_partition

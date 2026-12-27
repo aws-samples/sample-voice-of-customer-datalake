@@ -92,7 +92,8 @@ def test_a_conversation_near_its_input_budget_is_compacted_in_place_and_goes_on(
     assert 'toolConfig' not in summary_call
     assert summary_call['system'][0]['text'].endswith(SUMMARY_SYSTEM)
     asked = summary_call['messages'][0]['content'][0]['text']
-    assert opened('conversation', w.session.context.fence) in asked and asked.endswith(SUMMARY_ASK)
+    assert opened('conversation', w.session.context.fence) in asked
+    assert asked.endswith(SUMMARY_ASK)
     assert '[tool call read_file t1]' in asked and LONG not in asked   # (the long reply is in the kept part)
     # The new conversation: one message, the opening, the summary with the files from the tool calls, the kept part.
     [first] = after['messages']
@@ -102,7 +103,8 @@ def test_a_conversation_near_its_input_budget_is_compacted_in_place_and_goes_on(
     assert opened('compaction:summary', w.session.context.fence) in text
     assert f'{FILES_READ}\n- src/parse.py\n\n{FILES_CHANGED}\n- src/new.py' in text
     # (the kept part's end, about KEEP_TOKENS: the long reply's start is left out, marked)
-    assert opened('compaction:recent', w.session.context.fence) in text and 'word ' * 14_000 in text
+    assert opened('compaction:recent', w.session.context.fence) in text
+    assert 'word ' * 14_000 in text
     assert '[... the earlier text left out]' in text
     assert '[tool call report_progress t3]' in text
     # The summary call's tokens are the session's too (its spend prices them), and the transcript says what happened.
@@ -110,7 +112,8 @@ def test_a_conversation_near_its_input_budget_is_compacted_in_place_and_goes_on(
     [event] = _events(w, store, 'compaction')
     assert (event['why'], event['summarised_messages'], event['kept_messages']) == ('budget', 3, 4)
     assert event['prompt_tokens'] == 100_000
-    assert event['files_changed'] == ['src/new.py'] and SUMMARY.splitlines()[0] in event['summary']
+    assert event['files_changed'] == ['src/new.py']
+    assert SUMMARY.splitlines()[0] in event['summary']
     calls = _events(w, store, 'model_call')
     assert [call.get('purpose') for call in calls] == [None, None, None, 'compaction', None]
 
@@ -122,7 +125,8 @@ def test_a_summary_off_its_format_leaves_the_conversation_and_the_pause_stays_th
     assert ConverseAdapter(bedrock, 'model-a').run(w.session) == 'paused'
     assert len(bedrock.requests) == 4   # (the summary call, then the pause: no call on a compacted conversation)
     [failed] = _events(w, store, 'compaction_failed')
-    assert failed['why'] == 'budget' and 'left out a section' in failed['error']
+    assert failed['why'] == 'budget'
+    assert 'left out a section' in failed['error']
     assert not _events(w, store, 'compaction')
 
 
@@ -144,7 +148,8 @@ def test_a_context_overflow_is_compacted_and_asked_again_once(tmp_path):
     assert ConverseAdapter(bedrock, 'model-a').run(w.session) == 'done'
     # The refused call, the summary call, then the same turn asked again on the compacted conversation.
     assert len(bedrock.requests) == 5
-    assert len(bedrock.requests[2]['messages']) == 5 and len(bedrock.requests[4]['messages']) == 1
+    assert len(bedrock.requests[2]['messages']) == 5
+    assert len(bedrock.requests[4]['messages']) == 1
     [event] = _events(w, store, 'compaction')
     assert (event['why'], event['prompt_tokens']) == ('overflow', None)
 

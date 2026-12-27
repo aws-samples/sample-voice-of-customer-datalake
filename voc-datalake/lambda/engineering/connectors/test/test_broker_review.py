@@ -40,8 +40,9 @@ def broker(host: FakeHost, **run: Any) -> Broker:
 
 
 def test_the_review_roles_are_the_pr_reviewer_alone():
-    assert REVIEW_ROLES == frozenset({'pr-reviewer'})
-    assert permitted('pr-reviewer', POST_COMMENT) and permitted('understander', POST_COMMENT)
+    assert frozenset({'pr-reviewer'}) == REVIEW_ROLES
+    assert permitted('pr-reviewer', POST_COMMENT)
+    assert permitted('understander', POST_COMMENT)
 
 
 def test_the_pr_reviewer_comments_on_the_pull_request_the_runs_record_names_with_no_number_of_its_own():

@@ -21,7 +21,6 @@ from shared import scheduled_runs as runs_waiting
 from shared.scheduled_runs import live_runs, runs_partition
 from shared.test.repo_paths import load_module_from_path, repo_root
 
-
 #: The daily window's own runs' partition (8.00.00: one per job).
 WINDOW_RUNS = runs_partition('retention_window')
 

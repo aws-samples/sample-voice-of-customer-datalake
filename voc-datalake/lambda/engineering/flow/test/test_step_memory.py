@@ -106,7 +106,8 @@ def test_a_later_task_takes_the_repositorys_memories_its_own_roles_and_the_compa
     store = Store(memory('amem_repo', REPO), memory('amem_hunter', HUNTER, statement='Reproduce before you locate.'))
     text = brief(FLOW, [row('memory', RECALLED)], 'locate', 'hunter', store)
     assert text.startswith(PREAMBLE)
-    assert '<<<DATA flow-memory ' in text and '<<<END DATA flow-memory ' in text
+    assert '<<<DATA flow-memory ' in text
+    assert '<<<END DATA flow-memory ' in text
     for said in ('[amem_repo v1] repository · convention · testing: Run the tests with tox.',
                  '[amem_hunter v1] role:hunter · lesson · testing: Reproduce before you locate.',
                  '[mem_1] company · product: Checkout totals are shown in the shop currency.'):
@@ -115,7 +116,8 @@ def test_a_later_task_takes_the_repositorys_memories_its_own_roles_and_the_compa
     # brief reads the repository's scope alone.
     store.reads.clear()
     other = brief(FLOW, [row('memory', RECALLED)], 'classify', 'understander', store)
-    assert 'amem_repo' in other and 'amem_hunter' not in other
+    assert 'amem_repo' in other
+    assert 'amem_hunter' not in other
     assert store.reads == [REPO]
 
 

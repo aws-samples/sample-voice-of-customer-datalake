@@ -107,6 +107,7 @@ def test_an_erasure_takes_the_reviews_content_marker_with_it():
         stored = radar_item(_review('e1', 'Slow sync', 'negative'), 'acme', 'Acme', workspace=None)
         store_item(radar, 'acme', stored, workspace=None)
         key = content_key('acme', stored, workspace=None)
-        assert key is not None and radar.get_item(Key=key).get('Item') is not None
+        assert key is not None
+        assert radar.get_item(Key=key).get('Item') is not None
         retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', stored)
         assert radar.get_item(Key=key).get('Item') is None

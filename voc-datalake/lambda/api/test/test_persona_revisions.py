@@ -61,7 +61,8 @@ def test_each_edit_keeps_the_persona_it_replaces(table):
         f'{persona_revisions_prefix(PERSONA)}000001', 1, 'First')
     assert (second['revision'], second['persona']['tagline'], second['persona']['name']) == (2, 'Second', 'Ada')
     assert first['saved_at'] == '2026-01-01'
-    assert 'pk' not in first['persona'] and 'sk' not in first['persona']
+    assert 'pk' not in first['persona']
+    assert 'sk' not in first['persona']
 
 
 def test_an_edit_that_changes_nothing_keeps_nothing(table):

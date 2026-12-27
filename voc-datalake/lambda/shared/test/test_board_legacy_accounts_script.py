@@ -116,8 +116,10 @@ def test_each_void_password_is_new_random_and_meets_the_board_pool_policy(script
     assert first != second
     for password in client.passwords:
         assert len(password) >= 16
-        assert any(c.islower() for c in password) and any(c.isupper() for c in password)
-        assert any(c.isdigit() for c in password) and any(not c.isalnum() for c in password)
+        assert any(c.islower() for c in password)
+        assert any(c.isupper() for c in password)
+        assert any(c.isdigit() for c in password)
+        assert any(not c.isalnum() for c in password)
 
 
 def test_no_password_is_printed_or_recorded(script, tmp_path):

@@ -85,29 +85,15 @@ ELSEWHERE: Final = {
     'STATUS#': 'voc-jobs gsi1-by-status: an index partition, written with the job row that names it',
     'ASSIST#': 'voc-jobs: another API\'s owned assists (assist_jobs.start_owned); the projects API starts every '
                'assist in a project\'s partition',
-    **{head: _AGGREGATES for head in (
-        'PRIORITIZATION', 'VOTING_SESSION', 'VOTING_SESSION_ROW', 'VOTE#', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST',
-        'PINS#', 'PRODUCTURL#PROJECT#', 'PRODUCTX#PROJECT#', 'PRODUCTX#USER#',
-        'VOICEDAY#', 'VOICERATE#', 'VOICEUSE#DEPLOYMENT#', 'VOICEUSE#LIVE', 'USERFLAGS#', 'CATEGORY_ACCESS',
-        'METRIC', 'METRIC#meta', 'COUNTERS', 'JOB', 'DELETE', 'SOURCE_RUN', 'SCRAPER_RUN', 'PLUGIN_CONFIG',
-        'REVIEW_INDEX', 'SCHEDULED_RUN', 'TOKENS', 'USERCTX_SUBS', 'EMAIL_INBOX#', 'PLATFORM#retention',
-        'AUDIT#tombstone#',
-        'SETTINGS#alerts', 'SETTINGS#brand', 'SETTINGS#categories', 'SETTINGS#company_context',
-        'SETTINGS#design_system', 'SETTINGS#dimensions', 'SETTINGS#fallback_owner', 'SETTINGS#model',
-        'SETTINGS#model_check', 'SETTINGS#model_default', 'SETTINGS#sources')},
-    **{head: f'voc-feedback: {_OTHER_API}'
-       for head in ('SOURCE', 'DATE', 'CATEGORY', 'URGENCY', 'FEEDBACK', 'CHANNEL', 'RDATE')},
-    **{head: f'voc-memory: {_OTHER_API}' for head in (
-        'MEM', 'MEM#company', 'MEM#user#', 'MEMCURSOR', 'MEMEVT', 'MEMEVT#', 'MEMIMPORT', 'MEMSTATUS', 'MEMSTATUS#')},
-    **{head: f'voc-agents: {_OTHER_API}' for head in ('AGENT', 'AGENT_REGISTRY', 'AGENTS_ON', 'RUN', 'WORKFLOW')},
-    **{head: 'voc-feature-requests: the engagement API\'s'
-       for head in ('BOARD#', 'BOARDS', 'BOARDS#SEEDED', 'FR#', 'FRS', 'RATE#')},
-    **{head: 'voc-participants (the project links\' deletes: api-projects-participant-links.ts)'
-       for head in ('PARTICIPANTS', 'SETTINGS')},
-    **{head: 'voc-radar: the Radar API\'s' for head in ('RADARSCAN', 'RADARSCAN#', 'RADAR_OWNED')},
+    **dict.fromkeys(('PRIORITIZATION', 'VOTING_SESSION', 'VOTING_SESSION_ROW', 'VOTE#', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', 'PINS#', 'PRODUCTURL#PROJECT#', 'PRODUCTX#PROJECT#', 'PRODUCTX#USER#', 'VOICEDAY#', 'VOICERATE#', 'VOICEUSE#DEPLOYMENT#', 'VOICEUSE#LIVE', 'USERFLAGS#', 'CATEGORY_ACCESS', 'METRIC', 'METRIC#meta', 'COUNTERS', 'JOB', 'DELETE', 'SOURCE_RUN', 'SCRAPER_RUN', 'PLUGIN_CONFIG', 'REVIEW_INDEX', 'SCHEDULED_RUN', 'TOKENS', 'USERCTX_SUBS', 'EMAIL_INBOX#', 'PLATFORM#retention', 'AUDIT#tombstone#', 'SETTINGS#alerts', 'SETTINGS#brand', 'SETTINGS#categories', 'SETTINGS#company_context', 'SETTINGS#design_system', 'SETTINGS#dimensions', 'SETTINGS#fallback_owner', 'SETTINGS#model', 'SETTINGS#model_check', 'SETTINGS#model_default', 'SETTINGS#sources'), _AGGREGATES),
+    **dict.fromkeys(('SOURCE', 'DATE', 'CATEGORY', 'URGENCY', 'FEEDBACK', 'CHANNEL', 'RDATE'), f'voc-feedback: {_OTHER_API}'),
+    **dict.fromkeys(('MEM', 'MEM#company', 'MEM#user#', 'MEMCURSOR', 'MEMEVT', 'MEMEVT#', 'MEMIMPORT', 'MEMSTATUS', 'MEMSTATUS#'), f'voc-memory: {_OTHER_API}'),
+    **dict.fromkeys(('AGENT', 'AGENT_REGISTRY', 'AGENTS_ON', 'RUN', 'WORKFLOW'), f'voc-agents: {_OTHER_API}'),
+    **dict.fromkeys(('BOARD#', 'BOARDS', 'BOARDS#SEEDED', 'FR#', 'FRS', 'RATE#'), "voc-feature-requests: the engagement API's"),
+    **dict.fromkeys(('PARTICIPANTS', 'SETTINGS'), "voc-participants (the project links' deletes: api-projects-participant-links.ts)"),
+    **dict.fromkeys(('RADARSCAN', 'RADARSCAN#', 'RADAR_OWNED'), "voc-radar: the Radar API's"),
     'CONVERSANTS': f'voc-conversations: {_OTHER_API}',
-    **{head: 'voc-workspaces (the workspace-resolution and pin-form lookup policies)' for head in (
-        'WS#', 'USER#', 'SLUG#', 'SLUG#default', 'WORKSPACES', 'FORM#', 'MIGRATION#freeze', 'MIGRATION#mark')},
+    **dict.fromkeys(('WS#', 'USER#', 'SLUG#', 'SLUG#default', 'WORKSPACES', 'FORM#', 'MIGRATION#freeze', 'MIGRATION#mark'), 'voc-workspaces (the workspace-resolution and pin-form lookup policies)'),
 }
 
 

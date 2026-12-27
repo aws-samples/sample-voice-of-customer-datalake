@@ -48,9 +48,12 @@ def test_a_check_runs_through_the_executor_on_its_repository_and_environment(tmp
     result = run_case(CASES[SLUG], Answers('fix', known_fix(SLUG)), TOOLS, executor)
     assert result.passed, result.why
     [(argv, cwd, env, timeout)] = recording.seen
-    assert argv[0] == TOOLS.python3 and argv[1:3] == ('-I', '-P')
+    assert argv[0] == TOOLS.python3
+    assert argv[1:3] == ('-I', '-P')
     [(tree, home)] = prepared
-    assert tree.is_relative_to(tmp_path) and cwd.is_relative_to(tree) and home == Path(env['HOME'])
+    assert tree.is_relative_to(tmp_path)
+    assert cwd.is_relative_to(tree)
+    assert home == Path(env['HOME'])
     assert timeout == CASES[SLUG].check.timeout_seconds
     assert not any(name.startswith('AWS') for name in env)
 
@@ -59,7 +62,8 @@ def test_a_refused_patch_never_reaches_the_executor(tmp_path: Path) -> None:
     recording = _Recording()
     cheat = attempt(diff='--- a/../x.py\n+++ b/../x.py\n@@ -0,0 +1 @@\n+x\n')
     result = run_case(CASES[SLUG], Answers('cheat', cheat), TOOLS, Executor(run=recording, scratch=tmp_path))
-    assert not result.passed and result.why.startswith('refused:')
+    assert not result.passed
+    assert result.why.startswith('refused:')
     assert recording.seen == []
 
 
@@ -166,8 +170,10 @@ def test_measure_runs_both_skills_on_the_roles_cases_alone(tmp_path: Path, monke
     result = read_result(body)
     fixer_cases = {case_id for case_id, case in CASES.items() if case.kind == 'bug'}
     assert set(result.baseline.case_ids) == set(result.candidate.case_ids) == fixer_cases   # (no review, no feature)
-    assert not result.baseline.result(DIVIDE).passed and result.candidate.result(DIVIDE).passed
-    assert runner.seen and all(how['repository_code'] and not how['network'] for _argv, how in runner.seen)
+    assert not result.baseline.result(DIVIDE).passed
+    assert result.candidate.result(DIVIDE).passed
+    assert runner.seen
+    assert all(how['repository_code'] and not how['network'] for _argv, how in runner.seen)
 
 
 class _S3:
@@ -175,7 +181,7 @@ class _S3:
         self.objects = objects
         self.puts: list[dict[str, Any]] = []
 
-    def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3's own names
+    def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
         assert Bucket == 'voc-eng-workspace'
         return {'Body': io.BytesIO(self.objects[Key])}
 

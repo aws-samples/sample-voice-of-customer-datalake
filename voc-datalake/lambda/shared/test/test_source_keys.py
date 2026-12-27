@@ -38,7 +38,8 @@ def test_the_shared_cases(case):
 def test_an_id_saved_before_is_its_own_key():
     # (the widening is additive: every id in the format matches exactly what it matched)
     for source_id in ('webscraper', 'feedback_form', 'a--b_', 'x' * 48):
-        assert SOURCE_ID_RE.match(source_id) and source_key(source_id) == source_id
+        assert SOURCE_ID_RE.match(source_id)
+        assert source_key(source_id) == source_id
 
 
 def test_a_name_without_a_key_matches_only_itself():

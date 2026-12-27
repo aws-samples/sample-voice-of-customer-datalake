@@ -12,7 +12,7 @@ import pytest
 
 from engineering.connectors import handler as connector_handler
 from engineering.connectors.hosts import InvalidTarget
-from engineering.connectors.test.gitlab_fakes import P, FakeGitLab
+from engineering.connectors.test.gitlab_fakes import FakeGitLab, P
 from engineering.connectors.test.gitlab_fakes import client as gitlab_client
 from engineering.connectors.test.test_github import API_HOST, REPO, FakeGitHub, answer, client
 from engineering.connectors.transport import MAX_PULL_REQUEST_BODY, last_page
@@ -31,7 +31,8 @@ def test_the_pages_are_the_knowledge_maps_windows():
 
 
 def test_the_broker_and_the_harness_read_the_pull_requests_kind():
-    assert 'pull_requests' in connector_handler._READ_KINDS and 'pull_requests' in READ_KINDS
+    assert 'pull_requests' in connector_handler._READ_KINDS
+    assert 'pull_requests' in READ_KINDS
 
 
 @pytest.mark.parametrize(('page', 'next_cursor', 'stated', 'expected'), [

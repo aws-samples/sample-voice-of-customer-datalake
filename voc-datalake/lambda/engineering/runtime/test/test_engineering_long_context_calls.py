@@ -58,8 +58,8 @@ def _usd(counts: dict[str, int], model: str = HAIKU) -> Decimal:
 
 def test_the_harness_judges_by_the_price_lists_thresholds_and_its_rule():
     # (the images ship the harness without shared/'s price list: its table is held equal to it here)
-    assert status.LONG_CONTEXT_FROM == {model: tier.from_tokens for model, tier in PRICE_LIST.long_context.items()
-                                        if tier.from_tokens is not None}
+    assert {model: tier.from_tokens for model, tier in PRICE_LIST.long_context.items()
+                                        if tier.from_tokens is not None} == status.LONG_CONTEXT_FROM
     for prompt in (1, 99_999, 100_000, 100_001, 10**6):
         assert within_standard(HAIKU, prompt) is not past_threshold(100_000, prompt)
     assert within_standard('model-without-a-tier', 10**7)
@@ -190,6 +190,7 @@ def test_a_session_of_small_haiku_calls_spends_the_standard_figures_and_the_ledg
     store.save(replace(moved, tokens={HAIKU: dict(_calls(report, [(10_000, 1_000)] * 10))}))
     (row,) = _ledger(aws[1]).values()
     assert (row['tokens_in'], row['tokens_out'], row['usd']) == (200_000, 20_000, Decimal('0.03'))
-    assert STANDARD_IN not in row and STANDARD_OUT not in row
+    assert STANDARD_IN not in row
+    assert STANDARD_OUT not in row
     assert aws[1].get_item(Key=KEY)['Item']['cost_usd'] == Decimal('0.03')
     assert runs.spend(RUN) == (220_000, 0.03)

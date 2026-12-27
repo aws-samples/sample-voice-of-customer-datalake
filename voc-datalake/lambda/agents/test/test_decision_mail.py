@@ -273,7 +273,8 @@ class TestContent:
     def test_names_are_escaped_in_the_html_and_kept_to_one_line(self):
         email = message.decision_email(to='a@example.com', language='en', agent_name='<b>Digest</b>\nBcc: x',
                                        agent_id=AGENT_ID, step_title='Review', site_url=SITE)
-        assert '<b>Digest' not in email.html and '&lt;b&gt;Digest' in email.html
+        assert '<b>Digest' not in email.html
+        assert '&lt;b&gt;Digest' in email.html
         assert '\n' not in email.subject
 
     @pytest.mark.parametrize(('site', 'agent_id'), [('http://app.example.invalid', AGENT_ID), (SITE, '../x')])

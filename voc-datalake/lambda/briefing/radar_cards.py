@@ -32,8 +32,8 @@ from shared.logging import logger
 from shared.memory_policy import parse_datetime
 from shared.radar_brands import RadarBrand, load_brand_list
 from shared.radar_brands import effective_brands as merged_brands
-from shared.radar_releases import list_releases
 from shared.radar_ours import visible_own_sources
+from shared.radar_releases import list_releases
 from shared.radar_store import counter_pk, sum_counter
 from shared.radar_views import compare, configured_category_names, ours_visible, themes
 from shared.source_profiles import load_source_profiles

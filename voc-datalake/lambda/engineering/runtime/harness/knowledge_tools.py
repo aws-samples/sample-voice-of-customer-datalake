@@ -23,7 +23,6 @@ from collections.abc import Callable, Mapping, MutableMapping
 from typing import Any, Final
 
 from engineering.knowledge.shards import Budget
-
 from engineering.runtime.harness import page_tools
 from engineering.runtime.harness.board_client import BoardRefused
 from engineering.runtime.harness.coordinator import Built, Tool, offered

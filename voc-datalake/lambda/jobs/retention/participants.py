@@ -138,8 +138,8 @@ from shared.engagement_common import is_id, normalize_email
 from shared.erasure_jobs import job_partition
 from shared.exceptions import ApiError, NotFoundError
 from shared.indexes import GSI1_PAGE_KEYS, PARTICIPANTS_LISTING_INDEX
-from shared.logging import logger
 from shared.ingest_tables import DeploymentTable, scoped_calls, table_view
+from shared.logging import logger
 from shared.participants_asks import SENDER_EMAIL_FIELD
 from shared.participants_erasure import erase_person, finish_erasure
 from shared.participants_keys import (

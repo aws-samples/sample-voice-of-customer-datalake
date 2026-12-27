@@ -84,8 +84,8 @@ from engineering.connectors.fine_grained import TokenFacts, days_left, utc_today
 from engineering.connectors.fine_grained import parameter_value as token_value
 from engineering.connectors.gitlab_api import TOKEN, TokenRefused, check_token, is_project_path
 from engineering.connectors.gitlab_api import TokenFacts as GitLabTokenFacts
-from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host, require_public, stored_host
 from engineering.connectors.gitlab_instance import DEFAULT_HOST as GITLAB_DEFAULT
+from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host, require_public, stored_host
 from engineering.connectors.hosts import FINE_GRAINED as KIND_FINE_GRAINED
 from engineering.connectors.identity import current_ws
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX

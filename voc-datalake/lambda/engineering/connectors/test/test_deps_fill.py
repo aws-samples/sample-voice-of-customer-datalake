@@ -307,7 +307,8 @@ class Recorder:
 
 
 def test_a_checkout_fill_that_made_its_entry_hands_on_its_lock_files_after_ready(tmp_path: Any) -> None:
-    from engineering.connectors.test.test_cache import COMMIT, READY, FakeStore as CheckoutStore, filler
+    from engineering.connectors.test.test_cache import COMMIT, READY, filler
+    from engineering.connectors.test.test_cache import FakeStore as CheckoutStore
 
     store, recorder = CheckoutStore(), Recorder()
     made = filler(tmp_path, store=store, lockfiles=recorder.lockfiles, deps=recorder.deps)

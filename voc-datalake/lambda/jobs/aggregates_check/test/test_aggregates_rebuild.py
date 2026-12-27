@@ -119,7 +119,8 @@ def test_out_of_time_it_checkpoints_the_next_day_and_hands_over_with_its_token(w
     assert (stored['cursor'], stored['days_done'], stored['current_day']) == ('2026-12-10', 1, DAY)
     sent = world['invoke'].call_args.args
     assert sent[0] == 'voc-aggregates-rebuild'
-    assert sent[1]['job_id'] == job['sk'] and sent[1]['workspace_id'] == ACME
+    assert sent[1]['job_id'] == job['sk']
+    assert sent[1]['workspace_id'] == ACME
     assert sent[1]['worker_token'] == stored['worker_token']
     assert run({**_event(job, ACME), 'worker_token': sent[1]['worker_token']}) == {'status': 'completed'}
     assert _job(world, job, ACME)['days_done'] == 2

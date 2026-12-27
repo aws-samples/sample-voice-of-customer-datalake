@@ -11,8 +11,8 @@ import pytest
 from manual_import_fixtures import empty_parse_answer
 
 from shared import model_config, usage_meter
-from shared.ws_repo import WorkspaceScope
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+from shared.ws_repo import WorkspaceScope
 
 pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 

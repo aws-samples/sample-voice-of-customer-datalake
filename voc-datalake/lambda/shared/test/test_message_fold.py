@@ -38,7 +38,8 @@ class TestFoldedBeforeTheRedaction:
         out = apply_source_policy(_message(author_name='Jane Doe'), _profile('redact'))
 
         assert out is not None
-        assert 'author_name' not in out and 'author_name' not in out['metadata']
+        assert 'author_name' not in out
+        assert 'author_name' not in out['metadata']
 
     def test_a_folded_email_is_lower_cased_so_an_erasure_by_email_matches_it(self):
         out = apply_source_policy(_message(email='Jane@Example.com'), _profile('allow'))
@@ -93,12 +94,14 @@ class TestTheBound:
     @pytest.mark.parametrize('value', [{'nested': 'map'}, ['a', 'list'], {'deep': {'er': 1}}])
     def test_a_nested_value_is_left_out(self, value):
         out = fold_unknown_fields(_message(shape=value))
-        assert 'shape' not in out and 'shape' not in out['metadata']
+        assert 'shape' not in out
+        assert 'shape' not in out['metadata']
 
     def test_a_name_over_the_key_bound_is_left_out(self):
         name = 'k' * (MAX_FOLDED_KEY_LENGTH + 1)
         out = fold_unknown_fields(_message(**{name: 'v'}))
-        assert name not in out and name not in out['metadata']
+        assert name not in out
+        assert name not in out['metadata']
 
     @pytest.mark.parametrize('name', ['plan', 'custom_fields', 'form_answers', 'participant'])
     def test_a_field_never_overwrites_a_metadata_key_or_takes_a_declared_one(self, name):

@@ -68,7 +68,9 @@ def test_a_coachs_proposal_is_written_create_only_and_never_moves_head(client: R
     assert (version.status, version.proposed_by, version.proposed_by_kind, version.base) == (
         PROPOSED, COACH.id, 'agent', v1.ref)
     head = _item(client, SKILL_PK, HEAD)
-    assert head is not None and 'current_version' not in head and head['versions']['N'] == '1'
+    assert head is not None
+    assert 'current_version' not in head
+    assert head['versions']['N'] == '1'
     # Every write: a create-only Put (never HEAD), or the counter's ADD on HEAD alone.
     for kind, request in client.items():
         if kind == 'Put':
@@ -87,7 +89,8 @@ def test_an_accepted_version_is_never_written_over(client: Recording) -> None:
     found = answer(_skill(v1.ref), client, TABLE)
     assert found['error'] == {'type': 'SkillConflict', 'message': 'version 1 already has a row: the counter is behind'}
     kept = _item(client, SKILL_PK, 'VER#000001')
-    assert kept is not None and kept == {'pk': {'S': SKILL_PK}, 'sk': {'S': 'VER#000001'}, 'status': {'S': 'accepted'}}
+    assert kept is not None
+    assert kept == {'pk': {'S': SKILL_PK}, 'sk': {'S': 'VER#000001'}, 'status': {'S': 'accepted'}}
 
 
 def test_a_proposal_names_its_runs_coach_and_an_agent_only(client: Recording) -> None:
@@ -106,7 +109,8 @@ def test_the_stores_own_refusals_are_answered_by_name(client: Recording) -> None
     v1 = shared_v1(client.client, TABLE)
     assert answer(_skill(v1.ref), client, TABLE)['ok'] is True
     again = answer(_skill(v1.ref), client, TABLE)
-    assert again['error']['type'] == 'SkillConflict' and 'proposed a version' in again['error']['message']
+    assert again['error']['type'] == 'SkillConflict'
+    assert 'proposed a version' in again['error']['message']
 
 
 @pytest.mark.parametrize('change', [
@@ -116,7 +120,8 @@ def test_a_request_off_its_shape_is_refused(client: Recording, change: dict[str,
     v1 = shared_v1(client.client, TABLE)
     client.writes.clear()
     found = answer({**_skill(v1.ref), **change}, client, TABLE)
-    assert found['ok'] is False and found['error']['type'] in {'ProposalRefused', 'SkillError'}
+    assert found['ok'] is False
+    assert found['error']['type'] in {'ProposalRefused', 'SkillError'}
     assert client.writes == []
 
 
@@ -169,7 +174,8 @@ def test_a_scorecard_row_is_written_once(client: Recording) -> None:
     assert answer(request, client, TABLE, now=lambda: AT) == {'ok': True, 'written': True}
     assert answer(request, client, TABLE, now=lambda: AT) == {'ok': True, 'written': False}
     row = _item(client, f'WS#{WS}#SCORE#{CONN}#fixer#fixer@1', f'RUN#{RUN}')
-    assert row is not None and (row['tasks_done']['N'], row['cost_usd']['N']) == ('2', '1.25')
+    assert row is not None
+    assert (row['tasks_done']['N'], row['cost_usd']['N']) == ('2', '1.25')
     another = {**request, 'run': {**request['run'], 'ws': OTHER_WS}}
     assert answer(another, client, TABLE)['error']['type'] == 'ProposalRefused'
 

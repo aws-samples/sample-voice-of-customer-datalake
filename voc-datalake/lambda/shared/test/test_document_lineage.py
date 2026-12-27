@@ -132,7 +132,8 @@ def test_a_cited_review_is_resolved_to_its_silver_row_and_its_raw_keys(feedback)
     }
     # The folder's own prefix (its trailing slash keeps `f10`'s folder out), and never the review's words or author.
     assert bucket.prefixes == [FOLDER, 'silver/web/f1/']
-    assert 'original_text' not in review and 'author' not in review
+    assert 'original_text' not in review
+    assert 'author' not in review
     assert (answer['traced_by'], answer['cited_ids'], answer['pending_ids']) == ('citations', ['f1'], [])
 
 

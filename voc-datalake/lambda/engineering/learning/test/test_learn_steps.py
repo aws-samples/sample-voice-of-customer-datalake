@@ -42,7 +42,8 @@ def test_a_learning_step_takes_the_runs_failures_so_far_and_drafts_each_lesson_b
         assert {memory.memory_id for memory, _ in drafts(found, 'builder')} == {learned.lessons[2].memory_id}
         # The step's choice and lessons are its rows, create-only: a second run of the step takes the same.
         assert found.loop.learn_at_step(WS, RUN, 'learn').keys == learned.keys
-        assert row(client, f'{STEP_SK_PREFIX}learn') is not None and row(client, f'LESSON#{CRASHED}') is not None
+        assert row(client, f'{STEP_SK_PREFIX}learn') is not None
+        assert row(client, f'LESSON#{CRASHED}') is not None
         # Nothing of the run's end is written mid-run: no RETRO#coach, no scorecard.
         assert row(client, 'RETRO#coach') is None
 
@@ -58,7 +59,8 @@ def test_a_step_chosen_failures_coach_call_runs_while_the_run_is_under_way_and_d
         assert learned.skipped == ''   # (a step's key: taken while the run is under way)
         assert (learned.memory_id, learned.lesson, learns) == (step.lessons[2].memory_id, 'drafted', [])
         outcome = row(client, f'LEARNED#{CRASHED}')
-        assert outcome is not None and outcome['memory_id']['S'] == step.lessons[2].memory_id
+        assert outcome is not None
+        assert outcome['memory_id']['S'] == step.lessons[2].memory_id
         # A key no step chose is still the end's: refused while the run is under way.
         assert found.loop.learn_from(WS, RUN, TIMED_OUT).skipped == 'the run has not ended'
 
@@ -76,7 +78,8 @@ def test_the_runs_end_shares_the_steps_three_and_weighs_only_the_failures_no_ste
         # taken again), within the three; never the builder's error twice.
         assert summary.to_coach == (CRASHED, FAILED, TIMED_OUT)
         stored = row(client, 'RETRO#coach')
-        assert stored is not None and [value['S'] for value in stored['keys']['L']] == [CRASHED, FAILED, TIMED_OUT]
+        assert stored is not None
+        assert [value['S'] for value in stored['keys']['L']] == [CRASHED, FAILED, TIMED_OUT]
 
 
 def test_a_step_that_took_the_three_leaves_the_end_nothing_to_take_and_no_lesson_is_learned_twice(
@@ -104,7 +107,8 @@ def test_learn_off_drafts_nothing_at_a_step() -> None:
         learned = off.learn_at_step(WS, RUN, 'learn')
         assert (learned.keys, learned.lessons, learned.skipped) == (
             (), (), "Learn is off for this run's flow: no lesson is drafted here")
-        assert row(client, f'{STEP_SK_PREFIX}learn') is None and drafts(found, 'fixer') == []
+        assert row(client, f'{STEP_SK_PREFIX}learn') is None
+        assert drafts(found, 'fixer') == []
 
 
 def test_a_step_of_a_run_with_no_connection_drafts_nothing() -> None:

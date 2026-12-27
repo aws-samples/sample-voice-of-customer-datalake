@@ -38,8 +38,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import one_off_cli
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
-from operator_common import stack_output
 
+from operator_common import stack_output
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, parse_ballot_sk

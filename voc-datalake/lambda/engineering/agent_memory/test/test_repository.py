@@ -68,7 +68,8 @@ def test_an_entry_holds_whole_claims_within_the_bound_each_once():
     long_claims = [note('convention', WEB, f'Convention number {n} says ' + 'x' * 150) for n in range(6)]
     twice = [note('convention', WEB, 'Use tabs.'), note('convention', API, 'use tabs')]
     [entry] = repository_entries({WEB: long_claims}, ())
-    assert len(entry.statement) <= MAX_STATEMENT and entry.statement.count('Convention number') == 2
+    assert len(entry.statement) <= MAX_STATEMENT
+    assert entry.statement.count('Convention number') == 2
     assert entry.statement.endswith('.')   # (whole claims: none cut)
     [once] = repository_entries({WEB: twice[:1], API: twice[1:]}, ())
     assert once.statement == f'{WEB}: Use tabs.'
@@ -78,7 +79,8 @@ def test_an_entry_holds_whole_claims_within_the_bound_each_once():
 
 def test_one_claim_longer_than_the_bound_is_cut_short_with_an_ellipsis():
     [entry] = repository_entries({'.': [note('architecture', '.', 'y' * 400)]}, ())
-    assert len(entry.statement) == MAX_STATEMENT and entry.statement.endswith('…')
+    assert len(entry.statement) == MAX_STATEMENT
+    assert entry.statement.endswith('…')
 
 
 # ── the store (moto) ────────────────────────────────────────────────────────
@@ -156,7 +158,8 @@ def test_a_memory_an_administrator_forgot_is_never_written_again_by_a_run(world:
     world.store.forget_agent_memory(WS, REPO, 'amem_0001', by=ADMIN)
     [saved] = remember(world, RepositoryEntry('build', 'CI runs make check.'), run_id=RUN_B)
     assert (saved.memory_id, saved.outcome) == ('amem_0001', FORGOTTEN)
-    assert len(rows(world, 'VER#amem_0001#')) == 1 and world.store.approved_heads(WS, [REPO]) == []
+    assert len(rows(world, 'VER#amem_0001#')) == 1
+    assert world.store.approved_heads(WS, [REPO]) == []
 
 
 def test_an_entry_the_hygiene_refuses_is_not_saved_and_the_others_are(world: World):

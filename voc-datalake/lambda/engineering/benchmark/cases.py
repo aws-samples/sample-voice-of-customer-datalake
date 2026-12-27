@@ -34,9 +34,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
+from engineering.benchmark.limits import CASE_ID, MAX_BENCHMARK_CASES
 from engineering.runtime.checkout import check_sparse_path
 from engineering.runtime.interface import RuntimeRefused
-from engineering.benchmark.limits import CASE_ID, MAX_BENCHMARK_CASES
 
 CASE_SCHEMA: Final = 'voc-bench/1'
 CASE_FILE: Final = 'case.json'

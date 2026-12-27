@@ -75,7 +75,9 @@ def test_the_coordinator_builds_the_kb_as_code_without_network_and_keeps_it_once
     outcome = kb_tools.build_at_opening(w.session.context)
     assert outcome.startswith('kb_build: the code knowledge base kept (2 files, ')
     built = [call for call in w.session.context.runner.calls if call['argv'][2] == kb_tools.KB_PY]
-    assert len(built) == 1 and built[0]['repository_code'] is True and built[0]['network'] is False
+    assert len(built) == 1
+    assert built[0]['repository_code'] is True
+    assert built[0]['network'] is False
     assert built[0]['argv'][built[0]['argv'].index('--commit') + 1] == HARNESS_COMMIT
     assert KB_KEY in store.objects
     assert json.loads(store.objects[KB_KEY.replace('kb.sqlite', 'summary.json')])['status'] == 'built'
@@ -125,7 +127,8 @@ def test_kb_query_reads_the_runs_kb_once_and_answers_fenced_as_data(tmp_path):
     w = _session(tmp_path / 'hunter', 'hunter', 'hunter-1', store)
     tools = kb_tools.handlers(w.session.context, ToolResult)
     found = tools['kb_query']({'kind': 'search', 'query': 'add'})
-    assert not found.error and found.text.startswith(opened('kb:search', w.session.context.fence))
+    assert not found.error
+    assert found.text.startswith(opened('kb:search', w.session.context.fence))
     assert '"calc/ops.py"' in found.text
     symbol = tools['kb_query']({'kind': 'symbol', 'name': 'add'})
     assert '"tests/test_ops.py"' in symbol.text   # the test mapped to it
@@ -133,7 +136,8 @@ def test_kb_query_reads_the_runs_kb_once_and_answers_fenced_as_data(tmp_path):
     assert '"changed_packages": ["."]' in impact.text
     assert store.fetched == [KB_KEY]   # fetched once a session
     refused = tools['kb_query']({'kind': 'callers'})
-    assert refused.error and refused.text.startswith('kb_query refused: ')
+    assert refused.error
+    assert refused.text.startswith('kb_query refused: ')
 
 
 def test_without_a_kb_the_reads_say_so(tmp_path):
@@ -141,7 +145,8 @@ def test_without_a_kb_the_reads_say_so(tmp_path):
     tools = kb_tools.handlers(w.session.context, ToolResult)
     for name, arguments in (('kb_query', {'kind': 'overview'}), ('kb_changed_since', {})):
         answer = tools[name](arguments)
-        assert answer.error and answer.text == kb_tools.NO_KB
+        assert answer.error
+        assert answer.text == kb_tools.NO_KB
 
 
 def test_kb_changed_since_applies_the_working_trees_changes_and_names_the_packages_they_reach(tmp_path):
@@ -154,7 +159,8 @@ def test_kb_changed_since_applies_the_working_trees_changes_and_names_the_packag
                     f':100644 000000 {kbrepo.blob_sha(FILES["tests/test_ops.py"].encode())} {"0" * 40} D\0'
                     'tests/test_ops.py\0').encode()
     answer = kb_tools.handlers(w.session.context, ToolResult)['kb_changed_since']({})
-    assert not answer.error and answer.text.startswith(opened('kb:changed_since', w.session.context.fence))
+    assert not answer.error
+    assert answer.text.startswith(opened('kb:changed_since', w.session.context.fence))
     for part in ('"modified": ["calc/ops.py"]', '"added": ["calc/new.py"]', '"deleted": ["tests/test_ops.py"]',
                  '"impact": {'):
         assert part in answer.text, part

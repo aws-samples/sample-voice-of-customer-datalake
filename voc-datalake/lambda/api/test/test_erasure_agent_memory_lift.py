@@ -44,7 +44,7 @@ class Directory:
     def __init__(self, *, verified: bool = True) -> None:
         self.verified = verified
 
-    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict:  # noqa: N803 — boto3's names
+    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict:
         if Username != EMAIL:
             raise ClientError({'Error': {'Code': 'UserNotFoundException', 'Message': 'none'}}, 'AdminGetUser')
         return {'Username': 'dana', 'UserAttributes': [
@@ -122,7 +122,8 @@ def test_the_deployments_admin_lifts_its_refusal_recorded_first(world, route):
     [record] = [row for row in world['aggregates'].scan()['Items'] if row['pk'] == 'AUDIT#erasure_resolutions']
     assert (record['kind'], record['reason'], record['lifted_by'], record['tombstone_sk']) == (
         'agent_memory_lift', REASON, 'sub-dep', key)
-    assert EMAIL not in repr(record) and DANA not in repr(record)
+    assert EMAIL not in repr(record)
+    assert DANA not in repr(record)
 
 
 def test_a_second_lift_is_a_conflict(world, route):

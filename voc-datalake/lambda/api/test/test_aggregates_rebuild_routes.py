@@ -17,8 +17,7 @@ from test_settings_app_feedback import ADMIN, USER
 
 import settings_handler
 from shared import aggregates_rebuild_jobs as rebuild_jobs
-from shared import reprocess_changes
-from shared import reprocess_jobs
+from shared import reprocess_changes, reprocess_jobs
 from shared.test.moto_tables import create_pk_sk_table
 
 NOW = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
@@ -102,7 +101,8 @@ class TestTheRebuildStart:
         invoke.side_effect = RuntimeError('throttled')
         assert _call(api_gateway_event, lambda_context, 'POST', REBUILD, RANGE)[0] == 500
         latest = rebuild_jobs.latest_job(table)
-        assert latest is not None and latest['status'] == 'failed'
+        assert latest is not None
+        assert latest['status'] == 'failed'
         assert 'active_job_id' not in table.get_item(Key={'pk': 'JOB#category_reprocess', 'sk': 'LOCK'})['Item']
 
 
@@ -147,7 +147,8 @@ class TestTheReprocessComparison:
         status, body = _call(api_gateway_event, lambda_context, 'GET',
                              f"/settings/categories/reprocess/{job['sk']}/changes")
         assert status == 200
-        assert body['total'] == 1 and body['truncated'] is False
+        assert body['total'] == 1
+        assert body['truncated'] is False
         assert body['items'] == [{'feedback_id': 'fb1', 'source_platform': 'web', 'fields': [
             {'field': 'category', 'values_kept': True, 'before': 'delivery', 'after': 'pricing'},
             {'field': 'normalized_text', 'values_kept': False}]}]

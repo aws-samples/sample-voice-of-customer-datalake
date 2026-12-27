@@ -97,9 +97,8 @@ from typing import Any
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import reprocess_changes
+from shared import reprocess_changes, silver_provenance
 from shared import reprocess_jobs as jobs
-from shared import silver_provenance
 from shared.aws import (
     get_dynamodb_resource,
     get_s3_client,

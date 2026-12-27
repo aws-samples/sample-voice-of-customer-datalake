@@ -16,8 +16,8 @@ import pytest
 from jobs.retention import participants, runs, workspaces
 from jobs.retention.test.conftest import erasure_rows
 from jobs.retention.test.test_participant_erasure import (
-    A,
     ADDRESS,
+    A,
     _erase,
     _run,
     _seed,
@@ -57,7 +57,8 @@ def test_the_retry_passes_are_bounded(aws, people):
 
     last = eraser.step({**WALKED, 'refused': refused, 'retry_rounds': participants.RETRY_ROUNDS - 1})
 
-    assert last is not None and last['retry_rounds'] == participants.RETRY_ROUNDS
+    assert last is not None
+    assert last['retry_rounds'] == participants.RETRY_ROUNDS
     assert eraser.step({**WALKED, 'refused': refused, 'retry_rounds': participants.RETRY_ROUNDS}) is None
 
 

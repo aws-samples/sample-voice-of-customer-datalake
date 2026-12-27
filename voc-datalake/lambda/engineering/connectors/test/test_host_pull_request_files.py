@@ -11,7 +11,7 @@ import pytest
 from engineering.connectors import handler as connector_handler
 from engineering.connectors.gitlab import merge_request_file
 from engineering.connectors.hosts import InvalidTarget, PullRequestState, pull_request_state_of
-from engineering.connectors.test.gitlab_fakes import P, FakeGitLab
+from engineering.connectors.test.gitlab_fakes import FakeGitLab, P
 from engineering.connectors.test.gitlab_fakes import client as gitlab_client
 from engineering.connectors.test.scripted_hosts import answer
 from engineering.connectors.test.test_github import API_HOST, REPO, FakeGitHub, client
@@ -24,7 +24,8 @@ GITLAB_DIFFS = f'{P}/merge_requests/7/diffs?per_page=10&page={{page}}'
 
 
 def test_the_broker_and_the_harness_read_the_pull_request_files_kind():
-    assert 'pull_request_files' in connector_handler._READ_KINDS and 'pull_request_files' in READ_KINDS
+    assert 'pull_request_files' in connector_handler._READ_KINDS
+    assert 'pull_request_files' in READ_KINDS
     assert (PULL_REQUEST_FILES_PAGE, MAX_FILE_PATCH) == (10, 12_000)
 
 

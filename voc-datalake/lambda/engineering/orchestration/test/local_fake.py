@@ -74,9 +74,9 @@ from engineering.orchestration import assertions
 from engineering.orchestration.assertions import Recorded, Result
 from engineering.quality_gate import packs
 from engineering.runtime import delivery, handler
+from engineering.runtime.broker_head import Head
 from engineering.runtime.harness import gate_tools
 from engineering.runtime.harness import main as harness_main
-from engineering.runtime.broker_head import Head
 from engineering.runtime.harness.converse_loop import ConverseAdapter
 from engineering.runtime.interface import CODE_ROLES
 from engineering.runtime.outputs import PULL_REQUEST_FILES_PAGE

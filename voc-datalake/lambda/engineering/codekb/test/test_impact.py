@@ -37,7 +37,8 @@ def test_a_change_to_core_reaches_the_app_that_depends_on_it_and_not_the_docs(tm
     assert answer['changed_packages'] == ['core']
     assert [(item['package'], item['via'], item['depth']) for item in answer['impacted']] == [('app', 'core', 1)]
     assert answer['impacted'][0]['edge'] in ('imports', 'manifest')
-    assert answer['approximate'] is True and answer['kb']['commit'] == 'a' * 40
+    assert answer['approximate'] is True
+    assert answer['kb']['commit'] == 'a' * 40
 
 
 def test_a_new_file_is_held_by_the_deepest_package_above_it(tmp_path):

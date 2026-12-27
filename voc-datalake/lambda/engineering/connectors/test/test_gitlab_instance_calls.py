@@ -14,9 +14,8 @@ from typing import Any
 import pytest
 from moto import mock_aws
 
-from engineering.board.test.table import RUN
+from engineering.board.test.table import RUN, engineering_table
 from engineering.board.test.table import TABLE as BOARD_TABLE
-from engineering.board.test.table import engineering_table
 from engineering.connectors import gitlab_api
 from engineering.connectors.cache import EntryRefused, remote_url, token_environment
 from engineering.connectors.connections import (
@@ -119,7 +118,8 @@ def test_a_save_that_names_no_instance_keeps_the_connection_s_own(saves: Saves) 
     assert (kept['gitlab_host'], renewed['gitlab_host'], saves.check.hosts) == (INSTANCE, INSTANCE,
                                                                                [INSTANCE, INSTANCE])
     stored = parse_stored(saves.parameter())
-    assert isinstance(stored, GitLabTokenCredential) and stored.host == INSTANCE
+    assert isinstance(stored, GitLabTokenCredential)
+    assert stored.host == INSTANCE
 
 
 @pytest.mark.parametrize('other', ['gitlab.other.example', 'gitlab.com'])
@@ -185,9 +185,11 @@ def _stored(**change: Any) -> str:
 
 def test_the_broker_s_reader_takes_the_instance_from_the_credential_and_fails_closed_on_one_off_its_rule() -> None:
     found = parse_stored(_stored(instance=INSTANCE))
-    assert isinstance(found, GitLabTokenCredential) and found.host == INSTANCE
+    assert isinstance(found, GitLabTokenCredential)
+    assert found.host == INSTANCE
     default = parse_stored(_stored())
-    assert isinstance(default, GitLabTokenCredential) and default.host == GITLAB_HOST
+    assert isinstance(default, GitLabTokenCredential)
+    assert default.host == GITLAB_HOST
     for bad in ('10.0.0.5', 'gitlab.local', 'http://gitlab.example.com', 7):
         with pytest.raises(CredentialUnusable):
             parse_stored(_stored(instance=bad))

@@ -114,7 +114,8 @@ def test_a_mapper_reads_the_pull_requests_its_page_listed_and_no_other(tmp_path:
     with pytest.raises(ValueError, match='read page 2 first'):
         tools[page_tools.PULL_REQUESTS]({'number': 21})   # (before its page was read)
     page = tools[page_tools.PULL_REQUESTS]({})
-    assert page.text.startswith(opened('pull_requests:2', context.fence)) and page.text.endswith('page 2 of 3')
+    assert page.text.startswith(opened('pull_requests:2', context.fence))
+    assert page.text.endswith('page 2 of 3')
     thread = tools[page_tools.PULL_REQUESTS]({'number': 21})
     assert thread.text.startswith(opened('pull-request:#21', context.fence))
     assert thread.text.endswith('read_pull_requests with number 21 and cursor "2"')

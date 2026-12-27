@@ -54,6 +54,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.board.model import Task
 from engineering.board.store import BoardStore
 from engineering.budget_holds import FlowMonth, HoldRaced, flow_month, take_hold
+from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host
 from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import DECISION_PREFIX, FINISHED, GO, HUMAN, NO_GO, Flow, FlowError, Plan, conduct
 from engineering.flow.ledger import FINAL_GO_ROLE, ReadRecord, newest_ended
@@ -77,7 +78,6 @@ from engineering.flow.record import (
     started_on_pull_request,
     verdict_item,
 )
-from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host
 from engineering.run_links import issue_link, review_link
 from engineering.runtime.checkout import COMMIT_RE
 from engineering.runtime.egress import REGISTRY_HOSTS

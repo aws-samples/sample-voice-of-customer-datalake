@@ -79,7 +79,8 @@ def test_a_map_by_pages_is_ready_and_tells_the_coordinator_to_count_its_pages(so
     plan = _plan(_paged(source))
     assert (plan.steps['map'].status, plan.live()[0].step) == (READY, 'map')
     [item] = [step for step in plan.view()['steps'] if step['step'] == 'map']
-    assert item['next'].startswith('count the pages') and f'{source}/1' in item['next']
+    assert item['next'].startswith('count the pages')
+    assert f'{source}/1' in item['next']
     assert item['next'] != NEXT['map']
 
 
@@ -117,7 +118,8 @@ def test_a_map_by_pages_whose_next_step_reads_no_page_stops_at_a_person_until_on
     other = 'mapper' if _reader(source) == 'pr-reviewer' else 'pr-reviewer'
     plan = _plan(_paged(source, role=other))
     assert (plan.steps['map'].status, plan.at) == (STOPPED, 'map')
-    assert f'a map by {source} gives each shard a page' in plan.reason and 'step m' in plan.reason
+    assert f'a map by {source} gives each shard a page' in plan.reason
+    assert 'step m' in plan.reason
     assert f'only a {_reader(source)} task reads' in plan.reason
     decided = _plan(_paged(source, role=other), decisions={'map': None})
     assert decided.steps['map'].status == PASSED

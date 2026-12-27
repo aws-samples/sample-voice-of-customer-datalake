@@ -57,11 +57,12 @@ from shared.scoped_keys import scoped_pk
 from shared.ws_repo import WorkspaceScope, ws_table
 
 __all__ = [
-    'SENTIMENT_LABELS',
-    'THEME_POLARITIES',
     'DAILY_TOTAL_METRIC',
     'ITEMS_METRIC_PREFIX',
     'NOT_COUNTED_FIELD',
+    'SENTIMENT_LABELS',
+    'THEME_POLARITIES',
+    'content_key',
     'counter_day',
     'counter_metrics',
     'counter_pk',
@@ -69,7 +70,6 @@ __all__ = [
     'daily_rows',
     'is_stored',
     'item_partitions',
-    'content_key',
     'marker_key',
     'query_all',
     'radar_day',

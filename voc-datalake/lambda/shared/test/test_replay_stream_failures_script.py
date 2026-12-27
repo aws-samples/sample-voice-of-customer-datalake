@@ -186,7 +186,8 @@ def test_a_trimmed_ranges_pointer_is_kept_after_its_derived_rebuild(replay, worl
 
     plan, outcome, clean = _run(replay, world, _Streams([]), apply=True, delete=True)
 
-    assert clean and len(plan.trimmed) == 1
+    assert clean
+    assert len(plan.trimmed) == 1
     assert outcome.deleted_messages == 0
     assert _visible(world) == 1
 

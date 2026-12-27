@@ -19,7 +19,16 @@ from botocore.exceptions import ClientError
 from jobs.cost_rollup import days_left, handler
 from jobs.cost_rollup.handler import MAX_DAYS_BACK, RollupIncomplete, handle_event
 from jobs.cost_rollup.test.test_cost_rollup import (
-    ACME, BEFORE, BIRCH, GROUPS, NOW, YESTERDAY, Logs, World, by_day, usage,
+    ACME,
+    BEFORE,
+    BIRCH,
+    GROUPS,
+    NOW,
+    YESTERDAY,
+    Logs,
+    World,
+    by_day,
+    usage,
 )
 from jobs.cost_rollup.test.test_cost_rollup import world as world  # the shared moto world (a fixture)
 

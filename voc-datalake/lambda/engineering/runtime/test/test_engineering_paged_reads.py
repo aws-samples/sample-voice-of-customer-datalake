@@ -42,7 +42,8 @@ class TestPages:
     def test_reading_on_from_the_named_offset_reaches_the_end_and_says_so(self):
         shown = page(LONG, 2_001)
         assert (shown.first, shown.last, shown.why) == (2_001, 2_500, '')
-        assert shown.text.startswith('line 2001\n') and shown.text.endswith('line 2500\n')
+        assert shown.text.startswith('line 2001\n')
+        assert shown.text.endswith('line 2500\n')
         assert page_note(shown) == '[read_file: Lines 2,001-2,500 of 2,500: the end of the file.]'
 
     def test_a_limit_stops_the_page_and_says_it_was_yours(self):
@@ -90,7 +91,8 @@ class TestReadFile:
         assert first.text.startswith(opened('file:src/big.py', fence))
         body, note = first.text.rsplit('\n', 1)
         assert body.endswith(f'<<<END DATA file:src/big.py {fence}>>>')
-        assert 'line 2000\n' in body and 'line 2001' not in body
+        assert 'line 2000\n' in body
+        assert 'line 2001' not in body
         assert note == ('[read_file: Lines 1-2,000 of 2,500 shown (a page holds at most 2,000 lines). '
                         'Read on with offset=2001.]')
         second = w.session.tools.call('read_file', {'path': 'src/big.py', 'offset': 2_001, 'numbered': True})
@@ -165,8 +167,11 @@ class TestRunOutput:
         assert (f'stdout: {len(OUTPUT.encode()):,} bytes, of which {dropped:,} in the middle are not shown. The whole '
                 f'output is in {files[0]}: read it with read_file (that path, in pages: offset and limit).') in ran.text
         fence = w.session.context.fence
-        assert opened('stdout:head', fence) in ran.text and opened('stdout:tail', fence) in ran.text
-        assert 'test 0 ok\n' in ran.text and 'test 4999 ok' in ran.text and 'test 2500 ok' not in ran.text
+        assert opened('stdout:head', fence) in ran.text
+        assert opened('stdout:tail', fence) in ran.text
+        assert 'test 0 ok\n' in ran.text
+        assert 'test 4999 ok' in ran.text
+        assert 'test 2500 ok' not in ran.text
 
     def test_the_output_file_is_read_in_pages_like_a_checkout_file(self, tmp_path):
         w, tools, _ = paging_world(tmp_path, OUTPUT)
@@ -178,7 +183,8 @@ class TestRunOutput:
         assert first.text.endswith('[read_file: Lines 1-2,000 of 5,000 shown (a page holds at most 2,000 lines). '
                                    'Read on with offset=2001.]')
         last = tools.call('read_file', {'path': path, 'offset': 4_001})
-        assert 'test 4999 ok' in last.text and last.text.endswith('of 5,000: the end of the file.]')
+        assert 'test 4999 ok' in last.text
+        assert last.text.endswith('of 5,000: the end of the file.]')
 
     def test_a_short_output_is_shown_whole_and_no_file_is_written(self, tmp_path):
         w, tools, _ = paging_world(tmp_path, 'test 1 ok\n' * 400)
@@ -244,7 +250,8 @@ def test_the_real_runner_pages_a_finished_commands_whole_stream_at_line_ends(tmp
         assert result['stdout_bytes'] == len(expected) > OUTPUT_PAGE_BYTES
         first = client.output(result['exec_id'], 'stdout', 0)
         assert (first['more'], first['bytes']) == (True, len(expected))
-        assert first['end'] <= OUTPUT_PAGE_BYTES and first['text'].endswith('\n')
+        assert first['end'] <= OUTPUT_PAGE_BYTES
+        assert first['text'].endswith('\n')
         text, capped = whole(client, result['exec_id'], 'stdout')
         assert not capped
         assert text.count('\n') == 20_000

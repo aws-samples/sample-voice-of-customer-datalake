@@ -43,7 +43,8 @@ def test_a_note_for_a_person_working_ai_driven_lands_live_in_their_own_memory_on
             'personal', 'agents', 'agent', NOTE['statement'])
         assert len(_memories()) == before + 1   # (no one else's memory, no company memory)
         status, listed = world.call('GET', '/memory', ws=WS_A, caller=ADA_MEMBER_ONLY, query={'scope': 'personal'})
-        assert status == 200 and note['memory_id'] in {item['memory_id'] for item in listed['items']}
+        assert status == 200
+        assert note['memory_id'] in {item['memory_id'] for item in listed['items']}
 
 
 def test_a_note_for_anyone_else_waits_as_proposed_in_their_needs_review(lambda_context):

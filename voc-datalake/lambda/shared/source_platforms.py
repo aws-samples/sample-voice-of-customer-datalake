@@ -25,6 +25,7 @@ from shared.ingest_schemas import stored_source_platform
 from shared.plugin_capabilities import connector_of, connector_plugins
 from shared.web_review_targets import is_web_review_source_id
 
+
 #: The suffix each app-review plugin puts after the app's name (its manifest's ``capabilities.connectors.sourceSuffix``,
 #: shared/plugin_capabilities.py).
 def _app_review_suffixes() -> dict[str, str]:

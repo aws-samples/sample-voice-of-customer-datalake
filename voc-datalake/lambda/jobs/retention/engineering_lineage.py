@@ -133,10 +133,10 @@ from shared.batch_get import batch_get_all
 from shared.dynamo_paging import query_all
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
-from shared.review_sentences import REVIEW_HASHES_FIELD
 from shared.logging import logger
 from shared.project_walk import StuckQuery, checked_key
 from shared.retention import ENGINEERING_MARK_COUNTER, WORKSPACE_ITEM_COUNTER
+from shared.review_sentences import REVIEW_HASHES_FIELD
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 

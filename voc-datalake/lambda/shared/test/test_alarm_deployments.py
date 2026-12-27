@@ -123,7 +123,8 @@ class TestTheAlarmsAdded:
         assert (alarm['Threshold'], alarm['ComparisonOperator']) == (
             ops_alerts.API_4XX_RATE_THRESHOLD_PERCENT, 'GreaterThanThreshold')
         assert ops_alerts.billed_metric_count([alarm]) == 2
-        assert '429' in alarm['AlarmDescription'] and len(alarm['AlarmDescription']) <= 1024
+        assert '429' in alarm['AlarmDescription']
+        assert len(alarm['AlarmDescription']) <= 1024
 
     def test_none_of_them_without_its_target(self):
         prefix = 'voc-alerts-x'

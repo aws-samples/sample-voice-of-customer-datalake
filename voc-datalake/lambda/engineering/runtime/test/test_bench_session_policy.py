@@ -23,4 +23,5 @@ def test_a_benchmark_session_is_its_roles_narrowed_to_models_and_the_runs_object
     assert {action.split(':')[0] for action in statement['Action']} == {'bedrock', 's3', 'kms'}
     assert not any(action.startswith(('ssm:', 'lambda:', 'events:', 'sqs:', 'sts:', 'dynamodb:'))
                    for action in statement['Action'])
-    assert 's3:ListBucket' not in statement['Action'] and 's3:DeleteObject' not in statement['Action']
+    assert 's3:ListBucket' not in statement['Action']
+    assert 's3:DeleteObject' not in statement['Action']

@@ -56,7 +56,8 @@ def test_a_saved_pr_review_maps_the_reviewed_pull_requests_files_and_its_record_
         assert (status, body['task']['shard']) == (200, 'pr_files/1')
         # (the run's copy of its flow is as it was saved: the rule is the conductor's read, never a rewrite, D1)
         copy = get_row(board.client, TABLE, {'pk': {'S': run_pk(WS, RUN)}, 'sk': {'S': FLOW_SK}})
-        assert copy is not None and copied_definition(copy) == SAVED_V2
+        assert copy is not None
+        assert copied_definition(copy) == SAVED_V2
 
 
 def test_the_same_flow_started_on_a_commit_stops_at_its_map_as_y11_built_it() -> None:

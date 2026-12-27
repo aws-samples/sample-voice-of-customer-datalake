@@ -34,7 +34,13 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from engineering.spend import flow_total_key, keyable, ledger_pk, month_of
-from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes, cancelled_by_condition, consistent_item
+from shared.aws import (
+    CONDITION_FAILED,
+    TRANSACTION_CONFLICT,
+    cancellation_codes,
+    cancelled_by_condition,
+    consistent_item,
+)
 from shared.dynamo_paging import iter_query
 
 HOLD_PREFIX: Final = 'HOLD#'

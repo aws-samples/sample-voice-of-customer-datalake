@@ -129,8 +129,8 @@ def test_only_the_lock_files_the_gate_installs_from_make_entries(path: str, kind
 
 
 def test_the_allowlist_is_the_public_registries_only() -> None:
-    assert REGISTRY_HOSTS == {'registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org', 'index.crates.io',
-                              'static.crates.io', 'proxy.golang.org', 'repo1.maven.org', 'repo.maven.apache.org'}
+    assert {'registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org', 'index.crates.io',
+                              'static.crates.io', 'proxy.golang.org', 'repo1.maven.org', 'repo.maven.apache.org'} == REGISTRY_HOSTS
     assert check_url(PAD_URL) == ('registry.npmjs.org', '/left-pad/-/left-pad-1.3.0.tgz')
     assert check_url('https://pypi.org/pypi/a/1/json?x=1') == ('pypi.org', '/pypi/a/1/json?x=1')
 

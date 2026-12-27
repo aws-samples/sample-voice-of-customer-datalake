@@ -150,7 +150,8 @@ def test_the_writer_is_invoked_by_name_and_waited_for_in_the_current_scope() -> 
     first, second = (json.loads(call['Payload']) for call in fake.calls)
     assert [call['InvocationType'] for call in fake.calls] == ['RequestResponse', 'RequestResponse']
     assert {call['FunctionName'] for call in fake.calls} == {'voc-engineering-proposals'}
-    assert SCOPE_FIELD not in first and second[SCOPE_FIELD] == OTHER_WS
+    assert SCOPE_FIELD not in first
+    assert second[SCOPE_FIELD] == OTHER_WS
 
 
 def test_a_refusal_comes_back_as_its_own_class() -> None:
@@ -177,8 +178,10 @@ def test_the_runtime_asks_the_named_function_and_else_the_writers_own_code(
     monkeypatch.setenv(FUNCTION_ENV, 'voc-engineering-proposals')
     assert ProposingScorecardStore(client.client, TABLE, writer=proposal_writer(client, TABLE)).write(
         RUN_RECORD, LINE) is True
-    assert len(fake.calls) == 1 and client.writes == []
+    assert len(fake.calls) == 1
+    assert client.writes == []
     monkeypatch.delenv(FUNCTION_ENV)
     assert ProposingScorecardStore(client.client, TABLE, writer=proposal_writer(client, TABLE)).write(
         RUN_RECORD, LINE) is True
-    assert len(fake.calls) == 1 and [name for name, _request in client.writes] == ['put_item']
+    assert len(fake.calls) == 1
+    assert [name for name, _request in client.writes] == ['put_item']

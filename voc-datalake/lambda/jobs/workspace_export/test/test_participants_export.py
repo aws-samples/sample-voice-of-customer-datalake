@@ -145,4 +145,5 @@ def test_a_run_resumed_at_an_entity_by_an_earlier_release_writes_them(world: Wor
 def test_the_participants_and_the_board_come_after_every_earlier_entity() -> None:
     """Appended after the Radar, so a checkpoint of an earlier release never shifts onto them."""
     names = entities.ENTITIES
-    assert names.index('participants') > names.index('radar') and names.index('prioritization') > names.index('radar')
+    assert names.index('participants') > names.index('radar')
+    assert names.index('prioritization') > names.index('radar')

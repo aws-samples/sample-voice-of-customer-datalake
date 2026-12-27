@@ -28,6 +28,7 @@ from engineering.runtime import runs as runs_module
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import RunCaps, hard_capped
 from engineering.runtime.test.conftest import RUN
+from engineering.runtime.test.test_engineering_runs import NOV, OTHER, _spend
 from engineering.runtime.test.test_engineering_runtime_handler import (
     OTHER_RUN,
     _flow_spent,
@@ -35,7 +36,6 @@ from engineering.runtime.test.test_engineering_runtime_handler import (
     _runs,
     _start_budgeted,
 )
-from engineering.runtime.test.test_engineering_runs import NOV, OTHER, _spend
 
 THIRD = '01JD3R4NZXQ7Y2W8K4M6P9T0EF'
 MONTH = '2026-11'

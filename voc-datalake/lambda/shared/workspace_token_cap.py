@@ -130,7 +130,7 @@ def refuse_over_cap(model: Any = None, **_kwargs: object) -> None:
     used = used_today(settings, scope, _now())
     if used >= settings.daily_tokens:
         logger.info(REACHED_LINE, extra={'workspace_id': scope.ws, 'tokens': used, 'cap': settings.daily_tokens})
-        raise WorkspaceTokenCapReached()
+        raise WorkspaceTokenCapReached
 
 
 def add_tokens(settings: CapSettings, scope: WorkspaceScope, tokens: int, now: datetime) -> None:

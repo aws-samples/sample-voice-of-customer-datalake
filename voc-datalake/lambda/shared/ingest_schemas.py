@@ -153,7 +153,7 @@ def stored_source_platform(value: str) -> str:
 _DATETIME_ADAPTER = TypeAdapter(datetime)
 
 
-def _reads_as_zero(value: int | float | str) -> bool:
+def _reads_as_zero(value: float | str) -> bool:
     """A number equal to 0, or text that parses as one ("0", " 0.0 ")."""
     if isinstance(value, str):
         try:

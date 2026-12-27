@@ -14,7 +14,17 @@ from moto import mock_aws
 from engineering.connectors.connections import Actor, ConnectionRefused
 from engineering.connectors.github_apps import APP_ROW_PREFIX
 from engineering.connectors.test.connections_aws import connections_aws
-from engineering.connectors.test.test_github_apps import ADMIN, APP_ID, HOOK, TABLE, WS, Env, FakeTokens, created, installed
+from engineering.connectors.test.test_github_apps import (
+    ADMIN,
+    APP_ID,
+    HOOK,
+    TABLE,
+    WS,
+    Env,
+    FakeTokens,
+    created,
+    installed,
+)
 from shared.engineering_scope import ENGINEERING_SCOPE, use_scope
 
 WORKSPACE_HOOK = f'{HOOK}/{WS}'

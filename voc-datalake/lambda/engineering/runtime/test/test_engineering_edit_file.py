@@ -101,7 +101,8 @@ def test_an_executable_file_stays_executable_and_a_file_not_utf8_is_refused(tmp_
     blob = Path(w.checkout, 'logo.bin')
     blob.write_bytes(b'\x89PNG\xff\xfe x = 1')
     refused = call(tools, 'logo.bin', 'x = 1', 'x = 2')
-    assert refused.error and 'is not UTF-8 text' in refused.text
+    assert refused.error
+    assert 'is not UTF-8 text' in refused.text
     assert blob.read_bytes() == b'\x89PNG\xff\xfe x = 1'
 
 
@@ -114,7 +115,8 @@ def test_arguments_off_their_shape_are_refused(tmp_path, arguments, said):
     _, tools = editing(tmp_path)
     refused = tools.call('edit_file', {'path': 'src/parse.py', 'old_text': 'text.split()', 'new_text': 'x',
                                        **arguments})
-    assert refused.error and said in refused.text
+    assert refused.error
+    assert said in refused.text
 
 
 def test_an_edit_is_recorded_in_the_transcript_as_a_write_is(tmp_path):

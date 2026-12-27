@@ -63,10 +63,10 @@ from shared.mcp_global_kit import (
     stripped,
     text_arg,
 )
+from shared.mcp_global_tokens import is_path_id
 from shared.mcp_global_tools_engineering import ENGINEERING_TOOLS
 from shared.mcp_global_tools_forms import FORMS_TOOLS
 from shared.mcp_global_tools_product import PRODUCT_TOOLS
-from shared.mcp_global_tokens import is_path_id
 from shared.mcp_global_tools_steps import STEP_TOOLS
 from shared.mcp_global_tools_work import WORK_TOOLS
 from shared.prototype_pins import STATUSES as PIN_STATUSES
@@ -728,7 +728,7 @@ _CATALOGUE: Final[tuple[GlobalTool, ...]] = (
         "The company's vision and strategic objectives, to align a proposal, PR/FAQ, PRD or prioritization with. "
         '`design_system: true` adds its tokens, guidelines and components; `my_objectives: true` your own objectives '
         'and KPIs.',
-        schema({flag: BOOL_SCHEMA for flag in CONTEXT_FLAGS}), _company_context, follow_ups=_context_follow_ups),
+        schema(dict.fromkeys(CONTEXT_FLAGS, BOOL_SCHEMA)), _company_context, follow_ups=_context_follow_ups),
     GlobalTool(
         'projects_list', 'List projects',
         'The research projects you can see: names and each `project_id`.',

@@ -427,7 +427,7 @@ def _require_workflow(workflow_id: str, *, engineering: bool = False, context: W
 
 
 def _refuse_review_flow(workflow_id: str, context: WorkspaceContext | None,
-                        error: type[ValidationError] | type[ConflictError]) -> None:
+                        error: type[ValidationError | ConflictError]) -> None:
     """(8.00.00) An engineering automation on a flow that reviews a pull request is refused (``error``: 400 at a save,
     409 at an Enable; code ``review_flow_needs_a_person``): only an administrator starts such a flow, with Start a run
     and the pull request's number, so an automation on it could never run (every due tick would be refused)."""

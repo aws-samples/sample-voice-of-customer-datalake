@@ -74,8 +74,10 @@ class TestARedactSource:
 
         [put] = _quarantine_puts(ingestor_aws)
         assert outcome == {'status': 'success', 'items_processed': 2}
-        assert put['Bucket'] == BUCKET and put['IfNoneMatch'] == '*'
-        assert put['Key'].startswith('quarantine/test_source/') and put['Key'].endswith('.json')
+        assert put['Bucket'] == BUCKET
+        assert put['IfNoneMatch'] == '*'
+        assert put['Key'].startswith('quarantine/test_source/')
+        assert put['Key'].endswith('.json')
         assert '/r1/' in put['Key']
         body = json.loads(put['Body'])
         assert (body['item_id'], body['source_platform'], body['refused_code']) == (

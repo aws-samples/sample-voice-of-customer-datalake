@@ -21,7 +21,6 @@ from engineering.runtime.harness.skills import HARNESS_ENTRY
 from engineering.runtime.harness.tools import PROGRESS_MAX
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBedrock, FakeBoard, World, use, world
-from engineering.runtime.test.unpriced import unprice
 from engineering.runtime.test.test_engineering_kiro_harness import (
     _adapter,
     _events,
@@ -30,6 +29,7 @@ from engineering.runtime.test.test_engineering_kiro_harness import (
     _received,
     _transcribed,
 )
+from engineering.runtime.test.unpriced import unprice
 from engineering.thread_items import is_thread_item
 from engineering.views_thread import Event, Subject, _Transcript
 

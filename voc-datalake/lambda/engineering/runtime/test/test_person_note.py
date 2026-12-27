@@ -35,7 +35,8 @@ def test_the_note_says_the_run_its_goal_how_far_it_got_and_its_pull_request_and_
                     f'its 6 flow steps done; its pull request: {PR}.')
     assert note_statement(RUN, FACTS, plan(), '').endswith(': 0 of its 6 flow steps done; no pull request yet.')
     long_goal = note_statement(RUN, RunFacts('conn-1', 'word ' * 100, STARTER), plan(), '')
-    assert '…"' in long_goal and len(long_goal) <= 500
+    assert '…"' in long_goal
+    assert len(long_goal) <= 500
 
 
 def test_it_posts_the_note_as_the_runs_agent_acting_for_its_starter_and_records_what_the_api_answered():
@@ -46,7 +47,8 @@ def test_it_posts_the_note_as_the_runs_agent_acting_for_its_starter_and_records_
     (call, claims, workspace), = api.asked
     assert (call.function_name, call.method, call.path) == ('voc-memory-api', 'POST', MEMORY_PATH)
     assert (call.body['scope'], call.body['kind'], call.body['step']) == ('personal', 'agents', 'note')
-    assert PR in call.body['statement'] and workspace is None
+    assert PR in call.body['statement']
+    assert workspace is None
     caller = caller_from_claims(claims, [])
     assert (caller.agent_id, caller.subject, caller.delegated, caller.is_admin) == (
         f'engineering-run-{RUN}', STARTER, True, False)   # (only the starter's own memory, never an admin)

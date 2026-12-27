@@ -44,8 +44,8 @@ class TestParsing:
             parse_until(_day(1), TODAY, path='/feedback', review_basis=True)
 
     def test_the_ending_routes_are_the_categories_pages_reads(self):
-        assert ENDING_PATHS == {'/feedback', '/feedback/urgent', '/feedback/search', '/feedback/entities',
-                                '/metrics/categories', '/metrics/sentiment'}
+        assert {'/feedback', '/feedback/urgent', '/feedback/search', '/feedback/entities',
+                                '/metrics/categories', '/metrics/sentiment'} == ENDING_PATHS
 
     def test_the_window_ends_on_the_day_and_later_items_are_left_out(self):
         assert end_moment(date(2026, 3, 4)).date() == date(2026, 3, 4)

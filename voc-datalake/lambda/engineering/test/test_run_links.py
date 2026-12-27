@@ -113,7 +113,8 @@ def test_a_review_runs_pull_request_is_read_back_as_its_start_wrote_it() -> None
     # (8.00.00: META's review, the pull request a review run reviews, at its head commit)
     link = review_link('github', REPO, 7, HEAD, 'main')
     assert link == ReviewLink(host='github', number=7, url=PULL, commit=HEAD, base='main')
-    assert link is not None and link.item() == {'host': 'github', 'number': 7, 'url': PULL, 'commit': HEAD,
+    assert link is not None
+    assert link.item() == {'host': 'github', 'number': 7, 'url': PULL, 'commit': HEAD,
                                                 'base': 'main'}
     assert review_of(_review_meta()) == link
     assert review_of({'repo': {'S': REPO}}) is None
@@ -147,7 +148,8 @@ def test_a_review_on_a_self_managed_gitlab_is_linked_and_read_back_on_its_instan
     # (8.00.00, G256: the merge request's address on the connection's own instance, never gitlab.com's)
     link = review_link('gitlab', PROJECT, 7, HEAD, 'main', INSTANCE)
     assert link == ReviewLink(host='gitlab', number=7, url=INSTANCE_MR, commit=HEAD, base='main', instance=INSTANCE)
-    assert link is not None and link.item() == {'host': 'gitlab', 'number': 7, 'url': INSTANCE_MR, 'commit': HEAD,
+    assert link is not None
+    assert link.item() == {'host': 'gitlab', 'number': 7, 'url': INSTANCE_MR, 'commit': HEAD,
                                                 'base': 'main', 'instance': INSTANCE}
     assert review_of(_gitlab_review_meta(INSTANCE_MR)) == link
 
@@ -165,7 +167,8 @@ def test_a_review_off_the_runs_own_instance_reads_as_none(meta: dict[str, Any]) 
 def test_a_review_on_gitlab_com_is_linked_there_when_the_run_names_no_instance() -> None:
     link = review_link('gitlab', PROJECT, 7, HEAD, 'main')
     assert link == ReviewLink(host='gitlab', number=7, url=GITLAB_MR, commit=HEAD, base='main')
-    assert link is not None and 'instance' not in link.item()
+    assert link is not None
+    assert 'instance' not in link.item()
     assert review_of(_gitlab_review_meta(GITLAB_MR, instance='', gitlab_host='')) == link
     # (an instance's address on a run that names none is no address of the run's)
     assert review_of(_gitlab_review_meta(INSTANCE_MR, instance='', gitlab_host='')) is None
@@ -173,7 +176,8 @@ def test_a_review_on_gitlab_com_is_linked_there_when_the_run_names_no_instance()
 
 def test_a_github_review_is_unchanged_and_never_on_an_instance() -> None:
     link = review_link('github', REPO, 7, HEAD, 'main')
-    assert link is not None and (link.url, link.instance) == (PULL, '')
+    assert link is not None
+    assert (link.url, link.instance) == (PULL, '')
     assert review_link('github', REPO, 7, HEAD, 'main', INSTANCE) is None
     assert review_link('gitlab', PROJECT, 7, HEAD, 'main', '10.0.0.5') is None   # (an instance off the rule)
     assert review_of({**_review_meta(), 'gitlab_host': {'S': INSTANCE}}) is None

@@ -102,7 +102,7 @@ def _no_reads() -> ExitStack:
 
 
 def test_the_lineage_route_is_a_threaded_family_with_its_isolation_cases():
-    assert projects_handler.LINEAGE_ROUTES == frozenset({('GET', TEMPLATE)})
+    assert frozenset({('GET', TEMPLATE)}) == projects_handler.LINEAGE_ROUTES
     assert projects_handler.THREADED_FAMILIES['test_document_lineage_workspace.py'] == projects_handler.LINEAGE_ROUTES
     assert projects_handler.LINEAGE_ROUTES <= projects_handler.THREADED_ROUTES
     assert projects_handler.LINEAGE_ROUTES.isdisjoint(projects_handler.NOT_YET)

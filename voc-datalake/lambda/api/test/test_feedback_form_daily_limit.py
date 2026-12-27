@@ -51,7 +51,8 @@ class TestOutsideAWorkspace:
         assert form['daily_limit'] == DEFAULT_VIEW
         status, config = _call(lambda_context, 'GET', f"/feedback-forms/{form['form_id']}/config", claims={})
         assert status == 200
-        assert 'daily_limit' not in str(config) and 'daily_response_limit' not in str(config)
+        assert 'daily_limit' not in str(config)
+        assert 'daily_response_limit' not in str(config)
 
     def test_an_admin_raises_it_and_the_form_keeps_who_and_when_its_save_count_unchanged(self, world, lambda_context):
         form = _create(lambda_context)

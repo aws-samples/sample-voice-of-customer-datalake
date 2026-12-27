@@ -96,7 +96,8 @@ def test_out_of_time_it_hands_the_day_over_and_the_next_invocation_skips_what_is
     hand_over = MagicMock()
     outcome = handle_event({}, _check(world, remaining=lambda: 300.0, monotonic=lambda: next(clock),
                                       hand_over=hand_over))
-    assert outcome['handed_over'] is True and outcome['checked'] == 2
+    assert outcome['handed_over'] is True
+    assert outcome['checked'] == 2
     hand_over.assert_called_once_with({'mode': 'continue', 'day': DAY, 'generation': 1})
     assert set(_results(world)) == {'AGGREGATES_CHECK', f'WS#{ACME}#AGGREGATES_CHECK'}
     resumed = handle_event({'mode': 'continue', 'day': DAY, 'generation': 1}, _check(world))

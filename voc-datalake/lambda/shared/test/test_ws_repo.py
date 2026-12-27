@@ -39,10 +39,10 @@ from shared.ws_repo import (
     review_date_pk,
     s3_key,
     s3_prefix,
+    scheduled_run_pk,
     scope_from_key,
     scope_from_message,
     scope_of,
-    scheduled_run_pk,
     scraper_run_pk,
     source_run_pk,
     urgency_pk,
@@ -515,7 +515,8 @@ class TestTheFeedbackPartitionsOnEitherPath:
         workspaces and the deployment never share a review day."""
         days = [partitions.review_date_partition(scope, '2026-01-15') for scope in (None, A, B)]
         assert days == ['RDATE#2026-01-15', review_date_pk(A, '2026-01-15'), review_date_pk(B, '2026-01-15')]
-        assert days[1] == f'WS#{A.ws}#RDATE#2026-01-15' and len(set(days)) == 3
+        assert days[1] == f'WS#{A.ws}#RDATE#2026-01-15'
+        assert len(set(days)) == 3
         assert (partitions.REVIEW_DATE_INDEX_PARTITION, partitions.REVIEW_DATE_INDEX_SORT) == ('gsi6pk', 'gsi6sk')
 
 

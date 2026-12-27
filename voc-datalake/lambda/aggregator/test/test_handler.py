@@ -228,7 +228,6 @@ reason:
     `test_a_remove_with_no_user_identity_is_treated_as_a_user_delete` plus both
     tests that delete without one.
 """
-import itertools
 import operator
 from collections.abc import Mapping
 from contextlib import contextmanager
@@ -243,7 +242,6 @@ from aws_lambda_powertools.utilities.data_classes.dynamo_db_stream_event import 
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from aggregator.test.aggregator_fixtures import conditional_check_failure
 from aggregator.test.aggregator_fixtures import stream_record as _record
 from aggregator.test.aggregator_fixtures import to_stream_image as _to_ddb
 from shared.test.moto_tables import create_pk_sk_table

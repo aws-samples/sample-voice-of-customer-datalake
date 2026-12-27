@@ -103,8 +103,8 @@ from shared.dimension_config import (
     with_builtin_dimensions,
 )
 from shared.engagement_config import BRAND_KEY
-from shared.erasure_listing import erasure_page, parse_cursor
 from shared.erasure_lift import lift_requested
+from shared.erasure_listing import erasure_page, parse_cursor
 from shared.erasure_resolution import resolve_participants
 from shared.erasure_scope import (
     fail_unstarted_job,

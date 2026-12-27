@@ -128,7 +128,8 @@ def test_a_started_job_is_named_and_a_plan_step_names_its_plan(tables):
 ])
 def test_no_row_for_a_read_a_refusal_or_an_anonymous_call(tables, method, path, claims):
     _call(_app(), method, path, claims=claims)
-    assert _rows(tables['projects']) == [] and _rows(tables['workspaces']) == []
+    assert _rows(tables['projects']) == []
+    assert _rows(tables['workspaces']) == []
 
 
 def test_a_capability_in_the_path_is_never_kept(tables):

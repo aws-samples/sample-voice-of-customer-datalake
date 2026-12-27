@@ -78,7 +78,7 @@ def test_another_dataset_is_a_400(dataset):
 
 
 def test_the_mcp_tool_offers_exactly_these_datasets():
-    assert CATALOGUE_DATASETS == tuple(data_catalogue.DATASETS)
+    assert tuple(data_catalogue.DATASETS) == CATALOGUE_DATASETS
 
 
 # ── The doc and the mock ───────────────────────────────────────────────────────────────────────────────────────

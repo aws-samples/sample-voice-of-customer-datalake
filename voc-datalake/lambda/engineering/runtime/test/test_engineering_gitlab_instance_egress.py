@@ -68,7 +68,8 @@ def test_a_start_records_the_instance_and_its_issue_on_it(aws: Any) -> None:
     assert (meta['gitlab_host'], meta['issue']['url'], meta['issue']['instance']) == (
         INSTANCE, f'https://{INSTANCE}/{PROJECT}/-/issues/7', INSTANCE)
     found = runs.get(RUN)
-    assert found is not None and found.gitlab_host == INSTANCE
+    assert found is not None
+    assert found.gitlab_host == INSTANCE
 
 
 def test_a_run_without_an_instance_records_none(aws: Any) -> None:
@@ -78,7 +79,8 @@ def test_a_run_without_an_instance_records_none(aws: Any) -> None:
     assert ('gitlab_host' in meta, meta['issue']['url'], 'instance' in meta['issue']) == (
         False, f'https://gitlab.com/{PROJECT}/-/issues/7', False)
     found = runs.get(RUN)
-    assert found is not None and found.gitlab_host == ''
+    assert found is not None
+    assert found.gitlab_host == ''
 
 
 REVIEWED = '3f786850e387550fdab836ed7e6dc881de23001b'
@@ -98,7 +100,8 @@ def test_a_review_run_on_the_instance_records_its_merge_request_there(aws: Any) 
     url = f'https://{INSTANCE}/{PROJECT}/-/merge_requests/7'
     assert aws[1].get_item(Key=META)['Item']['review'] == {**REVIEW, 'url': url, 'instance': INSTANCE}
     found = review_of(_low_level_meta())
-    assert found is not None and (found.number, found.url, found.instance) == (7, url, INSTANCE)
+    assert found is not None
+    assert (found.number, found.url, found.instance) == (7, url, INSTANCE)
 
 
 def test_a_review_run_on_gitlab_com_records_it_there_whatever_the_review_names(aws: Any) -> None:
@@ -109,7 +112,8 @@ def test_a_review_run_on_gitlab_com_records_it_there_whatever_the_review_names(a
     url = f'https://gitlab.com/{PROJECT}/-/merge_requests/7'
     assert aws[1].get_item(Key=META)['Item']['review'] == {**REVIEW, 'url': url}
     found = review_of(_low_level_meta())
-    assert found is not None and (found.url, found.instance) == (url, '')
+    assert found is not None
+    assert (found.url, found.instance) == (url, '')
 
 
 @pytest.mark.parametrize('instance', ['gitlab.com', '10.0.0.5', 'https://gitlab.example.com', 'GitLab.Example.com'])

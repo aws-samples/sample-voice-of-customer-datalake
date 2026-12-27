@@ -98,7 +98,8 @@ class TestTheBrandListSave:
         guard_brand_list(table, {'rival-co', 'other'}, set())
         guard = _guard(table)
         assert guard['brands'] == ['other', 'rival-co']
-        assert isinstance(guard['rev'], str) and guard['rev']
+        assert isinstance(guard['rev'], str)
+        assert guard['rev']
 
     def test_a_drop_a_saved_source_names_is_refused_and_the_guard_is_untouched(self, table):
         save_configs(table, 'webscraper', _list('rival-co'), replaced=None, updated_by=SUB)
@@ -135,9 +136,8 @@ class TestTheBrandListSave:
         read = read_guarded_configs(table)
         save_configs(table, 'app_reviews_ios', _list('rival-co'), replaced=None, updated_by=SUB)
         with patch.object(radar_brand_guard, 'read_guarded_configs',
-                          side_effect=[read, read_guarded_configs(table)]):
-            with pytest.raises(ConflictError) as raised:
-                guard_brand_list(table, {'other'}, {'other', 'rival-co'})
+                          side_effect=[read, read_guarded_configs(table)]), pytest.raises(ConflictError) as raised:
+            guard_brand_list(table, {'other'}, {'other', 'rival-co'})
         assert 'Source 0 (app_reviews_ios)' in str(raised.value)
         assert _guard(table)['brands'] == ['other', 'rival-co']
 

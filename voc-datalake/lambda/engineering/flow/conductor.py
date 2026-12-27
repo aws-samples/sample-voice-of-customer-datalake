@@ -649,7 +649,7 @@ class _Conductor:
             NODE_STOP_AT_PR: lambda s: self._state(s, DONE, reason=PR_END[self.board.draft_pr]),
             'reduce': lambda s: self._state(s, DONE),
             'self_improvement': lambda s: self._passed_or(s, SELF_IMPROVEMENT_STOP),
-            **{kind: self._platform for kind in PLATFORM_STEPS},
+            **dict.fromkeys(PLATFORM_STEPS, self._platform),
         }
         unknown = f'the runtime does not run {step.type or "this kind of"} step'
         return kinds.get(step.type, lambda s: self._passed_or(s, unknown))(step)

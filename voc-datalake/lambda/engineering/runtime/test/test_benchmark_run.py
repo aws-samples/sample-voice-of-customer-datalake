@@ -128,7 +128,8 @@ def test_a_proposed_version_is_measured_in_its_own_session_and_its_verdict_recor
     [(run, comment)] = world.recorded
     assert (run.passed, run.failure_case, run.before, run.after, run.cases) == (
         True, GAIN, 0.5, 1.0, ('slug-cut-bug', GAIN))
-    assert run.gained and RUN in run.run_ref
+    assert run.gained
+    assert RUN in run.run_ref
     assert "1 of the connection's cases did not load and were left out: own-case" in comment
     assert world.spent == [(600, 100)]
     assert world.runtime.ended == ['vm-1']

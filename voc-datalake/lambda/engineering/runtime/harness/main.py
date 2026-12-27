@@ -64,6 +64,7 @@ from engineering.quality_gate.packs import STOPS
 from engineering.quality_gate.text import nonce
 from engineering.runtime.checkout import repo_git, share_working_tree
 from engineering.runtime.checkpoints import MAX_CHECKPOINT_BYTES, SHA, agent_prefix, artifact_prefix, is_valid
+from engineering.runtime.harness.benchmark_cmd import run_benchmark
 from engineering.runtime.harness.board_client import (
     BoardHttp,
     BoardKnowledge,
@@ -77,7 +78,6 @@ from engineering.runtime.harness.board_client import (
 )
 from engineering.runtime.harness.broker_client import BrokerHttp, SignedBroker
 from engineering.runtime.harness.converse_loop import ConverseAdapter, ModelTimedOut
-from engineering.runtime.harness.benchmark_cmd import run_benchmark
 from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.gate_tools import configured_gates_dir, reads_state, take_reads
 from engineering.runtime.harness.interface import DONE_EXIT_CODE, PAUSED_EXIT_CODE, Adapter, AgentSession

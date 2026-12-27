@@ -165,7 +165,8 @@ def test_a_person_read_recalls_the_starters_own_memories_and_a_run_with_no_perso
                    facts=RunFacts(CONNECTION, 'Fix it', 'agent:fixer'))
     nobody.steps().run('default', RUN, 'recall')
     recorded = nobody.recorder.memory('recall')
-    assert nobody.memory.asked == [] and recorded is not None
+    assert nobody.memory.asked == []
+    assert recorded is not None
     assert "no person's memory recalled: the run names no person who started it" in recorded.notes
 
 
@@ -183,7 +184,9 @@ def test_a_learning_loop_records_its_lessons_then_hands_each_coach_call_on():
     answer = world.steps().run('default', RUN, 'learn')
     assert (answer['summary'], world.learner.asked) == ('1 lesson from 1 failure so far', ['learn'])
     recorded = world.recorder.memory('learn')
-    assert recorded is not None and recorded.lessons == learned.lessons and recorded.mode == 'learn'
+    assert recorded is not None
+    assert recorded.lessons == learned.lessons
+    assert recorded.mode == 'learn'
     assert world.handed == [{'action': 'retrospective', 'run_id': RUN, 'failure': 'task-2#1#failed'}]
 
 
@@ -209,7 +212,8 @@ def test_a_role_write_runs_the_runs_learn_and_records_its_lessons():
     world = World(_flow(('remember', 'memory', {'mode': 'write', 'scope': 'role'})), learner=Learner(learned))
     world.steps().run('default', RUN, 'remember')
     recorded = world.recorder.memory('remember')
-    assert recorded is not None and (recorded.mode, recorded.scope) == ('write', 'role')
+    assert recorded is not None
+    assert (recorded.mode, recorded.scope) == ('write', 'role')
     assert (recorded.lessons, recorded.saved, world.learner.asked) == (learned.lessons, (), ['remember'])
     assert world.handed == [{'action': 'retrospective', 'run_id': RUN, 'failure': 'task-2#1#failed'}]
 
@@ -236,7 +240,8 @@ def test_a_repo_write_saves_with_its_writer_never_runs_learn_and_records_what_it
     assert answer['summary'] == 'saved 2 repository memories (1 created, 1 superseded)'
     assert [call[:3] for call in repo.asked] == [(WORKSPACE, RUN, 'remember')]
     recorded = world.recorder.memory('remember')
-    assert recorded is not None and (recorded.mode, recorded.scope) == ('write', 'repo')
+    assert recorded is not None
+    assert (recorded.mode, recorded.scope) == ('write', 'repo')
     assert recorded.saved == repo.written.saved   # (its evidence: every id and version, the forgotten one too)
     assert (world.learner.asked, world.handed) == ([], [])
 
@@ -247,7 +252,8 @@ def test_a_person_write_records_the_note_and_whether_it_waits_for_its_owner():
     answer = world.steps(writers={'person': person}).run('default', RUN, 'note')
     assert answer['summary'] == "saved a note to the starter's own memory (proposed, for them to confirm)"
     recorded = world.recorder.memory('note')
-    assert recorded is not None and [item.memory_id for item in recorded.saved] == ['mem_1']
+    assert recorded is not None
+    assert [item.memory_id for item in recorded.saved] == ['mem_1']
 
 
 def test_nothing_saved_passes_and_says_why():

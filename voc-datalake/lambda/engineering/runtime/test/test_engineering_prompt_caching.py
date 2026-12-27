@@ -251,4 +251,5 @@ def test_a_row_with_no_cache_tokens_keeps_its_write_as_it_was(aws):
     store = _priced_store(aws)
     store.save(replace(store.create(SESSION), tokens={SONNET: {'in': 1_000, 'out': 10}}))
     (row,) = _ledger(aws[1]).values()
-    assert CACHE_READ_ROW not in row and CACHE_WRITE_ROW not in row
+    assert CACHE_READ_ROW not in row
+    assert CACHE_WRITE_ROW not in row

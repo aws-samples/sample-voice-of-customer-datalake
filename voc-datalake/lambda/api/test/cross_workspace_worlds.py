@@ -822,7 +822,7 @@ class _ErasedPersonDirectory:
     """``cognito-idp`` as the agents' memory lift reads it (shared/erasure_lift.py ``_verified_sub``): the erased
     person's one account, by their verified address; anyone else is not found."""
 
-    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict[str, Any]:  # noqa: N803 - boto3's names
+    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict[str, Any]:
         from botocore.exceptions import ClientError
 
         if Username != ERASED_EMAIL:

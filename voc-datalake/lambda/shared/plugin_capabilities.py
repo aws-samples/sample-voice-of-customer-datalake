@@ -25,8 +25,8 @@ __all__ = [
     'connector_plugins',
     'github_app_sign_in_plugin',
     'issue_analytics_plugin',
-    'scraper_configs_plugin',
     's3_trigger_plugins',
+    'scraper_configs_plugin',
 ]
 
 _TABLE_FILE: Final = Path(__file__).with_name('plugin_capabilities.json')

@@ -67,7 +67,8 @@ def test_the_log_lists_the_first_items_counts_every_one_and_is_stored_beside_the
     row = table.get_item(Key={'pk': 'JOB#category_reprocess', 'sk': 'CHANGES#rp_000000000001'})['Item']
     assert (row['total'], len(row['entries'])) == (3, 2)
     view = changes.changes_view(table, 'rp_000000000001')
-    assert view['truncated'] is True and view['total'] == 3
+    assert view['truncated'] is True
+    assert view['total'] == 3
 
 
 def test_a_flush_with_nothing_new_writes_nothing():
@@ -106,7 +107,8 @@ class TestTheWorkerRecordsOnlyWhatLanded:
         fields = {field['field']: field for field in entries['a']['fields']}
         assert (fields['category']['before'], fields['category']['after']) == ('billing', 'shipping')
         assert (fields['subcategory']['before'], fields['subcategory']['after']) == ('invoice', 'late')
-        assert 'gsi2pk' not in fields and 'original_text' not in fields
+        assert 'gsi2pk' not in fields
+        assert 'original_text' not in fields
         assert [field['field'] for field in entries['b']['fields']] == ['usefulness']
 
     def _keep_then_update(self, feedback: MagicMock, log: changes.ChangeLog) -> None:
@@ -120,7 +122,8 @@ class TestTheWorkerRecordsOnlyWhatLanded:
     def test_a_landed_update_is_recorded(self):
         log = changes.ChangeLog('rp_000000000003')
         self._keep_then_update(MagicMock(), log)
-        assert log.total == 1 and log.entries[0]['fields'][0]['after'] == 'pricing'
+        assert log.total == 1
+        assert log.entries[0]['fields'][0]['after'] == 'pricing'
 
     def test_an_update_a_manual_edit_refused_is_not_recorded(self):
         feedback = MagicMock()

@@ -175,7 +175,8 @@ class TestTheKeys:
         parsed = quarantine.parse_key(key, root)
         assert parsed is not None
         assert parsed.day == OLD.date()
-        assert parsed.item_stem.startswith('h.') and parsed.source_stem.startswith('h.')
+        assert parsed.item_stem.startswith('h.')
+        assert parsed.source_stem.startswith('h.')
 
     def test_the_same_message_dropped_again_writes_nothing_new(self, aws):
         first, again = _keep(aws, 'a'), _keep(aws, 'a')

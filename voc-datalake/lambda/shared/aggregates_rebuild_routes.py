@@ -25,10 +25,8 @@ from typing import Final
 from aws_lambda_powertools.event_handler import Response, content_types
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
-from shared import aggregates_check
+from shared import aggregates_check, reprocess_changes, reprocess_jobs
 from shared import aggregates_rebuild_jobs as rebuild_jobs
-from shared import reprocess_changes
-from shared import reprocess_jobs
 from shared.api import get_caller_subject
 from shared.aws import invoke_lambda_async
 from shared.caller_claims import first_claim

@@ -41,7 +41,8 @@ def test_a_runs_repository_memory_is_written_on_its_scope_alone_create_only(clie
     assert [(item['subject'], item['version'], item['outcome']) for item in found['saved']] == [
         ('build', 1, 'created'), ('test', 1, 'created')]
     partition = REPO.partition(WS)
-    assert client.writes and {name for name, _ in client.writes} == {'transact_write_items'}
+    assert client.writes
+    assert {name for name, _ in client.writes} == {'transact_write_items'}
     for name, body in client.items():
         assert name in {'Put', 'Update'}
         assert (body.get('Item') or body.get('Key'))['pk']['S'] == partition
@@ -80,5 +81,6 @@ def test_the_runtimes_store_sends_it_to_the_writer_and_writes_nothing_itself(cli
     saved = store.remember_repository(WS, CONN, ENTRIES, run_id=RUN, step='memory', commit=SHA)
     assert [(item.subject, item.version, item.outcome) for item in saved] == [
         ('build', 1, 'created'), ('test', 1, 'created')]
-    assert runtime.writes == [] and client.writes != []
+    assert runtime.writes == []
+    assert client.writes != []
     assert store.remember_repository(WS, CONN, (), run_id=RUN, step='memory', commit=SHA) == []

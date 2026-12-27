@@ -125,9 +125,12 @@ def test_the_lease_is_held_around_the_write_and_given_back(script, client, table
     monkeypatch.setattr(script, 'put_secret_json', put)
     script.run(client, SECRET, PLUGINS, apply=True, lease_table=table, out=_quiet)
     assert len(held) == 1
-    assert held[0] is not None and held[0]['holder'] and held[0]['expires_epoch'] > 0
+    assert held[0] is not None
+    assert held[0]['holder']
+    assert held[0]['expires_epoch'] > 0
     after = _lease(table)
-    assert after is not None and (after['holder'], after['expires_epoch']) == ('', 0)
+    assert after is not None
+    assert (after['holder'], after['expires_epoch']) == ('', 0)
 
 
 def test_a_lease_another_save_holds_stops_the_run_with_nothing_written(script, client, table):
@@ -137,7 +140,8 @@ def test_a_lease_another_save_holds_stops_the_run_with_nothing_written(script, c
     assert _stored(client) == STORED
     # (the other save's lease is left as it was: this run never took it, so never gives it back)
     lease = _lease(table)
-    assert lease is not None and lease['holder'] == other
+    assert lease is not None
+    assert lease['holder'] == other
 
 
 def test_an_api_save_that_landed_before_the_lease_is_kept_and_the_orphans_listed_again(script, client, table,
@@ -187,7 +191,8 @@ def test_a_save_outside_the_lease_changing_a_key_the_run_removes_refuses_the_run
         script.run(client, SECRET, PLUGINS, apply=True, lease_table=table, out=_quiet)
     assert _stored(client) == issues_save
     lease = _lease(table)
-    assert lease is not None and (lease['holder'], lease['expires_epoch']) == ('', 0)
+    assert lease is not None
+    assert (lease['holder'], lease['expires_epoch']) == ('', 0)
 
 
 def test_the_dry_run_takes_no_lease(script, client, table, monkeypatch):
@@ -196,7 +201,8 @@ def test_the_dry_run_takes_no_lease(script, client, table, monkeypatch):
 
     monkeypatch.setattr(script.leases, 'take', refused)
     report = script.run(client, SECRET, PLUGINS, apply=False, lease_table=table, out=_quiet)
-    assert report.orphans == list(ORPHANS) and not report.removed
+    assert report.orphans == list(ORPHANS)
+    assert not report.removed
     assert table.scan()['Items'] == []
     assert _stored(client) == STORED
 

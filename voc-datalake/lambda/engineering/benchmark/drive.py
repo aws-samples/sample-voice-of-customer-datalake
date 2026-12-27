@@ -100,8 +100,14 @@ from typing import Any, Final, Self
 from engineering.benchmark.candidate import SkillCandidate
 from engineering.benchmark.cases import ROLE_OF, Case, CommandCheck, load_suite
 from engineering.benchmark.runner import CaseResult, Tools, run_case
-from engineering.runtime.caps import (DEFAULT_LONG_CONTEXT, DEFAULT_TOKEN_PRICES, LongContextPrice, TokenPrice,
-                                      TokenPrices, token_usd)
+from engineering.runtime.caps import (
+    DEFAULT_LONG_CONTEXT,
+    DEFAULT_TOKEN_PRICES,
+    LongContextPrice,
+    TokenPrice,
+    TokenPrices,
+    token_usd,
+)
 from engineering.runtime.harness.converse_loop import CLAUDE_THINKING, ModelTimedOut
 from engineering.runtime.harness.main import HEARTBEAT_SECONDS, bedrock_client
 from engineering.runtime.harness.model_wait import ModelWait

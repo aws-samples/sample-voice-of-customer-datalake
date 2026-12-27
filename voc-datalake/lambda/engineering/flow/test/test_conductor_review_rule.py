@@ -78,7 +78,8 @@ def test_the_rule_reads_the_pr_review_flows_saved_before_8_00_and_no_other_map()
     for other in (_mapped('mapper'), _mapped('pr-reviewer', 'mapper'), _mapped(), STORED_7_47['understand-repository']):
         assert pr_pages_review_maps(other) == frozenset()
     # (both are review flows: a start names the pull request, the one before 7.52.00 too)
-    assert reviews_pull_request(stored) and reviews_pull_request(SAVED_V2)
+    assert reviews_pull_request(stored)
+    assert reviews_pull_request(SAVED_V2)
     assert not reviews_pull_request(_mapped('mapper'))
 
 
@@ -91,7 +92,8 @@ def test_in_a_run_started_on_a_pull_request_a_saved_pr_review_map_reads_its_file
     # (the coordinator's view: the source as read, the rule, and what the saved flow holds)
     assert (item['source'], item['rule'], item['stored'], item['settings']['shard_by']) == (
         'pr_files', PR_PAGES_REVIEW, {'shard_by': 'pr_pages'}, 'pr_files')
-    assert item['reason'] == PR_PAGES_REVIEW_REASON and 'read_pull_request_files' in item['next']
+    assert item['reason'] == PR_PAGES_REVIEW_REASON
+    assert 'read_pull_request_files' in item['next']
     assert plan.fan_out_refusal('map', ['pr_files/1', 'pr_files/2']) is None
     assert 'takes the pages pr_files/1 to pr_files/50' in str(plan.fan_out_refusal('map', ['pr_pages/1']))
     # (the saved flow is unchanged: its copy still maps by pr_pages)
@@ -122,7 +124,9 @@ def test_another_flows_pr_pages_map_keeps_its_meaning_in_a_run_started_on_a_pull
     state = plan.steps['map']
     assert (state.status, state.source, state.rule, state.reason) == (READY, 'pr_pages', '', '')
     item = _view(plan, 'map')
-    assert 'rule' not in item and item['settings']['shard_by'] == 'pr_pages' and 'read_pull_requests' in item['next']
+    assert 'rule' not in item
+    assert item['settings']['shard_by'] == 'pr_pages'
+    assert 'read_pull_requests' in item['next']
     assert plan.fan_out_refusal('map', ['pr_pages/1']) is None
     assert 'takes the pages pr_pages/1' in str(plan.fan_out_refusal('map', ['pr_files/1']))
     # (a map by pr_pages with a mapper among its steps is no review's: the rule leaves it, and it stops as before)

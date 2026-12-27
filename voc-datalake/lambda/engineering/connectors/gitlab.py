@@ -62,8 +62,8 @@ from engineering.connectors import gitlab_reactions
 from engineering.connectors.credentials import GitLabTokenCredential
 from engineering.connectors.gitlab_api import READ_TRIES, next_page, project_ref, send, transports_by_host
 from engineering.connectors.gitlab_api import REQUEST_SECONDS as GITLAB_REQUEST_SECONDS
-from engineering.connectors.gitlab_instance import is_default, web_url
 from engineering.connectors.gitlab_ci import CI_UNRESOLVED, pinned
+from engineering.connectors.gitlab_instance import is_default, web_url
 from engineering.connectors.gitlab_tree import TreeEntry, algorithm_of, directories, rebuilt, tree_id
 from engineering.connectors.hosts import (
     FILE_MODES,

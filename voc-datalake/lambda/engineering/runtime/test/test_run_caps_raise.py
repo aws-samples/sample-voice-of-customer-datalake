@@ -48,7 +48,8 @@ def test_a_raise_moves_the_run_s_caps_up_and_records_who_when_and_why(aws: tuple
     assert answer == {'run_id': RUN, 'status': 'raised', 'caps': {'max_cost_usd': 25.0, 'max_tokens': 5_000},
                       'was': {'max_cost_usd': 10.0, 'max_tokens': 1_000}}
     run = runs.get(RUN)
-    assert run is not None and run.caps == RunCaps(max_tasks=5, max_tokens=5_000, max_cost_usd=25.0)
+    assert run is not None
+    assert run.caps == RunCaps(max_tasks=5, max_tokens=5_000, max_cost_usd=25.0)
     (log,) = _logs(table)
     assert (log['actor'], log['note'], log['was_max_cost_usd'], log['max_cost_usd']) == (
         'admin-sub', 'More room for the fix.', '10.0', '25.0')
@@ -63,7 +64,8 @@ def test_a_cap_is_never_talked_down_and_nothing_is_written(aws: tuple[Any, Any],
         raise_caps(runs, _ask(**fields), hard_cap_on=lambda: False, now=NOW + 60)
     assert _logs(table) == []
     run = runs.get(RUN)
-    assert run is not None and run.caps.max_cost_usd == 10.0
+    assert run is not None
+    assert run.caps.max_cost_usd == 10.0
 
 
 def test_a_run_with_no_cap_of_a_kind_keeps_none(aws: tuple[Any, Any]) -> None:

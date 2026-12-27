@@ -173,7 +173,8 @@ def test_each_instance_has_its_own_transport_made_once() -> None:
     transport_for = transports_by_host()
     first, again, other = transport_for(INSTANCE), transport_for(INSTANCE), transport_for(DEFAULT_HOST)
     assert first is again
-    assert isinstance(first, HttpsTransport) and isinstance(other, HttpsTransport)
+    assert isinstance(first, HttpsTransport)
+    assert isinstance(other, HttpsTransport)
     assert (first._host, other._host) == (INSTANCE, DEFAULT_HOST)
 
 

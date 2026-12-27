@@ -812,7 +812,8 @@ def test_an_instance_gate_resolves_the_workspace_it_is_handed_first():
         tree = ast.parse(lambda_dir.joinpath(*module.split('.')).with_suffix('.py').read_text(encoding='utf-8'))
         fn = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == gate)
         parameter = fn.args.args[0]
-        assert parameter.annotation is not None and ast.unparse(parameter.annotation) == INSTANCE_RESOLVER[1]
+        assert parameter.annotation is not None
+        assert ast.unparse(parameter.annotation) == INSTANCE_RESOLVER[1]
         body = [stmt for stmt in fn.body if not (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant))]
         assert ast.unparse(body[0]) == f'context = {parameter.arg}.context(event, fresh=True)'
         callers: dict[str, list[str]] = {}
