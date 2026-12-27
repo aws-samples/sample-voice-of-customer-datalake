@@ -1,9 +1,11 @@
-"""The day from which the per-source category counters are whole, one row per scope (8.00.00).
+"""The day from which the per-source counters are whole, one row per scope (8.00.00).
 
 The aggregator counts each category and sentiment pair per source
-(``METRIC#daily_source_category_sentiment#<source>#<category>#<label>``, shared/metric_keys.py) since the release that
-added the family: a day before it has no such rows, so a sum over them is a partial count until an operator rebuilds
-the counters (scripts/retention/rebuild_aggregates.py). This row says from which day the sum is whole:
+(``METRIC#daily_source_category_sentiment#<source>#<category>#<label>``, shared/metric_keys.py) and each subcategory per
+source (``METRIC#daily_source_subcategory#<source>#<category>#<subcategory>``) since the release that added both
+families (8.00.00, together, so one row covers both): a day before it has no such rows, so a sum over them is a
+partial count until an operator rebuilds the counters (scripts/retention/rebuild_aggregates.py, which recounts both).
+This row says from which day the sum is whole:
 ``METRIC#meta`` / ``source_counters_from`` (``WS#{ws}#METRIC#meta`` in a workspace, shared/earliest_date.py
 ``meta_partition``), attribute ``date`` ('YYYY-MM-DD').
 
