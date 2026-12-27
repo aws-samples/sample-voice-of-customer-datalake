@@ -893,6 +893,8 @@
       "engineeringRunsHeld": "再開した実行がまだ進行中のため、そのままにしたエンジニアリング実行（終了後に消去をもう一度実行）: {{n, number}}",
       "engineeringObjects": "削除したエンジニアリング実行のファイル（その人物を示していた実行、各バージョンを含む）: {{n, number}}",
       "voiceSessions": "削除した音声セッション（その根拠が消去したレビューを引用していたもの、ファイルの各バージョンを含む）: {{n, number}}",
+      "accountsDeleted": "削除したアカウント: {{n, number}}",
+      "accountsRefused": "ユーザールールにより残したアカウント（最後の管理者）: 別の管理者ができたら「ユーザー」で削除してください: {{n, number}}",
       "engineeringRows": "更新したエンジニアリング実行の行: {{n, number}}",
       "unscopedRows": "ワークスペースを示さないためスキップした行: {{n, number}}"
     },

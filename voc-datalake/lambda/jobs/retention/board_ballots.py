@@ -73,9 +73,11 @@ user pool configured (``USER_POOL_ID`` empty) the phase does not apply. The subs
 (``BOARD_BALLOTS#{sha256 of the address}`` in the job's own scope's partition) and taken off once every board is walked,
 so a job cut short is finished by the next erasure of the address in the same scope, even once the account is gone. The
 username and name travel in the cursor only, never saved: a rerun after the account is deleted no longer lists a legacy
-setup's label (a setup with a sub is matched from the saved subs). Not reached either: an account deleted, or whose
-email changed, before any erasure of the address reached its ballots (no account, no saved sub: the job reads complete;
-TENETS.md D5's gap, the operator's path in the upgrade notes).
+setup's label (a setup with a sub is matched from the saved subs). Since 8.01.00 an account the users
+API remembered for the address (directory.py ``with_identities``) is taken too, so a deleted account's ballots, or those
+of an account whose email changed, are reached by its remembered sub and username. Not reached either: an account
+deleted, or whose email changed, before 8.01.00 remembered it and before any erasure of the address reached its
+ballots (no account, no saved sub: the job reads complete; the operator's path in the upgrade notes).
 
 Which boards: the deployment's erasure by email without a source walks the deployment's board, then every workspace's
 the platform lists (workspaces.py ``listing_page``, as ``workspace_projects`` does): every one, not only the person's

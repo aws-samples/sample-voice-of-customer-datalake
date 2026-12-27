@@ -179,7 +179,7 @@ import {
 import {
   engineeringErasurePartitionsOf, erasureScopesOf, migrationDefaultEnvironment,
 } from '../utils/migration-default';
-import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { RETENTION_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { RETENTION_HANDLER, retentionCode } from './retention-bundle';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
@@ -241,6 +241,9 @@ const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID
  * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps).
  */
 const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`];
+/** (8.01.00, G64) The accounts an address is remembered for (lambda/shared/identity_rows.py, written by the users API):
+ *  deleted once an erasure by email's accounts phase ran (lambda/jobs/retention/accounts.py). */
+const IDENTITY_PARTITIONS = ['IDENTITY#*'];
 /**
  * One workspace's project partitions in voc-projects the worker Queries (7.43.00, projects 3g-b:
  * lambda/jobs/retention/project_people.py and lineage.py): its registry of project ids, each project's own partition
@@ -667,7 +670,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // since 8.00.00 (G164) the senders' own listing (`SENDER_DIRECTORY_PARTITIONS`), the watermarks' one kept for the
   // rows of before the upgrade until they expire.
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
-    ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
+    ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS, ...IDENTITY_PARTITIONS]);
   // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (`ONE_WORKSPACE_AUDIT_PARTITION`): an
   // audit put, so in this inline policy with every other (the managed ones read and update only). The role holds the
   // table key's actions already (kmsKey above is the tables' key), so the bare statement, with no key grant of its own.
@@ -857,6 +860,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
   // be a CloudFormation cycle); (8.00.00, W7b) in the listings policy, the inline one's margin under CDK's split.
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [functionName], 'SelfInvoke'));
+  // (8.01.00, G120 and G79) The erased person's accounts are deleted by the users API (VocApiStack), invoked by name, one
+  // synchronous call per erasure by email (lambda/jobs/retention/accounts.py): the worker holds no Cognito delete.
+  const usersFunctionName = uniqueName(USERS_API_FUNCTION_BASE_NAME);
+  listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [usersFunctionName], 'InvokeUsersForAccounts'));
 
   const fn = new lambda.Function(worker, 'Retention', {
     functionName,
@@ -891,6 +898,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       ...engineeringObjectEnvironment(props.engineering?.workspaceBucket),   // (7.582.00) its runs' objects
       ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with the voice personas
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
+      // (8.01.00, G120 and G79) the users API, by name: the erased person's accounts (accounts.py)
+      USERS_FUNCTION: usersFunctionName,
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',

@@ -893,6 +893,8 @@
       "engineeringRunsHeld": "재시작한 실행이 아직 진행 중이어서 그대로 둔 엔지니어링 실행(끝나면 삭제를 다시 실행): {{n, number}}",
       "engineeringObjects": "삭제한 엔지니어링 실행 파일(그 사람을 표시하던 실행, 모든 버전): {{n, number}}",
       "voiceSessions": "삭제한 음성 세션(근거가 삭제된 리뷰를 인용하던 세션, 파일의 모든 버전): {{n, number}}",
+      "accountsDeleted": "삭제된 계정: {{n, number}}",
+      "accountsRefused": "사용자 규칙으로 유지된 계정(마지막 관리자): 다른 관리자가 생기면 사용자에서 삭제하세요: {{n, number}}",
       "engineeringRows": "업데이트된 엔지니어링 실행 행: {{n, number}}",
       "unscopedRows": "워크스페이스가 없어 건너뛴 행: {{n, number}}"
     },

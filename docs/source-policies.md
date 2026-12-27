@@ -846,8 +846,9 @@ How it works:
   job row counts `engineering_rows_marked`, `agent_memory_people_erased` (rows deleted), `agent_memory_people_refused`
   (the tombstone only) and `agent_memory_accounts_not_erased` (an account holding the address unverified, which is not
   erased; the memory's counts on the deployment's job only), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not
-  say `agent_memory_complete: true`. Not reached: an account deleted before the erasure; an account whose email changed
-  since, or whose email is unverified (also erase by the account's current, verified address); on a pool made before
+  say `agent_memory_complete: true`. Not reached: an account deleted, or whose email its owner changed in the user pool
+  directly, before 8.01.00 remembered it (below, "The person's accounts"); an account whose email is unverified (also
+  erase by the account's current, verified address); on a pool made before
   #105 an address stored in a spelling other than the typed or lower-cased one (erase with the stored spelling); the
   migrating default's own erasure before the cut-over (its id is one of the deployment's scopes, M2's copies, which the
   deployment's erasure walks). Cost: the deployment's erasure by email reads, per listed workspace, its claims
@@ -899,6 +900,23 @@ How it works:
   CSV row or of a whole source never reach a ballot. Cost: every page of every listed workspace's board is read once per
   deployment erasure that names a person. Not reached: the setup's `updated_by` after the
   account is deleted (the name travels with the job, it is not saved).
+- **The person's accounts** (since 8.01.00, `lambda/jobs/retention/accounts.py`,
+  `lambda/shared/erasure_accounts.py`, `lambda/shared/identity_rows.py`). The deployment's erasure by email without a
+  source ends its people phases with `accounts`: the job's record first (`AUDIT#tombstone#accounts` / `<job>`, the job
+  and its legal basis only), then one call to the users API (`voc-users-api`, by name), which acts only for a running
+  erasure job of that address and deletes the person's app-pool account exactly as `DELETE /users/{username}` does
+  (its workspace memberships removed and audited, a platform admin's revoke recorded), under the same rules: the last
+  enabled administrator, the last enabled platform admin and a workspace's last admin are KEPT, counted in
+  `accounts_refused` (delete them from Administration → Users once the rule no longer holds), and the board pool's
+  account of the address (the feedback boards' and review links' sign-in), counted with the app's in
+  `accounts_deleted`. A workspace's own erasure never deletes an account (an account is the deployment's). Who the
+  address names: the user pool's verified account, and every account the users API remembered for the address
+  (`IDENTITY#<sha256 of the address>` / `<sub>` in voc-aggregates, with the username: written when it creates an
+  account and before it deletes one, no `ttl`), so the phases that reach rows keyed by a sub or a username (the agents'
+  memory, the ballots, the person's own conversations and memories, the people fields) still find a deleted account,
+  or one whose email changed since it was remembered. The erasure forgets the address's rows once the accounts phase
+  has run. Not remembered: an account created and deleted, or whose email its owner changed in the user pool directly,
+  before 8.01.00.
 - **Room votes** (since 8.01.00, `lambda/jobs/retention/room_ballots.py`). A room vote's ballot
   (`BALLOT#<row>#anon:<ballot id>`) holds no person key; its optional `display_name` is the voter's own text. The vote
   page shows the voter the ballot's id once it is recorded, and an erasure with `field: ballot_id` and that id (32

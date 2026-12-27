@@ -38,7 +38,17 @@ from typing import Any, Final
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import ai_mode, category_access, deployment_freeze, leases, user_admin_guard, user_flags, workspace_members
+from shared import (
+    ai_mode,
+    category_access,
+    deployment_freeze,
+    erasure_accounts,
+    identity_rows,
+    leases,
+    user_admin_guard,
+    user_flags,
+    workspace_members,
+)
 from shared.api import (
     DEFAULT_CATEGORIES,
     api_handler,
@@ -254,6 +264,7 @@ def create_user():
         )
 
         username = response['User']['Username']
+        _remember_created(email, response['User'], username)
 
         # Add user to group
         cognito.admin_add_user_to_group(
@@ -282,6 +293,30 @@ def create_user():
             'status': 'FORCE_CHANGE_PASSWORD',
         }
     }
+
+
+def _remember_created(email: str, user: dict, username: str) -> None:
+    """(8.01.00, G64) Remember which account the address names (shared/identity_rows.py), so an erasure by email finds
+    its rows once the account is gone. Best effort here: the account is made either way (a delete remembers it again
+    before it goes, strictly)."""
+    sub = next((a.get('Value') for a in user.get('Attributes', []) if isinstance(a, dict) and a.get('Name') == 'sub'), '')
+    try:
+        identity_rows.remember(_access_table(), email, str(sub or ''), username)
+    except (ClientError, BotoCoreError) as exc:
+        logger.warning('Could not remember a created account for erasure', extra={'error_type': type(exc).__name__})
+
+
+def _remember_deleted(username: str) -> None:
+    """(8.01.00, G64) Remember the account's address before it is deleted (shared/identity_rows.py); a fault refuses
+    the delete with the route's fixed 500, so no account goes unremembered."""
+    try:
+        user = cognito.admin_get_user(UserPoolId=USER_POOL_ID, Username=username)
+        attributes = {a.get('Name'): a.get('Value') for a in user.get('UserAttributes', []) if isinstance(a, dict)}
+        identity_rows.remember(_access_table(), str(attributes.get('email') or ''), str(attributes.get('sub') or ''),
+                               str(user.get('Username') or username))
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('Error remembering a deleted account for erasure')
+        raise ServiceError(FAILED_DELETE_USER) from exc
 
 
 def _merged_names(body: dict, current_attrs: dict) -> tuple[str, str]:
@@ -667,6 +702,7 @@ def _delete_checked_user(username: str) -> dict:
     if platform_admin_target:
         _audit_platform_admin(username, PLATFORM_ADMIN_REVOKE, 'delete', FAILED_DELETE_USER)
     _remove_workspace_memberships(removal)
+    _remember_deleted(username)
     # The person's category access rows are kept (TENETS.md D2: access rules are kept; a row holds a sub and names, no
     # email): a workspace's go with its hard delete.
     return _run_user_action(cognito.admin_delete_user, username, failure, FAILED_DELETE_USER, 'User deleted')
@@ -1023,5 +1059,10 @@ def put_my_ai_mode():
 
 @api_handler
 def lambda_handler(event: dict, context: Any) -> dict:
-    """Main Lambda handler."""
+    """Main Lambda handler. (8.01.00, G120 and G79) voc-retention's request to delete an erased person's accounts is
+    routed first (shared/erasure_accounts.py: honoured only for a running erasure job of the address)."""
+    if erasure_accounts.is_erasure_event(event):
+        return erasure_accounts.handle(event, cognito=cognito, user_pool=USER_POOL_ID,
+                                       board_pool=os.environ.get('BOARD_USER_POOL_ID', ''),
+                                       aggregates=_access_table(), workspaces=workspaces_table)
     return app.resolve(event, context)

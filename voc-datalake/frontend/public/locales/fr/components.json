@@ -926,6 +926,8 @@
       "engineeringRunsHeld": "Exécutions d'ingénierie laissées telles quelles, car une exécution qu'elles ont relancée est encore en cours (relancez l'effacement quand elle se termine) : {{n, number}}",
       "engineeringObjects": "Fichiers d'exécutions d'ingénierie supprimés, chaque version (une exécution qui nommait la personne) : {{n, number}}",
       "voiceSessions": "Sessions vocales supprimées, chaque version de leurs fichiers (leurs éléments citaient un avis effacé) : {{n, number}}",
+      "accountsDeleted": "Comptes supprimés : {{n, number}}",
+      "accountsRefused": "Comptes conservés par les règles des utilisateurs (le dernier administrateur) : supprimez-les dans Utilisateurs dès qu'un autre administrateur existe : {{n, number}}",
       "engineeringRows": "Lignes d'exécutions d'ingénierie mises à jour : {{n, number}}",
       "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}"
     },

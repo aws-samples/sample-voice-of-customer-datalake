@@ -893,6 +893,8 @@
       "engineeringRunsHeld": "Engineering-Läufe unverändert gelassen, weil ein von ihnen neu gestarteter Lauf noch läuft (die Löschung erneut ausführen, sobald er endet): {{n, number}}",
       "engineeringObjects": "Gelöschte Dateien von Engineering-Läufen, jede Version (ein Lauf, der die Person nannte): {{n, number}}",
       "voiceSessions": "Gelöschte Sprachsitzungen, jede Version ihrer Dateien (ihre Belege zitierten eine gelöschte Bewertung): {{n, number}}",
+      "accountsDeleted": "Konten gelöscht: {{n, number}}",
+      "accountsRefused": "Durch die Benutzerregeln behaltene Konten (der letzte Administrator): unter Benutzer löschen, sobald es einen weiteren Administrator gibt: {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
       "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
     },

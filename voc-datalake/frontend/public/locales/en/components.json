@@ -893,6 +893,8 @@
       "engineeringRunsHeld": "Engineering runs left as they were because a run they restarted is still under way (run the erasure again once it ends): {{n, number}}",
       "engineeringObjects": "Engineering run files deleted, every version of each (a run that named the person): {{n, number}}",
       "voiceSessions": "Voice sessions deleted, every version of their files (their evidence cited an erased review): {{n, number}}",
+      "accountsDeleted": "Accounts deleted: {{n, number}}",
+      "accountsRefused": "Accounts kept by the user rules (the last administrator): delete them in Users once another admin exists: {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
       "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
     },

@@ -959,6 +959,8 @@
       "engineeringRunsHeld": "Przebiegi inżynieryjne pozostawione bez zmian, bo uruchomiony z nich ponownie przebieg wciąż trwa (po jego zakończeniu uruchom usuwanie ponownie): {{n, number}}",
       "engineeringObjects": "Usunięte pliki przebiegów inżynieryjnych, każda wersja (przebieg, który wskazywał tę osobę): {{n, number}}",
       "voiceSessions": "Usunięte sesje głosowe, każda wersja ich plików (ich materiał cytował usuniętą opinię): {{n, number}}",
+      "accountsDeleted": "Usunięte konta: {{n, number}}",
+      "accountsRefused": "Konta zachowane przez reguły użytkowników (ostatni administrator): usuń je w Użytkownikach, gdy będzie inny administrator: {{n, number}}",
       "engineeringRows": "Zaktualizowane wiersze uruchomień inżynieryjnych: {{n, number}}",
       "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}"
     },

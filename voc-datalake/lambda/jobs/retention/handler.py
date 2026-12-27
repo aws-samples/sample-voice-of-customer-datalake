@@ -177,6 +177,7 @@ from boto3.dynamodb.conditions import ConditionBase
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.retention import (
+    accounts,
     agent_memory,
     board_ballots,
     boards,
@@ -235,6 +236,7 @@ from jobs.retention.runs import (
 from shared import retention
 from shared.aws import (
     get_cognito_idp_client,
+    get_lambda_client,
     get_dynamodb_client,
     get_dynamodb_resource,
     get_s3_client,
@@ -282,6 +284,8 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope
     for name in ('FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'RAW_DATA_BUCKET', 'RADAR_TABLE', 'PROJECTS_TABLE',
                  'FEATURE_REQUESTS_TABLE', 'WORKSPACES_TABLE', 'PARTICIPANTS_TABLE', 'ENGINEERING_TABLE',
                  'AGENTS_TABLE', 'USER_POOL_ID', 'EMAIL_SENDERS_TABLE'))
+#: (8.01.00, G120 and G79) voc-users-api, by name: the erased person's accounts are deleted there (accounts.py).
+USERS_FUNCTION: Final = os.environ.get('USERS_FUNCTION', '')
 #: (7.582.00) voc-eng-workspace, with the engineering agents: its reached runs' objects (engineering_objects.py).
 ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get(engineering_objects.BUCKET_ENV, '')
 #: (the owner's "Fix it first", 12-13) With the voice personas: the lineage passes reach the voice sessions' scratch
@@ -316,6 +320,8 @@ PHASE_AGENT_MEMORY: Final = 'agent_memory'
 PHASE_BOARD_BALLOTS: Final = 'board_ballots'
 #: (8.01.00, G85) An erasure by ``ballot_id``: a room vote's anonymous ballots (room_ballots.py).
 PHASE_ROOM_BALLOTS: Final = 'room_ballots'
+#: (8.01.00, G120 and G79) The deployment's erasure by email: the person's accounts, through the users API.
+PHASE_ACCOUNTS: Final = 'accounts'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
 _PHASE_STORES: Final = {PHASE_ITEMS: STORE_FEEDBACK, PHASE_RADAR: STORE_RADAR}
 
@@ -1292,7 +1298,8 @@ def _erase_email_senders(walk: Walk, cursor: dict | None) -> dict | None:
 
 def _erase_agent_memory(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, from the engineering agents' memory, the person the address's account names (``agent_memory.py``)."""
-    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    directory = directory_lookup.with_identities(
+        directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID), walk.aggregates)
     eraser = agent_memory.AgentMemoryEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
                                             client=get_dynamodb_client(), clock=walk.clock)
     return _step_walk(walk, PHASE_AGENT_MEMORY, cursor, eraser.step)
@@ -1302,7 +1309,8 @@ def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, on the prioritization boards, the ballots of the person the address's account names
     (``board_ballots.py``: deleted), and in each scope it walks take them off Radar's rows that record who saved or
     started them (``person_fields.py``), step by step."""
-    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    directory = directory_lookup.with_identities(
+        directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID), walk.aggregates)
     # (7.582.00) The engineering runs' objects the actors walk reaches; none without the bucket (a reached run then
     # fails the job, named: engineering_actors.py ``EngineeringBucketUnset``).
     objects = engineering_objects.EngineeringObjects(walk.s3, ENGINEERING_WORKSPACE_BUCKET) \
@@ -1317,6 +1325,14 @@ def _erase_room_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     (``room_ballots.py``), step by step."""
     eraser = room_ballots.RoomBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), walk.clock)
     return _step_walk(walk, PHASE_ROOM_BALLOTS, cursor, eraser.step)
+
+
+def _erase_accounts(walk: Walk, _cursor: dict | None) -> dict | None:
+    """Delete the person's app and board accounts through the users API, one call (``accounts.py``)."""
+    accounts.erase_accounts(walk.run, walk.aggregates, str(walk.event.get('value') or ''), USERS_FUNCTION,
+                            accounts.invoke_users(get_lambda_client()))
+    record_progress(walk.aggregates, walk.run, PHASE_ACCOUNTS)
+    return None
 
 
 def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
@@ -1425,6 +1441,9 @@ def _phases(walk: Walk) -> list[str]:
     if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)):
         phases.append(PHASE_AGENT_MEMORY)
     phases.extend(ballots_phase)
+    # (8.01.00, G120 and G79) The person's accounts, once every phase that resolves the address to them has run.
+    if accounts.applies(walk.run, USERS_FUNCTION):
+        phases.append(PHASE_ACCOUNTS)
     if walk.run.get('field') == SOURCE_FIELD:
         phases.append(PHASE_RAW)
     phases.extend(exports_phase)
@@ -1565,6 +1584,7 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_AGENT_MEMORY: _erase_agent_memory,
     PHASE_BOARD_BALLOTS: _erase_board_ballots,
     PHASE_ROOM_BALLOTS: _erase_room_ballots,
+    PHASE_ACCOUNTS: _erase_accounts,
     PHASE_ENGINEERING_LINEAGE: _mark_engineering_lineage,
 }
 
