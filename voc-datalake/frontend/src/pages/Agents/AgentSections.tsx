@@ -40,7 +40,7 @@ type PickerProps = Omit<SectionProps, 'engineering'>
 /**
  * "Only these sources" (`scope.sources`): the sources of the automation's own scope (in a workspace the workspace's
  * source profiles, its agents reading its feedback; outside one the deployment's), none ticked for every source. A
- * threshold trigger counts every source, so the Triggers tab offers none with it.
+ * threshold trigger then counts only these sources, per category (8.00.00).
  */
 function SourcesPicker({ draft, readOnly, onChange }: Readonly<PickerProps>) {
   const { t } = useTranslation('agents')

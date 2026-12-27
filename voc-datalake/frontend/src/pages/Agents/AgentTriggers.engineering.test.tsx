@@ -1,14 +1,14 @@
 /**
  * @fileoverview The Triggers tab of an engineering agent (7.47.00): the GitHub issue trigger's fields, offered only
- * to an engineering agent and at most once, and no threshold while the scope names sources; and the draft's check
- * against the engineering agent's own bounds.
+ * to an engineering agent and at most once; a threshold beside the scope's sources (8.00.00), per category only; and the
+ * draft's check against the engineering agent's own bounds.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { TriggersSection } from './AgentTriggers'
-import { addableKinds, checkUpdate } from './agentDraft'
+import { addableKinds, checkUpdate, thresholdNeedsCategories } from './agentDraft'
 import type { AgentDraft } from './agentDraft'
 
 const ISSUE = { kind: 'github_issue', label: 'voc-agent', trusted_authors: false, lookback_days: 7 } as const
@@ -26,9 +26,22 @@ describe('the triggers an agent may add', () => {
     expect(addableKinds(draft({ triggers: [ISSUE] }), true)).not.toContain('github_issue')
   })
 
-  it('offers no threshold while the scope names sources', () => {
+  it('offers a threshold while the scope names sources (it counts only those sources)', () => {
     const sourced = draft({ scope: { all: true, categories: [], subcategories: [], sources: ['github_issues'] } })
-    expect(addableKinds(sourced, false)).toStrictEqual(['new_reviews', 'schedule'])
+    expect(addableKinds(sourced, false)).toStrictEqual(['new_reviews', 'schedule', 'threshold'])
+  })
+
+  it('needs a threshold beside sources to count per category, with no scope subcategory', () => {
+    const sources = ['webscraper']
+    const perCategory = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
+    const perSubcategory = [{ kind: 'threshold', count: 10, per: 'subcategory', window_days: 7 } as const]
+    const scope = { all: true, categories: [], subcategories: [] }
+    const withSub = { all: false, categories: [], subcategories: [{ category: 'shipping', name: 'late' }] }
+    expect(thresholdNeedsCategories(draft({ triggers: perCategory, scope: { ...scope, sources } }))).toBe(false)
+    expect(thresholdNeedsCategories(draft({ triggers: perSubcategory, scope: { ...scope, sources } }))).toBe(true)
+    expect(thresholdNeedsCategories(draft({ triggers: perCategory, scope: { ...withSub, sources } }))).toBe(true)
+    expect(thresholdNeedsCategories(draft({ triggers: perSubcategory, scope }))).toBe(false)
+    expect(thresholdNeedsCategories(draft({ triggers: perSubcategory, scope: { ...scope, sources: [] } }))).toBe(false)
   })
 })
 
@@ -49,12 +62,20 @@ describe('TriggersSection for an engineering agent', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ triggers: [{ ...ISSUE, trusted_authors: true }] }))
   })
 
-  it('warns about a threshold kept with sources and points to the New reviews trigger', () => {
+  it('keeps a threshold per category with sources without a warning', () => {
     const triggers = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
     renderWithQueryClient(<TriggersSection readOnly={false} onChange={vi.fn()}
       draft={draft({ triggers, scope: { all: true, categories: [], subcategories: [], sources: ['webscraper'] } })} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Threshold/ })).toBeInTheDocument()
+  })
+
+  it('warns about a threshold per subcategory with sources and says what to change', () => {
+    const triggers = [{ kind: 'threshold', count: 10, per: 'subcategory', window_days: 7 } as const]
+    renderWithQueryClient(<TriggersSection readOnly={false} onChange={vi.fn()}
+      draft={draft({ triggers, scope: { all: true, categories: [], subcategories: [], sources: ['webscraper'] } })} />)
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'A threshold counts every source: use a New reviews trigger, which counts only the chosen sources, or clear the sources on the Settings tab.')
+      'With sources, a threshold counts per category: set Per to Category and remove the subcategories from the scope on the Settings tab, or use a New reviews trigger.')
   })
 })
 
