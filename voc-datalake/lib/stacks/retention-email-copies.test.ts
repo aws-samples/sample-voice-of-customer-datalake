@@ -10,6 +10,7 @@ import { synthProcessingTemplate } from '../test-support/processing-stack-fixtur
 import { roleStatements } from '../test-support/iam-statements';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { byCodeUnit } from '../utils/compare';
 import { INBOUND_BUCKET_ENV, INBOUND_RAW_PREFIX } from './retention-email-copies';
 
 /** The processing stack with and without the email inbox (the fixture caches each template). */
@@ -31,7 +32,7 @@ describe('voc-retention and the email inbox\'s originals (8.00.00, G66)', () => 
 
   it('lists versions under inbound-raw/ only and deletes there only, with no read', () => {
     const found = inboundStatements(withInbox());
-    expect(found.map((s) => s.actions).sort()).toStrictEqual([
+    expect(found.map((s) => s.actions).sort((a, b) => byCodeUnit(a.join(), b.join()))).toStrictEqual([
       ['s3:DeleteObject', 's3:DeleteObjectVersion'], ['s3:ListBucketVersions']]);
     const deletes = found.find((s) => s.actions.includes('s3:DeleteObject'));
     expect(deletes?.resource).toContain(`/${INBOUND_RAW_PREFIX}*`);

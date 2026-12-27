@@ -11,6 +11,7 @@ import { synthProcessingTemplate } from '../test-support/processing-stack-fixtur
 import { roleStatements } from '../test-support/iam-statements';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { byCodeUnit } from '../utils/compare';
 
 let template: Template;
 beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); }, SYNTH_TIMEOUT_MS);
@@ -27,7 +28,7 @@ describe('voc-retention reaches the email inbox\'s sender rows', () => {
   it('holds two statements on voc-watermarks: DeleteItem on the sender, content and copies rows, BatchGetItem on the copies rows (8.00.00)', () => {
     const onWatermarks = statements().filter((s) => /Watermarks/.test(s.resource)
       && s.actions.some((a) => a.startsWith('dynamodb:')));
-    expect(onWatermarks.map((s) => [s.effect, s.actions[0]]).sort()).toStrictEqual([
+    expect(onWatermarks.map((s) => [s.effect, s.actions[0]]).sort((a, b) => byCodeUnit(a.join(), b.join()))).toStrictEqual([
       ['Allow', 'dynamodb:BatchGetItem'], ['Allow', 'dynamodb:DeleteItem']]);
     expect(onWatermarks.every((s) => s.actions.length === 1)).toBe(true);
     const kinds = (names: string[]) => names.flatMap((kind) => [`email_intake#${kind}#*`,

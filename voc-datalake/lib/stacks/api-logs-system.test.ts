@@ -110,9 +110,12 @@ describe('the logs API peeks the failure queues', () => {
     const arns = queueArns();
     expect(arns.length).toBeGreaterThanOrEqual(5);
     expect(sqs.get('sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage')?.resources).toStrictEqual(arns);
-    // (8.00.00, G119) voc-retention's failure record: its count only (an erasure's record holds the erased value).
+  }, SYNTH_TIMEOUT_MS);
+
+  it('only counts voc-retention\'s failure record, never receives from it (8.00.00, G119)', () => {
+    // An erasure's record holds the erased value: its count only.
     expect(countedArns()).toStrictEqual([expect.stringContaining(':voc-retention-failures-')]);
-    expect(sqs.get('sqs:GetQueueAttributes,sqs:GetQueueUrl')?.resources).toStrictEqual(countedArns());
+    expect(grants('sqs:').get('sqs:GetQueueAttributes,sqs:GetQueueUrl')?.resources).toStrictEqual(countedArns());
   }, SYNTH_TIMEOUT_MS);
 
   it('decrypts only through SQS and only for those queues', () => {

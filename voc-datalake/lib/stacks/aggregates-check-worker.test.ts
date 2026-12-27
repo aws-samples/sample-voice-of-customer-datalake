@@ -120,12 +120,15 @@ describe('(8.00.00, G114) the counters rebuild after a cancelled workspace delet
   const role = () => rebuild().Role['Fn::GetAtt'][0];
 
   it('names what the code reads and writes, LOCKSTEP with after_cancel.py and stale_counter_days.py', () => {
-    expect(AFTER_CANCEL_MODE).toBe('after_cancel');
-    expect(AFTER_CANCEL_ROW_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'status', 'workspace_id', 'counters_rebuild',
-      'deleting_at', 'cancelled_at']);
-    expect(STALE_DAYS_READ_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'stale_days']);
-    expect(AFTER_CANCEL_WRITE_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'counters_rebuild', 'stale_days']);
-    expect(STALE_DAY_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'stale_days']);
+    expect({ AFTER_CANCEL_MODE, AFTER_CANCEL_ROW_ATTRIBUTES, STALE_DAYS_READ_ATTRIBUTES, AFTER_CANCEL_WRITE_ATTRIBUTES,
+      STALE_DAY_ATTRIBUTES }).toStrictEqual({
+      AFTER_CANCEL_MODE: 'after_cancel',
+      AFTER_CANCEL_ROW_ATTRIBUTES: ['pk', 'sk', 'status', 'workspace_id', 'counters_rebuild', 'deleting_at',
+        'cancelled_at'],
+      STALE_DAYS_READ_ATTRIBUTES: ['pk', 'sk', 'stale_days'],
+      AFTER_CANCEL_WRITE_ATTRIBUTES: ['pk', 'sk', 'counters_rebuild', 'stale_days'],
+      STALE_DAY_ATTRIBUTES: ['pk', 'sk', 'stale_days'],
+    });
   });
 
   it('runs the rebuild worker once a day at 05:10 UTC in its after-cancel mode (an EventBridge rule: pay per use)', () => {

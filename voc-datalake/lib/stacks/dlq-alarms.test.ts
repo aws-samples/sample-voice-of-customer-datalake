@@ -289,15 +289,17 @@ describe('the logs API is wired to run alerting', () => {
     const processing = synthProcessingTemplate();
     expect(rendered(env().OPS_ALERTS_PROCESSOR_FUNCTION)).toBe(rendered(functionNameOf(processing, 'FeedbackProcessor')));
     expect(rendered(env().OPS_ALERTS_AGGREGATOR_FUNCTION)).toBe(rendered(functionNameOf(processing, 'AggregationProcessor')));
-    // (8.00.00, G119) the retention worker: its Lambda Errors and dropped events join its alarm
-    expect(rendered(env().OPS_ALERTS_RETENTION_FUNCTION))
-      .toBe(rendered(functionNameOf(processing, 'RetentionWorkerRetention')));
     const ingestors = Object.entries(ingestion.findResources('AWS::Lambda::Function'))
       .filter(([logicalId]) => logicalId.startsWith('Ingestor'))
       .map(([, fn]) => rendered(FunctionSchema.parse(fn).Properties.FunctionName))
       .sort(byCodeUnit);
     expect(ingestors.length).toBeGreaterThan(0);
     expect(rendered(env().OPS_ALERTS_INGESTOR_FUNCTIONS).split(',').sort(byCodeUnit)).toStrictEqual(ingestors);
+  }, SYNTH_TIMEOUT_MS);
+
+  it('names the retention worker as Processing does: its Lambda Errors and dropped events join its alarm (8.00.00, G119)', () => {
+    expect(rendered(env().OPS_ALERTS_RETENTION_FUNCTION))
+      .toBe(rendered(functionNameOf(synthProcessingTemplate(), 'RetentionWorkerRetention')));
   }, SYNTH_TIMEOUT_MS);
 
   it('never alarms on the board sign-up triggers, whose refusals count as Lambda Errors by design', () => {

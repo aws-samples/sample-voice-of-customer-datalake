@@ -146,31 +146,33 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     // whose audit ids the retention worker replaces sits in a third, without the update, which its own two Denies hold
     // to the id replacement alone (the next case).
     const changeActions = ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem'];
+    const missing = (deny: Statement, actions: string[]) => actions.filter((action) => !actionsOf(deny).includes(action));
     const denies = [AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID]
       .map((sid) => statements.find((statement) => statement.Sid === sid))
       .filter((statement) => statement !== undefined);
-    for (const deny of denies) {
-      expect(deny.Effect).toBe('Deny');
-      expect(changeActions.filter((action) => !actionsOf(deny).includes(action))).toStrictEqual([]);
-      expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
-    }
+    expect(denies.map((deny) => ({ effect: deny.Effect, missing: missing(deny, changeActions), condition: deny.Condition })))
+      .toStrictEqual(denies.map(() => ({ effect: 'Deny', missing: [], condition: AUDIT_CONDITION })));
     const replaced = idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID);
-    for (const deny of replaced) {
-      expect(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem'].filter((a) => !actionsOf(deny).includes(a))).toStrictEqual([]);
-      expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
-    }
+    expect(replaced.map((deny) => ({ missing: missing(deny, ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem']),
+      condition: deny.Condition }))).toStrictEqual(replaced.map(() => ({ missing: [], condition: AUDIT_CONDITION })));
     expect([...denies, ...replaced].flatMap(tablesOf).sort(byCodeUnit)).toStrictEqual(writtenBy(statements));
   });
 
-  it.each(writers)('%s may update an audit row only to replace a +1 record\'s id, if at all (8.00.00, G104)', (role, statements) => {
+  it('only the retention worker\'s holders replace an audit row\'s id (8.00.00, G104)', () => {
+    const replacers = writers.filter(([, statements]) => idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID).length > 0)
+      .map(([role]) => role);
+    expect(replacers.filter((role) => !/^VocProcessingStack\/RetentionWorker/.test(role))).toStrictEqual([]);
+  });
+
+  it.each(writers)('%s may update an audit row only to replace a +1 record\'s id, if at all (8.00.00, G104)', (_role, statements) => {
     const replaced = idDeniesOf(statements, AUDIT_DENY_CHANGE_BUT_ID_SID).flatMap(tablesOf).sort(byCodeUnit);
-    if (replaced.length > 0) expect(role).toMatch(/^VocProcessingStack\/RetentionWorker/);
-    for (const table of replaced) {
-      const outside = idDeniesOf(statements, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID).filter((s) => tablesOf(s).includes(table));
-      const others = idDeniesOf(statements, AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID).filter((s) => tablesOf(s).includes(table));
-      expect([...outside, ...others].map(actionsOf)).toStrictEqual([['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']]);
-      expect(JSON.stringify(others[0]?.Condition)).toContain('"dynamodb:Attributes"');
-    }
+    const onTable = (sid: string, table: string) => idDeniesOf(statements, sid).filter((s) => tablesOf(s).includes(table));
+    expect(replaced.map((table) => {
+      const others = onTable(AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID, table);
+      return { actions: [...onTable(AUDIT_DENY_UPDATE_OUTSIDE_ID_SID, table), ...others].map(actionsOf),
+        attributesHeld: JSON.stringify(others[0]?.Condition).includes('"dynamodb:Attributes"') };
+    })).toStrictEqual(replaced.map(() => ({ actions: [['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']],
+      attributesHeld: true })));
   });
 
   it.each(GUARDED_TABLES)('%s: only its audit writers may put (or batch-write) an audit row', (table) => {
@@ -348,11 +350,12 @@ describe('audit rows (AUDIT#*) across every stack', () => {
 
   // (8.00.00) Its role puts a workspace erasure job's review lists in AUDIT#WS#<one id> (lambda/jobs/retention/
   // review_lists.py); its reads policy (the members' de-identification) and its migration policy update voc-workspaces.
-  it.each(['VocProcessingStack/RetentionWorkerRetentionRole', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy',
-    'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy'])(
-    '%s may put no audit row in voc-workspaces but a workspace\'s own, and change or remove none', (holder) => {
+  const RETENTION_WORKSPACES_HOLDERS = ['VocProcessingStack/RetentionWorkerRetentionRole',
+    'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy'];
+  it.each(RETENTION_WORKSPACES_HOLDERS)(
+    '%s may change or remove no audit row in voc-workspaces but by the id replacement\'s update (8.00.00, G104)', (holder) => {
       const statements = byRole.get(holder) ?? [];
-      // (8.00.00, G104) voc-workspaces in its change-but-id Deny: every change but the id replacement's update
+      // voc-workspaces in its change-but-id Deny: every change but the id replacement's update
       const change = denied(statements, AUDIT_DENY_CHANGE_BUT_ID_SID);
       expect(tablesOf(change)).toContain('WorkspacesTable');
       expect(actionsOf(change).sort(byCodeUnit))
@@ -361,6 +364,11 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       expect(tablesOf(outside)).toContain('WorkspacesTable');
       expect(outside.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
         'dynamodb:LeadingKeys': expect.arrayContaining([`AUDIT#WS#ws_${'?'.repeat(26)}`]) } });
+    });
+
+  it.each(RETENTION_WORKSPACES_HOLDERS)(
+    '%s may put no audit row in voc-workspaces but a workspace\'s own', (holder) => {
+      const statements = byRole.get(holder) ?? [];
       expect(tablesOf(denied(statements, AUDIT_DENY_CHANGE_SID))).not.toContain('WorkspacesTable');
       expect(tablesOf(denied(statements, AUDIT_DENY_WRITE_SID))).not.toContain('WorkspacesTable');
       expect(partitionLimits(holder)).toContainEqual({ tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,

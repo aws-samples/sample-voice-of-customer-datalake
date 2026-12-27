@@ -469,27 +469,36 @@ describe('voc-retention worker', () => {
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
+  const readsPolicy = () =>
+    retentionManaged(template).find(([id]) => id.startsWith('RetentionWorkerRetentionReadsPolicy'))?.[1];
+  /** The tables of the reads policy's Denies whose Sid starts with `sid`, as JSON. */
+  const readsDenyTables = (sid: string): string => IamPolicySchema.parse(readsPolicy()).Properties.PolicyDocument
+    .Statement.filter((statement) => statement.Effect === 'Deny' && (statement.Sid ?? '').startsWith(sid))
+    .map((statement) => JSON.stringify(statement.Resource)).join();
+
   it('holds the boards\' and memberships\' reads and updates in a reads policy of its own, attached to the role alone (7.84.00)', () => {
-    const [, reads] = retentionManaged(template).find(([id]) => id.startsWith('RetentionWorkerRetentionReadsPolicy')) ?? [];
+    const reads = readsPolicy();
     // Reads and the de-identifying updates only (the audit-row guard's own Deny aside), and (7.170.00) the directory's
     // one-account lookup.
     expect([...new Set(allowedIn(reads))].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser',
       'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     expect(JSON.stringify(reads)).toContain(`"Roles":[{"Ref":"${worker().Role['Fn::GetAtt'][0]}"}]`);
-    const denies = IamPolicySchema.parse(reads).Properties.PolicyDocument.Statement
-      .filter((statement) => statement.Effect === 'Deny');
-    const tablesOf = (sid: string) => denies.filter((statement) => (statement.Sid ?? '').startsWith(sid))
-      .map((statement) => JSON.stringify(statement.Resource));
-    // The audit-row guard: the boards and the memberships it updates get the full Deny (no audit row is the worker's
-    // there); in voc-participants it is named a writer of the role's two partitions (lib/utils/audit-row-guard.ts), so
-    // its Denies there are the change Deny and the other-partition one, never a Deny of the role's own puts
-    // (retention-policy-evaluation.test.ts evaluates them together).
-    expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).not.toContain('Participants');
-    // (8.00.00, G104) the boards' table in the change-but-id Deny (no put, no change but the +1 records' id replacement)
-    expect(tablesOf('DenyAuditRowChangesButIdReplacement2').join()).toContain('FeatureRequests');
-    expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).not.toContain('FeatureRequests');
-    expect(tablesOf('DenyAuditRowChanges').join()).toContain('Participants');
-    expect(tablesOf('DenyAuditRowWritesOutsideOwnPartition').join()).toContain('Participants');
+  });
+
+  // The audit-row guard: the boards and the memberships it updates get the full Deny (no audit row is the worker's
+  // there); in voc-participants it is named a writer of the role's two partitions (lib/utils/audit-row-guard.ts), so
+  // its Denies there are the change Deny and the other-partition one, never a Deny of the role's own puts
+  // (retention-policy-evaluation.test.ts evaluates them together).
+  it('denies in the reads policy the participants\' audit changes and other partitions, never the role\'s own puts', () => {
+    expect(readsDenyTables('DenyAuditRowWritesByNonWriters')).not.toContain('Participants');
+    expect(readsDenyTables('DenyAuditRowChanges')).toContain('Participants');
+    expect(readsDenyTables('DenyAuditRowWritesOutsideOwnPartition')).toContain('Participants');
+  });
+
+  it('puts the boards\' table in the change-but-id Deny of the reads policy, not the full one (8.00.00, G104)', () => {
+    // No put, no change but the +1 records' id replacement.
+    expect(readsDenyTables('DenyAuditRowChangesButIdReplacement2')).toContain('FeatureRequests');
+    expect(readsDenyTables('DenyAuditRowWritesByNonWriters')).not.toContain('FeatureRequests');
   });
 
   it('never scans projects: the Scan fallback\'s grant is gone (7.93.00, 3g-d2)', () => {

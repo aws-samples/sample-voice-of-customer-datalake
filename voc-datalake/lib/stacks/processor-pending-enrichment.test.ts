@@ -42,7 +42,7 @@ describe('the processor knows its record\'s last receive', () => {
     const redrives = Object.values(Template.fromStack(stack).findResources('AWS::SQS::Queue'))
       .map((resource) => recordAt(resource, 'Properties', 'RedrivePolicy'))
       .filter((policy) => policy !== undefined);
-    expect(redrives.map((policy) => policy?.maxReceiveCount)).toStrictEqual([PROCESSING_QUEUE_MAX_RECEIVE_COUNT]);
+    expect(redrives.map((policy) => policy.maxReceiveCount)).toStrictEqual([PROCESSING_QUEUE_MAX_RECEIVE_COUNT]);
   });
 });
 

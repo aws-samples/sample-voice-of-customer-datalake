@@ -52,12 +52,16 @@ describe('voc-retention\'s invoke settings', () => {
     expect(RETENTION_MAX_EVENT_AGE_MINUTES * 60 + timeoutSeconds).toBeLessThan(60 * 60);
   });
 
-  it('keeps a failure record one hour, encrypted with the CMK, behind TLS only (G119)', () => {
-    const [id, queue] = failureQueue();
+  it('keeps a failure record one hour, encrypted with the CMK (G119)', () => {
+    const [, queue] = failureQueue();
     expect(JSON.stringify(queue.Properties.QueueName)).toContain(RETENTION_FAILURES_QUEUE_BASE_NAME);
-    expect(queue.Properties.MessageRetentionPeriod).toBe(RETENTION_FAILURE_RECORD_HOURS * 3600);
-    expect(RETENTION_FAILURE_RECORD_HOURS).toBe(1);
+    expect({ retentionSeconds: queue.Properties.MessageRetentionPeriod, hours: RETENTION_FAILURE_RECORD_HOURS })
+      .toStrictEqual({ retentionSeconds: 3600, hours: 1 });
     expect(queue.Properties.KmsMasterKeyId).toBeDefined();
+  });
+
+  it('takes a failure record behind TLS only (G119)', () => {
+    const [id] = failureQueue();
     const policies = JSON.stringify(template.findResources('AWS::SQS::QueuePolicy'));
     expect(policies).toContain(`"Ref":"${id}"`);
     expect(policies).toContain('"aws:SecureTransport":"false"');

@@ -278,10 +278,12 @@ describe('the voc-workspace-delete job', () => {
     // With the Documents Library's (7.62.00): its partition and its items' passages, which the library sweep deletes.
     expect(PROJECTS_TABLE_PARTITIONS).toStrictEqual([`WS#${ONE}#PROJECT#*`, `WS#${ONE}#DOCUMENT_VERSIONS#PROJECT#*`,
       `WS#${ONE}#DCOMMENTS#*`, `WS#${ONE}#PROJECT_IDS`, `WS#${ONE}#LIBRARY`, `WS#${ONE}#LIBRARY_CHUNKS#*`]);
-    // And (the entry after 7.299.00) its projects' voice session rows, by DeleteItem alone.
-    expect([PROJECT_CLAIM_PARTITIONS, REVIEW_LINK_ROUTE_PARTITIONS, VOICE_SESSION_PARTITIONS]).toStrictEqual([
-      ['PROJECT_ID#*'], ['DOCSHARE#*'], ['VOICE#*']]);
-    expect([REVIEW_LINK_REGISTRY, REVIEW_LINK_ROWS]).toStrictEqual([[`WS#${ONE}#DOCSHARE_IDS`], [`WS#${ONE}#DOCSHARE#*`]]);
+    // And (the entry after 7.299.00) its projects' voice session rows, by DeleteItem alone; (8.00.00, G111) the MCP
+    // credentials' one partition and the five attributes read there.
+    expect([PROJECT_CLAIM_PARTITIONS, REVIEW_LINK_ROUTE_PARTITIONS, VOICE_SESSION_PARTITIONS, REVIEW_LINK_REGISTRY,
+      REVIEW_LINK_ROWS, MCP_TOKEN_PARTITIONS, MCP_TOKEN_ATTRIBUTES]).toStrictEqual([
+      ['PROJECT_ID#*'], ['DOCSHARE#*'], ['VOICE#*'], [`WS#${ONE}#DOCSHARE_IDS`], [`WS#${ONE}#DOCSHARE#*`], ['MCPGTOKEN'],
+      ['pk', 'sk', 'workspace', 'token_id', 'created_by']]);
     expect(on('Projects')).toStrictEqual(sorted([
       { actions: ['dynamodb:BatchWriteItem', 'dynamodb:Query'], index: null, condition: keys(PROJECTS_TABLE_PARTITIONS) },
       { actions: ['dynamodb:BatchWriteItem', 'dynamodb:Query'], index: null, condition: keys(REVIEW_LINK_REGISTRY) },
@@ -297,8 +299,6 @@ describe('the voc-workspace-delete job', () => {
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace', 'token_id', 'created_by'] },
         StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } } },
     ]));
-    expect([MCP_TOKEN_PARTITIONS, MCP_TOKEN_ATTRIBUTES]).toStrictEqual([['MCPGTOKEN'],
-      ['pk', 'sk', 'workspace', 'token_id', 'created_by']]);
   });
 
   it('voc-jobs: Query and BatchWriteItem of one workspace\'s project partitions only', () => {

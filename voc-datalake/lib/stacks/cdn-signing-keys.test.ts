@@ -332,7 +332,7 @@ describe('handler: the digest key (8.00.00, G79)', () => {
 
     expect(parameters.store.get(DIGEST_PARAMETER)).toBe('ab'.repeat(32));
     expect(parameters.create).toHaveBeenCalledExactlyOnceWith(DIGEST_PARAMETER, 'ab'.repeat(32), KEY_ID);
-    expect(generateDigest).toHaveBeenCalledOnce();
+    expect(generateDigest).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('keeps a key already there', async () => {

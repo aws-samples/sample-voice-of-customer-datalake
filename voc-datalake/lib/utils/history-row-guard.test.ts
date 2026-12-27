@@ -158,11 +158,17 @@ describe('plugin config history rows across every stack', () => {
       .toStrictEqual(['VocProcessingStack/RetentionWorkerRetentionRole']);
   });
 
-  it.each(roleWriters.filter((holder) => ownDenies(holder.key) !== undefined).map((holder) => [holder.key]))(
-    '%s (its guards\' Denies in a policy of its own) carries its history Deny there, and attaches no history policy',
+  const ownDeniesHolders = roleWriters.filter((holder) => ownDenies(holder.key) !== undefined).map((holder) => [holder.key]);
+  it.each(ownDeniesHolders)(
+    '%s (its guards\' Denies in a policy of its own) attaches no history policy and carries no history Deny elsewhere',
     (key) => {
       expect(attachedHistoryPolicies(key)).toStrictEqual([]);
       expect(historyDenies(writers.find((holder) => holder.key === key)?.statements ?? [])).toStrictEqual([]);
+    });
+
+  it.each(ownDeniesHolders)(
+    '%s (its guards\' Denies in a policy of its own) carries its one history Deny there',
+    (key) => {
       const [deny, ...more] = historyDenies(ownDenies(key)?.statements ?? []);
       expect(more).toStrictEqual([]);
       expect([deny?.Action ?? []].flat().sort(byCodeUnit)).toStrictEqual(DENIED[WRITERS[key] ?? 'NoWrites']);
