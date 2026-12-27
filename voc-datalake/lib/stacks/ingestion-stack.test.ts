@@ -14,6 +14,8 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 import {
   IMPORT_ABORT_MULTIPART_DAYS,
+  IMPORT_ARCHIVE_GLACIER_DAYS,
+  IMPORT_ARCHIVED_TAG,
   IMPORT_NONCURRENT_VERSION_DAYS,
   IMPORT_STAGED_EXPIRATION_DAYS,
   S3_IMPORT_BUCKET_ENV,
@@ -87,6 +89,23 @@ describe('VocIngestionStack S3 import bucket', () => {
       },
       { Id: 'remove-expired-delete-markers', Status: 'Enabled', ExpiredObjectDeleteMarker: true },
       expect.objectContaining({ Id: 'move-processed-to-glacier', Prefix: 'processed/' }),
+    ]));
+  });
+
+  it('moves the tagged workspace archive copies to Glacier on the root archive day', () => {
+    // G223: a prefix rule cannot name ws/{ws}/processed/, so the copies carry IMPORT_ARCHIVED_TAG.
+    expect(IMPORT_ARCHIVE_GLACIER_DAYS).toBe(30);
+    expect(bucket.Properties.LifecycleConfiguration.Rules).toStrictEqual(expect.arrayContaining([
+      expect.objectContaining({
+        Id: 'move-tagged-archive-to-glacier',
+        Status: 'Enabled',
+        TagFilters: [{ Key: IMPORT_ARCHIVED_TAG, Value: 'true' }],
+        Transitions: [{ StorageClass: 'GLACIER', TransitionInDays: IMPORT_ARCHIVE_GLACIER_DAYS }],
+      }),
+      expect.objectContaining({
+        Id: 'move-processed-to-glacier',
+        Transitions: [{ StorageClass: 'GLACIER', TransitionInDays: IMPORT_ARCHIVE_GLACIER_DAYS }],
+      }),
     ]));
   });
 

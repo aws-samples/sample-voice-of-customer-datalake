@@ -396,8 +396,10 @@ The S3 import bucket (`voc-import-<account>-<region>`, `VocIngestionStack` outpu
 `.jsonl` file uploaded under `<source>/` triggers the `s3_import` ingestor, which queues each row for
 processing under the source `S3 - <source>`. The bucket is versioned (an overwrite or delete is
 recoverable for 7 days), staged files expire 90 days after upload, and `processed/` is reserved
-(moved to Glacier after 30 days; that rule covers the bucket's root `processed/` only, so a workspace's
-`ws/{ws}/processed/` copies keep their storage class until they expire). The import bucket is an inbox, not the archive: before a file is read,
+(moved to Glacier after 30 days; a workspace's `ws/{ws}/processed/` copies move on the same day by the object tag
+`voc-import-archived=true`, since a lifecycle prefix takes no wildcard: the migration's copy step puts it on each copy,
+and a file an operator archives there by hand needs it too, e.g. `aws s3api put-object … --tagging voc-import-archived=true`;
+a copy made before 8.00.00 has no tag and keeps its storage class until it expires). The import bucket is an inbox, not the archive: before a file is read,
 its original goes to the raw lake (`raw/s3_import/…`, above) when the `s3_import` profile keeps whole
 files. Reprocess works on staged files only: once a file has expired, `POST /s3-import/reprocess`
 answers 404 naming the raw copy, and the file is uploaded again from it. Administrators use the file

@@ -22,7 +22,9 @@ decisions, the S3 client injected.
 - **As it was** (addition 3): its content type, cache control, encoding, disposition and language, its user metadata
   (``connector``, ``connector-version`` and the rest), its tags, and its encryption (the same customer-managed key:
   ``SSEKMSKeyId``, and the bucket key setting); a ``processed/`` copy also carries its source's date,
-  ``voc-source-uploaded`` (``source_stamp``, 7.477.00), compared and read back with the rest. In the raw bucket the copy wakes no ingestion and no extraction: its
+  ``voc-source-uploaded`` (``source_stamp``, 7.477.00), compared and read back with the rest, and the tag
+  ``ARCHIVED_TAG`` (8.00.00, the bucket's Glacier rule; left out of every compare). In the raw bucket the copy wakes
+  no ingestion and no extraction: its
   one notification target is the product-doc extractor, on ``projects/`` and on ``ws/`` by upload suffix, and its
   handler takes only ``ws/{ws}/projects/{id}/product_docs/raw/…`` (a full match), so a copied ``.txt`` or ``.md`` under
   ``ws/{d}/raw/`` or ``ws/{d}/silver/`` invokes it and is dropped there. In the S3 import bucket (7.436.00's
@@ -168,6 +170,12 @@ SOURCE_UNDATED: Final = 'source_undated'
 COPY_UNSTAMPED: Final = 'copy_unstamped'
 #: The families whose copies carry it: only the import bucket's archived files, which the bucket's 90-day rule expires.
 STAMPED_FAMILIES: Final = frozenset(PROCESSED_PREFIXES)
+#: G223: the tag (value ``true``) each of those copies is put with, which the import bucket's lifecycle rule moves to
+#: GLACIER on the root ``processed/``'s day (lib/stacks/ingestion-stack.ts ``IMPORT_ARCHIVED_TAG``: a prefix rule cannot
+#: name ``ws/{ws}/processed/``). It is the bucket's own marker, not the source's: left out of every tag set read
+#: (``_tags``), so the digests, the compare with a copy there and M3's read-back see the source's tags alone, and a copy
+#: made before 8.00.00 without it is still ``already``.
+ARCHIVED_TAG: Final = 'voc-import-archived'
 
 
 def source_stamp(family: str, source: Mapping[str, Any]) -> dict[str, str]:
@@ -301,12 +309,16 @@ def headers_digest(headers: Mapping[str, Any], tags: Mapping[str, str]) -> str:
 
 
 def _tags(s3: Any, bucket: str, key: str) -> dict[str, str]:
-    return {str(tag['Key']): str(tag['Value']) for tag in s3.get_object_tagging(Bucket=bucket, Key=key).get('TagSet', [])}
+    """``key``'s tags, without the lifecycle marker ``ARCHIVED_TAG``."""
+    tag_set = s3.get_object_tagging(Bucket=bucket, Key=key).get('TagSet', [])
+    return {str(tag['Key']): str(tag['Value']) for tag in tag_set if str(tag['Key']) != ARCHIVED_TAG}
 
 
-def _put_arguments(headers: Mapping[str, Any], tags: Mapping[str, str]) -> dict[str, Any]:
-    """PutObject's (and CreateMultipartUpload's) arguments for a copy with ``headers`` and ``tags``."""
-    return {**headers, **({'Tagging': urlencode(sorted(tags.items()))} if tags else {})}
+def _put_arguments(headers: Mapping[str, Any], tags: Mapping[str, str], family: str) -> dict[str, Any]:
+    """PutObject's (and CreateMultipartUpload's) arguments for a copy of ``family`` with ``headers`` and ``tags``, and,
+    for a stamped family's copy, the lifecycle marker ``ARCHIVED_TAG``."""
+    put = {**tags, **({ARCHIVED_TAG: 'true'} if family in STAMPED_FAMILIES else {})}
+    return {**headers, **({'Tagging': urlencode(sorted(put.items()))} if put else {})}
 
 
 def _chunks(body: Any, size: int) -> Iterator[bytes]:
@@ -465,7 +477,7 @@ def _write(s3: Any, where: tuple[str, str, str], body: Any, size: int, data: byt
     carrying the bytes' SHA-256 (a rewritten body whatever it grew to, else up to ``SINGLE_PUT_MAX``), or a multipart
     upload; ``renew`` called before each write and ``digest`` fed as they go."""
     bucket, target, family = where
-    arguments = _put_arguments(*kept)
+    arguments = _put_arguments(*kept, family)
     if data is not None or size <= SINGLE_PUT_MAX:
         if data is None:
             data = _whole(body.read(), size, family)
