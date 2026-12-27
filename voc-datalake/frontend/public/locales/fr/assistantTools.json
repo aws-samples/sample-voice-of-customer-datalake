@@ -285,8 +285,11 @@
         "url": "URL de la page d'avis",
         "max_pages": "Pages max. par exécution",
         "max_reviews": "Limite d'avis",
-        "radar_brand": "Source Radar"
-      }
+        "radar_brand": "Source Radar",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Respecté : les pages que le site interdit sont ignorées",
+      "robotsIgnored": "Ignoré : les pages que le robots.txt du site interdit sont récupérées"
     },
     "users": {
       "userFields": "Détails de l’utilisateur",

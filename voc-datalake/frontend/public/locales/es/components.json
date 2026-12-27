@@ -913,6 +913,16 @@
       "cancel": "Cancelar",
       "failed": "No se resolvió. {{reason}}",
       "resolved": "Parte de participantes resuelta por un administrador el {{at}}: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Memoria de los agentes: levantar un rechazo",
+      "description": "Un borrado por correo electrónico rechaza para siempre a la persona en la memoria de los agentes de ingeniería. Levántelo cuando se la pueda recordar de nuevo (lo pidió, o se borró una dirección equivocada). El rechazo queda registrado; el levantamiento se registra con su motivo.",
+      "emailLabel": "Correo electrónico de la persona borrada",
+      "reasonLabel": "Por qué se levanta el rechazo",
+      "reasonHint": "Se guarda para siempre en el registro de auditoría. Indique un ticket o la solicitud, nunca el nombre ni el correo de la persona.",
+      "submit": "Levantar el rechazo",
+      "lifted": "Rechazo levantado. La memoria de los agentes puede volver a recordar a esta persona; un nuevo borrado la rechaza de nuevo.",
+      "failed": "No se levantó. {{reason}}"
     }
   },
   "legalBasis": {

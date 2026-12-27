@@ -311,6 +311,8 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
         'PUT /settings/sources', 'POST /settings/erasure',
         # 8.00.00: an admin's resolution of an erasure's unfinished participants part (shared/erasure_resolution.py).
         'POST /settings/erasure/<job_id>/resolve-participants',
+        # 8.00.00: an admin's lift of a person's refusal to the agents' memory (shared/erasure_lift.py).
+        'POST /settings/erasure/agent-memory-lift',
         'PUT /settings/email-inbox', 'POST /settings/email-inbox/feedback-type-dimension',
     }),
     'users_handler.py': frozenset({
@@ -1011,6 +1013,7 @@ def _resolves(source: str) -> bool:
 WORKSPACE_PARTIAL: dict[str, tuple[str, str, frozenset[str]]] = {
     'settings_handler.py': ('_erasure_workspace', ERASURE_GATE, frozenset({
         'POST /settings/erasure', 'GET /settings/erasure', 'POST /settings/erasure/<job_id>/resolve-participants',
+        'POST /settings/erasure/agent-memory-lift',
     })),
 }
 

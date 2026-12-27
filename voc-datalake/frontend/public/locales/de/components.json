@@ -877,6 +877,16 @@
       "cancel": "Abbrechen",
       "failed": "Nicht erledigt. {{reason}}",
       "resolved": "Teilnehmerteil am {{at}} von einem Admin als erledigt markiert: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Gedächtnis der Agenten: eine Sperre aufheben",
+      "description": "Eine Löschung per E-Mail sperrt die Person dauerhaft für das Gedächtnis der Engineering-Agenten. Heben Sie die Sperre auf, wenn sie sich wieder an die Person erinnern dürfen (sie hat darum gebeten, oder die falsche Adresse wurde gelöscht). Die Sperre bleibt dokumentiert; die Aufhebung wird mit Ihrer Begründung festgehalten.",
+      "emailLabel": "E-Mail der gelöschten Person",
+      "reasonLabel": "Warum die Sperre aufgehoben wird",
+      "reasonHint": "Dauerhaft im Prüfprotokoll gespeichert. Nennen Sie ein Ticket oder die Anfrage, nie den Namen oder die E-Mail der Person.",
+      "submit": "Sperre aufheben",
+      "lifted": "Sperre aufgehoben. Das Gedächtnis der Agenten darf sich wieder an diese Person erinnern; eine neue Löschung sperrt sie erneut.",
+      "failed": "Nicht aufgehoben. {{reason}}"
     }
   },
   "legalBasis": {

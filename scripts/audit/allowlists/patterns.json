@@ -424,15 +424,15 @@
     },
     {
       "rule": "boto3-in-function",
-      "path": "voc-datalake/lambda/custom_resources/plans_backfill_born.py",
+      "path": "voc-datalake/lambda/custom_resources/born_mark.py",
       "scope": "handler",
       "reason": "a CloudFormation custom resource, as retention_defaults_born.py: runs once at the stack's creation, never on a request path"
     },
     {
       "rule": "utc-now-iso",
-      "path": "voc-datalake/lambda/custom_resources/plans_backfill_born.py",
+      "path": "voc-datalake/lambda/custom_resources/born_mark.py",
       "scope": "put_mark",
-      "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from), as retention_defaults_born.py; the mark's at is informational (plans_store.backfill_done reads only that the mark exists)"
+      "reason": "an inline custom resource (Code.fromInline: one file, no shared/ to import now_iso from), as retention_defaults_born.py; the mark's at is informational (plans_store.backfill_done and review_date_index.index_ready read only that the mark exists and its all_scopes)"
     },
     {
       "rule": "swallowed-exception",

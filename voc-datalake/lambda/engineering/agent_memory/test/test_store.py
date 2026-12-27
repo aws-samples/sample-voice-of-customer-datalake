@@ -27,7 +27,6 @@ from engineering.agent_memory.store import (
     ARCHIVED,
     DRAFT,
     PROPOSED,
-    TOMBSTONE_PK,
     AgentMemoryConflict,
     AgentMemoryForbidden,
     AgentMemoryNotFound,
@@ -37,7 +36,10 @@ from engineering.agent_memory.store import (
 from engineering.board.test.table import TABLE, engineering_table
 from engineering.knowledge.notes import CitationRules
 from engineering.knowledge.store import Actor
+from shared import agent_memory_lifts as lifts
+from shared.agent_memory_lifts import TOMBSTONE_PK
 from shared.delete_audit import AUDIT_PK
+from shared.exceptions import ConflictError, NotFoundError
 
 WS = 'default'
 CONN, OTHER = 'conn-harbor', 'conn-lantern'
@@ -680,3 +682,56 @@ def test_an_erased_person_is_refused_in_every_scope_and_no_reference_comes_back(
     assert rows(world, DANA_OWN.partition(WS)) == []
     assert [v.version for v in world.store.agent_memory_history(WS, REPO, repo_id, by=ADMIN)] == [1]
     assert world.store.confirm_agent_memory(WS, REPO, repo_id, by=MEMBER).counted   # everyone else carries on
+
+
+# ── a refusal lifted, and refused again (8.00.00, shared/agent_memory_lifts.py; D4: no tombstone ever changes) ──
+
+def _get(world: World):
+    return lambda pk, sk: world.client.get_item(TableName=TABLE, Key={'pk': {'S': pk}, 'sk': {'S': sk}},
+                                                ConsistentRead=True).get('Item')
+
+
+def _lift(world: World, ws: str | None, at: str) -> dict[str, str]:
+    recorded: list[dict[str, str]] = []
+    lift = lifts.lift_refusal(world.client, TABLE, _get(world), lifts.tombstone_sk(DANA.id, ws), by_sub=ADMIN.id,
+                              reason='Ticket SEC-77: asked to be remembered again', now=at, record=recorded.append)
+    assert len(recorded) == 1   # recorded first, once
+    return lift
+
+
+def test_a_lifted_person_is_remembered_again_and_a_later_erasure_refuses_them_again(world: World) -> None:
+    world.store.erase_person_memories(WS, DANA.id, by=ADMIN, legal_basis='GDPR art. 17 request 42')
+    base = hashlib.sha256(DANA.id.encode()).hexdigest()
+    lift = _lift(world, None, '2026-11-20T10:00:00+00:00')
+    assert (lift['tombstone_sk'], lift['tombstone_at']) == (base, START.isoformat())
+    write(world, DANA_OWN, mine(DANA), DANA)                 # no longer refused: her own memory is kept
+    assert len(rows(world, DANA_OWN.partition(WS), 'MEM#')) == 1
+    world.store.erase_person_memories(WS, DANA.id, by=ADMIN, legal_basis='GDPR art. 17 request 43')
+    tombstones = sorted(row['sk']['S'] for row in rows(world, TOMBSTONE_PK))
+    assert tombstones == [base, f'{base}#2026-11-20T10:00:00+00:00']   # the first one kept as it was
+    with pytest.raises(AgentMemoryForbidden):
+        write(world, DANA_OWN, mine(DANA), DANA)
+    # and lifted again: the chain's next tombstone is the one lifted
+    assert _lift(world, None, '2026-11-25T10:00:00+00:00')['tombstone_sk'] == f'{base}#2026-11-20T10:00:00+00:00'
+    write(world, DANA_OWN, mine(DANA), DANA)
+
+
+def test_a_refusal_is_lifted_once_and_a_rerun_erasure_writes_no_second_tombstone(world: World) -> None:
+    world.store.erase_person_memories(WS, DANA.id, by=ADMIN, legal_basis='GDPR art. 17 request 42')
+    _lift(world, None, '2026-11-20T10:00:00+00:00')
+    with pytest.raises(ConflictError):
+        _lift(world, None, '2026-11-21T10:00:00+00:00')
+    with pytest.raises(NotFoundError):
+        _lift(world, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '2026-11-21T10:00:00+00:00')   # no tombstone of that scope
+    assert len(rows(world, lifts.LIFT_PK)) == 1
+    world.store.erase_person_memories(WS, DANA.id, by=ADMIN, legal_basis='GDPR art. 17 request 43')
+    world.store.erase_person_memories(WS, DANA.id, by=ADMIN, legal_basis='GDPR art. 17 request 43')   # a re-run
+    assert len(rows(world, TOMBSTONE_PK)) == 2
+
+
+def test_a_chain_past_its_bound_reads_as_refused() -> None:
+    """Fail closed: a person erased and lifted more than ``MAX_CYCLES`` times is refused until lifted by hand."""
+    def get(pk: str, sk: str) -> dict[str, Any]:
+        return {'lifted_at': {'S': 'x'}} if pk == lifts.LIFT_PK else {'deleted_at': {'S': 'x'}}
+    assert lifts.is_refused(get, WS, DANA.id) is True
+    assert lifts.next_tombstone_sk(get, lifts.tombstone_sk(DANA.id, None)) is None

@@ -913,6 +913,16 @@
       "cancel": "Cancelar",
       "failed": "Não resolvido. {{reason}}",
       "resolved": "Parte de participantes resolvida por um administrador em {{at}}: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Memória dos agentes: levantar uma recusa",
+      "description": "Um apagamento por e-mail recusa a pessoa para sempre na memória dos agentes de engenharia. Levante-a quando ela puder ser lembrada de novo (pediu isso, ou o endereço errado foi apagado). A recusa fica registrada; o levantamento é registrado com o seu motivo.",
+      "emailLabel": "E-mail da pessoa apagada",
+      "reasonLabel": "Por que a recusa é levantada",
+      "reasonHint": "Guardado para sempre no registro de auditoria. Indique um ticket ou o pedido, nunca o nome ou o e-mail da pessoa.",
+      "submit": "Levantar a recusa",
+      "lifted": "Recusa levantada. A memória dos agentes pode lembrar esta pessoa de novo; um novo apagamento a recusa de novo.",
+      "failed": "Não foi levantada. {{reason}}"
     }
   },
   "legalBasis": {

@@ -106,6 +106,7 @@ from shared.metric_keys import (
 )
 from shared.problem_aggregation import PROBLEM_READ, SlimRead, aggregate_problems, parse_problem_query
 from shared.response_cache import memoized_route, request_versions
+from shared.review_date_index import index_ready, read_review_window
 from shared.scoped_query import SortRange, query_partition
 from shared.time_budget import ROW_CAP_PARTIAL_REASON, WalkBudget, budgeted_days
 from shared.urgent_pages import URGENCY_KEY_FIELDS, UrgentPage, read_urgent_page
@@ -304,8 +305,10 @@ def _aggregates_query(partition_attribute: str, partition: str, *, sort: SortRan
 # A review can never be imported before it was written, so at date granularity
 # `date(source_created_at) <= date`. That means the import-date window queried
 # via gsi1-by-date always CONTAINS every item whose review date falls in the
-# same window — review-basis filtering is a post-filter over the same window,
-# with no extra GSI required.
+# same window — review-basis filtering is a post-filter over the same window.
+# Since 8.00.00 a review window reads its own days from gsi6-by-review-date once
+# the scope's backfill mark exists (`_review_index_rows`, shared/review_date_index.py),
+# and walks the import days as above until then (and for all time).
 
 
 def _query_partition(
@@ -463,10 +466,13 @@ def _scan_window_items(
     containment note above).
     """
     channel_rows = _channel_rows(days, extra, scope) if slim else None
+    review_rows = None if channel_rows is not None else _review_index_rows(days, date_basis, extra, read)
     if channel_rows is not None:
         items, is_partial = channel_rows
         # (the channel index is read from the window's first day on: a window ending on `until` stops there)
         items = before_end(items, _window_until())
+    elif review_rows is not None:
+        items, is_partial = review_rows
     else:
         items, is_partial = _scan_recent_items(
             days, sources=extra.sources, scope=scope, row_condition=extra.row_condition(),
@@ -475,6 +481,24 @@ def _scan_window_items(
         cutoff = _basis_cutoff(days)
         items = [i for i in items if basis_date(i, date_basis) >= cutoff] if cutoff else items
     return items, is_partial
+
+
+def _review_index_rows(
+    days: int, date_basis: str, extra: ItemFilters, read: SlimRead | None,
+) -> tuple[list[dict[str, Any]], bool] | None:
+    """A review-date window's rows from ``gsi6-by-review-date`` (shared/review_date_index.py): the reviews written in
+    the requested window, each read from the table (``read``'s fields, or whole rows), at most the walk's soft cap.
+
+    None on the import basis, before the request's scope is backfilled (its mark), for an all-time window (no first
+    day) or without the index: the caller walks the import days. The sources, the channel, the caller's scope and the
+    other filters are applied by the caller (``_scoped_window_items``) and the review cutoff by ``_scan_window_items``.
+    """
+    if date_basis != DATE_BASIS_REVIEW or not index_ready(_ws_scope()):
+        return None
+    projected = _read_with_filters(read, extra)
+    return read_review_window(
+        _feedback_table(), _ws_scope(), _basis_cutoff(days), fields=projected.fields if projected else (),
+        budget=_walk_budget(), max_rows=projected.soft_cap if projected else MAX_FEEDBACK_OFFSET)
 
 
 def _caller_scope() -> CategoryScope:

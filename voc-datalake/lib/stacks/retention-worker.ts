@@ -407,6 +407,9 @@ export const WORKSPACE_PRODUCT_DOC_READS = [`ws/${WORKSPACE_ID_PATTERN}/projects
 const ISSUE_CLAIM_ATTRIBUTES = ['pk', 'sk', 'feedback_id', 'engineering_run_id', 'erased_evidence'];
 const ENGINEERING_RUN_ATTRIBUTES = ['pk', 'sk', 'feedback', 'erased_evidence'];
 const AGENT_MEMORY_AUDIT_PARTITIONS = ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'];
+/** A person's refusals and their lifts (lambda/shared/agent_memory_lifts.py `TOMBSTONE_PK`, `LIFT_PK`), read by key. */
+const AGENT_MEMORY_REFUSAL_PARTITIONS = ['AUDIT#tombstone#agent_memory_person',
+  'AUDIT#tombstone_lift#agent_memory_person'];
 const AGENT_MEMORY_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'prov_person', 'approved_by', 'by'];
 /** A re-keyed confirmation row (erasure.py `CONFIRMATION_ATTRIBUTES`): the only item the memory partitions' put
  *  writes. IAM cannot pin the sort key: that put, and the delete there, reach any memory row of any memory partition;
@@ -546,6 +549,14 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
   }));
   walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.agentMemory,
     AGENT_MEMORY_UPDATE_ATTRIBUTES, { noReturnValues: true }));
+  // (8.00.00) The tombstone's key in its chain: the person's tombstones and their lifts, read by key
+  // (lambda/shared/agent_memory_lifts.py `next_tombstone_sk`), so an erasure after an admin's lift refuses them again.
+  walks.addStatements(new iam.PolicyStatement({
+    sid: 'GetAgentMemoryRefusals',
+    actions: ['dynamodb:GetItem'],
+    resources: [engineeringTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': AGENT_MEMORY_REFUSAL_PARTITIONS } },
+  }));
   // (The directory's AdminGetUser is in the reads policy since 7.170.00, in every build: createRetentionWorker.)
   // The role's own policy: the erasure's tombstone and delete record, a re-keyed confirmation row (its attributes
   // only) and the person's rows' deletes, one statement (8.00.00 per workspace: the inline policy's size, with every

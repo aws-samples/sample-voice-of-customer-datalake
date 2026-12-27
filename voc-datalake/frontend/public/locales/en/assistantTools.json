@@ -278,8 +278,11 @@
         "url": "Review page URL",
         "max_pages": "Max pages per run",
         "max_reviews": "Review limit",
-        "radar_brand": "Radar source"
-      }
+        "radar_brand": "Radar source",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Honoured: pages the site disallows are skipped",
+      "robotsIgnored": "Ignored: pages the site's robots.txt disallows are fetched"
     },
     "users": {
       "userFields": "User details",

@@ -102,6 +102,7 @@ from shared.dimension_config import (
 )
 from shared.engagement_config import BRAND_KEY
 from shared.erasure_listing import erasure_page, parse_cursor
+from shared.erasure_lift import lift_requested
 from shared.erasure_resolution import resolve_participants
 from shared.erasure_scope import (
     fail_unstarted_job,
@@ -3388,6 +3389,21 @@ def resolve_erasure_participants_route(job_id: str):
         by_sub=get_caller_subject(app.current_event.raw_event), reason=reason, now=now_iso())
     logger.info('Erasure participants resolved', extra={'job_id': job_id})
     return {'success': True, 'job_id': job_id, 'participants_resolution': resolution}
+
+
+@app.post("/settings/erasure/agent-memory-lift")
+@tracer.capture_method
+def lift_agent_memory_refusal_route():
+    """Lift a person's refusal to the engineering agents' memory (8.00.00, shared/erasure_lift.py): ``{email,
+    reason}`` → ``{success, lift}``, recorded first. Without ``X-Workspace-Id`` the deployment's admins and its
+    deployment-wide tombstone; with it the workspace's member admins and its own; never a delegated caller (403). 404
+    for no verified account, no refusal or no engineering agents, 409 ``already_lifted``, 400 for a reason the legal
+    basis's rules refuse."""
+    event = app.current_event.raw_event
+    context = require_erasure_admin(_erasure_workspace, event, write=True)
+    lift = lift_requested(json_object_body(app), event, context, _configured_table(), now=now_iso())
+    logger.info('Agent memory refusal lifted', extra={'workspace_id': context.ws if context is not None else None})
+    return {'success': True, 'lift': lift}
 
 
 @app.get("/settings/erasure")

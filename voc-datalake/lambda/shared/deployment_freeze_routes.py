@@ -374,6 +374,9 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
                  '_refuse_a_deployment_erasure_past_the_move)', _AGG, 'jobs_records', 'POST /settings/erasure'),
         **_place("an admin's resolution of a deployment erasure job's participants part (8.00.00), kept on the job's "
                  'record and its own audit row', _AGG, 'jobs_records', 'POST /settings/erasure/<job_id>/resolve-participants'),
+        **_place("an admin's lift of a person's refusal to the agents' memory (8.00.00, shared/erasure_lift.py): the "
+                 "deployment's tombstone's lift and its audit row, kept for good; with a header the workspace's own",
+                 'voc-engineering', 'audit', 'POST /settings/erasure/agent-memory-lift'),
     },
     'retention_windows_routes.py': _place("the platform's retention windows", _AGG, 'platform',
                                           'PUT /settings/retention-windows'),

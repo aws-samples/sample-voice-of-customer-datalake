@@ -218,7 +218,7 @@ def in_workspace(meta: Mapping[str, Any] | None, ws: str) -> bool:
 
 #: (W6b) The mark the plans' registry backfill writes at the end of a full ``--apply``
 #: (scripts/workspaces/plans_registry_backfill.py), and VocCoreStack's creation on a deployment born on workspaces
-#: (custom_resources/plans_backfill_born.py: it has no older plan): until it exists, plans approved in a workspace
+#: (custom_resources/born_mark.py: it has no older plan): until it exists, plans approved in a workspace
 #: before 7.617.00 may be in no registry, and the workspace's export and hard delete say so. In the plans' own key
 #: space (``PLAN#``, no plan id's shape, and no ``META``), so the roles that read plans read it.
 BACKFILL_MARK: Final = {'pk': f'{PLAN_PK_PREFIX}registry_backfill', 'sk': 'MARK'}

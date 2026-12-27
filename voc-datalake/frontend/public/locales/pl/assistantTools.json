@@ -264,7 +264,8 @@
         "max_reviews": "Limit opinii",
         "radar_brand": "Źródło Radar",
         "id": "ID",
-        "app_id": "ID aplikacji w App Store"
+        "app_id": "ID aplikacji w App Store",
+        "ignore_robots_txt": "robots.txt"
       },
       "nothingSaved": "Nic nie zostanie zapisane, dopóki nie zatwierdzisz.",
       "savedFields": "Pola, które zostaną zapisane",
@@ -276,7 +277,9 @@
       "none": "Brak",
       "notSet": "Nie ustawiono",
       "unchangedFields_few": "{{count, number}} niezmienione pola",
-      "unchangedFields_many": "{{count, number}} niezmienionych pól"
+      "unchangedFields_many": "{{count, number}} niezmienionych pól",
+      "robotsHonoured": "Respektowany: strony, których witryna zabrania, są pomijane",
+      "robotsIgnored": "Ignorowany: strony, których zabrania robots.txt witryny, są pobierane"
     },
     "users": {
       "userFields": "Dane użytkownika",

@@ -33,8 +33,52 @@ export function expectOneSeed(template: Template, type: string, tableId: string)
   expect(seeds[0]?.Properties.Release).toBe(appVersion());
 }
 
+/** A backfill mark's seed (creation-seed-grants.ts createBornMarkSeed): a seed's properties and the mark's. */
+const MarkSeedSchema = z.object({
+  Properties: z.object({
+    ServiceToken: z.unknown(), TableName: z.unknown(), Release: z.string(), DataTableName: z.unknown().optional(),
+    MarkPk: z.string(), MarkSk: z.string(), Flags: z.array(z.string()).optional(),
+  }).strict(),
+});
+
+/** What a mark seed names besides its table: the mark's key, its flags and the data table's logical id. */
+export interface ExpectedMark {
+  readonly markPk: string;
+  readonly markSk: string;
+  readonly flags?: readonly string[];
+  readonly dataTableId?: string;
+}
+
+/** `template` holds exactly one mark seed of `type`, writing `tableId`, this release, and `mark`, nothing more. */
+export function expectOneMarkSeed(template: Template, type: string, tableId: string, mark: ExpectedMark): void {
+  const seeds = Object.values(template.findResources(type)).map((resource) => MarkSeedSchema.parse(resource));
+  expect(seeds).toHaveLength(1);
+  const properties = seeds[0]?.Properties;
+  expect(properties === undefined ? undefined : {
+    TableName: properties.TableName, Release: properties.Release, DataTableName: properties.DataTableName,
+    MarkPk: properties.MarkPk, MarkSk: properties.MarkSk, Flags: properties.Flags,
+  }).toStrictEqual({
+    TableName: { Ref: tableId }, Release: appVersion(),
+    DataTableName: mark.dataTableId === undefined ? undefined : { Ref: mark.dataTableId },
+    MarkPk: mark.markPk, MarkSk: mark.markSk, Flags: mark.flags === undefined ? undefined : [...mark.flags],
+  });
+}
+
 /** A file of the repository (voc-datalake/), read as UTF-8 text. */
 export const repoFile = (...parts: string[]): string => readFileSync(join(__dirname, '..', '..', ...parts), 'utf-8');
+
+/** Every action a creation seed's role may take (creation-seed-grants.ts createCreationSeed) but its logs: the two
+ * describes, its one PutItem and the table key's write-only grant, Decrypt among them. */
+export const CREATION_SEED_ACTIONS: readonly string[] = [
+  'cloudformation:DescribeStacks', 'dynamodb:DescribeTable', 'dynamodb:PutItem', 'kms:Decrypt', 'kms:Encrypt',
+  'kms:GenerateDataKey', 'kms:GenerateDataKeyWithoutPlaintext', 'kms:ReEncryptFrom', 'kms:ReEncryptTo',
+];
+
+/** The actions `statements` allow but `logs:` ones, sorted. */
+export function allowedSeedActions(statements: readonly IamStatement[]): string[] {
+  return statements.filter((statement) => statement.Effect === 'Allow').flatMap((statement) => statementActions(statement))
+    .filter((action) => !action.startsWith('logs:')).sort(byCodeUnit);
+}
 
 /** The properties of every `AWS::Lambda::Function` of `template` whose logical id starts with `idPrefix`. */
 export function inlineFunctions(template: Template, idPrefix: string): z.infer<typeof InlineFunctionSchema>['Properties'][] {

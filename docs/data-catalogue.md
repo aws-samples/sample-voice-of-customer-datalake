@@ -67,6 +67,8 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `gsi3sk` | string | `processed_at` (gsi3-by-urgency) | processor | none | kept / kept |  | always key |
 | `gsi4pk` | string | `FEEDBACK#{feedback_id}` (index gsi4-by-feedback-id) | processor | none | kept / kept |  | always key |
 | `gsi5pk` | string | `CHANNEL#{source_channel}` (index gsi5-by-channel); `CHANNEL#unknown` when the channel is empty | processor, source_update | none | kept / kept |  | key |
+| `gsi6pk` | string | `RDATE#{YYYY-MM-DD}` the review was written (`source_created_at`, never after the processing day, else the processing day; index gsi6-by-review-date, keys only); an item stored before 8.00.00 gets it from the review-date backfill | processor, source_update | none | kept / kept |  | key |
+| `gsi6sk` | string | `{source_created_at}#{feedback_id}` (`{processed_at}#{feedback_id}` when the processing day is used; gsi6-by-review-date) | processor, source_update | none | kept / kept |  | key |
 | `feedback_id` | string | The item id: the same source item has the same id in every workspace, so gsi4-by-feedback-id is keyed on `gsi4pk` | processor | none | kept / kept |  | always |
 | `source_id` | string | The id the source gave the item (its own review / issue id) | producer | none | kept / kept |  | always |
 | `source_platform` | string | The source (plugin id or import path) that sent the item | producer | none | kept / kept |  | always |

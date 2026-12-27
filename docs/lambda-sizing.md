@@ -33,8 +33,9 @@ cost more for little gain: most handlers wait on DynamoDB or Bedrock, so doublin
   ingestor and the product-doc extractor (`VARIABLE_PAYLOAD` in `policy.ts`, each with its reason). Watch their
   peak memory after large imports.
 - **CPU not measured by design:** the deploy-time custom resources listed in `CPU_NOT_MEASURED`
-  (`voc-cdn-signing-keys`, `voc-admin-bootstrap`, `voc-review-registries-seed`, `voc-source-policy-seed`, and, when
-  they exist, `voc-fixture-provider` and `voc-retention-defaults-seed`). Every Python module with a `lambda_handler`,
+  (`voc-cdn-signing-keys`, `voc-admin-bootstrap`, `voc-review-registries-seed`, `voc-source-policy-seed`,
+  `voc-review-index-seed`, and, when they exist, `voc-fixture-provider`, `voc-retention-defaults-seed` and
+  `voc-plans-backfill-seed`). Every Python module with a `lambda_handler`,
   and `voc-chat-stream`, logs the CPU line below.
 - **One step** is one rung of `MEMORY_STEPS_MB` (128, 256, 512, 1024, 1536, 1769, 2048, 3008).
 

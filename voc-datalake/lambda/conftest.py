@@ -101,6 +101,22 @@ def _strict_dynamodb_queries(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _review_date_index_not_ready(monkeypatch):
+    """Every scope reads as not backfilled (shared/review_date_index.py ``index_ready``), with no table read.
+
+    The readiness mark is read once per warm container from voc-aggregates; in a test without that table the read
+    would go to an endpoint that does not exist. So review-date reads walk the import days, as before 8.00.00, unless
+    a test opts in: it seeds the module's ``_ready`` cache or patches ``get_aggregates_table`` itself.
+    """
+    from shared import review_date_index
+
+    review_date_index._ready.clear()
+    monkeypatch.setattr(review_date_index, 'get_aggregates_table', lambda: None)
+    yield
+    review_date_index._ready.clear()
+
+
+@pytest.fixture(autouse=True)
 def _reset_model_cooldowns():
     """Forget per-container model cooldowns between tests.
 

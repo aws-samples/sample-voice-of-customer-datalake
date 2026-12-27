@@ -23,7 +23,8 @@ Two paths (docs/multi-workspace.md, phase 2), chosen per message by ``workspace_
   source profile's ``radar_brand`` claims no workspace message: that is the deployment's Radar setting, so such a
   message is stored as the workspace's own feedback.
 * A message that names none is stored deployment-wide exactly as before (``SOURCE#{source}``, ``LOGS#…``), with
-  ``gsi4pk`` ``FEEDBACK#{id}`` and ``gsi5pk`` ``CHANNEL#{channel}`` for the two re-keyed indexes.
+  ``gsi4pk`` ``FEEDBACK#{id}`` and ``gsi5pk`` ``CHANNEL#{channel}`` for the two re-keyed indexes, and (8.00.00)
+  ``gsi6pk`` ``RDATE#{day written}`` / ``gsi6sk`` for the review-date index (shared/review_date_index.py).
 * A message whose ``workspace_id`` is there but is not a workspace id is rejected like any invalid message
   (``MessageRejectedError``: the DLQ after its retries), never stored deployment-wide instead.
 * A message of a workspace that is not active (``deleting``, or no ``META``) is dropped before anything is read or
@@ -120,6 +121,7 @@ from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESS
 from shared.radar_brands import brand_key
 from shared.radar_routing import BrandLabels
 from shared.raw_fallback import archive_inline_raw
+from shared.review_date_index import item_index_keys
 from shared.silver_provenance import (
     REASON_CSV_CORRECTION,
     REASON_SOURCE_UPDATE,
@@ -1013,6 +1015,8 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
 
     # Remove None values
     built = {k: v for k, v in item.items() if v is not None}
+    # GSI6: by the day the review was written (shared/review_date_index.py), from the stored dates and id.
+    built.update(item_index_keys(built, scope))
     # The heuristic band (shared/usefulness.py): read off the customer's own text and
     # the enrichment, BEFORE the storage policy may reduce the text to its summary.
     built[USEFULNESS_FIELD] = item_usefulness(built)

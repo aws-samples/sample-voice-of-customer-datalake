@@ -913,6 +913,16 @@
       "cancel": "Annuler",
       "failed": "Non résolu. {{reason}}",
       "resolved": "Partie participants résolue par un administrateur le {{at}} : {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Mémoire des agents : lever un refus",
+      "description": "Un effacement par e-mail refuse la personne pour de bon à la mémoire des agents d'ingénierie. Levez ce refus quand on peut de nouveau se souvenir d'elle (elle l'a demandé, ou la mauvaise adresse a été effacée). Le refus reste consigné ; la levée est enregistrée avec votre motif.",
+      "emailLabel": "E-mail de la personne effacée",
+      "reasonLabel": "Pourquoi le refus est levé",
+      "reasonHint": "Conservé pour de bon dans le journal d'audit. Indiquez un ticket ou la demande, jamais le nom ni l'e-mail de la personne.",
+      "submit": "Lever le refus",
+      "lifted": "Refus levé. La mémoire des agents peut de nouveau se souvenir de cette personne ; un nouvel effacement la refuse de nouveau.",
+      "failed": "Non levé. {{reason}}"
     }
   },
   "legalBasis": {

@@ -458,18 +458,22 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
       .filter((action) => !actionsOf(deny).includes(action))).toStrictEqual([]);
   });
 
-  it('only voc-retention (its role and its engineering policy) may put an audit row there, only the erasure\'s two', () => {
+  it('only voc-retention (its role and its engineering policy) may put an audit row there, only the erasure\'s two, '
+    + 'and the settings API only a lift (8.00.00)', () => {
     // Its engineering policy updates voc-engineering, so it is guarded in itself: named a writer of the role's two
     // partitions, never a Deny of the role's own puts (a Deny in any policy of the role would cancel them).
     const ENGINEERING_POLICY = 'VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy';
+    const SETTINGS = 'VocApiStack/SettingsLambdaRole';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
       && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
-    expect(mayPut).toStrictEqual([RETENTION, ENGINEERING_POLICY].sort(byCodeUnit));
+    expect(mayPut).toStrictEqual([RETENTION, ENGINEERING_POLICY, SETTINGS].sort(byCodeUnit));
+    const own = (holder: string) => (engineering.get(holder) ?? [])
+      .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
     for (const holder of [RETENTION, ENGINEERING_POLICY]) {
-      const limit = (engineering.get(holder) ?? []).find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID)
-        && onEngineering(s));
-      expect(limit?.Condition, holder).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
+      expect(own(holder)?.Condition, holder).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
         'dynamodb:LeadingKeys': ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] } });
     }
+    expect(own(SETTINGS)?.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
+      'dynamodb:LeadingKeys': ['AUDIT#tombstone_lift#agent_memory_person'] } });
   });
 }, SYNTH_TIMEOUT_MS);

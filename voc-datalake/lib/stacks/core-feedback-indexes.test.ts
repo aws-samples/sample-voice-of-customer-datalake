@@ -54,6 +54,19 @@ describe('voc-feedback indexes by id and by channel', () => {
     }
     expect([...byName.keys()].sort(byCodeUnit)).toStrictEqual([
       'gsi1-by-date', 'gsi2-by-category', 'gsi3-by-urgency', 'gsi4-by-feedback-id', 'gsi5-by-channel',
+      'gsi6-by-review-date',
     ]);
+  });
+
+  it('keys gsi6 on gsi6pk and gsi6sk, keys only (8.00.00: a review-date reader reads the rows from the table)', () => {
+    const { byName, definitions } = feedbackIndexes();
+    const gsi6 = byName.get('gsi6-by-review-date');
+    expect(gsi6?.KeySchema).toStrictEqual([
+      { AttributeName: 'gsi6pk', KeyType: 'HASH' }, { AttributeName: 'gsi6sk', KeyType: 'RANGE' },
+    ]);
+    expect(gsi6?.Projection).toStrictEqual({ ProjectionType: 'KEYS_ONLY' });
+    expect(definitions).toEqual(expect.arrayContaining([
+      { AttributeName: 'gsi6pk', AttributeType: 'S' }, { AttributeName: 'gsi6sk', AttributeType: 'S' },
+    ]));
   });
 });

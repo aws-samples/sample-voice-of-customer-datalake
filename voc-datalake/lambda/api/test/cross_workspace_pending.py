@@ -382,6 +382,7 @@ PHASE_3: dict[str, frozenset[str]] = {
         'POST /settings/email-inbox/feedback-type-dimension',
         'POST /settings/erasure',
         'POST /settings/erasure/<job_id>/resolve-participants',
+        'POST /settings/erasure/agent-memory-lift',
         'PUT /settings/company-context',
         'PUT /settings/design-system',
         'PUT /settings/design-system/integrations',

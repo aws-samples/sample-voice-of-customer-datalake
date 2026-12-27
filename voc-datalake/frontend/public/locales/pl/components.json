@@ -949,6 +949,16 @@
       "cancel": "Anuluj",
       "failed": "Nie rozwiązano. {{reason}}",
       "resolved": "Część uczestników rozwiązana przez administratora {{at}}: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Pamięć agentów: zniesienie odmowy",
+      "description": "Usunięcie według adresu e-mail na stałe odmawia osobie miejsca w pamięci agentów inżynieryjnych. Znieś odmowę, gdy można ją znów zapamiętać (poprosiła o to albo usunięto błędny adres). Odmowa pozostaje w rejestrze; zniesienie jest zapisywane z Twoim uzasadnieniem.",
+      "emailLabel": "E-mail usuniętej osoby",
+      "reasonLabel": "Dlaczego odmowa jest znoszona",
+      "reasonHint": "Przechowywane na stałe w zapisie audytu. Podaj zgłoszenie lub prośbę, nigdy imienia ani adresu e-mail osoby.",
+      "submit": "Znieś odmowę",
+      "lifted": "Odmowa zniesiona. Pamięć agentów może znów zapamiętać tę osobę; nowe usunięcie ponownie jej odmówi.",
+      "failed": "Nie zniesiono. {{reason}}"
     }
   },
   "legalBasis": {

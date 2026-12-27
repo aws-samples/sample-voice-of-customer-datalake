@@ -285,8 +285,11 @@
         "url": "URL da página de avaliações",
         "max_pages": "Máx. páginas por execução",
         "max_reviews": "Limite de avaliações",
-        "radar_brand": "Fonte do Radar"
-      }
+        "radar_brand": "Fonte do Radar",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Respeitado: as páginas que o site não permite são ignoradas",
+      "robotsIgnored": "Ignorado: as páginas que o robots.txt do site não permite são obtidas"
     },
     "users": {
       "userFields": "Dados do usuário",

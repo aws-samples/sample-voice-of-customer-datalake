@@ -877,6 +877,16 @@
       "cancel": "Cancel",
       "failed": "Not resolved. {{reason}}",
       "resolved": "Participants part resolved by an admin on {{at}}: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Agents' memory: lift a refusal",
+      "description": "An erasure by email refuses the person to the engineering agents' memory for good. Lift it when they may be remembered again (they asked, or the wrong address was erased). The refusal stays on record; the lift is recorded with your reason.",
+      "emailLabel": "Email of the erased person",
+      "reasonLabel": "Why the refusal is lifted",
+      "reasonHint": "Kept for good on the audit record. Name a ticket or the request, never the person's name or email.",
+      "submit": "Lift the refusal",
+      "lifted": "Refusal lifted. The agents' memory may remember this person again; a new erasure refuses them again.",
+      "failed": "Not lifted. {{reason}}"
     }
   },
   "legalBasis": {

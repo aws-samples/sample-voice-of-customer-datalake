@@ -79,7 +79,8 @@ TRANSACT_ATTEMPTS: Final = 3
 #: Where the content marker sits in a review's transaction (``_transaction``: the id marker, the review, then it).
 CONTENT_ENTRY: Final = 2
 # The GSI keys of a feedback item: the radar table has no index, so they are dropped.
-_FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk')
+_FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk',
+                                'gsi6pk', 'gsi6sk')
 
 
 def _items_pk(brand: str, month: str) -> str:

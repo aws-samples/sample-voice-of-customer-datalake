@@ -85,9 +85,10 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
     # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
     'voc-watermarks': ('source',),
-    # voc-feedback (M2h2): ``pk`` and the five index partitions, each as shared/feedback_partitions.py builds it in a
-    # workspace (``WS#{d}#DATE#…`` to ``WS#{d}#CHANNEL#…``), so default's readers and its hard delete find the copies.
-    'voc-feedback': ('pk', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk'),
+    # voc-feedback (M2h2): ``pk`` and the six index partitions, each as shared/feedback_partitions.py builds it in a
+    # workspace (``WS#{d}#DATE#…`` to ``WS#{d}#CHANNEL#…``, and 8.00.00's ``WS#{d}#RDATE#…``), so default's readers and
+    # its hard delete find the copies.
+    'voc-feedback': ('pk', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'gsi6pk'),
     # voc-engineering (3g3-c Option A, M2's engineering step): ``pk`` only; the table has no index.
     'voc-engineering': ('pk',),
     # voc-agents (3g3-c Option A, M2's engineering-agents step): ``pk``, and ``gsi1pk``, its listing index's partition

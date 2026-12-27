@@ -248,8 +248,29 @@ keys prefixed `WS#<ws>#` ([multi-workspace.md](multi-workspace.md)).
 | `gsi3-by-urgency` | `gsi3pk = URGENCY#<urgency>` | `gsi3sk = <timestamp>` | Urgent-item queries (slim projection) |
 | `gsi4-by-feedback-id` | `gsi4pk = FEEDBACK#<id>` | — | Direct lookup independent of source partition |
 | `gsi5-by-channel` | `gsi5pk = CHANNEL#<source_channel>` | `gsi1sk` (processing time) | Channel-filtered lists and metrics; slim projection (`CHANNEL_INDEX_FIELDS` in `lambda/shared/channel_index.py`, `source_channel` included), so a small channel in a big import is read without reading the whole day |
+| `gsi6-by-review-date` | `gsi6pk = RDATE#<day the review was written>` | `gsi6sk = <source_created_at>#<id>` | Review-date windows (`date_basis=review`, 8.00.00); keys only: a reader takes the window's keys and reads the rows from the table (`lambda/shared/review_date_index.py`) |
 
-The date index is keyed by when the processor stored the item, not by the review's own date.
+The date index is keyed by when the processor stored the item, not by the review's own date. The review-date index
+is keyed by the review's own date: `source_created_at`'s day, held to the processing day (a source date after it is a
+source's clock, and such a review sits on its processing day, with its processing time in `gsi6sk`); an item with no
+usable `source_created_at` sits on its processing day, as every review-basis read counts it. The processor writes the
+two keys and a confirmed CSV correction moves them with the review's date (`shared/csv_updates.py`).
+
+**The review-date backfill.** Items stored before 8.00.00 carry no `gsi6pk`. `cd voc-datalake &&
+.venv/bin/python scripts/retention/backfill_review_dates.py` (a dry run; then the same with `--apply`) sets the two keys on
+every `FEEDBACK#` item that has none, one conditional UpdateItem each (the item still there, no key yet: safe to
+re-run or interrupt; nothing is deleted or created), and then marks each scope it read: `REVIEW_INDEX` / `MARK` in
+voc-aggregates for the deployment, `WS#<ws>#REVIEW_INDEX` / `MARK` for a workspace. `--scope all` (the default)
+reads the table once and its deployment mark says `all_scopes`, so a workspace with no review yet, or created later,
+is ready too; `--scope deployment` or `--scope <ws id>` backfills one scope. It costs one Scan of voc-feedback and one
+UpdateItem per item it sets. Until a scope's mark exists (each warm Lambda reads it at most every 5 minutes) its
+review-date reads walk the import days through `gsi1-by-date`, exactly as before; an all-time window always does (it
+has no first day). Run it once on an existing deployment after deploying 8.00.00, and not while a workspace's hard
+delete runs. A deployment created on 8.00.00 or later needs no backfill: its creation writes the deployment's mark
+with `all_scopes` (VocCoreStack's `Custom::ReviewIndexBorn`, `lib/stacks/review-index-seed.ts`, Lambda
+`voc-review-index-seed`: on the stack's create only, on a voc-feedback no older than the stack, never over a mark
+there, never on an update). A workspace's mark goes with
+its other rows when it is deleted (`jobs/workspace_delete/sweeps.py`); the deployment's stays with the platform's.
 
 ### The feedback key: measure, then re-key (the next release's work)
 

@@ -47,6 +47,7 @@ import { DESIGN_ICONS_NAME, DESIGN_ICONS_PREFIX, LOGO_PREVIEW_NAME, LOGO_PREVIEW
 import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
+import { grantAgentMemoryLift } from './api-agent-memory-lift';
 
 /**
  * The `_last_run` watermark keys the scrapers API reads (lambda/shared/connector_last_import.py `last_run_key`), the
@@ -532,6 +533,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // policy for a member admin only (no platform-admin entry); the job's deletes stay voc-retention's.
   ctx.props.userPool.grant(settingsRole, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
   const workspaceResolutionEnv = grantWorkspaceResolution(ctx.props.workspacesTable, settingsRole);
+  // (8.00.00) POST /settings/erasure/agent-memory-lift: key reads and the lift's put in voc-engineering only.
+  const agentMemoryLiftEnv = grantAgentMemoryLift(settingsRole, ctx.props.engineeringTable);
 
   const settingsProps: lambda.FunctionProps = {
     functionName: settingsFunctionName,
@@ -547,6 +550,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     environment: {
       AGGREGATES_TABLE: aggregatesTable.tableName,
       ...workspaceResolutionEnv,
+      ...agentMemoryLiftEnv,
       // The category reprocess worker lives in VocProcessingStack. Named, not
       // imported: the deterministic physical name needs no cross-stack export,
       // and this stack already deploys after Processing.

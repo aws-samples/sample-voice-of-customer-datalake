@@ -73,6 +73,11 @@ const SCRAPER_PROPERTIES: JsonSchemaProperties = {
     description: 'Minutes between scheduled runs; 0 = manual runs only.',
   },
   enabled: { type: 'boolean', description: 'Whether the schedule runs. Leave false unless the user asked to schedule it.' },
+  ignore_robots_txt: {
+    type: 'boolean',
+    description: "true = fetch pages the site's robots.txt disallows. Only when the user says they own the site or may "
+      + 'scrape it regardless; omit otherwise (the scraper honours robots.txt). In update_scraper, false honours it again.',
+  },
   dimension_defaults: { type: 'object', description: 'Dimension values stamped on every review found ({key: value}, from list_dimensions).' },
   tags: { type: 'array', items: { type: 'string' }, maxItems: MAX_LABEL_TAGS, description: 'Tags stamped on every review found.' },
   radar_brand: RADAR_BRAND_PROPERTY,

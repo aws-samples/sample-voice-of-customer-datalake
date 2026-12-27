@@ -112,6 +112,9 @@ const scraperFieldsShape = {
   pagination: paginationSchema.optional(),
   frequency_minutes: z.number().int().min(0).max(SCRAPER_LIMITS.maxFrequencyMinutes).optional(),
   enabled: z.boolean().optional(),
+  /** An admin's opt-out of the site's robots.txt (scrapers_handler.py BOOLEAN_FIELDS; docs/scrapers.md "robots.txt"):
+   * only for a site the user says they own or may scrape regardless. Absent = the scraper honours robots.txt. */
+  ignore_robots_txt: z.boolean().optional(),
   dimension_defaults: dimensionDefaultsSchema.optional(),
   tags: labelTagsSchema.optional(),
   /** '' clears it (an update turning a Radar source back into an ordinary one). */

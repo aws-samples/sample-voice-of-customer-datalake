@@ -278,8 +278,11 @@
         "url": "URL der Bewertungsseite",
         "max_pages": "Max. Seiten pro Lauf",
         "max_reviews": "Bewertungslimit",
-        "radar_brand": "Radar-Quelle"
-      }
+        "radar_brand": "Radar-Quelle",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Beachtet: Seiten, die die Website verbietet, werden übersprungen",
+      "robotsIgnored": "Ignoriert: Seiten, die die robots.txt der Website verbietet, werden abgerufen"
     },
     "users": {
       "userFields": "Benutzerdetails",
