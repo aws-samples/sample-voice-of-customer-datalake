@@ -752,7 +752,12 @@ class TestAnUpdateSetsOnlyWhatWasSent:
         assert ' REMOVE ' not in kwargs['UpdateExpression']
         assert kwargs['Key'] == FORM_KEY
         assert kwargs['ReturnValues'] == 'ALL_NEW'
-        table.put_item.assert_not_called()
+        # The settings it replaces, kept first (8.00.00, TENETS.md D1): the only put, and no revision snapshot.
+        table.put_item.assert_called_once()
+        kept = table.put_item.call_args.kwargs['Item']
+        assert kept['sk'].startswith(f'FORMSETTINGS#{FORM_ID}#')
+        assert (kept['changed'], kept['fields']['name'], kept['fields']['enabled']) == (
+            ['name', 'enabled'], 'Internal name', True)
 
     def test_an_update_of_a_form_that_is_not_there_is_a_404(self, table, api_gateway_event, lambda_context):
         table.get_item.return_value = {}
