@@ -109,17 +109,19 @@ class TestResearchRoute:
         create_job.assert_not_called()
         client.assert_not_called()
 
-    def test_the_fallback_path_answers_the_block_too(self, api_gateway_event, lambda_context):
+    def test_a_missing_research_workflow_is_a_500_before_any_read_or_job(self, api_gateway_event, lambda_context):
+        """8.01.00 (G181): the synchronous fallback is gone; without the state machine nothing starts."""
         from projects_handler import lambda_handler
         event = api_gateway_event(method='POST', path='/projects/p1/research', path_params={'project_id': 'p1'}, body={})
         with patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \
                 patch('projects_handler._require_project_exists'), \
-                patch('projects_handler._methodology_items', return_value=[PERSONA]), \
-                patch('projects_handler.create_job', return_value=('job-1', {})), \
-                patch('projects_handler.run_research', return_value={'success': True, 'job_id': 'job-1'}), \
+                patch('projects_handler._methodology_items', return_value=[PERSONA]) as items, \
+                patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
+                patch('projects_handler.boto3.client') as client, \
                 patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': ''}):
             response = lambda_handler(event, lambda_context)
-        body = json.loads(response['body'])
-        assert response['statusCode'] == 200
-        assert body['job_id'] == 'job-1'
-        assert body['methodology']['skipped'] == [{'step': 'personas', 'reason': 'not_selected'}]
+        assert response['statusCode'] == 500
+        assert 'Research workflow not configured' in response['body']
+        items.assert_not_called()
+        create_job.assert_not_called()
+        client.assert_not_called()

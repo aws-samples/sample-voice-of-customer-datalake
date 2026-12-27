@@ -361,25 +361,13 @@ class TestTheResearchJob:
         world.call('POST', '/projects/p1/research', body={'use_web_search': sent})
         assert world.create_job.call_args.args[3]['use_web_search'] is False
 
-    def test_without_a_state_machine_research_runs_inline(self, world):
-        with patch.object(projects_handler, 'run_research',
-                          return_value={'success': True, 'inline': 1}) as run:
-            status, body, _ = world.call('POST', '/projects/p1/research', body={'question': 'Q'})
-        assert status == 200
-        # The run's own answer, plus the methodology block every research start answers.
-        assert {k: v for k, v in body.items() if k != 'methodology'} == {'success': True, 'inline': 1}
-        assert body['methodology']['step'] == 'research'
-        # Given the checked lists and the stored window, as the recorded job holds them (7.618.00).
-        run.assert_called_once_with('p1', {'question': 'Q', 'sources': [], 'categories': [], 'sentiments': [],
-                                           'days': 30}, category_scope=SCOPE_CONFIG, workspace=None)
+    def test_without_a_state_machine_research_is_a_500_and_starts_nothing(self, world):
+        """8.01.00 (G181): the synchronous fallback is gone; the route refuses before any job row."""
+        status, body, _ = world.call('POST', '/projects/p1/research', body={'question': 'Q'})
+        assert (status, body) == (500, {'success': False, 'error': 'Research workflow not configured'})
+        world.create_job.assert_not_called()
         world.boto_client.assert_not_called()
-
-    def test_without_a_state_machine_the_fallback_is_given_the_checked_lists(self, world):
-        # A null is all, as stored, never the body's own null (7.618.00).
-        with patch.object(projects_handler, 'run_research', return_value={'success': True}) as run:
-            world.call('POST', '/projects/p1/research', body={'sources': None, 'categories': ['app']})
-        handed = run.call_args.args[1]
-        assert (handed['sources'], handed['categories'], handed['sentiments']) == ([], ['app'], [])
+        assert not hasattr(projects_handler, 'run_research')
 
 
 class TestTheDocumentJob:

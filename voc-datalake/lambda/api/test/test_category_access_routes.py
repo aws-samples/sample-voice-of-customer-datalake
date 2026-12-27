@@ -216,8 +216,9 @@ class TestProjectJobsCaptureScope:
                 patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
                 patch('projects_handler.invoke_lambda_async') as invoke_async, \
-                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': '', 'DOCUMENT_STATE_MACHINE_ARN': ''}), \
-                patch('projects_handler.run_research', return_value={'success': True}):
+                patch('projects_handler.ensure_research_feedback'), \
+                patch('projects_handler.boto3.client', return_value=MagicMock()), \
+                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': 'arn:sm:research', 'DOCUMENT_STATE_MACHINE_ARN': ''}):
             response = lambda_handler(event, lambda_context)
         assert response['statusCode'] == 200, response['body']
         return create_job.call_args.args[3], invoke_async
@@ -242,17 +243,6 @@ class TestProjectJobsCaptureScope:
         config, _ = self._start(api_gateway_event, lambda_context, '/projects/p1/documents/merge',
                                 {**forged, 'output_type': 'prd', 'document_ids': []})
         assert config['category_scope'] == self.EXPECTED
-
-    def test_research_fallback_reads_under_the_callers_scope(self, api_gateway_event, lambda_context):
-        from projects_handler import lambda_handler
-        event = api_gateway_event(method='POST', path='/projects/p1/research',
-                                  path_params={'project_id': 'p1'}, body={})
-        with self._scoped_project(), \
-                patch('projects_handler.create_job', return_value=('job-1', {})), \
-                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': ''}), \
-                patch('projects_handler.run_research', return_value={'success': True}) as run:
-            assert lambda_handler(event, lambda_context)['statusCode'] == 200
-        assert run.call_args.kwargs['category_scope'] == self.EXPECTED
 
     @pytest.mark.parametrize(('path', 'job_type', 'target'), [
         ('/projects/p1/prfaq-autofill', 'assist_prfaq_autofill', 'autofill_prfaq_questions'),

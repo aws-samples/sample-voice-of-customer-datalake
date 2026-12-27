@@ -84,8 +84,8 @@ def call(tables, api_gateway_event, lambda_context, monkeypatch, feedback_read):
     import projects_handler
 
     projects_table, jobs_table, aggregates_table = tables
-    # Both async executors are configured, so the routes take their job path
-    # rather than the synchronous fallback that would call Bedrock.
+    # Both async executors are configured, so the routes take their job path (a document without its state machine
+    # takes the single-shot Lambda; research has no other path since 8.01.00).
     monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:aws:states:us-east-1:1:stateMachine:r')
     monkeypatch.setenv('DOCUMENT_STATE_MACHINE_ARN', 'arn:aws:states:us-east-1:1:stateMachine:d')
 
@@ -225,22 +225,27 @@ class TestAWindowThatIsNoNumberIsA400BeforeAnyRead:
 
 
 @pytest.mark.usefixtures('existing_project')
-class TestTheResearchFallbackReadsTheRoutesWindow:
-    """7.618.00: with no state machine, the synchronous fallback (``run_research``) is given the window the route
-    stored, the one the recorded job holds (both checked here); it keeps that window through its swap to the
-    project's saved filters (test_projects_mutation_2672_3893.py)."""
+class TestResearchRecordsTheRoutesWindow:
+    """7.618.00: the job holds the window the route checked and bounded; since 8.01.00 the research workflow is the
+    only path (the synchronous fallback is gone), and without its state machine nothing is recorded or started."""
 
     @pytest.mark.parametrize(('days', 'stored'), [(None, RESEARCH_FEEDBACK_DAYS), ('45', 45), (99999, 9999)],
                              ids=['absent', 'digits', 'over-the-cap'])
-    def test_the_fallback_reads_the_stored_window(self, call, tables, monkeypatch, days, stored):
-        monkeypatch.delenv('RESEARCH_STATE_MACHINE_ARN')
+    def test_the_job_holds_the_stored_window(self, call, tables, days, stored):
         body = {'question': 'Why?'} if days is None else {'question': 'Why?', 'days': days}
 
-        with patch('projects_handler.run_research', return_value={'success': True}) as fallback:
-            call(EDITOR, 'POST', f'/projects/{PROJECT}/research', body)
+        status, _, started = call(EDITOR, 'POST', f'/projects/{PROJECT}/research', body)
 
         recorded = [row['research_config']['days'] for row in _job_rows(tables) if 'research_config' in row]
-        assert (fallback.call_args.args[1].get('days'), recorded) == (stored, [stored])
+        assert (status, recorded, started) == (200, [stored], 1)
+
+    def test_no_state_machine_records_and_starts_nothing(self, call, tables, monkeypatch):
+        monkeypatch.delenv('RESEARCH_STATE_MACHINE_ARN')
+
+        status, response, started = call(EDITOR, 'POST', f'/projects/{PROJECT}/research', {'question': 'Why?'})
+
+        assert (status, response) == (500, {'success': False, 'error': 'Research workflow not configured'})
+        assert (_job_rows(tables), started) == ([], 0)
 
 
 @pytest.mark.usefixtures('existing_project')

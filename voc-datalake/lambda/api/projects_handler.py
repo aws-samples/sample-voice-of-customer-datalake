@@ -71,7 +71,6 @@ from projects import (
     remove_project_member,
     require_persona,
     restore_document,
-    run_research,
     search_member_candidates,
     set_project_visibility,
     stored_document_type,
@@ -1346,38 +1345,28 @@ def api_run_research(project_id: str):
         # No copy of the whole body (7.618.00): nothing reads one, and a job's export carried it.
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
+    # The research workflow is the only path (8.01.00): the stack always sets its ARN
+    # (lib/stacks/api-projects-lambda.ts), and the synchronous fallback, which could not read the feedback boards, is
+    # gone. Without it nothing starts: a 500 before any read, job row or paid run.
     state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
+    if not state_machine_arn:
+        raise ConfigurationError('Research workflow not configured')
     workspace = _request_scope().workspace
     # The methodology is read before anything starts: a failed read is a 500 with no job and no paid run.
     # Research reads personas only when some are selected: say so when it runs without.
     assessment = methodology.assess('research', _methodology_items(project_id, workspace=workspace),
                                     used={'personas': bool(research_config['selected_persona_ids'])})
-    # 400 before any job row or execution when nothing matches (F1). Only on the
-    # Step Functions path: the fallback (run_research) makes its own check.
+    # 400 before any job row or execution when nothing matches (F1).
     job_id = _started_job(
         project_id, 'research', 'research_config', research_config, status='pending',
-        precheck=(lambda: ensure_research_feedback(research_config, workspace=workspace)) if state_machine_arn
-        else None,
+        precheck=lambda: ensure_research_feedback(research_config, workspace=workspace),
     )
-
-    if state_machine_arn:
-        boto3.client('stepfunctions').start_execution(
-            stateMachineArn=state_machine_arn,
-            name=job_id,
-            input=json.dumps(_job_event({'job_id': job_id, 'project_id': project_id,
-                                         'research_config': research_config}))
-        )
-    else:
-        # The fallback is given the selection lists and the window the route checked and stored (the window bounded,
-        # its default RESEARCH_FEEDBACK_DAYS), never the body's own, and keeps the window through its swap to the
-        # project's saved filters (7.618.00): the fallback and the recorded job read one window.
-        stored = {key: research_config[key] for key in ('sources', 'categories', 'sentiments', 'days')}
-        answer = run_research(
-            project_id, {**body, **stored},
-            category_scope=research_config[category_access.SCOPE_CONFIG_KEY], workspace=workspace,
-        )
-        return {**answer, 'methodology': assessment}
-
+    boto3.client('stepfunctions').start_execution(
+        stateMachineArn=state_machine_arn,
+        name=job_id,
+        input=json.dumps(_job_event({'job_id': job_id, 'project_id': project_id,
+                                     'research_config': research_config}))
+    )
     return {'success': True, 'job_id': job_id, 'status': 'pending', 'message': 'Research started.',
             'methodology': assessment}
 

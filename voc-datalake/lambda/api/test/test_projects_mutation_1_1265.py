@@ -175,7 +175,6 @@ class TestNamedConstants:
     @pytest.mark.parametrize(('name', 'value'), [
         ('ENV_MAX_PERSONA_CONTEXT_CHARS', 'MAX_PERSONA_CONTEXT_CHARS'),
         ('ENV_FEEDBACK_LIMIT_PERSONA', 'FEEDBACK_LIMIT_PERSONA'),
-        ('FEEDBACK_LIMIT_RESEARCH', 100),
         ('FEEDBACK_LIMIT_AUTOFILL', 20),
         ('FEEDBACK_LIMIT_BRIEF', 40),
         ('FEEDBACK_LIMIT_RESEARCH_SUGGEST', 40),

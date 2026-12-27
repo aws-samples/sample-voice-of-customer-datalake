@@ -251,7 +251,7 @@ Limits: the window read covers at most 90 days that hold feedback (within 400 ca
 | Artefact | Written by | Ids stored |
 |---|---|---|
 | Persona | persona job (`api/projects.py`) | the reviews the persona-writing step read |
-| Research report | research workflow (`research/research_step_handler.py`); the synchronous fallback (`run_research`) | the reviews the research prompt held (the fallback: every review it fetched) |
+| Research report | research workflow (`research/research_step_handler.py`), the only path since 8.01.00 | the reviews the research prompt held |
 | PRD, PR/FAQ | document generator, single-shot and Step Functions paths (`jobs/document_generator`), so also "Pursue" on a decision and the agents' write-PRD / write-PR/FAQ nodes | the reviews the chain's feedback block held, after the character budget |
 | Merged document | document merger (`jobs/document_merger`), when "use feedback" is on | the 20 reviews the merge prompt quotes |
 
@@ -295,10 +295,10 @@ What reached the prompt is stored as `input_feature_request_ids` (ids only, at m
 
 In personas, the analysis step and every persona-writing call read the section; the plan step reads the analysis only.
 Autonomous agents, "Pursue" on a decision and the merged document never send the flag, so they read no board request.
-The synchronous research fallback (`run_research`, used only when the research state machine is not configured)
-cannot read the boards: it runs in the projects Lambda, whose role holds no grant on `voc-feature-requests` (kept
-off for its policy size). When the box is ticked, the report says so under its header ("Feature requests: not
-read…") and the saved report carries `feature_requests_skipped: true`, so the skip is never silent.
+Research always runs through the research workflow, which reads the boards: the synchronous fallback (`run_research`,
+which could not read them and said so with `feature_requests_skipped: true`) was removed in 8.01.00, so a deployment
+without the research state machine answers `POST /projects/{id}/research` with a 500 and starts nothing. Reports it
+saved before keep their `feature_requests_skipped` (the workspace export carries it).
 `POST /projects/{id}/feedback-preview` counts reviews only; a board's request count comes from
 `GET /feature-requests/insights` (`totals.requests`, [feature requests](feature-requests.md)).
 
