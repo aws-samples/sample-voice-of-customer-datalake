@@ -81,16 +81,13 @@ from shared.csv_links import CSV_LINKS, LINKED, PAST_THE_CAP, link_batch, link_f
 from shared.csv_updates import csv_update, csv_update_decision, needs_reenrichment
 from shared.data_version import BatchBump, bump_radar_version
 from shared.dimension_config import load_dimensions_config, with_builtin_dimensions
+from shared.enrichment_outage import last_receive, outage_cause, outages_raised, receive_count
 from shared.enrichment_pending import (
     ENRICHMENT_FIELD,
     PENDING,
     UNENRICHED_FIELDS,
     is_pending,
-    last_receive,
-    outage_cause,
-    outages_raised,
     pending_cause,
-    receive_count,
     registry_row,
 )
 from shared.feedback_dimensions import category_product, merged_tags, reinfer_dimensions, resolve_item_dimensions
@@ -575,7 +572,7 @@ def invoke_bedrock_llm(raw_record: dict, raise_on_throttle: bool = True,
     return invoke_enrichment_llm(
         raw_record, build_categories_instruction(scope),
         # (looked up at call time: this module's converse_detailed stays the seam)
-        # (8.01.00) a model not ready and a read timeout raised as outages, retried like a throttle (enrichment_pending)
+        # (8.01.00) a model not ready and a read timeout raised as outages, retried like a throttle (enrichment_outage)
         converse_fn=outages_raised(functools.partial(converse_detailed, never_refused=True)),
         raise_on_throttle=raise_on_throttle,
         dimensions_config=get_dimensions_config(scope),

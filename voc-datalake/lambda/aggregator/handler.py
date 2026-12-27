@@ -213,6 +213,7 @@ from shared.data_version import BatchBump, bump_data_version
 from shared.dimension_config import DIMENSION_KEY_RE, DIMENSION_VALUE_RE, MAX_DIMENSIONS, MAX_TAGS
 from shared.dynamo_values import finite_number_in
 from shared.earliest_date import earliest_date_from_item, lower_watermark_request, parse_iso_date
+from shared.enrichment_pending import is_pending
 
 # The persona axis, declared in the data layer because BOTH sides of it spend the
 # same values AND the same derivation — see the note above `counter_dimensions`.
@@ -1082,6 +1083,8 @@ def counter_dimensions(item: dict) -> list[tuple[str, str]]:
     """
     if is_app_feedback(item):
         return [(DAILY_TOTAL_PK, APP_FEEDBACK_SENTINEL_FIELD)]
+    if is_pending(item):
+        return _pending_counters(item)
     source_platform = item.get('source_platform', 'unknown')
     category = item.get('category', 'other')
     sentiment_label = item.get('sentiment_label', 'neutral')
@@ -1198,6 +1201,14 @@ def tag_buckets(item: dict) -> list[str]:
         if bucket and '#' not in bucket and bucket not in buckets:
             buckets.append(bucket)
     return buckets[:MAX_TAGS]
+
+
+def _pending_counters(item: dict) -> list[tuple[str, str]]:
+    """An item stored before its enrichment (``enrichment: 'pending'``, 8.01.00, G177; shared/enrichment_pending.py):
+    its day's total and its source count it, so it is visible and never lost, and no category, sentiment, persona,
+    urgency or dimension row does (it holds none of them; its score is absent, so the average takes nothing:
+    `_image_score`). The re-enrichment's MODIFY then adds those rows (the symmetric difference of the two images)."""
+    return [(DAILY_TOTAL_PK, 'count'), (f"{SOURCE_PREFIX}{item.get('source_platform', 'unknown')}", 'count')]
 
 
 def _dimension_counters(item: dict, sentiment_label: object) -> list[tuple[str, str]]:
