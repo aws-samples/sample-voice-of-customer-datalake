@@ -22,6 +22,10 @@ mode, as a hand-written document is. Both read a person's way of working one way
 an autonomous write is for the people ``written_for`` names: the person it acts as, and
 the project's owner when that is someone else.
 
+``autonomous_write_is_live`` (8.00.00) is the same dial for an autonomous write into a
+person's own memory (an engineering run's note of what it did): live only for a person
+working AI-driven, else ``proposed`` for them to keep or forget (docs/memory.md).
+
 The kind comes from the request's claims (``writing_kind``): an ``agent:`` or
 ``mcp:`` subject, or a plan step (``voc:principal`` = ``plan:…``), is autonomous;
 API Gateway builds claims from the verified JWT alone, so a browser can produce
@@ -47,13 +51,17 @@ GATED_DOC_TYPES: Final = ('prfaq', 'prd')
 #: The product description, which an autonomous caller writes for its people only when they work AI-driven
 #: (``require_autonomous_writing``): its label in the refusal.
 PRODUCT_CONTEXT: Final = 'product_context'
+#: (8.00.00) A person's own memory, which an autonomous caller's write reaches live only for people working AI-driven
+#: (``autonomous_write_is_live``): its label in the refusal.
+PERSONAL_MEMORY: Final = 'personal_memory'
 #: The code of an autonomous write the dial refuses (``require_autonomous_writing``).
 AI_WRITING_REFUSED: Final = 'ai_writing_refused'
 #: The plan runtime's principal claim and prefix (agents/plan_identity.py sets them on every step).
 PLAN_PRINCIPAL_CLAIM: Final = 'voc:principal'
 PLAN_PRINCIPAL_PREFIX: Final = 'plan:'
 
-_LABELS: Final = {'prfaq': 'PR/FAQ', 'prd': 'PRD', PRODUCT_CONTEXT: 'product description'}
+_LABELS: Final = {'prfaq': 'PR/FAQ', 'prd': 'PRD', PRODUCT_CONTEXT: 'product description',
+                  PERSONAL_MEMORY: 'personal memory'}
 #: How every autonomous refusal starts; the agents runtime recognises it (agents/nodes/documents.py).
 AUTONOMOUS_REFUSAL_PREFIX: Final = 'Agents and plans write a'
 
@@ -140,3 +148,17 @@ def require_autonomous_writing(table: Any, subjects: Iterable[str]) -> None:
     for subject in subjects:
         if _mode_of(table, subject, refusal).mode != ai_mode.MODE_AI_DRIVEN:
             raise refusal
+
+
+def autonomous_write_is_live(table: Any, subject: str) -> bool:
+    """(8.00.00, the owner's decision of 2026-12-26) Whether an autonomous caller's write into ``subject``'s own memory
+    (an engineering run's note, api/memory_handler.py ``POST /memory``) lands live: only for a person working AI-driven,
+    the dial's rule for what the AI writes for a person without asking (``require_autonomous_writing``). For anyone
+    else, and when the way of working cannot be read, it waits as ``proposed`` for the person to keep or forget: never
+    live on a guess, never a refusal, since a note waiting for its owner changes nothing they use. No person to
+    evaluate (a blank or synthetic subject) is the refusal."""
+    try:
+        mode = _mode_of(table, subject, _refusal(PERSONAL_MEMORY, KIND_AUTONOMOUS, AI_WRITING_REFUSED))
+    except ModeUnreadableError:
+        return False
+    return mode.mode == ai_mode.MODE_AI_DRIVEN

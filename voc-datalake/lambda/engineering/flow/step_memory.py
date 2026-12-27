@@ -7,8 +7,11 @@ The platform runs both kinds (``runtime/flow_steps.py``) and records each on the
   statement, which ``brief`` reads again from the store, so a memory forgotten or erased since is left out);
 - ``company``: the company memories it recalled through the memory API, as the API answered them (``CompanyItem``:
   the run's evidence, as its agents' transcripts hold them);
-- ``lessons``: the lessons a memory write or a learning loop drafted from the run's failed attempts so far
-  (``Lesson``: the failure's key, its role, the memory and what came of it);
+- ``lessons``: the lessons a memory write of scope ``role`` or a learning loop drafted from the run's failed attempts so
+  far (``Lesson``: the failure's key, its role, the memory and what came of it);
+- ``saved`` (8.00.00, the owner's decision of 2026-12-26): what a memory write of scope ``repo`` or ``person`` saved
+  (``Saved``: the repository's memories by topic, id and version; the note in the run starter's own memory, by id, and
+  whether it is live or waits for them to confirm it), with the write's ``scope``;
 - ``notes``: what the step could not do, and why (never silent: TENETS.md tenet 2).
 
 ``brief`` is the board's ``memory`` op's part for a task (``board/api.py``): for every such step before the task's
@@ -19,7 +22,7 @@ the company items, in one DATA block (``quality_gate.text.data_block``: redacted
 from __future__ import annotations
 
 import json
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -43,6 +46,8 @@ MAX_ITEMS: Final = 60
 MAX_STATEMENT: Final = 400
 MAX_NOTES: Final = 6
 MAX_NOTE: Final = 300
+#: (8.00.00) A write's scope as recorded (``repo``, ``role``, ``person``).
+MAX_SCOPE: Final = 16
 #: The step's one-sentence outcome (its ``done`` row's reason).
 MAX_SUMMARY: Final = 600
 MAX_BRIEF_CHARS: Final = 8_000
@@ -102,12 +107,45 @@ class Lesson:
 
 
 @dataclass(frozen=True)
+class Saved:
+    """(8.00.00) What a memory write of scope ``repo`` or ``person`` saved: where (``repository`` or ``person``), the
+    memory's id and version (0 when the store holds none of it), its subject (a repository memory's topic) and what came
+    of it (``SAVED_OUTCOMES``, or why nothing was written)."""
+
+    scope: str
+    memory_id: str
+    version: int
+    subject: str
+    outcome: str
+
+
+#: The scopes a memory write saves in itself (a ``role`` write runs Learn: its ``lessons``).
+SAVING_SCOPES: Final = frozenset({'repo', 'person'})
+#: The outcomes of a ``Saved`` whose memory now holds what the step saved: a repository memory created, its next
+#: version, or the same already; a person's note live, or waiting for them to confirm it.
+SAVED_OUTCOMES: Final = frozenset({'created', 'superseded', 'unchanged', 'active', 'proposed'})
+
+
+@dataclass(frozen=True)
 class StepMemory:
     mode: str
     agent: tuple[AgentItem, ...] = ()
     company: tuple[CompanyItem, ...] = ()
     lessons: tuple[Lesson, ...] = ()
     notes: tuple[str, ...] = ()
+    #: (8.00.00) A write's scope, and what it saved (its evidence, TENETS.md tenet 2).
+    scope: str = ''
+    saved: tuple[Saved, ...] = ()
+
+    def _saved_said(self) -> str:
+        kept = [item for item in self.saved if item.outcome in SAVED_OUTCOMES]
+        if not kept:
+            return 'nothing saved'
+        if self.scope == 'person':
+            how = 'proposed, for them to confirm' if kept[0].outcome == 'proposed' else kept[0].outcome
+            return f"saved a note to the starter's own memory ({how})"
+        counts = ', '.join(f'{n} {outcome}' for outcome, n in sorted(Counter(item.outcome for item in kept).items()))
+        return f'saved {len(kept)} repository memor{"y" if len(kept) == 1 else "ies"} ({counts})'
 
     def summary(self) -> str:
         """The step's outcome in one sentence (its ``done`` row's reason, the run monitor's words)."""
@@ -116,6 +154,8 @@ class StepMemory:
                     f'{len(self.company)} company memor{"y" if len(self.company) == 1 else "ies"}')
             if not (self.agent or self.company):
                 said = 'nothing to recall'
+        elif self.mode == WRITE and self.scope in SAVING_SCOPES:
+            said = self._saved_said()
         else:
             kept = sum(bool(lesson.memory_id) for lesson in self.lessons)
             said = (f'{kept} lesson{"" if kept == 1 else "s"} from {len(self.lessons)} failure'
@@ -133,6 +173,9 @@ class StepMemory:
                          'memory_id': lesson.memory_id, 'outcome': lesson.outcome[:MAX_NOTE]}
                         for lesson in self.lessons[:MAX_ITEMS]],
             'notes': [note[:MAX_NOTE] for note in self.notes[:MAX_NOTES]],
+            'scope': self.scope[:MAX_SCOPE],
+            'saved': [{'scope': item.scope, 'id': item.memory_id, 'version': item.version, 'subject': item.subject,
+                       'outcome': item.outcome[:MAX_NOTE]} for item in self.saved[:MAX_ITEMS]],
         }, separators=(',', ':'))
 
 
@@ -169,7 +212,10 @@ def decode(text: str) -> StepMemory | None:
         lessons=tuple(Lesson(_text(lesson, 'key'), _text(lesson, 'role'), _text(lesson, 'connection'),
                              _text(lesson, 'memory_id'), _text(lesson, 'outcome'))
                       for lesson in _objects(raw, 'lessons')),
-        notes=tuple(note for note in notes[:MAX_NOTES] if isinstance(note, str)) if isinstance(notes, list) else ())
+        notes=tuple(note for note in notes[:MAX_NOTES] if isinstance(note, str)) if isinstance(notes, list) else (),
+        scope=_text(raw, 'scope')[:MAX_SCOPE],
+        saved=tuple(Saved(_text(item, 'scope'), _text(item, 'id'), _whole(item, 'version'), _text(item, 'subject'),
+                          _text(item, 'outcome')[:MAX_NOTE]) for item in _objects(raw, 'saved')))
 
 
 def recorded(rows: Iterable[Mapping[str, Any]]) -> dict[str, StepMemory]:

@@ -3,7 +3,8 @@
 Three scopes (docs/autonomous-engineering.md, "Agent memory"):
 
 - **repository**: one connection's conventions, reviewer preferences, recurring bugs, flaky tests and what the gates
-  usually catch;
+  usually catch, and (8.00.00) what a run learned of the repository (``repository_fact``: how it builds and tests,
+  its packages, its conventions, where things live; a flow's memory write, ``agent_memory/repository.py``);
 - **role**: one agent role's lessons, within one connection (one connection's lessons never reach another's agents);
 - **person**: how one person likes their pull requests. Only for a signed-in user of this deployment (the store
   asks the deployment's user directory), never for someone who exists only on the host. A person's own memory
@@ -38,14 +39,15 @@ ScopeKind = Literal['repository', 'role', 'person']
 SCOPE_KINDS: Final[tuple[ScopeKind, ...]] = ('repository', 'role', 'person')
 #: What a memory is about, by scope.
 KINDS_BY_SCOPE: Final[Mapping[ScopeKind, tuple[str, ...]]] = {
-    'repository': ('convention', 'reviewer_preference', 'recurring_bug', 'flaky_test', 'gate_catch'),
+    'repository': ('convention', 'reviewer_preference', 'recurring_bug', 'flaky_test', 'gate_catch',
+                   'repository_fact'),
     'role': ('lesson',),
     'person': ('preference',),
 }
 #: The knowledge pack's document a confirmed memory of this kind is proposed for (``knowledge.notes.KINDS``).
 PACK_DOCUMENT: Final[Mapping[str, str]] = {
     'convention': 'convention', 'reviewer_preference': 'review-guide', 'recurring_bug': 'how-we-work',
-    'flaky_test': 'test-strategy', 'gate_catch': 'ci', 'lesson': 'how-we-work',
+    'flaky_test': 'test-strategy', 'gate_catch': 'ci', 'lesson': 'how-we-work', 'repository_fact': 'architecture',
 }
 #: A statement's length: the pack's claim bound, so a lesson proposed for the pack fits it as a claim.
 MAX_STATEMENT: Final = MAX_CLAIM

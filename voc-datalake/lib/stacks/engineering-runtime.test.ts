@@ -7,7 +7,6 @@ import {
   ACCOUNT, EnvSchema, count, engineeringOnStack, functionEnv, policyText, runtimeStack, supervisorEnv,
 } from '../test-support/engineering-runtime-fixture';
 import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
-import { RECALL_MEMORY_PARTITIONS } from './engineering-runtime';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -674,39 +673,17 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       return supervisorStatements().find((found) => found.Sid === sid);
     }
 
-    it.each([
-      ['LearningCoachSkills', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], 'WS#*#SKILL#*'],
-      ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-        'WS#*#AMEM#ROLE#*'],
-      ['LearningScorecards', 'dynamodb:PutItem', 'WS#*#SCORE#*'],
-      ['LearningLateReactions', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], 'WS#*#REACTFAIL#*'],
-    ])('grants the runtime %s on those partitions only, never a delete', (sid, actions, partition) => {
-      expect(statement(sid)).toMatchObject({
-        Effect: 'Allow', Action: actions,
-        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] } },
-      });
-    });
-
-    it('never lets the runtime write a person\'s or a repository\'s memories, touch a knowledge pack or delete a '
-      + 'learning row', () => {
+    it('never lets the runtime write a person\'s memories, touch a knowledge pack or delete a learning row', () => {
       // (W7d: but the writers' fence's read of a workspace's META status in voc-workspaces, `WS#*` held to its status;
-      // 8.00.00: and a flow's memory read, a Query of those partitions alone, below)
-      const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]')
-        && s.Sid !== 'FlowMemoryReads'));
+      // 8.00.00: and a flow's memory steps' read and repo write, engineering-learning-grants.test.ts)
+      const memorySteps = ['FlowMemoryReads', 'FlowRepositoryMemoryWrites'];
+      const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]') && !memorySteps.includes(String(s.Sid))));
       expect(supervisor).not.toMatch(/AMEM#PERSON|AMEM#REPO|AMEM#\*|#KNOW|WS#\*"/);
+      expect(memorySteps.map((sid) => statement(sid)?.Effect)).toStrictEqual(['Allow', 'Allow']);
       // (the registry's, above; the voc-agents Deny of the hard cap's rows names it too, as a Deny)
-      const allows = JSON.stringify(supervisorStatements().filter((found) => found.Effect !== 'Deny'));
-      expect(allows.match(/dynamodb:DeleteItem/g)).toHaveLength(1);
+      expect(JSON.stringify(supervisorStatements().filter((found) => found.Effect !== 'Deny'))
+        .match(/dynamodb:DeleteItem/g)).toHaveLength(1);
     });
-
-    it('reads a repository\'s and a person\'s memories for a flow\'s memory step, a Query and nothing else (8.00.00)',
-      () => {
-        expect(statement('FlowMemoryReads')).toMatchObject({
-          Effect: 'Allow', Action: 'dynamodb:Query',
-          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RECALL_MEMORY_PARTITIONS } },
-        });
-        expect(RECALL_MEMORY_PARTITIONS).toStrictEqual(['WS#*#AMEM#REPO#*', 'WS#*#AMEM#PERSON#*']);
-      });
 
     it('reads only the gate records in the workspace bucket, never listing or writing them', () => {
       const gate = statement('LearningReadsGateRecords');

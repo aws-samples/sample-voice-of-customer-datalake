@@ -50,8 +50,9 @@
   active run, run and recorded (``runtime/flow_steps.py``): asked and waited for by the board as the run coordinator
   reads the flow, or handed on by the tick for one still ready. A memory read recalls the engineering agents' memory
   of its scope and the run's scope's company memory (through the memory API, ``company_memory.py``); a memory write
-  or a learning loop runs the run's Learn at that point (``learning/loop.py`` ``learn_at_step``), its coach calls
-  handed on as ``retrospective``. Never raises.
+  saves by its scope (the owner's decision of 2026-12-26): ``repo`` the repository's memory (``repo_memory.py``),
+  ``person`` a note in the run starter's own memory (``person_note.py``), ``role``, as a learning loop, the run's Learn
+  at that point (``learning/loop.py`` ``learn_at_step``), its coach calls handed on as ``retrospective``. Never raises.
 - ``{"action": "tick"}``: the supervisor's EventBridge rule, every minute while any run is listed
   (``supervisor.Supervisor.tick``), then settled; records the heartbeat metrics.
 - Settling: an ended run without a live agent is no longer listed (``RunStore.release``), its retrospective handed
@@ -1872,9 +1873,9 @@ def _active_run_facts(run_id: str) -> RunFacts | None:
     meta = _runs().table.get_item(Key=meta_key(run_id), ConsistentRead=True).get('Item') or {}
     if meta.get('status') != 'active':
         return None
-    connection, goal, started_by = (value if isinstance(value := meta.get(name), str) else ''
-                                    for name in ('connection', 'goal', 'started_by'))
-    return RunFacts(connection=connection, goal=goal, started_by=started_by)
+    connection, goal, started_by, commit, repo = (value if isinstance(value := meta.get(name), str) else ''
+                                                  for name in ('connection', 'goal', 'started_by', 'commit', 'repo'))
+    return RunFacts(connection=connection, goal=goal, started_by=started_by, commit=commit, repo=repo)
 
 
 def _company_recall(run_id: str, ws: str, started_by: str, goal: str, k: int) -> CompanyAnswer:
@@ -1892,6 +1893,8 @@ def flow_step_action(event: Mapping[str, Any]) -> dict[str, Any]:
     for the next read or tick."""
     from engineering.flow.record import FlowRecord
     from engineering.runtime.flow_steps import PLATFORM_ACTOR, PlatformSteps
+    from engineering.runtime.person_note import person_note_at_step
+    from engineering.runtime.repo_memory import repository_at_step
     from shared.aws import get_dynamodb_client
     run_id, step = str(event.get('run_id', '')), str(event.get('step', ''))[:64]
     actor = str(event.get('actor') or PLATFORM_ACTOR)[:64]
@@ -1900,7 +1903,9 @@ def flow_step_action(event: Mapping[str, Any]) -> dict[str, Any]:
         steps = PlatformSteps(
             plan=_runs().flow_plan, facts=_active_run_facts,
             record=FlowRecord(get_dynamodb_client(), os.environ['ENGINEERING_TABLE']), memory=_learning().memory,
-            company=_company_recall, learning=_learning, hand_on=_hand_on)
+            company=_company_recall, learning=_learning, hand_on=_hand_on,
+            # (8.00.00, the owner's decision of 2026-12-26: a memory write saves by its scope)
+            writers={'repo': repository_at_step, 'person': person_note_at_step})
         return steps.run(current_ws(), run_id, step, actor=actor)
     except Exception:
         logger.exception('engineering flow: a platform step failed', extra={'run_id': run_id, 'step': step})

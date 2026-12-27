@@ -9,11 +9,14 @@ for as the run coordinator reads the flow (``board/flow_guard.py``) and the supe
   the run (theirs, and those learned in this connection); and the run's scope's company memory for the run's goal,
   through the memory API (``company_memory.py``). What it recalled, by id, is the step's record; the agents of the
   steps after it take it in their briefs (``flow/step_memory.py`` ``brief``, the board's ``memory`` op).
-- **A memory write and a learning loop**: the run's Learn at that point (``learning/loop.py`` ``learn_at_step``),
-  within the run's one choice of three failures shared with its end; each lesson is drafted before the step is
-  recorded, so the later agents of that role recall it, and each failure's coach call is handed on as the run's end
-  hands them on (``retrospective`` with its key). A write's lessons are role lessons whatever its ``scope``: a rule-made
-  lesson is a role's memory (``agent_memory/model.py`` ``KINDS_BY_SCOPE``), and the record says so.
+- **A memory write and a learning loop**: a write saves by its ``scope`` (the owner's decision of 2026-12-26): ``repo``,
+  what the run learned of the repository, as the connection's repository memory (``runtime/repo_memory.py``: the next
+  run on that repository recalls it in its ``repo`` read); ``person``, a short note of what the run did in the run
+  starter's own memory, through the memory API (``runtime/person_note.py``); ``role``, as a learning loop, the run's
+  Learn at that point (``learning/loop.py`` ``learn_at_step``), within the run's one choice of three failures shared
+  with its end; each lesson is drafted before the step is recorded, so the later agents of that role recall it, and
+  each failure's coach call is handed on as the run's end hands them on (``retrospective`` with its key). The record
+  lists what a write saved, by id (``step_memory.Saved``).
 
 The step's ``done`` row (create-only, ``flow/record.py``) holds the record (``step_memory.StepMemory``) and its summary
 as the reason: nothing recalled or learned passes and says so; a part that could not be done is a note, never a silent
@@ -23,7 +26,7 @@ nothing on.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final, Protocol
 
@@ -33,7 +36,17 @@ from engineering.agent_memory.store import AgentMemory
 from engineering.flow.conductor import PLATFORM_STEPS, READY, Plan
 from engineering.flow.record import DONE
 from engineering.flow.settings import DEFAULT_MEMORY_LIMIT
-from engineering.flow.step_memory import LEARN, MEMORY_ATTRIBUTE, READ, WRITE, AgentItem, CompanyItem, StepMemory
+from engineering.flow.step_memory import (
+    LEARN,
+    MEMORY_ATTRIBUTE,
+    READ,
+    SAVING_SCOPES,
+    WRITE,
+    AgentItem,
+    CompanyItem,
+    Saved,
+    StepMemory,
+)
 from engineering.flow.step_memory import roles_after as later_roles
 from engineering.learning.loop import StepLearned
 from engineering.runtime.company_memory import CompanyAnswer, person_of
@@ -41,11 +54,24 @@ from shared.logging import logger
 
 #: Who records a platform step (its ``done`` row's ``by``).
 PLATFORM_ACTOR: Final = 'platform'
-WRITE_SCOPE_NOTE: Final = ("a memory write's lessons are role lessons (a rule-made lesson is a role's memory), "
-                           'whatever its scope ({scope})')
 
 #: The company recall for a run: ``(run_id, ws, started_by, goal, k) -> CompanyAnswer``.
 CompanyRecall = Callable[[str, str, str, str, int], CompanyAnswer]
+
+
+@dataclass(frozen=True)
+class Written:
+    """(8.00.00) What a memory write of scope ``repo`` or ``person`` saved, and what it could not, and why."""
+
+    saved: tuple[Saved, ...] = ()
+    notes: tuple[str, ...] = ()
+
+
+class MemoryWriter(Protocol):
+    """(8.00.00) A memory write's save for its scope (``runtime/repo_memory.py``, ``runtime/person_note.py``):
+    ``(ws, run_id, step, facts, plan) -> Written``."""
+
+    def __call__(self, ws: str, run_id: str, step: str, facts: RunFacts, plan: Plan) -> Written: ...
 
 
 class StepRecorder(Protocol):
@@ -89,6 +115,9 @@ class RunFacts:
     connection: str
     goal: str
     started_by: str
+    #: (8.00.00) The run's commit and its repository (``owner/name``), for a memory write's provenance and note.
+    commit: str = ''
+    repo: str = ''
 
     @property
     def person(self) -> str:
@@ -108,6 +137,9 @@ class PlatformSteps:
     #: A failure's coach call handed on (``{'action': 'retrospective', 'run_id', 'failure'}``).
     hand_on: Callable[[dict[str, Any]], None]
     now: Callable[[], datetime] = _utc_now
+    #: (8.00.00, the owner's decision of 2026-12-26) A memory write's save by its scope (``repo``, ``person``); a
+    #: ``role`` write runs the run's Learn (``learning``).
+    writers: Mapping[str, MemoryWriter] = field(default_factory=dict)
 
     def run(self, ws: str, run_id: str, step: str, *, actor: str = PLATFORM_ACTOR) -> dict[str, Any]:
         """Run ``step`` when it is a ready platform step of the active run, and record it; else say why not."""
@@ -119,10 +151,14 @@ class PlatformSteps:
         if state.status != READY:
             return {**answer, 'outcome': 'not_ready', 'status': state.status}
         params = plan.flow.steps[step].params
+        scope = str(params.get('scope', 'repo'))
+        keys: tuple[str, ...] = ()
         if state.type == 'memory' and params.get('mode') == READ:
-            done, keys = self._recall(ws, run_id, plan, step, params, facts), ()
+            done = self._recall(ws, run_id, plan, step, params, facts)
+        elif state.type == 'memory' and scope in SAVING_SCOPES:
+            done = self._save(ws, run_id, step, scope, facts, plan)
         else:
-            done, keys = self._learn(ws, run_id, step, state.type, params)
+            done, keys = self._learn(ws, run_id, step, state.type)
         written = self.record.record(ws, run_id, step, DONE, actor=actor, at=self.now().isoformat(),
                                      reason=done.summary(), extra={MEMORY_ATTRIBUTE: done.encode()})
         if written:
@@ -173,11 +209,19 @@ class PlatformSteps:
         return tuple(AgentItem(head.scope.kind, head.scope.connection, head.memory_id, head.approved_version,
                                head.scope.role, head.scope.person) for head in chosen)
 
-    def _learn(self, ws: str, run_id: str, step: str, kind: str,
-               params: Mapping[str, Any]) -> tuple[StepMemory, tuple[str, ...]]:
+    def _learn(self, ws: str, run_id: str, step: str, kind: str) -> tuple[StepMemory, tuple[str, ...]]:
+        """A learning loop, or a memory write of scope ``role``: the run's Learn at this step."""
         mode = LEARN if kind == 'learning_loop' else WRITE
         learned = self.learning().learn_at_step(ws, run_id, step)
-        notes = [learned.skipped] if learned.skipped else []
-        if mode == WRITE and params.get('scope', 'repo') != 'role':
-            notes.append(WRITE_SCOPE_NOTE.format(scope=params.get('scope', 'repo')))
-        return StepMemory(mode, lessons=learned.lessons, notes=tuple(notes)), learned.keys
+        notes = (learned.skipped,) if learned.skipped else ()
+        done = StepMemory(mode, lessons=learned.lessons, notes=notes, scope='' if mode == LEARN else 'role')
+        return done, learned.keys
+
+    def _save(self, ws: str, run_id: str, step: str, scope: str, facts: RunFacts, plan: Plan) -> StepMemory:
+        """A memory write of scope ``repo`` or ``person``: its writer's save, what it saved and why not."""
+        writer = self.writers.get(scope)
+        if writer is None:
+            return StepMemory(WRITE, scope=scope, notes=(f'nothing saved: no {scope} memory writer is wired to this '
+                                                         'runtime',))
+        written = writer(ws, run_id, step, facts, plan)
+        return StepMemory(WRITE, scope=scope, saved=written.saved, notes=written.notes)

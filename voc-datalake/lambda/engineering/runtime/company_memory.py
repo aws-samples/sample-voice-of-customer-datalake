@@ -66,7 +66,9 @@ def _items(payload: Any) -> tuple[tuple[str, str, str], ...]:
     return tuple(found)
 
 
-def _refusal(result: DomainResult) -> str:
+def refusal_of(result: DomainResult) -> str:
+    """What the memory API answered when it did not do what it was asked: its status and its message (shared with the
+    person note's write, ``person_note.py``)."""
     payload = result.payload if isinstance(result.payload, Mapping) else {}
     said = next((text for key in ('message', 'error') if isinstance(text := payload.get(key), str)), '')
     return f'the memory API answered {result.status_code}' + (f': {said[:200]}' if said else '')
@@ -91,7 +93,7 @@ def recall_company(*, run_id: str, ws: str, started_by: str, goal: str, k: int, 
     except DelegationUnavailable as exc:
         return CompanyAnswer(note=f'company memory not recalled: the memory API could not be asked ({str(exc)[:160]})')
     if not result.ok:
-        return CompanyAnswer(note=f'company memory not recalled: {_refusal(result)}')
+        return CompanyAnswer(note=f'company memory not recalled: {refusal_of(result)}')
     where = "this workspace's own company memory" if workspace else "the deployment's company memory"
     found = _items(result.payload)
     return CompanyAnswer(items=found, note='' if found else f'no company memory relevant to the goal in {where}')

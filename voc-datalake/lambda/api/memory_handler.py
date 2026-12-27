@@ -13,7 +13,10 @@ Who may do what:
   content. A personal id is only ever looked up under the caller's own
   partition, so another user's memory is a 404, not a 403.
 * **Delegated** principals (MCP tokens, ``agent:`` principals) may read
-  (``retrieve``, ``conflict-check``) company memory only and write nothing.
+  (``retrieve``, ``conflict-check``) company memory only and write nothing, but for one write (8.00.00, the owner's
+  decision of 2026-12-26): an engineering run's principal (``agent:engineering-run-<run>``) adds, through
+  ``POST /memory``, a note of what the run did to the personal memory of the person it acts for, and no one else's;
+  live for a person working AI-driven, else ``proposed`` for them to keep or forget (shared/memory_run_notes.py).
 
 Inside a workspace (``X-Workspace-Id``; docs/multi-workspace.md, "Request flow": memory) every route acts on that
 workspace's memories (shared/memory_store.py, its partitions), resolved first, before anything else, for any member
@@ -43,7 +46,9 @@ from aws_lambda_powertools.event_handler import Response, content_types
 
 from shared import deployment_freeze, user_flags
 from shared import memory_policy as policy
+from shared import memory_run_notes as run_notes
 from shared import memory_store as store
+from shared.ai_writing import autonomous_write_is_live
 from shared.api import api_handler, create_api_resolver, validate_int
 from shared.aws import get_dynamodb_resource, get_s3_client, get_sqs_client
 from shared.category_access import CategoryScope
@@ -348,7 +353,10 @@ def list_memories():
 @app.post('/memory')
 @tracer.capture_method
 def add_memory():
-    caller = _writer(_caller())
+    caller = _caller()
+    if run_notes.is_run_note_caller(caller):
+        return _run_note(caller)
+    caller = _writer(caller)
     body = _body()
     now = _now()
     scope = _choice(body.get('scope'), policy.SCOPES, 'scope')
@@ -372,7 +380,30 @@ def add_memory():
     return {**_view(item), 'deduplicated': deduplicated}
 
 
-@app.put('/memory/<memory_id>')
+def _run_note(caller: Caller) -> dict:
+    """(8.00.00, the owner's decision of 2026-12-26) An engineering run's note of what it did, into the memory of the
+    person who started it (the principal's acting subject) and no one else's: ``{scope: personal, step, statement}``;
+    live for a person working AI-driven, else ``proposed`` for them to keep or forget (shared/memory_run_notes.py,
+    shared/ai_writing.py ``autonomous_write_is_live``). Inside a workspace, only where that person writes."""
+    if not caller.subject:
+        raise AuthorizationError("An engineering run's note needs the person who started the run")
+    context = _workspace_context()
+    if context is not None:
+        require_workspace_writer(context)
+    body = _body()
+    if body.get('scope') != policy.SCOPE_PERSONAL:
+        raise AuthorizationError("An engineering run writes only its starter's own personal memory")
+    step = body.get('step')
+    if not isinstance(step, str) or not run_notes.STEP_ID.fullmatch(step):
+        raise ValidationError('step must be the id of the flow step that writes the note')
+    statement = _statement(body.get('statement'))
+    aggregates = get_aggregates_table()
+    live = aggregates is not None and autonomous_write_is_live(aggregates, caller.subject)
+    item, deduplicated = run_notes.write_run_note(
+        get_memory_table(), agent_id=caller.agent_id, owner_sub=caller.subject, step=step, statement=statement,
+        live=live, categories=category_ids([], _categories_config(), statement), workspace=_workspace(),
+        aggregates_table=aggregates, now=_now())
+    return {**_view(item), 'deduplicated': deduplicated}
 @tracer.capture_method
 def update_memory(memory_id: str):
     caller = _caller()
