@@ -1,7 +1,7 @@
 """The roles' and the runs' model choices as the Agents API shows, checks and saves them (7.58.00).
 
 A choice is ``runtime/harness/model_choice.py``'s (``auto``, ``opus``, ``sonnet``, ``haiku``; since 7.607.00 ``fable``,
-a native choice (Kiro's Fable is the judgement seats' setting's, engineering/judgement_fable.py), and ``sol``, ``terra``,
+on both harnesses (8.00.00: on Kiro, the Fable model the scope's Kiro key listing names), and ``sol``, ``terra``,
 ``luna``, Kiro's alone; or another model id). Each
 role has at most one in this deployment (the Registry's, ``settings.py`` ``ROLE_MODELS_KEY``), over its card's
 ``model.id`` (the default: a card names no choice); a run may name one for every role (Run now's ``model``). Which harness a role runs on is the deployment's switch (``-c engineeringHarness``,
@@ -13,7 +13,9 @@ role has at most one in this deployment (the Registry's, ``settings.py`` ``ROLE_
   and again at the run's start (``runtime/handler.py`` ``_start_models``), never by widening a grant; and one the
   model check passes now (``failing_now``: shared/model_config.py ``check_verdicts``, the deployment's stored check),
   refused in the check's words (``check_refusal``) and listed with the refused models;
-- on Kiro, any id Kiro's model service takes: Kiro checks it when the session starts (``harness/kiro.py``).
+- on Kiro, any id Kiro's model service takes: Kiro checks it when the session starts (``harness/kiro.py``); (8.00.00)
+  a Fable choice only while the scope's Kiro key listing names a Fable model (``check``'s ``listed``,
+  ``kiro_listing``), checked again at the start and at each launch (``runtime/handler.py``).
 
 (7.616.00) The account's Fable retention record is read for each request (``request_env``: the record's SSM
 parameter, cached 60 s in the warm function, ``harness/retention_record.py``): each route builds that env once and
@@ -22,7 +24,7 @@ passes it to every reader here, so one request sees one value.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import cache
 from typing import Any, Literal
 
@@ -34,9 +36,10 @@ from engineering.runtime.harness.model_choice import (
     ModelChoiceError,
     bedrock_model,
     checked,
+    listed_fable,
     native_only,
+    no_listed_fable,
     not_enabled,
-    not_on_kiro,
     recorded_mode,
 )
 from engineering.runtime.harness.retention_record import PRICE_RECORD, RetentionRecords
@@ -142,13 +145,35 @@ def retention_mode(env: Mapping[str, str]) -> str:
     return recorded_mode(env.get(FABLE_RETENTION_ENV, '')) or 'unknown'
 
 
-def check(value: object, roles: Iterable[str], env: Mapping[str, str]) -> str:
+def _none_listed() -> tuple[str, ...]:
+    """No Kiro listing (``check``'s default: a Fable choice for a role on Kiro is refused without one)."""
+    return ()
+
+
+def kiro_listing(table: Any) -> Callable[[], tuple[str, ...]]:
+    """(8.00.00) ``check``'s reader of the request's scope's stored Kiro key listing (shared/engineering_kiro_key.py
+    ``stored_listing``, the listing the judgement seats' setting reads: none listed when there is none, or no key
+    now), read at most once and only when ``check`` needs it; none for no table (a deployment without voc-agents)."""
+    @cache
+    def read() -> tuple[str, ...]:
+        if table is None:
+            return ()
+        from shared.engineering_kiro_key import stored_listing
+        return tuple(str(name) for name in stored_listing(table)['models'])
+    return read
+
+
+def check(value: object, roles: Iterable[str], env: Mapping[str, str],
+          listed: Callable[[], Iterable[str]] = _none_listed) -> str:
     """``value`` as a choice for ``roles`` ('' for none), or ``ModelChoiceError``: off its shape, or a Bedrock model
-    this deployment does not enable when one of the roles runs on the native harness; (7.607.00) or Fable when one
-    of them runs on Kiro (``model_choice.native_only``)."""
+    this deployment does not enable when one of the roles runs on the native harness; (8.00.00) or Fable when one of
+    them runs on Kiro and the scope's Kiro key listing (``listed``, read only then: ``kiro_listing``; none by default)
+    names no Fable model (``model_choice.no_listed_fable``). A read of the listing that fails raises as it is (the route
+    answers 503)."""
     choice = checked(value)
-    if choice and native_only(choice) and set(roles) & on_kiro(env):
-        raise ModelChoiceError(not_on_kiro(choice))
+    if (choice and native_only(choice) and set(roles) & on_kiro(env)
+            and listed_fable(listed(), choice) is None):
+        raise ModelChoiceError(no_listed_fable(choice))
     if not choice or set(roles) <= on_kiro(env):
         return choice
     model = bedrock_model(choice, '')

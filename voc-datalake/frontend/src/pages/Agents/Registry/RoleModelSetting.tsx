@@ -1,7 +1,7 @@
 /**
  * @fileoverview Registry → a role's card → **Model** (7.58.00, `PUT /agents/engineering/registry/<role>/model`): the
  * model the role runs on in this deployment (ModelChoiceField.tsx: the role's default, its card's model; on Kiro Auto,
- * Opus, Sonnet or Haiku 5.5, or a Kiro model id typed; on the native harness Opus, Sonnet or Haiku 5.5, or another of
+ * Opus, Sonnet or Haiku 5.5, (8.00.00) Fable 5.2 as the Fable model the Kiro key lists (Save held while it lists none), or a Kiro model id typed; on the native harness Opus, Sonnet or Haiku 5.5, or another of
  * the Bedrock models this deployment grants and prices, from a list), what it means on the harness this deployment
  * runs the role on (`runs_on`), who last changed it and when, and Save. An other id is checked here first (its shape;
  * on the native harness, one of the models enabled), then by the server, whose refusal is said in its words. A run's start records the choices, so a change applies from the next run. A card made from a skill runs its
@@ -18,7 +18,7 @@ import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar
 import { modelShortName } from '../../../components/WorkflowEditor/nodes/nodeText'
 import { serverReason } from '../../../lib/errors'
 import { ModelChoiceField } from '../ModelChoiceField'
-import { checkRefuses, modelChoiceOf, draftOf, modelIssue, modelOn, type ModelDraft } from '../modelChoice'
+import { checkRefuses, fableUnlisted, modelChoiceOf, draftOf, modelIssue, modelOn, type ModelDraft } from '../modelChoice'
 import { useModelChoiceText } from '../modelChoiceText'
 import { useSkillFormats } from '../skillFormats'
 import type { RegistryCard } from '../../../api/engineeringRegistryApi'
@@ -28,7 +28,7 @@ import type { RegistryCard } from '../../../api/engineeringRegistryApi'
 function useRunsOn(card: RegistryCard, choice: string | null): string {
   const { t } = useTranslation('agents')
   const text = useModelChoiceText()
-  const model = modelOn(choice, card.runs_on, card.model)
+  const model = modelOn(choice, card.runs_on, card.model, card.kiro?.fable ?? null)
   if (card.runs_on === 'native') return t('registry.model.runsNative', { model: text.model(model), id: model })
   return model === 'auto' ? t('registry.model.runsKiroAuto') : t('registry.model.runsKiro', { model: text.model(model), id: model })
 }
@@ -42,11 +42,13 @@ function Changed({ card }: Readonly<{ card: RegistryCard }>) {
 }
 
 /** Whether the form's Save is blocked: an issue with the draft, a pick the model check refuses (a native role's),
- *  no change, or a save under way. */
+ *  (8.00.00) a Fable pick on a role on Kiro whose key lists no Fable model (its note says why), no change, or a save
+ *  under way. */
 function saveBlocked(draft: ModelDraft, card: RegistryCard, refused: Readonly<Record<string, string>>,
   state: { issue: unknown; unchanged: boolean; pending: boolean }): boolean {
   const checkFails = checkRefuses(draft, card.runs_on, refused)
-  return state.issue !== null || checkFails || state.unchanged || state.pending
+  const unlisted = fableUnlisted(draft.pick, card.runs_on, card.kiro?.fable ?? null)
+  return state.issue !== null || checkFails || unlisted || state.unchanged || state.pending
 }
 
 function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: Readonly<{
@@ -76,7 +78,7 @@ function RoleModelForm({ card, enabled, refused, retentionMode, creditPrice }: R
       </div>
       <ModelChoiceField label={t('registry.model.label')} defaultLabel={t('registry.model.default', { model: modelShortName(card.model) })}
         draft={draft} onChange={(next) => { setDraft(next); save.reset() }} harness={card.runs_on} enabled={enabled} creditPrice={creditPrice}
-        refused={refused} retentionMode={retentionMode} disabled={save.isPending}
+        refused={refused} retentionMode={retentionMode} kiroFable={card.kiro?.fable ?? null} disabled={save.isPending}
         error={reason === null ? null : t('registry.model.refused', { message: reason })} />
       <p className="text-[12px] text-text">{runsOn}</p>
       {card.runs_on === 'kiro' && <p className="text-[12px] text-muted">{t('registry.model.kiroStops')}</p>}

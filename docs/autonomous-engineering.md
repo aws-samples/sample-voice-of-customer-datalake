@@ -1266,7 +1266,8 @@ the stored key's listing names (the owner's decision of 2026-12-26: Kiro lists F
 elsewhere a seat keeps its model and the answer says why. A native seat calls Fable on Bedrock directly, under the
 account's data retention mode ([below](#fable-52-and-the-data-retention-761400)); a seat on Kiro calls it through Kiro,
 under Kiro's terms, outside that mode. A role's own choice and a
-run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
+run's choice still win (8.00.00: a Fable choice of theirs on Kiro runs the same listed Fable name, [Choosing the
+model](#choosing-the-model-75800)). The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
 `AUDIT#engineering`, read at a run's first start; inside a workspace (8.00.00) the workspace's own
 `WS#<ws>#SETTINGS#engineering` / `JUDGEMENT_FABLE`, set by its admins and read by its runs (off until set there).
 
@@ -1274,12 +1275,14 @@ run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEM
 
 A run may name one model for all its roles, and an administrator one per role
 (`lambda/engineering/runtime/harness/model_choice.py`, `kiro_pin.py`). The choices: Auto (Kiro's own, per task; on the
-native harness the role's default), Opus, Sonnet or Haiku 5.5 (on both harnesses), Fable 5.2 (on the native harness; on
-Kiro a judgement seat runs Fable through **Use Fable for the judgement seats**, above), GPT 5.6
+native harness the role's default), Opus, Sonnet or Haiku 5.5 (on both harnesses), Fable 5.2 (on both harnesses: on
+Kiro as the exact Fable model the scope's Kiro key listing names, in the key's Kiro region, refused while the listing
+names none or there is none yet, with how to fix it: **Refresh models** on the Kiro CLI card; [Fable through
+Kiro](#fable-52-and-the-data-retention-761400)), GPT 5.6
 Sol, Terra and Luna (Kiro only, billed in Kiro credits), or Other model… (on Kiro the id as typed; natively a model the
 deployment grants and prices). An Other id is letters, digits and `._:/-`, at most 128 characters, never a URL.
-**Fable 5.2** is the agents' own model (`shared/model_config.py` `AGENT_ONLY_MODELS`): never on a Settings surface,
-granted only to the native agent roles, under the global inference scope (not `-c inferenceScope=eu`), once priced and
+**Fable 5.2** is the agents' own model (`shared/model_config.py` `AGENT_ONLY_MODELS`): never on a Settings surface;
+natively granted only to the native agent roles, under the global inference scope (not `-c inferenceScope=eu`), once priced and
 once the account's data retention is `aws_review` (below). A Fable session the model refuses, or that Bedrock refuses
 for the account's data retention, goes on with Opus 5.5 in a new conversation from its notes (`model_fallback` in the
 transcript, its `why` `refusal` or `retention_mode`, a note on the run page); a refusal on any other
@@ -1294,7 +1297,9 @@ Registry → the role's card → **Model**, `PUT /agents/engineering/registry/<r
 **Least privilege.** The native harness runs only a model the deployment both grants and prices
 (`caps.DEFAULT_TOKEN_PRICES`, `-c engineeringModelPrices`), refused otherwise at the save, the start and each launch. On
 Kiro the harness checks Kiro's answer: another model or a refusal stops the step for a person. Nobody pays for a model
-they did not pick. Readiness's `bedrock_models` fails on a native choice not granted and priced.
+they did not pick. Readiness's `bedrock_models` fails on a native choice not granted and priced; a role on Kiro is
+billed in Kiro credits whatever its model, Fable included, so its choice is never a Bedrock model there (the `kiro`
+check's line names the model each role on Kiro asks for: a Fable choice's listed name, or why there is none).
 
 **Effort, output cap and wait** (`lambda/engineering/runtime/harness/effort.py`): Opus 5.5 `medium`, Sonnet 5.5 `high`,
 Haiku 5.5 `medium`, Fable 5.2 `high`, unless the card names its own. Output cap 32,000 tokens (a cut reply asked again
@@ -1326,10 +1331,15 @@ up to 30 days and may review flagged traffic; nothing goes to the provider. It i
 Bedrock then invokes only models that support the mode, for every application. A person's erasure here cannot reach
 AWS's copy of what the agents sent Fable.
 
-**Fable through Kiro.** The mode holds the native harness's Fable calls, which go to Bedrock in this account. A
-judgement seat on Kiro (the setting above) calls the Fable model the Kiro key lists through Kiro's service: that call
-runs under Kiro's terms, outside this account's Bedrock data retention mode, and its retention and review are Kiro's
-(as for every model a session on Kiro calls). An erasure here reaches neither copy.
+**Fable through Kiro.** The mode holds the native harness's Fable calls, which go to Bedrock in this account. A role
+on Kiro with a Fable choice (the role's in the Registry or the run's, since 8.00.00: the owner's decision of
+2026-12-26, "allow it"), and a judgement seat on Kiro (the setting above), call the Fable model the Kiro key lists
+through Kiro's service, by the exact name the key's listing gives (`runtime/harness/model_choice.py` `listed_fable`, one
+matching for both; the listing read at the Registry save, the run's start and each launch, in the key's Kiro region,
+`-c engineeringKiroRegion`); while the listing names no Fable model, or the key has not been listed yet, the save and the
+start refuse it, saying to refresh the models on the Kiro CLI card. That call runs under Kiro's terms, outside this
+account's Bedrock data retention mode, and its retention and review are Kiro's (as for every model a session on Kiro
+calls); the Registry and the run's model field say so beside the choice. An erasure here reaches neither copy.
 
 The Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web
 search surface's GPT models were checked in us-west-2 on 2026-12-23; Nova Sonic (the voice personas) was checked in

@@ -33,6 +33,10 @@ const PATH = '/agents/engineering/registry/builder/model'
 /** (7.614.00) The greyed note, the recorded mode `inherit` in it (the server's value itself only marks Fable held). */
 const RETENTION = fableRetentionNote('inherit')
 const NOT_ENABLED = "global.anthropic.claude-opus-5 isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md)."
+/** (8.00.00) A role's `kiro` as the Registry answers it, the key's listing naming `fable` (null: no Fable model). */
+const kiroListing = (fable: string | null) => ({ defaults: { main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5' },
+  main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5', not_listed: [], on_kiro: true, listed_at: '2026-12-26T05:00:00+00:00',
+  key_set: true, fable })
 
 function renderSetting(card: Record<string, unknown>, enabled: readonly string[] = ENABLED, price: number | null = null,
   refused: Record<string, string> = {}) {
@@ -60,8 +64,8 @@ describe('Registry: a role\'s model', () => {
     renderSetting({ runs_on: 'kiro' })
     expect([...select().querySelectorAll('option')].map((option) => option.textContent)).toStrictEqual([
       "Role's default (Sonnet 5.5)", 'Auto (Kiro only)', 'Opus 5.5 (Kiro and native)', 'Sonnet 5.5 (Kiro and native)',
-      'Haiku 5.5 (Kiro and native)', 'GPT 5.6 Sol (Kiro only)', 'GPT 5.6 Terra (Kiro only)', 'GPT 5.6 Luna (Kiro only)',
-      'Other model…'])
+      'Haiku 5.5 (Kiro and native)', 'Fable 5.2', 'GPT 5.6 Sol (Kiro only)', 'GPT 5.6 Terra (Kiro only)',
+      'GPT 5.6 Luna (Kiro only)', 'Other model…'])
     expect(screen.getByText('This deployment runs the role on Kiro: it runs on Sonnet 5.5 (claude-sonnet-5.5).')).toBeInTheDocument()
     expect(save()).toBeDisabled()
   })
@@ -105,31 +109,31 @@ describe('Registry: a role\'s model', () => {
       .toBeInTheDocument()
   })
 
-  it('offers Fable 5.2 on a native role where this deployment enables it, saying a role\'s or run\'s Fable is native (7.607.00)', async () => {
+  it('offers Fable 5.2 on a native role where this deployment enables it, saying it runs on Bedrock (7.607.00)', async () => {
     const user = userEvent.setup()
     renderSetting({ runs_on: 'native' }, [...ENABLED, FABLE])
-    expect(options(select())).toContain('Fable 5.2 (native)')
+    expect(options(select())).toContain('Fable 5.2')
     expect(options(select())).not.toContain('GPT 5.6 Sol (Kiro only)')
     await user.selectOptions(select(), 'fable')
-    expect(screen.getByText(`Fable 5.2 as a role's or a run's model runs on the native harness (${FABLE}, Amazon Bedrock). `
+    expect(screen.getByText(`Fable 5.2 runs on the native harness (${FABLE}, Amazon Bedrock). `
       + "It needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices "
-      + 'it. On Kiro, the judgement seats run Fable through Use Fable for the judgement seats, on the Fable model the '
-      + 'Kiro key lists.')).toBeInTheDocument()
+      + 'it.')).toBeInTheDocument()
+    expect(screen.queryByText(/Kiro's terms/)).toBeNull()
   })
 
   it('offers no Fable on a native role where this deployment does not enable it (7.607.00)', () => {
     renderSetting({ runs_on: 'native' })
-    expect(options(select())).not.toContain('Fable 5.2 (native)')
+    expect(options(select())).not.toContain('Fable 5.2')
   })
 
   it('shows Fable 5.2 greyed on a native role, with why, while the account\'s data retention holds it back (7.614.00)', () => {
     renderSetting({ runs_on: 'native' }, ENABLED, null, { [FABLE]: RETENTION })
-    const fable = [...select().querySelectorAll('option')].find((option) => option.textContent === 'Fable 5.2 (native)')
+    const fable = [...select().querySelectorAll('option')].find((option) => option.textContent === 'Fable 5.2')
     expect(fable?.disabled).toBe(true)
     expect(heldNoteDescribesTheSelect()).toBe(true)
     // (where it sits once enabled: after Haiku, before Other model…)
     expect(options(select())).toStrictEqual(["Role's default (Sonnet 5.5)", 'Opus 5.5 (Kiro and native)',
-      'Sonnet 5.5 (Kiro and native)', 'Haiku 5.5 (Kiro and native)', 'Fable 5.2 (native)', 'Other model…'])
+      'Sonnet 5.5 (Kiro and native)', 'Haiku 5.5 (Kiro and native)', 'Fable 5.2', 'Other model…'])
   })
 
   it('says why on a role whose saved pick is Fable while the retention holds it back (7.614.00)', () => {
@@ -138,25 +142,48 @@ describe('Registry: a role\'s model', () => {
     expect(heldNoteDescribesTheSelect()).toBe(true)
     // (the saved pick is the one Fable option: never a greyed one beside it; unlike a run's field, it stays an open
     // option and its note stays muted, never an alert)
-    const fable = [...select().querySelectorAll('option')].filter((option) => option.textContent === 'Fable 5.2 (native)')
+    const fable = [...select().querySelectorAll('option')].filter((option) => option.textContent === 'Fable 5.2')
     expect([fable.length, fable[0]?.disabled, screen.queryByRole('alert')]).toStrictEqual([1, false, null])
   })
 
-  it('shows no greyed Fable once it is enabled, nor on a role on Kiro (7.614.00)', () => {
+  it('shows no greyed Fable once it is enabled, nor on a role on Kiro, where it is open (7.614.00, 8.00.00)', () => {
     renderSetting({ runs_on: 'native' }, [...ENABLED, FABLE])
-    const fable = [...select().querySelectorAll('option')].find((option) => option.textContent === 'Fable 5.2 (native)')
+    const fable = [...select().querySelectorAll('option')].find((option) => option.textContent === 'Fable 5.2')
     expect(fable?.disabled).toBe(false)
     expect(screen.queryByText(RETENTION)).toBeNull()
     cleanup()
     renderSetting({ runs_on: 'kiro' }, ENABLED, null, { [FABLE]: RETENTION })
-    expect(options(select())).not.toContain('Fable 5.2 (native)')
+    const onKiro = [...select().querySelectorAll('option')].find((option) => option.textContent === 'Fable 5.2')
+    expect(onKiro?.disabled).toBe(false)
     expect(screen.queryByText(RETENTION)).toBeNull()
   })
 
-  it('offers a GPT 5.6 choice on a role on Kiro only, saying it is Kiro\'s, and never Fable there (7.607.00)', async () => {
+  it('runs a Kiro role\'s Fable as the Fable model the Kiro key lists, under Kiro\'s terms, and saves it (8.00.00)', async () => {
+    const user = userEvent.setup()
+    routeFetchApi({ [`PUT ${PATH}`]: () => ({ role: 'builder', model_choice: 'fable', updated_at: '2026-12-26T09:00:00Z', updated_by: 'admin' }) })
+    renderSetting({ runs_on: 'kiro', kiro: kiroListing('claude-fable-5.2') })
+    await user.selectOptions(select(), 'fable')
+    expect(screen.getByText('On Kiro, Fable 5.2 runs as claude-fable-5.2, the Fable model this Kiro key lists, billed in '
+      + "Kiro credits. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention "
+      + 'mode.')).toBeInTheDocument()
+    expect(screen.getByText(/This deployment runs the role on Kiro: it runs on .*\(claude-fable-5\.2\)/)).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => { expect(sentFetchApiBody(PATH, 'PUT')).toStrictEqual({ model: 'fable' }) })
+  })
+
+  it('holds a Kiro role\'s Fable while the Kiro key lists none, saying how to fix it (8.00.00)', async () => {
+    const user = userEvent.setup()
+    renderSetting({ runs_on: 'kiro', kiro: kiroListing(null) })
+    await user.selectOptions(select(), 'fable')
+    expect(screen.getByText(/this key's list names none yet: refresh the models on the Kiro CLI card \(Administration → /))
+      .toBeInTheDocument()
+    expect(screen.getByText(/A Fable call through Kiro runs under Kiro's terms/)).toBeInTheDocument()
+    expect(save()).toBeDisabled()
+  })
+
+  it('offers a GPT 5.6 choice on a role on Kiro only, saying it is Kiro\'s (7.607.00)', async () => {
     const user = userEvent.setup()
     renderSetting({ runs_on: 'kiro' }, [...ENABLED, FABLE])
-    expect(options(select())).not.toContain('Fable 5.2 (native)')
     await user.selectOptions(select(), 'luna')
     expect(screen.getByText('GPT 5.6 Luna on Kiro only (gpt-5.6-luna): the native harness runs Claude alone. Kiro bills it in '
       + 'credits at its own rate.')).toBeInTheDocument()

@@ -863,7 +863,9 @@ def _launch_model(argv: tuple[str, ...], labels: dict[str, str], role: str,
     model it asks for (on Kiro without a choice, Kiro's name for its skill's model; its Bedrock id when Kiro has none,
     and that session stops) and the choice applied (``model_choice``, none without one)."""
     choice = model_choice.chosen(run.model_choice, run.role_models.get(role, ''))
-    argv, model = harness_switch.with_model(argv, role, os.environ, choice)
+    # (8.00.00) a person's Fable on a role on Kiro launches the scope's Kiro key's listed Fable name, read now
+    listed = _kiro_listed('ask for the launch again') if harness_switch.reads_listing(role, os.environ, choice) else ()
+    argv, model = harness_switch.with_model(argv, role, os.environ, choice, listed)
     if choice:
         return argv, {**labels, 'model': model, 'model_choice': choice}
     return argv, ({**labels, 'model': model} if harness_switch.is_kiro(argv) else labels)
@@ -1102,7 +1104,7 @@ def _start_models(event: Mapping[str, Any], definition: str) -> tuple[str, dict[
 def _judged_start(choice: str, roles: Mapping[str, str], definition: str,
                   run_id: str) -> tuple[str, dict[str, str]]:
     """A start's models (a first start's or a restart's), judged: refused when a role would run a model this
-    deployment does not grant and price, or Fable on Kiro (``_refuse_native``); then by the model check
+    deployment does not grant and price, or Fable on Kiro while the Kiro key's listing names none (``_refuse_native``); then by the model check
     (``model_check_start``): a native role's model the check fails moved within its family into that role's own (a
     run's choice cleared into every role's own), logged; nothing of its family passing refuses the start. The check is
     read here alone, and only for a flow with a native role: a run keeps the model its start chose, and its launches
@@ -1153,16 +1155,17 @@ def _judgement_fable() -> judgement_fable.Setting:
     return judgement_fable.read_setting(item)
 
 
-def _kiro_listed() -> list[str]:
+def _kiro_listed(again: str = 'start the run again') -> list[str]:
     """(7.616.00) The stored Kiro key's listed models (shared/engineering_kiro_key.py ``stored_listing``: the key's row
     and the listing's lock in ``SETTINGS#engineering``, its result in ``KIRO_LISTING#``), read where a seat runs on
-    Kiro with the setting on; a read that fails refuses the start."""
+    Kiro with the setting on, and (8.00.00) where a role on Kiro has a person's Fable choice, at its start and at its
+    launch (``again``: what to ask again); a read that fails is ``StartReadFailed`` (never a refusal)."""
     from shared.engineering_kiro_key import stored_listing
     try:
         return list(stored_listing(_settings_table(os.environ['ENGINEERING_SETTINGS_TABLE']))['models'])
     except (ClientError, BotoCoreError, KeyError) as error:
         logger.exception('engineering runtime: the Kiro key\'s listing could not be read')
-        raise StartReadFailed('the Kiro key\'s models could not be read: start the run again') from error
+        raise StartReadFailed(f'the Kiro key\'s models could not be read: {again}') from error
 
 
 def _checked_choice(event: Mapping[str, Any]) -> str:
@@ -1176,15 +1179,19 @@ def _checked_choice(event: Mapping[str, Any]) -> str:
 def _refuse_native(choice: str, roles: Mapping[str, str], definition: str) -> None:
     """Refused (``RuntimeRefused``) when a role of the flow ``definition`` (every role without one it can read) would
     run on the native harness on a model this deployment does not grant and price, with ``choice`` for every role over
-    ``roles``' own; (7.607.00) or when a role on Kiro would run Fable by a person's choice
-    (``model_choice.native_only``; a judgement seat's listed Fable, 7.616.00, is Kiro's one Fable)."""
+    ``roles``' own; (8.00.00) or when a role on Kiro would run Fable by a person's choice while the scope's Kiro key
+    listing names no Fable model (``model_choice.no_listed_fable``; read once, only then: ``_kiro_listed``; a judgement
+    seat's listed Fable, 7.616.00, carries its name already)."""
     launched = _flow_roles(definition)
     kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
-    for role in sorted(launched & kiro):
-        chosen = model_choice.chosen(choice, roles.get(role, ''))
-        # (7.616.00: a judgement seat's listed Fable on Kiro is the one Fable Kiro runs; the mark anywhere else is not)
-        if chosen and not model_choice.seat_kiro_fable(role, chosen) and model_choice.native_only(chosen):
-            raise RuntimeRefused(f'the {role} runs on Kiro: {model_choice.not_on_kiro(chosen)}')
+    chosen_on_kiro = {role: model_choice.chosen(choice, roles.get(role, '')) for role in sorted(launched & kiro)}
+    fable_on_kiro = {role: chosen for role, chosen in chosen_on_kiro.items()
+                     if harness_switch.reads_listing(role, os.environ, chosen)}
+    if fable_on_kiro:
+        listed = _kiro_listed()
+        for role, chosen in fable_on_kiro.items():
+            if model_choice.listed_fable(listed, chosen) is None:
+                raise RuntimeRefused(f'the {role} runs on Kiro: {model_choice.no_listed_fable(chosen)}')
     native = _native_roles(definition)
     enabled = harness_switch.native_models(os.environ)
     for role in sorted(native):

@@ -3243,7 +3243,7 @@
       "opus": "Opus 5.5 (Kiro e nativo)",
       "sonnet": "Sonnet 5.5 (Kiro e nativo)",
       "haiku": "Haiku 5.5 (Kiro e nativo)",
-      "fable": "Fable 5.2 (nativo)",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol (só Kiro)",
       "terra": "GPT 5.6 Terra (só Kiro)",
       "luna": "GPT 5.6 Luna (só Kiro)",
@@ -3254,7 +3254,10 @@
       "named": "{{model}} nos dois harnesses: {{kiro}} no Kiro, {{bedrock}} no harness nativo (Amazon Bedrock).",
       "other": "Um ID de modelo que você digita, usado como está no harness em que o papel roda.",
       "otherNative": "Outro modelo do Bedrock que esta implantação habilita e precifica, da lista dela.",
-      "nativeOnly": "{{model}} como modelo de uma função ou de uma execução roda no harness nativo ({{bedrock}}, Amazon Bedrock). Precisa da retenção de dados de 30 dias da conta no Bedrock e só roda onde esta implantação o habilita e precifica. No Kiro, as funções de avaliação rodam o Fable por meio de «Usar o Fable nas funções de avaliação», no modelo Fable que a chave do Kiro lista.",
+      "fableNative": "{{model}} roda no harness nativo ({{bedrock}}, Amazon Bedrock). Precisa da retenção de dados de 30 dias da conta no Bedrock e só roda onde esta implantação o habilita e precifica.",
+      "fableKiro": "No Kiro, {{model}} roda como {{kiro}}, o modelo Fable que esta chave do Kiro lista, cobrado em créditos do Kiro. Uma chamada ao Fable pelo Kiro segue os termos do Kiro, fora do modo de retenção de dados do Bedrock desta conta.",
+      "fableKiroNone": "No Kiro, {{model}} roda como o modelo Fable que a chave do Kiro lista, e a lista desta chave ainda não nomeia nenhum: atualize os modelos no cartão Kiro CLI (Administração → Agentes de engenharia → Atualizar modelos) quando a chave oferecer um, ou escolha outro modelo. Uma chamada ao Fable pelo Kiro segue os termos do Kiro, fora do modo de retenção de dados do Bedrock desta conta.",
+      "fableBoth": "{{model}} roda no harness nativo para uma função nativa ({{bedrock}}, Amazon Bedrock: precisa da retenção de dados de 30 dias da conta no Bedrock e só roda onde esta implantação o habilita e precifica), e no Kiro como o modelo Fable que a chave do Kiro lista. Uma chamada ao Fable pelo Kiro segue os termos do Kiro, fora do modo de retenção de dados do Bedrock desta conta.",
       "kiroOnly": "{{model}} só no Kiro ({{kiro}}): o harness nativo roda apenas o Claude. O Kiro cobra em créditos pela própria tarifa."
     },
     "other": {

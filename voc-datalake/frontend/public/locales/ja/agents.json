@@ -3223,7 +3223,7 @@
       "opus": "Opus 5.5（Kiro とネイティブ）",
       "sonnet": "Sonnet 5.5（Kiro とネイティブ）",
       "haiku": "Haiku 5.5（Kiro とネイティブ）",
-      "fable": "Fable 5.2（ネイティブ）",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol（Kiro のみ）",
       "terra": "GPT 5.6 Terra（Kiro のみ）",
       "luna": "GPT 5.6 Luna（Kiro のみ）",
@@ -3234,7 +3234,10 @@
       "named": "両方のハーネスで {{model}}: Kiro では {{kiro}}、ネイティブハーネス（Amazon Bedrock）では {{bedrock}}。",
       "other": "入力したモデル ID を、ロールが動くハーネスでそのまま使います。",
       "otherNative": "このデプロイが有効にし料金を設定している、ほかの Bedrock モデル（一覧から選択）。",
-      "nativeOnly": "ロールまたは実行のモデルとしての {{model}} はネイティブハーネスで動きます（{{bedrock}}、Amazon Bedrock）。アカウントの Bedrock での 30 日間のデータ保持が必要で、このデプロイが有効にし料金を設定している場合にのみ動きます。Kiro では、判断ロールが「判断ロールに Fable を使用」により、Kiro キーの一覧にある Fable モデルで Fable を実行します。",
+      "fableNative": "{{model}} はネイティブハーネスで動きます（{{bedrock}}、Amazon Bedrock）。アカウントの Bedrock での 30 日間のデータ保持が必要で、このデプロイが有効にし料金を設定している場合にのみ動きます。",
+      "fableKiro": "Kiro では、{{model}} はこの Kiro キーの一覧にある Fable モデル {{kiro}} として動き、Kiro のクレジットで課金されます。Kiro 経由の Fable の呼び出しは Kiro の規約のもとで動き、このアカウントの Bedrock データ保持モードの対象外です。",
+      "fableKiroNone": "Kiro では、{{model}} は Kiro キーの一覧にある Fable モデルとして動きますが、このキーの一覧にはまだありません。キーが Fable モデルを提供したら、Kiro CLI カード（管理 → エンジニアリングエージェント → モデルを更新）でモデルを更新するか、別のモデルを選んでください。Kiro 経由の Fable の呼び出しは Kiro の規約のもとで動き、このアカウントの Bedrock データ保持モードの対象外です。",
+      "fableBoth": "{{model}} はネイティブのロールではネイティブハーネスで動き（{{bedrock}}、Amazon Bedrock。アカウントの Bedrock での 30 日間のデータ保持が必要で、このデプロイが有効にし料金を設定している場合にのみ動きます）、Kiro では Kiro キーの一覧にある Fable モデルとして動きます。Kiro 経由の Fable の呼び出しは Kiro の規約のもとで動き、このアカウントの Bedrock データ保持モードの対象外です。",
       "kiroOnly": "Kiro のみで {{model}}（{{kiro}}）。ネイティブハーネスは Claude だけを動かします。Kiro が自身のレートでクレジットとして課金します。"
     },
     "other": {

@@ -56,8 +56,8 @@ import {
   EngineeringAgentCore, buildMemoryMiB, buildRoles, grantSessions, maxSessions, pricingEnvironment, refuseRemovedSettings,
 } from './engineering-agentcore';
 import {
-  agentModelsOf, grantBudgetWork, grantCacheReadyReads, grantKiroListing, grantLauncherRows, grantPlanReviewReads,
-  grantRunEnd, viaServices,
+  agentModelsOf, grantBudgetWork, grantCacheReadyReads, grantKiroListing, grantKiroListingReads, grantLauncherRows,
+  grantPlanReviewReads, grantRunEnd, viaServices,
 } from './engineering-runtime-grants';
 import { benchmarkCaseIds } from './engineering-benchmark-cases';
 import { grantBenchmark } from './engineering-benchmark-grants';
@@ -545,6 +545,9 @@ class EngineeringRuntime extends Construct {
     grantRunEnd(role, workspaceBucket, props.agentsTable, engineeringTable);
     // (7.615.00, slice D2b-2: a Kiro key's models listing, its one result row, create-only)
     grantKiroListing(role, props.agentsTable);
+    // (8.00.00, the owner's "allow it" of 2026-12-26: a launch of a role on Kiro with a person's Fable choice reads the
+    // stored key's listing for the Fable name it runs, runtime/handler.py _launch_model; GetItem on KIRO_LISTING#* alone)
+    grantKiroListingReads(role, props.agentsTable);
     return createWorkerFunction(this, 'EngineeringSupervisor', {
       tree: 'engineering',
       functionName,

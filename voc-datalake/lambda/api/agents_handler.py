@@ -2102,24 +2102,27 @@ def _readiness_settings() -> Any:
     # (7.616.00: the Fable retention record, and 7.617.00: the Fable price record, read for this request,
     # model_choices.readiness_env)
     env = readiness_env()
+    choices = deployment_choices(stored)
     return settings_from_environment(templates.card_models(), os.environ.get('AWS_REGION', ''),
-                                     deployment_choices(stored), env=env, judgement=judgement,
-                                     listed=_judgement_listed(judgement, env))
+                                     choices, env=env, judgement=judgement,
+                                     listed=_judgement_listed(judgement, env, choices))
 
 
-def _judgement_listed(judgement: Any, env: Mapping[str, str]) -> list[str]:
+def _judgement_listed(judgement: Any, env: Mapping[str, str], choices: Mapping[str, str]) -> list[str]:
     """(7.617.00) The stored Kiro key's listed models, read only where the judgement setting is on and a seat runs on
-    Kiro (as the setting's card and a start read them); a read that fails names none here, logged: the start itself
-    refuses on it (runtime/handler.py ``_kiro_listed``)."""
+    Kiro (as the setting's card and a start read them), and (8.00.00) where a role on Kiro has a Fable choice (its
+    start and launch run the listed Fable); a read that fails names none here, logged: the start itself refuses on it
+    (runtime/handler.py ``_kiro_listed``)."""
     from engineering import judgement_fable
     from engineering.runtime import harness_switch
     from engineering.runtime.interface import RuntimeRefused
     from shared import engineering_kiro_key
 
-    if judgement is None or not judgement.on:
-        return []
     try:
-        if not judgement_fable.SEATS & harness_switch.kiro_roles(env.get(harness_switch.HARNESS_ENV)):
+        kiro = harness_switch.kiro_roles(env.get(harness_switch.HARNESS_ENV))
+        seats = judgement is not None and judgement.on and bool(judgement_fable.SEATS & kiro)
+        fable = any(harness_switch.reads_listing(role, env, choice) for role, choice in choices.items())
+        if not (seats or fable):
             return []
         return list(engineering_kiro_key.stored_listing(_agents_table())['models'])
     except (ClientError, BotoCoreError, RuntimeRefused):

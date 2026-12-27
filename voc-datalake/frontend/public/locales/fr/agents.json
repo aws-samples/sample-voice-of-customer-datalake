@@ -3243,7 +3243,7 @@
       "opus": "Opus 5.5 (Kiro et natif)",
       "sonnet": "Sonnet 5.5 (Kiro et natif)",
       "haiku": "Haiku 5.5 (Kiro et natif)",
-      "fable": "Fable 5.2 (natif)",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol (Kiro seulement)",
       "terra": "GPT 5.6 Terra (Kiro seulement)",
       "luna": "GPT 5.6 Luna (Kiro seulement)",
@@ -3254,7 +3254,10 @@
       "named": "{{model}} sur les deux harness : {{kiro}} sur Kiro, {{bedrock}} sur le harness natif (Amazon Bedrock).",
       "other": "Un identifiant de modèle que vous saisissez, utilisé tel quel sur le harness où le rôle s’exécute.",
       "otherNative": "Un autre modèle Bedrock que ce déploiement active et tarifie, choisi dans sa liste.",
-      "nativeOnly": "{{model}}, comme modèle d’un rôle ou d’une exécution, s’exécute sur le harness natif ({{bedrock}}, Amazon Bedrock). Il demande la conservation des données de 30 jours du compte dans Bedrock, et ne s’exécute que là où ce déploiement l’active et le tarifie. Sur Kiro, les postes de jugement exécutent Fable via « Utiliser Fable pour les postes de jugement », avec le modèle Fable que liste la clé Kiro.",
+      "fableNative": "{{model}} s’exécute sur le harness natif ({{bedrock}}, Amazon Bedrock). Il demande la conservation des données de 30 jours du compte dans Bedrock, et ne s’exécute que là où ce déploiement l’active et le tarifie.",
+      "fableKiro": "Sur Kiro, {{model}} s’exécute comme {{kiro}}, le modèle Fable que liste cette clé Kiro, facturé en crédits Kiro. Un appel à Fable via Kiro relève des conditions de Kiro, hors du mode de conservation des données Bedrock de ce compte.",
+      "fableKiroNone": "Sur Kiro, {{model}} s’exécute comme le modèle Fable que liste la clé Kiro, et la liste de cette clé n’en nomme encore aucun : actualisez les modèles sur la carte Kiro CLI (Administration → Agents d’ingénierie → Actualiser les modèles) dès que la clé en propose un, ou choisissez un autre modèle. Un appel à Fable via Kiro relève des conditions de Kiro, hors du mode de conservation des données Bedrock de ce compte.",
+      "fableBoth": "{{model}} s’exécute sur le harness natif pour un rôle natif ({{bedrock}}, Amazon Bedrock : il demande la conservation des données de 30 jours du compte dans Bedrock, et ne s’exécute que là où ce déploiement l’active et le tarifie), et sur Kiro comme le modèle Fable que liste la clé Kiro. Un appel à Fable via Kiro relève des conditions de Kiro, hors du mode de conservation des données Bedrock de ce compte.",
       "kiroOnly": "{{model}} sur Kiro seulement ({{kiro}}) : le harness natif n’exécute que Claude. Kiro le facture en crédits à son propre tarif."
     },
     "other": {

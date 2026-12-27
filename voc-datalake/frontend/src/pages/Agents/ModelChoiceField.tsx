@@ -1,6 +1,7 @@
 /**
  * @fileoverview The model choice's field (7.58.00): a select of the default (the caller's words: a role's default, or
- * each role's own), Auto, Opus 5.5, Sonnet 5.5, Haiku 5.5, (7.607.00) Fable 5.2 (native), GPT 5.6 Sol, Terra and
+ * each role's own), Auto, Opus 5.5, Sonnet 5.5, Haiku 5.5, (7.607.00) Fable 5.2 ((8.00.00) on both harnesses: on Kiro
+ * the Fable model the Kiro key lists, its note saying so and that the call runs under Kiro's terms), GPT 5.6 Sol, Terra and
  * Luna (Kiro only) and "Other model…", each saying where it is available ((7.614.00) Fable greyed on a native role,
  * with why, while the account's Bedrock data retention holds it back: `refused`), a
  * note under it on what the pick means on each harness, and, only while "Other model…" is picked, the model: for a
@@ -15,6 +16,7 @@
 import { useId } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   BEDROCK_MODELS, KIRO_MODELS, checkRefuses, choicesOn, draftModel, isBedrockChoice, isKiroChoice, isNamedChoice,
   modelIssue, notOffered,
@@ -47,6 +49,9 @@ interface Props {
   readonly refuseUnoffered?: boolean
   /** The server's refusal of the field's save or start, in its words: said at the field, the select described by it. */
   readonly error?: string | null
+  /** (8.00.00) The Fable model the Kiro key's listing names (the Registry's `kiro.fable`), which a Fable pick runs on a
+   *  role on Kiro: its note names it; null: the list names none (the note says how to fix it); undefined: not known. */
+  readonly kiroFable?: string | null
 }
 
 /** A Kiro role's billing line: its credits at the deployment's price, counted by the cost cap. */
@@ -57,7 +62,7 @@ function KiroCredits({ price }: Readonly<{ price: number }>) {
   return <p className="text-[12px] text-muted">{t('modelChoice.kiroCredits', { price: amount })}</p>
 }
 
-function usePickNote(pick: ModelPick, harness: Props['harness']): string | null {
+function usePickNote(pick: ModelPick, harness: Props['harness'], kiroFable: string | null | undefined): string | null {
   const { t } = useTranslation('agents')
   const text = useModelChoiceText()
   if (pick === '') return null
@@ -65,11 +70,23 @@ function usePickNote(pick: ModelPick, harness: Props['harness']): string | null 
     return t(harness === 'native' || harness === 'mixed' ? 'modelChoice.notes.otherNative' : 'modelChoice.notes.other')
   }
   if (pick === 'auto') return t('modelChoice.notes.auto')
-  // (7.607.00: a role's or run's Fable is the native harness's, the GPT choices Kiro's alone; Kiro's Fable is the
-  // judgement seats' setting's, JudgementFableSetting)
-  if (!isKiroChoice(pick)) return t('modelChoice.notes.nativeOnly', { model: text.choice(pick), bedrock: BEDROCK_MODELS.fable })
+  if (!isKiroChoice(pick)) return fableNote(t, harness, { model: text.choice(pick), bedrock: BEDROCK_MODELS.fable, kiroFable })
   if (!isBedrockChoice(pick)) return t('modelChoice.notes.kiroOnly', { model: text.choice(pick), kiro: KIRO_MODELS[pick] })
   return t('modelChoice.notes.named', { model: text.choice(pick), kiro: KIRO_MODELS[pick], bedrock: BEDROCK_MODELS[pick] })
+}
+
+/** (8.00.00) Fable's note on the harness the choice is for: natively Bedrock's Fable and its retention; on Kiro the Fable
+ *  model the Kiro key lists (`kiroFable`), or that its list names none and how to fix it, each with Kiro's terms (the
+ *  call runs outside the account's Bedrock data retention mode); on both, both. */
+function fableNote(t: TFunction<'agents'>, harness: Props['harness'],
+  { model, bedrock, kiroFable }: { model: string; bedrock: string; kiroFable: string | null | undefined }): string {
+  if (harness === 'native') return t('modelChoice.notes.fableNative', { model, bedrock })
+  if (harness === 'kiro') {
+    return typeof kiroFable === 'string'
+      ? t('modelChoice.notes.fableKiro', { model, kiro: kiroFable })
+      : t('modelChoice.notes.fableKiroNone', { model })
+  }
+  return t('modelChoice.notes.fableBoth', { model, bedrock })
 }
 
 /** A native role's other model: one of the Bedrock models this deployment enables beyond the named three (a choice
@@ -133,8 +150,9 @@ function holdsFable(harness: RunHarness, held: Readonly<Record<string, string>>)
 
 /** (7.616.00) Whether a run's field says `pick` is not offered on its harness: never for a Fable pick while it is held,
  *  which the held note alone says why of (the start stays blocked: useRunModelOffer's blocksStart). */
-function saysNotOffered(pick: ModelPick, harness: RunHarness, enabled: readonly string[] | null, holds: boolean): boolean {
-  return notOffered(pick, harness, enabled) && !(holds && pick === 'fable')
+function saysNotOffered(pick: ModelPick, harness: RunHarness, enabled: readonly string[] | null, holds: boolean,
+  kiroFable: string | null | undefined): boolean {
+  return notOffered(pick, harness, enabled, kiroFable) && !(holds && pick === 'fable')
 }
 
 /** (7.616.00) Whether a run's pick (`refuseUnoffered`) is the held Fable: kept, shown greyed, its note the field's alert;
@@ -205,13 +223,13 @@ function RefusalNotes({ id, draft, checkFails, error, notOfferedText }: Readonly
 }
 
 export function ModelChoiceField({ label, defaultLabel, draft, onChange, harness, enabled = null, creditPrice = null,
-  disabled = false, refuseUnoffered = false, refused: withheld = {}, retentionMode, error }: Props) {
+  disabled = false, refuseUnoffered = false, refused: withheld = {}, retentionMode, kiroFable, error }: Props) {
   const { t } = useTranslation('agents')
   const id = useId()
-  const note = usePickNote(draft.pick, harness)
-  const picks = choicesOn(harness, draft.pick, enabled)
+  const note = usePickNote(draft.pick, harness, kiroFable)
+  const picks = choicesOn(harness, draft.pick, enabled, kiroFable)
   const holds = holdsFable(harness, withheld)
-  const refused = refuseUnoffered && saysNotOffered(draft.pick, harness, enabled, holds)
+  const refused = refuseUnoffered && saysNotOffered(draft.pick, harness, enabled, holds, kiroFable)
   const blocked = heldRunPick(refuseUnoffered, holds, draft.pick)
   const held = heldPicks(holds, picks)
   const checkFails = checkRefuses(draft, harness, withheld)
