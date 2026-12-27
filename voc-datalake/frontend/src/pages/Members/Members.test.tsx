@@ -112,11 +112,11 @@ describe('Members for a workspace admin', () => {
   })
 
   it('says why a new email was refused to a workspace admin outside the deployment\'s administrators', async () => {
-    const refusal = 'This email has no account yet: only a deployment administrator can create one while the data is shared across workspaces'
+    const refusal = 'This email has no account yet: only a deployment administrator can create one, as accounts belong to the whole deployment'
     renderPage(ACME, { [`POST ${MEMBERS}`]: () => { throw new ApiError(403, refusal) } })
     await userEvent.type(await screen.findByLabelText('Email'), 'new@example.com')
     await userEvent.click(screen.getByRole('button', { name: 'Add member' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('This email has no account yet. Only a deployment administrator can create one while workspaces share their data.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This email has no account yet. Only a deployment administrator can create one: the accounts belong to the whole deployment.')
     expect(screen.getByLabelText('Email')).toHaveValue('new@example.com')
   })
 

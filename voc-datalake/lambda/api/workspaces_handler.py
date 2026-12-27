@@ -400,8 +400,8 @@ def add_workspace_member():  # a Response: the resolver validates a return annot
     _refuse_in_the_marked_workspace(context.ws)
     table = get_workspaces_table()
     try:
-        # A new account only for a deployment administrator (platform admins are ones): until the data path is keyed
-        # by workspace, every account reads the whole deployment (shared/workspace_members.py).
+        # A new account only for a deployment administrator (platform admins are ones), by design: the user pool is
+        # the deployment's, one account for every workspace a person joins (shared/workspace_members.py).
         actor = get_caller_subject(event)
 
         def before_create() -> None:

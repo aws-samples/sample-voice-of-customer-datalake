@@ -387,7 +387,7 @@
       "ambiguousEmail": "Plusieurs comptes ont cette adresse e-mail. Demandez à un administrateur de la plateforme de régler cela.",
       "emailElsewhere": "Un compte utilise déjà cette adresse avec d’autres majuscules et minuscules. Saisissez-la comme ce compte l’écrit.",
       "noLongerAdmin": "Vous n’êtes plus administrateur de cet espace de travail. Rechargez la page.",
-      "newAccountAdminsOnly": "Cette adresse n’a pas encore de compte. Seul un administrateur du déploiement peut en créer un tant que les espaces de travail partagent leurs données.",
+      "newAccountAdminsOnly": "Cette adresse n’a pas encore de compte. Seul un administrateur du déploiement peut en créer un : les comptes appartiennent à tout le déploiement.",
       "notWorkspaceAdmin": "Seuls les administrateurs de l’espace de travail peuvent le faire.",
       "memberGone": "Cette personne n’est plus membre. Rechargez la page.",
       "workspaceGone": "Cet espace de travail n’est plus disponible.",

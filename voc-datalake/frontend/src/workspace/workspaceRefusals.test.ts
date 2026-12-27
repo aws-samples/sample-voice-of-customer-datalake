@@ -20,7 +20,7 @@ describe('workspaceRefusalMessage', () => {
   it('says "no longer admin", a new email\'s refusal, and any other 403, each its own way', () => {
     const keys = [
       new ApiError(403, 'You are no longer an admin of this workspace'),
-      new ApiError(403, 'This email has no account yet: only a deployment administrator can create one while the data is shared across workspaces'),
+      new ApiError(403, 'This email has no account yet: only a deployment administrator can create one, as accounts belong to the whole deployment'),
       new ApiError(403, 'Workspace admin access required'),
     ].map((error) => workspaceRefusalMessage(error, MEMBER_REFUSALS).messageKey)
     expect(keys).toStrictEqual([

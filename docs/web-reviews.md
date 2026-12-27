@@ -403,8 +403,10 @@ blocked.
 - **A browser profile** (`AWS::BedrockAgentCore::BrowserProfile`, `voc_web_reviews`, on by default): each run's
   session starts from it and is saved into it (`SaveBrowserSessionProfile`) before it is stopped, so the review
   sites' cookies and local storage (consent, the sites' own tokens) carry over to the next run. It is one per
-  deployment, shared by every workspace's runs: the plugin reads public pages only and never signs in, so a
-  profile holds no workspace's data; runs at the same time each save, and the last save wins. A failed save is
+  deployment, shared by every workspace's runs, by design: the plugin reads public pages only and never signs in, so
+  a profile holds no workspace's data (only the review sites' own cookies and consent), and one profile per
+  workspace would make each workspace pass the sites' consent and bot checks again; runs at the same time each save,
+  and the last save wins. A failed save is
   logged and the run goes on. A Lambda runtime whose boto3 does not know profiles starts the session without one.
   `-c webReviewsBrowserProfile=false` keeps no profile: every run starts with no cookies.
 - Not done, on purpose or until measured: blocking images, media or fonts (it changes what the site sees and can

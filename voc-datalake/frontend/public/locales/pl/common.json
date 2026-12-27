@@ -377,7 +377,7 @@
       "ambiguousEmail": "Ten adres e-mail ma więcej niż jedno konto. Poproś administratora platformy o rozwiązanie.",
       "emailElsewhere": "Inne konto używa już tego adresu z inną wielkością liter. Wpisz go tak, jak zapisuje go to konto.",
       "noLongerAdmin": "Nie masz już roli administratora tego obszaru roboczego. Odśwież stronę.",
-      "newAccountAdminsOnly": "Ten adres e-mail nie ma jeszcze konta. Dopóki obszary robocze współdzielą dane, konto może utworzyć tylko administrator wdrożenia.",
+      "newAccountAdminsOnly": "Ten adres e-mail nie ma jeszcze konta. Konto może utworzyć tylko administrator wdrożenia, bo konta należą do całego wdrożenia.",
       "notWorkspaceAdmin": "Mogą to zrobić tylko administratorzy obszaru roboczego.",
       "memberGone": "Ta osoba nie jest już członkiem. Odśwież stronę.",
       "workspaceGone": "Ten obszar roboczy nie jest już dostępny.",

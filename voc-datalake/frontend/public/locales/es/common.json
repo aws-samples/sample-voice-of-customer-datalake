@@ -387,7 +387,7 @@
       "ambiguousEmail": "Hay más de una cuenta con este correo. Pide a un administrador de la plataforma que lo resuelva.",
       "emailElsewhere": "Una cuenta ya usa este correo con otras mayúsculas y minúsculas. Escríbelo como lo escribe esa cuenta.",
       "noLongerAdmin": "Ya no eres administrador de este espacio de trabajo. Recarga la página.",
-      "newAccountAdminsOnly": "Este correo aún no tiene cuenta. Solo un administrador de la implementación puede crearla mientras los espacios de trabajo comparten sus datos.",
+      "newAccountAdminsOnly": "Este correo aún no tiene cuenta. Solo un administrador de la implementación puede crearla: las cuentas son de toda la implementación.",
       "notWorkspaceAdmin": "Solo los administradores del espacio de trabajo pueden hacerlo.",
       "memberGone": "Esa persona ya no es miembro. Recarga la página.",
       "workspaceGone": "Este espacio de trabajo ya no está disponible.",

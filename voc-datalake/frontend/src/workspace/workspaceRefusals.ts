@@ -32,7 +32,7 @@ export const MEMBER_REFUSALS: readonly Refusal[] = [
   { status: 403, reason: 'You are no longer an admin of this workspace', messageKey: 'common:workspaces.errors.noLongerAdmin' },
   {
     status: 403,
-    reason: 'This email has no account yet: only a deployment administrator can create one while the data is shared across workspaces',
+    reason: 'This email has no account yet: only a deployment administrator can create one, as accounts belong to the whole deployment',
     messageKey: 'common:workspaces.errors.newAccountAdminsOnly',
   },
   { status: 403, messageKey: 'common:workspaces.errors.notWorkspaceAdmin' },

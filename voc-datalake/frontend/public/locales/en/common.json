@@ -384,7 +384,7 @@
       "ambiguousEmail": "More than one account has this email. Ask a platform admin to resolve it.",
       "emailElsewhere": "An account already uses this email with different capitalization. Enter it as that account writes it.",
       "noLongerAdmin": "You are no longer an admin of this workspace. Reload the page.",
-      "newAccountAdminsOnly": "This email has no account yet. Only a deployment administrator can create one while workspaces share their data.",
+      "newAccountAdminsOnly": "This email has no account yet. Only a deployment administrator can create one: the accounts belong to the whole deployment.",
       "notWorkspaceAdmin": "Only the workspace's admins can do that.",
       "memberGone": "That person is no longer a member. Reload the page.",
       "workspaceGone": "This workspace is not available any more.",

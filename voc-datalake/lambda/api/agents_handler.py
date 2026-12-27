@@ -1630,9 +1630,10 @@ def decline_plan_step(plan_id: str, step_id: str):
 # --------------------------------------------------------------------------
 # Engineering runs (lambda/engineering/views.py): the board, the conversation, the reports. On only when the
 # deployment turned the engineering agents on (shared.engineering_agents, with their table and bucket); otherwise 404.
-# Administrators only, acting for themselves, until a repository connection can be shared (docs/autonomous-engineering.md,
-# "Who can read and use"): anyone else, a delegated (MCP) credential included, gets 403. An administrator sees every
-# category, so the run's feedback ids hide nothing from them.
+# Administrators only, acting for themselves, by design (docs/autonomous-engineering.md, "Who can read and use": a
+# connection's credential and the code read with it are the deployment's administrators' to use): anyone else, a
+# delegated (MCP) credential included, gets 403. An administrator sees every category, so the run's feedback ids hide
+# nothing from them.
 # --------------------------------------------------------------------------
 
 ENGINEERING_RUN_NOT_FOUND = agents_engineering_run_routes.RUN_NOT_FOUND

@@ -234,7 +234,8 @@ Every member reads the member list; only admins add, change roles or remove othe
   workspace id and outcome only, counted as `WorkspaceMemberNotices` by `Outcome`; the answer says `notified`.
 - **A new email** gets a Cognito account (`AdminCreateUser`, temporary password) and the membership
   (`account: 'created'`, `notified: false`) only from a caller in the deployment's `admins` (a platform admin is);
-  other workspace admins get 403. The account joins no deployment group. An `account_created` audit row (actor and the
+  other workspace admins get 403. By design: the user pool is the deployment's, one account for every workspace a
+  person joins. The account joins no deployment group. An `account_created` audit row (actor and the
   email's sha256) is written first; if the membership then fails, the account stays and a new add finds it.
 - No `INVITE#` row is written. Removing or demoting the last admin is refused (409), the admin themselves included.
 - Other warm containers serve a cached role to reads for up to 30 s. The members writes read the caller's role from

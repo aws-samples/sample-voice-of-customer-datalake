@@ -157,10 +157,12 @@ that the default branch is protected with a required check and the agent's branc
 supported; the broker pins every CI file at the base (`connectors/ci_yaml.py`) and refuses pushes it cannot pin.
 
 **Who can read and use.** Connections, the code read from them, the knowledge packs, the conversations and the
-workspace are readable by administrators only; an engineering run's reads are 403 for anyone else. A flow can use a
+workspace are readable by administrators only, by design in 8.00.00: a connection holds a repository credential and
+the code read with it, and a run's record mixes that code with feedback-derived fields, so only the people who may
+add a connection read or start a run; an engineering run's reads are 403 for anyone else. A flow can use a
 connection only when it is shared with the agent's owner, checked when the workflow is saved and when the run starts.
-Not built yet: sharing a connection with non-admins (their view of feedback-derived fields filtered by their own
-category and source access), a self-managed GitLab instance, a durable audit row per write.
+Not in this release: sharing a connection with non-admins (it would need their view of feedback-derived fields
+filtered by their own category and source access), a self-managed GitLab instance, a durable audit row per write.
 
 ### A GitHub App in two clicks (7.45.00)
 

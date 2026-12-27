@@ -13,9 +13,9 @@ Rules:
   (a ``ConditionCheck`` on that row), so two admins demoting each other at once cannot both succeed.
 * Adding an email that has a Cognito account makes that account a member at once. A new email first gets a Cognito
   account (``AdminCreateUser``, which emails the temporary password, as the users API does), then the membership;
-  only a caller in the deployment's ``admins`` group may create one (403 for any other workspace admin): until the
-  data path is keyed by workspace (phase 2) every account reads the whole deployment, and creating accounts stays
-  with the people the users API already lets do it.
+  only a caller in the deployment's ``admins`` group may create one (403 for any other workspace admin), by design:
+  the user pool is the deployment's, one account for every workspace a person joins, so creating accounts stays with
+  the people the users API already lets do it.
   No ``INVITE#`` row is written: the membership is immediate either way, so there is nothing to accept. With
   ``-c emailFrom`` an existing account is then told by email, best effort and at most once a day per workspace
   (shared/member_notice.py, which the route calls after this module's write; the answer's ``notified``); a new one
@@ -116,8 +116,8 @@ CHANGED_MEANWHILE: Final = 'The membership changed meanwhile: reload the members
 NO_LONGER_ADMIN: Final = 'You are no longer an admin of this workspace'
 AMBIGUOUS_EMAIL: Final = 'More than one account has this email: ask a platform admin to resolve it'
 EMAIL_ELSEWHERE: Final = 'An account already uses this email under another spelling: add it as that account writes it'
-NEW_ACCOUNT_ADMINS_ONLY: Final = ('This email has no account yet: only a deployment administrator can create one '
-                                  'while the data is shared across workspaces')
+NEW_ACCOUNT_ADMINS_ONLY: Final = ('This email has no account yet: only a deployment administrator can create one, '
+                                  'as accounts belong to the whole deployment')
 
 
 @dataclass(frozen=True)
