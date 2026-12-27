@@ -174,6 +174,27 @@ export function createAggregatorRole(scope: Construct, props: AggregatorRoleProp
   grantExactReads(props.aggregatesTable, role, ['GetItem'], ['UpdateItem']);
   grantWrites(props.idempotencyTable, role, ['PutItem']);
   grantWorkspaceStatusRead(role, props.workspacesTable);
+  grantStaleDayRecord(role, props.workspacesTable);
   props.kmsKey.grantEncryptDecrypt(role);
   return role;
+}
+
+/** What the stale counter days' writers touch (lambda/shared/stale_counter_days.py, LOCKSTEP): the key and the days. */
+export const STALE_DAY_ATTRIBUTES = ['pk', 'sk', 'stale_days'];
+
+/** (8.01.00, G114) The aggregator records the day of each stream record it skips for a workspace that is not active
+ * (lambda/shared/stale_counter_days.py `record_stale_days`): an UpdateItem ADD of `stale_days` alone, nothing returned,
+ * in the delete rows' partition `WSDELETE` (IAM cannot pin the sort key: the code writes `{ws}#STALE` rows only, and a
+ * job row it reached would only gain day strings). On every deployment (a cancel works whatever the hard delete flag);
+ * pay per use, one write per new day per container. */
+export function grantStaleDayRecord(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:UpdateItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: {
+      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION],
+        'dynamodb:Attributes': STALE_DAY_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    },
+  }));
 }

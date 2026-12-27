@@ -13,6 +13,9 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
     WS#{ws}                 / WSDELETE_DROPS   dropped: the messages the processor dropped while the workspace was
                                                not active (``count_dropped``); put at 0 by the request, deleted by a
                                                cancel and swept by the delete with the workspace's control rows
+    WSDELETE                / {ws}#STALE       stale_days: the days of the stream records the aggregator skipped while
+                                               the workspace was not active (8.01.00, G114), taken out as the rebuild
+                                               after a cancel recounts them; kept for good beside the job row
     AUDIT#workspace-deletes / {iso}#{random}   kind requested, cancelled, resumed or completed: the workspace's id,
                                                name and slug, the actor, the basis, the counts; never a row's content
     AUDIT#WS#{ws}           / {iso}#{random}   kind workspace_delete_requested or workspace_delete_cancelled
@@ -51,8 +54,11 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
   the cancel's read (a container keeps the not-active status up to 30 s, shared/ws_repo.py
   ``INACTIVE_STATUS_TTL_SECONDS``) is not counted. The completed audit row carries the count the delete read when it
   swept the counter, a lower bound too. The counters are
-  marked for a rebuild (``counters_rebuild``): the operator runs scripts/retention/rebuild_aggregates.py
-  ``--workspace`` once the stream has settled (that script's own rule).
+  marked for a rebuild (``counters_rebuild`` ``{status: pending, requested_at}``, 8.01.00, G114): the aggregator
+  recorded the day of every stream record it skipped while the workspace was not active (shared/stale_counter_days.py),
+  and
+  the daily ``voc-aggregates-rebuild`` run (jobs/aggregates_check/after_cancel.py) rebuilds those days once each has
+  ended and settled, one job at a time, recording each job's id and its outcome on this row; no operator step.
 * **Resume** (a platform admin): a ``failed`` job, or one whose ``progress_at`` is older than ``STALE_AFTER`` (an
   invocation the timeout killed, a hand-over dropped), is invoked again from its checkpoint, the next generation.
 * **The generation claim**: invocation ``g`` claims the row only at generation ``g - 1`` (none for 0) while it is
@@ -112,12 +118,15 @@ __all__ = [
     'hard_delete_enabled',
     'parse_delete_request',
     'read_delete',
+    'rebuild_state',
+    'rebuild_unfinished',
     'record_progress',
     'record_replay',
     'request_delete',
     'require_hard_delete',
     'resume_delete',
     'start_replay',
+    'write_rebuild_state',
 ]
 
 #: The job rows' partition and the platform audit partition (voc-workspaces).
@@ -169,8 +178,14 @@ DROPS_SORT_KEY: Final = 'WSDELETE_DROPS'
 DROPPED_FIELD: Final = 'dropped'
 #: How long a failed request waits before it reads the job row again and frees its locks (``_after_failed_request``).
 CONFIRM_FAILURE_WAIT_SECONDS: Final = 1.0
-#: The command the cancel's counters rebuild is (scripts/retention/rebuild_aggregates.py, the operator's).
-COUNTERS_REBUILD: Final = 'required: scripts/retention/rebuild_aggregates.py --workspace {ws} --apply'
+#: The cancel's counters rebuild, on the job row and its audit rows (8.01.00, G114: ``{status, requested_at, …}``,
+#: moved by the daily ``voc-aggregates-rebuild`` run, jobs/aggregates_check/after_cancel.py; before 8.01.00 a string
+#: naming the operator's script, read as pending).
+COUNTERS_REBUILD_FIELD: Final = 'counters_rebuild'
+REBUILD_PENDING: Final = 'pending'
+REBUILD_RUNNING: Final = 'running'
+REBUILD_COMPLETED: Final = 'completed'
+REBUILD_FAILED: Final = 'failed'
 _UNFINISHED: Final = (WAITING, RUNNING)
 
 
@@ -282,6 +297,32 @@ def read_dropped(workspaces: Any, ws: str) -> int:
     return int((consistent_item(workspaces, drops_key(ws)) or {}).get(DROPPED_FIELD) or 0)
 
 
+# ── The counters after a cancel (8.01.00, G114; the stale days: shared/stale_counter_days.py) ────────────────────
+
+def rebuild_state(value: object) -> dict[str, Any] | None:
+    """A job row's ``counters_rebuild`` as a state ``{status, …}``: a map as stored, a string written before 8.01.00
+    (the operator's command) as ``pending`` and ``legacy``, None for none."""
+    if isinstance(value, Mapping):
+        return dict(value)
+    if isinstance(value, str) and value:
+        return {'status': REBUILD_PENDING, 'legacy': True}
+    return None
+
+
+def rebuild_unfinished(value: object) -> bool:
+    """Whether a counters rebuild is still owed (pending or running, a legacy marker included)."""
+    state = rebuild_state(value)
+    return state is not None and state.get('status') in (REBUILD_PENDING, REBUILD_RUNNING)
+
+
+def write_rebuild_state(workspaces: Any, ws: str, state: Mapping[str, Any]) -> None:
+    """The job row's ``counters_rebuild`` replaced by ``state``, only while the row has one (nothing returned)."""
+    workspaces.update_item(Key=job_key(ws), UpdateExpression='SET #rebuild = :state',
+                           ConditionExpression='attribute_exists(#rebuild)',
+                           ExpressionAttributeNames={'#rebuild': COUNTERS_REBUILD_FIELD},
+                           ExpressionAttributeValues={':state': dict(state)}, ReturnValues='NONE')
+
+
 def stored_scope(row: Mapping[str, Any]) -> WorkspaceScope:
     """The workspace a stored job row names (its ``workspace_id``, which the route wrote from a resolved membership),
     checked against the row's key: ValueError for a row that names another workspace than its key."""
@@ -299,7 +340,7 @@ def _read_job(workspaces: Any, ws: str) -> dict[str, Any] | None:
 
 _VIEW_FIELDS: Final = ('phase', 'requested_at', 'deleting_at', 'fence_at', 'started_at', 'progress_at',
                        'completed_at', 'cancelled_at', 'counts', 'error', 'counters_rebuild', 'held_replay')
-#: The metric a cancel adds: the workspace's counters wait for the operator's rebuild (``COUNTERS_REBUILD``).
+#: The metric a cancel adds: the workspace's counters are scheduled for the daily rebuild (8.01.00: no operator step).
 COUNTERS_REBUILD_METRIC: Final = 'WorkspaceCountersRebuildRequired'
 #: A job that has not moved for this long is stalled (its invocation died, or its hand-over was dropped).
 STALLED: Final = 'The delete stopped before it finished. A platform admin can resume it.'
@@ -389,15 +430,17 @@ def request_delete(workspaces: Any, jobs: WorkspaceTable, context: WorkspaceCont
     ws = context.ws
     taken = _take_job_locks(jobs, ws, now)
     at = now.isoformat()
-    # A cancelled delete's row is replaced: its counters' rebuild marker carries over until the operator clears it.
+    # A cancelled delete's row is replaced: a counters rebuild it still owes carries over (the daily rebuild runs it
+    # once this delete is cancelled too; a completed delete removes the counters anyway).
     # Nothing is written yet, so a failed read frees the locks this request took before it raises.
     try:
         previous = _read_job(workspaces, ws) or {}
     except (ClientError, BotoCoreError):
         _release_all(jobs, taken, ws, now)
         raise
-    carried = ({'counters_rebuild': previous['counters_rebuild']}
-               if previous.get('status') == CANCELLED and previous.get('counters_rebuild') else {})
+    carried = ({COUNTERS_REBUILD_FIELD: previous[COUNTERS_REBUILD_FIELD]}
+               if previous.get('status') == CANCELLED and rebuild_unfinished(previous.get(COUNTERS_REBUILD_FIELD))
+               else {})
     row = workspace_payload(_job_fields(ws, now, actor=actor, platform_admin=context.platform_admin,
                                         legal_basis=request.legal_basis, name=context.name, slug=context.slug,
                                         carried=carried), context)
@@ -902,7 +945,10 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     fields = {'actor': actor, 'platform_admin': True, 'slug': row.get('slug'), 'name': row.get('name'),
               # At least: a batch the processor counts after this read is not in it (the module docstring).
               'dropped_messages': read_dropped(workspaces, scope.ws),
-              'counters_rebuild': COUNTERS_REBUILD.format(ws=scope.ws),
+              # (8.01.00, G114) rebuilt by the daily voc-aggregates-rebuild run once the stream has settled
+              # (jobs/aggregates_check/after_cancel.py), from the days the aggregator skipped
+              # (shared/stale_counter_days.py)
+              COUNTERS_REBUILD_FIELD: {'status': REBUILD_PENDING, 'requested_at': at},
               'deleting_at': row.get('deleting_at')}
     job = {'Update': {
         'TableName': workspaces.name, 'Key': job_key(scope.ws),
@@ -945,8 +991,8 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     for partition in (export_job_pk(scope), erasure_job_pk(scope)):
         _release(view, partition, scope.ws, now)
     metrics.add_metric(name=COUNTERS_REBUILD_METRIC, unit='Count', value=1)
-    logger.info('Workspace delete cancelled; its counters need a rebuild',
-                extra={'workspace_id': scope.ws, 'counters_rebuild': fields['counters_rebuild']})
+    logger.info('Workspace delete cancelled; its counters are rebuilt once the stream has settled',
+                extra={'workspace_id': scope.ws})
     start_replay(workspaces, scope.ws, replay, now, pending=False)
     return job_view(_read_job(workspaces, scope.ws) or row, now)
 

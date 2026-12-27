@@ -339,6 +339,12 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // personas a replace regeneration removes).
   'VocApiStack/ChatLambdaRole': ['AUDIT#WS#*'],
   'VocApiStack/PersonaGeneratorRole': ['AUDIT#WS#*'],
+  // (8.01.00, G114) The days of the stream records the aggregator skips for a workspace that is not active, and the
+  // daily rebuild after a cancelled delete, which takes those days out and moves the job row's `counters_rebuild`: the
+  // delete rows' partition alone, their attributes alone (lambda/shared/stale_counter_days.py,
+  // lambda/jobs/aggregates_check/after_cancel.py). Neither deletes anything.
+  'VocProcessingStack/AggregatorLambdaRole': ['WSDELETE'],
+  'VocProcessingStack/AggregatesRebuildWorkerAggregatesRebuildRole': ['WSDELETE'],
 };
 
 /** A sample object key per customer / workspace prefix of the raw bucket, matched against each grant's ARN glob. */

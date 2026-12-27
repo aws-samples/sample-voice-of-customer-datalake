@@ -738,9 +738,13 @@ of the workspace, every key the workspace's).
    the job's time runs out; at the end `held_replay` reads `completed` with its counts and `AUDIT#workspace-deletes`
    gets a `held_replayed` row (counts only). A message sent twice is processed once (the processor's idempotency key),
    and an erased item is not revived (the body keeps its `ingested_at`). A replay that could not start or stopped
-   says so on the row (`not_started`, `failed`); a repeated cancel asks for it again until it completes. The rows mark `counters_rebuild` (metric `WorkspaceCountersRebuildRequired`):
-   once the stream settles, run `voc-datalake/scripts/retention/rebuild_aggregates.py --workspace ws_… --apply` (it
-   refuses items processed in the last 24 hours; `--allow-recent` after checking the aggregator's IteratorAge).
+   says so on the row (`not_started`, `failed`); a repeated cancel asks for it again until it completes. The rows mark `counters_rebuild` `pending` (metric `WorkspaceCountersRebuildRequired`;
+   8.01.00): the aggregator recorded the day of every stream record it skipped while the workspace was not active
+   (`WSDELETE` / `{ws}#STALE`, `voc-datalake/lambda/shared/stale_counter_days.py`), and the daily run of
+   `voc-aggregates-rebuild` after cancelled deletes (05:10 UTC, `voc-datalake/lambda/jobs/aggregates_check/after_cancel.py`)
+   rebuilds those days once each has ended, one rebuild job at a time, recording the job's id and its outcome on the
+   row (`running`, `completed`, or `failed` after three tries with what to do, `WorkspaceCountersRebuildFailed`). No
+   operator step (docs/processing-pipeline.md, "After a cancelled workspace delete").
 4. **The delete job**, `voc-workspace-delete` (`voc-datalake/lambda/jobs/workspace_delete/`, VocProcessingStack), self
    re-invoking and checkpointed:
    - **Claim and fence.** Each invocation claims its generation on the job row (0 only from `waiting`, g only from
@@ -1461,9 +1465,10 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Daily aggregates reconciliation, 04:20 UTC (`AggregatesCheckWorkerAggregatesCheckSchedule`, 8.00.00) | skipped | skipped (reads only, writes its result rows) | default's |
 | Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped; each day recorded (`DEPLOYMENT#COST` / `DAYS_LEFT`) and rolled up by the first run after the freeze (8.00.00) | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
 | Trial expiry, hourly (`TrialExpirySchedule`) | unchanged | no deployment branch | unchanged (default is no trial) |
+| Counters rebuild after cancelled deletes, 05:10 UTC (`AggregatesRebuildWorkerAggregatesRebuildAfterCancelSchedule`, 8.01.00) | unchanged | no deployment branch (workspaces only) | unchanged (default has no delete) |
 | Engineering supervisor, 1 min (unless `-c engineeringAgents=false`) | no skip; M1 counts its runs (`engineering_runs`): end or stop each first | not defined yet | not defined yet |
 
-`SCHEDULE_DEFERS` and `SCHEDULE_NO_DEPLOYMENT_BRANCH` name the two rules without a skip
+`SCHEDULE_DEFERS` and `SCHEDULE_NO_DEPLOYMENT_BRANCH` name the rules without a skip
 (`lambda/shared/test/test_migration_schedule_rules.py`); the skips hold for deployed jobs only through M1's release
 check. M3 takes the lock before it writes the freeze row and holds it until writes open, renewing it within
 `STALE_AFTER` (an hour), never yielding it. A run already under way finishes; M3 waits for its run rows.

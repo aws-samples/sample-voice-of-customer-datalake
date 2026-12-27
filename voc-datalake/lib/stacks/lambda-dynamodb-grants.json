@@ -2786,7 +2786,9 @@
           "dynamodb:Query"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:Query",
+          "dynamodb:UpdateItem"
         ]
       },
       "any_table": []
@@ -2818,7 +2820,8 @@
           "dynamodb:PutItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:UpdateItem"
         ]
       },
       "any_table": [
