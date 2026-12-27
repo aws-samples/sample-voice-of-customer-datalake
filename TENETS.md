@@ -127,6 +127,12 @@ ETL pipelines are versioned code. Any slice (a source, a date range, a category,
 from Bronze to Gold with a new pipeline or model version, without losing anything. Reprocessing is a first-class
 feature, not a repair script, and old and new outputs can be compared side by side.
 
+Privacy wins over a raw replay too: a feedback form's submissions and a feedback board's requests and +1s keep a raw
+copy only once an admin saves a profile for their source (`feedback_form`, `feature_requests`), because the copies
+hold respondents', reporters' and supporters' addresses; without that profile they are replayed from their stored,
+policy-applied form only (tenet 6 over D3, by decision, as for D2 above; `lambda/shared/raw_copy.py`
+`require_profile`).
+
 ### D4. Full audit and lineage.
 
 Every write records who or what made it (user, agent or pipeline), when, why, and with which version. Any Gold

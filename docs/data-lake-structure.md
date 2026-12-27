@@ -67,7 +67,9 @@ its manifest `version` for an ingestor (`webhook_<plugin>` for a webhook), or th
 | The processor | `raw/<source>/…/<item>/<sha16>.json` (the processing day) | A message's inline `raw_data`, when its producer's archive write failed (`lambda/shared/raw_fallback.py`) | `processor` |
 
 Each copy is written only when the source's profile permits one (strict read: an unreadable profile
-writes nothing); the feedback form and board copies also need an admin-saved profile for their source. A
+writes nothing); the feedback form and board copies also need an admin-saved profile for their source, by design: they
+hold respondents', reporters' and supporters' addresses, so without that profile they are replayed from their stored
+form only (TENETS.md D3, privacy over a raw replay). A
 failed write is logged, never a lost item (`lambda/shared/raw_copy.py`). An upload or run in a workspace writes
 the same keys under `ws/<ws>/raw/`. Whole-file copies (an import file, a mail) are deleted by a whole-source
 erasure of their source, except a workspace's S3 import originals (`ws/<ws>/raw/s3_import/`), which are only
