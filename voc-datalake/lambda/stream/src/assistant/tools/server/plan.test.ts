@@ -20,7 +20,7 @@ describe('plan_catalogue', () => {
   });
 
   it('tells the planner the jobs cap and which writes count toward it', async () => {
-    expect(await lines(admin)).toContain('At most 6 write steps that start a background job (run_source, run_scraper, run_agent, '
+    expect(await lines(admin)).toContain('At most 7 write steps that start a background job (run_source, run_scraper, run_agent, '
       + 'start_research, generate_personas, generate_document, build_prototype, merge_documents): a plan with more is refused.');
   });
 
