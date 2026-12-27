@@ -14,7 +14,17 @@
  *   shared/feedback_sampling.py); their voc-projects and voc-jobs grants are unchanged (their transactions condition
  *   on a project's META: ConditionCheckItem);
  * - voc-chat-api: voc-conversations GetItem, Query (beside its writes);
- * - voc-engagement-api: api-stack-engagement.test.ts (its two tables without Scan; voc-projects GetItem alone).
+ * - voc-engagement-api: api-stack-engagement.test.ts (its two tables without Scan; voc-projects GetItem alone);
+ * - the voc-aggregates readers: the integrations and logs APIs GetItem, Query, BatchGetItem (the breakers' one batch
+ *   read, shared/plugin_circuit.py read_circuits); the scrapers, manual import, settings and forms APIs GetItem, Query;
+ *   the import processor GetItem;
+ * - the job roles' voc-projects (the persona generator and the document jobs GetItem, Query, ConditionCheckItem: META,
+ *   the partition, the project-writable check; the persona importer none, its one call a transaction of a Put and an
+ *   Update) and voc-jobs (GetItem: the job's own row); voc-research-step voc-projects Query, voc-jobs GetItem;
+ * - the processor voc-feedback and voc-aggregates GetItem; the aggregator voc-aggregates GetItem;
+ * - every ingestor role voc-watermarks GetItem (beside PutItem: plugins/_shared/base_ingestor.py), voc-aggregates
+ *   GetItem, Query;
+ * - the projects API: api-projects-tables.test.ts (its reads in VocCoreStack's policy).
  */
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -22,6 +32,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { apiTemplate } from '../test-support/api-stack-template';
 import { itemAt } from '../test-support/guards';
 import { allowedActions, roleStatements } from '../test-support/iam-statements';
+import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
@@ -56,6 +67,18 @@ const API_CASES: ReadCase[] = [
     .map((role): ReadCase => [role, 'Feedback', JOB_READS]),
   ...['PersonaGeneratorRole', 'DocumentGeneratorRole', 'DocumentMergerRole', 'PersonaImporterRole']
     .map((role): ReadCase => [role, 'Aggregates', JOB_READS]),
+  // (8.00.00, G148 part 4) the voc-aggregates readers: none holds a Scan, a ConditionCheckItem or a DescribeTable.
+  ['IntegrationsLambdaRole', 'Aggregates', JOB_READS],
+  ['LogsLambdaRole', 'Aggregates', JOB_READS],
+  ...['ScrapersLambdaRole', 'ManualImportLambdaRole', 'SettingsLambdaRole', 'FeedbackFormLambdaRole']
+    .map((role): ReadCase => [role, 'Aggregates', ['dynamodb:GetItem', 'dynamodb:Query']]),
+  ['ManualImportProcessorRole', 'Aggregates', ['dynamodb:GetItem']],
+  // The job roles' voc-projects and voc-jobs reads.
+  ...['PersonaGeneratorRole', 'DocumentGeneratorRole', 'DocumentMergerRole']
+    .map((role): ReadCase => [role, 'Projects', ['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query']]),
+  ['PersonaImporterRole', 'Projects', []],
+  ...['PersonaGeneratorRole', 'DocumentGeneratorRole', 'DocumentMergerRole', 'PersonaImporterRole']
+    .map((role): ReadCase => [role, 'Jobs', ['dynamodb:GetItem']]),
 ];
 
 describe('exact table reads in VocApiStack', { timeout: SYNTH_TIMEOUT_MS }, () => {
@@ -96,5 +119,45 @@ describe('exact table reads in VocProcessingStack', { timeout: SYNTH_TIMEOUT_MS 
 
   it.each(['Feedback', 'Aggregates'])('gives voc-research-step GetItem, Query and BatchGetItem on %s, no Scan', (table) => {
     expect(readsOn(template, 'ResearchLambdaRole', table)).toStrictEqual(JOB_READS);
+  });
+
+  it('gives voc-research-step Query alone on voc-projects and GetItem alone on voc-jobs', () => {
+    expect(readsOn(template, 'ResearchLambdaRole', 'Projects')).toStrictEqual(['dynamodb:Query']);
+    expect(readsOn(template, 'ResearchLambdaRole', 'Jobs')).toStrictEqual(['dynamodb:GetItem']);
+  });
+
+  it.each<ReadCase>([
+    ['ProcessingLambdaRole', 'Feedback', ['dynamodb:GetItem']],
+    ['ProcessingLambdaRole', 'Aggregates', ['dynamodb:GetItem']],
+    ['AggregatorLambdaRole', 'Aggregates', ['dynamodb:GetItem']],
+  ])('gives %s exactly its reads on %s', (role, table, reads) => {
+    expect(readsOn(template, role, table)).toStrictEqual(reads);
+  });
+});
+
+describe('exact table reads in VocIngestionStack', { timeout: SYNTH_TIMEOUT_MS }, () => {
+  let template: Template;
+  beforeAll(() => {
+    template = synthIngestionTemplate(['webscraper', 'app_reviews_ios']);
+  }, SYNTH_TIMEOUT_MS);
+
+  /** Every ingestor role of the template: the shared one and each plugin's own (lib/stacks/ingestion-roles.ts). */
+  const ingestorRoles = (): string[] => Object.keys(template.findResources('AWS::IAM::Role'))
+    .filter((id) => id.startsWith('IngestorRole') || id.startsWith('IngestionLambdaRole'));
+
+  it('finds the ingestor roles to assert about', () => {
+    expect(ingestorRoles().length).toBeGreaterThan(0);
+  });
+
+  it('gives every ingestor role GetItem and PutItem on voc-watermarks, nothing else', () => {
+    for (const role of ingestorRoles()) {
+      expect(allowedActions(roleStatements(template, role), 'dynamodb:', 'Watermarks'), role)
+        .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
+    }
+  });
+
+  it('gives every ingestor role GetItem and Query on voc-aggregates, no Scan and no batch read', () => {
+    for (const role of ingestorRoles()) expect(readsOn(template, role, 'Aggregates'), role).toStrictEqual(
+      ['dynamodb:GetItem', 'dynamodb:Query']);
   });
 });

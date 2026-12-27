@@ -14,13 +14,21 @@ import {
   VERIFICATION_FIXTURE_PROVIDER_ASSET_EXCLUDES,
   WORKER_TREE_ASSET_EXCLUDES,
 } from '../utils/lambda-asset-excludes';
-import { grantExactReads, grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
+import { grantExactReads, grantWrites, type TableRead, type TableWrite } from '../utils/table-write-grants';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantPinFormLookup } from '../utils/workspace-resolution-grants';
 import { wireFeatureRequestEvidence } from '../utils/feature-request-evidence-grant';
 
 /** Every job updates its own job row (shared/jobs.py: put + update); none deletes one. */
 const JOB_ROW_WRITES: readonly TableWrite[] = ['PutItem', 'UpdateItem'];
+/** (8.00.00, G148) What a job reads of voc-jobs: its own row, by key (shared/jobs.py get_scoped_item, the claim and its
+ *  recovery; shared/job_notices.py); no job lists jobs. */
+const JOB_ROW_READS: readonly TableRead[] = ['GetItem'];
+/** (8.00.00, G148) What the persona generator and the two document jobs read of voc-projects: the project's META by key
+ *  (shared/persona_save.py require_writable_project, shared/document_versions.py), the project's partition (Query) and
+ *  the project-writable ConditionCheck of META in their transactions (shared/project_writes.py
+ *  project_writable_condition: put_project_item, a document version's); no batch read, no Scan. */
+const JOB_PROJECT_READS: readonly TableRead[] = ['GetItem', 'Query', 'ConditionCheckItem'];
 /** What a job writes in voc-projects: new artifacts and their counters. */
 const JOB_PROJECT_WRITES: readonly TableWrite[] = ['PutItem', 'UpdateItem'];
 /** The persona generator's replace mode also deletes the personas it replaces. */
@@ -167,8 +175,8 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   grantExactReads(feedbackTable, personaGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);
   // Personas (Put + Update) and, in replace mode, the personas it replaces (DeleteItem one by one,
   // shared/persona_replace.py clear_personas). No batch.
-  grantReadAndWrites(projectsTable, personaGeneratorRole, JOB_PROJECT_WRITES_WITH_DELETE);
-  grantReadAndWrites(jobsTable, personaGeneratorRole, JOB_ROW_WRITES);
+  grantExactReads(projectsTable, personaGeneratorRole, JOB_PROJECT_READS, JOB_PROJECT_WRITES_WITH_DELETE);
+  grantExactReads(jobsTable, personaGeneratorRole, JOB_ROW_READS, JOB_ROW_WRITES);
   // (G148) the settings rows (GetItem), a scope's rows (Query) and the cache versions (BatchGetItem); never a Scan.
   grantExactReads(aggregatesTable, personaGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);
   kmsKey.grantEncryptDecrypt(personaGeneratorRole);
@@ -202,8 +210,8 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   const documentGeneratorRole = ctx.role('DocumentGeneratorRole');
   grantExactReads(feedbackTable, documentGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148, as the persona generator's)
   // New document versions (transactions of Put + Update, shared/document_versions.py); never a delete.
-  grantReadAndWrites(projectsTable, documentGeneratorRole, JOB_PROJECT_WRITES);
-  grantReadAndWrites(jobsTable, documentGeneratorRole, JOB_ROW_WRITES);
+  grantExactReads(projectsTable, documentGeneratorRole, JOB_PROJECT_READS, JOB_PROJECT_WRITES);
+  grantExactReads(jobsTable, documentGeneratorRole, JOB_ROW_READS, JOB_ROW_WRITES);
   // Model picker: read per-surface overrides (documents/prototype) from aggregates.
   grantExactReads(aggregatesTable, documentGeneratorRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   // Prototype pin feedback (§6.2): each built prototype gets ONE `prototype_pin`
@@ -284,8 +292,8 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   const documentMergerRole = ctx.role('DocumentMergerRole');
   grantExactReads(feedbackTable, documentMergerRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148, as the persona generator's)
   // The merged document (shared/project_writes.py create_counted_project_child: Put + Update); never a delete.
-  grantReadAndWrites(projectsTable, documentMergerRole, JOB_PROJECT_WRITES);
-  grantReadAndWrites(jobsTable, documentMergerRole, JOB_ROW_WRITES);
+  grantExactReads(projectsTable, documentMergerRole, JOB_PROJECT_READS, JOB_PROJECT_WRITES);
+  grantExactReads(jobsTable, documentMergerRole, JOB_ROW_READS, JOB_ROW_WRITES);
   // Model picker: read the documents-surface override from aggregates.
   grantExactReads(aggregatesTable, documentMergerRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   kmsKey.grantEncryptDecrypt(documentMergerRole);
@@ -304,9 +312,11 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
 
   // Persona Importer Job Lambda
   const personaImporterRole = ctx.role('PersonaImporterRole');
-  // Imported personas (put_project_item_and_increment: Put + Update); it never replaces or deletes one.
-  grantReadAndWrites(projectsTable, personaImporterRole, JOB_PROJECT_WRITES);
-  grantReadAndWrites(jobsTable, personaImporterRole, JOB_ROW_WRITES);
+  // Imported personas (put_project_item_and_increment: Put + Update); it never replaces or deletes one. (8.00.00, G148)
+  // and reads nothing of voc-projects: that one transaction is its only call there (the persona's conditional Put and
+  // META's conditional count, no ConditionCheck), so the grant is write-only, on the table alone.
+  grantWrites(projectsTable, personaImporterRole, JOB_PROJECT_WRITES);
+  grantExactReads(jobsTable, personaImporterRole, JOB_ROW_READS, JOB_ROW_WRITES);
   // Model picker: read the documents-surface override from aggregates.
   grantExactReads(aggregatesTable, personaImporterRole, ['GetItem', 'Query', 'BatchGetItem']);   // (G148)
   kmsKey.grantEncryptDecrypt(personaImporterRole);

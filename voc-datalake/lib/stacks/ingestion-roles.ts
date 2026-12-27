@@ -75,7 +75,7 @@ import { capitalize } from '../plugin-loader';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { inferenceScopeOf } from '../utils/inference-scope';
 import { piiDetectionStatement } from '../utils/pii-redaction';
-import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites } from '../utils/table-write-grants';
 import { grantInvokeByName } from '../utils/worker-lambda';
 import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceStatusRead,
@@ -346,12 +346,18 @@ export class IngestorRoles {
     const {
       watermarksTable, aggregatesTable, workspacesTable, processingQueue, rawDataBucket, kmsKey, apiSecrets,
     } = this.grants;
-    watermarksTable.grantReadWriteData(role);
+    // (8.00.00, G148) A watermark is read by key and put whole (plugins/_shared/base_ingestor.py `get_watermark`,
+    // `set_watermark`, the refused runs' row): GetItem and PutItem, never an update, a delete (only voc-retention deletes
+    // there, an erasure's email senders), a batch or a Scan.
+    grantExactReads(watermarksTable, role, ['GetItem'], ['PutItem']);
     // Run rows and counters (Put + Update, _shared/base_ingestor.py, the webscraper), and a workspace watermark's
     // directory row (`WS#{ws}#WATERMARK_KEYS`: its key alone, put unconditionally each time, so idempotent;
     // base_ingestor.py `_list_watermark`; the hard delete finds every watermark by it); the circuit breaker
     // (_shared/circuit_breaker.py) deletes only its own CIRCUIT# rows (deployment-wide and per workspace) when it closes.
-    grantReadAndWrites(aggregatesTable, role, ['PutItem', 'UpdateItem']);
+    // (G148) Its reads there: GetItem (a config, a settings row, the breaker's row) and Query (the breaker's recent
+    // failures, plugins/_shared/circuit_breaker.py; the last run, shared/run_rows.py; the import runs); no batch read, no
+    // ConditionCheckItem (its one transaction is the tick's claim in voc-idempotency), no Scan.
+    grantExactReads(aggregatesTable, role, ['GetItem', 'Query'], ['PutItem', 'UpdateItem']);
     // A run in a workspace (and the tick, per workspace) reads its META status first: GetItem of `WS#*` held to pk, sk
     // and status (base_ingestor.py `workspace_active`), so a workspace being deleted gets no new data.
     grantWorkspaceStatusRead(role, workspacesTable);

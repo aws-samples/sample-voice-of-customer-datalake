@@ -20,7 +20,7 @@ import type { Construct } from 'constructs';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX } from './core-buckets';
 import { grantSilverHistoryPut } from '../utils/silver-history-grants';
-import { grantReadAndWrites, grantWrites } from '../utils/table-write-grants';
+import { grantExactReads, grantWrites } from '../utils/table-write-grants';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 /** Comprehend `comprehendActions` and Translate's TranslateText (neither takes a resource ARN, so `*`). Shared by
@@ -68,9 +68,12 @@ export interface ProcessorRoleProps {
 /**
  * lambda/processor/handler.py: enrich one queued record and store it.
  *
- * - feedback: GetItem / Query (the existing item, its siblings) and PutItem (conditional create) / UpdateItem (a
- *   newer copy, a CSV row update): no delete;
- * - aggregates: reads (settings, categories, source profiles) and PutItem (validation / processing log rows);
+ * - feedback: GetItem (the stored item, read before the enrichment and again before the put: handler.py `_processed`)
+ *   and PutItem (conditional create) / UpdateItem (a newer copy, a CSV row update, a file's link): no delete, and
+ *   (8.00.00, G148) no other read: no Query, no batch read, no Scan;
+ * - aggregates: GetItem (settings, categories, dimensions, source profiles, the model check's row, an erasure's
+ *   tombstone: shared/workspace_config.py get_config_item, shared/erased_items.py) and PutItem (validation /
+ *   processing log rows); (G148) no other read;
  * - radar (another brand's reviews): the dedupe-marker read and one transaction of Put + counter Updates;
  * - idempotency: Powertools' record (Get / Put / Update / Delete);
  * - raw/: write-once Put of the inline raw_data fallback (lambda/shared/raw_fallback.py), no read, no delete;
@@ -89,8 +92,8 @@ export function createProcessorRole(scope: Construct, props: ProcessorRoleProps)
   // allowlisted model (issue #96).
   grantClaudeModels(role, 'stream');
   grantTextAnalysis(role, ['comprehend:DetectSentiment', 'comprehend:DetectKeyPhrases', 'comprehend:DetectDominantLanguage']);
-  grantReadAndWrites(props.feedbackTable, role, ['PutItem', 'UpdateItem']);
-  grantReadAndWrites(props.aggregatesTable, role, ['PutItem']);
+  grantExactReads(props.feedbackTable, role, ['GetItem'], ['PutItem', 'UpdateItem']);
+  grantExactReads(props.aggregatesTable, role, ['GetItem'], ['PutItem']);
   props.idempotencyTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem');
   props.processingQueue.grantConsumeMessages(role);
   props.kmsKey.grantEncryptDecrypt(role);
@@ -123,8 +126,10 @@ export interface AggregatorRoleProps {
 /**
  * lambda/aggregator/handler.py: the feedback table's stream → counters.
  *
- * - aggregates: reads (the earliest-date watermark, counters) and UpdateItem (counters, plain or in a transaction;
- *   the data-version bump): no put, no delete;
+ * - aggregates: GetItem (the earliest-date watermark, a counter: handler.py `_aggregates_view().get_item`) and
+ *   UpdateItem (counters, plain or in a transaction; the data-version bump): no put, no delete, and (8.00.00, G148) no
+ *   other read: no Query, no batch read, no ConditionCheckItem (its transactions hold Updates and the idempotency
+ *   claim's Put), no Scan;
  * - idempotency: PutItem only, the per-record dedupe claim inside the counters' transaction (shared/idempotency.py);
  * - the stream read (DescribeStream / GetRecords / GetShardIterator / ListStreams, with kms:Decrypt) and the
  *   on-failure queue's SendMessage are granted by the event source and its destination, not here;
@@ -137,7 +142,7 @@ export function createAggregatorRole(scope: Construct, props: AggregatorRoleProp
   const role = new iam.Role(scope, 'AggregatorLambdaRole', {
     assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
   });
-  grantReadAndWrites(props.aggregatesTable, role, ['UpdateItem']);
+  grantExactReads(props.aggregatesTable, role, ['GetItem'], ['UpdateItem']);
   grantWrites(props.idempotencyTable, role, ['PutItem']);
   grantWorkspaceStatusRead(role, props.workspacesTable);
   props.kmsKey.grantEncryptDecrypt(role);
