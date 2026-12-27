@@ -1101,7 +1101,8 @@ is conditional on the row's current status, so the API and the runtime never wri
 `PLANCAP#{approver_sub}` / `META` counts the approver's active plans: `create_plan` adds 1 in the same
 transaction as the plan rows, on the condition `active < 3` (409 beyond it, so concurrent approvals cannot pass
 the cap), and every terminal transition of a plan marked `holds_slot` (finish, cancel, expiry, a failed start)
-subtracts 1 in the same transaction as that transition.
+subtracts 1 in the same transaction as that transition, while the row is there and counts one (8.01.00: an erasure by
+email deletes the row; a plan that ends after it ends all the same, and the next approval starts the count at 1).
 
 Routes (Agents API, under the existing `/agents/{proxy+}` — no new API Gateway resource; NOT admin-only, owner
 checks in the handler, classified open in `test_route_admin_gates.py`):

@@ -245,6 +245,8 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
       why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, (W6b) the plans approved in it, and (8.00.00) its engineering connections, issue claims and triage, and (W7d) its Kiro key\'s models listings',
     },
+    // (8.01.00, G69) an erasure by email: the approver's plan cap row (a count, no content), after its tombstone.
+    [RETENTION_ROLE]: { scope: ['PLANCAP#*'], why: 'an erasure by email deletes the person\'s plan cap row (lambda/jobs/retention/plan_approvers.py)' },
   },
   RadarTable: {
     [RETENTION_ROLE]: { scope: WHOLE_TABLE, why: 'erasure and retention reach Radar reviews and their dedupe markers (docs/radar.md)' },

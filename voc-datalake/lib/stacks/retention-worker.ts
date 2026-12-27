@@ -358,6 +358,8 @@ const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 
   'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];
 /** The partitions the lineage marks write: the deployment's and one workspace id's projects (their libraries too). */
 const LINEAGE_UPDATE_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
+/** (8.01.00, G69) The plan approvers' cap rows an erasure by email deletes (voc-agents, lambda/shared/plans_store.py). */
+const PLAN_CAP_PARTITIONS = ['PLANCAP#*'];
 /** The partitions the de-identification writes: the deployment's and one workspace id's projects, comment threads and
  * review links. */
 const PEOPLE_UPDATE_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`,
@@ -680,6 +682,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
   // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
   grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'], EMAIL_SENDER_PARTITIONS);
+  // (8.01.00, G69) An erasure by email deletes the approver's plan cap row (voc-agents `PLANCAP#{sub}` / `META`, a count
+  // of their active plans, after its tombstone: lambda/jobs/retention/plan_approvers.py), by key, on those partitions
+  // only (shared/plans_store.py takes and gives back a slot on no row safely).
+  grantKeyScopedWrites(props.agentsTable, role, ['DeleteItem'], PLAN_CAP_PARTITIONS);
   // voc-radar: its DeleteItem here, with every delete; its Scan (8.00.00, W7b) in the listings policy below, the inline
   // policy's margin under CDK's split.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [radarTable.tableArn] }));

@@ -1,6 +1,7 @@
 /**
  * The retention worker's people fields policy (lib/stacks/retention-people-fields.ts), 7.498.00's statements: a decided
- * run's journal lines, plan mode's approver (never its cap row), a persona's copier. Each is pinned exactly here,
+ * run's journal lines, plan mode's approver (8.01.00: its hidden plans, a workspace's plans by its registry and the cap
+ * row's key, read for the inline policy's delete), a persona's copier. Each is pinned exactly here,
  * on a stack of its own (the whole worker's policies are processing-stack-retention.test.ts's): attribute-limited, the
  * update asking for nothing back, and nothing in the policy deletes or puts.
  */
@@ -47,15 +48,23 @@ describe('the people fields policy (7.498.00)', () => {
       ...attributes(['pk', 'sk', 'summary']), ...NO_RETURN }]);
   });
 
-  it('lists the person\'s plans on the listing index and takes the approver off a plan', () => {
+  it('lists the person\'s plans, hidden ones too, and takes the approver and hider off a plan', () => {
     expect(JSON.stringify(statements())).toContain('"dynamodb:LeadingKeys":["AGENTS","WORKFLOWS",'
-      + `"${WS}#AGENTS","${WS}#WORKFLOWS","PLANS#*"]`);
+      + `"${WS}#AGENTS","${WS}#WORKFLOWS","PLANS#*","PLANSHIDDEN#*"]`);
     expect(conditionsOf('dynamodb:UpdateItem', ['PLAN#*'])).toStrictEqual([{ ...keys(['PLAN#*']),
-      ...attributes(['pk', 'sk', 'approver_sub', 'approver_username', 'gsi1pk']), ...NO_RETURN }]);
+      ...attributes(['pk', 'sk', 'approver_sub', 'approver_username', 'gsi1pk', 'hidden_by']), ...NO_RETURN }]);
   });
 
-  it('never reaches the approver\'s cap row, and neither deletes nor puts', () => {
-    expect(JSON.stringify(statements())).not.toContain('PLANCAP#');
+  it('reads a workspace\'s plan registry for keys, a plan\'s META, and the cap row\'s key only (8.01.00)', () => {
+    const registry = [`${WS}#AGENT_REGISTRY`];
+    expect(conditionsOf('dynamodb:Query', registry)).toStrictEqual([{ ...keys(registry),
+      ...attributes(['pk', 'sk']), StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]);
+    expect(conditionsOf('dynamodb:GetItem', ['PLAN#*'])).toStrictEqual([keys(['PLAN#*'])]);
+    expect(conditionsOf('dynamodb:GetItem', ['PLANCAP#*'])).toStrictEqual([{ ...keys(['PLANCAP#*']),
+      ...attributes(['pk', 'sk']) }]);
+  });
+
+  it('neither deletes nor puts (the cap row\'s delete is the inline policy\'s)', () => {
     const writes = statements().filter((statement) => (statement.Effect ?? 'Allow') === 'Allow')
       .flatMap(statementActions).filter((action) => /Delete|Put|BatchWrite/.test(action));
     expect(writes).toStrictEqual([]);
