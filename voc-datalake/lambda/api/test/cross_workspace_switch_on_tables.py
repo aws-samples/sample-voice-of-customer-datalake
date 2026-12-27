@@ -42,15 +42,15 @@ BY_DESIGN_SWITCHED: dict[tuple[str, str], str] = {
     ('participants_ask_routes.py', 'POST /unsubscribe'): "a public opt-out: the workspace comes from the emailed token's row (participants_asks.py token_workspace), never a header",
     ('users_handler.py', 'DELETE /users/<username>'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
     ('users_handler.py', 'GET /users'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'GET /users/me/ai-mode'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
+    ('users_handler.py', 'GET /users/me/ai-mode'): "a person's own way of working, theirs in every scope (docs/ways-of-working.md)",
     ('users_handler.py', 'POST /users'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
     ('users_handler.py', 'POST /users/<username>/reset-password'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
     ('users_handler.py', 'PUT /users/<username>'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
     ('users_handler.py', 'PUT /users/<username>/disable'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
     ('users_handler.py', 'PUT /users/<username>/enable'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/<username>/flags'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
+    ('users_handler.py', 'PUT /users/<username>/flags'): "a person's own flags and way of working, theirs in every scope (docs/ways-of-working.md)",
     ('users_handler.py', 'PUT /users/<username>/group'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/me/ai-mode'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
+    ('users_handler.py', 'PUT /users/me/ai-mode'): "a person's own way of working, theirs in every scope (docs/ways-of-working.md)",
 }
 
 #: Still the deployment's with the seam on, not by design: not built for a workspace yet, so a member of any

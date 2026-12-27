@@ -370,8 +370,9 @@ PHASE_3: dict[str, frozenset[str]] = {
         'PUT /settings/email-inbox',
         'PUT /settings/my-context',
     }),
-    # The deployment's accounts stay the users API's; a person's flags become per workspace (their category access
-    # is since 7.456.00: cross_workspace_worlds.py CASES).
+    # The deployment's accounts stay the users API's, and a person's own flags and way of working are theirs in every
+    # scope, by design (docs/ways-of-working.md; the switch-on suite names them so); their category access is per
+    # workspace since 7.456.00 (cross_workspace_worlds.py CASES).
     'users_handler.py': frozenset({
         'DELETE /users/<username>',
         'GET /users',

@@ -687,7 +687,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # written through connections.put_with_audit since 7.54.00)
     'lambda/engineering/connectors/connections.py': (3, {'meta.client': 3, 'transact': 3}),
     # The broker's one Table call is voc-aggregates: the starter's way of working (USERFLAGS#{sub}, shared/ai_mode.py),
-    # a person's flag, the deployment's on this branch; when the dial moves per workspace, the push gate moves with it.
+    # a person's flag, theirs in every scope by design (docs/ways-of-working.md).
     'lambda/engineering/connectors/handler.py': (3, {'Table': 1}),
     # 8.00.00 (W3b): voc-agents for an App's `removed` mark in its scope's connections (app_belongs_to), one GetItem.
     'lambda/engineering/connectors/app_tokens.py': (3, {'Table': 1}),
