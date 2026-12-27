@@ -47,7 +47,8 @@ describe('the workspace audit partition (7.106.00)', () => {
  *  users API only `AUDIT#platform-admins`). */
 const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // The logs API since 7.77.00: the deployment's cleared validation trail (AUDIT#delete only).
-  AggregatesTable: ['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole', 'VocApiStack/SettingsLambdaRole',
+  AggregatesTable: ['VocApiStack/BallotsLambdaRole', 'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole',
+    'VocApiStack/SettingsLambdaRole',
     'VocApiStack/UsersLambdaRole', 'VocProcessingStack/RetentionWorkerRetentionRole',
     // A workspace's hard delete: its tombstones (AUDIT#tombstone#* only, the one-partition Deny below).
     'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole'],
@@ -67,7 +68,10 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // voc-workspaces (voc-retention's de-identification) gets the forge Deny.
   // The projects API's pin form lookup policy (3h-S7): named a writer of AUDIT#WS#* only so that no forge Deny in it
   // cancels the resolution policy's put the same role holds; it puts FORM#pf_ rows alone.
-  WorkspacesTable: ['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/UsersLambdaRole',
+  // The ballots API (8.00.00): a room vote opened or closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in
+  // voc-aggregates only, lambda/shared/room_vote_audit.py).
+  WorkspacesTable: ['VocApiStack/BallotsLambdaRole', 'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/PinFormLookupPolicy',
+    'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
     // A trial's end (7.71.00): its trial_paused and plugin_disabled rows (AUDIT#WS#* only).
     'VocProcessingStack/TrialExpiryRole',
@@ -191,9 +195,10 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect(deniedPut('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context')).toBe(true);
   });
 
-  it('only the settings, users, logs and feedback-form APIs, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
+  it('only the ballots, settings, users, logs and feedback-form APIs, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
     const holders = [...byRole].filter(([, statements]) => denied(statements, AUDIT_DENY_OTHER_PARTITION_SID) !== NO_STATEMENT);
-    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/FeedbackFormLambdaRole',
+    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/BallotsLambdaRole',
+      'VocApiStack/FeedbackFormLambdaRole',
       'VocApiStack/LogsLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/SettingsLambdaRole',
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy',
       'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionRole',

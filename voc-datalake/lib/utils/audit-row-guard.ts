@@ -158,6 +158,11 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // (a workspace form's FORM# lookup row, and its form_deleted audit row before the delete), so the role is named a
   // writer of AUDIT#WS#* itself (lib/stacks/api-engagement-lambdas.ts).
   { table: 'workspacesTable', rolePathSuffix: '/FeedbackFormLambdaRole', partitionKey: 'AUDIT#WS#*' },
+  // The ballots API (8.00.00): a room vote opened or closed (lambda/shared/room_vote_audit.py), a workspace's in its
+  // AUDIT#WS#<ws> (its PutItem there is pinned to that partition, lib/stacks/api-engagement-lambdas.ts), the
+  // deployment's in voc-aggregates' AUDIT#write#<day> (the write audit's partitions).
+  { table: 'workspacesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: 'AUDIT#WS#*' },
+  { table: 'aggregatesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: 'AUDIT#write#*' },
   // The projects API's pin form lookup policy (3h-S7, lib/stacks/api-projects-lambda.ts): it puts only `FORM#pf_…`
   // rows, but the role also holds the resolution policy's AUDIT#WS#* put, which a non-writer's put Deny here would
   // cancel. So it is named a writer of that partition: it carries the change and other-partition Denies only.

@@ -153,6 +153,7 @@ from shared.prioritization_keys import (
 )
 from shared.project_writes import is_project_tombstone
 from shared.request_body import json_object_body, validated_text
+from shared.room_vote_audit import CLOSE_OPERATION, OPEN_OPERATION, record_room_vote
 from shared.row_ids import is_clampable_number, validated_row_id
 from shared.scoped_keys import scoped_pk
 from shared.tables import configured_table, get_aggregates_table, get_projects_table, get_workspaces_table
@@ -439,8 +440,22 @@ def _board_pk(workspace: 'WorkspaceScope | None') -> str:
 
 
 def _workspaces_table() -> Any:
-    """voc-workspaces, read only to check that a routed vote's workspace is active (shared/workspace_routing.py)."""
+    """voc-workspaces, read only to check that a routed vote's workspace is active (shared/workspace_routing.py), and
+    written only with a room vote's audit row in the workspace's ``AUDIT#WS#{ws}`` (8.00.00)."""
     return configured_table(get_workspaces_table(), 'Workspaces')
+
+
+def _audit_table(workspace: 'WorkspaceScope | None') -> Any:
+    """Where a room vote's open or close is recorded (shared/room_vote_audit.py): the workspace's audit, or the
+    deployment's in voc-aggregates."""
+    return _table() if workspace is None else _workspaces_table()
+
+
+def _record(operation: str, target: dict[str, object], workspace: 'WorkspaceScope | None') -> None:
+    """The audit row of an accepted open or close: the actor's kind, the row's and project's ids, never the session id
+    (the QR's credential) nor the facilitator's sub."""
+    record_room_vote(operation=operation, event=app.current_event.raw_event, target=target, workspace=workspace,
+                     table_of=_audit_table)
 
 
 # How much of a session id may be written to a log. The full id is the BEARER
@@ -1007,6 +1022,7 @@ def create_voting_session():
     # `_session_ref` leaves intact. The creator's subject is not logged at all —
     # it identifies a person.
     logger.info(f'Opened voting session {_session_ref(session_id)} for row {row_id}')
+    _record(OPEN_OPERATION, {'row_id': row_id, 'project_id': item.get('project_id')}, workspace)
     return {'success': True, 'session': _session_payload(item, now)}
 
 
@@ -1100,7 +1116,9 @@ def close_voting_session(session_id: str):
         raise ServiceError('Failed to close the voting session') from e
 
     logger.info(f'Closed voting session {_session_ref(validated)}')
-    return {'success': True, 'session': _session_payload(response.get('Attributes', {}), now)}
+    closed = response.get('Attributes', {})
+    _record(CLOSE_OPERATION, {'row_id': closed.get('row_id'), 'project_id': closed.get('project_id')}, scope.workspace)
+    return {'success': True, 'session': _session_payload(closed, now)}
 
 
 # ============================================

@@ -150,6 +150,15 @@ operator-run migration into `default` makes.
 | GET | `/voting-sessions/{id}/config` | public | adds `axes: [{id, label, description, low_label, high_label, direction, builtin}]` — active metrics, no weights (`[]` for a closed or unknown room) |
 | POST | `/voting-sessions/{id}/submit` | public | scores active metric ids only; an archived or unknown id → 400 `reason: invalid` |
 
+**A room vote opened or closed is recorded (8.00.00, TENETS.md D4).** Each accepted `POST /voting-sessions` that opens a
+vote (not one that answers the vote already running) and each accepted `POST /voting-sessions/{id}/close` puts one
+create-only audit row (`lambda/shared/room_vote_audit.py`): a workspace's in its own `AUDIT#WS#{ws}`, the
+deployment's in voc-aggregates' `AUDIT#write#{YYYY-MM-DD}`, with the route as declared, the row's and project's ids,
+the actor's kind (`admin`, `user`, `mcp`, `agent`, `plan`), the release and the time. Never the facilitator's sub and
+never the session id, which is the credential the room's QR carries. A row that cannot be written never fails the open
+or the close; it is logged and counted (`WriteAuditFailures`). The rows have the shape of the write audit of the other
+APIs (`lambda/shared/write_audit.py`).
+
 ## Keep both versions (lineage acknowledgement)
 
 A row holding two versions of one document type (PRD v1 + PRD v2), or a document built from another

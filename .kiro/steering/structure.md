@@ -765,7 +765,7 @@ Rows (projects table): `DCOMMENTS#{project}#{series}` / `C#{id}` (threads) and `
 | POST | `/voting-sessions` | Cognito | Open a vote for a row (edit on its project; an open vote of that row is returned instead) |
 | GET | `/voting-sessions` | Cognito | `?row_id=`: the row's open vote, or null |
 | GET | `/voting-sessions/{session_id}` | Cognito | Facilitator status (open, ballot count) |
-| POST | `/voting-sessions/{session_id}/close` | Cognito | Close the vote (revokes the ballot link) |
+| POST | `/voting-sessions/{session_id}/close` | Cognito | Close the vote (revokes the ballot link); an open and a close each leave one audit row (8.00.00, `shared/room_vote_audit.py`: the actor's kind, never the session id) |
 | GET | `/voting-sessions/{session_id}/config` | **public** | What the ballot page shows (20 rps / 40); 410 `gone` once its row or project is deleted |
 | POST | `/voting-sessions/{session_id}/submit` | **public** | One anonymous ballot (20 rps / 40); 410 `gone` once its row or project is deleted |
 
