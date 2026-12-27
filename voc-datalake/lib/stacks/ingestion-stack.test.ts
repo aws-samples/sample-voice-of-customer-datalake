@@ -549,18 +549,21 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
       .toStrictEqual(deletes.map(() => ['CIRCUIT#*', `WS#${ONE_WORKSPACE}#CIRCUIT#*`]));
   });
 
-  it('lets every ingestor role put raw objects only under raw/ and ws/{one id}/raw/ (no read, no delete)', () => {
+  it('lets every ingestor role put raw objects only under raw/ and ws/{one id}/raw/, and (8.00.00, G210) the quarantine (no read, no delete)', () => {
     const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
     const rawGrants = (action: string) => grantsOf(template, action)
       .filter((grant) => grant.roles.some((role) => roleIds.has(role)) && JSON.stringify(grant.resource).includes('RawData'));
-    // One statement per role (the two prefixes folded into one by CDK's policy minimization).
+    // One statement per role (the prefixes folded into one by CDK's policy minimization).
     const puts = rawGrants('s3:PutObject').map((grant) => JSON.stringify(grant.resource));
     expect(puts).toHaveLength(roleIds.size);
     const workspaceRaw = `/ws/${ONE_WORKSPACE}/raw/*`;
+    // A redact source's message kept before its drop (lambda/shared/quarantine.py): the deployment's and one workspace's.
+    const quarantine = ['"/quarantine/*"', `/ws/${ONE_WORKSPACE}/quarantine/*`];
     for (const resource of puts) {
       expect([resource.includes(workspaceRaw), resource.includes('"/raw/*"')]).toStrictEqual([true, true]);
-      expect(resource.split(workspaceRaw).join('').split('"/raw/*"').join(''), 'no other raw-bucket prefix')
-        .not.toMatch(/\/[a-z*?_]+\/?\*?"/);
+      expect(quarantine.map((place) => resource.includes(place))).toStrictEqual([true, true]);
+      const others = [workspaceRaw, '"/raw/*"', ...quarantine].reduce((left, place) => left.split(place).join(''), resource);
+      expect(others, 'no other raw-bucket prefix').not.toMatch(/\/[a-z*?_]+\/?\*?"/);
     }
     const readsOrDeletes = ['s3:GetObject*', 's3:DeleteObject*', 's3:DeleteObject'].flatMap((action) => rawGrants(action));
     expect(readsOrDeletes).toStrictEqual([]);

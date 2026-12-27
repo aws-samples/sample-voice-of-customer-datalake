@@ -150,6 +150,11 @@ describe('exact grants over the app', () => {
       ['Allow', ['s3:ListBucket', 's3:ListBucketVersions']],
       ['Allow', ['s3:GetObject']],
       ['Allow', ['s3:DeleteObject', 's3:DeleteObjectVersion']],
+      // (8.00.00, G210) The quarantine, in every build: its versions listed, its messages read, and each one a run
+      // reaches deleted (retention-quarantine.ts).
+      ['Allow', ['s3:ListBucketVersions']],
+      ['Allow', ['s3:GetObject', 's3:GetObjectVersion']],
+      ['Allow', ['s3:DeleteObject', 's3:DeleteObjectVersion']],
     ].sort(byStatement));
   });
 

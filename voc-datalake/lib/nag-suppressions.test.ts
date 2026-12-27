@@ -415,7 +415,11 @@ describe('cdk-nag acknowledgements', () => {
       // are each workspace's own segments, `…/engineering/ws/ws_<26 ?>/*`, `…/engineering-token/ws/ws_<26 ?>/*` and
       // `…/engineering-kiro/ws/ws_<26 ?>/*` (whatever the harness), in place of the two paths whole (now only with
       // -c engineeringWorkspace) and a workspace's Kiro key's one name, three findings for two.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 214, used: 214 });
+      // 214 -> 220 (8.00.00, G210, the quarantine: lambda/shared/quarantine.py): the plugin ingestors' write-once Puts
+      // of `quarantine/*` and `ws/{one id}/quarantine/*` (two findings of VocIngestionStack's objects' acknowledgement),
+      // and voc-retention's deletes of both (the role's) and its reads there (the listings policy's), four findings
+      // (retention-quarantine.ts).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 220, used: 220 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

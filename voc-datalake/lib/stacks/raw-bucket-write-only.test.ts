@@ -8,7 +8,9 @@
  * They once held `grantReadWrite` on the whole bucket, which includes `s3:DeleteObject*`: on a versioned bucket that
  * is permanent deletion of every version of every object, `raw/csv_upload/*` included, from code that parses
  * untrusted internet content. Only voc-retention may delete customer data (docs/source-policies.md), so these roles
- * get PutObject on `raw/*` and `ws/ws_{26 x ?}/raw/*` and nothing else.
+ * get PutObject on `raw/*` and `ws/ws_{26 x ?}/raw/*` and nothing else; since 8.00.00 (G210) the ingestor roles also on
+ * `quarantine/*` and `ws/ws_{26 x ?}/quarantine/*` (a redact source's message kept before its drop,
+ * lambda/shared/quarantine.py), folded into the same statement, which ingestion-stack.test.ts names prefix by prefix.
  *
  * The S3 import ingestor only reads its staged file, so it gets read-only access to the import bucket (IAM-13).
  */
