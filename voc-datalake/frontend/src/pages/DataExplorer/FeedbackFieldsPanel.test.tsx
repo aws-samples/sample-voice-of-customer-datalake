@@ -127,10 +127,10 @@ describe('FeedbackFieldsPanel', () => {
     api.getFeedbackCatalogue.mockResolvedValue(normalizeFeedbackCatalogue(PROJECTS))
     fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
 
+    const table = await screen.findByRole('table', { name: 'Fields of a project (voc-projects)' })
     expect(api.getFeedbackCatalogue).toHaveBeenLastCalledWith('projects')
     expect(screen.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(enDataExplorer.fields.datasetDescriptions.projects)).toBeInTheDocument()
-    const table = await screen.findByRole('table', { name: 'Fields of a project (voc-projects)' })
     expect(within(table).getByRole('rowheader', { name: 'owner_email' })).toBeInTheDocument()
     expect(within(table).queryByRole('columnheader', { name: enDataExplorer.fields.columns.policies })).not.toBeInTheDocument()
   })
