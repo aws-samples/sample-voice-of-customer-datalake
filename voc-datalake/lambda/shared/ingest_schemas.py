@@ -63,6 +63,16 @@ MAX_METADATA_VALUE_LENGTH = 1000
 # 50 options with 40-character codes, its 20,000 characters of free text and 20 hidden values: ~165 KB in a four-byte
 # script) and a CSV import's 30 columns (64-character keys, 1,000-character values: ~128 KB in a four-byte script).
 MAX_METADATA_BYTES = 192 * 1024
+#: DynamoDB's item limit, and the room the processor's own attributes take beside a message's (8.00.00): a
+#: translation of at most ``MAX_SERVICE_TEXT_CHARS`` (5,000) characters (shared/categorization.py), the model's answer
+#: of at most ``ENRICHMENT_MAX_TOKENS`` (800) visible tokens plus 20 a dimension, the index keys, the provenance and
+#: the scores: under 45 KB together, so 60 KiB stands for them. A message is refused at validation, before its model
+#: call, when what the item stores of it (every field but an inline ``raw_data``, which is archived, never stored)
+#: passes the rest; the widest a real source sends (a CSV row: text of 50,000 four-byte characters beside 30 full
+#: metadata columns, ~330 KB) fits.
+DYNAMODB_ITEM_BYTES = 400 * 1024
+ENRICHMENT_RESERVE_BYTES = 60 * 1024
+MAX_STORED_MESSAGE_BYTES = DYNAMODB_ITEM_BYTES - ENRICHMENT_RESERVE_BYTES
 # Feedback-form custom field answers (feedback_form_handler.MAX_CUSTOM_FIELDS etc.).
 MAX_CUSTOM_FIELDS = 20
 MAX_CUSTOM_FIELD_KEY_LENGTH = 64
@@ -581,6 +591,16 @@ class IngestMessage(BaseModel):
         now = datetime.now(UTC)
         if self.created_at > now + timedelta(days=1):
             raise ValueError("created_at cannot be more than 1 day in the future")
+        return self
+
+    @model_validator(mode="after")
+    def fits_one_item(self) -> "IngestMessage":
+        """What the item stores of the message (UTF-8 JSON, an inline ``raw_data`` left out: the processor archives
+        it) is at most ``MAX_STORED_MESSAGE_BYTES``, so the item fits DynamoDB's 400 KB with its enrichment. Refused
+        here, before any model call, rather than failing its write after one (the record goes to the DLQ)."""
+        size = len(self.model_dump_json(exclude={"raw_data"}, exclude_none=True).encode())
+        if size > MAX_STORED_MESSAGE_BYTES:
+            raise ValueError(f"the message is {size} bytes, over the {MAX_STORED_MESSAGE_BYTES} one item may store")
         return self
 
 

@@ -9,7 +9,9 @@ kept under DynamoDB's 400 KB for every real source: a failed translation stores 
 CSV row of 50,000 four-byte characters, its translation failed, its 30 metadata columns full) is stored, about 330 KB,
 where it failed the write before; and
 metadata past the cap, which no producer sends, is refused at validation, before its model call, and the record goes
-to the processing DLQ after its receives, with its alarm. It is never stored in part, never dropped unseen.
+to the processing DLQ after its receives, with its alarm. Since 8.00.00 so is a message whose fields are each within
+their caps but whose item would pass 400 KB with its enrichment (``MAX_STORED_MESSAGE_BYTES``). It is never stored in
+part, never dropped unseen.
 """
 import json
 from unittest.mock import MagicMock, patch
@@ -21,6 +23,12 @@ from processor import handler
 from processor.test import test_source_updates as issues
 from processor.test.test_workspace_path import review
 from shared import categorization
+from shared.ingest_schemas import (
+    DYNAMODB_ITEM_BYTES,
+    ENRICHMENT_RESERVE_BYTES,
+    MAX_METADATA_BYTES,
+    MAX_STORED_MESSAGE_BYTES,
+)
 
 #: SQS's old message limit, and the processing queues' since 7.624.00 (PROCESSING_QUEUE_MAX_MESSAGE_BYTES).
 OLD_LIMIT, LIMIT = 262_144, 1_048_576
@@ -71,11 +79,6 @@ def test_a_failed_translation_stores_no_copy_of_the_text():
     assert (outcome['status'], item['original_language'], 'normalized_text' in item) == ('success', 'de', False)
 
 
-def refused_as_too_large(error: ClientError) -> bool:
-    detail = error.response.get('Error', {})
-    return detail.get('Code') == 'ValidationException' and 'size' in str(detail.get('Message', '')).lower()
-
-
 def sized_writes(sizes: list[int]):
     """``write_to_dynamodb`` recording each item's size (UTF-8 JSON) before it writes it."""
     real = handler.write_to_dynamodb
@@ -106,58 +109,49 @@ def test_the_widest_a_real_source_sends_is_stored_its_translation_failed():
         True, 'success', True)
 
 
-def test_metadata_past_its_cap_is_refused_before_any_model_call():
-    # (450 extra keys of 1,000 characters: no producer sends it; refused at validation, the record fails to the DLQ)
-    message = review(metadata={f'note_{n:03d}': 'x' * 1_000 for n in range(450)})
+def refused_twice(message: dict) -> tuple[list[str], list[str], list, int]:
+    """Two deliveries of *message* under the idempotency layer: each refusal's class and text, the stored items and
+    the model calls."""
     caught: list[Exception] = []
     with issues.world([issues.insights()] * 2, idempotent=True) as (feedback, llm):
         for _ in range(2):
             try:
                 issues.deliver(message)
-            except Exception as error:  # noqa: BLE001 (any: the assertion below says which)
+            except Exception as error:  # noqa: BLE001 (any: the caller's assertion says which)
                 caught.append(error)
         items = feedback.scan()['Items']
+    return [type(error).__name__ for error in caught], [str(error) for error in caught], items, llm.call_count
+
+
+def test_metadata_past_its_cap_is_refused_before_any_model_call():
+    # (450 extra keys of 1,000 characters: no producer sends it; refused at validation, the record fails to the DLQ)
+    names, texts, items, calls = refused_twice(review(metadata={f'note_{n:03d}': 'x' * 1_000 for n in range(450)}))
     # (the processor names the field and the error's kind only, never the message's content)
-    assert ([type(error).__name__ for error in caught], ['metadata: value_error' in str(error) for error in caught],
-            items, llm.call_count) == (['MessageRejectedError'] * 2, [True, True], [], 0)
+    assert (names, ['metadata: value_error' in text for text in texts], items, calls) == (
+        ['MessageRejectedError'] * 2, [True, True], [], 0)
 
 
 def past_the_item_limit() -> dict:
-    """The Known gap of 7.626.00: a message the schema takes whose item is past DynamoDB's 400 KB. The widest text
-    (200 KB), metadata just under ``MAX_METADATA_BYTES`` (190 keys of 1,000 characters, ~193 KB) and, below, a model
-    answer of 20,000 characters: no source sends it today, but the schema alone does not bound the item."""
+    """The Known gap of 7.626.00, closed in 8.00.00: a message whose item would pass DynamoDB's 400 KB. The widest
+    text (200 KB) and metadata just under ``MAX_METADATA_BYTES`` (190 keys of 1,000 characters, ~193 KB): each field
+    is within its own cap, the two together are past what one item may store (``MAX_STORED_MESSAGE_BYTES``)."""
     return widest_review(metadata={f'note_{n:03d}': 'x' * 1_000 for n in range(190)})
 
 
-def long_answer() -> dict:
-    answer = issues.insights()
-    answer['insights']['problem_summary'] = 'x' * 20_000
-    return answer
+def test_the_parts_of_a_message_past_the_item_limit_are_each_within_their_caps():
+    message = past_the_item_limit()
+    metadata = len(json.dumps(message['metadata'], ensure_ascii=False).encode())
+    assert (len(message['text']), metadata <= MAX_METADATA_BYTES) == (MAX_TEXT, True)
 
 
-def deliveries(message: dict, times: int) -> list[bool]:
-    """For each of *times* deliveries of *message* that raised, whether it was the write's size refusal (a delivery
-    that does not raise adds nothing; any other exception is a False, so the assertion says it)."""
-    refused: list[bool] = []
-    for _ in range(times):
-        try:
-            issues.deliver(message)
-        except Exception as error:  # noqa: BLE001 (any: the assertion below says which)
-            refused.append(isinstance(error, ClientError) and refused_as_too_large(error))
-    return refused
+def test_a_message_past_the_item_limit_is_refused_before_any_model_call():
+    # (before 8.00.00 it reached the model, then its write was refused for its size: three model calls lost)
+    names, texts, items, calls = refused_twice(past_the_item_limit())
+    # (a model-level refusal: the row names the message, never its content)
+    assert (names, ['(message): value_error' in text for text in texts], items, calls) == (
+        ['MessageRejectedError'] * 2, [True, True], [], 0)
 
 
-def test_an_item_past_the_limit_fails_its_record_and_stores_nothing():
-    # (the write's refusal is raised, so SQS delivers the record again and then the DLQ takes it, with its alarm)
-    with issues.world([long_answer()]) as (feedback, _llm):
-        refused = deliveries(past_the_item_limit(), 1)
-        items = feedback.scan()['Items']
-    assert (refused, items) == ([True], [])
-
-
-def test_under_the_idempotency_layer_it_fails_again_on_its_next_delivery():
-    # (no outcome is kept for a record that raised: SQS's next delivery is processed again, then the DLQ takes it)
-    with issues.world([long_answer()] * 2, idempotent=True) as (feedback, llm):
-        refused = deliveries(past_the_item_limit(), 2)
-        items = feedback.scan()['Items']
-    assert (refused, items, llm.call_count) == ([True, True], [], 2)
+def test_the_room_left_holds_the_processors_own_attributes():
+    # (DynamoDB's item, less the widest message the schema takes, leaves the reserve the enrichment's fields fit in)
+    assert (MAX_STORED_MESSAGE_BYTES + ENRICHMENT_RESERVE_BYTES, DYNAMODB_ITEM_BYTES) == (ITEM_LIMIT, ITEM_LIMIT)

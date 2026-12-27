@@ -648,6 +648,7 @@ rows read by `GET /logs/validation`, counted in `ValidationFailures` and goes to
 | `dimensions` | ≤ 10 entries; keys ≤ 32, values ≤ 64 chars |
 | `metadata` | Typed keys (`MessageMetadata`) and other flat keys: keys ≤ 64 chars, primitive values ≤ 1,000 chars; ≤ 192 KiB in all as UTF-8 JSON (`MAX_METADATA_BYTES`) |
 | `s3_raw_uri` | ≤ 512 chars |
+| The whole message | What the item stores of it (every field but an inline `raw_data`, as UTF-8 JSON) ≤ 340 KiB (`MAX_STORED_MESSAGE_BYTES`: DynamoDB's 400 KB item less 60 KiB for the enrichment), refused before any model call; the widest a real source sends is about 330 KB |
 
 The base classes build conforming messages. Code that builds messages by hand must stay inside
 these limits.
