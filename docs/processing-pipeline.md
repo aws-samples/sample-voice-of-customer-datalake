@@ -455,7 +455,11 @@ by design, and they are the only steps that do.
 `remove_ttl.py`: `--stack`/`--region` or explicit table names, `--from`/`--to` to limit the window).
 It is a dry run unless `--apply` is passed, and prints a per-dimension summary, including whether
 the sum of the daily totals equals the dated items. It also lowers the earliest-data watermark
-(`METRIC#meta` / `earliest_date`) to the oldest rebuilt date. Two guards make it safe beside the
+(`METRIC#meta` / `earliest_date`) to the oldest rebuilt date, and (8.00.00), when the window runs to the newest data
+(no `--to`), the day the per-source category counters are whole from (`METRIC#meta` / `source_counters_from`,
+`lambda/shared/source_counters_from.py`, which the aggregator first sets to the day after its first count since the
+deploy) to the window's first day: a threshold trigger over `scope.sources` then stops reporting `counts_start`
+([autonomous-agents.md](autonomous-agents.md#triggers-and-budgets)). Two guards make it safe beside the
 live aggregator: `--apply` refuses while any item was processed within `--settle-hours` (default
 24, the stream retention: such an item's INSERT may still be in flight and would be counted twice;
 `--allow-recent` overrides once the aggregator's `IteratorAge` is zero), and every put is

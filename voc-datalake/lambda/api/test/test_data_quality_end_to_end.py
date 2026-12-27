@@ -77,6 +77,7 @@ def _world() -> Generator[tuple, None, None]:
              patch.object(aggregator, 'aggregates_table', aggregates), \
              patch.object(aggregator, 'IDEMPOTENCY_TABLE', ''), \
              patch.object(aggregator, 'lower_earliest_date', lambda _date: None), \
+             patch.object(aggregator, 'mark_source_counters_from', lambda: None), \
              patch.object(metrics_handler, 'feedback_table', feedback), \
              patch.object(metrics_handler, 'aggregates_table', aggregates):
             yield feedback, aggregates

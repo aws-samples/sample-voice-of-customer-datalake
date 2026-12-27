@@ -336,7 +336,8 @@ export class AgentRuntime extends Construct {
     denyOtherWritersRows(this, role, agentsTable);
     // new_reviews trigger: in-scope reviews since the agent's cursor (date index).
     feedbackTable.grant(role, 'dynamodb:Query');
-    // threshold trigger: METRIC#daily_category / daily_subcategory rows.
+    // threshold trigger: METRIC#daily_category / daily_subcategory rows; with scope.sources (8.00.00) the per-source
+    // METRIC#daily_source_category_sentiment rows and the scope's METRIC#meta / source_counters_from row (GetItem).
     aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
     kmsKey.grantEncryptDecrypt(role);
     stateMachine.grantStartExecution(role);

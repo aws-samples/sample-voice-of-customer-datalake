@@ -37,6 +37,10 @@ For each date D with dated feedback (optionally limited to `--from`/`--to`):
    notes).
 4. The earliest-data watermark (`METRIC#meta / earliest_date`) is lowered to the
    oldest rebuilt date, so `days=0` (all time) reaches it.
+5. (8.00.00) With no `--to` (the window runs to the newest data), the day the per-source category counters are whole
+   from (`METRIC#meta / source_counters_from`, shared/source_counters_from.py) is lowered to the window's first day
+   (`--from`, else the oldest rebuilt date): every row from it on is now the stored reviews' count, so the agents
+   heartbeat's threshold over `scope.sources` no longer says its count is partial there. A window with `--to` leaves it.
 
 SAFE NEXT TO THE LIVE AGGREGATOR, and why:
 
@@ -95,6 +99,7 @@ from shared.aggregate_rebuild import (
     remember_existing,
     scope_prefix,
     write_rows,
+    write_source_counters_from,
     write_watermark,
     zero_targets,
 )
@@ -151,6 +156,7 @@ def run(feedback_table, aggregates_table, apply: bool, *,
     zero_targets(plan)
     write_rows(aggregates_table, plan, started_iso, apply)
     write_watermark(aggregates_table, plan, started_iso, apply)
+    write_source_counters_from(aggregates_table, plan, window, started_iso, apply)
     return plan
 
 
@@ -188,6 +194,8 @@ def summary_lines(plan: Plan, apply: bool) -> list[str]:
         + (' (re-run to recompute them)' if plan.conflicted else ''),
         f'  earliest-date watermark:       {min(plan.dates) if plan.dates else "none"}'
         + (' (lowered)' if plan.watermark_written else ''),
+        f'  per-source counters from:      {plan.source_counters_from or "unchanged"}'
+        + (' (lowered)' if plan.source_counters_from else ''),
         '  per dimension (rows write/same/zeroed, sum of counts):',
     ]
     lines.extend(

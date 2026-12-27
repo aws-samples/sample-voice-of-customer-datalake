@@ -428,3 +428,59 @@ def test_the_cli_dry_run_prints_a_per_dimension_summary(rebuild, tables, capsys,
     assert 'sum of daily totals:           6 (MATCHES dated items)' in out
     assert 'METRIC#daily_category#*' in out
     assert tables['rebuilt'].scan()['Items'] == []
+
+
+# 8.00.00: the day the per-source category counters are whole from (shared/source_counters_from.py).
+SOURCE_COUNTERS_FROM = {'pk': 'METRIC#meta', 'sk': 'source_counters_from'}
+
+
+def _source_counters_from(table, key: dict[str, str] = SOURCE_COUNTERS_FROM) -> str | None:
+    item = table.get_item(Key=key).get('Item')
+    return None if item is None else item['date']
+
+
+def test_a_rebuild_to_the_newest_data_lowers_the_per_source_counters_start(rebuild, tables):
+    """The aggregator recorded the day after its first count; a rebuild of every day makes them whole from the
+    oldest rebuilt day, and a later run never moves it later."""
+    _put_feedback(tables['feedback'], ITEMS)
+    tables['rebuilt'].put_item(Item={**SOURCE_COUNTERS_FROM, 'date': '2026-12-28', 'updated_at': _OLD})
+
+    plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
+
+    assert (plan.source_counters_from, _source_counters_from(tables['rebuilt'])) == ('2026-02-11', '2026-02-11')
+    assert '  per-source counters from:      2026-02-11 (lowered)' in rebuild.summary_lines(plan, apply=True)
+    again = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True, window=('2026-02-12', None))
+    assert (again.source_counters_from, _source_counters_from(tables['rebuilt'])) == (None, '2026-02-11')
+
+
+def test_a_rebuild_from_a_day_records_that_day_even_with_no_row_yet(rebuild, tables):
+    _put_feedback(tables['feedback'], ITEMS)
+
+    plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True, window=('2026-02-01', None))
+
+    assert (plan.source_counters_from, _source_counters_from(tables['rebuilt'])) == ('2026-02-01', '2026-02-01')
+
+
+def test_a_window_that_stops_before_the_newest_data_or_a_dry_run_leaves_it(rebuild, tables):
+    """Days after ``--to`` are not rebuilt, so a later start cannot move earlier; a dry run writes nothing."""
+    _put_feedback(tables['feedback'], ITEMS)
+    tables['rebuilt'].put_item(Item={**SOURCE_COUNTERS_FROM, 'date': '2026-12-28', 'updated_at': _OLD})
+
+    windowed = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True, window=(None, '2026-02-12'))
+    dry = rebuild.run(tables['feedback'], tables['rebuilt'], apply=False)
+
+    assert (windowed.source_counters_from, dry.source_counters_from) == (None, None)
+    assert _source_counters_from(tables['rebuilt']) == '2026-12-28'
+    assert '  per-source counters from:      unchanged' in rebuild.summary_lines(dry, apply=False)
+
+
+def test_a_workspace_rebuild_lowers_the_workspaces_own_start(rebuild, tables):
+    workspace = [{**item, 'pk': f"WS#{WS}#{item['pk']}"} for item in ITEMS[:3]]
+    _put_feedback(tables['feedback'], workspace)
+
+    plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True, scope=rebuild._workspace(WS))
+
+    assert plan.source_counters_from == '2026-02-11'
+    assert _source_counters_from(tables['rebuilt'], {'pk': f'WS#{WS}#METRIC#meta', 'sk': 'source_counters_from'}) \
+        == '2026-02-11'
+    assert _source_counters_from(tables['rebuilt']) is None

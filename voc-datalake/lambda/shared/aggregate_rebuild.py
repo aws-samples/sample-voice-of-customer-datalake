@@ -19,7 +19,9 @@ bucketing. Their bundles ship ``aggregator/`` beside ``shared/`` for it.
   ``count: 0``. A persona row whose bucket is not an archetype (``PERSONA_ARCHETYPES``) is zeroed on every date of the
   plan's window, rebuilt or not: no item can produce one under the current axis, so it is a row the pre-6.x
   ``persona_name`` derivation wrote, which no reversal brings down since 8.00.00 (G132).
-* The earliest-data watermark is lowered to the oldest rebuilt date (``write_watermark``).
+* The earliest-data watermark is lowered to the oldest rebuilt date (``write_watermark``), and, for a window that runs
+  to the newest data (no end), the day the per-source category counters are whole from to its first day
+  (``write_source_counters_from``, shared/source_counters_from.py; 8.00.00, the threshold trigger over sources).
 
 The aggregator module reads ``AGGREGATES_TABLE`` and ``WORKSPACES_TABLE`` when it is imported: the script sets them
 (``prepare_aggregator_env``), each Lambda has them in its environment.
@@ -42,6 +44,7 @@ from shared.metric_keys import (
     metric_type_partition,
     workspace_counter_partition,
 )
+from shared.source_counters_from import lower_request as lower_source_counters_from_request
 from shared.ws_repo import WorkspaceScope, partition_scope, ws_table
 
 METRIC_PREFIX = 'METRIC#'
@@ -84,6 +87,8 @@ class Plan:
     zeroed: Counter = field(default_factory=Counter)
     conflicted: list[RowKey] = field(default_factory=list)
     watermark_written: bool = False
+    #: The day the per-source counters are whole from, when this run lowered it (`write_source_counters_from`).
+    source_counters_from: str | None = None
 
 
 def family(pk: str) -> str:
@@ -260,11 +265,8 @@ def write_rows(aggregates_table, plan: Plan, started_iso: str, apply: bool,
             plan.conflicted.append((pk, day))
 
 
-def write_watermark(aggregates_table, plan: Plan, now_iso: str, apply: bool) -> None:
-    """Lower the earliest-date watermark to the oldest rebuilt date (conditional)."""
-    if not apply or not plan.dates:
-        return
-    request = lower_watermark_request(min(plan.dates), now_iso, plan.scope)
+def _lower(aggregates_table, plan: Plan, request: dict[str, Any]) -> bool:
+    """One conditional `update_item` in the plan's scope; False when its condition refused it (already as old)."""
     try:
         if plan.scope is None:
             aggregates_table.update_item(**request)
@@ -273,9 +275,29 @@ def write_watermark(aggregates_table, plan: Plan, now_iso: str, apply: bool) -> 
             ws_table(plan.scope, aggregates_table).update_item(key, **request)
     except Exception as error:
         if is_conditional_check_failure(error):
-            return  # already as old or older
+            return False
         raise
-    plan.watermark_written = True
+    return True
+
+
+def write_watermark(aggregates_table, plan: Plan, now_iso: str, apply: bool) -> None:
+    """Lower the earliest-date watermark to the oldest rebuilt date (conditional)."""
+    if not apply or not plan.dates:
+        return
+    request = lower_watermark_request(min(plan.dates), now_iso, plan.scope)
+    plan.watermark_written = _lower(aggregates_table, plan, request)
+
+
+def write_source_counters_from(aggregates_table, plan: Plan, window: tuple[str | None, str | None], now_iso: str,
+                               apply: bool) -> None:
+    """Lower the day the per-source category counters are whole from to the window's first day, when the window runs
+    to the newest data (no `--to`; conditional: never later than recorded)."""
+    first, last = window
+    if not apply or not plan.dates or last is not None:
+        return
+    day = first or min(plan.dates)
+    if _lower(aggregates_table, plan, lower_source_counters_from_request(day, now_iso, plan.scope)):
+        plan.source_counters_from = day
 
 
 def daily_total_sum(plan: Plan) -> int:

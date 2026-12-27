@@ -12,6 +12,10 @@ def pytest_configure(config):
         'markers',
         'real_watermark: run the real earliest-date watermark write in record_handler',
     )
+    config.addinivalue_line(
+        'markers',
+        "real_source_counters_from: run the real per-source counters' start row write in record_handler",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -58,6 +62,20 @@ def _earliest_date_watermark(request, monkeypatch):
         monkeypatch.setattr(handler, 'lower_earliest_date', lambda _date: None)
     yield
     handler._known_earliest_date = None
+
+
+@pytest.fixture(autouse=True)
+def _source_counters_from_row(request, monkeypatch):
+    """Stub the per-source counters' start row (8.00.00, `mark_source_counters_from`) unless a test opts in: it is one
+    more `update_item` on the aggregates table at a scope's first INSERT, which the suites here would read as a counter
+    write. It memoises per container; reset both ways."""
+    from aggregator import handler
+
+    handler._known_source_counters_from.clear()
+    if request.node.get_closest_marker('real_source_counters_from') is None:
+        monkeypatch.setattr(handler, 'mark_source_counters_from', lambda: None)
+    yield
+    handler._known_source_counters_from.clear()
 
 
 @pytest.fixture

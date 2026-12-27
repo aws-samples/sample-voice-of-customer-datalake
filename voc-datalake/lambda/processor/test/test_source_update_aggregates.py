@@ -25,7 +25,8 @@ def _aggregate(before: dict, after: dict) -> tuple[dict, dict]:
     aggregates = create_pk_sk_table('test-aggregates-rebucket')
     with patch.object(aggregator, 'aggregates_table', aggregates), \
          patch.object(aggregator, 'IDEMPOTENCY_TABLE', ''), \
-         patch.object(aggregator, 'lower_earliest_date', lambda _date: None):
+         patch.object(aggregator, 'lower_earliest_date', lambda _date: None), \
+         patch.object(aggregator, 'mark_source_counters_from', lambda: None):
         aggregator.record_handler(stream_record('INSERT', new=before))
         inserted = _counts(aggregates)
         aggregator.record_handler(stream_record('MODIFY', old=before, new=after))

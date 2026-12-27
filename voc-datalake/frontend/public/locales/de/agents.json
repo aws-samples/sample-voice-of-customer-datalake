@@ -156,7 +156,7 @@
     "all": "Alle Kategorien",
     "some": "Beobachtet: {{list}}",
     "sources": "Nur diese Quellen",
-    "sourcesHint": "Keine auswählen, um alle Quellen zu beobachten. Ein Schwellenwert-Auslöser zählt alle Quellen und wird daher mit Quellen nicht angeboten: Nutzen Sie den Auslöser „Neue Bewertungen“, der nur diese Quellen zählt."
+    "sourcesHint": "Keine auswählen, um alle Quellen zu beobachten. Ein Schwellenwert-Auslöser zählt dann nur diese Quellen, pro Kategorie."
   },
   "list": {
     "createHint": "Er wird deaktiviert mit einer eigenen, bearbeitbaren Kopie des Workflows „Bewertungen → Prototyp“ erstellt. Konfigurieren Sie Auslöser und Workflow und aktivieren Sie ihn dann.",
@@ -300,7 +300,7 @@
       "subcategory": "Unterkategorie"
     },
     "engineeringHint": "Was den Engineering-Agenten weckt. Immer nur ein Lauf, und nie zwei Läufe für dasselbe Issue.",
-    "thresholdWithSources": "Ein Schwellenwert zählt alle Quellen: Nutzen Sie den Auslöser „Neue Bewertungen“, der nur die gewählten Quellen zählt, oder leeren Sie die Quellen im Tab „Einstellungen“.",
+    "thresholdSourcesPerCategory": "Mit Quellen zählt ein Schwellenwert pro Kategorie: Setzen Sie „Pro“ auf „Kategorie“ und entfernen Sie die Unterkategorien aus dem Bereich im Tab „Einstellungen“, oder nutzen Sie den Auslöser „Neue Bewertungen“.",
     "label": "Label",
     "labelHint": "In einem öffentlichen Repository startet ein Issue nur mit diesem Label einen Lauf; ein Maintainer setzt es.",
     "lookbackDays": "Rückblick (Tage)",

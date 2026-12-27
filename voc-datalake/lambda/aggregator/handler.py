@@ -246,6 +246,7 @@ from shared.metric_keys import (
     workspace_counter_partition,
 )
 from shared.migration_writes import is_migration_write
+from shared.source_counters_from import mark_request as source_counters_mark_request
 from shared.source_profile import profile_counter_pks
 from shared.stream_claims import claim as claim_reversal
 from shared.stream_claims import release as release_reversal
@@ -1761,6 +1762,30 @@ def lower_earliest_date(date: str) -> None:
     _remember_earliest(scope, date)
 
 
+# (8.00.00) The scopes (None, the deployment; else a workspace id) whose per-source counters' start row this container
+# knows is stored (shared/source_counters_from.py): after its first write or refusal, it costs no write.
+_known_source_counters_from: set[str | None] = set()
+
+
+def mark_source_counters_from() -> None:
+    """Record once per scope, create-only, the first day the per-source category counters
+    (`source_category_sentiment_pk`) are whole: the day after today, as today's items counted before this release
+    have no such rows. A refusal (the row already stored) is the common outcome; any other failure propagates before
+    the counters, like the watermark's, so the record is retried."""
+    scope = _scope()
+    known = None if scope is None else scope.ws
+    if known in _known_source_counters_from:
+        return
+    try:
+        _send_update(source_counters_mark_request(datetime.now(UTC).date(), now_iso(), scope))
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise
+    if len(_known_source_counters_from) >= _MAX_KNOWN_WORKSPACES:
+        _known_source_counters_from.clear()
+    _known_source_counters_from.add(known)
+
+
 @tracer.capture_method
 def process_deleted_feedback(item: dict) -> bool:
     """Reverse the aggregates a now-deleted feedback item contributed.
@@ -2341,6 +2366,7 @@ def _handle_insert(record: DynamoDBRecord, new_image: dict[str, Any] | None) -> 
     # Before the counters, and idempotent by construction (it only ever moves
     # EARLIER), so a redelivery or a retry after a failure re-runs it harmlessly.
     lower_earliest_date(_image_date(item))
+    mark_source_counters_from()
     if not process_new_feedback(item, _dedupe_key(record)):
         # Already applied by an earlier delivery of this same record. A SUCCESS, and
         # emphatically not a failure: reporting it failed under
@@ -2625,6 +2651,7 @@ def _plan_arrival(plan: _PlannedArrival) -> None:
     logger.info(f"Processing feedback: date={item.get('date')}, source={item.get('source_platform')}")
     date = _image_date(item)
     lower_earliest_date(date)
+    mark_source_counters_from()
     plan.item, plan.date = item, date
     plan.dedupe_key = _dedupe_key(record) or ''
     plan.keys = frozenset(counter_keys(item, date))
