@@ -573,6 +573,8 @@ describe('voc-retention worker', () => {
       's3:ListBucketVersions',
       's3:ListBucketVersions',
       's3:PutObject',
+      // (8.00.00) the pending window's redacted Silver versions (retention-silver-redaction.test.ts holds it)
+      's3:PutObject',
     ]);
     const objectPaths = [...itemAt(s3, 0).resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? []);
     // One workspace id per pattern (`ws_` + 26 `?`): IAM's `*` would also match `/`.

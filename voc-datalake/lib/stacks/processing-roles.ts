@@ -11,6 +11,7 @@
  * operational, not customer data: Powertools' persistence layer deletes the processor's IN_PROGRESS record when a
  * record fails, so the processor keeps DeleteItem there.
  */
+import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
@@ -22,6 +23,7 @@ import { piiDetectionStatement } from '../utils/pii-redaction';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX } from './core-buckets';
 import { grantSilverHistoryPut } from '../utils/silver-history-grants';
 import { grantExactReads, grantWrites } from '../utils/table-write-grants';
+import { grantInvokeByName } from '../utils/worker-lambda';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 /** Comprehend `comprehendActions` and Translate's TranslateText (neither takes a resource ARN, so `*`). Shared by
@@ -93,6 +95,9 @@ export interface ProcessorRoleProps {
   readonly processingQueue: sqs.IQueue;
   readonly kmsKey: kms.IKey;
   readonly rawDataBucket: s3.IBucket;
+  /** (8.00.00) voc-retention's deterministic name (it is created later in the same stack: by name, never a GetAtt):
+   *  a recheck that redacts more asks it to redact the pending window's Silver versions. */
+  readonly retentionFunctionName: string;
 }
 
 /**
@@ -114,7 +119,10 @@ export interface ProcessorRoleProps {
  *   `pii_recheck` message), Bedrock (the 'enrichment' surface, any allowlisted model), Comprehend (since 8.00.00 also
  *   DetectPiiEntities: that check), Translate, KMS;
  * - voc-workspaces: GetItem of `WS#*` held to `pk`, `sk` and `status`, a workspace message's status check (a message
- *   of a workspace that is not active is dropped; lambda/shared/ws_repo.py `workspace_is_active`).
+ *   of a workspace that is not active is dropped; lambda/shared/ws_repo.py `workspace_is_active`);
+ * - (8.00.00) lambda:InvokeFunction of voc-retention alone, by name (`RequestPiiSilverRewrite`): a passing `pii_check`
+ *   recheck that redacts more asks it to redact the Silver versions kept while the item was marked
+ *   (lambda/shared/pii_silver_rewrite.py); the processor itself never changes a kept version.
  */
 export function createProcessorRole(scope: Construct, props: ProcessorRoleProps): iam.Role {
   const role = new iam.Role(scope, 'ProcessingLambdaRole', {
@@ -148,6 +156,7 @@ export function createProcessorRole(scope: Construct, props: ProcessorRoleProps)
     actions: ['s3:PutObject'],
     resources: [props.rawDataBucket.arnForObjects(`${WORKSPACE_SILVER_HISTORY_PREFIX}*`)],
   }));
+  grantInvokeByName(cdk.Stack.of(scope), role, [props.retentionFunctionName], 'RequestPiiSilverRewrite');
   return role;
 }
 

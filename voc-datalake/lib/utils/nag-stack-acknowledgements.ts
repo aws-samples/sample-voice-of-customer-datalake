@@ -59,8 +59,10 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
   ]);
   acknowledgeNag(processing, [
     // silver/*: the processor and the reprocess worker keep an item's previous version (write-once Put), and
-    // voc-retention deletes those versions with the item (lambda/shared/silver_provenance.py). ws/{one id}/raw/* and
-    // ws/{one id}/silver/*: the processor's write-once Puts for a workspace's message (docs/multi-workspace.md).
+    // voc-retention deletes those versions with the item (lambda/shared/silver_provenance.py), and (8.00.00) writes a
+    // pending window's versions again, redacted, as new objects (lambda/jobs/retention/silver_redaction.py).
+    // ws/{one id}/raw/* and ws/{one id}/silver/*: the processor's write-once Puts for a workspace's message
+    // (docs/multi-workspace.md), and voc-retention's as for silver/*.
     // ws/{one id}/memory-imports/*: the memory extractor reads a workspace's imported page.
     ...s3ObjectSuppressions([
       raw.arnForObjects('raw/*'), raw.arnForObjects('silver/*'),

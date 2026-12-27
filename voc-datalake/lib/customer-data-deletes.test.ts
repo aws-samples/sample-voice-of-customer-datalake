@@ -408,7 +408,8 @@ const RAW_BUCKET_PREFIXES: Readonly<Record<string, readonly string[]>> = {
 /** Prefix → who may delete objects there (any S3 delete action, versions included). */
 const RAW_BUCKET_DELETERS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'raw/': { [RETENTION_ROLE]: 'erasure requests and declared retention limits (never the whole-upload archives)' },
-  'silver/': { [RETENTION_ROLE]: 'every kept version of an erased or expired item, and a whole-source sweep' },
+  'silver/': { [RETENTION_ROLE]: 'every kept version of an erased or expired item, and a whole-source sweep; and '
+    + '(8.00.00) the old versions of a pending window\'s versions once their redacted copies are kept' },
   // D5: an erasure by email and a retention window are legal obligations that reach every copy, a workspace's
   // included (the deployment's erasure, the deployment's source profiles a workspace's items are processed under; a
   // whole-source erasure never deletes there, in code: lambda/shared/retention.py `reaches_workspaces`).
@@ -417,7 +418,8 @@ const RAW_BUCKET_DELETERS: Readonly<Record<string, Readonly<Record<string, strin
     [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/, after the items\' tombstones',
   },
   'ws/*/silver/': {
-    [RETENTION_ROLE]: 'an erasure by email or a retention window reaches every kept version of a workspace\'s matching item',
+    [RETENTION_ROLE]: 'an erasure by email or a retention window reaches every kept version of a workspace\'s matching '
+      + 'item; and (8.00.00) a pending window\'s old versions once their redacted copies are kept',
     [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/',
   },
   // D5: an export is a derived copy. The export job deletes only its own work objects (never a zip), when its row says

@@ -31,6 +31,10 @@
  *     `If-None-Match`) on the whole-file folders of `raw/` and one workspace id's `ws/{id}/raw/` and the deployment's
  *     `raw/s3_import/` (retention-whole-files.ts): an erasure rewrites a file without the erased records, and a
  *     whole-source erasure reads an upload's head to delete one no item points at;
+ *   - (8.00.00) raw bucket, the Silver history: GetObject (walks policy, `ReadSilverHistory`) and PutObject (listings
+ *     policy, `RedactSilverVersions`, `If-None-Match`) on `silver/*` and one workspace id's `ws/{id}/silver/*`: the
+ *     versions kept while an item's `pii_check` was pending, rewritten redacted once it passes
+ *     (lambda/jobs/retention/silver_redaction.py);
  *   - raw bucket: DeleteObject + DeleteObjectVersion on `raw/*`, `silver/*` and each workspace's
  *     `ws/{ws}/raw/*` and `ws/{ws}/silver/*` (an erasure by email or a retention window reaches a workspace's copies; the workspace
  *     segment is one id, `WORKSPACE_ID_PATTERN`), and ListBucketVersions restricted to those prefixes — no other read
@@ -470,6 +474,10 @@ export const RETENTION_ENGINEERING_FILES = ['engineering/__init__.py', 'engineer
  */
 const DELETE_PREFIXES = [RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX] as const;
+/** The Silver history's objects, the deployment's and one workspace id's (`ReadSilverHistory`, `RedactSilverVersions`). */
+function silverHistoryObjects(bucket: s3.IBucket): string[] {
+  return [SILVER_HISTORY_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX].map((prefix) => bucket.arnForObjects(`${prefix}*`));
+}
 export interface RetentionWorkerProps {
   uniqueName: (baseName: string) => string;
   layer: lambda.ILayerVersion;
@@ -853,8 +861,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   walks.addStatements(new iam.PolicyStatement({
     sid: 'ReadSilverHistory',
     actions: ['s3:GetObject'],
-    resources: [SILVER_HISTORY_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX].map((prefix) => rawDataBucket.arnForObjects(
-      `${prefix}*`)),
+    resources: silverHistoryObjects(rawDataBucket),
   }));
   walks.addStatements(new iam.PolicyStatement({
     sid: 'ReadWorkspaceProductDocuments',
@@ -933,6 +940,15 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
   grantWholeFileRewrites(role, listings, rawDataBucket);   // (8.00.00, G91, G92: retention-whole-files.ts)
+  // (8.00.00, the owner's decision of 2026-12-27) A passed pii_check recheck's window: each Silver version another
+  // change kept while the item was marked is written again, redacted, as a NEW object beside it (If-None-Match: the
+  // bucket policy's write-once rule binds it), then its old versions go with the deletes above
+  // (lambda/jobs/retention/silver_redaction.py; its reads are `ReadSilverHistory`). Put only, on the Silver prefixes
+  // alone. In the listings policy, which has room: the inline policy keeps its margin under CDK's split, and the walks'
+  // and reads' policies are at their quota; no new managed policy (the role holds ten with the engineering agents).
+  listings.addStatements(new iam.PolicyStatement({
+    sid: 'RedactSilverVersions', actions: ['s3:PutObject'], resources: silverHistoryObjects(rawDataBucket),
+  }));
   // (8.00.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
   const emailCopiesEnvironment = grantEmailCopies(role, listings, props.watermarksTable, props.inboundEmailBucketName);
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would

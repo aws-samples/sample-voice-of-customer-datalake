@@ -44,6 +44,7 @@ import { grantExactReads } from '../utils/table-write-grants';
 import { grantRealtimePublish, type RealtimePublishing } from '../utils/realtime';
 import { FEATURE_REQUESTS_TABLE_ENV, grantFeatureRequestEvidenceRead } from '../utils/feature-request-evidence-grant';
 import { createAggregatorRole, createProcessorRole, grantProcessorDropCount, grantProcessorHold } from './processing-roles';
+import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { loadPlugins, pluginIdsWithCapability } from '../plugin-loader';
 import { WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 
@@ -161,9 +162,11 @@ export class VocProcessingStack extends VocStack {
     // PROCESSOR + AGGREGATOR ROLES (one each, lib/stacks/processing-roles.ts)
     // ============================================
     const { workspacesTable } = props;
+    // voc-retention's name, built later in this stack (createRetentionWorker): the processor invokes it by name.
+    const retentionFunctionName = this.uniqueName(RETENTION_FUNCTION_BASE_NAME);
     const processingRole = createProcessorRole(this, {
       feedbackTable, aggregatesTable, idempotencyTable, radarTable: props.radarTable, workspacesTable, processingQueue,
-      kmsKey, rawDataBucket,
+      kmsKey, rawDataBucket, retentionFunctionName,
     });
     const aggregatorRole = createAggregatorRole(this, { aggregatesTable, idempotencyTable, workspacesTable, kmsKey });
 
@@ -195,6 +198,9 @@ export class VocProcessingStack extends VocStack {
         // queue (lambda/shared/pii_check.py).
         ...PII_REDACTION_ENV,
         PROCESSING_QUEUE_URL: processingQueue.queueUrl,
+        // (8.00.00) A recheck that redacts more asks voc-retention, by name, to redact the pending window's Silver
+        // versions (lambda/shared/pii_silver_rewrite.py; the invoke grant: processing-roles.ts).
+        RETENTION_FUNCTION: retentionFunctionName,
         ENRICHMENT_CONCURRENCY: String(PROCESSOR_ENRICHMENT_CONCURRENCY),
         // No BEDROCK_MODEL_ID env: the enrichment model resolves through the
         // per-surface AI-model picker (lambda/shared/model_config.py — the
