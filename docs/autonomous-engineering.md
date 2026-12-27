@@ -261,7 +261,11 @@ fails closed. Not built: private repositories, classic tokens, issue comments an
 changes, built by the Understand flow and read by the other agents (`voc-datalake/lambda/engineering/knowledge/`). The
 code knowledge base is a separate machine-built index ([code-knowledge-base.md](code-knowledge-base.md)). A refresh is a
 run of the saved Understand flow (**Start a run**, `POST /agents/engineering/runs`, or the assistant's card, started
-only by an administrator's Approve). Not built yet: an edit route, several runs resuming one map.
+only by an administrator's Approve). An administrator's own claim on a version is `POST
+/agents/engineering/knowledge/<connection>/<package>/versions/<n>/edit` `{edits: [{kind, claim, citations?, subject?,
+replaces?}]}` (8.00.00, `shared/agents_engineering_curation_routes.py`, the Knowledge review's **Add a claim**): a new
+draft whose author is the administrator, built from the same commit, approved as any draft (grant `KnowledgePackEdits`:
+PutObject on a version's objects only, create-only). Not built yet: several runs resuming one map.
 
 **Map.** Each package is cut into shards for one cheap-model call each (`shards.py`, `mapper.py`): files within a 48 KB
 budget, history in windows of 50 commits, pull requests in pages of 20. Each shard, fenced as DATA and redacted, yields
@@ -602,7 +606,12 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
 - **Activity decides.** No progress for 10 minutes (2 to 60): a check-in; none 3 minutes later: re-posted
   (`timed_out`). A model call in flight is progress. An unrenewed 3-minute lease, three failed ticks or a 30-minute
   boot is a crash; a task timed out twice is split or goes to a person. Past a token or cost cap every agent is held
-  and the run goes to a person, who can only end it (raising a cap is not built). An open wait is outside every
+  and the run goes to a person. Since 8.00.00 (G204) an administrator may raise its caps from the run's page (`POST
+  /agents/engineering/<run_id>/caps` `{max_cost_usd?, max_tokens?, reason}`, through voc-engineering-start's
+  `raise_caps`, `runtime/run_caps_raise.py`): only up, never past the deployment's own caps (`-c engineeringRunCapUsd`,
+  `-c engineeringRunTokenCap`) and, with the hard cap on, never past what the flow has left this month; recorded with
+  who, when, before, after and why on the run's `RUNLOG#…#caps_raised#…` row and in the engineering audit; then the
+  run's Resume goes on. An open wait is outside every
   clock: held (no CPU), woken for a signal or its end, after 45 minutes checkpointed and held without a session.
 - **The supervisor.** voc-engineering-runtime, every minute by an EventBridge rule `start_run` enables and an empty run
   list disables. A tick renews, boots (`supervisor.BOOT_WAIT_SECONDS`, 40 s), judges, ends, continues and re-posts
@@ -767,8 +776,13 @@ Weekly, Mondays 06:00 UTC (the EventBridge Scheduler schedule `voc-eng-cross-run
 are read together (`learning/cross_run.py`) for recurring failures, cost, convergence and budget
 calibration, with one model call. **It applies nothing**: up to three lessons and two skill additions wait for an
 administrator ([the administrators' actions](#the-administrators-actions)). The record is at
-`ws/<ws>/learn/<flow>/<week>/v1.json`, read by `GET /agents/engineering/learn?flow=&week=` (administrators). Not
-built: a hand trigger and a web view.
+`ws/<ws>/learn/<flow>/<week>/v1.json`, read by `GET /agents/engineering/learn?flow=&week=` (administrators) and shown
+on Agents → Runs narrowed to a flow (8.00.00, G204: its analysis and proposals labelled as model text, the week picked,
+what the pass spent). **Run this week's Learn now** (`POST /agents/engineering/learn` `{flow}` → 202, through
+voc-engineering-start's `learn_now`, `runtime/learn_now.py`) hands the schedule's own invocation on: the same pass, once
+a week per flow (its week's claim), skipped when the flow's `learn.enabled` is false, its call booked to Learn's share of
+the flow's monthly budget and not made when that share is spent; 409 `learn_off` while `-c engineeringCrossRunLearn=off`
+(`ENGINEERING_CROSS_RUN_LEARN` on the Agents API), 409 `already_ran` once this week's record exists.
 
 ## Reports
 
@@ -784,8 +798,10 @@ agents learned" and "what improved since the last run".
 Agents' skills are versioned in the skills store (`voc-datalake/lambda/engineering/skills/`), the coach
 (`voc-datalake/lambda/engineering/coach/`) proposes versions from failures, the learning loop
 (`voc-datalake/lambda/engineering/learning/`) runs after each run, and agent memory
-(`voc-datalake/lambda/engineering/agent_memory/`) keeps learned lessons. Not built yet: routes to promote or seed a
-skill, publishing skill announcements on the bus, a step that runs a proposal's benchmark.
+(`voc-datalake/lambda/engineering/agent_memory/`) keeps learned lessons. Seeding a skill is adopting its template (a
+proposal, below) and, since 8.00.00, promoting a connection's accepted version to the shared skill is `POST
+/agents/engineering/skills/<role>/versions/<n>/promote?connection=` (below). Not built yet: publishing skill
+announcements on the bus, a step that runs a proposal's benchmark.
 
 **Skills, visibly and reversibly.** A `voc-skill/1` record (`skills/model.py`, stored as `runtime/harness/skills.py`
 reads it) holds the role, an allowlisted model, the `converse` or `cli` harness, tool names, at most 500 instruction
@@ -818,6 +834,14 @@ optional `reason` (2,000 characters, redacted); 409 "it changed since you opened
   (once; a passed verdict with a fallen rate is 400).
 - `POST /agents/engineering/skills/<role>/versions` `{base_version, instructions, examples, summary}` → 201: a
   person's own version on the current one.
+- `POST /agents/engineering/skills/<role>/versions/<n>/promote?connection=<id>` `{expected_shared, instructions,
+  examples, summary}` → 201 (8.00.00, G204; Skills → a connection's role → **Promote to shared**): the connection's
+  accepted version written again in general terms as the shared skill's next version, PROPOSED (an administrator
+  accepts it on the shared skills); 400 when it copies the connection's own lines (`SkillStore.promote_version`), 409
+  when the shared version moved. Its source is kept on the version's `promoted_from` log row only.
+- Seeding: a scope with no history adopts its role's bundled template (`…/skills/<role>/template/adopt`), a proposal.
+Each of these writes beside its own `LOG#` row one row of the engineering audit (8.00.00, `shared/engineering_audit.py`:
+who, what and the ids, never the text; none for a refused request).
 Announcements stay on the `LOG#` row (`published: false`). Grant `SkillDecisions`: Put, Update, ConditionCheck on
 `WS#*#SKILL#*` and `WS#*#AGENTCARD#*`, no delete.
 
@@ -855,8 +879,22 @@ Recall returns approved memories, flags stale and conflicting ones, in one fence
 Erasure (`agent_memory/erasure.py`, run by voc-retention for `POST /settings/erasure`) tombstones, de-identifies and
 deletes, in every workspace's memory for the deployment's erasure and in the workspace's own for a workspace's
 (8.00.00 per workspace: its tombstone keyed by the workspace's id, `tombstone_sks`, so the person is refused there
-alone; the deployment's refuses them everywhere; [source-policies.md](source-policies.md)). Not built yet: routes, a
-retention pass for memories past review.
+alone; the deployment's refuses them everywhere; [source-policies.md](source-policies.md)).
+
+**Curated by an administrator (8.00.00, G204).** Agents → Skills, on a connection: **Agent memory**
+(`shared/agents_engineering_memory_routes.py`). `GET /agents/engineering/memory/<connection>` lists the repository's
+memories and each role's lessons, drafts first; `GET …/<memory_id>?scope=&role=` gives every version, oldest first.
+`POST …/memory/<connection>` writes one (approved at once, the administrator its provenance), `…/<memory_id>/approve`
+`{version}` approves a draft, `…/edit` `{base_version, statement?, review_by?}` writes a new version (never an
+overwrite; the same words again are a "still true" that moves its review date), `…/forget` and `…/restore` archive and
+bring back. A person's own memories are never here (an administrator neither reads nor approves them). The
+**retention pass** (`POST …/memory/<connection>/retention` `{apply}`, `agent_memory/retention.py`, previewed first)
+forgets each approved memory more than 90 days past its review date and each draft nobody approved in 90 days, as the
+memory layer's decay archives its own: the memories hold the agents' lessons drawn from runs, reviews and people (their
+versions keep the feedback ids and provenance), so they are kept (TENETS.md D1) and only hidden, restorable; a
+superseded version and a forgotten memory stay as they are, and only voc-retention deletes, a person's own memories on
+their erasure. At most 50 a pass. Each write has its engineering audit row (who, what, the ids; never the statement).
+Grant `AgentMemoryDecisions`: PutItem and UpdateItem on `WS#<ws>#AMEM#*` only, no delete.
 
 **Erasure in every workspace (8.00.00).** voc-retention's erasure by email walks the engineering data of the
 deployment's scope and then of every workspace the platform lists, each once (`lambda/jobs/retention/engineering_scopes.py`):

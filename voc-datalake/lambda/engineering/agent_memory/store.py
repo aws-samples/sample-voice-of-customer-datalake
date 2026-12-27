@@ -21,7 +21,8 @@ person are read, and counted, apart from another's::
     AUDIT#delete                            / <iso>#<random>          the erasure's delete record (shared/delete_audit
                                                                       field names): what, who, when, why
 
-Who does what (the routes, planned, check that the caller may read the connection; this store checks the rest).
+Who does what (the routes, shared/agents_engineering_memory_routes.py since 8.00.00, check that the caller may act on
+the connection; this store checks the rest).
 An agent is always a ``RunContext``: its connection, run, role and the people on its task, from the run's record.
 
 - **Learn** (an agent): only into its run's connection, a role's lessons only for its own role, a person's memory

@@ -21,6 +21,7 @@ import { monthsOffered } from '../spendView'
 import { runWorkspacePath } from './runWorkspacePaths'
 import { runsQueryOf } from './runsFilters'
 import { RunRequests } from './RunRequests'
+import { CrossRunLearnPanel } from './CrossRunLearnPanel'
 import Notice from '../../../components/Notice/Notice'
 import { currentMonth } from '../../../api/engineeringSpendApi'
 import { agentsPath } from '../agentsPaths'
@@ -108,6 +109,7 @@ export function RunsView() {
       <p className="text-sm text-muted max-w-prose">{t('runWorkspace.runs.hint')}</p>
       <RunRequests />
       <Filters query={query} flows={flows} onChange={change} />
+      {query.flow !== '' && <CrossRunLearnPanel key={query.flow} flow={query.flow} name={flows.get(query.flow) ?? query.flow} />}
       {empty
         ? <RunsEmpty query={query} onShowAll={() => change({ status: '', flow: '' })} />
         : (

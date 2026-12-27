@@ -21,6 +21,7 @@ import { KNOWLEDGE_KINDS, engineeringKnowledgeApi, engineeringKnowledgeKeys } fr
 import { serverReason } from '../../../lib/errors'
 import { useSkillFormats } from '../skillFormats'
 import { DocsPublishSheet } from './DocsPublishSheet'
+import { PackEditForm } from './PackEditForm'
 import { useKnowledgeRead } from './knowledgeReads'
 import { approvable, isKnowledgeStale, knowledgeAdapter, knowledgeDocumentOf, versionsNewestFirst, versionToReview } from '../documents/knowledgeDocument'
 import ReadOnlySurface from '../documents/ReadOnlySurface'
@@ -252,6 +253,9 @@ function PackageReview({ connection, pkg }: Readonly<{ connection: string; pkg: 
           <Approve key={version.version} connection={connection} pkg={pkg} version={version} />
           <Reject key={`reject-${String(version.version)}`} connection={connection} pkg={pkg} version={version} />
         </div>
+      )}
+      {version.status !== 'rejected' && (
+        <PackEditForm key={`${String(version.version)}-${kind}`} connection={connection} pkg={pkg} version={version} kind={kind} />
       )}
     </section>
   )

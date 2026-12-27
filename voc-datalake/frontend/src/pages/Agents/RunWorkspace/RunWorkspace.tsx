@@ -46,6 +46,7 @@ import { FlowPane } from './FlowPane'
 import { SessionsPane } from './SessionsPane'
 import { Inspector } from './Inspector'
 import { RunEndBanner } from './RunEndBanner'
+import { RunCapsRaise } from './RunCapsRaise'
 import { StartWarnings } from './StartWarnings'
 import { startWarningsOf } from '../startRunRules'
 import { orchestratorOf } from './agentStatus'
@@ -83,6 +84,9 @@ function Workspace({ runId, agentInPath, overview, live, readAt, refresh }: Read
   return (
     <>
       {isAdmin && <RunEndBanner overview={overview} controlsId={controlsId} onOpen={openSession} />}
+      {isAdmin && overview.run.waiting_at === 'budget' && (
+        <RunCapsRaise runId={runId} spent={overview.run.cost_usd} cap={overview.run.cost_cap_usd} />
+      )}
       <RunHeader overview={overview} controls={(
         // (a focusable place for the end banner's "Go to the run's controls")
         <div id={controlsId} tabIndex={-1} className="rounded-md">

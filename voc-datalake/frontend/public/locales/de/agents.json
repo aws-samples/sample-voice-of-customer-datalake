@@ -3205,5 +3205,114 @@
       "notOffered": "{{model}} läuft hier nicht auf den Rollen dieses Laufs: Wählen Sie ein anderes Modell.",
       "fableRetention": "Fable braucht für dieses Konto die Bedrock-Datenaufbewahrung auf aws_review (Agenten-Orchestrierung → Automatisierungen → Einrichten oder Einrichtung ändern… → Bevor sie laufen kann), oder wählen Sie ein anderes Modell; beim letzten Deploy als {{mode}} erfasst. Seitdem geändert? Führen Sie Ihr übliches vollständiges Deploy aus (npm run deploy:infra mit denselben -c-Flags, nicht CDK_DEPLOY_CHANGED=1) mit einem neuen -c modelAgreementRetry=<value> (Buchstaben, Ziffern, . _ -; z. B. 20261218); bei eingeschaltetem Schalter wird inherit oder default auf aws_review gesetzt; mit -c engineeringFableRetention=false wird sie nur gelesen."
     }
+  },
+  "curation": {
+    "retry": "versuchen Sie es gleich noch einmal",
+    "memory": {
+      "title": "Agentengedächtnis",
+      "hint": "Was die Agenten über dieses Repository wissen und die Lektionen jeder Rolle. Agenten entwerfen nur; eine Administratorin oder ein Administrator gibt frei. Eine Änderung ist eine neue Version, und Vergessenes lässt sich wiederherstellen: Nichts wird gelöscht.",
+      "pending": "{{number}} warten auf Prüfung",
+      "loading": "Das Agentengedächtnis wird geladen",
+      "loadFailed": "Das Agentengedächtnis konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+      "repositoryScope": "Dieses Repository",
+      "roleScope": "Lektionen von {{role}}",
+      "none": "Noch nichts gespeichert.",
+      "statement": "Was gemerkt werden soll",
+      "editHint": "Speichern legt eine neue, sofort freigegebene Version an; die früheren bleiben im Verlauf. Dieselben Worte erneut zu speichern verschiebt das Prüfdatum.",
+      "save": "Als neue Version speichern",
+      "status": {
+        "proposed": "Entwurf",
+        "active": "Freigegeben",
+        "archived": "Vergessen"
+      },
+      "reviewBy": "Prüfen bis {{day}}",
+      "due": {
+        "past_review": "Prüfdatum überschritten",
+        "unapproved_draft": "Nie freigegeben"
+      },
+      "draft": "Wartender Entwurf, Version {{version}}: {{statement}}",
+      "approve": "Version {{version}} freigeben",
+      "edit": "Bearbeiten",
+      "forget": "Vergessen",
+      "restore": "Wiederherstellen",
+      "history": "Verlauf",
+      "versionLine": "v{{version}} · {{status}} · {{when}}:",
+      "versionApproved": "freigegeben",
+      "versionDraft": "Entwurf",
+      "failed": "Nicht gespeichert: {{reason}}",
+      "add": "Etwas merken",
+      "scope": "Wo",
+      "scopes": {
+        "repository": "Dieses Repository",
+        "role": "Lektionen einer Rolle"
+      },
+      "role": "Rolle",
+      "kind": "Art",
+      "kinds": {
+        "convention": "Konvention",
+        "reviewer_preference": "Vorliebe der Reviewer",
+        "recurring_bug": "Wiederkehrender Fehler",
+        "flaky_test": "Unzuverlässiger Test",
+        "gate_catch": "Was die Gates finden",
+        "lesson": "Lektion"
+      },
+      "subject": "Thema",
+      "subjectHint": "ein paar kleingeschriebene Wörter",
+      "addButton": "Hinzufügen, freigegeben",
+      "retention": {
+        "preview": "Überfälliges ausblenden…",
+        "hint": "Vergisst Einträge, deren Prüfdatum über 90 Tage zurückliegt, und Entwürfe, die 90 Tage niemand freigegeben hat. Sie sehen die Liste zuerst. Nichts wird gelöscht.",
+        "nothing": "Nichts ist überfällig.",
+        "done": "Ausgeblendet: {{number}}. Jeder Eintrag lässt sich hier wiederherstellen.",
+        "confirmTitle": "Diese Einträge ausblenden?",
+        "confirmMessage": "{{number}} Einträge werden vergessen: aus jedem Abruf entfernt, hier wiederherstellbar.",
+        "apply": "Ausblenden"
+      }
+    },
+    "promote": {
+      "button": "Für alle freigeben…",
+      "title": "{{role}} v{{version}} als gemeinsamen Skill vorschlagen",
+      "hint": "Schreiben Sie die Version von {{connection}} allgemein neu, als nächste Version des gemeinsamen Skills, auf den jede Verbindung ohne eigenen zurückgreift. Es ist ein Vorschlag: Eine Administratorin oder ein Administrator nimmt ihn bei den gemeinsamen Skills an.",
+      "general": "Der gemeinsame Skill nennt kein Repository: Formulieren Sie jede Zeile um, die nur dieses Repository betrifft, sonst wird er abgelehnt.",
+      "send": "Dem gemeinsamen Skill vorschlagen",
+      "sent": "Als gemeinsame Version {{version}} vorgeschlagen. Nehmen Sie ihn bei den gemeinsamen Skills an.",
+      "refused": "Nicht vorgeschlagen: {{reason}}"
+    },
+    "packEdit": {
+      "title": "Aussage zu {{document}} hinzufügen",
+      "hint": "Ihre Aussage kommt auf Version {{version}} als neuer Entwurf, mit Ihnen als Autorin oder Autor, aus demselben Commit. Geben Sie ihn wie jeden Entwurf frei; die nächste Aktualisierung behält sie.",
+      "send": "Als neuen Entwurf speichern",
+      "drafted": "Version {{version}} entworfen. Prüfen und freigeben Sie sie oben.",
+      "refused": "Nicht gespeichert: {{reason}}"
+    },
+    "caps": {
+      "title": "Grenzen dieses Laufs anheben",
+      "spent": "${{spent}} von ${{cap}} ausgegeben.",
+      "cost": "Neue Kostengrenze (USD)",
+      "tokens": "Neue Token-Grenze",
+      "reason": "Warum (wird mit der Anhebung gespeichert)",
+      "hint": "Eine Grenze geht nur nach oben, nie über die Grenzen dieser Bereitstellung und bei aktiver harter Grenze nie über das, was dem Flow diesen Monat bleibt. Setzen Sie den Lauf dann in seinen Steuerelementen fort.",
+      "send": "Grenzen anheben",
+      "raised": "Angehoben: Die Kostengrenze ist jetzt ${{cost}} (die Bereitstellung erlaubt bis ${{ceiling}}). Setzen Sie den Lauf in seinen Steuerelementen fort.",
+      "refused": "Nicht angehoben: {{reason}}"
+    },
+    "learn": {
+      "title": "Wöchentliches laufübergreifendes Lernen: {{flow}}",
+      "week": "Woche",
+      "loading": "Der Lern-Eintrag wird geladen",
+      "none": "Noch kein Wocheneintrag für diesen Flow.",
+      "loadFailed": "Der Lern-Eintrag konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+      "written": "Geschrieben {{when}} · Ergebnis: {{outcome}}",
+      "failures": "Was sich wiederholt",
+      "proposals": "Vorgeschlagen: {{lessons}} Lektionen und {{skills}} Skill-Ergänzungen. Jeder Vorschlag wartet auf eine Administratorin oder einen Administrator.",
+      "lesson": "Lektion für {{role}}: {{statement}}",
+      "skill": "Skill-Ergänzung für {{role}} ({{why}}):",
+      "spend": "${{cost}} von ${{cap}} für das Lernen diesen Monat ausgegeben.",
+      "start": "Lernen dieser Woche jetzt starten",
+      "confirmTitle": "Lernen dieser Woche jetzt starten?",
+      "confirmMessage": "Der Durchlauf läuft einmal pro Woche und Flow, mit einem Modellaufruf, der dem Lernanteil am Budget des Flows angerechnet wird. Seine Vorschläge warten auf eine Administratorin oder einen Administrator.",
+      "started": "Für {{week}} gestartet. Der Eintrag erscheint hier, wenn der Durchlauf endet.",
+      "refused": "Nicht gestartet: {{reason}}"
+    }
   }
 }

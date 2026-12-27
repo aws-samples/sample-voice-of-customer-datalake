@@ -35,6 +35,7 @@ import { handleEngineeringSkillRoutes } from './mock-engineering-skills.js';
 import { handleFlowSetupRoutes } from './mock-flow-setup.js';
 import { handleEngineeringRegistryRoutes } from './mock-engineering-registry.js';
 import { handleEngineeringKnowledgeRoutes } from './mock-engineering-knowledge.js';
+import { handleEngineeringCurationRoutes } from './mock-engineering-curation.js';
 import { handleEngineeringRunRequestRoutes } from './mock-engineering-run-requests.js';
 import { bindSetupAgents, handleEngineeringSetupRoutes, readinessRefusal } from './mock-engineering-setup.js';
 import { handleDecisionRoutes } from './mock-decisions.js';
@@ -1579,6 +1580,7 @@ function handleDomainModules(req, res, url) {
     || handleAlertRoutes(req, res, url, send, shared)
     || handleEmailInboxRoutes(req, res, url, send, shared)
     || handlePlanRoutes(req, res, url, send, shared)
+    || handleEngineeringCurationRoutes(req, res, url, send, shared)
     || handleEngineeringSkillRoutes(req, res, url, send, shared)
     // (7.52.00: the Registry, the quality gates and the templates' sources; the knowledge, tenets and docs — before
     // the runs' routes too, which would read `registry`, `gates`, `knowledge` … as a run id)
