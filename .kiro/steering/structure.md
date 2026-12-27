@@ -269,7 +269,7 @@ objects keep the keys below without a prefix. Only the workspace layer, `lambda/
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/feedback` | List feedback with filters (days, source, category, sentiment) |
-| GET | `/feedback/{id}` | Get single feedback item |
+| GET | `/feedback/{id}` | Get single feedback item (an in-app micro-feedback answer only with `?form=<its form id>`, its form's own pages; else 404, 8.00.00) |
 | GET | `/feedback/{id}/similar` | Get similar feedback items |
 | GET | `/feedback/access` | The caller's scope `{all, categories, sources_all, sources, source_rule: all\|allow\|deny, sources_denied}` |
 | GET | `/feedback/catalogue` | What every stored attribute of a feedback item means `{version, table, steps, policy_effects, fields: [{name, type, meaning, set_by, always_present, key, pii, under_redact, under_summary_only, values?}]}` (any signed-in user, no table read, ETag; `shared/feedback_catalogue.py`, docs/data-catalogue.md) |

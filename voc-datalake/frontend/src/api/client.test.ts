@@ -190,6 +190,18 @@ describe('getFeedbackById', () => {
     // Response is normalized to the FeedbackItem contract at the client boundary.
     expect(result.feedback_id).toBe('abc123')
   })
+
+  it("names the form whose own pages opened the review (8.00.00, G215), and only then", async () => {
+    mockJsonOnce({ feedback_id: 'abc123', text: 'Thumbs up' })
+    await api.getFeedbackById('abc123', 'fm 1')
+    expectFetchedWith('https://api.example.com/feedback/abc123?form=fm+1')
+    mockJsonOnce({ feedback_id: 'abc123', text: 'Thumbs up' })
+    await api.getFeedbackById('abc123', '')
+    expectFetchedWith('https://api.example.com/feedback/abc123')
+    mockJsonOnce({ source_feedback_id: 'abc123', count: 0, items: [] })
+    await api.getSimilarFeedback('abc123', 8, 'fm_1')
+    expectFetchedWith('https://api.example.com/feedback/abc123/similar?limit=8&form=fm_1')
+  })
 })
 
 describe('a body that names a run', () => {

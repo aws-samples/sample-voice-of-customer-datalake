@@ -52,6 +52,7 @@ from shared.api import (
 )
 from shared.app_feedback import APP_FEEDBACK_KIND
 from shared.app_feedback import DEPLOYMENT_KEY as APP_FEEDBACK_KEY
+from shared.app_feedback_tag import readable_by_id
 from shared.aws import get_dynamodb_resource
 from shared.category_access import CategoryScope
 from shared.category_gate import scope_for_event
@@ -981,7 +982,9 @@ def _feedback_by_id(feedback_id: str) -> dict:
     """The one item with this `feedback_id`, or a 404.
 
     Also a 404 when the item's category is outside the caller's scope — the same
-    answer as a missing item, so restricted callers learn nothing about it.
+    answer as a missing item, so restricted callers learn nothing about it — and (8.00.00, G215) for the VoC app's
+    own micro-feedback unless the request names its form (`?form=<form id>`: its own pages' links;
+    shared/app_feedback_tag.py `readable_by_id`).
     """
     # gsi4's partition in the request's scope (shared/feedback_partitions.py): deployment-wide a workspace's item never
     # answers, and in a workspace only its own (another workspace's id, or the deployment's, is not found).
@@ -991,7 +994,9 @@ def _feedback_by_id(feedback_id: str) -> dict:
         Limit=1
     )
     items = response.get('Items', [])
-    if not items or not category_access.admits_item(_caller_scope(), items[0]):
+    form_id = (app.current_event.query_string_parameters or {}).get('form')
+    if not items or not category_access.admits_item(_caller_scope(), items[0]) \
+            or not readable_by_id(items[0], form_id):
         raise NotFoundError(f"Feedback {feedback_id} not found")
     return items[0]
 

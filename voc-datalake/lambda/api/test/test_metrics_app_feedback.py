@@ -102,3 +102,37 @@ def test_the_entities_issue_sample_leaves_it_out(get):
     _, filtered = get('/feedback/entities', source='web,feedback_form')
     assert [sorted(entities['entities']['issues']), sorted(filtered['entities']['issues'])] == [
         ['problem w1', 'problem w2'], ['problem w1', 'problem w2']]
+
+
+class TestAReadById:
+    """8.00.00 (G215, the owner's decision of 2026-12-26): a micro-feedback answer is refused on a read by id (the
+    web app's review page, MCP ``feedback_get``, the assistant's lookup) with the 404 of an invisible item, unless the
+    request comes from its own form's pages, which name the form (``?form=<form id>``)."""
+
+    @staticmethod
+    def _item(row: tuple[str, str, list[str]], channel: str | None = None) -> dict:
+        today = datetime.now(UTC).strftime('%Y-%m-%d')
+        item = _review(today, 0, row)
+        return {**item, 'source_channel': channel} if channel else item
+
+    def _read(self, get, path: str, item: dict, **params: str) -> int:
+        with patch('metrics_handler._feedback_query', return_value={'Items': [item]}):
+            status, _body = get(path, **params)
+        return status
+
+    def test_an_answer_opened_by_its_id_alone_is_not_found(self, get):
+        item = self._item(REVIEWS[2], 'form_frm_app')
+        assert self._read(get, '/feedback/f1', item) == 404
+        assert self._read(get, '/feedback/f1/similar', item) == 404
+
+    def test_from_its_own_forms_pages_it_is_read(self, get):
+        assert self._read(get, '/feedback/f1', self._item(REVIEWS[2], 'form_frm_app'), form='frm_app') == 200
+
+    @pytest.mark.parametrize('form', ['frm_other', '', 'form_frm_app'])
+    def test_naming_another_form_finds_nothing(self, get, form):
+        assert self._read(get, '/feedback/f1', self._item(REVIEWS[2], 'form_frm_app'), form=form) == 404
+
+    def test_a_customers_review_is_read_by_id_with_or_without_a_form(self, get):
+        review = self._item(REVIEWS[0])
+        assert self._read(get, '/feedback/w1', review) == 200
+        assert self._read(get, '/feedback/w1', review, form='x') == 200

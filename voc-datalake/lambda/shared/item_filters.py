@@ -24,7 +24,8 @@ feedback: every reader that goes through these filters leaves it out, an instanc
 (:meth:`ItemFilters.admits`, :meth:`ItemFilters.filter`), whatever the request asks (a ``tag=voc_app`` finds nothing),
 so it never counts in a metric, lists in the Feedback list or search, or reaches a persona, research, a document, a
 brief or an agent as evidence. The ways to see it read around them: the form's own Results, Report and CSV (the
-form's source partition), the Data Explorer, a review opened by its id, and a workspace's export and delete.
+form's source partition), the Data Explorer, a review opened by its id from the form's own pages (8.00.00:
+shared/app_feedback_tag.py ``readable_by_id``), and a workspace's export and delete.
 
 The list facets ``source``, ``category``, ``subcategory``, ``sentiment`` and ``usefulness``
 (``shared/item_facets.py``) take one value or a comma-separated any-of list. The sources are

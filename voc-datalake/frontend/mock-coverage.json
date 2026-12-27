@@ -2352,10 +2352,13 @@
   {
     "file": "api/client.ts",
     "method": "GET",
-    "call": "`/feedback/${id}`",
+    "call": "`/feedback/${id}${formQuery(form)}`",
     "probes": [
       {
         "path": "/feedback/access"
+      },
+      {
+        "path": "/feedback/1?form=fm_1"
       }
     ]
   },
