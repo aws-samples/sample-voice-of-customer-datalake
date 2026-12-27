@@ -178,7 +178,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
                       else []),
                     *(['workspace_projects'] if walks_projects else []), *ballots,
-                    *(['raw'] if field == 'source' else []),
+                    *(['raw', 'orphan_uploads'] if field == 'source' else []),
                     *(['exports'] if erase else []), *(['workspace_lineage'] if projects else [])]
     else:
         # 7.93.00 (3g-d2): a run naming no workspace first checks the deployment's review registries.
@@ -191,7 +191,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['workspace_projects'] if walks_projects else []),
                     # 7.539.00: default's saved review link rows (the deployment's erasure by email), after them
                     *(['saved_links'] if walks_projects and STORE_MEMBERS in stores else []), *ballots,
-                    *(['raw'] if field == 'source' else []), *(['exports'] if erase else []),
+                    *(['raw', 'orphan_uploads'] if field == 'source' else []), *(['exports'] if erase else []),
                     *(['lineage', 'workspace_lineage'] if projects else [])]
     with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
         assert handler._phases(walk) == expected

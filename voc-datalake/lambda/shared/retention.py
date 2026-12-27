@@ -105,6 +105,7 @@ from typing import Any, Final
 from urllib.parse import urlparse
 
 from boto3.dynamodb.conditions import Attr, ConditionBase
+from botocore.exceptions import ClientError
 
 from shared.archive_keys import archive_key_stem
 from shared.logging import logger
@@ -141,6 +142,7 @@ __all__ = [
     'item_scope',
     'item_source',
     'migration_copy_key',
+    'object_head',
     'other_archive_folders',
     'raw_source_prefix',
     'retention_cutoffs',
@@ -263,6 +265,9 @@ EMAIL_SENDER_ROW_COUNTER: Final = 'email_sender_rows_deleted'
 # (jobs/retention/email_copies.py).
 EMAIL_COPIES_COUNTER: Final = 'email_copies_deleted'
 EMAIL_CONTENT_ROW_COUNTER: Final = 'email_content_rows_deleted'
+# (8.01.00, G91) The whole-file originals an erasure rewrote without the erased records
+# (jobs/retention/file_rewrite.py).
+FILES_REWRITTEN_COUNTER: Final = 'files_rewritten'
 # (7.498.00, VBF-2) The personas an erasure by email took the person off as the one who copied them: a copy's
 # ``copied_from.copied_by`` (jobs/retention/person_walks.py, in the same walk).
 PERSONA_COPIERS_COUNTER: Final = 'persona_copiers_cleared'
@@ -306,7 +311,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
-                                    MEMORIES_REDACTED_COUNTER, EMAIL_COPIES_COUNTER, EMAIL_CONTENT_ROW_COUNTER)
+                                    MEMORIES_REDACTED_COUNTER, EMAIL_COPIES_COUNTER, EMAIL_CONTENT_ROW_COUNTER,
+                                    FILES_REWRITTEN_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'
@@ -347,6 +353,8 @@ _WHOLE_UPLOAD_FOLDERS: Final = ('csv_upload/', 'json_upload/', 'feedback_form/im
 S3_IMPORT_LABEL_PREFIX: Final = 'S3 - '
 _IMPORT_ORIGINALS_FOLDER: Final = 's3_import/'
 _MAX_VERSIONS_PER_DELETE: Final = 1000
+#: What S3 answers a HeadObject of a key that holds no object.
+_NOT_FOUND_CODES: Final = ('404', 'NoSuchKey', 'NotFound')
 #: (8.01.00, G94) The other date folders an item's raw copy was archived in (shared/raw_archive_links.py writes them):
 #: each ``{source}/{y}/{m}/{d}`` below the raw root of the item's scope; ``archived_more`` once past the cap.
 ALSO_ARCHIVED_ON: Final = 'also_archived_on'
@@ -980,6 +988,17 @@ def delete_whole_upload_copy(s3: Any, bucket: str, key: str, copy: WorkspaceScop
         raise ValueError('Not a whole-file upload archive')
     copied = _copy_of(key, copy)
     return _delete_versions(s3, bucket, copied, lambda listed: listed == copied)
+
+
+def object_head(s3: Any, bucket: str, key: str) -> dict[str, Any] | None:
+    """(8.01.00) The current object's head at ``key`` (``HeadObject``: its type, metadata and size), None when no
+    object is there; any other failure raises."""
+    try:
+        return s3.head_object(Bucket=bucket, Key=key)
+    except ClientError as error:
+        if error.response.get('Error', {}).get('Code') in _NOT_FOUND_CODES:
+            return None
+        raise
 
 
 def holds_key(s3: Any, bucket: str, key: str) -> bool:

@@ -193,6 +193,7 @@ from jobs.retention import (
     lineage,
     members,
     migration_hold,
+    orphan_uploads,
     participants,
     person_own_data,
     project_people,
@@ -304,6 +305,8 @@ PHASE_RADAR: Final = 'radar'
 PHASE_BOARDS: Final = 'boards'
 PHASE_MEMBERS: Final = 'members'
 PHASE_RAW: Final = 'raw'
+#: (8.01.00, G92) a whole-source erasure's uploads no item points at, after the raw sweep (orphan_uploads.py)
+PHASE_ORPHAN_UPLOADS: Final = orphan_uploads.PHASE
 PHASE_LINEAGE: Final = 'lineage'
 PHASE_WORKSPACE_PROJECTS: Final = project_people.STORE_PROJECTS
 PHASE_WORKSPACE_LINEAGE: Final = 'workspace_lineage'
@@ -916,7 +919,8 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
     # The copy only when one migrates: a filter built for one store alone (no copy to reach) is called as it was.
     condition = walk.filters(store) if copy is None else walk.filters(store, copy=copy)
     table, run = walk.tables[store], walk.run
-    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy)
+    # (8.01.00, G91) the erased value, for the whole files it rewrites (file_rewrite.py; never stored or logged)
+    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy, value=str(walk.event.get('value') or ''))
     retention_run = run['mode'] == MODE_RETENTION
     named = run.get('workspace_id')
     def tombstones(items: list[dict]) -> None:
@@ -1377,7 +1381,7 @@ def _phases(walk: Walk) -> list[str]:
     if walk.run.get('workspace_id'):
         # A workspace's own whole-source job (default's, 7.475.00; any other's, 7.615.00) sweeps its own folders of
         # the source after its items.
-        raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
+        raw_phase = [PHASE_RAW, PHASE_ORPHAN_UPLOADS] if walk.run.get('field') == SOURCE_FIELD else []
         # 8.00.00 per workspace: a workspace's own erasure also walks the agents' memory and the engineering marks, in
         # the deployment's order, in its own engineering scope only (engineering_lineage.py ``fixed_scopes``).
         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
@@ -1400,7 +1404,8 @@ def _phases(walk: Walk) -> list[str]:
         phases.append(PHASE_AGENT_MEMORY)
     phases.extend(ballots_phase)
     if walk.run.get('field') == SOURCE_FIELD:
-        phases.append(PHASE_RAW)
+        # (8.01.00, G92) then the source's uploads no item points at (orphan_uploads.py)
+        phases.extend([PHASE_RAW, PHASE_ORPHAN_UPLOADS])
     phases.extend(exports_phase)
     if 'projects' in walk.tables:
         phases.append(PHASE_LINEAGE)
@@ -1525,6 +1530,9 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_BOARDS: _erase_from_boards,
     PHASE_MEMBERS: _erase_from_members,
     PHASE_RAW: _sweep_raw,
+    PHASE_ORPHAN_UPLOADS: lambda walk, cursor: _step_walk(
+        walk, PHASE_ORPHAN_UPLOADS, cursor,
+        orphan_uploads.OrphanUploads(walk.run, walk.s3, RAW_DATA_BUCKET, _migration_copy(walk)).step),
     PHASE_LINEAGE: _mark_lineage,
     PHASE_REGISTRIES: _check_registries,
     PHASE_BRIEF_CITATIONS: lambda walk, cursor: _step_walk(

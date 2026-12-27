@@ -557,10 +557,13 @@ describe('voc-retention worker', () => {
       's3:DeleteObject,s3:DeleteObjectVersion',
       's3:DeleteObject,s3:DeleteObjectVersion',
       's3:GetObject',
+      // (8.01.00, G91, G92) the whole-file originals' read and rewrite (retention-whole-files.ts, held there)
+      's3:GetObject',
       's3:GetObject,s3:GetObjectVersion',
       's3:ListBucketMultipartUploads',
       's3:ListBucketVersions',
       's3:ListBucketVersions',
+      's3:PutObject',
     ]);
     const objectPaths = [...itemAt(s3, 0).resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? []);
     // One workspace id per pattern (`ws_` + 26 `?`): IAM's `*` would also match `/`.
@@ -572,8 +575,9 @@ describe('voc-retention worker', () => {
 
   it('reads objects only under the product documents and the library\'s text (an erasure by email looks there)', () => {
     // (8.00.00, G210: the quarantine's reads, of its own places, are held by retention-quarantine.test.ts.)
+    // (8.01.00: the whole files' read, of their own folders, is held by retention-whole-files.test.ts.)
     const reads = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('s3:GetObject')
-      && !s.resource.includes('quarantine/'));
+      && !s.resource.includes('quarantine/') && !s.resource.includes('csv_upload/'));
     // A workspace's text uploads and extracted text (7.43.00); the deployment's extracted text only (7.48.00); the
     // Documents Library's extracted text, never an original (7.62.00).
     expect(reads.map((s) => [s.actions, [...s.resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? [])]))

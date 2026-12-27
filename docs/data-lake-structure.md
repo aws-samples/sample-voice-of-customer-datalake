@@ -74,7 +74,10 @@ failed write is logged, never a lost item (`lambda/shared/raw_copy.py`). An uplo
 the same keys under `ws/<ws>/raw/`. Whole-file copies (an import file, a mail) are deleted by a whole-source
 erasure of their source, except a workspace's S3 import originals (`ws/<ws>/raw/s3_import/`), which are only
 listed for review (IAM denies their delete, `DenyWorkspaceImportOriginalDeletes` in
-`lib/stacks/retention-worker.ts`). An email's copy also goes with its item (its `s3_raw_uri`).
+`lib/stacks/retention-worker.ts`). Since 8.01.00 an erasure by a value rewrites a whole file it reaches without the
+erased records, a new version, the old ones deleted ([source-policies.md](source-policies.md#whole-files)); the one
+exception to "never overwritten", carried out by voc-retention alone for an erasure (TENETS.md D5). An email's copy
+also goes with its item (its `s3_raw_uri`).
 
 The raw envelope written by ingestors and webhooks (`plugins/_shared/raw_archive.py`) is:
 

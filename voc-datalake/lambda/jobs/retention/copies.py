@@ -34,7 +34,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, Final
 
-from jobs.retention import briefs, email_copies, exports, review_reach, workspaces
+from jobs.retention import briefs, email_copies, exports, file_rewrite, review_reach, workspaces
 from jobs.retention.runs import (
     MODE_ERASE,
     job_scope,
@@ -141,7 +141,7 @@ class ItemDeleter:
     """Deletes one matched item of a store and every copy this run may reach, counting into ``run``."""
 
     def __init__(self, run: dict[str, Any], s3: Any, bucket: str, tables: Mapping[str, Any],
-                 copy: WorkspaceScope | None = None) -> None:
+                 copy: WorkspaceScope | None = None, value: str = '') -> None:
         self._run = run
         self._s3 = s3
         self._bucket = bucket
@@ -156,6 +156,8 @@ class ItemDeleter:
         # (8.01.00, G66, G67) An email item's original folder and content row (email_copies.py).
         self._email = email_copies.EmailCopies(run, s3, tables, inbound=email_copies.inbound_bucket(),
                                                raw_bucket=bucket)
+        # (8.01.00, G91) a whole file an erasure by ``value`` reaches is rewritten without its records (file_rewrite.py)
+        self._rewriter = file_rewrite.FileRewriter(run, s3, bucket, tables.get('aggregates'), value)
 
     def delete(self, item: Mapping[str, Any], store: str) -> None:
         """The item's whole-file upload (see the module docstring), then the item with its own archive."""
@@ -215,11 +217,11 @@ class ItemDeleter:
             return
         key = retention.import_original_key(item, self._bucket)
         if key is not None:
-            self._listed_key(key)
+            self._rewritten_or_listed(key, item_source(item))
             copy = self._deployment_copy(item)
             copied = retention.migration_copy_key(key, copy) if copy is not None else None
             if copied is not None:
-                self._listed_key(copied)
+                self._rewritten_or_listed(copied, item_source(item))
             return
         self._listed_folder(prefix)
         self._listed_copy(item, prefix)
@@ -315,7 +317,9 @@ class ItemDeleter:
             if swept is None or not key.startswith(swept):
                 note_review_file(self._run, key)
         elif not whole_source:
-            note_review_file(self._run, key)
+            # (8.01.00, G91) rewritten without the erased records, else listed for review as before
+            if not self._rewriter.rewrite(key, source):
+                note_review_file(self._run, key)
         elif key not in self._uploads_done:
             self._run['deleted_objects'] += retention.delete_whole_upload(self._s3, self._bucket, key, named)
             self._uploads_done.add(key)
@@ -339,4 +343,10 @@ class ItemDeleter:
         swept = retention.raw_source_prefix(item_source(item)) if whole_source else None
         if swept is not None and key.startswith(swept):
             return
-        self._listed_key(copied)
+        self._rewritten_or_listed(copied, item_source(item))
+
+    def _rewritten_or_listed(self, key: str, source: str) -> None:
+        """(8.01.00, G91) ``key`` rewritten without the erased records (file_rewrite.py), else listed for review once
+        a version holding data is at it (``_listed_key``)."""
+        if not self._rewriter.rewrite(key, source):
+            self._listed_key(key)
