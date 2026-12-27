@@ -221,6 +221,17 @@ def _caller(*, fresh: bool = False) -> _Caller:
     return _Caller(pk=conversation_partition(sub, workspace), workspace=workspace, sub=sub)
 
 
+def _entered_workspace(event: dict) -> str | None:
+    """The workspace a platform admin (the token's ``platform-admins`` group) entered without being a member: the
+    request's well-formed, live ``X-Workspace-Id`` (its ``META``'s status, 7.614.00), for a person, not a service
+    subject. None for anyone else, and for a malformed, deleted, being deleted or unknown workspace."""
+    named = (request_header(event, WORKSPACE_HEADER) or '').strip()
+    if is_workspace_id(named) and not is_synthetic_subject(get_caller_subject(event)) and is_platform_admin(event) \
+            and is_live_workspace(named, FAILED_WORKSPACE):
+        return named
+    return None
+
+
 def _reading_caller() -> _Caller | None:
     """The caller of a read, as ``_caller``, except a platform admin (the token's ``platform-admins`` group) inside a
     well-formed workspace they are not a member of: None, nothing of theirs is there. The stream Lambda, the other
@@ -233,12 +244,33 @@ def _reading_caller() -> _Caller | None:
     try:
         return _caller()
     except WorkspaceNotFoundError:
-        event = app.current_event.raw_event
-        named = (request_header(event, WORKSPACE_HEADER) or '').strip()
-        if is_workspace_id(named) and not is_synthetic_subject(get_caller_subject(event)) and is_platform_admin(event) \
-                and is_live_workspace(named, FAILED_WORKSPACE):
+        if _entered_workspace(app.current_event.raw_event) is not None:
             return None
         raise
+
+
+def entered_cancel_key(sub: str, workspace: str, conversation_id: str) -> dict[str, str]:
+    """The Stop marker's key for a platform admin's run in a workspace they entered without being a member: their own
+    partition outside any workspace, ``RUNCANCEL#{ws}#{id}`` (LOCKSTEP with the stream's session/record.ts
+    ``enteredCancelKey``, through schemas/conversation-keys-cases.json)."""
+    return {'pk': conversation_partition(sub, None), 'sk': f'{CANCEL_SK_PREFIX}{workspace}#{conversation_id}'}
+
+
+def _stop_marker(conversation_id: str) -> tuple[_Caller, str]:
+    """Where Stop writes its marker, and its sort key: the caller's own partition (inside a workspace, theirs there,
+    ``_caller``) at ``RUNCANCEL#{id}``. For a platform admin who entered a workspace they are not a member of, whose
+    run saves nothing there, ``entered_cancel_key``: the marker names only their own run, so no row of theirs is
+    written inside a workspace they do not belong to."""
+    try:
+        return _caller(fresh=True), f'{CANCEL_SK_PREFIX}{conversation_id}'
+    except WorkspaceNotFoundError:
+        event = app.current_event.raw_event
+        entered = _entered_workspace(event)
+        if entered is None:
+            raise
+        sub = get_caller_subject(event)
+        key = entered_cancel_key(sub, entered, conversation_id)
+        return _Caller(pk=key['pk'], workspace=None, sub=sub), key['sk']
 
 
 def _conversation_key(caller: _Caller, conversation_id: str) -> dict[str, str]:
@@ -705,9 +737,10 @@ def cancel_run(conversation_id: str):
 
     Writes the cancel marker the run polls; the run then stops generating (no more model
     calls) and saves its partial answer as ``stopped``. Idempotent, and harmless when the run
-    already ended: nothing reads the marker then, and it expires.
+    already ended: nothing reads the marker then, and it expires. A platform admin who entered
+    a workspace they are not a member of stops their run too (``_stop_marker``).
     """
-    caller = _caller(fresh=True)
+    caller, marker_sk = _stop_marker(conversation_id)
     if not conversations_table:
         raise ConfigurationError('Conversations not configured')
     _require_valid_conversation_id(conversation_id)
@@ -722,7 +755,7 @@ def cancel_run(conversation_id: str):
     caller.list_as_owner(requested_at)
     caller.table().put_item({
         'pk': caller.pk,
-        'sk': f'{CANCEL_SK_PREFIX}{conversation_id}',
+        'sk': marker_sk,
         'run_id': run_id,
         'requested_at': requested_at,
         'ttl': int(time.time()) + CANCEL_TTL_SECONDS,

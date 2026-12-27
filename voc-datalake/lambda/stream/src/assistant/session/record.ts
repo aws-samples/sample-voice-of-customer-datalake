@@ -70,9 +70,25 @@ export function conversantKey(owner: SessionOwner): { pk: string; sk: string } |
 /** LOCKSTEP with chat_handler.CANCEL_SK_PREFIX: the Stop marker of a thread's run. */
 const CANCEL_SK_PREFIX = 'RUNCANCEL#';
 
+/** A voc-conversations item's key. */
+export interface ConversationKey {
+  pk: string;
+  sk: string;
+}
+
 /** The key of the Stop marker chat_handler writes for this thread (`POST .../cancel`). */
-export function cancelKey(owner: SessionOwner, threadId: string): { pk: string; sk: string } {
+export function cancelKey(owner: SessionOwner, threadId: string): ConversationKey {
   return { pk: callerPartition(owner), sk: `${CANCEL_SK_PREFIX}${threadId}` };
+}
+
+/**
+ * The Stop marker of a platform admin's run in a workspace they entered without being a member (the run has no
+ * owner and saves nothing, workspace-member.ts): their own partition outside any workspace, keyed by the workspace,
+ * `RUNCANCEL#{ws}#{threadId}`, so nothing of theirs is written inside it. LOCKSTEP with chat_handler
+ * `entered_cancel_key`; both follow voc-datalake/schemas/conversation-keys-cases.json (`entered_cancel`).
+ */
+export function enteredCancelKey(sub: string, workspace: string, threadId: string): ConversationKey {
+  return { pk: callerPartition({ sub }), sk: `${CANCEL_SK_PREFIX}${workspace}#${threadId}` };
 }
 
 export interface SessionSnapshot {

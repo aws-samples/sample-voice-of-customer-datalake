@@ -345,7 +345,9 @@ artifacts through the application/API, not by deleting internal rows directly.
   assistant writes a separate marker item in the caller's partition, `sk RUNCANCEL#{conversation id}`
   (`run_id`, `ttl` one day) through `POST /chat/conversations/{id}/cancel`;
   the running stream Lambda polls it (GetItem every 1.5 s), stops generating and saves the partial answer as
-  `stopped`. The conversation list reads `CONV#` keys only, so the marker never lists.
+  `stopped`. The conversation list reads `CONV#` keys only, so the marker never lists. A platform admin who entered a
+  workspace they are not a member of (their run there saves nothing) gets the marker in their own partition outside
+  any workspace, `USER#{sub}` / `RUNCANCEL#{ws}#{conversation id}`.
 - Idempotency rows use the `expiration` TTL attribute. Processor and aggregator keys share the table but use
   distinct namespaces.
 

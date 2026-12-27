@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
-import { cancelKey, conversantKey, sessionKey } from './record.js';
+import { cancelKey, conversantKey, enteredCancelKey, sessionKey } from './record.js';
 import { createDynamoSessionStore } from './store.js';
 import type { SessionOwner } from './workspace-member.js';
 import type { WorkspaceStatusCheck } from './workspace-status.js';
@@ -24,6 +24,7 @@ const CasesSchema = z.object({
     conversation_id: z.string(),
     conversation: KeySchema,
     cancel: KeySchema,
+    entered_cancel: KeySchema.nullable(),
     conversant: KeySchema.nullable(),
   })),
 });
@@ -40,6 +41,11 @@ describe('the keys agree with the chat routes', () => {
     expect(cancelKey(owner, threadId)).toStrictEqual(cancel);
     expect(conversantKey(owner)).toStrictEqual(conversant);
   });
+
+  it.each(cases.filter((c) => c.workspace !== null))("an entered platform admin's Stop marker: $workspace / $sub",
+    ({ sub, workspace, conversation_id: threadId, entered_cancel: entered }) => {
+      expect(enteredCancelKey(sub, workspace ?? '', threadId)).toStrictEqual(entered);
+    });
 
   it('cover both scopes', () => {
     expect(new Set(cases.map((c) => c.workspace === null))).toStrictEqual(new Set([true, false]));

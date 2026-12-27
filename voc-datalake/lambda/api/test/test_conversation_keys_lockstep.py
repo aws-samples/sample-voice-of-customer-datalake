@@ -1,8 +1,9 @@
 """The voc-conversations keys the chat routes build agree with the stream Lambda's (record.ts, LOCKSTEP).
 
 Both sides read the same cases, ``voc-datalake/schemas/conversation-keys-cases.json``; the stream's own test
-(lambda/stream/src/assistant/session/conversation-keys.test.ts) checks ``sessionKey``, ``cancelKey`` and
-``conversantKey`` against them, this one ``conversation_partition``, ``CANCEL_SK_PREFIX`` and ``conversant_key``.
+(lambda/stream/src/assistant/session/conversation-keys.test.ts) checks ``sessionKey``, ``cancelKey``,
+``enteredCancelKey`` and ``conversantKey`` against them, this one ``conversation_partition``, ``CANCEL_SK_PREFIX``,
+``entered_cancel_key`` and ``conversant_key``.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import json
 
 import pytest
 
-from chat_handler import CANCEL_SK_PREFIX
+from chat_handler import CANCEL_SK_PREFIX, entered_cancel_key
 from shared.conversations import CONVERSATION_SK_PREFIX, conversant_key, conversation_partition
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope
@@ -34,6 +35,13 @@ def test_the_owner_row_has_the_streams_key(case):
     scope = _scope(case)
     built = None if scope is None else conversant_key(scope, case['sub'])
     assert built == case['conversant']
+
+
+@pytest.mark.parametrize('case', [case for case in _CASES if case['workspace'] is not None],
+                         ids=lambda case: f"{case['workspace']}:{case['sub']}")
+def test_an_entered_platform_admins_stop_marker_has_the_streams_key(case):
+    """G36: their own partition outside any workspace, keyed by the workspace (record.ts ``enteredCancelKey``)."""
+    assert entered_cancel_key(case['sub'], case['workspace'], case['conversation_id']) == case['entered_cancel']
 
 
 def test_the_cases_cover_both_scopes():

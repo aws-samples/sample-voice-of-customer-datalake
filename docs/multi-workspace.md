@@ -172,7 +172,9 @@ checks `ws_repo.workspace_is_active` before it writes.
   `RUNCANCEL#{id}`; `lambda/shared/conversations.py` `conversation_partition` and the stream's
   `assistant/session/record.ts` `callerPartition`, in lockstep). The chat routes (`elevate=False`) and the stream
   (`assistant/session/workspace-member.ts`, fresh per run) check the membership first; a service subject is refused.
-  A non-member platform admin gets answers but nothing is kept, and the run cannot be stopped (at most 15 minutes).
+  A non-member platform admin gets answers but nothing is kept; their Stop writes the run's marker in their own
+  partition outside any workspace, `USER#{sub}` / `RUNCANCEL#{ws}#{id}` (`chat_handler.py` `entered_cancel_key`, the
+  stream's `record.ts` `enteredCancelKey`, which the run polls), so nothing of theirs is written inside the workspace.
   `WS#{ws}#CONVERSANTS` / `{sub}` (`first_at`) lists every owner, put if absent first and never removed (`ws_repo.py`
   `conversants_pk`, `conversations.py` `record_conversant`, `record.ts` `conversantKey`; lockstep in
   `voc-datalake/schemas/conversation-keys-cases.json`). Older conversations show read-only as "Conversations from

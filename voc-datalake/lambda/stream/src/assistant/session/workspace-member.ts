@@ -12,7 +12,8 @@
  * - a member: `WS#{ws}#USER#{sub}` (record.ts `callerPartition`);
  * - a non-member whose token is in the `platform-admins` group, in an active workspace (its `META`'s status,
  *   7.614.00, as api/chat_handler.py's list; a deleted or unknown one is the one 404): no owner, so the run answers
- *   but saves nothing (no session row read or written, no Stop watch). Decision 2 lets a platform admin into any
+ *   but saves nothing (no session row read or written; Stop still reaches it through a marker in their own partition
+ *   outside the workspace, cancel.ts `stopKeyFor`). Decision 2 lets a platform admin into any
  *   workspace, and each domain API the run reads through checks that live (shared/platform_admin.py); the token's
  *   group alone is never enough to save in a workspace, so their conversations there are kept only once they add
  *   themselves as a member.

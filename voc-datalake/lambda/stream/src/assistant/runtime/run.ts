@@ -47,7 +47,7 @@ import { buildDynamicPrompt, buildStaticPrompt } from './system-prompt.js';
 import { buildTail, inspectTail } from './tail.js';
 import { logUsage, toAguiUsage, type UsageTotals } from './usage.js';
 import { createSessionEmitter, startRunSession, type SessionEmitter, type SessionPersistence } from '../session/run-session.js';
-import { watchForStop, type CancelWatch } from '../session/cancel.js';
+import { stopKeyFor, watchForStop, type CancelWatch } from '../session/cancel.js';
 import type { PersonaRound } from './persona-round.js';
 import type { FocusGroupOutcome, FocusGroupRunner } from './focus-group.js';
 import {
@@ -272,11 +272,12 @@ function liveCheckFor(persistence: SessionPersistence | undefined,
   return workspaceLiveCheck(persistence?.membership, claims);
 }
 
-/** Stop in the SPA (session/cancel.ts), for a run that saves its conversation. */
-function stopWatchFor(session: RunSession | undefined, input: { threadId: string; runId: string }): CancelWatch | undefined {
-  return session === undefined
-    ? undefined
-    : watchForStop(session.persistence, { owner: session.owner, threadId: input.threadId, runId: input.runId });
+/** Stop in the SPA (session/cancel.ts): a run that saves polls its owner's marker, an entered platform admin's run
+ *  (no owner) the one in their own partition (`stopKeyFor`). */
+function stopWatchFor(persistence: SessionPersistence | undefined, session: RunSession | undefined, claims: CallerClaims,
+  input: { threadId: string; runId: string }): CancelWatch | undefined {
+  const key = stopKeyFor(session?.owner, claims, input.threadId);
+  return key === undefined ? undefined : watchForStop(persistence, { key, threadId: input.threadId, runId: input.runId });
 }
 
 async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: RuntimeDeps, limits: RunLimits): Promise<void> {
@@ -337,7 +338,7 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   ]);
   ctx.aiWriting = aiWriting;
   // Stop in the SPA (session/cancel.ts): polled for the rest of the run (persona round included), ended with it.
-  const stopWatch = stopWatchFor(session, input);
+  const stopWatch = stopWatchFor(deps.sessions, session, claims, input);
   if (props.focusGroup !== undefined) {
     // A persona focus group replaces the model's own turn (focus-group.ts); review-only, in every way of working.
     const outcome = await runFocusGroup(deps, { props, user: split.user, ctx, stopWatch });
