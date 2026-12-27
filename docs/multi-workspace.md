@@ -983,7 +983,7 @@ credentials.
 | 3g-d, 3g-d2 | The deployment's projects by Query, its registries and backfill; the `registries` phase, no Scan | built |
 | 3g-d2-mark, 3g-d2-reowe | A replayed mark names the owing run too (`erased_evidence.owed_by`); an owe that could not be written is retried until the owed row holds it (8.01.00, `lambda/jobs/retention/lineage_reowe.py`) | built |
 | 3g-d3 | Move the marker's reset to VocApiStack (waits for that stack's resource budget) | open |
-| 3g-p | A deployment project's delete removes its links and threads; an expired link's raw id stays in `DOCSHARE_IDS` | built; pruning open |
+| 3g-p | A deployment project's delete removes its links and threads; an expired link's raw id stays in `DOCSHARE_IDS` (8.01.00: the registry row's `ttl` a month past its link's, `review_link_registry_ttl_backfill.py` for older rows) | built; built (with `-c enableProjectsTtl=true`; the id stored as a digest only is an open decision) |
 | 3g-lin1, 3g-lin2 | Ids inside a document's `derivation`; a persona job's `result` until its 7-day `ttl` (8.01.00, `lambda/jobs/retention/lineage.py`, `lineage_jobs.py`) | built |
 | 3g-pin, 3g-pin2, 3g-pin-once | Pin replies de-identified; pins with no prototype row or form left (8.01.00: the pin form registry `PIN_FORM_IDS`, its backfill `scripts/workspaces/pin_form_ids_backfill.py`); pins read twice (8.01.00: each form once) | built; built; built |
 | 3g-bundle | Exported project bundles on an operator's machine | open |
