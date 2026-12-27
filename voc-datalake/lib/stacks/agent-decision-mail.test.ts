@@ -65,8 +65,8 @@ describe('with -c emailFrom', () => {
   it('builds the worker, told its tables, the user pool and the sender, with no retry', () => {
     expect(worker().Handler).toBe('agents/decision_mail/handler.lambda_handler');
     expect(Object.keys(worker().Environment.Variables).sort(byCodeUnit)).toStrictEqual([
-      'AGENTS_TABLE', 'AGGREGATES_TABLE', 'EMAIL_FROM', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'USER_POOL_ID',
-      'WORKSPACES_TABLE']);
+      'AGENTS_TABLE', 'AGGREGATES_TABLE', 'APP_VERSION', 'EMAIL_FROM', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME',
+      'USER_POOL_ID', 'WORKSPACES_TABLE']); // APP_VERSION: every reader of voc-aggregates (7.133.00, lib/utils/app-version-env.ts)
     expect(worker().Environment.Variables.EMAIL_FROM).toBe(EMAIL_FROM);
   });
 

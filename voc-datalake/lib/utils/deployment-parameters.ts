@@ -56,26 +56,45 @@ export function deploymentParameterArn(stack: cdk.Stack, name: string): string {
 export type DeploymentParameterAccess = 'read' | 'readWrite';
 
 /**
- * `access` on the parameter `name` alone, with the deployment key through SSM for that name alone. A writer also gets
- * the environment it encrypts with ({@link DEPLOYMENT_PARAMETER_KEY_ENV}); the caller names the parameter's own
- * variable. Returns the environment the grant implies (the key, for a writer; nothing for a reader).
+ * The statements of `access` on the parameter `name` alone: `ssm:GetParameter` (and `ssm:PutParameter` for a writer)
+ * on its ARN, and the deployment key's `kms:Decrypt` (and `kms:Encrypt`) through SSM for that name alone. For a holder
+ * that is a customer-managed policy (lib/stacks/api-core-policies.ts); a role takes them with
+ * {@link grantDeploymentParameter}.
+ */
+export function deploymentParameterStatements(stack: cdk.Stack, kmsKey: kms.IKey, name: string,
+  access: DeploymentParameterAccess): iam.PolicyStatement[] {
+  const arn = deploymentParameterArn(stack, name);
+  const write = access === 'readWrite';
+  return [
+    new iam.PolicyStatement({
+      actions: write ? ['ssm:GetParameter', 'ssm:PutParameter'] : ['ssm:GetParameter'], resources: [arn],
+    }),
+    new iam.PolicyStatement({
+      actions: write ? ['kms:Decrypt', 'kms:Encrypt'] : ['kms:Decrypt'],
+      resources: [kmsKey.keyArn],
+      conditions: {
+        StringEquals: {
+          'kms:ViaService': `ssm.${stack.region}.amazonaws.com`,
+          'kms:EncryptionContext:PARAMETER_ARN': arn,
+        },
+      },
+    }),
+  ];
+}
+
+/** The environment a holder of `access` on a deployment parameter needs: the key, for a writer; nothing for a reader. */
+export function deploymentParameterEnvironment(kmsKey: kms.IKey, access: DeploymentParameterAccess): Record<string, string> {
+  return access === 'readWrite' ? { [DEPLOYMENT_PARAMETER_KEY_ENV]: kmsKey.keyArn } : {};
+}
+
+/**
+ * `access` on the parameter `name` alone, with the deployment key through SSM for that name alone
+ * ({@link deploymentParameterStatements}). A writer also gets the environment it encrypts with
+ * ({@link DEPLOYMENT_PARAMETER_KEY_ENV}); the caller names the parameter's own variable. Returns the environment the
+ * grant implies (the key, for a writer; nothing for a reader).
  */
 export function grantDeploymentParameter(stack: cdk.Stack, role: iam.IRole, kmsKey: kms.IKey, name: string,
   access: DeploymentParameterAccess): Record<string, string> {
-  const arn = deploymentParameterArn(stack, name);
-  const write = access === 'readWrite';
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: write ? ['ssm:GetParameter', 'ssm:PutParameter'] : ['ssm:GetParameter'], resources: [arn],
-  }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: write ? ['kms:Decrypt', 'kms:Encrypt'] : ['kms:Decrypt'],
-    resources: [kmsKey.keyArn],
-    conditions: {
-      StringEquals: {
-        'kms:ViaService': `ssm.${stack.region}.amazonaws.com`,
-        'kms:EncryptionContext:PARAMETER_ARN': arn,
-      },
-    },
-  }));
-  return write ? { [DEPLOYMENT_PARAMETER_KEY_ENV]: kmsKey.keyArn } : {};
+  for (const statement of deploymentParameterStatements(stack, kmsKey, name, access)) role.addToPrincipalPolicy(statement);
+  return deploymentParameterEnvironment(kmsKey, access);
 }

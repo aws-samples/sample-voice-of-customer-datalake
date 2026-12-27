@@ -29,6 +29,8 @@ const PUBLISHERS: Record<string, [string, RealtimeNamespace]> = {
   'voc-briefing': ['BriefingWorkerBriefingRole', 'jobs'],
   // (8.00.00) The run monitor's push: every message of a run passes the router (engineering-bus.ts).
   'voc-engineering-router': ['EngineeringBusRouterRole', 'runs'],
+  // (8.00.00, S4d) A counters rebuild's end reaches the admin who started it (lib/stacks/daily-rollups.ts).
+  'voc-aggregates-rebuild': ['AggregatesRebuildWorkerAggregatesRebuildRole', 'jobs'],
 };
 
 let template: Template;

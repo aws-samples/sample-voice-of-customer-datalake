@@ -46,10 +46,11 @@ function policy(stack: string, prefix: string): Statement[] {
   return STATEMENTS.filter((s) => ids.has(s.id)).map((s) => s.statement);
 }
 
-/** The statements of `role`'s default policy and of those CDK split off it when it grew past IAM's size limit
- * (`<role>OverflowPolicy<n>`), in that order. */
+/** The statements of `role`'s default policy, of those CDK split off it when it grew past IAM's size limit
+ * (`<role>OverflowPolicy<n>`) and of its Denies' own policy when it names one (`<role>DeniesPolicy`,
+ * lib/utils/audit-row-guard.ts `guardDeniesIn`). */
 function roleStatements(stack: string, role: string): Statement[] {
-  const own = new RegExp(`^${role}(?:DefaultPolicy|OverflowPolicy\\d+)[0-9A-F]{8}$`);
+  const own = new RegExp(`^${role}(?:DefaultPolicy|OverflowPolicy\\d+|DeniesPolicy)[0-9A-F]{8}$`);
   return STATEMENTS.filter((s) => s.stack === stack && own.test(s.id)).map((s) => s.statement);
 }
 
@@ -114,7 +115,12 @@ describe('exact grants over the app', () => {
   });
 
   it('a CMK-encrypted table read/write grant: exact KMS actions, the DynamoDB-only ones through DynamoDB', () => {
-    expect(kmsGrants(policy('VocApiStack', 'ManualImportProcessorRoleDefaultPolicy'))).toStrictEqual(cmkTableReadWriteKms(SYNTH_REGION));
+    // (8.00.00, G148) The role's table grant is exact (grantExactReads, no CDK read/write convenience grant left in the
+    // app), so its key use is the key's own encrypt and decrypt grant, rewritten: no kms:DescribeKey, which only CDK's
+    // table grants added (lib/utils/exact-grants.test.ts keeps that case on a CDK grant).
+    const [unconditioned, ...throughDynamoDb] = cmkTableReadWriteKms(SYNTH_REGION);
+    expect(kmsGrants(policy('VocApiStack', 'ManualImportProcessorRoleDefaultPolicy'))).toStrictEqual([
+      [['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'], unconditioned?.[1] ?? null], ...throughDynamoDb]);
   });
 
   it('a raw-bucket read grant: s3:GetObject and s3:ListBucket only', () => {
@@ -149,9 +155,9 @@ describe('exact grants over the app', () => {
       // session's evidence read, and a session citing what an erasure erased deleted (retention-voice-scratch.ts).
       ['Allow', ['s3:ListBucket', 's3:ListBucketVersions']],
       ['Allow', ['s3:GetObject']],
-      ['Allow', ['s3:DeleteObject', 's3:DeleteObjectVersion']],
       // (8.00.00, G210) The quarantine, in every build: its versions listed, its messages read, and each one a run
-      // reaches deleted (retention-quarantine.ts).
+      // reaches deleted (retention-quarantine.ts). Its delete and the voice scratch's are one statement: the same two
+      // actions, no condition, so the synth's minimizePolicies merges their resources.
       ['Allow', ['s3:ListBucketVersions']],
       ['Allow', ['s3:GetObject', 's3:GetObjectVersion']],
       ['Allow', ['s3:DeleteObject', 's3:DeleteObjectVersion']],

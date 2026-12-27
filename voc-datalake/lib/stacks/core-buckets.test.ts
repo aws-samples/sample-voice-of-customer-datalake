@@ -35,6 +35,7 @@ import {
   WORKSPACE_QUARANTINE_PREFIX,
 } from './core-buckets';
 import { DESIGN_ICONS_PREFIX, LOGO_PREVIEW_PREFIX } from './design-capture';
+import { WORKSPACE_RAW_EMAIL_PREFIX } from './email-intake';
 import { DEFAULT_ENGINEERING_SCOPE } from '../utils/engineering-workspace';
 import { bucketByLogicalIdPrefix, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
@@ -638,6 +639,8 @@ describe('raw bucket prefixes in lib/stacks', () => {
     ['WORKSPACE_VOICE_SCRATCH_PREFIX', WORKSPACE_VOICE_SCRATCH_PREFIX],
     // A workspace's quarantine (8.00.00, G210), built from WORKSPACE_ID_PATTERN.
     ['WORKSPACE_QUARANTINE_PREFIX', WORKSPACE_QUARANTINE_PREFIX],
+    // (8.00.00) A workspace's inbound email's raw copies (email-intake.ts), built from WORKSPACE_RAW_LAYER_PREFIX.
+    ['WORKSPACE_RAW_EMAIL_PREFIX', WORKSPACE_RAW_EMAIL_PREFIX],
   ]);
   for (const source of sources) {
     for (const match of source.matchAll(/const ([A-Z][A-Z0-9_]*) = '([^']*)'/g)) {

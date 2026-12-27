@@ -210,10 +210,15 @@ describe('ChatStream (AI assistant) delegation', () => {
   // routes; for the stream (since 7.25.00, which reads META's status again before each session write) the role and the
   // status, the attributes session/workspace-member.ts and session/workspace-status.ts project; never the slug (8.00.00:
   // no workspace shares the deployment's data, so the stream reads none).
+  // (8.00.00, G18) The chat API's one write there: a deleted conversation's record copied into the workspace's own
+  // audit, a new row's put in `AUDIT#WS#*` only (lambda/shared/delete_audit.py workspace_twin; the audit-row guard
+  // names the role that partition's writer). The stream deletes nothing, so it writes nothing there.
+  const AUDIT_TWIN_PUT = { actions: ['dynamodb:PutItem'],
+    condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } };
   it.each([
-    ['ChatStreamApi', [['pk', 'sk', 'role', 'status']]],
-    ['ChatApi', [['pk', 'sk', 'role', 'status', 'name', 'slug']]],
-  ])('%s reads only membership rows of voc-workspaces and writes nothing there', (prefix, attributeLists) => {
+    ['ChatStreamApi', [['pk', 'sk', 'role', 'status']], []],
+    ['ChatApi', [['pk', 'sk', 'role', 'status', 'name', 'slug']], [AUDIT_TWIN_PUT]],
+  ])('%s reads only membership rows of voc-workspaces and writes nothing there but its audit twin', (prefix, attributeLists, writes) => {
     const fn = byLogicalPrefix(functions(), prefix);
     const onWorkspaces = chatGrants(fn).filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'));
     expect(onWorkspaces.map((statement) => ({ actions: actionsOf(statement), condition: statement.Condition }))).toStrictEqual([
@@ -223,6 +228,7 @@ describe('ChatStream (AI assistant) delegation', () => {
         StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         Null: { 'dynamodb:Attributes': 'false' },
       } })),
+      ...writes,
       // M3's freeze row, its keys only (M3-2, 7.551.00): a run or a save outside a workspace is refused while it stands;
       // and the cut-over's mark and the default slug's guard, for one in default's workspace.
       ...FREEZE_REFUSAL_READS,

@@ -157,6 +157,15 @@ const SplitPolicySchema = z.looseObject({
   Properties: z.looseObject({ PolicyDocument: z.looseObject({ Statement: z.array(z.unknown()) }), Roles: z.array(z.unknown()) }),
 });
 
+/** `resource` without the DependsOn entries `pattern` matches (an emptied list is dropped). */
+function withoutOverflowDependencies(resource: unknown, pattern: RegExp): unknown {
+  const parsed = z.looseObject({ DependsOn: z.array(z.string()).optional() }).safeParse(resource);
+  if (!parsed.success || parsed.data.DependsOn === undefined) return resource;
+  const DependsOn = parsed.data.DependsOn.filter((id) => !pattern.test(id));
+  const rest = Object.fromEntries(Object.entries(parsed.data).filter(([key]) => key !== 'DependsOn'));
+  return DependsOn.length > 0 ? { ...rest, DependsOn } : rest;
+}
+
 /**
  * `value` (a template) with each role's attached policies as one sorted list of statements under `RoleStatements`, and
  * those policies' own statements emptied. CDK splits a role's statements into overflow policies by size, so with the
@@ -179,8 +188,11 @@ function byRole(value: unknown): unknown {
   const byText = (a: string, b: string) => a.localeCompare(b);
   const RoleStatements = Object.fromEntries([...roleStatements].sort(([a], [b]) => byText(a, b))
     .map(([roles, statements]) => [roles, [...statements].sort(byText)]));
-  // The overflow policies' names and descriptions follow the split, so only the roles' own documents are compared.
-  const kept = Object.fromEntries(Object.entries(Resources).filter(([id]) => !/OverflowPolicy\d+[0-9A-F]{8}$/.test(id)));
+  // The overflow policies' names and descriptions follow the split, so only the roles' own documents are compared;
+  // and how many there are follows it too, so a function's DependsOn on them is left out with them.
+  const overflow = /OverflowPolicy\d+[0-9A-F]{8}$/;
+  const kept = Object.fromEntries(Object.entries(Resources).filter(([id]) => !overflow.test(id))
+    .map(([id, resource]) => [id, withoutOverflowDependencies(resource, overflow)]));
   return { ...template, Resources: kept, RoleStatements };
 }
 

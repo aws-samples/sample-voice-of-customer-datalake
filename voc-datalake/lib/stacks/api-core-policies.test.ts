@@ -26,7 +26,8 @@ const MANAGED_POLICIES_PER_ROLE = 10;
 /** The statements each VocCoreStack policy holds for the two roles, by Sid. */
 const AGENTS_CORE_SIDS = ['EngineeringReadinessIssuesSource', 'EngineeringReadinessModels', 'EngineeringReadinessProbe',
   'EngineeringReadinessProbeKey', 'EngineeringReadinessQuota', 'EngineeringReportsKey', 'EngineeringRunListings',
-  'EngineeringRunObjects', 'FableRetentionRecordRead', 'KnowledgePackObjects'];
+  'EngineeringRunObjects', 'FableRetentionRecordRead', 'KnowledgePackEdits', 'KnowledgePackObjects'];
+// (8.00.00, G204: `KnowledgePackEdits`, a person's knowledge pack edit as a new version, api-engineering-curation.ts.)
 const WORKSPACES_CORE_SIDS = ['QueryWorkspaceErasureLock', 'QueryWorkspaceExportJobs', 'SignWorkspaceExportDownloads',
   'StartWorkspaceDelete', 'StartWorkspaceExport'];
 

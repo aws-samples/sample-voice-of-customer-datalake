@@ -46,7 +46,8 @@
  * stack: no new resource against the VocApiStack ceiling, and the size stays far under the 10,240-character inline
  * quota (api-stack-mcp.test.ts). A customer-managed policy that writes a guarded table is guarded the same way, its
  * Denies in the policy itself (it is attached to roles the guard cannot list), and a writer may be named by that
- * policy's path (the stack's workspace-resolution policy, lib/utils/workspace-resolution-grants.ts). Applied by
+ * policy's path (the stack's workspace-resolution policy, lib/utils/workspace-resolution-grants.ts). A role may name a
+ * customer-managed policy of its own for its Denies instead ({@link guardDeniesIn}, 8.00.00: the retention worker). Applied by
  * applyAppAspects (lib/utils/app-aspects.ts), after every grant and before the exact-grants rewrite, in bin/ and in
  * every per-stack test fixture.
  */
@@ -339,6 +340,20 @@ export function tableWriters(scope: IConstruct, tableArns: readonly string[]):
   });
 }
 
+/** The roles whose guard Denies go into a customer-managed policy of their own ({@link guardDeniesIn}). */
+const DENY_POLICIES = new WeakMap<iam.Role, iam.ManagedPolicy>();
+
+/**
+ * (8.00.00) Write the guards' Denies for `role` (this module's, one-writer-rows.ts's) into `policy`, a customer-managed
+ * policy attached to that role alone, instead of the role's default policy. For a role whose inline policy keeps every
+ * delete and put by design and would pass the size at which CDK splits it with its Denies too (the retention worker:
+ * lib/stacks/retention-worker.ts). A Deny binds wherever it is attached, so the role's grants are the same; the guards
+ * still read the role's own grants to decide them.
+ */
+export function guardDeniesIn(role: iam.Role, policy: iam.ManagedPolicy): void {
+  DENY_POLICIES.set(role, policy);
+}
+
 /** A role with a default policy, or a customer-managed policy: what it grants and where its Denies go (one-writer-rows.ts
  *  guards the same holders). */
 export function holderOf(construct: IConstruct): (GuardedHolder & { readonly document: iam.PolicyDocument }) | undefined {
@@ -348,6 +363,10 @@ export function holderOf(construct: IConstruct): (GuardedHolder & { readonly doc
   if (!(construct instanceof iam.Role)) return undefined;
   const policy = construct.node.tryFindChild('DefaultPolicy');
   if (!(policy instanceof iam.Policy)) return undefined;
+  const denies = DENY_POLICIES.get(construct);
   return { path: construct.node.path, document: policy.document, role: construct,
-    add: (statement) => { construct.addToPrincipalPolicy(statement); } };
+    add: (statement) => {
+      if (denies === undefined) construct.addToPrincipalPolicy(statement);
+      else denies.addStatements(statement);
+    } };
 }

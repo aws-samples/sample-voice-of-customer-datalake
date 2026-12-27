@@ -7,7 +7,8 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { appVersion } from '../utils/connector-version';
-import { CDN_SIGNING_PARAMETER_ENV, grantDeploymentParameter } from '../utils/deployment-parameters';
+import { CDN_SIGNING_PARAMETER_ENV, deploymentParameterStatements } from '../utils/deployment-parameters';
+import { corePolicyFor } from './api-core-policies';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
@@ -23,8 +24,11 @@ import {
 import { grantVoiceSessions } from './api-voice-sessions';
 import { grantProjectParticipantLinks } from './api-projects-participant-links';
 import {
-  ASSIST_WORKER_ENV, PROJECTS_ASSIST_FUNCTION_BASE_NAME, assistWorkerName, createAssistWorker, grantAssistWorkerInvoke,
+  ASSIST_WORKER_ENV, PROJECTS_ASSIST_FUNCTION_BASE_NAME, assistWorkerName, createAssistWorker, functionArnByName,
 } from './api-assist-workers';
+
+/** The projects API role's customer-managed policy in VocCoreStack (api-core-policies.ts). */
+export const PROJECTS_API_CORE_POLICY_ID = 'ProjectsApiCorePolicy';
 
 export interface ProjectsLambda {
   projectsLambda: lambda.Function;
@@ -97,11 +101,16 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // Signs the avatar and prototype URLs returned by GET /projects/{id}: reads the key pair's SSM SecureString
   // (8.00.00), GetParameter on that one name and the key's Decrypt through SSM for it alone. Exact statements rather
   // than a construct grant, which would add a KMS key-policy entry naming this role (a CoreStack -> ApiStack cycle).
-  grantDeploymentParameter(stack, projectsRole, kmsKey, cdnSigningParameterName, 'read');
+  // (8.00.00) With the member picker's read and the assist twin's invoke below, in the role's customer-managed policy in
+  // VocCoreStack (api-core-policies.ts: VocCoreStack's key, parameter name and pool, a deterministic function name),
+  // off its inline policy, which was past the 70% size check (api-stack-mcp.test.ts).
+  const projectsCore = corePolicyFor(ctx, projectsRole, PROJECTS_API_CORE_POLICY_ID,
+    'The projects API\'s read of the URL-signing key pair, its member picker\'s user listing and its assist twin\'s invoke');
+  projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, cdnSigningParameterName, 'read'));
   // Member picker / invite resolution for per-project sharing. ListUsers
   // only: the projects Lambda never administers users (that stays with
   // UsersApi), it just resolves a sub/prefix to an enabled user.
-  projectsRole.addToPolicy(new iam.PolicyStatement({
+  projectsCore.addStatements(new iam.PolicyStatement({
     actions: ['cognito-idp:ListUsers'],
     resources: [userPool.userPoolArn],
   }));
@@ -130,7 +139,9 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // The 15-minute assist twin (api-assist-workers.ts): it shares this role, so
   // the invoke grant is by name, not grantInvoke().
   const projectsWorkerName = assistWorkerName(ctx, PROJECTS_ASSIST_FUNCTION_BASE_NAME);
-  grantAssistWorkerInvoke(ctx, projectsRole, projectsWorkerName);
+  projectsCore.addStatements(new iam.PolicyStatement({
+    actions: ['lambda:InvokeFunction'], resources: [functionArnByName(ctx, projectsWorkerName)],
+  }));
 
   const projectsProps: lambda.FunctionProps = {
     // Built from the shared constant: the agent conductor and persona panel

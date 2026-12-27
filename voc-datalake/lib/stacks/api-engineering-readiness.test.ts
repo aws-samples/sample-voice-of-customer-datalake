@@ -61,8 +61,11 @@ describe('the readiness checks\' grants on the agents API', { timeout: SYNTH_TIM
   it('put the probe\'s one object and nothing else of the workspace bucket, never a read or a delete', () => {
     const all = statements(on());
     const puts = all.filter((statement) => statement.actions.includes('s3:PutObject'));
-    expect(puts.map((statement) => statement.resource)).toStrictEqual(
-      [expect.stringContaining(`/${ENGINEERING_WORKSPACE_READINESS_KEYS}"`)]);
+    // (8.00.00, G204) and a person's knowledge pack edit, a new version's objects (`KnowledgePackEdits`,
+    // api-engineering-curation.ts): the role's only other put, create-only by the bucket's rule.
+    expect(puts.map((statement) => statement.resource)).toStrictEqual([
+      expect.stringContaining(`/${ENGINEERING_WORKSPACE_READINESS_KEYS}"`),
+      expect.stringContaining('/ws/default/knowledge/*/*/v*/*"')]);
     expect(ENGINEERING_WORKSPACE_READINESS_KEYS).toBe('ws/default/_readiness/*');
     // The runs' objects stay unwritable to this role, and nothing is deleted; it reads only the run workspace's
     // (7.51.00, api-engineering-reads.test.ts pins them), and only the probe's key is written.

@@ -444,16 +444,20 @@ describe('voc-retention worker', () => {
     // Policies of its own (7.84.00: the reads policy too), never a CDK overflow (which would move the role's last
     // statements, deletes included).
     // (7.582.00: the S3 listings in a policy of their own, reads only.)
+    // (8.00.00: and the role's Denies, `<role>DeniesPolicy`: the guards' and the import originals', no Allow.)
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
       'RetentionWorkerRetentionListingsPolicy', 'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionRoleDeniesPolicy',
+      'RetentionWorkerRetentionWalksPolicy']);
     // (8.00.00, W7b: and the self hand-over's invoke, in the listings policy, beside the Radar Scan and the keys-only
     // listings; the Radar version bump in the walks policy.)
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
+    // (8.00.00, G210: and the quarantine's messages read by version, in the listings policy: retention-quarantine.ts)
     expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
-      'lambda:InvokeFunction', 's3:GetObject', 's3:ListBucketMultipartUploads', 's3:ListBucketVersions']);
+      'lambda:InvokeFunction', 's3:GetObject', 's3:GetObjectVersion', 's3:ListBucketMultipartUploads',
+      's3:ListBucketVersions']);
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
@@ -535,7 +539,9 @@ describe('voc-retention worker', () => {
     // The listing's partition, on the table and (8.00.00, W7b) on its by-id index, which the walk pages by id.
     const query = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Workspaces')
       && s.actions.includes('dynamodb:Query'));
-    expect(query.map((s) => [s.actions, s.resource.includes('/index/gsi1-listing-by-id')])).toStrictEqual([
+    // (8.00.00: both in the listings policy, the by-id one first: in either order)
+    expect(query.map((s) => [s.actions, s.resource.includes('/index/gsi1-listing-by-id')])
+      .sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b)))).toStrictEqual([
       [['dynamodb:Query'], false], [['dynamodb:Query'], true]]);
     const listing = '{"ForAllValues:StringEquals":{"dynamodb:LeadingKeys":["WORKSPACES"]}}';
     expect(JSON.stringify(template.toJSON()).split(listing).length - 1).toBeGreaterThanOrEqual(2);
@@ -751,11 +757,13 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
   it('erases the agents\' memory in its own partitions only: Query, the person\'s attributes, puts and deletes', () => {
     const byStatement = (a: unknown, b: unknown) => byCodeUnit(JSON.stringify(a), JSON.stringify(b));
     // (7.499.00: and the runs' actors' Query and update, retention-engineering-actors.test.ts; 8.00.00 per workspace:
-    // a re-keyed confirmation row's put and the person's rows' deletes in one statement, the inline policy's size.)
+    // a re-keyed confirmation row's put and the person's rows' deletes in one statement, the inline policy's size;
+    // and the person's tombstones and their lifts read by key, `GetAgentMemoryRefusals`, so an erasure after an
+    // admin's lift refuses them again: lambda/shared/agent_memory_lifts.py.)
     expect(on('Engineering').filter((s) => !s.resource.includes('Agents')).map((s) => [...s.actions].sort(byCodeUnit))
       .sort(byStatement)).toStrictEqual([['dynamodb:Query'], ['dynamodb:Query'], ['dynamodb:Query'],
       ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:PutItem'],
-      ['dynamodb:DeleteItem', 'dynamodb:PutItem']].sort(byStatement));
+      ['dynamodb:DeleteItem', 'dynamodb:PutItem'], ['dynamodb:GetItem']].sort(byStatement));
   });
 
   it('pins the memory erasure\'s statements to its partitions and attributes', () => {
@@ -782,18 +790,21 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
       ...Object.entries(engineering.findResources('AWS::IAM::ManagedPolicy'))]
       .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy)/.test(id))
       .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
+    // (8.00.00: and the role's Denies, `<role>DeniesPolicy`: the guards' and the import originals', no Allow.)
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit),
       `the role's own policy needs ${inline} of 10240 characters`).toStrictEqual([
       'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionListingsPolicy',
       'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionRoleDeniesPolicy',
+      'RetentionWorkerRetentionWalksPolicy']);
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
       .toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);
-    // (The directory's AdminGetUser is the reads policy's since 7.170.00, in every build.)
+    // (The directory's AdminGetUser is the reads policy's since 7.170.00, in every build. 8.00.00: and the person's
+    // tombstones and their lifts read by key, `GetAgentMemoryRefusals`.)
     expect([...new Set(policy('RetentionWorkerRetentionEngineeringPolicy'))].sort(byCodeUnit)).toStrictEqual([
-      'dynamodb:Query', 'dynamodb:UpdateItem']);
+      'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
     const [, engineeringPolicy] = managed.find(([id]) => id.startsWith('RetentionWorkerRetentionEngineeringPolicy')) ?? [];
     expect(JSON.stringify(engineeringPolicy)).toContain(`"Roles":[{"Ref":"${engineeringWorker().Role['Fn::GetAtt'][0]}"}]`);
     expect(overflowPolicies(engineering)).toStrictEqual([]);

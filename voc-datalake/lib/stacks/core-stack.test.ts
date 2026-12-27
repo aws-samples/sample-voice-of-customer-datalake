@@ -174,7 +174,9 @@ describe('VocCoreStack synth context', () => {
     ).toBe(6);
     // 5 + the CloudWatch alarm-topic grant + the EventBridge schedule-DLQ grant (one key since 5.74.00) + EventBridge's
     // use of the key for the engineering bus's DLQ (the engineering agents deploy by default; dlq-alarms.test.ts).
-    expect(statementCount('AWS::KMS::Key', 'VocKmsKey', 'KeyPolicy'), because('the KMS key')).toBe(8);
+    // 6 since 8.00.00 (G151): the CDN signing key pair is a SecureString, no longer a secret, so the signing-key role's
+    // two key statements through Secrets Manager left the key policy (its key use is through SSM, in its own policy).
+    expect(statementCount('AWS::KMS::Key', 'VocKmsKey', 'KeyPolicy'), because('the KMS key')).toBe(6);
   }, SYNTH_TIMEOUT_MS);
 });
 

@@ -93,10 +93,12 @@ describe('the engineering broker', () => {
     // (8.00.00: one more GetItem, a run's routing row RUN_SCOPE#<run>: engineering-run-scopes.ts)
     // (8.00.00, W7d: one more GetItem, a workspace's META status, the writers' fence: grantWorkspaceStatusRead)
     // (8.00.00, G246: one more GetItem, a workspace's META slug, the run's report address: grantWorkspaceSlugRead)
+    // (8.00.00, D4: one more PutItem, each accepted host write's audit row beside its claim: HostWriteAudit, a put of
+    // its own attributes alone, never an update or a delete)
     expect(actions).toStrictEqual([
       'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem',
       'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem',
-      'dynamodb:PutItem',
+      'dynamodb:PutItem', 'dynamodb:PutItem',
       'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem',
       'kms:Decrypt', 'kms:Decrypt', 'kms:Decrypt', 'kms:GenerateDataKey', 'logs:CreateLogStream', 'logs:PutLogEvents',
       's3:GetObject', 's3:GetObject', 'ssm:GetParameter', 'ssm:GetParameter',

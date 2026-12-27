@@ -316,6 +316,9 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   'VocApiStack/WorkspaceResolutionPolicy': ['AUDIT#WS#*'],
   // voc-retention's de-identification of a membership row (email and name only), in its reads policy since 7.84.00.
   [RETENTION_READS]: ['WS#*'],
+  // (8.00.00) and a workspace erasure job's review lists, a new row's put in that one workspace id's own audit
+  // partition (lambda/jobs/retention/review_lists.py; lib/stacks/retention-worker.ts ONE_WORKSPACE_AUDIT_PARTITION).
+  [RETENTION_ROLE]: [`AUDIT#WS#${ONE_WORKSPACE}`],
   // 7.539.00: and of default's saved review link rows (`link` only, while M3's freeze stands), in its migration policy.
   'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy': [`WS#${ONE_WORKSPACE}`],
   // The feedback forms (7.06.00): a workspace form's lookup row (put on create, deleted with the form); its entry and
@@ -606,13 +609,18 @@ describe('customer-data, workspace and audit deletes across every stack', () => 
     ]);
   });
 
-  it('voc-retention reaches voc-workspaces to de-identify only (Scan, UpdateItem of email and name under WS#*)', () => {
-    const onWorkspaces = grants.filter((g) => g.role === RETENTION_ROLE || g.role === RETENTION_READS)
+  it('voc-retention reaches voc-workspaces to de-identify only (Scan, UpdateItem of email and name under WS#*), and to put a workspace job\'s review lists', () => {
+    // (8.00.00: the listing's Query in its listings policy, beside the walk by id)
+    const listings = 'VocProcessingStack/RetentionWorkerRetentionListingsPolicy';
+    const onWorkspaces = grants.filter((g) => g.role === RETENTION_ROLE || g.role === RETENTION_READS || g.role === listings)
       .filter(onTable('WorkspacesTable'));
     // GetItem: a META's status only (grantWorkspaceStatusRead), before an erasure takes a workspace's export lock.
     // Query: the WORKSPACES listing only (7.43.00: an erasure by email walks every listed workspace's projects).
+    // PutItem (8.00.00): a workspace erasure job's review lists, in that one workspace id's own audit partition only.
     expect([...new Set(onWorkspaces.flatMap((g) => g.actions))].sort(byCodeUnit))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
+    expect(onWorkspaces.filter((g) => g.actions.includes('dynamodb:PutItem')).map(scopeOf))
+      .toStrictEqual([[`AUDIT#WS#${ONE_WORKSPACE}`]]);
     const update = onWorkspaces.find((g) => g.actions.includes('dynamodb:UpdateItem'));
     expect(update?.condition).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },

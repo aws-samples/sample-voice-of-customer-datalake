@@ -160,6 +160,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
+import { guardDeniesIn } from '../utils/audit-row-guard';
 import { createHoldAlarmSchedules } from './retention-hold-alarm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
@@ -709,12 +710,6 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // worker cannot rewrite the workspace's brand list or scan settings beside it, asking for no returned values.
   reads.addStatements(keyScopedWriteStatement(radarTable, ['UpdateItem'], [WORKSPACE_RADAR_SETTINGS_PARTITION],
     RADAR_VERSION_ATTRIBUTES, { noReturnValues: true }));
-  // And a job that names a workspace reads that workspace's Radar reviews by its owner list, never a Scan
-  // (lambda/jobs/retention/radar_walk.py): a Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions.
-  reads.addStatements(new iam.PolicyStatement({
-    sid: 'QueryWorkspaceRadarReviews', actions: ['dynamodb:Query'], resources: [radarTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': WORKSPACE_RADAR_REVIEW_PARTITIONS } },
-  }));
   reads.addStatements(new iam.PolicyStatement({
     sid: 'ReadAndDeidentifyBoards',
     actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
@@ -730,10 +725,6 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   }));
   reads.addStatements(keyScopedWriteStatement(workspacesTable, ['UpdateItem'], [WORKSPACE_PARTITIONS],
     MEMBER_PERSON_ATTRIBUTES, { noReturnValues: true }));
-  // 7.43.00: an erasure by email walks every listed workspace's projects, read from the platform's listing (one paged
-  // Query of `WORKSPACES`, and at its end a filtered one of the rows renamed or created meanwhile: the same partition,
-  // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py).
-  reads.addStatements(workspaceListingQueryStatement(workspacesTable, 'QueryWorkspaceListing'));
 
   // 7.345.00: an erasure by name or of a whole source also reaches the migration's default while it is migrating
   // (lambda/jobs/retention/form_tests.py): the `default` slug's guard names it, then the status read below says
@@ -796,15 +787,26 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     resources: [...WORKSPACE_PRODUCT_DOC_READS, ...DEPLOYMENT_PRODUCT_DOC_READS, ...LIBRARY_TEXT_READS]
       .map((key) => rawDataBucket.arnForObjects(key)),
   }));
-  // A workspace's S3 import originals (one file holds many people's rows; no row links an item to its file): no
-  // code deletes them, a run lists their folder for review (lambda/shared/retention.py), so IAM refuses it too.
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'DenyWorkspaceImportOriginalDeletes',
-    effect: iam.Effect.DENY,
-    actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
-    // A workspace's S3 import originals (plugins/_shared/raw_original.py `S3_IMPORT_SOURCE`).
-    resources: [rawDataBucket.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}s3_import/*`)],
-  }));
+  // (8.00.00) The role's Denies, in a policy of their own attached to this role alone: the inline policy keeps every
+  // delete and put, and with the guards' Denies beside them (the audit rows', the one-writer rows') it would pass the
+  // size at which CDK splits it. The guards write theirs here (lib/utils/audit-row-guard.ts `guardDeniesIn`); a Deny
+  // binds wherever it is attached. A workspace's S3 import originals (one file holds many people's rows; no row links
+  // an item to its file): no code deletes them, a run lists their folder for review (lambda/shared/retention.py), so
+  // IAM refuses it too.
+  // (A child of the role, `<role>DeniesPolicy`: the role's own, as CDK's `<role>OverflowPolicy<n>` would be.)
+  const denies = new iam.ManagedPolicy(role, 'DeniesPolicy', {
+    description: 'The retention worker\'s Denies: a workspace\'s S3 import originals, and the audit and one-writer rows '
+      + 'of the tables it writes',
+    roles: [role],
+    statements: [new iam.PolicyStatement({
+      sid: 'DenyWorkspaceImportOriginalDeletes',
+      effect: iam.Effect.DENY,
+      actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+      // A workspace's S3 import originals (plugins/_shared/raw_original.py `S3_IMPORT_SOURCE`).
+      resources: [rawDataBucket.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}s3_import/*`)],
+    })],
+  });
+  guardDeniesIn(role, denies);
   // (7.582.00) The worker's S3 listings, reads only, in a policy of their own, attached to this role alone: its inline
   // policy, which keeps every delete, keeps its margin under CDK's split with the engineering runs' objects' delete.
   const listings = new iam.ManagedPolicy(worker, 'RetentionListingsPolicy', {
@@ -816,6 +818,17 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // briefs' citation backfill's keys-only Scan, the person's own rows and the conversations and memories citing an
   // erased review (retention-person-data.ts `grantErasureCopies`).
   grantErasureCopies(worker, role, listings, props);
+  // 7.43.00: an erasure by email walks every listed workspace's projects, read from the platform's listing (one paged
+  // Query of `WORKSPACES`, and at its end a filtered one of the rows renamed or created meanwhile: the same partition,
+  // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py). And a job that names a workspace
+  // reads that workspace's Radar reviews by its owner list, never a Scan (lambda/jobs/retention/radar_walk.py): a
+  // Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions. (8.00.00) Both here, keys-only reads
+  // beside the walk by id and the Radar Scan, rather than in the reads policy, which is at its size quota.
+  listings.addStatements(workspaceListingQueryStatement(workspacesTable, 'QueryWorkspaceListing'),
+    new iam.PolicyStatement({
+      sid: 'QueryWorkspaceRadarReviews', actions: ['dynamodb:Query'], resources: [radarTable.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': WORKSPACE_RADAR_REVIEW_PARTITIONS } },
+    }));
   listings.addStatements(new iam.PolicyStatement({
     sid: 'ListRawArchiveVersions',
     actions: ['s3:ListBucketVersions'],
@@ -891,7 +904,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   });
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
-  fn.node.addDependency(walks, reads, migration, peopleFields, listings);
+  fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
 
   createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end

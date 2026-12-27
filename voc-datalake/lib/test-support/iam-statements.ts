@@ -150,9 +150,10 @@ export const IamAnyPolicySchema = z.object({
 export const IamPolicySchema = z.object({ Properties: PolicyPropertiesSchema });
 
 /**
- * Over a whole synthesized app (synth-app.ts synthApp): `<Stack>/<RoleId>` → the statements of its default policy and
- * of those CDK split off it (`<RoleId>OverflowPolicy<n>`); `<Stack>/<PolicyId>` → a customer-managed policy's (its
- * logical id without the hash).
+ * Over a whole synthesized app (synth-app.ts synthApp): `<Stack>/<RoleId>` → the statements of its default policy, of
+ * those CDK split off it (`<RoleId>OverflowPolicy<n>`) and of the one its guards' Denies go to when it names one
+ * (`<RoleId>DeniesPolicy`, lib/utils/audit-row-guard.ts `guardDeniesIn`); `<Stack>/<PolicyId>` → a customer-managed
+ * policy's (its logical id without the hash).
  */
 export function statementsByRole(synthed: { readonly stackNames: readonly string[];
   template(stackName: string): Record<string, unknown> }): Map<string, IamStatement[]> {
@@ -161,7 +162,7 @@ export function statementsByRole(synthed: { readonly stackNames: readonly string
     for (const [id, resource] of Object.entries(TemplateResourcesSchema.parse(synthed.template(stack)).Resources)) {
       const policy = IamPolicySchema.safeParse(resource);
       if (!policy.success) continue;
-      const role = `${stack}/${id.replace(/(?:DefaultPolicy|OverflowPolicy\d+)?[0-9A-F]{8}$/, '')}`;
+      const role = `${stack}/${id.replace(/(?:DefaultPolicy|OverflowPolicy\d+|DeniesPolicy)?[0-9A-F]{8}$/, '')}`;
       out.set(role, [...(out.get(role) ?? []), ...policy.data.Properties.PolicyDocument.Statement]);
     }
   }

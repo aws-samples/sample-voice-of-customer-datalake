@@ -277,8 +277,9 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     const events = statements.filter((statement) => JSON.stringify(statement).includes('events:'));
     expect(events.map((statement) => statement.actions)).toStrictEqual([['events:PutEvents']]);
     const condition = JSON.stringify(events[0]?.condition);
-    // (no other detail type: a signal's, a board action's or a skill decision's; no wildcard; no other source)
-    expect(condition).not.toMatch(/signal\.|task\.|skill\.|\*|StringLike|ForAnyValue|"events:source":\[/);
+    // (no other detail type: a signal's, a board action's or another skill decision's than the person's accept and
+    // roll-back, the test above's four; no wildcard; no other source)
+    expect(condition).not.toMatch(/signal\.|task\.|skill\.(?!accepted"|rolled_back")|\*|StringLike|ForAnyValue|"events:source":\[/);
     expect(events[0]?.resource).not.toMatch(/\*|default/);
     // Off, no events call at all.
     expect(JSON.stringify(agentsGrants(apiTemplateEngineeringOff()))).not.toMatch(/events:/);

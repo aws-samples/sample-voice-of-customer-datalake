@@ -20,7 +20,7 @@ import { allowedActions as allowedActionsOf, roleStatements as readRoleStatement
 import {
   LambdaEnvSchema, apiMethods, apiTemplate, apiTemplateDev, apiTemplatePrefixed, buildApiStack, functionIdForHandler, nonOptions,
   resolveMethod, methodThrottles, policyStatementsOf, serviceEnvironment, unwiredMethodKeys,
-  actionsWithPrefix, RefSchema,
+  actionsWithPrefix, RefSchema, rolePermissionsOf,
 } from '../test-support/api-stack-template';
 import { acknowledgementCovering } from '../utils/nag-ack';
 import type { IConstruct } from 'constructs';
@@ -30,6 +30,7 @@ import { WORKSPACE_RESOLUTION_POLICY_ID } from '../utils/workspace-resolution-gr
 import { itemAt } from '../test-support/guards';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { DESIGN_TOOLS_PARAMETER, RESERVED_NAME_MARK } from '../utils/workspace-secrets';
+import { DESIGN_INTEGRATIONS_PARAMETER_PATH } from '../utils/deployment-parameters';
 
 /** A role construct's DefaultPolicy CloudFormation resource. */
 function defaultPolicyResource(role: IConstruct): IConstruct {
@@ -505,7 +506,8 @@ describe('category reprocess is started by the settings Lambda', () => {
 
   /** The settings role's ONE lambda:InvokeFunction statement's resource. */
   function settingsInvokeResource(): string {
-    const invokes = roleStatements(apiTemplate(), 'SettingsLambdaRole')
+    // (8.00.00: in the role's customer-managed policy in VocCoreStack, api-data-lambdas.ts SETTINGS_API_CORE_POLICY_ID)
+    const invokes = rolePermissionsOf(apiTemplate(), 'SettingsLambdaRole')
       .filter((s) => s.actions.includes('lambda:InvokeFunction'));
     expect(invokes, 'expected exactly one lambda:InvokeFunction statement').toHaveLength(1);
     return itemAt(invokes, 0).resource;
@@ -516,8 +518,9 @@ describe('category reprocess is started by the settings Lambda', () => {
     // assist job run on voc-settings-assist (api-assist-workers.ts).
     // The retention worker: POST /settings/erasure starts an erasure job.
     // voc-design-capture (VocIngestionStack): a live-website design reference.
+    // (8.00.00, G135) voc-aggregates-rebuild: POST /settings/aggregates/rebuild starts the counters' rebuild.
     const resource = settingsInvokeResource();
-    const names = [`${WORKER}-`, 'voc-retention-', 'voc-settings-assist-', 'voc-design-capture-'];
+    const names = [`${WORKER}-`, 'voc-retention-', 'voc-settings-assist-', 'voc-design-capture-', 'voc-aggregates-rebuild-'];
     expect(names.filter((name) => !resource.includes(`:function:${name}`)), 'missing invoke targets').toStrictEqual([]);
     expect(resource.match(/:function:/g)).toHaveLength(names.length);
     expect(resource, 'settings must not invoke itself').not.toContain(':function:voc-settings-api-');
@@ -603,8 +606,17 @@ describe('the settings Lambda can test models and read their quotas', () => {
     expect(roleStatements(apiTemplate(), ROLE).some((s) => s.resource.includes('ws/*/company-context'))).toBe(false);
   });
 
+  /** The role's SSM statements (its inline ones and those of its customer-managed policy in VocCoreStack). */
+  const ssmStatements = () => rolePermissionsOf(apiTemplate(), ROLE).filter((s) => s.actions.some((a) => a.startsWith('ssm:')));
+
+  it("reads and writes the deployment's design-tool tokens parameter alone, its only other SSM statement (8.00.00, G151)", () => {
+    // One SecureString in place of a secret (lib/utils/deployment-parameters.ts `/voc/design/integrations`).
+    expect(ssmStatements().filter((s) => s.resource.includes(DESIGN_INTEGRATIONS_PARAMETER_PATH)).map((s) => s.actions))
+      .toStrictEqual([['ssm:GetParameter', 'ssm:PutParameter']]);
+  });
+
   it("reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)", () => {
-    const ssm = roleStatements(apiTemplate(), ROLE).filter((s) => s.actions.some((a) => a.startsWith('ssm:')));
+    const ssm = ssmStatements().filter((s) => !s.resource.includes(DESIGN_INTEGRATIONS_PARAMETER_PATH));
     expect(ssm.map((s) => s.actions)).toStrictEqual([['ssm:GetParameter', 'ssm:PutParameter']]);
     expect(ssm[0]?.resource).toContain(`/ws_${'?'.repeat(26)}/credentials/_design_tools"`);
     expect(ssm[0]?.resource).not.toContain('credentials/*');

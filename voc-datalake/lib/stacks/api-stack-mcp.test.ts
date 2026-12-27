@@ -14,7 +14,8 @@ import { z } from 'zod';
 import { ManifestSchema } from '../plugin-loader';
 import { pythonIntConstant } from '../test-support/cross-language-invariants';
 import {
-  IntegrationResponsesSchema, apiMethods, apiTemplate, discoverPluginIds, methodThrottles, policyStatementsOf, serviceEnvironment, readRepoFile, synthApiTemplate,
+  IntegrationResponsesSchema, apiMethods, apiTemplate, discoverPluginIds, methodThrottles, serviceEnvironment, readRepoFile, synthApiTemplate,
+  rolePermissionsOf,
 } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -200,7 +201,8 @@ describe('projects Lambda Cognito access (per-project sharing)', () => {
   // Admin* action here would turn every project "manage" route into a user-admin
   // surface. Asserted as an exact set for the same reason as the MCP grants.
   const serviceEnv = (serviceName: string) => serviceEnvironment(apiTemplate(), serviceName);
-  const projectsStatements = () => policyStatementsOf(apiTemplate(), 'ProjectsLambdaRole');
+  // (8.00.00: the member picker's ListUsers is in the role's customer-managed policy in VocCoreStack)
+  const projectsStatements = () => rolePermissionsOf(apiTemplate(), 'ProjectsLambdaRole');
 
   it('holds exactly cognito-idp:ListUsers, and nothing broader', () => {
     const cognitoActions = projectsStatements()

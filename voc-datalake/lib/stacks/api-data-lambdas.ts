@@ -46,7 +46,10 @@ import { grantImageModelProbe, grantWebSearchModelProbe } from './api-marketplac
 import { WEB_SEARCH_OFFERED_ENV, webSearchModelsInUse } from '../utils/web-search-models';
 import { DESIGN_ICONS_NAME, DESIGN_ICONS_PREFIX, LOGO_PREVIEW_NAME, LOGO_PREVIEW_PREFIX } from './design-capture';
 import { appVersion } from '../utils/connector-version';
-import { DESIGN_INTEGRATIONS_PARAMETER_ENV, grantDeploymentParameter } from '../utils/deployment-parameters';
+import {
+  DESIGN_INTEGRATIONS_PARAMETER_ENV, deploymentParameterEnvironment, deploymentParameterStatements,
+} from '../utils/deployment-parameters';
+import { corePolicyFor } from './api-core-policies';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
 import { decisionMailSettingsEnv } from './agent-decision-mail';
@@ -57,6 +60,9 @@ import { grantAgentMemoryLift } from './api-agent-memory-lift';
  * deployment's and a workspace's (`WS#{ws}#…`): app reviews by app name, a review page by `target_{id}`, a web
  * scraper by `scraper_{id}`. Nothing else of voc-watermarks.
  */
+/** The settings API role's customer-managed policy in VocCoreStack (api-core-policies.ts). */
+export const SETTINGS_API_CORE_POLICY_ID = 'SettingsApiCorePolicy';
+
 export const LAST_RUN_WATERMARK_KEYS = [
   'app_reviews_ios#*_last_run', 'app_reviews_android#*_last_run', 'web_reviews#target_*_last_run', 'webscraper#scraper_*_last_run',
   'WS#*#app_reviews_ios#*_last_run', 'WS#*#app_reviews_android#*_last_run', 'WS#*#web_reviews#target_*_last_run',
@@ -492,7 +498,12 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // Live-website design references are read by voc-design-capture (VocIngestionStack, deployed first).
   const designCaptureFunctionName = ctx.uniqueName(DESIGN_CAPTURE_FUNCTION_BASE_NAME);
   const settingsWorkerName = assistWorkerName(ctx, SETTINGS_ASSIST_FUNCTION_BASE_NAME);
-  settingsRole.addToPolicy(new iam.PolicyStatement({
+  // (8.00.00) The invokes and the deployment's design-tool tokens are in the role's
+  // customer-managed policy in VocCoreStack (api-core-policies.ts: every ARN a deterministic name or a VocCoreStack
+  // resource), off its inline policy, which was past the 70% size check (api-stack-mcp.test.ts).
+  const settingsCore = corePolicyFor(ctx, settingsRole, SETTINGS_API_CORE_POLICY_ID,
+    'The settings API\'s invokes of its workers and its design-tool tokens\' parameter');
+  settingsCore.addStatements(new iam.PolicyStatement({
     actions: ['lambda:InvokeFunction'],
     resources: [categoryReprocessFunctionName, retentionFunctionName, settingsWorkerName, designCaptureFunctionName,
       aggregatesRebuildFunctionName].map((resourceName) => functionArnByName(ctx, resourceName)),
@@ -527,8 +538,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // Their SSM SecureString since 8.00.00 (G151): GetParameter and PutParameter on that one name, the key's Decrypt and
   // Encrypt through SSM for it alone (exact statements, not a construct grant: the same KMS key-policy cycle as the
   // CDN signing key's).
-  const deploymentTokensEnv = grantDeploymentParameter(stack, settingsRole, kmsKey, designIntegrationsParameterName,
-    'readWrite');
+  settingsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, designIntegrationsParameterName, 'readWrite'));
+  const deploymentTokensEnv = deploymentParameterEnvironment(kmsKey, 'readWrite');
   // A workspace's own Figma/GitHub tokens (company context per workspace, part 2b): its credentials parameter
   // `/voc/ws/{ws}/credentials/_design_tools`, never the deployment's secret (lambda/api/settings_handler.py
   // `_workspace_tokens`, `_save_workspace_tokens`).

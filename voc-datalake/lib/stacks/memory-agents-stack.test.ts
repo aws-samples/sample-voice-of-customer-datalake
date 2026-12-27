@@ -41,6 +41,8 @@ import { sourceStringConstant } from '../test-support/cross-language-invariants'
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
 import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
+import { rememberCoreStack } from '../test-support/core-held-policies';
+import { rolePermissionsOf } from '../test-support/api-stack-template';
 
 const ENV = { account: '111111111111', region: 'us-east-1' };
 
@@ -415,7 +417,9 @@ function synthApi(): Template {
     enabledSources: [],
   });
   applyAppAspects(app, { auditRowTables: dependencies }); // the rewrites bin/voc-datalake.ts applies
-  return Template.fromStack(stack);
+  const template = Template.fromStack(stack);
+  rememberCoreStack(template, deps); // the roles' VocCoreStack policies (core-held-policies.ts)
+  return template;
 }
 
 /** One API synth shared by the API suite and the grants manifest suite. */
@@ -497,7 +501,8 @@ describe('memory + agents APIs (VocApiStack)', () => {
   });
 
   it('settings API: reads/writes the deployment\'s design-tool tokens\' SecureString alone, no secret (8.00.00)', () => {
-    const s = statementsOfRole(template, 'SettingsLambdaRole');
+    // (8.00.00: the grant is in the role's customer-managed policy in VocCoreStack, api-data-lambdas.ts)
+    const s = rolePermissionsOf(template, 'SettingsLambdaRole');
     const tokens = s.filter((st) => st.resource.includes('parameter/voc/design/integrations'));
     expect(tokens.flatMap((st) => st.actions).sort(byCodeUnit)).toStrictEqual(['ssm:GetParameter', 'ssm:PutParameter']);
     expect(s.filter((st) => st.resource.includes('design-integrations'))).toStrictEqual([]);

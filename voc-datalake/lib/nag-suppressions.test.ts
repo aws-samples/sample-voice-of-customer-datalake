@@ -425,8 +425,10 @@ describe('cdk-nag acknowledgements', () => {
       // of `quarantine/*` and `ws/{one id}/quarantine/*` (two findings of VocIngestionStack's objects' acknowledgement),
       // and voc-retention's deletes of both (the role's) and its reads there (the listings policy's), four findings
       // (retention-quarantine.ts).
-      // Together 214 + 1 - 2 + 6 = 219 (the two groups' merge; regenerated from the synth at test time).
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 219, used: 219 });
+      // Together 214 + 1 - 2 + 6 = 219 (the two groups' merge), then 227 once every 8.00.00 group was merged (A, B, C,
+      // D: counted on the merged synth at test time, the streams' own counts above being per branch); each one's
+      // reason is held to MIN_REASON_LENGTH by acknowledgeNag and by the reasonless check above.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 227, used: 227 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

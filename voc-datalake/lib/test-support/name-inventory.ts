@@ -35,11 +35,13 @@ const NAME_PROPERTIES = [
   'AliasName', // AWS::KMS::Alias
   'BucketName', // AWS::S3::Bucket
   'ClientName', // AWS::Cognito::UserPoolClient
+  'DesignParameterName', // Custom::CdnSigningKeys — the design-tool tokens' SSM parameter its handler copies into (core-cdn-signing.ts)
   'Domain', // AWS::Cognito::UserPoolDomain — the hosted-UI prefix
   'FunctionName', // AWS::Lambda::Function
   'IdentityPoolName', // AWS::Cognito::IdentityPool
   'LogGroupName', // AWS::Logs::LogGroup
   'Name', // AWS::Events::Rule, AWS::ApiGateway::RestApi, AWS::SecretsManager::Secret, …
+  'ParameterName', // Custom::RadarExaKeyCleanup, Custom::CdnSigningKeys — the SSM parameter each handler deletes or writes
   'QueueName', // AWS::SQS::Queue
   'recordParameter', // Custom::FablePrice — the SSM parameter its handler writes (engineering-fable-price.ts)
   'RepositoryName', // AWS::ECR::Repository — the engineering agents' images (engineering-agentcore.ts)

@@ -9,7 +9,8 @@ import type { Template } from 'aws-cdk-lib/assertions';
 
 import { apiTemplate, apiTemplatePrefixed, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
-import { allowedWithConditions, roleStatements } from '../test-support/iam-statements';
+import { IamPolicySchema, allowedWithConditions, roleStatements } from '../test-support/iam-statements';
+import { byCodeUnit } from '../utils/compare';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { radarExaParameterName } from '../utils/radar-exa-parameter';
@@ -74,12 +75,17 @@ describe('voc-radar-api', () => {
     expect(RADAR_EXA_PARAMETER).toBe(sourceStringConstant('RADAR_EXA_NAME', 'lambda', 'shared', 'workspace_ids.py'));
   });
 
-  it('is the only API-stack policy that names the parameter', () => {
+  it('is the only API-stack policy that reads or writes the parameter; the teardown\'s cleanup may only delete it', () => {
     const policies = Object.entries(apiTemplate().findResources('AWS::IAM::Policy'))
-      .filter(([, policy]) => JSON.stringify(policy).includes('voc/radar/exa-api-key'))
-      .map(([id]) => id);
-    expect(policies).toHaveLength(1);
-    expect(policies[0]).toMatch(/^RadarLambdaRole/);
+      .filter(([, policy]) => JSON.stringify(policy).includes('voc/radar/exa-api-key'));
+    // (8.00.00) Beside the Radar API's, the cleanup custom resource's role (radar-exa-key-cleanup.ts): the one
+    // parameter's DeleteParameter alone, run only on the stack's delete with -c protectData=false.
+    expect(policies.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
+      'RadarExaKeyCleanupLambdaServiceRoleDefaultPolicy', 'RadarLambdaRoleDefaultPolicy']);
+    const cleanup = policies.find(([id]) => id.startsWith('RadarExaKeyCleanup'))?.[1];
+    const named = IamPolicySchema.parse(cleanup).Properties.PolicyDocument.Statement
+      .filter((statement) => JSON.stringify(statement.Resource).includes('voc/radar/exa-api-key'));
+    expect(named.map((statement) => statement.Action)).toStrictEqual(['ssm:DeleteParameter']);
   });
 });
 

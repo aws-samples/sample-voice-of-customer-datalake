@@ -31,7 +31,6 @@ import { applyAppAspects } from '../utils/app-aspects';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { FunctionVariablesSchema as EnvSchema } from '../test-support/template-resources';
 
-const WEBHOOK_PLUGIN_ID = 'webhook_fixture';
 
 const ENV = { account: '111111111111', region: 'us-east-1' };
 /** The SHARED API-credentials secret — the one `base_webhook.py` reads on a deployment
@@ -39,24 +38,37 @@ const ENV = { account: '111111111111', region: 'us-east-1' };
 const SHARED_SECRET_ARN = sharedSecretArn(ENV);
 
 /** A manifest declaring a webhook, which nothing on disk does. Otherwise shaped
- *  exactly like a real one, so it travels the same `createWebhookLambda` path. */
-const webhookPlugin = {
-  id: WEBHOOK_PLUGIN_ID,
-  name: 'Webhook Fixture',
-  icon: 'Plugin',
-  infrastructure: {
-    webhook: { enabled: true, path: '/webhooks/fixture', methods: ['POST'] as const },
-  },
-  config: [],
-  secrets: { api_key: '' },
-};
+ *  exactly like a real one, so it travels the same `createWebhookLambda` path.
+ *  Hoisted with the mock: modules the stack imports call `loadPlugins` at import time
+ *  (lib/stacks/engineering-app-tokens.ts `GITHUB_APP_SIGN_IN_PLUGIN`), before this file's own consts exist. */
+const { WEBHOOK_PLUGIN_ID, webhookPlugin } = vi.hoisted(() => {
+  const id = 'webhook_fixture';
+  return {
+    WEBHOOK_PLUGIN_ID: id,
+    webhookPlugin: {
+      id,
+      name: 'Webhook Fixture',
+      icon: 'Plugin',
+      infrastructure: {
+        webhook: { enabled: true, path: '/webhooks/fixture', methods: ['POST'] as const },
+      },
+      config: [],
+      secrets: { api_key: '' },
+    },
+  };
+});
 
-// Only `loadPlugins` is replaced; every other export (aggregateSecretsByPlugin,
-// getEnabledPlugins, getPluginsWithWebhook, capitalize, ManifestSchema) stays
-// real, so the stack still exercises the genuine filtering and naming logic.
+// Only `loadPlugins` is replaced, and it still answers the real manifests with the
+// fixture added: the synth reads capabilities from the bundled plugins (lib/plugin-capabilities.ts,
+// e.g. the one browser plugin the design capture reuses), and only the fixture is enabled below.
+// Every other export (aggregateSecretsByPlugin, getEnabledPlugins, getPluginsWithWebhook,
+// capitalize, ManifestSchema) stays real, so the stack still exercises the genuine filtering and naming logic.
 vi.mock('../plugin-loader', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../plugin-loader')>();
-  return { ...actual, loadPlugins: () => [webhookPlugin] };
+  return {
+    ...actual,
+    loadPlugins: (...args: Parameters<typeof actual.loadPlugins>) => [...actual.loadPlugins(...args), webhookPlugin],
+  };
 });
 
 // Imported AFTER the mock declaration for readability only — `vi.mock` is

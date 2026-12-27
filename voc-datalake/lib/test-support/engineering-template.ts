@@ -90,12 +90,15 @@ export function functionUrlAuthTypes(template: Template, fnId: string): unknown[
 }
 
 /** The logical ids of `role`'s IAM policies (its construct path matched as a pattern) that hold `statement` (its fields
- * matched as given). */
+ * matched as given): its inline policies and the managed ones CDK moves a long one's overflow into
+ * (`<role>OverflowPolicy<n>`, attached by the same `Roles`), which are the role's permissions just the same. */
 export function policiesWithStatement(template: Template, role: string, statement: Record<string, unknown>): string[] {
-  return Object.keys(template.findResources('AWS::IAM::Policy', {
+  const holding = {
     Properties: {
       Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(role) }]),
       PolicyDocument: Match.objectLike({ Statement: Match.arrayWith([Match.objectLike(statement)]) }),
     },
-  }));
+  };
+  return [...Object.keys(template.findResources('AWS::IAM::Policy', holding)),
+    ...Object.keys(template.findResources('AWS::IAM::ManagedPolicy', holding))];
 }
