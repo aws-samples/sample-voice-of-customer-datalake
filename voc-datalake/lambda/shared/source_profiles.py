@@ -1,8 +1,9 @@
 """Source profiles: per-source data-protection and default-tagging policy.
 
 A profile is keyed by the item's ``source_platform`` (a plugin id, ``feedback_form``,
-``manual_import`` or an admin-defined import source such as ``support_tickets``)
-and says how that source's feedback is handled: whether PII is kept, redacted or
+``manual_import`` or an admin-defined import source such as ``support_tickets``), or by that name's key in the id
+format when the name is outside it (a scraper's ``Shop Reviews`` binds to ``shop_reviews``, shared/source_keys.py,
+8.00.00), and says how that source's feedback is handled: whether PII is kept, redacted or
 reduced to derived fields only, how long items are retained, whether the source
 is restricted to explicitly granted users, and the dimension values and tags
 every item from it starts with. Stored shape (``pk SETTINGS#sources``, ``sk
@@ -67,7 +68,6 @@ from shared.legal_basis import required_legal_basis
 from shared.logging import logger
 from shared.radar_brands import radar_profile_fields
 from shared.retention_defaults import (
-    SOURCE_ID_RE,
     WINDOW_FIELDS,
     WINDOW_UNKNOWN,
     cached_state,
@@ -76,10 +76,12 @@ from shared.retention_defaults import (
     retention_days_of,
     with_platform_window,
 )
+from shared.source_keys import SOURCE_ID_RE, source_key
 from shared.workspace_config import get_config_item
 from shared.ws_repo import WorkspaceScope
 
 __all__ = [
+    'ID_FORMAT_MESSAGE',
     'NO_SOURCE_SETTINGS',
     'PII_ALLOW',
     'PII_POLICIES',
@@ -118,7 +120,8 @@ PII_POLICIES: Final = (PII_ALLOW, PII_REDACT, PII_SUMMARY_ONLY)
 
 MAX_SOURCE_PROFILES: Final = 50
 MAX_LABEL_CHARS: Final = 64
-# The days' range and SOURCE_ID_RE are shared/retention_defaults.py's, the one rule (``retention_days_of``).
+# The days' range is shared/retention_defaults.py's, the one rule (``retention_days_of``); SOURCE_ID_RE is
+# shared/source_keys.py's, the one source id format.
 #: The ids no profile is saved under (7.109.00): ``raw/csv_upload/`` and ``raw/json_upload/`` (a workspace's too) hold
 #: whole-file uploads (shared/retention.py ``whole_upload_key``), so a source of either id would archive its items'
 #: own copies beside the whole files. A profile stored under one before still loads, and a save that keeps it still
@@ -190,10 +193,19 @@ class SourceProfilesUnavailable(ServiceUnavailableError):
         super().__init__('Source settings are temporarily unavailable; please retry shortly')
 
 
+#: Why an id outside the format is refused (``_source_id``), before the key its source binds through, when it has one.
+ID_FORMAT_MESSAGE: Final = 'Source ids must be 1-48 characters of a-z, 0-9, "_" or "-", starting with a letter or digit'
+
+
 def _source_id(entry: Mapping[str, Any]) -> str:
+    """The profile's id, in the id format. A name outside it (a scraper's ``Shop Reviews``) is refused with the key its
+    source binds to (``shop_reviews``, shared/source_keys.py): a profile saved under that key applies to the source."""
     source_id = bounded_text(entry, 'id', MAX_LABEL_CHARS, 'Source id')
     if not SOURCE_ID_RE.match(source_id):
-        raise ValueError('Source ids must be 1-48 characters of a-z, 0-9, "_" or "-", starting with a letter or digit')
+        key = source_key(source_id)
+        if key is not None:
+            raise ValueError(f'{ID_FORMAT_MESSAGE}; a source named "{source_id}" takes the profile id "{key}"')
+        raise ValueError(ID_FORMAT_MESSAGE)
     return source_id
 
 
@@ -420,9 +432,20 @@ def default_pii_of(default_pii: str | None, *, workspace: bool = False) -> str:
     return default_pii or (WORKSPACE_DEFAULT_PII if workspace else PII_ALLOW)
 
 
+def _bound_profile(profiles: list[dict[str, Any]], source_id: str) -> dict[str, Any] | None:
+    """The profile ``source_id`` binds to: the one of exactly its id, else the one of its key (shared/source_keys.py:
+    a scraper's ``Shop Reviews`` binds to ``shop_reviews``); None when neither is saved."""
+    key = source_key(source_id)
+    exact = next((profile for profile in profiles if profile.get('id') == source_id), None)
+    if exact is not None or key is None or key == source_id:
+        return exact
+    return next((profile for profile in profiles if profile.get('id') == key), None)
+
+
 def profile_for(profiles: list[dict[str, Any]], source_id: str, *, default_pii: str | None,
                 workspace: bool = False) -> dict[str, Any]:
-    """The profile for ``source_id`` (a copy the caller may mutate), or the defaults.
+    """The profile ``source_id`` binds to (``_bound_profile``: its own id, else its name's key; a copy the caller may
+    mutate, whose ``id`` is the profile's), or the defaults.
 
     ``default_pii`` (required, so no caller silently gets the legacy ``allow`` on a new deployment): the scope's
     stored default (``SourceSettings.default_pii``), None when never saved, or None on purpose for a caller that reads
@@ -432,14 +455,14 @@ def profile_for(profiles: list[dict[str, Any]], source_id: str, *, default_pii: 
     profile yet); the deployment's stays allow. A built-in default (``email_intake``'s redact) is kept unless the
     scope's is stricter (``PII_POLICIES``' order).
     """
-    for profile in profiles:
-        if profile.get('id') == source_id:
-            return {
-                **_default_profile(source_id), **profile,
-                'dimension_defaults': dict(profile.get('dimension_defaults') or {}),
-                'tags': list(profile.get('tags') or []),
-                **({'radar_domains': list(profile['radar_domains'])} if 'radar_domains' in profile else {}),
-            }
+    profile = _bound_profile(profiles, source_id)
+    if profile is not None:
+        return {
+            **_default_profile(str(profile.get('id'))), **profile,
+            'dimension_defaults': dict(profile.get('dimension_defaults') or {}),
+            'tags': list(profile.get('tags') or []),
+            **({'radar_domains': list(profile['radar_domains'])} if 'radar_domains' in profile else {}),
+        }
     scope_pii = default_pii_of(default_pii, workspace=workspace)
     built_in = _BUILT_IN_DEFAULTS.get(source_id, {}).get('pii')
     pii = scope_pii if built_in is None else max(scope_pii, built_in, key=PII_POLICIES.index)
@@ -510,14 +533,17 @@ def cached_source_profile_strict(source_id: str, scope: WorkspaceScope | None = 
         raise SourceProfilesUnavailable
     profile = profile_for(settings.profiles, source_id, default_pii=settings.default_pii, workspace=scope is not None)
     windows = cached_windows_or_none()
-    merged = with_platform_window(profile, windows or {}, workspace=scope is not None)
+    # (the window is the item's own source's, by its exact id: voc-retention deletes a window's items by that id, so
+    # a name bound to a profile by its key never takes the key's window)
+    merged = {**with_platform_window({**profile, 'id': source_id}, windows or {}, workspace=scope is not None),
+              'id': profile['id']}
     return merged if windows is not None else {**merged, WINDOW_UNKNOWN: cached_state()}
 
 
 def source_profile_configured(source_id: str, scope: WorkspaceScope | None = None) -> bool:
-    """True when an admin has saved a profile for ``source_id`` (not just the defaults); raises when
-    the read failed, like ``cached_source_profile_strict``. For writers whose copy is opt-in."""
+    """True when an admin has saved a profile ``source_id`` binds to (``_bound_profile``; not just the defaults); raises
+    when the read failed, like ``cached_source_profile_strict``. For writers whose copy is opt-in."""
     profiles, failed = _cached_profiles(scope)
     if failed:
         raise SourceProfilesUnavailable
-    return any(profile.get('id') == source_id for profile in profiles)
+    return _bound_profile(profiles, source_id) is not None

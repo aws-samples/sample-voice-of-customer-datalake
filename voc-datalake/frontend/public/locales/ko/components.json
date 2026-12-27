@@ -716,7 +716,8 @@
     "addLabel": "소스 프로필 추가",
     "add": "추가",
     "addHint": "플러그인, feedback_form, manual_import 중에서 고르거나 sales_csv 같은 가져오기 소스 ID를 입력하세요.",
-    "scraperHint": "웹 스크레이퍼의 리뷰는 스크레이퍼 이름을 소스 ID로 사용하므로, 이 형식의 이름(소문자, 숫자, _ 또는 -, 예: trustpilot_reviews)을 가진 스크레이퍼만 프로필을 가질 수 있습니다.",
+    "scraperHint": "웹 스크레이퍼의 리뷰는 스크레이퍼 이름을 소스로 사용합니다. ID 형식에 맞지 않는 이름은 키로 연결됩니다(Shop Reviews는 shop_reviews, www.example.com은 www_example_com). 해당 ID로 저장한 프로필이 스크레이퍼에 적용됩니다.",
+    "savedAs": "{{id}}(으)로 저장됩니다. 이 이름의 소스 리뷰에 이 프로필이 적용됩니다.",
     "problems": {
       "tooMany": "소스 프로필은 최대 {{max, number}}개입니다.",
       "tooManyWindows": "보존 기간은 최대 {{max, number}}개입니다.",

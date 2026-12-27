@@ -99,7 +99,10 @@ only restriction is categories (every source), `/metrics/categories` and the
 exactly for any window, all time included. Summary sentiment and urgency (which
 no per-category counter keeps) and every route under a source rule come from
 the item walk, which pushes the caller's scope into each day's query
-(`shared/category_scope_query.py`) so its cap counts only visible reviews. The
+(`shared/category_scope_query.py`) so its cap counts only visible reviews; an
+explicit source grant is not pushed down (8.00.00: it admits a scraper named outside
+the id format by its name's key as well, `docs/source-policies.md` → Web scrapers),
+so a caller with one has the cap count every source's rows of their categories. The
 aggregate routes (summary, categories, sentiment, sources, personas, dimensions,
 `/feedback/entities`) read slim rows with a cap of 100,000 rows per request and per
 import day, the `/feedback/problems` capacity; the list routes (`/feedback`,

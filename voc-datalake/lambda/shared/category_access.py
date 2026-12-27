@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from shared.project_access import Caller
 from shared.scoped_keys import scoped_pk
+from shared.source_keys import source_key_or_name
 
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
@@ -135,11 +136,16 @@ def admits(scope: CategoryScope, category: object) -> bool:
 
 
 def admits_source(scope: CategoryScope, source: object) -> bool:
-    """True when ``scope``'s SOURCE rule may see reviews from ``source`` (a ``source_platform``)."""
+    """True when ``scope``'s SOURCE rule may see reviews from ``source`` (a ``source_platform``).
+
+    A grant or a restriction names a source id; a source whose name is outside the id format (a scraper's ``Shop
+    Reviews``) is matched by its key (``shop_reviews``, shared/source_keys.py) as well as by its name, so the source
+    is never hidden under one form of its name and shown under the other (8.00.00)."""
     name = source if isinstance(source, str) else ''
+    forms = {name, source_key_or_name(name)}
     if scope.source_allow is not None:
-        return name in scope.source_allow
-    return name not in scope.source_deny
+        return not forms.isdisjoint(scope.source_allow)
+    return forms.isdisjoint(scope.source_deny)
 
 
 def admits_item(scope: CategoryScope, item: Mapping[str, Any]) -> bool:

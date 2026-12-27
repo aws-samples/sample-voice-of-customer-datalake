@@ -1,15 +1,22 @@
 /** knownSourceIds: the source ids reviews really carry (docs/source-policies.md). */
 import { describe, expect, it } from 'vitest'
-import { knownSourceIds, newIdProblem, newProfile } from './sourceDraft'
+import { knownSourceIds, newIdProblem, newProfile, newProfileId } from './sourceDraft'
 
 describe('knownSourceIds', () => {
-  it('lists plugins, the platform sources and valid scraper names, never the webscraper plugin id', () => {
-    expect(knownSourceIds(['webscraper', 'github_issues'], ['trustpilot_reviews', 'Shop Reviews', 'www.example.com']))
-      .toStrictEqual(['github_issues', 'trustpilot_reviews', 'feedback_form', 'manual_import'])
+  it('lists plugins, the platform sources and each scraper name\'s key, never the webscraper plugin id', () => {
+    expect(knownSourceIds(['webscraper', 'github_issues'], ['trustpilot_reviews', 'Shop Reviews', 'www.example.com', '!!!']))
+      .toStrictEqual(['github_issues', 'trustpilot_reviews', 'shop_reviews', 'www_example_com', 'feedback_form', 'manual_import'])
   })
 
   it('works without scrapers', () => {
     expect(knownSourceIds(['webscraper'])).toStrictEqual(['feedback_form', 'manual_import'])
+  })
+})
+
+describe('newProfileId', () => {
+  it('saves a scraper name under its key and an id in the format as it is (8.00.00)', () => {
+    expect([newProfileId('Shop Reviews'), newProfileId('support_tickets'), newProfileId('!!!')])
+      .toStrictEqual(['shop_reviews', 'support_tickets', '!!!'])
   })
 })
 

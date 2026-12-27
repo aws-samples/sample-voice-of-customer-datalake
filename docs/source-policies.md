@@ -125,12 +125,23 @@ scope gets, so everyone who builds a form sees it, not only the scope's editors.
 
 **Web scrapers.** A scraper's reviews do not carry the plugin id `webscraper`: each scraper
 writes its own **name** (`name` in its config; the page's host name when it has none) as
-`source_platform`, so a `webscraper` profile never matches anything. To give a scraper a
-profile, name the scraper in the id format (for example `example_air_reviews`) and create a
-profile with exactly that id. A scraper whose name has spaces, capitals or dots (such as
-`Shop Reviews` or `www.example.com`) cannot have a profile until it is renamed, and renaming it
-changes the source of its new reviews only. **Administration → Privacy & access → Source policies** suggests the scraper names
-that fit the format, and never suggests `webscraper`.
+`source_platform`, so a `webscraper` profile never matches anything. Since 8.00.00 a source whose
+name is outside the id format binds to the name's **key** (`lambda/shared/source_keys.py`): the name
+decomposed, its accents dropped, lower-cased, each run of other characters made one `_`, `_` and `-`
+trimmed from the ends (`Shop Reviews` → `shop_reviews`, `www.example.com` → `www_example_com`,
+`Café Reviews` → `cafe_reviews`; a name that leaves nothing, or more than 48 characters, has no key
+and no profile). A profile saved under the key applies to the scraper's reviews, and so do the
+restricted-source rule and a person's source grants: an item is hidden, or shown, under every form
+of its name alike (the API, the processor, the feedback reads, the assistant's own reads and Radar).
+A name already in the id format is its own key, so every profile saved before keeps matching what it
+matched; two names with one key (`Shop Reviews` and `shop_reviews`) are one source to the profiles
+and to the access rules. A profile of exactly the name wins over one of its key. The ids themselves
+stay in the format: `PUT /settings/sources` refuses `Shop Reviews` (400) and names the id it binds
+through (`… a source named "Shop Reviews" takes the profile id "shop_reviews"`), and **Administration
+→ Privacy & access → Source policies** lists each scraper by its key, adds a name typed outside the
+format under its key ("Saved as shop_reviews"), and never suggests `webscraper`. A retention window
+still names a source's own id (voc-retention deletes a window's items by that very id), so a scraper
+named outside the format takes no window from its key.
 
 ## PII handling at ingestion
 

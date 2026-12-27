@@ -15,6 +15,11 @@ ROWS = [
     {'pk': 'd', 'category': '', 'source_platform': 'tickets'},   # empty -> 'other'
     {'pk': 'e', 'category': 'delivery'},                         # no source
 ]
+#: A scraper's rows under its name and under that name's key (shared/source_keys.py: `Shop Reviews` -> `shop_reviews`).
+NAMED_ROWS = [
+    {'pk': 'f', 'category': 'delivery', 'source_platform': 'Shop Reviews'},
+    {'pk': 'g', 'category': 'delivery', 'source_platform': 'shop_reviews'},
+]
 
 
 @pytest.fixture
@@ -37,7 +42,6 @@ def _admitted(table, scope: CategoryScope) -> set[str]:
 @pytest.mark.parametrize('scope', [
     CategoryScope(all=False, categories=frozenset({'delivery'})),
     CategoryScope(all=False, categories=frozenset({'other'})),
-    CategoryScope(all=True, source_allow=frozenset({'web'})),
     CategoryScope(all=True, source_deny=frozenset({'tickets'})),
     CategoryScope(all=False, categories=frozenset({'delivery', 'other'}), source_deny=frozenset({'web'})),
 ])
@@ -61,3 +65,27 @@ def test_admits_nothing():
 
 def test_combine_skips_none():
     assert combine(None, None) is None
+
+
+def test_an_explicit_source_grant_is_never_pushed_down():
+    # (it admits a name by its key too, which no IN of the granted ids names: pushed, it would hide `Shop Reviews`)
+    assert scope_filter(CategoryScope(all=True, source_allow=frozenset({'web'}))) is None
+
+
+@pytest.fixture
+def named_table(table):
+    for row in NAMED_ROWS:
+        table.put_item(Item=row)
+    return table
+
+
+@pytest.mark.parametrize('scope', [
+    CategoryScope(all=True, source_allow=frozenset({'shop_reviews'})),
+    CategoryScope(all=True, source_deny=frozenset({'shop_reviews'})),
+    CategoryScope(all=False, categories=frozenset({'delivery'}), source_deny=frozenset({'web'})),
+], ids=['granted', 'restricted', 'restricted-with-categories'])
+def test_the_pushed_down_scope_reads_every_row_the_policy_admits_whatever_the_names_form(named_table, scope):
+    policy = {row['pk'] for row in [*ROWS, *NAMED_ROWS] if admits_item(scope, row)}
+    assert policy <= _admitted(named_table, scope)
+    # (and both forms of the name fall on the same side of the rule)
+    assert ('f' in policy) == ('g' in policy)

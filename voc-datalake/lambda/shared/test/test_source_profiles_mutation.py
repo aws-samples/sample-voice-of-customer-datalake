@@ -54,7 +54,8 @@ def _table(sources: list[dict]) -> MagicMock:
 
 class TestEveryRefusalNamesItsCause:
     @pytest.mark.parametrize(('entry', 'message'), [
-        ({'id': 'Bad Id'}, _ID_MESSAGE),
+        ({'id': 'Bad Id'}, f'{_ID_MESSAGE}; a source named "Bad Id" takes the profile id "bad_id"'),
+        ({'id': '!!'}, _ID_MESSAGE),
         ({'id': 5}, 'Source id must be a string'),
         ({'id': 'a' * 65}, 'Source id must be at most 64 characters'),
         ({'id': 's', 'dimension_defaults': ['product']}, 'Source "s" dimension_defaults must be an object'),

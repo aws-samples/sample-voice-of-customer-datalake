@@ -716,7 +716,8 @@
     "addLabel": "ソースプロファイルを追加",
     "add": "追加",
     "addHint": "プラグイン、feedback_form、manual_import を選ぶか、sales_csv のようなインポートソース ID を入力します。",
-    "scraperHint": "Web スクレイパーのレビューはスクレイパー名をソース ID として持つため、この形式の名前(小文字、数字、_ または -。例: trustpilot_reviews)のスクレイパーだけがプロファイルを持てます。",
+    "scraperHint": "Web スクレイパーのレビューはスクレイパー名をソースとして持ちます。ID 形式に合わない名前はそのキーで結び付きます(Shop Reviews は shop_reviews、www.example.com は www_example_com)。その ID で保存したプロファイルがスクレイパーに適用されます。",
+    "savedAs": "{{id}} として保存されます。この名前のソースのレビューにこのプロファイルが適用されます。",
     "problems": {
       "tooMany": "ソースプロファイルは最大 {{max, number}} 件です。",
       "tooManyWindows": "保持期間は最大 {{max, number}} 件です。",

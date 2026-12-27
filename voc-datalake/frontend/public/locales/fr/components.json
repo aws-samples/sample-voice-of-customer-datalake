@@ -740,7 +740,8 @@
     "addLabel": "Ajouter un profil de source",
     "add": "Ajouter",
     "addHint": "Choisissez un plugin, feedback_form ou manual_import, ou saisissez un id de source d'import comme sales_csv.",
-    "scraperHint": "Les avis d'un scraper web portent le nom du scraper comme id de source : seul un scraper nommé dans ce format (minuscules, chiffres, _ ou -, par exemple trustpilot_reviews) peut avoir un profil.",
+    "scraperHint": "Les avis d'un scraper web portent le nom du scraper comme source. Un nom hors du format d'id est rattaché par sa clé : Shop Reviews à shop_reviews, www.example.com à www_example_com ; un profil enregistré sous cet id s'applique donc au scraper.",
+    "savedAs": "Enregistré sous {{id}} : les avis d'une source de ce nom prennent son profil.",
     "problems": {
       "tooMany": "{{max, number}} profils de source au maximum.",
       "tooManyWindows": "Au plus {{max, number}} durées de conservation.",

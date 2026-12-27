@@ -716,7 +716,8 @@
     "addLabel": "添加来源配置",
     "add": "添加",
     "addHint": "选择插件、feedback_form 或 manual_import,或输入导入来源 ID(如 sales_csv)。",
-    "scraperHint": "网页抓取器的评论以抓取器名称作为来源 ID,因此只有按此格式命名的抓取器(小写字母、数字、_ 或 -,例如 trustpilot_reviews)才能设置配置文件。",
+    "scraperHint": "网页抓取器的评论以抓取器名称作为来源。不符合 ID 格式的名称通过其键关联:Shop Reviews 对应 shop_reviews,www.example.com 对应 www_example_com,因此以该 ID 保存的配置文件适用于该抓取器。",
+    "savedAs": "将保存为 {{id}}:此名称的来源的评论将使用此配置文件。",
     "problems": {
       "tooMany": "最多 {{max, number}} 个来源配置。",
       "tooManyWindows": "最多 {{max, number}} 个保留期限。",
