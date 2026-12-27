@@ -137,6 +137,7 @@ from shared.project_keys import (
     project_partitions,
     project_pk,
     project_registry_key,
+    project_registry_pk,
     review_link_key,
     review_link_registry_key,
     review_link_registry_pk,
@@ -867,42 +868,70 @@ def _scraper_runs(ctx: Context) -> list[str]:
     return [scraper_run_pk(ctx.scope, scraper_id) for scraper_id in sorted(ids)]
 
 
-#: A prototype row's key and the pin form id it stores (shared/prototype_pins.py ``PIN_FORM_FIELD``, 3h-S7).
+#: A prototype row's key and the pin form id it stores (shared/prototype_pins.py ``PIN_FORM_FIELD``, 3h-S7). The
+#: page's ``Limit`` and ``ConsistentRead`` are ``list_stage``'s.
 _PROTOTYPE_FORM: Final = {'Select': 'SPECIFIC_ATTRIBUTES', 'ProjectionExpression': '#pk, #sk, #pf',
                           'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#pf': PIN_FORM_FIELD},
-                          'sort_condition': 'begins_with(#sk, :prototype)', 'ConsistentRead': True,
+                          'sort_condition': 'begins_with(#sk, :prototype)',
                           'ExpressionAttributeValues': {':prototype': PROTOTYPE_SK_PREFIX}}
+#: The pins entry's name, and its kind in the inventory.
+PIN_FAMILY: Final = 'prototype_pins'
+#: Its listing's stages, one Query a step: the forms partition's pages, then the project registry and each listed
+#: project's ``PROTOTYPE#`` rows (``list_stage``); then the listed pin partitions' rows (``walk_listed``).
+_PIN_FORMS_STAGE: Final = 'forms'
+_PIN_PROTOTYPES_STAGE: Final = 'prototypes'
 
 
-def _prototype_forms(ctx: Context) -> Iterator[str]:
-    """The pin form each prototype row of the workspace's projects names (``form_id_of``: its stored form since
-    3h-S7, else the deployment's ``pin_form_id`` of its document), as voc-retention's erasure finds them
-    (jobs/retention/pins.py): each project its registry lists (``iter_registered_project_ids``; an id not shaped like
-    one names no partition, skipped), its ``PROTOTYPE#`` rows read for their key and stored form alone, strongly
-    consistent. All of it in the listing's one step, which cannot hand over: about one Query per id the registry
-    ever held, so a few thousand projects fit an invocation, and one past that restarts the listing each try (a
-    paged listing is a follow-up, most wanted for M4's discard of the migration's default, which holds every
-    project the deployment had and runs each page under the migration lock)."""
-    for project_id in iter_registered_project_ids(ctx.project_claims, workspace=ctx.scope):
-        if not LONG_OPAQUE_ID_RE.fullmatch(project_id):
-            continue
-        for row in ctx.projects.iter_query('pk', project_pk(project_id, workspace=ctx.scope), **_PROTOTYPE_FORM):
-            yield prototype_row_form(row)
+def _note_pin_forms(ctx: Context, forms: Iterable[object]) -> None:
+    """``PINS#{form}`` of each pin form among ``forms`` listed under ``prototype_pins`` (only a pin form's id, the
+    erasure's rule, jobs/retention/pins.py: a hand-made form id is no pin form)."""
+    note(ctx, PIN_FAMILY, (pins_pk(form, workspace=ctx.scope) for form in forms if is_pin_form_id(form)))
 
 
-def _pin_partitions(ctx: Context) -> list[str]:
+def _registered_project_partitions(scope: WorkspaceScope) -> Callable[[list[dict[str, Any]]], list[str]]:
+    """A page of the project registry's rows → each listed project's own partition (an id not shaped like one names
+    no partition, skipped: the claim's own rule)."""
+    def named(rows: list[dict[str, Any]]) -> list[str]:
+        ids = (str(row.get('sk') or '') for row in rows)
+        return [project_pk(project_id, workspace=scope) for project_id in ids
+                if LONG_OPAQUE_ID_RE.fullmatch(project_id)]
+    return named
+
+
+def _pin_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     """``PINS#{form}`` of every pin form the workspace has (7.98.00, 3g-pin: a pin form's pins live in a partition of
-    their own, which no other row names), found two ways, before either goes: the forms partition's ``FORM#pf_…`` rows
-    (before ``feedback_forms``, after this family), and the pin form each prototype row names (``_prototype_forms``,
-    before ``projects``). The forms page's delete removes a form's row and keeps its pins, and a project's or a
-    prototype's delete keeps its form and pins, so either way alone leaves some behind (VBF-4). Still out of reach:
-    the pins of a form deleted from the forms page whose prototype row is gone too (the erasure's own gap, 3g-pin2)."""
-    forms = (str(row.get('sk') or '').removeprefix('FORM#')
-             for row in ctx.aggregates.iter_query('pk', pin_forms_pk(workspace=ctx.scope), **KEYS_ONLY)
-             if str(row.get('sk') or '').startswith(PIN_FORM_SK_PREFIX))
-    # Only a pin form's id (the erasure's rule, jobs/retention/pins.py): a hand-made form id is no pin form.
-    found = {*forms, *_prototype_forms(ctx)}
-    return [pins_pk(form, workspace=ctx.scope) for form in sorted(found) if is_pin_form_id(form)]
+    their own, which no other row names), found two ways, before either goes, then each deleted in full. Stage
+    ``forms``: the forms partition's ``FORM#pf_…`` rows a page at a time (before ``feedback_forms``, after this entry).
+    Stage ``prototypes`` (8.01.00, G112: paged, so a registry of any size hands over like any other sweep instead of
+    restarting its listing each try, M4's discard of the migration's default the largest): the pin form each
+    prototype row names (``prototype_row_form``: its stored form since 3h-S7, else the deployment's ``pin_form_id`` of
+    its document), as voc-retention's erasure finds them (jobs/retention/pins.py), from each project the registry
+    ``WS#{ws}#PROJECT_IDS`` lists, a page of the registry or of one project's ``PROTOTYPE#`` rows (their key and
+    stored form alone, strongly consistent) a step, before ``projects`` (``list_stage``: the registry is not this
+    entry's to delete). The forms page's delete removes a form's row and keeps its pins, and a project's or a
+    prototype's delete keeps its form and pins, so either way alone leaves some behind (VBF-4). Then each listed
+    partition's rows (``walk_listed``). Still out of reach: the pins of a form deleted from the forms page whose
+    prototype row is gone too (the erasure's own gap, 3g-pin2)."""
+    here = cursor or {'stage': _PIN_FORMS_STAGE, 'start': None}
+    stage = here.get('stage')
+    if stage == _PIN_FORMS_STAGE:
+        page = _page(ctx.aggregates, 'pk', pin_forms_pk(workspace=ctx.scope), here.get('start'), Limit=PAGE,
+                     ConsistentRead=True, **KEYS_ONLY)
+        _note_pin_forms(ctx, (str(row.get('sk') or '').removeprefix('FORM#') for row in items(page)
+                              if str(row.get('sk') or '').startswith(PIN_FORM_SK_PREFIX)))
+        following = last_key(page)
+        return Batch([], {'stage': _PIN_FORMS_STAGE, 'start': following} if following
+                     else {'stage': _PIN_PROTOTYPES_STAGE, **LIST_START})
+    if stage == _PIN_PROTOTYPES_STAGE:
+        rows, following = list_stage(ctx.projects, project_registry_pk(workspace=ctx.scope), here,
+                                     _registered_project_partitions(ctx.scope), list_query=KEYS_ONLY,
+                                     row_query=_PROTOTYPE_FORM)
+        _note_pin_forms(ctx, (prototype_row_form(row) for row in rows))
+        if following is None:
+            return Batch([], {'inv': None, 'todo': [], 'inv_done': False, 'start': None})
+        return Batch([], following)
+    # The rows stage: a walk's cursor carries no ``stage`` (``walk_listed`` builds its own).
+    return walk_listed(ctx, ctx.aggregates, PIN_FAMILY, here)
 
 
 def _import_run_list(scope: WorkspaceScope) -> str:
@@ -2136,9 +2165,6 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'logs': _logs,
     'scraper_runs': _scraper_runs,
     'plugin_configs': lambda ctx: [plugin_config_pk(ctx.scope), plugin_config_history_pk(ctx.scope)],
-    # The prototype pins of each pin form (7.98.00, 3g-pin), found through the forms partition and the projects'
-    # prototype rows (VBF-4), so before either goes.
-    'prototype_pins': _pin_partitions,
     # The forms partition and, beside it, the forms' test responses (7.55.00's AI review: their own partition, so
     # voc-retention's delete names it alone, shared/form_test_responses.py).
     'feedback_forms': lambda ctx: [ctx.scope.key(FEEDBACK_FORM_PK), ctx.scope.key(TEST_RESPONSES_PK)],
@@ -2182,8 +2208,8 @@ PARTITION_FAMILY_GRANTS: Final = {'feedback_boards': 'featureRequests'}
 #: What each partition family's Query adds: voc-participants' rows are read by their keys alone (``KEYS_ONLY``: the
 #: role's Query there requires it, and no address of the boards' audience is ever read).
 PARTITION_FAMILY_QUERIES: Final[Mapping[str, Mapping[str, Any]]] = {'participant_settings': KEYS_ONLY}
-#: The tables a family's listing reads beside its own, by grant: the pins' through the projects' prototype rows
-#: (``_prototype_forms``, VBF-4).
+#: The tables an entry's listing reads beside its own, by grant: the pins' through the projects' prototype rows
+#: (``_pin_pages``, VBF-4; its own entry since 8.01.00, G112).
 PARTITION_FAMILY_READS: Final[Mapping[str, tuple[str, ...]]] = {'prototype_pins': ('projects',)}
 
 
@@ -2202,8 +2228,12 @@ SWEEPS: Final = (
           tombstone=_tombstone_feedback, note=_note_counters, grants=('feedback', 'aggregates', 'tombstones')),
     Sweep('counters', 'aggregates', _counter_pages, delete_keys(lambda ctx: ctx.aggregates),
           grants=('aggregates', 'metricTypeIndex', 'workspaceCounterIndex')),
-    *(_family(name) for name in ('source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
-                                 'prototype_pins', 'feedback_forms')),
+    *(_family(name) for name in ('source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs')),
+    # The prototype pins of each pin form (7.98.00, 3g-pin), found through the forms partition and the projects'
+    # prototype rows (VBF-4), so before either goes; its listing paged (8.01.00, G112).
+    Sweep(PIN_FAMILY, 'aggregates', _pin_pages, delete_keys(lambda ctx: ctx.aggregates),
+          grants=('aggregates', *PARTITION_FAMILY_READS[PIN_FAMILY])),
+    _family('feedback_forms'),
     owner_list_sweep('import_runs', OWNER_LISTS['import_runs']),
     _family('manual_import_jobs'),
     _family('erasure_jobs'),

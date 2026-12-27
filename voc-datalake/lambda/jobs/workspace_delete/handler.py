@@ -66,6 +66,7 @@ from jobs.workspace_delete.sweeps import (
     OWNER_LISTS,
     PARTITION_FAMILIES,
     PARTITION_FAMILY_TABLES,
+    PIN_FAMILY,
     SWEEPS,
     WORK_PARTITION,
     Context,
@@ -651,6 +652,8 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('credentials', _credentials_left),
     ('feedback', _listed('feedback', 'feedback')),
     ('counters', _listed('counter', 'aggregates')),
+    # (8.01.00, G112) the pins' own entry, its listing paged: each pin partition it listed
+    (PIN_FAMILY, _listed(PIN_FAMILY, 'aggregates')),
     *((name, _listed(name, PARTITION_FAMILY_TABLES.get(name, 'aggregates'))) for name in PARTITION_FAMILIES),
     *((name, _owner_list_left(owners)) for name, owners in OWNER_LISTS.items()),
     ('watermarks', _watermark_listings_left),
