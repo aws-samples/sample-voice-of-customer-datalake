@@ -474,9 +474,11 @@ worker's lineage pass removes an erased review's id from a refresh entry (the en
 - The pack, the freshness count and the refresh act in the request's scope: in a workspace, its personas and its
   feedback. So does saving one (8.00.00): in a workspace the `focus_group` document is the workspace's project's, its
   cited reviews checked against the workspace's own feedback with the saver's categories there.
-- MCP: no focus group tool. The global server's tool list is at its token budget (TENETS.md tenet 4 records the gap);
-  an API client runs one through `POST /chat/stream` with a signed-in person's token, as the web app does, and an MCP
-  client reads a saved one with `documents_get`.
+- MCP (8.00.00, [mcp.md → Tools](mcp.md#tools)): `projects_get` with `persona_ids` reads the evidence pack and with
+  `fresh_for` one persona's freshness count; `projects_generate` with `step: persona_evidence` is Refresh evidence; an
+  MCP client reads a saved focus group with `documents_get`. Running a focus group stays the stream's, by design: its
+  rounds are model calls on the assistant's chat model, while an MCP client brings its own model and grounds it on the
+  pack. An API client runs one through `POST /chat/stream` with a signed-in person's token, as the web app does.
 
 ## Validate
 

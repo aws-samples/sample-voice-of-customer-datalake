@@ -59,7 +59,7 @@ WRITE_TOOLS = {'documents_create', 'documents_update', 'documents_revise_from_co
                'documents_mark_comments_addressed', 'projects_generate', 'feedback_edit', 'prioritization_score',
                'feature_requests_write', 'documents_draft_prototype_revision', 'documents_apply_prototype_draft',
                'documents_discard_prototype_draft', 'documents_set_prototype_walkthrough',
-               'documents_draft_prototype_walkthrough', 'product_write'}
+               'documents_draft_prototype_walkthrough', 'product_write', 'documents_update_prototype_pin'}
 
 
 def _values_in(reply: McpReply, values: Iterable[str]) -> set[str]:

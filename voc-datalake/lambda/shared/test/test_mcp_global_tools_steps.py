@@ -27,6 +27,9 @@ class TestGenerate:
         # 7.68.00: the Validate step's two documents, each its own route (the plan by AI: a person writes one by hand).
         ({'step': 'validation_plan'}, '/projects/proj_1/validation/plan', {}),
         ({'step': 'validation_report', 'title': 'ignored'}, '/projects/proj_1/validation/report', {}),
+        # 8.00.00: the persona card's Refresh evidence, folded in as a step (no job).
+        ({'step': 'persona_evidence', 'persona_id': 'per_1', 'count': 9}, '/projects/proj_1/personas/per_1/evidence/refresh',
+         {}),
     ])
     def test_each_step_is_its_route(self, args, path, body):
         request = _build('projects_generate', args)
@@ -39,12 +42,12 @@ class TestGenerate:
         with pytest.raises(InvalidToolArgument) as caught:
             _build('projects_generate', {'step': step, 'document_id': 'd1'})
         assert str(caught.value) == ('step must be one of: personas, research, prfaq, prd, prototype, validation_plan, '
-                                     'validation_report')
+                                     'validation_report, persona_evidence')
 
     def test_its_schema_offers_only_the_methodology_steps(self):
         properties = TOOLS_BY_NAME['projects_generate'].input_schema['properties']
         assert properties['step']['enum'] == ['personas', 'research', 'prfaq', 'prd', 'prototype', 'validation_plan',
-                                              'validation_report']
+                                              'validation_report', 'persona_evidence']
         assert not {'document_id', 'thread_ids', 'mark_addressed'} & set(properties)
 
     def test_a_project_is_required(self):
@@ -178,8 +181,8 @@ class TestPrototypeDrafts:
 
     def test_the_schema_offers_pin_ids_up_to_50(self):
         properties = TOOLS_BY_NAME[DRAFT].input_schema['properties']
-        assert properties['pin_ids'] == {'type': 'array', 'items': {'type': 'string', 'pattern': '^[A-Za-z0-9_-]{1,128}$'},
-                                         'minItems': 1, 'maxItems': 50}
+        # 8.00.00: the id rule is said once, in the server's instructions; the route checks each pin id.
+        assert properties['pin_ids'] == {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 50}
 
     def test_the_applied_answer_keeps_the_incorporation(self):
         payload = {'success': True, 'document': {'document_id': 'd4', 'prototype_url': SIGNED},

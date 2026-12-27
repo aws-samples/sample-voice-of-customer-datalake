@@ -23,6 +23,10 @@ do for the web app.
   prototype draft from an instruction, read, applied as the next version, or discarded
   (docs/prototype-builder.md, part 2). The draft's signed preview URL never leaves: a
   token holder reads the summary only.
+* ``documents_update_prototype_pin`` (8.00.00) replies to, resolves or reopens one tester pin (the pin routes the
+  prototype page uses; its answer is the pin's status, never a tester's text).
+* ``projects_generate`` with ``step: persona_evidence`` (8.00.00) is the persona card's Refresh evidence: the
+  newest matching reviews appended to one persona's evidence, its text never rewritten (docs/project-workspace.md).
 * ``radar_read`` reads other brands' reviews (docs/radar.md).
 * ``feedback_edit`` corrects one review's category, or its dimensions and tags.
 """
@@ -53,7 +57,7 @@ from shared.mcp_global_kit import (
 )
 from shared.methodology import STEPS, VALIDATION_DOCUMENT_TYPES
 from shared.prototype_drafts import MAX_INSTRUCTION_CHARS
-from shared.prototype_pins import MAX_BATCH_PINS
+from shared.prototype_pins import MAX_BATCH_PINS, MAX_REPLY_CHARS
 from shared.prototype_walkthrough import MAX_STEPS as MAX_WALKTHROUGH_STEPS
 
 MAX_BRIEF_CHARS: Final = 4000
@@ -74,7 +78,14 @@ LEGACY_REVISE_STEP: Final = 'revise'
 #: What ``projects_generate`` starts: every methodology step's artifact but Validate's own, which is two documents
 #: (7.68.00, shared/project_validation_routes.py): its plan and its report.
 VALIDATION_STEPS: Final = VALIDATION_DOCUMENT_TYPES
-GENERATE_STEPS: Final = (*(step for step in STEPS if step != 'validation'), *VALIDATION_STEPS)
+#: The persona card's Refresh evidence (8.00.00): one persona's newest matching reviews appended to its evidence, no
+#: job (POST …/personas/{persona_id}/evidence/refresh), folded in to keep tools/list small.
+EVIDENCE_STEP: Final = 'persona_evidence'
+GENERATE_STEPS: Final = (*(step for step in STEPS if step != 'validation'), *VALIDATION_STEPS, EVIDENCE_STEP)
+_EVIDENCE_FIELDS: Final = ('persona_id', 'added', 'evidence_refreshed_at')
+#: `documents_update_prototype_pin`'s actions, each its own route.
+PIN_ACTIONS: Final = ('reply', 'resolve', 'reopen')
+_PIN_FIELDS: Final = ('pin_id', 'status', 'addressed_by')
 
 
 def _step_request(step: str, project: str, title: str | None, brief: str | None,
@@ -95,6 +106,9 @@ def _step_request(step: str, project: str, title: str | None, brief: str | None,
         return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/validation/plan', body={})
     if step == 'validation_report':
         return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/validation/report', body={})
+    if step == EVIDENCE_STEP:
+        persona = id_arg(args, 'persona_id')
+        return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/personas/{persona}/evidence/refresh', body={})
     body = {'doc_type': step, **({'title': title} if title else {}), **({'feature_idea': brief} if brief else {})}
     return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{project}/document', body=body)
 
@@ -148,9 +162,40 @@ def legacy_revise(args: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
 
 
 def _started(payload: object, args: Mapping[str, Any]) -> object:
-    """The start answer: the step, the job and the route's methodology block (absent for personas)."""
+    """The start answer: the step, the job and the route's methodology block (absent for personas); a refresh's
+    count and time instead (its stored entries name who refreshed by Cognito subject: never answered here)."""
     answer = payload if isinstance(payload, Mapping) else {}
-    return {'step': args.get('step'), **{key: answer[key] for key in _START_FIELDS if key in answer}}
+    fields = _EVIDENCE_FIELDS if args.get('step') == EVIDENCE_STEP else _START_FIELDS
+    return {'step': args.get('step'), **{key: answer[key] for key in fields if key in answer}}
+
+
+def _update_pin(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    """Reply to (``text``), resolve or reopen pin ``pin_id`` of prototype ``document_id``: the route checks the pin is
+    the prototype's and may move, and screens the reply's text; its 400 or 409 is the tool's error."""
+    action = args.get('action')
+    if action not in PIN_ACTIONS:
+        raise InvalidToolArgument(f'action must be one of: {", ".join(PIN_ACTIONS)}')
+    text = text_arg(args, 'text', max_length=MAX_REPLY_CHARS, required=action == 'reply')
+    if text is not None and action != 'reply':
+        raise InvalidToolArgument('text goes with action reply only')
+    p, d, pin = require_project(project), id_arg(args, 'document_id'), id_arg(args, 'pin_id')
+    if action == 'reply':
+        return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/prototypes/{d}/pins/{pin}/replies',
+                            body={'text': text})
+    if action == 'resolve':
+        return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/prototypes/{d}/pins/{pin}/resolve', body={})
+    return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/prototypes/{d}/pins/{pin}/reopen', body={})
+
+
+def _pin_updated(payload: object, _args: Mapping[str, Any]) -> dict:
+    """The pin's id, status and addressing revision with its reply count: never a tester's comment or reply text
+    (a pin may be flagged, so its text stays out of a model's context as documents_list_prototype_feedback keeps it)."""
+    answer = payload if isinstance(payload, Mapping) else {}
+    pin = answer.get('pin') if isinstance(answer.get('pin'), Mapping) else {}
+    replies = pin.get('replies')
+    return {'success': answer.get('success'),
+            'pin': {**{key: pin.get(key) for key in _PIN_FIELDS},
+                    'replies': len(replies) if isinstance(replies, list) else 0}}
 
 
 def _revise_started(payload: object, _args: Mapping[str, Any]) -> dict:
@@ -306,72 +351,71 @@ _THREAD_IDS = {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'max
 STEP_TOOLS: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
         'projects_generate', 'Start a methodology step',
-        'Start a methodology step in a project: `step` personas (adds `count`, never replaces), research (`brief` = '
-        'the question), prfaq or prd (`brief` = the idea; from customer feedback), prototype (from the newest PRD '
-        'or PR/FAQ; refused without one), validation_plan or validation_report. Answers a job_id for '
-        'projects_get_job and a `methodology` block: tell the user its skipped steps and warnings. A PR/FAQ or PRD '
-        'needs the user and the project owner to work AI-driven. Confirm with the user first.',
+        'Start a methodology step: `step` personas (adds `count`, never replaces), research (`brief` = the '
+        'question), prfaq or prd (`brief` = the idea; the user and the project owner must work AI-driven), '
+        'prototype (from the newest PRD or PR/FAQ), validation_plan or validation_report: a job_id for '
+        'projects_get_job and a `methodology` block (tell the user its skipped steps and warnings); '
+        "persona_evidence: add `persona_id`'s newest matching reviews to its evidence.",
         schema({'project_id': PROJECT_ID_SCHEMA, 'step': {'type': 'string', 'enum': list(GENERATE_STEPS)},
                 'title': {'type': 'string', 'maxLength': MAX_TITLE_CHARS},
                 'brief': {'type': 'string', 'maxLength': MAX_BRIEF_CHARS},
-                'count': {'type': 'integer', 'minimum': 1, 'maximum': MAX_PERSONAS_PER_GENERATION}}, ('step',)),
+                'count': {'type': 'integer', 'minimum': 1, 'maximum': MAX_PERSONAS_PER_GENERATION},
+                'persona_id': ID_SCHEMA}, ('step',)),
         _generate, _started, write=True, project_scoped=True),
     GlobalTool(
         'projects_get_job', 'Get a project job',
-        'Read a project job by `job_id` (from projects_generate, documents_revise_from_comments or a draft tool): '
-        'status, progress, result. Poll until `status` is completed (the result names the document with its '
-        'methodology block, or the revision outcome) or failed.',
+        'A project job by `job_id` (from projects_generate, documents_revise_from_comments or a draft tool): '
+        'status, progress, result. Poll until completed (the document with its methodology block, or the revision '
+        'outcome) or failed.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'job_id': ID_SCHEMA}, ('job_id',)),
         _get_job, _job, project_scoped=True),
     GlobalTool(
         'documents_revise_from_comments', 'Revise from comments',
-        '"Revise from comments" on a PR/FAQ or PRD `document_id`: the AI reads the answered review threads not yet '
-        'addressed (or `thread_ids`, up to 50) and the evidence, and suggests changes. Answers a job_id for '
-        'projects_get_job: `recommendations` (nothing written), or, if the user and the project owner work '
-        'AI-driven, `applied` (a new version, its threads marked addressed).',
+        '"Revise from comments" on PR/FAQ or PRD `document_id`: the AI reads the answered, unaddressed review '
+        'threads (or `thread_ids`, up to 50) and the evidence. A job_id for projects_get_job: `recommendations` '
+        '(nothing written), or `applied` (a new version, threads marked addressed) when the user and the project '
+        'owner work AI-driven.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'thread_ids': _THREAD_IDS},
                ('document_id',)),
         _revise, _revise_started, write=True, project_scoped=True),
     GlobalTool(
         'documents_mark_comments_addressed', 'Mark comments addressed',
-        'Mark review threads (`thread_ids`, 1 to 50) of a PR/FAQ or PRD addressed by the version `document_id`, '
-        'after saving one that answers them; `addressed: false` clears the mark. Answers the threads.',
+        'Mark review threads `thread_ids` (1-50) of a PR/FAQ or PRD addressed by the version `document_id` that '
+        'answers them; `addressed: false` clears the mark.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'thread_ids': _THREAD_IDS,
                 'addressed': {'type': 'boolean', 'default': True}}, ('document_id', 'thread_ids')),
         _mark_addressed, stripped, write=True, project_scoped=True),
     GlobalTool(
         'documents_get_prototype_outline', 'Get a prototype outline',
-        "Read a prototype version's outline: screens (routes), headings and visible text from its HTML (no code, no "
-        'pins; capped: `truncated`), to name what to change before documents_draft_prototype_revision.',
+        "A prototype version's outline: screens (routes), headings and visible text (no code, no pins; capped: "
+        '`truncated`), to name what to change.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
         _get_outline, stripped, project_scoped=True),
     GlobalTool(
         'documents_get_prototype_walkthrough', 'Get a prototype walkthrough',
-        "Read a prototype version's guided walkthrough: its steps (title, body, selector or anchor), [] when none.",
+        "A prototype version's guided walkthrough: steps (title, body, selector or anchor), [] when none.",
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
         _get_walkthrough, stripped, project_scoped=True),
     GlobalTool(
         'documents_set_prototype_walkthrough', 'Set a prototype walkthrough',
-        "Save a prototype's walkthrough as its next version: `steps` (up to 10, each a `title` of at most 80 "
-        'characters, a plain-text `body` of at most 280, a `selector` or an `anchor` {route, bbox}; [] removes '
-        'them) on `document_id`, the newest version. `edit_id` makes a retry the same version. Confirm with the '
-        'user first.',
+        "Save a prototype's walkthrough as the next version of `document_id` (the newest): `steps` (up to 10: "
+        '`title` ≤ 80 characters, plain-text `body` ≤ 280, a `selector` or an `anchor` {route, bbox}; [] removes '
+        'them). `edit_id` makes a retry the same version.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA,
                 'steps': {'type': 'array', 'maxItems': MAX_WALKTHROUGH_STEPS, 'items': {'type': 'object'}},
                 'edit_id': ID_SCHEMA}, ('document_id', 'steps')),
         _set_walkthrough, _applied, write=True, project_scoped=True),
     GlobalTool(
         'documents_draft_prototype_walkthrough', 'Draft a prototype walkthrough',
-        "Ask the AI for walkthrough steps from a prototype's screens and its PRD / PR/FAQ; nothing is saved. "
-        'Answers a job_id whose result (projects_get_job) is `steps`, to show the user and save with '
-        'documents_set_prototype_walkthrough.',
+        "AI walkthrough steps from a prototype's screens and PRD / PR/FAQ, nothing saved: a job_id whose result "
+        '(projects_get_job) is `steps` for documents_set_prototype_walkthrough.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
         _draft_walkthrough, _revise_started, write=True, project_scoped=True),
     GlobalTool(
         'documents_draft_prototype_revision', 'Draft a prototype revision',
-        'Ask the AI for a change to a prototype `document_id` (any version): `instruction` (words) or `pin_ids` (up '
-        'to 50 tester pins from documents_list_prototype_feedback). Drafted on the newest version, nothing saved. '
-        'Answers a job_id whose result (projects_get_job) is the `draft_id` for documents_get_prototype_draft.',
+        'Ask the AI to change prototype `document_id`: `instruction` or `pin_ids` (up to 50, from '
+        'documents_list_prototype_feedback). Drafted on the newest version, nothing saved: a job_id whose result '
+        '(projects_get_job) is the `draft_id`.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA,
                 'instruction': {'type': 'string', 'maxLength': MAX_INSTRUCTION_CHARS},
                 'pin_ids': {'type': 'array', 'items': ID_SCHEMA, 'minItems': 1, 'maxItems': MAX_BATCH_PINS}},
@@ -379,39 +423,46 @@ STEP_TOOLS: Final[tuple[GlobalTool, ...]] = (
         _start_draft, _revise_started, write=True, project_scoped=True),
     GlobalTool(
         'documents_get_prototype_draft', 'Get a prototype draft',
-        "Read a prototype draft: its instruction, the AI's summary of the change, `base_version`; a draft from pins "
-        '(`kind` feedback) adds `outcomes` per pin (done / not_done, a note), `withheld` and `ignored` pin ids. No '
-        'preview: the user sees it on the prototype page.',
+        "A prototype draft: instruction, the AI's summary, `base_version`; from pins (`kind` feedback) also "
+        '`outcomes` per pin (done / not_done, a note), `withheld` and `ignored` pin ids. No preview (the prototype '
+        'page shows it).',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'draft_id': ID_SCHEMA},
                ('document_id', 'draft_id')),
         _get_draft, stripped, project_scoped=True),
     GlobalTool(
         'documents_apply_prototype_draft', 'Apply a prototype draft',
-        'Save a prototype draft as the next version (earlier ones kept; applying again gives the same). A draft '
-        'from pins also marks its done pins addressed and replies to the others (`incorporation`). Refused if a '
-        'version was saved since: ask again. Confirm with the user first.',
+        'Save a prototype draft as the next version (earlier kept; applying again gives the same). A draft from '
+        'pins also marks its done pins addressed and replies to the others (`incorporation`). Refused if a version '
+        'was saved since: draft again.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'draft_id': ID_SCHEMA},
                ('document_id', 'draft_id')),
         _apply_draft, _applied, write=True, project_scoped=True),
     GlobalTool(
         'documents_discard_prototype_draft', 'Discard a prototype draft',
-        'Discard a prototype draft by `document_id` and `draft_id`: gone for everyone; saved versions untouched.',
+        'Discard a prototype draft (`document_id`, `draft_id`) for everyone; saved versions untouched.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'draft_id': ID_SCHEMA},
                ('document_id', 'draft_id')),
         _discard_draft, stripped, write=True, project_scoped=True),
     GlobalTool(
+        'documents_update_prototype_pin', 'Answer a prototype pin',
+        '`action` reply (`text`), resolve or reopen tester pin `pin_id` (from documents_list_prototype_feedback) '
+        'on prototype `document_id`. Answers its status.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA, 'pin_id': ID_SCHEMA,
+                'action': {'type': 'string', 'enum': list(PIN_ACTIONS)},
+                'text': {'type': 'string', 'maxLength': MAX_REPLY_CHARS}}, ('document_id', 'pin_id', 'action')),
+        _update_pin, _pin_updated, write=True, project_scoped=True),
+    GlobalTool(
         'radar_read', 'Read Radar',
-        "Radar: competitors' and other brands' public reviews, apart from your customer feedback (never count, "
-        'chart or cite them as your customers). No `brand`: the tracked brands and totals; a `brand` key: its '
-        'reviews (`days` default 90, `limit` up to 50).',
+        "Radar: other brands' (competitors') public reviews, apart from your customer feedback (never count, chart "
+        'or cite them as your customers). No `brand`: tracked brands and totals; a `brand` key: its reviews (`days` '
+        'default 90, `limit` ≤ 50).',
         schema({'brand': ID_SCHEMA, 'days': {'type': 'integer', 'minimum': 1, 'maximum': MAX_RADAR_DAYS},
                 'limit': {'type': 'integer', 'minimum': 1, 'maximum': MAX_RADAR_LIMIT}}),
         _read_radar, _radar),
     GlobalTool(
         'feedback_edit', 'Correct a feedback item',
-        "Correct a feedback item's classification by `feedback_id`: its `category` (+ optional `subcategory`, from "
-        'feedback_list_categories), or its `dimensions` (key to value, null clears) and `tags`; not both at once. '
-        'Confirm with the user first.',
+        'Correct feedback item `feedback_id`: its `category` (+ optional `subcategory`, from '
+        'feedback_list_categories), or its `dimensions` (key to value, null clears) and `tags`; not both.',
         schema({'feedback_id': ID_SCHEMA, 'category': _TEXT, 'subcategory': _TEXT,
                 'dimensions': {'type': 'object', 'additionalProperties': {'type': ['string', 'null']}},
                 'tags': {'type': 'array', 'maxItems': MAX_TAGS, 'items': {'type': 'string'}}}, ('feedback_id',)),

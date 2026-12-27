@@ -670,6 +670,15 @@
       "title": "Enregistrer une visite guidée du prototype",
       "titleRemove": "Retirer la visite guidée du prototype"
     },
+    "restore_document_version": {
+      "title": "Restaurer une version antérieure"
+    },
+    "update_prototype_pin": {
+      "title": "Répondre à une épingle du prototype",
+      "titleReply": "Répondre à l’épingle d’un testeur",
+      "titleResolve": "Résoudre l’épingle d’un testeur",
+      "titleReopen": "Rouvrir l’épingle d’un testeur"
+    },
     "draft_feedback_form": {
       "title": "Créer un formulaire d’avis",
       "titleWith": "Créer le formulaire d’avis « {{name}} »"

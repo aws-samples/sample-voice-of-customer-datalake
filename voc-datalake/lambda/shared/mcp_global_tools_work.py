@@ -166,22 +166,19 @@ def _adoption(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
 WORK_TOOLS: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
         'feedback_get_catalogue', 'Get the feedback data catalogue',
-        "A feedback item's data dictionary: each stored field's type, meaning, the step that sets it, PII class, "
-        'what a redact / summary_only source policy does to it, allowed values. Read it before filtering on or '
-        "quoting an unfamiliar field. `sources: true`: each data source's schedule (enabled or not) and circuit "
-        'breaker.',
+        "A feedback item's data dictionary: each field's type, meaning, setting step, PII class, what a redact / "
+        'summary_only source policy does to it, allowed values; read it before using an unfamiliar field. '
+        "`sources: true`: each source's schedule (enabled or not) and circuit breaker.",
         schema({'sources': BOOL_SCHEMA}), _catalogue, stripped),
     GlobalTool(
         'prioritization_get', 'Get prioritization',
-        'Read the Prioritization board (roadmap ranking): rows (a project and its documents), your own scores, the '
-        "team's aggregate, the scoring `axes` (the keys of prioritization_score). A `project_id` (or a pinned "
-        "token) keeps only that project's rows.",
+        "The Prioritization board (roadmap ranking): rows (a project and its documents), your scores, the team's "
+        'aggregate, the scoring `axes`. A `project_id` (or a pinned token) keeps only its rows.',
         schema({'project_id': PROJECT_ID_SCHEMA}), _prioritization, _project_rows, project_scoped=True),
     GlobalTool(
         'prioritization_score', 'Score a prioritization row',
-        'Vote: set your own scores on one Prioritization row: `row_id`, `scores` = {axis id: 1-5} from '
-        'prioritization_get. Replaces only the axes given, on your one ballot (never a second vote). Confirm with '
-        'the user first.',
+        'Vote on Prioritization row `row_id`: `scores` = {axis id: 1-5} from prioritization_get. Replaces only '
+        'the axes given, on your one ballot (never a second vote).',
         schema({'row_id': ID_SCHEMA,
                 'scores': {'type': 'object',
                            'additionalProperties': {'type': 'integer', 'minimum': MIN_SCORE, 'maximum': MAX_SCORE}}},
@@ -189,10 +186,9 @@ WORK_TOOLS: Final[tuple[GlobalTool, ...]] = (
         _score, stripped, write=True, workspace_wide=True),
     GlobalTool(
         'feature_requests_write', 'Post or support a feature request',
-        'Post a feature request (idea) on a feedback board you can see, or +1 (upvote, support) one by '
-        '`request_id`. New: `title`, `description`, `board` (id or slug; default board if omitted), `fields` (the '
-        "board's own); a +1: only `fields`. Recorded as you; a paused or archived board refuses it. Confirm with "
-        'the user first.',
+        'Post a feature request (idea) on a board you can see, or +1 one by `request_id`. New: `title`, '
+        "`description`, `board` (id or slug; else the default), `fields` (the board's own); a +1: only `fields`. "
+        'Recorded as you; a paused or archived board refuses it.',
         schema({'board': {'type': 'string', 'maxLength': MAX_BOARD_REF_CHARS},
                 'title': {'type': 'string', 'maxLength': MAX_REQUEST_TITLE_CHARS},
                 'description': {'type': 'string', 'maxLength': MAX_REQUEST_DESCRIPTION_CHARS},

@@ -647,6 +647,15 @@
       "title": "プロトタイプのウォークスルーを保存",
       "titleRemove": "プロトタイプのウォークスルーを削除"
     },
+    "restore_document_version": {
+      "title": "以前のバージョンを復元"
+    },
+    "update_prototype_pin": {
+      "title": "プロトタイプのピンに対応",
+      "titleReply": "テスターのピンに返信",
+      "titleResolve": "テスターのピンを解決",
+      "titleReopen": "テスターのピンを再開"
+    },
     "draft_feedback_form": {
       "title": "フィードバックフォームを作成",
       "titleWith": "フィードバックフォーム「{{name}}」を作成"

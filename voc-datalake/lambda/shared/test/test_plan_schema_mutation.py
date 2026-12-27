@@ -422,6 +422,7 @@ class TestConductorTables:
             'save_radar_brands', 'run_radar_scan', 'create_participant_list', 'add_participants',
             'draft_prototype_revision', 'set_prototype_walkthrough',
             'propose_knowledge_refresh', 'save_categories', 'draft_feedback_form',
+            'restore_document_version', 'update_prototype_pin',
         }) == CARD_ONLY_WRITE_TOOLS
 
     def test_admin_read_packs(self):

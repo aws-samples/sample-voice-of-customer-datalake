@@ -157,6 +157,8 @@ export const CLIENT_TOOLS = {
     'build_prototype',
     'draft_prototype_revision',
     'set_prototype_walkthrough',
+    'restore_document_version',
+    'update_prototype_pin',
   ],
   forms: ['update_feedback_form', 'draft_feedback_form'],
   prioritization: [],

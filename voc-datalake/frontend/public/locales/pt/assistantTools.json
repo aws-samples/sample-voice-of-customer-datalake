@@ -670,6 +670,15 @@
       "title": "Salvar um tour guiado do protótipo",
       "titleRemove": "Remover o tour guiado do protótipo"
     },
+    "restore_document_version": {
+      "title": "Restaurar uma versão anterior"
+    },
+    "update_prototype_pin": {
+      "title": "Responder a um pin do protótipo",
+      "titleReply": "Responder a um pin de um testador",
+      "titleResolve": "Resolver um pin de um testador",
+      "titleReopen": "Reabrir um pin de um testador"
+    },
     "draft_feedback_form": {
       "title": "Criar um formulário de opinião",
       "titleWith": "Criar o formulário de opinião “{{name}}”"

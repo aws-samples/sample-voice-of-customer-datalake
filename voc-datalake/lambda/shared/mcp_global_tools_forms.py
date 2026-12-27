@@ -270,23 +270,23 @@ _FILTERS = {'from': _DAY, 'to': _DAY, 'include_test': BOOL_SCHEMA, 'hidden': _HI
 FORMS_TOOLS: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
         'forms_list', 'List forms',
-        'List the feedback forms (surveys) you can see: `form_id`, name, status (live or off), languages, the '
+        'The feedback forms (surveys) you can see: `form_id`, name, status (live or off), languages, how many '
         'responses you may see and the latest.',
         schema({}), _list_forms, _form_list, workspace_wide=True),
     GlobalTool(
         'forms_get', 'Get a form',
-        "Read a feedback form's definition by `form_id`: languages, questions (types, options, logic), hidden "
-        'fields, endings, routing, status.',
+        "A form's definition by `form_id`: languages, questions (types, options, logic), hidden fields, endings, "
+        'routing, status.',
         schema({'form_id': ID_SCHEMA}, ('form_id',)), _get_form, _form_definition, workspace_wide=True),
     GlobalTool(
         'forms_get_results', 'Get form results',
-        "Read a feedback form's Results by `form_id`: responses, per question counts, NPS, CSAT, CES, latest open "
-        'answers, endings, link checks. Narrow with `from`/`to` and `hidden` ({field: value}); `include_test` adds '
-        'test responses.',
+        "A form's Results by `form_id`: responses, per question counts, NPS, CSAT, CES, latest open answers, "
+        'endings, link checks. Narrow with `from`/`to` and `hidden` ({field: value}); `include_test` adds test '
+        'responses.',
         schema({'form_id': ID_SCHEMA, **_FILTERS}, ('form_id',)), _get_form_results, stripped, workspace_wide=True),
     GlobalTool(
         'forms_get_responses', 'Get form responses',
-        "Read a form's responses, newest first: answers by question id (contact answers are personal data), hidden "
+        "A form's responses, newest first: answers by question id (contact answers are personal data), hidden "
         'values, language, ending, time. Filters as forms_get_results; `limit`, `cursor` = next_cursor.',
         schema({'form_id': ID_SCHEMA, **_FILTERS, 'cursor': {'type': 'string', 'pattern': CURSOR_PATTERN},
                 'limit': {'type': 'integer', 'minimum': 1, 'maximum': MAX_RESPONSES_PAGE,
@@ -294,8 +294,8 @@ FORMS_TOOLS: Final[tuple[GlobalTool, ...]] = (
         _get_form_responses, _responses, workspace_wide=True),
     GlobalTool(
         'forms_get_report', 'Get a form report',
-        "Read a form's report: KPIs, matrix heatmaps, open-answer themes with quotes, `group_by` segments "
-        '(hidden.<id>, q_<id>) and the AI summary made for this view (`days`, `hidden`, `include_test`).',
+        "A form's report: KPIs, matrix heatmaps, open-answer themes with quotes, `group_by` segments "
+        '(hidden.<id>, q_<id>), the AI summary made for this view (`days`, `hidden`, `include_test`).',
         schema({'form_id': ID_SCHEMA, 'days': {'type': 'integer', 'enum': list(REPORT_DAYS), 'default': 0},
                 'include_test': BOOL_SCHEMA, 'hidden': _HIDDEN,
                 'group_by': {'type': 'string', 'maxLength': MAX_GROUP_BY_CHARS}}, ('form_id',)),

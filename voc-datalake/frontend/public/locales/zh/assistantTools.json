@@ -647,6 +647,15 @@
       "title": "保存原型导览",
       "titleRemove": "移除原型的导览"
     },
+    "restore_document_version": {
+      "title": "恢复早期版本"
+    },
+    "update_prototype_pin": {
+      "title": "处理原型图钉",
+      "titleReply": "回复测试者的图钉",
+      "titleResolve": "解决测试者的图钉",
+      "titleReopen": "重新打开测试者的图钉"
+    },
     "draft_feedback_form": {
       "title": "创建反馈表单",
       "titleWith": "创建反馈表单“{{name}}”"

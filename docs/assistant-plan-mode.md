@@ -46,8 +46,9 @@ its results stay in your projects. To run a plan again, ask again and approve th
 - **Some writes are never part of a plan** (`CARD_ONLY_WRITE_TOOLS`): `save_brand_settings`, `create_user`,
   `create_users`, `update_user`, `set_user_access`, `import_reviews`, `save_radar_brands`, `run_radar_scan`,
   `create_participant_list`, `add_participants`, `draft_prototype_revision`, `set_prototype_walkthrough`,
-  `propose_knowledge_refresh`, `save_categories` and `draft_feedback_form`. They stay ordinary chat writes with their
-  own card, because their cards re-check what you saw, send several requests, carry rows from the conversation, or
+  `propose_knowledge_refresh`, `save_categories`, `draft_feedback_form` and (8.00.00) `restore_document_version` and
+  `update_prototype_pin`, which act on what a person made (an earlier version, a tester's pin). They stay ordinary
+  chat writes with their own card, because their cards re-check what you saw, send several requests, carry rows from the conversation, or
   call an API the plan runner cannot reach (Radar, participants). A prototype draft is for the person on the
   prototype's page, who applies it there ([prototype-builder.md](prototype-builder.md), part 2), a walkthrough's steps
   are written against the version the card previews (part 1), a knowledge refresh starts an engineering run, which

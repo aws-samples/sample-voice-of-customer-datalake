@@ -80,7 +80,7 @@ PRODUCT_TOOLS: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
         'product_write', 'Edit product description',
         '`action`: add_url `url`; answer `answers` [{field, question, answer}]; extract, then projects_get_job; '
-        'accept `proposal_id`, `fields` {field: value seen}. Confirm with the user first.',
+        'accept `proposal_id`, `fields` {field: value seen}.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'action': {'enum': list(ACTIONS)}, 'url': {'type': 'string'},
                 'answers': {'type': 'array'}, 'proposal_id': ID_SCHEMA, 'fields': {'type': 'object'}},
                ('action',)),
