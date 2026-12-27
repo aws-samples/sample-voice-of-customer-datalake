@@ -1,5 +1,5 @@
 // Assistant plans mock (docs/assistant-plan-mode.md → "API"): the `/agents/plans*`
-// routes of agents_handler.py in their wire shape — POST {plan, conversation_id?}
+// routes of agents_handler.py in their wire shape — POST {plan, conversation_id?, env?}
 // → 202 {plan_id, status:'approved'} (400 {success:false, message, errors}),
 // GET one → {plan: PlanView}, GET list → {plans: [...]}, cancel, and a step's
 // approve / decline (409 unless that step needs approval). Approve requires

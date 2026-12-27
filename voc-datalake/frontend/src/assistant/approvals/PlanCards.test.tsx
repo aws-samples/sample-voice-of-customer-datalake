@@ -14,6 +14,9 @@ vi.mock('../../store/authStore', async (importOriginal) => fetchApiDoubles.authS
 import { api } from '../../api/client'
 import { resetExecutions } from './executionStore'
 import { runNotFoundMessage, runStatusUnreadMessage } from './planExecutors'
+import { planEnvironment } from './planEnvironment'
+import { currentJobEnvironment } from './shown'
+import { useConfigStore } from '../../store/configStore'
 import { stubElementScrollIntoView } from '../../test/stubScrollTo'
 import { adminFlag, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { approve, outcomeOf, renderApprovalCard, resumedToolMessage, writes } from '@test/approvalCardHarness'
@@ -24,6 +27,7 @@ beforeEach(() => {
   resetFetchApi()
   resetExecutions()
   adminFlag.isAdmin = true
+  useConfigStore.setState({ dateBasis: 'imported' })
   return stubElementScrollIntoView()
 })
 
@@ -71,12 +75,16 @@ describe('propose_plan card', () => {
     expect(screen.getByTestId('plan-limits')).toHaveTextContent('3 of 20 steps · 2 of 12 writes · 1 of 7 waits · 0 of 4 analyses')
   })
 
-  it('Approve and run posts the plan with the conversation and resumes with the plan id', async () => {
+  it('Approve and run posts the plan with the conversation and the page context, and resumes with the plan id', async () => {
     routeFetchApi({ 'POST /agents/plans': () => ({ plan_id: 'pl_a1b2c3d4e5f6', status: 'approved' }) })
+    useConfigStore.setState({ dateBasis: 'review' })
+    // 8.01.00 (G183): the window and language the card was shown with, and the page's date basis.
+    const env = planEnvironment(currentJobEnvironment(), 'review')
     const { user, onResolve } = renderPlan()
     await user.click(screen.getByRole('button', { name: 'Approve and run' }))
     await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(1))
-    expect(writes()).toStrictEqual([['/agents/plans', 'POST', { plan: PLAN, conversation_id: 'conv_1' }]])
+    expect(env.date_basis).toBe('review')
+    expect(writes()).toStrictEqual([['/agents/plans', 'POST', { plan: PLAN, conversation_id: 'conv_1', env }]])
     expect(resumedToolMessage(onResolve, 'c1')).toMatchObject({ status: 'executed', data: { plan_id: 'pl_a1b2c3d4e5f6' } })
   })
 

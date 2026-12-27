@@ -1076,8 +1076,9 @@ a think step in a pack with admin-only reads, `admin_read_packs` = scrapers, set
   300 s). Only a throttle is retried there — any other Lambda error might have written, so it is recorded.
   Every answer carries `model_calls` (the Converse calls the step made: 0 for a pure write, the free-field fill
   or the think rounds otherwise) and a `done` write its `fingerprint` (canonical tool + arguments of the executed
-  write, stored on the step). The event carries no `env`, so plan writes use the runner's defaults: a 30-day
-  feedback window, the route's default response language and the imported-date basis. Think steps get the
+  write, stored on the step). Since 8.01.00 the event carries the plan's `env`, the approving page's window, reply
+  language and date basis stored on its `META` (`lambda/shared/plan_env.py`); a field it lacks falls back to the
+  runner's default (a 30-day feedback window, the route's default response language, the imported-date basis). Think steps get the
   read-only server tools of their pack plus `core`, never web search, the plan tools or the user directory
   (`list_users`, `get_user_access`).
   `lambda/api/test/test_plan_cross_track.py` drives the Example Air plan through the route and this conductor on the
@@ -1109,7 +1110,7 @@ checks in the handler, classified open in `test_route_admin_gates.py`):
 
 | Method | Path | Who | Answer |
 |---|---|---|---|
-| POST | `/agents/plans` `{plan, conversation_id?}` | any signed-in user (never a delegated MCP/agent credential); the caller is the approver | 202 `{plan_id, status: 'approved'}`; 400 `{success: false, message, errors: [{step?, field?, message}]}` (`shared/plan_schema.validate_plan`; `settings` and admin-only tools only for admins); 409 with 3 plans already active (atomic counter, above) |
+| POST | `/agents/plans` `{plan, conversation_id?, env?}` (`env` since 8.01.00: the page's `days`, `response_language`, `date_basis`) | any signed-in user (never a delegated MCP/agent credential); the caller is the approver | 202 `{plan_id, status: 'approved'}`; 400 `{success: false, message, errors: [{step?, field?, message}]}` (`shared/plan_schema.validate_plan`; `settings` and admin-only tools only for admins); 409 with 3 plans already active (atomic counter, above) |
 | GET | `/agents/plans?limit=` | the caller (403 for a delegated credential) | `{plans: [{plan_id, status, goal, created_at, updated_at}]}`, newest first |
 | GET | `/agents/plans/{plan_id}` | the approver, admins (else 404; 403 for a delegated credential) | `{plan: PlanView}` (outputs ≤ 500 characters each, a paused step's `pending: {tool, args, reason, fingerprint}`) |
 | POST | `/agents/plans/{plan_id}/cancel` | the approver, admins (403 for a delegated credential) | `{plan}`; 409 once finished. No new step starts, a running write finishes; open steps → `cancelled` |

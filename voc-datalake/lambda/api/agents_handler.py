@@ -147,6 +147,7 @@ from shared import (
     agents_engineering_token_routes,
     engineering_templates,
     flow_expand,
+    plan_env,
     plans_store,
     project_access,
     workflow_methodology,
@@ -1520,13 +1521,17 @@ def _plan_response(plan_id: str) -> dict:
 @app.post('/agents/plans')
 @tracer.capture_method
 def approve_plan():
-    """Approve and start a ``voc-plan/1`` plan: ``{plan, conversation_id?}`` → 202 ``{plan_id, status}``."""
+    """Approve and start a ``voc-plan/1`` plan: ``{plan, conversation_id?, env?}`` → 202 ``{plan_id, status}``.
+
+    ``env`` (8.01.00): the approving page's window, reply language and date basis, which every step's write reads
+    (shared/plan_env.py; absent: the runner's defaults, as before)."""
     # First: the workspace it is approved in (the one 404 for a non-member), before any answer or write.
     workspace = _approval_workspace(app.current_event.raw_event)
     caller = _caller()
     approver = _plan_approver(caller)
     body = json_object_body(app)
     conversation_id = _conversation_id(body.get('conversation_id'))
+    env = plan_env.validated_env(body.get(plan_env.ENV_FIELD))
     is_admin = caller.is_admin and not caller.delegated
     plan, errors = validate_plan(body.get('plan'), is_admin=is_admin, packs_allowed=_packs_for(is_admin))
     if plan is None:
@@ -1539,7 +1544,8 @@ def approve_plan():
         # An e2e approval's run id, from its User-Agent token as every API line's (never a body field): the
         # conductor's and voc-plan-step's lines of the plan carry it (shared/e2e_tag.py).
         meta = plans_store.create_plan(table, plan, approver=approver, conversation_id=conversation_id, now=now,
-                                       approval_workspace=workspace, test_run=e2e_run_id(app.current_event.raw_event))
+                                       approval_workspace=workspace, test_run=e2e_run_id(app.current_event.raw_event),
+                                       env=env)
     except plans_store.PlanCapReached as full:
         raise ConflictError(str(full)) from full
     plans_store.launch_plan(table, meta, now=now)

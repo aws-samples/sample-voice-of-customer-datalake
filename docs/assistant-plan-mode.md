@@ -451,8 +451,13 @@ Plans reuse `voc-agent-run` and its conductor rather than a second orchestrator:
   `plan_record` stores it, bounded, on the step row and on its `step_finished` journal row, `GET /agents/plans/{id}`
   answers it on the step (`steps[].methodology`), and the plan's progress card lists its gaps under the step
   (TENETS.md tenet 2).
-- The conductor sends no `env` in the plan-step event, so plan writes use the runner's defaults: a 30-day feedback
-  window, the route's default response language and the imported-date basis.
+- **The page's context** (8.01.00). The approval sends the window, reply language and date basis the plan card was
+  shown with (`POST /agents/plans` `env`: `{days?, response_language?, date_basis?}`, the SPA's time range, UI
+  language and date-basis picker, `frontend/src/assistant/approvals/planEnvironment.ts`); the plans store keeps it on
+  the plan's `META` (`env`, `lambda/shared/plan_env.py`; a value outside its bound is a 400) and the conductor hands it
+  to each step in the plan-step event's `env`, so a plan's persona, research and document jobs read what the person
+  saw. A field the approval did not send (a plan approved before 8.01.00 sends none) falls back to the runner's
+  default: a 30-day feedback window, the route's default response language and the imported-date basis.
 
 ## Tools used by plans
 
@@ -482,7 +487,7 @@ plan route, and another user's plan answers 404 (admins excepted, as the table s
 
 | Method | Path | Who | Description |
 |---|---|---|---|
-| POST | `/agents/plans` | any signed-in user | Validate and approve `{plan, conversation_id?}`; 202 `{plan_id, status}`. 400 lists `errors` with step and field; 404 when `X-Workspace-Id` names a workspace the approver is not an active member of; 409 at 3 active plans |
+| POST | `/agents/plans` | any signed-in user | Validate and approve `{plan, conversation_id?, env?}` (`env`, 8.01.00: the page context its steps run in, see Runtime); 202 `{plan_id, status}`. 400 lists `errors` with step and field; 404 when `X-Workspace-Id` names a workspace the approver is not an active member of; 409 at 3 active plans |
 | GET | `/agents/plans` | any signed-in user | The caller's newest plans (summaries), `?limit=` (1-50, default 20) |
 | GET | `/agents/plans/{plan_id}` | the approver, admins | Plan, step statuses, outputs (ids only), pending approval |
 | POST | `/agents/plans/{plan_id}/cancel` | the approver, admins | Cancel (409 once the plan has finished) |
