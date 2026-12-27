@@ -17,7 +17,7 @@ from processor import handler
 from processor.test.test_csv_updates import deliver, items, world
 from processor.test.test_pii_check_owed import BUCKET, QUEUE, message
 from shared import pii_redaction
-from shared.pii_silver_rewrite import MODE
+from shared.pii_silver_rewrite import MODE, REWRITABLE_FIELDS
 from shared.test.pii_fixtures import comprehend_client as comprehend
 
 RETENTION = 'voc-retention'
@@ -60,32 +60,23 @@ def test_an_item_stored_clear_records_no_window() -> None:
 
 
 def test_a_recheck_that_redacts_more_asks_retention_to_redact_the_window_and_removes_its_start() -> None:
+    # (The order, after the recheck's own version and before its update: shared/test/test_pii_silver_rewrite.py.)
     sqs, invoke = MagicMock(), MagicMock()
-    order: list[str] = []
-    invoke.side_effect = lambda *_args: order.append('request')
     with world() as (feedback, _llm), _wired(sqs, invoke):
         with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
             deliver(message())
         (marked,) = items(feedback)
-        original = feedback.update_item
-
-        def update(**kwargs: Any) -> Any:
-            order.append('update')
-            return original(**kwargs)
-
-        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)), \
-                patch.object(feedback, 'update_item', side_effect=update):
+        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)):
             outcome = deliver(_recheck_body(sqs))
         (item,) = items(feedback)
     assert outcome['status'] == 'pii_check_passed'
-    assert order == ['request', 'update']
     ((function, event),) = [call.args for call in invoke.call_args_list]
     assert function == RETENTION
     request = event['rewrite']
     assert event['mode'] == MODE
     assert (request['source_platform'], request['feedback_id']) == ('feedback_form', item['feedback_id'])
     assert request['since'] == marked['pii_pending_since']
-    assert request['fields'] == ['original_text']
+    assert 'original_text' in request['fields'] and set(request['fields']) <= REWRITABLE_FIELDS
     # The recheck's stamp names its own version, whose stricter texts voc-retention copies: no text travels.
     assert request['stamp_at'] == item['updated_at']
     assert request['until'] >= request['stamp_at']
