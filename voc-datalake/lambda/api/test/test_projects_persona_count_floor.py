@@ -23,7 +23,8 @@ def table():
     table = MagicMock()
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, 'projects_table_name', return_value='projects-table'), \
-            patch.object(projects, '_sweep_removed_persona_avatars') as sweep:
+            patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
+            patch.object(projects, '_delete_persona_revisions'):
         table.sweep = sweep
         yield table
 

@@ -54,12 +54,12 @@ from shared.document_versions import (
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.model_config import model_label
 from shared.project_keys import document_revision_key, document_revisions_prefix, version_partition_key
-from shared.project_tables import iter_project_rows, iter_version_rows
+from shared.project_tables import delete_version_rows, iter_project_rows
 from shared.project_writes import NEW_ROW_CONDITION, projects_table_name, transact_project_writes
 from shared.row_ids import OPAQUE_ID_RE
 from shared.scoped_query import SortRange, query_partition
 from shared.workspace_config import get_scoped_item
-from shared.ws_repo import WorkspaceScope, ws_table
+from shared.ws_repo import WorkspaceScope
 
 # The versions a list shows, newest first. A document edited more often keeps
 # every version; the list is the recent history, not an archive browser.
@@ -450,11 +450,4 @@ def delete_document_revisions(table: Any, project_id: str, document_id: str, *,
     batch delete (``WorkspaceTable.batch_delete``, the hard delete's too): every key checked to be the workspace's
     before anything is sent, so a refused key deletes nothing; none twice; BatchWriteItem requests of 25, their
     unprocessed items re-checked and retried a bounded number of times."""
-    rows = iter_version_rows(table, project_id, workspace=workspace, sort_prefix=document_revisions_prefix(document_id),
-                             ProjectionExpression='pk, sk', ConsistentRead=True)
-    if workspace is None:
-        with table.batch_writer() as batch:
-            for item in rows:
-                batch.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
-        return
-    ws_table(workspace, table).batch_delete({'pk': item['pk'], 'sk': item['sk']} for item in rows)
+    delete_version_rows(table, project_id, document_revisions_prefix(document_id), workspace=workspace)

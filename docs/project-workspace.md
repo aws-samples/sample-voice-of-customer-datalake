@@ -362,6 +362,21 @@ In the wizard's add-or-replace choice ([persona generation](persona-generation.m
   (`duplicate_names_dropped` in the job result);
 - the wizard's hint and confirmation count only the personas it deletes and say how many protected ones stay.
 
+### Persona revisions
+
+An edit of a persona (`PUT /projects/{id}/personas/{persona_id}`, and the company library's
+`PUT /company-personas/{persona_id}`) keeps the persona it replaces (8.00.00, TENETS.md D1;
+`lambda/shared/persona_history.py`): before it lands, the persona as it was is saved as a revision row,
+`PERSONA_REVISION#{persona_id}#{revision:06d}` in the project's document-version partition, with when it was saved and
+when it was replaced. The revision and the edit are one transaction, conditioned on the persona's `revision` (it counts
+the edits, unset = 1): an edit that lost the race with another is a 409 ("This persona was changed by someone
+else"), never a silent overwrite. An edit that changes no field writes nothing. A kept research note holds its text and
+date, never its `author` (free text a member typed, which an erasure by email de-identifies on the persona itself).
+The persona's delete, and its removal by a Replace run, delete its revisions with it; the project's delete, a
+workspace's export (`document_versions`, the persona narrowed to the attributes a persona row exports) and its hard
+delete reach them with the rest of the version partition. Adding a research note appends to the persona and keeps the
+earlier ones, so it saves no revision.
+
 ## Persona focus groups
 
 Put 2 to 6 of the project's personas in one panel and give them a topic. You watch them answer and

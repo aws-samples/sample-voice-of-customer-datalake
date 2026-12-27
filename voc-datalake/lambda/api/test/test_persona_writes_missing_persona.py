@@ -27,11 +27,28 @@ def table():
 
 
 
-#: Each persona write that runs under the row's existence condition.
+#: Each persona write that runs under the row's existence condition (an edit reads the persona first, 8.00.00:
+#: below).
 EACH_PERSONA_WRITE = pytest.mark.parametrize('write', [
-    lambda: projects.update_persona('p1', 'per_1', {'tagline': 't'}, workspace=None),
     lambda: projects.add_persona_note('p1', 'per_1', {'text': 'A note'}, workspace=None),
-], ids=['update', 'note'])
+], ids=['note'])
+
+
+def test_an_edit_of_a_persona_the_project_does_not_hold_is_its_404_and_writes_nothing(table):
+    """An edit reads the persona it keeps as a revision first (shared/persona_history.py): none is the 404."""
+    table.get_item.return_value = {}
+    with pytest.raises(NotFoundError, match=r'^Persona not found$'):
+        projects.update_persona('p1', 'per_1', {'tagline': 't'}, workspace=None)
+    table.meta.client.transact_write_items.assert_not_called()
+
+
+def test_an_edit_whose_transaction_fails_otherwise_is_its_500(table):
+    table.get_item.return_value = {'Item': {'pk': 'PROJECT#p1', 'sk': 'PERSONA#per_1', 'tagline': 'old'}}
+    table.meta.client.transact_write_items.side_effect = ClientError(
+        {'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'TransactWriteItems')
+    with patch.object(projects.persona_history, 'projects_table_name', return_value='projects-table'), \
+            pytest.raises(ServiceError, match=r'^Failed to update persona$'):
+        projects.update_persona('p1', 'per_1', {'tagline': 't'}, workspace=None)
 
 
 def _deleted(table: MagicMock) -> None:
@@ -39,7 +56,8 @@ def _deleted(table: MagicMock) -> None:
     success."""
     table.meta.client.transact_write_items.return_value = {}
     with patch.object(projects, 'projects_table_name', return_value='projects-table'), \
-            patch.object(projects, '_sweep_removed_persona_avatars'), patch.object(projects, '_after_personas_deleted'):
+            patch.object(projects, '_sweep_removed_persona_avatars'), patch.object(projects, '_after_personas_deleted'), \
+            patch.object(projects, '_delete_persona_revisions'):
         assert projects.delete_persona('p1', 'per_1', workspace=None) == {'success': True}
 
 

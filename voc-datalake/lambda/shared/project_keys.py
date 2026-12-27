@@ -58,7 +58,8 @@ __all__ = ['ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 'COMMENT_SERIES_PREF
            'deployment_link_registry_key', 'deployment_project_item', 'deployment_series_item',
            'document_keys', 'document_listing', 'document_revision_key',
            'document_revisions_prefix', 'job_status_pk',
-           'legacy_assignment_key', 'legacy_assignment_prefix', 'persona_keys', 'personas_index_pk', 'product_docs_prefix',
+           'legacy_assignment_key', 'legacy_assignment_prefix', 'persona_keys', 'persona_revision_key',
+           'persona_revisions_prefix', 'personas_index_pk', 'product_docs_prefix',
            'project_id_of',
            'project_partitions', 'project_pk', 'project_registry_key', 'project_registry_pk', 'project_type_pk',
            'require_deployment', 'review_link_key', 'review_link_registry_key', 'review_link_registry_pk',
@@ -75,6 +76,8 @@ _DOCUMENT_VERSIONS_PREFIX: Final = f'DOCUMENT_VERSIONS#{PROJECT_PREFIX}'
 _ALLOCATION_PREFIX: Final = 'ALLOCATION#'
 _LEGACY_ASSIGNMENT_PREFIX: Final = 'LEGACY_ASSIGNMENT#'
 _REVISION_PREFIX: Final = 'REVISION#'
+#: The sort-key start of a persona's saved revisions (8.00.00, shared/persona_history.py), in the version partition.
+_PERSONA_REVISION_PREFIX: Final = 'PERSONA_REVISION#'
 #: The start of a project job's status partition in voc-jobs' ``gsi1-by-status`` (``job_status_pk``).
 _JOB_STATUS_PREFIX: Final = 'STATUS#'
 #: The partition of a series' comment threads and its review link's pointer (shared/document_comments.py,
@@ -291,6 +294,20 @@ def document_revision_key(project_id: str, document_id: str, revision: int, *,
     partition."""
     return {'pk': version_partition_key(project_id, workspace=workspace),
             'sk': f'{document_revisions_prefix(document_id)}{revision:06d}'}
+
+
+def persona_revisions_prefix(persona_id: str) -> str:
+    """The sort-key start of a persona's saved revisions: ``PERSONA_REVISION#{persona id}#``."""
+    return f'{_PERSONA_REVISION_PREFIX}{persona_id}#'
+
+
+def persona_revision_key(project_id: str, persona_id: str, revision: int, *,
+                         workspace: WorkspaceScope | None) -> dict[str, str]:
+    """One saved revision of a persona (8.00.00): ``PERSONA_REVISION#{persona id}#{revision:06d}`` in the project's
+    version partition (``version_partition_key``), so it goes with the project's delete and a workspace's export and
+    hard delete, as an unmanaged document's revisions do."""
+    return {'pk': version_partition_key(project_id, workspace=workspace),
+            'sk': f'{persona_revisions_prefix(persona_id)}{revision:06d}'}
 
 
 def comments_pk(project_id: str, series_id: str, *, workspace: WorkspaceScope | None) -> str:
