@@ -121,12 +121,12 @@ import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import ClientError
 
-from shared import deployment_freeze, project_access, project_gate, project_request_scope, usage_meter
+from shared import deployment_freeze, project_access, project_gate, project_request_scope, usage_meter, write_audit
 from shared import prioritization_axes as axes_mod
 from shared.api import (
     api_handler,
@@ -135,6 +135,7 @@ from shared.api import (
     validate_int,
 )
 from shared.aws import cancelled_by_condition, get_dynamodb_resource
+from shared.delete_audit import actor_from_event
 from shared.exceptions import (
     ApiError,
     ConfigurationError,
@@ -153,7 +154,6 @@ from shared.prioritization_keys import (
 )
 from shared.project_writes import is_project_tombstone
 from shared.request_body import json_object_body, validated_text
-from shared.room_vote_audit import CLOSE_OPERATION, OPEN_OPERATION, record_room_vote
 from shared.row_ids import is_clampable_number, validated_row_id
 from shared.scoped_keys import scoped_pk
 from shared.tables import configured_table, get_aggregates_table, get_projects_table, get_workspaces_table
@@ -445,17 +445,24 @@ def _workspaces_table() -> Any:
     return configured_table(get_workspaces_table(), 'Workspaces')
 
 
-def _audit_table(workspace: 'WorkspaceScope | None') -> Any:
-    """Where a room vote's open or close is recorded (shared/room_vote_audit.py): the workspace's audit, or the
-    deployment's in voc-aggregates."""
+#: A room vote's two audited routes, as declared (shared/write_audit.py ``record_scoped_write``).
+OPEN_OPERATION: Final = 'POST /voting-sessions'
+CLOSE_OPERATION: Final = 'POST /voting-sessions/<session_id>/close'
+
+
+def _audit_table(workspace: str | None) -> Any:
+    """Where a room vote's open or close is recorded (shared/write_audit.py): the workspace's audit in voc-workspaces,
+    or the deployment's write audit in voc-aggregates."""
     return _table() if workspace is None else _workspaces_table()
 
 
 def _record(operation: str, target: dict[str, object], workspace: 'WorkspaceScope | None') -> None:
-    """The audit row of an accepted open or close: the actor's kind, the row's and project's ids, never the session id
-    (the QR's credential) nor the facilitator's sub."""
-    record_room_vote(operation=operation, event=app.current_event.raw_event, target=target, workspace=workspace,
-                     table_of=_audit_table)
+    """The audit row of an accepted open or close (shared/write_audit.py ``record_scoped_write``): the actor's kind
+    alone, the row's and project's ids, never the session id (the QR's credential) nor the facilitator's sub."""
+    write_audit.record_scoped_write(operation=operation, target=target,
+                                    actor=actor_from_event(app.current_event.raw_event), status=200,
+                                    workspace=None if workspace is None else workspace.ws,
+                                    table_of=_audit_table, kind_only=True)
 
 
 # How much of a session id may be written to a log. The full id is the BEARER

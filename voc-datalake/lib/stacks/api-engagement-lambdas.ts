@@ -351,7 +351,7 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   const ballotsWorkspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, ballotsRole);
   grantFreezeRefusalReads(ballotsRole, ctx.props.workspacesTable);
   // (8.00.00) A workspace's room vote opened or closed leaves one audit row in that workspace's AUDIT#WS#{ws}
-  // (lambda/shared/room_vote_audit.py: the actor's kind, the row's and project's ids; the deployment's goes to
+  // (lambda/shared/write_audit.py: the actor's kind, the row's and project's ids; the deployment's goes to
   // voc-aggregates' AUDIT#write#{day}, under the grant above). PutItem alone, on that partition alone; the audit-row
   // guard names the role a writer of those two partitions (lib/utils/audit-row-guard.ts).
   grantKeyScopedWrites(ctx.props.workspacesTable, ballotsRole, ['PutItem'], [WORKSPACE_AUDIT_PARTITION]);

@@ -70,7 +70,7 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // cancels the resolution policy's put the same role holds; it puts FORM#pf_ rows alone.
   // (8.00.00, G18) The chat API and the persona generator: a workspace's delete record's copy in its own audit
   // (AUDIT#WS#* only, lambda/shared/delete_audit.py workspace_twin). The ballots API (8.00.00): a room vote opened or
-  // closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in voc-aggregates only, lambda/shared/room_vote_audit.py).
+  // closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in voc-aggregates only, lambda/shared/write_audit.py).
   WorkspacesTable: ['VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole',
     'VocApiStack/PersonaGeneratorRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',

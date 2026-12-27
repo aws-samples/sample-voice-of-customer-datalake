@@ -166,7 +166,7 @@ and the reviewer's key segment, never the scores or notes), then deletes it. A s
 
 **A room vote opened or closed is recorded (8.00.00, TENETS.md D4).** Each accepted `POST /voting-sessions` that opens a
 vote (not one that answers the vote already running) and each accepted `POST /voting-sessions/{id}/close` puts one
-create-only audit row (`lambda/shared/room_vote_audit.py`): a workspace's in its own `AUDIT#WS#{ws}`, the
+create-only audit row (`lambda/shared/write_audit.py`): a workspace's in its own `AUDIT#WS#{ws}`, the
 deployment's in voc-aggregates' `AUDIT#write#{YYYY-MM-DD}`, with the route as declared, the row's and project's ids,
 the actor's kind (`admin`, `user`, `mcp`, `agent`, `plan`), the release and the time. Never the facilitator's sub and
 never the session id, which is the credential the room's QR carries. A row that cannot be written never fails the open

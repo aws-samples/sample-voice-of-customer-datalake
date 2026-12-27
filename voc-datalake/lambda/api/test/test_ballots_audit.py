@@ -1,7 +1,7 @@
-"""A room vote opened or closed leaves one audit row (8.00.00; lambda/shared/room_vote_audit.py, TENETS.md D4): the
-deployment's in ``AUDIT#write#{day}`` of voc-aggregates, with the route, the row's and project's ids and the actor's
-kind, never the facilitator's sub nor the session id (the QR's credential). A refused open or close records nothing;
-an open that finds the row's vote already running records nothing either (it opened none)."""
+"""A room vote opened or closed leaves one audit row (8.00.00; lambda/shared/write_audit.py ``record_scoped_write``,
+TENETS.md D4): the deployment's in ``AUDIT#write#{day}`` of voc-aggregates, with the route, the row's and project's
+ids and the actor's kind, never the facilitator's sub nor the session id (the QR's credential). A refused open or
+close records nothing; an open that finds the row's vote already running records nothing either (it opened none)."""
 from __future__ import annotations
 
 import json
@@ -9,9 +9,10 @@ from typing import Any
 
 from test_ballots_handler import OPEN_SESSION_ID, FakeAggregatesTable, _close, _create, open_session
 
-from shared.room_vote_audit import CLOSE_OPERATION, OPEN_OPERATION
-
 ROW = 'row_p1_default'
+#: The two routes as declared (ballots_handler.py OPEN_OPERATION / CLOSE_OPERATION; the handler is imported lazily).
+OPEN_OPERATION = 'POST /voting-sessions'
+CLOSE_OPERATION = 'POST /voting-sessions/<session_id>/close'
 
 
 def _audit_rows(table: Any) -> list[dict[str, Any]]:

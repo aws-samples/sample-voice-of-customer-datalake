@@ -22,6 +22,12 @@ record), and not one of the handler's read POSTs (``reads``: a route that answer
     scope      the workspace id, ``deployment``, or ``unattributed`` (below)
     at         when
 
+ONE HANDLER WRITES ITS ROWS ITSELF: the ballots API (api/ballots_handler.py), for a room vote opened or closed
+(``POST /voting-sessions``, ``POST /voting-sessions/<session_id>/close``), through ``record_scoped_write``. Its row is
+this module's with two differences the owner decided: the actor is its KIND alone (``kind_only``), never the
+facilitator's sub; and the scope is the one the handler resolved (a routed vote's workspace), passed in. Its target is
+the row's and its project's ids, never the session id (the credential the room's QR carries).
+
 No request body, answer body (but a job id) or free text reaches a row, so D4's "why" is the operation: a reason a
 person typed is content, and the rows hold ids and actors only (the delete records' rule).
 
@@ -74,7 +80,7 @@ from shared.workspace import audit_key, audit_sort_key
 from shared.workspace_ids import is_workspace_id
 
 __all__ = ['CAPABILITY_ARGS', 'DEPLOYMENT_AUDIT_PREFIX', 'DEPLOYMENT_SCOPE', 'UNATTRIBUTED_SCOPE', 'WRITE_KIND',
-           'WRITE_METHODS', 'deployment_partition', 'middleware', 'record_write', 'write_row']
+           'WRITE_METHODS', 'deployment_partition', 'middleware', 'record_scoped_write', 'record_write', 'write_row']
 
 #: The kind of every row this module writes.
 WRITE_KIND: Final = 'write'
@@ -134,11 +140,13 @@ def _target(route_args: Mapping[str, object], body: object) -> dict[str, str]:
 
 
 def write_row(*, operation: str, target: Mapping[str, str], actor: Mapping[str, object], status: int,
-              scope: str, at: str, version: str) -> dict[str, Any]:
-    """The row of one write in ``scope`` (a workspace id, ``deployment`` or ``unattributed``), keyed where it goes."""
+              scope: str, at: str, version: str, kind_only: bool = False) -> dict[str, Any]:
+    """The row of one write in ``scope`` (a workspace id, ``deployment`` or ``unattributed``), keyed where it goes.
+    ``kind_only``: the actor's kind alone, never its sub (the ballots API's room votes, the module docstring)."""
     pk = audit_key(scope) if is_workspace_id(scope) else deployment_partition(at)
+    stamped = stamped_actor(actor, fallback=SYSTEM_ACTOR)
     return {'pk': pk, 'sk': audit_sort_key(at), 'kind': WRITE_KIND, 'operation': operation, 'target': dict(target),
-            'actor': stamped_actor(actor, fallback=SYSTEM_ACTOR), 'version': version, 'status': status,
+            'actor': {'kind': stamped['kind']} if kind_only else stamped, 'version': version, 'status': status,
             'scope': scope, 'at': at}
 
 
@@ -167,19 +175,41 @@ def _table_env(tables: Mapping[str, str], path: str) -> str:
     return tables[max(matches, key=len)]
 
 
-def record_write(*, operation: str, path: str, route_args: Mapping[str, object], body: object,
-                 actor: Mapping[str, object], status: int, tables: Mapping[str, str]) -> None:
-    """Write the row of one accepted write in this request's scope; never raises (the module docstring)."""
+def _put_or_count(operation: str, put: Callable[[], None]) -> None:
+    """Run ``put`` (a row's build and put); a failure is logged and counted, never raised (the module docstring)."""
     try:
-        at = now_iso()
-        scope = _scope()
-        row = write_row(operation=operation, target=_target(route_args, body), actor=actor, status=status,
-                        scope=scope, at=at, version=_version())
-        env = _WORKSPACES_TABLE_ENV if is_workspace_id(scope) else _table_env(tables, path)
-        put_new_audit_row(_table(env), row)
+        put()
     except Exception as exc:  # noqa: BLE001 - a write's audit row never fails the write it records
         logger.warning('Could not record a write', extra={'operation': operation, 'error_type': type(exc).__name__})
         metrics.add_metric(name='WriteAuditFailures', unit='Count', value=1)
+
+
+def record_write(*, operation: str, path: str, route_args: Mapping[str, object], body: object,
+                 actor: Mapping[str, object], status: int, tables: Mapping[str, str]) -> None:
+    """Write the row of one accepted write in this request's scope; never raises (the module docstring)."""
+    def put() -> None:
+        scope = _scope()
+        row = write_row(operation=operation, target=_target(route_args, body), actor=actor, status=status,
+                        scope=scope, at=now_iso(), version=_version())
+        env = _WORKSPACES_TABLE_ENV if is_workspace_id(scope) else _table_env(tables, path)
+        put_new_audit_row(_table(env), row)
+
+    _put_or_count(operation, put)
+
+
+def record_scoped_write(*, operation: str, target: Mapping[str, object], actor: Mapping[str, object], status: int,
+                        workspace: str | None, table_of: Callable[[str | None], Any], kind_only: bool = False) -> None:
+    """Write the row of one accepted write whose handler resolved its scope itself (the ballots API, the module
+    docstring): ``workspace``'s audit, or the deployment's (scope ``deployment``), in the table ``table_of(workspace)``
+    names, resolved here so that a table not configured is a failed row too. ``target``'s non-empty text ids only,
+    bounded, capabilities left out. Never raises."""
+    def put() -> None:
+        scope = workspace if workspace is not None else DEPLOYMENT_SCOPE
+        row = write_row(operation=operation, target=_target(target, None), actor=actor, status=status, scope=scope,
+                        at=now_iso(), version=_version(), kind_only=kind_only)
+        put_new_audit_row(table_of(workspace), row)
+
+    _put_or_count(operation, put)
 
 
 def _accepted(response: object) -> int | None:
