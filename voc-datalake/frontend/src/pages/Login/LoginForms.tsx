@@ -67,7 +67,7 @@ function NewPasswordFields({
   )
 }
 
-function BackToLoginButton({ onClick }: Readonly<{ onClick: () => void }>) {
+export function BackToLoginButton({ onClick }: Readonly<{ onClick: () => void }>) {
   const { t } = useTranslation('login')
   return (
     <button
@@ -96,7 +96,7 @@ interface AuthFormFrameProps {
 }
 
 /** The frame every auth form shares: title, description, fields, error, submit, footer. */
-function AuthFormFrame({
+export function AuthFormFrame({
   title, description, error, notice, submit, onSubmit, children, footer,
 }: Readonly<AuthFormFrameProps>) {
   return (

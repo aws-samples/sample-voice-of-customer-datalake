@@ -62,6 +62,7 @@ import { grantWorkspaceDeleteRoutes } from './api-workspace-delete';
 import { grantWorkspaceExportRoutes } from './api-workspace-export';
 import { createWorkspacesLambda } from './api-workspaces-lambda';
 import { emailSenderOf } from '../utils/email-sender';
+import { requireMfaEnabled } from '../utils/require-mfa';
 import { API_ASYNC_FAILURES_QUEUE_BASE_NAME, importApiAsyncFailureQueue } from './dlq-alarms';
 
 /** BucketDeployment provider memory for the SPA upload (lib/sizing/policy.ts sizes it too). */
@@ -432,8 +433,9 @@ export class VocApiStack extends VocStack {
         webSearch: webSearch !== undefined,
         // Participant email (asks) can be sent: `-c emailFrom` is set.
         email: emailSenderOf(this.node) !== undefined,
-        // Opt-in passkeys: the app user pool allows WebAuthn sign-in (core-auth.ts), on every deployment.
-        passkey: true,
+        // Opt-in passkeys: the app user pool allows WebAuthn sign-in (core-auth.ts), unless it requires MFA
+        // (-c requireMfa=true, lib/utils/require-mfa.ts), where Cognito offers the password alone.
+        passkey: !requireMfaEnabled(this),
         // The engineering agents module (on by default; -c engineeringAgents=false leaves it out): the SPA offers
         // "New engineering flow" only with it.
         engineering: engineeringAgentsEnabled(this),

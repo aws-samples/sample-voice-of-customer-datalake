@@ -35,6 +35,7 @@ import { resetReviewRegistriesMarker } from './review-registries-marker';
 import { seedRetentionDefaults } from './retention-defaults-seed';
 import { seedPlansBackfillMark } from './plans-backfill-seed';
 import { seedSourcePolicyDefault } from './source-policy-default-seed';
+import { requireMfaEnabled } from '../utils/require-mfa';
 
 /**
  * What the product-doc extractor's bundle ships, relative to `lambda/` — and nothing else: its handler and the
@@ -714,9 +715,10 @@ export class VocCoreStack extends VocStack {
     new cdk.CfnOutput(this, 'UserPoolClientId', { value: this.userPoolClient.userPoolClientId, description: 'Cognito User Pool Client ID for frontend' });
     new cdk.CfnOutput(this, 'UserPoolDomain', { value: `${auth.domainPrefix}.auth.${this.region}.amazoncognito.com`, description: 'Cognito User Pool Domain' });
     new cdk.CfnOutput(this, 'CognitoRegion', { value: this.region, description: 'AWS Region for Cognito' });
-    // The app pool takes passkeys (core-auth.ts); frontend/scripts/deploy.sh reads a missing output as
-    // `features.passkey: false`, so a frontend-only deploy over an older stack offers none.
-    new cdk.CfnOutput(this, 'PasskeyAvailable', { value: 'true', description: 'The app user pool allows passkey sign-in (drives the frontend features.passkey flag)' });
+    // The app pool takes passkeys (core-auth.ts) unless it requires MFA (-c requireMfa=true, lib/utils/require-mfa.ts);
+    // frontend/scripts/deploy.sh reads a missing output as `features.passkey: false`, so a frontend-only deploy over
+    // an older stack offers none.
+    new cdk.CfnOutput(this, 'PasskeyAvailable', { value: String(!requireMfaEnabled(this)), description: 'The app user pool allows passkey sign-in (drives the frontend features.passkey flag)' });
     // TRANSITIONAL (8.00.00): the deployed 7.x VocApiStack imports the identity pool's id (its config.json carried
     // it); 8.00.00's VocApiStack no longer does, but VocCoreStack deploys first and CloudFormation refuses to delete
     // an export still imported ("export in use"), so the export is kept explicitly, and with it the pool (which has no

@@ -164,8 +164,9 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `webReviewsBrowserProfile` | `true` | With the Web Reviews plugin enabled, its browser sessions start from one AgentCore browser profile and are saved into it, so the review sites' cookies and local storage carry over between runs (stored at S3 Standard rates, kilobytes); `false` starts every run with no cookies ([web-reviews.md](web-reviews.md#sessions-and-profiles)) |
 | `mcpReservedConcurrency` | `20` | Reserved concurrency of the MCP endpoint ([below](#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)) |
 | `performanceTier` | `false` | `true` turns on every paid optimisation at once: the fixed-cost performance features (`snapStart`) and the paid security features (`enableWaf`, `cognitoPlus`); a feature's own flag set to `false` leaves it out (e.g. `-c performanceTier=true -c cognitoPlus=false`); for a deployment that runs as a managed service rather than a sample ([lambda-sizing.md](lambda-sizing.md#the-performance-tier--c-performancetier)) |
-| `enableWaf` | `false` | `true` puts AWS WAF in front of the SPA distribution and the API stage (a fixed monthly cost, about $20 plus $0.60 per million requests; off by default per [TENETS.md](../TENETS.md), tenet 7) ([below](#aws-waf-and-cognito-plus-opt-in)) |
+| `enableWaf` | `false` | `true` puts AWS WAF in front of the SPA distribution and the API stage, each logging its traffic to CloudWatch Logs with the credential headers redacted (a fixed monthly cost, about $20 plus $0.60 per million requests, and the logs per GB; off by default per [TENETS.md](../TENETS.md), tenet 7) ([below](#aws-waf-and-cognito-plus-opt-in)) |
 | `cognitoPlus` | `false` | `true` moves both user pools to the Cognito Plus plan with threat protection in audit mode ($0.020 per monthly active user, no free tier) ([below](#aws-waf-and-cognito-plus-opt-in)) |
+| `requireMfa` | `false` | `true` requires an authenticator-app code (TOTP) at every sign-in to the app; each person sets up their app at their next sign-in; passkeys are off with it; no cost; the board pool is unchanged ([Required MFA](#required-mfa--c-requiremfa)) |
 | `snapStart` | `false` | `true` turns on Lambda SnapStart for the four cold-start-bound APIs (a fixed monthly cache charge, about $20; off by default per [TENETS.md](../TENETS.md), tenet 7) ([lambda-sizing.md](lambda-sizing.md#snapstart-off-by-default)) |
 | `mcpTokenMinting`, `mcpOAuthCursorCallbacks`, `mcpOAuthWebCallbacks`, `mcpOAuthResourceIndicator` | see [mcp.md](mcp.md) | MCP token minting and OAuth client settings |
 | `brandName` | `MyBrand` (`VoC Analytics` in the committed file) | Brand name stamped on feedback forms and their submissions |
@@ -2122,13 +2123,45 @@ without WebAuthn. Essentials bills about $0.015 per monthly active user after th
 first 10,000, which are free. A passkey is bound to the domain: moving the site
 to another domain means everyone adds a new one.
 
-**MFA is not required, and passkeys do not change that for cdk-nag.** cdk-nag's `AwsSolutions-COG2` passes only
-when a pool's `MfaConfiguration` is `ON` (required); it stays acknowledged on both pools. In Cognito a passkey is a
+**MFA is not required by default, and passkeys do not change that for cdk-nag.** cdk-nag's `AwsSolutions-COG2`
+passes only when a pool's `MfaConfiguration` is `ON` (required): it stays acknowledged on the board pool, and on the
+app pool unless the deployment requires MFA ([below](#required-mfa--c-requiremfa)). In Cognito a passkey is a
 FIRST factor and cannot be a second factor after a password. With MFA required, a passkey with user verification
 counts as multi-factor only when the pool's WebAuthn `FactorConfiguration` is `MULTI_FACTOR_WITH_USER_VERIFICATION`,
 and every person who still signs in with a password must also set up TOTP, SMS or email MFA
 ([Cognito: things to know about MFA](https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-mfa.html)).
 The board pool signs in with an emailed code, and Cognito refuses required MFA in a pool that allows `EMAIL_OTP`.
+
+### Required MFA (`-c requireMfa`)
+
+Off by default. Deploy with `-c requireMfa=true` (or `"requireMfa": true` in `cdk.context.json`, kept on every later
+deploy; `lib/utils/require-mfa.ts`) and the app user pool requires a second factor at every sign-in: a code from an
+authenticator app (TOTP software token). It is the only second factor: no SMS (a per-message charge and an SNS role)
+and no email codes, so the flag adds no cost.
+
+- **Nobody is locked out.** Cognito answers a person who has no authenticator app yet, every existing user included,
+  with a setup step at their next sign-in, after their password (and after the first-login new password): the sign-in
+  page shows a QR code and the same key as text, and the person signs in with the app's first code. Every later
+  sign-in asks for the app's current code. The MCP OAuth consent page signs in through Cognito's hosted UI, which
+  runs the same setup itself.
+- **Passkeys are off with it.** Cognito refuses a passkey as the first factor in a pool that requires MFA (unless
+  passkeys count as multi-factor and each person turns that on for themselves), so the pool allows the password alone,
+  `PasskeyAvailable` and config.json `features.passkey` are `false`, and the app offers no passkey sign-in, prompt or
+  Account → Passkey section. Registered passkeys stay stored, and work again if the flag is turned off.
+- **A lost phone.** An administrator turns the person's authenticator off, and Cognito asks them to set up a new one
+  at their next sign-in:
+  `aws cognito-idp admin-set-user-mfa-preference --user-pool-id <UserPoolId> --username <username> --software-token-mfa-settings Enabled=false,PreferredMfa=false`.
+  Check this once on your deployment before you rely on it: Cognito documents that people cannot turn a factor off
+  themselves while MFA is required, and the administrator's call is the recovery path. Turning the flag off and
+  deploying is the fallback that always works.
+- **Scripted sign-ins.** `scripts/test-api.sh` and the production e2e suite sign in with a password alone, so they
+  cannot sign in to a deployment that requires MFA.
+- **The board pool is unchanged** (an emailed code; Cognito refuses required MFA there), and so is everything a board
+  or review-link visitor sees.
+- cdk-nag's `AwsSolutions-COG2` passes on the app pool, so its acknowledgement is withdrawn there with the flag on.
+
+Turning it on or off is an in-place update of the pool (no replacement, no lost user). Turned off again, sign-in asks
+for no code, and the authenticator apps people set up stay registered for the next time.
 
 ### AWS WAF and Cognito Plus (opt-in)
 

@@ -1,7 +1,8 @@
 /**
  * @fileoverview Sign-in to the app user pool with Amplify v6 (`aws-amplify/auth`).
  *
- * - Sign in with username/password (SRP), including the first-login new-password challenge
+ * - Sign in with username/password (SRP), including the first-login new-password challenge and, on a pool that
+ *   requires MFA (`-c requireMfa=true`), the authenticator app's setup and its code at every sign-in
  * - Token refresh (Amplify refreshes with the refresh token it keeps, de-duplicating
  *   concurrent refreshes)
  * - Password reset (forgot password + confirmation) and password change
@@ -32,7 +33,11 @@ import { PasskeyError, toPasskeyError } from './passkey'
 
 /** The code of the first-login challenge (the new-password form). */
 export const NEW_PASSWORD_REQUIRED = 'NewPasswordRequired'
-/** A sign-in step the page does not offer (MFA, a sign-up confirmation, a reset): Login shows its generic failure. */
+/** A sign-in that needs its authenticator app set up first (the pool requires MFA): show the key, then ask a code. */
+export const TOTP_SETUP_REQUIRED = 'TotpSetupRequired'
+/** A sign-in that needs the code the person's authenticator app shows now. */
+export const TOTP_CODE_REQUIRED = 'TotpCodeRequired'
+/** A sign-in step the page does not offer (SMS or email MFA, a sign-up confirmation): Login shows its generic failure. */
 export const UNSUPPORTED_SIGN_IN_STEP = 'UnsupportedSignInStep'
 /** Cognito answered DONE but Amplify holds no tokens afterwards. */
 export const NO_SESSION_AFTER_SIGN_IN = 'NoSessionAfterSignIn'
@@ -45,6 +50,34 @@ export class AuthChallengeError extends AuthError {
     this.name = 'AuthChallengeError'
     this.code = code
   }
+}
+
+/** The issuer an authenticator app lists the account under (the pool's emails sign as the same name). */
+export const TOTP_ISSUER = 'VoC Analytics'
+
+/** What the person adds to their authenticator app: the key, and the same key as an `otpauth://` URI for a QR code. */
+export interface TotpSetup {
+  readonly sharedSecret: string
+  readonly setupUri: string
+}
+
+/**
+ * A sign-in waiting for an authenticator-app code (answer it with `confirmTotpCode`); `setup` is set when the app
+ * must be set up first (Cognito's MFA_SETUP: a person with none yet, the first sign-in after MFA became required).
+ */
+export class TotpChallengeError extends AuthChallengeError {
+  readonly setup: TotpSetup | undefined
+  constructor(setup?: TotpSetup) {
+    super(setup === undefined ? TOTP_CODE_REQUIRED : TOTP_SETUP_REQUIRED,
+      setup === undefined ? 'Authenticator code required' : 'Authenticator app setup required')
+    this.name = 'TotpChallengeError'
+    this.setup = setup
+  }
+}
+
+/** The authenticator-app challenge a `signIn`, `completeNewPassword` or `confirmTotpCode` rejected with, or null. */
+export function totpChallengeOf(error: unknown): TotpChallengeError | null {
+  return error instanceof TotpChallengeError ? error : null
 }
 
 /** Whether a `signIn` rejection is the first-login challenge (answer it with `completeNewPassword`). */
@@ -119,14 +152,40 @@ function startSignOut(): Promise<void> {
   return pending
 }
 
+/** Whether Cognito offers (or asks to set up) an authenticator app among the MFA types it lists. */
+const offersTotp = (types: readonly string[] | undefined): boolean => types?.includes('TOTP') === true
+
+/**
+ * The authenticator-app step `nextStep` asks for, as the error Login answers; 'choose' when Cognito asks which MFA to
+ * use or set up and an app is among them (the app pool offers nothing else); undefined for any other step.
+ */
+function totpStepOf(nextStep: SignInOutput['nextStep']): TotpChallengeError | 'choose' | undefined {
+  if (nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_TOTP_SETUP') {
+    const details = nextStep.totpSetupDetails
+    return new TotpChallengeError({
+      sharedSecret: details.sharedSecret, setupUri: details.getSetupUri(TOTP_ISSUER).toString(),
+    })
+  }
+  if (nextStep.signInStep === 'CONFIRM_SIGN_IN_WITH_TOTP_CODE') return new TotpChallengeError()
+  if (nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_MFA_SETUP_SELECTION'
+    || nextStep.signInStep === 'CONTINUE_SIGN_IN_WITH_MFA_SELECTION') {
+    return offersTotp(nextStep.allowedMFATypes) ? 'choose' : undefined
+  }
+  return undefined
+}
+
 /** Turns a sign-in step into a stored session, or the error Login shows. */
 async function finishSignIn(output: SignInOutput): Promise<void> {
   const step = output.nextStep.signInStep
   if (step === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
     throw new AuthChallengeError(NEW_PASSWORD_REQUIRED, 'New password required')
   }
+  const totp = totpStepOf(output.nextStep)
+  // Asked which MFA to use or set up: the authenticator app, the only one the app pool turns on.
+  if (totp === 'choose') return finishSignIn(await confirmSignIn({ challengeResponse: 'TOTP' }))
+  if (totp !== undefined) throw totp
   if (step !== 'DONE') {
-    // MFA, a sign-up confirmation or a reset are not offered by the app pool's sign-in page.
+    // SMS or email MFA, a sign-up confirmation or a reset are not offered by the app pool's sign-in page.
     throw new AuthChallengeError(UNSUPPORTED_SIGN_IN_STEP, `Sign-in needs a step this page does not support (${step})`)
   }
   if (!(await storeCurrentTokens(false))) {
@@ -203,6 +262,17 @@ export const authService = {
   completeNewPassword: async (newPassword: string): Promise<void> => {
     requireConfigured()
     await finishSignIn(await confirmSignIn({ challengeResponse: newPassword }))
+  },
+
+  /**
+   * Answers the authenticator-app challenge of the sign-in that just threw a `TotpChallengeError` with the app's
+   * current code (the setup's first code also registers the app). Same page load, like `completeNewPassword`.
+   * @throws TotpChallengeError when Cognito asks for a code again (after the setup), or the Cognito error for a
+   *   code it refused (CodeMismatchException, or an expired sign-in session)
+   */
+  confirmTotpCode: async (code: string): Promise<void> => {
+    requireConfigured()
+    await finishSignIn(await confirmSignIn({ challengeResponse: code.replace(/\s/g, '') }))
   },
 
   /**

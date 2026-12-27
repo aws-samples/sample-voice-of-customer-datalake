@@ -26,6 +26,7 @@ import type { CoreBuildContext } from './core-cdn';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { isDevDeployment } from '../utils/context';
 import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
+import { appPoolSignIn, requireMfaEnabled } from '../utils/require-mfa';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 
 /** The Cognito group of platform admins (docs/multi-workspace.md). */
@@ -110,8 +111,9 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
     // stays the other first factor. Passkeys need the Essentials plan (the default for new pools; set here
     // so an older Lite pool moves too), or Plus with `-c cognitoPlus=true` / performanceTier (lib/utils/cognito-plus.ts).
     // The relying party is the site the SPA is served from.
+    // With `-c requireMfa=true` (lib/utils/require-mfa.ts) the password alone, then an authenticator-app code.
     ...userPoolFeaturePlan(stack),
-    signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
+    ...appPoolSignIn(stack),
     passkeyRelyingPartyId: frontendDomainName,
     passkeyUserVerification: cognito.PasskeyUserVerification.REQUIRED,
     removalPolicy: ctx.dataProtection.removalPolicy,
@@ -151,8 +153,10 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
   // Deleted with the stack (teardown), but KEPT if a change ever forces a replacement:
   // every user's `sub` keys project ownership, conversations, memory and plan approvals.
   retainOnReplace(userPool);
+  // COG2 (MFA required) passes with -c requireMfa=true, so its acknowledgement applies only while MFA is off.
   acknowledgeNagOnResource(userPool, [
-    ...cognitoSecuritySuppressions, ...(cognitoPlusEnabled(stack) ? [] : cognitoPlusOffSuppressions),
+    ...(requireMfaEnabled(stack) ? [] : cognitoSecuritySuppressions),
+    ...(cognitoPlusEnabled(stack) ? [] : cognitoPlusOffSuppressions),
   ]);
 
   // User Pool Client
