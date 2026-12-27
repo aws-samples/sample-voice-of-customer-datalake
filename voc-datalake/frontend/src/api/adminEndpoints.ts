@@ -5,9 +5,10 @@
  */
 import { buildSearchParams, del, post, put, type FetchApi } from './requestKit'
 import type {
-  CognitoUser, LogsSummary, ProcessingLogEntry, ScraperLogEntry, ValidationLogEntry,
+  CognitoUser, LogsSummary, ProcessingLogEntry, ValidationLogEntry,
 } from './types'
 import { normalizeSystemLogs, type SystemLogs, type SystemLogsParams } from './systemLogs'
+import { normalizeScraperLogs } from './scrapersSchema'
 import {
   normalizeSystemEnvironment, normalizeSystemFailureQueues, normalizeSystemRequest,
   type SystemEnvironmentEntry, type SystemFailureQueues, type SystemRequest, type SystemRequestParams,
@@ -73,10 +74,10 @@ export function logsEndpoints(fetchApi: FetchApi) {
         `/logs/processing?${buildSearchParams(params ?? {})}`,
       ),
 
-    getScraperLogs: (scraperId: string, params?: { days?: number; limit?: number }) =>
-      fetchApi<{ logs: ScraperLogEntry[]; count: number }>(
+    getScraperLogs: async (scraperId: string, params?: { days?: number; limit?: number }) =>
+      normalizeScraperLogs(await fetchApi<unknown>(
         `/logs/scraper/${scraperId}?${buildSearchParams(params ?? {})}`,
-      ),
+      )),
 
     getLogsSummary: (days?: number) =>
       fetchApi<{ summary: LogsSummary; days: number }>(`/logs/summary?${buildSearchParams({ days })}`),

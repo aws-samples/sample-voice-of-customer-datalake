@@ -134,13 +134,16 @@ they are not offered, and a call is refused before any card appears. The read to
 | `run_scraper` | write, admin | Starts a run. This is a separate step with its own approval, offered after a create. |
 
 The card is deterministic and contains no text written by the model. It has a fixed table of every field that will
-be saved: name, the URLs (one per line, host in bold), schedule ("Off" or "Every N minutes"), enabled, the Radar
+be saved: name, the URLs (one per line, host in bold), schedule ("Off" or "Every N minutes"), enabled, robots.txt
+("Honoured", the default, or "Ignored", in bold: `ignore_robots_txt`, which the assistant sets only when you say you
+own the site or may scrape it regardless; [robots.txt](#robotstxt)), the Radar
 source, dimension defaults and tags, with the technical fields (id, method, each selector, pagination) under
 **Details**. It ends with "Nothing is saved until you approve." and Approve / Decline. After the save, the card
 shows the result with a link to the scraper (`/scrapers#scraper-<id>`), and the Data sources list refreshes.
 
 Argument bounds match `_scraper_shape_error` (id pattern, ≤ 25 URLs of ≤ 2,048 characters, text fields ≤ 500,
-pagination parameter ≤ 64 characters, ≤ 50 pages from ≤ 10,000, schedule 0–43,200 minutes, ≤ 8 KiB per config).
+pagination parameter ≤ 64 characters, ≤ 50 pages from ≤ 10,000, schedule 0–43,200 minutes, ≤ 8 KiB per config;
+`enabled` and `ignore_robots_txt` true or false, the route's `BOOLEAN_FIELDS`).
 The stream Lambda and the SPA both check them. URLs must also be https, with a public dotted host name: no IP
 literal, no localhost and no credentials. The route still applies `shared/url_policy.py` with DNS resolution. The
 bounds are pinned on both sides and against `scrapers_handler.py` and the app-review manifests by
@@ -255,7 +258,9 @@ latest run (`execution_id`, `started_at`, `completed_at`), with stored errors re
 - **Skipped by robots.txt** (`skipped_by_robots`, `skipped_by_robots_count`): the pages the site's robots.txt
   disallows, which the scraper did not fetch. The row lists at most 50 URLs, and the count says how many there were.
   Both fields are present only on a run that skipped a page. The card shows the count and the first URL, and
-  `GET /logs/scraper/{id}` returns both fields too ([robots.txt](#robotstxt)). A skipped page is not an error: the run
+  `GET /logs/scraper/{id}` returns both fields too ([robots.txt](#robotstxt)): Administration → System → Logs →
+  **Scraper runs** shows, on each run, how many pages it skipped, and the listed URLs behind the count (with how many
+  more were not listed). A skipped page is not an error: the run
   can still be **Completed**.
 
 ## API Endpoints

@@ -30,6 +30,14 @@ function radarRow(key: string | undefined, labels: RadarLabels, t: Translate): F
 
 const scheduleText = (minutes: number, t: Translate) => (minutes === 0 ? t(`${K}.scheduleOff`) : t(`${K}.scheduleEvery`, { n: minutes }))
 
+/** "robots.txt": honoured (the default, absent or false alike) or ignored, emphasised so the opt-out is never missed. */
+function robotsRow(ignored: boolean, t: Translate): FieldRow {
+  const value = ignored
+    ? <strong className="font-semibold text-warn">{t(`${K}.robotsIgnored`)}</strong>
+    : t(`${K}.robotsHonoured`)
+  return fingerprintRow('ignore_robots_txt', t(`${K}.fields.ignore_robots_txt`), value, ignored)
+}
+
 function paginationText(pagination: ScraperConfig['pagination'], t: Translate): string {
   if (!pagination.enabled) return t(`${K}.paginationOff`)
   return t(`${K}.paginationOn`, { param: pagination.param, pages: pagination.max_pages, start: pagination.start })
@@ -73,6 +81,7 @@ export function scraperRows(record: ScraperConfig, t: Translate, radarLabels: Ra
     technicalRow('pagination', t(`${K}.fields.pagination`), paginationText(record.pagination, t), record.pagination),
     fingerprintRow('frequency_minutes', t(`${K}.fields.schedule`), scheduleText(record.frequency_minutes, t), record.frequency_minutes),
     fingerprintRow('enabled', t(`${K}.fields.enabled`), record.enabled ? t('assistantTools:preview.yes') : t('assistantTools:preview.no'), record.enabled),
+    robotsRow(record.ignore_robots_txt === true, t),
     radarRow(record.radar_brand, radarLabels, t),
     ...labelRows(record, t),
   ]

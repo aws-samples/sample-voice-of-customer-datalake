@@ -277,6 +277,12 @@
     "minutesAgo_many": "há {{count, number}} min",
     "moreEntries_many": "+{{count, number}} entradas a mais",
     "pages_many": "{{count, number}} páginas",
+    "robotsSkipped_one": "{{count, number}} página ignorada: o robots.txt não a permite",
+    "robotsSkipped_many": "{{count, number}} páginas ignoradas: o robots.txt não as permite",
+    "robotsSkipped_other": "{{count, number}} páginas ignoradas: o robots.txt não as permite",
+    "robotsSkippedMore_one": "…e mais {{count, number}}, não listada",
+    "robotsSkippedMore_many": "…e mais {{count, number}}, não listadas",
+    "robotsSkippedMore_other": "…e mais {{count, number}}, não listadas",
     "runErrors_many": "{{count, number}} erros",
     "textLength_many": "Comprimento do texto: {{count, number}} caracteres",
     "alerts": {

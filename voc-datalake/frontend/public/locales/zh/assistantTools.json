@@ -278,8 +278,11 @@
         "url": "评论页面 URL",
         "max_pages": "每次运行最多页数",
         "max_reviews": "评论数上限",
-        "radar_brand": "Radar 来源"
-      }
+        "radar_brand": "Radar 来源",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "遵守：跳过网站禁止的页面",
+      "robotsIgnored": "忽略：抓取网站 robots.txt 禁止的页面"
     },
     "users": {
       "userFields": "用户详情",

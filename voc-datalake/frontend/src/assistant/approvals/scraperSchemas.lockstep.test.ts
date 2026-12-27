@@ -93,6 +93,15 @@ describe('scraper bounds: stream ⇄ SPA ⇄ scrapers_handler.py', () => {
       .toStrictEqual(sorted(Object.keys(streamSchemas.updateScraperArgsSchema.shape.updates.shape)))
     expect(updateScraperArgs.safeParse({ scraper_id: 's', updates: { id: 'x' } }).success).toBe(false)
   })
+
+  it('ignore_robots_txt: a true/false field on all three sides (the route\u2019s BOOLEAN_FIELDS)', () => {
+    expect(handler).toContain("BOOLEAN_FIELDS = ('enabled', 'ignore_robots_txt')")
+    for (const value of [true, false, 'true', 1, null]) {
+      const args = { scraper_id: 's', updates: { ignore_robots_txt: value } }
+      expect([updateScraperArgs.safeParse(args).success, streamSchemas.updateScraperArgsSchema.safeParse(args).success])
+        .toStrictEqual([typeof value === 'boolean', typeof value === 'boolean'])
+    }
+  })
 })
 
 describe('app connector bounds: stream ⇄ SPA ⇄ integrations_handler.py ⇄ manifests', () => {

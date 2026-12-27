@@ -18,6 +18,7 @@ import clsx from 'clsx'
 import { api } from '../../api/client'
 import { getPluginManifests } from '../../plugins'
 import type { PluginManifest } from '../../plugins/types'
+import type { ScraperLogEntry } from '../../api/types'
 import { supportsAppConfigs, WEB_REVIEWS_PLUGIN_ID } from '../Scrapers/scraper-helpers'
 import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import { formatTimestamp } from './logsFormat'
@@ -149,7 +150,7 @@ function ScraperLogCard({ scraperId, scraperName, days }: { readonly scraperId: 
 
 interface ScraperLogContentProps {
   readonly isLoading: boolean
-  readonly logs: Array<{ run_id: string; status: string; started_at: string; pages_scraped: number; items_found: number; errors: string[] }>
+  readonly logs: readonly ScraperLogEntry[]
 }
 
 function ScraperLogContent({ isLoading, logs }: ScraperLogContentProps) {
@@ -182,9 +183,27 @@ function ScraperLogContent({ isLoading, logs }: ScraperLogContentProps) {
               <span className="text-danger">{t('logs.runErrors', { count: log.errors.length })}</span>
             )}
           </div>
+          <RobotsSkippedPages listed={log.skipped_by_robots} count={log.skipped_by_robots_count} />
         </div>
       ))}
     </div>
+  )
+}
+
+/** The pages a run did not fetch because the site's robots.txt disallows them (docs/scrapers.md → robots.txt): their
+ * count, and the listed URLs (at most 50) behind a disclosure; nothing for a run that skipped none. */
+function RobotsSkippedPages({ listed, count }: Readonly<{ listed: readonly string[]; count: number }>) {
+  const { t } = useTranslation('settings')
+  if (count <= 0) return null
+  const unlisted = count - listed.length
+  return (
+    <details className="basis-full text-xs text-muted">
+      <summary className="cursor-pointer rounded-sm focus-ring">{t('logs.robotsSkipped', { count })}</summary>
+      <ul className="mt-1 space-y-0.5 pl-4 list-disc font-mono break-all">
+        {[...new Set(listed)].map((url) => <li key={url}>{url}</li>)}
+      </ul>
+      {unlisted > 0 ? <p className="mt-1 pl-4">{t('logs.robotsSkippedMore', { count: unlisted })}</p> : null}
+    </details>
   )
 }
 

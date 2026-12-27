@@ -820,6 +820,10 @@ export interface ScraperLogEntry {
   pages_scraped: number
   items_found: number
   errors: string[]
+  /** The pages the site's robots.txt disallowed, not fetched (at most 50 listed; empty on a run that skipped none). */
+  skipped_by_robots: string[]
+  /** How many pages it skipped so (0 on a run that skipped none). */
+  skipped_by_robots_count: number
 }
 
 export interface LogsSummary {

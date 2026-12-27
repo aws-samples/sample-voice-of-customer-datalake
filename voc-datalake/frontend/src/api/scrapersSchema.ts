@@ -21,7 +21,7 @@
 import { z } from 'zod'
 import { lenientList, toOptionalFiniteNumber } from './lenientFields'
 import { OptionalStringMapSchema, OptionalTagsSchema } from './dimensionsSchema'
-import type { ScraperConfig } from './types'
+import type { ScraperConfig, ScraperLogEntry } from './types'
 
 /** Keep string items, drop junk elements instead of discarding the array. */
 const stringArraySchema = lenientList((item): item is string => typeof item === 'string')
@@ -104,6 +104,18 @@ export function normalizeScrapers(rawScrapers: readonly unknown[]): ScraperConfi
   })
 }
 
+/** A run's counts and errors, as the status route and the run log answer them (logs_handler.py, scrapers_handler.py):
+ * the counts degrade to 0, the errors keep their strings, and the pages the site's robots.txt disallowed, not fetched
+ * (shared/scraper_run_errors.py `robots_skipped_view`: only on a run that skipped any, at most 50 listed, the count
+ * the whole), degrade to none. */
+const runOutcomeFields = {
+  pages_scraped: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
+  items_found: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
+  errors: stringArraySchema,
+  skipped_by_robots: stringArraySchema,
+  skipped_by_robots_count: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
+}
+
 /**
  * Schema for a scraper run status. status stays a plain string (unknown
  * future statuses render as a benign amber badge rather than being
@@ -120,12 +132,7 @@ const ScraperRunStatusSchema = z
     status: z.string().catch('never_run'),
     started_at: optionalString,
     completed_at: optionalString,
-    pages_scraped: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
-    items_found: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
-    errors: stringArraySchema,
-    // The pages the site's robots.txt disallowed, not fetched (only on a run that skipped any; at most 50 listed).
-    skipped_by_robots: stringArraySchema,
-    skipped_by_robots_count: z.preprocess(toOptionalFiniteNumber, z.number().catch(0)),
+    ...runOutcomeFields,
   })
   .catch(() => ({
     scraper_id: undefined,
@@ -146,4 +153,25 @@ export type ScraperRunStatus = z.infer<typeof ScraperRunStatusSchema>
  * Total: even a non-object response degrades to never_run. */
 export function normalizeScraperRunStatus(raw: unknown): ScraperRunStatus {
   return ScraperRunStatusSchema.parse(raw)
+}
+
+/** One run of `GET /logs/scraper/{id}` (logs_handler.py `get_scraper_logs`): a row without a run id is dropped (it
+ * would collide list keys), a row's status a plain string as the run status's. */
+const ScraperLogEntrySchema = z.object({
+  run_id: z.string().min(1),
+  status: z.string().catch('unknown'),
+  started_at: z.string().catch(''),
+  completed_at: optionalString,
+  ...runOutcomeFields,
+})
+
+/** Make the declared run-log contract true for one wire response: the runs that parse, their count as listed.
+ * Total: a non-object response, or one with no list, is no run. */
+export function normalizeScraperLogs(raw: unknown): { logs: ScraperLogEntry[]; count: number } {
+  const body = z.object({ logs: z.array(z.unknown()).catch([]) }).catch({ logs: [] }).parse(raw)
+  const logs = body.logs.flatMap((row) => {
+    const parsed = ScraperLogEntrySchema.safeParse(row)
+    return parsed.success ? [parsed.data] : []
+  })
+  return { logs, count: logs.length }
 }

@@ -309,6 +309,15 @@ function runHistory(shared, id) {
     // Sparse legacy row (pre-counters): /logs/scraper defaults its counts to 0 and errors to [].
     const legacyAt = new Date(Date.now() - 6 * DAY_MS);
     rows.push({ pk: `SCRAPER_RUN#${id}`, sk: `run_${id}_${stamp(legacyAt)}`, status: 'completed', started_at: legacyAt.toISOString() });
+    // A run the site's robots.txt held back (8.00.00): two pages listed of three skipped (the row lists at most 50).
+    const robotsAt = new Date(Date.now() - 4 * DAY_MS);
+    rows.splice(rows.length - 1, 0, {
+      pk: `SCRAPER_RUN#${id}`, sk: `run_${id}_${stamp(robotsAt)}`, status: 'completed',
+      started_at: robotsAt.toISOString(), completed_at: new Date(robotsAt.getTime() + 6000).toISOString(),
+      pages_scraped: 2, items_found: 14, errors: [],
+      skipped_by_robots: ['https://example.com/reviews/private', 'https://example.com/account/reviews'],
+      skipped_by_robots_count: 3,
+    });
   }
   scraperRunHistory.set(id, rows);
   return rows;
@@ -318,7 +327,18 @@ function runHistory(shared, id) {
 const runStatusView = (id, row) => ({
   scraper_id: id, execution_id: row.sk, status: row.status, started_at: row.started_at,
   completed_at: row.completed_at, pages_scraped: row.pages_scraped ?? 0, items_found: row.items_found ?? 0, errors: row.errors ?? [],
+  ...robotsSkippedView(row),
 });
+
+/** shared/scraper_run_errors.py MAX_RETURNED_ERRORS: the most skipped pages a run answer lists. */
+const MAX_LISTED_ROBOTS_SKIPS = 50;
+
+/** shared/scraper_run_errors.py robots_skipped_view: the pages robots.txt disallowed, only on a run that skipped any. */
+function robotsSkippedView(row) {
+  const listed = Array.isArray(row.skipped_by_robots) ? row.skipped_by_robots.slice(0, MAX_LISTED_ROBOTS_SKIPS) : [];
+  const total = Math.max(row.skipped_by_robots_count ?? 0, listed.length);
+  return total > 0 ? { skipped_by_robots: listed, skipped_by_robots_count: total } : {};
+}
 
 function scraperLogs({ url, shared }, scraperId) {
   const days = intParam(url.searchParams, 'days', 7);
@@ -329,6 +349,7 @@ function scraperLogs({ url, shared }, scraperId) {
     .map((row) => ({
       run_id: row.sk, status: row.status, started_at: row.started_at ?? '', completed_at: row.completed_at,
       pages_scraped: row.pages_scraped ?? 0, items_found: row.items_found ?? 0, errors: row.errors ?? [],
+      ...robotsSkippedView(row),
     }));
   return [200, { scraper_id: scraperId, logs, count: logs.length }];
 }

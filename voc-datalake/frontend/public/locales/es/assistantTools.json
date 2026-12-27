@@ -285,8 +285,11 @@
         "url": "URL de la página de reseñas",
         "max_pages": "Máx. páginas por ejecución",
         "max_reviews": "Límite de reseñas",
-        "radar_brand": "Fuente de Radar"
-      }
+        "radar_brand": "Fuente de Radar",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Respetado: se omiten las páginas que el sitio no permite",
+      "robotsIgnored": "Ignorado: se descargan las páginas que el robots.txt del sitio no permite"
     },
     "users": {
       "userFields": "Datos del usuario",

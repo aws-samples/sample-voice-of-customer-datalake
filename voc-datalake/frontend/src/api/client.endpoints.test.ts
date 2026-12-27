@@ -170,7 +170,15 @@ const LOGS_CASES: EndpointCase[] = [
   {
     name: 'getScraperLogs',
     call: () => api.getScraperLogs('scraper-123', { days: 7, limit: 10 }),
-    response: { logs: [{ run_id: 'run-1', status: 'completed', pages_scraped: 10 }], count: 1 },
+    // A whole run row normalizes to itself (scrapersSchema.ts normalizeScraperLogs; its own suite covers the rest).
+    response: {
+      logs: [{
+        run_id: 'run-1', status: 'completed', started_at: '2026-12-20T08:00:00Z', completed_at: '2026-12-20T08:01:00Z',
+        pages_scraped: 10, items_found: 40, errors: [], skipped_by_robots: ['https://example.com/private'],
+        skipped_by_robots_count: 1,
+      }],
+      count: 1,
+    },
     url: `${API}/logs/scraper/scraper-123?days=7&limit=10`,
     returnsResponse: true,
   },

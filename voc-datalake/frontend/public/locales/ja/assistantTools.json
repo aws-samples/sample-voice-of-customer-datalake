@@ -278,8 +278,11 @@
         "url": "レビューページの URL",
         "max_pages": "1 回あたりの最大ページ数",
         "max_reviews": "レビュー数の上限",
-        "radar_brand": "Radar ソース"
-      }
+        "radar_brand": "Radar ソース",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "遵守：サイトが禁止するページはスキップします",
+      "robotsIgnored": "無視：サイトの robots.txt が禁止するページも取得します"
     },
     "users": {
       "userFields": "ユーザーの詳細",

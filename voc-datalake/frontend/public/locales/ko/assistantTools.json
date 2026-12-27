@@ -278,8 +278,11 @@
         "url": "리뷰 페이지 URL",
         "max_pages": "실행당 최대 페이지 수",
         "max_reviews": "리뷰 수 제한",
-        "radar_brand": "Radar 소스"
-      }
+        "radar_brand": "Radar 소스",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "준수: 사이트가 금지한 페이지는 건너뜁니다",
+      "robotsIgnored": "무시: 사이트의 robots.txt가 금지한 페이지도 가져옵니다"
     },
     "users": {
       "userFields": "사용자 정보",

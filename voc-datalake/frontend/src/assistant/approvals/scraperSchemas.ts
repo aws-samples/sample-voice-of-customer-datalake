@@ -83,6 +83,8 @@ const editableFields = {
   }).optional(),
   frequency_minutes: z.int().min(0).max(SPA_SCRAPER_LIMITS.maxFrequencyMinutes).optional(),
   enabled: z.boolean().optional(),
+  /** An admin's opt-out of the site's robots.txt (absent = honoured; docs/scrapers.md → robots.txt). */
+  ignore_robots_txt: z.boolean().optional(),
   dimension_defaults: dimensionDefaultsSchema.optional(),
   tags: labelTagsSchema.optional(),
   /** '' = no longer a Radar source (an update only). */
