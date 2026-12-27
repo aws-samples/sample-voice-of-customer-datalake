@@ -761,6 +761,9 @@ class TestWhenThePhaseApplies:
 
         from shared.prioritization_keys import PRIORITIZATION_PK
         source = (Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-worker.ts').read_text()
+        from shared.prioritization_keys import PRIORITIZATION_BALLOTS_PK
+        # (8.01.00, G164) and the ballots' own partitions, the board's kept this release for the ballots not moved yet
         assert (f"const BOARD_PARTITIONS = ['{PRIORITIZATION_PK}', "
-                f"`WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_PK}`];") in source
-        assert '...BOARD_PARTITIONS]' in source
+                f"`WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_PK}`, '{PRIORITIZATION_BALLOTS_PK}',\n"
+                f"  `WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_BALLOTS_PK}`];") in source
+        assert '...BOARD_PARTITIONS,' in source
