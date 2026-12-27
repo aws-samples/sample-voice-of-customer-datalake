@@ -10,7 +10,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { renderWithQueryClient } from '@test/query-client'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import Radar from './Radar'
 

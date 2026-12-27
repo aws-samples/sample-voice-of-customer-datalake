@@ -8,7 +8,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { COMPARE, DETAIL, RELEASES, brand, renderPage, route } from './radar-fixtures'
 

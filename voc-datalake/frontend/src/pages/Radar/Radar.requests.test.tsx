@@ -14,7 +14,8 @@ import { renderWithQueryClient } from '@test/query-client'
 import { createAppQueryClient } from '../../api/queryPolicies'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 vi.mock('../../hooks/useCategories', () => ({ useCategoriesConfig: vi.fn(() => ({ data: undefined })) }))
 vi.mock('../../hooks/useDimensions', () => ({ useSourceProfiles: vi.fn(() => ({ data: undefined })) }))
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'

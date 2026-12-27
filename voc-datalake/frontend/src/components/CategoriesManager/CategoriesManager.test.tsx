@@ -27,7 +27,9 @@ vi.mock('../../api/client', () => ({
 
 // The AI generation panel is admin-only (#242); every other case runs as an admin.
 const authState = { isAdmin: true }
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => authState.isAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => authState.isAdmin,
+}))
 
 import { act } from '@testing-library/react'
 import CategoriesManager from './CategoriesManager'

@@ -12,7 +12,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createTestQueryClient } from '../../../test/query-client'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 vi.mock('../../../runtimeConfig', (importOriginal) =>
   import('@test/engineeringModule').then((m) => m.runtimeConfigModule(importOriginal)))
 
@@ -43,8 +44,10 @@ afterEach(() => {
 })
 
 describe('the flow canvas reads the setup', () => {
-  it("in a workspace, for one of its admins who is in the deployment's admins too", async () => {
+  // 8.00.00: the engineering routes admit a workspace's admin there whatever the deployment's group, so the canvas asks.
+  it.each([true, false])("in a workspace, for one of its admins (in the deployment's admins: %s)", async (deploymentAdmin) => {
     setCurrentWorkspace(ACME)
+    adminFlag.isAdmin = deploymentAdmin
     const result = readsSetup('admin')
     await waitFor(() => { expect(result.current).toStrictEqual({ reads: true, read: true }) })
   })
@@ -54,14 +57,6 @@ describe('the flow canvas reads the setup', () => {
     const result = readsSetup(role)
     await waitFor(() => { expect(result.current.read).toBe(true) })
     expect(result.current.reads).toBe(false)
-  })
-
-  // 8.00.00: the engineering routes admit a workspace's admin there whatever the deployment's group, so the canvas asks.
-  it("in a workspace, for its admin outside the deployment's admins", async () => {
-    setCurrentWorkspace(ACME)
-    adminFlag.isAdmin = false
-    const result = readsSetup('admin')
-    await waitFor(() => { expect(result.current).toStrictEqual({ reads: true, read: true }) })
   })
 
   it.each([[true, true], [false, false]])(

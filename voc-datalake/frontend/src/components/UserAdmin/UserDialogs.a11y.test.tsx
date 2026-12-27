@@ -11,7 +11,9 @@ import { primeUserClient } from './userAdmin-sheet-fixtures'
 
 const client = await vi.hoisted(async () => (await import('./userAdmin-sheet-fixtures')).createUserClientMock())
 vi.mock('../../api/client', () => client.module)
-vi.mock('../../store/authStore', () => ({ useIsPlatformAdmin: () => false }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsPlatformAdmin: () => false,
+}))
 
 const { default: CreateUserModal } = await import('./CreateUserModal')
 const { default: UserEditorSheet } = await import('./UserEditorSheet')

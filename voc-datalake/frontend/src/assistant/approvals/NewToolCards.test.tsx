@@ -12,7 +12,8 @@ vi.mock('../../api/client', (importOriginal) => import('@test/fetchApiRoutes').t
 // (a new engineering flow's card needs the module: one test turns it on)
 vi.mock('../../runtimeConfig', (importOriginal) =>
   import('@test/engineeringModule').then((m) => m.runtimeConfigModule(importOriginal)))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 import ApprovalCard from './ApprovalCard'
 import { resetExecutions } from './executionStore'

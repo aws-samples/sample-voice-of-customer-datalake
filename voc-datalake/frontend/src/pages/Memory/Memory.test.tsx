@@ -12,7 +12,8 @@ import { adminFlag, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler as Handler } from '@test/fetchApiRoutes'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 const { default: Memory } = await import('./Memory')
 const { setCurrentWorkspace } = await import('../../workspace/currentWorkspace')

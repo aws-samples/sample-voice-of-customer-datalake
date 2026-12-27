@@ -31,9 +31,9 @@ vi.mock('../../api/projectsApi', () => ({
   },
 }))
 
-const authState = { user: { username: 'me', email: 'me@example.com', groups: [], sub: 'sub-me' } }
-vi.mock('../../store/authStore', () => ({
-  useAuthStore: (selector: (state: typeof authState) => unknown) => selector(authState),
+const authState = vi.hoisted(() => ({ user: { username: 'me', email: 'me@example.com', groups: [], sub: 'sub-me' } }))
+vi.mock('../../store/authStore', async () => ({
+  useAuthStore: (await import('@test/authStoreFake')).fakeAuthStore(() => authState),
 }))
 
 import ProjectSharingModal from './ProjectSharingModal'

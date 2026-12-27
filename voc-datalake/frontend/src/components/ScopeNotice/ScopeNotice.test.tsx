@@ -16,7 +16,8 @@ vi.mock('../../api/client', async (importOriginal) => {
   const mocked = await clientWithMockedFetchApi(importOriginal)
   return { ...mocked, api: { ...mocked.api, getCategoriesConfig: () => routed('/settings/categories') } }
 })
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 const { default: ScopeNotice } = await import('./ScopeNotice')
 const { default: ScopedEmptyState } = await import('./ScopedEmptyState')

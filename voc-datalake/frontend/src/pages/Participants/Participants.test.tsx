@@ -14,7 +14,8 @@ import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchAp
 import { ANA, LIST_STAFF, participantRoutes } from './participants-fixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 const openAssistant = vi.fn()
 vi.mock('../../assistant/store/openAssistant', () => ({ openAssistant: (...args: unknown[]) => { openAssistant(...args) } }))
 

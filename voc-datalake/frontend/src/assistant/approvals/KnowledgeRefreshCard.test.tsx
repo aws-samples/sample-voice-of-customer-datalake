@@ -11,7 +11,7 @@ const doubles = await vi.hoisted(async () => import('@test/fetchApiRoutes'))
 const moduleDouble = await vi.hoisted(async () => import('@test/engineeringModule'))
 vi.mock('../../api/client', doubles.clientWithMockedFetchApi)
 vi.mock('../../runtimeConfig', moduleDouble.runtimeConfigModule)
-vi.mock('../../store/authStore', doubles.authStoreModule)
+vi.mock('../../store/authStore', async (importOriginal) => doubles.authStoreWithOriginal(importOriginal))
 
 import { flows } from '../../../../templates/orchestration/bundle.json'
 import { resetExecutions } from './executionStore'

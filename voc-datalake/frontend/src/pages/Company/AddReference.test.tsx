@@ -13,7 +13,8 @@ import type { RouteHandler } from '@test/fetchApiRoutes'
 import { duplicateReference, normalizeReferenceUrl, referenceUrlProblem } from './referenceUrl'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 const SITE = { id: 'ref_site', kind: 'website', title: 'Kiro Mail', url: 'https://www.kiromail.dev', status: 'ready' }
 const SHOT = { id: 'ref_shot', kind: 'screenshot', title: 'Home screen', s3_key: 'k', status: 'ready' }

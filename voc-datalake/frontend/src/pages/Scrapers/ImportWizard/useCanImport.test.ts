@@ -7,7 +7,9 @@ import { renderHook } from '@testing-library/react'
 
 interface State { isAdmin: boolean; workspace: { slug: string } | null; role: string | null }
 const state: State = { isAdmin: false, workspace: null, role: null }
-vi.mock('../../../store/authStore', () => ({ useIsAdmin: () => state.isAdmin }))
+vi.mock('../../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../store/authStore')>(), useIsAdmin: () => state.isAdmin,
+}))
 vi.mock('../../../workspace/currentWorkspace', () => ({ useCurrentWorkspace: () => state.workspace }))
 vi.mock('../../../workspace/useMyWorkspaces', () => ({ useServerRole: () => state.role }))
 import { useCanImport } from './useCanImport'

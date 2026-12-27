@@ -12,6 +12,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
+import { WAITING_RUN } from '@test/waitingRun'
 import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
@@ -33,9 +34,10 @@ vi.mock('../../api/client', async (importOriginal) => {
     },
   }
 })
-vi.mock('../../store/authStore', () => ({
+vi.mock('../../store/authStore', async () => ({
   useIsAdmin: () => auth.isAdmin,
-  useAuthStore: () => ({ user: { sub: auth.sub, name: 'Ana', email: 'user@example.com', groups: auth.isAdmin ? ['admins'] : ['users'] } }),
+  useAuthStore: (await import('@test/authStoreFake')).fakeAuthStore(() => (
+    { user: { sub: auth.sub, name: 'Ana', email: 'user@example.com', groups: auth.isAdmin ? ['admins'] : ['users'] } })),
 }))
 vi.mock('../../assistant/store/openAssistant', () => ({ openAssistant: vi.fn() }))
 
@@ -44,10 +46,6 @@ const { default: Home } = await import('./Home')
 const PATH = '/settings/my-onboarding'
 const SESSIONS = '/chat/conversations/_list?kind=assistant'
 const NO_SIGNALS = { feedback_present: false, feedback_form_configured: false }
-const WAITING_RUN = {
-  run_id: 'run_1', agent_id: 'ag_1', status: 'needs_human', finished_at: '2026-10-06T09:30:00Z', actions: ['accept'],
-  needs_human: { reason: 'loop_exhausted', node_id: 'review', node_title: 'Persona review', max_rounds: 3, verdicts: [] },
-}
 const waitingAgent = (id: string, runId: string) =>
   ({ agent_id: id, name: `Agent ${id}`, stats: { last_run_status: 'needs_human', last_run_id: runId } })
 const AGENT_RUNS_TODO = { id: 'todo_agent_runs_1', kind: 'todo_agent_runs', layer: 'personal', severity: 'info',

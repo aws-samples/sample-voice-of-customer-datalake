@@ -17,7 +17,9 @@ const mockDownloadFile = vi.hoisted(() => vi.fn<(content: string, filename: stri
 vi.mock('../../utils/file', () => ({ downloadFile: mockDownloadFile }))
 
 const auth = vi.hoisted(() => ({ isAdmin: true }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => auth.isAdmin,
+}))
 
 const mockGetSystemLogs = vi.fn<(params: unknown) => Promise<unknown>>()
 const mockGetSystemRequest = vi.fn<(params: unknown) => Promise<unknown>>()

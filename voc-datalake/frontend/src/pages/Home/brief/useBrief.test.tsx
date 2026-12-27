@@ -14,7 +14,9 @@ vi.mock('../../../api/client', async (importOriginal) => {
   const { clientWithMockedFetchApi } = await import('@test/fetchApiRoutes')
   return clientWithMockedFetchApi(importOriginal)
 })
-vi.mock('../../../store/authStore', () => ({ useAuthStore: () => ({ user: { sub: 'sub-ana' } }) }))
+vi.mock('../../../store/authStore', async () => ({
+  useAuthStore: (await import('@test/authStoreFake')).fakeAuthStore(() => ({ user: { sub: 'sub-ana' } })),
+}))
 
 const { useBrief } = await import('./useBrief')
 const { deliverNotice } = await import('../../../realtime/hub')

@@ -10,7 +10,9 @@ import userEvent from '@testing-library/user-event'
 vi.mock('../../api/client', async (importOriginal) =>
   import('@test/fetchApiRoutes').then((m) => m.clientWithMockedFetchApi(importOriginal)))
 const groups = vi.hoisted(() => ({ admin: true, platform: false }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => groups.admin, useIsPlatformAdmin: () => groups.platform }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => groups.admin, useIsPlatformAdmin: () => groups.platform,
+}))
 
 import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { renderWithQueryClient } from '@test/query-client'

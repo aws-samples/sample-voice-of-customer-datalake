@@ -10,7 +10,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createTestQueryClient } from '../../../test/query-client'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 import { adminFlag, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { ACME } from '../../../test/workspaceFixtures'

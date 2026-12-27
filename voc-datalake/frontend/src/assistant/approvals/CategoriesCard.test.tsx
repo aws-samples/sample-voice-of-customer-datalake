@@ -21,7 +21,7 @@ vi.mock('../../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/client')>()
   return { ...actual, api: { ...actual.api, ...categoriesApi } }
 })
-vi.mock('../../store/authStore', fetchApiDoubles.authStoreModule)
+vi.mock('../../store/authStore', async (importOriginal) => fetchApiDoubles.authStoreWithOriginal(importOriginal))
 
 import { resetExecutions } from './executionStore'
 import { CATEGORIES_CHANGED_MESSAGE } from './categoryExecutors'

@@ -14,7 +14,9 @@ const auth = vi.hoisted(() => ({ isAdmin: true }))
 const mockGetConfig = vi.fn<() => Promise<PrioritizationConfig>>()
 const mockSaveConfig = vi.fn<(axes: readonly AxisInput[], base: number) => Promise<SaveConfigResult>>()
 
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => auth.isAdmin,
+}))
 vi.mock('../../api/prioritizationConfigApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../api/prioritizationConfigApi')>(),
   prioritizationConfigApi: {

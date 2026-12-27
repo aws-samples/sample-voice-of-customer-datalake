@@ -22,7 +22,8 @@ vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => ({
     getModelSettings: () => m.fetchApi('/settings/models'),
   },
 })))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 const { default: AgentDetail } = await import('./AgentDetail')
 

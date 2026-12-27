@@ -13,7 +13,8 @@ import { imageFile, stubImaging, stubOversizedImaging } from '../ProjectDetail/i
 import { emptyDesignSystem } from '@test/designSystemFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 // jsdom has no canvas: the converter itself is covered by utils/svgToPng.test.ts.
 const convert = vi.hoisted(() => vi.fn<(file: File) => Promise<File>>())

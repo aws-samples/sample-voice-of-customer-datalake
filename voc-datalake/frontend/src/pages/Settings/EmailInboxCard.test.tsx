@@ -11,7 +11,8 @@ import type { EmailInboxCaps, EmailInboxStatus } from '../../api/emailInboxApi'
 import { adminFlag } from '@test/fetchApiRoutes'
 import EmailInboxCard from './EmailInboxCard'
 
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 const api = vi.hoisted(() => ({
   get: vi.fn<() => Promise<EmailInboxStatus>>(),

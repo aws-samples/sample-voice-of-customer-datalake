@@ -11,7 +11,9 @@ import type { AlertsStatus } from '../../api/alertsApi'
 import AlertsCard from './AlertsCard'
 
 const auth = vi.hoisted(() => ({ isAdmin: true, isPlatformAdmin: true }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin, useIsPlatformAdmin: () => auth.isPlatformAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => auth.isAdmin, useIsPlatformAdmin: () => auth.isPlatformAdmin,
+}))
 
 const api = vi.hoisted(() => ({
   get: vi.fn<() => Promise<AlertsStatus>>(),

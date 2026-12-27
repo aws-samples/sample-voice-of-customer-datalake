@@ -9,7 +9,9 @@ import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 
 interface Access { deploymentAdmin: boolean; serverRole: string | null }
 const access = vi.hoisted((): Access => ({ deploymentAdmin: false, serverRole: null }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => access.deploymentAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => access.deploymentAdmin,
+}))
 vi.mock('../../workspace/useMyWorkspaces', () => ({ useServerRole: () => access.serverRole }))
 
 const { useManagesParticipants } = await import('./useManagesParticipants')

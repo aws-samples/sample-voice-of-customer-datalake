@@ -12,7 +12,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 
 const fetchApiDoubles = await vi.hoisted(async () => import('@test/fetchApiRoutes'))
 vi.mock('../../api/client', fetchApiDoubles.clientWithMockedFetchApi)
-vi.mock('../../store/authStore', fetchApiDoubles.authStoreModule)
+vi.mock('../../store/authStore', async (importOriginal) => fetchApiDoubles.authStoreWithOriginal(importOriginal))
 
 import { resetExecutions } from './executionStore'
 import { stubElementScrollIntoView } from '../../test/stubScrollTo'

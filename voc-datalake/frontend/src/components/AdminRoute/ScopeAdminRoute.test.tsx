@@ -11,8 +11,8 @@ import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 
 const auth = vi.hoisted(() => ({ isAdmin: false }))
-vi.mock('../../store/authStore', () => ({
-  useAuthStore: () => ({ isAuthenticated: true }),
+vi.mock('../../store/authStore', async () => ({
+  useAuthStore: (await import('@test/authStoreFake')).fakeAuthStore(() => ({ isAuthenticated: true, user: null })),
   useIsAdmin: () => auth.isAdmin,
 }))
 vi.mock('../../services/auth', () => ({ authService: { isConfigured: () => true } }))

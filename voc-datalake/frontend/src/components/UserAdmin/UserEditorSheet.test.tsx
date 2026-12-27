@@ -13,7 +13,9 @@ import type { CognitoUser } from '../../api/types'
 const client = await vi.hoisted(async () => (await import('./userAdmin-sheet-fixtures')).createUserClientMock())
 const platform = vi.hoisted(() => ({ isPlatformAdmin: false }))
 vi.mock('../../api/client', () => client.module)
-vi.mock('../../store/authStore', () => ({ useIsPlatformAdmin: () => platform.isPlatformAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsPlatformAdmin: () => platform.isPlatformAdmin,
+}))
 
 const { default: UserEditorSheet } = await import('./UserEditorSheet')
 
