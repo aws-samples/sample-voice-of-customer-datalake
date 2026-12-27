@@ -188,9 +188,14 @@ explorer. This is `shared/source_policy.apply_source_policy`.
     - when it fails again, the item is stored marked (the attribute shows in the Data Explorer and the data
       catalogue) and the processor queues a recheck on the processing queue, 15 minutes on (`PiiCheckStillPending`).
       The recheck reads the item, runs Comprehend over every text the policy redacts (the customer's text, the
-      title, the metadata and the enrichment's text made from them), keeps the item as it was under Silver first
-      ([Data lake structure → Silver history](data-lake-structure.md)), then writes the stricter texts in place with
-      `updated_by` system and `change_reason` `pii_check`, and removes the mark (`PiiCheckPassed`). A recheck that
+      title, the metadata and the enrichment's text made from them), keeps the item's Silver version first
+      ([Data lake structure → Silver history](data-lake-structure.md#silver-history-silver)), then writes the
+      stricter texts in place with `updated_by` system and `change_reason` `pii_check`, and removes the mark
+      (`PiiCheckPassed`). The version it keeps is redacted too (the owner's decision, 8.01.00): it holds the stricter
+      texts in the fields the recheck changes, so no history keeps a name or address the check found, and it records
+      the change (`reason` `pii_check`, `changed_fields`, and `redacted`: those fields and the recheck's stamp); a
+      recheck that finds nothing new keeps a true copy. A version kept before the recheck by another change (a
+      category edit, a reprocess) while the item was marked still holds the patterns' redaction alone. A recheck that
       fails again queues the next one; after 7 days of tries the item keeps its mark and `PiiCheckExpired` is
       counted and logged;
     - a Data Explorer edit whose text Comprehend could not read is saved marked, and its recheck is queued before

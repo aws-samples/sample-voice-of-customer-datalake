@@ -161,15 +161,25 @@ that did not land; the item's own `updated_by` / `change_reason` say which chang
 
 ```
 silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json      (ws/{ws}/silver/… in a workspace)
-  {item, actor: {sub, kind}, reason, changed_fields, kept_at}
+  {item, actor: {sub, kind}, reason, changed_fields, kept_at, redacted?: {fields, stamp}}
 ```
+
+One version is not a true copy, by the owner's decision (8.01.00; TENETS.md tenet 6 over D1): the one the
+processor's `pii_check` recheck keeps when it redacts more. Its `item` holds the stricter texts in the fields the
+recheck changes, so no history keeps a name or address the check found; every other field is the item as it was
+(its `pii_check: pending` mark and its earlier stamp included). The version still records that the change happened:
+`reason` `pii_check`, the actor `system`, `changed_fields`, and `redacted` with those fields and the change's own
+stamp (`updated_by`, `updated_at`, `change_reason`, the values the item then carries). A recheck that finds nothing
+new keeps a true copy with no `redacted` (`lambda/shared/silver_provenance.py` `SilverRedaction`,
+`lambda/shared/pii_recheck.py`).
 
 - **Who writes it, and why** (`reason`): `PUT /feedback/{id}/category` (`category_edit`),
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
   (`csv_correction`), the processor's owed name and address check of a live record (`pii_check`, 8.01.00: the item
-  as it was, with the patterns' redaction alone, before the stricter texts; [Source policies → PII
-  handling](source-policies.md#pii-handling-at-ingestion)), and the category reprocess worker (`reprocess`).
+  as it was with the stricter texts already in the fields the check changes, and `redacted`, above; [Source
+  policies → PII handling](source-policies.md#pii-handling-at-ingestion)), and the category reprocess worker
+  (`reprocess`).
   `actor.kind` is `user`, `admin`, `agent`,
   `mcp`, `plan` (a plan step acting for its approver: `sub` is the approver's, and since 8.00.00 `plan_id` names the
   plan) or `system` (the queue; `lambda/shared/delete_audit.py` `actor_from_event`, `lambda/shared/actor_stamp.py`).
