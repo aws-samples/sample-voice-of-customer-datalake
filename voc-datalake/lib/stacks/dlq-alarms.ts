@@ -26,13 +26,12 @@ import type { PluginManifest } from '../plugin-loader';
 import { MEMORY_EXTRACT_DLQ_BASE_NAME } from './memory-workers';
 import { BRIEFING_DLQ_BASE_NAME } from './briefing-worker';
 import {
-  AGGREGATES_CHECK_FUNCTION_BASE_NAME, GLOBAL_MCP_SERVICE_NAME, INGESTOR_SERVICE_NAME, RETENTION_FUNCTION_BASE_NAME,
-  WORKSPACE_DELETE_FUNCTION_BASE_NAME,
+  AGGREGATES_CHECK_FUNCTION_BASE_NAME, GLOBAL_MCP_SERVICE_NAME, INGESTOR_SERVICE_NAME, REST_API_BASE_NAME,
+  RETENTION_FUNCTION_BASE_NAME, WORKSPACE_DELETE_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
 import { inboundEmailConfig } from '../utils/inbound-email';
 import { workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { engineeringAgentsEnabled } from './engineering-broker';
-import { API_NAME_BASE, API_STAGE_NAME } from '../utils/api-names';
 
 /** Base physical name of the operational alarm topic (run through `uniqueName()`). */
 export const ALARM_TOPIC_BASE_NAME = 'voc-ops-alarms';
@@ -329,10 +328,6 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // Only with the engineering agents: one alarm on their workspace readers' denied reads (shared/ops_alerts.py).
       ...(engineeringAgentsEnabled(stack)
         ? { OPS_ALERTS_ENGINEERING_SERVICES: ENGINEERING_WORKSPACE_READER_SERVICES.join(',') } : {}),
-      // G235: the REST API and its stage, for one alarm on the stage's 4XX rate (a throttled public route is a 429;
-      // shared/ops_alerts.py `_gateway_4xx_alarm`).
-      OPS_ALERTS_API_NAME: uniqueName(API_NAME_BASE),
-      OPS_ALERTS_API_STAGE: API_STAGE_NAME,
       // Only with the email inbox (7.597.00): one alarm on the intake queue's oldest message's age.
       ...(inboundEmailConfig(stack.node)
         ? { OPS_ALERTS_INTAKE_QUEUE: uniqueName(EMAIL_INTAKE_QUEUE_BASE_NAME) } : {}),
@@ -340,6 +335,7 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // secrets (with any ingestor) and the REST API's 4XX share, each one alarm (shared/ops_alerts.py).
       ...(engineeringAgentsEnabled(stack) ? { OPS_ALERTS_ENGINEERING_BROKER_SERVICE: ENGINEERING_BROKER_SERVICE } : {}),
       ...(ingestors.length > 0 ? { OPS_ALERTS_INGESTION_SERVICE: INGESTOR_SERVICE_NAME } : {}),
+      OPS_ALERTS_API_NAME: uniqueName(REST_API_BASE_NAME),
     },
     statements: [
       new iam.PolicyStatement({

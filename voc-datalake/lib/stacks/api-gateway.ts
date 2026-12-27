@@ -20,7 +20,7 @@ import { addRequestValidationResponse } from './api-request-validation';
 import type { ApiStackContext } from './api-context';
 import { MCP_OAUTH_METHOD_THROTTLE, mcpResourceMetadataUrl } from './api-mcp-oauth';
 import { GLOBAL_MCP_METHOD_THROTTLE } from './global-mcp';
-import { API_NAME_BASE, API_STAGE_NAME } from '../utils/api-names';
+import { API_STAGE_NAME } from '../utils/api-names';
 
 /**
  * The MCP transport headers a browser-based client may send.
@@ -247,7 +247,7 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
    *  Deliberately NOT shared with the two widget READS either, whose demand is
    *  a third party's page-view rate — see publicWidgetReadThrottle.
    *
-   *  WHAT OBSERVES THIS CEILING: with alerting on, the stage's 4XX rate alarm —
+   *  WHAT OBSERVES THIS CEILING: with alerting on, the API's 4XX share alarm —
    *  see the note on `methodOptions` below, where both pairs are applied.
    *
    *  WHAT THIS PAIR DOES NOT CLOSE, for the widget's `submit`: it is a RATE
@@ -317,7 +317,7 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
    *
    *  The widget asks for `config` again after a failed or throttled read
    *  (static/feedback-widget.js `fetchConfig`), and the opt-in runtime alerts
-   *  watch the stage's 4XX rate — see the note on `methodOptions` below, where
+   *  watch the API's 4XX share — see the note on `methodOptions` below, where
    *  both pairs are applied. */
   const publicWidgetReadThrottle: apigateway.MethodDeploymentOptions = {
     throttlingRateLimit: 100,
@@ -450,8 +450,8 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
       // generalise to the widget reads below.
       //
       // WHAT OBSERVES THESE CEILINGS (G235): with alerting on (Administration →
-      // System → Logs → Alerts), one runtime alarm on the stage's 4XX rate
-      // (lambda/shared/ops_alerts.py `_gateway_4xx_alarm`; a throttle is a 429,
+      // System → Logs → Alerts), one runtime alarm on the API's 4XX share
+      // (lambda/shared/ops_alerts.py `_api_4xx_alarm`; a throttle is a 429,
       // and REST APIs publish no ThrottledRequests metric). Without it a
       // wrongly-sized limit produces no signal on the operator's side: each budget is shared
       // deployment-wide and can be spent by traffic this account does not own or

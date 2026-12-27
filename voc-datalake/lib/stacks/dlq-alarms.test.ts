@@ -31,7 +31,6 @@ import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture'
 import { applyAppAspects } from '../utils/app-aspects';
 import { itemAt } from '../test-support/guards';
 import { byCodeUnit } from '../utils/compare';
-import { API_STAGE_NAME } from '../utils/api-names';
 
 const env = { account: SYNTH_ACCOUNT, region: SYNTH_REGION };
 
@@ -372,16 +371,16 @@ describe("the email intake queue's age alarm's queue (7.597.00): only when the i
   });
 });
 
-describe("the API stage's 4XX rate alarm's API (G235)", () => {
+describe("the API's 4XX share alarm's API (G235 on Y6's G265 alarm)", () => {
   const RestApiSchema = z.object({ Properties: z.object({ Name: z.unknown() }) });
 
-  it('names the REST API and the stage the gateway synthesizes, so the alarm never reads a name no API has', () => {
+  it('names the REST API the gateway synthesizes, so the alarm never reads a name no API has, and no stage', () => {
     const template = apiTemplateAllPlugins();
     const environment = serviceEnvironment(template, 'voc-logs-api');
     const names = Object.values(template.findResources('AWS::ApiGateway::RestApi'))
       .map((api) => JSON.stringify(RestApiSchema.parse(api).Properties.Name));
     expect(names).toContain(JSON.stringify(environment.OPS_ALERTS_API_NAME));
-    expect(environment.OPS_ALERTS_API_STAGE).toBe(API_STAGE_NAME);
+    expect(environment).not.toHaveProperty('OPS_ALERTS_API_STAGE');
   }, SYNTH_TIMEOUT_MS);
 });
 

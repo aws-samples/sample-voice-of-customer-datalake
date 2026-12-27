@@ -913,8 +913,8 @@ Two properties surprise people:
   If a busy page shows any of these intermittently, suspect the rate limit before
   the form's state; the fix is raising the number in `api-gateway.ts`, not a change
   on the page. With alerting on (Administration → System → Logs → Alerts), the
-  `api-4xx-rate` alarm says so: a quarter or more of the API's requests refused (a
-  429 is one) for 15 minutes ([deployment.md](deployment.md)).
+  `api-4xx-rate` alarm says so: more than a quarter of the API's requests in 5
+  minutes refused (a 429 is one), once 100 were made ([deployment.md](deployment.md)).
 
 **Each form's own daily cap (8.00.00).** The `submit` limit is a rate every form and
 every workspace share, not a bound on one form's volume (that rate, sustained, is

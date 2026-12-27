@@ -35,7 +35,7 @@ DEFAULT_PATTERN = (
 )
 #: The stacks whose CloudFormation-named log groups are swept too (custom resources, Cognito triggers).
 STACKS = ('VocCoreStack', 'VocIngestionStack', 'VocProcessingStack', 'VocApiStack')
-#: Base name of the REST API and its access log group (lib/stacks/api-gateway.ts API_NAME_BASE).
+#: Base name of the REST API and its access log group (lib/utils/function-names.ts REST_API_BASE_NAME).
 API_NAME_BASE = 'analytics-api'
 #: Logs Insights takes at most 50 log groups per query.
 GROUPS_PER_QUERY = 50

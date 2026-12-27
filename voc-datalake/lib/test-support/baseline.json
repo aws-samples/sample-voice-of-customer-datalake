@@ -169,7 +169,6 @@
           "OPS_ALERTS_AGGREGATOR_FUNCTION = voc-aggregation-processor-<AWS::AccountId>-<AWS::Region>",
           "OPS_ALERTS_ALARM_PREFIX = voc-alerts-<AWS::AccountId>-<AWS::Region>",
           "OPS_ALERTS_API_NAME = voc-analytics-api-<AWS::AccountId>-<AWS::Region>",
-          "OPS_ALERTS_API_STAGE = v1",
           "OPS_ALERTS_ENGINEERING_SERVICES = voc-agents-api,voc-engineering-board,voc-engineering-reports,voc-engineering-runtime",
           "OPS_ALERTS_FREEZE_SERVICES = voc-agents-api,voc-ballots-api,voc-chat-api,voc-chat-stream,voc-data-explorer-api,voc-engagement-api,voc-feedback-edit-api,voc-feedback-form-api,voc-integrations-api,voc-logs-api,voc-manual-import-api,voc-mcp-tokens-api,voc-memory-api,voc-projects-api,voc-radar-api,voc-s3-import-api,voc-scrapers-api,voc-settings-api,voc-users-api,voc-workspaces-api,voc-webhook-github_issues,voc-engineering-board,voc-engineering-broker",
           "OPS_ALERTS_INGESTOR_FUNCTIONS = voc-ingestor-app_reviews_android-<AWS::AccountId>-<AWS::Region>,voc-ingestor-app_reviews_ios-<AWS::AccountId>-<AWS::Region>,voc-ingestor-github_issues-<AWS::AccountId>-<AWS::Region>,voc-ingestor-s3_import-<AWS::AccountId>-<AWS::Region>,voc-ingestor-synthetic_reviews-<AWS::AccountId>-<AWS::Region>,voc-ingestor-web_reviews-<AWS::AccountId>-<AWS::Region>,voc-ingestor-webscraper-<AWS::AccountId>-<AWS::Region>",

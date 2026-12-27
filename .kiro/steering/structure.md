@@ -612,7 +612,7 @@ embeddable widget calls from the customer's own site.
 > all (the browser navigates to it directly), so it is a raw API Gateway error page
 > inside the customer's iframe; its 200 page is kept 5 minutes by the visitor's
 > browser (`Cache-Control: private, max-age=300`), so reloads spend less of the
-> ceiling. With alerting on, the `api-4xx-rate` alarm watches the stage's 4XX share
+> ceiling. With alerting on, the `api-4xx-rate` alarm watches the API's 4XX share
 > (a 429 is one; lambda/shared/ops_alerts.py).
 > `GET /voting-sessions/{session_id}/config` carries 20 rps / 40 for a different
 > reason (a room is bounded by `MAX_BALLOT_CAP`), and its sibling

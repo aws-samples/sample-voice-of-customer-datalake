@@ -1,11 +1,8 @@
 /**
- * The REST API's names, in one leaf module: lib/stacks/api-gateway.ts builds the API from them, and the opt-in
- * runtime alerts (lib/stacks/dlq-alarms.ts `opsAlertsWiring`) name the same API and stage in their gateway alarm
- * (G235), without importing the gateway's builder.
+ * The REST API's stage name, in one leaf module (lib/stacks/api-gateway.ts builds the stage from it). The API's own
+ * name, which the opt-in runtime alerts' 4XX share alarm reads too, is `REST_API_BASE_NAME`
+ * (lib/utils/function-names.ts).
  */
-
-/** The REST API's name and its access-log group's, before `uniqueName`. */
-export const API_NAME_BASE = 'voc-analytics-api';
 
 /** The one deployment stage, named once so a URL can be built from the RestApi id
  *  alone (a Lambda env var naming the Stage would depend on every Method). */
