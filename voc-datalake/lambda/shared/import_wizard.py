@@ -12,9 +12,9 @@ options are the file's, not only the sample's. Deterministic and free: nothing i
 ``reviews_fields`` reads one CSV row through a wizard mapping as the CSV import's fields
 (lambda/api/manual_import_handler.py): the open-text columns are the text (several are joined under their headers), a
 1-5 rating or CSAT is the rating, a 1-10 rating is halved up to 1-5, an NPS stays a metadata value (never a rating:
-the queue refuses a 0), the date is normalised (shared/import_dates.py), a choice column mapped to ``dimension:<key>``
-is that dimension, every other kept column a metadata value under its header; personal data and ignored columns are
-dropped.
+the queue reads a 0 as no rating), the date is normalised (shared/import_dates.py), a choice column mapped to
+``dimension:<key>`` is that dimension, every other kept column a metadata value under its header; personal data
+and ignored columns are dropped.
 
 Pure: no AWS client, no I/O, no clock.
 """

@@ -639,7 +639,11 @@ that polls the same items, as `github_issues` does, so the processor's de-duplic
 ## The queue message contract
 
 The processor validates every message against `IngestMessage` in `lambda/shared/ingest_schemas.py`
-(Pydantic, unknown fields forbidden). A message that fails is logged to the `LOGS#validation#<source>`
+(Pydantic, unknown fields forbidden). Since 8.00.00 a producer never sends one: the source policy every
+producer calls first folds each top-level field `IngestMessage` does not declare into `metadata`
+(`lambda/shared/message_fold.py`: at most 20 fields and 16 KiB, flat values only, a string cut to 1,000 characters,
+never over a metadata key the message has or one the schema declares; a field left out is logged by name), so the
+policy's redaction covers it. A rating of 0 is read as no rating (the field left out), never as a 0 score. A message that fails is logged to the `LOGS#validation#<source>`
 rows read by `GET /logs/validation`, counted in `ValidationFailures` and goes to
 `voc-processing-dlq` after three receives.
 

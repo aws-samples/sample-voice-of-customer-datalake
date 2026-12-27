@@ -73,7 +73,7 @@ These rows go through the CSV import (`POST /scrapers/manual/csv-upload`), which
 
 - the open-text columns are the text (several are joined, each under its header);
 - a 1-5 rating or a CSAT is the rating, and a 1-10 rating is halved up to 1-5 (its own value is kept in metadata);
-- an NPS is kept as a metadata value, never as the rating: the queue refuses a 0 rating;
+- an NPS is kept as a metadata value, never as the rating: the queue reads a 0 rating as no rating;
 - the date is normalised to UTC; a row whose date cannot be read keeps the import date, with a warning;
 - a choice column named like a configured dimension (by its key or its label) fills that dimension
   (`dimension:<key>`);

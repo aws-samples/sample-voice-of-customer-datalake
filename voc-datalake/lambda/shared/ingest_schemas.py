@@ -19,6 +19,9 @@ and every VALUE shape a producer legitimately sends must be accepted, or
 switching validation on rejects (and dead-letters) a whole source. Each
 producer's shape is pinned by a test in ``plugins/_shared/test/test_schemas.py``
 (``TestProducerShapes``). Adding a field to a producer means adding it here.
+Since 8.00.00 a field a producer sends that is not declared here is folded into ``metadata`` by the source policy
+before it is queued (shared/message_fold.py), so its redaction covers it; one that reaches the processor unfolded
+skipped the policy and is refused.
 """
 
 import json
@@ -148,6 +151,16 @@ def stored_source_platform(value: str) -> str:
 
 
 _DATETIME_ADAPTER = TypeAdapter(datetime)
+
+
+def _reads_as_zero(value: int | float | str) -> bool:
+    """A number equal to 0, or text that parses as one ("0", " 0.0 ")."""
+    if isinstance(value, str):
+        try:
+            return float(value.strip()) == 0
+        except ValueError:
+            return False
+    return value == 0
 
 
 def _parses_as_datetime(value: object) -> bool:
@@ -475,6 +488,17 @@ class IngestMessage(BaseModel):
         # and the `{source_platform}:{id}` idempotency key, so one spelling must
         # mean one key: see _normalized_source_platform.
         return _normalized_source_platform(v)
+
+    @field_validator("rating", mode="before")
+    def zero_rating_is_no_rating(cls, v: object) -> object:
+        """A rating of 0 (a number, or text that reads as one) is no rating: the field is left out, never stored as a
+        0 score below the 1-``MAX_RATING`` scale (8.00.00, G208: a source that writes 0 for "not rated" no longer
+        loses the review). A boolean is left for the field's own check; any other value below 1 is still refused."""
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, int | float | str):
+            return None if _reads_as_zero(v) else v
+        return v
 
     @field_validator("workspace_id")
     def require_workspace_id(cls, v: str | None) -> str | None:
