@@ -1124,9 +1124,12 @@ When upgrading from 7.09.05 or earlier, the rerun above covers these fields too.
 - `cognito-idp:AdminGetUser` on the user pool, in its `RetentionReadsPolicy`, in every build: an erasure by email resolves its
   address to the person's account, one account by the address, at most two calls (as typed, then lower-cased), never a listing. IAM cannot hold it to the erased address; the code
   asks only for that one. Its environment gains `USER_POOL_ID`.
-- `dynamodb:DeleteItem` in voc-aggregates' `PRIORITIZATION` and `WS#ws_<26 ?>#PRIORITIZATION` partitions: the erased
-  person's ballots. IAM cannot pin the sort key, so it reaches every row of a board; the code deletes the erased
-  person's ballots only.
+- `dynamodb:DeleteItem` in voc-aggregates' `PRIORITIZATION_BALLOTS` and `WS#ws_<26 ?>#PRIORITIZATION_BALLOTS`
+  partitions (8.01.00: the ballots' own, which hold ballots only; IAM cannot pin the sort key, so it reaches every
+  ballot of a board and the code deletes the erased person's only) and, in 8.01.00 only, in the boards' own
+  `PRIORITIZATION` and `WS#ws_<26 ?>#PRIORITIZATION` for the ballots not moved yet ([Move the prioritization
+  ballots](#move-the-prioritization-ballots-801)), a delete that reaches every row of a board in IAM; the release after
+  8.01.00 drops it.
 
 **The default PII policy.** A source without a profile gets its scope's default PII policy
 ([source-policies.md → Sources without a profile](source-policies.md#sources-without-a-profile)). A **new

@@ -860,8 +860,9 @@ How it works:
   at most two calls: as typed, then lower-cased; a verified email only). The account's `sub` is saved first in the
   job's own scope (`BOARD_BALLOTS#<sha256>` in its job partition), so a job cut short is finished by the next erasure of
   the address in the same scope (a workspace's job: that workspace's next erasure), even once the account is gone. The
-  deployment's erasure walks the deployment's board (`PRIORITIZATION`) and every listed workspace's
-  (`WS#<ws>#PRIORITIZATION`): every one, not only the person's current memberships, because a former member's ballots
+  deployment's erasure walks the deployment's board (`PRIORITIZATION`, and since 8.01.00 its ballots' own partition
+  `PRIORITIZATION_BALLOTS`, both until the board's ballots are moved) and every listed workspace's
+  (`WS#<ws>#PRIORITIZATION`, `WS#<ws>#PRIORITIZATION_BALLOTS`): every one, not only the person's current memberships, because a former member's ballots
   stay on a board they left. A workspace's own erasure walks that workspace's board only. **Each ballot of the person
   (`BALLOT#<row>#user:<sub>`) is deleted**: one DeleteItem, conditioned only on the ballot still existing (one saved
   since its read goes all the same; one gone meanwhile is left uncounted). **The team's scores and a row's
