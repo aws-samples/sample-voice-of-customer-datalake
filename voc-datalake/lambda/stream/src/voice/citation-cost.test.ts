@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { THINKING_HEADROOM_TOKENS, type CallTokens } from '../bedrock/answer-text.js';
 import { dearestPrice, LONG_CONTEXT_PRICES, MODEL_PRICES } from '../bedrock/token-prices.js';
-import { callMicroUsd, CitationBudget, citationPrice, microUsdOf, worstCaseTokens } from './citation-cost.js';
+import {
+  callMicroUsd, CitationBudget, citationPrice, INPUT_MARGIN_TOKENS, microUsdOf, worstCaseTokens,
+} from './citation-cost.js';
 import { Meter, pricesFor } from './meter.js';
 
 const SONNET = 'global.anthropic.claude-sonnet-5-5';
@@ -62,23 +64,33 @@ describe('microUsdOf and worstCaseTokens', () => {
     ]).toStrictEqual([1_000 * 2 + 100 * 10 + 1, 3]);
   });
 
-  it('takes every prompt byte (UTF-8: Ü and ï two each) for a token and the whole output allowance, thinking included', () => {
+  it('takes every prompt byte (UTF-8: Ü and ï two each) for a token, the framing margin and the whole output '
+    + 'allowance', () => {
     expect(worstCaseTokens(SONNET, 'Sys', 'Ünï', 120)).toStrictEqual({
-      inputTokens: 3 + 5, outputTokens: 120 + THINKING_HEADROOM_TOKENS, cacheReadTokens: 0, cacheWriteTokens: 0,
+      inputTokens: 3 + 5 + INPUT_MARGIN_TOKENS, outputTokens: 120 + THINKING_HEADROOM_TOKENS, cacheReadTokens: 0,
+      cacheWriteTokens: 0,
     });
+    expect(INPUT_MARGIN_TOKENS).toBe(10_000);
   });
 });
 
 describe('a citation call\'s reservation (8.00.00: by its model\'s long-context tier)', () => {
   it('is priced at Haiku 5.5\'s long-context figures once its prompt could exceed 100,000 tokens, every part', () => {
     vi.stubEnv('BEDROCK_INFERENCE_SCOPE', '');
-    // (the worst case takes every prompt byte for a token: a prompt of 100,001 bytes could be 100,001 tokens)
-    const over = worstCaseTokens(HAIKU, 'S', 'u'.repeat(100_000), 120);
-    const at = worstCaseTokens(HAIKU, 'S', 'u'.repeat(99_999), 120);
+    // (the worst case takes every prompt byte for a token and the framing margin: a prompt of 90,001 bytes could be
+    // 100,001 tokens once Bedrock frames it)
+    const over = worstCaseTokens(HAIKU, 'S', 'u'.repeat(100_000 - INPUT_MARGIN_TOKENS), 120);
+    const at = worstCaseTokens(HAIKU, 'S', 'u'.repeat(99_999 - INPUT_MARGIN_TOKENS), 120);
     expect([over.inputTokens, at.inputTokens]).toStrictEqual([100_001, 100_000]);
     expect([callMicroUsd(HAIKU, over), callMicroUsd(HAIKU, at)]).toStrictEqual(
       [microUsdOf(HAIKU_LONG, over), microUsdOf(HAIKU_STANDARD, at)]);
     expect(callMicroUsd(HAIKU, over)).toBeGreaterThan(microUsdOf(HAIKU_STANDARD, over) * 4);
+  });
+
+  it('reserves a prompt just under the threshold by its bytes at the long figures: its framing could pass it', () => {
+    vi.stubEnv('BEDROCK_INFERENCE_SCOPE', '');
+    const near = worstCaseTokens(HAIKU, 'S', 'u'.repeat(95_000), 120);
+    expect(citationPrice(HAIKU, near)).toStrictEqual(HAIKU_LONG);
   });
 
   it('charges the call\'s real tokens by their own tier: a long reservation may settle at the standard figures', () => {

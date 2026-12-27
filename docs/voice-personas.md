@@ -105,8 +105,9 @@ With the voice personas:
   `lambda/shared/model_prices.py`, each call by its own tier: a Haiku 5.5 call whose prompt exceeds 100,000 tokens at
   its long-context figures; a model with no read figure, or one sent under the `eu.` inference scope, at the dearest
   listed figure, so the estimate errs high), and the meter's cost is what the session's row and the month's voice row
-  record. Before each call its worst case (every prompt byte a token and its whole output allowance, priced by the same
-  rule, so a prompt of more than 100,000 bytes to Haiku 5.5 at its long-context figures) is held
+  record. Before each call its worst case (every prompt byte a token, 10,000 tokens more for what Bedrock frames around
+  them, and its whole output allowance, priced by the same rule, so a prompt of more than 90,000 bytes to Haiku 5.5 at
+  its long-context figures) is held
   against the session's cost cap and the month's (the month's as the relay last wrote it, with what the session spent
   since): a call that would pass either is not made, and the transcript says so on that turn ("citations not checked:
   the voice cost limit would have been passed"). A call that fails or times out counts its worst case. Its tokens are

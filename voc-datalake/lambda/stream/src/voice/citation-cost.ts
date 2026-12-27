@@ -11,11 +11,12 @@
  *   deployment's own), or one sent under another inference scope than the listed profile (an `eu.` id: its figure was
  *   not read), is priced at the dearest listed figure, part by part, long-context figures included, as the meter
  *   prices a Region it lacks: an estimate errs high, never low.
- * - Before the call, its worst case is reserved: every byte of its prompt a token (a token is at least one byte) and
- *   its whole output allowance (answer-text.ts `answerTokenCap`). That worst case is priced by the same rule, so a
- *   call whose prompt could exceed its model's threshold (its bytes do) is reserved at the long-context figures. A call whose worst case would take the session's
- *   cost or the month's past its cap is not made: the turn keeps no citations and says so (transcript.ts
- *   `skipCitations`). Calls still out hold their reservations, so several at once cannot pass a cap together.
+ * - Before the call, its worst case is reserved: every byte of its prompt a token (a token is at least one byte),
+ *   `INPUT_MARGIN_TOKENS` more for what Bedrock frames around them, and its whole output allowance (answer-text.ts
+ *   `answerTokenCap`). That worst case is priced by the same rule, so a call whose prompt could exceed its model's
+ *   threshold (its bytes and the margin do) is reserved at the long-context figures. A call whose worst case would
+ *   take the session's cost or the month's past its cap is not made: the turn keeps no citations and says so
+ *   (transcript.ts `skipCitations`). Calls still out hold their reservations, so several at once cannot pass a cap together.
  * - After the call its real tokens are counted; a call that failed or timed out (its tokens unknown) counts its worst
  *   case.
  */
@@ -44,10 +45,17 @@ export function callMicroUsd(modelId: string, tokens: CallTokens): number {
   return microUsdOf(citationPrice(modelId, tokens), tokens);
 }
 
+/** (8.00.00) The tokens a worst case adds to its prompt's bytes for what Bedrock frames around them (the role and
+ *  block markers, the model's own prompt template), which the bytes do not count: so a call whose real prompt ends
+ *  past its model's long-context threshold is never reserved at the standard figures (the benchmark's driver adds the
+ *  same: benchmark/drive.py INPUT_MARGIN_TOKENS). */
+export const INPUT_MARGIN_TOKENS = 10_000;
+
 /** The most a call of `system` and `user` to `modelId` with `maxTokens` of answer can spend. */
 export function worstCaseTokens(modelId: string, system: string, user: string, maxTokens: number): CallTokens {
   return {
-    inputTokens: Buffer.byteLength(system) + Buffer.byteLength(user), outputTokens: answerTokenCap(modelId, maxTokens),
+    inputTokens: Buffer.byteLength(system) + Buffer.byteLength(user) + INPUT_MARGIN_TOKENS,
+    outputTokens: answerTokenCap(modelId, maxTokens),
     cacheReadTokens: 0, cacheWriteTokens: 0,
   };
 }
