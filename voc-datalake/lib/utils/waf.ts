@@ -37,14 +37,16 @@
  * match `../`, URLs with an IPv4 host and `169.254.169.254` in that same text (an assistant answer resent with every
  * chat turn would be refused for good). Every other CRS rule blocks. Capacity: 25 (IP reputation) + 2 (rate) + 200
  * (Known bad inputs) + 700 (CRS) + the scope rule (1 WCU per label match, 13 per URL-decoded regex) = 986 WCU on
- * the API ACL and 941 on the CloudFront ACL, under the 1,500 a web ACL includes. No logging configuration: WAF keeps
- * only its CloudWatch metrics and sampled requests (3 hours), so no request content is stored.
+ * the API ACL and 941 on the CloudFront ACL, under the 1,500 a web ACL includes. Each ACL logs its traffic to its own
+ * CloudWatch Logs group, `Authorization` and `Cookie` redacted, kept for the operational retention
+ * (lib/utils/waf-logging.ts; billed per GB, no fixed charge), beside its CloudWatch metrics and sampled requests.
  */
 import * as cdk from 'aws-cdk-lib';
 import type * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import type { IConstruct } from 'constructs';
 import { PERFORMANCE_TIER_CONTEXT_KEY, enabledByOwnFlagOrTier } from './performance-tier';
+import { logWebAcl } from './waf-logging';
 import {
   API_COUNTED_CRS_RULES, CLOUDFRONT_COUNTED_CRS_RULES, apiCountedCrsScopeRule, cloudFrontCountedCrsScopeRule, visibility,
 } from './waf-crs-scope';
@@ -128,25 +130,34 @@ function createWebAcl(scope: IConstruct, id: string, options: WebAclOptions): wa
   });
 }
 
-/** The CLOUDFRONT-scope ACL for the SPA distribution; `stack` must be in us-east-1 (VocWebSearchStack). */
-export function createCloudFrontWebAcl(stack: cdk.Stack): wafv2.CfnWebACL {
+/**
+ * The CLOUDFRONT-scope ACL for the SPA distribution and its traffic log `logGroupName` (waf-logging.ts
+ * `wafLogGroupName`); `stack` must be in us-east-1 (VocWebSearchStack), where the log group must live too.
+ * `undefined` logs nothing: an EU deployment (`-c inferenceScope=eu`) keeps no request record in us-east-1.
+ */
+export function createCloudFrontWebAcl(stack: cdk.Stack, logGroupName: string | undefined): wafv2.CfnWebACL {
   if (!cdk.Token.isUnresolved(stack.region) && stack.region !== 'us-east-1') {
     throw new Error(`A CLOUDFRONT-scope web ACL must be created in us-east-1, not ${stack.region}`);
   }
-  return createWebAcl(stack, 'FrontendWebAcl', {
+  const webAcl = createWebAcl(stack, 'FrontendWebAcl', {
     scope: 'CLOUDFRONT',
     description: `VoC SPA CloudFront distribution, ${WAF_DESCRIPTION_SUFFIX}`,
     ratePer5Min: WAF_RATE_LIMIT_PER_5_MIN.cloudFront,
     countedCrsRules: CLOUDFRONT_COUNTED_CRS_RULES,
     countedCrsScope: cloudFrontCountedCrsScopeRule,
   });
+  if (logGroupName !== undefined) logWebAcl(stack, webAcl, 'FrontendWebAcl', logGroupName);
+  return webAcl;
 }
 
 /**
- * The REGIONAL ACL on the REST API's deployment stage. `stageName` is the literal name the stage was created with
- * (`api.deploymentStage.stageName` is a token, and the path matcher needs the text).
+ * The REGIONAL ACL on the REST API's deployment stage, and its traffic log `logGroupName` (waf-logging.ts
+ * `wafLogGroupName`). `stageName` is the literal name the stage was created with (`api.deploymentStage.stageName` is
+ * a token, and the path matcher needs the text).
  */
-export function protectApiStage(stack: cdk.Stack, api: apigateway.RestApi, stageName: string): wafv2.CfnWebACL {
+export function protectApiStage(
+  stack: cdk.Stack, api: apigateway.RestApi, stageName: string, logGroupName: string,
+): wafv2.CfnWebACL {
   if (cdk.Token.isUnresolved(stageName)) throw new Error('protectApiStage needs the literal stage name');
   const webAcl = createWebAcl(stack, 'ApiWebAcl', {
     scope: 'REGIONAL',
@@ -159,5 +170,6 @@ export function protectApiStage(stack: cdk.Stack, api: apigateway.RestApi, stage
     resourceArn: api.deploymentStage.stageArn,
     webAclArn: webAcl.attrArn,
   });
+  logWebAcl(stack, webAcl, 'ApiWebAcl', logGroupName);
   return webAcl;
 }

@@ -700,7 +700,12 @@ Two guards stop one plugin from reading another's keys through a prefix collisio
 refuses a manifest id that is a prefix of another. The integrations API accepts only the
 manifest-derived plugin ids as `<source>` on every route, so a request cannot store
 `app_reviews_ios_app_id` by addressing an invented source `app_reviews`. Neither guard removes keys
-stored before an upgrade; delete such keys by hand.
+stored before an upgrade: `scripts/plugins/orphan_secret_keys.py` (8.00.00, from `voc-datalake/`, a dry
+run first, then `--apply`) lists the shared secret's keys under no loaded plugin's prefix (the
+ingestion stack's `LoadedPlugins` output, enabled or not; names only, never a value) and removes them,
+refusing a secret that changed while it ran. The previous version stays as `AWSPREVIOUS`. A key stored
+under a real plugin's prefix through another source reads as that plugin's own and is not listed: check
+such a plugin's saved values in its settings.
 
 ### Routes that touch plugin resources
 

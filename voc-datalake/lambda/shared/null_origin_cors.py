@@ -50,7 +50,8 @@ def _without(headers: dict, names: set[str]) -> dict:
     return {k: v for k, v in headers.items() if not (isinstance(k, str) and k.lower() in names)}
 
 
-def _vary_with_origin(existing: list[str]) -> str:
+def vary_with_origin(existing: list[str]) -> str:
+    """One ``Vary`` value of every token in ``existing`` with ``Origin`` added once (also shared/public_route_cors.py)."""
     tokens = [t.strip() for value in existing for t in value.split(',') if t.strip()]
     if not any(t.lower() == 'origin' for t in tokens):
         tokens.append('Origin')
@@ -60,20 +61,26 @@ def _vary_with_origin(existing: list[str]) -> str:
 _REPLACED = {'access-control-allow-origin', 'access-control-allow-credentials', 'vary'}
 
 
+def response_vary(response: Mapping[str, Any]) -> list[str]:
+    """Every ``Vary`` value of ``response``, from both API Gateway header shapes (also shared/public_route_cors.py)."""
+    single = response.get('headers') or {}
+    multi = response.get('multiValueHeaders') or {}
+    vary = [v for k, v in single.items() if isinstance(k, str) and k.lower() == 'vary' and isinstance(v, str)]
+    return vary + [v for k, vs in multi.items() if isinstance(k, str) and k.lower() == 'vary'
+                   for v in (vs if isinstance(vs, list) else []) if isinstance(v, str)]
+
+
 def apply(event: Mapping[str, Any], response: dict) -> dict:
     """``response`` answering ``Origin: null`` when this request was accepted, else unchanged."""
     if not _ACCEPTED.get() or request_origin(event) != NULL_ORIGIN:
         return response
     single = response.get('headers') or {}
     multi = response.get('multiValueHeaders') or {}
-    vary = [v for k, v in single.items() if isinstance(k, str) and k.lower() == 'vary' and isinstance(v, str)]
-    vary += [v for k, vs in multi.items() if isinstance(k, str) and k.lower() == 'vary'
-             for v in (vs if isinstance(vs, list) else []) if isinstance(v, str)]
     answered = dict(response)
     answered['headers'] = {
         **_without(single, _REPLACED),
         'Access-Control-Allow-Origin': NULL_ORIGIN,
-        'Vary': _vary_with_origin(vary),
+        'Vary': vary_with_origin(response_vary(response)),
     }
     if 'multiValueHeaders' in response:
         answered['multiValueHeaders'] = _without(multi, _REPLACED)

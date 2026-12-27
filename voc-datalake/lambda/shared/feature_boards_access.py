@@ -65,6 +65,7 @@ from shared.request_workspace import (
     request_workspace,
 )
 from shared.workspace import WorkspaceContext, is_workspace_admin
+from shared.workspace_ids import BOARD_SIGN_IN_SLUG
 from shared.ws_repo import WorkspaceScope, optional_scope
 
 ACCESS_ADMIN: Final = 'admin'
@@ -245,19 +246,15 @@ def require_board_scope_admin(event: dict[str, Any]) -> BoardScope:
     return scope
 
 
-#: The SPA's sign-in page, ``/board/login/…`` (frontend/src/pages/Board/boardHost.ts ``boardPlace``): a workspace slugged
-#: so (the slug rule allows it) has no public page, so its boards get no share link, never one that the sign-in reads as
-#: the deployment's board of the same slug.
-_SIGN_IN_SEGMENT: Final = 'login'
-
-
 def share_base(scope: BoardScope) -> str:
     """Where a board's public link starts (``board_view`` ``share_prefix``, the board's slug after it): the
     deployment's ``{frontend}/board``, a workspace's ``{frontend}/board/{workspace slug}`` (7.515.00: the public page
     ``/board/{workspace slug}/{board slug}`` names the workspace by its header). '' without a front end, for a
-    workspace scope that knows no slug, or for a workspace slugged ``login`` (the sign-in's path); the SPA hides Copy
-    share link then."""
+    workspace scope that knows no slug, or for a workspace slugged ``login`` (``BOARD_SIGN_IN_SLUG``: the SPA's
+    sign-in page, ``/board/login/…``, so a workspace made with that slug before 8.00.00 reserved it has no public page,
+    and never a link the sign-in reads as the deployment's board of the same slug); the SPA hides Copy share link
+    then."""
     frontend = engagement_config.frontend_url()
-    if not frontend or (scope.workspace is not None and scope.workspace_slug in {'', _SIGN_IN_SEGMENT}):
+    if not frontend or (scope.workspace is not None and scope.workspace_slug in {'', BOARD_SIGN_IN_SLUG}):
         return ''
     return f'{frontend}/board' if scope.workspace is None else f'{frontend}/board/{scope.workspace_slug}'

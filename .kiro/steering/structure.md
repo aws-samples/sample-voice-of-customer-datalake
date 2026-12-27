@@ -35,7 +35,7 @@ voice-of-customer-datalake/       # Root repository
     │   ├── core-stack.ts             # Core infrastructure (DynamoDB, KMS, the model agreements, product-doc extractor; composes core-buckets/core-cdn/core-auth/core-board-auth/core-realtime)
     │   ├── core-buckets.ts           # S3 buckets (versioned + bounded lifecycle; WORKSPACE_ID_PATTERN for the `ws/{ws}/` grants)
     │   ├── core-cdn.ts               # CloudFront; core-cdn-signing.ts: URL-signing key pair + design tokens (SSM SecureStrings, 8.00.00)
-    │   ├── core-auth.ts              # Cognito user/identity pools (groups admins, users, platform-admins), admin bootstrap, model pin
+    │   ├── core-auth.ts              # Cognito user pool (groups admins, users, platform-admins), admin bootstrap, model pin; the identity pool (no role since 8.00.00, kept only for its export until the next release)
     │   ├── core-board-auth.ts        # The feedback boards' and review links' own user pool
     │   ├── core-realtime.ts          # AppSync Events API (push notices), its logs, one publish managed policy per namespace (docs/realtime.md)
     │   ├── ingestion-stack.ts        # Plugin Lambdas, EventBridge schedules, SQS, Secrets

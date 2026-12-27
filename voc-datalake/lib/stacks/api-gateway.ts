@@ -11,6 +11,7 @@ import { acknowledgeNag } from '../utils/nag-ack';
 import type { PluginManifest } from '../plugin-loader';
 import { apiWafOffSuppressions } from '../utils/nag-suppressions';
 import { protectApiStage, wafEnabled } from '../utils/waf';
+import { wafLogGroupName } from '../utils/waf-logging';
 import { apiAccessLogFormat } from './api-access-log';
 import { applyApiTlsPolicy } from './api-tls';
 import { scopeApiGatewayLoggingRole } from './api-gateway-logging-role';
@@ -561,7 +562,7 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
   });
 
   // Opt-in AWS WAF on the stage (`-c enableWaf=true` / performanceTier, lib/utils/waf.ts); off = acknowledged.
-  if (wafEnabled(stack)) protectApiStage(stack, api, API_STAGE_NAME);
+  if (wafEnabled(stack)) protectApiStage(stack, api, API_STAGE_NAME, wafLogGroupName(ctx.uniqueName('voc-api-waf')));
   else acknowledgeNag(api, apiWafOffSuppressions);
   // The account's API Gateway logging role: a write-only inline grant on "*" in place of the managed policy (IAM4);
   // API Gateway refuses the account setting with log-group-scoped grants (api-gateway-logging-role.ts).

@@ -30,8 +30,19 @@ const PLATFORM_SLUGS: ReadonlySet<string> = new Set(['admin', 'api', 'app', 'pla
  */
 export const DEFAULT_WORKSPACE_SLUG = 'default'
 
+/**
+ * `BOARD_SIGN_IN_SLUG` in lambda/shared/workspace_ids.py (8.00.00): `/board/login/…` is the board sign-in
+ * (pages/Board/boardHost.ts), so a workspace slugged so has no public board page and no create takes it; one made
+ * before keeps its address.
+ */
+const BOARD_SIGN_IN_SLUG = 'login'
+
 /** `RESERVED_WORKSPACE_SLUGS` in lambda/shared/workspace_ids.py: no create takes one (workspacePath.lockstep.test.ts). */
-export const RESERVED_WORKSPACE_SLUGS: ReadonlySet<string> = new Set([...PLATFORM_SLUGS, DEFAULT_WORKSPACE_SLUG])
+export const RESERVED_WORKSPACE_SLUGS: ReadonlySet<string> = new Set([
+  ...PLATFORM_SLUGS,
+  DEFAULT_WORKSPACE_SLUG,
+  BOARD_SIGN_IN_SLUG,
+])
 
 /** The leading `/workspace/{segment}` of a path, whatever the segment. */
 const WORKSPACE_PREFIX = /^\/workspace\/([^/]*)(?=\/|$)/
@@ -47,7 +58,7 @@ export function isWorkspaceSlug(slug: string): boolean {
   return SLUG_PATTERN.test(slug) && !PLATFORM_SLUGS.has(slug)
 }
 
-/** Whether a new workspace may take `slug` (`RESERVED_WORKSPACE_SLUGS`: `default` too). */
+/** Whether a new workspace may take `slug` (`RESERVED_WORKSPACE_SLUGS`: `default` and `login` too). */
 export function isNewWorkspaceSlug(slug: string): boolean {
   return SLUG_PATTERN.test(slug) && !RESERVED_WORKSPACE_SLUGS.has(slug)
 }

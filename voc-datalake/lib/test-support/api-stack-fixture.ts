@@ -120,7 +120,6 @@ export function apiStackDependencyProps(
     companyLogoReadPolicy: new iam.ManagedPolicy(deps, 'CompanyLogoReadPolicy', {
       statements: [new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: ['png', 'jpg', 'webp'].map((ext) => `arn:aws:s3:::fixture-raw/company-context/design/logo_????????????.${ext}`) })],
     }),
-    identityPool: new cognito.CfnIdentityPool(deps, 'IdentityPool', { allowUnauthenticatedIdentities: false }),
     processingQueueUrl: `https://sqs.${env.region}.amazonaws.com/${env.account}/processing`,
     processingQueueArn: `arn:aws:sqs:${env.region}:${env.account}:processing`,
     secretsArn: sharedSecretArn(env),

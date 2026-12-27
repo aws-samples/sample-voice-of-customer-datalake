@@ -96,6 +96,8 @@ export const CPU_NOT_MEASURED: Readonly<Record<string, string>> = {
   'voc-admin-bootstrap': 'deploy-time custom resource, runs once per deploy',
   'voc-review-registries-seed': 'deploy-time custom resource, runs once per deploy',
   'voc-source-policy-seed': 'deploy-time custom resource, runs once per deploy',
+  // The deployment's Radar Exa key on VocApiStack's delete (8.00.00, radar-exa-key-cleanup.ts): one DeleteParameter.
+  'voc-radar-exa-key-cleanup': 'deploy-time custom resource, runs on the stack delete only',
   'voc-fixture-provider': 'deploy-time verification-fixture custom resource (only with the fixture context flag)',
   // A born deployment's platform retention row (3h-S12a, retention-defaults-seed.ts): only with the projects' switch.
   'voc-retention-defaults-seed': 'deploy-time custom resource, runs once per deploy (only with -c workspacesNative)',
@@ -382,6 +384,10 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // the resource's create, at the CDK default, and its provider's framework function.
   'voc-source-policy-seed': null,
   'VocCoreStack/SourcePolicyDefaultSeedProviderframeworkonEvent24632E34': null,
+  // The deployment's Radar Exa key cleanup (8.00.00, radar-exa-key-cleanup.ts): at most one DeleteParameter on the
+  // stack's delete, at the CDK default, and its provider's framework function.
+  'voc-radar-exa-key-cleanup': null,
+  'VocApiStack/RadarExaKeyCleanupProviderframeworkonEvent417E7F40': null,
   // The model agreements (BedrockModelAgreements under the id ImageModelAccess, bedrock-access-stack.ts):
   // deploy-time custom resource for the image model (5.45.00) and every Claude model, the CDK default.
   'VocCoreStack/ImageModelAccessModelAgreementLambda252AEB5F': null,

@@ -345,10 +345,10 @@ function schemaKeys(): string[] {
 }
 
 /**
- * Keys both writers still emit for browsers on a cached older bundle, which RuntimeConfigSchema no
- * longer reads. Each leaves with the resource it names (5.64.00: the identity pool, kept one more release).
+ * The identity pool's id left config.json in 8.00.00 (it was transitional since 5.64.00, for cached older bundles):
+ * neither writer emits it, and deploy.sh no longer fetches the output.
  */
-const TRANSITIONAL_CONFIG_KEYS = ['cognito.identityPoolId'];
+const RETIRED_CONFIG_KEY = 'cognito.identityPoolId';
 
 /** The CDK runtimeConfig's keys with every option on; one synth shared by the cases below. */
 const cdkConfigKeys = (() => {
@@ -380,22 +380,16 @@ describe('runtime config.json keys', () => {
     const cdkKeys = cdkConfigKeys();
     const schema = schemaKeys();
     expect(deployShConfigKeys(), 'deploy.sh vs the CDK runtimeConfig').toStrictEqual(cdkKeys);
-    expect(schema, 'RuntimeConfigSchema vs the CDK runtimeConfig (less the transitional keys)')
-      .toStrictEqual(cdkKeys.filter((key) => !TRANSITIONAL_CONFIG_KEYS.includes(key)));
+    expect(schema, 'RuntimeConfigSchema vs the CDK runtimeConfig').toStrictEqual(cdkKeys);
   }, SYNTH_TIMEOUT_MS);
 
-  it('each transitional key is still written and no longer read (a stale entry fails here)', () => {
-    for (const key of TRANSITIONAL_CONFIG_KEYS) {
-      expect(cdkConfigKeys(), `${key} is still written`).toContain(key);
-      expect(schemaKeys(), `${key} is no longer read`).not.toContain(key);
-    }
+  it('neither writer emits the retired identity pool id', () => {
+    expect(cdkConfigKeys(), 'the CDK runtimeConfig').not.toContain(RETIRED_CONFIG_KEY);
+    expect(deployShConfigKeys(), 'deploy.sh').not.toContain(RETIRED_CONFIG_KEY);
   }, SYNTH_TIMEOUT_MS);
 
-  it('deploy.sh refuses an empty IdentityPoolId exactly while cognito.identityPoolId is transitional', () => {
-    // The guard keeps a cached older page working; left behind after the key goes, it would fail
-    // `deploy:frontend` once the pool and its output are deleted.
-    const guarded = readFileSync(DEPLOY_SH, 'utf8').includes('Error: Could not fetch IdentityPoolId from $CORE_STACK');
-    expect(guarded, 'the IdentityPoolId guard in deploy.sh').toBe(TRANSITIONAL_CONFIG_KEYS.includes('cognito.identityPoolId'));
+  it('deploy.sh no longer reads the IdentityPoolId output, which VocCoreStack no longer declares', () => {
+    expect(readFileSync(DEPLOY_SH, 'utf8')).not.toContain('IdentityPoolId');
   });
 
   it('reads real key sets (each parser sees nested keys), so equality is not vacuous', () => {

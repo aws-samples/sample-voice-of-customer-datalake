@@ -176,7 +176,21 @@ password-reset code as the returning person's sign-in code
   the same rule, except that a workspace with no audience row admits no one. A workspace only adds to the
   deployment's boards and a review link. Everyone else is refused with `domain_not_allowed`.
 - **No auto-confirm:** a new account is confirmed only by the code Cognito emails to it, so a sign-up cannot
-  claim an address it does not own. Accounts that releases before 5.45.00 confirmed automatically stay.
+  claim an address it does not own. Releases before 5.45.00 confirmed admitted sign-ups automatically. Such an
+  account's maker may still hold a session from then (up to its 30-day refresh token) and, for an account made by
+  calling Cognito's SignUp directly, a password of their own: the pool allows a password first factor, and only the
+  SPA's own sign-ins use a random password set from an emailed code. `scripts/ops/board_legacy_accounts.py`
+  (8.00.00, from `voc-datalake/`) lists the accounts confirmed before the day you name (`--before YYYY-MM-DD`: the
+  day this deployment first ran 5.45.00 or later; Cognito keeps no other trace of how an account was confirmed) by
+  their Cognito username, never the address. With `--apply` it gives each a permanent random password nobody is told
+  (`AdminSetUserPassword`, so it stays confirmed), signs it out of every device (`AdminUserGlobalSignOut`) and writes
+  a JSON record of the run (`--record`, no address and no password; each call is in CloudTrail too). From then on the
+  account's only way in is the code the SPA emails to the address (a correct Email OTP also marks the address
+  verified), which only the mailbox's owner gets. It never unconfirms, changes an attribute of or deletes an
+  account: an owner signs in with the next code as usual, and their requests and supports stay. It sends no
+  verification email: Cognito's verify-attribute flow needs the person's own session, and clearing `email_verified`
+  instead would stop the password-reset code a deployment without `-c emailFrom` signs people in with (Cognito sends
+  it only to a verified address). Dry run by default; run it once, after upgrading.
 - **An `anyone` board lets any email address sign up** to the board pool (with `-c boardSelfSignUp=true`). Such an
   account can only ever reach the board routes (below), and only the boards that admit it.
 - A refused sign-up appears as ONE `[ERROR] SignUpRefusedError: domain_not_allowed` line (with the runtime's
@@ -244,8 +258,9 @@ the member path's 404).
 **The page** is `/board/{workspace slug}/{board slug}`, a request open on it
 `/board/{workspace slug}/{board slug}/{request id}`, and a request looked up `/board/{workspace slug}/requests/{id}`.
 The SPA tells it from the deployment's `/board/{slug}/{request id}` by the shape alone: a request id (`fr_…`) has an
-`_`, which no slug can (`pages/Board/boardHost.ts` `boardPlace`). `/board/login/…` is always the sign-in, so a
-workspace slugged `login` has no public page. One segment, `/board/{x}`, is always the deployment's board `x`, so a
+`_`, which no slug can (`pages/Board/boardHost.ts` `boardPlace`). `/board/login/…` is always the sign-in, so no
+workspace create takes the slug `login` (8.00.00, `lambda/shared/workspace_ids.py` `RESERVED_WORKSPACE_SLUGS`); a
+workspace that took it before keeps it and has no public page. One segment, `/board/{x}`, is always the deployment's board `x`, so a
 workspace has no public chooser. Its calls name the workspace in `X-Board-Workspace` and its query cache is its own.
 A board share link is `{frontend}/board/{workspace slug}/{board slug}`. A visitor signed in to the app is sent to the
 app's own page of that board in that workspace, whose gate decides.
@@ -274,7 +289,7 @@ app's own page of that board in that workspace, whose gate decides.
 request_count, share_url, created_at, updated_at}` (+ `paused_at` while paused; + `created_by`, `paused_by` and the
 full audience for admins; others get `audience: {mode}`). `share_url` is `{FRONTEND_URL}/board/{slug}`, a
 workspace's board's `{FRONTEND_URL}/board/{workspace slug}/{slug}`, and `''` without a front end or for a workspace
-slugged `login`. **Request** carries `board_id`, `status`, `fields` (values by key) and `totals` (the template's
+slugged `login` (one made before 8.00.00 reserved it). **Request** carries `board_id`, `status`, `fields` (values by key) and `totals` (the template's
 keys) and, once enriched, `enrichment` ([Enrichment](#enrichment)). **Support** carries its values both as `fields`
 and at the top level.
 

@@ -73,5 +73,26 @@
       "unsupported": "Este navegador não pode usar passkeys. Entre com sua senha.",
       "unknown": "A etapa da passkey falhou. Tente novamente ou entre com sua senha."
     }
+  },
+  "totp": {
+    "setup": {
+      "title": "Configure o seu aplicativo autenticador",
+      "description": "Este site pede um código de um aplicativo autenticador a cada login. Adicione {{issuer}} ao aplicativo do seu telefone e depois digite o código de 6 dígitos que ele mostra.",
+      "scan": "Leia este código QR com o seu aplicativo autenticador ou digite nele a chave abaixo.",
+      "keyLabel": "Chave de configuração",
+      "qrTitle": "Código QR que adiciona esta conta a um aplicativo autenticador"
+    },
+    "code": {
+      "title": "Digite o seu código de login",
+      "description": "Abra o seu aplicativo autenticador e digite o código de 6 dígitos que ele mostra para {{issuer}}."
+    },
+    "codeLabel": "Código de 6 dígitos",
+    "codePlaceholder": "123456",
+    "submit": "Verificar",
+    "verifying": "Verificando...",
+    "errors": {
+      "codeFormat": "Digite os 6 dígitos que o seu aplicativo autenticador mostra.",
+      "codeRejected": "Esse código não funcionou. Verifique se o relógio do seu telefone está certo, espere um novo código e tente de novo, ou volte e faça login novamente."
+    }
   }
 }

@@ -402,7 +402,6 @@ function buildApiStack(coreStack: VocCoreStack, ingestionStack: VocIngestionStac
     frontendDomainName: coreStack.frontendDomainName,
     userPool: coreStack.userPool,
     userPoolClient: coreStack.userPoolClient,
-    identityPool: coreStack.identityPool,
     boardUserPool: coreStack.boardUserPool,
     boardUserPoolClient: coreStack.boardUserPoolClient,
     boardSelfSignUp: coreStack.boardSelfSignUp,

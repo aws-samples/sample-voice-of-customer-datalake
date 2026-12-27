@@ -299,11 +299,15 @@ export function runtimeFixedCostFindings(templates: readonly StackTemplate[]): s
 
 const SNAPSTART_FINDINGS = SNAPSTART_FUNCTION_IDS.map((id) => new RegExp(`^AWS::Lambda::Function (GlobalMcp)?${id}[0-9A-F]{8}$`));
 
-// lib/utils/waf.ts: the CLOUDFRONT ACL (VocWebSearchStack), the REGIONAL ACL and its stage association (VocApiStack).
+// lib/utils/waf.ts: the CLOUDFRONT ACL (VocWebSearchStack), the REGIONAL ACL and its stage association (VocApiStack),
+// and each ACL's logging configuration (lib/utils/waf-logging.ts: per GB delivered, but a WAF resource, and it exists
+// only with its ACL; its CloudWatch Logs group is pay per use and no finding).
 const WAF_FINDINGS = [
   /^AWS::WAFv2::WebACL FrontendWebAcl$/,
+  /^AWS::WAFv2::LoggingConfiguration FrontendWebAclLogging$/,
   /^AWS::WAFv2::WebACL ApiWebAcl$/,
   /^AWS::WAFv2::WebACLAssociation ApiWebAclAssociation$/,
+  /^AWS::WAFv2::LoggingConfiguration ApiWebAclLogging$/,
 ];
 
 /**

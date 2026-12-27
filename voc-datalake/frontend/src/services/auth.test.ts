@@ -34,8 +34,8 @@ const store = vi.hoisted(() => ({ setUser: vi.fn(), setTokens: vi.fn(), logout: 
 vi.mock('../store/authStore', () => ({ useAuthStore: { getState: () => store } }))
 
 import {
-  AuthChallengeError, NO_SESSION_AFTER_SIGN_IN, UNSUPPORTED_SIGN_IN_STEP, authService,
-  isNewPasswordChallenge,
+  AuthChallengeError, NO_SESSION_AFTER_SIGN_IN, TOTP_CODE_REQUIRED, TOTP_ISSUER, TOTP_SETUP_REQUIRED,
+  UNSUPPORTED_SIGN_IN_STEP, authService, isNewPasswordChallenge, totpChallengeOf,
 } from './auth'
 
 const ID_TOKEN = fakeJwt({ sub: 'sub-123', 'cognito:username': 'alice', email: 'a@example.com', 'cognito:groups': ['users'] })
@@ -50,6 +50,16 @@ const NEW_PASSWORD: SignInOutput = {
   isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED' },
 }
 const TOTP: SignInOutput = { isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_TOTP_CODE' } }
+const SMS: SignInOutput = { isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_SMS_CODE' } }
+/** Cognito's MFA_SETUP on a pool that requires MFA (TOTP only): the key, and the URI Amplify builds from it. */
+const getSetupUri = vi.fn((appName: string) => new URL(`otpauth://totp/${encodeURIComponent(appName)}:alice?secret=JBSWY3DP&issuer=${encodeURIComponent(appName)}`))
+const TOTP_SETUP: SignInOutput = {
+  isSignedIn: false,
+  nextStep: { signInStep: 'CONTINUE_SIGN_IN_WITH_TOTP_SETUP', totpSetupDetails: { sharedSecret: 'JBSWY3DP', getSetupUri } },
+}
+const MFA_SETUP_SELECTION: SignInOutput = {
+  isSignedIn: false, nextStep: { signInStep: 'CONTINUE_SIGN_IN_WITH_MFA_SETUP_SELECTION', allowedMFATypes: ['TOTP'] },
+}
 
 /** The rejection of `promise` (fails the test when it resolves). */
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
@@ -129,14 +139,59 @@ describe('signIn', () => {
     expect(store.setTokens).not.toHaveBeenCalled()
   })
 
-  it('refuses a step the page does not offer (MFA)', async () => {
-    amplify.signIn.mockResolvedValue(TOTP)
+  it('refuses a step the page does not offer (SMS MFA)', async () => {
+    amplify.signIn.mockResolvedValue(SMS)
 
     const error = await rejectionOf(authService.signIn('alice', 'password123'))
 
     expect(error).toHaveProperty('code', UNSUPPORTED_SIGN_IN_STEP)
     expect(isNewPasswordChallenge(error)).toBe(false)
+    expect(totpChallengeOf(error)).toBeNull()
     expect(store.setTokens).not.toHaveBeenCalled()
+  })
+
+  it('asks for the authenticator code when the pool requires MFA, storing nothing', async () => {
+    amplify.signIn.mockResolvedValue(TOTP)
+
+    const error = await rejectionOf(authService.signIn('alice', 'password123'))
+
+    expect(totpChallengeOf(error)).toMatchObject({ code: TOTP_CODE_REQUIRED, setup: undefined })
+    expect(isNewPasswordChallenge(error)).toBe(false)
+    expect(store.setTokens).not.toHaveBeenCalled()
+  })
+
+  it('hands over the key and its otpauth URI when the authenticator app must be set up first', async () => {
+    amplify.signIn.mockResolvedValue(TOTP_SETUP)
+
+    const error = await rejectionOf(authService.signIn('alice', 'password123'))
+
+    expect(totpChallengeOf(error)).toMatchObject({
+      code: TOTP_SETUP_REQUIRED,
+      setup: { sharedSecret: 'JBSWY3DP', setupUri: 'otpauth://totp/VoC%20Analytics:alice?secret=JBSWY3DP&issuer=VoC%20Analytics' },
+    })
+    expect(getSetupUri).toHaveBeenCalledWith(TOTP_ISSUER)
+    expect(store.setTokens).not.toHaveBeenCalled()
+  })
+
+  it('answers "which MFA to set up" with the authenticator app, then asks for its setup', async () => {
+    amplify.signIn.mockResolvedValue(MFA_SETUP_SELECTION)
+    amplify.confirmSignIn.mockResolvedValue(TOTP_SETUP)
+
+    const error = await rejectionOf(authService.signIn('alice', 'password123'))
+
+    expect(amplify.confirmSignIn).toHaveBeenCalledWith({ challengeResponse: 'TOTP' })
+    expect(error).toHaveProperty('code', TOTP_SETUP_REQUIRED)
+  })
+
+  it('refuses an MFA choice without the authenticator app among its types', async () => {
+    amplify.signIn.mockResolvedValue({
+      isSignedIn: false, nextStep: { signInStep: 'CONTINUE_SIGN_IN_WITH_MFA_SELECTION', allowedMFATypes: ['SMS'] },
+    } satisfies SignInOutput)
+
+    const error = await rejectionOf(authService.signIn('alice', 'password123'))
+
+    expect(error).toHaveProperty('code', UNSUPPORTED_SIGN_IN_STEP)
+    expect(amplify.confirmSignIn).not.toHaveBeenCalled()
   })
 
   it('signs a leftover Amplify session out, then signs in once more', async () => {
@@ -215,6 +270,43 @@ describe('completeNewPassword', () => {
 
     expect(amplify.confirmSignIn).toHaveBeenCalledWith({ challengeResponse: 'NewPassword!1' })
     expect(store.setTokens).toHaveBeenCalledWith({ accessToken: ACCESS_TOKEN, idToken: ID_TOKEN })
+  })
+})
+
+describe('confirmTotpCode', () => {
+  it('answers the challenge with the code, spaces dropped, and stores the session', async () => {
+    amplify.confirmSignIn.mockResolvedValue(DONE)
+
+    await authService.confirmTotpCode(' 123 456 ')
+
+    expect(amplify.confirmSignIn).toHaveBeenCalledWith({ challengeResponse: '123456' })
+    expect(store.setTokens).toHaveBeenCalledWith({ accessToken: ACCESS_TOKEN, idToken: ID_TOKEN })
+  })
+
+  it('asks for a code again when Cognito wants one after the setup', async () => {
+    amplify.confirmSignIn.mockResolvedValue(TOTP)
+
+    const error = await rejectionOf(authService.confirmTotpCode('123456'))
+
+    expect(error).toHaveProperty('code', TOTP_CODE_REQUIRED)
+    expect(store.setTokens).not.toHaveBeenCalled()
+  })
+
+  it('rejects with the Cognito error for a refused code', async () => {
+    const refused = Object.assign(new Error('Invalid code received for user'), { name: 'CodeMismatchException' })
+    amplify.confirmSignIn.mockRejectedValue(refused)
+
+    await expect(authService.confirmTotpCode('000000')).rejects.toBe(refused)
+  })
+})
+
+describe('completeNewPassword then the authenticator', () => {
+  it('asks for the authenticator setup after the first-login password', async () => {
+    amplify.confirmSignIn.mockResolvedValue(TOTP_SETUP)
+
+    const error = await rejectionOf(authService.completeNewPassword('N3w-password!'))
+
+    expect(error).toHaveProperty('code', TOTP_SETUP_REQUIRED)
   })
 })
 

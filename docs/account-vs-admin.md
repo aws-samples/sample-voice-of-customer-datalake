@@ -104,6 +104,13 @@ answers 409 ("Another change to the administrators is under way; nothing was cha
 changes nothing. A lease whose request died expires after 3 minutes. An account administrator can always restore an admin in the AWS
 console.
 
+**Two-step sign-in** exists only on a deployment with `-c requireMfa=true`
+([deployment.md](deployment.md#required-mfa--c-requiremfa)). It is not a setting of Account or Administration: the
+sign-in page sets up each person's authenticator app at their next sign-in (a QR code and its key, then the app's
+first code) and asks for its code at every sign-in after that. Administration → Users has no control for it; an
+administrator resets a lost phone's authenticator with the AWS CLI (`admin-set-user-mfa-preference`, the command in
+deployment.md), and the person sets up a new one at their next sign-in.
+
 ## Account: five tabs
 
 Each tab is a path, `/account/<id>` (`frontend/src/pages/Account/accountSections.ts`). `/account` opens Preferences,
@@ -131,6 +138,7 @@ everyone who uses the same browser.
 | Setting | Home | Notes |
 |---|---|---|
 | Profile (name, email, role, groups), password | Account → Profile | |
+| Authenticator app (two-step sign-in) | the sign-in page | only with `-c requireMfa=true`: set up at the next sign-in; a lost one is reset by an administrator with the AWS CLI ([Users](#users)) |
 | Language, light or dark, colour theme | Account → Preferences | the header theme toggle is a shortcut to the same light/dark preference; the colour theme "Workspace default" follows Administration → General → Default theme |
 | My objectives and KPIs | Account → Objectives | |
 | Morning brief: on/off, time, language, instructions, email | Account → Morning brief | Home keeps the brief, Refresh, the card actions and, while not subscribed, a one-click Subscribe with a "Customise in Account" link |

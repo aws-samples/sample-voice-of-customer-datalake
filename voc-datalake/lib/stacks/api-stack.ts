@@ -62,6 +62,7 @@ import { grantWorkspaceDeleteRoutes } from './api-workspace-delete';
 import { grantWorkspaceExportRoutes } from './api-workspace-export';
 import { createWorkspacesLambda } from './api-workspaces-lambda';
 import { emailSenderOf } from '../utils/email-sender';
+import { requireMfaEnabled } from '../utils/require-mfa';
 import { API_ASYNC_FAILURES_QUEUE_BASE_NAME, importApiAsyncFailureQueue } from './dlq-alarms';
 
 /** BucketDeployment provider memory for the SPA upload (lib/sizing/policy.ts sizes it too). */
@@ -113,7 +114,6 @@ export interface VocApiStackProps extends VocStackProps {
   frontendDomainName: string;
   userPool: cognito.UserPool;
   userPoolClient: cognito.UserPoolClient;
-  identityPool: cognito.CfnIdentityPool;
   /** The board pool (boards and review links) and its client — on every deployment since 5.45.00 (core-board-auth.ts). */
   boardUserPool: cognito.IUserPool;
   boardUserPoolClient: cognito.IUserPoolClient;
@@ -195,7 +195,7 @@ export class VocApiStack extends VocStack {
 
     const {
       aggregatesTable, kmsKey, rawDataBucket, websiteBucket, frontendDistribution, frontendDomainName,
-      userPool, userPoolClient, identityPool, processingQueueUrl, processingQueueArn, secretsArn, brandName,
+      userPool, userPoolClient, processingQueueUrl, processingQueueArn, secretsArn, brandName,
     } = props;
 
     // Guard: fail fast (before any asset bundling) if frontend/dist is missing
@@ -430,10 +430,6 @@ export class VocApiStack extends VocStack {
         userPoolId: userPool.userPoolId,
         clientId: userPoolClient.userPoolClientId,
         region: this.region,
-        // TRANSITIONAL (5.64.00): the SPA no longer reads it, but a browser may still run a cached
-        // pre-5.64 bundle whose schema requires it (index.html carries no Cache-Control here). Removed
-        // with the identity pool (lib/utils/deploy-scripts.test.ts TRANSITIONAL_CONFIG_KEYS).
-        identityPoolId: identityPool.attrId,
         // The hosted UI the MCP OAuth consent page may send the browser to (docs/mcp.md → OAuth sign-in).
         hostedUiDomain: cognitoHostedUiHost(props.userPoolDomainPrefix, this.region),
       },
@@ -443,8 +439,9 @@ export class VocApiStack extends VocStack {
         webSearch: webSearch !== undefined,
         // Participant email (asks) can be sent: `-c emailFrom` is set.
         email: emailSenderOf(this.node) !== undefined,
-        // Opt-in passkeys: the app user pool allows WebAuthn sign-in (core-auth.ts), on every deployment.
-        passkey: true,
+        // Opt-in passkeys: the app user pool allows WebAuthn sign-in (core-auth.ts), unless it requires MFA
+        // (-c requireMfa=true, lib/utils/require-mfa.ts), where Cognito offers the password alone.
+        passkey: !requireMfaEnabled(this),
         // The engineering agents module (on by default; -c engineeringAgents=false leaves it out): the SPA offers
         // "New engineering flow" only with it.
         engineering: engineeringAgentsEnabled(this),

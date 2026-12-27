@@ -5,7 +5,8 @@ The loop, each step through the projects API as the agent principal:
 1. ``collect_prototype_feedback`` reads the OPEN pins of the run's current
    prototype (``GET …/prototypes/{doc}/pins?status=open``) into the run context
    as ``prototype_feedback`` — compact, capped, flagged (injection-screened)
-   pins left out.
+   pins left out, and each anchor field (selector, text snippet, route) that
+   reads like an instruction left out of a kept pin (8.00.00).
 2. ``revise_prototype`` adds them to its brief as a ``<prototype_pins>`` DATA
    block, and once the revision exists marks them ADDRESSED by it
    (``POST …/pins/addressed``) and records the group in ``addressed_pins``.
@@ -22,6 +23,7 @@ from agents import context_blocks, principal
 from agents.fields import clipped_text, dict_field, list_field
 from shared.logging import logger
 from shared.mcp_delegate import DelegationUnavailable
+from shared.prototype_pins import unsafe_anchor_fields
 
 CONTEXT_KEY = 'prototype_feedback'
 ADDRESSED_KEY = 'addressed_pins'
@@ -42,8 +44,12 @@ def _path_parameters(project_id: str, document_id: str) -> dict[str, str]:
 
 
 def compact_pin(pin: dict) -> dict:
-    """The fields a revision needs, capped so the run context stays small."""
-    anchor = dict_field(pin, 'anchor')
+    """The fields a revision needs, capped so the run context stays small. An anchor field that reads like an
+    instruction (``unsafe_anchor_fields``, judged on the whole text before any cap, as the incorporation block and the
+    prototype feedback tools judge it) is left out: the browser sent it, so it is never screened by the pin's flag."""
+    raw_anchor = dict_field(pin, 'anchor')
+    unsafe = unsafe_anchor_fields(raw_anchor)
+    anchor = {key: value for key, value in raw_anchor.items() if key not in unsafe}
     console = [clipped_text(e.get('message'), MAX_CONSOLE_CHARS) for e in list_field(pin, 'console')[-MAX_CONSOLE_LINES:]
                if isinstance(e, dict)]
     return {
