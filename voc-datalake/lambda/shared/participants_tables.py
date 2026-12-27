@@ -23,6 +23,7 @@ from shared.dynamo_paging import iter_query
 from shared.engagement_common import rows_by_id
 from shared.exceptions import ServiceError
 from shared.logging import logger
+from shared.project_writes import project_writable_condition
 from shared.scoped_query import iter_partition
 from shared.ws_repo import UnprocessedKeysError, WorkspaceScope, ws_table
 
@@ -96,13 +97,20 @@ def unlist_if_empty(table: Any, index_key: Mapping[str, Any], row_key: Mapping[s
     return False
 
 
-def transact(table: Any, entries: Sequence[Mapping[str, Any]], *, workspace: WorkspaceScope | None) -> dict:
+def transact(table: Any, entries: Sequence[Mapping[str, Any]], *, workspace: WorkspaceScope | None,
+             project_in: tuple[Any, str] | None = None) -> dict:
     """One TransactWriteItems of ``entries`` (each ``{action: body}``, no ``TableName``): through the workspace's
     view in one, which sends them to its own table and checks every entry; on the table's client without one, each
-    entry naming the table."""
+    entry naming the table. ``project_in``: ``(voc-projects, project id)``: the transaction also checks, last, that
+    the scope's project stands (shared/project_writes.py ``project_writable_condition``, its ``META``; in a workspace
+    the view builds it, shared/ws_repo.py ``project_in``), so a write beside it never lands once the project's delete
+    has fenced it (8.01.00, a participant link)."""
     if workspace is not None:
-        return ws_table(workspace, table).transact_write_items(entries)
+        return ws_table(workspace, table).transact_write_items(entries, project_in=project_in)
     named = [{action: {'TableName': table.name, **body} for action, body in entry.items()} for entry in entries]
+    if project_in is not None:
+        projects, project_id = project_in
+        named.append(project_writable_condition(projects.name, project_id, workspace=workspace))
     return table.meta.client.transact_write_items(TransactItems=named)
 
 

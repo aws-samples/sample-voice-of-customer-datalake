@@ -1900,7 +1900,7 @@ class WorkspaceTable:
 
     def transact_write_items(self, items: Sequence[Mapping[str, Any]], *, outside: OutsideEntry | None = None,
                              unpaused_in: Any | None = None, unchanged_in: tuple[Any, object] | None = None,
-                             **kwargs: Any) -> dict:
+                             project_in: tuple[Any, str] | None = None, **kwargs: Any) -> dict:
         """One ``TransactWriteItems`` on this table: 1 to 100 entries, each ``{'Put': {'Item': …}}``,
         ``{'Update': {'Key': …, 'UpdateExpression': …}}``, ``{'Delete': {'Key': …}}`` or
         ``{'ConditionCheck': {'Key': …, 'ConditionExpression': …}}`` (plain Python values, no ``TableName``).
@@ -1925,19 +1925,40 @@ class WorkspaceTable:
         transaction checks an item once). The layer names the key from its own scope; a caller names no key and no
         condition. A cancelled transaction's error propagates: its reasons name the caller's entries first and the
         check last.
+
+        ``project_in``: ``(voc-projects, project id)`` (8.01.00): the transaction also checks, last of all, that this
+        view's OWN workspace's project stands (``_project_check``), so a participant link put beside it never lands
+        once the project's delete has fenced it (shared/participants_lists.py ``link_while_project_stands``).
         """
         options = _checked_options('TransactWriteItems', kwargs, _TRANSACT_WRITE_OPTIONS)
         entries = list(items)
         claimed = [] if outside is None else [self._outside_entry(outside)]
         meta = self._meta_checks(unpaused_in, unchanged_in)
-        if not 1 <= len(entries) + len(claimed) + len(meta) <= MAX_TRANSACT_ITEMS:
-            raise ValueError(f'a TransactWriteItems takes 1 to {MAX_TRANSACT_ITEMS} entries, '
-                             f'not {len(entries) + len(claimed) + len(meta)}')
+        project = [] if project_in is None else [self._project_check(*project_in)]
+        count = len(entries) + len(claimed) + len(meta) + len(project)
+        if not 1 <= count <= MAX_TRANSACT_ITEMS:
+            raise ValueError(f'a TransactWriteItems takes 1 to {MAX_TRANSACT_ITEMS} entries, not {count}')
         checked = [self._checked_write(entry) for entry in entries]
         self._refuse_duplicates('TransactWriteItems',
                                 [body.get('Key') or body['Item'] for entry in checked for body in entry.values()])
-        return self._unscoped_table.meta.client.transact_write_items(TransactItems=[*claimed, *checked, *meta],
-                                                                     **options)
+        return self._unscoped_table.meta.client.transact_write_items(
+            TransactItems=[*claimed, *checked, *meta, *project], **options)
+
+    def _project_check(self, projects: Any, project_id: object) -> dict[str, Any]:
+        """The ConditionCheck that this view's own workspace's project ``project_id`` stands: its ``META``
+        (``WS#{ws}#PROJECT#{id}``) in voc-projects (``projects``, the caller's handle: shared/engagement_identity.py
+        ``link_projects_table``) under shared/project_writes.py ``PROJECT_WRITABLE_CONDITION`` (there, no deletion
+        mark, no terminal status). The layer names the key from its own scope, so it names no other workspace's
+        project; a handle with no table name, or an id that is not one plain id, is ``OutOfScopeError`` before
+        anything is sent. A check writes nothing."""
+        # Imported here: shared/project_writes.py imports this module.
+        from shared.project_writes import project_writable_condition
+        table_name = getattr(projects, 'name', None)
+        if not isinstance(table_name, str) or not table_name:
+            raise OutOfScopeError("a project's check names the projects table")
+        if not isinstance(project_id, str) or not project_id or '#' in project_id:
+            raise OutOfScopeError("a project's check names one project id")
+        return project_writable_condition(table_name, project_id, workspace=self.scope)
 
     def _meta_checks(self, unpaused_in: Any | None, unchanged_in: tuple[Any, object] | None) -> list[dict[str, Any]]:
         """The check of this view's own workspace's ``META`` a transaction asked for (``transact_write_items``), if

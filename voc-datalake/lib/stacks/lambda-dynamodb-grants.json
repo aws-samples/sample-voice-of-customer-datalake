@@ -445,6 +445,7 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/ProjectsTableAA0A2089": [
+          "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem"
         ],
         "VocCoreStack/RadarTableA2D64F1A": [],
