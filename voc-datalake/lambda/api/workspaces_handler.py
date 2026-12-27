@@ -342,10 +342,10 @@ def current_workspace() -> dict:
     return {'workspace': {
         'id': context.ws, 'name': context.name, 'slug': context.slug, 'role': context.role,
         'platform_admin': context.platform_admin, 'trial': trial, 'playbook': playbook,
-        # Always false since 8.00.00: the shared stores (the participants, a board request's Promote, the automations,
-        # the brief) are split per workspace on every deployment. Kept in the answer for this release's web app
-        # (frontend/src/workspace/sharedUntilSwitched.ts); a later release drops it.
-        'deployment_shared': False, 'projects_shared': projects_shared(context.slug),
+        # Since 8.00.00 the shared stores (the participants, a board request's Promote, the automations, the brief)
+        # are split per workspace on every deployment, so the answer no longer says whether a workspace shares them
+        # (`deployment_shared`, always false in 8.00.00's first builds, is gone); only the projects keep their switch.
+        'projects_shared': projects_shared(context.slug),
     }}
 
 

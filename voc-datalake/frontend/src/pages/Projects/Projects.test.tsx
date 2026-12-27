@@ -322,8 +322,7 @@ describe('Projects', () => {
       beforeEach(() => {
         setCurrentWorkspace(ACME)
         // (the other stores are the workspace's own since 8.00.00: only the projects' answer refuses)
-        const shared: ServerWorkspace = { ...ACME, trial: null, playbook: null, deployment_shared: false,
-          projects_shared: true }
+        const shared: ServerWorkspace = { ...ACME, trial: null, playbook: null, projects_shared: true }
         vi.spyOn(workspacesApi, 'current').mockResolvedValue(shared)
       })
       afterEach(() => {

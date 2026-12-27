@@ -1509,7 +1509,7 @@ Before a second hold after a rollback, M3's quiescence counts every deployment `
 for its life (`shared/deployment_freeze.py` `FreezeCache`); it still reads the freeze row every 30 seconds. A
 malformed mark (no workspace named; `DeploymentFreezeUnreadable` with `MalformedMark`, "names no workspace") is kept
 the same way. So after a mark removed or corrected once writes were open, recycle every function (a deploy, or a
-configuration update of each). Then check: in default, `GET /me/workspaces/current` answers `deployment_shared` false
+configuration update of each). Then check: `GET /me/workspaces` answers `deployment_moved: true`
 (repeat it, one call reaches one container), and no new "names no workspace" line appears in the logs. The rollback
 itself runs while the freeze stands, so it needs no recycle.
 

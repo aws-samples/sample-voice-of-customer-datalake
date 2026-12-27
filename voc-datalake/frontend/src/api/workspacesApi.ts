@@ -61,20 +61,17 @@ export type TrialSummary = z.infer<typeof TrialSummarySchema>
 
 /** `GET /me/workspaces/current`: the workspace as the server resolves it, its trial (or none), the role playbook
  *  suggested to the caller when they were added (or none), and whether it still shows and writes the deployment's
- *  projects, people, agents and brief (every workspace but default until the flip; a server that does not say: no). */
+ *  projects (3h-S12a-1: every workspace but default while the projects' switch is off; a rename's answer, which does
+ *  not say, reads no). Its people, agents and brief are its own on every deployment since 8.00.00. */
 const ServerWorkspaceSchema = WorkspaceSchema.extend({
   trial: TrialSummarySchema.nullable().catch(null),
   playbook: z.enum(PLAYBOOK_ROLES).nullable().catch(null),
-  deployment_shared: z.boolean().catch(false),
-  /** 3h-S12a-1: whether it still shows and writes the deployment's projects (the projects' switch off); absent from an
-   *  older server, read as `deployment_shared`. */
-  projects_shared: z.boolean().optional().catch(undefined),
+  projects_shared: z.boolean().catch(false),
 })
 export interface ServerWorkspace extends CurrentWorkspace {
   readonly trial: TrialSummary | null
   readonly playbook: PlaybookRole | null
-  readonly deployment_shared: boolean
-  readonly projects_shared?: boolean
+  readonly projects_shared: boolean
 }
 
 const ListSchema = z.object({ workspaces: z.array(z.unknown()) })
