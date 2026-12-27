@@ -433,14 +433,21 @@ export function tableWriters(scope: IConstruct, tableArns: readonly string[]):
 const DENY_POLICIES = new WeakMap<iam.Role, iam.ManagedPolicy>();
 
 /**
- * (8.00.00) Write the guards' Denies for `role` (this module's, one-writer-rows.ts's) into `policy`, a customer-managed
- * policy attached to that role alone, instead of the role's default policy. For a role whose inline policy keeps every
+ * (8.00.00) Write the guards' Denies for `role` (this module's, one-writer-rows.ts's, history-row-guard.ts's) into
+ * `policy`, a customer-managed policy attached to that role alone, instead of the role's default policy (and, for the
+ * history guard, instead of one more attached policy). For a role whose inline policy keeps every
  * delete and put by design and would pass the size at which CDK splits it with its Denies too (the retention worker:
  * lib/stacks/retention-worker.ts). A Deny binds wherever it is attached, so the role's grants are the same; the guards
  * still read the role's own grants to decide them.
  */
 export function guardDeniesIn(role: iam.Role, policy: iam.ManagedPolicy): void {
   DENY_POLICIES.set(role, policy);
+}
+
+/** Whether `role`'s guard Denies go into a customer-managed policy of its own ({@link guardDeniesIn}): a guard that
+ *  would attach a shared Deny policy to it adds its statement there instead (lib/utils/history-row-guard.ts). */
+export function hasOwnDeniesPolicy(role: iam.Role): boolean {
+  return DENY_POLICIES.has(role);
 }
 
 /** A role with a default policy, or a customer-managed policy: what it grants and where its Denies go (one-writer-rows.ts

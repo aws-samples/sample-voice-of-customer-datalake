@@ -19,7 +19,8 @@
  * side (`ManagedPolicyArns`; the precedent of lib/stacks/api-core-policies.ts): so no role's inline policy grows (the
  * retention worker's and the projects API's sit near their size checks) and VocApiStack, at its resource ceiling,
  * gets no resource. A customer-managed policy that writes the table carries the Deny in itself (the audit-row guard's
- * rule: it may be attached to roles the guard cannot list).
+ * rule: it may be attached to roles the guard cannot list), and so does a role's own Denies policy for a role that has
+ * one (lib/utils/audit-row-guard.ts `guardDeniesIn`: the retention worker, whose role is at IAM's 10 managed policies).
  *
  * Applied by applyAppAspects (lib/utils/app-aspects.ts) after the audit-row guard and before the exact-grants
  * rewrite, on the holders lib/utils/audit-row-guard.ts `tableWriters` finds. An operator's script (the migration's
@@ -30,7 +31,7 @@ import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
 import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
-import { tableWriters, type GuardedHolder } from './audit-row-guard';
+import { hasOwnDeniesPolicy, tableWriters, type GuardedHolder } from './audit-row-guard';
 
 /** The history partition of any one workspace (lambda/shared/ws_repo.py `plugin_config_history_pk`). */
 export const HISTORY_PARTITION_PATTERN = `WS#${WORKSPACE_ID_PATTERN}#PLUGIN_CONFIG#HISTORY`;
@@ -87,7 +88,10 @@ export function applyHistoryRowGuard(scope: IConstruct, aggregatesTable: dynamod
   };
   for (const { holder } of tableWriters(scope, [aggregatesTable.tableArn])) {
     const variant = variantOf(holder);
-    if (holder.role === undefined) holder.add(historyDeny(variant, aggregatesTable));
+    // A role whose guards' Denies live in a policy of its own (audit-row-guard.ts `guardDeniesIn`) gets the Deny
+    // there (`holder.add` writes it into that policy), not one more attached policy: the retention worker's role is
+    // at IAM's quota of 10 managed policies.
+    if (holder.role === undefined || hasOwnDeniesPolicy(holder.role)) holder.add(historyDeny(variant, aggregatesTable));
     else holder.role.addManagedPolicy(policyOf(variant));
   }
 }

@@ -868,7 +868,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // binds wherever it is attached. A workspace's S3 import originals (one file holds many people's rows; no row links
   // an item to its file): no code deletes them, a run lists their folder for review (lambda/shared/retention.py), so
   // IAM refuses it too.
-  // (A child of the role, `<role>DeniesPolicy`: the role's own, as CDK's `<role>OverflowPolicy<n>` would be.)
+  // (A child of the role, `<role>DeniesPolicy`: the role's own, as CDK's `<role>OverflowPolicy<n>` would be.) The
+  // plugin config history guard's Deny goes here too (lib/utils/history-row-guard.ts), not in a policy of its own:
+  // with the engineering agents the role attaches 10 managed policies (its nine and VocCoreStack's `jobs` publish
+  // policy), IAM's default quota per role.
   const denies = new iam.ManagedPolicy(role, 'DeniesPolicy', {
     description: 'The retention worker\'s Denies: a workspace\'s S3 import originals, and the audit and one-writer rows '
       + 'of the tables it writes',
