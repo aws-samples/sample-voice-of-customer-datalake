@@ -243,8 +243,12 @@ Every member reads the member list; only admins add, change roles or remove othe
   row (`via: user_deleted`) and one transaction of the `MEMBER#` and `USER#` deletes, and only then calls
   `AdminDeleteUser`; a fault part-way is finished by asking again. A platform admin may delete a last admin
   (`left_without_admin`), then enters and adds one.
-- A disabled member admin still counts for the last-admin check (the table, not Cognito). Known gap: a user deleted
-  before deletes removed memberships kept their rows; remove members whose account is gone.
+- A disabled member admin still counts for the last-admin check (the table, not Cognito). A user deleted before deletes
+  removed memberships (before 6.11.00, or in the Cognito console) kept their rows:
+  `scripts/workspaces/orphan_members.py --table <voc-workspaces> --user-pool-id <pool> [--apply]` lists every member
+  sub with no account in the pool and, with `--apply`, removes each one's memberships through the same writer
+  (`member_removed`, `via: user_deleted`, actor `script:orphan-members`); it stops with nothing written when no member
+  has an account there (the wrong pool).
 - **Erasure** (D5): an erasure by email without a source removes `email` and `name` from every matching `MEMBER#` row
   (case-insensitive), keeping the row, after a tombstone `AUDIT#tombstone#workspace_members` / `{ws}#{sub}#{job}`
   (counted `member_rows_deidentified`); a paged Scan of `voc-workspaces`, once per job.
@@ -1023,7 +1027,8 @@ the jobs' `*DeploymentFrozen` skips.
 | M4 | Rollback, the 30 days, cleanup, discard | `migrate_rollback.py`, `migrate_discard.py`, `reviewed_run.py`, `expire_processed.py` |
 
 Also here: `retention_tools.py` (the counters' typed imports of `scripts/retention/rebuild_aggregates.py`), and two
-upgrade steps ([upgrading](#upgrading)): `enable_all_plugins.py` and `plans_registry_backfill.py`.
+upgrade steps ([upgrading](#upgrading)): `enable_all_plugins.py` and `plans_registry_backfill.py`, and
+`orphan_members.py` (the memberships of accounts that are gone, [invites](#invites)).
 
 ### The retention windows' platform home
 

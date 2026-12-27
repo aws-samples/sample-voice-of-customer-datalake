@@ -59,7 +59,7 @@ import hashlib
 import re
 import secrets
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
@@ -772,11 +772,22 @@ def _user_workspace_rows(table: Any, sub: str) -> list[dict]:
     }))
 
 
-def plan_user_removal(table: Any, sub: str, *, caller_is_platform_admin: Callable[[], bool]) -> UserRemoval:
+def _membership(table: Any, ws: str, sub: str, name: str, slug: str) -> UserMembership:
+    """``sub``'s membership of ``ws`` as a removal reads it: the ``MEMBER#`` role and, for an admin, another admin."""
+    role = _stored_role(table, ws, sub)
+    other = _another_admin(table, ws, sub) if role == 'admin' else None
+    return UserMembership(ws=ws, name=name, slug=slug, role=role, other_admin=other)
+
+
+def plan_user_removal(table: Any, sub: str, *, caller_is_platform_admin: Callable[[], bool],
+                      also_in: Collection[str] = ()) -> UserRemoval:
     """Read every membership of ``sub`` (one Query of their ``USER#`` rows; per workspace their ``MEMBER#`` role and,
     for an admin, one Query for another admin) and check it may go: 409 when ``sub`` is the last member admin of a
     workspace, unless ``caller_is_platform_admin()`` (the live check; asked once, only when the user has a membership,
-    and recorded on every audit row as ``platform_admin``) says yes. Writes nothing."""
+    and recorded on every audit row as ``platform_admin``) says yes. Writes nothing.
+
+    ``also_in``: workspace ids where ``sub`` holds a ``MEMBER#`` row its ``USER#`` rows may not name (an orphan's
+    rows, scripts/workspaces/orphan_members.py); each one with a ``MEMBER#`` row is added, unnamed."""
     memberships = []
     malformed = 0
     for row in _user_workspace_rows(table, sub):
@@ -785,9 +796,12 @@ def plan_user_removal(table: Any, sub: str, *, caller_is_platform_admin: Callabl
         if not is_workspace_id(ws):
             malformed += 1
             continue
-        role = _stored_role(table, ws, sub)
-        other = _another_admin(table, ws, sub) if role == 'admin' else None
-        memberships.append(UserMembership(ws=ws, name=name, slug=slug, role=role, other_admin=other))
+        memberships.append(_membership(table, ws, sub, name, slug))
+    listed = {membership.ws for membership in memberships}
+    for ws in sorted(other for other in set(also_in) - listed if is_workspace_id(other)):
+        found = _membership(table, ws, sub, '', '')
+        if found.role is not None:
+            memberships.append(found)
     if malformed:
         logger.warning('Left out malformed my-workspaces rows of a deleted user', extra={'count': malformed})
     orphaned = [membership.name for membership in memberships if membership.last_admin]
