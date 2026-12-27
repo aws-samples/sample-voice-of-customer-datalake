@@ -143,3 +143,30 @@ def test_a_marker_row_of_another_shape_refuses_before_any_write(script, row):
         report = _run(script, dep.store, apply=False)
         assert (report['status'], 'unknown_seed_row' in str(report)) == ('refused', True)
         assert rows_by_key(dep.tables[TABLE]) == before
+
+
+#: (8.00.00) The default agent's marker as a 7.09.05 deployment leaves it (that release's shared/agent_seed.py
+#: ``SEED_KEY`` ``AGENTSEED`` / ``META``, its only seed row: no engineering marker before this release), in each state
+#: it writes: settled (``_settle``: ``state``, ``settled_at``, the agent's id when done) or a claim (``_claim``:
+#: ``seeding``, ``claimed_by``, ``claimed_at``).
+RELEASED_MARKERS = [
+    {'pk': 'AGENTSEED', 'sk': 'META', 'state': 'done', 'settled_at': '2026-12-20T08:00:00+00:00', 'agent_id': AGENT},
+    {'pk': 'AGENTSEED', 'sk': 'META', 'state': 'skipped', 'settled_at': '2026-12-20T08:00:00+00:00'},
+    {'pk': 'AGENTSEED', 'sk': 'META', 'state': 'failed', 'settled_at': '2026-12-20T08:00:00+00:00'},
+    {'pk': 'AGENTSEED', 'sk': 'META', 'state': 'seeding', 'claimed_by': OWNER,
+     'claimed_at': '2026-12-20T08:00:00+00:00'},
+]
+
+
+@pytest.mark.parametrize('marker', RELEASED_MARKERS, ids=[str(row['state']) for row in RELEASED_MARKERS])
+def test_a_7_09_05_tables_marker_is_copied_never_refused(script, marker):
+    """The marker a 7.09.05 deployment writes is the default agent's own: copied as default's
+    ``SEED#autonomous-product`` with every attribute as it stands, never ``unknown_seed_row``."""
+    for dep in _deployment(script, [marker]):
+        report = _run(script, dep.store)
+        assert (report['status'], report['families']['agent_seed']['copied']) == ('ready', 1)
+        assert 'unknown_seed_row' not in str(report)
+        copy = copies_of(dep, dep.tables[TABLE])[_registry_key(dep, 'SEED#autonomous-product')]
+        assert {name: copy.get(name) for name in marker if name not in ('pk', 'sk')} == {
+            name: value for name, value in marker.items() if name not in ('pk', 'sk')}
+        assert copy['migrated_from'] == {'pk': 'AGENTSEED', 'sk': 'META'}
