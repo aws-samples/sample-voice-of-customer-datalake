@@ -52,6 +52,7 @@ both far below a partition's 1,000 writes a second at people's write rates.
 """
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable, Mapping
 from typing import Any, Final
@@ -106,12 +107,28 @@ def _version() -> str:
     return os.environ.get('APP_VERSION') or UNKNOWN_VERSION
 
 
+#: The longest answer body read for a started job's id (a 202's ``{success, job_id, status}`` is far shorter).
+_MAX_JOB_BODY_CHARS: Final = 4_096
+
+
+def _job_id(body: object) -> str | None:
+    """A started job's ``job_id``: from a dict body, or from a short JSON text body (shared/assist_jobs.py
+    ``accepted`` answers ``json.dumps(started)``)."""
+    if isinstance(body, str) and len(body) <= _MAX_JOB_BODY_CHARS:
+        try:
+            body = json.loads(body)
+        except ValueError:
+            return None
+    job_id = body.get('job_id') if isinstance(body, Mapping) else None
+    return job_id if isinstance(job_id, str) and job_id else None
+
+
 def _target(route_args: Mapping[str, object], body: object) -> dict[str, str]:
     """The route's ids by name (capabilities left out) and a started job's id, each bounded."""
     ids = {str(name): value[:_MAX_ID_CHARS] for name, value in route_args.items()
            if name not in CAPABILITY_ARGS and isinstance(value, str) and value}
-    job_id = body.get('job_id') if isinstance(body, Mapping) else None
-    if isinstance(job_id, str) and job_id and 'job_id' not in ids:
+    job_id = _job_id(body)
+    if job_id is not None and 'job_id' not in ids:
         ids['job_id'] = job_id[:_MAX_ID_CHARS]
     return ids
 

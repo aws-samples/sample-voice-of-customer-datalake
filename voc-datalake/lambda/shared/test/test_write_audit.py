@@ -49,7 +49,9 @@ def _app(*, in_workspace: bool = False, admin_of=None) -> APIGatewayRestResolver
     @app.post('/projects/<project_id>/jobs')
     def start_job(project_id: str):
         resolve_scope()
-        return Response(status_code=202, content_type='application/json', body={'job_id': 'job_1', 'text': 'x'})
+        # As shared/assist_jobs.py ``accepted`` answers: the body already JSON text.
+        return Response(status_code=202, content_type='application/json',
+                        body=json.dumps({'success': True, 'job_id': 'job_1', 'status': 'pending'}))
 
     @app.post('/review/<share_id>/comments')
     def review_comment(share_id: str):

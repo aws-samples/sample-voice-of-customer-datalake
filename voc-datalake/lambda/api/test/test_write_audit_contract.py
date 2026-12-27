@@ -229,6 +229,43 @@ def test_every_row_names_its_actor_and_version():
                              else 'AUDIT#WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 
 
+#: Every job worker (``jobs/<name>/handler.py``, ``research/*_handler.py``) and what names its writes. An audited
+#: route's 202 row names the job it started (``target.job_id``: shared/write_audit.py), so the job's rows trace back to
+#: the route's actor and release; so do the assist twins, which run the same handler's code on an assist event before
+#: its resolver (shared/assist_jobs.py). A new worker fails until it is named here.
+STARTED_BY_AN_AUDITED_ROUTE = 'started by an audited route, whose write row names its job_id'
+WORKERS: dict[str, str] = {
+    'jobs/adoption_rollup': 'counters only (Gold, rebuildable)',
+    'jobs/category_reprocess': 'each in-place change stamps updated_by and keeps the item under silver/',
+    'jobs/cost_rollup': 'counters only (Gold, rebuildable)',
+    'jobs/document_generator': f'{STARTED_BY_AN_AUDITED_ROUTE}; a built version names requested_by and created_by',
+    'jobs/document_merger': STARTED_BY_AN_AUDITED_ROUTE,
+    'jobs/persona_generator': f'{STARTED_BY_AN_AUDITED_ROUTE}; a replaced persona is recorded in AUDIT#delete',
+    'jobs/persona_importer': STARTED_BY_AN_AUDITED_ROUTE,
+    'jobs/radar_scan': "other brands' reviews, kept apart, each with its write-once raw copy",
+    'jobs/retention': 'a tombstone per deleted item and an AUDIT#retention row per run',
+    'jobs/trial_expiry': "each pause audited in the workspace's AUDIT#WS#",
+    'jobs/workspace_delete': 'a tombstone per deleted item and AUDIT#workspace-deletes rows',
+    'jobs/workspace_export': "its job row and the workspace's AUDIT#WS# rows",
+    'research/research_step_handler': STARTED_BY_AN_AUDITED_ROUTE,
+}
+
+
+def _workers() -> list[str]:
+    lambda_dir = API_DIR.parent
+    jobs = [f'jobs/{path.parent.name}' for path in lambda_dir.glob('jobs/*/handler.py')]
+    research = [f'research/{path.stem}' for path in lambda_dir.glob('research/*_handler.py')]
+    return sorted([*jobs, *research])
+
+
+def test_every_job_worker_is_named_with_what_records_its_writes():
+    assert _workers(), 'no job worker found: has the layout moved?'
+    assert sorted(set(_workers()) - set(WORKERS)) == [], (
+        'a new job worker: name what records its writes in WORKERS (a started job is named by its route\'s row)')
+    assert sorted(set(WORKERS) - set(_workers())) == []
+    assert all(reason.strip() for reason in WORKERS.values())
+
+
 def test_removing_the_middleware_is_detected():
     source = (API_DIR / 'settings_handler.py').read_text(encoding='utf-8')
     stripped = source.replace('app.use(middlewares=[audit_writes])', '')
