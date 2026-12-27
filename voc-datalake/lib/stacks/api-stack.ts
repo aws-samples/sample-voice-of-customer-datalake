@@ -91,21 +91,22 @@ export interface VocApiStackProps extends VocStackProps {
   featureRequestsTable: dynamodb.Table;
   /** voc-workspaces — the workspaces API reads it (docs/multi-workspace.md). */
   workspacesTable: dynamodb.Table;
-  /** `voc/design-integrations` (Figma/GitHub tokens) — settings API only. String for the KMS cycle reason above. */
-  designIntegrationsSecretArn: string;
+  /** The SSM SecureString `/[<prefix>-]voc/design/integrations` (Figma/GitHub tokens) — settings API only, granted by
+   *  name (lib/utils/deployment-parameters.ts), for the KMS cycle reason above. */
+  designIntegrationsParameterName: string;
   kmsKey: kms.Key;
   rawDataBucket: s3.Bucket;
   avatarsCdnUrl: string;
   prototypesCdnUrl: string;
   // CloudFront URL-signing material for the private /avatars/* and
   // /prototypes/* behaviors (issue #229). Only the Lambdas that hand asset
-  // URLs to a browser get read access to the secret.
+  // URLs to a browser get read access to the key pair's SSM SecureString
+  // (`/[<prefix>-]voc/cdn/signing-key`, 8.00.00).
   //
-  // An ARN string, not the Secret construct: `secret.grantRead()` would add a
-  // KMS key-policy statement naming these roles, and the key lives in CoreStack
-  // — that makes CoreStack depend on ApiStack, which is a cycle. Same reason the
-  // ingestion `secretsArn` above is a string.
-  cdnSigningSecretArn: string;
+  // A name, not a construct: a construct grant would add a KMS key-policy
+  // statement naming these roles, and the key lives in CoreStack — that makes
+  // CoreStack depend on ApiStack, which is a cycle.
+  cdnSigningParameterName: string;
   cdnSigningKeyPairId: string;
   websiteBucket: s3.Bucket;
   frontendDistribution: cloudfront.Distribution;

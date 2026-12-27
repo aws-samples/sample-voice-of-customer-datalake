@@ -32,8 +32,8 @@ DESIGN = {
 
 @pytest.fixture
 def table():
-    """The aggregates table (moto) behind the handler; no integrations secret configured."""
-    patches = (('aggregates_table', None), ('_read_integration_secret', MagicMock(return_value={})))
+    """The aggregates table (moto) behind the handler; no design-tool tokens configured."""
+    patches = (('aggregates_table', None), ('_read_deployment_tokens', MagicMock(return_value={})))
     with mock_aws():
         aggregates = create_pk_sk_table('test-aggregates')
         with patch.multiple(settings_handler, **{name: value or aggregates for name, value in patches}):

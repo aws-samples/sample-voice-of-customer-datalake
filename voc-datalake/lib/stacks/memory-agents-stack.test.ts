@@ -496,10 +496,11 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(itemAt(stop, 0).resource).toContain('FnGetAttAgentRun');
   });
 
-  it('settings API: reads/writes the design-integrations secret and company-context/* (no delete)', () => {
+  it('settings API: reads/writes the deployment\'s design-tool tokens\' SecureString alone, no secret (8.00.00)', () => {
     const s = statementsOfRole(template, 'SettingsLambdaRole');
-    const secret = s.filter((st) => st.resource.includes('secret:design-integrations'));
-    expect(secret.flatMap((st) => st.actions).sort(byCodeUnit)).toStrictEqual(['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
+    const tokens = s.filter((st) => st.resource.includes('parameter/voc/design/integrations'));
+    expect(tokens.flatMap((st) => st.actions).sort(byCodeUnit)).toStrictEqual(['ssm:GetParameter', 'ssm:PutParameter']);
+    expect(s.filter((st) => st.resource.includes('design-integrations'))).toStrictEqual([]);
   });
 
   it('settings API: writes company-context/* without delete, and is told both names', () => {
@@ -508,7 +509,7 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(companyContext.flatMap((st) => st.actions)).toStrictEqual(expect.arrayContaining(['s3:PutObject']));
     expect(companyContext.flatMap((st) => st.actions).filter((a) => a.startsWith('s3:Delete'))).toStrictEqual([]);
     expect(Object.keys(functionProps(template, 'SettingsApi').Environment.Variables)).toStrictEqual(
-      expect.arrayContaining(['DESIGN_INTEGRATIONS_SECRET_ARN', 'RAW_DATA_BUCKET']),
+      expect.arrayContaining(['DESIGN_INTEGRATIONS_PARAMETER', 'DEPLOYMENT_PARAMETER_KEY_ARN', 'RAW_DATA_BUCKET']),
     );
   });
 
@@ -677,7 +678,8 @@ describe('memory + agents storage (VocCoreStack)', () => {
     expect(t.Properties.SSESpecification).toStrictEqual({ SSEEnabled: true, SSEType: 'KMS', KMSMasterKeyId: expect.anything() });
   });
 
-  it('creates the voc/design-integrations secret, KMS-encrypted and deleted with the stack', () => {
+  it('keeps the retired voc/design-integrations secret one release, KMS-encrypted, with the data\'s removal policy', () => {
+    // (8.00.00: the tokens are an SSM SecureString; the secret stays only for the deployed VocApiStack's import.)
     const secrets = Object.values(template.findResources('AWS::SecretsManager::Secret'))
       .map((s) => z.object({ DeletionPolicy: z.string().optional(), Properties: z.object({ Name: z.unknown(), KmsKeyId: z.unknown() }) }).parse(s))
       .filter((s) => physicalName(s.Properties.Name).includes('voc/design-integrations-'));

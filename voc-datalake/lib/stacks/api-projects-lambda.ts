@@ -7,6 +7,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { appVersion } from '../utils/connector-version';
+import { CDN_SIGNING_PARAMETER_ENV, grantDeploymentParameter } from '../utils/deployment-parameters';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
@@ -40,7 +41,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const {
     feedbackTable, aggregatesTable, projectsTable, jobsTable, kmsKey, rawDataBucket, researchStateMachine,
-    cdnSigningSecretArn, cdnSigningKeyPairId, avatarsCdnUrl, prototypesCdnUrl, userPool, boardUserPool,
+    cdnSigningParameterName, cdnSigningKeyPairId, avatarsCdnUrl, prototypesCdnUrl, userPool, boardUserPool,
     participantsTable,
   } = ctx.props;
 
@@ -103,15 +104,10 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
     'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS,
     WORKSPACE_PROTOTYPE_OBJECTS,
     ...voice.objectGlobs], { tagging: voice.objectGlobs.length > 0 });
-  // Signs the avatar and prototype URLs returned by GET /projects/{id}.
-  // Explicit statement rather than secret.grantRead(): that adds a KMS
-  // key-policy entry naming this role, and the key lives in CoreStack, so it
-  // would create a CoreStack -> ApiStack cycle. KMS access already comes from
-  // kmsKey.grantEncryptDecrypt(projectsRole) above.
-  projectsRole.addToPolicy(new iam.PolicyStatement({
-    actions: ['secretsmanager:GetSecretValue'],
-    resources: [cdnSigningSecretArn],
-  }));
+  // Signs the avatar and prototype URLs returned by GET /projects/{id}: reads the key pair's SSM SecureString
+  // (8.00.00), GetParameter on that one name and the key's Decrypt through SSM for it alone. Exact statements rather
+  // than a construct grant, which would add a KMS key-policy entry naming this role (a CoreStack -> ApiStack cycle).
+  grantDeploymentParameter(stack, projectsRole, kmsKey, cdnSigningParameterName, 'read');
   // Member picker / invite resolution for per-project sharing. ListUsers
   // only: the projects Lambda never administers users (that stays with
   // UsersApi), it just resolves a sub/prefix to an enabled user.
@@ -165,7 +161,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       AVATARS_CDN_URL: avatarsCdnUrl,
       PROTOTYPES_CDN_URL: prototypesCdnUrl,
-      CDN_SIGNING_SECRET_ARN: cdnSigningSecretArn,
+      [CDN_SIGNING_PARAMETER_ENV]: cdnSigningParameterName,
       CDN_SIGNING_KEY_PAIR_ID: cdnSigningKeyPairId,
       USER_POOL_ID: userPool.userPoolId,
       // The two pools the /review routes' board authorizer accepts (shared/engagement_identity.py

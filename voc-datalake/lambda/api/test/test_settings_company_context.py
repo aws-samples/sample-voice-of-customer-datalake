@@ -14,7 +14,8 @@ from shared.test.moto_tables import create_pk_sk_table
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
 USER = {'sub': 'user-sub', 'cognito:username': 'bob', 'cognito:groups': 'users'}
-SECRET_ARN = 'arn:aws:secretsmanager:us-east-1:123456789012:secret:voc/design-integrations'
+DESIGN_PARAMETER = '/voc/design/integrations'
+KEY_ARN = 'arn:aws:kms:us-east-1:123456789012:key/example'
 
 
 @pytest.fixture
@@ -27,22 +28,26 @@ def table():
 
 @pytest.fixture
 def secrets():
-    """An in-memory integrations secret behind the handler's Secrets Manager client."""
+    """The deployment's design-tool tokens (its SSM SecureString since 8.00.00), in memory behind the handler's SSM
+    client: a GetParameter of exactly that name, decrypted, and a PutParameter of it under the deployment key."""
     store: dict = {}
     client = MagicMock()
 
-    def get_secret_value(**_kwargs):
+    def get_parameter(Name, WithDecryption, **_kwargs):
+        assert (Name, WithDecryption) == (DESIGN_PARAMETER, True)
         if 'value' not in store:
-            raise ClientError({'Error': {'Code': 'ResourceNotFoundException'}}, 'GetSecretValue')
-        return {'SecretString': store['value']}
+            raise ClientError({'Error': {'Code': 'ParameterNotFound'}}, 'GetParameter')
+        return {'Parameter': {'Value': store['value']}}
 
-    def put_secret_value(SecretString, **_kwargs):
-        store['value'] = SecretString
+    def put_parameter(Name, Value, Type, KeyId, Overwrite, Tier, **_kwargs):
+        assert (Name, Type, KeyId, Overwrite, Tier) == (DESIGN_PARAMETER, 'SecureString', KEY_ARN, True, 'Standard')
+        store['value'] = Value
 
-    client.get_secret_value.side_effect = get_secret_value
-    client.put_secret_value.side_effect = put_secret_value
-    with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', SECRET_ARN), \
-            patch.object(settings_handler, 'get_secrets_client', return_value=client):
+    client.get_parameter.side_effect = get_parameter
+    client.put_parameter.side_effect = put_parameter
+    with patch.object(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', DESIGN_PARAMETER), \
+            patch.object(settings_handler, 'DEPLOYMENT_PARAMETER_KEY', KEY_ARN), \
+            patch.object(settings_handler, 'get_ssm_client', return_value=client):
         yield store
 
 
@@ -138,6 +143,15 @@ class TestDesignSystem:
         response, _ = _call(api_gateway_event, lambda_context, 'PUT', '/settings/design-system/integrations',
                             {'github_token': 'x'}, claims=USER)
         assert response['statusCode'] == 403
+
+    @pytest.mark.usefixtures('table')
+    def test_a_stored_value_that_cannot_be_read_is_never_overwritten(self, api_gateway_event, lambda_context, secrets):
+        # (8.00.00) Before, an unreadable secret read as {} and the save replaced it; now the save is a 500.
+        secrets['value'] = 'not a JSON object'
+        response, _ = _call(api_gateway_event, lambda_context, 'PUT', '/settings/design-system/integrations',
+                            {'figma_token': 'f'})
+        assert response['statusCode'] == 500
+        assert secrets['value'] == 'not a JSON object'
 
 
 @pytest.mark.usefixtures('secrets')

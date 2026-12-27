@@ -1,7 +1,10 @@
 'use strict';
 /**
  * Custom resource: mint the RSA keypair that signs CloudFront URLs for the
- * private `/avatars/*` and `/prototypes/*` cache behaviors (issue #229).
+ * private `/avatars/*` and `/prototypes/*` cache behaviors (issue #229), kept
+ * in an SSM Parameter Store SecureString (8.00.00, G151: standard tier, no
+ * monthly fee; lib/utils/deployment-parameters.ts), and the upgrade step that
+ * moves the deployment's two Secrets Manager secrets into such parameters once.
  *
  * WHY A CUSTOM RESOURCE AT ALL
  * CloudFront needs the PUBLIC key at CloudFormation time, and the PRIVATE key
@@ -12,25 +15,37 @@
  *     purpose ("synthesizes deterministically — no per-synth password churn").
  *   - a KMS asymmetric key cannot sign for CloudFront: `kms:Sign` offers only
  *     the SHA-256/384/512 RSA variants, and CloudFront requires RSA-SHA1.
+ * And CloudFormation cannot create a SecureString at all.
  *
- * SO: this handler generates the keypair at DEPLOY time, writes the private
- * half straight to Secrets Manager (never through CloudFormation), and returns
- * only the public half. CDK feeds that into `cloudfront.PublicKey` +
- * `cloudfront.KeyGroup`, so CloudFormation still owns those two resources and
- * their create/update/delete ordering — this handler owns nothing but the key
- * material.
+ * SO: this handler generates the keypair at DEPLOY time, writes it straight to
+ * the parameter (never through CloudFormation), and returns only the public
+ * half. CDK feeds that into `cloudfront.PublicKey` + `cloudfront.KeyGroup`, so
+ * CloudFormation still owns those two resources and their ordering.
+ *
+ * THE UPGRADE STEP (once, on the update that brings 8.00.00). Before, the key
+ * pair lived in the secret `voc-cdn-signing-key-<account>-<region>` and the
+ * design-tool tokens in `voc/design-integrations-<account>-<region>`. For each,
+ * when its parameter does not exist yet and the old secret (`LegacySecretName`,
+ * `LegacyDesignSecretName`) holds a value, that value is copied into the
+ * parameter: the same key pair (so the CloudFront public key does not change and
+ * no URL already handed out breaks) and the same tokens. A parameter that exists
+ * is never overwritten, so the copy happens once. CloudFormation removes the old
+ * secrets from the stack only after this update succeeded (its cleanup phase).
  *
  * Node, not Python: `crypto.generateKeyPairSync` is stdlib, so this needs no
- * layer and no bundling. The Python runtime has no RSA keygen without
- * `cryptography`, which would have meant Docker bundling in CoreStack.
- *
- * Plain CommonJS because core-stack.ts ships this directory as an asset, which
- * copies files verbatim — nothing transpiles or bundles this file.
+ * layer and no bundling. Plain CommonJS because core-cdn-signing.ts ships this
+ * directory as an asset, which copies files verbatim.
  *
  * IDEMPOTENT BY CONSTRUCTION. Rotating the key would invalidate every URL
  * already handed to a browser, and CloudFormation calls this on every stack
  * update. So an existing keypair is REUSED and the same public key returned;
- * only an unpopulated secret triggers generation.
+ * only an absent parameter triggers a copy or a generation. A parameter that
+ * exists but holds no usable key pair (a hand edit) is never overwritten: the
+ * create refuses it (ParameterAlreadyExists) and the deploy stops, naming it.
+ *
+ * DELETE. With `RemoveOnDelete` = 'true' (`-c protectData=false`: deleting the
+ * stack is a full cleanup) the stack's delete removes both parameters; otherwise
+ * they stay, like every other store of the deployment's data (docs/deployment.md).
  */
 const crypto = require('crypto');
 
@@ -57,34 +72,80 @@ function generateKeyPair() {
 }
 
 /**
- * Pull a previously minted keypair out of a raw secret string.
- *
- * Returns null when there is nothing usable, which covers the first deploy:
- * CDK seeds the secret with a random password so the resource can exist before
- * this handler runs, so "secret has a value" does NOT mean "key present".
- * Both halves must be there — a secret holding only the public key cannot
- * sign, and silently returning it would produce URLs that 403.
+ * Pull a previously minted keypair out of a stored string (the parameter's, or
+ * the old secret's). Returns null when there is nothing usable: the old secret
+ * was seeded by CDK with a random password before the first run filled it.
+ * Both halves must be there — a value holding only the public key cannot sign,
+ * and silently returning it would produce URLs that 403.
  */
-function readKeyMaterial(secretString) {
-  if (!secretString) return null;
-  let parsed;
-  try {
-    parsed = JSON.parse(secretString);
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== 'object' || parsed === null) return null;
+function readKeyMaterial(stored) {
+  const parsed = parseObject(stored);
+  if (parsed === null) return null;
   const { publicKeyPem, privateKeyPem } = parsed;
   if (typeof publicKeyPem !== 'string' || !publicKeyPem.startsWith('-----BEGIN PUBLIC KEY-----')) return null;
   if (typeof privateKeyPem !== 'string' || !privateKeyPem.includes('PRIVATE KEY')) return null;
   return { publicKeyPem, privateKeyPem };
 }
 
-function defaultSecretsClient() {
+/** A stored string's JSON object, or null for none, for text that is not JSON and for JSON that is not an object. */
+function parseObject(stored) {
+  if (!stored) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(stored);
+  } catch {
+    return null;
+  }
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : null;
+}
+
+/**
+ * The old design secret's tokens worth copying: its JSON object when it holds
+ * at least one non-empty string (the settings API wrote nothing else), else null.
+ */
+function readTokens(stored) {
+  const parsed = parseObject(stored);
+  if (parsed === null) return null;
+  const set = Object.values(parsed).some((value) => typeof value === 'string' && value !== '');
+  return set ? JSON.stringify(parsed) : null;
+}
+
+function defaultParametersClient() {
   // Required lazily so importing this module in a unit test never needs the
   // AWS SDK, and so the SDK bundled with the Node runtime is used at runtime.
-  const { SecretsManagerClient, GetSecretValueCommand, PutSecretValueCommand } =
-    require('@aws-sdk/client-secrets-manager');
+  const { SSMClient, GetParameterCommand, PutParameterCommand, DeleteParameterCommand } = require('@aws-sdk/client-ssm');
+  const client = new SSMClient({});
+  return {
+    async get(name) {
+      try {
+        const out = await client.send(new GetParameterCommand({ Name: name, WithDecryption: true }));
+        return out.Parameter?.Value;
+      } catch (error) {
+        // Not there yet is an expected state (the first deploy, the upgrade).
+        // Anything else is real and must not be swallowed, or we would mint a
+        // SECOND keypair over a perfectly good one.
+        if (error?.name === 'ParameterNotFound') return undefined;
+        throw error;
+      }
+    },
+    async create(name, value, keyId) {
+      // Overwrite false: a parameter that appeared meanwhile is never replaced (ParameterAlreadyExists raises).
+      await client.send(new PutParameterCommand({
+        Name: name, Value: value, Type: 'SecureString', KeyId: keyId, Tier: 'Standard', Overwrite: false,
+      }));
+    },
+    async remove(name) {
+      try {
+        await client.send(new DeleteParameterCommand({ Name: name }));
+      } catch (error) {
+        if (error?.name !== 'ParameterNotFound') throw error;
+      }
+    },
+  };
+}
+
+function defaultSecretsClient() {
+  const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
   const client = new SecretsManagerClient({});
   return {
     async get(secretId) {
@@ -92,17 +153,34 @@ function defaultSecretsClient() {
         const out = await client.send(new GetSecretValueCommand({ SecretId: secretId }));
         return out.SecretString;
       } catch (error) {
-        // A brand-new secret with no version yet is an expected state, not a
-        // failure. Anything else is real and must not be swallowed, or we
-        // would generate a SECOND keypair over a perfectly good one.
+        // An old secret that is not there (a deployment born on 8.00.00, or one already moved and cleaned up) has
+        // nothing to copy. Any other failure stops the deploy rather than mint over a key it could not read.
         if (error?.name === 'ResourceNotFoundException') return undefined;
         throw error;
       }
     },
-    async put(secretId, secretString) {
-      await client.send(new PutSecretValueCommand({ SecretId: secretId, SecretString: secretString }));
-    },
   };
+}
+
+/** The key pair the parameter holds: reused, else copied once from the old secret, else minted. */
+async function ensureKeyPair(props, parameters, secrets, generate) {
+  const existing = readKeyMaterial(await parameters.get(props.ParameterName));
+  if (existing) return existing;
+  const legacy = props.LegacySecretName ? readKeyMaterial(await secrets.get(props.LegacySecretName)) : null;
+  const pair = legacy ?? generate();
+  // Store BOTH halves. The public half is not a secret, but keeping it beside
+  // the private one is what makes the reuse check above possible without
+  // calling CloudFront to read the key back.
+  await parameters.create(props.ParameterName, JSON.stringify(pair), props.KeyId);
+  return pair;
+}
+
+/** The old design secret's tokens copied once into their parameter, when it does not exist yet. */
+async function copyDesignTokens(props, parameters, secrets) {
+  if (!props.DesignParameterName || !props.LegacyDesignSecretName) return;
+  if ((await parameters.get(props.DesignParameterName)) !== undefined) return;
+  const tokens = readTokens(await secrets.get(props.LegacyDesignSecretName));
+  if (tokens !== null) await parameters.create(props.DesignParameterName, tokens, props.KeyId);
 }
 
 /**
@@ -111,47 +189,37 @@ function defaultSecretsClient() {
  * Kept SEPARATE from `exports.handler` because of a sharp edge in the Node 24+
  * Lambda runtimes (it runs nodejs26.x): they infer the handler style from the function's ARITY, so a
  * three-parameter handler is taken for the legacy `(event, context, callback)`
- * signature — support for which the Node 24 runtime removed. An exported handler that took
- * `deps` as a third parameter therefore failed at runtime init with
- * "AWS Lambda has removed support for callback-based function handlers",
- * before any of this code ran.
+ * signature — support for which the Node 24 runtime removed.
  *
  * @param {object} event CloudFormation custom resource event.
  * @param {object} [deps] Injection seam for tests.
  */
 async function onEvent(event, deps) {
   const requestType = event.RequestType;
-  const secretId = event.ResourceProperties?.SecretId;
+  const props = event.ResourceProperties ?? {};
+  const parameters = deps?.parameters ?? defaultParametersClient();
 
-  // Nothing to undo: the secret and both CloudFront resources are
-  // CloudFormation-owned and are removed by their own delete paths.
   if (requestType === 'Delete') {
+    // Kept unless the deployment deletes its data with the stack (-c protectData=false).
+    if (props.RemoveOnDelete === 'true') {
+      for (const name of [props.ParameterName, props.DesignParameterName]) {
+        if (name) await parameters.remove(name);
+      }
+    }
     return { PhysicalResourceId: PHYSICAL_RESOURCE_ID };
   }
 
-  if (!secretId) {
-    throw new Error('SecretId resource property is required');
+  if (!props.ParameterName || !props.KeyId) {
+    throw new Error('ParameterName and KeyId resource properties are required');
   }
 
   const secrets = deps?.secrets ?? defaultSecretsClient();
-
-  const existing = readKeyMaterial(await secrets.get(secretId));
-  if (existing) {
-    return {
-      PhysicalResourceId: PHYSICAL_RESOURCE_ID,
-      Data: { PublicKeyPem: existing.publicKeyPem },
-    };
-  }
-
-  const created = (deps?.generateKeyPair ?? generateKeyPair)();
-  // Store BOTH halves. The public half is not a secret, but keeping it beside
-  // the private one is what makes the reuse check above possible without
-  // calling CloudFront to read the key back.
-  await secrets.put(secretId, JSON.stringify(created));
+  const pair = await ensureKeyPair(props, parameters, secrets, deps?.generateKeyPair ?? generateKeyPair);
+  await copyDesignTokens(props, parameters, secrets);
 
   return {
     PhysicalResourceId: PHYSICAL_RESOURCE_ID,
-    Data: { PublicKeyPem: created.publicKeyPem },
+    Data: { PublicKeyPem: pair.publicKeyPem },
   };
 }
 
@@ -164,4 +232,5 @@ exports.handler = async (event) => onEvent(event);
 exports.onEvent = onEvent;
 exports.generateKeyPair = generateKeyPair;
 exports.readKeyMaterial = readKeyMaterial;
+exports.readTokens = readTokens;
 exports.PHYSICAL_RESOURCE_ID = PHYSICAL_RESOURCE_ID;

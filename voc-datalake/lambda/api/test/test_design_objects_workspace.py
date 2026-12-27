@@ -546,12 +546,22 @@ def _ssm() -> Any:
     return settings_handler.get_ssm_client()
 
 
+#: The deployment's design-tool tokens (its SecureString since 8.00.00, lib/utils/deployment-parameters.ts).
+DEPLOYMENT_TOKENS = '/voc/design/integrations'
+
+
+def _deployment_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The deployment's tokens' parameter and the key a save encrypts it with are configured."""
+    monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_PARAMETER', DEPLOYMENT_TOKENS)
+    monkeypatch.setattr(settings_handler, 'DEPLOYMENT_PARAMETER_KEY', 'arn:aws:kms:us-east-1:111111111111:key/k')
+
+
 def _no_deployment_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The deployment's tokens secret is never read or written for a workspace."""
-    monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:aws:secretsmanager:x:1:secret:d')
-    monkeypatch.setattr(settings_handler, '_read_integration_secret',
-                        lambda: pytest.fail("a workspace read the deployment's tokens"))
-    monkeypatch.setattr(settings_handler, 'put_secret_json',
+    """The deployment's tokens are never read or written for a workspace."""
+    _deployment_tokens(monkeypatch)
+    monkeypatch.setattr(settings_handler, '_read_deployment_tokens',
+                        lambda **_k: pytest.fail("a workspace read the deployment's tokens"))
+    monkeypatch.setattr(settings_handler, '_save_deployment_tokens',
                         lambda *_a, **_k: pytest.fail("a workspace wrote the deployment's tokens"))
 
 
@@ -645,15 +655,16 @@ def test_a_workspaces_tokens_need_the_parameter_prefix_and_key(world: World, mon
 
 
 def test_the_deployments_tokens_are_set_as_before(world: World, monkeypatch: pytest.MonkeyPatch):
-    """Without a workspace: the deployment's secret, read and written whole, as before; no parameter."""
-    written: list[dict] = []
-    monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:aws:secretsmanager:x:1:secret:d')
-    monkeypatch.setattr(settings_handler, '_read_integration_secret', lambda: {'github_token': 'dep-github'})
-    monkeypatch.setattr(settings_handler, 'put_secret_json', lambda _client, _arn, value: written.append(dict(value)))
+    """Without a workspace: the deployment's own tokens (its SecureString since 8.00.00), read and written whole; no
+    workspace parameter."""
+    _deployment_tokens(monkeypatch)
+    _ssm().put_parameter(Name=DEPLOYMENT_TOKENS, Value=json.dumps({'github_token': 'dep-github'}), Type='SecureString')
     status, body = world.call('PUT', '/settings/design-system/integrations', ws=None, caller=ADA,
                               body={'figma_token': 'dep-figma'})
     assert (status, body) == (200, {'integrations': {'figma': True, 'github': True}})
-    assert written == [{'github_token': 'dep-github', 'figma_token': 'dep-figma'}]
+    stored = _ssm().get_parameter(Name=DEPLOYMENT_TOKENS, WithDecryption=True)['Parameter']
+    assert (json.loads(stored['Value']), stored['Type']) == (
+        {'github_token': 'dep-github', 'figma_token': 'dep-figma'}, 'SecureString')
     assert _stored_tokens(WS_A) is None
 
 

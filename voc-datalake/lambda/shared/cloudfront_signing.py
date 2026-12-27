@@ -45,6 +45,7 @@ TWO COUPLINGS WORTH KNOWING
   that family stops refetching on focus, stale 403s become reachable, and the
   old 403->200 laundering that used to hide them is deliberately gone.
 """
+import json
 import os
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -54,7 +55,7 @@ from botocore.signers import CloudFrontSigner
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from shared.aws import get_secret
+from shared.aws import get_ssm_client
 from shared.logging import logger
 from shared.scoped_keys import link_seconds
 
@@ -68,10 +69,12 @@ from shared.scoped_keys import link_seconds
 FALLBACK_TTL_SECONDS = 3600
 
 
-def _signing_secret_arn() -> str:
-    """Secret holding {"privateKeyPem": ..., "publicKeyPem": ...}, written at
-    deploy time by the cdn_signing_keys custom resource."""
-    return os.environ.get('CDN_SIGNING_SECRET_ARN', '')
+def _signing_parameter() -> str:
+    """The SSM SecureString holding {"privateKeyPem": ..., "publicKeyPem": ...}
+    (``/[<prefix>-]voc/cdn/signing-key``, 8.00.00; a Secrets Manager secret
+    before), written at deploy time by the cdn_signing_keys custom resource
+    (lib/utils/deployment-parameters.ts ``CDN_SIGNING_PARAMETER_ENV``)."""
+    return os.environ.get('CDN_SIGNING_PARAMETER', '')
 
 
 def _signing_key_pair_id() -> str:
@@ -92,21 +95,23 @@ def _default_ttl_seconds() -> int:
 
 def is_configured() -> bool:
     """True when this Lambda has everything it needs to sign."""
-    return bool(_signing_secret_arn() and _signing_key_pair_id())
+    return bool(_signing_parameter() and _signing_key_pair_id())
 
 
 @lru_cache
 def _load_private_key():
     """Parse the signing key once per container.
 
-    Cached because the parse is pure CPU on every avatar in a project payload,
-    and because `get_secret` is itself cached — without this the key would be
-    re-parsed for each URL.
+    Cached because the read is a network call and the parse pure CPU on every
+    avatar in a project payload; the key pair never changes for the life of a
+    container. A failure raises (not cached: lru_cache keeps no exception), for
+    ``sign_url`` to log and answer None; the next URL tries again.
     """
-    secret = get_secret(_signing_secret_arn())
-    private_key_pem = (secret or {}).get('privateKeyPem')
-    if not private_key_pem:
-        raise ValueError('signing secret has no privateKeyPem')
+    raw = get_ssm_client().get_parameter(Name=_signing_parameter(), WithDecryption=True)['Parameter']['Value']
+    stored = json.loads(raw)
+    private_key_pem = stored.get('privateKeyPem') if isinstance(stored, dict) else None
+    if not isinstance(private_key_pem, str) or not private_key_pem:
+        raise ValueError('signing parameter has no privateKeyPem')
     return serialization.load_pem_private_key(private_key_pem.encode('utf-8'), password=None)
 
 
@@ -151,7 +156,7 @@ def sign_url(url: str, ttl_seconds: int | None = None) -> str | None:
             'CloudFront URL signing is not configured; refusing to return an '
             'unsigned URL for a private CDN path',
             extra={
-                'has_secret': bool(_signing_secret_arn()),
+                'has_parameter': bool(_signing_parameter()),
                 'has_key_pair_id': bool(_signing_key_pair_id()),
             },
         )

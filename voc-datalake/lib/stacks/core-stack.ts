@@ -22,6 +22,9 @@ import { createCoreRealtime, type CoreRealtime } from './core-realtime';
 import { emailSenderOf } from '../utils/email-sender';
 import { createCoreCdn, type CoreBuildContext } from './core-cdn';
 import {
+  CDN_SIGNING_KEY_PARAMETER_PATH, DESIGN_INTEGRATIONS_PARAMETER_PATH, deploymentParameterName,
+} from '../utils/deployment-parameters';
+import {
   WORKSPACE_ID_PATTERN, createCoreBuckets, engineeringCacheWriterRoleArn, createEngineeringWorkspaceBucket,
 } from './core-buckets';
 import { retainOnReplace } from '../utils/retain-on-replace';
@@ -81,7 +84,8 @@ interface EncryptedTableOptions {
  * 
  * Contains:
  * - DynamoDB tables (feedback, aggregates, watermarks, projects, jobs, conversations, idempotency, memory, agents)
- * - Secrets Manager secret voc/design-integrations (Figma/GitHub tokens for the design system)
+ * - The deployment's SSM SecureStrings (8.00.00): the CloudFront URL-signing key pair and the design system's
+ *   Figma/GitHub tokens (core-cdn-signing.ts; no Secrets Manager secret)
  * - KMS encryption key
  * - S3 buckets (raw data, access logs)
  * - CloudFront distributions (avatars CDN, frontend hosting)
@@ -116,12 +120,11 @@ export class VocCoreStack extends VocStack {
   /** voc-workspaces — the multi-workspace control plane: workspaces, members, invites, audit (docs/multi-workspace.md). */
   public readonly workspacesTable: dynamodb.Table;
   /**
-   * ARN of `voc/design-integrations` — `{figma_token?, github_token?}`, written
-   * and read only by the settings API. A string for the same cycle reason as
-   * cdnSigningSecretArn: `secret.grantRead()` from ApiStack would add a
-   * key-policy entry on this stack's KMS key.
+   * Name of the SSM SecureString `/[<prefix>-]voc/design/integrations` — `{figma_token?, github_token?}`, written
+   * and read only by the settings API (8.00.00: was the secret `voc/design-integrations`). A deterministic name, so
+   * no export: the API stack grants the parameter's ARN itself (lib/utils/deployment-parameters.ts).
    */
-  public readonly designIntegrationsSecretArn: string;
+  public readonly designIntegrationsParameterName: string;
   public readonly kmsKey: kms.Key;
   public readonly rawDataBucket: s3.Bucket;
   public readonly accessLogsBucket: s3.Bucket;
@@ -132,15 +135,12 @@ export class VocCoreStack extends VocStack {
   // /prototypes/* paths. Consumed by the API stack, whose Lambdas mint signed
   // URLs for the browser (issue #229).
   //
-  // The ARN is exported as a STRING, not the Secret construct, and deliberately:
-  // `secret.grantRead(role)` on a CMK-encrypted secret adds a KMS KEY-POLICY
-  // statement naming the grantee, and since the key lives here while the roles
-  // live in the API stack, that makes CoreStack reference ApiStack and
-  // CloudFormation rejects the cycle. Consumers add an explicit
-  // `secretsmanager:GetSecretValue` statement instead — the same pattern the
-  // ingestion `secretsArn` already uses — and get KMS access from the
-  // kmsKey.grantEncryptDecrypt/grantDecrypt calls they already have.
-  public readonly cdnSigningSecretArn: string;
+  // The key pair is the SSM SecureString `/[<prefix>-]voc/cdn/signing-key` (8.00.00, G151), handed over by NAME:
+  // a grant through a construct would add a KMS KEY-POLICY statement naming the grantee, and since the key lives
+  // here while the roles live in the API stack, CloudFormation would reject the cycle. Consumers add exact
+  // statements instead (lib/utils/deployment-parameters.ts grantDeploymentParameter: GetParameter on the one name,
+  // the key's Decrypt through SSM for it alone).
+  public readonly cdnSigningParameterName: string;
   public readonly cdnSigningKeyPairId: string;
 
   // Frontend infrastructure exports
@@ -254,12 +254,16 @@ export class VocCoreStack extends VocStack {
     const cdn = createCoreCdn(buildContext, {
       kmsKey: this.kmsKey, rawDataBucket: this.rawDataBucket, websiteBucket: this.websiteBucket,
       accessLogsBucket: this.accessLogsBucket, webAclArn: props.frontendWebAclArn,
+      parameterNames: {
+        cdnSigningKey: deploymentParameterName(this.prefixed(CDN_SIGNING_KEY_PARAMETER_PATH)),
+        designIntegrations: deploymentParameterName(this.prefixed(DESIGN_INTEGRATIONS_PARAMETER_PATH)),
+      },
     });
     this.frontendDistribution = cdn.frontendDistribution;
     this.frontendDomainName = cdn.frontendDomainName;
-    this.cdnSigningSecretArn = cdn.cdnSigningSecretArn;
+    this.cdnSigningParameterName = cdn.cdnSigningParameterName;
     this.cdnSigningKeyPairId = cdn.cdnSigningKeyPairId;
-    this.designIntegrationsSecretArn = cdn.designIntegrationsSecretArn;
+    this.designIntegrationsParameterName = cdn.designIntegrationsParameterName;
     this.avatarsCdnUrl = cdn.avatarsCdnUrl;
     this.prototypesCdnUrl = cdn.prototypesCdnUrl;
 
@@ -690,7 +694,7 @@ export class VocCoreStack extends VocStack {
     new cdk.CfnOutput(this, 'RadarTableName', { value: this.radarTable.tableName });
     new cdk.CfnOutput(this, 'ParticipantsTableName', { value: this.participantsTable.tableName });
     new cdk.CfnOutput(this, 'FeatureRequestsTableName', { value: this.featureRequestsTable.tableName });
-    new cdk.CfnOutput(this, 'DesignIntegrationsSecretArn', { value: this.designIntegrationsSecretArn });
+    new cdk.CfnOutput(this, 'DesignIntegrationsParameterName', { value: this.designIntegrationsParameterName });
     new cdk.CfnOutput(this, 'KmsKeyArn', { value: this.kmsKey.keyArn });
     new cdk.CfnOutput(this, 'RawDataBucketName', { value: this.rawDataBucket.bucketName });
     new cdk.CfnOutput(this, 'RawDataBucketArn', { value: this.rawDataBucket.bucketArn });

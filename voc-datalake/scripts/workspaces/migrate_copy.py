@@ -199,6 +199,7 @@ from shared.workspace_credentials import (
     delete_design_tools,
     delete_radar_exa_key,
     read_design_tools,
+    read_object_parameter,
     read_radar_exa_key,
     save_design_tools,
     save_radar_exa_key,
@@ -433,7 +434,8 @@ class Store:
     #: default's config row deleted with its history row, then its credentials parameter.
     clear_plugin_values: Callable[[str, str, Mapping[str, Any]], None] = lambda _ws, _plugin, _held: None
     enable_plugin: Callable[[str, str], str] = lambda _ws, _plugin: ''
-    #: The design-tools step: the deployment's design integrations secret's object, default's stored tokens (``{}``
+    #: The design-tools step: the deployment's design-tool tokens' object (its SecureString
+    #: ``/[<prefix>-]voc/design/integrations`` since 8.00.00, the secret before), default's stored tokens (``{}``
     #: when none), and their write into a default that holds none (shared/workspace_credentials.py
     #: ``save_design_tools``, one put).
     design_secret: Callable[[], Mapping[str, Any]] = dict
@@ -1474,7 +1476,7 @@ class _SettingsGone(Exception):
 # ── M2, the design-tool tokens ───────────────────────────────────────────────
 
 DESIGN_TOOLS: Final = 'design-tools'
-#: The tokens the design integrations secret holds (lib/stacks/core-cdn.ts; shared/design_references.py reads them):
+#: The tokens the deployment's design-tool tokens hold (lib/utils/deployment-parameters.ts; the settings API reads them):
 #: the settings route's list (shared/workspace_credentials.py ``DESIGN_TOOLS_TOKENS``).
 DESIGN_TOKEN_KEYS: Final = tuple(DESIGN_TOOLS_TOKENS)
 WOULD_COPY_DESIGN_TOOLS: Final = 'would_copy_design_tools'
@@ -4986,8 +4988,6 @@ PLUGIN_SETTINGS_LOGICAL_ID: Final = 'VocApiSecrets'
 #: The API stack's workspaces function (lib/stacks/api-workspaces-lambda.ts ``'WorkspacesApi'``), whose
 #: ``ENABLED_SOURCES`` is the deployment's ceiling (scripts/workspaces/enable_all_plugins.py reads it the same way).
 WORKSPACES_API_LOGICAL_ID: Final = 'WorkspacesApi'
-#: The core stack's design integrations secret (lib/stacks/core-cdn.ts ``'DesignIntegrationsSecret'``).
-DESIGN_INTEGRATIONS_LOGICAL_ID: Final = 'DesignIntegrationsSecret'
 
 
 def _physical(resources: Iterable[Mapping[str, Any]], kind: str, logical: str) -> str:
@@ -5044,6 +5044,13 @@ def _never_written(_client: Any, _secret_id: str, _secrets: dict) -> None:
 def parameter_prefix(prefix: str) -> str:
     """The workspaces' parameters' prefix (lib/utils/workspace-secrets.ts): ``/voc/ws``, or ``/<prefix>-voc/ws``."""
     return f'/{prefix}-voc/ws' if prefix else '/voc/ws'
+
+
+def design_parameter_name(prefix: str) -> str:
+    """The deployment's design-tool tokens' name (8.00.00, lib/utils/deployment-parameters.ts; the secret
+    ``voc/design-integrations`` before, which the stack's update copied once): ``/voc/design/integrations``, or
+    ``/<prefix>-voc/design/integrations``."""
+    return f'/{prefix}-voc/design/integrations' if prefix else '/voc/design/integrations'
 
 
 def exa_parameter_name(prefix: str) -> str:
@@ -5239,7 +5246,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         clear_plugin_values=lambda ws, plugin, held: clear_plugin_values(
             aws.client('ssm'), parameters, ws_table(WorkspaceScope(ws), aggregates), plugin, held),
         enable_plugin=lambda ws, plugin: enable_migration_plugin(workspaces, ws, plugin, MIGRATION_ACTOR),
-        design_secret=lambda: read_secret(DESIGN_INTEGRATIONS_LOGICAL_ID),
+        design_secret=lambda: read_object_parameter(aws.client('ssm'), design_parameter_name(prefix)),
         default_design_tools=lambda ws: read_design_tools(aws.client('ssm'), parameters, ws),
         save_design_tools=lambda ws, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored={},
                                                                values=tokens, key_id=core_key()),

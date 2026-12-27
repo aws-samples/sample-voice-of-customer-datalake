@@ -20,6 +20,7 @@ import {
 } from '../utils/cache-version-grants';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
+import { CDN_SIGNING_PARAMETER_ENV, grantDeploymentParameter } from '../utils/deployment-parameters';
 import {
   grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipWithFreezeRead, grantWorkspaceResolution,
   grantWorkspaceRoleAndStatusReads,
@@ -291,7 +292,7 @@ export function createAssistantLambdas(
   const {
     feedbackTable, aggregatesTable, memoryTable, agentsTable, conversationsTable, kmsKey, rawDataBucket,
     processingQueueUrl, processingQueueArn, memoryExtractQueueUrl, memoryExtractQueueArn, agentRunStateMachine,
-    avatarsCdnUrl, cdnSigningSecretArn, cdnSigningKeyPairId, webSearchGatewayUrl, webSearchGatewayArn, webSearchToolName,
+    avatarsCdnUrl, cdnSigningParameterName, cdnSigningKeyPairId, webSearchGatewayUrl, webSearchGatewayArn, webSearchToolName,
   } = ctx.props;
 
   // Memory API — /memory/* (docs/memory.md). Its own Lambda and role: the
@@ -480,7 +481,7 @@ export function createAssistantLambdas(
       AVATARS_CDN_URL: avatarsCdnUrl,
       // This Lambda emits persona avatar URLs in the persona_turn SSE event,
       // which the SPA renders directly, so it has to sign them too (issue #229).
-      CDN_SIGNING_SECRET_ARN: cdnSigningSecretArn,
+      [CDN_SIGNING_PARAMETER_ENV]: cdnSigningParameterName,
       CDN_SIGNING_KEY_PAIR_ID: cdnSigningKeyPairId,
       ALLOWED_ORIGIN: allowedOrigin,
     },
@@ -501,10 +502,6 @@ export function createAssistantLambdas(
         '@aws-sdk/client-lambda',
         '@smithy/protocol-http',
         '@smithy/signature-v4',
-        // Reads the CloudFront URL-signing key. Pinned here for the same
-        // reason as the three above: `externalModules: ['@aws-sdk/*']` would
-        // otherwise leave it to whatever the managed runtime hoists.
-        '@aws-sdk/client-secrets-manager',
       ],
     },
     logGroup: ctx.logGroup('ChatStreamLogs', ctx.uniqueName('voc-chat-stream')),
@@ -515,13 +512,11 @@ export function createAssistantLambdas(
   grantClaudeModelsToFunction(chatStreamLambda, 'stream');
   // No Marketplace grant: the assistant converses with allowlisted TEXT models
   // only and merely signs existing avatar URLs; it never invokes the image model.
-  // Signs the persona avatar URLs emitted in the persona_turn SSE event.
-  // Explicit statement, not secret.grantRead() — same cycle reason as the
-  // projects role. kmsKey.grantEncryptDecrypt(chatStreamLambda) below covers the CMK.
-  chatStreamLambda.addToRolePolicy(new iam.PolicyStatement({
-    actions: ['secretsmanager:GetSecretValue'],
-    resources: [cdnSigningSecretArn],
-  }));
+  // Signs the persona avatar URLs emitted in the persona_turn SSE event: the key pair's SSM SecureString (8.00.00),
+  // read with a SigV4-signed GetParameter (lambda/stream/src/lib/cloudfront-signing.ts). Exact statements, not a
+  // construct grant — same cycle reason as the projects role.
+  if (chatStreamLambda.role === undefined) throw new Error('the assistant stream has a role of its own');
+  grantDeploymentParameter(ctx.stack, chatStreamLambda.role, kmsKey, cdnSigningParameterName, 'read');
 
   // DynamoDB permissions
   feedbackTable.grantReadData(chatStreamLambda);

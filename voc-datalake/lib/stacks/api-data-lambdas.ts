@@ -44,6 +44,7 @@ import { grantImageModelProbe, grantWebSearchModelProbe } from './api-marketplac
 import { WEB_SEARCH_OFFERED_ENV, webSearchModelsInUse } from '../utils/web-search-models';
 import { DESIGN_ICONS_NAME, DESIGN_ICONS_PREFIX, LOGO_PREVIEW_NAME, LOGO_PREVIEW_PREFIX } from './design-capture';
 import { appVersion } from '../utils/connector-version';
+import { DESIGN_INTEGRATIONS_PARAMETER_ENV, grantDeploymentParameter } from '../utils/deployment-parameters';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
 
@@ -86,7 +87,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const {
     feedbackTable, aggregatesTable, jobsTable, kmsKey, rawDataBucket, processingQueueUrl, processingQueueArn,
-    secretsArn, designIntegrationsSecretArn,
+    secretsArn, designIntegrationsParameterName,
   } = ctx.props;
 
   const { workspacesTable, userPool, radarTable } = ctx.props;
@@ -480,14 +481,13 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // an enabled plugin reads with those models; the same fact offers the surface (WEB_SEARCH_MODELS_OFFERED below).
   const webSearchModels = webSearchModelsInUse(ctx.stack, enabledPlugins);
   if (webSearchModels) grantWebSearchModelProbe(settingsRole);
-  // Design system (docs/company-context.md): the Figma/GitHub tokens are
-  // written by PUT /settings/design-system/integrations and read only by the
-  // reference refresh — never returned to a caller. Explicit statement, not
-  // grantRead(): same KMS key-policy cycle as the CDN signing secret.
-  settingsRole.addToPolicy(new iam.PolicyStatement({
-    actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
-    resources: [designIntegrationsSecretArn],
-  }));
+  // Design system (docs/company-context.md): the deployment's Figma/GitHub tokens are written by
+  // PUT /settings/design-system/integrations and read only by the reference refresh — never returned to a caller.
+  // Their SSM SecureString since 8.00.00 (G151): GetParameter and PutParameter on that one name, the key's Decrypt and
+  // Encrypt through SSM for it alone (exact statements, not a construct grant: the same KMS key-policy cycle as the
+  // CDN signing key's).
+  const deploymentTokensEnv = grantDeploymentParameter(stack, settingsRole, kmsKey, designIntegrationsParameterName,
+    'readWrite');
   // A workspace's own Figma/GitHub tokens (company context per workspace, part 2b): its credentials parameter
   // `/voc/ws/{ws}/credentials/_design_tools`, never the deployment's secret (lambda/api/settings_handler.py
   // `_workspace_tokens`, `_save_workspace_tokens`).
@@ -547,7 +547,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       CATEGORY_REPROCESS_FUNCTION: categoryReprocessFunctionName,
       RETENTION_FUNCTION: retentionFunctionName,
       DESIGN_CAPTURE_FUNCTION: designCaptureFunctionName,
-      DESIGN_INTEGRATIONS_SECRET_ARN: designIntegrationsSecretArn,
+      [DESIGN_INTEGRATIONS_PARAMETER_ENV]: designIntegrationsParameterName,
+      ...deploymentTokensEnv,
       ...designToolsEnv,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       ALLOWED_ORIGIN: allowedOrigin,
