@@ -4405,9 +4405,10 @@ def api_get_prioritization_scores():
             caller_ballots[row_id] = item
 
     if unresolved_ballots:
-        # EVERY read, not once per environment, and the message has to say so: nothing
-        # deletes an orphaned ballot, so a partition holding one logs this on every
-        # page load until somebody removes it. A line that implied "once" would leave
+        # EVERY read, not once per environment, and the message has to say so: nothing in the app
+        # deletes an orphaned ballot, so a partition holding one logs this on every page load until an
+        # operator removes it (scripts/projects/remove_orphan_ballots.py, its delete recorded first;
+        # docs/prioritization.md "Orphaned ballots"). A line that implied "once" would leave
         # an on-call reader hunting for a recurrence that is the normal state.
         #
         # The row ids are not logged: one of them is a document id from the old key

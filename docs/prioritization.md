@@ -124,6 +124,16 @@ its optional `display_name` is the voter's own words; the device keeps the vote'
 erasure path that accepts it (a known gap against TENETS.md D5). The same holds for the copy of a room vote that the
 operator-run migration into `default` makes.
 
+### Orphaned ballots
+
+A row's delete takes its ballots in the same transaction, so a ballot whose row id names no row is one written
+before rows existed (keyed by a document id, deliberately not migrated) or one a defect left. The board's read drops it
+and logs `Discarded … prioritization ballot(s)` on every page load. `scripts/projects/remove_orphan_ballots.py`
+(8.00.00) removes them for one board (the deployment's, or `--workspace ws_…`'s): a dry run lists them by row and
+ballot kind; `--apply --operator ID` reads each one's row again (a row made meanwhile keeps its ballot), writes its
+delete record first (`AUDIT#delete` in voc-aggregates, kind `prioritization_ballot`, the board's workspace, the row id
+and the reviewer's key segment, never the scores or notes), then deletes it. A second run finds nothing.
+
 ## Routes
 
 | Method | Path | Who | Answers |
