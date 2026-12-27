@@ -17,8 +17,8 @@
 // WHY THE REFERENCE TOOLS MISS IT. jscpd matches token TEXT, so one renamed identifier breaks a match; knip and
 // tsc do not look for duplication. The same algorithm for Python is scripts/audit/clones_struct.py.
 //
-// KNOWN FALSE POSITIVES. (1) The SPA ↔ stream Lambda mirrors pinned by *.lockstep.test.ts (separate packages,
-// must not import each other). (2) CDK builders that repeat a construct shape per Lambda on purpose (the 20 KB
+// KNOWN FALSE POSITIVES. (1) Code the SPA must keep apart from the Python it mirrors (a *.lockstep.test.ts reads
+// the Python as text; the SPA ↔ stream Lambda share code through @stream instead of copies). (2) CDK builders that repeat a construct shape per Lambda on purpose (the 20 KB
 // IAM split). (3) Small React components equal by shape but unrelated in meaning. Raise --min-nodes to coarsen.
 //
 // SILENCING. scripts/audit/allowlists/clones_struct_ts.json: {"entries": [{"files": [globs], "reason": "..."}]};

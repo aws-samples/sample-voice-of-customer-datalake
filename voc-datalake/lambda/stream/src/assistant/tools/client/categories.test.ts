@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { ADMIN_ONLY_CLIENT_TOOLS, CLIENT_TOOLS, packsForPage } from '../../contract.js';
 import { CARD_ONLY_WRITE_TOOLS, planWriteTools } from '../../plan/schema.js';
 import { clientToolLookup, fakeContext, fakeDeps, type FakeDeps } from '../test-fixtures.js';
-import { CATEGORY_PROPOSAL_LIMITS, categorySlug, foldedLabel, isCategoryLabel, repeatedSlugs, saveCategoriesArgsSchema } from './category-schemas.js';
+import {
+  CATEGORY_PROPOSAL_LIMITS, categoryProposalArgsSchema, categorySlug, foldedLabel, isCategoryLabel, repeatedSlugs,
+  saveCategoriesArgsSchema,
+} from './category-schemas.js';
 
 const admin = fakeContext('scrapers', {}, { isAdmin: true });
 const user = fakeContext('scrapers');
@@ -20,6 +23,27 @@ const category = (label: string, subcategories: string[] = ['One', 'Two', 'Three
 
 const PYTHON = readFileSync(join(__dirname, '../../../../../shared/category_config.py'), 'utf8');
 const pythonInt = (name: string) => Number(new RegExp(`^${name}: Final = (\\d+)`, 'm').exec(PYTHON)?.[1]);
+
+describe('one schema, worded by its caller (the SPA card parses with categoryProposalArgsSchema too)', () => {
+  const keys = categoryProposalArgsSchema({ label: 'label', product: 'product', repeated: () => 'repeated' });
+  const messages = (args: unknown) => keys.safeParse(args).error?.issues.map((issue) => [issue.path.join('.'), issue.message]);
+
+  it('takes exactly what the tool takes, and parses it the same', () => {
+    for (const args of [{ categories: [category('Delivery', ['Late'], 'Shop')] }, { categories: [category('A#B')] }, { categories: [] }]) {
+      expect([keys.safeParse(args).success, keys.safeParse(args).data])
+        .toStrictEqual([saveCategoriesArgsSchema.safeParse(args).success, saveCategoriesArgsSchema.safeParse(args).data]);
+    }
+  });
+
+  it('words each refusal as asked: the tool in words, the card by its keys', () => {
+    expect(messages({ categories: [category('A#B', ['One'], 'p'.repeat(121))] })).toStrictEqual(expect.arrayContaining([
+      ['categories.0.label', 'label'], ['categories.0.product', 'product'],
+    ]));
+    expect(messages({ categories: [category('Delivery', ['ok', 'OK'])] })).toStrictEqual([['categories.0.subcategories.1', 'repeated']]);
+    const tool = saveCategoriesArgsSchema.safeParse({ categories: [category('Delivery'), category('DELIVERY')] });
+    expect(tool.error?.issues.map((issue) => issue.message)).toStrictEqual(['two categories are both "delivery"']);
+  });
+});
 
 describe('the bounds the categories route holds (shared/category_config.py)', () => {
   it('a label is at most a name long and a product at most MAX_PRODUCT_CHARS', () => {

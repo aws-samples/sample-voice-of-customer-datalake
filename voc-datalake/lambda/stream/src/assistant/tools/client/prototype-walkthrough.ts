@@ -13,9 +13,7 @@ import { z } from 'zod';
 import type { ClientToolDefinition } from '../../types.js';
 import { idProperty, idSchema, type JsonSchemaProperties } from '../spec.js';
 import { defineClientTool } from './define.js';
-
-/** The route's bounds (shared/prototype_walkthrough.py). */
-export const WALKTHROUGH_LIMITS = { steps: 10, titleChars: 80, bodyChars: 280, selectorChars: 512, routeChars: 300 } as const;
+import { WALKTHROUGH_LIMITS } from './prototype-limits.js';
 
 const share = z.number().min(0).max(1);
 const stepSchema = z.object({

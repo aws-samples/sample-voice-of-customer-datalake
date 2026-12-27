@@ -22,6 +22,7 @@ import { addToLoop, loopIndexOf, removeFromLoop, removeLoop, updateLoop } from '
 import { clampRounds, loopIssues } from './loopFields'
 import { LabeledField } from '../LabeledField/LabeledField'
 import { EnumSelectField } from '../LabeledField/EnumSelectField'
+import { TruncatedText } from '../Tooltip/TruncatedText'
 import type { WorkflowDefinition, WorkflowLoop, WorkflowNode } from '../../api/workflowsApi'
 
 interface LoopProps {
@@ -59,7 +60,7 @@ function LoopMembers({ definition, index, loop, readOnly, onChange, onIndexChang
               <label className="flex items-center gap-2 text-[13px] text-text">
                 <input type="checkbox" className="accent-accent" checked={member} disabled={readOnly || lastMember}
                   onChange={() => toggle(node.id, member)} />
-                <span className="truncate" title={node.data.title}>{node.data.title}</span>
+                <TruncatedText className="truncate" text={node.data.title} />
               </label>
             </li>
           )

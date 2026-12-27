@@ -160,7 +160,8 @@ the workflow sets `AI_REVIEW_ENFORCED: 'false'`, so it fails no check (`'true'` 
     from the last commit it reviewed to the end, so a pass that failed, was cut short or gave no verdict reviews what it
     missed;
   - gives every earlier finding a status by id: **resolved** (a blocking finding only with the commit and file:line
-    that fix it), **answered by the author** (a reply with a reason the reviewer accepts; a blocking finding only when
+    that fix it, checked with git: the commit must be in the pull request's history and its file must have that line
+    there, `scripts/ai-review/ledger.mjs` `fixVerifier`), **answered by the author** (a reply with a reason the reviewer accepts; a blocking finding only when
     the answer names a person who commented, so answer a blocking finding in a comment, not only in the description)
     or **still open**, listed in one line and never explained again;
   - shows that recap above its new findings.

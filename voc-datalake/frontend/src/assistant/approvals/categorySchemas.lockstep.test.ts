@@ -1,39 +1,17 @@
 /**
- * LOCKSTEP: the save_categories approval boundary (./categorySchemas) ⇄ the stream Lambda's
- * (`lambda/stream/src/assistant/tools/client/category-schemas.ts`, pinned there to lambda/shared/category_config.py)
- * ⇄ the categories editor (CategoriesManager `toSlug`). A set one side accepts and the other refuses would be a card
- * the model proposes but the person cannot approve, or names the editor would store differently.
+ * LOCKSTEP: the stream Lambda's save_categories naming (`@stream/assistant/tools/client/category-schemas`, which the
+ * card parses with too) ⇄ the categories editor (CategoriesManager `toSlug`): a proposal must store the names the
+ * editor would. Then the card's edited set (./categorySchemas).
  */
 import { describe, it, expect } from 'vitest'
-import * as stream from '../../../../lambda/stream/src/assistant/tools/client/category-schemas'
+import * as stream from '@stream/assistant/tools/client/category-schemas'
 import { toSlug } from '../../components/CategoriesManager/categoryEntries'
 import { checkedDraft, draftOf, namesTaken, newCategories, saveCategoriesArgs } from './categorySchemas'
 
 const category = (label: string, subcategories: string[] = [], product?: string) =>
   ({ label, subcategories, ...(product === undefined ? {} : { product }) })
 
-describe('save_categories: stream ⇄ SPA', () => {
-  it.each<[string, unknown]>([
-    ['one category', { categories: [category('Delivery', ['Late delivery'], 'Shop')] }],
-    ['folded whitespace and a blank product', { categories: [category('  Late   delivery ', ['a'], '  ')] }],
-    ['ten categories', { categories: Array.from({ length: 10 }, (_, i) => category(`C${String(i)}`)) }],
-    ['eleven categories', { categories: Array.from({ length: 11 }, (_, i) => category(`C${String(i)}`)) }],
-    ['none', { categories: [] }],
-    ['six subcategories', { categories: [category('Delivery', ['a', 'b', 'c', 'd', 'e', 'f'])] }],
-    ['a name twice', { categories: [category('Delivery'), category('DELIVERY')] }],
-    ['a subcategory twice', { categories: [category('Delivery', ['Late', 'late '])] }],
-    ['a "#"', { categories: [category('A#B')] }],
-    ['the wildcard', { categories: [category('*')] }],
-    ['a label of 65', { categories: [category('x'.repeat(65))] }],
-    ['a product of 121', { categories: [category('Delivery', [], 'p'.repeat(121))] }],
-    ['an unknown key', { categories: [{ ...category('Delivery'), owners: [] }] }],
-    ['no subcategories key', { categories: [{ label: 'Delivery' }] }],
-  ])('both sides judge %s alike, and parse it to the same set', (_what, args) => {
-    const spa = saveCategoriesArgs.safeParse(args)
-    const tool = stream.saveCategoriesArgsSchema.safeParse(args)
-    expect([spa.success, spa.data]).toStrictEqual([tool.success, tool.data])
-  })
-
+describe('save_categories: the stream ⇄ the categories editor', () => {
   it.each(['Delivery', 'Late delivery', 'Zahlung  & Rechnung', 'ÜBER uns'])('stores %j as the categories editor does', (label) => {
     const folded = stream.foldedLabel(label)
     expect(stream.categorySlug(folded)).toBe(toSlug(folded.trim()))

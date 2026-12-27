@@ -19,10 +19,9 @@
  * update may clear it with '' (an ordinary source again). The tools' prechecks
  * refuse a key no brand has (`./radar.ts`).
  *
- * LOCKSTEP: the SPA boundary (`frontend/src/assistant/approvals/
- * scraperSchemas.ts`) holds the same limits and enums;
- * `scraperSchemas.lockstep.test.ts` reads this file (and scrapers_handler.py) as
- * text and fails when they drift.
+ * The SPA's approval cards parse with these very schemas and read these bounds (through `@stream`, so this file
+ * stays browser-safe: zod only); `scraperSchemas.lockstep.test.ts` holds them to scrapers_handler.py, the
+ * integrations route and the manifests.
  */
 import { z } from 'zod';
 import { dimensionDefaultsSchema, labelTagsSchema } from './allowlists.js';
@@ -45,7 +44,7 @@ export const MAX_SCRAPER_ID_LENGTH = 64;
 const EXTRACTION_METHODS = ['css', 'jsonld'] as const;
 
 /** A Radar brand key on a scraper or connector (shared/radar_brands.brand_key, ASCII slugs). */
-const RADAR_BRAND_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+export const RADAR_BRAND_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const radarBrandKeySchema = z.string().trim().regex(RADAR_BRAND_KEY_PATTERN, 'must be a Radar brand key from get_radar view "brands"');
 
 /** The selector text fields of scrapers_handler.TEXT_FIELDS (`name` and `template` aside). */
@@ -173,9 +172,10 @@ const SOURCE_FIELDS = {
   app_reviews_android: ['package_name', 'sort_by', 'max_reviews_per_run'],
   web_reviews: ['url', 'max_pages', 'max_reviews'],
 } as const satisfies Record<AppConnectorSource, readonly string[]>;
-const SORT_ORDERS: Readonly<Record<AppConnectorSource, readonly string[]>> = {
+/** The `sort_by` options of each source (none for a web_reviews page); an app's first is what an omitted one saves. */
+export const SORT_ORDERS_BY_SOURCE = {
   app_reviews_ios: IOS_SORT_ORDERS, app_reviews_android: ANDROID_SORT_ORDERS, web_reviews: [],
-};
+} as const satisfies Record<AppConnectorSource, readonly string[]>;
 const SOURCE_SPECIFIC_FIELDS = [...new Set(Object.values(SOURCE_FIELDS).flat())];
 
 const APP_NAME_PATTERN = /^[A-Za-z0-9][\w .-]*$/;
@@ -206,7 +206,7 @@ export const createAppConnectorArgsSchema = z.object({
   for (const field of SOURCE_SPECIFIC_FIELDS.filter((name) => !own.includes(name) && args[name] !== undefined)) {
     ctx.addIssue({ code: 'custom', path: [field], message: `${args.source} does not take ${field}` });
   }
-  const sortOrders = SORT_ORDERS[args.source];
+  const sortOrders: readonly string[] = SORT_ORDERS_BY_SOURCE[args.source];
   if (args.sort_by !== undefined && sortOrders.length > 0 && !sortOrders.includes(args.sort_by)) {
     ctx.addIssue({ code: 'custom', path: ['sort_by'], message: `one of ${sortOrders.join(', ')}` });
   }

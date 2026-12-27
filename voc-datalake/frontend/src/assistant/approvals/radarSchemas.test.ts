@@ -7,7 +7,6 @@
 import { describe, it, expect } from 'vitest'
 import * as streamRadar from '@stream/assistant/tools/client/radar-schemas'
 import * as streamScrapers from '@stream/assistant/tools/client/scraper-schemas'
-import { createAppConnectorArgs, createScraperShape } from './scraperSchemas'
 import { runRadarScanArgs, saveRadarBrandsArgs } from './radarSchemas'
 
 const L = streamRadar.RADAR_BRAND_LIMITS
@@ -48,10 +47,9 @@ describe('Radar approval boundary ⇄ the stream schemas', () => {
       .toStrictEqual(keys.map((brand) => streamRadar.runRadarScanArgsSchema.safeParse({ brand }).success))
   })
 
-  it('radar_brand is an argument of create_scraper and create_app_connector on both sides', () => {
-    expect('radar_brand' in createScraperShape.shape).toBe(true)
+  it('radar_brand is an argument of create_scraper and create_app_connector (one schema each, the cards parse with it)', () => {
     expect('radar_brand' in streamScrapers.createScraperArgsSchema.shape).toBe(true)
     const web = { source: 'web_reviews', app_name: 'A', url: 'https://www.trustpilot.com/review/a.example', radar_brand: 'example-air' }
-    expect([createAppConnectorArgs.safeParse(web).success, streamScrapers.createAppConnectorArgsSchema.safeParse(web).success]).toStrictEqual([true, true])
+    expect(streamScrapers.createAppConnectorArgsSchema.safeParse(web).success).toBe(true)
   })
 })

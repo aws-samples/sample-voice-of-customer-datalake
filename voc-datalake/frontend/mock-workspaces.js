@@ -88,19 +88,23 @@ const DAY_MS = 86_400_000;
 // `resolve`: the projects API's flip (3h-S12, shared/project_request_scope.py RESOLVE), off as on a deployment today;
 // `PUT /__mock/workspaces {"enabled": true, "resolve": true}` models it (a workspace's own projects, its pin rule).
 // `required`: a deployment born on workspaces (false, true or 'refusal'; see the header and `control`).
-// `ownData`: every workspace switched to its own data (workspaces_handler.py deployment_shared false); only its agents
-// are modelled (`ownDataWorkspace`, mock-server.js).
+// `ownData`: every workspace switched to its own data (workspaces_handler.py deployment_shared false, 8.00.00's split):
+// each keeps its own feedback, conversations, sources, forms, memories, library, brief and the rest (mock-own-data.js),
+// and its own agents (`ownDataWorkspace`, mock-server.js).
 const state = {
   enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false, required: false, moved: false,
   ownData: false,
 };
 
-/** The active workspace a request names while `ownData` is on, or null: its agents are its own (mock-server.js). */
+/** The active workspace a request names while `ownData` is on, or null: its own data is its own (mock-own-data.js). */
 export function ownDataWorkspace(req) {
   const header = req.headers['x-workspace-id'];
   if (!state.ownData || typeof header !== 'string') return null;
   return state.workspaces.find((workspace) => workspace.id === header && workspace.status === 'active') ?? null;
 }
+
+/** Every active workspace while `ownData` is on, none otherwise (a public route's lookup across them). */
+export const ownDataWorkspaces = () => (state.ownData ? state.workspaces.filter((workspace) => workspace.status === 'active') : []);
 
 /**
  * Whether the mock deployment has moved into its default workspace (`moved: true` on the switch; the route split's
@@ -481,7 +485,7 @@ function bornRefusal(body) {
  * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?, moved?, withDefault?, adminEverywhere?, ownData?}: the dev switch
  * (no other method is served); each call starts afresh. `moved: true` is a deployment moved into default
  * ({@link isDeploymentMoved}); `withDefault` (with it) lists default too, the caller its admin (`true`) or the role given.
- * `ownData: true` (7.617.00): every workspace holds its own agents ({@link ownDataWorkspace}).
+ * `ownData: true` (7.617.00, every store since 8.00.00): every workspace holds its own data (mock-own-data.js).
  */
 function control(req, res, send, shared) {
   shared.collectJson(req, res, (body) => {

@@ -13,8 +13,11 @@
 // `{language}` moves a `ui`-sourced language, and a brief built in another
 // language than the current one is rebuilt (the real settings marker).
 // A restricted caller (mock-scope.js) gets only the cards that name no other
-// category, and a headline that names none.
+// category, and a headline that names none. A workspace with its own data
+// (mock-own-data.js) has its own preferences and brief, built from its own
+// feedback (none until it has some: no cards).
 
+import { ownStore } from './mock-own-data.js';
 import { isScopeRestricted, scopeAdmits } from './mock-scope.js';
 // Wired into mock-server.js by handleDomainModules.
 
@@ -28,11 +31,6 @@ const BUILD_MS = 2500;
 const UP_TO_DATE_MS = 60_000;
 const CONFIRM_MS = 10_000;
 
-const preferences = {
-  enabled: false, hour: 8, time_zone: 'UTC', language: 'en', language_source: 'ui', instructions: '', email: false,
-  email_status: 'off', updated_at: null,
-};
-const confirmAt = { value: 0 };
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -73,11 +71,28 @@ function cardsFrom(feedback) {
   ];
 }
 
-const brief = {
-  status: 'ready', day: today(), generated_at: new Date(Date.now() - 3_600_000).toISOString(), requested_at: null,
-  headline: 'Deliveries are the story this morning', summary: 'Volume is up and urgent reviews cluster around late parcels.',
-  language: 'en', cards: null, card_state: {},
-};
+/** One place's preferences, the time its email is confirmed, and its brief (cards built on the first read). */
+function freshPlace() {
+  return {
+    preferences: {
+      enabled: false, hour: 8, time_zone: 'UTC', language: 'en', language_source: 'ui', instructions: '', email: false,
+      email_status: 'off', updated_at: null,
+    },
+    confirmAt: { value: 0 },
+    brief: {
+      status: 'ready', day: today(), generated_at: new Date(Date.now() - 3_600_000).toISOString(), requested_at: null,
+      headline: 'Deliveries are the story this morning', summary: 'Volume is up and urgent reviews cluster around late parcels.',
+      language: 'en', cards: null, card_state: {},
+    },
+  };
+}
+
+const deploymentPlace = freshPlace();
+/** The request's place: a workspace's own (mock-own-data.js), else the deployment's. */
+const placeOf = (req) => ownStore(req, 'briefing', freshPlace) ?? deploymentPlace;
+
+/** What a brief of no feedback says (a workspace that has none yet). */
+const QUIET = { headline: 'A quiet morning', summary: 'No reviews yet: the brief fills in once feedback arrives.' };
 
 /**
  * A card a restricted caller may see (shared/brief_cards drops out-of-scope cards):
@@ -89,8 +104,12 @@ function cardInScope(card) {
   return named.every((name) => scopeAdmits(name));
 }
 
-function briefView(shared) {
-  if (brief.cards === null) brief.cards = cardsFrom(shared.mockFeedback.slice(0, 3));
+function briefView({ brief, preferences }, shared) {
+  if (brief.cards === null) {
+    const feedback = shared.mockFeedback.slice(0, 3);
+    brief.cards = feedback.length === 0 ? [] : cardsFrom(feedback);
+    if (feedback.length === 0) Object.assign(brief, QUIET);
+  }
   if (brief.status === 'pending' && Date.now() - Date.parse(brief.requested_at) >= BUILD_MS) {
     Object.assign(brief, { status: 'ready', day: today(), generated_at: new Date().toISOString(),
       language: preferences.language });
@@ -101,7 +120,7 @@ function briefView(shared) {
   return { ...brief, ...scopedText, cards: brief.cards.filter(cardInScope), card_state: { ...brief.card_state } };
 }
 
-function preferencesView() {
+function preferencesView({ preferences, confirmAt }) {
   if (preferences.email_status === 'pending' && Date.now() >= confirmAt.value) preferences.email_status = 'confirmed';
   return { ...preferences };
 }
@@ -136,7 +155,7 @@ function preferencesRefusal(body) {
   return given.map((k) => CHECKS[k](body[k])).find((message) => message !== null) ?? null;
 }
 
-function savePreferences(body) {
+function savePreferences({ preferences, confirmAt }, body) {
   // A language named without a source is an explicit choice (shared/briefing_prefs.validate_changes).
   const source = 'language' in body && !('language_source' in body) ? { language_source: 'chosen' } : {};
   Object.assign(preferences, body, source, { updated_at: new Date().toISOString() });
@@ -159,22 +178,22 @@ function refreshRefusal(body) {
 }
 
 /** The UI language moves a brief language the reader did not choose (briefing_requests.follow_ui_language). */
-function followUiLanguage(language) {
+function followUiLanguage(preferences, language) {
   if (language === undefined || preferences.language_source === 'chosen' || preferences.language === language) return;
   Object.assign(preferences, { language, language_source: 'ui', updated_at: new Date().toISOString() });
 }
 
-function refresh(shared, body) {
-  const current = briefView(shared);
+function refresh(place, shared, body) {
+  const current = briefView(place, shared);
   if (current.status === 'pending') return { status: 'pending', brief: current };
-  followUiLanguage(body?.language);
+  followUiLanguage(place.preferences, body?.language);
   const fresh = Date.now() - Date.parse(current.generated_at) < UP_TO_DATE_MS;
-  if (fresh && current.language === preferences.language) return { status: 'up_to_date', brief: current };
-  Object.assign(brief, { status: 'pending', requested_at: new Date().toISOString() });
-  return { status: 'pending', brief: briefView(shared) };
+  if (fresh && current.language === place.preferences.language) return { status: 'up_to_date', brief: current };
+  Object.assign(place.brief, { status: 'pending', requested_at: new Date().toISOString() });
+  return { status: 'pending', brief: briefView(place, shared) };
 }
 
-function cardsRefusal(body) {
+function cardsRefusal(brief, body) {
   if (!body || typeof body !== 'object') return [400, 'Body must be an object'];
   if (typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day)) return [400, 'day must be YYYY-MM-DD'];
   const states = body.states;
@@ -189,8 +208,9 @@ function cardsRefusal(body) {
 }
 
 function handlePreferences(req, res, send, shared) {
+  const place = placeOf(req);
   if (req.method === 'GET') {
-    send(200, preferencesView());
+    send(200, preferencesView(place));
     return;
   }
   if (req.method !== 'PUT') {
@@ -200,8 +220,8 @@ function handlePreferences(req, res, send, shared) {
   collectInto(shared, req, res, send, (body) => {
     const refused = preferencesRefusal(body);
     if (refused) return [400, { success: false, error: refused }];
-    savePreferences(body);
-    return [200, preferencesView()];
+    savePreferences(place, body);
+    return [200, preferencesView(place)];
   });
 }
 
@@ -217,8 +237,9 @@ function handleCards(req, res, send, shared) {
     send(405, { success: false, error: 'Method not allowed' });
     return;
   }
+  const { brief } = placeOf(req);
   collectInto(shared, req, res, send, (body) => {
-    const refused = cardsRefusal(body);
+    const refused = cardsRefusal(brief, body);
     if (refused) return [refused[0], { success: false, error: refused[1] }];
     Object.assign(brief.card_state, body.states);
     return [200, { day: brief.day, card_state: { ...brief.card_state } }];
@@ -233,7 +254,7 @@ function handleRefresh(req, res, send, shared) {
   collectInto(shared, req, res, send, (body) => {
     const refused = refreshRefusal(body);
     if (refused) return [400, { success: false, error: refused }];
-    return [200, refresh(shared, body)];
+    return [200, refresh(placeOf(req), shared, body)];
   });
 }
 
@@ -242,7 +263,7 @@ export function handleBriefingRoutes(req, res, url, send, shared) {
   const routes = {
     [BASE]: () => handlePreferences(req, res, send, shared),
     [`${BASE}/brief`]: () => (req.method === 'GET'
-      ? send(200, briefView(shared)) : send(405, { success: false, error: 'Method not allowed' })),
+      ? send(200, briefView(placeOf(req), shared)) : send(405, { success: false, error: 'Method not allowed' })),
     [`${BASE}/refresh`]: () => handleRefresh(req, res, send, shared),
     [`${BASE}/cards`]: () => handleCards(req, res, send, shared),
   };

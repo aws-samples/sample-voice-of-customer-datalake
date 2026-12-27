@@ -11,9 +11,13 @@
  * @module api/prototypeWalkthroughSchema
  */
 import { z } from 'zod'
+import { WALKTHROUGH_LIMITS as TOOL_LIMITS } from '@stream/assistant/tools/client/prototype-limits'
 
-/** = the server's caps (lambda/shared/prototype_walkthrough.py) and the runtime's. */
-export const WALKTHROUGH_LIMITS = { steps: 10, title: 80, body: 280, selector: 512, route: 300 } as const
+/** The server's caps (lambda/shared/prototype_walkthrough.py), as the stream tool declares them, by field. */
+export const WALKTHROUGH_LIMITS = {
+  steps: TOOL_LIMITS.steps, title: TOOL_LIMITS.titleChars, body: TOOL_LIMITS.bodyChars,
+  selector: TOOL_LIMITS.selectorChars, route: TOOL_LIMITS.routeChars,
+} as const
 
 const share = z.number().min(0).max(1)
 

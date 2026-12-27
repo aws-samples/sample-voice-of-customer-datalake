@@ -25,6 +25,7 @@ import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNow } from '../../../hooks/useNow'
 import { useRegisterActionBar } from '../../StickyActionBar/actionBarRegistry'
+import { Tooltip } from '../../Tooltip/Tooltip'
 import { isVersionManagedDocument } from '../../../api/documentLineage'
 import { ConflictBanner } from '../../Document/conflict/ConflictBanner'
 import MergeDialog from '../../Document/conflict/MergeDialog'
@@ -96,15 +97,18 @@ function SaveButtons({ state }: Readonly<{ state: CanvasDocument }>) {
     <div ref={ref} data-action-bar="" className={clsx('flex items-center gap-2',
       // A phone: what there is to save stays in reach at the bottom of the screen.
       state.dirty && 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:justify-end max-sm:border-t max-sm:border-border max-sm:bg-card max-sm:p-3')}>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={idle} onClick={state.discard}
-        title={t('documents:actions.discardHint')}>
-        <Undo2 size={14} aria-hidden="true" />{t('documents:actions.discard')}
-      </button>
-      <button type="button" className="btn btn-primary btn-sm" disabled={idle} aria-keyshortcuts="Control+S Meta+S"
-        title={t('documents:actions.saveHint')} onClick={() => saveIgnoringFailure(state.save)}>
-        {state.saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
-        {state.saving ? t('documents:actions.status.saving') : t('documents:actions.save')}
-      </button>
+      <Tooltip kind="description" content={t('documents:actions.discardHint')}>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={idle} onClick={state.discard}>
+          <Undo2 size={14} aria-hidden="true" />{t('documents:actions.discard')}
+        </button>
+      </Tooltip>
+      <Tooltip kind="description" content={t('documents:actions.saveHint')}>
+        <button type="button" className="btn btn-primary btn-sm" disabled={idle} aria-keyshortcuts="Control+S Meta+S"
+          onClick={() => saveIgnoringFailure(state.save)}>
+          {state.saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
+          {state.saving ? t('documents:actions.status.saving') : t('documents:actions.save')}
+        </button>
+      </Tooltip>
     </div>
   )
 }

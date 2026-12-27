@@ -107,11 +107,46 @@ export function decodeLedger(body) {
 }
 
 // A short SHA (7 to 40 hex characters with at least one digit, so not a word like "defaced"; an all-digit SHA is
-// valid) and a `path:line`. The shape is checked, not the commit: a date like 20261108 passes. The citation stays
-// self-asserted by the model until a verifier checks it (a planned follow-up).
-const SHA = /\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/
-const FILE_LINE = /[\w./-]+\.[\w]+:\d+/
-const citesFix = (note) => SHA.test(note) && FILE_LINE.test(note)
+// valid) and a `path:line`. Alone that is only the citation's shape (a date like 20261108 passes it); with a verifier
+// (`fixVerifier`, what ci-review.mjs passes) the cited commit and line must exist in the pull request.
+const SHA = /\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/g
+const FILE_LINE = /([\w./-]+\.\w+):(\d+)/g
+
+/** Every `{sha, path, line}` a status note cites: each SHA with each `path:line` of the note. */
+export function citedFixes(note) {
+  const shas = [...new Set([...String(note).matchAll(SHA)].map((m) => m[0]))]
+  const places = [...String(note).matchAll(FILE_LINE)].map((m) => ({ path: m[1].replace(/^(\.\/)+/, ''), line: Number(m[2]) }))
+  return shas.flatMap((sha) => places.map((place) => ({ sha, ...place })))
+}
+
+/**
+ * Whether a note cites its fix: a SHA and a `path:line`, and, with `verify`, at least one such pair that `verify`
+ * confirms (the commit exists in the pull request, and the file has that line at it).
+ */
+const citesFix = (note, verify) => {
+  const cited = citedFixes(note)
+  return verify ? cited.some((fix) => verify(fix)) : cited.length > 0
+}
+
+/**
+ * A verifier of cited fixes that asks git (`run(args)` → stdout, or null when git fails: review.mjs `git` bound to
+ * the repository): the SHA names a commit (`git cat-file -e <sha>^{commit}`) that is in `head`'s history (a fix of
+ * this pull request, not any commit of the repository), the path is a file at that commit, and the line is one of
+ * its lines (`git cat-file -p <sha>:<path>`). Each (sha, path) is read once per round.
+ */
+export function fixVerifier(run, head) {
+  const lines = new Map()
+  const linesAt = (sha, path) => {
+    const key = `${sha}:${path}`
+    if (!lines.has(key)) {
+      const inPr = run(['cat-file', '-e', `${sha}^{commit}`]) !== null && run(['merge-base', '--is-ancestor', sha, head]) !== null
+      const content = inPr ? run(['cat-file', '-p', `${sha}:${path}`]) : null
+      lines.set(key, content === null ? 0 : content.split('\n').length - (content.endsWith('\n') ? 1 : 0))
+    }
+    return lines.get(key)
+  }
+  return ({ sha, path, line }) => line >= 1 && line <= linesAt(sha, path)
+}
 // An ANSWERED blocker must name (@login) someone who commented on the pull request, bots left out. Shape-only too:
 // the commenter is real, but whether that comment actually answers the finding is the model's word until a verifier
 // checks it. The PR description has no commenter, so an answer written ONLY there cannot close a blocker: the
@@ -174,9 +209,10 @@ export function previousFindingsBlock(ledger, pass) {
 /**
  * The next ledger and the recap of each pass. `results` are the passes of this round
  * (`{kind, output, verdict}`, or `{kind, error: true}` when the call failed: that pass's open findings carry over
- * untouched). An open finding the model gave no STATUS for stays open: nothing quietly disappears.
+ * untouched). An open finding the model gave no STATUS for stays open: nothing quietly disappears. `verifyFix`
+ * (`fixVerifier`) checks a blocker's cited fix against the repository; without it only the citation's shape is checked.
  */
-export function advanceLedger(previous, results, { repliers = [] } = {}) {
+export function advanceLedger(previous, results, { repliers = [], verifyFix } = {}) {
   const people = new Set(repliers.map((login) => login.toLowerCase()))
   const ledger = structuredClone(previous ?? emptyLedger())
   ledger.round += 1
@@ -191,10 +227,12 @@ export function advanceLedger(previous, results, { repliers = [] } = {}) {
     const statuses = parseStatuses(result.output, pass, open.map((f) => f.id))
     for (const finding of open) {
       let answer = statuses.get(finding.id)
-      // A blocking finding is closed as RESOLVED only with its evidence cited, a commit and a file:line: the model's
-      // word alone keeps it open.
-      if (answer?.status === 'resolved' && finding.blocking && !citesFix(answer.note)) {
-        answer = { status: 'open', note: `RESOLVED without a commit and file:line cited: ${answer.note}`.slice(0, MAX_TEXT) }
+      // A blocking finding is closed as RESOLVED only with its evidence cited, a commit and a file:line that exist in
+      // the pull request (when a verifier is given): the model's word alone keeps it open.
+      if (answer?.status === 'resolved' && finding.blocking && !citesFix(answer.note, verifyFix)) {
+        const why = verifyFix && citedFixes(answer.note).length > 0
+          ? 'RESOLVED citing a commit or file:line the pull request does not have' : 'RESOLVED without a commit and file:line cited'
+        answer = { status: 'open', note: `${why}: ${answer.note}`.slice(0, MAX_TEXT) }
       }
       // And as ANSWERED only when it names (@login) a person who actually commented on the pull request.
       if (answer?.status === 'answered' && finding.blocking && !citesReply(answer.note, people)) {

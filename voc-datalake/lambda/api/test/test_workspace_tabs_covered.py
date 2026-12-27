@@ -3,7 +3,8 @@ voc-lead's condition 1 on the walk's plan).
 
 The walk (frontend/e2e/tests/workspace-tabs.spec.ts) asserts on the dev mock only the tabs whose mock store is kept per
 workspace (``mock: 'scoped'`` in frontend/e2e/lib/workspaceTabs.json); the others are skipped there and asserted live.
-So until a live run, each skipped tab's server side must be proven by this suite's two-workspace checks instead:
+So until a live run, each skipped tab's server side must be proven by this suite's two-workspace checks instead (since
+8.00.00 the mock keeps every tab's store per workspace, so no tab is ``shared``; a tab marked so again is held here):
 
 - every route a ``shared`` tab reads is a case (cross_workspace_worlds.py ``CASES``, the keys its loops build
   included; with the projects' switch on, test_cross_workspace_switch_on.py ``SWITCHED_CASES``) or deployment-wide by

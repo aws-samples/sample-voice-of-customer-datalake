@@ -180,7 +180,8 @@ They load the repo's three programs (SPA `tsconfig.test.json`, stream `tsconfig.
   key, decoder or table read; a producer counts when its contextual type is that union, a superset or a narrower
   union of its members. Template literals and Python f-strings are wildcards; backend Python / JSON strings produce.
 - **`ts_locale_keys.mjs`** (`unreached-key`). Reuses `frontend/scripts/i18n-keys.mjs`, then literal, template
-  (wildcard), prefix, `returnObjects` and plural-base matching over the production source.
+  (wildcard), prefix, `returnObjects` and plural-base matching over the production source; a one-word literal counts
+  only in a key position (`t()`, `i18nKey`, a `…Key` property or attribute), a key path anywhere.
 - **`ts_api_callers.mjs`** (`test-only`, `uncalled`). `findReferences` on every request function in
   `frontend/src/api`, delegate chains solved to a fixed point, each finding with the route it requests.
 - **`ts_stale_refs.mjs`** (`missing-file`, `missing-test`, `missing-identifier`). Reads every comment range of
@@ -216,8 +217,12 @@ through a computed member (`api[name]()`). For `ts_stale_refs`: a file of anothe
 named in prose (allowlisted with the reason). For `ts_name_twins`: per-domain helpers that share a verb on
 purpose (`toDraft` in each editor's draft module).
 
-**Known false negatives.** `ts_locale_keys` counts any production literal equal to a key, so a key whose name is
-also an ordinary string elsewhere (`'issues'` in a stop-word list) looks reached even when no `t()` reads it.
+**Known false negatives.** `ts_locale_keys` counts a one-word literal (no `.` or `:`) only where a key goes (a `t()`
+argument, `i18nKey`, a `…Key` property or attribute), so a key whose name is also an ordinary string elsewhere
+(`'issues'` in a stop-word list) is reported. A key path (`'a.b'`, `'ns:key'`) still counts wherever it stands, so a
+dotted key copied into an unrelated string looks reached. The other side of the rule is a false positive: a one-word
+key reached only through a variable taken from a list (`['positive', …]`, then `t(label)`) is the allowlisted class
+"keys built from a variable holding the whole key".
 
 ### Contracts and stale pointers (`py_sfn_errors.py`, `py_dead_params.py`, `py_doc_refs.py`)
 
@@ -302,8 +307,10 @@ allowlist is not judged stale); `--include-tests` adds tests. Read `[3] near-fun
 similarity >= 0.89` as three functions of ~58 nodes whose least similar pair shares 89 % of its shape; look at what
 differs (a limit, a message, a key) and decide: one helper, or a deliberate copy.
 
-**False-positive classes.** Copies that must stay separate (`plugins/_shared` vs `lambda/shared` are separate bundles; the SPA ↔ stream mirrors still pinned by
-`*.lockstep.test.ts`, where the SPA does not yet import the stream module through `@stream`); request validators with per-route limits and wording; small React components sharing
+**False-positive classes.** Copies that must stay separate (`plugins/_shared` vs `lambda/shared` are separate bundles; the SPA and the stream Lambda share code only through
+`@stream`, so a copy between them is a finding: since 8.00.00 the approval cards parse with the stream tools' own
+schemas, and the `*.lockstep.test.ts` that remain pin a side to the Python, or the plan step's requests to the
+cards' executors); request validators with per-route limits and wording; small React components sharing
 Tailwind vocabulary; CDK builders repeating one construct per Lambda (the 20 KB IAM split). Tiny decorator-registered
 functions (such as the `shared/api.py` exception handlers) sit under the size floor and in one file: they show
 with `--min-nodes 20 --same-file <file>`.

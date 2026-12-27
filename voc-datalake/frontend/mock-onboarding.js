@@ -15,6 +15,7 @@
 // Wired into mock-server.js by handleDomainModules.
 
 import { readFileSync } from 'node:fs';
+import { ownStore } from './mock-own-data.js';
 
 const ROUTE = '/settings/my-onboarding';
 // The role playbooks' catalogue, the file the SPA and lambda/shared/playbooks.py read.
@@ -33,27 +34,35 @@ const MAX_DISMISSED_RUNS = 50;
 const HIDE_FOR_MS = 86_400_000; // HIDE_FOR in shared/onboarding.py (one day)
 
 const initial = STATES.includes(process.env.MOCK_ONBOARDING_STATE) ? process.env.MOCK_ONBOARDING_STATE : 'active';
-const preference = {
-  state: initial,
-  updated_at: null,
-  hidden_until: initial === 'hidden' ? new Date(Date.now() + HIDE_FOR_MS).toISOString() : null,
-  start_page: START_PAGES.includes(process.env.MOCK_START_PAGE) ? process.env.MOCK_START_PAGE : 'home',
-  guide: GUIDES.includes(process.env.MOCK_ONBOARDING_GUIDE) ? process.env.MOCK_ONBOARDING_GUIDE : 'open',
-  subscribe_prompt: 'shown',
-  dismissed_decision_runs: [],
-  playbook: ROLES.includes(process.env.MOCK_PLAYBOOK) ? process.env.MOCK_PLAYBOOK : null,
-  playbook_done: [],
-};
+
+/** A preference as it starts (the MOCK_* environment's, else the defaults). */
+function freshPreference() {
+  return {
+    state: initial,
+    updated_at: null,
+    hidden_until: initial === 'hidden' ? new Date(Date.now() + HIDE_FOR_MS).toISOString() : null,
+    start_page: START_PAGES.includes(process.env.MOCK_START_PAGE) ? process.env.MOCK_START_PAGE : 'home',
+    guide: GUIDES.includes(process.env.MOCK_ONBOARDING_GUIDE) ? process.env.MOCK_ONBOARDING_GUIDE : 'open',
+    subscribe_prompt: 'shown',
+    dismissed_decision_runs: [],
+    playbook: ROLES.includes(process.env.MOCK_PLAYBOOK) ? process.env.MOCK_PLAYBOOK : null,
+    playbook_done: [],
+  };
+}
+
+/** The caller's preference in the deployment; a workspace's own (mock-own-data.js) is its own, as the route keeps it. */
+const deploymentPreference = freshPreference();
+const preferenceOf = (req) => ownStore(req, 'onboarding', freshPreference) ?? deploymentPreference;
 
 /** The chosen playbook's server signals, as shared/playbooks.py `server_signals_of` lists them. */
-function playbookSignals(shared) {
+function playbookSignals(preference, shared) {
   const steps = preference.playbook === null ? [] : PLAYBOOKS.steps[preference.playbook];
   const wanted = SERVER_SIGNALS.filter((name) => name !== 'feedback_form_configured'
     && steps.some((step) => step.evidence === name));
   return Object.fromEntries(wanted.map((name) => [name, name === 'form_test_response' && shared.mockFeedbackForms.length > 0]));
 }
 
-function view(shared) {
+function view(preference, shared) {
   const snoozed = preference.state === 'hidden' && Date.parse(preference.hidden_until) > Date.now();
   return {
     ...preference,
@@ -61,7 +70,7 @@ function view(shared) {
     signals: {
       feedback_present: shared.mockFeedback.length > 0,
       feedback_form_configured: shared.mockFeedbackForms.length > 0,
-      ...playbookSignals(shared),
+      ...playbookSignals(preference, shared),
     },
   };
 }
@@ -94,7 +103,7 @@ function refusal(body) {
   return playbookRefusal(body);
 }
 
-function save(body) {
+function save(preference, body) {
   const refused = refusal(body);
   if (refused) return [400, { success: false, error: refused }];
   const now = new Date();
@@ -118,8 +127,9 @@ function save(body) {
 /** Handle `/settings/my-onboarding`; returns true when the request was taken. */
 export function handleOnboardingRoutes(req, res, url, send, shared) {
   if (url.pathname !== ROUTE) return false;
+  const preference = preferenceOf(req);
   if (req.method === 'GET') {
-    send(200, view(shared));
+    send(200, view(preference, shared));
     return true;
   }
   if (req.method !== 'PUT') {
@@ -127,9 +137,9 @@ export function handleOnboardingRoutes(req, res, url, send, shared) {
     return true;
   }
   shared.collectJson(req, res, (body) => {
-    const refused = save(body);
+    const refused = save(preference, body);
     if (refused) send(refused[0], refused[1]);
-    else send(200, view(shared));
+    else send(200, view(preference, shared));
   });
   return true;
 }

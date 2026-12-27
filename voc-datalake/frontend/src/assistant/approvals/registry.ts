@@ -12,6 +12,12 @@
  */
 import { createElement } from 'react'
 import { ADMIN_ONLY_CLIENT_TOOLS, DESTRUCTIVE_CLIENT_TOOLS } from '@stream/assistant/contract'
+import { addParticipantsArgsSchema, createParticipantListArgsSchema } from '@stream/assistant/tools/client/participant-schemas'
+import { runSourceArgsSchema, setSourceEnabledArgsSchema } from '@stream/assistant/tools/client/plan-write-schemas'
+import { createAppConnectorArgsSchema, updateScraperArgsSchema } from '@stream/assistant/tools/client/scraper-schemas'
+import {
+  createUserArgsSchema, createUsersArgsSchema, setUserAccessArgsSchema, updateUserArgsSchema,
+} from '@stream/assistant/tools/client/user-schemas'
 import { executors } from './executors'
 import * as s from './schemas'
 import * as m from './memorySchemas'
@@ -24,7 +30,6 @@ import * as knowledge from './knowledgeExecutors'
 import * as company from './companyExecutors'
 import * as sc from './scraperSchemas'
 import * as scrapers from './scraperExecutors'
-import * as us from './userSchemas'
 import * as users from './userExecutors'
 import * as ps from './planSchemas'
 import * as plans from './planExecutors'
@@ -34,7 +39,7 @@ import * as ri from './reviewImportSchemas'
 import * as reviewImport from './reviewImportExecutors'
 import * as rs from './radarSchemas'
 import * as radar from './radarExecutors'
-import * as pa from './participantSchemas'
+import { uniquePeople } from './participantSchemas'
 import * as participants from './participantExecutors'
 import * as cs from './categorySchemas'
 import * as categories from './categoryExecutors'
@@ -236,22 +241,22 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
     resultLink: (a) => scraperLink(a.id),
   }),
   defineWriteTool({
-    name: 'update_scraper', argsSchema: sc.updateScraperArgs, execute: scrapers.updateScraper,
+    name: 'update_scraper', argsSchema: updateScraperArgsSchema, execute: scrapers.updateScraper,
     title: (_a, t) => t(toolTitleKey('update_scraper')), Preview: ScraperUpdatePreview,
     resultLink: (a) => scraperLink(a.scraper_id),
   }),
   defineWriteTool({
-    name: 'create_app_connector', argsSchema: sc.createAppConnectorArgs, execute: scrapers.createAppConnector,
+    name: 'create_app_connector', argsSchema: createAppConnectorArgsSchema, execute: scrapers.createAppConnector,
     title: (_a, t) => t(toolTitleKey('create_app_connector')), Preview: AppConnectorPreview,
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
   }),
   defineWriteTool({
-    name: 'run_source', argsSchema: ps.runSourceArgs, execute: plans.runSource,
+    name: 'run_source', argsSchema: runSourceArgsSchema, execute: plans.runSource,
     title: (a, t) => t('assistantTools:tools.run_source.titleWith', { source: a.source }),
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
   }),
   defineWriteTool({
-    name: 'set_source_enabled', argsSchema: ps.setSourceEnabledArgs, execute: plans.setSourceEnabled,
+    name: 'set_source_enabled', argsSchema: setSourceEnabledArgsSchema, execute: plans.setSourceEnabled,
     title: (a, t) => t(a.enabled ? 'assistantTools:tools.set_source_enabled.titleEnable' : 'assistantTools:tools.set_source_enabled.titleDisable', { source: a.source }),
     Preview: SourceEnabledPreview,
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
@@ -279,34 +284,34 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
   }),
   // ── User administration (settings pack, admin-only) ──
   defineWriteTool({
-    name: 'create_user', argsSchema: us.createUserArgs, execute: users.createUser,
+    name: 'create_user', argsSchema: createUserArgsSchema, execute: users.createUser,
     title: (a, t) => t('assistantTools:tools.create_user.titleWith', { email: a.email }), Preview: CreateUserPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'create_users', argsSchema: us.createUsersArgs, execute: users.createUsers,
+    name: 'create_users', argsSchema: createUsersArgsSchema, execute: users.createUsers,
     title: (a, t) => t('assistantTools:tools.create_users.titleWith', { count: a.users.length }), Preview: CreateUsersPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'update_user', argsSchema: us.updateUserArgs, execute: users.updateUser,
+    name: 'update_user', argsSchema: updateUserArgsSchema, execute: users.updateUser,
     title: (_a, t) => t(toolTitleKey('update_user')), Preview: UpdateUserPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'set_user_access', argsSchema: us.setUserAccessArgs, execute: users.setUserAccess,
+    name: 'set_user_access', argsSchema: setUserAccessArgsSchema, execute: users.setUserAccess,
     title: (a, t) => userAccessTitle(a.username, t), Preview: UserAccessPreview,
     resultLink: () => USERS_LINK,
   }),
   // ── Participants (participants pack, every signed-in user, card-only) ──
   defineWriteTool({
-    name: 'create_participant_list', argsSchema: pa.createParticipantListArgs, execute: participants.createParticipantList,
+    name: 'create_participant_list', argsSchema: createParticipantListArgsSchema, execute: participants.createParticipantList,
     title: (a, t) => t('assistantTools:tools.create_participant_list.titleWith', { name: a.name }), Preview: CreateParticipantListPreview,
     resultLink: () => PARTICIPANTS_LINK,
   }),
   defineWriteTool({
-    name: 'add_participants', argsSchema: pa.addParticipantsArgs, execute: participants.addParticipants,
-    title: (a, t) => t('assistantTools:tools.add_participants.titleWith', { count: pa.uniquePeople(a.people).people.length }),
+    name: 'add_participants', argsSchema: addParticipantsArgsSchema, execute: participants.addParticipants,
+    title: (a, t) => t('assistantTools:tools.add_participants.titleWith', { count: uniquePeople(a.people).people.length }),
     Preview: AddParticipantsPreview, resultLink: () => PARTICIPANTS_LINK,
   }),
   // ── Plans (core pack) ──

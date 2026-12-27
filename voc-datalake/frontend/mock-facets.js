@@ -110,6 +110,13 @@ const METRICS = {
 /** The read routes' window when `days` is absent (shared.api effective_window_days); `0` stays all time. */
 const DEFAULT_WINDOW_DAYS = 30;
 
+/** The window `params` ask for, in days. */
+function windowDays(params) {
+  const raw = params?.get('days');
+  const asked = raw === null || raw === undefined || raw.trim() === '' ? DEFAULT_WINDOW_DAYS : Number(raw);
+  return Number.isFinite(asked) ? asked : DEFAULT_WINDOW_DAYS;
+}
+
 /**
  * The `metric` route's answer over the filtered `items` when a facet is set, else null (the
  * route keeps its static fixture). `keepSingleCategory`: a lone `category` is the route's own
@@ -121,8 +128,15 @@ export function facetedMetric(metric, params, items, { keepSingleCategory = fals
   const { category, ...others } = filter.lists;
   const onlyOneCategory = category.length === 1 && Object.values(others).every((values) => values.length === 0);
   if (!filter.active || (keepSingleCategory && onlyOneCategory)) return null;
-  const raw = params?.get('days');
-  const asked = raw === null || raw === undefined || raw.trim() === '' ? DEFAULT_WINDOW_DAYS : Number(raw);
-  const days = Number.isFinite(asked) ? asked : DEFAULT_WINDOW_DAYS;
-  return METRICS[metric](items.filter(filter.admits), days);
+  return METRICS[metric](items.filter(filter.admits), windowDays(params));
+}
+
+/**
+ * The `metric` route's answer counted over `items` whatever the facets: a workspace's own feedback
+ * (mock-own-data.js) has no static totals, so every read counts it.
+ */
+export function countedMetric(metric, params, items) {
+  const filter = facetFilterOf(params);
+  if (filter.error) return { __status: 400, body: { success: false, error: filter.error } };
+  return METRICS[metric](items.filter(filter.admits), windowDays(params));
 }

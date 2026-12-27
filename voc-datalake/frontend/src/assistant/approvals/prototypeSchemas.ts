@@ -5,32 +5,26 @@
  * the draft job (`POST /projects/{id}/prototypes/{document_id}/drafts`). There is no apply tool: the prototype's
  * page applies a draft, beside its full preview.
  *
- * LOCKSTEP with the stream Lambda's tool schema (`lambda/stream/src/assistant/tools/client/prototype-draft.ts`;
- * pinned by `prototypeSchemas.lockstep.test.ts`): a longer instruction or more pins on one side would be a card
- * the user approves and the route then refuses.
+ * The bounds are the stream tool's own (`@stream/assistant/tools/client/prototype-limits`), so the card never
+ * admits a longer instruction or more pins than the tool and the route take.
  *
  * @module assistant/approvals/prototypeSchemas
  */
 import { z } from 'zod'
+import { MAX_DRAFT_INSTRUCTION_CHARS, MAX_DRAFT_PINS } from '@stream/assistant/tools/client/prototype-limits'
 import { nonEmpty } from '@stream/assistant/tools/client/text-schemas'
 import { WALKTHROUGH_LIMITS } from '../../api/prototypeWalkthroughSchema'
 import { idSchema } from './schemas'
 
 /**
- * = the drafts route's bounds: an instruction of 1–2,000 characters after trimming, or 1–50 distinct pin ids
- * (MAX_BATCH_PINS in lambda/shared/prototype_pins.py).
- */
-const DRAFT_PROTOTYPE_LIMITS = { instructionChars: 2000, pins: 50 } as const
-
-/**
  * Each pin id takes the stream tool's own rule (`idSchema`, as its `pin_ids` does); the route checks the pin-id
  * format and answers a malformed one with its 400. A repeated id is folded, as the route folds it.
  */
-const pinIdsSchema = z.array(idSchema).min(1).max(DRAFT_PROTOTYPE_LIMITS.pins)
+const pinIdsSchema = z.array(idSchema).min(1).max(MAX_DRAFT_PINS)
   .transform((ids) => [...new Set(ids)])
 
 export const draftPrototypeRevisionArgs = z.union([
-  z.strictObject({ project_id: idSchema, document_id: idSchema, instruction: nonEmpty(DRAFT_PROTOTYPE_LIMITS.instructionChars) }),
+  z.strictObject({ project_id: idSchema, document_id: idSchema, instruction: nonEmpty(MAX_DRAFT_INSTRUCTION_CHARS) }),
   z.strictObject({ project_id: idSchema, document_id: idSchema, pin_ids: pinIdsSchema }),
 ])
 
@@ -38,7 +32,7 @@ export type DraftPrototypeRevisionArgs = z.infer<typeof draftPrototypeRevisionAr
 
 /**
  * `set_prototype_walkthrough` (Part 1): the steps saved as the prototype's next version (`[]` removes them); the
- * same bounds as the route and the stream tool (`WALKTHROUGH_LIMITS`, pinned by the lockstep test).
+ * same bounds as the route and the stream tool (`WALKTHROUGH_LIMITS`, the stream's own).
  */
 const share = z.number().min(0).max(1)
 const walkthroughStep = z.strictObject({

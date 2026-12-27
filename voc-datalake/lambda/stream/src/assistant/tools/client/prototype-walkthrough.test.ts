@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLIENT_TOOLS } from '../../contract.js';
 import { CARD_ONLY_WRITE_TOOLS, planWriteTools } from '../../plan/schema.js';
 import { clientToolLookup, fakeContext } from '../test-fixtures.js';
-import { WALKTHROUGH_LIMITS } from './prototype-walkthrough.js';
+import { WALKTHROUGH_LIMITS } from './prototype-limits.js';
 
 const NAME = 'set_prototype_walkthrough';
 const onPrototype = () => fakeContext('project', { projectId: 'proj_1', documentId: 'doc_3' });

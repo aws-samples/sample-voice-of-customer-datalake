@@ -14,8 +14,9 @@ import { api } from '../../api/client'
 import { scrapersApi } from '../../api/scrapersApi'
 import { invalidateKeys, keysFor } from './invalidation'
 import { StaleApprovalError, requireUnchangedSinceShown, shownOf } from './shown'
+import { APP_ID_FIELD } from '@stream/assistant/tools/client/scraper-schemas'
 import {
-  APP_ID_FIELD, appConnectorRecord, createdScraperRecord, mergedScraperRecord, scraperFingerprint, scraperRecordProblem,
+  appConnectorRecord, createdScraperRecord, mergedScraperRecord, scraperFingerprint, scraperRecordProblem,
 } from './scraperSchemas'
 import type { ScraperConfig } from '../../api/types'
 import type { WriteToolExecutionContext } from '../types'

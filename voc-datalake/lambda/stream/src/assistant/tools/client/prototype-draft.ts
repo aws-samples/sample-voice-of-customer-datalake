@@ -14,10 +14,7 @@ import { z } from 'zod';
 import type { ClientToolDefinition } from '../../types.js';
 import { idProperty, idSchema } from '../spec.js';
 import { defineClientTool, idListProperty, q, stringProperty } from './define.js';
-
-/** The drafts route's bounds (shared/prototype_drafts.py MAX_INSTRUCTION_CHARS, prototype_pins.py MAX_BATCH_PINS). */
-export const MAX_DRAFT_INSTRUCTION_CHARS = 2000;
-export const MAX_DRAFT_PINS = 50;
+import { MAX_DRAFT_INSTRUCTION_CHARS, MAX_DRAFT_PINS } from './prototype-limits.js';
 
 const draftSchema = z.object({
   project_id: idSchema,

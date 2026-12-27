@@ -8,11 +8,14 @@
 // `/projects/company_personas/...` route is a 404. Generation is always additive.
 // Copies are independent (new ids) and never carry research notes; `copied_from` says
 // where each came from. The mock caller is the admin of mock-server.js (`can_edit: true`).
-// Stateful for the life of the mock process. Wired into mock-server.js by
-// handleDomainModules; project fixtures and sharing come through `shared`.
+// Stateful for the life of the mock process. A workspace whose data is its own
+// (mock-own-data.js) has its own library, an empty container of its own (its jobs
+// with it), as the server keeps `WS#{ws}#PROJECT#company_personas`. Wired into
+// mock-server.js by handleDomainModules; project fixtures and sharing come through `shared`.
 
 import { randomBytes } from 'node:crypto';
 import { copiedPersonaMarker } from './mock-methodology.js';
+import { ownStore } from './mock-own-data.js';
 import { registerPersonaContainer, serveContainerRoute } from './mock-project-actions.js';
 
 const CONTAINER_ID = 'company_personas';
@@ -25,7 +28,7 @@ const cloneJson = (value) => JSON.parse(JSON.stringify(value));
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const newPersonaId = () => `persona_${randomBytes(6).toString('hex')}`;
 
-const library = {
+const deploymentLibrary = {
   project: {
     project_id: CONTAINER_ID, kind: 'company_personas', name: 'Company personas', visibility: 'private',
     owner_sub: 'system:company', persona_count: 2, created_at: daysAgo(30), updated_at: daysAgo(2),
@@ -53,7 +56,21 @@ const library = {
   ],
   documents: [],
 };
-registerPersonaContainer(CONTAINER_ID, library);
+registerPersonaContainer(CONTAINER_ID, deploymentLibrary);
+
+/** A workspace's own library: an empty container under an id of its own, registered as the deployment's is. */
+function workspaceLibrary() {
+  const id = `${CONTAINER_ID}_${randomBytes(6).toString('hex')}`;
+  const library = {
+    project: { ...deploymentLibrary.project, project_id: id, persona_count: 0, created_at: nowIso(), updated_at: nowIso() },
+    personas: [], documents: [],
+  };
+  registerPersonaContainer(id, library);
+  return { id, library };
+}
+
+/** The request's library and its container id: a workspace's own (mock-own-data.js), else the deployment's. */
+const libraryOf = (req) => ownStore(req, 'companyPersonas', workspaceLibrary) ?? { id: CONTAINER_ID, library: deploymentLibrary };
 
 // The contract's error envelope is `{success: false, message}` (like projects_handler).
 const notFound = (message) => [404, { success: false, message }];
@@ -109,6 +126,7 @@ function containerPath(rest) {
 }
 
 function handleLibrary(req, res, url, send, shared) {
+  const { id: containerId, library } = libraryOf(req);
   const rest = url.pathname.slice('/company-personas'.length);
   if (rest === '' && req.method === 'GET') {
     send(200, { success: true, personas: newestFirst(library.personas), can_edit: shared.mockCaller.isAdmin === true });
@@ -122,7 +140,7 @@ function handleLibrary(req, res, url, send, shared) {
   }
   const bodyPatch = rest === '/generate' ? { keep_existing_personas: true } : undefined;
   const served = serveContainerRoute(req, res, {
-    containerId: CONTAINER_ID, rest: containerPath(rest), params: url.searchParams, send, shared, bodyPatch,
+    containerId, rest: containerPath(rest), params: url.searchParams, send, shared, bodyPatch,
   });
   if (!served && /^\/jobs\/[^/]+$/.test(rest)) {
     send(...notFound('Job not found'));
@@ -133,7 +151,7 @@ function handleLibrary(req, res, url, send, shared) {
 
 // ── /projects/{id}/personas/(promote|copy-sources|copy) ─────────────────────
 
-function promote(shared, projectId, personaId) {
+function promote(shared, library, projectId, personaId) {
   const detail = shared.mockProjectDetails[projectId];
   if (!detail) return notFound('Project not found');
   if (shared.mockCaller.isAdmin !== true) return [403, { success: false, message: 'Only administrators can promote personas' }];
@@ -147,7 +165,7 @@ function promote(shared, projectId, personaId) {
   return [201, { success: true, persona: copy }];
 }
 
-function copySources(shared, projectId) {
+function copySources(shared, library, projectId) {
   if (!shared.mockProjectDetails[projectId]) return notFound('Project not found');
   const projects = Object.values(shared.mockProjectDetails)
     .filter((d) => d.project.project_id !== projectId && d.personas.length > 0 && callerBelongs(shared, d.project.project_id))
@@ -158,7 +176,7 @@ function copySources(shared, projectId) {
 }
 
 /** The copy source as `[error]` (a 400 / 404 answer) or `[null, sourceDetail, copiedFromBase]`. */
-function copySource(shared, projectId, source) {
+function copySource(shared, library, projectId, source) {
   if (!isPlainObject(source)) return [bad('source must be an object')];
   if (source.scope === 'company') return [null, library, { scope: 'company' }];
   if (source.scope !== 'project' || typeof source.project_id !== 'string' || source.project_id === '') {
@@ -175,11 +193,11 @@ function validIds(ids) {
     && ids.every((id) => typeof id === 'string' && id !== '') && new Set(ids).size === ids.length;
 }
 
-function copyPersonas(shared, projectId, body) {
+function copyPersonas(shared, library, projectId, body) {
   const target = shared.mockProjectDetails[projectId];
   if (!target) return notFound('Project not found');
   if (!isPlainObject(body) || !validIds(body.persona_ids)) return bad(`persona_ids must be 1-${MAX_COPY} unique non-empty strings`);
-  const [error, source, base] = copySource(shared, projectId, body.source);
+  const [error, source, base] = copySource(shared, library, projectId, body.source);
   if (error) return error;
   const originals = body.persona_ids.map((id) => findIn(source, id));
   if (originals.some((p) => !p)) return notFound('Persona not found in the source');
@@ -193,17 +211,18 @@ function handleProjectSide(req, res, url, send, shared) {
   if (!match) return false;
   const projectId = decode(match[1]);
   const action = match[2];
+  const { library } = libraryOf(req);
   if (action === 'copy-sources' && req.method === 'GET') {
-    send(...copySources(shared, projectId));
+    send(...copySources(shared, library, projectId));
     return true;
   }
   if (req.method !== 'POST') return false;
   if (action === 'copy') {
-    shared.collectJson(req, res, (body) => send(...copyPersonas(shared, projectId, body)));
+    shared.collectJson(req, res, (body) => send(...copyPersonas(shared, library, projectId, body)));
     return true;
   }
   if (action.endsWith('/promote')) {
-    send(...promote(shared, projectId, decode(action.slice(0, -'/promote'.length))));
+    send(...promote(shared, library, projectId, decode(action.slice(0, -'/promote'.length))));
     return true;
   }
   return false;
@@ -211,7 +230,7 @@ function handleProjectSide(req, res, url, send, shared) {
 
 /** The library's personas, newest first (a copy): who reviews a project without personas (mock-document-review.js). */
 export function companyLibraryPersonas() {
-  return cloneJson(newestFirst(library.personas));
+  return cloneJson(newestFirst(deploymentLibrary.personas));
 }
 
 /** Handle the company persona routes; returns true when the request was taken. */

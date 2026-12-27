@@ -20,6 +20,7 @@ import { connect, edgeLabelsFor, removeEdges, setEdgeLabel } from './model'
 import { gateLabelFor } from './loopGates'
 import { LabeledField } from '../LabeledField/LabeledField'
 import { OptionsSelectField } from '../LabeledField/OptionsSelectField'
+import { TruncatedText } from '../Tooltip/TruncatedText'
 import type { WorkflowDefinition, WorkflowEdge, WorkflowEdgeLabel, WorkflowNode } from '../../api/workflowsApi'
 
 interface ArrowProps {
@@ -99,7 +100,7 @@ function OutgoingArrow({ definition, edge, labels, readOnly, onChange }: Readonl
   return (
     <li className="space-y-1 rounded-md border border-border px-2 py-1.5">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-[13px] text-text" title={target}>→ {target}</span>
+        <TruncatedText className="min-w-0 flex-1 truncate text-[13px] text-text" text={target}>→ {target}</TruncatedText>
         {!readOnly && (
           <button type="button" className="icon-btn focus-ring" aria-label={t('editor.deleteArrowTo', { target })}
             onClick={() => onChange(removeEdges(definition, new Set([edge.id])))}>

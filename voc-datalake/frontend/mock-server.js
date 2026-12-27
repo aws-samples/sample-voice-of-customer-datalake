@@ -15,7 +15,7 @@ import {
   activeAxisIds, axesPayload, ballotComposite, handlePrioritizationConfigRoutes, publicAxes, unknownAxisField,
 } from './mock-prioritization-axes.js';
 import { handleSourceRoutes } from './mock-sources.js';
-import { handleImportHistoryRoutes } from './mock-import-history.js';
+import { handleImportHistoryRoutes, importRunsOf } from './mock-import-history.js';
 import { handleWebReviewMethodRoutes } from './mock-web-review-methods.js';
 import { planRunEvents } from './mock-assistant-plans.js';
 import { appReviewNameError, appSourcePlatform, pyStrip } from './mock-app-names.js';
@@ -43,6 +43,7 @@ import { handleParticipantsRoutes } from './mock-participants.js';
 import { handleFeatureRequestRoutes } from './mock-feature-requests.js';
 import {
   NOT_WORKSPACE_ADMIN, handleWorkspaceRoutes, isDeploymentMoved, named, ownDataWorkspace, resolve as resolveWorkspace,
+  resolving,
 } from './mock-workspaces.js';
 import { handleWorkspaceSettingsRoutes } from './mock-workspace-settings.js';
 import { handleWorkspaceExportRoutes } from './mock-workspace-export.js';
@@ -64,7 +65,8 @@ import { cursorPage } from './mock-feedback-cursor.js';
 import { REASON_CATEGORY_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { corpusFeedback } from './mock-feedback-corpus.js';
 import { problemTree } from './mock-problems.js';
-import { facetedMetric, seedUsefulness, withoutParams } from './mock-facets.js';
+import { countedMetric, facetedMetric, seedUsefulness, withoutParams } from './mock-facets.js';
+import { everyOwnStore, ownStore, readsOwnData } from './mock-own-data.js';
 import { callerAccess, handleScopeRoutes, scopeAdmits, scopedCategoriesConfig, scopedMetric } from './mock-scope.js';
 import { handleProjectActionRoutes, pinFormView, startMockProjectJob, startProjectAssistJob } from './mock-project-actions.js';
 import { humanMethodology, projectMethodology, workflowMethodologyWarnings } from './mock-methodology.js';
@@ -667,15 +669,37 @@ const mockScraperRuns = {
   },
 };
 
+// ── A workspace's own data (mock-own-data.js: the switch's `ownData`) ──────
+// Each store below is the deployment's, or, for a request naming a workspace while `ownData` is on, that
+// workspace's own (empty until something is made there). Read through these, never the deployment's directly.
+const feedbackOf = (req) => ownStore(req, 'feedback', () => []) ?? mockFeedback;
+const scrapersOf = (req) => ownStore(req, 'scrapers', () => []) ?? mockScrapers;
+const appConfigsOf = (req) => ownStore(req, 'appConfigs', () => ({ app_reviews_ios: [], app_reviews_android: [], web_reviews: [] }))
+  ?? mockAppConfigs;
+const resolvedProblemsOf = (req) => ownStore(req, 'resolvedProblems', () => ({})) ?? mockResolvedProblems;
+/** The form widget's public routes, which name no workspace: they find a form in any workspace by its id. */
+const PUBLIC_FORM_ROUTE = /^\/feedback-forms\/[^/]+\/(config|submit|events|iframe)$/;
+function formsOf(req, pathname = '') {
+  const own = ownStore(req, 'forms', () => []);
+  if (own !== null) return own;
+  return PUBLIC_FORM_ROUTE.test(pathname) ? [mockFeedbackForms, ...everyOwnStore('forms')].flat() : mockFeedbackForms;
+}
+/** A metric over the request's feedback: a workspace's own is always counted (it has no static totals). */
+function metricOf(metric, searchParams, req, options) {
+  const items = filterByDateBasis(feedbackOf(req), searchParams);
+  return readsOwnData(req) ? countedMetric(metric, searchParams, items) : facetedMetric(metric, searchParams, items, options);
+}
+
 const handlers = {
   // Feedback Forms list
   // `?include=stats` adds every form's card stats (handler list_forms, E2E F11).
   // A v2 form is listed as the handler's item_to_form lists it (never its test token: mock-forms-v2.js listedForm).
-  'GET /feedback-forms': (body, query) => {
-    const forms = mockFeedbackForms.map(listedForm);
+  'GET /feedback-forms': (body, query, req) => {
+    const own = formsOf(req);
+    const forms = own.map(listedForm);
     if (!(query instanceof URLSearchParams) || query.get('include') !== 'stats') return { forms };
     const zero = { total_submissions: 0, avg_rating: null, rating_count: 0 };
-    const stats = Object.fromEntries(mockFeedbackForms.map((form) => [form.form_id, listedStats(form, mockFormStats[form.form_id] ?? zero)]));
+    const stats = Object.fromEntries(own.map((form) => [form.form_id, listedStats(form, mockFormStats[form.form_id] ?? zero)]));
     return { success: true, forms, stats };
   },
 
@@ -848,23 +872,24 @@ const handlers = {
     },
   }),
 
-  'GET /settings/resolved-problems': () => ({ resolved: mockResolvedProblems }),
-  'PUT /settings/resolved-problems': (body) => {
+  'GET /settings/resolved-problems': (_body, _query, req) => ({ resolved: resolvedProblemsOf(req) }),
+  'PUT /settings/resolved-problems': (body, _query, req) => {
+    const resolved = resolvedProblemsOf(req);
     if (!body || typeof body.key !== 'string' || body.key.trim() === '' || typeof body.resolved !== 'boolean') {
       // Mirror the real handler's 400 contract so local dev doesn't mask
       // client bugs behind a 200.
       return { __status: 400, body: { success: false, message: 'key and resolved are required' } };
     }
     if (body.resolved) {
-      mockResolvedProblems[body.key] = { resolved_at: new Date().toISOString() };
+      resolved[body.key] = { resolved_at: new Date().toISOString() };
     } else {
-      delete mockResolvedProblems[body.key];
+      delete resolved[body.key];
     }
     return { success: true, key: body.key, resolved: body.resolved };
   },
 
   // Scrapers
-  'GET /scrapers': () => ({ scrapers: mockScrapers }),
+  'GET /scrapers': (_body, _query, req) => ({ scrapers: scrapersOf(req) }),
   // Stateful upsert by id (scrapers_handler.save_scraper: `{scraper}` body, id 1-64 [A-Za-z0-9_-],
   // stored as sent); the Scrapers page and the assistant's create/update cards read it back.
   // In a workspace (X-Workspace-Id) `radar_brand` names a key of its own Radar brand list only (7.339.00).
@@ -876,7 +901,8 @@ const handlers = {
     }
     const radarError = radarBrandRefusal(scraper.radar_brand, req);
     if (radarError) return { __status: 400, body: { success: false, error: radarError } };
-    const index = mockScrapers.findIndex((s) => s.id === scraper.id);
+    const scrapers = scrapersOf(req);
+    const index = scrapers.findIndex((s) => s.id === scraper.id);
     // The write rules (shared/config_write_guard.py); the mock does not compute etags, so base_etag is not checked.
     if (body.mode === 'create' && index >= 0) {
       return { __status: 409, body: { success: false, error: `A scraper with id "${scraper.id}" already exists; nothing was saved. A create never overwrites.` } };
@@ -884,14 +910,14 @@ const handlers = {
     if (body.mode === 'update' && index < 0) {
       return { __status: 404, body: { success: false, error: `A scraper with id "${scraper.id}" does not exist; nothing was saved.` } };
     }
-    if (index >= 0) mockScrapers[index] = scraper;
-    else mockScrapers.push(scraper);
+    if (index >= 0) scrapers[index] = scraper;
+    else scrapers.push(scraper);
     noteSourceScope('webscraper', scraper.id, req);
     return { success: true, scraper };
   },
 
-  'GET /feedback': (_body, searchParams) => {
-    const { items, error } = filterFeedbackRequest(mockFeedback, searchParams);
+  'GET /feedback': (_body, searchParams, req) => {
+    const { items, error } = filterFeedbackRequest(feedbackOf(req), searchParams);
     if (error) return badDims(error);
     // offset/limit paging like metrics_handler.list_feedback, newest import first as its walk of
     // gsi1-by-date reads it (days newest first, each day's `processed_at#id` descending); a stable
@@ -902,13 +928,13 @@ const handlers = {
     const page = newestFirst.slice(offset, offset + limit);
     return { count: page.length, total: items.length, offset, limit, is_partial_window: false, items: page };
   },
-  'GET /feedback/problems': (_body, searchParams) => {
+  'GET /feedback/problems': (_body, searchParams, req) => {
     // The tree shapes its own category / subcategory (`uncategorized`, `general`).
-    const { items, error } = filterFeedbackRequest(mockFeedback, withoutParams(searchParams, ['category', 'subcategory']));
+    const { items, error } = filterFeedbackRequest(feedbackOf(req), withoutParams(searchParams, ['category', 'subcategory']));
     return error ? badDims(error) : problemTree(items, searchParams);
   },
-  'GET /feedback/urgent': (_body, searchParams) => {
-    const { items: candidates, error } = filterFeedbackRequest(mockFeedback, searchParams);
+  'GET /feedback/urgent': (_body, searchParams, req) => {
+    const { items: candidates, error } = filterFeedbackRequest(feedbackOf(req), searchParams);
     if (error) return badDims(error);
     // Newest first, cursor-paged like metrics_handler.get_urgent_feedback.
     const urgent = candidates.filter(f => f.urgency === 'high')
@@ -916,8 +942,8 @@ const handlers = {
     const page = cursorPage(urgent, searchParams, { fallbackLimit: 50, totalOnLaterPages: false });
     return page.error ? badDims(page.error) : page;
   },
-  'GET /feedback/entities': (_body, searchParams) => {
-    const { items, error } = filterFeedbackRequest(mockFeedback, searchParams);
+  'GET /feedback/entities': (_body, searchParams, req) => {
+    const { items, error } = filterFeedbackRequest(feedbackOf(req), searchParams);
     if (error) return badDims(error);
     const countBy = (getKey) => items.reduce((acc, item) => {
       const key = getKey(item);
@@ -958,7 +984,7 @@ const handlers = {
       ...entityExtras(items),
     };
   },
-  'GET /metrics/summary': (_body, searchParams) => facetedMetric('summary', searchParams, filterByDateBasis(mockFeedback, searchParams)) ?? ({
+  'GET /metrics/summary': (_body, searchParams, req) => metricOf('summary', searchParams, req) ?? ({
     period_days: 7,
     total_feedback: MOCK_TOTAL_FEEDBACK,
     avg_sentiment: 0.12,
@@ -973,8 +999,8 @@ const handlers = {
       count: Math.floor(Math.random() * 200) + 100,
     })).reverse(),
   }),
-  'GET /metrics/sentiment': (_body, searchParams) => {
-    const faceted = facetedMetric('sentiment', searchParams, filterByDateBasis(mockFeedback, searchParams), { keepSingleCategory: true });
+  'GET /metrics/sentiment': (_body, searchParams, req) => {
+    const faceted = metricOf('sentiment', searchParams, req, { keepSingleCategory: true });
     if (faceted) return faceted;
     const category = searchParams?.get('category');
     // `?category=` scopes the breakdown (metrics_handler: item path after the
@@ -987,7 +1013,7 @@ const handlers = {
       .map(([k, v]) => [k, Math.round((v / Math.max(total, 1)) * 1000) / 10]));
     return { period_days: Number(searchParams?.get('days')) || 7, total, is_partial: false, breakdown, percentages };
   },
-  'GET /metrics/categories': (_body, searchParams) => facetedMetric('categories', searchParams, filterByDateBasis(mockFeedback, searchParams)) ?? ({
+  'GET /metrics/categories': (_body, searchParams, req) => metricOf('categories', searchParams, req) ?? ({
     period_days: 7,
     categories: {
       delivery: 312,
@@ -1003,7 +1029,7 @@ const handlers = {
       other: 41,
     },
   }),
-  'GET /metrics/sources': (_body, searchParams) => facetedMetric('sources', searchParams, filterByDateBasis(mockFeedback, searchParams)) ?? ({
+  'GET /metrics/sources': (_body, searchParams, req) => metricOf('sources', searchParams, req) ?? ({
     period_days: 7,
     sources: { ...MOCK_SOURCE_COUNTS },
   }),
@@ -1042,16 +1068,16 @@ const handlers = {
       },
     }
   },
-  'GET /projects': (_body, params) => (params?.has('ids') ? mockProjectDetailBatch(params.get('ids')) : {
+  'GET /projects': (_body, params, req) => (params?.has('ids') ? mockProjectDetailBatch(params.get('ids'), req) : {
     // Derived from the detail fixtures — one source of truth, so list and
     // detail can't drift when someone edits a project. Filtered and decorated
     // like the real API: only projects the caller can view, with the computed
     // sharing fields (legacy fixtures pass through bare — see mockProjectSharing).
     projects: Object.values(mockProjectDetails)
-      .filter((detail) => projectAccess(detail.project.project_id).can_view)
+      .filter((detail) => projectAccess(detail.project.project_id).can_view && projectVisible(detail.project.project_id, req))
       .map((detail) => decorateProject(detail.project)),
   }),
-  'POST /projects': (body) => {
+  'POST /projects': (body, _query, req) => {
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     if (!name) return { __status: 400, body: { success: false, error: 'name is required' } };
     const visibility = body.visibility === undefined ? 'private' : body.visibility;
@@ -1075,13 +1101,14 @@ const handlers = {
       owner_sub: MOCK_CALLER.sub, owner_username: MOCK_CALLER.username, owner_email: MOCK_CALLER.email,
       visibility, members: {},
     };
+    noteProjectHome(id, req);
     return { success: true, project: decorateProject(mockProjectDetails[id].project) };
   },
   // Prioritization (rows / caller's ballots / team aggregates) — stateful, see
   // the "Prioritization + voting sessions" block below for the fixtures.
-  'GET /projects/prioritization': () => prioritizationRead(),
+  'GET /projects/prioritization': (_body, _query, req) => prioritizationRead(req),
   'PATCH /projects/prioritization': (body) => patchCallerBallots(body),
-  'POST /projects/prioritization/rows': (body) => ensureDefaultRows(body),
+  'POST /projects/prioritization/rows': (body, _query, req) => ensureDefaultRows(body, req),
   'POST /projects/prioritization/rows/compose': (body) => composeRow(body),
 
   // Brand settings (settings_handler.py) — stateful so Settings round-trips. This is the deployment's brand, the
@@ -1233,14 +1260,17 @@ function aggregateFor(rowId) {
   };
 }
 
-function prioritizationRead() {
-  const rows = Object.fromEntries(Object.values(mockPrioritizationRows).map((row) => [row.row_id, rowPayload(row)]));
-  const scores = Object.fromEntries(Object.entries(callerBallots).map(([rowId, b]) => [rowId, {
+function prioritizationRead(req) {
+  // A row is its project's: the request's place sees the rows of its own projects only (rowInPlace).
+  const shown = Object.values(mockPrioritizationRows).filter((row) => rowInPlace(row, req));
+  const ids = new Set(shown.map((row) => row.row_id));
+  const rows = Object.fromEntries(shown.map((row) => [row.row_id, rowPayload(row)]));
+  const scores = Object.fromEntries(Object.entries(callerBallots).filter(([rowId]) => ids.has(rowId)).map(([rowId, b]) => [rowId, {
     row_id: rowId,
     ...Object.fromEntries(activeAxisIds().map((axis) => [axis, b[axis] ?? 0])),
     notes: b.notes ?? '',
   }]));
-  const aggregates = Object.fromEntries(Object.keys(mockPrioritizationRows)
+  const aggregates = Object.fromEntries([...ids]
     .map((rowId) => [rowId, aggregateFor(rowId)])
     .filter(([, agg]) => agg !== null));
   // `board_admin`: the board's own gate (projects_handler.py is_board_admin), the mock caller's admin flag.
@@ -1295,12 +1325,12 @@ function scorableDocuments(projectId) {
   return (mockProjectDetails[projectId]?.documents ?? []).filter((d) => SCORABLE_DOC_TYPES.has(d.document_type));
 }
 
-function ensureDefaultRow(body) {
+function ensureDefaultRow(body, req) {
   const projectId = body?.project_id;
   if (typeof projectId !== 'string' || projectId === '' || projectId.includes('#')) {
     return { __status: 400, body: { success: false, error: 'project_id is required' } };
   }
-  if (!mockProjectDetails[projectId]) {
+  if (!mockProjectDetails[projectId] || !projectVisible(projectId, req)) {
     return { __status: 404, body: { success: false, error: `Project ${projectId} not found` } };
   }
   const rowId = defaultRowId(projectId);
@@ -1332,8 +1362,8 @@ const rowBatchRefusal = (error) => ({ __status: 400, body: { success: false, err
  * `{project_ids: [...]}` answers `{success, rows: [{project_id, created, row}],
  * errors: [{project_id, status, error}]}` — one entry per distinct id, as the API does.
  */
-function ensureDefaultRows(body) {
-  if (!body || !('project_ids' in body)) return ensureDefaultRow(body);
+function ensureDefaultRows(body, req) {
+  if (!body || !('project_ids' in body)) return ensureDefaultRow(body, req);
   const ids = body.project_ids;
   if ('project_id' in body) return rowBatchRefusal('Send either project_id or project_ids, not both');
   if (!Array.isArray(ids) || ids.length === 0) return rowBatchRefusal('project_ids must be a non-empty list');
@@ -1346,7 +1376,7 @@ function ensureDefaultRows(body) {
   const rows = [];
   const errors = [];
   for (const projectId of new Set(ids.map((id) => id.trim()))) {
-    const answer = ensureDefaultRow({ project_id: projectId });
+    const answer = ensureDefaultRow({ project_id: projectId }, req);
     if (answer.__status) errors.push({ project_id: projectId, status: answer.__status, error: answer.body.error });
     else rows.push({ project_id: projectId, created: answer.created === true, row: answer.row });
   }
@@ -1560,10 +1590,12 @@ function submitAnonymousBallot(session, body) {
 // in, so the modules never import from this file (it has no exports).
 function handleDomainModules(req, res, url) {
   const send = (status, payload) => sendJson(res, status, payload);
+  // The request's own stores (mock-own-data.js): a workspace's own feedback, scrapers, app connectors and forms.
   const shared = {
-    collectJson, nextMockId, mockFeedback, mockSourcesStatus, mockSourceRunStatuses, mockSourceRuns,
-    mockScrapers, mockScraperRuns, mockCategoriesConfig, mockAppConfigs,
-    mockFeedbackForms, mockFormStats, mockProjectDetails, mockProductJobs,
+    collectJson, nextMockId, mockFeedback: feedbackOf(req), mockSourcesStatus, mockSourceRunStatuses, mockSourceRuns,
+    mockScrapers: scrapersOf(req), mockScraperRuns, mockCategoriesConfig, mockAppConfigs: appConfigsOf(req),
+    mockFeedbackForms: formsOf(req, url.pathname), mockFormStats, mockProjectDetails, mockProductJobs,
+    importRuns: importRunsOf(req),
     attributeFilterOf, sourceProfiles, dimensionsConfig, startOwnerAssistJob, startProjectAssistJob,
     mockProjectSharing, mockCaller: MOCK_CALLER, mockUsers, mockSub,
     // (7.104.00: the Product tab's sources, extract and proposals, mock-product-sources.js)
@@ -2015,7 +2047,8 @@ function handleAppConfigRoutes(req, res, url, send) {
       send(400, { success: false, error: `Source ${source} does not support multiple app configs` });
       return true;
     }
-    const apps = mockAppConfigs[source];
+    const configs = appConfigsOf(req);
+    const apps = configs[source];
     if (req.method === 'GET' && !appId) {
       send(200, { apps });
     } else if (req.method === 'POST' && !appId) {
@@ -2065,7 +2098,7 @@ function handleAppConfigRoutes(req, res, url, send) {
         send(200, { success: true, app: clean, source_platform: sourcePlatform });
       });
     } else if (req.method === 'DELETE' && appId) {
-      mockAppConfigs[source] = apps.filter((a) => a.id !== appId);
+      configs[source] = apps.filter((a) => a.id !== appId);
       send(200, { success: true });
     } else {
       send(405, { success: false, error: 'Method not allowed' });
@@ -2541,7 +2574,7 @@ const invalidRole = () => reply(400, { success: false, error: "role must be 'vie
 /** GET /projects?ids=… (projects.get_project_details): the viewable ones, no personas.
  *  Missing and unviewable ids are simply absent, like the real API; same 400s. */
 const MOCK_MAX_PROJECT_DETAIL_BATCH = 200;
-function mockProjectDetailBatch(rawIds) {
+function mockProjectDetailBatch(rawIds, req) {
   const ids = [...new Set(String(rawIds ?? '').split(',').map((id) => id.trim()).filter(Boolean))];
   if (ids.length === 0 || ids.length > MOCK_MAX_PROJECT_DETAIL_BATCH) {
     return { __status: 400, body: { success: false, error: `ids must list between 1 and ${MOCK_MAX_PROJECT_DETAIL_BATCH} project ids` } };
@@ -2550,7 +2583,7 @@ function mockProjectDetailBatch(rawIds) {
     return { __status: 400, body: { success: false, error: 'ids contains an invalid project id' } };
   }
   const details = ids
-    .filter((id) => mockProjectDetails[id] && projectAccess(id).can_view)
+    .filter((id) => mockProjectDetails[id] && projectAccess(id).can_view && projectVisible(id, req))
     // The batch read goes through get_project, so its documents carry `section` as the single read's do.
     .map((id) => ({
       project: decorateProject(mockProjectDetails[id].project),
@@ -2565,6 +2598,30 @@ function editGate(projectId) {
   if (!access.can_view) return notFound();
   return access.can_edit ? null : forbidden('edit');
 }
+
+// ── Projects made in a workspace (the projects' switch on: mock-workspaces.js `resolve`) ──
+// A project created inside a workspace is that workspace's: listed there (its `projects`), and every
+// `/projects/{id}…` route answers its one 404 anywhere else, the deployment included (the projects seam keeps it in
+// the workspace's own partition). The deployment's projects keep answering as before.
+const projectHomes = new Map(); // project id → the id of the workspace it was made in
+const placeOfRequest = (req) => (req !== undefined && named(req) ? req.headers['x-workspace-id'] : '');
+
+/** Records a project made by `req` in the workspace it names (a member's create, the switch on). */
+function noteProjectHome(projectId, req) {
+  if (!resolving() || req === undefined || !named(req)) return;
+  const entry = resolveWorkspace(req, { mockCaller: MOCK_CALLER, mockUsers });
+  if (entry.refusal) return;
+  projectHomes.set(projectId, entry.workspace.id);
+  // The same object as the detail's, so the workspace's list shows a rename too.
+  (entry.workspace.projects ??= []).push(mockProjectDetails[projectId].project);
+}
+
+/** Whether `req` may reach the project: one made in a workspace only from that workspace. */
+const projectVisible = (projectId, req) => !resolving() || !projectHomes.has(projectId)
+  || projectHomes.get(projectId) === placeOfRequest(req);
+
+/** A Prioritization row is its project's: with the switch on, a place sees the rows of its own projects only. */
+const rowInPlace = (row, req) => !resolving() || (projectHomes.get(row.project_id) ?? '') === placeOfRequest(req);
 
 /** projects._validated_name / _validated_description: the PUT /projects/{id} 400s. */
 function projectUpdateError(body) {
@@ -3035,6 +3092,9 @@ const mockAssistantSessions = {
   legacy_chat: { id: 'legacy_chat', kind: 'chat', title: 'Old chat page conversation', messages: [], updatedAt: daysAgo(2) },
 };
 
+/** The request's conversations: a workspace's own (mock-own-data.js), else the deployment's. */
+const sessionsOf = (req) => ownStore(req, 'chat', () => ({})) ?? mockAssistantSessions;
+
 function sessionSummary(record) {
   const summary = { id: record.id, title: record.title, kind: record.kind, updatedAt: record.updatedAt };
   // Records saved through the API carry the full summary; seeded rows stay sparse on purpose.
@@ -3045,13 +3105,13 @@ function sessionSummary(record) {
 
 // PUT /chat/conversations/{id}/title (chat_handler.rename_conversation): title-only, kept by later saves.
 const MOCK_MAX_TITLE_CHARS = 120;
-function renameAssistantSession(id, body) {
+function renameAssistantSession(id, body, sessions) {
   const raw = body && typeof body === 'object' ? body.title : undefined;
   const title = typeof raw === 'string' ? raw.split(/\s+/).filter(Boolean).join(' ') : '';
   if (!title || title.length > MOCK_MAX_TITLE_CHARS) {
     return { status: 400, payload: { success: false, message: `title must be a non-empty string of at most ${MOCK_MAX_TITLE_CHARS} characters` } };
   }
-  const record = mockAssistantSessions[id];
+  const record = sessions[id];
   if (!record || record.kind !== 'assistant') return { status: 404, payload: { success: false, message: 'Conversation not found' } };
   if (record.runStatus === 'running') {
     return { status: 409, payload: { success: false, message: 'A reply is still being generated for this conversation' } };
@@ -3082,7 +3142,7 @@ function sessionDetail(record) {
   };
 }
 
-function saveAssistantSession(proxy, body) {
+function saveAssistantSession(proxy, body, sessions) {
   if (!body || typeof body !== 'object') return { status: 400, payload: { success: false, message: 'Request body must be a JSON object' } };
   if (body.kind !== 'assistant') return { status: 400, payload: { success: false, message: "kind must be 'assistant'" } };
   if (typeof body.id !== 'string' || !MOCK_SESSION_ID.test(body.id) || body.id !== proxy) {
@@ -3092,12 +3152,12 @@ function saveAssistantSession(proxy, body) {
     return { status: 413, payload: { success: false, message: 'Conversation is too large to save; start a new conversation' } };
   }
   const now = new Date().toISOString();
-  const existing = mockAssistantSessions[body.id];
+  const existing = sessions[body.id];
   // chat_handler: a save never overwrites a newer server revision.
   if ((existing?.revision ?? 0) > (Number.isInteger(body.baseRevision) ? body.baseRevision : 0)) {
     return { status: 409, payload: { success: false, message: 'The conversation has a newer saved revision; reload it first' } };
   }
-  mockAssistantSessions[body.id] = {
+  sessions[body.id] = {
     id: body.id, kind: 'assistant',
     // A renamed conversation keeps its name (chat_handler carries custom_title over).
     title: existing?.customTitle ?? (typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'New conversation'),
@@ -3113,29 +3173,30 @@ function saveAssistantSession(proxy, body) {
 }
 
 function handleAssistantSessions(req, res, proxy, searchParams) {
+  const sessions = sessionsOf(req);
   if (req.method === 'GET' && proxy === '_list') {
     const kind = searchParams.get('kind');
-    const records = Object.values(mockAssistantSessions).filter((r) => !kind || r.kind === kind);
+    const records = Object.values(sessions).filter((r) => !kind || r.kind === kind);
     records.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
     sendJson(res, 200, { conversations: records.map(sessionSummary) });
     return;
   }
   if (req.method === 'GET') {
-    const record = mockAssistantSessions[proxy];
+    const record = sessions[proxy];
     res.writeHead(record ? 200 : 404);
     res.end(JSON.stringify(record ? sessionDetail(record) : { success: false, message: `Conversation ${proxy} not found` }));
     return;
   }
   if (req.method === 'POST') {
     collectJson(req, res, (body) => {
-      const result = saveAssistantSession(proxy, body);
+      const result = saveAssistantSession(proxy, body, sessions);
       res.writeHead(result.status);
       res.end(JSON.stringify(result.payload));
     });
     return;
   }
   if (req.method === 'DELETE') {
-    delete mockAssistantSessions[proxy];
+    delete sessions[proxy];
     sendJson(res, 200, { success: true });
     return;
   }
@@ -3159,7 +3220,7 @@ const AI_MODE_NAMES = ['human_driven', 'ai_assisted', 'ai_driven'];
 const mockAiModes = new Map([['viewer-demo', { mode: 'human_driven', ai_writing_prfaq: false, ai_writing_prd: true }]]);
 const aiModeOf = (username) => ({ mode: 'ai_driven', ai_writing_prfaq: false, ai_writing_prd: false, ...mockAiModes.get(username) });
 
-let mockCompanyContext = {
+const deploymentCompanyContext = {
   vision: '## Where we are going\n\nBe the **most trusted** place to buy everyday essentials — fast delivery, fair prices, zero surprises.',
   objectives: [
     { id: 'obj_delivery', title: 'Cut late deliveries in half', description: 'Late deliveries are the top complaint category.', horizon: 'quarter' },
@@ -3174,7 +3235,7 @@ let mockMyContext = {
     { id: 'pobj_1', title: 'Ship the returns redesign', description: 'Returns friction shows up in reviews weekly.', due: '2026-12-15', kpis: [{ name: 'Return-related complaints', target: '-30', unit: '%' }] },
   ],
 };
-const mockDesignSystem = {
+const deploymentDesignSystem = {
   tokens: {
     colors: [{ name: 'primary', value: '#8e48ff' }, { name: 'surface', value: '#19161d' }, { name: 'not-a-color', value: 'brand purple' }],
     typography: [{ role: 'body', family: 'Space Grotesk', size: '14px', weight: 400 }, { role: 'heading', family: 'Space Grotesk', size: '24px', weight: '700' }],
@@ -3196,7 +3257,7 @@ const mockDesignSystem = {
   updated_at: daysAgo(5),
 };
 
-const mockMemories = [
+const deploymentMemories = [
   { memory_id: 'mem_c1', scope: 'company', status: 'active', kind: 'customer', statement: 'Customers compare delivery promises across retailers before checkout.', categories: ['delivery'], confidence: 0.9, source_kind: 'extracted', supporters: 4, sources: [{ type: 'session', ref: 'sess_1', at: daysAgo(3) }], created_at: daysAgo(20), last_reinforced_at: daysAgo(3), retention: 'decay', conflicts_with: [], tombstoned: false },
   { memory_id: 'mem_c2', scope: 'company', status: 'active', kind: 'product', statement: 'Express shipping is available in all regions.', categories: [], confidence: 1, source_kind: 'user_explicit', supporters: 6, sources: [], created_at: daysAgo(60), retention: 'long_term', conflicts_with: ['mem_c3'], tombstoned: false },
   { memory_id: 'mem_c3', scope: 'company', status: 'conflict', kind: 'product', statement: 'Express shipping is not offered in the northern region any more.', categories: ['delivery'], confidence: 0.85, source_kind: 'extracted', supporters: 2, sources: [{ type: 'session', ref: 'sess_9', at: daysAgo(1) }], created_at: daysAgo(1), retention: 'decay', conflicts_with: ['mem_c2'], tombstoned: false },
@@ -3206,15 +3267,37 @@ const mockMemories = [
   { memory_id: 'mem_p1', scope: 'personal', owner: MOCK_MEMORY_CALLER, status: 'active', kind: 'working_style', statement: 'Prefers short answers with a bullet summary.', categories: [], confidence: 1, source_kind: 'user_explicit', supporters: 1, sources: [], created_at: daysAgo(10), retention: 'long_term', conflicts_with: [], tombstoned: false },
   { memory_id: 'mem_p2', scope: 'personal', owner: MOCK_MEMORY_CALLER, status: 'archived', kind: 'objective', statement: 'Focus on the Q3 returns project.', categories: [], confidence: 0.9, source_kind: 'extracted', supporters: 1, sources: [], created_at: daysAgo(120), retention: 'dated', expires_at: daysAgo(5), conflicts_with: [], tombstoned: true },
 ];
-const mockMemoryConfirmed = new Set(); // memory ids the caller already +1'd
-const mockMemoryImports = new Map();   // import_id → {record, polls}
+
+/**
+ * A place's memories (with the ids the caller already +1'd and its imports), company context and design system:
+ * the deployment's, or a workspace's own once its data is its own (mock-own-data.js), which starts empty. `place` is
+ * the workspace's id ('' the deployment's): a design upload's URL names it, the browser's PUT carrying no header.
+ */
+function freshContext(place) {
+  return {
+    place, memories: [], confirmed: new Set(), imports: new Map(), companyContext: { vision: '', objectives: [] },
+    designSystem: {
+      tokens: { colors: [], typography: [], spacing: [], radius: [] }, guidelines: '', components: [], references: [],
+      integrations: { figma: false, github: false }, updated_at: null,
+    },
+  };
+}
+const deploymentContext = {
+  place: '', memories: deploymentMemories, confirmed: new Set(), imports: new Map(),
+  companyContext: deploymentCompanyContext, designSystem: deploymentDesignSystem,
+};
+/** The request's place, swapped in by handleMemoryContextRoutes for its routes' synchronous call. */
+let context = deploymentContext;
+const contextOf = (req) => ownStore(req, 'context', () => freshContext(placeOfRequest(req))) ?? deploymentContext;
+/** The place a design upload's URL names (`current`: the deployment's). */
+const contextAt = (place) => [deploymentContext, ...everyOwnStore('context')].find((c) => (c.place || 'current') === place);
 
 function publicMemory({ owner, ...memory }) {
   return memory;
 }
 
 function visibleMemories(scope) {
-  return mockMemories.filter((m) => m.scope === scope && (scope === 'company' || m.owner === MOCK_MEMORY_CALLER));
+  return context.memories.filter((m) => m.scope === scope && (scope === 'company' || m.owner === MOCK_MEMORY_CALLER));
 }
 
 const MEMORY_PAGE_SIZE = 5;
@@ -3249,16 +3332,16 @@ function addMockMemory(body) {
     supporters: 1, sources: [], created_at: new Date().toISOString(), retention: body.retention || 'decay',
     ...(body.expires_at ? { expires_at: body.expires_at } : {}), conflicts_with: [], tombstoned: false,
   };
-  mockMemories.unshift(memory);
+  context.memories.unshift(memory);
   return [201, { memory: publicMemory(memory) }];
 }
 
 function mockMemoryAction(memory, action) {
   if (action === 'confirm') {
     // Like memory_handler.confirm_memory: `counted` is false when the caller already backs it.
-    const counted = !mockMemoryConfirmed.has(memory.memory_id);
+    const counted = !context.confirmed.has(memory.memory_id);
     if (counted) {
-      mockMemoryConfirmed.add(memory.memory_id);
+      context.confirmed.add(memory.memory_id);
       memory.supporters = (memory.supporters ?? 0) + 1;
     }
     memory.last_reinforced_at = new Date().toISOString();
@@ -3272,18 +3355,18 @@ function mockMemoryAction(memory, action) {
 
 function mergeMockMemories(body) {
   const ids = Array.isArray(body?.ids) ? body.ids : [];
-  const items = mockMemories.filter((m) => ids.includes(m.memory_id));
+  const items = context.memories.filter((m) => ids.includes(m.memory_id));
   if (items.length < 2 || !body.statement) return [400, { success: false, error: 'ids (2+) and statement required' }];
   if (!items.every(canWriteMemory)) return [403, { success: false, error: 'Not allowed' }];
   items.forEach((m) => Object.assign(m, { status: 'archived' }));
   const merged = { ...items[0], memory_id: nextMockId('mem'), statement: body.statement, status: 'active', supporters: items.reduce((n, m) => n + (m.supporters ?? 1), 0), source_kind: 'user_explicit', conflicts_with: [], created_at: new Date().toISOString() };
-  mockMemories.unshift(merged);
+  context.memories.unshift(merged);
   return [200, { memory: publicMemory(merged) }];
 }
 
 function mockReviewEntries() {
-  const byId = new Map(mockMemories.map((m) => [m.memory_id, m]));
-  return mockMemories
+  const byId = new Map(context.memories.map((m) => [m.memory_id, m]));
+  return context.memories
     .filter((m) => m.scope === 'company' && (m.status === 'proposed' || m.status === 'conflict'))
     .map((m) => {
       const conflicts = (m.conflicts_with || []).map((id) => byId.get(id)).filter(Boolean).map(publicMemory);
@@ -3304,7 +3387,7 @@ function mockReviewEntries() {
 
 function resolveMockMemory(memory, body) {
   const action = body?.action;
-  const other = mockMemories.find((m) => (memory.conflicts_with || []).includes(m.memory_id));
+  const other = context.memories.find((m) => (memory.conflicts_with || []).includes(m.memory_id));
   const settle = (m) => Object.assign(m, { status: 'active', conflicts_with: [] });
   // As memory_handler.resolve_review: keep → winner_id wins (default: this one);
   // replace → THIS one wins (optionally reworded); the losers are archived.
@@ -3329,18 +3412,18 @@ function createMockMemoryImport(body) {
   const content = typeof body?.content === 'string' ? body.content : '';
   if (!body?.title || !content.trim() || content.length > 200000) return [400, { success: false, error: 'title and content (≤ 200k chars) required' }];
   const importId = nextMockId('imp');
-  mockMemoryImports.set(importId, { polls: 0, record: { import_id: importId, title: body.title, ...(body.url ? { url: body.url } : {}), status: 'queued', created_at: new Date().toISOString(), memories_created: 0 } });
+  context.imports.set(importId, { polls: 0, record: { import_id: importId, title: body.title, ...(body.url ? { url: body.url } : {}), status: 'queued', created_at: new Date().toISOString(), memories_created: 0 } });
   return [202, { import_id: importId }];
 }
 
 function pollMockMemoryImport(importId) {
-  const entry = mockMemoryImports.get(importId);
+  const entry = context.imports.get(importId);
   if (!entry) return [404, { success: false, error: 'Import not found' }];
   entry.polls += 1;
   if (entry.polls === 1) entry.record.status = 'processing';
   if (entry.polls >= 3 && entry.record.status === 'processing') {
     Object.assign(entry.record, { status: 'completed', memories_created: 2 });
-    mockMemories.unshift({ memory_id: nextMockId('mem'), scope: 'company', status: 'active', kind: 'customer', statement: `Learned from "${entry.record.title}": shoppers want clearer delivery dates.`, categories: [], confidence: 0.86, source_kind: 'import', supporters: 1, sources: [{ type: 'import', ref: importId, at: new Date().toISOString() }], created_at: new Date().toISOString(), retention: 'decay', conflicts_with: [], tombstoned: false });
+    context.memories.unshift({ memory_id: nextMockId('mem'), scope: 'company', status: 'active', kind: 'customer', statement: `Learned from "${entry.record.title}": shoppers want clearer delivery dates.`, categories: [], confidence: 0.86, source_kind: 'import', supporters: 1, sources: [{ type: 'import', ref: importId, at: new Date().toISOString() }], created_at: new Date().toISOString(), retention: 'decay', conflicts_with: [], tombstoned: false });
   }
   return [200, entry.record];
 }
@@ -3348,7 +3431,7 @@ function pollMockMemoryImport(importId) {
 function routeMemoryItem(req, url, body) {
   const match = url.pathname.match(/^\/memory\/([^/]+)(?:\/(confirm|forget|restore))?$/);
   if (!match) return null;
-  const memory = mockMemories.find((m) => m.memory_id === decodeURIComponent(match[1]));
+  const memory = context.memories.find((m) => m.memory_id === decodeURIComponent(match[1]));
   if (!memory || (memory.scope === 'personal' && memory.owner !== MOCK_MEMORY_CALLER)) return [404, { success: false, error: 'Memory not found' }];
   if (req.method === 'POST' && match[2]) return mockMemoryAction(memory, match[2]);
   if (req.method === 'PUT' && !match[2]) {
@@ -3370,7 +3453,7 @@ function routeMemory(req, url, body) {
   if (key === 'GET /memory/review') return [200, { items: mockReviewEntries() }];
   const resolveMatch = url.pathname.match(/^\/memory\/review\/([^/]+)\/resolve$/);
   if (resolveMatch && req.method === 'POST') {
-    const memory = mockMemories.find((m) => m.memory_id === decodeURIComponent(resolveMatch[1]));
+    const memory = context.memories.find((m) => m.memory_id === decodeURIComponent(resolveMatch[1]));
     return memory ? resolveMockMemory(memory, body) : [404, { success: false, error: 'Memory not found' }];
   }
   if (key === 'POST /memory/imports') return createMockMemoryImport(body);
@@ -3383,8 +3466,8 @@ function saveCompanyContext(body) {
   const vision = typeof body?.vision === 'string' ? body.vision : '';
   const objectives = Array.isArray(body?.objectives) ? body.objectives : null;
   if (vision.length > 20000 || !objectives || objectives.length > 50) return [400, { success: false, error: 'vision ≤ 20k chars, ≤ 50 objectives' }];
-  mockCompanyContext = { vision, objectives, updated_at: new Date().toISOString(), updated_by_username: MOCK_MEMORY_CALLER };
-  return [200, mockCompanyContext];
+  context.companyContext = { vision, objectives, updated_at: new Date().toISOString(), updated_by_username: MOCK_MEMORY_CALLER };
+  return [200, context.companyContext];
 }
 
 function addDesignReference(req, body) {
@@ -3392,18 +3475,18 @@ function addDesignReference(req, body) {
   if (!['website', 'screenshot', 'html', 'figma', 'github'].includes(kind) || !body.title) return [400, { success: false, error: 'kind and title required' }];
   const isUpload = kind === 'screenshot' || kind === 'html';
   if (!isUpload && !/^https:\/\//.test(body.url || '')) return [400, { success: false, error: 'https url required' }];
-  const duplicate = isUpload ? null : duplicateMockReference(mockDesignSystem.references, body.url);
+  const duplicate = isUpload ? null : duplicateMockReference(context.designSystem.references, body.url);
   if (duplicate) return [409, { success: false, error: `This address is already a design reference: "${duplicate.title}". Use Fetch again on it instead of adding it twice` }];
   // The API writes 'pending' until the worker records ready / error (there is no 'processing').
   const reference = { id: nextMockId('ref'), kind, title: body.title, ...(isUpload ? { s3_key: `company-context/design/${kind}` } : { url: body.url }), status: 'pending' };
-  mockDesignSystem.references.push(reference);
-  return [201, { reference, ...(isUpload ? { upload: { url: `http://${req.headers.host}/mock-design-upload/ref/${reference.id}`, headers: { 'Content-Type': body.content_type || 'application/octet-stream' } } } : {}) }];
+  context.designSystem.references.push(reference);
+  return [201, { reference, ...(isUpload ? { upload: { url: `http://${req.headers.host}/mock-design-upload/ref/${reference.id}?place=${context.place || 'current'}`, headers: { 'Content-Type': body.content_type || 'application/octet-stream' } } } : {}) }];
 }
 
 function routeDesignReference(req, url) {
   const match = url.pathname.match(/^\/settings\/design-system\/references\/([^/]+)(\/refresh)?$/);
   if (!match) return null;
-  const reference = mockDesignSystem.references.find((r) => r.id === decodeURIComponent(match[1]));
+  const reference = context.designSystem.references.find((r) => r.id === decodeURIComponent(match[1]));
   if (!reference) return [404, { success: false, error: 'Reference not found' }];
   if (req.method === 'DELETE' && !match[2]) { reference.status = 'archived'; return [200, { reference }]; }
   if (req.method === 'POST' && match[2]) {
@@ -3416,37 +3499,37 @@ function routeDesignReference(req, url) {
 
 function routeDesignSystem(req, url, body) {
   const key = `${req.method} ${url.pathname}`;
-  if (key === 'GET /settings/design-system') return [200, publicDesignSystem(mockDesignSystem, req.headers.host)];
-  const extract = routeDesignExtract(req, url, mockDesignSystem);
+  if (key === 'GET /settings/design-system') return [200, publicDesignSystem(context.designSystem, req.headers.host)];
+  const extract = routeDesignExtract(req, url, context.designSystem);
   if (extract) return extract;
   if (key === 'PUT /settings/design-system') {
     const problem = body?.components === undefined ? null : componentsProblem(body.components);
     if (problem) return [400, { success: false, error: problem }];
-    if (body?.components) mockDesignSystem.components = body.components;
-    if (body?.tokens) mockDesignSystem.tokens = body.tokens;
-    if (typeof body?.guidelines === 'string') mockDesignSystem.guidelines = body.guidelines;
+    if (body?.components) context.designSystem.components = body.components;
+    if (body?.tokens) context.designSystem.tokens = body.tokens;
+    if (typeof body?.guidelines === 'string') context.designSystem.guidelines = body.guidelines;
     const logoUrl = draftedLogoUrl(body?.logo_id);
     if (logoUrl === null) return [400, { success: false, error: 'logo_id: that logo file was not found; use the logo again' }];
-    if (logoUrl) mockDesignSystem.logo_url = logoUrl;
-    mockDesignSystem.updated_at = new Date().toISOString();
-    return [200, publicDesignSystem(mockDesignSystem, req.headers.host)];
+    if (logoUrl) context.designSystem.logo_url = logoUrl;
+    context.designSystem.updated_at = new Date().toISOString();
+    return [200, publicDesignSystem(context.designSystem, req.headers.host)];
   }
   if (key === 'POST /settings/design-system/references') return addDesignReference(req, body);
   if (key === 'POST /settings/design-system/logo') {
-    return [200, { upload: { url: `http://${req.headers.host}/mock-design-upload/logo/current`, headers: { 'Content-Type': body?.content_type || 'image/png' } } }];
+    return [200, { upload: { url: `http://${req.headers.host}/mock-design-upload/logo/${context.place || 'current'}`, headers: { 'Content-Type': body?.content_type || 'image/png' } } }];
   }
   if (key === 'PUT /settings/design-system/integrations') {
     // Write-only: tokens are dropped on the floor; only "configured" is kept.
-    if (body?.figma_token) mockDesignSystem.integrations.figma = true;
-    if (body?.github_token) mockDesignSystem.integrations.github = true;
-    return [200, { integrations: mockDesignSystem.integrations }];
+    if (body?.figma_token) context.designSystem.integrations.figma = true;
+    if (body?.github_token) context.designSystem.integrations.github = true;
+    return [200, { integrations: context.designSystem.integrations }];
   }
   return routeDesignReference(req, url);
 }
 
 function routeContextAndFlags(req, url, body) {
   const key = `${req.method} ${url.pathname}`;
-  if (key === 'GET /settings/company-context') return [200, mockCompanyContext];
+  if (key === 'GET /settings/company-context') return [200, context.companyContext];
   if (key === 'PUT /settings/company-context') return saveCompanyContext(body);
   if (key === 'GET /settings/my-context') return [200, mockMyContext];
   if (key === 'PUT /settings/my-context') {
@@ -3522,8 +3605,9 @@ function handleMemoryContextRoutes(req, res, url, send) {
   if (uploadMatch && req.method === 'PUT') {
     req.on('data', () => {});
     req.on('end', () => {
-      if (uploadMatch[1] === 'logo') mockDesignSystem.logo_url = '/kiro-ghost.svg';
-      const reference = mockDesignSystem.references.find((r) => r.id === uploadMatch[2]);
+      const place = contextAt(uploadMatch[1] === 'logo' ? uploadMatch[2] : url.searchParams.get('place') ?? 'current') ?? deploymentContext;
+      if (uploadMatch[1] === 'logo') place.designSystem.logo_url = '/kiro-ghost.svg';
+      const reference = place.designSystem.references.find((r) => r.id === uploadMatch[2]);
       if (reference) Object.assign(reference, { status: 'ready', extracted_summary: 'Uploaded in the mock: dark surfaces, purple accent.' });
       send(200, { success: true });
     });
@@ -3532,6 +3616,7 @@ function handleMemoryContextRoutes(req, res, url, send) {
   if (!MEMORY_CONTEXT_ROUTE.test(url.pathname)) return false;
   if (url.pathname === '/users' && req.method !== 'GET') return false;
   collectJson(req, res, (body) => {
+    context = contextOf(req);
     const result = routeContextAndFlags(req, url, body) ?? [405, { success: false, error: 'Method not allowed' }];
     send(result[0], result[1]);
   });
@@ -4422,6 +4507,13 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const key = `${req.method} ${url.pathname}`;
 
+  // A project made in a workspace answers in that workspace only (see projectVisible), on every route under it.
+  const projectPath = url.pathname.match(/^\/projects\/([^/]+)(?:\/|$)/);
+  if (projectPath && !projectVisible(decodeURIComponent(projectPath[1]), req)) {
+    sendJson(res, 404, { success: false, error: 'Project not found' });
+    return;
+  }
+
   // Domain modules (mock-sources.js, mock-forms.js, mock-project-actions.js, mock-onboarding.js)
   // run first and claim ONLY the routes they own, so nothing below changes.
   if (handleDomainModules(req, res, url)) return;
@@ -4432,10 +4524,11 @@ const server = http.createServer((req, res) => {
   const similarMatch = url.pathname.match(/^\/feedback\/([^/]+)\/similar$/);
   if (req.method === 'GET' && similarMatch) {
     const limit = Number(url.searchParams.get('limit')) || 8;
-    const source = mockFeedback.find(f => f.feedback_id === similarMatch[1]);
+    const feedback = feedbackOf(req);
+    const source = feedback.find(f => f.feedback_id === similarMatch[1]);
     const words = (f) => new Set(`${f.original_text ?? ''} ${f.problem_summary ?? ''}`.toLowerCase().match(/[a-z]{4,}/g) ?? []);
     const sourceWords = source ? words(source) : new Set();
-    const items = mockFeedback
+    const items = feedback
       .filter(f => source && f.feedback_id !== source.feedback_id && f.category === source.category && scopeAdmits(f.category))
       .map(f => ({ f, score: [...words(f)].filter(w => sourceWords.has(w)).length + (f.sentiment_label === source.sentiment_label ? 0.5 : 0) }))
       .filter(({ score }) => score >= 1)
@@ -4467,7 +4560,7 @@ const server = http.createServer((req, res) => {
   const renameMatch = url.pathname.match(/^\/chat\/conversations\/([^/]+)\/title$/);
   if (renameMatch && req.method === 'PUT') {
     collectJson(req, res, (body) => {
-      const result = renameAssistantSession(decodeURIComponent(renameMatch[1]), body);
+      const result = renameAssistantSession(decodeURIComponent(renameMatch[1]), body, sessionsOf(req));
       sendJson(res, result.status, result.payload);
     });
     return;
@@ -4476,7 +4569,7 @@ const server = http.createServer((req, res) => {
   // Handle feedback by ID
   if (req.method === 'GET' && url.pathname.startsWith('/feedback/') && url.pathname !== '/feedback/urgent' && url.pathname !== '/feedback/problems' && url.pathname !== '/feedback/entities' && url.pathname !== '/feedback/access') {
     const id = url.pathname.split('/')[2];
-    const item = mockFeedback.find(f => f.feedback_id === id && scopeAdmits(f.category));
+    const item = feedbackOf(req).find(f => f.feedback_id === id && scopeAdmits(f.category));
     if (item) {
       sendJson(res, 200, item);
     } else {
@@ -4489,7 +4582,8 @@ const server = http.createServer((req, res) => {
   // pages_scraped/items_found/errors, 'never_run' for scrapers without runs.
   if (req.method === 'GET' && url.pathname.match(/^\/scrapers\/[^/]+\/status$/)) {
     const id = url.pathname.split('/')[2];
-    const run = mockScraperRuns[id];
+    const foreign = readsOwnData(req) && !scrapersOf(req).some((scraper) => scraper.id === id);
+    const run = foreign ? undefined : mockScraperRuns[id];
     res.writeHead(200);
     res.end(JSON.stringify(run ?? {
       scraper_id: id, status: 'never_run', pages_scraped: 0, items_found: 0, errors: [],
@@ -4750,8 +4844,8 @@ const server = http.createServer((req, res) => {
   // Handle feedback form stats by ID
   if (req.method === 'GET' && url.pathname.match(/^\/feedback-forms\/[^/]+\/stats$/)) {
     const formId = url.pathname.split('/')[2];
-    const stats = mockFormStats[formId];
-    const form = mockFeedbackForms.find((item) => item.form_id === formId);
+    const form = formsOf(req).find((item) => item.form_id === formId);
+    const stats = form === undefined && readsOwnData(req) ? undefined : mockFormStats[formId];
     if (stats) {
       sendJson(res, 200, { success: true, form_id: formId, stats: form === undefined ? stats : listedStats(form, stats) });
     } else {

@@ -12,10 +12,9 @@
  *     name has no whitespace or `#`) and `lambda/shared/source_profiles.py`
  *     (`SOURCE_ID_RE`).
  *
- * LOCKSTEP: the SPA boundary (`frontend/src/assistant/approvals/userSchemas.ts`)
- * holds the same limits, roles and patterns, and the same argument shapes;
- * `userSchemas.lockstep.test.ts` reads this file (and the Python sources) and
- * fails when they drift. Field names and their order ARE the contract.
+ * The SPA's approval cards parse with these very schemas (through `@stream`: one declaration, no SPA copy);
+ * `userSchemas.lockstep.test.ts` reads the Python sources and fails when the routes' bounds drift from them.
+ * Field names and their order ARE the contract.
  */
 import { z } from 'zod';
 
