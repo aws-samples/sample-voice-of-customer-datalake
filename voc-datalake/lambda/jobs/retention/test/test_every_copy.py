@@ -263,11 +263,19 @@ class TestLineage:
         _artifact(aws, 'PERSONA#a', input_feedback_ids=['f1'])
         _artifact(aws, 'PERSONA#b', input_feedback_ids=['f1'])
         event = _job(aws, 'author', 'Account manager', legal_basis=BASIS)
-        # Budget for the registries phase (7.93.00: the marker and the index's one page), the one item, then the page
-        # of the pass's projects: it hands over carrying the project still to read.
-        budget = iter([900_000] * 2)
-        worker_context.get_remaining_time_in_millis.side_effect = lambda: next(budget, 0)
-        with patch.object(lineage, 'PAGE_SIZE', 1):
+        # The time runs out once the lineage pass has read its registry page (each step records its phase before it
+        # asks for the time: handler.py _step_walk), however many earlier reads the phases before it make (the
+        # registries, the item, 8.00.00's quarantined messages): it hands over carrying the project still to read.
+        phases: list[str] = []
+        real_progress = handler.record_progress
+
+        def progress(table: Any, run: dict[str, Any], phase: str) -> None:
+            phases.append(phase)
+            real_progress(table, run, phase)
+
+        worker_context.get_remaining_time_in_millis.side_effect = (
+            lambda: 0 if phases and phases[-1] == 'lineage' else 900_000)
+        with patch.object(lineage, 'PAGE_SIZE', 1), patch.object(handler, 'record_progress', side_effect=progress):
             assert handler.handle_event(event, worker_context)['status'] == 'continued'
             payload = invoke_mock.call_args.args[1]
             assert (payload['phase'], payload['run']['artifacts_marked']) == ('lineage', 0)
@@ -421,7 +429,10 @@ class TestBoards:
     def test_the_board_pass_hands_over_with_its_cursor(self, aws, worker_context, invoke_mock):
         _board_rows(aws)
         event = _job(aws, 'email', 'account.manager@example.com', legal_basis=BASIS)
-        budget = iter([900_000, 900_000, 900_000])
+        # The budget reads before the boards' first page: the items, the form tests, and (8.00.00, G210) the
+        # quarantined messages' three steps for an erasure by email (the deployment's place, the workspace listing,
+        # its re-walk: jobs/retention/quarantine.py); then the boards' first page, after which the run hands over.
+        budget = iter([900_000] * 6)
         worker_context.get_remaining_time_in_millis.side_effect = lambda: next(budget, 0)
         with patch.object(boards, 'PAGE_SIZE', 1):
             assert handler.handle_event(event, worker_context)['status'] == 'continued'

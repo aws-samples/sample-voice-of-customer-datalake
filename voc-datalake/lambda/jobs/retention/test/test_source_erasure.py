@@ -103,8 +103,9 @@ def test_a_low_budget_in_the_raw_sweep_hands_over_to_the_raw_phase(aws, worker_c
     _job(aws)
     for n in range(3):
         aws['s3'].put_object(Bucket=BUCKET, Key=f'raw/{SOURCE}/2026/01/0{n + 1}/orphan.json', Body=b'x')
-    # No items, so the only budget checks are the sweep's: one listing page, then none.
-    budget = iter([900_000, 0])
+    # No items, so the only budget checks are the quarantined messages' one step (8.00.00, G210: a whole-source
+    # erasure reaches the job's own place only) and the sweep's: one listing page, then none.
+    budget = iter([900_000, 900_000, 0])
     worker_context.get_remaining_time_in_millis.side_effect = lambda: next(budget, 0)
     with patch('shared.retention._MAX_VERSIONS_PER_DELETE', 2):
         result = handler.handle_event(EVENT, worker_context)
