@@ -19,23 +19,24 @@ import pytest
 from shared.exceptions import ValidationError
 from shared.persona_import import (
     DEFAULT_INPUT_TYPE,
-    DEFERRED_INPUT_TYPES,
+    PDF_MEDIA_TYPE,
+    PDF_NOT_READ_MESSAGE,
+    PDF_TEXT_FLAG,
     SUPPORTED_INPUT_TYPES,
-    deferred_type_message,
     normalise_input_type,
     validate_import_config,
 )
 
-ACCEPTS = 'Persona import accepts pasted text or an image.'
+ACCEPTS = 'Persona import accepts pasted text, an image or a PDF.'
 UNSUPPORTED_TYPE = f'Unsupported import type. {ACCEPTS}'
-PDF_DEFERRED = f'PDF import is not supported yet. {ACCEPTS}'
 EMPTY_CONTENT = (
     'There was nothing to read. Paste the persona description, or upload an '
-    'image, and try again.'
+    'image or a PDF, and try again.'
 )
 UNREADABLE_IMAGE = (
     'That image could not be read. Accepted: image/gif, image/jpeg, image/png, image/webp.'
 )
+NOT_A_PDF = 'That file is not a PDF. Accepted: application/pdf.'
 
 
 def _refusal(raw_input_type: object, content: object, media_type: object = None) -> str:
@@ -47,8 +48,10 @@ def _refusal(raw_input_type: object, content: object, media_type: object = None)
 
 class TestEveryRefusalIsTheExactSentenceTheUserReads:
     @pytest.mark.parametrize(('raw_input_type', 'content', 'media_type', 'message'), [
-        ('pdf', 'JVBERi0xLjQ=', 'application/pdf', PDF_DEFERRED),
-        (' PDF ', '', None, PDF_DEFERRED),
+        ('pdf', 'JVBERi0xLjQ=', 'image/png', NOT_A_PDF),
+        (' PDF ', 'JVBERi0xLjQ=', None, NOT_A_PDF),
+        ('pdf', 'JVBERi0xLjQ=', '', NOT_A_PDF),
+        ('pdf', '', 'application/pdf', EMPTY_CONTENT),
         ('spreadsheet', 'x', None, UNSUPPORTED_TYPE),
         (123, 'x', None, UNSUPPORTED_TYPE),
         (['pdf'], 'x', None, UNSUPPORTED_TYPE),
@@ -65,18 +68,15 @@ class TestEveryRefusalIsTheExactSentenceTheUserReads:
     def test_message_is_the_full_literal(self, raw_input_type, content, media_type, message):
         assert _refusal(raw_input_type, content, media_type) == message
 
-    def test_the_deferred_message_names_the_type_by_its_label(self):
-        assert DEFERRED_INPUT_TYPES == {'pdf': 'PDF'}
-        assert deferred_type_message('pdf') == PDF_DEFERRED
-
-    def test_the_two_type_refusals_share_one_accepts_sentence(self):
-        """Both end in the same sentence, so neither can drift to a dead end alone."""
-        pdf = _refusal('pdf', 'x')
+    def test_the_unsupported_type_refusal_says_what_is_accepted(self):
         other = _refusal('docx', 'x')
-        assert pdf.endswith(ACCEPTS)
         assert other.endswith(ACCEPTS)
-        assert pdf[:-len(ACCEPTS)] == 'PDF import is not supported yet. '
         assert other[:-len(ACCEPTS)] == 'Unsupported import type. '
+
+    def test_the_pdf_contract_names_its_media_type_and_its_mark(self):
+        """G187: the boundary reads a PDF's text and marks the job's config; the job refuses one without the mark."""
+        assert (PDF_MEDIA_TYPE, PDF_TEXT_FLAG) == ('application/pdf', 'pdf_text')
+        assert PDF_NOT_READ_MESSAGE == 'That PDF was not read. Upload it again.'
 
 
 class TestNormaliseInputType:
@@ -103,8 +103,8 @@ class TestNormaliseInputType:
 
 
 class TestAcceptedInputReturnsItsNormalisedType:
-    def test_the_allowlist_is_exactly_text_and_image(self):
-        assert SUPPORTED_INPUT_TYPES == ('text', 'image')
+    def test_the_allowlist_is_exactly_text_image_and_pdf(self):
+        assert SUPPORTED_INPUT_TYPES == ('text', 'image', 'pdf')
 
     @pytest.mark.parametrize(('raw_input_type', 'content', 'media_type', 'expected'), [
         (None, 'pasted persona notes', None, 'text'),
@@ -116,6 +116,8 @@ class TestAcceptedInputReturnsItsNormalisedType:
         ('image', 'aGVsbG8=', 'image/gif', 'image'),
         ('image', 'aGVsbG8=', 'image/webp', 'image'),
         (' Image ', 'aGVsbG8=', ' IMAGE/PNG ', 'image'),
+        ('pdf', 'JVBERi0xLjQ=', 'application/pdf', 'pdf'),
+        (' PDF ', 'JVBERi0xLjQ=', ' Application/PDF ', 'pdf'),
     ])
     def test_returns_the_normalised_type(self, raw_input_type, content, media_type, expected):
         assert validate_import_config(raw_input_type, content, media_type) == expected

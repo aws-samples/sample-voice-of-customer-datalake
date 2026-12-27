@@ -1,15 +1,11 @@
 /**
- * ImportPersonaModal — the PDF affordance must not come back.
+ * ImportPersonaModal — what it offers, and the PDF step (8.01.00, G187).
  *
- * PDF import was offered here and could not work: nothing in this platform
- * extracts text from a PDF, so the job handed the model a placeholder sentence
- * and the model invented a persona. The button is the part of that defect a user
- * actually meets, so it is gone, and the file picker no longer says it will take
- * a PDF.
+ * PDF import was once offered here while nothing read the file: the job handed the model a placeholder sentence and
+ * the model invented a persona. Since 8.01.00 the API reads the PDF's text first (lambda/shared/persona_import_pdf.py),
+ * so the option is back, with a step that takes a PDF and nothing else.
  *
- * Both halves are asserted in each test: "PDF is not rendered" is satisfied by a
- * component that renders nothing at all, so every absence check sits next to the
- * presence check for the two options that DO work.
+ * Presence is asserted beside every absence: "X is not rendered" is satisfied by a component that renders nothing.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
@@ -45,34 +41,79 @@ const defaultProps = {
 const OPTION_NAMES = {
   image: /Screenshot or card/i,
   text: /Paste content/i,
-  pdf: /pdf|Upload document/i,
+  pdf: /Upload document/i,
 } as const
 
 describe('ImportPersonaModal import type options', () => {
-  it('offers image and text, and does not offer PDF', () => {
+  it('offers image, PDF and text, each from the catalogue', () => {
     render(<ImportPersonaModal {...defaultProps} />)
 
-    // Presence half — without it, "no PDF" would also pass on a picker that
-    // rendered nothing at all.
-    expect(screen.getByRole('button', { name: OPTION_NAMES.image })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: OPTION_NAMES.text })).toBeInTheDocument()
-
-    // Absence half, scoped to buttons: an unrelated mention of PDF in prose
-    // cannot mask a returning button, and cannot fake a passing test either.
-    expect(screen.queryByRole('button', { name: OPTION_NAMES.pdf })).not.toBeInTheDocument()
+    for (const name of [OPTION_NAMES.image, OPTION_NAMES.pdf, OPTION_NAMES.text]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect([screen.getByText('PDF'), screen.getByText('Upload document')]).toHaveLength(2)
   })
 
-  it('renders no PDF option text anywhere in the modal', () => {
-    render(<ImportPersonaModal {...defaultProps} />)
+  it('switches to the PDF step', async () => {
+    const onTypeChange = vi.fn()
+    render(<ImportPersonaModal {...defaultProps} onTypeChange={onTypeChange} />)
 
-    // The locale keys (importPersona.pdf = "PDF", pdfDesc = "Upload document")
-    // are intentionally still in the catalogues, so this asserts they are not
-    // being READ, which is the thing that matters.
-    expect(screen.queryByText('PDF')).not.toBeInTheDocument()
-    expect(screen.queryByText('Upload document')).not.toBeInTheDocument()
-    // Control: the two options that do work are rendered from the same catalogue.
-    expect(screen.getByText('Screenshot or card')).toBeInTheDocument()
-    expect(screen.getByText('Paste content')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: OPTION_NAMES.pdf }))
+
+    expect(onTypeChange).toHaveBeenCalledWith('pdf')
+  })
+})
+
+describe('ImportPersonaModal PDF step', () => {
+  const pdf = () => new File(['%PDF-1.4'], 'persona.pdf', { type: 'application/pdf' })
+
+  it('asks for one PDF and says PDF files only, with no image picker', () => {
+    render(<ImportPersonaModal {...defaultProps} importType="pdf" />)
+
+    expect(screen.getByRole('heading', { name: 'Upload PDF Document' })).toBeInTheDocument()
+    expect(screen.getByText('PDF files only')).toBeInTheDocument()
+    expect(screen.getByLabelText('Upload PDF Document')).toHaveAttribute('accept', 'application/pdf,.pdf')
+    expect(screen.queryByRole('heading', { name: 'Upload Image' })).not.toBeInTheDocument()
+    // The info line names the type from the catalogue (importTypePdf).
+    expect(screen.getByText(/from your PDF document/)).toBeInTheDocument()
+  })
+
+  it('takes a picked PDF', async () => {
+    const onFileChange = vi.fn()
+    render(<ImportPersonaModal {...defaultProps} importType="pdf" onFileChange={onFileChange} />)
+
+    await userEvent.setup().upload(screen.getByLabelText('Upload PDF Document'), pdf())
+
+    expect(onFileChange).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('refuses a dropped image out loud and sends nothing', () => {
+    const onFileChange = vi.fn()
+    render(<ImportPersonaModal {...defaultProps} importType="pdf" onFileChange={onFileChange} />)
+
+    fireEvent.drop(screen.getByTestId('persona-pdf-dropzone'), {
+      dataTransfer: { files: [new File(['x'], 'shot.png', { type: 'image/png' })] },
+    })
+
+    expect(onFileChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('PDF files only')
+  })
+
+  it('takes a dropped PDF', () => {
+    const onFileChange = vi.fn()
+    render(<ImportPersonaModal {...defaultProps} importType="pdf" onFileChange={onFileChange} />)
+
+    fireEvent.drop(screen.getByTestId('persona-pdf-dropzone'), { dataTransfer: { files: [pdf()] } })
+
+    expect(onFileChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the chosen PDF by name', () => {
+    render(<ImportPersonaModal {...defaultProps} importType="pdf" importFileName="persona.pdf" />)
+
+    expect(screen.getByText('persona.pdf')).toBeInTheDocument()
+    expect(screen.getByText('Click to change file')).toBeInTheDocument()
   })
 })
 
@@ -85,7 +126,7 @@ describe('ImportPersonaModal file picker', () => {
     expectAcceptsImagesNotPdf(accept)
   })
 
-  it('tells the user which image formats are accepted, not "PDF files only"', () => {
+  it('tells the user which image formats are accepted, not "PDF files only" (the PDF step\'s words)', () => {
     render(<ImportPersonaModal {...defaultProps} importType="image" />)
 
     expect(screen.getByText('PNG, JPG, GIF, WebP')).toBeInTheDocument()

@@ -523,16 +523,18 @@ function importPersona(ctx) {
   let inputType = '';
   if (raw === undefined || raw === null) inputType = 'text';
   else if (typeof raw === 'string') inputType = raw.trim().toLowerCase() || 'text';
-  const accepts = 'Persona import accepts pasted text or an image.';
-  if (inputType === 'pdf') return bad(`PDF import is not supported yet. ${accepts}`);
-  if (inputType !== 'text' && inputType !== 'image') return bad(`Unsupported import type. ${accepts}`);
+  const accepts = 'Persona import accepts pasted text, an image or a PDF.';
+  if (!['text', 'image', 'pdf'].includes(inputType)) return bad(`Unsupported import type. ${accepts}`);
   const content = stringOr(ctx.body.content, '');
-  if (!content.trim()) return bad('There was nothing to read. Paste the persona description, or upload an image, and try again.');
+  if (!content.trim()) return bad('There was nothing to read. Paste the persona description, or upload an image or a PDF, and try again.');
   const mediaType = stringOr(ctx.body.media_type, '').trim().toLowerCase();
   if (inputType === 'image' && !CONVERSE_IMAGE_TYPES.includes(mediaType)) {
     return bad(`That image could not be read. Accepted: ${CONVERSE_IMAGE_TYPES.join(', ')}.`);
   }
-  const name = inputType === 'text' ? (content.trim().split('\n')[0].slice(0, 40) || 'Imported Persona') : 'Screenshot Persona';
+  // (8.01.00, G187) the API reads a PDF's text before the job; the mock takes any PDF as read.
+  if (inputType === 'pdf' && mediaType !== 'application/pdf') return bad('That file is not a PDF. Accepted: application/pdf.');
+  const names = { text: content.trim().split('\n')[0].slice(0, 40) || 'Imported Persona', image: 'Screenshot Persona', pdf: 'Document Persona' };
+  const name = names[inputType];
   return withMethodology(startJob(ctx.projectId, {
     jobType: 'import_persona', status: 'running', message: 'Persona import started.',
     runningStep: 'extracting_persona', errorMessage: 'Persona import failed',

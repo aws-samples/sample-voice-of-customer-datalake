@@ -81,8 +81,8 @@ it ("Methodology gaps"). A document with no stored block shows nothing.
 `document_type: prfaq | prd`, `origin: human`) is stored with `methodology: {evidence: 0}` and a `no_evidence`
 warning; the Documents tab says "Written by hand: cites no customer feedback yet."
 
-**Imported and copied personas.** A persona imported from an image or pasted text (`POST /projects/{id}/personas/import`,
-`POST /company-personas/import`, the persona importer job) or copied (`POST /projects/{id}/personas/copy`, promote to
+**Imported and copied personas.** A persona imported from an image, a PDF or pasted text
+(`POST /projects/{id}/personas/import`, `POST /company-personas/import`, the persona importer job) or copied (`POST /projects/{id}/personas/copy`, promote to
 the company library) is not generated from feedback, so it stores an evidence marker
 (`lambda/shared/persona_evidence_marker.py`):
 
@@ -97,6 +97,13 @@ The import START answer carries the same `methodology` block. Evidence is never 
 review id (the ids stay in the two existing fields, which an erasure already clears). The persona header shows
 "No customer evidence: imported" (or "copied from an imported persona" / "copied from a persona without reviews").
 An imported persona with no marker still shows the imported note from its `imported_from`.
+
+**A persona from a PDF** (8.01.00): `input_type: 'pdf'`, the file base64 in `content` and `media_type:
+application/pdf` (at most 4.5 MB). The projects API reads its text before any job exists, with the Documents
+Library's extraction (`lambda/shared/persona_import_pdf.py`: pypdf, never a model on the request path), and the
+importer job gets that text (at most 60,000 characters), marked `pdf_text`, never the file; the persona records
+`imported_from: pdf`. A PDF with no text layer (scanned pages), a locked or broken one, or a file that is not a PDF
+is refused with a 400 in words that say what works instead (an image, or the pasted text); nothing is guessed.
 
 **The one methodology refusal.** `POST /projects/{id}/build-prototype` on a project with no PRD and no PR/FAQ answers
 **409** `No PRD or PR/FAQ found for this project. Generate at least one first.` before any job row. Apart from the

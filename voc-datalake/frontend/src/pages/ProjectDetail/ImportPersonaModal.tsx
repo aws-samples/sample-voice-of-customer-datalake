@@ -1,25 +1,22 @@
 /**
- * ImportPersonaModal - Modal for importing personas from an image or pasted text
+ * ImportPersonaModal - Modal for importing personas from an image, a PDF or pasted text
  *
- * PDF USED TO BE OFFERED HERE and could not work. Nothing in this platform
- * extracts text from a PDF, so the file was never read: the job handed the model
- * a placeholder sentence instead and the model invented a persona from it, with
- * nothing in this UI to say so. A button that cannot work is the defect the user
- * actually meets, so the affordance is gone until a PDF extractor exists. The
- * API (lambda/api/projects_handler.py) and the job Lambda refuse `pdf` too — the
- * three layers are independent, because a UI that stops offering something does
- * not stop an old queued job or a hand-rolled caller.
+ * A PDF is offered again since 8.01.00 (G187): the API reads its text with the Documents Library's extraction before
+ * any job starts (lambda/shared/persona_import_pdf.py), and refuses one with nothing to read in words this modal
+ * shows. (It was once offered while nothing read the file, and the model invented a persona from a placeholder.)
  */
 import clsx from 'clsx'
-import { Upload, Image, FileText, CheckCircle, Loader2, AlertCircle } from 'lucide-react'
+import { Upload, Image, FileText, File as FileIcon, CheckCircle, Loader2, AlertCircle } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IMAGE_ACCEPT_ATTR } from '../../utils/imageInput'
 import { cancelFileDragEvent, usePersonaImageInput } from './usePersonaImageInput'
 import DialogClose from '../../components/DialogClose/DialogClose'
 import ModalShell from '../../components/ModalShell/ModalShell'
+import PersonaPdfUpload from './PersonaPdfUpload'
+import type { PersonaImportType } from '../../api/companyPersonasApi'
 
-type ImportType = 'image' | 'text'
+type ImportType = PersonaImportType
 
 // Only 'image' takes a file, so this is no longer a per-type choice. These four
 // are exactly the formats Bedrock Converse can read, and the API enforces the
@@ -32,12 +29,6 @@ type ImportType = 'image' | 'text'
 // three different sets.
 const ACCEPTED_FILE_TYPES = IMAGE_ACCEPT_ATTR
 
-// RETAINED DEAD KEYS, on purpose: `importPersona.pdf`, `pdfDesc`, `pdfOnly`,
-// `uploadPdf` and `importTypePdf` are still in all eight catalogues, already
-// translated, and unused until PDF extraction lands (tracked with the PDF work,
-// not here). i18n:check reports them as extra, which is informational — deleting
-// them would mean re-translating five strings later for no gain now.
-
 interface ImportPersonaModalProps {
   readonly importType: ImportType
   readonly importContent: string
@@ -49,6 +40,11 @@ interface ImportPersonaModalProps {
   readonly onClose: () => void
   readonly onImport: () => void
 }
+
+/** The import type as `aiImportDesc` names it (each key literal, so the locale audit sees it in use). */
+const IMPORT_TYPE_LABEL = {
+  image: 'importPersona.importTypeImage', pdf: 'importPersona.importTypePdf', text: 'importPersona.importTypeText',
+} as const satisfies Record<ImportType, string>
 
 // Import type button component
 function ImportTypeButton({
@@ -288,14 +284,9 @@ export default function ImportPersonaModal({
           {/* Import Type Selection */}
           <div>
             <h3 className="font-medium mb-3">{t('importPersona.importFrom')}</h3>
-            <div className="grid grid-cols-2 gap-3">
-              {/* A PDF button used to sit here. The `importPersona.pdf` and
-                  `importPersona.pdfDesc` keys are deliberately LEFT IN all eight
-                  locale catalogues, ready for when PDF returns: an unused key is
-                  informational in `npm run i18n:check`, whereas editing eight
-                  catalogues to delete two keys risks moving that gate's counts
-                  for no gain. */}
+            <div className="grid grid-cols-3 gap-3">
               <ImportTypeButton icon={Image} label={t('importPersona.image')} description={t('importPersona.imageDesc')} isSelected={importType === 'image'} onClick={() => onTypeChange('image')} />
+              <ImportTypeButton icon={FileIcon} label={t('importPersona.pdf')} description={t('importPersona.pdfDesc')} isSelected={importType === 'pdf'} onClick={() => onTypeChange('pdf')} />
               <ImportTypeButton icon={FileText} label={t('importPersona.text')} description={t('importPersona.textDesc')} isSelected={importType === 'text'} onClick={() => onTypeChange('text')} />
             </div>
           </div>
@@ -307,12 +298,13 @@ export default function ImportPersonaModal({
           {importType === 'image' && (
             <FileUploadSection importFileName={importFileName} onFileChange={onFileChange} />
           )}
+          {importType === 'pdf' && <PersonaPdfUpload fileName={importFileName} onFileChange={onFileChange} />}
           <TextInputSection importType={importType} importContent={importContent} onContentChange={onContentChange} />
 
           {/* Info */}
           <div className="bg-aim-subtle rounded-lg p-4 text-sm">
             <p className="text-aim">
-              <strong>{t('importPersona.aiPoweredImport')}</strong> {t('importPersona.aiImportDesc', { type: t(`importPersona.importType${importType.charAt(0).toUpperCase() + importType.slice(1)}`) })}
+              <strong>{t('importPersona.aiPoweredImport')}</strong> {t('importPersona.aiImportDesc', { type: t(IMPORT_TYPE_LABEL[importType]) })}
             </p>
           </div>
         </div>

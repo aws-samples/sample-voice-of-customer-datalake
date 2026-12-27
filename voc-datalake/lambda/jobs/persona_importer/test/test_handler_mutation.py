@@ -384,19 +384,19 @@ class TestTheJobRecord:
     def test_a_refusal_fails_the_job_under_the_import_prefix(
         self, run, mock_jobs_table, sample_job_event,
     ):
-        event = {**sample_job_event, 'import_config': {'input_type': 'pdf', 'content': 'x'}}
+        event = {**sample_job_event, 'import_config': {'input_type': 'docx', 'content': 'x'}}
         # A refusal is a terminal 4xx: the job fails and the handler returns
         # (no raise, so no Lambda error and no async-failure DLQ message).
         result = run(event)
 
         assert result == {
             'success': False,
-            'error': 'Persona import failed: PDF import is not supported yet. '
-                     'Persona import accepts pasted text or an image.',
+            'error': 'Persona import failed: Unsupported import type. '
+                     'Persona import accepts pasted text, an image or a PDF.',
         }
         assert _job_errors(mock_jobs_table) == [
-            ('Persona import failed: PDF import is not supported yet. '
-            'Persona import accepts pasted text or an image.'),
+            ('Persona import failed: Unsupported import type. '
+            'Persona import accepts pasted text, an image or a PDF.'),
         ]
         # Validation runs after the first progress tick, so the record shows the
         # step it was refused at before it is marked failed.
