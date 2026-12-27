@@ -7,7 +7,9 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { appVersion } from '../utils/connector-version';
-import { CDN_SIGNING_PARAMETER_ENV, deploymentParameterStatements } from '../utils/deployment-parameters';
+import {
+  CDN_SIGNING_PARAMETER_ENV, DIGEST_KEY_PARAMETER_ENV, deploymentParameterStatements, digestKeyParameterName,
+} from '../utils/deployment-parameters';
 import { corePolicyFor } from './api-core-policies';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
@@ -107,6 +109,10 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const projectsCore = corePolicyFor(ctx, projectsRole, PROJECTS_API_CORE_POLICY_ID,
     'The projects API\'s read of the URL-signing key pair, its member picker\'s user listing and its assist twin\'s invoke');
   projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, cdnSigningParameterName, 'read'));
+  // (8.01.00, G79) The deployment's digest key: a review link's reviewer counters (`DCRATE#`) name the reviewer's address
+  // by its HMAC (shared/deployment_digest.py, shared/document_share.py), the same exact statements on that one name.
+  const digestKeyName = digestKeyParameterName(ctx.prefixed);
+  projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, digestKeyName, 'read'));
   // Member picker / invite resolution for per-project sharing. ListUsers
   // only: the projects Lambda never administers users (that stays with
   // UsersApi), it just resolves a sub/prefix to an enabled user.
@@ -163,6 +169,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
       AVATARS_CDN_URL: avatarsCdnUrl,
       PROTOTYPES_CDN_URL: prototypesCdnUrl,
       [CDN_SIGNING_PARAMETER_ENV]: cdnSigningParameterName,
+      [DIGEST_KEY_PARAMETER_ENV]: digestKeyName,
       CDN_SIGNING_KEY_PAIR_ID: cdnSigningKeyPairId,
       USER_POOL_ID: userPool.userPoolId,
       // The two pools the /review routes' board authorizer accepts (shared/engagement_identity.py

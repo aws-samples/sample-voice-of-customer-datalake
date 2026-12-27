@@ -43,8 +43,14 @@
  * exists but holds no usable key pair (a hand edit) is never overwritten: the
  * create refuses it (ParameterAlreadyExists) and the deploy stops, naming it.
  *
+ * THE DIGEST KEY (8.01.00, G79). The same resource mints, once, the
+ * deployment's digest key (`DigestParameterName`, `/[<prefix>-]voc/digest/key`):
+ * 32 random bytes, hex, that keys the HMAC a short-lived row names a person's
+ * address by (lambda/shared/deployment_digest.py). An existing value is never
+ * replaced (a new key only starts the counters again, but nothing gains from it).
+ *
  * DELETE. With `RemoveOnDelete` = 'true' (`-c protectData=false`: deleting the
- * stack is a full cleanup) the stack's delete removes both parameters; otherwise
+ * stack is a full cleanup) the stack's delete removes every parameter; otherwise
  * they stay, like every other store of the deployment's data (docs/deployment.md).
  */
 const crypto = require('crypto');
@@ -58,6 +64,14 @@ const PHYSICAL_RESOURCE_ID = 'voc-cdn-signing-keys';
 
 /** CloudFront requires 2048-bit RSA for signing keys. */
 const MODULUS_LENGTH = 2048;
+
+/** The digest key's length in bytes (lambda/shared/deployment_digest.py `KEY_BYTES`). */
+const DIGEST_KEY_BYTES = 32;
+
+/** A fresh digest key: 32 random bytes, hex. */
+function generateDigestKey() {
+  return crypto.randomBytes(DIGEST_KEY_BYTES).toString('hex');
+}
 
 function generateKeyPair() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
@@ -183,6 +197,13 @@ async function copyDesignTokens(props, parameters, secrets) {
   if (tokens !== null) await parameters.create(props.DesignParameterName, tokens, props.KeyId);
 }
 
+/** The deployment's digest key minted once into its parameter, when it does not exist yet (never replaced). */
+async function ensureDigestKey(props, parameters, generate) {
+  if (!props.DigestParameterName) return;
+  if ((await parameters.get(props.DigestParameterName)) !== undefined) return;
+  await parameters.create(props.DigestParameterName, generate(), props.KeyId);
+}
+
 /**
  * The actual logic, with its collaborators injected so tests need no AWS SDK.
  *
@@ -202,7 +223,7 @@ async function onEvent(event, deps) {
   if (requestType === 'Delete') {
     // Kept unless the deployment deletes its data with the stack (-c protectData=false).
     if (props.RemoveOnDelete === 'true') {
-      for (const name of [props.ParameterName, props.DesignParameterName]) {
+      for (const name of [props.ParameterName, props.DesignParameterName, props.DigestParameterName]) {
         if (name) await parameters.remove(name);
       }
     }
@@ -216,6 +237,7 @@ async function onEvent(event, deps) {
   const secrets = deps?.secrets ?? defaultSecretsClient();
   const pair = await ensureKeyPair(props, parameters, secrets, deps?.generateKeyPair ?? generateKeyPair);
   await copyDesignTokens(props, parameters, secrets);
+  await ensureDigestKey(props, parameters, deps?.generateDigestKey ?? generateDigestKey);
 
   return {
     PhysicalResourceId: PHYSICAL_RESOURCE_ID,
@@ -231,6 +253,7 @@ exports.handler = async (event) => onEvent(event);
 
 exports.onEvent = onEvent;
 exports.generateKeyPair = generateKeyPair;
+exports.generateDigestKey = generateDigestKey;
 exports.readKeyMaterial = readKeyMaterial;
 exports.readTokens = readTokens;
 exports.PHYSICAL_RESOURCE_ID = PHYSICAL_RESOURCE_ID;

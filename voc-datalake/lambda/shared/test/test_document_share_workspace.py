@@ -16,7 +16,6 @@ from moto import mock_aws
 
 from shared import document_share as ds
 from shared import ws_repo
-from shared.document_comments import email_digest
 from shared.exceptions import ConflictError, NotFoundError
 from shared.project_keys import comments_pk, project_pk, review_link_key, review_link_registry_pk
 from shared.review_share_audience import share_key
@@ -148,7 +147,7 @@ def test_revoking_a_workspace_link_revokes_that_one_only(table):
 def test_a_reviewers_writes_are_counted_in_the_links_workspace(table):
     ds.count_reviewer_write(table, SHARE_ID, REVIEWER, workspace=A)
     ds.count_reviewer_write(table, SHARE_ID, REVIEWER, workspace=None)
-    rate = f'DCRATE#{SHARE_ID}#{email_digest(REVIEWER)}'
+    rate = f'DCRATE#{SHARE_ID}#{ds.reviewer_digest(REVIEWER)}'
     assert [row['n'] for row in partition_items(table, f'WS#{A.ws}#{rate}')] == [1]
     assert [row['n'] for row in partition_items(table, rate)] == [1]
     assert partition_items(table, f'WS#{B.ws}#{rate}') == []

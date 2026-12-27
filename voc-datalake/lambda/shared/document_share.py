@@ -7,7 +7,8 @@ One ACTIVE link per series. Rows in the projects table:
   PreSignUp trigger (``shared.review_share_audience``). Kept after revocation or expiry, with a
   DynamoDB ``ttl`` 30 days past expiry, so an old link answers "no longer valid" for a while.
 - ``DCOMMENTS#{project_id}#{series_id}`` / ``SHARE``: which link is the series' current one.
-- ``DCRATE#{share_id}#{email digest}`` / ``{UTC day}``: a reviewer's comments that day (``ttl``).
+- ``DCRATE#{share_id}#{reviewer digest}`` / ``{UTC day}``: a reviewer's comments that day (``ttl``; since 8.01.00 the
+  digest is the address's HMAC under the deployment's digest key, ``reviewer_digest``).
 
 Anyone who can EDIT the project creates or revokes the link (the route's gate); a reviewer signs
 in with the board pool's emailed code and may read the newest version and comment, nothing else.
@@ -38,7 +39,7 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 from shared.aws import cancelled_by_condition, is_conditional_check_failure
-from shared.document_comments import email_digest
+from shared.deployment_digest import address_digest
 from shared.dynamo_paging import iter_query
 from shared.dynamo_values import plain
 from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
@@ -374,12 +375,23 @@ def require_share_for(table: Any, share_id: str, email_lc: str, *,
     return share, workspace
 
 
+#: How many hex characters of the keyed digest name a reviewer in a counter's key (the length the bare one had).
+REVIEWER_DIGEST_CHARS: Final = 24
+
+
+def reviewer_digest(email_lc: str) -> str:
+    """(8.01.00, G79) A reviewer's address in a daily counter's key: keyed by the deployment's digest key
+    (shared/deployment_digest.py), so no one who reads the table and knows an address can tell whether that person
+    reviewed; before 8.01.00 a bare SHA-256 (those rows expire with their ``ttl``)."""
+    return address_digest(email_lc, length=REVIEWER_DIGEST_CHARS)
+
+
 def count_reviewer_write(table: Any, share_id: str, email_lc: str, *, workspace: WorkspaceScope | None) -> None:
     """One more reviewer write today; 429 ``rate_limited`` past the daily budget (the link's workspace when given)."""
     day = datetime.now(UTC).strftime('%Y-%m-%d')
     try:
         scoped_calls(table, workspace).update_item(
-            Key={'pk': reviewer_rate_pk(share_id, email_digest(email_lc), workspace=workspace), 'sk': day},
+            Key={'pk': reviewer_rate_pk(share_id, reviewer_digest(email_lc), workspace=workspace), 'sk': day},
             UpdateExpression='ADD n :one SET #ttl = :ttl',
             ConditionExpression='attribute_not_exists(n) OR n < :max',
             ExpressionAttributeNames={'#ttl': 'ttl'},

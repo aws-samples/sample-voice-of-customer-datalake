@@ -773,7 +773,7 @@ member's own membership; every route in the cross-workspace suite); reads for ev
 | POST | `/review/{share_id}/comments[/{cid}/replies]` | BOARD authorizer, throttled 10 rps / 20: a comment / reply (40 writes a day per reviewer and link, 429 `rate_limited`) |
 
 Rows (projects table): `DCOMMENTS#{project}#{series}` / `C#{id}` (threads) and `SHARE`, `DOCSHARE#{share_id}` / `META`
-(the link, `ttl`), `DCRATE#{share_id}#{email digest}` / `{day}`. Page `/review/:shareId` (outside `ProtectedRoute`).
+(the link, `ttl`), `DCRATE#{share_id}#{email digest}` / `{day}` (the digest keyed by the deployment's digest key since 8.01.00, docs/deployment.md "The digest key"). Page `/review/:shareId` (outside `ProtectedRoute`).
 
 ### Ballots (ballots_handler.py, `voc-ballots-api`) — room votes on one Prioritization row
 | Method | Path | Auth | Description |

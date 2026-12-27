@@ -3,13 +3,14 @@
 Against moto: create is a transaction, revoke and the rate counter are conditional
 updates, and those conditions are the behaviour.
 """
+import hashlib
 from datetime import UTC, datetime
 
 import pytest
 from moto import mock_aws
 
 from shared import document_share as ds
-from shared.document_comments import comments_pk, email_digest
+from shared.document_comments import comments_pk
 from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.review_share_audience import is_share_id, share_key
 from shared.test.moto_tables import create_pk_sk_table
@@ -40,7 +41,15 @@ def _index_key(project_id='p1'):
 
 
 def _rate_key(share_id, email, day):
-    return {'pk': f'DCRATE#{share_id}#{email_digest(email)}', 'sk': day}
+    return {'pk': f'DCRATE#{share_id}#{ds.reviewer_digest(email)}', 'sk': day}
+
+
+def test_a_reviewers_counter_key_is_keyed_by_the_deployment_digest_key_not_a_bare_sha256():
+    """(8.01.00, G79) Anyone who reads the table and knows an address cannot recompute the counter's key."""
+    digest = ds.reviewer_digest(REVIEWER)
+    assert len(digest) == ds.REVIEWER_DIGEST_CHARS
+    assert digest != hashlib.sha256(REVIEWER.encode()).hexdigest()[:24]
+    assert digest == ds.reviewer_digest(f'  {REVIEWER.upper()} ')
 
 
 def _create(table, **values):

@@ -20,6 +20,7 @@ import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantExactReads, grantKeyScopedWrites } from '../utils/table-write-grants';
 import { emailSenderOf, sesSendStatement } from '../utils/email-sender';
 import { appVersion } from '../utils/connector-version';
+import { DIGEST_KEY_PARAMETER_ENV, digestKeyParameterName, grantDeploymentParameter } from '../utils/deployment-parameters';
 import { ENGAGEMENT_API_FUNCTION_BASE_NAME, RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { functionArnByName } from './api-assist-workers';
@@ -92,6 +93,11 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   rawDataBucket.grantPut(role, 'raw/feature_requests/*');
   rawDataBucket.grantPut(role, WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS);
   if (sender !== undefined) role.addToPolicy(sesSendStatement(stack, sender));
+  // (8.01.00, G79) The deployment's digest key (lib/utils/deployment-parameters.ts): an `anyone` board's daily counters
+  // and a +1's delete record name a person's address by its HMAC (shared/deployment_digest.py); GetParameter on that
+  // one name and the key's Decrypt through SSM for it alone.
+  const digestKeyName = digestKeyParameterName(ctx.prefixed);
+  grantDeploymentParameter(stack, role, kmsKey, digestKeyName, 'read');
   // The send continuation invokes this function by NAME: grantInvoke() would make the role's
   // policy depend on the function that depends on the role.
   role.addToPolicy(new iam.PolicyStatement({
@@ -129,6 +135,7 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
       ENGAGEMENT_FUNCTION: functionName,
       // (8.01.00, G103) the retention worker (VocProcessingStack), by name: a participant's erasure by id starts it
       RETENTION_FUNCTION: retentionFunctionName,
+      [DIGEST_KEY_PARAMETER_ENV]: digestKeyName,
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: ENGAGEMENT_API_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',
