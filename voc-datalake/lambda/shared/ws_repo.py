@@ -36,7 +36,7 @@ only ever reads and writes its own rows and objects. This module is the one plac
   transaction (``WorkspaceTable.transact_write_items``'s ``outside``), its strongly consistent read, and its
   conditional delete. One of the two keys outside a workspace the layer writes for one; as a caller's own entry,
   ``ws_table`` refuses it.
-* ``route_share_id`` / ``read_share_route`` (``find_share_route``) / ``release_share_route``: the other one (since
+* ``route_share_id`` / ``find_share_route`` / ``release_share_route``: the other one (since
   7.37.00, 3e), a review link's deployment-wide routing row ``DOCSHARE#{id}`` / ``META`` (its stored id, a hash since
   8.00.00) naming the workspace the link is kept in: an
   ``OutsideEntry`` of kind ``route`` (with the link's ``ttl``) put the same way, the one GetItem the reviewer routes
@@ -98,7 +98,7 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
     voc-projects    pk PROJECT_ID#{project id}  sk CLAIM (deployment-wide: ``claim_project_id``, ``project_claim``,
                     ``release_project_claim``)
                     pk DOCSHARE#{stored link id}  sk META (deployment-wide; a workspace's link's route:
-                    ``route_share_id``, ``read_share_route``, ``find_share_route``, ``release_share_route``)
+                    ``route_share_id``, ``find_share_route``, ``release_share_route``)
     raw bucket      ws/{ws}/raw/{source}/{yyyy}/{mm}/{dd}/{stem}/{sha16}.json, ws/{ws}/silver/..., ws/{ws}/...,
                     ws/{ws}/exports/{export id}/… (``ExportObjects``)
     SSM parameters  {prefix}/{ws}/credentials/{plugin} (prefix /voc/ws, /<deployment prefix>-voc/ws in a prefixed
@@ -201,7 +201,6 @@ __all__ = [
     'plugin_config_key',
     'plugin_config_pk',
     'project_claim',
-    'read_share_route',
     'release_project_claim',
     'release_share_route',
     'reprocess_job_pk',
@@ -1034,7 +1033,7 @@ def route_share_id(share_id: str, *, workspace: WorkspaceScope, routed_at: str, 
 
 
 class SharedLink(NamedTuple):
-    """What a review link id's ``DOCSHARE#{id}`` row names (``read_share_route``): the deployment's link itself
+    """What a review link id's ``DOCSHARE#{id}`` row names (``find_share_route``): the deployment's link itself
     (``share``, ``scope`` None); a workspace's routing row (``scope``, ``share`` None: the link is that workspace's own
     row); or nothing (both None: no row, or a row naming anything but a workspace id, never read as the
     deployment's)."""
@@ -1043,22 +1042,11 @@ class SharedLink(NamedTuple):
     scope: WorkspaceScope | None
 
 
-def read_share_route(table: Any, share_id: str) -> SharedLink:
-    """One strongly consistent GetItem of ``DOCSHARE#{share_id}`` / ``META`` in voc-projects, by the link's STORED id
-    (``_share_route_key``), read as shared/review_share_audience.py ``routing_of`` reads it: a row naming no workspace
-    is the deployment's link, a routing row gives its workspace's scope (built here), and a row naming anything but a
-    workspace id gives nothing, so the caller refuses it. A presented id is resolved by ``find_share_route``.
-
-    A caller uses the scope only to route: it reads the link from that workspace (shared/project_keys.py
-    ``review_link_key``), keeps it only when it is the link of this id (``routed_share``), and never echoes the
-    workspace id it found."""
-    response = table.get_item(Key=_share_route_key(share_id), ConsistentRead=True)
-    return _shared_link(response.get('Item'))
-
-
 def find_share_route(table: Any, share_id: str) -> tuple[str, SharedLink]:
     """A PRESENTED review link id's row (the reviewer routes', 8.00.00, G78): its stored id and what its
-    ``DOCSHARE#`` row names (``read_share_route``'s answer). The hashed key is read first, then, only when it holds no
+    ``DOCSHARE#`` row names (read as shared/review_share_audience.py ``routing_of`` reads it: a row naming no workspace
+    is the deployment's link, a routing row gives its workspace's scope, built here, and a row naming anything but a
+    workspace id gives nothing, so the caller refuses it). The hashed key is read first, then, only when it holds no
     row, the id itself, a link made before 8.00.00 (shared/review_share_audience.py ``first_stored``, the legacy
     window): one strongly consistent GetItem for every link made since, two for an older one or a wrong id, each the
     same point read whatever the id. Only an ``shr_`` id is looked up (``OutOfScopeError`` otherwise), so a stored

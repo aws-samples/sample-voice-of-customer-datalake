@@ -1551,6 +1551,18 @@ def _carry_card(card: CarriedCard | None, projects_table: Any, project_id: str, 
           actor=stored_actor(doc_config.get(REQUESTED_BY_CONFIG)) or {}, workspace=workspace)
 
 
+def _ui_language_hint(doc_config: dict, *, otherwise: str) -> str:
+    """The prompt's UI language line: Korean when the build asks for it, else ``otherwise``."""
+    korean = str(doc_config.get('response_language')).startswith('ko')
+    return 'Write the UI text in Korean.' if korean else otherwise
+
+
+def _prototype_source_section(label: str, document: dict | None) -> str:
+    """The prompt's section of one source document (``label``), its content capped; '' without content."""
+    text = (document or {}).get('content', '')[:PROTOTYPE_PER_DOC_CAP]
+    return f'\n\n{label}:\n{text}' if text else ''
+
+
 def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
                         workspace: WorkspaceScope | None) -> dict:
     """
@@ -1601,14 +1613,10 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
 
     title = doc_config.get('title') or default_prototype_title(prd, prfaq, f'Prototype: {project_name}')
 
-    prd_text = (prd or {}).get('content', '')[:PROTOTYPE_PER_DOC_CAP]
-    prfaq_text = (prfaq or {}).get('content', '')[:PROTOTYPE_PER_DOC_CAP]
+    prd_section = _prototype_source_section('PRD', prd)
+    prfaq_section = _prototype_source_section('PR/FAQ', prfaq)
 
-    prd_section = f'\n\nPRD:\n{prd_text}' if prd_text else ''
-    prfaq_section = f'\n\nPR/FAQ:\n{prfaq_text}' if prfaq_text else ''
-
-    korean = str(doc_config.get('response_language')).startswith('ko')
-    lang_hint = 'Write the UI text in Korean.' if korean else 'Match the language of the brief.'
+    lang_hint = _ui_language_hint(doc_config, otherwise='Match the language of the brief.')
 
     # Optional brand targeting: doc_config.brand (e.g. "UNNI" or a domain). When
     # absent, the system prompt's neutral defaults apply.
@@ -1961,8 +1969,7 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
                                   else ('', [], []))
 
     project_name = _project_name(projects_table, project_id, workspace=workspace)
-    korean = str(doc_config.get('response_language')).startswith('ko')
-    lang_hint = 'Write the UI text in Korean.' if korean else 'Match the language of the existing prototype.'
+    lang_hint = _ui_language_hint(doc_config, otherwise='Match the language of the existing prototype.')
     # The grounding a revision gets: company knowledge in the system prompt, and the design
     # system unless the base was built without it (a revision inherits that choice).
     grounding = _document_grounding(doc_config, fallback_query=str(base.get('title') or ''), workspace=workspace)

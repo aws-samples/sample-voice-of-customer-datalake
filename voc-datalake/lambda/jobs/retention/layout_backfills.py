@@ -67,7 +67,7 @@ STEP_PLANS: Final = 'plans_registry'
 STEPS: Final = (STEP_COUNTERS, STEP_PLANS)
 PROGRESS_PK: Final = 'LAYOUTBACKFILL'
 FIRST_AT: Final = 'first_at'
-PASS_AT: Final = 'pass_at'
+STARTED_AT: Final = 'pass_at'   # this pass's start (the stored field keeps its name)
 START: Final = 'start'
 STEP_NO: Final = 'step_no'
 DONE: Final = 'done'
@@ -220,12 +220,12 @@ def step(tables: Mapping[str, Any], name: str, now: datetime) -> bool:
     if waiting(read, now):
         return True
     new_pass = read.get(DONE) is True or not read
-    pass_at = now if new_pass else (_stamp(read, PASS_AT) or now)
+    pass_at = now if new_pass else (_stamp(read, STARTED_AT) or now)
     first_at = _stamp(read, FIRST_AT) or now
     rows, following = spec.scan(target, None if new_pass else checked_key(read.get(START)))
     fixed = sum(spec.fix(target, row, now) for row in rows if isinstance(row, Mapping))
     ended = following is None
-    if not _save(aggregates, name, read, {FIRST_AT: first_at.isoformat(), PASS_AT: pass_at.isoformat(),
+    if not _save(aggregates, name, read, {FIRST_AT: first_at.isoformat(), STARTED_AT: pass_at.isoformat(),
                                           START: following, DONE: ended, STEP_NO: int(read.get(STEP_NO) or 0) + 1,
                                           FIXED: int(read.get(FIXED) or 0) + fixed, 'updated_at': now.isoformat()}):
         return False

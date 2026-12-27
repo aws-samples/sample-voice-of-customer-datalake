@@ -134,7 +134,7 @@ def test_a_delete_stopped_in_a_sweep_keeps_the_actor_who_decided_it(table):
     import projects
 
     table.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1'})
-    with patch.object(projects, '_sweep_project_objects', side_effect=RuntimeError('S3 down')), \
+    with patch.object(projects, 'sweep_project_objects', side_effect=RuntimeError('S3 down')), \
             pytest.raises(RuntimeError):
         _delete(OWNER)
     assert _delete(ADMIN) == {'success': True}

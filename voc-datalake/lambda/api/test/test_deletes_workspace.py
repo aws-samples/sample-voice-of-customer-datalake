@@ -412,7 +412,7 @@ def test_a_stopped_workspace_delete_is_resumed_by_its_owner_or_the_workspaces_ad
                                'title': 'notes', 'content': 'x', 'created_at': NOW})
     world.table.put_item(Item={**project_registry_key(P_ED, workspace=_scope(WS_A)), 'created_at': NOW})
     assert _live_in_registry(world, P_ED) == (True, True)
-    with patch.object(projects, '_sweep_project_objects', side_effect=RuntimeError('S3 down')):
+    with patch.object(projects, 'sweep_project_objects', side_effect=RuntimeError('S3 down')):
         assert world('DELETE', f'/projects/{P_ED}', ED, ws=WS_A)[0] == 500
     assert (_item(world, pk, 'META')['status'], _item(world, pk, 'DOC#d1') is not None) == ('deleting', True)
     assert _live_in_registry(world, P_ED) == (True, False)

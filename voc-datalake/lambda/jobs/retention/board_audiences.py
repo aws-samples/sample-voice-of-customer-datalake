@@ -137,10 +137,11 @@ def _without(table: Any, key: Mapping[str, str], path: tuple[str, ...], address:
                               ConditionExpression=f'{where} = :old', ExpressionAttributeNames=names,
                               ExpressionAttributeValues={':new': [e for e in current if e != address],
                                                          ':old': current})
-            return True
         except ClientError as exc:
             if not is_conditional_check_failure(exc):
                 raise
+        else:
+            return True
     raise AudienceKeptChanging('A board audience kept changing while an address was being erased from it')
 
 

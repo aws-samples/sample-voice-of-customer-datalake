@@ -239,7 +239,7 @@ class TestWorkspaces:
         state = {'kinds': {'assistant': {'after': '2026-12-02'}, 'chat': {'after': '2026-12-01'}}}
         assert review_backfill.indexed_until(state) == '2026-12-01'
         assert review_backfill.indexed_until({'kinds': {'assistant': {'after': '2026-12-02'}}}) == ''
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='a carried workspace citation walk is not one'):
             review_backfill.workspace_step({'aggregates': aws['aggregates']}, SCOPE, {'part': 'elsewhere'})
 
     def test_an_index_row_never_names_another_scopes_artifact(self, aws):

@@ -114,7 +114,7 @@ class TestSweepWithoutABucketWarnsAndTouchesNothing:
         monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
         with patch.object(projects, '_delete_objects_under_prefix') as prefix_sweep, \
                 patch.object(projects, '_delete_project_avatar_objects') as avatar_sweep:
-            projects._sweep_project_objects('proj-1', ['persona_1'], workspace=None)
+            projects.sweep_project_objects('proj-1', ['persona_1'], workspace=None)
         prefix_sweep.assert_not_called()
         avatar_sweep.assert_not_called()
         log.warning.assert_called_once_with(
@@ -126,7 +126,7 @@ class TestSweepWithoutABucketWarnsAndTouchesNothing:
         monkeypatch.setenv('RAW_DATA_BUCKET', 'the-bucket')
         with patch.object(projects, '_delete_objects_under_prefix') as prefix_sweep, \
                 patch.object(projects, '_delete_project_avatar_objects') as avatar_sweep:
-            projects._sweep_project_objects('proj-1', ['persona_1'], workspace=None)
+            projects.sweep_project_objects('proj-1', ['persona_1'], workspace=None)
         assert prefix_sweep.call_args_list == [
             call('proj-1', 'the-bucket', projects.prototype_project_prefix('proj-1', workspace=None)),
             call('proj-1', 'the-bucket', projects.product_docs_project_prefix('proj-1', workspace=None)),
@@ -155,7 +155,7 @@ class TestDeleteProject:
                 patch.object(projects, '_start_project_deletion', return_value=None) as fence, \
                 patch.object(projects, '_iter_partition_keys', return_value=iter(())), \
                 patch.object(projects, '_delete_project_job_rows'), \
-                patch.object(projects, '_sweep_project_objects'):
+                patch.object(projects, 'sweep_project_objects'):
             assert projects.delete_project('proj-1', workspace=None) == {'success': True}
 
         now = fence.call_args.args[2]
@@ -530,7 +530,7 @@ class TestDeleteProjectSweepsBothPartitionsAndCollectsPersonaIds:
                 patch.object(projects, '_iter_partition_keys',
                              side_effect=[iter(project_keys), iter(version_keys)]) as keys, \
                 patch.object(projects, '_delete_project_job_rows') as jobs, \
-                patch.object(projects, '_sweep_project_objects') as sweep:
+                patch.object(projects, 'sweep_project_objects') as sweep:
             projects.delete_project('proj-1', workspace=None)
         return keys, jobs, sweep, batch
 

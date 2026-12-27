@@ -32,7 +32,8 @@ def _put(value: str) -> None:
 
 
 @mock_aws
-def test_the_digest_is_the_hmac_of_the_trimmed_lower_cased_address_under_the_parameters_key(real_reader, monkeypatch):
+@pytest.mark.usefixtures('real_reader')
+def test_the_digest_is_the_hmac_of_the_trimmed_lower_cased_address_under_the_parameters_key(monkeypatch):
     monkeypatch.setenv(deployment_digest.DIGEST_KEY_PARAMETER_ENV, NAME)
     _put(KEY_HEX)
     expected = hmac.new(bytes.fromhex(KEY_HEX), b'ann@x.example', hashlib.sha256).hexdigest()
@@ -42,7 +43,8 @@ def test_the_digest_is_the_hmac_of_the_trimmed_lower_cased_address_under_the_par
 
 
 @mock_aws
-def test_an_unset_name_refuses(real_reader, monkeypatch):
+@pytest.mark.usefixtures('real_reader')
+def test_an_unset_name_refuses(monkeypatch):
     monkeypatch.delenv(deployment_digest.DIGEST_KEY_PARAMETER_ENV, raising=False)
     with pytest.raises(ConfigurationError):
         deployment_digest.address_digest('ann@x.example')
@@ -50,7 +52,8 @@ def test_an_unset_name_refuses(real_reader, monkeypatch):
 
 @pytest.mark.parametrize('value', ['not hex', 'ab' * 16])
 @mock_aws
-def test_a_key_that_is_not_32_hex_bytes_refuses(real_reader, monkeypatch, value):
+@pytest.mark.usefixtures('real_reader')
+def test_a_key_that_is_not_32_hex_bytes_refuses(monkeypatch, value):
     monkeypatch.setenv(deployment_digest.DIGEST_KEY_PARAMETER_ENV, NAME)
     _put(value)
     with pytest.raises(ConfigurationError):

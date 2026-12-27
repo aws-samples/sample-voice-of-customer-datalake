@@ -136,7 +136,9 @@ class TestHumanAndOverview:
         out = m.legacy_block('prfaq')
         assert (out['step'], out['skipped'], out['evidence'], out['legacy']) == ('prfaq', [], None, True)
         assert [w['code'] for w in out['warnings']] == ['legacy_document']
-        assert m.compact(out)['warnings'][0]['code'] == 'legacy_document'
+        compacted = m.compact(out)
+        assert compacted is not None
+        assert compacted['warnings'][0]['code'] == 'legacy_document'
 
     def test_a_human_document_citing_reviews_counts_them_and_has_no_warning(self):
         assert m.human_document('prd', 3) == {'step': 'prd', 'skipped': [], 'warnings': [], 'evidence': 3}

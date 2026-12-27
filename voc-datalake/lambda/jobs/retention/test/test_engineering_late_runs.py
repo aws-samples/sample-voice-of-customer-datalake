@@ -45,7 +45,7 @@ def _start(store: engineering_runs.RunStore, run_id: str, sub: str, at: int) -> 
     store.start(run_id, caps=engineering_runs.RunCaps(max_tasks=5), now=at, goal='Tidy the export', actor=sub)
 
 
-def _walk(table: Any, raced: Callable[[], None] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _walk(table: Any, raced: Callable[[], object] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """The scope's walk from its start, ``raced`` run once as its late pass begins (the race lands between them)."""
     run: dict[str, Any] = {}
     fired: list[bool] = []

@@ -29,7 +29,6 @@ from shared.ws_repo import (
     WorkspaceScope,
     claim_project_id,
     find_share_route,
-    read_share_route,
     release_share_route,
     route_share_id,
     ws_table,
@@ -281,9 +280,9 @@ def test_a_route_is_read_as_its_workspace_and_a_deployment_link_as_itself(table)
     table.put_item(Item={**share_key(SHARE_ID), 'workspace_id': A.ws, 'routed_at': 'x'})
     deployment_id = 'shr_' + 'e' * 32
     table.put_item(Item={**share_key(deployment_id), 'share_id': deployment_id})
-    assert read_share_route(table, SHARE_ID) == (None, A)
-    assert read_share_route(table, deployment_id) == ({**share_key(deployment_id), 'share_id': deployment_id}, None)
-    assert read_share_route(table, 'shr_' + 'f' * 32) == (None, None)
+    assert find_share_route(table, SHARE_ID)[1] == (None, A)
+    assert find_share_route(table, deployment_id)[1] == ({**share_key(deployment_id), 'share_id': deployment_id}, None)
+    assert find_share_route(table, 'shr_' + 'f' * 32)[1] == (None, None)
 
 
 def test_a_route_is_released_only_while_it_names_the_workspace(table):

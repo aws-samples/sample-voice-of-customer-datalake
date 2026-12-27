@@ -288,7 +288,7 @@ def _checked(carried: object) -> dict[str, Any]:
     through, at = carried['through'], carried['at']
     if through is not None and (not isinstance(through, str) or not through.startswith('RUN#')):
         raise ValueError(_BAD)
-    if at is not None and (not isinstance(at, Mapping) or frozenset(at) != {'key', 'version'}
+    if at is not None and (not isinstance(at, Mapping) or set(at) != {'key', 'version'}
                            or not all(isinstance(value, str) for value in at.values())):
         raise ValueError(_BAD)
     if not all(isinstance(carried[flag], bool) for flag in ('listed', 'young', 'checked')):
@@ -301,7 +301,7 @@ def _checked(carried: object) -> dict[str, Any]:
 
 
 def handle(event: Mapping[str, Any], tables: Mapping[str, Any], s3: Any, bucket: str, days: int,
-           time_left: Callable[[], bool], reinvoke: Callable[[dict[str, Any]], None],
+           time_left: Callable[[], bool], reinvoke: Callable[[dict[str, Any]], object],
            clock: Callable[[], datetime]) -> dict[str, Any]:
     """One invocation of the mode: the walk from the event's cursor (none: a day's start) while time is left, then a
     hand-over (``reinvoke``) or the day's outcome. Without the bucket or voc-engineering, nothing."""

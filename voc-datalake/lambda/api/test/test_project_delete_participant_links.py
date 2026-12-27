@@ -62,7 +62,7 @@ def world() -> Iterator[World]:
                       create_table_with_gsi1(resource, 'participants', PARTICIPANTS_LISTING_INDEX))
         with patch.object(projects, 'projects_table', found.projects), \
                 patch.object(projects, 'get_participants_table', return_value=found.participants), \
-                patch.object(projects, '_sweep_project_objects'), patch.object(projects, '_delete_project_job_rows'):
+                patch.object(projects, 'sweep_project_objects'), patch.object(projects, '_delete_project_job_rows'):
             yield found
 
 

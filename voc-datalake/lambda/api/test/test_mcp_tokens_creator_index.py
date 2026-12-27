@@ -202,12 +202,16 @@ class TestTheListCompletesTheIndex:
         _legacy_token(world, 'alice', 'tok_legacy0000000001')
         world.projects.put_item(Item=gt.creator_index_item(world.subs['alice'], 'tok_legacy0000000001', 'concurrent'))
         _list(world, 'alice')
-        assert _pointer(world, 'alice', 'tok_legacy0000000001')['created_at'] == 'concurrent'
+        pointer = _pointer(world, 'alice', 'tok_legacy0000000001')
+        assert pointer is not None
+        assert pointer['created_at'] == 'concurrent'
 
     def test_a_row_no_pointer_can_key_is_counted_on_the_mark_never_indexed(self, world):
         world.projects.put_item(Item={'pk': gt.GLOBAL_TOKEN_PK, 'sk': 'TOKEN#tok_x', 'token_id': 'tok_x'})
         _list(world, 'alice')
-        assert _mark(world)['skipped_malformed'] == 1
+        mark = _mark(world)
+        assert mark is not None
+        assert mark['skipped_malformed'] == 1
         pointers = world.projects.query(KeyConditionExpression=Key('pk').eq(gt.GLOBAL_TOKEN_PK)
                                         & Key('sk').begins_with(gt.CREATOR_INDEX_SK_PREFIX))['Items']
         assert pointers == []

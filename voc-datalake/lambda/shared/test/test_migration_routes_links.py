@@ -7,7 +7,7 @@ M2's docshares step copied each deployment link to default (``WS#{d}#DOCSHARE#{i
 default's link registry (``WS#{d}#DOCSHARE_IDS`` / ``{id}``); the deployment's row (``DOCSHARE#{id}`` / ``META``)
 still serves the reviewers. The route saves it whole to default's control partition, then overwrites it with
 default's routing row (``workspace_id``, ``routed_at``, the link's ``ttl``), so a reviewer's request reaches default's
-copy (shared/ws_repo.py ``read_share_route``). The module is loaded by path."""
+copy (shared/ws_repo.py ``find_share_route``). The module is loaded by path."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -78,8 +78,8 @@ def test_a_dry_run_counts_what_it_would_route_and_writes_nothing(routes, tables,
 
 def test_a_deployment_link_is_saved_then_routed_to_defaults_copy(routes, tables, store):
     """After the route a reviewer's request reads default's routing row and default's own copy of the link
-    (``read_share_route``); the deployment's row is kept whole in default's control partition."""
-    from shared.ws_repo import read_share_route
+    (``find_share_route``); the deployment's row is kept whole in default's control partition."""
+    from shared.ws_repo import find_share_route
 
     projects, workspaces = tables
     _without(projects, (f'DOCSHARE#{ELSEWHERE}', 'META'))
@@ -88,7 +88,7 @@ def test_a_deployment_link_is_saved_then_routed_to_defaults_copy(routes, tables,
     routing = rows_by_key(projects)[f'DOCSHARE#{ROUTED}', 'META']
     assert routing == {'pk': f'DOCSHARE#{ROUTED}', 'sk': 'META', 'workspace_id': WS,
                        'routed_at': NOW.isoformat(), 'ttl': TTL}
-    route = read_share_route(projects, ROUTED)
+    _stored, route = find_share_route(projects, ROUTED)
     assert route.share is None
     assert route.scope is not None
     assert route.scope.ws == WS

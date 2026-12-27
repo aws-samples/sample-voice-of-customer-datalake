@@ -155,6 +155,7 @@ def test_a_hand_over_carries_the_cursor_and_finishes(aws, engineering):
         return len(steps) % 2 == 1   # (one step an invocation)
 
     event: dict[str, Any] = {'mode': engineering_transcripts.MODE}
+    outcome: dict[str, Any] = {'status': 'not_run'}
     for _invocation in range(200):
         outcome = _expire(aws, engineering, time_left=one_step, event=event, reinvoke=handed.append)
         if outcome['status'] != 'handed_over':

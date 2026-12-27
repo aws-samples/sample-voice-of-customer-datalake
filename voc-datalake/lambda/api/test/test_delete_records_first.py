@@ -62,7 +62,9 @@ class TestADocumentsDelete:
             projects.delete_document(PROJECT, 'd1', workspace=None, actor=ACTOR)
         assert (refused.value.status_code, refused.value.message) == (503, DELETE_NOT_RECORDED)
         assert _row(refusing, 'DOC#d1') is not None
-        assert _row(refusing, 'META')['document_count'] == 1
+        meta = _row(refusing, 'META')
+        assert meta is not None
+        assert meta['document_count'] == 1
         assert _records(refusing) == []
 
 
@@ -76,7 +78,9 @@ class TestAPersonasDelete:
         with pytest.raises(DeleteNotRecorded):
             projects.delete_persona(PROJECT, 'pe1', workspace=None, actor=ACTOR)
         assert _row(refusing, 'PERSONA#pe1') is not None
-        assert _row(refusing, 'META')['persona_count'] == 1
+        meta = _row(refusing, 'META')
+        assert meta is not None
+        assert meta['persona_count'] == 1
         assert _records(refusing) == []
 
 

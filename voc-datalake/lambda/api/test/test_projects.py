@@ -23,7 +23,7 @@ ADMIN_CALLER = Caller(
 class TestDeleteProject:
     """Tests for delete_project function."""
 
-    @patch('projects._sweep_project_objects')
+    @patch('projects.sweep_project_objects')
     @patch('projects._delete_project_job_rows', MagicMock())
     @patch('projects._delete_project_review_links', MagicMock())
     @patch('projects.projects_table')
@@ -747,7 +747,7 @@ def test_document_delete_repairs_a_stale_zero_count_instead_of_blocking(mock_tab
     assert 'document_count = :observed_count' in update['ConditionExpression']
 
 
-@patch('projects._sweep_project_objects', MagicMock())
+@patch('projects.sweep_project_objects', MagicMock())
 @patch('projects._delete_project_job_rows', MagicMock())
 @patch('projects._delete_project_review_links', MagicMock())
 @patch('projects.projects_table')
@@ -782,10 +782,10 @@ def test_project_delete_retries_fence_when_tombstone_insert_loses(mock_table):
     assert 'if_not_exists(#deleting, :now)' in second_fence['UpdateExpression']
 
 
-@patch('projects.mark_persona_threads')
-@patch('projects.delete_persona_objects')
+@patch('projects.mark_persona_threads', MagicMock())
+@patch('projects.delete_persona_objects', MagicMock())
 @patch('projects.projects_table')
-def test_persona_delete_transaction_carries_status_tombstone_fence(mock_table, _objects, _marks):
+def test_persona_delete_transaction_carries_status_tombstone_fence(mock_table):
     mock_table.name = 'test-projects-table'
 
     from projects import delete_persona

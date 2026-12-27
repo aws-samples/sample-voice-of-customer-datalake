@@ -39,9 +39,9 @@ AXES = {'impact': 4, 'time_to_market': 3, 'confidence': 2, 'strategic_fit': 5}
 
 
 
-def _stored(table, sort_key: str) -> dict:
-    """The stored PRIORITIZATION item at `sort_key`; failing here names the key."""
-    item = table.get_item(Key={'pk': PARTITION, 'sk': sort_key}).get('Item')
+def _stored(table, sort_key: str, partition: str = PARTITION) -> dict:
+    """The stored item at `sort_key` (of the PRIORITIZATION partition unless named); failing here names the key."""
+    item = table.get_item(Key={'pk': partition, 'sk': sort_key}).get('Item')
     assert item is not None, f'no stored item at {sort_key}'
     return dict(item)
 
@@ -197,8 +197,7 @@ class TestTheRowLifecycleAgainstARealTable:
         row = _stored(aggregates, f'ROW#{row_id}')
         assert row['first_ballot_at']
         assert row['ballot_writes'] == Decimal(1)
-        ballot = aggregates.get_item(  # (8.00.00, G164) in the ballots' own partition
-            Key={'pk': BALLOTS, 'sk': f'BALLOT#{row_id}#user:alice'})['Item']
+        ballot = _stored(aggregates, f'BALLOT#{row_id}#user:alice', BALLOTS)  # (8.00.00, G164) the ballots' partition
         assert ballot['impact'] == Decimal(4)
         assert ballot['notes'] == 'ship it'
 

@@ -31,8 +31,6 @@ from shared.project_access import is_synthetic_subject
 FIELD: Final = 'ai_mode'
 #: The split's bucket for an AI-made artifact that records no way of working.
 UNKNOWN: Final = 'unknown'
-#: The split's buckets, in the dial's order, then ``UNKNOWN``.
-SPLIT: Final = (*ai_mode.MODES, UNKNOWN)
 
 
 def requester_mode(table: Any, subject: str, kind: str) -> str | None:

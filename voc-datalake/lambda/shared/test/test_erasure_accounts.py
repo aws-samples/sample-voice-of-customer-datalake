@@ -47,10 +47,10 @@ class _Pools:
                 return {'Username': name, 'UserAttributes': [{'Name': k, 'Value': v} for k, v in attributes.items()]}
         raise ClientError({'Error': {'Code': 'UserNotFoundException'}}, 'AdminGetUser')
 
-    def admin_list_groups_for_user(self, *, UserPoolId: str, Username: str) -> dict[str, Any]:
+    def admin_list_groups_for_user(self, *, Username: str, **_pool: Any) -> dict[str, Any]:
         return {'Groups': [{'GroupName': group} for group, names in self.groups.items() if Username in names]}
 
-    def list_users_in_group(self, *, UserPoolId: str, GroupName: str, Limit: int) -> dict[str, Any]:
+    def list_users_in_group(self, *, GroupName: str, **_page: Any) -> dict[str, Any]:
         return {'Users': [{'Username': name, 'Enabled': True} for name in self.groups.get(GroupName, [])]}
 
     def admin_delete_user(self, *, UserPoolId: str, Username: str) -> None:

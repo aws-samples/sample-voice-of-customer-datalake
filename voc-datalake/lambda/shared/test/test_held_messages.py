@@ -59,7 +59,8 @@ class TestHolding:
         assert row['sk'] == 'HELD#1766826000001#msg-1'
         assert gzip.decompress(row['held_body'].value).decode('utf-8') == BODY
         assert (row['held_sent'], row['held_at']) == ('1766826000001', NOW.isoformat())
-        assert set(row) == {*held_messages.HELD_ATTRIBUTES}   # nothing else: what the processor's grant allows
+        # nothing else: what the processor's grant allows (lib/stacks/processing-roles.ts PROCESSOR_HOLD_ATTRIBUTES)
+        assert set(row) == {'held_at', 'held_body', 'held_sent', 'pk', 'sk'}
 
     def test_a_redelivery_holds_nothing_new(self, workspaces):
         _job(workspaces, 'waiting')

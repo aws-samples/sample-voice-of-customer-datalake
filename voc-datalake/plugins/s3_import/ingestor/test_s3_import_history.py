@@ -238,9 +238,9 @@ def _sent_items(ingestor) -> list[dict]:
 ORIGINAL = "s3://raw/ws/x/raw/s3_import/2026/12/01/surveys__q3/abc.csv"
 
 
-@patch(f"{HANDLER}.archive_original", return_value=ORIGINAL)
+@patch(f"{HANDLER}.archive_original", MagicMock(return_value=ORIGINAL))
 @patch(f"{HANDLER}.s3_client")
-def test_each_item_names_its_files_run_and_the_kept_original(mock_s3, _archive, ingestor, recorded):
+def test_each_item_names_its_files_run_and_the_kept_original(mock_s3, ingestor, recorded):
     _serve(mock_s3, b"id,text\n1,Great\n2,Slow\n")
     ingestor.process_file("bucket", WS_PREFIX + "surveys/q3.csv")
     [run] = recorded
@@ -250,9 +250,9 @@ def test_each_item_names_its_files_run_and_the_kept_original(mock_s3, _archive, 
     assert {item["import_file_uri"] for item in items} == {ORIGINAL}
 
 
-@patch(f"{HANDLER}.archive_original", return_value=None)
+@patch(f"{HANDLER}.archive_original", MagicMock(return_value=None))
 @patch(f"{HANDLER}.s3_client")
-def test_with_no_original_kept_an_item_names_its_run_only(mock_s3, _archive, ingestor, recorded):
+def test_with_no_original_kept_an_item_names_its_run_only(mock_s3, ingestor, recorded):
     _serve(mock_s3, b"id,text\n1,Great\n")
     ingestor.process_file("bucket", WS_PREFIX + "surveys/q3.csv")
     [run] = recorded
@@ -261,9 +261,9 @@ def test_with_no_original_kept_an_item_names_its_run_only(mock_s3, _archive, ing
     assert "import_file_uri" not in item
 
 
-@patch(f"{HANDLER}.archive_original", return_value=None)
+@patch(f"{HANDLER}.archive_original", MagicMock(return_value=None))
 @patch(f"{HANDLER}.s3_client")
-def test_two_reads_of_the_same_file_are_two_runs(mock_s3, _archive, ingestor, recorded):
+def test_two_reads_of_the_same_file_are_two_runs(mock_s3, ingestor, recorded):
     for _ in range(2):
         _serve(mock_s3, b"id,text\n1,Great\n")
         ingestor.process_file("bucket", WS_PREFIX + "surveys/q3.csv")

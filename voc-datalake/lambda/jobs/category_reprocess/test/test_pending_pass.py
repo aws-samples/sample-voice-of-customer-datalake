@@ -56,8 +56,10 @@ def _register(tables, item: dict, scope: WorkspaceScope | None = None) -> None:
     tables['aggregates'].put_item(Item=registry_row(scope, item, 'ThrottlingException', now_iso()))
 
 
-def _item(tables, item: dict) -> dict | None:
-    return tables['feedback'].get_item(Key={'pk': item['pk'], 'sk': item['sk']}).get('Item')
+def _item(tables, item: dict) -> dict:
+    stored = tables['feedback'].get_item(Key={'pk': item['pk'], 'sk': item['sk']}).get('Item')
+    assert stored is not None, 'the review is gone'
+    return stored
 
 
 def _row(tables, feedback_id: str, scope: WorkspaceScope | None = None) -> dict | None:

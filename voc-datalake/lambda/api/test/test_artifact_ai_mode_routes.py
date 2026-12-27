@@ -32,7 +32,7 @@ def _started_config(api_gateway_event, lambda_context, path: str, body: dict[str
     config = create_job.call_args.args[3] if create_job.call_args else None
     # The worker gets the same config the job row holds.
     assert config is not None
-    assert config in [value for value in invoke.call_args.args[1].values()]
+    assert config in list(invoke.call_args.args[1].values())
     return config
 
 

@@ -3,7 +3,7 @@ voc-workspaces and voc-aggregates in moto behind workspaces_handler.py, the work
 its listing row, its admin ADA and the platform admin PAT, the hard delete on and the delete job's invoke a mock."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -29,7 +29,7 @@ class DeleteWorld:
 
 
 @contextmanager
-def delete_world(function: str = FUNCTION) -> Iterator[DeleteWorld]:
+def delete_world(function: str = FUNCTION) -> Generator[DeleteWorld]:
     started = MagicMock()
     with mock_aws(), patch.dict('os.environ', {'WORKSPACE_HARD_DELETE': 'true'}), \
             workspaces_api({'DELETE_FUNCTION': function, 'invoke_lambda_async': started}) as (workspaces, aggregates):
@@ -49,7 +49,9 @@ def call(world: DeleteWorld, lambda_context: Any, path: str, claims: dict = PAT,
 
 def request_delete(world: DeleteWorld, lambda_context: Any) -> None:
     """The workspace's admin asks for the delete (202): its job row is ``waiting`` in the fence."""
-    assert call(world, lambda_context, DELETE, claims=ADA, method='POST')[0] == 202
+    status = call(world, lambda_context, DELETE, claims=ADA, method='POST')[0]
+    if status != 202:
+        raise AssertionError(f'the delete request answered {status}, not 202')
 
 
 def job_row(world: DeleteWorld) -> dict:

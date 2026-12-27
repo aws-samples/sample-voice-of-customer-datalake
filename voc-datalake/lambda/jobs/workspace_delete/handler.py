@@ -579,10 +579,6 @@ def _listed(kind: str, table: str) -> Check:
     return lambda run, start: listed_left(run.ctx, getattr(run.ctx, table), kind, start)
 
 
-def _partition(partition: Callable[[WorkspaceScope], str]) -> Check:
-    return lambda run, _start: (int(partition_has_rows(run.ctx.aggregates, partition(run.scope))), None)
-
-
 def _watermark_listings_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
     """Each watermark listing still holding a row (every plugin's, and since 8.00.00 the inbox senders' own)."""
     left = sum(int(partition_has_rows(run.ctx.aggregates, listing)) for listing in watermark_listings(run.scope))

@@ -88,7 +88,7 @@ def test_a_kind_it_does_not_read_is_listed_as_before(aws, worker_context):
     assert original in job['files_needing_review']['keys']
 
 
-def test_a_repeat_after_the_old_versions_went_finishes_from_the_work_copy(aws, worker_context):
+def test_a_repeat_after_the_old_versions_went_finishes_from_the_work_copy(aws):
     """A crash between steps 2 and 3: the file gone, the work copy and the ``rewriting`` record there."""
     _item(aws)
     run_id = 'abcdef012345'

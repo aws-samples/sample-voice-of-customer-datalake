@@ -6270,7 +6270,7 @@ def lambda_handler(event: dict, context: Any) -> dict:
     if project_object_retry.is_retry_event(event):
         # (8.00.00, G100) a deleted project's objects S3 refused to delete, swept again on the twin.
         return project_object_retry.run(
-            event, lambda project_id, persona_ids, workspace: projects._sweep_project_objects(
+            event, lambda project_id, persona_ids, workspace: projects.sweep_project_objects(
                 project_id, persona_ids, workspace=workspace), get_projects_table())
     try:
         # Never log the raw event or the resolved result here (issue #245).

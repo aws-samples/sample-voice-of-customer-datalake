@@ -40,9 +40,8 @@ __all__ = ['HeldMessage', 'HeldPage', 'ReplayCounts', 'held_key', 'held_message'
 
 #: The held rows' sort key prefix in ``WS#{ws}``.
 HELD_PREFIX: Final = 'HELD#'
-#: What a hold writes (the processor's grant is held to these and the keys: lib/stacks/processing-roles.ts
-#: ``PROCESSOR_HOLD_ATTRIBUTES``).
-HELD_ATTRIBUTES: Final = ('held_at', 'held_body', 'held_sent', 'pk', 'sk')
+#: A hold writes its keys, ``held_body``, ``held_sent`` and ``held_at`` only: the processor's grant is held to them
+#: (lib/stacks/processing-roles.ts ``PROCESSOR_HOLD_ATTRIBUTES``; LOCKSTEP in shared/test/test_held_messages.py).
 #: The largest compressed body a row holds (an item is at most 400 KB, with its keys and other attributes).
 MAX_HELD_BYTES: Final = 350_000
 #: The job row's states a hold needs: the ones a cancel moves (shared/workspace_deletes.py ``cancel_delete``).
@@ -155,7 +154,7 @@ class ReplayCounts:
     unreadable: int = 0
 
 
-def replay_rows(workspaces: Any, scope: WorkspaceScope, page: HeldPage, send: Callable[[str], None],
+def replay_rows(workspaces: Any, scope: WorkspaceScope, page: HeldPage, send: Callable[[str], object],
                 counts: ReplayCounts) -> None:
     """Send each readable row's body (``send``: one SendMessage to the processing queue), then delete its row (through
     the workspace layer: ``WorkspaceControlRows.delete_partition_row``, its partition built from the scope). A failed

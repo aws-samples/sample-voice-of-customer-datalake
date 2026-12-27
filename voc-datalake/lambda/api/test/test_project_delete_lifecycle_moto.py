@@ -155,14 +155,14 @@ class TestRowsAndTombstone:
         world.projects.put_item(Item={'pk': 'PROJECT#proj-1', 'sk': 'PRODUCT_DOC#d1'})
         world.put('projects/proj-1/product_docs/extracted/d1.txt')
         seen: list[bool] = []
-        real = projects._sweep_project_objects
+        real = projects.sweep_project_objects
 
         def noted(project_id: str, persona_ids: list[str], *, workspace: Any) -> dict[str, int]:
             seen.append('Item' in world.projects.get_item(Key={'pk': 'PROJECT#proj-1', 'sk': 'PRODUCT_DOC#d1'}))
             assert (persona_ids, workspace) == (['persona_1'], None)
             return real(project_id, persona_ids, workspace=workspace)
 
-        with patch.object(projects, '_sweep_project_objects', noted):
+        with patch.object(projects, 'sweep_project_objects', noted):
             _delete('proj-1')
 
         assert seen == [True]
@@ -175,7 +175,7 @@ class TestRowsAndTombstone:
 
         world.seed_project('proj-1', ('persona_1',))
         monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'voc-projects-assist')
-        with patch.object(projects, '_sweep_project_objects', return_value={'product_docs': 2, 'avatars': 0}), \
+        with patch.object(projects, 'sweep_project_objects', return_value={'product_docs': 2, 'avatars': 0}), \
                 patch.object(projects.project_object_retry, 'invoke_lambda_async') as invoked:
             assert _delete('proj-1') == {'success': True}
 

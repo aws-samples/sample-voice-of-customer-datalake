@@ -30,6 +30,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType, process_partial_response
+from aws_lambda_powertools.utilities.batch.types import PartialItemFailureResponse
 from aws_lambda_powertools.utilities.data_classes.dynamo_db_stream_event import DynamoDBRecord
 from boto3.dynamodb.types import TypeDeserializer
 
@@ -100,7 +101,7 @@ def _table() -> Any:
 
 def record_handler(record: DynamoDBRecord) -> dict[str, str]:
     """One stream record: its ``AUDIT#delete`` row when it is a TTL removal (the module's docstring)."""
-    raw = record.raw_event if isinstance(record.raw_event, Mapping) else {}
+    raw = record.raw_event
     key = removed_key(raw) if is_ttl_removal(raw) else None
     if key is None:
         metrics.add_metric(name='TtlAuditSkipped', unit='Count', value=1)
@@ -113,5 +114,5 @@ def record_handler(record: DynamoDBRecord) -> dict[str, str]:
 
 
 @instrumented_handler
-def lambda_handler(event: dict, context: Any) -> dict:
+def lambda_handler(event: dict, context: Any) -> PartialItemFailureResponse:
     return process_partial_response(event=event, record_handler=record_handler, processor=processor, context=context)

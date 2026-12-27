@@ -14,7 +14,7 @@ def comprehend_client(*, fails: bool, name: str = 'Jane Doe') -> Mock:
         client.detect_pii_entities.side_effect = RuntimeError('throttled')
         return client
 
-    def detect(Text: str, LanguageCode: str) -> dict[str, Any]:
+    def detect(Text: str, **_request: Any) -> dict[str, Any]:
         start = Text.find(name)
         if start < 0:
             return {'Entities': []}

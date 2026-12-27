@@ -212,7 +212,8 @@ class TestTheWorkerWritesItsStart:
         assert started['status'] == erasure_audit.STARTED
         assert started['job_id'] == 'er_00000000b2b2'
         assert audit[erasure_audit.ADDRESS_HASH] == started[erasure_audit.ADDRESS_HASH] == sha256_hex(LOWER)
-        assert UPPER not in repr(started) and LOWER not in repr(started)   # (never the value)
+        assert UPPER not in repr(started)   # (never the value)
+        assert LOWER not in repr(started)
         job = aws['aggregates'].get_item(Key=job_key('er_00000000b2b2', None))['Item']
         assert isinstance(job.get(erasure_audit.CLAIMED_AT), str)
 

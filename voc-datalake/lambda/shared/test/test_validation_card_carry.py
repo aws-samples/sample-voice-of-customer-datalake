@@ -115,7 +115,8 @@ def test_a_form_made_before_the_card_moves_nothing(world: World):
     assert world.form(OLD_FORM)[proto.OPEN_FIELD] is True
 
 
-def test_a_failed_read_builds_without_the_card(world: World):
+@pytest.mark.usefixtures('world')
+def test_a_failed_read_builds_without_the_card():
     class Broken:
         def get_item(self, **_: Any) -> dict:
             raise ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'down'}}, 'GetItem')
@@ -126,8 +127,7 @@ def test_a_failed_read_builds_without_the_card(world: World):
 def test_the_close_names_only_the_attributes_the_generator_may_update():
     """LOCKSTEP with lib/stacks/api-job-lambdas.ts CLOSE_CARD_ATTRIBUTES (the document generator's UpdateItem grant,
     pinned by lib/stacks/api-stack-lambda-iam.test.ts)."""
-    assert proto.CLOSE_CARD_ATTRIBUTES == (
-        'form_type', 'pk', 'sk', 'updated_at', 'updated_by', 'validation_open', 'write_count')
+    close_card_attributes = {'form_type', 'pk', 'sk', 'updated_at', 'updated_by', 'validation_open', 'write_count'}
     calls: list[dict[str, Any]] = []
 
     class Recording:
@@ -138,5 +138,5 @@ def test_the_close_names_only_the_attributes_the_generator_may_update():
     proto.close_card(Recording(), OLD_FORM, actor_sub='user-1', workspace=None)
     [request] = calls
     named = {*request['Key'], *request['ExpressionAttributeNames'].values()}
-    assert named == set(proto.CLOSE_CARD_ATTRIBUTES)
+    assert named == close_card_attributes
     assert request['ReturnValues'] == 'NONE'

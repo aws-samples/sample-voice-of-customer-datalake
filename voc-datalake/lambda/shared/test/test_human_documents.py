@@ -113,7 +113,7 @@ class TestCitedReviews:
         assert fields['methodology'] == {'step': 'prd', 'skipped': [], 'warnings': [], 'evidence': 2}
 
     def test_none_cited_or_none_visible_is_evidence_zero_with_the_warning(self, persist: MagicMock):
-        for body, visible in (({}, lambda ids: list(ids)), ({'cited_feedback_ids': ['fb_x']}, lambda _ids: [])):
+        for body, visible in (({}, list), ({'cited_feedback_ids': ['fb_x']}, lambda _ids: [])):
             self._cite(body, visible)
             fields = _fields(persist)
             assert 'input_feedback_ids' not in fields

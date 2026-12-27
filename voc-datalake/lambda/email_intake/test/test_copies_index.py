@@ -72,7 +72,9 @@ def test_a_workspaces_original_is_its_own_and_named_in_its_rows(aws, routed_ctx)
     listed = [o['Key'] for o in aws['s3'].list_objects_v2(Bucket=BUCKET, Prefix='inbound-raw/').get('Contents', [])]
     assert listed == [f'{original}message.eml']
     tail = f'email_intake#copies#{_h(SENDER)}#{DAY}'
-    assert _row(aws, f'WS#{WS_A}#{tail}')['keys'] == {original}
+    row = _row(aws, f'WS#{WS_A}#{tail}')
+    assert row is not None
+    assert row['keys'] == {original}
     directory = aws['aggregates'].get_item(Key={'pk': f'WS#{WS_A}#{SENDER_DIRECTORY}', 'sk': tail}).get('Item')
     assert directory is not None
 

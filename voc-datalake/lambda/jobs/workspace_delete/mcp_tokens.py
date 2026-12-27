@@ -13,7 +13,7 @@ its pointer (by the key its row gives) and then the row, a DeleteItem conditiona
 deployment's share). The pointer goes first, so a page cut short leaves the token row, which the next read finds
 again. A credential's audit trail (voc-jobs ``MCPAUDIT#{id}``: tool, time, project and outcome, never an argument)
 is kept for good, as every audit trail is (handler.py ``KEPT``). Counted: what went (``MCP_TOKENS``), a row moved
-meanwhile or already gone (``MCP_TOKENS_NOT_ITS``), an id not shaped like one (``MCP_TOKEN_IDS_MALFORMED``: its row
+meanwhile or already gone (``MCP_TOKENS_NOT_ITS``), an id not shaped like one (``MCP_IDS_MALFORMED``: its row
 still deleted by its own key and condition, no pointer reached). One Query of the whole partition per workspace
 delete (every credential of the deployment, keys only: a load note, a rare operator job), paged and resumable.
 """
@@ -32,7 +32,7 @@ from shared.mcp_tokens import TOKEN_ID_PREFIX
 #: The counts of the job (handler.py's counts).
 MCP_TOKENS: Final = 'mcp_tokens'
 MCP_TOKENS_NOT_ITS: Final = 'mcp_tokens_not_its'
-MCP_TOKEN_IDS_MALFORMED: Final = 'mcp_token_ids_malformed'
+MCP_IDS_MALFORMED: Final = 'mcp_token_ids_malformed'
 #: A credential's id: a personal token's (shared/mcp_tokens.py ``mint_token``) or a grant's
 #: (shared/mcp_oauth_grants.py ``grant_id``).
 _TOKEN_ID: Final = re.compile(r'(tok_[0-9a-f]{16}|oag_[0-9a-f]{40})')
@@ -82,7 +82,7 @@ def release_tokens(table: Any, ws: str, rows: list[dict[str, Any]], count: Calla
     for row in rows:
         token_id = str(row.get('sk') or '').removeprefix(TOKEN_SK_PREFIX)
         if not _TOKEN_ID.fullmatch(token_id):
-            count(MCP_TOKEN_IDS_MALFORMED, 1)
+            count(MCP_IDS_MALFORMED, 1)
         elif (pointer := _pointer_key(row, token_id)) is not None:
             retried(lambda pointer=pointer: table.delete_item(Key=pointer))
         key = {'pk': gt.GLOBAL_TOKEN_PK, 'sk': str(row.get('sk') or '')}

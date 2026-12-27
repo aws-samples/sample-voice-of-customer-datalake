@@ -259,8 +259,8 @@ def _checked_key(value: object) -> dict[str, Any] | None:
     otherwise."""
     if value is None:
         return None
-    if not isinstance(value, Mapping) or frozenset(value) != {'pk', 'sk'} or not all(
-            isinstance(part, Mapping) and frozenset(part) == {'S'} and isinstance(part['S'], str)
+    if not isinstance(value, Mapping) or set(value) != {'pk', 'sk'} or not all(
+            isinstance(part, Mapping) and set(part) == {'S'} and isinstance(part['S'], str)
             for part in value.values()):
         raise ValueError(_BAD_POSITION)
     return {name: {'S': str(part['S'])} for name, part in value.items()}

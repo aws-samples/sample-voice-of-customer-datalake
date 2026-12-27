@@ -1650,8 +1650,8 @@ def _persona_id_from_sort_key(sk: str) -> str | None:
     return persona_id
 
 
-def _sweep_project_objects(project_id: str, persona_ids: list[str], *,
-                           workspace: WorkspaceScope | None) -> dict[str, int]:
+def sweep_project_objects(project_id: str, persona_ids: list[str], *,
+                          workspace: WorkspaceScope | None) -> dict[str, int]:
     """Every S3 object the project owns: prototypes, product docs, its own avatars (under ``ws/{ws}/`` for a
     workspace's project, since 3h-S4 part 2; the deployment's prefixes otherwise); how many of each S3 refused
     (8.00.00, G100: the delete records them and retries on the twin, shared/project_object_retry.py, which calls this
@@ -1860,7 +1860,7 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
     # erasure lists a deleted project's product documents folder as not checked, since objects may outlive it. Since
     # 8.00.00 (G100) what S3 refused is recorded on META and retried on the twin (shared/project_object_retry.py;
     # ``source``: the request's resolved membership, which names a workspace project's workspace in that event).
-    refused = _sweep_project_objects(project_id, persona_ids, workspace=workspace)
+    refused = sweep_project_objects(project_id, persona_ids, workspace=workspace)
     project_object_retry.after_sweep(projects_table, project_id, persona_ids, refused, workspace=workspace,
                                      source=source)
 

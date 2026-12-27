@@ -8,6 +8,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from shared import artifact_ai_mode as am
+from shared.ai_mode import MODES
 from shared.ai_writing import KIND_AUTONOMOUS, KIND_INTERACTIVE
 
 
@@ -75,4 +76,4 @@ def test_the_split_bucket_of_a_row(row, bucket):
 
 
 def test_the_split_is_the_dial_s_order_then_unknown():
-    assert am.SPLIT == ('human_driven', 'ai_assisted', 'ai_driven', 'unknown')
+    assert (*MODES, am.UNKNOWN) == ('human_driven', 'ai_assisted', 'ai_driven', 'unknown')

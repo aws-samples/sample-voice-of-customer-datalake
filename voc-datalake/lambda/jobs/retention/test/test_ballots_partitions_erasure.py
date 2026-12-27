@@ -57,7 +57,7 @@ def _ballot_keys(aws: dict[str, Any], ws: str | None, *, ballots: bool) -> list[
 
 
 class TestAnErasureByEmail:
-    def test_the_person_s_ballots_go_from_both_partitions_on_every_board(self, aws, pool, worker_context):
+    def test_the_person_s_ballots_go_from_both_partitions_on_every_board(self, aws, pool, worker_context):  # noqa: F811 (the imported fixture)
         avery, blake = _account(pool, ADDRESS), _account(pool, OTHER_ADDRESS)
         _list_workspace(aws, WS, 'Acme')
         for ws in (None, WS):
@@ -76,7 +76,7 @@ class TestAnErasureByEmail:
         job, _audit = erasure_rows(aws, JOB_ID)
         assert job['board_ballots_erased'] == 6
 
-    def test_the_rows_and_setup_are_still_walked_once_the_move_is_done(self, aws, pool, worker_context):
+    def test_the_rows_and_setup_are_still_walked_once_the_move_is_done(self, aws, pool, worker_context):  # noqa: F811 (the imported fixture)
         """The board's partition holds the rows' acknowledgements and the setup's editor: walked after the marker too."""
         avery = _account(pool, ADDRESS)
         _row(aws, None, ROW_A, lineage_ack={'document_ids': ['doc_1'], 'acknowledged_by': avery,
@@ -125,6 +125,7 @@ class TestTheWalksParts:
                                                                               'ballots': False}
         ballots = board_partitions.next_part(board, None)
         assert ballots == {'from': None, 'ballots': True}
+        assert ballots is not None
         assert board_partitions.next_part(ballots, None) is None
 
     @pytest.mark.parametrize('carried', ['not a map', {'ballots': 'yes'}, {'from': 'not a key'}])

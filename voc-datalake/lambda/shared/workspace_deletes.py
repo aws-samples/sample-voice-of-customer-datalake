@@ -949,8 +949,7 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
               # At least: a batch the processor counts after this read is not in it (the module docstring).
               'dropped_messages': read_dropped(workspaces, scope.ws),
               # (8.00.00, G114) rebuilt by the daily voc-aggregates-rebuild run once the stream has settled
-              # (jobs/aggregates_check/after_cancel.py), from the days the aggregator skipped
-              # (shared/stale_counter_days.py)
+              # (jobs/aggregates_check/after_cancel.py), from the days the aggregator skipped, shared/stale_counter_days.py
               COUNTERS_REBUILD_FIELD: {'status': REBUILD_PENDING, 'requested_at': at},
               'deleting_at': row.get('deleting_at')}
     job = {'Update': {

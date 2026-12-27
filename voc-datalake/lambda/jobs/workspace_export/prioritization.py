@@ -152,8 +152,9 @@ class PrioritizationSource:
             if is_moved_marker(item):
                 continue
             if not moved and is_ballot(item):
-                item = merged_ballot(self._stored(board_pk(self.scope), str(item['sk'])), item) or item
-            kept.append(item)
+                kept.append(merged_ballot(self._stored(board_pk(self.scope), str(item['sk'])), item) or item)
+            else:
+                kept.append(item)
         return kept
 
     def page(self, _entity: str, cursor: Mapping[str, Any]) -> Page:

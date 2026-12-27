@@ -42,6 +42,8 @@ from jobs.retention.test.test_radar_people_fields import _job
 
 #: voc-engineering, voc-agents, the user pool and voc-eng-workspace (test_engineering_erasure.py's fixture).
 engineering = erasure.engineering
+#: Since when a carried actors walk began (G71's late pass; engineering_late.py ``SINCE``).
+WALK_SINCE: Final = '2026-11-01T00:00:00Z'
 ERASED_OBJECTS: Final = 'engineering_objects_erased'
 #: A reached run's own prefix (the carried states' tests).
 OWN: Final = engineering_objects.run_prefix('default', RUN_ENDED)
@@ -438,7 +440,7 @@ class TestAForgedSeed:
         _put(aws, {'theirs': theirs}, versions=1)
         listed = next(row['sk'] for row in engineering['engineering'].scan()['Items']
                       if str(row['sk']).endswith(RUN_ENDED) and str(row['pk']).startswith('WS#default#RUNLIST#'))
-        part = {**engineering_actors._scope_start(0), 'month': '2026-11', 'listed': True, 'runs': [listed],
+        part = {**engineering_actors._scope_start(0, WALK_SINCE), 'month': '2026-11', 'listed': True, 'runs': [listed],
                 'mode': 'objects', 'objects': {'children': True, 'from': None, 'held': False, 'after': None,
                                                'prefixes': [engineering_objects.seed_prefix(ENGINEERING_WORKSPACE,
                                                                                             RUN_OTHER)]}}

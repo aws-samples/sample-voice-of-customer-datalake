@@ -36,7 +36,8 @@ def _message(**overrides: Any) -> dict[str, Any]:
 
 
 class TestTheSourcePolicyMarksTheMessage:
-    def test_a_failed_entity_pass_marks_it_pending_and_counts_it(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_failed_entity_pass_marks_it_pending_and_counts_it(self):
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)), \
                 patch.object(pii_check.metrics, 'add_metric') as add_metric:
             out = apply_source_policy(_message(), REDACT)
@@ -44,14 +45,16 @@ class TestTheSourcePolicyMarksTheMessage:
         assert (out['text'], out['pii_check']) == ('Jane Doe here, write to [EMAIL]', 'pending')
         add_metric.assert_called_once_with(name='PiiCheckPending', unit='Count', value=1)
 
-    def test_a_passed_entity_pass_marks_nothing(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_passed_entity_pass_marks_nothing(self):
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
             out = apply_source_policy(_message(), REDACT)
         assert out is not None
         assert out['text'] == '[NAME] here, write to [EMAIL]'
         assert 'pii_check' not in out
 
-    def test_a_strict_caller_is_refused_never_marked(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_strict_caller_is_refused_never_marked(self):
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)), \
                 pytest.raises(EntityModelFailed):
             quiet_policy(_message(), REDACT, strict=True)
@@ -63,8 +66,9 @@ class TestTheSourcePolicyMarksTheMessage:
         assert 'pii_check' not in out
 
 
+@pytest.mark.usefixtures('comprehend_on')
 class TestTheProcessorsSecondRead:
-    def test_passes_and_removes_the_mark(self, comprehend_on):
+    def test_passes_and_removes_the_mark(self):
         marked = {**_message(text='Jane Doe here, write to [EMAIL]'), 'pii_check': 'pending',
                   'pii_policy_applied': 'redact'}
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
@@ -72,7 +76,7 @@ class TestTheProcessorsSecondRead:
         assert (out['text'], out['metadata'], 'pii_check' in out) == (
             '[NAME] here, write to [EMAIL]', {'note': 'ask [NAME]'}, False)
 
-    def test_a_second_failure_raises_so_the_message_keeps_its_mark(self, comprehend_on):
+    def test_a_second_failure_raises_so_the_message_keeps_its_mark(self):
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)), \
                 pytest.raises(EntityModelFailed):
             recheck_message_entities({**_message(), 'pii_check': 'pending'})
@@ -92,7 +96,7 @@ class TestTheRecheckMessage:
         {'source': 'a', 'feedback_id': 'b', 'attempt': MAX_RECHECK_ATTEMPTS + 1},
     ])
     def test_a_malformed_one_is_refused(self, raw):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r'^pii_recheck '):
             parse_recheck({PII_RECHECK: raw})
 
 
@@ -143,7 +147,8 @@ def _deps(table: _Table, order: list[str],
 
 
 class TestTheStoredItemsRecheck:
-    def test_a_pass_keeps_the_version_first_then_applies_the_stricter_texts_stamped_and_unmarked(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_pass_keeps_the_version_first_then_applies_the_stricter_texts_stamped_and_unmarked(self):
         table, order = _Table(_item()), []
         deps, sent = _deps(table, order)
         original = table.update_item
@@ -167,7 +172,8 @@ class TestTheStoredItemsRecheck:
         assert names['#piicheck'] == 'pii_check'
         assert 'sentiment_label' not in written
 
-    def test_the_version_is_given_the_stricter_texts_and_the_updates_own_stamp(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_the_version_is_given_the_stricter_texts_and_the_updates_own_stamp(self):
         # (8.00.00, owner's decision) The version kept first is redacted too: the writer gets the item as read, the
         # update, and the stricter texts with the very stamp the update writes.
         table, order, kept = _Table(_item()), [], []
@@ -182,7 +188,8 @@ class TestTheStoredItemsRecheck:
         written = _written(kwargs)
         assert dict(redaction.stamp) == {name: written[name] for name in ('updated_by', 'updated_at', 'change_reason')}
 
-    def test_a_check_that_finds_nothing_new_keeps_a_true_copy(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_check_that_finds_nothing_new_keeps_a_true_copy(self):
         clean = _item(original_text='[NAME] says hi, [EMAIL]', problem_summary='[NAME] waits',
                       metadata={'note': 'ask [NAME]', 'seats': 5})
         table, order, kept = _Table(clean), [], []
@@ -192,7 +199,8 @@ class TestTheStoredItemsRecheck:
         ((item, _kwargs, redaction),) = kept
         assert (item, redaction) == (clean, None)
 
-    def test_the_kept_version_holds_the_stricter_texts_and_records_the_change(self, comprehend_on, monkeypatch):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_the_kept_version_holds_the_stricter_texts_and_records_the_change(self, monkeypatch):
         """Through the real writer (shared/silver_provenance.py): no name the check found is kept in the history."""
         monkeypatch.setenv('RAW_DATA_BUCKET', 'raw-bucket')
         s3 = MagicMock()
@@ -228,14 +236,16 @@ class TestTheStoredItemsRecheck:
                       'change_reason': 'pii_check'},
         }
 
-    def test_a_second_failure_queues_the_next_try_and_changes_nothing(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_second_failure_queues_the_next_try_and_changes_nothing(self):
         table, order = _Table(_item()), []
         deps, sent = _deps(table, order)
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)):
             assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1', 4), deps) == 'retry'
         assert (sent, table.updates, order) == ([Recheck('feedback_form', 'fb1', 5)], [], [])
 
-    def test_the_last_try_expires_counted_and_the_item_keeps_its_mark(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_the_last_try_expires_counted_and_the_item_keeps_its_mark(self):
         table, order = _Table(_item()), []
         deps, sent = _deps(table, order)
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)), \
@@ -251,7 +261,8 @@ class TestTheStoredItemsRecheck:
         assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == outcome
         assert (sent, table.updates) == ([], [])
 
-    def test_a_change_that_landed_meanwhile_is_read_again_on_the_next_try(self, comprehend_on):
+    @pytest.mark.usefixtures('comprehend_on')
+    def test_a_change_that_landed_meanwhile_is_read_again_on_the_next_try(self):
         table, order = _Table(_item(), refuse=True), []
         deps, sent = _deps(table, order)
         with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
@@ -277,7 +288,8 @@ def test_a_refreshed_copy_still_owed_its_check_marks_the_item():
         'pii_check', 'pending')
 
 
-def test_a_data_explorer_edit_the_model_could_not_read_marks_the_item(comprehend_on):
+@pytest.mark.usefixtures('comprehend_on')
+def test_a_data_explorer_edit_the_model_could_not_read_marks_the_item():
     item = _item(pii_check=None, original_text='Old text')
     with patch.object(feedback_field_edits, 'cached_source_profile_strict', return_value=REDACT), \
             patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)):

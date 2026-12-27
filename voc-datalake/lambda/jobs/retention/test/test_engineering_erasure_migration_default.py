@@ -37,6 +37,8 @@ from shared.platform_workspaces import create_default
 
 #: voc-engineering, voc-agents and a user pool, the handler pointed at them (test_engineering_erasure.py's fixture).
 engineering = base.engineering
+#: Since when a carried actors walk began (G71's late pass; engineering_late.py ``SINCE``).
+WALK_SINCE: Final = '2026-11-01T00:00:00Z'
 ERASED: Final = 'erased'
 
 
@@ -363,11 +365,11 @@ class TestTheEngineeringMarksLast:
 class TestTheActorsCursor:
     @pytest.mark.usefixtures('migration_default')
     def test_a_carried_second_scope_is_the_migration_defaults(self):
-        part = {**engineering_actors._scope_start(1), 'month': '2026-11'}
+        part = {**engineering_actors._scope_start(1, WALK_SINCE), 'month': '2026-11'}
         assert engineering_actors._checked(part, engineering_lineage.walked_scopes())['scope'] == 1
 
     def test_without_the_flag_a_second_scope_is_refused(self):
         with patch.object(engineering_lineage, 'MIGRATION_DEFAULT', None), \
                 pytest.raises(ValueError, match='engineering actors walk'):
-            engineering_actors._checked({**engineering_actors._scope_start(1), 'month': '2026-11'},
+            engineering_actors._checked({**engineering_actors._scope_start(1, WALK_SINCE), 'month': '2026-11'},
                                         engineering_lineage.walked_scopes())

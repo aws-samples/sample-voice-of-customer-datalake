@@ -120,7 +120,8 @@ def test_a_workspaces_own_erasure_reaches_its_own_boards_only(aws, people, worke
     assert int(result[BOARD_COUNTER]) == 1
 
 
-def test_a_board_listing_the_address_by_its_domain_only_is_left(aws, people, worker_context):
+@pytest.mark.usefixtures('people')
+def test_a_board_listing_the_address_by_its_domain_only_is_left(aws, worker_context):
     table = aws['feature_requests']
     key = _board(table, None, 'brd_partners', [OTHER])
 

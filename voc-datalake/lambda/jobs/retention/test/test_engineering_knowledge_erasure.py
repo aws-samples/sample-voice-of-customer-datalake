@@ -24,6 +24,7 @@ from typing import Any, Final
 
 from engineering.knowledge.store import Actor, PackStore
 from engineering.workspace.layout import encode_package
+from engineering.workspace.store import WorkspaceStore
 from jobs.retention import engineering_knowledge, handler
 from jobs.retention.test import test_engineering_erasure as erasure
 from jobs.retention.test.people_records_support import matches, named, recorded
@@ -56,6 +57,8 @@ REJECTED_V1, REJECTED_V2 = (f'KPACKLOG#{encode_package(PACKAGE)}#{v:06d}#rejecte
 SHA: Final = 'a' * 40
 CREATED: Final = '2026-11-21T09:00:00+00:00'
 
+#: The packs' object store for a test that reads and writes no object (no S3 client: any object call fails).
+NO_OBJECTS: Final = WorkspaceStore(None, 'no-objects')
 
 def _connection(eng: Mapping[str, Any], scope: str, connection: str, *, removed: bool = False) -> None:
     """A connection's row as engineering/connectors/connections.py keeps it (a removed one keeps its row)."""
@@ -79,7 +82,7 @@ def _packs(eng: Mapping[str, Any], scope: str, dana: str, oscar: str) -> None:
     """In ``scope``: the live connection's version 1 (an agent's refresh) approved by Dana, version 2 (Dana's edit)
     rejected by Oscar; the removed connection's version 1 (Dana's edit) rejected by Dana; and the live connection's
     tenets and agent docs decided, accepted and approved by Dana."""
-    store = PackStore(eng['client'], ENGINEERING_TABLE, workspace=None)   # (no object read or written here)
+    store = PackStore(eng['client'], ENGINEERING_TABLE, workspace=NO_OBJECTS)   # (no object read or written here)
     _connection(eng, scope, LIVE)
     _connection(eng, scope, REMOVED, removed=True)
     _version(eng, scope, LIVE, 1, 'agent-01JE0000000000000000000001', 'agent')
@@ -189,7 +192,7 @@ class TestARejectionsReason:
     def test_the_address_leaves_the_reason_on_the_version_and_its_log_row(self, aws, engineering, worker_context):
         dana, oscar = dana_and_oscar(engineering)
         _packs(engineering, 'default', dana, oscar)
-        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=None)
+        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=NO_OBJECTS)
         _version(engineering, 'default', LIVE, 3, 'agent-01JE0000000000000000000003', 'agent', base_version=1)
         typed = f'Asked by {ADDRESS.upper()}: too broad, see {ADDRESS}.'
         store.reject('default', LIVE, PACKAGE, 3, Actor(oscar, 'person', admin=True), typed)
@@ -211,7 +214,7 @@ class TestARejectionsReason:
         from jobs.retention.test.test_engineering_erasure import SECOND_JOB
         dana, oscar = dana_and_oscar(engineering)
         _packs(engineering, 'default', dana, oscar)
-        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=None)
+        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=NO_OBJECTS)
         _version(engineering, 'default', LIVE, 3, 'agent-01JE0000000000000000000003', 'agent', base_version=1)
         store.reject('default', LIVE, PACKAGE, 3, Actor(oscar, 'person', admin=True), f'Ask {ADDRESS}')
         _erase(aws, worker_context)

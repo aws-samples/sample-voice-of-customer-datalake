@@ -318,7 +318,7 @@ def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
         count_metric("ValidationFailures")
         raise MessageRejectedError(PII_RECHECK, 'recheck', [str(error)]) from error
 
-    def keep_version(item: dict, kwargs: dict, redaction: SilverRedaction | None) -> None:
+    def keep_version(item: Mapping[str, Any], kwargs: Mapping[str, Any], redaction: SilverRedaction | None) -> None:
         # The version holds the stricter texts the update writes (shared/silver_provenance.py SilverRedaction).
         keep_silver_version(item, actor=SYSTEM_ACTOR, reason=REASON_PII_CHECK,
                             changed_fields=fields_of_update(kwargs), scope=scope, redaction=redaction)

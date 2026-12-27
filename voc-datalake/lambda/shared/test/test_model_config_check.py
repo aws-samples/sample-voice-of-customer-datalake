@@ -454,10 +454,11 @@ def test_a_caller_that_resolved_its_model_is_refused_and_counted_once(monkeypatc
     # (the persona importer, the logo pick: their resolution, call=True, counts the refusal; the call raises before
     # any model call and counts nothing more)
     sent: list[str] = []
-    with stored_model_config(monkeypatch, {}, check=EVERY_FAILING), pytest.raises(NoModelAvailable):
+    with stored_model_config(monkeypatch, {}, check=EVERY_FAILING):
         model_id = get_active_model_id('documents', call=True)
-        converse.converse_blocks(_blocks_client(sent), [{'text': 'hello'}], surface='documents', model_id=model_id,
-                                 system_prompt='s', max_tokens=10, step_name='blocks')
+        with pytest.raises(NoModelAvailable):
+            converse.converse_blocks(_blocks_client(sent), [{'text': 'hello'}], surface='documents',
+                                     model_id=model_id, system_prompt='s', max_tokens=10, step_name='blocks')
     assert sent == []
     assert _counts(capsys) == [(model_config.MODEL_REFUSED_METRIC, 'documents')]
 

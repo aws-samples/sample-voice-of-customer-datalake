@@ -456,7 +456,7 @@ class EngineeringLineage:
         self._workspaces = tables.get(STORE_MEMBERS)
         self._clock = clock
         self._sources: list[str] | None = None
-        self._audited: dict[str, Mapping[str, Any]] | None = None
+        self._audited: dict[str, dict[str, Any]] | None = None
 
     def _lookup_sources(self) -> list[str]:
         """The sources a cited id's tombstone is looked up under (the module docstring), read once per job (then

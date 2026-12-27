@@ -48,16 +48,20 @@ def reembed_message(key: Mapping[str, Any], *, workspace: WorkspaceScope | None)
 def request(key: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> bool:
     """Queue the memory's re-embedding (the module docstring); whether it was queued. Never raises."""
     url = os.environ.get(QUEUE_ENV, '')
+    if not url:
+        return _not_queued('QueueNotConfigured')
     try:
-        if not url:
-            raise RuntimeError('the memory-extract queue is not configured')
         get_sqs_client().send_message(QueueUrl=url,
                                       MessageBody=json.dumps(reembed_message(key, workspace=workspace)))
-    except Exception as error:
-        logger.warning('A redacted memory\'s re-embedding was not queued', extra={'error': type(error).__name__})
-        metrics.add_metric(name='MemoryReembedNotQueued', unit=MetricUnit.Count, value=1)
-        return False
+    except Exception as error:  # noqa: BLE001 - never raises: the redaction that asked goes on without it
+        return _not_queued(type(error).__name__)
     return True
+
+
+def _not_queued(error: str) -> bool:
+    logger.warning('A redacted memory\'s re-embedding was not queued', extra={'error': error})
+    metrics.add_metric(name='MemoryReembedNotQueued', unit=MetricUnit.Count, value=1)
+    return False
 
 
 def _key_of(message: Mapping[str, Any], workspace: WorkspaceScope | None) -> dict[str, str] | None:
@@ -81,7 +85,9 @@ def process(message: Mapping[str, Any], memory_table: Any, *, workspace: Workspa
     view = table_view(workspace, memory_table)
     row = view.get_item(key, ConsistentRead=True, ProjectionExpression='#s, #e',
                         ExpressionAttributeNames={'#s': 'statement', '#e': 'embedding'}).get('Item')
-    statement = row.get('statement') if isinstance(row, Mapping) else None
+    if not isinstance(row, Mapping):
+        return 'skipped'
+    statement = row.get('statement')
     if not isinstance(statement, str) or not statement.strip() or row.get('embedding') is not None:
         return 'skipped'
     vector = embed_text(statement)

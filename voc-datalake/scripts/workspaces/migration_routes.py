@@ -109,7 +109,7 @@ Routes:
   step's) whose deployment row (``DOCSHARE#{id}`` / ``META``) still names no workspace is saved whole to default's
   control partition (voc-workspaces ``WS#{d}`` / ``MIGRATION#docshare#{id}``, ``link`` the row as it was) and then
   overwritten with default's routing row (``workspace_id``, ``routed_at``, the link's ``ttl``: shared/ws_repo.py
-  ``route_share_id``'s row), conditionally, so a reviewer's request reads default's copy (``read_share_route``). A
+  ``route_share_id``'s row), conditionally, so a reviewer's request reads default's copy (``find_share_route``). A
   link whose copy default lacks, or holds unlike it, stops the route (``link_not_copied``, ``link_copy_differs``;
   a link past its ``ttl`` whose copy voc-projects' TTL swept first, ``ttl_passed``, is instead counted ``missing``,
   an expiry), as do one routed to another workspace

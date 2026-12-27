@@ -101,7 +101,7 @@ class _Table:
     def __init__(self, item: dict[str, Any]) -> None:
         self.item, self.updates = item, []
 
-    def get_item(self, Key: dict[str, Any], ConsistentRead: bool) -> dict[str, Any]:
+    def get_item(self, **_request: Any) -> dict[str, Any]:
         return {'Item': self.item}
 
     def update_item(self, **kwargs: Any) -> dict[str, Any]:

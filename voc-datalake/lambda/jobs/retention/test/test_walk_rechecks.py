@@ -32,10 +32,10 @@ from jobs.retention.test.test_project_erasure import (
 )
 from jobs.retention.test.test_workspace_erasure import WS, _items, put_workspace_feedback
 from jobs.retention.test.test_workspace_index_walk import _IndexQueries, _meta, _no_scan, _put
-from jobs.test.off_the_role import as_the_test
 from shared import document_comments as comments
 from shared.feedback_keys import feedback_item_id
 from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_ID_INDEX
+from shared.test.off_the_role import as_the_test
 from shared.ws_repo import WorkspaceScope
 
 JANE = 'Jane Doe'

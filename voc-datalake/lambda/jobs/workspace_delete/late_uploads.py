@@ -131,7 +131,8 @@ def handle_late_uploads(scope: WorkspaceScope, workspaces: Any, versions: Worksp
         record_late_sweep(workspaces, scope.ws, sweep, now())
     except Exception as error:
         # The error TYPE only: a message could quote a key back into the logs.
-        logger.error('Late upload sweep failed', extra={'workspace_id': scope.ws, 'error_type': type(error).__name__})
+        logger.error('Late upload sweep failed',  # noqa: TRY400 — the error TYPE only: a traceback could quote a key
+                     extra={'workspace_id': scope.ws, 'error_type': type(error).__name__})
         raise
     logger.info('Late uploads removed', extra={'workspace_id': scope.ws, 'objects_deleted': sweep.deleted,
                                                'uploads_aborted': sweep.aborted, 'complete': sweep.complete})

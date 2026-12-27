@@ -1453,6 +1453,38 @@ def _first_phases(walk: Walk) -> list[str]:
     return first
 
 
+def _people_phases(walk: Walk) -> list[str]:
+    """The people phases after the boards: the projects' addresses, then the participants (7.72.00), after the boards'
+    +1s are de-identified, so no later promote finds the address to make a participant of again (participants.py; a
+    job handed over in an earlier phase across the upgrade still reaches them), then the email inbox's per-sender rows
+    of the address (email_senders.py), the last of the people phases that walk the deployment's scope and the listed
+    workspaces' (a workspace job's own): deleted by key, nothing any later phase reads or cites."""
+    phases = [PHASE_WORKSPACE_PROJECTS] if project_people.applies(walk.run, walk.tables) else []
+    if participants.applies(walk.run, walk.tables):
+        phases.append(PHASE_PARTICIPANTS)
+    if email_senders.applies(walk.run, walk.tables):
+        phases.append(PHASE_EMAIL_SENDERS)
+    return phases
+
+
+def _source_sweep_phases(walk: Walk) -> list[str]:
+    """A whole-source job's sweep of the source's raw folders, then (8.00.00, G92) of its uploads no item points at
+    (orphan_uploads.py)."""
+    if walk.run.get('field') != SOURCE_FIELD:
+        return []
+    return [PHASE_RAW, PHASE_ORPHAN_UPLOADS] if orphan_uploads.applies(walk.run) else [PHASE_RAW]
+
+
+def _boards_phases(walk: Walk) -> list[str]:
+    """The boards (an erasure by email): the deployment's Scan reaches every workspace's rows (7.491.00); a job that
+    names a workspace walks its own, by its listing, no Scan (7.506.00, B4b), after its Radar, before its people
+    phases; (8.00.00, G104) then the +1 delete records that kept the address's derived id (support_audit_ids.py)."""
+    phases = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
+    if phases and support_audit_ids.applies(walk.run):
+        phases.append(PHASE_SUPPORT_AUDIT_IDS)
+    return phases
+
+
 def _phases(walk: Walk) -> list[str]:
     """The phases this run walks, in order (the lineage ones are decided when they are reached).
 
@@ -1485,17 +1517,7 @@ def _phases(walk: Walk) -> list[str]:
     # lineage passes. Each such workspace's exports were already closed (locked, marked erased) when the run first met
     # it: no link meanwhile. Since 8.00.00 (G87) in a retention window too: the workspaces whose item it deleted.
     exports_phase = [PHASE_EXPORTS]
-    projects_phase = [PHASE_WORKSPACE_PROJECTS] if project_people.applies(walk.run, walk.tables) else []
-    # Then the participants (7.72.00), after the boards' +1s are de-identified, so no later promote finds the address
-    # to make a participant of again (participants.py); a job handed over in an earlier phase across the upgrade
-    # still reaches them.
-    if participants.applies(walk.run, walk.tables):
-        projects_phase.append(PHASE_PARTICIPANTS)
-    # Then the email inbox's per-sender rows of the address (email_senders.py), the last of the people phases that
-    # walk the deployment's scope and the listed workspaces' (a workspace job's own): deleted by key, nothing any later
-    # phase reads or cites.
-    if email_senders.applies(walk.run, walk.tables):
-        projects_phase.append(PHASE_EMAIL_SENDERS)
+    projects_phase = _people_phases(walk)
     # Then (7.170.00) the prioritization boards' ballots of the address's person, after the people phases and before
     # the exports and the lineage passes: the deployment's board and every listed workspace's, or a workspace job's own.
     ballots_phase = [PHASE_BOARD_BALLOTS] if board_ballots.applies(walk.run, bool(USER_POOL_ID)) else []
@@ -1506,16 +1528,11 @@ def _phases(walk: Walk) -> list[str]:
     # workspace's rows (``_only_in_workspace``); a deployment-wide run's Radar scan reaches every workspace's for a
     # person's erasure or a window (``shared/retention.py`` ``_store_items``).
     radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
-    # The boards (an erasure by email): the deployment's Scan reaches every workspace's rows (7.491.00); a job that names
-    # a workspace walks its own, by its listing, no Scan (7.506.00, B4b), after its Radar, before its people phases.
-    boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
-    # (8.00.00, G104) then the +1 delete records that kept the address's derived id (support_audit_ids.py)
-    if boards_phase and support_audit_ids.applies(walk.run):
-        boards_phase.append(PHASE_SUPPORT_AUDIT_IDS)
+    boards_phase = _boards_phases(walk)
     if walk.run.get('workspace_id'):
         # A workspace's own whole-source job (default's, 7.475.00; any other's, 7.615.00) sweeps its own folders of
         # the source after its items.
-        raw_phase = [PHASE_RAW, PHASE_ORPHAN_UPLOADS] if walk.run.get('field') == SOURCE_FIELD else []
+        raw_phase = _source_sweep_phases(walk)
         # 8.00.00 per workspace: a workspace's own erasure also walks the agents' memory and the engineering marks, in
         # the deployment's order, in its own engineering scope only (engineering_lineage.py ``fixed_scopes``).
         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
@@ -1543,9 +1560,7 @@ def _phases(walk: Walk) -> list[str]:
     # (8.00.00, G120 and G79) The person's accounts, once every phase that resolves the address to them has run.
     if accounts.applies(walk.run, USERS_FUNCTION):
         phases.append(PHASE_ACCOUNTS)
-    if walk.run.get('field') == SOURCE_FIELD:
-        # (8.00.00, G92) then the source's uploads no item points at (orphan_uploads.py)
-        phases.extend([PHASE_RAW, PHASE_ORPHAN_UPLOADS])
+    phases.extend(_source_sweep_phases(walk))
     phases.extend(exports_phase)
     if 'projects' in walk.tables:
         phases.append(PHASE_LINEAGE)
@@ -1738,18 +1753,15 @@ def _citation_walk_alone(mode: object, event: dict[str, Any], context: Any) -> d
     return None
 
 
-def handle_event(event: dict[str, Any], context: Any) -> dict:
-    """One invocation of either mode (see the module docstring)."""
-    mode = event.get('mode') or MODE_RETENTION
+def _maintenance_alone(mode: object, event: dict[str, Any], context: Any) -> dict | None:
+    """A maintenance mode as its own invocation (the migration hold's and freeze's checks, the gone copies, the
+    engineering transcripts' expiry, a lineage owe's retry); None for another mode."""
     if mode == migration_hold.MODE_HOLD_CHECK:   # 7.534.00: the alarm at M3's hold's end (its one-time schedule)
         return migration_hold.check_hold(_tables().get(members.STORE_MEMBERS), event, datetime.now(UTC))
     if mode == migration_hold.MODE_FREEZE_CHECK:   # 7.603.00: a freeze left standing by a run that died
         tables = _tables()
         return migration_hold.check_freeze(tables.get(members.STORE_MEMBERS), tables.get('aggregates'), event,
                                            datetime.now(UTC))
-    alone = _citation_walk_alone(mode, event, context)
-    if alone is not None:
-        return alone
     if mode == gone_copies.MODE:   # the owner's item 1 of 12-15: default's copies of erased sources M3 named gone
         tables = _tables()
         return gone_copies.handle(event, {'aggregates': tables['aggregates'],
@@ -1764,6 +1776,17 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
     if mode == lineage_reowe.MODE:   # 8.00.00 (G76): the retry of an owe a failed run could not write
         return lineage_reowe.handle(_tables()['aggregates'], event,
                                     lambda payload: invoke_lambda_async(context.function_name, payload))
+    return None
+
+
+def handle_event(event: dict[str, Any], context: Any) -> dict:
+    """One invocation of either mode (see the module docstring)."""
+    mode = event.get('mode') or MODE_RETENTION
+    alone = _maintenance_alone(mode, event, context)
+    if alone is None:
+        alone = _citation_walk_alone(mode, event, context)
+    if alone is not None:
+        return alone
     if mode not in (MODE_RETENTION, MODE_ERASE):
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}
@@ -1892,6 +1915,33 @@ def _workspace_items(run: dict[str, Any]) -> int:
     return int(run.get(WORKSPACE_ITEM_COUNTER) or 0)
 
 
+def _after_the_take(aggregates_table: Any, context: Any, event: dict[str, Any], state: dict[str, Any], held: str, *,
+                    starting_window: bool) -> dict | None:
+    """What the migration lock's take (``held``) leaves this invocation to answer before it walks; None to walk."""
+    if held == migration_hold.LOCKED_OUT and starting_window:
+        # Still held after its tries (a holder that never yields: M3's steps, its hold): skipped, never queued, so
+        # no chain of waiting windows bills its sleep or repeats their deletes; the next day's run covers the same
+        # windows.
+        state['skipped'] = migration_hold.SKIPPED_FOR
+        return _finish(aggregates_table, state, STATUS_COMPLETED)
+    if held == migration_hold.LOCKED_OUT:
+        return _hand_over_unchanged(aggregates_table, context, event, state, waiting=True)
+    if event.pop(WAITED, None):
+        note_waiting(aggregates_table, state, waiting=False)
+    if held == migration_hold.HELD_LATE:
+        return _hand_over_unchanged(aggregates_table, context, event, state, waiting=False)
+    if (migration_hold.holds(state) and state.get('job_id')
+            and claim_erasure_job(aggregates_table, str(state['job_id']), job_scope(state)) is None):
+        # Another delivery of this job held the lock and finished it before this one took it (while it waited,
+        # or in the moment between its setup's claim and its take): run nothing, and never write over the
+        # finished row (the deployment's job row has no condition).
+        migration_hold.release(aggregates_table, state)
+        logger.info('Erasure job finished while it waited for the migration lock',
+                    extra={'job_id': state['job_id']})
+        return {'status': 'nothing_to_do'}
+    return None
+
+
 def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dict[str, Any],
          row: RunRow | None = None) -> dict:
     """Set the run up for its mode, walk its phases, and record the outcome (a window's waits for the lock marked
@@ -1927,27 +1977,9 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
                                        workspaces=tables.get(members.STORE_MEMBERS))
         finally:
             waits.done()   # counted again from here, taken or not (a window skipped is counted while it finishes)
-        if held == migration_hold.LOCKED_OUT and starting_window:
-            # Still held after its tries (a holder that never yields: M3's steps, its hold): skipped, never queued, so
-            # no chain of waiting windows bills its sleep or repeats their deletes; the next day's run covers the same
-            # windows.
-            state['skipped'] = migration_hold.SKIPPED_FOR
-            return _finish(aggregates_table, state, STATUS_COMPLETED)
-        if held == migration_hold.LOCKED_OUT:
-            return _hand_over_unchanged(aggregates_table, context, event, state, waiting=True)
-        if event.pop(WAITED, None):
-            note_waiting(aggregates_table, state, waiting=False)
-        if held == migration_hold.HELD_LATE:
-            return _hand_over_unchanged(aggregates_table, context, event, state, waiting=False)
-        if (migration_hold.holds(state) and state.get('job_id')
-                and claim_erasure_job(aggregates_table, str(state['job_id']), job_scope(state)) is None):
-            # Another delivery of this job held the lock and finished it before this one took it (while it waited,
-            # or in the moment between its setup's claim and its take): run nothing, and never write over the
-            # finished row (the deployment's job row has no condition).
-            migration_hold.release(aggregates_table, state)
-            logger.info('Erasure job finished while it waited for the migration lock',
-                        extra={'job_id': state['job_id']})
-            return {'status': 'nothing_to_do'}
+        not_now = _after_the_take(aggregates_table, context, event, state, held, starting_window=starting_window)
+        if not_now is not None:
+            return not_now
         # 7.461.00: past the opening of writes the deployment has moved into default, whose partitions hold its own
         # data too (D8). Checked here, at each invocation (a run, each resume), whenever the job was queued.
         _refuse_past_the_move(tables, state)

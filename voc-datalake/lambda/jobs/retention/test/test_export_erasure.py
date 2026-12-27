@@ -105,7 +105,7 @@ def test_an_erasure_that_reaches_no_workspace_item_touches_no_export(aws, worker
     assert _versions(aws, f'ws/{WS}/exports/') != []
 
 
-def _window_run(aws: dict[str, Any], worker_context: Any) -> dict[str, Any]:
+def _window_run(worker_context: Any) -> dict[str, Any]:
     """A daily retention window whose period has passed for every ``web`` item."""
     windows = {'web': {'id': 'web', 'retention_days': 0, 'retention_legal_basis': 'contract'}}
     with patch.object(handler, 'load_windows', return_value=windows), \
@@ -120,7 +120,7 @@ def test_a_daily_retention_window_clears_the_exports_of_a_workspace_whose_item_i
     _seed_exports(aws, WS)
     _seed_exports(aws, WS_TWO)
 
-    result = _window_run(aws, worker_context)
+    result = _window_run(worker_context)
 
     assert result['status'] == 'completed'
     assert _statuses(aws, WS) == {DONE: 'erased', RUNNING: 'erased'}
@@ -133,7 +133,7 @@ def test_a_daily_retention_window_clears_the_exports_of_a_workspace_whose_item_i
 def test_a_daily_retention_window_that_deletes_nothing_keeps_the_exports(aws, worker_context):
     _seed_exports(aws, WS)
 
-    result = _window_run(aws, worker_context)
+    result = _window_run(worker_context)
 
     assert 'deleted_export_objects' not in result
     assert _statuses(aws, WS) == {DONE: 'completed', RUNNING: 'running'}
@@ -466,7 +466,8 @@ def test_a_close_older_than_the_wait_sweeps_at_once(aws, late_wait):
     assert _versions(aws, f'ws/{WS}/exports/') == []
 
 
-def test_a_wait_past_the_budget_hands_over_holding_the_lock_and_the_next_invocation_finishes(aws, late_wait):
+@pytest.mark.usefixtures('late_wait')
+def test_a_wait_past_the_budget_hands_over_holding_the_lock_and_the_next_invocation_finishes(aws):
     """The time runs low mid-wait: the phase hands over, the workspace still pending and the lock still the
     erasure's (no export starts whose objects the last sweep would take); the carried run keeps its close time and
     the next invocation, once the 16 minutes have passed, sweeps and frees the lock."""

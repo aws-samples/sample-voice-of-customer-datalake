@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Final
 from unittest.mock import MagicMock, patch
 
@@ -139,12 +139,12 @@ class TestAPersonaJobsResult:
         assert jobs.get_item(Key=JOB_KEY)['Item']['result']['personas'][0]['input_feedback_ids'] == ['f1', 'f2']
         assert run[JOB_RESULTS_COUNTER] == 1
 
-    def test_a_result_changed_since_it_was_read_is_left_for_the_next_run(self, aws, jobs):
+    def test_a_result_changed_since_it_was_read_is_left_for_the_next_run(self, jobs):
         """The rewrite is conditioned on the personas read: a job finished again meanwhile is not overwritten."""
         jobs.put_item(Item=_persona_job(None))
         run = {**_run(), 'erased_sources': ['web']}
 
-        def changed_meanwhile(rows: Sequence[Mapping[str, Any]]) -> list[set[str]]:
+        def changed_meanwhile(rows: Sequence[Mapping[str, Any]]) -> list[Collection[str]]:
             jobs.update_item(Key=JOB_KEY, UpdateExpression='SET #r.#ps = :new',
                              ExpressionAttributeNames={'#r': 'result', '#ps': 'personas'},
                              ExpressionAttributeValues={':new': [{'persona_id': 'p9', 'input_feedback_ids': ['f1']}]})
@@ -250,7 +250,7 @@ class TestAnOweThatCouldNotBeWritten:
                                       {'sources': ['web'], 'by': OWER, 'tries': lineage_reowe.MAX_TRIES},
                                       {'sources': ['web'], 'by': OWER, 'tries': True}])
     def test_a_retry_of_another_shape_is_refused(self, aws, owed):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r'^a lineage retry (carries no owed pass|is not one)$'):
             lineage_reowe.handle(aws['aggregates'], {'mode': lineage_reowe.MODE, 'owed': owed}, MagicMock())
 
     def test_a_failed_run_whose_owe_fails_queues_the_retry(self, aws, worker_context, invoke_mock):
@@ -263,6 +263,7 @@ class TestAnOweThatCouldNotBeWritten:
         assert (run[registries.OWE_RETRY_QUEUED], registries.fields(run)[registries.OWE_RETRY_QUEUED]) == (True, True)
         assert run[registries.INCOMPLETE_REASON] == registries.OWE_FAILED_REASON
 
-    def test_the_worker_routes_the_retry(self, aws, worker_context):
+    @pytest.mark.usefixtures('aws')
+    def test_the_worker_routes_the_retry(self, worker_context):
         event = lineage_reowe.event_of({'job_id': OWER, 'mode': 'retention', 'erased_sources': ['web']})
         assert handler.handle_event(event, worker_context) == {'status': 'recorded'}

@@ -110,7 +110,8 @@ class TestTheTwin:
         meta = _meta(table, key)
         assert (retry.OBJECTS_LEFT in meta, retry.OBJECTS_CLEARED_AT in meta) == (False, True)
 
-    def test_objects_still_left_after_every_try_are_recorded(self, table, slept):
+    @pytest.mark.usefixtures('slept')
+    def test_objects_still_left_after_every_try_are_recorded(self, table):
         key = _tombstone(table, objects_left={'product_docs': 2})
         sweep = MagicMock(return_value={'product_docs': 1})
 
@@ -120,7 +121,8 @@ class TestTheTwin:
         meta = _meta(table, key)
         assert (meta[retry.OBJECTS_LEFT], retry.OBJECTS_RETRIED_AT in meta) == ({'product_docs': 1}, True)
 
-    def test_a_workspace_s_event_sweeps_and_records_in_that_workspace(self, table, slept):
+    @pytest.mark.usefixtures('slept')
+    def test_a_workspace_s_event_sweeps_and_records_in_that_workspace(self, table):
         scope = WorkspaceScope(WS)
         key = _tombstone(table, scope, objects_left={'avatars': 1})
         sweep = MagicMock(return_value={})
@@ -128,7 +130,8 @@ class TestTheTwin:
         assert sweep.call_args.args[2] == scope
         assert retry.OBJECTS_LEFT not in _meta(table, key)
 
-    def test_a_live_project_is_never_swept(self, table, slept):
+    @pytest.mark.usefixtures('slept')
+    def test_a_live_project_is_never_swept(self, table):
         table.put_item(Item={**project_meta_key(PROJECT, workspace=None), 'status': 'active'})
         sweep = MagicMock()
         assert retry.run(self._event(), sweep, table) == {'status': 'skipped'}
@@ -138,7 +141,8 @@ class TestTheTwin:
         {'project_id': 'bad id!'}, {'project_id': None}, {'persona_ids': 'per_1'}, {'persona_ids': [1]},
         {'workspace_id': 'not-a-workspace'},
     ])
-    def test_an_event_of_another_shape_is_ignored(self, table, slept, fields):
+    @pytest.mark.usefixtures('slept')
+    def test_an_event_of_another_shape_is_ignored(self, table, fields):
         sweep = MagicMock()
         assert retry.run(self._event(**fields), sweep, table) == {'status': 'ignored'}
         sweep.assert_not_called()

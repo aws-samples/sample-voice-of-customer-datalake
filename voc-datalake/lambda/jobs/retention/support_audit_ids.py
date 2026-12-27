@@ -85,7 +85,7 @@ class SupportAuditIds:
         self._address = value.strip().lower()
         self._only = workspaces.named(run)
 
-    def step(self, cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    def step(self, cursor: object) -> dict[str, Any] | None:
         if cursor is not None and not isinstance(cursor, Mapping):
             raise ValueError(_BAD_STATE)
         start = checked_key((cursor or {}).get('from'))

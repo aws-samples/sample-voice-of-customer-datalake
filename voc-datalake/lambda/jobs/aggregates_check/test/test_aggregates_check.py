@@ -14,7 +14,7 @@ from botocore.exceptions import ClientError
 
 from jobs.aggregates_check import handler
 from jobs.aggregates_check.handler import Check, CheckIncomplete, handle_event
-from jobs.aggregates_check.test.conftest import ACME, BIRCH, DAY, GONE, NOW, counter_rows, item
+from jobs.aggregates_check.test.conftest import ACME, BIRCH, DAY, GONE, NOW, counted, counter_rows, item
 from shared import aggregates_check
 from shared.migration_freeze import FREEZE_KEY
 

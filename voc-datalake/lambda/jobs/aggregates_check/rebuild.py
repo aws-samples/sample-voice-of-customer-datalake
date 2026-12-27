@@ -186,8 +186,8 @@ def run_job(event: dict[str, Any], context: Any) -> dict[str, Any]:
 
 
 @instrumented_handler
-def lambda_handler(event: dict, context: Any) -> dict:
-    if isinstance(event, dict) and event.get('mode') == after_cancel.MODE:
+def lambda_handler(event: dict | None, context: Any) -> dict:
+    if event and event.get('mode') == after_cancel.MODE:
         # (8.00.00, G114) the daily run after cancelled workspace deletes (after_cancel.py)
         return after_cancel.run(get_workspaces_table(), _tables()[1], context)
     return run_job(event or {}, context)

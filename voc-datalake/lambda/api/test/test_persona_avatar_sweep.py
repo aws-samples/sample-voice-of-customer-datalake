@@ -66,7 +66,7 @@ class TestDeletingOnePersonaDeletesItsObjectsFirst:
         table.meta.client.transact_write_items.side_effect = lambda **_: order.append('rows')
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, 'projects_table_name', return_value='voc-projects'), \
-                patch.object(projects, 'delete_persona_objects', side_effect=lambda *a, **k: order.append('objects')), \
+                patch.object(projects, 'delete_persona_objects', side_effect=lambda *_a, **_k: order.append('objects')), \
                 patch.object(projects, 'mark_persona_threads'), \
                 patch.object(projects, '_delete_project_avatar_objects') as best_effort:
             assert projects.delete_persona('proj-1', 'persona_a', workspace=None) == {'success': True}

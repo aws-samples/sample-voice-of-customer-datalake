@@ -8,11 +8,13 @@ record of another address, or one already replaced, stays as it is. In moto, thr
 """
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
 
-from jobs.retention import handler
+from jobs.retention import handler, support_audit_ids
 from jobs.retention.test.conftest import erasure_job, erasure_rows
 from jobs.retention.test.test_named_workspace_erasure import _job as workspace_job
 from jobs.retention.test.test_project_erasure import _list_workspace
@@ -116,3 +118,13 @@ def test_a_record_written_since_8_01_names_no_id_and_is_not_read_as_one(aws, wor
 
     assert _stored(aws, row) == row
     assert _tombstones(aws) == []
+
+
+def test_the_replaced_attributes_are_the_audit_guards_own():
+    """LOCKSTEP with lib/utils/audit-row-guard.ts ``AUDIT_ID_REPLACEMENT_ATTRIBUTES``, the Deny of an id replacement's
+    update of any other attribute: the update names only these (its key, ``target``, its two stamps)."""
+    guard = Path(__file__).resolve().parents[4] / 'lib' / 'utils' / 'audit-row-guard.ts'
+    found = re.search(r'AUDIT_ID_REPLACEMENT_ATTRIBUTES: readonly string\[\] = \[([^\]]*)\]',
+                      guard.read_text(encoding='utf-8'))
+    assert found is not None
+    assert tuple(re.findall(r"'([^']+)'", found.group(1))) == support_audit_ids.REPLACED_ATTRIBUTES

@@ -23,6 +23,8 @@ from shared.silver_people import REPLACED_PEOPLE_FIELD
 
 JANE = 'Jane Doe'
 JOHN = 'John Roe'
+#: A stored review's mark that a correction replaced its author (the extra fields of ``put_feedback``).
+CORRECTED: dict[str, Any] = {REPLACED_PEOPLE_FIELD: ['author']}
 
 
 def _kept(aws, prefix: str, stamp: str, item: dict[str, Any]) -> str:
@@ -55,7 +57,7 @@ def _tombstones(aws, source: str = 'web') -> dict[str, dict]:
 def _corrected(aws) -> tuple[str, str]:
     """The deployment's item whose author a correction moved from Jane to John, with two kept versions: Jane's and
     an earlier one by someone else; their keys."""
-    put_feedback(aws, 'f1', author=JOHN, **{REPLACED_PEOPLE_FIELD: ['author']})
+    put_feedback(aws, 'f1', author=JOHN, **CORRECTED)
     base = _base('f1')
     janes = _kept(aws, 'silver/web/f1/', '20260102T000000000000Z', {**base, 'author': JANE})
     kims = _kept(aws, 'silver/web/f1/', '20260101T000000000000Z', {**base, 'author': 'Kim Lee'})
@@ -93,7 +95,7 @@ class TestTheDeploymentsErasure:
         assert not [call for call in reads.call_args_list if str(call.kwargs.get('Key')).startswith('silver/')]
 
     def test_a_workspaces_corrected_item_is_not_the_deployments_author_erasure(self, aws, worker_context):
-        put_workspace_feedback(aws, WS, 'w1', author=JOHN, **{REPLACED_PEOPLE_FIELD: ['author']})
+        put_workspace_feedback(aws, WS, 'w1', author=JOHN, **CORRECTED)
         base = _base('w1', WS)
         janes = _kept(aws, f'ws/{WS}/silver/web/w1/', '20260102T000000000000Z', {**base, 'author': JANE})
 
@@ -108,7 +110,7 @@ class TestAWorkspacesOwnErasure:
         _meta(aws)
         day = days_ago(1)
         put_workspace_feedback(aws, WS, 'w1', author=JOHN, gsi1sk=f'{day}T10:00:00+00:00#w1',
-                               **{REPLACED_PEOPLE_FIELD: ['author']})
+                               **CORRECTED)
         base = _base('w1', WS)
         janes = _kept(aws, f'ws/{WS}/silver/web/w1/', '20260102T000000000000Z', {**base, 'author': JANE})
 

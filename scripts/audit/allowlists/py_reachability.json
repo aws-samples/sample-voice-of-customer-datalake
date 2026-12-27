@@ -795,6 +795,214 @@
     {
       "key": "lambda/engineering/runtime/harness/kiro_listing.py",
       "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. A key's Kiro models (7.615.00), listed by harness.py kiro-models (harness/main.py); the runtime reads what it printed with harness/kiro_printed.py."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::MAX_REQUEST_BYTES",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::REQUEST_FIELDS",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::_row",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::scratch_directory",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::_card",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::read_request",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::result_body",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/exchange.py::suite_for",
+      "reason": "The benchmark exchange (8.00.00): the coach's benchmark session reads the request and writes the result inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; exchange.py and process.py are copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; the Lambdas reach checked_case and read_result only."
+    },
+    {
+      "key": "lambda/engineering/benchmark/process.py::TRAVERSE_MODE",
+      "reason": "A benchmark session's scratch tree opened to the candidate's group (8.00.00): set by runtime/harness/benchmark_cmd.py and benchmark/runner.py inside an agent's MicroVM (process.py is copied by templates/orchestration/images/*/Dockerfile), never in a Lambda."
+    },
+    {
+      "key": "lambda/engineering/benchmark/process.py::WRITABLE_MODE",
+      "reason": "A benchmark session's scratch tree opened to the candidate's group (8.00.00): set by runtime/harness/benchmark_cmd.py and benchmark/runner.py inside an agent's MicroVM (process.py is copied by templates/orchestration/images/*/Dockerfile), never in a Lambda."
+    },
+    {
+      "key": "lambda/engineering/benchmark/process.py::open_to_group",
+      "reason": "A benchmark session's scratch tree opened to the candidate's group (8.00.00): set by runtime/harness/benchmark_cmd.py and benchmark/runner.py inside an agent's MicroVM (process.py is copied by templates/orchestration/images/*/Dockerfile), never in a Lambda."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::DEPS_CLAIM_KEY",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::MAX_ARTIFACT_BYTES",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::MAX_DEPS_BYTES",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::MAX_DEPS_FILES",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::_STORE_PATH_RE",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::check_deps_entry",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::check_deps_size",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::deps_prefix",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::deps_claim_key",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::deps_lockfile_key",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::deps_manifest",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::deps_ready_key",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/cache_layout.py::deps_store_key",
+      "reason": "A dependency cache entry's layout and caps, written by the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry)."
+    },
+    {
+      "key": "lambda/engineering/connectors/deps_layout.py::*",
+      "reason": "The dependency caches' shared layout (8.00.00): the harness's reader (runtime/harness/deps_cache.py) runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda (deps_layout.py is copied there beside identity.py), and the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry); no zip-bundled Lambda imports it."
+    },
+    {
+      "key": "lambda/engineering/connectors/deps_fill.py",
+      "reason": "Part of the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry): only cache.py's deps mode imports it."
+    },
+    {
+      "key": "lambda/engineering/connectors/deps_store.py",
+      "reason": "Part of the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry): only cache.py's deps mode imports it."
+    },
+    {
+      "key": "lambda/engineering/connectors/lockfiles.py",
+      "reason": "Part of the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry): only cache.py's deps mode imports it."
+    },
+    {
+      "key": "lambda/engineering/connectors/registries.py",
+      "reason": "Part of the checkout cache's dependency fill (8.00.00: engineering/connectors/deps_fill.py, run by voc-engineering-cache, the container-image Lambda py_assembly does not stage: see the cache.py entry): only cache.py's deps mode imports it."
+    },
+    {
+      "key": "lambda/engineering/runtime/listing.py::*",
+      "reason": "A package's file listing for the agents' list_package tool (8.00.00, runtime/harness/listing_tools.py): runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda (listing.py is copied with the runtime package); no Lambda imports it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/benchmark_cmd.py",
+      "reason": "The engineering harness runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; see harness/converse_loop.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/deps_cache.py",
+      "reason": "The engineering harness runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; see harness/converse_loop.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/kb_tools.py",
+      "reason": "The engineering harness runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; see harness/converse_loop.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/listing_tools.py",
+      "reason": "The engineering harness runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; see harness/converse_loop.py's entry."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/page_tools.py",
+      "reason": "The engineering harness runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; see harness/converse_loop.py's entry."
+    },
+    {
+      "key": "lambda/engineering/codekb/impact.py",
+      "reason": "The code knowledge base (KB-3, 8.00.00) runs inside each engineering agent's image (the codekb package, copied by templates/orchestration/images/*/Dockerfile: codekb/*.py and codekb/index/*.py), never in a Lambda; see codekb/check.py's entry."
+    },
+    {
+      "key": "lambda/engineering/codekb/index/summaries.py",
+      "reason": "The code knowledge base (KB-3, 8.00.00) runs inside each engineering agent's image (the codekb package, copied by templates/orchestration/images/*/Dockerfile: codekb/*.py and codekb/index/*.py), never in a Lambda; see codekb/check.py's entry."
+    },
+    {
+      "key": "lambda/engineering/knowledge/package_graph.py",
+      "reason": "A repository's package graph (8.00.00), read by the code knowledge base's impact and build (codekb/impact.py, codekb/index/build.py), which runs inside each engineering agent's MicroVM (copied by templates/orchestration/images/*/Dockerfile), never in a Lambda (package_graph.py is copied with the knowledge package); no Lambda imports it."
+    },
+    {
+      "key": "lambda/shared/aggregate_rebuild.py::daily_total_sum",
+      "reason": "The rebuild's per-source counters and its daily total check for the operator's rebuild (voc-datalake/scripts/retention/rebuild_aggregates.py), outside every Lambda bundle; kept beside the rebuild worker's own rows so both write the same counters."
+    },
+    {
+      "key": "lambda/shared/aggregate_rebuild.py::write_source_counters_from",
+      "reason": "The rebuild's per-source counters and its daily total check for the operator's rebuild (voc-datalake/scripts/retention/rebuild_aggregates.py), outside every Lambda bundle; kept beside the rebuild worker's own rows so both write the same counters."
+    },
+    {
+      "key": "lambda/shared/source_counters_from.py::lower_request",
+      "reason": "Read only by aggregate_rebuild.py write_source_counters_from, the operator's rebuild's (see its entry), outside every Lambda bundle."
+    },
+    {
+      "key": "lambda/shared/agent_seed.py::WORKSPACE_SEED_SK",
+      "reason": "A workspace's seed marker's sort key: read by the operator's agents migration (voc-datalake/scripts/workspaces/migration_agents.py), outside every Lambda bundle; its tests pin it."
+    },
+    {
+      "key": "lambda/shared/scheduled_runs.py::LEGACY_RUNS_PARTITION",
+      "reason": "The live runs' partition before 7.425.00: read by live_runs, M1's operator reader (scripts/workspaces/migration_quiet.py job_runs_live: see the live_runs entry), which the Lambda graph does not reach; its tests pin it."
+    },
+    {
+      "key": "lambda/shared/methodology.py::legacy_block",
+      "reason": "The legacy methodology block (8.00.00, G175): written only by the operator's one-off backfill (voc-datalake/scripts/projects/backfill_legacy_methodology.py), outside every Lambda bundle; kept beside the module's other blocks, whose readers read it; test_methodology.py and test_backfill_legacy_methodology_script.py pin it."
+    },
+    {
+      "key": "lambda/shared/methodology.py::W_LEGACY",
+      "reason": "The legacy methodology block (8.00.00, G175): written only by the operator's one-off backfill (voc-datalake/scripts/projects/backfill_legacy_methodology.py), outside every Lambda bundle; kept beside the module's other blocks, whose readers read it; test_methodology.py and test_backfill_legacy_methodology_script.py pin it."
+    },
+    {
+      "key": "lambda/engineering/agent_memory/erasure.py::erase_person_rows",
+      "reason": "The store's one-go erasure (AgentMemoryStore.erase_person_memories, phase 5's routes: see its entry); since 8.00.00 voc-retention erases page by page (erase_person_page, jobs/retention/agent_memory.py), so only that store call and its tests reach it."
+    },
+    {
+      "key": "lambda/jobs/retention/lineage_jobs.py::JOB_ATTRIBUTES",
+      "reason": "What a job result's rewrite reads and writes: LOCKSTEP with lib/stacks/retention-review-copies.ts JOB_RESULT_ATTRIBUTES, held equal by test_lineage_fields.py; the rewrite names them in its own expressions."
+    },
+    {
+      "key": "lambda/jobs/retention/product_text.py::PRODUCT_TEXT_UPDATE_ATTRIBUTES",
+      "reason": "Every attribute the product text's UpdateItems name: LOCKSTEP with the retention role's statement of them (lib/stacks/retention-worker.ts), held equal by test_project_erasure.py; the updates build their names from PRODUCT_TEXT_ATTRIBUTES."
+    },
+    {
+      "key": "lambda/jobs/retention/support_audit_ids.py::REPLACED_ATTRIBUTES",
+      "reason": "What a +1 delete record's id replacement writes: LOCKSTEP with lib/utils/audit-row-guard.ts AUDIT_ID_REPLACEMENT_ATTRIBUTES (the Deny of any other update of an audit row), held equal by test_support_audit_ids.py; the update names them in its own expression."
+    },
+    {
+      "key": "lambda/jobs/workspace_delete/mcp_tokens.py::TOKEN_FIELDS",
+      "reason": "The only attributes a token page reads: LOCKSTEP with lib/stacks/workspace-delete-worker.ts MCP_TOKEN_ATTRIBUTES (the role's Query held to them), held equal by test_mcp_tokens_sweep.py; the page projects _NAMES, which it is built from."
+    },
+    {
+      "key": "lambda/jobs/workspace_export/participants.py::LEFT_OUT",
+      "reason": "What the writers set that the export leaves out, by row kind, each decided (the module docstring): the export reads its allow-listed fields only, and its test holds every field a writer sets to exported or LEFT_OUT, so a field added later is decided, not silently dropped."
+    },
+    {
+      "key": "lambda/jobs/workspace_export/prioritization.py::LEFT_OUT",
+      "reason": "What the writers set that the export leaves out, by row kind, each decided (the module docstring): the export reads its allow-listed fields only, and its test holds every field a writer sets to exported or LEFT_OUT, so a field added later is decided, not silently dropped."
     }
   ]
 }

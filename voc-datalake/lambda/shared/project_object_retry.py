@@ -55,7 +55,7 @@ MAX_PERSONA_IDS: Final = 500
 _sleep: Callable[[float], None] = time.sleep
 
 #: The sweep: ``(project_id, persona_ids, workspace)`` to ``{kind: refused}`` (api/projects.py
-#: ``_sweep_project_objects``, which api/projects_handler.py hands over).
+#: ``sweep_project_objects``, which api/projects_handler.py hands over).
 Sweep = Callable[[str, list[str], WorkspaceScope | None], Mapping[str, int]]
 
 

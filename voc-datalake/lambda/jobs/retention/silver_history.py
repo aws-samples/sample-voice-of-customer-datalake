@@ -129,7 +129,7 @@ class SilverHistory:
         self.aggregates.put_item(Item={**record, 'feedback_id': str(item.get('feedback_id') or '')})
 
 
-def for_run(run: Mapping[str, Any], value: str, s3: Any, bucket: str, aggregates: Any, scope: WorkspaceScope | None,
+def for_run(run: dict[str, Any], value: str, s3: Any, bucket: str, aggregates: Any, scope: WorkspaceScope | None,
             copy: WorkspaceScope | None) -> SilverHistory | None:
     """The run's reach into the Silver history: an erasure by a field a correction can replace, else None (a retention
     window, a whole source and a source id erase whole items, histories included)."""

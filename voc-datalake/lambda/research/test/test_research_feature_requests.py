@@ -60,8 +60,8 @@ BOARD_PERSONA = {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', '
 
 
 @pytest.mark.parametrize(('named', 'reads'), [({}, True), ({'include_feature_requests': False}, False)])
-def test_a_config_naming_no_flag_inherits_it_from_a_persona_it_read(scratch_s3, mock_tables, mock_job_status,
-                                                                     named, reads):
+@pytest.mark.usefixtures('scratch_s3', 'mock_job_status')
+def test_a_config_naming_no_flag_inherits_it_from_a_persona_it_read(mock_tables, named, reads):
     """8.00.00 (G180): an agent's run that names no flag reads the boards when a persona it read did; an explicit
     false is honoured."""
     mock_tables['projects'].query.return_value = {'Items': [BOARD_PERSONA]}

@@ -37,7 +37,7 @@ from decimal import Decimal
 from functools import lru_cache
 from itertools import islice
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeGuard
 
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
@@ -158,7 +158,7 @@ def prototype_row_form(row: Mapping[str, Any]) -> str:
     return form_id_of({**row, 'document_id': str(row.get('sk') or '').removeprefix(PROTOTYPE_SK_PREFIX)})
 
 
-def is_pin_form_id(value: object) -> bool:
+def is_pin_form_id(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and bool(_FORM_ID_RE.fullmatch(value))
 
 

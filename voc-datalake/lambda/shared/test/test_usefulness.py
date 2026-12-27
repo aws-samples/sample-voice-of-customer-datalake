@@ -131,7 +131,7 @@ CUE_REVIEWS = [
     ('pt', 'O aplicativo trava sempre que abro o carrinho'),
     ('pl', 'Aplikacja wywala błąd przy każdej płatności kartą'),
     ('ja', 'アプリを開くと毎回エラーが出て困っています'),
-    ('zh', '每次付款都失败，客服也不回复'),
+    ('zh', '每次付款都失败\uff0c客服也不回复'),   # (a fullwidth comma, as Chinese writes it)
     ('ko', '결제 오류 때문에 주문을 못 하고 있어요'),
 ]
 # The same kind of review with no product term in its language: low either way.
@@ -174,8 +174,8 @@ class TestCueWordsPerLanguage:
         assert has_product_cue(text, language)
         assert usefulness_band(text, language=language) == 'medium'
 
-    @pytest.mark.parametrize(('language', 'text'), CUE_REVIEWS)
-    def test_the_same_review_read_with_the_english_words_does_not(self, language, text):
+    @pytest.mark.parametrize('text', [text for _language, text in CUE_REVIEWS])
+    def test_the_same_review_read_with_the_english_words_does_not(self, text):
         assert not has_product_cue(text, 'en')
         assert usefulness_band(text) == 'low'
         assert usefulness_band(text, language='en') == 'low'

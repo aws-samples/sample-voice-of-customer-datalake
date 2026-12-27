@@ -39,6 +39,8 @@ from jobs.retention.test.test_radar_people_fields import _job
 
 #: voc-engineering, voc-agents, the user pool and voc-eng-workspace (test_engineering_erasure.py's fixture).
 engineering = erasure.engineering
+#: Since when a carried actors walk began (G71's late pass; engineering_late.py ``SINCE``).
+WALK_SINCE: Final = '2026-11-01T00:00:00Z'
 RUN_CITES: Final = '01JE00000000000000000000C1'
 RUN_OTHER: Final = '01JE00000000000000000000C2'
 #: A parent run (its restart, ``_child_of``, ends in C5).
@@ -542,7 +544,7 @@ class TestTheRulesPartBAdds:
 
     def test_a_carried_persons_state_is_checked_again_on_resume(self, aws, engineering):
         """A hand-over's ``cites`` of the wrong shape fails the step (ValueError), never read as the person's."""
-        part = {**engineering_actors._scope_start(0), 'month': '2026-11', 'listed': True, 'runs': [],
+        part = {**engineering_actors._scope_start(0, WALK_SINCE), 'month': '2026-11', 'listed': True, 'runs': [],
                 engineering_actors.CITES: {'runs': 'r_now', 'sources': []}}
         tables = {'engineering': engineering['engineering'], 'aggregates': aws['aggregates']}
 
