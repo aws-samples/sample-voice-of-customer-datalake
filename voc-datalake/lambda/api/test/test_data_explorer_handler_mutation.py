@@ -175,6 +175,16 @@ class TestReadOnlyPrefixes:
             h._reject_read_only_prefix('silver/web/f1/20261105T000000000000Z-abcd1234.json')
         assert str(info.value) == 'Feedback history (silver/) is read-only in Data Explorer'
 
+    def test_a_quarantined_message_is_refused_with_its_own_wording(self):
+        """8.00.00, G210: shared/quarantine.py's keys are the ingestors' own."""
+        with pytest.raises(h.ValidationError) as info:
+            h._reject_read_only_prefix('quarantine/web/2026/01/01/f1/0123456789abcdef.json')
+        assert str(info.value) == 'Quarantined messages (quarantine/) are read-only in Data Explorer'
+
+    @pytest.mark.parametrize('key', ['raw/quarantine/x', 'quarantinex/a', 'quarantine'])
+    def test_only_the_quarantine_folder_itself_is_read_only(self, key):
+        assert h._reject_read_only_prefix(key) is None
+
     @pytest.mark.parametrize(('key', 'is_raw'), [
         ('raw/a.json', True), ('raw/', True), ('raw', False), ('Raw/a', False), ('imports/raw/a', False),
     ])

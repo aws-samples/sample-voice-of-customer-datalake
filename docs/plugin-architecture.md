@@ -519,7 +519,16 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
      holds the watermarks back for two runs and is dropped on its third in a row (`MAX_REFUSED_RUNS`):
      counted (`IngestSetAside` with `outcome=dropped`), named on the completed run's row,
      `<id>: dropped, SQS refused it (<code>) on <n> runs in a row; no raw copy was kept by the source's
-     policy (<source>)`, and the watermarks move. Counts are of each try, so an item dropped on a run
+     policy (<source>)`, and the watermarks move. Since 8.00.00 a **redact** source's message is first
+     kept in quarantine (`lambda/shared/quarantine.py`), as the policy left it (redacted), and the line
+     ends `; its redacted message is kept at <key>`: `quarantine/<source>/<YYYY>/<MM>/<DD>/<stem>/<sha16>.json`,
+     or the same under a workspace's `ws/<ws>/` for a run in one. The object is write-once (a message
+     dropped again maps to the same key) and never expires: only voc-retention deletes it (a source's
+     retention window, an erasure by any field, a whole-source erasure:
+     `lambda/jobs/retention/quarantine.py`), and a workspace's hard delete with the rest of `ws/<ws>/`; a
+     workspace's export carries it. Data explorer shows it read-only. A quarantine write that fails, or no
+     `RAW_DATA_BUCKET`, fails the run (its watermarks stay back), so nothing is dropped unkept. A
+     **summary-only** source's message is never kept, by design: that policy stores derived fields only. Counts are of each try, so an item dropped on a run
      that then fails for another cause is counted again on the next. A completed run marks the item
      dropped, so the same item read again is dropped at once and only logged. Its runs in a row are
      counted by item id under the source's `refused_runs` watermark, written at once (a failed run keeps

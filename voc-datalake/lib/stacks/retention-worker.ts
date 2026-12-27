@@ -33,7 +33,9 @@
  *     (the reads are a workspace's text product documents and the deployment's extracted text, below), no put, no ListBucket. Also each workspace's `ws/{ws}/exports/*` (its export zips and work objects, a derived copy that an
  *     erasure reaching the workspace deletes with every version), with AbortMultipartUpload there and
  *     ListBucketMultipartUploads on the bucket (that action takes no prefix condition: upload keys and ids only, no
- *     data; the code lists one workspace's exports) so its open export upload is aborted too. The
+ *     data; the code lists one workspace's exports) so its open export upload is aborted too. (8.00.00, G210) The
+ *     quarantine, `quarantine/*` and `ws/{one id}/quarantine/*`: its listing, reads and deletes in
+ *     retention-quarantine.ts. The
  *     whole-file uploads (`raw/csv_upload/`, `raw/json_upload/`) are under it: a
  *     whole-source erasure deletes the source's own uploaded files (every row of one
  *     is filed under the one source its upload named, shared/retention.py);
@@ -185,6 +187,7 @@ import { grantErasureCopies } from './retention-person-data';
 import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
+import { grantQuarantineErasure } from './retention-quarantine';
 import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -842,6 +845,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   }));
   grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf());   // (7.582.00)
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
+  grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
   // be a CloudFormation cycle); (8.00.00, W7b) in the listings policy, the inline one's margin under CDK's split.
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [functionName], 'SelfInvoke'));

@@ -169,11 +169,12 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
     # 7.170.00: an erasure by email without a source, with the user pool (every build's), walks the boards' ballots
     # after the people phases, before the exports.
     ballots = ['board_ballots'] if by_email and not source else []
-    # A form's test responses follow the items in every run (their phase decides what it reaches: form_tests.py).
+    # A form's test responses follow the items in every run (their phase decides what it reaches: form_tests.py), and
+    # (8.00.00, G210) the quarantined messages follow them, in every run too (quarantine.py).
     if workspace:
         # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests; 7.506.00 (B4b):
         # then, an erasure by email, its own boards (by its listing, no Scan).
-        expected = ['items', 'form_tests', *(['radar'] if STORE_RADAR in stores else []),
+        expected = ['items', 'form_tests', 'quarantine', *(['radar'] if STORE_RADAR in stores else []),
                     *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
                       else []),
                     *(['workspace_projects'] if walks_projects else []), *ballots,
@@ -182,7 +183,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
     else:
         # 7.93.00 (3g-d2): a run naming no workspace first checks the deployment's review registries.
         # 8.00.00 (W7b): then indexes the briefs written before 8.00.00 (brief_backfill.py).
-        expected = [*(['registries'] if projects else []), 'brief_citations', 'items', 'form_tests',
+        expected = [*(['registries'] if projects else []), 'brief_citations', 'items', 'form_tests', 'quarantine',
                     *(['radar'] if STORE_RADAR in stores else []),
                     *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
                       else []),

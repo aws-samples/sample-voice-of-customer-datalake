@@ -50,7 +50,8 @@ def runs_reading(ingestor_aws, store: FakeWatermarks, *numbers: int, send=refusi
 def test_its_source_is_held_back_two_runs_and_the_third_drops_it(ingestor_aws, store):
     first, second, (outcome, [row], counted, _) = runs_reading(ingestor_aws, store, 0, 1, 2)
     assert [type(each[0]) for each in (first, second)] == [RuntimeError, RuntimeError]
-    assert (outcome, row['errors'], counted, store.values[NEWEST]) == (
+    assert (outcome, [line.split('; its redacted message is kept at ')[0] for line in row['errors']], counted,
+            store.values[NEWEST]) == (
         {'status': 'success', 'items_processed': 2},
         ['r1-2: dropped, SQS refused it (InvalidMessageContents) while its source was held back 2 runs in a row by '
          "refused items; no raw copy was kept by the source's policy (test_source)"],
