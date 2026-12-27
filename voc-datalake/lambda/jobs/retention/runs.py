@@ -22,7 +22,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import registries, review_lists
-from jobs.retention.exports import ERASED_WORKSPACES
+from jobs.retention.exports import ERASED_WORKSPACES, MARKED_AT, checked_marked_at
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
 from shared.brief_redaction import MARK_FIELD
@@ -180,6 +180,10 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
     waits = carried.get(LOCK_WAITS)
     if isinstance(waits, int) and not isinstance(waits, bool) and waits > 0:
         run[LOCK_WAITS] = waits
+    marked = checked_marked_at(carried.get(MARKED_AT))
+    if marked is not None:
+        # (8.01.00, G88) when the run last first-closed a workspace's exports: its late sweep waits on it (exports.py)
+        run[MARKED_AT] = marked
     moved = carried.get(AS_DEPLOYMENT_OF)
     if isinstance(moved, str) and is_workspace_id(moved):
         # 7.469.00: checked again at setup against the job's workspace and the mark (handler.py _as_the_deployment)
@@ -224,6 +228,7 @@ def carried_state(run: Mapping[str, Any]) -> dict[str, Any]:
         **{name: run[name] for name in _REGISTRIES_CARRIED if name in run},
         **({LOCK_WAITS: run[LOCK_WAITS]} if run.get(LOCK_WAITS) else {}),
         **({AS_DEPLOYMENT_OF: run[AS_DEPLOYMENT_OF]} if run.get(AS_DEPLOYMENT_OF) else {}),
+        **({MARKED_AT: run[MARKED_AT]} if run.get(MARKED_AT) else {}),
     }
 
 

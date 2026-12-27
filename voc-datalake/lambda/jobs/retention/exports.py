@@ -20,22 +20,27 @@ such workspace:
    the aborts, deletes a zip completed in that window;
 3. deletes every version of every object under ``ws/{ws}/exports/`` (shared/retention.py ``delete_raw_prefix_page``,
    page by page), counted in ``deleted_export_objects``;
-4. sweeps once more (steps 2 and 3): an export invocation that was mid-write when step 1 ran may have put a work
-   object or a part since;
-5. frees the export lock (only while the erasure still holds it): the workspace may export again. A run that fails
-   before this leaves the lock to go stale (an hour).
+4. (8.01.00, G88) waits until ``LATE_SWEEP_SECONDS`` (16 minutes) have passed since the run last closed a
+   workspace's exports for the first time (``MARKED_AT``, carried across hand-overs): by then every export invocation
+   that was running at that close has ended (an invocation lasts at most 15 minutes, and the next one reads its row
+   erased and never writes), whether it stopped by itself, completed a large zip, or was killed by its timeout or
+   memory. It sleeps toward it in steps of at most ``_WAIT_STEP_SECONDS`` while the invocation has time, else hands
+   over (the next invocation resumes from step 1). Then it sweeps once more (steps 2 and 3): a work object written
+   after the first sweep, a noncurrent version of one the export deleted itself, a zip whose completion ran past the
+   first sweep and a killed export's open parts and work objects are all gone;
+5. frees the export lock (only while the erasure still holds it), held through the wait, so no new export's objects
+   are swept: the workspace may export again. A run that fails before this leaves the lock to go stale (an hour).
 
 A workspace leaves ``erased_workspaces`` (the one list the run carries) only once all of it is done, so a hand-over
-mid-way resumes it from step 1 (every step is idempotent; only objects actually deleted are counted). The window
-that remains (an export invocation writing after the last sweep, until it reads its row erased at its next
-hand-over or right before it completes the zip, at most one invocation of 15 minutes; it then never completes) is
-named in TENETS.md D5's gaps. A daily retention window runs this phase too (8.01.00, G87), for the workspaces whose
-item it deleted only: a window that deleted none of a workspace's items leaves its exports as they are.
+mid-way resumes it from step 1 (every step is idempotent; only objects actually deleted are counted). A daily
+retention window runs this phase too (8.01.00, G87), for the workspaces whose item it deleted only: a window that
+deleted none of a workspace's items leaves its exports as they are.
 """
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from jobs.retention.workspaces import inside as _inside
@@ -43,6 +48,7 @@ from shared import retention
 from shared.export_jobs import ERASURE_HOLDER_PREFIX, hold_for_erasure, mark_erased, release_after_erasure
 from shared.retention import EXPORT_OBJECT_COUNTER
 from shared.tables import get_workspaces_table
+from shared.timestamps import parse_iso
 from shared.workspace_ids import ERASURE_REACHES
 from shared.ws_repo import (
     WORKSPACE_FIELD,
@@ -56,8 +62,20 @@ from shared.ws_repo import (
 
 #: The run's carried list: the workspaces whose exports it still has to clear.
 ERASED_WORKSPACES: Final = 'erased_workspaces'
-#: Steps 2 and 3, then once more (the module docstring's step 4).
-_SWEEPS: Final = 2
+#: (8.01.00, G88) The run's carried time it last closed a workspace's exports for the first time (ISO 8601, UTC).
+MARKED_AT: Final = 'exports_marked_at'
+#: How long after ``MARKED_AT`` the last sweep runs: past an export invocation's 15-minute timeout (step 4).
+LATE_SWEEP_SECONDS: Final = 16 * 60
+#: The longest one sleep toward the last sweep lasts, so the invocation's time budget is checked between sleeps.
+_WAIT_STEP_SECONDS: Final = 30
+#: How the wait sleeps (tests replace it).
+_sleep: Callable[[float], None] = time.sleep
+
+
+def checked_marked_at(value: object) -> str | None:
+    """A carried ``MARKED_AT`` when it is an ISO 8601 time, else None (a run without one waits from its exports
+    phase: ``_due``)."""
+    return value if isinstance(value, str) and parse_iso(value) is not None else None
 
 
 def erasure_holder(run: Mapping[str, Any]) -> str:
@@ -102,6 +120,7 @@ def note_workspace(run: dict[str, Any], scope: WorkspaceScope, aggregates: Any) 
     if scope.ws not in erased:
         _close(run, scope, aggregates)
         erased.append(scope.ws)
+        run[MARKED_AT] = datetime.now(UTC).isoformat()
 
 
 def renew(run: dict[str, Any], aggregates: Any) -> None:
@@ -139,14 +158,44 @@ def _clear_one(run: dict[str, Any], scope: WorkspaceScope, s3: Any, bucket: str,
     # Again (the lock may have gone stale over a long item scan, and an export may have started since).
     _close(run, scope, aggregates)
     objects = ExportObjects(scope, s3, bucket)
-    for _sweep in range(_SWEEPS):
-        for key, upload_id in objects.open_uploads():
-            objects.abort_multipart_upload(key, upload_id)
-        more = True
-        while more:
-            if not time_left():
-                return False
-            deleted, more = retention.delete_raw_prefix_page(s3, bucket, exports_prefix(scope))
-            run[EXPORT_OBJECT_COUNTER] = int(run.get(EXPORT_OBJECT_COUNTER) or 0) + deleted
+    if not _sweep(run, scope, objects, s3, bucket, time_left):
+        return False
+    # (G88) the last sweep once every export invocation running at the close has ended (step 4).
+    if not _waited(_due(run), time_left) or not _sweep(run, scope, objects, s3, bucket, time_left):
+        return False
     release_after_erasure(ws_table(scope, aggregates), erasure_holder(run), datetime.now(UTC))
+    return True
+
+
+def _sweep(run: dict[str, Any], scope: WorkspaceScope, objects: ExportObjects, s3: Any, bucket: str,
+           time_left: Callable[[], bool]) -> bool:
+    """Steps 2 and 3: every open upload under the workspace's exports aborted, then every version of every object
+    deleted, page by page; False when the time ran low first."""
+    for key, upload_id in objects.open_uploads():
+        objects.abort_multipart_upload(key, upload_id)
+    more = True
+    while more:
+        if not time_left():
+            return False
+        deleted, more = retention.delete_raw_prefix_page(s3, bucket, exports_prefix(scope))
+        run[EXPORT_OBJECT_COUNTER] = int(run.get(EXPORT_OBJECT_COUNTER) or 0) + deleted
+    return True
+
+
+def _due(run: dict[str, Any]) -> datetime:
+    """When the last sweep may run: ``LATE_SWEEP_SECONDS`` after ``MARKED_AT`` (a run carried across the upgrade
+    without one starts its wait now, and carries it)."""
+    marked = parse_iso(checked_marked_at(run.get(MARKED_AT)))
+    if marked is None:
+        marked = datetime.now(UTC)
+        run[MARKED_AT] = marked.isoformat()
+    return marked + timedelta(seconds=LATE_SWEEP_SECONDS)
+
+
+def _waited(due: datetime, time_left: Callable[[], bool]) -> bool:
+    """Sleep toward ``due`` in steps while the invocation has time; whether it was reached."""
+    while (remaining := (due - datetime.now(UTC)).total_seconds()) > 0:
+        if not time_left():
+            return False
+        _sleep(min(remaining, _WAIT_STEP_SECONDS))
     return True

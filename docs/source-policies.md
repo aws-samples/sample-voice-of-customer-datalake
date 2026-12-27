@@ -564,13 +564,11 @@ How it works:
   (`lambda/jobs/retention/exports.py`), counted in `deleted_export_objects`. An export invocation that was mid-write
   finds its row erased at its next hand-over, or right before it completes the zip (it re-checks the row then: an
   erasure that marks it after that check comes before its sweep's abort and delete), aborts its upload and deletes
-  the work objects it wrote, and never completes; until then
-  (at most one 15-minute invocation) it may write after the sweep, and a work object it deletes keeps a noncurrent
-  version until the export lifecycle rule removes it a day later (a gap TENETS.md D5 names). Two more gaps it names:
-  a large CompleteMultipartUpload still running while both sweeps finish can leave its zip until its 10-day expiry
-  (no link is signed for it: its row reads erased), and an export invocation the timeout or memory kills inside that
-  window leaves its parts until the 7-day abort of incomplete uploads and its work objects until their 10-day
-  expiry. The erasure holds the workspace's export lock from its first mark until after its last sweep, so no
+  the work objects it wrote, and never completes. Since 8.01.00 the phase's last sweep waits until 16 minutes after
+  the run first closed a workspace's exports (past an export invocation's 15-minute timeout; it sleeps toward it
+  in steps and hands over when its invocation runs low), so what such an invocation writes after the first sweep
+  goes too: a work object and the noncurrent version of one it deleted, a large zip whose completion ran past the
+  first sweep, and a killed invocation's open parts and work objects. The erasure holds the workspace's export lock from its first mark until after its last sweep, so no
   export starts meanwhile (a start answers 409, "An erasure is running in this workspace"): each hand-over renews
   it and marks any export that slipped in, so it never goes stale while the run is under way. A run that fails
   before its exports phase leaves the lock to go stale (an hour). An erasure in one workspace closes, and its
