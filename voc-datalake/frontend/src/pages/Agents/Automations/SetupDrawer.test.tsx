@@ -127,6 +127,17 @@ describe('SetupDrawer', () => {
     expect([within(alert).getByText('Not enabled: these checks a run needs fail.'), within(alert).getByText('dial fix')]).toHaveLength(2)
   })
 
+  it('says, in the app\'s words, that an automation never runs a flow that reviews a pull request (8.00.00)', async () => {
+    routes({
+      [`PUT /agents/${AGENT}`]: () => ({ agent: agentOf() }),
+      [`POST /agents/${AGENT}/enable`]: () => { throw new ApiError(409, 'refused', 'review_flow_needs_a_person') },
+    })
+    renderDrawer()
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and enable' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This flow reviews a pull request: only an administrator '
+      + 'starts it, with Start a run and the pull request’s number. An automation never runs it, so choose another flow.')
+  })
+
   it('opened from "N to fix", puts the focus on its readiness heading', async () => {
     routes({ [previewOf('storefront')]: () => ({ checks: [check('ci_attestation', 'fail'), ...PASSING.slice(2)] }) })
     renderDrawer(agentOf(), 'readiness')
