@@ -13,7 +13,8 @@ only ever reads and writes its own rows and objects. This module is the one plac
   shared/workspace_routing.py). Never from a request field.
 * Key builders: ``feedback_key`` and the feedback indexes' partitions (``date_pk``, ``category_pk``,
   ``urgency_pk``, ``feedback_id_pk``, ``channel_pk``), ``metric_pk`` / ``metric_type``, ``watermark_key``,
-  ``source_run_pk``, ``scraper_run_pk``, ``erasure_job_pk``, ``reprocess_job_pk``, ``export_job_pk``, ``conversants_pk`` (the
+  ``source_run_pk``, ``scraper_run_pk``, ``erasure_job_pk``, ``reprocess_job_pk``, ``export_job_pk``, ``token_day_pk``
+  (the optional daily token cap's counts, shared/workspace_token_cap.py), ``conversants_pk`` (the
   workspace's conversation owners, shared/conversations.py) and ``s3_key`` for objects (``s3_prefix`` their common ``ws/{ws}/``), ``plugin_config_key`` (a plugin's config list; ``plugin_config_history_key`` a list it replaced; the
   credentials parameters' names are shared/workspace_ids.py ``credentials_parameter_name``).
 * ``ws_table``: a table that refuses any key, item, update, query or scan outside the scope's partitions (every index
@@ -114,7 +115,7 @@ from botocore.exceptions import ClientError
 
 from shared import usage_meter
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
-from shared.aws import S3_MISSING_KEY_CODES, consistent_item, is_conditional_check_failure
+from shared.aws import S3_MISSING_KEY_CODES, consistent_item, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch_get import BATCH_GET_ATTEMPTS, batch_get_all, unprocessed_backoff
 from shared.dynamo_paging import iter_query
 from shared.review_share_audience import WORKSPACE_STATUS_ATTRIBUTES, is_share_id, routing_of, share_key
@@ -388,6 +389,20 @@ def event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:
     return scope
 
 
+def attributed_scope() -> WorkspaceScope | None:
+    """The workspace this context's Bedrock calls are counted to (shared/usage_meter.py ``current_attribution``, set
+    only where a workspace resolves), as a scope; None for the deployment's own calls and unattributed ones. The
+    optional daily token cap's one reader (shared/workspace_token_cap.py)."""
+    attribution = usage_meter.current_attribution()
+    return WorkspaceScope(attribution) if is_workspace_id(attribution) else None
+
+
+def token_day_view(scope: WorkspaceScope, table_name: str) -> WorkspaceTable:
+    """The daily token cap's table (voc-aggregates, named by its env: shared/workspace_token_cap.py ``TABLE_ENV``)
+    seen through ``scope``: its ``token_day_pk`` rows only."""
+    return ws_table(scope, get_dynamodb_resource().Table(table_name))
+
+
 def is_workspace_key(partition_key: object) -> bool:
     """Whether ``partition_key`` is a workspace's (``WS#…``), well formed or not: a deployment-wide reader skips
     it either way (``scope_from_key`` is the one that checks the workspace it names)."""
@@ -533,6 +548,12 @@ def reprocess_job_pk(scope: WorkspaceScope) -> str:
 def export_job_pk(scope: WorkspaceScope) -> str:
     """A workspace's export jobs and their lock (voc-aggregates, shared/export_jobs.py): ``WS#{ws}#JOB#export``."""
     return scope.key('JOB', 'export')
+
+
+def token_day_pk(scope: WorkspaceScope) -> str:
+    """The workspace's daily token counts of the optional cap (voc-aggregates, shared/workspace_token_cap.py, one row
+    a day, ``sk`` the UTC date): ``WS#{ws}#TOKENS``."""
+    return scope.key('TOKENS')
 
 
 def user_context_owners_pk(scope: WorkspaceScope) -> str:

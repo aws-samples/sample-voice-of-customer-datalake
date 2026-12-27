@@ -32,7 +32,7 @@ An existing deployment moves its own data into `default`: [the migration](#the-m
 | 7 | Branding | One logo and colour scheme for the whole deployment; no per-workspace chrome |
 | 8 | Credentials | Per workspace, under the customer-managed KMS key; the store is decision 19's |
 | 9 | Cost | Cost reported per workspace |
-| 10 | Quotas | None for now; workspaces share Bedrock capacity (a busy workspace can slow the others) |
+| 10 | Quotas | Workspaces share Bedrock capacity; an optional daily token cap per workspace, off by default (`-c workspaceDailyTokens=<n>`, 8.00.00: [below](#a-daily-token-cap-per-workspace)) |
 | 11 | Delete | Hard delete of a whole workspace, after offering an export (the controller's own request, D5: [settled](#tenet-questions-settled-owner-2026-11-12)) |
 | 12 | Existing deployments | Superseded in part by decision 25 (their data moves into `default`); still holds for what decision 21 names |
 | 13 | Radar | Per workspace |
@@ -511,6 +511,45 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   VocCoreStack's). Ingested reviews, browser sessions, Comprehend and Translate are not metered.
 - **Known gaps.** During a delete's 21-minute fence a day can be counted twice (own row and `deleted_workspaces`). The
   Product tab's per-person daily caps are per workspace, so a person in N workspaces gets N times a cap.
+
+### A daily token cap per workspace
+
+Optional (8.00.00, decision 10): `-c workspaceDailyTokens=<n>` caps the Bedrock tokens each workspace may use a UTC
+day, so one busy workspace cannot take all of the deployment's shared capacity. Off by default; on or off it adds no
+fixed cost (tenet 7): two on-demand DynamoDB requests per model call made for a workspace. The value is a whole
+number from 1,000 to 1,000,000,000,000, checked at synth (`lib/utils/workspace-token-cap.ts`); every workspace gets the
+same cap. The deployment's own calls (`DEPLOYMENT`) and unattributed ones are never capped, read or counted.
+
+- **Where it is checked.** At each entry point that calls Bedrock for a workspace, by the call's attribution (the
+  cost section above): every Python call on a scoped client (`shared/model_config.py` `scope_bedrock_client`
+  registers `shared/workspace_token_cap.py`'s `before-call` and `after-call` hooks, so `shared/converse.py` and the raw
+  `converse` / `invoke_model` callers alike), the stream Lambda's and the plan step's ConverseStream and Converse
+  (`lambda/stream/src/bedrock/converse-stream.ts`, `lambda/stream/src/lib/workspace-token-cap.ts`) and the
+  product-document extractor's image description (its stdlib mirror).
+- **How.** Before the call, one GetItem of the workspace's row of the day, `WS#{ws}#TOKENS` / `YYYY-MM-DD` in
+  voc-aggregates (`shared/ws_repo.py` `token_day_pk`); at or over the cap the call is refused before Bedrock. After a
+  call that succeeded, one UpdateItem `ADD` of every token it processed (input, output, cache read and cache write)
+  to that row, which carries a `ttl` 3 days after its day (a count only: the workspace's hard delete leaves it to
+  expire, `jobs/workspace_delete/test/families.py`).
+- **What a person sees.** The API answers 429 with `code: workspace_token_cap` and "This workspace has used today's
+  AI tokens. AI features work again after midnight UTC; an administrator of the deployment sets the daily limit."
+  (`shared/converse.py` never retries it); the assistant ends its run with `RUN_ERROR` `workspace_token_cap`, which
+  the chat says in the person's language (`errors.workspaceTokenCap`); an extracted product image fails with the same
+  words. A refusal logs `workspace_token_cap_reached` (the workspace, its tokens, the cap).
+- **IAM.** Only with the flag: on every Lambda whose role holds the Claude grant, `WORKSPACE_DAILY_TOKENS` and
+  `WORKSPACE_TOKENS_TABLE`, and one customer-managed policy in VocCoreStack, which each such role attaches by its ARN
+  (no resource in VocApiStack; one more managed policy a role), GetItem and UpdateItem of voc-aggregates held by
+  `dynamodb:LeadingKeys` to `WS#ws_<26 ?>#TOKENS` (never the deployment's rows, never an `AUDIT#` row) and by
+  `dynamodb:Attributes` to `pk`, `sk`, `tokens` and `ttl`, no values returned, and the table's key through DynamoDB
+  only. Without it: no env, no grant, no read, no write. The pattern names any one workspace id, so only the code,
+  which takes the workspace from the call's attribution, keeps a call to its own workspace's row (decision 1).
+- **Limits.** The check comes before a call: a call under way when the cap is reached finishes and is counted, and
+  calls of one workspace made at the same moment may each pass, so a day can end a little over the cap. A read or
+  write that fails never fails the call (it logs `workspace_token_cap_unreadable`): the cap protects shared capacity,
+  it is no access control. Not held by it: the engineering agents' sessions (their harness runs in its own image,
+  with no access to the cap's rows, and is bounded by each flow's monthly budget and its hard cap,
+  docs/autonomous-engineering.md), the voice relay's Nova Sonic stream and citation calls (each session's and the
+  month's own minutes and cost caps, docs/voice-personas.md) and the image calls (not metered, above).
 
 ## Export and delete
 

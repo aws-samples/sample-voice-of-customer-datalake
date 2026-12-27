@@ -117,6 +117,7 @@
     "generic": "Une erreur s'est produite : {{message}}",
     "followTimeout": "La réponse prend plus de temps que prévu. Rouvrez cette conversation plus tard pour la voir.",
     "modelUnavailable": "Aucun modèle d'IA ne peut exécuter l'assistant pour le moment. Un administrateur peut vérifier dans Administration → Modèles d'IA quels modèles ce déploiement peut appeler.",
+    "workspaceTokenCap": "Cet espace de travail a utilisé les jetons d'IA d'aujourd'hui. L'assistant fonctionne de nouveau après minuit UTC ; un administrateur du déploiement fixe la limite quotidienne.",
     "openAiModels": "Ouvrir les modèles d'IA"
   },
   "export": {

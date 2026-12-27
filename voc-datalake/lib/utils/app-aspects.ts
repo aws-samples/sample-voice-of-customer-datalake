@@ -22,6 +22,9 @@
  *      docs/multi-workspace.md 3g3-c; a no-op without the flag; bin/ passes the id it checked against
  *      cdk.context.json's per-prefix record, `engineeringWorkspace` below). The grants take the scope where each is
  *      built (`engineeringWorkspaceOf`), not from here;
+ *      then `-c workspaceDailyTokens=<n>`: the daily token cap per workspace's env and its one policy on every Lambda
+ *      whose role holds the Claude grant (workspace-token-cap.ts, 8.00.00; a no-op without the flag; voc-aggregates
+ *      from `auditRowTables`);
  *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). It wraps the policies that
  *      exist when it is called, so call this once, after every stack is built; and (7.618.00) an aspect of the
  *      lowest precedence wraps those CDK creates at synthesis (a role's overflow policies past IAM's inline size).
@@ -41,6 +44,7 @@ import { applyInferenceScopeEnv } from './inference-scope';
 import { applyModelCheckEnforceEnv } from './model-check-enforce';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
 import { applyWorkspacesNativeEnv } from './workspaces-native';
+import { applyWorkspaceTokenCap } from './workspace-token-cap';
 
 /** The scopes the rewrites were applied to: a second application over the same constructs would double-wrap. */
 const applied = new WeakSet<IConstruct>();
@@ -77,5 +81,6 @@ export function applyAppAspects(scope: IConstruct,
   applyAppVersionEnv(scope);
   applyWorkspacesNativeEnv(scope, workspacesNative);
   applyEngineeringWorkspaceEnv(scope, engineeringWorkspace);
+  applyWorkspaceTokenCap(scope, auditRowTables.aggregatesTable);
   applyExactGrants(scope);
 }

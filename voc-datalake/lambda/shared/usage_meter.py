@@ -151,10 +151,8 @@ def log_usage(http_response: Any = None, parsed: Any = None, model: Any = None, 
         return
     try:
         base = _base_fields(operation, context)
-        if operation == _CONVERSE:
-            _emit(base, _tier_of(parsed), _converse_tokens(_mapping(parsed).get('usage')))
-        else:
-            _emit(base, _mapping(parsed).get('serviceTier'), _header_tokens(getattr(http_response, 'headers', None)))
+        tier = _tier_of(parsed) if operation == _CONVERSE else _mapping(parsed).get('serviceTier')
+        _emit(base, tier, _tokens_of(operation, http_response, parsed))
     except Exception as error:  # noqa: BLE001 - counting a call must never fail the call
         _unreadable(operation, error)
 
@@ -162,6 +160,25 @@ def log_usage(http_response: Any = None, parsed: Any = None, model: Any = None, 
 def _succeeded(http_response: object) -> bool:
     status = getattr(http_response, 'status_code', None)
     return isinstance(status, int) and 200 <= status < 300
+
+
+def call_tokens(operation: str, http_response: Any, parsed: Any) -> int:
+    """Every token a successful metered call processed (input, output, cache read and cache write, as its line
+    counts them), for the optional daily cap per workspace (shared/workspace_token_cap.py); 0 for a call that failed,
+    is not metered or whose usage cannot be read. Never raises."""
+    if operation not in _METERED or not _succeeded(http_response):
+        return 0
+    try:
+        return sum(_tokens_of(operation, http_response, parsed).values())
+    except Exception:  # noqa: BLE001 - counting a call must never fail the call (its line says it is unreadable)
+        return 0
+
+
+def _tokens_of(operation: str, http_response: Any, parsed: Any) -> dict[str, int]:
+    """A metered call's token counts by line field: Converse's ``usage``, InvokeModel's headers."""
+    if operation == _CONVERSE:
+        return _converse_tokens(_mapping(parsed).get('usage'))
+    return _header_tokens(getattr(http_response, 'headers', None))
 
 
 def _mapping(value: object) -> Mapping[str, Any]:

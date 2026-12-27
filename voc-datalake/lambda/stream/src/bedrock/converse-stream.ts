@@ -29,6 +29,7 @@ import {
   type ConverseCommandOutput,
 } from '@aws-sdk/client-bedrock-runtime';
 import { currentAttribution, logBedrockUsage } from '../lib/usage-meter.js';
+import { countTokens, refuseOverCap } from '../lib/workspace-token-cap.js';
 import { capOutputTokens } from './custom-models.js';
 import { invocationModelId, takesThinkingBudget } from './model-override.js';
 import { CHAT_SURFACE_DEFAULT } from './model-fallback.js';
@@ -181,17 +182,22 @@ export async function* converseStream(
 
   const bedrockClient = getBedrockClient();
   const attribution = currentAttribution();
+  // The optional daily token cap per workspace (lib/workspace-token-cap.ts): a workspace at its cap is refused here.
+  await refuseOverCap(attribution);
   const response = await bedrockClient.send(command, params.abortSignal ? { abortSignal: params.abortSignal } : {});
 
   if (response.stream) yield* meteredEvents(response.stream, command.input.modelId ?? '', attribution);
 }
 
 /** The stream's events as Bedrock sent them; the turn's usage, in its last event, logged as its bedrock_usage line
- *  (lib/usage-meter.ts), with the model id as sent. */
+ *  (lib/usage-meter.ts), with the model id as sent, and added to its workspace's day (lib/workspace-token-cap.ts). */
 async function* meteredEvents(stream: AsyncIterable<ConverseStreamOutput>, modelId: string,
   attribution: string): AsyncGenerator<ConverseStreamOutput> {
   for await (const event of stream) {
-    if (event.metadata?.usage) logBedrockUsage(modelId, 'ConverseStream', event.metadata.usage, attribution);
+    if (event.metadata?.usage) {
+      logBedrockUsage(modelId, 'ConverseStream', event.metadata.usage, attribution);
+      await countTokens(attribution, event.metadata.usage);
+    }
     yield event;
   }
 }
@@ -201,7 +207,9 @@ async function* meteredEvents(stream: AsyncIterable<ConverseStreamOutput>, model
 export async function meteredConverse(command: ConverseCommand, requestTimeoutMs?: number,
   abortSignal?: AbortSignal): Promise<ConverseCommandOutput> {
   const attribution = currentAttribution();
+  await refuseOverCap(attribution);
   const output = await getBedrockClient(requestTimeoutMs).send(command, abortSignal ? { abortSignal } : {});
   logBedrockUsage(command.input.modelId ?? '', 'Converse', output.usage, attribution);
+  await countTokens(attribution, output.usage);
   return output;
 }

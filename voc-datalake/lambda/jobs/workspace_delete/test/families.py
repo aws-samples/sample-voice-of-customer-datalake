@@ -102,6 +102,9 @@ FAMILIES: Final = {
                            'expire two days after their day'),
     'file_read_counters': ('TTL: voc-aggregates WS#{ws}#PRODUCTFILE#USER#{sub}#{day} counters hold a count only and '
                            'expire two days after their day'),
+    # The optional daily token cap's counts (8.00.00, G34, shared/workspace_token_cap.py, -c workspaceDailyTokens).
+    'token_day_pk': ('TTL: voc-aggregates WS#{ws}#TOKENS / {day} counters hold a token count only and expire three '
+                     'days after their day'),
     'extract_counter_keys': ('TTL: voc-aggregates WS#{ws}#PRODUCTX#… counters hold a count or the last extract\'s '
                              'time only and expire two days after they were written (an extract started in a '
                              'workspace counts them there, since 3h-S8)'),

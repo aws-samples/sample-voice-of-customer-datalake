@@ -338,6 +338,13 @@ export const STALE_RUN_SECONDS = 960;
  */
 export const MODEL_UNAVAILABLE_CODE = 'model_unavailable';
 
+/**
+ * The RUN_ERROR code of a run refused because its workspace used its daily tokens (8.00.00, the optional
+ * `-c workspaceDailyTokens` cap, lib/workspace-token-cap.ts): the chat says it in the person's language. LOCKSTEP with
+ * lambda/shared/workspace_token_cap.py `CAP_CODE`, the 429 code of the Python API.
+ */
+export const WORKSPACE_TOKEN_CAP_CODE = 'workspace_token_cap';
+
 // ── forwardedProps ─────────────────────────────────────────────────────────
 
 export const MAX_ID_LENGTH = 128;

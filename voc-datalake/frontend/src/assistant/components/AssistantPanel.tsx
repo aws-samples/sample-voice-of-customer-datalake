@@ -37,7 +37,7 @@ import { adminPath } from '../../pages/Settings/adminPaths'
 import { useIsAdmin } from '../../store/authStore'
 import type { TFunction } from 'i18next'
 import type { ThreadState } from '../thread/types'
-import { MODEL_UNAVAILABLE_CODE, type PageContext } from '@stream/assistant/contract'
+import { MODEL_UNAVAILABLE_CODE, WORKSPACE_TOKEN_CAP_CODE, type PageContext } from '@stream/assistant/contract'
 import type { PanelVariant } from './PanelHeader'
 import type { PanelMode } from '../store/assistantStore'
 import type { PanelAnchor } from '../bubble/geometry'
@@ -92,6 +92,7 @@ function useErrorText(code: string | undefined, message: string | undefined): st
   if (message === undefined) return null
   if (code === 'STREAM_CLOSED') return t('errors.streamClosed')
   if (code === MODEL_UNAVAILABLE_CODE) return t('errors.modelUnavailable')
+  if (code === WORKSPACE_TOKEN_CAP_CODE) return t('errors.workspaceTokenCap')
   if (code === FOLLOW_TIMEOUT_CODE) return t('errors.followTimeout')
   return t('errors.generic', { message })
 }

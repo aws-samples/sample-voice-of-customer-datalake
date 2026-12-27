@@ -74,6 +74,7 @@ import re
 import struct
 import sys
 import time
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote_plus
 
@@ -537,6 +538,68 @@ def _log_usage(model_id: str, response: object, *, workspace: str | None) -> Non
         logger.warning(_USAGE_UNREADABLE, extra={'operation': 'Converse', 'reason': 'usage is unreadable'})
     else:
         logger.info(_USAGE_LINE, extra=fields)
+
+
+# ── The optional daily token cap per workspace (stdlib mirror of shared/workspace_token_cap.py) ─────────
+# With -c workspaceDailyTokens the CDK sets both variables (lib/utils/workspace-token-cap.ts): a workspace's upload is
+# refused before its Converse call once the workspace's day row (WS#{ws}#TOKENS / YYYY-MM-DD, voc-aggregates) holds
+# the cap, and its tokens are added after it. The deployment's uploads are never capped. A failed read or write never
+# fails the extraction. test/test_token_cap_lockstep.py pins the names, the key and the words to the original.
+_CAP_ENV = 'WORKSPACE_DAILY_TOKENS'
+_CAP_TABLE_ENV = 'WORKSPACE_TOKENS_TABLE'
+_CAP_PARTITION = 'TOKENS'
+_CAP_TOKENS_ATTRIBUTE = 'tokens'
+_CAP_TTL_DAYS = 3
+_CAP_MESSAGE = ("This workspace has used today's AI tokens. AI features work again after midnight UTC; "
+                'an administrator of the deployment sets the daily limit.')
+
+
+def _cap_of(workspace: str | None) -> tuple[int, str, dict[str, str]] | None:
+    """The cap, its table and the workspace's row of today, or None (the cap off, or the deployment's upload)."""
+    raw = os.environ.get(_CAP_ENV, '').strip()
+    table = os.environ.get(_CAP_TABLE_ENV, '').strip()
+    if not raw.isdigit() or int(raw) <= 0 or not table or _counted_to(workspace) == _UNATTRIBUTED:
+        return None
+    day = time.strftime('%Y-%m-%d', time.gmtime())
+    return int(raw), table, {'pk': f'WS#{workspace}#{_CAP_PARTITION}', 'sk': day}
+
+
+def _refuse_over_cap(workspace: str | None) -> None:
+    """``_ExtractionError`` (the cap's words) when the workspace's day holds its cap; nothing otherwise."""
+    cap = _cap_of(workspace)
+    if cap is None:
+        return
+    limit, table, key = cap
+    try:
+        item = _table(table).get_item(Key=key, ProjectionExpression='#tokens',
+                                      ExpressionAttributeNames={'#tokens': _CAP_TOKENS_ATTRIBUTE}).get('Item') or {}
+    except Exception as error:  # noqa: BLE001 - reading the cap must never fail the extraction
+        logger.warning('workspace_token_cap_unreadable', extra={'step': 'read', 'reason': type(error).__name__})
+        return
+    used = item.get(_CAP_TOKENS_ATTRIBUTE)
+    # (DynamoDB answers a number as a Decimal)
+    if isinstance(used, int | Decimal) and not isinstance(used, bool) and used >= limit:
+        logger.info('workspace_token_cap_reached', extra={'workspace_id': workspace, 'tokens': int(used), 'cap': limit})
+        raise _ExtractionError(_CAP_MESSAGE)
+
+
+def _add_cap_tokens(workspace: str | None, response: object) -> None:
+    """The call's tokens (its usage line's four counts) added to the workspace's day. Never raises."""
+    cap = _cap_of(workspace)
+    fields = _usage_fields('', response, workspace=workspace) if cap is not None else None
+    if cap is None or fields is None:
+        return
+    tokens = sum(value for name, value in fields.items() if name.endswith('_tokens') and isinstance(value, int))
+    if tokens <= 0:
+        return
+    _limit, table, key = cap
+    try:
+        _table(table).update_item(
+            Key=key, UpdateExpression='ADD #tokens :tokens SET #ttl = if_not_exists(#ttl, :ttl)',
+            ExpressionAttributeNames={'#tokens': _CAP_TOKENS_ATTRIBUTE, '#ttl': 'ttl'},
+            ExpressionAttributeValues={':tokens': tokens, ':ttl': int(time.time()) + _CAP_TTL_DAYS * 86_400})
+    except Exception as error:  # noqa: BLE001 - counting a call must never fail the extraction
+        logger.warning('workspace_token_cap_unreadable', extra={'step': 'write', 'reason': type(error).__name__})
 
 
 def _table(name: str):
@@ -1135,6 +1198,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *
 
     image_bytes = _s3().get_object(Bucket=bucket, Key=key)['Body'].read()
     model_id = _resolve_model_id(workspace=workspace)
+    _refuse_over_cap(workspace)
     logger.info(f'Describing {detected} image {width}x{height} with {model_id}')
     # Raw converse with an image content block, copied from
     # lambda/jobs/persona_importer/handler.py. shared/converse.py is text-only —
@@ -1157,6 +1221,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *
         _log_usage(_invocation_model_id(model_id), response, workspace=workspace)
     except Exception as error:  # noqa: BLE001 - counting the call must never fail the extraction
         logger.warning(_USAGE_UNREADABLE, extra={'operation': 'Converse', 'reason': type(error).__name__})
+    _add_cap_tokens(workspace, response)
     blocks = response.get('output', {}).get('message', {}).get('content', []) or []
     text = '\n'.join(t for b in blocks if isinstance(b, dict) and (t := b.get('text')))
     return text, text.encode('utf-8')

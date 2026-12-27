@@ -41,3 +41,7 @@ export const feedbackIdPartition = (workspace: string | undefined, feedbackId: s
 /** A source's run rows in the aggregates table: `SOURCE_RUN#{source}`, or `WS#{ws}#SOURCE_RUN#…`. */
 export const sourceRunPartition = (workspace: string | undefined, source: string): string =>
   partition(workspace, 'SOURCE_RUN', source);
+
+/** The workspace's daily token counts of the optional cap (lib/workspace-token-cap.ts): `WS#{ws}#TOKENS`
+ *  (LOCKSTEP with lambda/shared/ws_repo.py `token_day_pk`). A workspace's only: the deployment is never capped. */
+export const tokenDayPartition = (workspace: string): string => workspaceKey(workspace, 'TOKENS');

@@ -35,6 +35,7 @@ import type { IConstruct } from 'constructs';
 
 import { customModelArns, type CustomModel, markCustomModelRole, stackCustomModels } from './custom-models';
 import { type ClaudeModelArns, stackAgentModelArns, stackModelArns } from './model-allowlist';
+import { markModelRole } from './workspace-token-cap';
 
 /** Models per managed policy; measured sizes in lib/utils/claude-model-grant.test.ts. */
 export const MODELS_PER_POLICY = 4;
@@ -223,6 +224,8 @@ function stackAgentModelPolicies(scope: IConstruct, variant: ClaudeInvokeVariant
 export function grantClaudeModels(role: iam.IRole, variant: ClaudeInvokeVariant, options: ClaudeGrantOptions = {}): iam.ManagedPolicy[] {
   const withCustom = options.customModels ?? true;
   if (withCustom) markCustomModelRole(role);
+  // (8.00.00, G34) The optional daily token cap per workspace reaches the Lambdas of the roles granted here.
+  markModelRole(role);
   const policies = [...stackClaudePolicies(role, variant, withCustom),
     ...stackAgentModelPolicies(role, variant, options.agentModels ?? [])];
   for (const policy of policies) policy.attachToRole(role);

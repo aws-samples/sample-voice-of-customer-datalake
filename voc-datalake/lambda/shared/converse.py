@@ -38,6 +38,7 @@ from shared.model_config import (
 from shared.model_fallback import error_code as bedrock_error_code
 from shared.model_fallback import is_model_unavailable, run_with_fallback
 from shared.model_profile import active_profile
+from shared.workspace_token_cap import WorkspaceTokenCapReached
 
 # Retry configuration
 DEFAULT_MAX_RETRIES = 5
@@ -873,6 +874,8 @@ def _converse_on_model(
             flex_fallback=tier_state.fell_back,
             model_id=used_model,
         )
+    except WorkspaceTokenCapReached:
+        raise  # an expected refusal, logged once by shared/workspace_token_cap.py, never an ERROR line
     except Exception as e:
         elapsed = time.time() - start_time
         logger.exception(f"[BEDROCK] Step '{step_name}' FAILED after {elapsed:.2f}s: {type(e).__name__}: {e}")
@@ -1056,6 +1059,11 @@ def bedrock_call_with_retry[CallResult](
                 f"that exceeded the read budget will exceed it again. Reduce "
                 f"max_tokens for this step or split it."
             )
+            raise
+
+        except WorkspaceTokenCapReached:
+            # The workspace's day is used up (shared/workspace_token_cap.py): no model was called, and every retry
+            # would be refused the same way, so it goes to the caller at once (a 429 workspace_token_cap).
             raise
 
         except Exception as e:

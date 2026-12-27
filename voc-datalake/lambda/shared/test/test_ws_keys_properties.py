@@ -57,6 +57,7 @@ from shared.ws_repo import (
     scope_from_message,
     scraper_run_pk,
     source_run_pk,
+    token_day_pk,
     urgency_pk,
     watermark_key,
 )
@@ -80,6 +81,7 @@ PARTITION_BUILDERS = (
     lambda scope, _part: memory_import_pk(scope),
     lambda scope, _part: plugin_config_pk(scope),
     lambda scope, _part: plugin_config_history_pk(scope),
+    lambda scope, _part: token_day_pk(scope),
 )
 
 #: A character that is never in a workspace id: lower case, the four letters Crockford leaves out, punctuation.
