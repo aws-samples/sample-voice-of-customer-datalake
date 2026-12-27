@@ -1,0 +1,127 @@
+"""voc-engineering-proposals' one function (8.00.00, G155): a learning loop's write, made with the stores' own code.
+
+The engineering runtime holds no write on the skills' (``WS#<ws>#SKILL#…``), the roles' lessons'
+(``WS#<ws>#AMEM#ROLE#…``) or the scorecards' (``WS#<ws>#SCORE#…``) partitions: it asks this writer, which takes only
+the four operations of ``wire.OPS`` and makes each with the store's own method, so every check the store runs runs
+here, on the writer's side of the boundary. What the writer adds:
+
+- the request's workspace is the scope the invocation runs in (shared/engineering_scope.py), so a run in one workspace
+  never writes another's rows (D8), and that workspace is open (engineering/workspace_fence.py, the writers' fence:
+  nothing is written in a workspace being deleted);
+- the proposer, or the lesson's agent, is an agent (never a person: a person's writes are the Agents API's), and the
+  coach of the run the request names (``coach-<run>``), so a request cannot speak as another run's coach;
+- a lesson is a role's (never a repository's or a person's memory).
+
+What the writes are, in the stores' code: a skill proposal's version row and its ``RUN#`` guard, both create-only, and
+the version counter's ``ADD`` (``versions`` on ``HEAD`` alone: IAM holds that update to that attribute too); never an
+accepted version written over, never ``HEAD.current_version`` (an administrator's accept, through the Agents API); a
+lesson's draft (its head, version and confirmation rows, create-only) or a confirmation (a create-only row and the
+head's ``ADD confirmations``, never its status or statement); a scorecard's or a human edits' row, create-only. Nothing
+is ever deleted.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from engineering.agent_memory.store import AgentMemoryStore
+from engineering.coach.proposer import COACH_KIND
+from engineering.connectors.identity import current_ws
+from engineering.learning.retrospective import RunRecord
+from engineering.learning.scorecard import ScorecardStore
+from engineering.proposals.wire import (
+    LESSON,
+    OPS,
+    REFUSALS,
+    SCORECARD,
+    SCORECARD_HUMAN,
+    SKILL,
+    ProposalRefused,
+    lesson_arguments,
+    part,
+    refusal,
+    score_line,
+    skill_arguments,
+    text,
+    whole,
+)
+from engineering.skills.store import SkillStore
+from engineering.workspace_fence import NOT_ACTIVE_MESSAGE, workspace_open
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _coach_of(run_id: str) -> str:
+    return f'{COACH_KIND}-{run_id}'
+
+
+def _skill(request: Mapping[str, Any], client: Any, table: str, now: Callable[[], datetime]) -> dict[str, Any]:
+    args = skill_arguments(request)
+    if not args['reason'].run_id or args['proposer'].id != _coach_of(args['reason'].run_id):
+        raise ProposalRefused("a proposal is the coach's of the run it names")
+    proposed = SkillStore(client, table, now=now).propose_version(text(request, 'ws'), **args)
+    return {'ok': True, 'version': proposed.version.version}
+
+
+def _lesson(request: Mapping[str, Any], client: Any, table: str, now: Callable[[], datetime]) -> dict[str, Any]:
+    args = lesson_arguments(request)
+    run = args['run']
+    if run.agent.id != _coach_of(run.run_id):
+        raise ProposalRefused("a lesson is learned by the coach of the run it names")
+    # A role's lessons only: no person memory is learned here, so no user is looked up.
+    store = AgentMemoryStore(client, table, is_user=lambda _user: False, now=now)
+    learned = store.learn_agent_memory(text(request, 'ws'), args['scope'], args['memory'], run=run,
+                                       review_texts=args['review_texts'])
+    return {'ok': True, 'memory_id': learned.memory.memory_id, 'confirmed': learned.confirmed}
+
+
+def _run(request: Mapping[str, Any]) -> RunRecord:
+    run = part(request, 'run')
+    if text(run, 'ws') != text(request, 'ws'):
+        raise ProposalRefused("a scorecard row is of the request's workspace")
+    return RunRecord(ws=text(run, 'ws'), run_id=text(run, 'run_id'), connection=text(run, 'connection'),
+                     status=text(run, 'status'), started_at=text(run, 'started_at'),
+                     ended_at=text(run, 'ended_at'), tasks=(), history={}, agents=())
+
+
+def _scorecard(request: Mapping[str, Any], client: Any, table: str, now: Callable[[], datetime]) -> dict[str, Any]:
+    written = ScorecardStore(client, table, now=now).write(_run(request), score_line(request))
+    return {'ok': True, 'written': written}
+
+
+def _scorecard_human(request: Mapping[str, Any], client: Any, table: str,
+                     now: Callable[[], datetime]) -> dict[str, Any]:
+    reverted = request.get('reverted')
+    if not isinstance(reverted, bool):
+        raise ProposalRefused('reverted is true or false')
+    written = ScorecardStore(client, table, now=now).write_human(
+        _run(request), text(request, 'role', empty=False), text(request, 'version', empty=False),
+        text(request, 'read_at', empty=False), changes_requested=whole(request, 'changes_requested'),
+        people_commits_after_merge=whole(request, 'people_commits_after_merge'), reverted=reverted)
+    return {'ok': True, 'written': written}
+
+
+#: Each operation's write (test_writer.py holds its keys equal to ``wire.OPS``).
+WRITES: Final[Mapping[str, Callable[[Mapping[str, Any], Any, str, Callable[[], datetime]], dict[str, Any]]]] = {
+    SKILL: _skill, LESSON: _lesson, SCORECARD: _scorecard, SCORECARD_HUMAN: _scorecard_human,
+}
+
+
+def answer(request: Mapping[str, Any], client: Any, table: str,
+           now: Callable[[], datetime] = _utc_now) -> dict[str, Any]:
+    """``request``'s write, in the current scope, and what came of it: ``{"ok": true, ...}``, or a store's refusal
+    (``wire.refusal``). Anything else (DynamoDB out of reach) raises: the caller's invoke reads it as a failure."""
+    try:
+        write = WRITES.get(text(request, 'op'))
+        if write is None:
+            raise ProposalRefused(f'the proposal writer makes {", ".join(OPS)} only')
+        if text(request, 'ws', empty=False) != current_ws():
+            raise ProposalRefused("a write is of the scope its invocation runs in")
+        if not workspace_open():   # (W7d: the engineering writers' fence; a failed read raises, fail closed)
+            raise ProposalRefused(NOT_ACTIVE_MESSAGE)
+        return write(request, client, table, now)
+    except tuple(REFUSALS.values()) as refused:
+        return refusal(refused)

@@ -441,6 +441,9 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   'voc-engineering-start': 512,
   'voc-engineering-delivery': 512,
   'voc-engineering-cache': 2048,
+  // The learning loop's writer (8.00.00, G155, lib/stacks/engineering-proposals.ts): a few reads and one DynamoDB
+  // transaction a call, I/O-bound, no model call (unmeasured, new).
+  'voc-engineering-proposals': 256,
   // The Bedrock data retention and Fable price custom resources (engineering-fable-retention.ts): a few API calls a
   // deploy, at Lambda's default size, and their CDK provider frameworks.
   'voc-fable-retention': null,

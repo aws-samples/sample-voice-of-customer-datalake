@@ -1,0 +1,125 @@
+/**
+ * voc-engineering-proposals, the learning loop's writer (8.00.00, G155; engineering-runtime.ts, with the engineering
+ * agents; docs/autonomous-engineering.md, "The learning loop"):
+ *
+ *   voc-engineering-runtime (a retrospective, a failure's lesson and proposal, the reactions read, the cross-run pass)
+ *     ──(a synchronous invoke, by name, waited for)──▶ voc-engineering-proposals {op, ws, ...}
+ *
+ * The runtime's role reads the skills', the roles' lessons' and the scorecards' partitions only (`LearningCoachSkills`,
+ * `LearningRoleLessons`); every write there is this function's, made with the stores' own code
+ * (lambda/engineering/proposals/writer.py): a coach's proposed version and its `RUN#` guard (create-only), the version
+ * counter's `ADD`, a lesson's draft or confirmation, a scorecard's or a human edits' row (create-only). IAM cannot pin a
+ * sort key, so the runtime's own PutItem could write over an accepted `VER#` row or `HEAD` and its UpdateItem set
+ * `HEAD.current_version`: the runtime, which runs every model-written step, now holds neither, and this function's code
+ * is the one place that writes those rows for it.
+ *
+ * Its role holds exactly (beyond its own log group, lib/utils/lambda-log-grants.ts), on voc-engineering:
+ * - `WS#*#SKILL#*`: GetItem (the base version and the coach's guard), PutItem (the version row and its guard, in one
+ *   transaction, each create-only in code), and UpdateItem of `versions` alone (`dynamodb:Attributes`: the counter's
+ *   `ADD`, never `current_version` or any other attribute, `ReturnValues` at most `UPDATED_NEW`);
+ * - `WS#*#AMEM#ROLE#*`: GetItem and Query (the scope's heads, a confirmation's read-back), PutItem (a draft's head,
+ *   version and confirmation rows, create-only in code) and UpdateItem (a confirmation's `ADD confirmations`);
+ * - `WS#*#SCORE#*`: PutItem (create-only in code);
+ * - the stack's key, through DynamoDB only, for voc-engineering only;
+ * - a workspace's META status in voc-workspaces (`grantWorkspaceStatusRead`), the writers' fence every engineering
+ *   writer reads before it writes (W7d).
+ * No delete, no other partition, no other table; nothing invokes it but the runtime's role. Pay per use: one invocation
+ * per learning write, no fixed cost (tenet 7).
+ */
+import * as cdk from 'aws-cdk-lib';
+import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as kms from 'aws-cdk-lib/aws-kms';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
+import type { Construct } from 'constructs';
+
+import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
+import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+
+/**
+ * The learning loop's keys (lambda/engineering/learning/): the skills' partitions, which the coach reads and proposes
+ * a version in (skills/store.py: `WS#<ws>#SKILL#<connection>#<role>`), the roles' lessons in agent memory, where it
+ * drafts one (agent_memory/model.py: `WS#<ws>#AMEM#ROLE#<connection>#<role>`), and the scorecards, one create-only
+ * row per version per run (learning/scorecard.py: `WS#<ws>#SCORE#<connection>#<role>#<version>`).
+ */
+export const SKILL_PARTITIONS = 'WS#*#SKILL#*';
+export const ROLE_MEMORY_PARTITIONS = 'WS#*#AMEM#ROLE#*';
+export const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
+/** The one attribute the writer updates on a skill's partition (its `HEAD`'s counter), with the table's keys. */
+export const SKILL_COUNTER_ATTRIBUTES = ['pk', 'sk', 'versions'];
+/** voc-engineering-proposals' name before the stack's naming, and the variable that names it on the runtime
+ *  (lambda/engineering/proposals/stores.py FUNCTION_ENV). */
+export const PROPOSALS_FUNCTION = 'voc-engineering-proposals';
+export const PROPOSALS_FUNCTION_ENV = 'ENGINEERING_PROPOSALS_FUNCTION';
+/** The writer's own limit: a few reads and one transaction a call (the runtime waits 40 s, stores.py
+ *  READ_TIMEOUT_SECONDS). */
+export const PROPOSALS_TIMEOUT_SECONDS = 30;
+
+export interface ProposalWriterProps {
+  /** The owning stack's prefix-aware `uniqueName()`. */
+  uniqueName: (baseName: string) => string;
+  layer: lambda.ILayerVersion;
+  kmsKey: kms.IKey;
+  /** voc-engineering: the skills', lessons' and scorecards' partitions. */
+  engineeringTable: dynamodb.ITable;
+  /** voc-workspaces: a workspace's status, the writers' fence's (W7d, lambda/engineering/workspace_fence.py). */
+  workspacesTable: dynamodb.ITable;
+}
+
+/** An Allow of `actions` on the table, for items whose partition key matches `partitions` only. */
+function keyed(
+  table: dynamodb.ITable, sid: string, actions: string[], partitions: string[],
+  extra: Record<string, Record<string, string[]>> = {},
+): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid, actions, resources: [table.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions }, ...extra },
+  });
+}
+
+/** The writer's role (see the module's doc). */
+function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
+  const table = props.engineeringTable;
+  for (const statement of [
+    keyed(table, 'ProposalSkillRows', ['dynamodb:GetItem', 'dynamodb:PutItem'], [SKILL_PARTITIONS]),
+    keyed(table, 'ProposalSkillCounter', ['dynamodb:UpdateItem'], [SKILL_PARTITIONS], {
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': SKILL_COUNTER_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
+    }),
+    keyed(table, 'ProposalRoleLessons',
+      ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [ROLE_MEMORY_PARTITIONS]),
+    keyed(table, 'ProposalScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]),
+  ]) role.addToPrincipalPolicy(statement);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'ProposalRowsKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.kmsKey.keyArn],
+    conditions: {
+      StringEquals: {
+        'kms:ViaService': `dynamodb.${cdk.Stack.of(role).region}.amazonaws.com`,
+        'kms:EncryptionContext:aws:dynamodb:tableName': table.tableName,
+      },
+    },
+  }));
+}
+
+/** voc-engineering-proposals and its role; the caller grants the runtime's invoke of it (by name) and its name. */
+export function createProposalWriter(scope: Construct, props: ProposalWriterProps): lambda.Function {
+  const role = workerRole(scope, 'EngineeringProposalsRole');
+  writerGrants(role, props);
+  grantWorkspaceStatusRead(role, props.workspacesTable);
+  return createWorkerFunction(scope, 'EngineeringProposals', {
+    tree: 'engineering',
+    functionName: props.uniqueName(PROPOSALS_FUNCTION),
+    handler: 'engineering/proposals/handler.lambda_handler',
+    role,
+    layer: props.layer,
+    timeout: cdk.Duration.seconds(PROPOSALS_TIMEOUT_SECONDS),
+    memorySize: 256,
+    serviceName: PROPOSALS_FUNCTION,
+    environment: {
+      ENGINEERING_TABLE: props.engineeringTable.tableName,
+      WORKSPACES_TABLE: props.workspacesTable.tableName,   // (W7d: lambda/engineering/workspace_fence.py)
+    },
+    // Invoked and waited for: a failure is answered to the runtime, never retried here.
+    retryAttempts: 0,
+  });
+}

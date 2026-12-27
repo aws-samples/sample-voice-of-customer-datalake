@@ -1,0 +1,142 @@
+/**
+ * voc-engineering-proposals, the learning loop's writer (8.00.00, G155; engineering-proposals.ts): with the module, one
+ * pay-per-use function whose role writes the skills', lessons' and scorecards' partitions (a skill's update the
+ * counter alone), deletes nothing, reads a workspace's status (the writers' fence) and is invoked by the runtime alone;
+ * the runtime's role reads those partitions and writes none of them.
+ */
+import { Match, type Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { count, engineeringOnStack, functionEnv, runtimeStack } from '../test-support/engineering-runtime-fixture';
+import { ENGINEERING_OFF } from '../test-support/engineering-template';
+import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { byCodeUnit } from '../utils/compare';
+import {
+  PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS, ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS,
+  SKILL_PARTITIONS,
+} from './engineering-proposals';
+
+const StatementSchema = z.looseObject({
+  Sid: z.string().optional(), Effect: z.string().optional(), Action: z.unknown(), Resource: z.unknown().optional(),
+  Condition: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+});
+const PolicySchema = z.looseObject({ Properties: z.looseObject({
+  Roles: z.array(z.unknown()).optional(),
+  PolicyDocument: z.looseObject({ Statement: z.array(StatementSchema) }),
+}) });
+type Statement = z.infer<typeof StatementSchema>;
+
+/** Every statement of the policies (inline and managed) attached to the role whose logical id contains `roleId`. */
+function statementsOf(template: Template, roleId: string): Statement[] {
+  const attached = { Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(roleId) }]) } };
+  return [...Object.values(template.findResources('AWS::IAM::Policy', attached)),
+    ...Object.values(template.findResources('AWS::IAM::ManagedPolicy', attached))]
+    .flatMap((policy) => PolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+}
+
+const actionsOf = (statement: Statement): string[] => [statement.Action].flat().map(String);
+const partitionsOf = (statement: Statement): string[] =>
+  [statement.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys'] ?? []].flat().map(String);
+const LEARNING = [SKILL_PARTITIONS, ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS];
+const WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'];
+
+describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
+  it('is not built with the module off', () => {
+    const { template } = runtimeStack(ENGINEERING_OFF);
+    expect(count(template, 'AWS::Lambda::Function', { FunctionName: PROPOSALS_FUNCTION })).toBe(0);
+  });
+
+  describe('with -c engineeringAgents=true', () => {
+    const on = engineeringOnStack();
+    const writer = (): Statement[] => statementsOf(on.template, 'EngineeringProposalsRole');
+
+    it('is one pay-per-use function on the engineering tree, waited for and never retried', () => {
+      expect(count(on.template, 'AWS::Lambda::Function', {
+        FunctionName: PROPOSALS_FUNCTION, Handler: 'engineering/proposals/handler.lambda_handler',
+        Timeout: PROPOSALS_TIMEOUT_SECONDS, MemorySize: 256,
+      })).toBe(1);
+      expect(Object.keys(functionEnv(on.template, PROPOSALS_FUNCTION)).sort(byCodeUnit)).toStrictEqual(
+        ['ENGINEERING_TABLE', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'WORKSPACES_TABLE']);
+      const [fn] = Object.keys(on.template.findResources('AWS::Lambda::Function', {
+        Properties: { FunctionName: PROPOSALS_FUNCTION } }));
+      expect(count(on.template, 'AWS::Lambda::EventInvokeConfig', {
+        FunctionName: { Ref: fn }, MaximumRetryAttempts: 0 })).toBe(1);
+    });
+
+    it.each([
+      ['ProposalSkillRows', ['dynamodb:GetItem', 'dynamodb:PutItem'], SKILL_PARTITIONS],
+      ['ProposalSkillCounter', 'dynamodb:UpdateItem', SKILL_PARTITIONS],
+      ['ProposalRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+        ROLE_MEMORY_PARTITIONS],
+      ['ProposalScorecards', 'dynamodb:PutItem', SCORECARD_PARTITIONS],
+    ])('grants the writer %s on those partitions only', (sid, actions, partition) => {
+      expect(writer().find((statement) => statement.Sid === sid)).toMatchObject({
+        Effect: 'Allow', Action: actions,
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] } },
+      });
+    });
+
+    it('updates a skill\'s partition only in its counter: never HEAD.current_version, never any other attribute', () => {
+      expect(writer().find((statement) => statement.Sid === 'ProposalSkillCounter')?.Condition).toStrictEqual({
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [SKILL_PARTITIONS] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'versions'] },
+        StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
+      });
+      const skillUpdates = writer().filter((statement) => actionsOf(statement).includes('dynamodb:UpdateItem')
+        && partitionsOf(statement).includes(SKILL_PARTITIONS));
+      expect(skillUpdates.map((statement) => statement.Sid)).toStrictEqual(['ProposalSkillCounter']);
+    });
+
+    it('deletes nothing, and writes no partition but the learning loop\'s', () => {
+      const writes = writer().filter((statement) => actionsOf(statement).some((action) => WRITES.includes(action)));
+      expect(writes.flatMap(actionsOf)).not.toContain('dynamodb:DeleteItem');
+      expect(writes.flatMap(actionsOf)).not.toContain('dynamodb:BatchWriteItem');
+      for (const statement of writes) expect(LEARNING).toEqual(expect.arrayContaining(partitionsOf(statement)));
+      expect(writes.every((statement) => partitionsOf(statement).length > 0)).toBe(true);
+    });
+
+    it('uses the stack\'s key through DynamoDB, for voc-engineering only, and reads a workspace\'s status', () => {
+      expect(writer().find((statement) => statement.Sid === 'ProposalRowsKey')).toMatchObject({
+        Action: ['kms:Decrypt', 'kms:GenerateDataKey'],
+        Condition: { StringEquals: {
+          'kms:ViaService': 'dynamodb.us-east-1.amazonaws.com',
+          'kms:EncryptionContext:aws:dynamodb:tableName': { Ref: expect.stringMatching(/^Engineering/) },
+        } },
+      });
+      expect(JSON.stringify(writer())).toContain('["pk","sk","status"]');
+    });
+
+    it('is invoked by the runtime\'s role alone, which names it, and neither the start nor the delivery', () => {
+      const [fn] = Object.keys(on.template.findResources('AWS::Lambda::Function', {
+        Properties: { FunctionName: PROPOSALS_FUNCTION } }));
+      const arn = { 'Fn::GetAtt': [fn, 'Arn'] };
+      expect(statementsOf(on.template, 'EngineeringSupervisorRole').find(
+        (statement) => statement.Sid === 'LearningWritesThroughTheWriter')).toMatchObject({
+        Effect: 'Allow', Action: 'lambda:InvokeFunction', Resource: arn });
+      const invokers = [...Object.values(on.template.findResources('AWS::IAM::Policy')),
+        ...Object.values(on.template.findResources('AWS::IAM::ManagedPolicy'))]
+        .map((policy) => PolicySchema.parse(policy).Properties)
+        .filter((policy) => JSON.stringify(policy.PolicyDocument.Statement).includes(JSON.stringify(arn)));
+      expect(invokers.map((policy) => JSON.stringify(policy.Roles))).toStrictEqual(
+        [expect.stringMatching(/EngineeringSupervisorRole/)]);
+      expect(functionEnv(on.template, 'voc-engineering-runtime')[PROPOSALS_FUNCTION_ENV]).toStrictEqual({ Ref: fn });
+      for (const name of ['voc-engineering-start', 'voc-engineering-delivery']) {
+        expect(functionEnv(on.template, name)).not.toHaveProperty(PROPOSALS_FUNCTION_ENV);
+      }
+    });
+
+    it('leaves the runtime\'s role no write on the skills\', lessons\' or scorecards\' partitions (G155)', () => {
+      const runtime = statementsOf(on.template, 'EngineeringSupervisorRole')
+        .filter((statement) => statement.Effect !== 'Deny');
+      const learning = runtime.filter((statement) => partitionsOf(statement).some((key) => LEARNING.includes(key)));
+      expect(learning.map((statement) => [statement.Sid, statement.Action])).toStrictEqual([
+        ['LearningCoachSkills', 'dynamodb:GetItem'],
+        ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query']],
+      ]);
+      // (nor through a wider pattern: no runtime Allow names a WS#*#SKILL, AMEM#ROLE or SCORE partition otherwise)
+      const writes = runtime.filter((statement) => actionsOf(statement).some((action) => WRITES.includes(action)));
+      expect(JSON.stringify(writes)).not.toMatch(/#SKILL#|#AMEM#|#SCORE#/);
+    });
+  });
+});
