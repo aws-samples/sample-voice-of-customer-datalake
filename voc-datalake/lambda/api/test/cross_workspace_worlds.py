@@ -2063,8 +2063,8 @@ def metrics_reads_world(lambda_context: Any) -> Generator[World]:
 #: request by Rhea and her +1, and an empty board (the delete's); the deployment's rows under A's ids (a request
 #: that names no workspace reads them, as before).
 _REPORTER = 'rhea@example.com'
-#: A delete's record (shared/delete_audit.py ``record_delete``): the deployment's audit partition, kept, its target
-#: naming the workspace (``delete_target``).
+#: A delete's record (shared/delete_audit.py ``record_before_delete``): the deployment's audit partition, kept, its
+#: target naming the workspace (``delete_target``).
 _DELETE_AUDIT = {('AUDIT#delete', ''): "the deletes' audit row: kept deployment-wide, its target names A"}
 _BOARD_IDS = {
     side: {'board_ref': board, 'empty_board': empty, 'request_id': request,

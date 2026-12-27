@@ -77,8 +77,8 @@ if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
 __all__ = ['DELETE_NOT_RECORDED', 'DELETE_NOT_RECORDED_CODE', 'TARGET_WORKSPACE', 'DeleteNotRecorded',
-           'actor_from_event', 'delete_target', 'record_before_delete', 'record_delete', 'record_delete_first',
-           'record_delete_once', 'refuse_unrecorded_delete', 'scoped_record_id', 'workspace_of', 'workspace_twin']
+           'actor_from_event', 'delete_target', 'record_before_delete', 'record_delete_first', 'record_delete_once',
+           'refuse_unrecorded_delete', 'scoped_record_id', 'workspace_of', 'workspace_twin']
 
 AUDIT_PK: Final = 'AUDIT#delete'
 #: The target field a workspace's delete names its workspace in (``delete_target``): its record is copied into that
@@ -157,8 +157,8 @@ def record_delete_once(
     and one delete has exactly one row, never two and never none. True when this call wrote it, False when an earlier
     attempt had. ``counts``: what else the delete is about to remove, by name (a form's ``test_responses_deleted``),
     as the first attempt counted it. ``deleted_at``: a row written after its delete (a project's lost row, since
-    7.199.00) gives the delete's own time, and the row's ``recorded_at`` says when it was written. Unlike
-    ``record_delete`` it RAISES on any other failure: the delete is not done until its record is."""
+    7.199.00) gives the delete's own time, and the row's ``recorded_at`` says when it was written. It RAISES on any
+    other failure: the delete is not done until its record is."""
     item = _record_item(lambda _now: f'{kind}#{record_id}', kind=kind, target=target, actor=actor, reason=reason,
                         counts=counts, deleted_at=deleted_at)
     try:
@@ -331,25 +331,3 @@ def scoped_record_id(workspace: WorkspaceScope | None, *ids: str) -> str:
     ``AUDIT#delete`` partition (a workspace id holds no ``#``)."""
     joined = '#'.join(ids)
     return joined if workspace is None else f'{workspace.ws}#{joined}'
-
-
-def record_delete(
-    table: Any,
-    *,
-    kind: str,
-    target: Mapping[str, str],
-    actor: Mapping[str, str] | None,
-    reason: str | None = None,
-) -> None:
-    """Write one ``AUDIT#delete`` row to ``table``, and its copy in its workspace's audit when its target names one;
-    never raises (see the module docstring)."""
-    try:
-        item = _record_item(lambda now: f'{now}#{uuid.uuid4().hex}', kind=kind, target=target, actor=actor,
-                            reason=reason)
-        _put_new(table, item)
-    except Exception as exc:  # noqa: BLE001 - recording a delete never fails the delete
-        logger.warning('Could not record a delete', extra={'kind': kind, 'error_type': type(exc).__name__})
-        # Visible, not silent: a delete that went through without its record can be found and backfilled.
-        metrics.add_metric(name='DeleteRecordFailures', unit='Count', value=1)
-        return
-    _put_twin(item)
