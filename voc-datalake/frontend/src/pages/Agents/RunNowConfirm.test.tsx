@@ -67,7 +67,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     expect(select).toHaveValue('')
     expect([...select.querySelectorAll('option')].map((option) => option.textContent)).toStrictEqual([
       "Each role's own model", 'Auto (Kiro only)', 'Opus 5.5 (Kiro and native)', 'Sonnet 5.5 (Kiro and native)',
-      'Haiku 5.5 (Kiro and native)', 'Fable 5.2 (native)', 'GPT 5.6 Sol (Kiro only)', 'GPT 5.6 Terra (Kiro only)',
+      'Haiku 5.5 (Kiro and native)', 'Fable 5.2', 'GPT 5.6 Sol (Kiro only)', 'GPT 5.6 Terra (Kiro only)',
       'GPT 5.6 Luna (Kiro only)', 'Other model…'])
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
   })
@@ -89,7 +89,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     await vi.waitFor(async () => {
       expect((await options()).filter((text) => text.includes('GPT 5.6') || text.startsWith('Auto'))).toStrictEqual([])
     })
-    expect(await options()).toContain('Fable 5.2 (native)')
+    expect(await options()).toContain('Fable 5.2')
   })
 
   it.each(FABLE_CASES)('shows Fable as the listing says ($listing): greyed with the note only while held (7.616.00)',
@@ -100,13 +100,26 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
       await expectFableShown(screen.getByLabelText('Model for this run'), document.body, want)
     })
 
-  it('offers neither Fable nor GPT 5.6 where the roles run on both harnesses (7.607.00)', async () => {
+  it('offers neither Fable nor GPT 5.6 where the roles run on both harnesses and the Kiro key lists no Fable (7.607.00, 8.00.00)', async () => {
     routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
       { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: [FABLE] }) })
     renderEngineering()
-    await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2 (native)') })
+    await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2') })
     expect((await options()).filter((text) => text.includes('GPT 5.6'))).toStrictEqual([])
     expect(await options()).toContain('Auto (Kiro only)')
+  })
+
+  it('offers Fable where the roles run on both harnesses once it is enabled and the Kiro key lists one (8.00.00)', async () => {
+    const kiro = { defaults: { main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5' }, main: 'claude-sonnet-5.5', backup: null,
+      not_listed: ['claude-opus-5.5'], on_kiro: true, listed_at: '2026-12-26T05:00:00+00:00', key_set: true, fable: 'claude-fable-5.2' }
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
+      { cards: [card('fixer', 'native'), { ...card('builder', 'kiro'), kiro }], bedrock_enabled: [FABLE] }) })
+    renderEngineering()
+    await vi.waitFor(async () => { expect((await options()).filter((text) => text.includes('GPT 5.6'))).toStrictEqual([]) })
+    await userEvent.setup().selectOptions(screen.getByLabelText('Model for this run'), 'fable')
+    expect(screen.getByText(/and on Kiro as the Fable model the Kiro key lists\. A Fable call through Kiro runs under Kiro's terms/))
+      .toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start run' })).toBeEnabled()
   })
 
   /** The dialog open with `pick` chosen before the Registry listing arrives, then `listing` answered. */
@@ -134,7 +147,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     expect(screen.queryByText(/doesn't run on this run's roles here/)).toBeNull()
     // (the pick kept, shown greyed: never a normal option while it is held; Start held, a click starting nothing)
     const select = screen.getByLabelText('Model for this run')
-    const fable = within(select).getByRole('option', { name: 'Fable 5.2 (native)' })
+    const fable = within(select).getByRole('option', { name: 'Fable 5.2' })
     const start = screen.getByRole('button', { name: 'Start run' })
     await userEvent.setup({ pointerEventsCheck: 0 }).click(start)
     expect({
@@ -158,7 +171,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     const select = screen.getByLabelText('Model for this run')
     // (once the listing is read: the GPT 5.6 choices go, every role being native)
     await vi.waitFor(() => { expect(within(select).queryByRole('option', { name: 'GPT 5.6 Sol (Kiro only)' })).toBeNull() })
-    expect(within(select).getByRole('option', { name: 'Fable 5.2 (native)' })).toBeEnabled()
+    expect(within(select).getByRole('option', { name: 'Fable 5.2' })).toBeEnabled()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('button', { name: 'Start run' })).toBeEnabled()
   })
@@ -169,10 +182,18 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
       "GPT 5.6 Sol (Kiro only) doesn't run on this run's roles here: choose another model.")
   })
 
+  it('holds a Fable pick where a role runs on Kiro and the Kiro key lists no Fable, saying how to fix it (8.00.00)', async () => {
+    const onConfirm = await pickedBeforeTheListing('fable', { cards: [card('builder', 'kiro')], bedrock_enabled: [] })
+    expect(await screen.findByText(/this key's list names none yet: refresh the models on the Kiro CLI card/)).toBeInTheDocument()
+    expect(screen.queryByText(/doesn't run on this run's roles here/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
   it('says a Fable pick is not offered where Fable is refused for another reason than the retention (7.616.00)', async () => {
-    await pickedBeforeTheListing('fable', { cards: [card('builder', 'kiro')], bedrock_enabled: [] })
+    await pickedBeforeTheListing('fable', { cards: [card('fixer', 'native')], bedrock_enabled: [] })
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Fable 5.2 (native) doesn't run on this run's roles here: choose another model.")
+      "Fable 5.2 doesn't run on this run's roles here: choose another model.")
   })
 
   it('offers every choice, as before, where the Registry does not answer (7.607.00)', async () => {
@@ -185,7 +206,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     // (once the Registry has answered 403, not on the first render's any)
     await vi.waitFor(() => { expect(refused).toHaveBeenCalledWith() })
     await new Promise((resolve) => { setTimeout(resolve, 50) })   // (the refused read settled)
-    expect(await options()).toContain('Fable 5.2 (native)')
+    expect(await options()).toContain('Fable 5.2')
     expect(await options()).toContain('GPT 5.6 Sol (Kiro only)')
   })
 
@@ -206,7 +227,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
       { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: ['global.anthropic.claude-opus-5'] }) })
     renderEngineering()
-    await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2 (native)') })
+    await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2') })
     await user.selectOptions(screen.getByLabelText('Model for this run'), 'other')
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Enabled model')).toBeInTheDocument()

@@ -51,7 +51,10 @@ from engineering.runtime.harness.model_choice import (
     RETENTION_MODE,
     RETENTION_REREAD,
     bedrock_model,
+    listed_fable,
+    native_only,
     needs_retention,
+    no_listed_fable,
     not_enabled,
     put_refused,
     recorded_mode,
@@ -204,6 +207,9 @@ class Settings:
     #: (7.617.00) The Kiro model the setting makes each judgement seat on Kiro run: the stored key's listed Fable
     #: (``judgement_fable.applied``'s Kiro choices, without their mark), beneath the role's own choice, as at a start.
     judgement_kiro: Mapping[str, str] = field(default_factory=dict)
+    #: (8.00.00) The stored Kiro key's listed models (none, or not read), whose Fable model a role on Kiro with a Fable
+    #: choice runs (``model_choice.listed_fable``, as its start and launch read it).
+    kiro_listed: tuple[str, ...] = ()
     #: (7.614.00) The retention record as the deployment's retention resource wrote it (``ENGINEERING_FABLE_RETENTION``:
     #: the mode, with a refused put's mark; '' when none is recorded; since 7.616.00 its SSM parameter read for the
     #: request, ``model_choices.request_env``, ``unreadable;code=<code>`` when it cannot be read: ``_fable_retention``
@@ -1449,6 +1455,10 @@ def _kiro_models(ctx: _Context, on_kiro: list[str]) -> str:
 
 def _kiro_named(settings: Settings, role: str) -> str:
     choice, card = settings.model_choices.get(role, ''), settings.card_models.get(role, '')
+    if choice and native_only(choice):
+        # (8.00.00) a Fable choice on Kiro runs the key's listed Fable name; with none listed its start is refused
+        name = listed_fable(settings.kiro_listed, choice)
+        return f'{role} {name}' if name else f'{role} none ({no_listed_fable(choice)})'
     # (7.617.00) a role's own choice, else the listed Fable the judgement setting makes a seat run, else the card's
     seat = settings.judgement_kiro.get(role, '')
     model = kiro_model(choice, chosen=True) if choice else seat or kiro_model(card)

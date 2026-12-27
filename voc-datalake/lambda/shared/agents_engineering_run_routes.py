@@ -482,16 +482,21 @@ def requested_model(body: Mapping[str, Any]) -> str:
     """A request's optional ``model`` (7.58.00): one model for every role of the run, Run now's and a restart's
     (``agents_handler``'s start routes and ``parse_restart``; ``model_choices.check``: ``auto``, ``opus``, ``sonnet``,
     ``haiku`` or another model id, and a Bedrock model this deployment grants and prices while a role runs on the
-    native harness), '' for each role's own; 400 otherwise. The run's start checks it again."""
-    from engineering.model_choices import check, request_env
+    native harness), '' for each role's own; 400 otherwise; (8.00.00) Fable while a role runs on Kiro only where the
+    scope's Kiro key listing names a Fable model (503 when the listing cannot be read). The run's start checks it
+    again."""
+    from engineering.model_choices import check, kiro_listing, request_env
     from engineering.runtime.harness.model_choice import ModelChoiceError
     from engineering.runtime.harness_switch import KIRO_ROLES
 
     try:
         # (7.616.00: the Fable retention record read for this request, model_choices.request_env)
-        return check(body.get('model'), KIRO_ROLES, request_env())
+        return check(body.get('model'), KIRO_ROLES, request_env(), kiro_listing(get_agents_table()))
     except ModelChoiceError as refused:
         raise ValidationError(str(refused)) from None
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('engineering: the Kiro key\'s listing could not be read for a run\'s model')
+        raise ServiceUnavailableError('the Kiro key\'s models could not be read: retry') from exc
 
 
 def parse_restart(body: Mapping[str, Any]) -> Restart:

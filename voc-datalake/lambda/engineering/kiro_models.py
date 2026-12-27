@@ -2,7 +2,8 @@
 
 Each launchable card names its Kiro defaults, ``model.kiro: {main, backup}`` in Kiro's names (the note's table; the
 judgement seats on Opus 5.5 then Sonnet 5.5: a card never names Fable. A judgement seat on Kiro runs Fable through
-"Use Fable for the judgement seats" instead, on the Fable model the key's listing names, engineering/judgement_fable.py;
+"Use Fable for the judgement seats" instead, on the Fable model the key's listing names, engineering/judgement_fable.py,
+as a person's Fable choice for any role on Kiro does, model_choice.listed_fable;
 settled by the owner on 2026-12-26). At a key's listing, the main is
 the first of the two the listing has and the backup the second; one not listed is flagged (``not_listed``), and with
 neither the role stays on the native harness (``on_kiro`` False). Never a third model, whatever else the listing

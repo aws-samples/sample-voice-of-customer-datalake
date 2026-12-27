@@ -58,7 +58,7 @@ type FableShown = 'greyed' | 'open' | 'absent'
 
 /** (7.616.00) How a model `select` shows its Fable option. */
 function fableShownIn(select: HTMLElement): FableShown {
-  const option = [...select.querySelectorAll('option')].find((item) => item.textContent === 'Fable 5.2 (native)')
+  const option = [...select.querySelectorAll('option')].find((item) => item.textContent === 'Fable 5.2')
   if (option === undefined) return 'absent'
   return option.disabled ? 'greyed' : 'open'
 }

@@ -3172,7 +3172,7 @@
       "opus": "Opus 5.5（Kiro 和原生）",
       "sonnet": "Sonnet 5.5（Kiro 和原生）",
       "haiku": "Haiku 5.5（Kiro 和原生）",
-      "fable": "Fable 5.2（原生）",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol（仅 Kiro）",
       "terra": "GPT 5.6 Terra（仅 Kiro）",
       "luna": "GPT 5.6 Luna（仅 Kiro）",
@@ -3183,7 +3183,10 @@
       "named": "两种 Harness 上均为 {{model}}：Kiro 上为 {{kiro}}，原生 Harness（Amazon Bedrock）上为 {{bedrock}}。",
       "other": "你输入的模型 ID，在该角色运行的 Harness 上按原样使用。",
       "otherNative": "此部署启用并定价的其他 Bedrock 模型，从列表中选择。",
-      "nativeOnly": "作为角色或运行的模型，{{model}} 在原生 Harness 上运行（{{bedrock}}，Amazon Bedrock）。它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行。在 Kiro 上，评判角色通过“评判角色使用 Fable”，以 Kiro 密钥列出的 Fable 模型运行 Fable。",
+      "fableNative": "{{model}} 在原生 Harness 上运行（{{bedrock}}，Amazon Bedrock）。它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行。",
+      "fableKiro": "在 Kiro 上，{{model}} 以此 Kiro 密钥列出的 Fable 模型 {{kiro}} 运行，按 Kiro 积分计费。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
+      "fableKiroNone": "在 Kiro 上，{{model}} 以 Kiro 密钥列出的 Fable 模型运行，但此密钥的列表尚未包含任何 Fable 模型：在密钥提供 Fable 模型后，请在 Kiro CLI 卡片（管理 → 工程智能体 → 刷新模型）上刷新模型，或选择其他模型。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
+      "fableBoth": "对于原生角色，{{model}} 在原生 Harness 上运行（{{bedrock}}，Amazon Bedrock：它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行）；在 Kiro 上，它以 Kiro 密钥列出的 Fable 模型运行。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
       "kiroOnly": "仅在 Kiro 上为 {{model}}（{{kiro}}）：原生 Harness 只运行 Claude。Kiro 按其自身费率以积分计费。"
     },
     "other": {

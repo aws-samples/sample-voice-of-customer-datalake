@@ -82,12 +82,18 @@ const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
 //   GET    /agents/engineering/kiro        its state and the models its last listing named
 //   PUT    /agents/engineering/kiro-key    {key} stores it (16-4096 printable characters, no space; else 400)
 //   DELETE /agents/engineering/kiro-key    removes it and drops the listing
-// The mock lists two models on a store, as a listing would: each role's Kiro pick follows (`kiroPick`).
+// The mock lists three models on a store, as a listing would: each role's Kiro pick follows (`kiroPick`); (8.00.00) one
+// is a Fable model, which a Fable choice for a role on Kiro runs (`listedFable`): none before a key is stored and listed.
 const KIRO_KEY = /^[!-~]{16,4096}$/u;
-const MOCK_LISTED = ['claude-sonnet-5.5', 'claude-haiku-5.5'];
+const MOCK_LISTED = ['claude-sonnet-5.5', 'claude-haiku-5.5', 'claude-fable-5.2'];
 const KIRO = { set: false, last4: null, stored_at: null, stored_by: null, removed_at: null, removed_by: null,
   listed_at: null, models: [], unread: null, under_way: false };
 const kiroState = () => ({ ...KIRO, models: [...KIRO.models] });
+/** (8.00.00) A model id names Fable (engineering/runtime/harness/model_choice.py native_only's token match). */
+const namesFable = (id) => id === 'fable' || /(?:^|[^a-z])fable(?:[^a-z]|$)/u.test(id.toLowerCase());
+/** (8.00.00) The Fable model the mock's listing names (model_choice.py listed_fable), null for none. */
+const listedFable = (choice = '') => (KIRO.models.includes(choice) && namesFable(choice)
+  ? choice : KIRO.models.find(namesFable) ?? null);
 
 /** Refresh models (slice D2b-2): the mock lists at once (the runtime takes minutes); 409 with no key stored. */
 function refreshKiroModels() {
@@ -120,7 +126,7 @@ function kiroPick(template) {
   const offered = order.filter((name) => KIRO.models.includes(name));
   return { defaults: { ...template.kiro }, main: offered[0] ?? null, backup: offered[1] ?? null,
     not_listed: order.filter((name) => !KIRO.models.includes(name)), on_kiro: offered.length > 0,
-    listed_at: KIRO.listed_at, key_set: KIRO.set };
+    listed_at: KIRO.listed_at, key_set: KIRO.set, fable: listedFable() };
 }
 
 /** The skill a scope runs of a role (the fixer's shared v3 and storefront's v1; the template elsewhere). */
@@ -250,8 +256,8 @@ function setModel(role, body) {
   if (choice !== null && (!MODEL_ID.test(choice) || choice.includes('//'))) {
     return [400, { error: 'model is auto, opus, sonnet, haiku, fable, sol, terra, luna or a model id (a letter or digit, then letters, digits and ._:/-, at most 128)' }];
   }
-  if (choice !== null && KIRO_ROLES.has(role) && (choice === 'fable' || /(?:^|[^a-z])fable(?:[^a-z]|$)/.test(choice.toLowerCase()))) {
-    return [400, { error: `${choice} names Fable, which a role on Kiro runs only through "Use Fable for the judgement seats" (a judgement seat, on the Fable model the Kiro key's listing names). Choose it for a role on the native harness, or choose another model.` }];
+  if (choice !== null && KIRO_ROLES.has(role) && namesFable(choice) && listedFable(choice) === null) {
+    return [400, { error: `${choice} names Fable, which a role on Kiro runs as the Fable model its Kiro key's listing names, and this key's models list none (or have not been listed yet): refresh them on the Kiro CLI card (Administration → Engineering agents → Kiro CLI → Refresh models) once the key offers a Fable model, or choose another model.` }];
   }
   if (choice !== null && !KIRO_ROLES.has(role) && choice in KIRO_ONLY) {
     return [400, { error: `${choice} is a Kiro model (${KIRO_ONLY[choice]}): it runs only for a role on the Kiro harness (-c engineeringHarness, docs/deployment.md).` }];

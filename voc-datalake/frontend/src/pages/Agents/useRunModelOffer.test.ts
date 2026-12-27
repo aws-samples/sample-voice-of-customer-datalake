@@ -26,6 +26,19 @@ describe('useRunModelOffer', () => {
     await waitFor(() => { expect(every.result.current.harness).toBe('mixed') })
     expect(every.result.current.enabled).toStrictEqual(['global.anthropic.claude-fable-5-2'])
     expect(every.result.current.check).toStrictEqual(['global.anthropic.claude-fable-5-2'])
+    // (8.00.00: no card says a Kiro listing here, so none is listed)
+    expect(every.result.current.kiroFable).toBeNull()
+  })
+
+  it('passes on the Fable model the Kiro key lists, from any card that says it (8.00.00)', async () => {
+    const kiro = { defaults: { main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5' }, main: 'claude-sonnet-5.5', backup: null,
+      not_listed: ['claude-opus-5.5'], on_kiro: true, listed_at: '2026-12-26T05:00:00+00:00', key_set: true,
+      fable: 'claude-fable-5.2' }
+    routeFetchApi({ 'GET /agents/engineering/registry': () => ({
+      cards: [card('fixer', 'native'), { ...card('builder', 'kiro'), kiro }], bedrock_enabled: [] }) })
+    const listed = renderHook(() => useRunModelOffer(), { wrapper: createQueryWrapper() })
+    await waitFor(() => { expect(listed.result.current.harness).toBe('mixed') })
+    expect(listed.result.current.kiroFable).toBe('claude-fable-5.2')
   })
 
   it('blocks a start on a pick the harness does not take, or an Other id not enabled where checked (7.607.00)', () => {
@@ -34,11 +47,13 @@ describe('useRunModelOffer', () => {
     expect([blocksStart({ pick: 'sol', other: '' }, native), blocksStart({ pick: 'fable', other: '' }, native),
       blocksStart({ pick: 'opus', other: '' }, native), blocksStart({ pick: 'other', other: 'global.anthropic.claude-opus-5' }, native),
       blocksStart({ pick: 'other', other: 'vendor.model-x' }, native)]).toStrictEqual([true, true, false, false, true])
-    // (Auto runs as the role's default natively; an Other id naming Fable is no role's or run's choice on Kiro)
+    // (Auto runs as the role's default natively)
     expect(blocksStart({ pick: 'auto', other: '' }, native)).toBe(false)
+    // (8.00.00: on Kiro a Fable pick waits on a listed Fable model only; an Other id naming Fable is the start's to judge)
     const kiro = { harness: 'kiro', enabled: [], check: null, refused: {} } as const
-    expect([blocksStart({ pick: 'other', other: 'claude-fable-5.2' }, kiro), blocksStart({ pick: 'other', other: 'gpt-5.6-sol' }, kiro)])
-      .toStrictEqual([true, false])
+    expect([blocksStart({ pick: 'other', other: 'claude-fable-5.2' }, kiro), blocksStart({ pick: 'other', other: 'gpt-5.6-sol' }, kiro),
+      blocksStart({ pick: 'fable', other: '' }, { ...kiro, kiroFable: 'claude-fable-5.2' }),
+      blocksStart({ pick: 'fable', other: '' }, { ...kiro, kiroFable: null })]).toStrictEqual([false, false, false, true])
     const any = { harness: 'any', enabled: null, check: null, refused: {} } as const
     expect([blocksStart({ pick: 'sol', other: '' }, any), blocksStart({ pick: 'fable', other: '' }, any)]).toStrictEqual(
       [false, false])

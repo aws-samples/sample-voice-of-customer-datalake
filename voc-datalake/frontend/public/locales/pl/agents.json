@@ -3271,7 +3271,7 @@
       "opus": "Opus 5.5 (Kiro i natywny)",
       "sonnet": "Sonnet 5.5 (Kiro i natywny)",
       "haiku": "Haiku 5.5 (Kiro i natywny)",
-      "fable": "Fable 5.2 (natywny)",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol (tylko Kiro)",
       "terra": "GPT 5.6 Terra (tylko Kiro)",
       "luna": "GPT 5.6 Luna (tylko Kiro)",
@@ -3282,7 +3282,10 @@
       "named": "{{model}} na obu harnessach: {{kiro}} w Kiro, {{bedrock}} na natywnym harnessie (Amazon Bedrock).",
       "other": "Wpisany identyfikator modelu, użyty bez zmian na harnessie, na którym działa rola.",
       "otherNative": "Inny model Bedrock, który to wdrożenie udostępnia i wycenia, wybrany z listy.",
-      "nativeOnly": "{{model}} jako model roli lub przebiegu działa na natywnym harnessie ({{bedrock}}, Amazon Bedrock). Wymaga 30-dniowego przechowywania danych konta w Bedrock i działa tylko tam, gdzie to wdrożenie go udostępnia i wycenia. Na Kiro role oceniające uruchamiają Fable przez „Używaj Fable dla ról oceniających”, na modelu Fable, który wymienia klucz Kiro.",
+      "fableNative": "{{model}} działa na natywnym harnessie ({{bedrock}}, Amazon Bedrock). Wymaga 30-dniowego przechowywania danych konta w Bedrock i działa tylko tam, gdzie to wdrożenie go udostępnia i wycenia.",
+      "fableKiro": "W Kiro {{model}} działa jako {{kiro}}, model Fable, który wymienia ten klucz Kiro, rozliczany w kredytach Kiro. Wywołanie Fable przez Kiro podlega warunkom Kiro, poza trybem przechowywania danych Bedrock tego konta.",
+      "fableKiroNone": "W Kiro {{model}} działa jako model Fable, który wymienia klucz Kiro, a lista tego klucza nie wymienia jeszcze żadnego: odśwież modele na karcie Kiro CLI (Administracja → Agenci inżynieryjni → Odśwież modele), gdy klucz zaoferuje taki model, albo wybierz inny model. Wywołanie Fable przez Kiro podlega warunkom Kiro, poza trybem przechowywania danych Bedrock tego konta.",
+      "fableBoth": "{{model}} działa na natywnym harnessie dla roli natywnej ({{bedrock}}, Amazon Bedrock: wymaga 30-dniowego przechowywania danych konta w Bedrock i działa tylko tam, gdzie to wdrożenie go udostępnia i wycenia), a w Kiro jako model Fable, który wymienia klucz Kiro. Wywołanie Fable przez Kiro podlega warunkom Kiro, poza trybem przechowywania danych Bedrock tego konta.",
       "kiroOnly": "{{model}} tylko w Kiro ({{kiro}}): natywny harness uruchamia wyłącznie Claude. Kiro rozlicza go w kredytach według własnej stawki."
     },
     "other": {

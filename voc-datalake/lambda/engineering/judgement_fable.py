@@ -8,11 +8,12 @@ final go) run Opus 5.5 by their cards, natively and on Kiro (Opus main, Sonnet b
   (``harness_switch.native_models``: 7.614.00's retention resource recorded ``aws_review``, a global inference scope,
   Fable priced). Otherwise it keeps Opus, and the reason is the one Fable's own pick shows (``harness_switch.refusal``).
 - **A seat on Kiro** runs Fable only once the stored key's listing names a Fable model: that listed name, as its Kiro
-  model (``KIRO_FABLE`` + the name: the one choice ``model_choice.native_only`` is lifted for,
-  ``harness_switch.with_model``). Without one it keeps its Kiro pick, and the reason says the list names no Fable.
+  model (``KIRO_FABLE`` + the name, read at the start, ``harness_switch.with_model``). Without one it keeps its Kiro
+  pick, and the reason says the list names no Fable.
   Settled (the owner's decision of 2026-12-26: Kiro lists Fable, so a seat runs it there). Such a call goes through
   Kiro, under Kiro's terms, outside the account's Bedrock data retention mode; a native seat calls Bedrock directly,
-  under that mode (``model_choice.RETENTION_MODE``).
+  under that mode (``model_choice.RETENTION_MODE``). The listed name is ``model_choice.listed_fable``'s, the one
+  matching a person's Fable choice for a role on Kiro uses too (8.00.00).
 - **A role's own choice wins** (the Registry's per-role model), and a run's choice for every role wins over both, as
   before: the setting is the seats' default only.
 
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from engineering.runtime import harness_switch
-from engineering.runtime.harness.model_choice import BEDROCK_MODELS, JUDGEMENT_SEATS, KIRO_FABLE, native_only
+from engineering.runtime.harness.model_choice import BEDROCK_MODELS, JUDGEMENT_SEATS, KIRO_FABLE, listed_fable
 
 __all__ = ['KIRO_FABLE', 'SEATS', 'SETTING_SK', 'Setting', 'applied', 'read_setting']
 
@@ -68,10 +69,6 @@ class Applied:
     reasons: dict[str, str] = field(default_factory=dict)
 
 
-def _listed_fable(listed: Iterable[str]) -> str | None:
-    return next((name for name in listed if native_only(name)), None)
-
-
 def applied(setting: Setting, env: Mapping[str, str], listed: Iterable[str]) -> Applied:
     """Each judgement seat's choice under ``setting`` (the module docstring), the stored key's listed Kiro models
     ``listed``; off: none."""
@@ -79,13 +76,13 @@ def applied(setting: Setting, env: Mapping[str, str], listed: Iterable[str]) -> 
         return Applied()
     kiro = harness_switch.kiro_roles(env.get(harness_switch.HARNESS_ENV))
     native_ok = FABLE in harness_switch.native_models(env)
-    on_kiro = _listed_fable(listed)
+    kiro_fable = listed_fable(listed)
     choices: dict[str, str] = {}
     reasons: dict[str, str] = {}
     for seat in sorted(SEATS):
         if seat in kiro:
-            if on_kiro:
-                choices[seat] = KIRO_FABLE + on_kiro
+            if kiro_fable:
+                choices[seat] = KIRO_FABLE + kiro_fable
             else:
                 reasons[seat] = NO_LISTED_FABLE
         elif native_ok:

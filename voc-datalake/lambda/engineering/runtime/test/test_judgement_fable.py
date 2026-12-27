@@ -1,7 +1,7 @@
 """(7.616.00) "Use Fable for the judgement seats" (engineering/judgement_fable.py; voc-lead's 2026-12-18 07:25 item 3):
 off keeps the interim (Opus natively, the Kiro pick on Kiro); on runs Fable natively only where the deployment runs
 Fable at all (7.614.00's ``aws_review``), else keeps Opus with the reason shown; on Kiro only once the key's listing
-names a Fable model, ``native_only`` lifted for that choice alone; a role's own choice and a run's choice win."""
+names a Fable model (the mark, ``KIRO_FABLE``, a seat's alone); a role's own choice and a run's choice win."""
 from __future__ import annotations
 
 import json
@@ -77,7 +77,7 @@ def test_seats_split_between_the_harnesses_each_take_their_own_rule() -> None:
     assert (found.choices['hunter'], found.choices['coordinator']) == (KIRO_FABLE + 'claude-fable-5.2', 'fable')
 
 
-def test_native_only_is_lifted_for_a_seats_listed_fable_on_kiro_alone() -> None:
+def test_a_seats_mark_runs_its_listed_name_on_kiro() -> None:
     argv, model = harness_switch.with_model(ARGV, 'hunter', _kiro(), KIRO_FABLE + 'claude-fable-5.2')
     assert (model, argv[argv.index('--kiro-model') + 1]) == ('claude-fable-5.2', 'claude-fable-5.2')
 
@@ -88,9 +88,10 @@ def test_the_mark_with_no_name_is_refused_on_kiro_even_for_a_seat() -> None:
         harness_switch.with_model(ARGV, 'hunter', _kiro(), KIRO_FABLE)
 
 
-def test_any_other_fable_on_kiro_is_still_refused() -> None:
-    with pytest.raises(RuntimeRefused):
-        harness_switch.with_model(ARGV, 'hunter', _kiro(), 'fable')
+def test_a_persons_fable_on_kiro_with_no_listed_fable_is_refused() -> None:
+    """(8.00.00) A person's Fable on Kiro runs the key's listed Fable name: with none listed, refused, never a guess."""
+    with pytest.raises(RuntimeRefused, match="this key's models list none"):
+        harness_switch.with_model(ARGV, 'hunter', _kiro(), 'fable', ['claude-opus-5.5', 'claude-sonnet-5.5'])
 
 
 def test_a_seats_kiro_fable_is_never_run_natively() -> None:
