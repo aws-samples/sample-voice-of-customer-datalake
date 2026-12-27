@@ -3,8 +3,6 @@ the kept ones, and leaves another workspace and every deployment-wide row exactl
 a failure and its resume, the verify pass, the fence and a cancel."""
 from __future__ import annotations
 
-import threading
-from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -13,6 +11,7 @@ import pytest
 import time_machine
 from botocore.exceptions import ClientError
 
+from jobs.test.off_the_role import as_the_test
 from jobs.workspace_delete import handler, sweeps
 from jobs.workspace_delete.test.conftest import (
     BUCKET,
@@ -218,24 +217,6 @@ def _sources(world: World) -> dict[tuple[str, str], str]:
             break
         page = {'ExclusiveStartKey': response['LastEvaluatedKey']}
     return {(str(row['pk']), str(row['sk'])): str(row.get('source_platform') or 'unknown') for row in rows}
-
-
-def _as_another_writer(write: Callable[[], object]) -> None:
-    """Run ``write`` on a thread of its own: its stack holds no frame of the delete worker, so it is not judged as
-    that role (shared/test/strict_iam.py) but stands for another Lambda's write landing meanwhile."""
-    failures: list[ClientError] = []
-
-    def run() -> None:
-        try:
-            write()
-        except ClientError as error:  # re-raised on the test's own thread below
-            failures.append(error)
-
-    thread = threading.Thread(target=run)
-    thread.start()
-    thread.join()
-    if failures:
-        raise failures[0]
 
 
 class TestHandOvers:
@@ -602,7 +583,7 @@ class TestTheVerifyPass:
 
         def verify_after_a_late_arrival(run):
             if not arrived:
-                _as_another_writer(lambda: world.feedback.put_item(Item=late))
+                as_the_test(lambda: world.feedback.put_item(Item=late))
                 arrived.append(True)
             return real(run)
 

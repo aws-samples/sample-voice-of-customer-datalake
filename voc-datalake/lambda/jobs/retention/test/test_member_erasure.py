@@ -9,6 +9,7 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import form_tests, handler, members
+from jobs.test.off_the_role import as_the_test
 from shared.digests import sha256_hex
 
 JOB_ID = 'er_00000000abcd'
@@ -108,7 +109,8 @@ def test_a_row_removed_since_the_scan_is_not_counted(aws, worker_context):
     real_deidentify = members.deidentify
 
     def removed_meanwhile(table, row):
-        table.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
+        # Another writer's delete (a member's removal), not the retention role's.
+        as_the_test(lambda: table.delete_item(Key={'pk': row['pk'], 'sk': row['sk']}))
         return real_deidentify(table, row)
 
     with patch.object(members, 'deidentify', removed_meanwhile):
@@ -121,8 +123,9 @@ def test_the_member_pass_hands_over_with_its_cursor(aws, worker_context, invoke_
     _seed(aws)
     event = _job(aws, 'email', 'jane@example.com')
     # The clock's answers are counted for the member pass: the forms' test responses (none here, form_tests.py, its
-    # own suite) are left out so their walk of the listing reads none of them.
-    with patch.object(members, 'PAGE_SIZE', 1), patch.object(handler, 'has_time_left', side_effect=[True] * 3 + [False]), \
+    # own suite) are left out so their walk of the listing reads none of them; the quarantined messages' three steps
+    # (8.00.00, G210: the deployment's place, the workspace listing, its re-walk) read it three times before.
+    with patch.object(members, 'PAGE_SIZE', 1), patch.object(handler, 'has_time_left', side_effect=[True] * 6 + [False]), \
             patch.object(form_tests, 'row_matcher', return_value=None):
         assert handler.handle_event(event, worker_context)['status'] == 'continued'
     payload = invoke_mock.call_args.args[1]

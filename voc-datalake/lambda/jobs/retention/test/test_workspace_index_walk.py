@@ -28,6 +28,7 @@ from jobs.retention.copies import ItemDeleter
 from jobs.retention.test.conftest import days_ago, erasure_rows, put_feedback
 from jobs.retention.test.test_named_workspace_erasure import _audit, _job, _job_row
 from jobs.retention.test.test_workspace_erasure import WS, WS_TWO, _items, _tombstones, put_workspace_feedback
+from jobs.test.off_the_role import as_the_test
 from shared import retention
 from shared.feedback_keys import feedback_item_id
 from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_DATE_POSITION, FEEDBACK_BY_ID_INDEX
@@ -261,7 +262,8 @@ class TestEachHitIsDecidedOnTheTablesRow:
         def after(_answer: dict) -> None:
             if not done:
                 done.append(True)
-                change()
+                # Another writer's change landing meanwhile, not the retention role's (jobs/test/off_the_role.py).
+                as_the_test(change)
 
         return after
 

@@ -3,7 +3,6 @@ multi-workspace.md "Quiescence"): each run writes its running row in voc-aggrega
 freeze, keeps it while it rolls up and ends it after, whatever happened. On moto."""
 from __future__ import annotations
 
-import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
@@ -13,6 +12,7 @@ import pytest
 
 from jobs.adoption_rollup import handler as adoption
 from jobs.cost_rollup import handler as cost
+from jobs.test.off_the_role import as_the_test
 from shared.test.scheduled_run_support import (
     AGGREGATES,
     REQUEST_ID,
@@ -28,16 +28,11 @@ ADOPTION_TABLES = ('projects', 'workspaces', 'conversations', 'agents')
 
 
 class _ReadAsTheTest(Observed):
-    """``Observed``, its read of the run rows made on a thread of its own: on the handler's stack it would be judged as
-    the adoption rollup's role (shared/test/strict_iam.py), which reads no voc-aggregates row (it only puts them)."""
+    """``Observed``, its read of the run rows made as the test (jobs/test/off_the_role.py): on the handler's stack it
+    would be judged as the adoption rollup's role (shared/test/strict_iam.py), which reads no voc-aggregates row (it only puts them)."""
 
     def __call__(self, *_args: Any, **_kwargs: Any) -> Any:
-        seen: list[list[tuple[str, bool]]] = []
-        reader = threading.Thread(target=lambda: seen.append(shown(run_rows(self.aggregates))))
-        reader.start()
-        reader.join()
-        assert seen, 'the run rows could not be read'
-        self.seen.append(seen[0])
+        self.seen.append(as_the_test(lambda: shown(run_rows(self.aggregates))))
         return self.answer()
 
 
