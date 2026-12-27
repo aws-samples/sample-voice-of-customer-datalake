@@ -222,6 +222,7 @@ from jobs.retention.runs import (
     finish_erasure_job,
     job_scope,
     new_run,
+    note_moved,
     note_review_file,
     note_waiting,
     optional_counts,
@@ -241,7 +242,7 @@ from shared.aws import (
 )
 from shared.data_version import bump_data_version, bump_radar_version
 from shared.digests import sha256_hex
-from shared.erasure_jobs import refresh_workspace_lock, release_workspace_lock
+from shared.erasure_jobs import job_stalled, refresh_workspace_lock, release_workspace_lock
 from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
@@ -565,6 +566,25 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
     return as_deployment
 
 
+class JobStalled(registries.NeedsAnAdmin):
+    """(8.01.00, G80) A hand-over of an erasure job (generation 1 or more) whose job row has not moved for
+    ``STALE_AFTER`` (shared/erasure_jobs.py ``job_stalled``): every hand-over moves it and the worker drops an event
+    older than its ``maxEventAge`` (40 minutes), so the chain died or its event ran late, and its locks (the source's,
+    the workspace's, the export locks) may have been taken over by a new job. The invocation runs nothing more than
+    its claim and ends the job failed, by name (the export's rule: shared/export_jobs.py ``claim_generation``)."""
+
+    what_to_do: ClassVar[str] = ('the erasure stopped moving for an hour (its hand-over was dropped or ran late) and '
+                                 'its locks may be another job\'s now: start it again (a restart continues it)')
+
+
+def _refuse_stalled(job: Mapping[str, Any], run: Mapping[str, Any]) -> None:
+    """``JobStalled`` for a hand-over whose just-claimed job row (its claim moves no ``progress_at``) reads an hour old;
+    a first invocation (generation 0) never does: it is the row's first move. A row with no readable stamp is not
+    ended on that alone (``undated_stalled``)."""
+    if run['generation'] > 0 and job_stalled(job, datetime.now(UTC), undated_stalled=False):
+        raise JobStalled
+
+
 def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, Any],
                  workspaces: Any = None) -> Filters | None:
     """The scan filters for an erasure job, or None when the job cannot (or need not) run."""
@@ -587,6 +607,7 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
                started_by_sub=job.get('started_by_sub'))
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
+    _refuse_stalled(job, run)
     scope = _named_workspace(job, workspaces, aggregates_table)
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
@@ -703,6 +724,9 @@ def _hand_over(walk: Walk, phase: str, cursor: dict | None) -> dict:
     _workspace_lock_call(walk.aggregates, run, refresh_workspace_lock, 'renew')
     _renew_export_locks(walk.aggregates, run)
     migration_hold.renew(walk.aggregates, run)
+    # (8.01.00, G80) The job row moves at every hand-over, whatever the progress throttle says, so the next generation
+    # (at most the worker's maxEventAge later) never reads it stale (``_refuse_stalled``).
+    record_progress(walk.aggregates, run, phase, force=True)
     payload = {**walk.event, 'mode': run['mode'], 'phase': phase, 'cursor': cursor, 'run': carried_state(run)}
     invoke_lambda_async(walk.context.function_name, payload)
     return {'status': 'continued', 'run_id': run['run_id']}
@@ -729,6 +753,8 @@ def _hand_over_unchanged(aggregates_table: Any, context: Any, event: dict[str, A
     _workspace_lock_call(aggregates_table, run, refresh_workspace_lock, 'renew')
     if waiting:
         note_waiting(aggregates_table, run, waiting=True)
+    else:
+        note_moved(aggregates_table, run)   # (8.01.00, G80: a hand-over moves the job row, a wait's note does too)
     carried = {**carried_state(run), 'generation': run['generation'], **({LOCK_WAITS: waits} if waits else {})}
     payload = {**event, 'mode': run['mode'], **({WAITED: True} if waiting else {}), 'run': carried}
     invoke_lambda_async(context.function_name, payload)

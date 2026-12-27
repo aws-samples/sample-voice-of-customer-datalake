@@ -204,6 +204,16 @@ import {
  *  the mark strictly (`_as_the_deployment`): the grants below already cover both reads. */
 const DEFAULT_GUARD_PARTITION = 'SLUG#default';
 const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
+/**
+ * (8.01.00, G80) An invoke of the worker (an erasure's start, a hand-over) older than this is dropped, never run late:
+ * the export worker's figure and reason (workspace-export-worker.ts `WORKSPACE_EXPORT_MAX_EVENT_AGE_MINUTES`): 40
+ * minutes of throttling retries plus the 15-minute timeout stay inside the erasure locks' hour (`STALE_AFTER`,
+ * lambda/shared/source_erasure.py), so a late hand-over never runs beside a job that took a lock this one let go
+ * stale. Every hand-over moves the job row (lambda/jobs/retention/handler.py `_hand_over`); one that still finds it an
+ * hour old runs nothing and ends the job failed (`JobStalled`), and the settings API shows a job that stopped moving
+ * as failed (lambda/shared/erasure_jobs.py `job_stalled`).
+ */
+export const RETENTION_MAX_EVENT_AGE_MINUTES = 40;
 /** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (workspace-resolution-
  * grants.ts `MIGRATION_MARK_PARTITION`, `MIGRATION_MARK_READ_ATTRIBUTES`, LOCKSTEP with lambda/shared/migration_mark.py):
  * 7.460.00, past the mark an erasure that stays the deployment's still reaches default's copies (`migrating_default`),
@@ -870,6 +880,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     // A hidden re-drive would race the job row's checkpoint; the job/audit
     // rows record failures, and the next daily tick catches up.
     retryAttempts: 0,
+    maxEventAge: cdk.Duration.minutes(RETENTION_MAX_EVENT_AGE_MINUTES),
     environment: {
       FEEDBACK_TABLE: feedbackTable.tableName,
       AGGREGATES_TABLE: aggregatesTable.tableName,

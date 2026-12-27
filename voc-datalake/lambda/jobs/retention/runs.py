@@ -652,19 +652,21 @@ def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: st
     return True
 
 
-def record_progress(aggregates_table: Any, run: dict[str, Any], phase: str) -> None:
+def record_progress(aggregates_table: Any, run: dict[str, Any], phase: str, *, force: bool = False) -> None:
     """Write a running erasure job's counts and phase (no-op for retention runs).
 
     Throttled: only when the counts moved since the last write or
     ``PROGRESS_EVERY_SECONDS`` passed, so a long scan with few matches still
-    shows it is alive without one write per page.
+    shows it is alive without one write per page. ``force`` (8.01.00, G80: every hand-over, handler.py
+    ``_hand_over``): written whatever the throttle says, so the next generation, which may start up to the worker's
+    ``maxEventAge`` later, finds a row that moved at the hand-over (``erasure_jobs.job_stalled``).
     """
     if not run.get('job_id'):
         return
     counts = (*(run[counter] for counter in ERASURE_JOB_COUNTERS),
               *(run.get(counter) for counter in OPTIONAL_COUNTERS), phase)
     last = run.get('_progress')
-    if isinstance(last, tuple) and last[0] == counts \
+    if not force and isinstance(last, tuple) and last[0] == counts \
             and time.monotonic() - last[1] < PROGRESS_EVERY_SECONDS:
         return
     clauses, values = _counter_sets(run)
@@ -706,6 +708,23 @@ def note_waiting(aggregates_table: Any, run: Mapping[str, Any], *, waiting: bool
     try:
         table.update_item(key, UpdateExpression=update, ConditionExpression='#status = :running',
                           ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues=values)
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise
+
+
+def note_moved(aggregates_table: Any, run: Mapping[str, Any]) -> None:
+    """(8.01.00, G80) Move a running erasure job's ``progress_at`` alone: a hand-over that carries the run on unchanged
+    without waiting (handler.py ``_hand_over_unchanged``, the migration lock taken too late in the invocation), so its
+    next generation never reads the row stale. A no-op for a retention run (no job row); a row gone or no longer
+    running is left as it is."""
+    if not run.get('job_id'):
+        return
+    table, key = _job_row(aggregates_table, run)
+    try:
+        table.update_item(key, UpdateExpression='SET progress_at = :now', ConditionExpression='#status = :running',
+                          ExpressionAttributeNames={'#status': 'status'},
+                          ExpressionAttributeValues={':now': now_iso(), ':running': STATUS_RUNNING})
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
