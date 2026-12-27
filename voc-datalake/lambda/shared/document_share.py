@@ -442,10 +442,11 @@ def require_share_for(table: Any, share_id: str, email_lc: str, *,
     """The active link when it admits ``email_lc``, and the workspace it is kept in (None: the deployment's); 404
     (one message) for anything else. The id alone names it, hashed before any read (since 8.00.00, G78:
     shared/ws_repo.py ``find_share_route``, the hashed key first, then a legacy link's raw one); a routing row's link
-    is read from the workspace it names, and nowhere else, only once ``workspace_active`` says that workspace is ``active`` (since 3h-S5: a workspace being deleted, or gone,
-    answers the same 404 before anything of it is read, so nothing is written there either; a caller must say which
-    check it makes, and one that passes None serves no workspace's link), and kept only when it is that id's (``routed_share``); a routing row naming
-    anything but a workspace refuses."""
+    is read from the workspace it names, and nowhere else, only once ``workspace_active`` says that workspace is
+    ``active`` (since 3h-S5: a workspace being deleted, or gone, answers the same 404 before anything of it is read, so
+    nothing is written there either; a caller must say which check it makes, and one that passes None serves no
+    workspace's link), and kept only when it is the link of the stored id it was found under (``routed_share``, a
+    constant-time compare); a routing row naming anything but a workspace refuses."""
     if not is_share_id(share_id):
         raise NotFoundError(LINK_GONE)
     stored, (share, workspace) = find_share_route(table, share_id)
