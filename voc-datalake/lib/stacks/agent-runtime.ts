@@ -103,7 +103,10 @@ export interface AgentRuntimeProps {
   memoryExtractQueue: sqs.IQueue;
   /** Plan `project_job` waits read the job's status row (GetItem only). */
   jobsTable: dynamodb.ITable;
-  /** The conductor re-checks a plan's approver before each step (AdminGetUser + AdminListGroupsForUser). */
+  /**
+   * The conductor re-checks a plan's approver before each step (AdminGetUser + AdminListGroupsForUser); voc-plan-step
+   * reads the approver's account for a think step's board search (AdminGetUser only, 8.00.00).
+   */
   userPool: cognito.IUserPool;
   /** The conductor re-checks a workspace plan's approver's membership before each step and wait (7.29.00). */
   workspacesTable: dynamodb.ITable;
@@ -132,7 +135,7 @@ export class AgentRuntime extends Construct {
       personaPanel: this.createPersonaPanel(),
       planStep: createPlanStepFunction(this, {
         uniqueName: props.uniqueName, kmsKey: props.kmsKey, aggregatesTable: props.aggregatesTable,
-        feedbackTable: props.feedbackTable, workspacesTable: props.workspacesTable,
+        feedbackTable: props.feedbackTable, workspacesTable: props.workspacesTable, userPool: props.userPool,
       }),
     });
     this.createHeartbeat(this.stateMachine);

@@ -242,9 +242,9 @@
         "jsonld": "JSON-LD(구조화된 리뷰 데이터)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store(iOS)",
-        "app_reviews_android": "Google Play(Android)",
-        "web_reviews": "웹 리뷰 페이지"
+        "app_store": "Apple App Store(iOS)",
+        "google_play": "Google Play(Android)",
+        "review_page": "웹 리뷰 페이지"
       },
       "sort": {
         "most_recent": "최신순",
@@ -278,8 +278,11 @@
         "url": "리뷰 페이지 URL",
         "max_pages": "실행당 최대 페이지 수",
         "max_reviews": "리뷰 수 제한",
-        "radar_brand": "Radar 소스"
-      }
+        "radar_brand": "Radar 소스",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "준수: 사이트가 금지한 페이지는 건너뜁니다",
+      "robotsIgnored": "무시: 사이트의 robots.txt가 금지한 페이지도 가져옵니다"
     },
     "users": {
       "userFields": "사용자 정보",
@@ -646,6 +649,15 @@
     "set_prototype_walkthrough": {
       "title": "프로토타입 둘러보기 저장",
       "titleRemove": "프로토타입 둘러보기 삭제"
+    },
+    "restore_document_version": {
+      "title": "이전 버전 복원"
+    },
+    "update_prototype_pin": {
+      "title": "프로토타입 핀에 응답",
+      "titleReply": "테스터 핀에 답글",
+      "titleResolve": "테스터 핀 해결",
+      "titleReopen": "테스터 핀 다시 열기"
     },
     "draft_feedback_form": {
       "title": "피드백 양식 만들기",

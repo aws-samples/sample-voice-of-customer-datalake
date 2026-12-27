@@ -47,6 +47,14 @@ function crossRunEnabled(scope: Construct): boolean {
   throw new Error(`-c ${CROSS_RUN_CONTEXT_KEY} is weekly or off (weekly by default).`);
 }
 
+/**
+ * The Agents API's copy of the setting (8.00.00, G204: lambda/shared/agents_engineering_learn_routes.py
+ * `CROSS_RUN_LEARN_ENV`), so a hand start of the pass is refused while the schedule is off.
+ */
+export function crossRunLearnEnv(scope: Construct): Record<string, string> {
+  return { ENGINEERING_CROSS_RUN_LEARN: crossRunEnabled(scope) ? 'weekly' : 'off' };
+}
+
 export interface CrossRunProps {
   uniqueName: (baseName: string) => string;
   /** voc-engineering-runtime and its role. */

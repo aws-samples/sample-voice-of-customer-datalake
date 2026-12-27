@@ -716,7 +716,8 @@
     "addLabel": "添加来源配置",
     "add": "添加",
     "addHint": "选择插件、feedback_form 或 manual_import,或输入导入来源 ID(如 sales_csv)。",
-    "scraperHint": "网页抓取器的评论以抓取器名称作为来源 ID,因此只有按此格式命名的抓取器(小写字母、数字、_ 或 -,例如 trustpilot_reviews)才能设置配置文件。",
+    "scraperHint": "网页抓取器的评论以抓取器名称作为来源。不符合 ID 格式的名称通过其键关联:Shop Reviews 对应 shop_reviews,www.example.com 对应 www_example_com,因此以该 ID 保存的配置文件适用于该抓取器。",
+    "savedAs": "将保存为 {{id}}:此名称的来源的评论将使用此配置文件。",
     "problems": {
       "tooMany": "最多 {{max, number}} 个来源配置。",
       "tooManyWindows": "最多 {{max, number}} 个保留期限。",
@@ -753,6 +754,9 @@
     "jobsTitle": "最近的删除",
     "deploymentJobsTitle": "整个部署按电子邮件的删除（所有工作区）",
     "noJobs": "暂无。",
+    "showOlder": "显示更早的删除",
+    "olderLoading": "正在加载更早的删除…",
+    "olderFailed": "无法加载更早的删除。请重试。",
     "counts": "已删除 {{items, number}} 条评价、{{objects, number}} 个原始对象",
     "legalBasisShown": "法律依据：{{basis}}",
     "copies": "已删除 {{radar, number}} 条 Radar 评论，已标记 {{artifacts, number}} 个角色或文档",
@@ -864,7 +868,26 @@
     "notCheckedMore_one": "只列出了前 {{count, number}} 个未检查的文档：作业中还有更多。请手动检查其余文档。",
     "notCheckedMore_other": "只列出了前 {{count, number}} 个未检查的文档：作业中还有更多。请手动检查其余文档。",
     "lineageMadeLaterFailed": "之后的一次运行完成了此次运行欠下的沿袭标记；删除本身仍然失败：请查看其错误。",
-    "waitingForMigration": "正在等待迁移到默认工作区完成一个步骤。删除会自动继续。"
+    "waitingForMigration": "正在等待迁移到默认工作区完成一个步骤。删除会自动继续。",
+    "resolution": {
+      "open": "填写原因后标记为已解决",
+      "reasonLabel": "此参与者部分已解决的原因",
+      "reasonHint": "将与法律依据一起永久保存在任务及其审计记录中。请填写工单或已修正的内容，切勿填写此人的姓名或电子邮件。",
+      "submit": "标记为已解决",
+      "cancel": "取消",
+      "failed": "未能解决。{{reason}}",
+      "resolved": "参与者部分已于 {{at}} 由管理员标记为已解决：{{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "智能体记忆：解除拒绝",
+      "description": "按电子邮件擦除会让工程智能体的记忆永久拒绝此人。当可以再次记住此人时（本人提出请求，或擦除了错误的地址），请解除拒绝。拒绝记录会保留；解除会连同你的理由一起记录。",
+      "emailLabel": "被擦除者的电子邮件",
+      "reasonLabel": "解除拒绝的理由",
+      "reasonHint": "永久保存在审计记录中。请写工单或请求，不要写此人的姓名或电子邮件。",
+      "submit": "解除拒绝",
+      "lifted": "已解除拒绝。智能体的记忆可以再次记住此人；新的擦除会再次拒绝此人。",
+      "failed": "未解除。{{reason}}"
+    }
   },
   "legalBasis": {
     "label": "法律依据",

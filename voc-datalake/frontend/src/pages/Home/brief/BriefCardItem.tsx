@@ -7,9 +7,11 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ChevronDown, ExternalLink, Eye, Info, MessageSquarePlus, Radar, X } from 'lucide-react'
+import {
+  AlertTriangle, CalendarRange, ChevronDown, ExternalLink, Eye, Info, MessageSquarePlus, Radar, X,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { cardLinks, cardQuotes, cardType, presetsFor, radarBrandKey, radarPath } from './briefCards'
+import { cardLinks, cardQuotes, cardType, presetsFor, radarBrandKey, radarPath, releaseWindowPath } from './briefCards'
 import type { BriefCard, BriefSeverity } from '../../../api/briefingApi'
 import type { CardLink, PresetAction } from './briefCards'
 import EvidenceLinks from './EvidenceLinks'
@@ -97,6 +99,20 @@ function OpenRadar({ card }: Readonly<{ card: BriefCard }>) {
   )
 }
 
+/** "Open in Categories" on a release watch card: Categories over the release's window (8.00.00); a page, so a text
+ *  link as Open Radar is (two buttons a row). */
+function OpenWindow({ card }: Readonly<{ card: BriefCard }>) {
+  const { t } = useTranslation('briefing')
+  const path = releaseWindowPath(card)
+  if (path === undefined) return null
+  return (
+    <Link to={path} className="link inline-flex items-center gap-1 text-sm">
+      <CalendarRange size={14} aria-hidden="true" />
+      {t('actions.openCategories')}
+    </Link>
+  )
+}
+
 interface CardAction {
   readonly id: string
   readonly label: string
@@ -131,6 +147,7 @@ function Actions({ card, onAct }: Readonly<{ card: BriefCard; onAct: CardHandler
           entries={folded.map((ask) => ({ kind: 'action' as const, id: ask.id, label: ask.label, onSelect: () => { onAct(card, ask.prompt) } }))} />
       ) : null}
       <OpenRadar card={card} />
+      <OpenWindow card={card} />
     </div>
   )
 }

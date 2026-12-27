@@ -24,7 +24,7 @@ An existing deployment moves its own data into `default`: [the migration](#the-m
 | # | Topic | Decision |
 |---|---|---|
 | 1 | Isolation | Soft isolation: enforced in code, not by per-workspace IAM roles |
-| 2 | Platform admin | A top-level role. Sees every workspace and can enter one with full admin rights; every entry is audited. **Open, for the maintainers**: under decision 25 whether this entry stands as an explicit, audited grant or goes |
+| 2 | Platform admin | A top-level role. Sees every workspace and can enter one with full admin rights; every entry is audited. Settled in 8.00.00: under decision 25 the entry stays as an explicit grant, live-checked against the `platform-admins` group (`shared/platform_admin.py`) and audited per entry (`AUDIT#WS#{ws}`), the cross-workspace suite's one sanctioned way in |
 | 3 | Membership | One Cognito user, many workspaces, a different role in each |
 | 4 | Invites | Only workspace admins and platform admins invite. An invitee may already have an account |
 | 5 | Creating workspaces | Only platform admins |
@@ -32,11 +32,11 @@ An existing deployment moves its own data into `default`: [the migration](#the-m
 | 7 | Branding | One logo and colour scheme for the whole deployment; no per-workspace chrome |
 | 8 | Credentials | Per workspace, under the customer-managed KMS key; the store is decision 19's |
 | 9 | Cost | Cost reported per workspace |
-| 10 | Quotas | None for now; workspaces share Bedrock capacity (a busy workspace can slow the others) |
+| 10 | Quotas | Workspaces share Bedrock capacity; an optional daily token cap per workspace, off by default (`-c workspaceDailyTokens=<n>`, 8.00.00: [below](#a-daily-token-cap-per-workspace)) |
 | 11 | Delete | Hard delete of a whole workspace, after offering an export (the controller's own request, D5: [settled](#tenet-questions-settled-owner-2026-11-12)) |
 | 12 | Existing deployments | Superseded in part by decision 25 (their data moves into `default`); still holds for what decision 21 names |
 | 13 | Radar | Per workspace |
-| 14 | Sharing (later) | Workspaces stay separate. Workspace B imports from A through a plugin that A approved |
+| 14 | Sharing (not in this release) | Workspaces stay separate. Not in 8.00.00: sharing would be a new feature, workspace B importing from A through a plugin that A approved ([below](#workspace-import-plugin-not-in-this-release)) |
 | 15 | URL | `/workspace/{slug}/…`; the slug is fixed when the workspace is created |
 | 16 | Repository | Superseded: a branch of this sample, keeping its version line and CHANGELOG rule |
 | 17 | Workspace delete | The data controller's own request: stated basis, the slug typed, an audit row, a tombstone per deleted item, the export offered first ([settled](#tenet-questions-settled-owner-2026-11-12)) |
@@ -77,6 +77,15 @@ The [migration into `default`](#the-migration-into-default-3h-m0-to-m4) does not
   `gsi5pk = CHANNEL#{source_channel}` (a paged Scan and conditional updates; no script ships for it). Until the
   backfill ends, reads by id
   (`GET /feedback/{id}`, the edits, the Data Explorer, the assistant) and by channel miss the items not yet updated.
+- **The review-date index (8.00.00).** `gsi6-by-review-date` (keys `gsi6pk` / `gsi6sk`, keys only) is one more index
+  of voc-feedback, so an older deployment adds it in a deploy of its own, after the four above (pinning
+  `lib/stacks/core-stack.ts` without it until then); this release's other new indexes are on other tables
+  (voc-aggregates' `gsi2-by-workspace-counter`, voc-workspaces' `gsi1-listing-by-id`) and may go in the same deploy.
+  Then run `scripts/retention/backfill_review_dates.py` (a dry run, then `--apply`), which keys the stored items and
+  marks each scope; until a scope is marked its review-date windows walk the processing days, as before
+  ([data-lake-structure.md](data-lake-structure.md#feedback-table-indexes)). The migration into `default` keys any copy
+  the backfill had not reached and prefixes the others (`migrate_copy.py` `_filled_indexes`); default reads them once
+  the deployment's mark says `all_scopes` (a full run before the migration) or the backfill has run for default.
 - **Credentials (decision 19).** Credentials live in SSM (`/voc/ws/{ws}/credentials/{plugin}`), config lists in
   voc-aggregates (`WS#{ws}#PLUGIN_CONFIG`). Nothing reads the older per-workspace Secrets Manager secrets
   `voc/ws/{ws}/credentials`, and they are not migrated: save each workspace's credentials, app connectors and
@@ -86,7 +95,7 @@ The [migration into `default`](#the-migration-into-default-3h-m0-to-m4) does not
   run) and then the same with `--apply` have run to their end once: it lists any plan missing from its workspace's
   registry and writes the mark they read (`plans_store.BACKFILL_MARK`). A deployment born on workspaces skips this
   step: it holds no plan from before the registry, and VocCoreStack's creation writes the mark
-  (`lambda/custom_resources/plans_backfill_born.py`, `PlansBackfillSeed`; only while the stack is being created on a
+  (`lambda/custom_resources/born_mark.py`, `PlansBackfillSeed`; only while the stack is being created on a
   voc-agents no older than it, never over a mark already there).
 - **Retention windows.** A deployment not born on workspaces runs `scripts/retention/move_windows.py` before its
   retention run and ingestion read the platform row ([the windows](#the-retention-windows-platform-home)).
@@ -181,7 +190,9 @@ checks `ws_repo.workspace_is_active` before it writes.
   `RUNCANCEL#{id}`; `lambda/shared/conversations.py` `conversation_partition` and the stream's
   `assistant/session/record.ts` `callerPartition`, in lockstep). The chat routes (`elevate=False`) and the stream
   (`assistant/session/workspace-member.ts`, fresh per run) check the membership first; a service subject is refused.
-  A non-member platform admin gets answers but nothing is kept, and the run cannot be stopped (at most 15 minutes).
+  A non-member platform admin gets answers but nothing is kept; their Stop writes the run's marker in their own
+  partition outside any workspace, `USER#{sub}` / `RUNCANCEL#{ws}#{id}` (`chat_handler.py` `entered_cancel_key`, the
+  stream's `record.ts` `enteredCancelKey`, which the run polls), so nothing of theirs is written inside the workspace.
   `WS#{ws}#CONVERSANTS` / `{sub}` (`first_at`) lists every owner, put if absent first and never removed (`ws_repo.py`
   `conversants_pk`, `conversations.py` `record_conversant`, `record.ts` `conversantKey`; lockstep in
   `voc-datalake/schemas/conversation-keys-cases.json`). Older conversations show read-only as "Conversations from
@@ -245,7 +256,8 @@ Every member reads the member list; only admins add, change roles or remove othe
   workspace id and outcome only, counted as `WorkspaceMemberNotices` by `Outcome`; the answer says `notified`.
 - **A new email** gets a Cognito account (`AdminCreateUser`, temporary password) and the membership
   (`account: 'created'`, `notified: false`) only from a caller in the deployment's `admins` (a platform admin is);
-  other workspace admins get 403. The account joins no deployment group. An `account_created` audit row (actor and the
+  other workspace admins get 403. By design: the user pool is the deployment's, one account for every workspace a
+  person joins. The account joins no deployment group. An `account_created` audit row (actor and the
   email's sha256) is written first; if the membership then fails, the account stays and a new add finds it.
 - No `INVITE#` row is written. Removing or demoting the last admin is refused (409), the admin themselves included.
 - Other warm containers serve a cached role to reads for up to 30 s. The members writes read the caller's role from
@@ -256,8 +268,12 @@ Every member reads the member list; only admins add, change roles or remove othe
   row (`via: user_deleted`) and one transaction of the `MEMBER#` and `USER#` deletes, and only then calls
   `AdminDeleteUser`; a fault part-way is finished by asking again. A platform admin may delete a last admin
   (`left_without_admin`), then enters and adds one.
-- A disabled member admin still counts for the last-admin check (the table, not Cognito). Known gap: a user deleted
-  before deletes removed memberships kept their rows; remove members whose account is gone.
+- A disabled member admin still counts for the last-admin check (the table, not Cognito). A user deleted before deletes
+  removed memberships (before 6.11.00, or in the Cognito console) kept their rows:
+  `scripts/workspaces/orphan_members.py --table <voc-workspaces> --user-pool-id <pool> [--apply]` lists every member
+  sub with no account in the pool and, with `--apply`, removes each one's memberships through the same writer
+  (`member_removed`, `via: user_deleted`, actor `script:orphan-members`); it stops with nothing written when no member
+  has an account there (the wrong pool).
 - **Erasure** (D5): an erasure by email without a source removes `email` and `name` from every matching `MEMBER#` row
   (case-insensitive), keeping the row, after a tombstone `AUDIT#tombstone#workspace_members` / `{ws}#{sub}#{job}`
   (counted `member_rows_deidentified`); a paged Scan of `voc-workspaces`, once per job.
@@ -363,7 +379,7 @@ Behind the projects seam (`workspacesNative` on; [email-intake.md](email-intake.
 - **Routing**: by the envelope recipients (`receipt.recipients`), never the visible To/Cc alone. A claimed local part
   is the workspace's only while it is active and its row reads on (`shared/workspace_routing.py` `route_inbox`), at
   most five workspaces an email, each with its own dedupe rows (`WS#{ws}#email_intake#…`, listed in
-  `WS#{ws}#WATERMARK_KEYS`), caps, profile and raw copy (`ws/{ws}/raw/email_intake/`). Aliases and unclaimed local
+  `WS#{ws}#WATERMARK_KEYS`, a sender's counter row in `WS#{ws}#EMAIL_SENDER_KEYS` since 8.00.00), caps, profile and raw copy (`ws/{ws}/raw/email_intake/`). Aliases and unclaimed local
   parts are the deployment's; an address off or a workspace not active decides nothing. A message with no envelope
   whose headers name a workspace inbox waits in `inbound/`, else ends in the alarmed intake DLQ.
 - **After the cut-over** (a mark naming default, no freeze row) aliases and unclaimed parts are default's; turning
@@ -439,15 +455,19 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
   `updated_at` the route read (a concurrent save gets 409 and writes nothing); then the parameter (`PutParameter`,
   SecureString, `Overwrite`, `Tier=Standard`). A value over its limit is a 400 before any write.
 - **A run trusts no row.** web_reviews re-validates every target (`shared/web_review_targets.py` `validated_target`);
-  the webscraper fetches through `shared/http_utils.py` `fetch_public_url`. App-review ids only reach the store's fixed
-  host and are not re-checked at run time (known gap).
+  the webscraper fetches through `shared/http_utils.py` `fetch_public_url`. App-review ids are checked again before
+  they reach the store's fixed host (`plugins/_shared/app_reviews_config.py`: an iOS id is the numeric App Store id, an
+  Android id a Java package name); an entry that fails is skipped and logged.
 - **Nothing is made with a workspace.** A missing parameter or row reads as nothing saved: an empty list,
   `WorkspaceCredentialsNotSet` for a run (not counted by the breaker), a webhook delivery refused like a bad signature.
   `secret_status: ready` is still written on `META` but nothing reads it.
 - **Readers.** A run reads its parameter and config row fresh each run (`plugins/_shared/base_ingestor.py`). A delivery to
   `/webhooks/{plugin}/{ws}` reads the parameter of the workspace its `META` routes to, cached 60 s, at most 256 names
   (`plugins/_shared/base_webhook.py`). The integrations and scrapers APIs read and write the resolved workspace's. A
-  deployment-wide run, delivery or request uses the deployment's shared secret (`SECRETS_ARN`).
+  deployment-wide run, delivery or request uses the deployment's shared secret (`SECRETS_ARN`). That path is kept only
+  for a deployment not on workspaces yet (not migrated): a deployment born on workspaces refuses an ingestor run that
+  names no workspace, before any read, and its tick skips the deployment's run (`workspaces_native`,
+  `IngestorDeploymentNative`; `shared/workspaces_native.py`, 8.00.00), as a moved one does (`deployment_moved`).
 - **IAM** (`lib/utils/workspace-secrets.ts`), each grant on one workspace id segment (`ws_` and 26 `?`): an ingestor role
   may `ssm:GetParameter` only its plugins' names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
   (`lib/stacks/api-stack.ts`), the integrations and scrapers roles Get/Put on `…/credentials/*` and GetParametersByPath,
@@ -524,6 +544,45 @@ shows an estimate from list prices, never a bill. No `-c` flag.
 - **One cap a person.** The Product tab's per-person daily caps (link reads, file reads, extracts) are counted
   deployment-wide since 8.00.00 (`shared/product_sources.py` `person_counter_key`), so a person in N workspaces has
   each cap once; a project's caps stay its workspace's.
+
+### A daily token cap per workspace
+
+Optional (8.00.00, decision 10): `-c workspaceDailyTokens=<n>` caps the Bedrock tokens each workspace may use a UTC
+day, so one busy workspace cannot take all of the deployment's shared capacity. Off by default; on or off it adds no
+fixed cost (tenet 7): two on-demand DynamoDB requests per model call made for a workspace. The value is a whole
+number from 1,000 to 1,000,000,000,000, checked at synth (`lib/utils/workspace-token-cap.ts`); every workspace gets the
+same cap. The deployment's own calls (`DEPLOYMENT`) and unattributed ones are never capped, read or counted.
+
+- **Where it is checked.** At each entry point that calls Bedrock for a workspace, by the call's attribution (the
+  cost section above): every Python call on a scoped client (`shared/model_config.py` `scope_bedrock_client`
+  registers `shared/workspace_token_cap.py`'s `before-call` and `after-call` hooks, so `shared/converse.py` and the raw
+  `converse` / `invoke_model` callers alike), the stream Lambda's and the plan step's ConverseStream and Converse
+  (`lambda/stream/src/bedrock/converse-stream.ts`, `lambda/stream/src/lib/workspace-token-cap.ts`) and the
+  product-document extractor's image description (its stdlib mirror).
+- **How.** Before the call, one GetItem of the workspace's row of the day, `WS#{ws}#TOKENS` / `YYYY-MM-DD` in
+  voc-aggregates (`shared/ws_repo.py` `token_day_pk`); at or over the cap the call is refused before Bedrock. After a
+  call that succeeded, one UpdateItem `ADD` of every token it processed (input, output, cache read and cache write)
+  to that row, which carries a `ttl` 3 days after its day (a count only: the workspace's hard delete leaves it to
+  expire, `jobs/workspace_delete/test/families.py`).
+- **What a person sees.** The API answers 429 with `code: workspace_token_cap` and "This workspace has used today's
+  AI tokens. AI features work again after midnight UTC; an administrator of the deployment sets the daily limit."
+  (`shared/converse.py` never retries it); the assistant ends its run with `RUN_ERROR` `workspace_token_cap`, which
+  the chat says in the person's language (`errors.workspaceTokenCap`); an extracted product image fails with the same
+  words. A refusal logs `workspace_token_cap_reached` (the workspace, its tokens, the cap).
+- **IAM.** Only with the flag: on every Lambda whose role holds the Claude grant, `WORKSPACE_DAILY_TOKENS` and
+  `WORKSPACE_TOKENS_TABLE`, and one customer-managed policy in VocCoreStack, which each such role attaches by its ARN
+  (no resource in VocApiStack; one more managed policy a role), GetItem and UpdateItem of voc-aggregates held by
+  `dynamodb:LeadingKeys` to `WS#ws_<26 ?>#TOKENS` (never the deployment's rows, never an `AUDIT#` row) and by
+  `dynamodb:Attributes` to `pk`, `sk`, `tokens` and `ttl`, no values returned, and the table's key through DynamoDB
+  only. Without it: no env, no grant, no read, no write. The pattern names any one workspace id, so only the code,
+  which takes the workspace from the call's attribution, keeps a call to its own workspace's row (decision 1).
+- **Limits.** The check comes before a call: a call under way when the cap is reached finishes and is counted, and
+  calls of one workspace made at the same moment may each pass, so a day can end a little over the cap. A read or
+  write that fails never fails the call (it logs `workspace_token_cap_unreadable`): the cap protects shared capacity,
+  it is no access control. Not held by it: the engineering agents' sessions (their harness runs in its own image,
+  with no access to the cap's rows, and is bounded by each flow's monthly budget and its hard cap,
+  docs/autonomous-engineering.md), the voice relay's Nova Sonic stream and citation calls (each session's and the
+  month's own minutes and cost caps, docs/voice-personas.md) and the image calls (not metered, above).
 
 ## Export and delete
 
@@ -762,6 +821,9 @@ only a deployment project's PRD (`agents_handler.py` `_require_deployment_prd`, 
   recorded before and after (`lambda/jobs/retention/project_people.py`, `pins.py`); lists product documents that hold
   the address (`files_needing_review`) or cannot be judged (`files_not_checked`); closes the workspace's exports;
   lineage marks by Query through the registries (`lineage.py`, phase `workspace_lineage`).
+- A workspace's own erasure (8.00.00, `lambda/jobs/retention/review_lists.py`): its review lists (keys only) are on its
+  job row (`WS#{ws}#JOB#erasure`) and in its own audit (`AUDIT#WS#{ws}`, kind `erasure_review_lists`, one row per
+  run), never on the deployment-wide `AUDIT#retention` row, which keeps their counts alone (D8).
 - Hard delete: each claim released before its registry row, routing rows before projects, comment partitions before
   the project's partition, voice session rows only while they name the workspace.
 - One project's delete (`api/projects.py` `delete_project`): its links, then its comment series
@@ -877,7 +939,7 @@ credentials.
 | 3g-lin1, 3g-lin2 | Ids inside a document's `derivation`; a persona job's `result` until its 7-day `ttl` | open |
 | 3g-pin, 3g-pin2, 3g-pin-once | Pin replies de-identified; pins with no prototype row or form left; pins read twice | built; open; open (scale) |
 | 3g-bundle | Exported project bundles on an operator's machine | open |
-| 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`); follow-ups computed by the server (includes 3g-ui-owed) | built; open; open |
+| 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`: 8.00.00, `GET /settings/erasure?cursor=` and the panel's Show older erasures); follow-ups computed by the server (8.00.00, each job's `report`, `shared/erasure_outcome.py`, includes 3g-ui-owed: the deployment's owed row proves a daily window's replay) | built; built; built |
 | 3g-r, 3g-s | Board-pool accounts not erased; the retention hand-over has no `maxEventAge` | open |
 | 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory (8.00.00: every workspace's engineering runs, objects, claims and memory, `engineering_scopes.py`) | built |
 | 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |
@@ -1052,7 +1114,8 @@ the jobs' `*DeploymentFrozen` skips.
 | M4 | Rollback, the 30 days, cleanup, discard | `migrate_rollback.py`, `migrate_discard.py`, `reviewed_run.py`, `expire_processed.py` |
 
 Also here: `retention_tools.py` (the counters' typed imports of `scripts/retention/rebuild_aggregates.py`), and two
-upgrade steps ([upgrading](#upgrading)): `enable_all_plugins.py` and `plans_registry_backfill.py`.
+upgrade steps ([upgrading](#upgrading)): `enable_all_plugins.py` and `plans_registry_backfill.py`, and
+`orphan_members.py` (the memberships of accounts that are gone, [invites](#invites)).
 
 ### The retention windows' platform home
 
@@ -1143,8 +1206,10 @@ voc-engineering's literal
 `AGENTS_ON` (`agents_on`), the briefs' citation backfill row `BRIEFINDEX`
 (`brief_index`), a workspace's runs' routing rows `RUN_SCOPE#` / `RUN_SCOPES` (`engineering_routing`), `PLANCAP#` and every plan row but its stamp
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
-`MCPTOKEN`, a person's agent decision email opt-in `AGENTMAIL` / `USER#{sub}` (`agent_decision_mail`, 8.00.00 G258:
-the deployment's agents move into default, where each person turns it on again in their own `WS#{d}#AGENTMAIL`). **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
+`MCPTOKEN` (deleted, each recorded, by `scripts/mcp_tokens/delete_retired_tokens.py` since 8.00.00: docs/mcp.md), a
+person's agent decision email opt-in `AGENTMAIL` / `USER#{sub}` (`agent_decision_mail`, 8.00.00 G258: the deployment's
+agents move into default, where each person turns it on again in their own `WS#{d}#AGENTMAIL`).
+**The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
 `engineering_other`, and any unplaced row (today `SETTINGS#engineering_setup`).
@@ -1256,7 +1321,9 @@ M2 also count the rows holding a person's data.
   deployment had switched off with credentials set runs in default after M3.
 - The secret steps never report a value (`would_write`, `key_set`); M3's delta puts again what the deployment changed
   and clears what it removed (`recopied`, `cleared`). `import-processed` stamps each copy with its source's date
-  (`voc-source-uploaded`); after the cut-over `scripts/workspaces/expire_processed.py` deletes it on that date.
+  (`voc-source-uploaded`); after the cut-over `scripts/workspaces/expire_processed.py` deletes it on that date. Each
+  copy is also put with the tag `voc-import-archived=true` (8.00.00), which the import bucket's Glacier rule reads (no
+  prefix rule names `ws/{d}/processed/`); the tag is left out of every compare, so a copy made before it stays `already`.
 
 **Erasure reach (addition 1).** While default is `migrating`, every erasure also reaches default's copies (items,
 objects, form test responses, sender counters: `shared/retention.py` `erase_filter`, `migration_copy_key`); M3 keeps it
@@ -1542,7 +1609,7 @@ Before a second hold after a rollback, M3's quiescence counts every deployment `
 for its life (`shared/deployment_freeze.py` `FreezeCache`); it still reads the freeze row every 30 seconds. A
 malformed mark (no workspace named; `DeploymentFreezeUnreadable` with `MalformedMark`, "names no workspace") is kept
 the same way. So after a mark removed or corrected once writes were open, recycle every function (a deploy, or a
-configuration update of each). Then check: in default, `GET /me/workspaces/current` answers `deployment_shared` false
+configuration update of each). Then check: `GET /me/workspaces` answers `deployment_moved: true`
 (repeat it, one call reaches one container), and no new "names no workspace" line appears in the logs. The rollback
 itself runs while the freeze stands, so it needs no recycle.
 
@@ -1633,7 +1700,6 @@ for the 30 days.
 - A late write found after writes open: the cleanup's comparison reports it; its handling is undecided.
 - The public intake's freeze: the window chosen, or the forms' widget keeping and retrying a submission.
 - A deployment whose workspace already took the slug `default`: a second reserved slug, if any.
-- Decision 2's audited platform-admin entry under decision 25: kept as an explicit, audited grant, or removed.
 - Families an owner may delete beyond the delta's list between M2's copy and the freeze.
 - The migration lock's lease renewed at each hand-over and never taken over a live job row.
 - Addition 1's interleaving test for each kind of erasure (email, author, source id, CSV row, window).
@@ -1665,7 +1731,7 @@ for the 30 days.
 | 2. Data path | Ingestion → processor → feedback → aggregator → read APIs by workspace; the tick's fan-out; public routes; the [configuration cut-over](#the-configuration-cut-over-70800); imports; erasure and reprocess in a workspace | Done; email intake: [Email intake per workspace](#email-intake-per-workspace) |
 | 3. Everything else | Settings, Radar, projects, the assistant, memory, agents, plans, MCP tokens, cache counters, logs; ends with 3h (new deployments born on workspaces, existing ones moved into `default`) | Done in 8.00.00 ([the project plan](#the-project-plan-phase-3)); an existing deployment moves with [the migration](#the-migration-into-default-3h-m0-to-m4), run by its operator |
 | 4. Lifecycle and cost | Export (4a–4c), status check (4d-1), hard delete (4d-2), cost (slices A, B), a workspace's whole-source erasure | Done; hard delete on by default (`-c workspaceHardDelete=false` turns it off) |
-| 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-later)) | Later |
+| 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-not-in-this-release)) | Not in this release |
 
 Browser state not keyed by workspace, by design: the session, language, theme and workspace records. Memory's import
 list and the onboarding cache are each workspace's own since 8.00.00 (`voc-memory-imports:<workspace id>`,
@@ -1679,8 +1745,8 @@ or ids under A's header are refused exactly as ids that exist nowhere; an
 unclassified route fails. A platform admin entering B (decision 2, audited) is the one sanctioned way in. The end-to-end
 check is `frontend/e2e/tests/cross-workspace.spec.ts`.
 
-## Workspace import plugin (later)
+## Workspace import plugin (not in this release)
 
-Sharing is an import. A's admin approves B for one source (`WS#{A}` / `SHARE#{source}#{B}`, audited); B's admin adds a
+Not in 8.00.00: a new feature, deferred, so no workspace reads another's data. The design, if it is built: sharing is an import. A's admin approves B for one source (`WS#{A}` / `SHARE#{source}#{B}`, audited); B's admin adds a
 `workspace_import` connector, `raw` (through B's own pipeline, B pays) or `categorised` (items copied as they are). The
 copies are B's (`source = ws_<A-slug>_<source>`, `imported_from`), read-only in B, and nothing done in A reaches them (D8).

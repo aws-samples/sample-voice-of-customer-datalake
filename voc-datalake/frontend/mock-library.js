@@ -67,21 +67,24 @@ const nowIso = () => new Date().toISOString();
 const stamp = (date = new Date()) => date.toISOString().replace(/\D/g, '').slice(0, 14);
 const newItemId = () => `lib_${stamp()}_${randomBytes(4).toString('hex')}`;
 const bad = (status, error, code) => [status, { success: false, error, ...(code ? { code } : {}) }];
-// = library_routes.py NOT_IN_A_WORKSPACE and project_gate.py PROJECT_NOT_FOUND (WORKSPACE_REQUIRED: mock-workspaces.js).
+// = library_routes.py NOT_IN_A_WORKSPACE (+ its NOT_IN_A_WORKSPACE_CODE) and project_gate.py PROJECT_NOT_FOUND
+// (WORKSPACE_REQUIRED: mock-workspaces.js).
 const NOT_IN_A_WORKSPACE = 'Linking a library item to a project is not available in a workspace yet.';
+const NOT_IN_A_WORKSPACE_CODE = 'project_link_unavailable';
 const PROJECT_NOT_FOUND = 'Project not found';
 
 /**
  * The refusal of a project link as lambda/shared/library_routes.py `_check_project` gives it (voc-mp-c's P5, which
  * the Library page's links ride after), null when it takes the link or none is asked; the projects' switch is the
  * mock's one (`PUT /__mock/workspaces {"resolve": true}`, mock-workspaces.js `resolving`). Off: a workspace's library
- * refuses a link by name, outside one any id is taken (the mock does not model the deployment's project gate). On:
- * outside a workspace the 409 `workspace_required`; inside one only the workspace's own project, else the one 404.
+ * refuses a link by name and code, outside one any id is taken (the mock does not model the deployment's project
+ * gate). On: outside a workspace the 409 `workspace_required`; inside one only the workspace's own project, else the
+ * one 404.
  */
 function linkRefusal(req, projectId, shared) {
   if (!projectId) return null;
   const inWorkspace = named(req);
-  if (!resolving()) return inWorkspace ? bad(400, NOT_IN_A_WORKSPACE) : null;
+  if (!resolving()) return inWorkspace ? bad(400, NOT_IN_A_WORKSPACE, NOT_IN_A_WORKSPACE_CODE) : null;
   if (!inWorkspace) return bad(409, WORKSPACE_REQUIRED, 'workspace_required');
   const home = workspaceHome(String(projectId), shared);
   return home?.workspace.id === req.headers['x-workspace-id'] && home.canView ? null : bad(404, PROJECT_NOT_FOUND);

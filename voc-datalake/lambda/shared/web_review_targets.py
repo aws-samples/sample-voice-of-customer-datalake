@@ -1,4 +1,4 @@
-"""Web-review targets: what an admin saves for the ``web_reviews`` plugin, and its source ids.
+"""Web-review targets: what an admin saves for a review-page connector plugin (web reviews), and its source ids.
 
 One target is one public review page (``https://www.trustpilot.com/review/example.com``)
 that the plugin reads with a managed browser (docs/web-reviews.md). Targets are
@@ -44,8 +44,6 @@ from shared.radar_brands import radar_brand_setting
 from shared.row_ids import OPAQUE_ID_RE
 from shared.source_profiles import SOURCE_ID_RE
 from shared.url_policy import validate_url
-
-PLUGIN_ID: Final = 'web_reviews'
 
 MAX_NAME_CHARS: Final = 100
 MAX_URL_CHARS: Final = 2048

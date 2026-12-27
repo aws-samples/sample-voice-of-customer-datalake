@@ -10,9 +10,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import {
-  APP_CONNECTOR_LIMITS, APP_FREQUENCY_MINUTES, SCRAPER_LIMITS, SCRAPER_SELECTOR_FIELDS, SORT_ORDERS_BY_SOURCE,
+  APP_CONNECTOR_LIMITS, APP_FREQUENCY_MINUTES, SCRAPER_LIMITS, SCRAPER_SELECTOR_FIELDS, SORT_ORDERS_BY_KIND,
   WEB_REVIEW_PAGES, WEB_REVIEW_REVIEWS, createAppConnectorArgsSchema, updateScraperArgsSchema,
 } from '@stream/assistant/tools/client/scraper-schemas'
+import { CONNECTOR_PLUGINS } from '@stream/plugin-capabilities'
 import { at } from '@test/defined'
 import { constStringList } from '@test/sourceLiterals'
 
@@ -79,17 +80,31 @@ describe('scraper bounds: the tools ⇄ scrapers_handler.py', () => {
   it('an update never changes a scraper\u2019s id', () => {
     expect(updateScraperArgsSchema.safeParse({ scraper_id: 's', updates: { id: 'x' } }).success).toBe(false)
   })
+
+  it('ignore_robots_txt: a true/false field for the tools and the route (its BOOLEAN_FIELDS)', () => {
+    expect(handler).toContain("BOOLEAN_FIELDS = ('enabled', 'ignore_robots_txt')")
+    for (const value of [true, false, 'true', 1, null]) {
+      const args = { scraper_id: 's', updates: { ignore_robots_txt: value } }
+      expect(updateScraperArgsSchema.safeParse(args).success).toBe(typeof value === 'boolean')
+    }
+  })
 })
 
 describe('app connector bounds: the tools ⇄ integrations_handler.py ⇄ manifests', () => {
-  it('the sources are the route\u2019s APP_CONFIG_PLUGINS', () => {
-    const plugins = /APP_CONFIG_PLUGINS = \{([^}]*)\}/.exec(integrations)?.[1] ?? ''
-    expect(sorted([...plugins.matchAll(/'([^']+)'/g)].map((m) => at(m, 1)))).toStrictEqual(sorted(streamList('APP_CONNECTOR_SOURCES')))
+  // (8.00.00: the sources come from the manifests' `capabilities.connectors`, on every side: never spelled out)
+  it('the sources are the manifests\u2019 connector plugins, and they are the route\u2019s APP_CONFIG_PLUGINS', () => {
+    expect(stream).toContain('const APP_CONNECTOR_SOURCES = CONNECTOR_PLUGINS;')
+    expect(integrations).toContain('APP_CONFIG_PLUGINS: Final = frozenset(connector_plugins())')
+    const declaring = ['app_reviews_ios', 'app_reviews_android', 'web_reviews']
+      .filter((id) => z.object({ capabilities: z.object({ connectors: z.object({}).loose() }).loose() }).loose()
+        .safeParse(JSON.parse(read(`plugins/${id}/manifest.json`))).success)
+    expect(sorted(CONNECTOR_PLUGINS)).toStrictEqual(sorted(declaring))
+    expect(CONNECTOR_PLUGINS).toStrictEqual(['app_reviews_ios', 'app_reviews_android', 'web_reviews'])
   })
 
   it('the sort orders per store, as the manifests list them', () => {
-    expect(options('app_reviews_ios', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_SOURCE.app_reviews_ios])
-    expect(options('app_reviews_android', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_SOURCE.app_reviews_android])
+    expect(options('app_reviews_ios', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_KIND.app_store])
+    expect(options('app_reviews_android', 'sort_by')).toStrictEqual([...SORT_ORDERS_BY_KIND.google_play])
   })
 
   it('the frequencies, as both manifests offer them', () => {

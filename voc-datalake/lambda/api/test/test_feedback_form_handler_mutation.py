@@ -296,6 +296,16 @@ class TestEveryRefusalNamesItsCause:
         table.get_item.assert_not_called()
 
 
+def _failing_only_the_anchor(error: BaseException):
+    """An ``update_item`` that raises ``error`` for every write but the form's daily count (``FORMSUBMITS#``, G25),
+    which a submit makes first."""
+    def update_item(**kwargs):
+        if not kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
+            raise error
+        return {}
+    return update_item
+
+
 @pytest.mark.usefixtures('sqs')
 class TestTheAnchorTellsItsOutcomeApart:
     # Answered already: its submit writes no has_responses mark (7.55.00), only the anchor this class is about.
@@ -326,7 +336,7 @@ class TestTheAnchorTellsItsOutcomeApart:
         assert datetime.fromisoformat(kwargs['ExpressionAttributeValues'][':now']).tzinfo == UTC
 
     def test_a_condition_that_did_not_hold_is_silent(self, table, logger, api_gateway_event, lambda_context):
-        table.update_item.side_effect = _conditional_check_failed()
+        table.update_item.side_effect = _failing_only_the_anchor(_conditional_check_failed())
         response, payload = self._submit_under_brand(table, api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         logger.warning.assert_not_called()
@@ -341,7 +351,7 @@ class TestTheAnchorTellsItsOutcomeApart:
     def test_any_other_failure_is_a_warning_that_names_the_form_and_the_error(
         self, table, logger, api_gateway_event, lambda_context, error,
     ):
-        table.update_item.side_effect = error
+        table.update_item.side_effect = _failing_only_the_anchor(error)
         response, _ = self._submit_under_brand(table, api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         logger.warning.assert_called_once_with(f'Could not anchor brand_name for form {FORM_ID}: {error}')
@@ -383,6 +393,8 @@ EMPTY_WIDGET = {'enabled': False, 'schema_version': 2, 'revision': 1, **EMPTY_DE
 EMPTY_FORM = {
     'form_id': '', 'name': '', **EMPTY_WIDGET,
     'settings': {'test': {'link_enabled': False, 'record': 'tag', 'token_issued': False}},
+    # The form's daily response cap (8.00.00): the default until an admin raises it.
+    'daily_limit': {'limit': 10_000, 'default': 10_000, 'highest': 100_000, 'raised': False},
     'custom_fields': [], 'category': '', 'subcategory': '', 'project_id': '', 'document_id': '',
     'dimension_defaults': {}, 'tags': [], 'form_type': 'standard', 'brand_name': '', 'created_at': '',
     'updated_at': '', 'updated_by': '',
@@ -408,6 +420,7 @@ V2_ITEM = {
     'document_id': 'doc-1', 'dimension_defaults': {'product': 'app'}, 'tags': ['vip'], 'form_type': 'standard',
     'brand_name': 'Acme', 'created_at': 'c-at', 'updated_at': 'u-at', 'updated_by': 'sub-1', 'has_responses': True,
     'retired_ids': ['q_old'], 'write_count': 7,
+    'daily_response_limit': 40_000, 'daily_response_limit_set_by': 'sub-ad', 'daily_response_limit_set_at': 'l-at',
 }
 
 
@@ -451,6 +464,8 @@ class TestTheProjectionsDefaultEveryAbsentField:
             'questions': V2_ITEM['questions'], 'hidden_fields': V2_ITEM['hidden_fields'],
             'settings': {'test': {'link_enabled': True, 'record': 'drop', 'token_issued': True,
                                   'token_issued_at': '2026-11-17T10:00:00+00:00'}},
+            'daily_limit': {'limit': 40_000, 'default': 10_000, 'highest': 100_000, 'raised': True,
+                            'set_by': 'sub-ad', 'set_at': 'l-at'},
             **{key: V2_ITEM[key] for key in ('custom_fields', 'category', 'subcategory', 'project_id', 'document_id',
                                              'dimension_defaults', 'tags', 'form_type', 'brand_name', 'created_at',
                                              'updated_at', 'updated_by', 'has_responses', 'retired_ids',

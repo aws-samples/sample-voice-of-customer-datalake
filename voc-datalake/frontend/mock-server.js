@@ -36,6 +36,7 @@ import { handleEngineeringSkillRoutes } from './mock-engineering-skills.js';
 import { handleFlowSetupRoutes } from './mock-flow-setup.js';
 import { handleEngineeringRegistryRoutes } from './mock-engineering-registry.js';
 import { handleEngineeringKnowledgeRoutes } from './mock-engineering-knowledge.js';
+import { handleEngineeringCurationRoutes } from './mock-engineering-curation.js';
 import { handleEngineeringRunRequestRoutes } from './mock-engineering-run-requests.js';
 import { bindSetupAgents, handleEngineeringSetupRoutes, readinessRefusal } from './mock-engineering-setup.js';
 import { handleDecisionRoutes } from './mock-decisions.js';
@@ -211,12 +212,16 @@ function filterByDateBasis(items, searchParams) {
   const daysRaw = Number(searchParams?.get('days'));
   const days = Number.isFinite(daysRaw) && daysRaw > 0 ? daysRaw : 7;
   const basis = searchParams?.get('date_basis') === 'review' ? 'review' : 'imported';
-  const cutoff = Date.now() - days * 86400000;
+  // `until` (8.00.00, lambda/shared/window_end.py): the window ends at the end of that UTC day, imported basis only.
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(searchParams?.get('until') ?? '') ? searchParams.get('until') : null;
+  const end = until === null ? Date.now() : Date.parse(`${until}T23:59:59Z`);
+  const cutoff = end - days * 86400000;
   return items.filter((item) => {
     const dateStr = basis === 'review'
       ? (item.source_created_at ?? item.processed_at)
       : item.processed_at;
-    return new Date(dateStr).getTime() >= cutoff;
+    const time = new Date(dateStr).getTime();
+    return time >= cutoff && time <= end;
   });
 }
 
@@ -1636,6 +1641,7 @@ function handleDomainModules(req, res, url) {
     || handleAlertRoutes(req, res, url, send, shared)
     || handleEmailInboxRoutes(req, res, url, send, shared)
     || handlePlanRoutes(req, res, url, send, shared)
+    || handleEngineeringCurationRoutes(req, res, url, send, shared)
     || handleEngineeringSkillRoutes(req, res, url, send, shared)
     // (7.52.00: the Registry, the quality gates and the templates' sources; the knowledge, tenets and docs — before
     // the runs' routes too, which would read `registry`, `gates`, `knowledge` … as a run id)
@@ -3887,8 +3893,9 @@ const defaultAgentFields = () => ({
 /** A seeded engineering agent (agent_seed.py): disabled, no connection or language yet. */
 // (the seeds' issue triggers, 7.50.00: Issue triage's at its triage stage; Bug fixer's and Feature builder's acting on
 // an issue once its triage says their kind; Issue triage has no reviews trigger)
-const seededEngineeringAgent = (agentId, name, description, feedbackType, workflowId, minNew, issue) => ({
-  ...defaultAgentFields(), agent_id: agentId, name, description, workflow_id: workflowId,
+// `seed`: the automation it was made from, as GET /agents answers it (8.00.00, shared/agents_store.py agent_view).
+const seededEngineeringAgent = (agentId, name, description, feedbackType, workflowId, minNew, issue, seed) => ({
+  ...defaultAgentFields(), agent_id: agentId, name, description, workflow_id: workflowId, seed,
   triggers: [{ kind: 'github_issue', label: 'voc-agent', trusted_authors: false, lookback_days: 7, ...issue },
     ...(minNew === null ? [] : [{ kind: 'new_reviews', min_new: minNew, cooldown_hours: 24 }])],
   budget: { max_scheduled_runs_per_day: 1, max_model_calls_per_run: 150, monthly_call_cap: 5000 },
@@ -3919,10 +3926,10 @@ const mockAgents = new Map([
   // Sparse legacy row: no stats, budget, models, personas, output or timestamps.
   { agent_id: 'ag_c0ffee123456', name: 'Legacy packaging agent', enabled: false, scope: { all: true }, triggers: [{ kind: 'schedule', every: '12h' }], workflow_id: 'wf_default' },
   // The engineering agents the seed adds with the engineering module on (7.47.00): "Set up" on their page.
-  seededEngineeringAgent('ag_b0f1e2d3c4a5', 'Bug fixer', 'Fixes the bugs customers report: a labelled GitHub issue, or a run of bug reports, becomes a draft pull request that says "Fixes #N"', 'bug', BUG_FIXER_FLOW_ID, 5, { requires_triage: 'bug' }),
-  seededEngineeringAgent('ag_fe4b1d2c3a5e', 'Feature builder', "Builds what customers ask for: a labelled GitHub feature issue, a run of feature requests or a project's PRD becomes a draft pull request", 'feature_request', FEATURE_BUILDER_FLOW_ID, 10, { requires_triage: 'feature' }),
+  seededEngineeringAgent('ag_b0f1e2d3c4a5', 'Bug fixer', 'Fixes the bugs customers report: a labelled GitHub issue, or a run of bug reports, becomes a draft pull request that says "Fixes #N"', 'bug', BUG_FIXER_FLOW_ID, 5, { requires_triage: 'bug' }, 'bug-fixer'),
+  seededEngineeringAgent('ag_fe4b1d2c3a5e', 'Feature builder', "Builds what customers ask for: a labelled GitHub feature issue, a run of feature requests or a project's PRD becomes a draft pull request", 'feature_request', FEATURE_BUILDER_FLOW_ID, 10, { requires_triage: 'feature' }, 'feature-builder'),
   // The Issue triage automation 7.50.00 seeds (the setup guide's step 3): it classifies a labelled issue first.
-  seededEngineeringAgent('ag_17a9e5c3b2d0', 'Issue triage', 'Reads each labelled GitHub issue, classifies it (bug, feature, investigation), rates its severity and comments the triage on the issue', 'bug', ISSUE_TRIAGE_FLOW_ID, null, { stage: 'triage' }),
+  seededEngineeringAgent('ag_17a9e5c3b2d0', 'Issue triage', 'Reads each labelled GitHub issue, classifies it (bug, feature, investigation), rates its severity and comments the triage on the issue', 'bug', ISSUE_TRIAGE_FLOW_ID, null, { stage: 'triage' }, 'issue-triage'),
 ].map((agent) => [agent.agent_id, agent]));
 
 // The setup guide's readiness fixture (mock-engineering-setup.js) reads the agents and their flows' budgets here.
@@ -4572,7 +4579,12 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname.startsWith('/feedback/') && url.pathname !== '/feedback/urgent' && url.pathname !== '/feedback/problems' && url.pathname !== '/feedback/entities' && url.pathname !== '/feedback/access') {
     const id = url.pathname.split('/')[2];
     const item = feedbackOf(req).find(f => f.feedback_id === id && scopeAdmits(f.category));
-    if (item) {
+    // 8.00.00 (G215, lambda/shared/app_feedback_tag.py readable_by_id): an in-app micro-feedback answer only from its
+    // own form's pages (?form=<form id>, its source_channel form_<id>); else the 404 of an item the caller cannot see.
+    const form = url.searchParams.get('form') ?? '';
+    const microFeedback = (item?.tags ?? []).some((tag) => String(tag).trim().toLowerCase() === 'voc_app');
+    if (item && (!microFeedback || item.source_platform !== 'feedback_form'
+      || (form !== '' && item.source_channel === `form_${form}`))) {
       sendJson(res, 200, item);
     } else {
       sendJson(res, 404, { error: 'Not found' });

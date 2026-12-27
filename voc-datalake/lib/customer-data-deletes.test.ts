@@ -97,7 +97,7 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       // 7.170.00: and the prioritization boards', the deployment's and one workspace's (an erased ballot's old key).
       scope: ['BRIEFCITE', 'WS#ws_??????????????????????????#BRIEFCITE',
         'FEEDBACK_FORM_TEST', 'WS#ws_??????????????????????????#FEEDBACK_FORM_TEST',
-        'WS#ws_??????????????????????????#WATERMARK_KEYS',
+        'WS#ws_??????????????????????????#EMAIL_SENDER_KEYS', 'WS#ws_??????????????????????????#WATERMARK_KEYS',
         'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION'],
       why: 'erasure requests and the feedback_form retention window reach the forms\' test responses (the '
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
@@ -319,6 +319,8 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // `FORM#pf_<16 hex>` row by the projects API's own policy; routing configuration, deleted only by a workspace's hard
   // delete (its DeleteRole's `FORM#*`, above).
   'VocApiStack/PinFormLookupPolicy': [`FORM#pf_${'?'.repeat(16)}`],
+  // The ballots API (8.00.00): a workspace's room vote opened or closed, its one audit row (lambda/shared/room_vote_audit.py).
+  'VocApiStack/BallotsLambdaRole': ['AUDIT#WS#*'],
   // A trial's end (7.71.00): its trial_paused and plugin_disabled audit rows, the `trial` map of META and the listing
   // row (attribute-limited), and a paused plugin's PLUGIN# row (its existing disable).
   [TRIAL_EXPIRY_ROLE]: ['AUDIT#WS#*', 'PLUGIN#*', 'WORKSPACES', 'WS#*'],
@@ -359,6 +361,10 @@ const RAW_BUCKET_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   // A workspace's prototypes (3h-S7, 7.355.00): a version's HTML and a draft's, under ws/{one id}/prototypes/.
   'ws/*/prototypes/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prototypes/proj_1/doc_1.html',
     'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prototypes/proj_1/drafts/job_1.html'],
+  // (8.00.00, G210) The quarantine: a redact source's message kept before its drop (lambda/shared/quarantine.py), the
+  // deployment's and a workspace's: a copy of a review.
+  'quarantine/': ['quarantine/webscraper/2026/01/01/abc/0123456789abcdef.json'],
+  'ws/*/quarantine/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/quarantine/webscraper/2026/01/01/abc/0123456789abcdef.json'],
 };
 
 /** Prefix → who may delete objects there (any S3 delete action, versions included). */
@@ -408,6 +414,12 @@ const RAW_BUCKET_DELETERS: Readonly<Record<string, Readonly<Record<string, strin
   },
   'ws/*/prototypes/': {
     [PROJECTS_API]: 'a workspace prototype\'s and its project\'s deletes (3h-S7): every version of its objects',
+    [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/',
+  },
+  // D5: only voc-retention, for the legal obligations that reach the review it copies (lambda/jobs/retention/quarantine.py).
+  'quarantine/': { [RETENTION_ROLE]: 'a retention window or an erasure that reaches a quarantined message' },
+  'ws/*/quarantine/': {
+    [RETENTION_ROLE]: 'a retention window or an erasure that reaches a workspace\'s quarantined message',
     [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/',
   },
 };
@@ -568,7 +580,7 @@ describe('customer-data, workspace and audit deletes across every stack', () => 
     expect(prefixDeleters(prefix)).toStrictEqual(Object.keys(allowed).sort(byCodeUnit));
   });
 
-  it('voc-retention deletes only under raw/ and silver/, each workspace\'s raw/, silver/ and exports/, and (with the voice personas, on by default) the voice scratch, never bucket-wide', () => {
+  it('voc-retention deletes only under raw/ and silver/, each workspace\'s raw/, silver/ and exports/, the quarantine (8.00.00) and (with the voice personas, on by default) the voice scratch, never bucket-wide', () => {
     const rawDeletes = grants.filter((g) => g.role === RETENTION_ROLE && g.actions.some((a) => S3_DELETE.test(a)));
     // One workspace id per pattern (`ws_` + 26 `?`): `ws/*/raw/*` would also reach `ws/{ws}/silver/raw/…`.
     const ws = `ws/ws_${'?'.repeat(26)}`;
@@ -576,7 +588,7 @@ describe('customer-data, workspace and audit deletes across every stack', () => 
     // deletes every version of a session whose evidence cites what it erased; the bucket expires them after 2 days).
     expect(rawDeletes.flatMap(rawBucketGlobs).sort(byCodeUnit)).toStrictEqual(
       ['raw/*', 'silver/*', `${ws}/raw/*`, `${ws}/silver/*`, `${ws}/exports/*`, 'scratch/voice/*',
-        `${ws}/scratch/voice/*`].sort(byCodeUnit));
+        `${ws}/scratch/voice/*`, 'quarantine/*', `${ws}/quarantine/*`].sort(byCodeUnit));
   });
 
   it('voc-retention reaches the feedback boards to de-identify and re-key (reads, UpdateItem, Put/Delete under FR#*)', () => {

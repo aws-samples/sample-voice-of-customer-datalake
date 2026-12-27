@@ -14,6 +14,7 @@
  *   - `get_plan {plan_id}`: a plan's progress, `GET /agents/plans/{plan_id}`.
  */
 import { z } from 'zod';
+import { connectorPluginOf } from '../../../plugin-capabilities.js';
 import {
   ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, TOOL_PACKS, adminRightsOf, type ToolPack,
 } from '../../contract.js';
@@ -132,14 +133,16 @@ const IMPORT_EXAMPLE_LABEL = 'A complete import, valid as written: ';
 
 /** One import and its wait, valid as written (plan-slips.test.ts runs it through validatePlan): the wait's shape, which
  *  the model got wrong in the Mac's Haiku eval at 7.269.00 (`wait.for` with an invalid discriminator). */
+/** The example's source: the App Store connector plugin (its manifest's `connectors.kind`, never a spelled id). */
+const APP_STORE_SOURCE = connectorPluginOf('app_store') ?? 'app_store_source';
 const IMPORT_EXAMPLE = {
   schema: 'voc-plan/1',
   goal: 'Example Air: its App Store reviews imported',
   steps: [
     { id: 's1', pack: 'scrapers', kind: 'write', title: 'Import every configured App Store app',
-      write: { tool: 'run_source', args: { source: 'app_reviews_ios' } }, produces: ['execution_id'] },
+      write: { tool: 'run_source', args: { source: APP_STORE_SOURCE } }, produces: ['execution_id'] },
     { id: 's2', pack: 'scrapers', kind: 'wait', after: ['s1'], title: 'Wait for the App Store import',
-      wait: { for: 'source_run', source: 'app_reviews_ios', execution_id: '{{s1.execution_id}}' } },
+      wait: { for: 'source_run', source: APP_STORE_SOURCE, execution_id: '{{s1.execution_id}}' } },
   ],
 };
 

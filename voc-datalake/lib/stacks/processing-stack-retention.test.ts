@@ -177,7 +177,8 @@ describe('voc-retention worker', () => {
     expect(aggregatesDeletes().map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([
       [['dynamodb:DeleteItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
         'BRIEFCITE', `WS#ws_${'?'.repeat(26)}#BRIEFCITE`,
-        'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
+        'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#EMAIL_SENDER_KEYS`,
+        `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
         'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`] } }],
     ]);
   });
@@ -507,8 +508,9 @@ describe('voc-retention worker', () => {
   it('scans workspaces and updates only email and name under WS#* (it de-identifies membership rows)', () => {
     // GetItem: a META's status only, before an erasure takes a workspace's export lock (jobs/retention/exports.py).
     // Query: the platform's `WORKSPACES` listing only (7.43.00: an erasure by email walks every listed workspace).
+    // PutItem: a workspace erasure job's review lists in its own audit only (8.00.00, the test below).
     expect(allowedActions(statements(), 'dynamodb:', 'Workspaces'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     const update = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Workspaces')
       && s.actions.includes('dynamodb:UpdateItem'));
     // 7.539.00: and default's saved review link rows' (GetItem and UpdateItem of a workspace partition, the keys and
@@ -535,11 +537,16 @@ describe('voc-retention worker', () => {
   it('deletes objects and versions under raw/*, silver/* and each workspace\'s raw, silver and exports only, and lists versions of those prefixes only', () => {
     const s3 = statements().filter((s) => s.effect === 'Allow' && s.actions.some((a) => a.startsWith('s3:')));
     // (in any order: CDK packs a role's statements into its policy and an overflow policy by size)
+    // (8.00.00, G210) the quarantine's own three (retention-quarantine.ts, held there by retention-quarantine.test.ts):
+    // its delete, its version listing and its reads.
     expect(s3.map((s) => [...s.actions].sort(byCodeUnit).join(',')).sort(byCodeUnit)).toStrictEqual([
       's3:AbortMultipartUpload',
       's3:DeleteObject,s3:DeleteObjectVersion',
+      's3:DeleteObject,s3:DeleteObjectVersion',
       's3:GetObject',
+      's3:GetObject,s3:GetObjectVersion',
       's3:ListBucketMultipartUploads',
+      's3:ListBucketVersions',
       's3:ListBucketVersions',
     ]);
     const objectPaths = [...itemAt(s3, 0).resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? []);
@@ -551,7 +558,9 @@ describe('voc-retention worker', () => {
   });
 
   it('reads objects only under the product documents and the library\'s text (an erasure by email looks there)', () => {
-    const reads = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('s3:GetObject'));
+    // (8.00.00, G210: the quarantine's reads, of its own places, are held by retention-quarantine.test.ts.)
+    const reads = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('s3:GetObject')
+      && !s.resource.includes('quarantine/'));
     // A workspace's text uploads and extracted text (7.43.00); the deployment's extracted text only (7.48.00); the
     // Documents Library's extracted text, never an original (7.62.00).
     expect(reads.map((s) => [s.actions, [...s.resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? [])]))

@@ -59,7 +59,7 @@ WRITE_TOOLS = {'documents_create', 'documents_update', 'documents_revise_from_co
                'documents_mark_comments_addressed', 'projects_generate', 'feedback_edit', 'prioritization_score',
                'feature_requests_write', 'documents_draft_prototype_revision', 'documents_apply_prototype_draft',
                'documents_discard_prototype_draft', 'documents_set_prototype_walkthrough',
-               'documents_draft_prototype_walkthrough', 'product_write'}
+               'documents_draft_prototype_walkthrough', 'product_write', 'documents_update_prototype_pin'}
 
 
 def _values_in(reply: McpReply, values: Iterable[str]) -> set[str]:
@@ -417,30 +417,24 @@ class TestProjectScopedToken:
             assert 'read-only' in message
         assert len(world.lambdas.calls) == calls_before
 
-    def test_the_names_before_6_10_still_work_unlisted_and_are_audited_under_the_new_names(self, world):
+    def test_the_names_before_6_10_are_unknown_tools_since_8_00_and_run_nothing(self, world):
         thread_id = self._prd_with_a_thread(world)
         minted = world.mint('alice', scope='write', project_id=ALPHA)
         client = _connected(world, minted)
         listed = set(client.tool_names())
         assert not {'list_projects', 'generate', 'get_document', 'create_document'} & listed
 
-        is_error, projects = tool_payload(client.call('list_projects'))
-        assert not is_error
-        assert [p['project_id'] for p in projects['projects']] == [ALPHA]
-        # The old `generate` + `step: revise` + `mark_addressed` is documents_mark_comments_addressed.
-        with patch('shared.document_review_routes.get_projects_table', return_value=world.projects):
-            is_error, marked = tool_payload(client.call('generate', {
-                'step': 'revise', 'document_id': 'prd_a1', 'thread_ids': [thread_id], 'mark_addressed': True}))
-        assert not is_error, marked
-        assert marked['threads'][0]['addressed']['version'] == 1
-        # The old `generate` without `mark_addressed` starts a pass.
-        with self._assist_job_started():
-            is_error, started = tool_payload(client.call('generate', {
-                'step': 'revise', 'document_id': 'prd_a1', 'thread_ids': [thread_id]}))
-        assert (is_error, started['job_id']) == (False, 'job_r')
+        calls_before = len(world.lambdas.calls)
+        for name, arguments in (('list_projects', {}), ('generate', {
+                'step': 'revise', 'document_id': 'prd_a1', 'thread_ids': [thread_id], 'mark_addressed': True})):
+            reply = client.call(name, arguments)
+            assert reply.status == 200
+            assert reply.body is not None
+            assert reply.body['error'] == {'code': -32602, 'message': f'Unknown tool: {name}'}
+        # Nothing reached a domain route.
+        assert len(world.lambdas.calls) == calls_before
         events = world.audit('alice', minted['token_id'])
-        assert [e['tool'] for e in events[:3]] == [
-            'documents_revise_from_comments', 'documents_mark_comments_addressed', 'projects_list']
+        assert [(e['tool'], e['outcome']) for e in events[:2]] == [('unknown', gt.OUTCOME_ERROR)] * 2
 
     def test_cannot_be_minted_for_a_project_the_minter_cannot_see(self, world):
         status, body = world.tokens_api('alice', 'POST', '/connect/tokens',

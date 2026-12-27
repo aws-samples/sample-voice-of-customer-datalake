@@ -9,6 +9,7 @@ import {
   PROTOTYPE_LIMITS, buildPrototypeArgsSchema, runSourceArgsSchema, setSourceEnabledArgsSchema,
 } from './plan-write-schemas.js';
 import { RUN_SOURCE_IDS, SCHEDULED_SOURCE_IDS } from './scraper-schemas.js';
+import * as manifests from '../../../plugin-capabilities.js';
 
 describe('the plan-mode write schemas', () => {
   it('run_source and set_source_enabled take exactly their sources, in order', () => {
@@ -16,6 +17,11 @@ describe('the plan-mode write schemas', () => {
     expect(setSourceEnabledArgsSchema.shape.source.options).toStrictEqual([...SCHEDULED_SOURCE_IDS]);
     expect(runSourceArgsSchema.safeParse({ source: 'webscraper' }).success).toBe(false);
     expect(setSourceEnabledArgsSchema.safeParse({ source: 'web_reviews', enabled: true, extra: 1 }).success).toBe(false);
+  });
+
+  it('their sources are the manifests\u2019 lists (plugin-capabilities.ts, 8.00.00), never spelled out', () => {
+    expect(runSourceArgsSchema.shape.source.options).toStrictEqual([...manifests.RUN_SOURCE_IDS]);
+    expect(setSourceEnabledArgsSchema.shape.source.options).toStrictEqual([...manifests.SCHEDULED_SOURCE_IDS]);
   });
 
   it('build_prototype holds its title and feedback to their bounds', () => {

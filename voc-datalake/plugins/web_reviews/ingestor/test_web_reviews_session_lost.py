@@ -10,7 +10,9 @@ from target_reader import ReadReview, TargetResult
 from test_web_reviews_backfill import web_target
 from test_web_reviews_handler import URL, WatermarkTable, target_config
 from test_web_reviews_page_failure import Tab, cursor, run_targets, two_pages
-from test_web_reviews_pagination import review
+from test_web_reviews_pagination import public_dns, review
+
+__all__ = ['public_dns']  # the autouse no-DNS fixture of the pagination suite applies here too
 
 PAGE_2 = f'{URL}?page=2'
 
@@ -34,7 +36,14 @@ def test_a_lost_read_at_its_own_page_counts_a_lost_read_not_a_failed_one():
 
 def test_a_page_that_closes_the_browser_on_every_read_is_given_up_on_the_sixth():
     cursor = ResumeCursor(PAGE_2, 1, 3, 0, 5)
-    assert next_cursor(cursor, stopped_at_page_2(lost=True), target_limit_left=None) is None
+    assert next_cursor(cursor, stopped_at_page_2(lost=True), target_limit_left=None, page_limit=2) is None
+
+
+def test_on_the_sixth_a_numbered_listing_goes_on_at_the_page_after_it():
+    # (8.00.00: the page is given up, never the pages after it; the read's own review is counted on the cursor)
+    cursor = ResumeCursor(PAGE_2, 1, 3, 0, 5)
+    assert next_cursor(cursor, stopped_at_page_2(lost=True), target_limit_left=None) == ResumeCursor(
+        f'{URL}?page=3', 2, 4)
 
 
 def test_a_failed_page_after_lost_reads_counts_a_failed_one_and_keeps_the_lost():

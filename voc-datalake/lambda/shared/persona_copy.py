@@ -16,7 +16,7 @@ key and request is the deployment's, as before.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
@@ -122,7 +122,7 @@ def copy_personas(
     table: Any, s3: Any, bucket: str, *, source_container: str, source_scope: SourceScope,
     source_project_name: str, persona_ids: Sequence[str], target_container: str, copied_by: str,
     now: datetime | None = None, workspace: WorkspaceScope | None,
-    source_workspace: WorkspaceScope | None,
+    source_workspace: WorkspaceScope | None, as_seen: Callable[[list[dict]], list[dict]] | None = None,
 ) -> list[dict]:
     """Copy ``persona_ids`` from ``source_container`` (in ``source_workspace``) into ``target_container`` (in
     ``workspace``); the new rows.
@@ -130,14 +130,16 @@ def copy_personas(
     Both scopes must be the same: a copy across workspaces, or between a workspace and the deployment, is refused
     (``OutOfScopeError``) before anything is read. Every source is read before anything is written (one missing id is
     a 404 with no side effect). A target that is gone or being deleted is a 404, and the avatars copied for it are
-    removed again.
+    removed again. ``as_seen``: the sources as the copier may see them (a company persona's reviews held to their
+    access, shared/company_personas_routes.py ``as_reader_sees``), so a copy carries nothing they could not read.
     """
     if source_workspace != workspace:
         raise OutOfScopeError(ONE_WORKSPACE)
     moment = (now or datetime.now(UTC)).astimezone(UTC)
     stamp = moment.isoformat()
     items: list[dict] = []
-    for source in read_source_personas(table, source_container, persona_ids, workspace=workspace):
+    sources = read_source_personas(table, source_container, persona_ids, workspace=workspace)
+    for source in as_seen(sources) if as_seen is not None else sources:
         new_id = timestamped_id('persona', moment)
         provenance = copied_from(source, scope=source_scope, project_id=source_container,
                                  project_name=source_project_name, copied_by=copied_by, now=stamp)

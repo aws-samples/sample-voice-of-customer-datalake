@@ -753,14 +753,19 @@ describe('ballots Lambda IAM grants', () => {
     expect([...actions]).toStrictEqual(['dynamodb:GetItem']);
   });
 
-  it('reads only a workspace\'s membership and status in voc-workspaces, and writes nothing there', () => {
+  it('reads only a workspace\'s membership and status in voc-workspaces, and writes there only a room vote\'s audit row', () => {
     // A room vote in a workspace (7.301.00): the facilitator routes resolve the caller's membership (the projects seam,
     // no platform-admin entry), and a phone's routed vote checks its workspace is active. Its VOTE#{id} routing row is
-    // in voc-aggregates, under the three actions above.
+    // in voc-aggregates, under the three actions above. (8.00.00) An open or a close of a workspace's room vote puts
+    // one audit row in AUDIT#WS#{ws} (lambda/shared/room_vote_audit.py): PutItem on that partition alone.
     const onWorkspaces = policyStatementsOf(apiTemplate(), 'BallotsLambdaRole')
       .filter((s) => s.resource.includes('Workspaces'))
       .map((s) => ({ actions: s.actions, condition: s.condition }));
-    expect(onWorkspaces).toStrictEqual([{
+    expect(onWorkspaces.filter((s) => s.actions.includes('dynamodb:PutItem'))).toStrictEqual([{
+      actions: ['dynamodb:PutItem'],
+      condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } },
+    }]);
+    expect(onWorkspaces.filter((s) => !s.actions.includes('dynamodb:PutItem'))).toStrictEqual([{
       actions: ['dynamodb:GetItem'],
       condition: {
         'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },

@@ -84,6 +84,7 @@ from jobs.workspace_delete.sweeps import (
     partition_has_rows,
     plans_left,
     unthrottled,
+    watermark_listings,
 )
 from jobs.workspace_export.pages import items
 from shared import workspace_deletes
@@ -102,7 +103,6 @@ from shared.workspace import ACTIVE
 from shared.workspace_credentials import list_parameter_names
 from shared.ws_repo import (
     LOOKUP_SORT_KEY,
-    WATERMARK_DIRECTORY,
     WORKSPACE_FIELD,
     ExportObjects,
     WorkspaceObjectVersions,
@@ -543,6 +543,12 @@ def _partition(partition: Callable[[WorkspaceScope], str]) -> Check:
     return lambda run, _start: (int(partition_has_rows(run.ctx.aggregates, partition(run.scope))), None)
 
 
+def _watermark_listings_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
+    """Each watermark listing still holding a row (every plugin's, and since 8.00.00 the inbox senders' own)."""
+    left = sum(int(partition_has_rows(run.ctx.aggregates, listing)) for listing in watermark_listings(run.scope))
+    return left, None
+
+
 def _owner_list_left(owners: OwnerList) -> Check:
     """An owner-list entry's list is deleted last, so a list still there means its sweep did not finish."""
     return lambda run, _start: (int(partition_has_rows(owners.view_of(run.ctx), owners.list_partition(run.scope))),
@@ -647,7 +653,7 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('counters', _listed('counter', 'aggregates')),
     *((name, _listed(name, PARTITION_FAMILY_TABLES.get(name, 'aggregates'))) for name in PARTITION_FAMILIES),
     *((name, _owner_list_left(owners)) for name, owners in OWNER_LISTS.items()),
-    ('watermarks', _partition(lambda scope: scope.key(WATERMARK_DIRECTORY))),
+    ('watermarks', _watermark_listings_left),
     ('memory', _memory_left),
     ('exports', _exports_left),
     ('objects', _objects_left('objects')),

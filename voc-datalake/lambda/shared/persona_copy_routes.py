@@ -97,13 +97,20 @@ def _is_owner_or_member(meta: dict, caller: Caller) -> bool:
 
 def _copy(*, source: str, scope: persona_copy.SourceScope, name: str, ids: list[str], target: str,
           workspace: WorkspaceScope | None) -> list[dict]:
-    """The copy within one scope: the source and the target both in ``workspace`` (the deployment's when None)."""
+    """The copy within one scope: the source and the target both in ``workspace`` (the deployment's when None). A
+    copy from the company library carries only the reviews the copier may open (G29, ``as_reader_sees``)."""
     return persona_copy.copy_personas(
         _table(), get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''),
         source_container=source, source_scope=scope, source_project_name=name,
         persona_ids=ids, target_container=target, copied_by=_caller().subject,
-        workspace=workspace, source_workspace=workspace,
+        workspace=workspace, source_workspace=workspace, as_seen=_as_copier_sees if scope == 'company' else None,
     )
+
+
+def _as_copier_sees(personas: list[dict]) -> list[dict]:
+    """Library personas as this request's caller may see them (``company_personas_routes.as_reader_sees``)."""
+    return company_personas_routes.as_reader_sees(personas, app.current_event.raw_event,
+                                                  company_personas_routes.request_scope())
 
 
 def promote(project_id: str, persona_id: str) -> list[dict]:

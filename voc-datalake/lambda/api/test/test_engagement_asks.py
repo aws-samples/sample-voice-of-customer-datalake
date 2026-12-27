@@ -19,6 +19,7 @@ from engagement_fixtures import (
 
 from shared import participants_send
 from shared.participants_asks import RESPONSE_SK, token_key
+from shared.ws_repo import WorkspaceScope
 
 
 @pytest.fixture
@@ -338,7 +339,7 @@ def test_a_deployment_cap_refusal_gives_the_sender_claim_back(world, lambda_cont
 
 def test_an_ask_without_a_sender_counts_against_the_deployment_cap_only(world):
     from shared.participants_asks import claim_send
-    assert claim_send(world.participants, 5, '') is None
+    assert claim_send(world.participants, 5, '', workspace=None) is None
     assert _send_counts(world) == {'COUNT': 1}
 
 
@@ -353,8 +354,46 @@ def test_a_failing_deployment_claim_gives_the_sender_claim_back_and_propagates(w
 
     monkeypatch.setattr(participants_asks, '_claim', deployment_claim_fails)
     with pytest.raises(ClientError):
-        participants_asks.claim_send(world.participants, 5, 'sub-1')
+        participants_asks.claim_send(world.participants, 5, 'sub-1', workspace=None)
     assert _send_counts(world) == {'SENDER#sub-1': 0}
+
+
+# ── A workspace's own daily cap (G24) ─────────────────────────────────────────
+
+WS_A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+WS_B = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
+
+
+def test_a_workspaces_sends_count_against_its_own_cap_never_another_workspaces(world):
+    from shared.participants_asks import claim_send
+    assert [claim_send(world.participants, 2, '', workspace=WS_A) for _ in range(3)] == [None, None, 'daily_cap']
+    assert claim_send(world.participants, 2, '', workspace=WS_B) is None
+    assert _send_counts(world) == {'COUNT': 3, f'SCOPE#{WS_A.ws}': 2, f'SCOPE#{WS_B.ws}': 1}
+
+
+def test_a_workspaces_send_is_refused_at_the_deployments_ceiling_and_gives_its_own_claims_back(world):
+    from datetime import UTC, datetime
+
+    from shared.participants_asks import DEPLOYMENT_DAILY_CEILING, claim_send
+    day = datetime.now(UTC).date().isoformat()
+    world.participants.put_item(Item={'pk': f'SENDCOUNT#{day}', 'sk': 'COUNT', 'count': DEPLOYMENT_DAILY_CEILING})
+    assert claim_send(world.participants, 500, 'sub-1', workspace=WS_A) == 'daily_cap'
+    assert _send_counts(world) == {'COUNT': DEPLOYMENT_DAILY_CEILING, 'SENDER#sub-1': 0, f'SCOPE#{WS_A.ws}': 0}
+
+
+def test_the_deployments_ceiling_is_the_most_one_scope_may_set():
+    from shared.participants_asks import DEPLOYMENT_DAILY_CEILING
+    from shared.participants_settings import MAX_DAILY_CAP
+    assert DEPLOYMENT_DAILY_CEILING == MAX_DAILY_CAP == 5000
+
+
+def test_the_scopes_count_today_is_its_own(world):
+    from shared.participants_asks import claim_send, sent_today, sent_today_by_everyone
+    claim_send(world.participants, 5, '', workspace=WS_A)
+    claim_send(world.participants, 5, '', workspace=None)
+    counts = (sent_today(world.participants, workspace=WS_A), sent_today(world.participants, workspace=WS_B),
+              sent_today(world.participants, workspace=None), sent_today_by_everyone(world.participants))
+    assert counts == (1, 0, 2, 2)
 
 
 def test_the_job_continues_with_a_cursor(world, lambda_context, monkeypatch):

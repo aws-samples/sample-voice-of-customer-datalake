@@ -249,9 +249,9 @@
         "jsonld": "JSON-LD (datos de reseñas estructurados)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)",
-        "web_reviews": "Página de reseñas web"
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)",
+        "review_page": "Página de reseñas web"
       },
       "sort": {
         "most_recent": "Más recientes",
@@ -285,8 +285,11 @@
         "url": "URL de la página de reseñas",
         "max_pages": "Máx. páginas por ejecución",
         "max_reviews": "Límite de reseñas",
-        "radar_brand": "Fuente de Radar"
-      }
+        "radar_brand": "Fuente de Radar",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Respetado: se omiten las páginas que el sitio no permite",
+      "robotsIgnored": "Ignorado: se descargan las páginas que el robots.txt del sitio no permite"
     },
     "users": {
       "userFields": "Datos del usuario",
@@ -669,6 +672,15 @@
     "set_prototype_walkthrough": {
       "title": "Guardar un recorrido del prototipo",
       "titleRemove": "Quitar el recorrido del prototipo"
+    },
+    "restore_document_version": {
+      "title": "Restaurar una versión anterior"
+    },
+    "update_prototype_pin": {
+      "title": "Responder a un pin del prototipo",
+      "titleReply": "Responder a un pin de un tester",
+      "titleResolve": "Resolver un pin de un tester",
+      "titleReopen": "Reabrir un pin de un tester"
     },
     "draft_feedback_form": {
       "title": "Crear un formulario de opinión",

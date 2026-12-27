@@ -859,6 +859,18 @@ describe('truncation is reported (mirrors metrics_handler._scan_recent_items is_
     warn.mockRestore();
   });
 
+  it('answers a micro-feedback answer by its id as a missing id (8.00.00, G215)', async () => {
+    // Only its form's own pages read it by id (lambda/shared/app_feedback_tag.py `readable_by_id`); the date scan
+    // that follows leaves it out too.
+    const feedbackId = 'abcdef1234567890abcdef1234567890';
+    const answer = makeFeedbackItem({ feedback_id: feedbackId, source_platform: 'feedback_form', tags: [' VOC_APP '] });
+    const docClient = createMockDocClient([[answer], [answer]]);
+
+    const result = await runSearch(docClient, { query: feedbackId }, { days: 7 });
+
+    expect(result.items).toStrictEqual([]);
+  });
+
   it('still falls through to the date scan when the ID index has no such row', async () => {
     const feedbackId = 'abcdef1234567890abcdef1234567890';
     const inWindow = makeFeedbackItem({ feedback_id: 'd'.repeat(32) });

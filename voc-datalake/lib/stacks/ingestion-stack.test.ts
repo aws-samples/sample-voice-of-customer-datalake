@@ -14,6 +14,8 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 import {
   IMPORT_ABORT_MULTIPART_DAYS,
+  IMPORT_ARCHIVE_GLACIER_DAYS,
+  IMPORT_ARCHIVED_TAG,
   IMPORT_NONCURRENT_VERSION_DAYS,
   IMPORT_STAGED_EXPIRATION_DAYS,
   S3_IMPORT_BUCKET_ENV,
@@ -87,6 +89,23 @@ describe('VocIngestionStack S3 import bucket', () => {
       },
       { Id: 'remove-expired-delete-markers', Status: 'Enabled', ExpiredObjectDeleteMarker: true },
       expect.objectContaining({ Id: 'move-processed-to-glacier', Prefix: 'processed/' }),
+    ]));
+  });
+
+  it('moves the tagged workspace archive copies to Glacier on the root archive day', () => {
+    // G223: a prefix rule cannot name ws/{ws}/processed/, so the copies carry IMPORT_ARCHIVED_TAG.
+    expect(IMPORT_ARCHIVE_GLACIER_DAYS).toBe(30);
+    expect(bucket.Properties.LifecycleConfiguration.Rules).toStrictEqual(expect.arrayContaining([
+      expect.objectContaining({
+        Id: 'move-tagged-archive-to-glacier',
+        Status: 'Enabled',
+        TagFilters: [{ Key: IMPORT_ARCHIVED_TAG, Value: 'true' }],
+        Transitions: [{ StorageClass: 'GLACIER', TransitionInDays: IMPORT_ARCHIVE_GLACIER_DAYS }],
+      }),
+      expect.objectContaining({
+        Id: 'move-processed-to-glacier',
+        Transitions: [{ StorageClass: 'GLACIER', TransitionInDays: IMPORT_ARCHIVE_GLACIER_DAYS }],
+      }),
     ]));
   });
 
@@ -543,18 +562,21 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
       .toStrictEqual(deletes.map(() => ['CIRCUIT#*', `WS#${ONE_WORKSPACE}#CIRCUIT#*`]));
   });
 
-  it('lets every ingestor role put raw objects only under raw/ and ws/{one id}/raw/ (no read, no delete)', () => {
+  it('lets every ingestor role put raw objects only under raw/ and ws/{one id}/raw/, and (8.00.00, G210) the quarantine (no read, no delete)', () => {
     const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
     const rawGrants = (action: string) => grantsOf(template, action)
       .filter((grant) => grant.roles.some((role) => roleIds.has(role)) && JSON.stringify(grant.resource).includes('RawData'));
-    // One statement per role (the two prefixes folded into one by CDK's policy minimization).
+    // One statement per role (the prefixes folded into one by CDK's policy minimization).
     const puts = rawGrants('s3:PutObject').map((grant) => JSON.stringify(grant.resource));
     expect(puts).toHaveLength(roleIds.size);
     const workspaceRaw = `/ws/${ONE_WORKSPACE}/raw/*`;
+    // A redact source's message kept before its drop (lambda/shared/quarantine.py): the deployment's and one workspace's.
+    const quarantine = ['"/quarantine/*"', `/ws/${ONE_WORKSPACE}/quarantine/*`];
     for (const resource of puts) {
       expect([resource.includes(workspaceRaw), resource.includes('"/raw/*"')]).toStrictEqual([true, true]);
-      expect(resource.split(workspaceRaw).join('').split('"/raw/*"').join(''), 'no other raw-bucket prefix')
-        .not.toMatch(/\/[a-z*?_]+\/?\*?"/);
+      expect(quarantine.map((place) => resource.includes(place))).toStrictEqual([true, true]);
+      const others = [workspaceRaw, '"/raw/*"', ...quarantine].reduce((left, place) => left.split(place).join(''), resource);
+      expect(others, 'no other raw-bucket prefix').not.toMatch(/\/[a-z*?_]+\/?\*?"/);
     }
     const readsOrDeletes = ['s3:GetObject*', 's3:DeleteObject*', 's3:DeleteObject'].flatMap((action) => rawGrants(action));
     expect(readsOrDeletes).toStrictEqual([]);

@@ -23,6 +23,8 @@ from shared.test.source_profile_fixtures import seeded_source_profiles
 
 BUCKET = 'raw-bucket'
 REFUSED = 'test_source#refused_runs'
+#: The source's runs in a row held back by such items (8.00.00: an item whose id changes every run)
+HELD = 'test_source#refused_held_runs'
 #: test_source under a policy that keeps no raw copy (redact, a workspace source's default with no profile)
 REDACT = [{'id': 'test_source', 'label': 'Test', 'pii': 'redact'}]
 
@@ -164,11 +166,14 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
             second = run(ingestor_aws, store, reviews(3), send=send)
             third, [row], counted, _ = run(ingestor_aws, store, reviews(3), send=send)
         assert [type(outcome) for outcome, *_ in (first, second)] == [RuntimeError, RuntimeError]
-        assert (third, row['errors'], counted) == (
+        [line] = row['errors']
+        assert (third, line.split('; its redacted message is kept at ')[0], counted) == (
             {'status': 'success', 'items_processed': 2},
-            [('r1: dropped, SQS refused it (InvalidMessageContents) on 3 runs in a row; no raw copy was kept by the '
-              "source's policy (test_source)")],
+            ('r1: dropped, SQS refused it (InvalidMessageContents) on 3 runs in a row; no raw copy was kept by the '
+             "source's policy (test_source)"),
             [('source=test_source', 1), ('outcome=dropped', 1)])
+        # (8.00.00, G210) a redact source's message is kept in quarantine before the drop, its key on the line
+        assert line.split('; its redacted message is kept at ')[1].startswith('quarantine/test_source/')
         assert (store.values['test_source#newest'], store.values[REFUSED]) == ('2025-01-01T00:02:00Z', '{"r1": 4}')
 
     def test_read_again_after_its_drop_it_is_dropped_at_once_and_only_logged(self, ingestor_aws, store):
@@ -210,7 +215,7 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
         with seeded_source_profiles(REDACT):
             outcomes = [run(ingestor_aws, store, reviews(3), send=send)[:3] for _ in range(2)]
         assert ([(type(outcome), completed, counted) for outcome, completed, counted in outcomes], store.values) == (
-            [(RuntimeError, [], [])] * 2, {REFUSED: '{"r1": 2}'})
+            [(RuntimeError, [], [])] * 2, {REFUSED: '{"r1": 2}', HELD: '2'})
 
     def test_beside_one_set_aside_each_is_counted_in_its_own_series(self, ingestor_aws, store):
         store.values[REFUSED] = '{"r1": 2}'
@@ -231,7 +236,7 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
             outcome, completed, counted, _ = run(ingestor_aws, store, reviews(3),
                                                  send=refusing('InvalidMessageContents', {'r1', 'r2'}))
         assert (type(outcome), completed, counted, store.values) == (
-            RuntimeError, [], [], {REFUSED: '{"r1": 3, "r2": 1}'})
+            RuntimeError, [], [], {REFUSED: '{"r1": 3, "r2": 1}', HELD: '1'})
 
     def test_a_drop_in_one_batch_keeps_its_count_when_a_later_batch_fails(self, ingestor_aws, store):
         store.values[REFUSED] = '{"r0": 2}'
@@ -239,7 +244,8 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
             outcome, _, counted, _ = run(ingestor_aws, store, reviews(101),
                                          send=refusing('InvalidMessageContents', {'r0', 'r100'}))
         assert (type(outcome), counted, store.values) == (
-            RuntimeError, [('source=test_source', 1), ('outcome=dropped', 1)], {REFUSED: '{"r0": 3, "r100": 1}'})
+            RuntimeError, [('source=test_source', 1), ('outcome=dropped', 1)],
+            {REFUSED: '{"r0": 3, "r100": 1}', HELD: '1'})
 
     def test_a_run_that_fails_otherwise_never_counts_toward_the_bound(self, ingestor_aws, store):
         refused = refusing('InvalidMessageContents', {'r1'})
@@ -248,7 +254,7 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
             for _ in range(3):
                 run(ingestor_aws, store, reviews(3), send=refusing('AccessDenied', {'r1'}))
             outcome, completed, _, _ = run(ingestor_aws, store, reviews(3), send=refused)
-        assert (type(outcome), completed, store.values) == (RuntimeError, [], {REFUSED: '{"r1": 2}'})
+        assert (type(outcome), completed, store.values) == (RuntimeError, [], {REFUSED: '{"r1": 2}', HELD: '2'})
 
     def test_a_run_that_completes_ends_its_own_items_runs_in_a_row_only(self, ingestor_aws, store):
         # (a run in parts, such as the app reviews': another part's item keeps its count)
@@ -301,7 +307,8 @@ class TestARefusedItemWhoseSourceKeepsNoRawCopy:
         with seeded_source_profiles(workspaces={WS: REDACT}), patch('_shared.sqs_utils.metrics'), \
                 pytest.raises(RuntimeError):
             ingestor.run()
-        assert events == ['list test_source#refused_runs', f'put WS#{WS}#test_source#refused_runs']
+        assert events == ['list test_source#refused_runs', f'put WS#{WS}#test_source#refused_runs',
+                          'list test_source#refused_held_runs', f'put WS#{WS}#test_source#refused_held_runs']
 
 
 class TestARefusedItemWithNoRawObjectForAnotherCause:

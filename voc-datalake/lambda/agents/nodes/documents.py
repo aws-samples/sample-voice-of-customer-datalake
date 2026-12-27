@@ -35,7 +35,7 @@ from agents.nodes.base import (
     done,
     job_document_id,
     job_methodology,
-    scope_categories,
+    scope_selection,
     started_job,
 )
 from shared.ai_writing import AUTONOMOUS_REFUSAL_PREFIX, GATED_DOC_TYPES
@@ -123,7 +123,8 @@ def start_document(ctx: NodeContext, doc_type: str, *, revision_of: str | None =
         **({'length_budget_words': budget} if budget is not None else {}),
         'data_sources': {'feedback': True, 'personas': bool(persona_ids),
                          'research': bool(references), 'documents': bool(references)},
-        'feedback_categories': scope_categories(ctx.agent),
+        **scope_selection(ctx.agent, sources_key='feedback_sources', categories_key='feedback_categories',
+                          subcategories_key='feedback_subcategories'),
         'days': days if isinstance(days, int) else DEFAULT_DAYS,
         'selected_persona_ids': persona_ids[:20],
         'selected_document_ids': references,

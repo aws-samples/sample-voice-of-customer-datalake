@@ -8,6 +8,7 @@ test; they import them from here instead.
     pk = PRIORITIZATION
     sk = ROW#{row_id}                        one record per row (a project's documents)
     sk = BALLOT#{row_id}#{kind}:{subject}    one ballot per reviewer per row
+    sk = ROWCOUNT#{project_id}               how many rows the project holds (8.00.00)
 
 Rows sit in the SAME partition as their ballots on purpose: the page reads the partition
 whole, so rows arrive with the ballots in one query, and a row and the ballots keyed to it
@@ -18,6 +19,10 @@ from typing import Final
 PRIORITIZATION_PK: Final = 'PRIORITIZATION'
 BALLOT_SK_PREFIX: Final = 'BALLOT#'
 ROW_SK_PREFIX: Final = 'ROW#'
+# A project's row count (8.00.00, shared/prioritization_row_counts.py): ``ROWCOUNT#{project_id}`` / ``rows``. Never
+# ``ROW#``-prefixed, so no row reader takes it for a row.
+ROW_COUNT_SK_PREFIX: Final = 'ROWCOUNT#'
+ROW_COUNT_FIELD: Final = 'rows'
 
 # The mark a row carries once a ballot has landed on it: the freeze's race half. A
 # composition change is one conditional update carrying `attribute_not_exists(first_ballot_at)`,

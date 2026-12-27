@@ -707,8 +707,37 @@ class GitHubApps:
                         if not truncated and str(c['repository']).lower() not in {r.lower() for r in covered}]
         if len(slugs) == 1 and actor is not None:
             self._renamed(item, slugs.pop(), actor)
+        if actor is not None:
+            self._move_hook(app_id, actor)
         issues = self._follow(app_id, actor) if actor is not None else None
         return {'repositories': sorted(repositories), 'missing': sorted(missing), 'issues': issues}
+
+    def _move_hook(self, app_id: str, actor: Actor) -> None:
+        """(8.00.00) An App of a workspace with a hook has it on its workspace's endpoint (``hook_url``): an App made
+        there before 8.00.00 had it on the deployment's address, where its deliveries are refused. The token function
+        reads it with the App's JWT and moves it only when it differs; a move is recorded on the App's row
+        (``hook_url``) with its audit row. Best effort: a refusal is logged and the next check tries again."""
+        expected = hook_url(self._webhook_url, current_ws())
+        item = self._app(app_id)   # (read again: a rename just above may have moved its version)
+        if (not expected or expected == self._webhook_url or item.get('webhook') is not True
+                or item.get('hook_url') == expected):
+            return   # (the deployment's own App, no webhook deployed, an App made with no hook, or moved already)
+        try:
+            moved = dig(self._tokens({'action': 'move_hook', 'app_id': app_id, 'url': expected}), 'moved') is True
+        except ConnectionRefused as refused:
+            logger.warning('engineering GitHub App hook not moved', extra={'app_id': app_id, 'kind': refused.kind})
+            return
+        if not moved:
+            return
+        at = _iso(self._clock())
+        version = int(item.get('version', 0)) + 1
+        updated = {**item, 'hook_url': expected, 'updated_at': at, 'updated_by': display_name(actor.name),
+                   'version': version}
+        audit = audit_row({'app_id': app_id}, 'github_app_hook_moved', {'hook_url': expected}, actor, at, version)
+        try:
+            self._write(updated, item, audit)
+        except ConnectionRefused:
+            logger.warning('engineering GitHub App hook moved but not recorded', extra={'app_id': app_id})
 
     def _renamed(self, item: Mapping[str, Any], slug: str, actor: Actor) -> None:
         """Record ``slug``, the one GitHub reports now, when the App's row names another (the App was renamed on

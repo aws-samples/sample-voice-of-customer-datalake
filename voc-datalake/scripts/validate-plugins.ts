@@ -6,9 +6,10 @@
  * - Manifest schema validity
  * - Folder name matches manifest ID
  * - Infrastructure limits
- * - Optionally: code integrity
- * 
- * Run: npx ts-node scripts/validate-plugins.ts [--verify-integrity]
+ * - The platform release a manifest needs (`minPlatformVersion`)
+ * - Code integrity, for every manifest that records a hash (the synth checks it too)
+ *
+ * Run: npx ts-node scripts/validate-plugins.ts
  */
 
 import * as path from 'path';
@@ -17,17 +18,11 @@ import { loadPlugins } from '../lib/plugin-loader';
 const pluginsDir = path.join(__dirname, '../plugins');
 
 function main() {
-  const args = process.argv.slice(2);
-  const verifyIntegrity = args.includes('--verify-integrity');
-
   console.log('Validating plugins...');
   console.log(`Plugins directory: ${pluginsDir}`);
-  if (verifyIntegrity) {
-    console.log('Integrity verification: ENABLED');
-  }
 
   try {
-    const plugins = loadPlugins(pluginsDir, { verifyIntegrity });
+    const plugins = loadPlugins(pluginsDir);
 
     console.log('\n✓ All plugins valid!\n');
     console.log('Summary:');

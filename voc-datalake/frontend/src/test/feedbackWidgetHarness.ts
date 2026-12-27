@@ -8,7 +8,8 @@
  * - `data-browser-language` / `data-browser-languages` (comma list): the browser's languages (default en-US);
  * - `data-media`: words the matchMedia stub matches ('reduce', 'fine', 'dark'); `setDeviceDark` changes 'dark' and
  *   fires the listeners the widget added (a device switching between light and dark);
- * - `data-config-mode="reject"`: the config fetch fails;
+ * - `data-config-mode="reject"`: the config fetch fails; `"reject-once"`: its first call fails, the next ones
+ *   answer; `"busy-once"`: its first call answers 429, the next ones answer;
  * - `data-submit="reject"`: the submission fails at the network; `data-submit-status` / `data-submit-body`: its answer;
  * - `data-beacon="refuse"`: navigator.sendBeacon refuses (returns false), so the widget falls back to a keepalive fetch.
  * Every fetch is recorded on `<body data-calls>` (URL, method, parsed body), and every navigator.sendBeacon on
@@ -88,6 +89,9 @@ function stubs(answer: unknown): string {
     '  d.calls = JSON.stringify(calls);',
     '  if (!(init && init.body)) {',
     "    if (d.configMode === 'reject') return Promise.reject(new TypeError('Failed to fetch'));",
+    "    var first = !d.configAsked; d.configAsked = '1';",
+    "    if (first && d.configMode === 'reject-once') return Promise.reject(new TypeError('Failed to fetch'));",
+    "    if (first && d.configMode === 'busy-once') return Promise.resolve({ ok: false, status: 429, json: function () { return Promise.resolve({ message: 'Too Many Requests' }); } });",
     `    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(${jsLiteral(answer)}); } });`,
     '  }',
     "  if (d.submit === 'reject') return Promise.reject(new TypeError('Failed to fetch'));",

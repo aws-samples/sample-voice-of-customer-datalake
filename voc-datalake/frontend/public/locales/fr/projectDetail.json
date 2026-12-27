@@ -926,6 +926,8 @@
     "hint": "Les testeurs cliquent sur un élément du prototype et laissent un commentaire. Les agents révisent le prototype à partir des épingles ouvertes.",
     "empty": "Aucune épingle pour l’instant. Cliquez sur Feedback dans le prototype pour en déposer une.",
     "loadFailed": "Impossible de charger les épingles.",
+    "more": "Afficher plus d’épingles",
+    "moreFailed": "Impossible de charger plus d’épingles. Réessayez.",
     "status": {
       "open": "Ouverte",
       "addressed": "Traitée",

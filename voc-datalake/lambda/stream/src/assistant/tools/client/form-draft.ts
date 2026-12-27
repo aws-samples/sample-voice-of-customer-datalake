@@ -31,7 +31,10 @@ function draftFeedbackForm(): ClientToolDefinition {
       + `(3-7 questions), one thing per question, choices before open text, a thank-you ending. Question types: `
       + `open_text {long, input_type, placeholder?}; single_select / multi_select {options: 1-${L.maxOptions} {code, label}, other?, none? (multi), display?, min?/max? (multi)}; `
       + 'rating {scale: star|number|smiley, range: 3|4|5|7|10}; nps; csat; ces; statement {cta?}; consent {label}; '
-      + 'contact_info {fields: {name, email, phone, company}: {show, required}}. Ids: questions q_<words>, endings '
+      + 'contact_info {fields: {name, email, phone, company}: {show, required}}; '
+      + `matrix {rows: 1-${L.maxMatrixRows} {code, label}, columns: ${L.minMatrixColumns}-${L.maxMatrixColumns} {code, label, `
+      + `score? (-${L.matrixScoreLimit} to ${L.matrixScoreLimit})}, shuffle_rows?, display?: auto|grid|stacked, min_rows? `
+      + '(an optional matrix only)}, one scale for several statements. Ids: questions q_<words>, endings '
       + 'end_<words>, option codes snake_case ("other" and "none" are reserved). Logic: rules {when: {op, value?}, '
       + 'then: {jump_to: a LATER question id or an ending id}}, the first match wins. Addresses https only. The '
       + 'approval card lets the user rename it, leave questions out or open it in the form builder; approving creates '

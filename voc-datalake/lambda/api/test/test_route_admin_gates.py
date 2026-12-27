@@ -188,6 +188,23 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     }),
     # "Use Fable for the judgement seats" (7.616.00): an admin's, through the engineering gate.
     'agents_engineering_judgement_routes.py': frozenset({'PUT /agents/engineering/judgement-fable'}),
+    # A person's curation (8.00.00, G204), each through the engineering gate (``require_engineering_admin``): the agents'
+    # memory and its retention pass, a skill promoted to the shared skill, a knowledge pack edited, a run's caps raised
+    # and the cross-run Learn pass started by hand.
+    'agents_engineering_memory_routes.py': frozenset({
+        'POST /agents/engineering/memory/<connection_id>',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/approve',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/edit',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/forget',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/restore',
+        'POST /agents/engineering/memory/<connection_id>/retention',
+    }),
+    'agents_engineering_curation_routes.py': frozenset({
+        'POST /agents/engineering/skills/<role>/versions/<version>/promote',
+        'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/edit',
+    }),
+    'agents_engineering_caps_routes.py': frozenset({'POST /agents/engineering/<run_id>/caps'}),
+    'agents_engineering_learn_routes.py': frozenset({'POST /agents/engineering/learn'}),
     # The deployment's start theme (Administration → General): every person sees it until they pick their own.
     'appearance_routes.py': frozenset({'PUT /settings/appearance'}),
     # The platform's retention windows (7.133.00, included by settings_handler.py): the deployment's `admins` acting
@@ -210,8 +227,11 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     # an admin or the form's creator.)
     # An imported form's rows (7.67.00, the import wizard, #242: importing writes customer data): an admin acting as
     # themselves (`_require_import_admin` -> `_require_test_link_admin`, and no delegated caller).
+    # A form's daily response cap (8.00.00): each response past it is a model call, so an admin acting as themselves
+    # (`_require_admin_acting_as_themselves` -> `_require_test_link_admin`, and no delegated caller).
     'feedback_form_handler.py': frozenset({'POST /feedback-forms/<form_id>/test-link',
-                                           'POST /feedback-forms/<form_id>/import'}),
+                                           'POST /feedback-forms/<form_id>/import',
+                                           'POST /feedback-forms/<form_id>/daily-limit'}),
     # Company personas (since 5.60.00): only admins write the shared library; promote copies into it.
     'company_personas_routes.py': frozenset({
         'POST /company-personas/generate', 'POST /company-personas/import',
@@ -289,6 +309,10 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
         'POST /settings/design-system/references/<ref_id>/apply', 'POST /settings/design-system/references/<ref_id>/logo',
         'DELETE /settings/design-system/references/<ref_id>', 'PUT /settings/dimensions',
         'PUT /settings/sources', 'POST /settings/erasure',
+        # 8.00.00: an admin's resolution of an erasure's unfinished participants part (shared/erasure_resolution.py).
+        'POST /settings/erasure/<job_id>/resolve-participants',
+        # 8.00.00: an admin's lift of a person's refusal to the agents' memory (shared/erasure_lift.py).
+        'POST /settings/erasure/agent-memory-lift',
         'PUT /settings/email-inbox', 'POST /settings/email-inbox/feedback-type-dimension',
     }),
     'users_handler.py': frozenset({
@@ -918,6 +942,8 @@ WORKSPACE_SCOPED: dict[str, frozenset[str]] = {
         'GET /feedback-forms/<form_id>/report', 'GET /feedback-forms/<form_id>/compare',
         # 7.67.00: an imported form's rows, its admins (ADMIN_ONLY).
         'POST /feedback-forms/<form_id>/import',
+        # 8.00.00: a form's daily response cap, its admins (ADMIN_ONLY).
+        'POST /feedback-forms/<form_id>/daily-limit',
     }),
     # The manual import (7.67.00): every route imports into the request's workspace, its admins only (ADMIN_ONLY and
     # ADMIN_ONLY_READS, the two-path gate first), raw copies under the workspace's bronze root, each queued message
@@ -989,7 +1015,8 @@ def _resolves(source: str) -> bool:
 #: workspace's items only and see its jobs only.
 WORKSPACE_PARTIAL: dict[str, tuple[str, str, frozenset[str]]] = {
     'settings_handler.py': ('_erasure_workspace', ERASURE_GATE, frozenset({
-        'POST /settings/erasure', 'GET /settings/erasure',
+        'POST /settings/erasure', 'GET /settings/erasure', 'POST /settings/erasure/<job_id>/resolve-participants',
+        'POST /settings/erasure/agent-memory-lift',
     })),
 }
 

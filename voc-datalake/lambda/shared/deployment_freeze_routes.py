@@ -185,6 +185,20 @@ _ENGINEERING: Final = ('the engineering agents\' rows, runs, connections and Git
 #: (shared/participants_access.py ``participants_scope``): lambda/api/test/test_freeze_route_inventory.py lists all
 #: of them as honouring the header.
 
+#: (8.00.00, G204) A person's curation's write routes, by file (each in the freeze's two tables below).
+CURATION_MEMORY_WRITES: Final = (
+    'POST /agents/engineering/memory/<connection_id>',
+    'POST /agents/engineering/memory/<connection_id>/<memory_id>/approve',
+    'POST /agents/engineering/memory/<connection_id>/<memory_id>/edit',
+    'POST /agents/engineering/memory/<connection_id>/<memory_id>/forget',
+    'POST /agents/engineering/memory/<connection_id>/<memory_id>/restore',
+    'POST /agents/engineering/memory/<connection_id>/retention',
+)
+CURATION_WRITES: Final = (
+    'POST /agents/engineering/skills/<role>/versions/<version>/promote',
+    'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/edit',
+)
+
 DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
     'agents_handler.py': (
         f"{_ENGINEERING}; and a plan's rows are the deployment's PLAN# partition, a workspace only tagged on them",
@@ -220,6 +234,13 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
         'POST /agents/engineering/docs/<connection_id>/publish',
     })),
     'agents_engineering_registry_routes.py': (_ENGINEERING, frozenset({'POST /agents/engineering/registry/cards'})),
+    # (8.00.00, G204) A person's curation: the agents' memory and its retention pass, a skill promoted, a pack edited, a
+    # run's caps raised, a Learn pass started: voc-engineering's rows of the request's engineering scope, as the
+    # skills' and the knowledge packs' decisions above.
+    'agents_engineering_memory_routes.py': (_ENGINEERING, frozenset(CURATION_MEMORY_WRITES)),
+    'agents_engineering_curation_routes.py': (_ENGINEERING, frozenset(CURATION_WRITES)),
+    'agents_engineering_caps_routes.py': (_ENGINEERING, frozenset({'POST /agents/engineering/<run_id>/caps'})),
+    'agents_engineering_learn_routes.py': (_ENGINEERING, frozenset({'POST /agents/engineering/learn'})),
     'agents_engineering_run_routes.py': (_ENGINEERING, frozenset({
         'POST /agents/engineering/<run_id>/steer', 'POST /agents/engineering/<run_id>/restart',
     })),
@@ -351,6 +372,11 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
         **_place("the deployment's erasure by email, kept as its job record, which reaches default's copies too; by "
                  'any other field the route refuses it after the move (settings_handler.py '
                  '_refuse_a_deployment_erasure_past_the_move)', _AGG, 'jobs_records', 'POST /settings/erasure'),
+        **_place("an admin's resolution of a deployment erasure job's participants part (8.00.00), kept on the job's "
+                 'record and its own audit row', _AGG, 'jobs_records', 'POST /settings/erasure/<job_id>/resolve-participants'),
+        **_place("an admin's lift of a person's refusal to the agents' memory (8.00.00, shared/erasure_lift.py): the "
+                 "deployment's tombstone's lift and its audit row, kept for good; with a header the workspace's own",
+                 'voc-engineering', 'audit', 'POST /settings/erasure/agent-memory-lift'),
     },
     'retention_windows_routes.py': _place("the platform's retention windows", _AGG, 'platform',
                                           'PUT /settings/retention-windows'),
@@ -469,6 +495,16 @@ MOVED_EVEN_WITH_A_HEADER: Final[dict[str, dict[str, Placement]]] = {
     'agents_engineering_registry_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
                                                     'POST /agents/engineering/registry/cards',
                                                     message=ENGINEERING_MOVED_MESSAGE),
+    # (8.00.00, G204) A person's curation, as the skills' and the knowledge packs' decisions.
+    'agents_engineering_memory_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+                                                  *CURATION_MEMORY_WRITES, message=ENGINEERING_MOVED_MESSAGE),
+    'agents_engineering_curation_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+                                                    *CURATION_WRITES, message=ENGINEERING_MOVED_MESSAGE),
+    'agents_engineering_caps_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+                                                'POST /agents/engineering/<run_id>/caps',
+                                                message=ENGINEERING_MOVED_MESSAGE),
+    'agents_engineering_learn_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+                                                 'POST /agents/engineering/learn', message=ENGINEERING_MOVED_MESSAGE),
     'agents_engineering_run_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
                                                'POST /agents/engineering/<run_id>/steer',
                                                'POST /agents/engineering/<run_id>/restart',

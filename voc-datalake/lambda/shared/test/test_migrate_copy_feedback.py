@@ -137,6 +137,27 @@ def test_each_item_is_copied_with_its_partitions_under_defaults_prefix(script, d
     assert (copy['gsi1sk'], copy['text'], copy['author']) == ('2026-01-02T10:00:00Z', 'Late again', 'Jane')
 
 
+def test_an_item_the_review_date_backfill_had_not_reached_is_keyed_on_its_review_day(script, deployment):
+    """(8.00.00) An item stored before the review-date index carries no ``gsi6pk``: its copy is keyed as the processor
+    keys one in a workspace (shared/review_date_index.py), here on its processing day (it has no source date)."""
+    run_copy_step(script, 'feedback', deployment.store, HOLDER)
+    ws = deployment.ws
+    copy = _copies(deployment)[(f'WS#{ws}#SOURCE#web', 'FEEDBACK#f1')]
+    assert (copy['gsi6pk'], copy['gsi6sk']) == (f'WS#{ws}#RDATE#2026-01-02', '2026-01-02#f1')
+
+
+def test_a_backfilled_review_day_is_kept_under_defaults_prefix(script):
+    """An item the backfill keyed (``RDATE#…``, which the keys' rewrite prefixes) is not keyed again; one with none is."""
+    scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+    keyed = {**_feedback('f9', '2026-01-02'), 'gsi4pk': scope.key('FEEDBACK', 'f9'),
+             'gsi5pk': scope.key('CHANNEL', 'web'), 'gsi6pk': scope.key('RDATE', '2025-11-30'),
+             'gsi6sk': '2025-11-30T08:00:00Z#f9', 'source_created_at': '2025-11-30T08:00:00Z'}
+    assert script._filled_indexes(keyed, scope) == {}
+    unkeyed = {key: value for key, value in keyed.items() if key not in ('gsi6pk', 'gsi6sk')}
+    assert script._filled_indexes(unkeyed, scope) == {
+        'gsi6pk': scope.key('RDATE', '2025-11-30'), 'gsi6sk': '2025-11-30T08:00:00Z#f9'}
+
+
 def test_each_object_link_names_its_copy(script, deployment):
     run_copy_step(script, 'feedback', deployment.store, HOLDER)
     ws = deployment.ws

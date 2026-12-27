@@ -11,11 +11,11 @@
  *    and `GET /projects/prioritization`.
  * 4. `projects_get_job` with an unknown job id: a tool error naming the route's 404, never a JSON-RPC error.
  * 5. `projects_generate` / `documents_revise_from_comments` / `documents_mark_comments_addressed` /
- *    `feedback_edit` / `prioritization_score` with the read token, and two names renamed in 6.10.00
- *    (`edit_feedback`, `generate` with `step: revise`): the handler's scope refusal of the tool they run
+ *    `feedback_edit` / `prioritization_score` with the read token: the handler's scope refusal
  *    (`<tool> needs a read-write token; this token is read-only`). The scope check runs before the
  *    route request is even built (mcp_global_handler.py `_check_allowed`), and each body could write
- *    nothing anyway (unknown step or project, no change, no scores, no thread).
+ *    nothing anyway (unknown step or project, no change, no scores, no thread). Two names 8.00.00 removed
+ *    (`edit_feedback`, `generate` with `step: revise`) are unknown tools: JSON-RPC -32602, audited `unknown`.
  * 6. `GET /connect/tokens/{id}` lists those calls (tool, outcome, project_id, at) and never an argument.
  *
  * Production-safe: the only writes are the two e2e-named tokens, ledger-recorded the moment their
@@ -241,25 +241,35 @@ test.describe('global MCP tools (6.04)', () => {
   })
 
   test('projects_generate, the review tools, feedback_edit and prioritization_score are refused for a read token', async () => {
-    // `as`: the tool an old name (renamed in 6.10.00) runs, and is refused and audited as.
-    const calls: Array<{ tool: string, as?: string, args: Record<string, unknown>, projectId: string | null }> = [
+    const calls: Array<{ tool: string, args: Record<string, unknown>, projectId: string | null }> = [
       // Each body could write nothing anyway: an unknown step or project, no change, no scores, no thread.
       { tool: 'projects_generate', args: { project_id: UNKNOWN_PROJECT, step: UNKNOWN_STEP, brief: ARGUMENT_MARKER }, projectId: UNKNOWN_PROJECT },
       { tool: 'documents_revise_from_comments', args: { project_id: UNKNOWN_PROJECT, document_id: ARGUMENT_MARKER }, projectId: UNKNOWN_PROJECT },
       { tool: 'documents_mark_comments_addressed', args: { project_id: UNKNOWN_PROJECT, document_id: ARGUMENT_MARKER, thread_ids: [] }, projectId: UNKNOWN_PROJECT },
       { tool: 'feedback_edit', args: { feedback_id: ARGUMENT_MARKER }, projectId: null },
       { tool: 'prioritization_score', args: { row_id: ARGUMENT_MARKER, scores: {} }, projectId: null },
-      { tool: 'edit_feedback', as: 'feedback_edit', args: { feedback_id: ARGUMENT_MARKER }, projectId: null },
-      { tool: 'generate', as: 'documents_revise_from_comments', args: { project_id: UNKNOWN_PROJECT, step: 'revise', document_id: ARGUMENT_MARKER }, projectId: UNKNOWN_PROJECT },
     ]
     for (const call of calls) {
       const answer = await callTool(secret(), call.tool, call.args)
-      const runs = call.as ?? call.tool
-      expectedAudit.push({ tool: runs, outcome: 'denied', projectId: call.projectId })
+      expectedAudit.push({ tool: call.tool, outcome: 'denied', projectId: call.projectId })
       expect(answer.status).toBe(200)
       expect(answer.rpcError, `${call.tool}: a tool result`).toBeUndefined()
       expect(answer.isError, `${call.tool}: isError`).toBe(true)
-      expect(answer.text).toBe(`${runs} needs a read-write token; this token is read-only`)
+      expect(answer.text).toBe(`${call.tool} needs a read-write token; this token is read-only`)
+    }
+  })
+
+  test('a name 8.00.00 removed is an unknown tool, audited as unknown, and runs nothing', async () => {
+    const removed: Array<{ tool: string, args: Record<string, unknown> }> = [
+      { tool: 'edit_feedback', args: { feedback_id: ARGUMENT_MARKER } },
+      { tool: 'generate', args: { project_id: UNKNOWN_PROJECT, step: 'revise', document_id: ARGUMENT_MARKER } },
+    ]
+    for (const call of removed) {
+      const answer = await callTool(secret(), call.tool, call.args)
+      expectedAudit.push({ tool: 'unknown', outcome: 'error', projectId: null })
+      expect(answer.status).toBe(200)
+      expect(answer.rpcError, `${call.tool}: a JSON-RPC error`).toEqual({ code: -32602, message: `Unknown tool: ${call.tool}` })
+      expect(answer.result, `${call.tool}: no tool result`).toBeUndefined()
     }
   })
 

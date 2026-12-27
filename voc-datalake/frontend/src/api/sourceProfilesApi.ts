@@ -29,6 +29,7 @@ import { z } from 'zod'
 import { fetchApi } from './client'
 import type { HeaderScope, RequestScope } from './baseUrl'
 import { StringMapSchema, TagsSchema } from './dimensionsSchema'
+import { ErasureResolutionSchema } from './erasureResolutionApi'
 import { toOptionalFiniteNumber } from './lenientFields'
 import { parsedList } from './schemaList'
 import type { PiiPolicy } from './types'
@@ -244,7 +245,7 @@ const KeptKeysSchema = z.object({
 /** The review registries check of a run (7.93.00, lambda/jobs/retention/registries.py `RESULTS`). */
 const REVIEW_REGISTRIES = ['complete', 'not_backfilled', 'incomplete'] as const
 /** Why a run owes its lineage marks (7.97.00, lambda/jobs/retention/registries.py `owed_code`). */
-const LINEAGE_OWED_REASONS = ['not_backfilled', 'incomplete', 'failed_before_marks', 'owe_failed'] as const
+export const LINEAGE_OWED_REASONS = ['not_backfilled', 'incomplete', 'failed_before_marks', 'owe_failed'] as const
 
 /** The counters on a job row only once above 0 (lambda/shared/retention.py `ERASURE_OPTIONAL_COUNTERS`), each absent
  *  reading as 0, beside those the job schema names on its own: boards, members, workspace items, and the two the
@@ -341,6 +342,8 @@ const ErasureJobSchema = z.object({
    *  (nobody refused, no index row kept, no malformed row skipped). */
   participants_walked: optionalFlag,
   participants_complete: optionalFlag,
+  /** 8.00.00: an admin's resolution of a participants part the worker could not finish (api/erasureResolutionApi.ts). */
+  participants_resolution: ErasureResolutionSchema.optional().catch(undefined),
   participant_guards_malformed: count,
   participant_index_rows_kept: count,
   /** With the engineering agents (7.84.00): whether the run walked their memory and left no account unverified. */
@@ -376,6 +379,9 @@ const ErasureJobSchema = z.object({
   /** 7.332.00: a running job waiting for the migration into the default workspace to finish a step
    *  (lambda/jobs/retention/runs.py `note_waiting`); any other value reads as not waiting. */
   waiting_for: z.enum([WAITING_FOR_MIGRATION]).optional().catch(undefined),
+  /** (8.00.00) The server's report of the row (lambda/shared/erasure_outcome.py), read by
+   *  components/SourcesManager/erasureServerReport.ts `reportOf`; absent from an older server. */
+  report: z.unknown().optional(),
 })
 
 export type ErasureJob = z.infer<typeof ErasureJobSchema>
@@ -422,13 +428,20 @@ export interface ErasureList {
   /** `sources` could not be read (the route answers `null`, 7.613.00): never read as "no sources". */
   sourcesUnread: boolean
   personSources: string[]
+  /** (8.00.00) The cursor of the next, older page (`GET /settings/erasure?cursor=`), null at the last. */
+  nextCursor: string | null
 }
 
 const SourcesUnreadSchema = z.object({ sources: z.null() })
 
+/** (8.00.00) The page after the listed one (`next_cursor`: its last job's id), or null at the last page. */
+const NextCursorSchema = z.object({ next_cursor: z.string().regex(/^er_[0-9a-f]{12}$/) })
+
 export function normalizeErasureList(raw: unknown): ErasureList {
+  const next = NextCursorSchema.safeParse(raw)
   return { jobs: normalizeErasureJobs(raw), sources: normalizeErasableSources(raw),
-    sourcesUnread: SourcesUnreadSchema.safeParse(raw).success, personSources: normalizePersonErasureSources(raw) }
+    sourcesUnread: SourcesUnreadSchema.safeParse(raw).success, personSources: normalizePersonErasureSources(raw),
+    nextCursor: next.success ? next.data.next_cursor : null }
 }
 
 /**
@@ -528,4 +541,8 @@ export const sourceProfilesApi = {
    *  sources for the whole-source panel). */
   listErasure: async (scope: HeaderScope = 'workspace'): Promise<ErasureList> =>
     normalizeErasureList(await fetchApi<unknown>('/settings/erasure', { method: 'GET' }, scope)),
+  /** (8.00.00) The page of `scope`'s jobs older than `cursor` (the last job id of the page before). */
+  listOlderErasure: async (scope: HeaderScope, cursor: string): Promise<ErasureList> =>
+    normalizeErasureList(await fetchApi<unknown>(`/settings/erasure?${new URLSearchParams({ cursor }).toString()}`,
+      { method: 'GET' }, scope)),
 }

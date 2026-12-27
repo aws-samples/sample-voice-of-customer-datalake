@@ -23,7 +23,8 @@ Two paths (docs/multi-workspace.md, phase 2), chosen per message by ``workspace_
   source profile's ``radar_brand`` claims no workspace message: that is the deployment's Radar setting, so such a
   message is stored as the workspace's own feedback.
 * A message that names none is stored deployment-wide exactly as before (``SOURCE#{source}``, ``LOGS#…``), with
-  ``gsi4pk`` ``FEEDBACK#{id}`` and ``gsi5pk`` ``CHANNEL#{channel}`` for the two re-keyed indexes.
+  ``gsi4pk`` ``FEEDBACK#{id}`` and ``gsi5pk`` ``CHANNEL#{channel}`` for the two re-keyed indexes, and (8.00.00)
+  ``gsi6pk`` ``RDATE#{day written}`` / ``gsi6sk`` for the review-date index (shared/review_date_index.py).
 * A message whose ``workspace_id`` is there but is not a workspace id is rejected like any invalid message
   (``MessageRejectedError``: the DLQ after its retries), never stored deployment-wide instead.
 * A message of a workspace that is not active (``deleting``, or no ``META``) is dropped before anything is read or
@@ -120,6 +121,7 @@ from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESS
 from shared.radar_brands import brand_key
 from shared.radar_routing import BrandLabels
 from shared.raw_fallback import archive_inline_raw
+from shared.review_date_index import item_index_keys
 from shared.silver_provenance import (
     REASON_CSV_CORRECTION,
     REASON_SOURCE_UPDATE,
@@ -780,16 +782,29 @@ def _refresh(stored: dict, raw_record: dict, scope: WorkspaceScope | None = None
     return refresh_stored_item(stored, raw_record, scope)
 
 
+def _refresh_only_skipped(source_display: str, raw_record: dict) -> bool:
+    """A ``refresh_only`` record with no item to refresh (it never matched its source's filter, or its source is not
+    update-capable): skipped, counted (``RefreshOnlyNotStored``), never stored."""
+    logger.info(f"Refresh only, no stored item: {source_display}/{raw_record.get('id', '')}")
+    count_metric("RefreshOnlyNotStored")
+    return True
+
+
 def _handled_as_existing(raw_record: dict, source_display: str, feedback_id: str,
                          scope: WorkspaceScope | None = None) -> bool:
-    """True when the record names an item already stored: refreshed (issues, CSV corrections) or skipped."""
+    """True when the record names an item already stored: refreshed (issues, CSV corrections) or skipped. A
+    ``refresh_only`` record (an issue that left its source's filter, 8.00.00) refreshes a stored item and is never
+    stored as a new one: with none stored it is skipped too."""
+    refresh_only = raw_record.get('refresh_only') is True
     if _refreshable(raw_record):
         key = item_key(scope, source_display, feedback_id)
         stored = load_stored_item(key['pk'], key['sk'], scope)
         if stored is None:
-            return False
+            return _refresh_only_skipped(source_display, raw_record) if refresh_only else False
         _refresh(stored, raw_record, scope)
         return True
+    if refresh_only:
+        return _refresh_only_skipped(source_display, raw_record)
     if check_duplicate(source_display, feedback_id, scope):
         logger.info(f"Skipping duplicate feedback: {source_display}/{raw_record.get('id', '')}")
         count_metric("DuplicatesSkipped")
@@ -1000,6 +1015,8 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
 
     # Remove None values
     built = {k: v for k, v in item.items() if v is not None}
+    # GSI6: by the day the review was written (shared/review_date_index.py), from the stored dates and id.
+    built.update(item_index_keys(built, scope))
     # The heuristic band (shared/usefulness.py): read off the customer's own text and
     # the enrichment, BEFORE the storage policy may reduce the text to its summary.
     built[USEFULNESS_FIELD] = item_usefulness(built)

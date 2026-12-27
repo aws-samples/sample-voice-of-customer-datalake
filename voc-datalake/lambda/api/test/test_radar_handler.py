@@ -133,12 +133,17 @@ def test_a_category_with_two_of_their_reviews_has_no_verdict(tables, lambda_cont
     assert (delivery['theirs']['volume'], delivery['too_few'], delivery['verdict']) == (2, True, None)
 
 
-def test_a_restricted_caller_gets_no_us_side_and_only_their_categories(tables, lambda_context):
+def test_a_restricted_caller_gets_the_us_side_of_its_own_sources_and_only_their_categories(tables, lambda_context):
+    """G226 (8.00.00): a caller granted none of our sources gets an empty "us" side summed over the sources it may see
+    (shared/radar_ours.py, its own moto test), never the plain counters that count every source."""
     _, aggregates = tables
     aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['billing'], 'sources': ['rival_reviews']})
-    _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/compare', claims=RESTRICTED_CLAIMS)
+    with patch.object(radar_handler, 'visible_own_sources', return_value=()) as visible:
+        _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/compare', claims=RESTRICTED_CLAIMS)
+    assert visible.call_count == 1
     assert [row['category'] for row in body['categories']] == ['billing']
-    assert (body['ours_available'], body['categories'][0]['ours']) == (False, None)
+    assert (body['ours_available'], body['categories'][0]['ours']) == (
+        True, {'volume': 0, 'positive_share': None, 'negative_share': None})
     _, detail, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme', claims=RESTRICTED_CLAIMS)
     assert detail['love'] == []
 

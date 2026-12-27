@@ -1,9 +1,10 @@
 """The route split, slice B (7.567.00), as it stands since 8.00.00 (the shared stores split per workspace on every
 deployment):
 
-* ``GET /me/workspaces/current``'s ``deployment_shared`` (api/workspaces_handler.py) is false in every workspace,
-  default or another, the projects' switch on or off, before the move into default, after it and when the move cannot
-  be told; the move is never read for it (the sharing rule and its refusal are gone);
+* ``GET /me/workspaces/current`` (api/workspaces_handler.py) no longer says whether a workspace shares the
+  deployment's stores (``deployment_shared`` is gone): in every workspace, default or another, the projects' switch on
+  or off, before the move into default, after it and when the move cannot be told; the move is never read for it (the
+  sharing rule and its refusal are gone);
 * the projects seam's backstop with the switch on (a governed write that resolved to no workspace): after the move the
   409 ``workspace_required``, not ``moved_into_default``'s "once projects are switched on".
 """
@@ -39,11 +40,11 @@ UNREADABLE = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededExcept
 MOVE_IDS = ['moved', 'not-moved', 'unreadable']
 
 
-def _current(table, lambda_context, ws: str, *, resolve: bool) -> bool:
+def _current(table, lambda_context, ws: str, *, resolve: bool) -> dict:
     with patch.object(project_request_scope, 'RESOLVE', resolve):
         status, body = _get(table, lambda_context, '/me/workspaces/current', ANA, {'x-workspace-id': ws})
     assert status == 200, body
-    return body['workspace']['deployment_shared']
+    return body['workspace']
 
 
 @pytest.mark.parametrize('resolve', [True, False], ids=['switch-on', 'switch-off'])
@@ -52,7 +53,7 @@ def _current(table, lambda_context, ws: str, *, resolve: bool) -> bool:
 def test_no_workspace_shares_the_deployments_stores_and_the_move_is_not_read(with_default, lambda_context, freeze,
                                                                              mark, ws, resolve):
     reads = freeze(False, mark=mark)
-    assert _current(with_default, lambda_context, ws, resolve=resolve) is False
+    assert 'deployment_shared' not in _current(with_default, lambda_context, ws, resolve=resolve)
     assert reads.count == 0
 
 

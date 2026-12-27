@@ -265,7 +265,8 @@ BY_DESIGN: dict[tuple[str, str], str] = {
     **dict.fromkeys(
         [('users_handler.py', route) for route in (
             'PUT /users/<username>/flags', 'GET /users/me/ai-mode', 'PUT /users/me/ai-mode')],
-        "a person's flags and way of working (USERFLAGS#{sub}): the person's own rows, the same in every workspace"),
+        "a person's flags and way of working (USERFLAGS#{sub}): the person's own rows, the same in every workspace, "
+        'by design (docs/ways-of-working.md)'),
 }
 
 

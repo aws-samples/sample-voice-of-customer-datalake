@@ -56,10 +56,12 @@ from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
 from shared.plugin_configs import read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
+from shared.quarantine import quarantine_message
 from shared.run_rows import scheduled_run_partition, scraper_run_partition, source_run_partition
 from shared.timestamps import now_iso
 from shared.workspace_credentials import MalformedCredentials
 from shared.workspace_plugins import workspaces_with_plugin
+from shared.workspaces_native import workspaces_native
 from shared.ws_repo import (
     WATERMARK_PARTITION,
     WORKSPACE_FIELD,
@@ -76,10 +78,10 @@ from .audit import emit_audit_event
 from .circuit_breaker import CircuitBreaker
 from .normalized_item import normalized_item_fields
 from .plugin_secrets import filter_plugin_secrets, load_plugin_secrets, plugin_secret_prefix
-from .raw_archive import archive_raw_item
+from .raw_archive import archive_raw_item, plugin_connector
 from .raw_source import pop_raw_source
 from .self_invoke import invoke_self
-from .source_policy_gate import policy_messages, raw_archive_permitted
+from .source_policy_gate import keeps_redacted_messages, policy_messages, raw_archive_permitted
 from .sqs_utils import MessagesSetAside, send_messages_to_queue
 
 # The ingestor handlers import the Powertools singletons from here.
@@ -112,6 +114,9 @@ AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
 # ``SOURCE_RUN#`` row: that one is a manual run's, the one the Scrapers page and ``run_source`` read. Kept a day
 # (``ttl``); a run lasts at most Lambda's cap.
 SCHEDULED_RUN_TTL_SECONDS = 24 * 3600
+
+# The reason a deployment born on workspaces answers a run that names no workspace (G32, shared/workspaces_native.py).
+WORKSPACES_NATIVE_REASON = "workspaces_native"
 
 # voc-idempotency: the scheduled tick's claim, so a retried delivery fans out no second time.
 IDEMPOTENCY_TABLE = os.environ.get("IDEMPOTENCY_TABLE", "")
@@ -259,7 +264,11 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
       reprocess, an S3 upload outside any ``ws/{ws}/`` folder) runs ``run(None)``: the deployment-wide path, exactly
       as before workspaces, until the deployment moved (below). An upload under ``ws/{ws}/`` names its workspace
       through its key: s3_import's ``lambda_handler`` calls this with its records plus ``workspace_id``. The
-      deployment-wide path stays; its removal is a later owner decision.
+      deployment-wide path is kept only for a deployment not on workspaces yet (not migrated): a deployment born on
+      workspaces (``-c workspacesNative=true``, shared/workspaces_native.py, 8.00.00, G32) refuses every run that
+      names no workspace before anything is built, read or written (``IngestorDeploymentNative``, ``{"status":
+      "refused", "reason": "workspaces_native"}``), and its tick, once fanned out, skips the deployment-wide run
+      (``{"status": "skipped", "reason": "workspaces_native"}``).
     * The scheduled tick first fans out to the workspaces that enabled the plugin (``fan_out_tick``, each its own
       invoke), at most once per tick (``fan_out_once``), then runs the deployment-wide run as before, unless the
       migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, M3's cut-over): then that run is
@@ -295,20 +304,11 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
         return {"status": "refused", "reason": "workspace_not_active"}
     if is_scheduled_tick(event):
         fan_out_once(SOURCE_PLATFORM, event)
-        # After the fan-out, so the workspaces still run: a read that fails raises (Lambda's retry finds the claim
-        # and reads the freeze again), never read as not frozen.
-        if closed := _deployment_frozen():
-            logger.info(f"Scheduled tick's deployment-wide run skipped: {branch_closed_because(closed)}",
-                        extra={"plugin_id": SOURCE_PLATFORM})
-            metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
-            return {"status": "skipped", "reason": branch_skip(closed)}
-    elif scope is None and _deployment_frozen() == "moved":
-        # 7.585.00 (Q10): nothing else is built, read or written; a read that fails raises (Lambda's retry reads again).
-        logger.warning(
-            "Deployment-wide run refused: the deployment moved into default; nothing else was read or written",
-            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
-        metrics.add_metric(name="IngestorDeploymentMoved", unit="Count", value=1)
-        return {"status": "refused", "reason": "deployment_moved"}
+        # After the fan-out, so the workspaces still run.
+        if (skipped := _tick_skip()) is not None:
+            return skipped
+    elif scope is None and (refused := _deployment_wide_refusal(event)) is not None:
+        return refused
     try:
         return run(scope)
     except WorkspaceCredentialsNotSet:
@@ -325,6 +325,42 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
 #: At most this many object keys on a refusal's log line (an S3 notification holds one record in practice); the rest
 #: are counted on it (``objects_not_named``).
 _REFUSED_OBJECTS_CAP = 50
+
+
+def _tick_skip() -> dict | None:
+    """Why the scheduled tick's deployment-wide run is skipped, after its fan-out, else None: a deployment born on
+    workspaces has no deployment-wide data path (G32: nothing read), else the migration's freeze or mark (a read that
+    fails raises: Lambda's retry finds the claim and reads the freeze again, never read as not frozen)."""
+    if workspaces_native():
+        logger.info("Scheduled tick's deployment-wide run skipped: the deployment is on workspaces",
+                    extra={"plugin_id": SOURCE_PLATFORM})
+        metrics.add_metric(name="IngestorDeploymentNative", unit="Count", value=1)
+        return {"status": "skipped", "reason": WORKSPACES_NATIVE_REASON}
+    if closed := _deployment_frozen():
+        logger.info(f"Scheduled tick's deployment-wide run skipped: {branch_closed_because(closed)}",
+                    extra={"plugin_id": SOURCE_PLATFORM})
+        metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
+        return {"status": "skipped", "reason": branch_skip(closed)}
+    return None
+
+
+def _deployment_wide_refusal(event: object) -> dict | None:
+    """The refusal of a run naming no workspace that is not the tick, before anything else is built, read or written,
+    else None: a deployment born on workspaces (G32), or one that moved into default (7.585.00, Q10; a read that fails
+    raises, and Lambda's retry reads again)."""
+    if workspaces_native():
+        logger.warning(
+            "Deployment-wide run refused: the deployment is on workspaces; nothing else was read or written",
+            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
+        metrics.add_metric(name="IngestorDeploymentNative", unit="Count", value=1)
+        return {"status": "refused", "reason": WORKSPACES_NATIVE_REASON}
+    if _deployment_frozen() == "moved":
+        logger.warning(
+            "Deployment-wide run refused: the deployment moved into default; nothing else was read or written",
+            extra={"plugin_id": SOURCE_PLATFORM, **_refused_run_names(event)})
+        metrics.add_metric(name="IngestorDeploymentMoved", unit="Count", value=1)
+        return {"status": "refused", "reason": "deployment_moved"}
+    return None
 
 
 def _refused_run_names(event: object) -> dict:
@@ -419,6 +455,11 @@ MAX_REFUSED_IDS = 200
 #: a count stops at ``MAX_REFUSED_RUNS``.
 DROPPED_RUNS = MAX_REFUSED_RUNS + 1
 
+#: The watermark key holding the source's runs in a row held back by refused items that keep no raw copy (an int, as
+#: text): an item whose id changes every run never reaches its own bound, so this one decides then. ``DROPPED_RUNS``
+#: marks a source a completed run dropped such items of: the next run drops them at once.
+HELD_RUNS_KEY = "refused_held_runs"
+
 
 def raw_object_key(uri: str) -> str:
     """The raw object's key as Data explorer shows it: the bucket's name left out, and a workspace's own root too
@@ -459,6 +500,10 @@ class BaseIngestor(ABC):
         #: (``_count_refused_runs``): a completed run marks the first ``DROPPED_RUNS`` (``_clear_refused_runs``).
         self._dropped_ids: set[str] = set()
         self._dropped_before: set[str] = set()
+        #: The source's held-back runs in a row as this run counted them (``_source_held_runs``, once a run; None
+        #: until then), and whether this run dropped items by that bound (a completed run then marks the source).
+        self._source_held: int | None = None
+        self._source_dropped = False
         if execution_id:
             clear_secret_cache()
         self.source_platform = SOURCE_PLATFORM
@@ -746,54 +791,102 @@ class BaseIngestor(ABC):
         (``_count_refused_runs``) and, until each such item reaches ``MAX_REFUSED_RUNS``, a plain ``RuntimeError``
         fails the run and its watermarks stay back. On its ``MAX_REFUSED_RUNS``-th it is dropped: counted
         (``IngestSetAside`` with ``outcome=dropped``), named in the run's errors with its source and code, and the run
-        goes on. Any other refused message with no raw object (no raw bucket, a raw write that failed, an item with
+        goes on. A ``redact`` source's message (8.00.00, G210) is first kept in quarantine as the policy left it
+        (``_quarantine``, shared/quarantine.py), its key on the line; a ``summary_only`` source's never is. Any other
+        refused message with no raw object (no raw bucket, a raw write that failed, an item with
         no id, a profile or a count that cannot be read) and any other failure raise as before: the run fails and
-        counts it no refused run."""
+        counts it no refused run.
+
+        An item whose id changes every run (a source that mints one per read) never reaches its own bound, so its
+        source's runs in a row held back by such items are counted too (``_source_held_runs``): on the source's
+        ``MAX_REFUSED_RUNS``-th the run drops every such item it holds back, named and counted the same way, and a
+        completed run that did so marks the source, so the next one drops at once (``_clear_refused_runs``)."""
         self._run_item_ids.update(str(item.get("id")) for item in items)
         try:
             return self.send_to_queue(items)
         except MessagesSetAside as refused:
-            kept: list[tuple[dict, str, str]] = []
-            unkept: list[tuple[dict, str]] = []
-            held = False
-            for message, code in refused.refused:
-                uri = message.get("s3_raw_uri")
-                if isinstance(uri, str) and uri:
-                    kept.append((message, code, uri))
-                elif self._keeps_no_raw_copy(message):
-                    unkept.append((message, code))
-                else:
-                    held = True
+            kept, unkept, held = self._sorted_refusals(refused.refused)
             runs = self._count_refused_runs([message for message, _code in unkept])
-            if held or runs is None or any(runs[str(message.get("id"))] < MAX_REFUSED_RUNS
-                                           for message, _code in unkept):
+            below = runs is not None and any(runs[str(message.get("id"))] < MAX_REFUSED_RUNS
+                                             for message, _code in unkept)
+            source_runs = self._source_held_runs() if below and not held else None
+            by_source = source_runs is not None and source_runs >= MAX_REFUSED_RUNS
+            if held or runs is None or (below and not by_source):
                 ids = [str(message.get("id")) for message, _code in refused.refused]
                 logger.exception(f"{len(ids)} item(s) refused by SQS as malformed, not all set aside: the run fails "
                                  f"and its watermarks stay back (one whose source keeps no raw copy is dropped on "
-                                 f"refused run {MAX_REFUSED_RUNS} in a row); ids={ids}")
+                                 f"refused run {MAX_REFUSED_RUNS} in a row, of the item or of its source); ids={ids}")
                 raise RuntimeError(str(refused)) from refused
-            for message, code, uri in kept:
-                key = raw_object_key(uri)
-                item_id = str(message.get("id"))
-                logger.warning(f"Set aside: SQS refused {item_id} ({code}); its raw object is {key}")
-                self.report_set_aside(f"{item_id}: set aside, SQS refused it ({code}); its raw object: {key}")
-            first_drops = 0
-            for message, code in unkept:
-                item_id = str(message.get("id"))
-                self._dropped_ids.add(item_id)
-                if item_id in self._dropped_before:  # (named and counted on the run that dropped it)
-                    logger.warning(f"Dropped again: SQS refused {item_id} ({code}); a completed run dropped it before")
-                    continue
-                first_drops += 1
-                logger.exception(f"Dropped: SQS refused {item_id} ({code}) on {runs[item_id]} runs in a row; its "
-                                 "source keeps no raw copy")
-                self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) on {runs[item_id]} runs in a row; "
-                                      f"no raw copy was kept by the source's policy ({self._source_of(message)})")
+            # Kept before any is dropped: a quarantine write that fails raises, so the run fails and nothing goes.
+            kept_at = self._quarantine(unkept)
+            self._source_dropped = self._source_dropped or by_source
+            self._report_kept(kept)
+            first_drops = self._report_drops(unkept, runs, kept_at)
             if kept:
                 self._count_set_aside(len(kept))
             if first_drops:
                 self._count_set_aside(first_drops, dropped=True)
             return refused.sent
+
+    def _sorted_refusals(self, refused: list[tuple[dict, str]]
+                         ) -> tuple[list[tuple[dict, str, str]], list[tuple[dict, str]], bool]:
+        """The refused messages as ``(kept, unkept, held)``: those that name their raw object (with it), those whose
+        source keeps no raw copy, and whether any other has no raw object (the run is then held back)."""
+        kept: list[tuple[dict, str, str]] = []
+        unkept: list[tuple[dict, str]] = []
+        held = False
+        for message, code in refused:
+            uri = message.get("s3_raw_uri")
+            if isinstance(uri, str) and uri:
+                kept.append((message, code, uri))
+            elif self._keeps_no_raw_copy(message):
+                unkept.append((message, code))
+            else:
+                held = True
+        return kept, unkept, held
+
+    def _report_kept(self, kept: list[tuple[dict, str, str]]) -> None:
+        """Each item set aside with its raw object, logged and named on the run's row."""
+        for message, code, uri in kept:
+            key = raw_object_key(uri)
+            item_id = str(message.get("id"))
+            logger.warning(f"Set aside: SQS refused {item_id} ({code}); its raw object is {key}")
+            self.report_set_aside(f"{item_id}: set aside, SQS refused it ({code}); its raw object: {key}")
+
+    def _quarantine(self, unkept: list[tuple[dict, str]]) -> dict[str, str]:
+        """Each refused message about to be dropped whose source's policy in the run's scope is ``redact``, kept in
+        that scope's quarantine first (shared/quarantine.py: write-once, so one dropped again writes nothing), by item
+        id: its key. A ``summary_only`` source's is never kept. No raw bucket, or a write that fails, raises: the run
+        fails and its watermarks stay back, so no such message is dropped unkept (the next run tries again)."""
+        kept_at: dict[str, str] = {}
+        for message, code in unkept:
+            if not keeps_redacted_messages(self._source_of(message), self.scope):
+                continue
+            if not RAW_DATA_BUCKET:
+                raise RuntimeError("A redacted message cannot be kept in quarantine: RAW_DATA_BUCKET not configured")
+            kept_at[str(message.get("id"))] = quarantine_message(
+                self._s3, RAW_DATA_BUCKET, message, code, plugin_connector(), self.scope)
+        return kept_at
+
+    def _report_drops(self, unkept: list[tuple[dict, str]], runs: dict[str, int], kept_at: dict[str, str]) -> int:
+        """Each item dropped with no raw copy, logged and named on the run's row (one a completed run dropped
+        before only logged): how many were dropped for the first time. An item below its own bound was dropped by its
+        source's (its id changes each run), and its line says so; one kept in quarantine (``kept_at``) names its key."""
+        first_drops = 0
+        for message, code in unkept:
+            item_id = str(message.get("id"))
+            self._dropped_ids.add(item_id)
+            if item_id in self._dropped_before:  # (named and counted on the run that dropped it)
+                logger.warning(f"Dropped again: SQS refused {item_id} ({code}); a completed run dropped it before")
+                continue
+            first_drops += 1
+            why = (f"on {runs[item_id]} runs in a row" if runs[item_id] >= MAX_REFUSED_RUNS else
+                   f"while its source was held back {MAX_REFUSED_RUNS - 1} runs in a row by refused items")
+            kept = f"; its redacted message is kept at {kept_at[item_id]}" if item_id in kept_at else ""
+            logger.exception(f"Dropped: SQS refused {item_id} ({code}) {why}; its source keeps no raw copy{kept}")
+            self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) {why}; "
+                                  f"no raw copy was kept by the source's policy ({self._source_of(message)}){kept}")
+        return first_drops
 
     def _source_of(self, message: dict) -> str:
         """The source a message is under (its own ``source_platform``, an override's included), else the run's."""
@@ -846,18 +939,54 @@ class BaseIngestor(ABC):
         self._put_watermark(REFUSED_RUNS_KEY, json.dumps(runs))
         return runs
 
+    def _stored_held_runs(self) -> int | None:
+        """The source's held-back runs in a row as stored (``HELD_RUNS_KEY``; 0 when absent or not a count), None when
+        the read fails."""
+        try:
+            response = self.watermarks_table.get_item({"source": self._watermark_source(HELD_RUNS_KEY)})
+        except (BotoCoreError, ClientError):
+            logger.exception("The source's held-back runs in a row could not be read")
+            return None
+        value = response.get("Item", {}).get("value")
+        return int(value) if isinstance(value, str) and value.isdigit() else 0
+
+    def _source_held_runs(self) -> int | None:
+        """This run counted among its source's runs in a row held back by refused items that keep no raw copy, once a
+        run, written at once (a failed run keeps it): the stored count plus one, up to ``MAX_REFUSED_RUNS``, or the
+        mark ``DROPPED_RUNS`` as it stands. None when the count cannot be read (nothing written; the run is held)."""
+        if self._source_held is None:
+            stored = self._stored_held_runs()
+            if stored is None:
+                return None
+            self._source_held = DROPPED_RUNS if stored >= DROPPED_RUNS else min(stored + 1, MAX_REFUSED_RUNS)
+            if self._source_held != stored:
+                self._put_watermark(HELD_RUNS_KEY, str(self._source_held))
+        return self._source_held
+
     def _clear_refused_runs(self) -> None:
         """A run that completed ends the refused runs in a row of the items it handed on, and only theirs (staged with
         the run's other watermarks), but for the items it dropped: each is marked ``DROPPED_RUNS``, so one read again
         is dropped at once. A mark ends on a run that sends the item, or when ``MAX_REFUSED_IDS`` newer ids push it
-        out."""
+        out. The source's held-back runs in a row are settled beside them (``_settle_source_held``)."""
         runs = self._refused_runs()
         if not runs:
             return
+        self._settle_source_held()
         left = {item_id: DROPPED_RUNS if item_id in self._dropped_ids else count for item_id, count in runs.items()
                 if item_id not in self._run_item_ids or item_id in self._dropped_ids}
         if left != runs:
             self.set_watermark(REFUSED_RUNS_KEY, json.dumps(left))
+
+    def _settle_source_held(self) -> None:
+        """A completed run that dropped items by its source's bound marks the source ``DROPPED_RUNS`` (the next run
+        drops such items at once); any other ends the source's count (staged with the run's watermarks). Read only
+        for a source with refused items on record (``_clear_refused_runs``): no other can hold a count."""
+        if self._source_dropped:
+            if self._source_held != DROPPED_RUNS:
+                self.set_watermark(HELD_RUNS_KEY, str(DROPPED_RUNS))
+            return
+        if self._stored_held_runs():
+            self.set_watermark(HELD_RUNS_KEY, "0")
 
     def report_set_aside(self, line: str) -> None:
         """Say on the run's row that an item was set aside (``_send_or_set_aside``): with the base's own lines on the
@@ -1056,6 +1185,8 @@ class BaseIngestor(ABC):
         self._run_item_ids = set()
         self._dropped_ids = set()
         self._dropped_before = set()
+        self._source_held = None
+        self._source_dropped = False
 
         try:
             for item in self.fetch_new_items():

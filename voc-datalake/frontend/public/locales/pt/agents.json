@@ -3228,5 +3228,114 @@
       "notOffered": "{{model}} não roda aqui nos papéis desta execução: escolha outro modelo.",
       "fableRetention": "O Fable precisa que a retenção de dados do Bedrock desta conta esteja em aws_review (Orquestração de agentes → Automações → Configurar ou Alterar configuração… → Antes de poder executar), ou escolha outro modelo; registrada como {{mode}} na última implantação. Mudou desde então? Execute a sua implantação completa habitual (npm run deploy:infra com as mesmas flags -c) com um novo -c modelAgreementRetry=<value> (letras, dígitos, . _ -; p. ex. 20261218); com o interruptor ligado, inherit ou default passa a aws_review; adicione -c engineeringFableRetention=false para só lê-la."
     }
+  },
+  "curation": {
+    "retry": "tente novamente em instantes",
+    "memory": {
+      "title": "Memória dos agentes",
+      "hint": "O que os agentes lembram deste repositório e as lições de cada função. Os agentes apenas rascunham; um administrador aprova. Uma edição é uma nova versão, e uma memória esquecida pode ser restaurada: nada é excluído.",
+      "pending": "{{number}} aguardando revisão",
+      "loading": "Carregando a memória dos agentes",
+      "loadFailed": "Não foi possível carregar a memória dos agentes. Tente novamente em instantes.",
+      "repositoryScope": "Este repositório",
+      "roleScope": "Lições de {{role}}",
+      "none": "Ainda não há memórias.",
+      "statement": "O que lembrar",
+      "editHint": "Salvar cria uma nova versão, aprovada na hora; as anteriores ficam no histórico. Salvar as mesmas palavras de novo adia a data de revisão.",
+      "save": "Salvar como nova versão",
+      "status": {
+        "proposed": "Rascunho",
+        "active": "Aprovada",
+        "archived": "Esquecida"
+      },
+      "reviewBy": "Revisar até {{day}}",
+      "due": {
+        "past_review": "Revisão vencida",
+        "unapproved_draft": "Nunca aprovada"
+      },
+      "draft": "Rascunho em espera, versão {{version}}: {{statement}}",
+      "approve": "Aprovar a versão {{version}}",
+      "edit": "Editar",
+      "forget": "Esquecer",
+      "restore": "Restaurar",
+      "history": "Histórico",
+      "versionLine": "v{{version}} · {{status}} · {{when}}:",
+      "versionApproved": "aprovada",
+      "versionDraft": "rascunho",
+      "failed": "Não salvo: {{reason}}",
+      "add": "Adicionar uma memória",
+      "scope": "Onde",
+      "scopes": {
+        "repository": "Este repositório",
+        "role": "Lições de uma função"
+      },
+      "role": "Função",
+      "kind": "Tipo",
+      "kinds": {
+        "convention": "Convenção",
+        "reviewer_preference": "Preferência de revisão",
+        "recurring_bug": "Bug recorrente",
+        "flaky_test": "Teste instável",
+        "gate_catch": "O que os controles detectam",
+        "lesson": "Lição"
+      },
+      "subject": "Assunto",
+      "subjectHint": "algumas palavras em minúsculas",
+      "addButton": "Adicionar, aprovada",
+      "retention": {
+        "preview": "Ocultar o que passou da revisão…",
+        "hint": "Esquece memórias com revisão vencida há mais de 90 dias e rascunhos que ninguém aprovou em 90 dias. Você vê a lista primeiro. Nada é excluído.",
+        "nothing": "Nada passou da revisão.",
+        "done": "Ocultadas: {{number}}. Qualquer uma pode ser restaurada aqui.",
+        "confirmTitle": "Ocultar estas memórias?",
+        "confirmMessage": "{{number}} memórias serão esquecidas: fora de toda consulta, restauráveis aqui.",
+        "apply": "Ocultá-las"
+      }
+    },
+    "promote": {
+      "button": "Promover a compartilhada…",
+      "title": "Promover {{role}} v{{version}} a habilidade compartilhada",
+      "hint": "Reescreva a versão de {{connection}} em termos gerais, como a próxima versão da habilidade compartilhada usada por toda conexão sem uma própria. É uma proposta: um administrador a aceita nas habilidades compartilhadas.",
+      "general": "A habilidade compartilhada não cita nenhum repositório: reescreva toda linha própria deste repositório, ou ela será recusada.",
+      "send": "Propor à habilidade compartilhada",
+      "sent": "Proposta como versão compartilhada {{version}}. Aceite-a nas habilidades compartilhadas.",
+      "refused": "Não proposta: {{reason}}"
+    },
+    "packEdit": {
+      "title": "Adicionar uma afirmação a {{document}}",
+      "hint": "Sua afirmação é adicionada sobre a versão {{version}} como um novo rascunho, com você como autor, do mesmo commit. Aprove-o como qualquer rascunho; a próxima atualização a mantém.",
+      "send": "Salvar como novo rascunho",
+      "drafted": "Versão {{version}} rascunhada. Revise e aprove acima.",
+      "refused": "Não salvo: {{reason}}"
+    },
+    "caps": {
+      "title": "Aumentar os limites desta execução",
+      "spent": "Gasto US$ {{spent}} de um limite de US$ {{cap}}.",
+      "cost": "Novo limite de custo (USD)",
+      "tokens": "Novo limite de tokens",
+      "reason": "Por quê (registrado com o aumento)",
+      "hint": "Um limite só aumenta, nunca além dos limites desta implantação e, com o limite rígido ativo, nunca além do que resta ao fluxo neste mês. Depois retome a execução pelos seus controles.",
+      "send": "Aumentar os limites",
+      "raised": "Aumentado: o limite de custo agora é US$ {{cost}} (a implantação permite até US$ {{ceiling}}). Retome a execução pelos seus controles.",
+      "refused": "Não aumentado: {{reason}}"
+    },
+    "learn": {
+      "title": "Aprendizado semanal entre execuções: {{flow}}",
+      "week": "Semana",
+      "loading": "Carregando o registro de aprendizado",
+      "none": "Ainda não há registro semanal deste fluxo.",
+      "loadFailed": "Não foi possível carregar o registro de aprendizado. Tente novamente em instantes.",
+      "written": "Escrito {{when}} · resultado: {{outcome}}",
+      "failures": "O que se repete",
+      "proposals": "Proposto: {{lessons}} lições e {{skills}} adições de habilidade. Cada uma aguarda um administrador.",
+      "lesson": "Lição para {{role}}: {{statement}}",
+      "skill": "Adição de habilidade para {{role}} ({{why}}):",
+      "spend": "Gasto US$ {{cost}} dos US$ {{cap}} do aprendizado neste mês.",
+      "start": "Executar agora o aprendizado desta semana",
+      "confirmTitle": "Executar agora o aprendizado desta semana?",
+      "confirmMessage": "A passagem ocorre uma vez por semana por fluxo, com uma chamada ao modelo lançada na parte do orçamento do fluxo destinada ao aprendizado. As propostas aguardam um administrador.",
+      "started": "Iniciado para {{week}}. O registro aparece aqui quando a passagem terminar.",
+      "refused": "Não iniciado: {{reason}}"
+    }
   }
 }

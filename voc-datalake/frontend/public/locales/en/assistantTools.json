@@ -242,9 +242,9 @@
         "jsonld": "JSON-LD (structured review data)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)",
-        "web_reviews": "Web review page"
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)",
+        "review_page": "Web review page"
       },
       "sort": {
         "most_recent": "Most recent",
@@ -278,8 +278,11 @@
         "url": "Review page URL",
         "max_pages": "Max pages per run",
         "max_reviews": "Review limit",
-        "radar_brand": "Radar source"
-      }
+        "radar_brand": "Radar source",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Honoured: pages the site disallows are skipped",
+      "robotsIgnored": "Ignored: pages the site's robots.txt disallows are fetched"
     },
     "users": {
       "userFields": "User details",
@@ -646,6 +649,15 @@
     "set_prototype_walkthrough": {
       "title": "Save a prototype walkthrough",
       "titleRemove": "Remove the prototype's walkthrough"
+    },
+    "restore_document_version": {
+      "title": "Restore an earlier version"
+    },
+    "update_prototype_pin": {
+      "title": "Answer a prototype pin",
+      "titleReply": "Reply to a tester pin",
+      "titleResolve": "Resolve a tester pin",
+      "titleReopen": "Reopen a tester pin"
     },
     "draft_feedback_form": {
       "title": "Create a feedback form",

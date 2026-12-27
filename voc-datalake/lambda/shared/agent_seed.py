@@ -25,6 +25,10 @@ A failure after the claim releases the marker (``state: failed``, which a later 
 fails the listing. Deleting or archiving a seeded agent later never brings it back: the marker stays. An agent seeded
 before 7.50.00 keeps the flow it was given (no stored row is rewritten); only a new deployment's Bug fixer gets the
 plain Bug hunt and fix flow, Issue triage being its own agent now.
+Each seeded agent names its automation (``seed``: ``issue-triage``, ``bug-fixer``, ``feature-builder``,
+``autonomous-product``; 8.00.00), which ``GET /agents`` answers, so the setup guide finds a seeded automation an
+administrator renamed. An agent seeded before carries none: the first listing that reads its settled marker writes the
+marker's automation onto it (``_stamp_seed``, the one attribute, only where none is set).
 Once a marker is known to be settled, this warm container never reads it again.
 """
 from __future__ import annotations
@@ -129,8 +133,8 @@ def seeded_flow(automation_id: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Seed:
-    """One seeded agent: its automation's id, its deployment marker, its body and its workflow's definition (None: the
-    built-in template's copy)."""
+    """One seeded agent: its automation's id (the agent's ``seed``), its deployment marker, its body and its
+    workflow's definition (None: the built-in template's copy)."""
 
     automation_id: str
     key: Mapping[str, str]
@@ -153,13 +157,19 @@ _LOOP_NAMES: Final = tuple(str(seed.body['name']).strip().lower() for seed in EN
 def list_order(agent: Mapping[str, Any]) -> tuple[int, str, str]:
     """``GET /agents``' order (7.50.01): the agents that are not engineering agents by name, then the engineering ones,
     the seeded automations first in the loop's order (Issue triage, Bug fixer, Feature builder: the setup guide's and
-    the docs'), each found by its seeded name as the guide finds it, then any other by name."""
+    the docs'), each found as the guide finds it (by its ``seed``, then by its seeded name), then any other by name."""
     name = str(agent.get('name') or '')
     rank = 0
     if store.is_engineering_agent(agent):
-        folded = name.strip().lower()
-        rank = 1 + (_LOOP_NAMES.index(folded) if folded in _LOOP_NAMES else len(_LOOP_NAMES))
+        rank = 1 + _loop_rank(agent.get('seed'), name.strip().lower())
     return rank, name.lower(), str(agent.get('agent_id'))
+
+
+def _loop_rank(seed: object, folded_name: str) -> int:
+    """Where an engineering agent stands in the loop: its seed's place, else its seeded name's, else after them."""
+    if seed in ENGINEERING_AUTOMATIONS:
+        return ENGINEERING_AUTOMATIONS.index(str(seed))
+    return _LOOP_NAMES.index(folded_name) if folded_name in _LOOP_NAMES else len(_LOOP_NAMES)
 
 
 #: (8.00.00) A workspace's marker of a seeded agent: a row of its own agents registry (``WS#{ws}#AGENT_REGISTRY`` /
@@ -190,10 +200,32 @@ class _Place:
     workspace: WorkspaceScope | None
 
 
-def _settled_marker(place: _Place) -> bool:
-    """True when the marker says the seed is decided (``done`` / ``skipped``)."""
+def _settled_marker(place: _Place) -> dict[str, Any] | None:
+    """The marker when it says the seed is decided (``done`` / ``skipped``), else None."""
     item = place.view.get_item(place.key, ConsistentRead=True).get('Item')
-    return isinstance(item, dict) and item.get('state') in (STATE_DONE, STATE_SKIPPED)
+    return item if isinstance(item, dict) and item.get('state') in (STATE_DONE, STATE_SKIPPED) else None
+
+
+def _stamp_seed(place: _Place, seed: Seed, marker: Mapping[str, Any]) -> None:
+    """(8.00.00) An agent seeded before agents named their seed gets it from its settled ``done`` marker: the one
+    attribute, only on the agent the marker names, only where none is set (a conditional update; the agent gone, or
+    stamped already, changes nothing). Never under M3's freeze (a read making a write, ``read_may_write``). Best
+    effort: a failed write is logged, and the listing goes on (a later container tries again)."""
+    agent_id = marker.get('agent_id')
+    if marker.get('state') != STATE_DONE or not isinstance(agent_id, str) or not store.is_agent_id(agent_id):
+        return
+    if not deployment_freeze.read_may_write(None if place.workspace is None else place.workspace.ws):
+        return
+    try:
+        place.view.update_item(
+            store.agent_key(agent_id, workspace=place.workspace), UpdateExpression='SET #seed = :seed',
+            ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#seed)',
+            ExpressionAttributeNames={'#seed': 'seed'}, ExpressionAttributeValues={':seed': seed.automation_id})
+    except ClientError as exc:
+        if not is_conditional_check_failure(exc):
+            logger.exception('A seeded agent could not be given its seed', extra={'agent_id': agent_id})
+    except BotoCoreError:
+        logger.exception('A seeded agent could not be given its seed', extra={'agent_id': agent_id})
 
 
 def _claim(place: _Place, caller: Caller) -> bool:
@@ -252,6 +284,8 @@ def _seed(table: Any, caller: Caller, categories_config: Callable[[], list[dict]
     fields = store.normalize_agent(dict(seed.body), categories_config())
     workflow_id = _workflow_for(table, seed, fields['name'], caller, workspace)
     fields['workflow_id'] = workflow_id
+    # Which automation it is (8.00.00): an agent's name is editable, its seed is not (never an editable field).
+    fields['seed'] = seed.automation_id
     try:
         agent = store.create_agent(table, fields, created_by=caller.subject, now=store.utc_now(), workspace=workspace)
     except Exception:
@@ -290,7 +324,9 @@ def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dic
         return None
     claimed = False
     try:
-        if _settled_marker(place):
+        marker = _settled_marker(place)
+        if marker is not None:
+            _stamp_seed(place, seed, marker)
             _settled.add(memo)
             return None
         if not deployment_freeze.read_may_write(None if workspace is None else workspace.ws):

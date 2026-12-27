@@ -11,7 +11,8 @@
       "enabled": true,
       "schedule": "rate(30 minutes)",
       "timeout": 300,
-      "memory": 512
+      "memory": 512,
+      "githubAppSignIn": true
     },
     "webhook": {
       "enabled": true,
@@ -23,7 +24,8 @@
   },
 
   "capabilities": {
-    "updatesItems": true
+    "updatesItems": true,
+    "issueAnalytics": true
   },
 
   "config": [

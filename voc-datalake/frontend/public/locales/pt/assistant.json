@@ -117,6 +117,7 @@
     "generic": "Algo deu errado: {{message}}",
     "followTimeout": "A resposta está demorando mais do que o esperado. Reabra esta conversa mais tarde para vê-la.",
     "modelUnavailable": "Nenhum modelo de IA pode executar o assistente agora. Um administrador pode verificar em Administração → Modelos de IA quais modelos esta implantação pode chamar.",
+    "workspaceTokenCap": "Este espaço de trabalho usou os tokens de IA de hoje. O assistente volta a funcionar após a meia-noite UTC; um administrador da implantação define o limite diário.",
     "openAiModels": "Abrir modelos de IA"
   },
   "export": {

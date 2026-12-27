@@ -12,13 +12,14 @@ only ever reads and writes its own rows and objects. This module is the one plac
   (``scope_from_lookup``: a public route's ``FORM#{id}``, a webhook's workspace ``META``, read by
   shared/workspace_routing.py). Never from a request field.
 * Key builders: ``feedback_key`` and the feedback indexes' partitions (``date_pk``, ``category_pk``,
-  ``urgency_pk``, ``feedback_id_pk``, ``channel_pk``), ``metric_pk`` / ``metric_type``, ``watermark_key``,
-  ``source_run_pk``, ``scraper_run_pk``, ``erasure_job_pk``, ``reprocess_job_pk``, ``export_job_pk``, ``conversants_pk`` (the
+  ``urgency_pk``, ``feedback_id_pk``, ``channel_pk``, ``review_date_pk``), ``metric_pk`` / ``metric_type``, ``watermark_key``,
+  ``source_run_pk``, ``scraper_run_pk``, ``erasure_job_pk``, ``reprocess_job_pk``, ``export_job_pk``, ``token_day_pk``
+  (the optional daily token cap's counts, shared/workspace_token_cap.py), ``conversants_pk`` (the
   workspace's conversation owners, shared/conversations.py) and ``s3_key`` for objects (``s3_prefix`` their common ``ws/{ws}/``), ``plugin_config_key`` (a plugin's config list; ``plugin_config_history_key`` a list it replaced; the
   credentials parameters' names are shared/workspace_ids.py ``credentials_parameter_name``).
 * ``ws_table``: a table that refuses any key, item, update, query or scan outside the scope's partitions (every index
   partition of voc-feedback is one of ``PARTITION_ATTRIBUTES``: gsi4 and gsi5 are keyed on ``gsi4pk`` / ``gsi5pk``,
-  no longer on the raw ``feedback_id`` and ``source_channel``), also in its multi-item calls on that one table
+  no longer on the raw ``feedback_id`` and ``source_channel``, and gsi6 on ``gsi6pk``), also in its multi-item calls on that one table
   (``transact_write_items``, ``batch_get_item``, ``batch_writer``): a caller never names a table, and one entry
   outside the scope refuses the whole call before anything is sent. Each call, and each entry of a transaction,
   takes only the boto3 parameters listed for it (``ALLOWED_OPTIONS``, ``_TRANSACT_ENTRY_FIELDS``): a ``TableName``
@@ -66,6 +67,7 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
                     gsi1pk WS#{ws}#DATE#{yyyy-mm-dd}      gsi2pk WS#{ws}#CATEGORY#{category}
                     gsi3pk WS#{ws}#URGENCY#{urgency}
                     gsi4pk WS#{ws}#FEEDBACK#{feedback_id}  gsi5pk WS#{ws}#CHANNEL#{channel}
+                    gsi6pk WS#{ws}#RDATE#{yyyy-mm-dd} (the review's own day, shared/review_date_index.py)
     voc-aggregates  pk WS#{ws}#METRIC#{name}     metric_type WS#{ws}#{type}
                     pk WS#{ws}#SOURCE_RUN#{source}        pk WS#{ws}#SCRAPER_RUN#{scraper_id}
                     pk WS#{ws}#SCHEDULED_RUN#{plugin} (a scheduled run's own row, ``ttl`` a day; 8.00.00)
@@ -76,6 +78,8 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
                     pk WS#{ws}#PLUGIN_CONFIG  sk {plugin} (a plugin's config list, shared/plugin_configs.py)
                     pk WS#{ws}#PLUGIN_CONFIG#HISTORY  sk {plugin}#{iso}#{random} (a replaced list, kept, no ttl)
                     pk WS#{ws}#WATERMARK_KEYS  sk {plugin}#{key} (lists a watermark, ``watermark_directory_key``)
+                    pk WS#{ws}#EMAIL_SENDER_KEYS  sk {plugin}#{key} (lists a per-sender counter row, 8.00.00,
+                       ``sender_directory_row_key``)
                     pk WS#{ws}#DELETE#PARTITIONS  sk {kind}#{name} (the hard delete's inventory, ``delete_work_pk``)
                     pk AUDIT#tombstone#{kind}  sk {ws}#{id} (a deleted item's or memory's, ``WorkspaceTombstones``)
                     pk WS#{ws}#USERCTX_SUBS  sk {sub} (who saved objectives, ``user_context_owners_pk``)
@@ -115,7 +119,7 @@ from botocore.exceptions import ClientError
 
 from shared import usage_meter
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
-from shared.aws import S3_MISSING_KEY_CODES, consistent_item, is_conditional_check_failure
+from shared.aws import S3_MISSING_KEY_CODES, consistent_item, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch_get import BATCH_GET_ATTEMPTS, batch_get_all, unprocessed_backoff
 from shared.dynamo_paging import iter_query
 from shared.review_share_audience import WORKSPACE_STATUS_ATTRIBUTES, is_share_id, routing_of, share_key
@@ -192,6 +196,7 @@ __all__ = [
     'release_share_route',
     'reprocess_job_pk',
     'require_scope',
+    'review_date_pk',
     'route_share_id',
     's3_key',
     's3_prefix',
@@ -201,6 +206,7 @@ __all__ = [
     'scope_of',
     'scheduled_run_pk',
     'scraper_run_pk',
+    'sender_directory_row_key',
     'source_run_pk',
     'urgency_pk',
     'user_context_owners_pk',
@@ -220,8 +226,8 @@ RUN_SCOPE_FIELD: Final = 'run_scope'
 #: (a Scan, a stream) leaves rows whose partition starts with it to the workspace paths.
 WORKSPACE_KEY_PREFIX: Final = 'WS#'
 #: Item attributes that are partition keys of the table or of one of its indexes: each must be in the scope.
-PARTITION_ATTRIBUTES: Final = ('pk', 'source', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'metric_type',
-                               'ws_counter')
+PARTITION_ATTRIBUTES: Final = ('pk', 'source', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'gsi6pk',
+                               'metric_type', 'ws_counter')
 #: voc-watermarks' partition key (its only key), never a ``pk`` table's partition nor an index's.
 WATERMARK_PARTITION: Final = 'source'
 #: The partition keys of the data-path tables: ``pk`` (voc-feedback, voc-aggregates), ``source`` (voc-watermarks).
@@ -390,6 +396,20 @@ def event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:
     return scope
 
 
+def attributed_scope() -> WorkspaceScope | None:
+    """The workspace this context's Bedrock calls are counted to (shared/usage_meter.py ``current_attribution``, set
+    only where a workspace resolves), as a scope; None for the deployment's own calls and unattributed ones. The
+    optional daily token cap's one reader (shared/workspace_token_cap.py)."""
+    attribution = usage_meter.current_attribution()
+    return WorkspaceScope(attribution) if is_workspace_id(attribution) else None
+
+
+def token_day_view(scope: WorkspaceScope, table_name: str) -> WorkspaceTable:
+    """The daily token cap's table (voc-aggregates, named by its env: shared/workspace_token_cap.py ``TABLE_ENV``)
+    seen through ``scope``: its ``token_day_pk`` rows only."""
+    return ws_table(scope, get_dynamodb_resource().Table(table_name))
+
+
 def is_workspace_key(partition_key: object) -> bool:
     """Whether ``partition_key`` is a workspace's (``WS#…``), well formed or not: a deployment-wide reader skips
     it either way (``scope_from_key`` is the one that checks the workspace it names)."""
@@ -501,6 +521,11 @@ def channel_pk(scope: WorkspaceScope, channel: str) -> str:
     return scope.key('CHANNEL', channel)
 
 
+def review_date_pk(scope: WorkspaceScope, day: str) -> str:
+    """gsi6 (by review date, 8.00.00): ``WS#{ws}#RDATE#{yyyy-mm-dd}``, the day the customer wrote the review."""
+    return scope.key('RDATE', day)
+
+
 def metric_pk(scope: WorkspaceScope, name: str, *parts: str) -> str:
     """An aggregates counter partition: ``WS#{ws}#METRIC#{name}[#part…]``."""
     return scope.key('METRIC', name, *parts)
@@ -541,6 +566,12 @@ def reprocess_job_pk(scope: WorkspaceScope) -> str:
 def export_job_pk(scope: WorkspaceScope) -> str:
     """A workspace's export jobs and their lock (voc-aggregates, shared/export_jobs.py): ``WS#{ws}#JOB#export``."""
     return scope.key('JOB', 'export')
+
+
+def token_day_pk(scope: WorkspaceScope) -> str:
+    """The workspace's daily token counts of the optional cap (voc-aggregates, shared/workspace_token_cap.py, one row
+    a day, ``sk`` the UTC date): ``WS#{ws}#TOKENS``."""
+    return scope.key('TOKENS')
 
 
 def user_context_owners_pk(scope: WorkspaceScope) -> str:
@@ -690,7 +721,29 @@ def watermark_directory_key(scope: WorkspaceScope, plugin: str, key: str) -> dic
     no row for them (no backfill; multi-workspace runs are new). Refuses (ValueError) an empty part."""
     if not (plugin and key):
         raise ValueError('a watermark directory key needs a plugin id and a key')
-    return {'pk': scope.key(WATERMARK_DIRECTORY), 'sk': f'{plugin}#{key}'}
+    return _listing_row(scope, WATERMARK_DIRECTORY, plugin, key)
+
+
+#: The voc-aggregates partition listing a workspace's per-sender counter rows apart from every other watermark
+#: (``sender_directory_row_key``, 8.00.00, G164): their erasure's DeleteItem is pinned to this partition alone.
+SENDER_DIRECTORY: Final = 'EMAIL_SENDER_KEYS'
+
+
+def sender_directory_row_key(scope: WorkspaceScope, plugin: str, key: str) -> dict[str, str]:
+    """The directory row of one per-sender counter row in voc-aggregates: ``WS#{ws}#EMAIL_SENDER_KEYS`` /
+    ``{plugin}#{key}``, the same sort key ``watermark_directory_key`` gives (the hard delete maps it to the watermark
+    the same way), in a partition of its own so voc-retention's delete of an erased address's rows reaches no other
+    plugin's watermark listing (IAM pins a delete to a partition, never to a sort key; TENETS.md tenet 6). Refuses
+    (ValueError) an empty part."""
+    if not (plugin and key):
+        raise ValueError('a sender directory key needs a plugin id and a key')
+    return _listing_row(scope, SENDER_DIRECTORY, plugin, key)
+
+
+def _listing_row(scope: WorkspaceScope, partition: str, plugin: str, key: str) -> dict[str, str]:
+    """A directory row: ``WS#{ws}#{partition}`` / ``{plugin}#{key}`` (the watermark's key is the scope's prefix and
+    the sort key)."""
+    return {'pk': scope.key(partition), 'sk': f'{plugin}#{key}'}
 
 
 def delete_work_pk(scope: WorkspaceScope) -> str:

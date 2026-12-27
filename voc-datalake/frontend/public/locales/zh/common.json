@@ -387,7 +387,7 @@
       "ambiguousEmail": "有多个账户使用此电子邮件地址。请让平台管理员解决。",
       "emailElsewhere": "已有账户以不同的大小写使用此电子邮件地址。请按该账户的写法输入。",
       "noLongerAdmin": "你已不再是此工作区的管理员。请重新加载页面。",
-      "newAccountAdminsOnly": "此电子邮件地址还没有账户。在工作区共享数据期间，只有部署管理员可以创建账户。",
+      "newAccountAdminsOnly": "此电子邮件地址还没有账户。账户属于整个部署，因此只有部署管理员可以创建账户。",
       "notWorkspaceAdmin": "只有工作区管理员可以执行此操作。",
       "memberGone": "此人已不再是成员。请重新加载页面。",
       "workspaceGone": "此工作区已不可用。",

@@ -11,12 +11,13 @@ from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.import_runs import LIST_PK
 from shared.manual_import_jobs import MANUAL_IMPORT_JOBS_PK
 from shared.onboarding import FEEDBACK_FORM_PK
-from shared.ws_repo import WATERMARK_DIRECTORY
+from shared.ws_repo import SENDER_DIRECTORY, WATERMARK_DIRECTORY
 
 FAMILIES: Final = {
     'feedback_key': 'feedback', 'SOURCE': 'feedback',
     'date_pk': 'feedback', 'category_pk': 'feedback', 'urgency_pk': 'feedback', 'feedback_id_pk': 'feedback',
     'channel_pk': 'feedback',  # index partitions of the feedback items: they go with the items
+    'review_date_pk': 'feedback',  # (8.00.00) gsi6's, the day a review was written: it goes with the items too
     'metric_pk': 'counters', 'metric_type': 'counters',
     'COUNTERS': 'counters',  # (7.616.00) the counters index's partition, ws_counter: it goes with the rows
     'source_run_pk': 'source_runs', 'scraper_run_pk': 'scraper_runs',
@@ -46,6 +47,8 @@ FAMILIES: Final = {
     # text, swept rather than left to its hour's ttl.
     MANUAL_IMPORT_JOBS_PK: 'manual_import_jobs',
     'watermark_key': 'watermarks', 'watermark_directory_key': 'watermarks', WATERMARK_DIRECTORY: 'watermarks',
+    # (8.00.00, G164) The per-sender counter rows' own listing, apart from every other watermark's: the same sweep.
+    'sender_directory_row_key': 'watermarks', SENDER_DIRECTORY: 'watermarks',
     'delete_work_pk': WORK_PARTITION,
     's3_key': 'objects', 's3_prefix': 'objects', 'exports_prefix': 'objects',
     'control_partition': 'control_rows',
@@ -70,6 +73,8 @@ FAMILIES: Final = {
     # Its members' agent decision email opt-ins and send guards (WS#{ws}#AGENTMAIL, 8.00.00 G258,
     # shared/agent_decision_mail.py), the same.
     'AGENTMAIL': 'settings',
+    # The review-date backfill's mark (WS#{ws}#REVIEW_INDEX / MARK, 8.00.00, shared/review_date_index.py), the same.
+    'REVIEW_INDEX': 'settings',
     # A member's category access in the workspace (WS#{ws}#CATEGORY_ACCESS / USER#{sub}, 7.456.00).
     'access_key': 'category_access',
     # A member's own objectives in the workspace (WS#{ws}#USERCTX#{sub}) and the list of who saved some.
@@ -109,6 +114,9 @@ FAMILIES: Final = {
                        'expire two days after their day'),
     # (A person's own counters, PRODUCTURL#USER#… and PRODUCTFILE#USER#…, are deployment-wide since 8.00.00, G17: one
     # cap a person across every workspace, no family of a workspace.)
+    # The optional daily token cap's counts (8.00.00, G34, shared/workspace_token_cap.py, -c workspaceDailyTokens).
+    'token_day_pk': ('TTL: voc-aggregates WS#{ws}#TOKENS / {day} counters hold a token count only and expire three '
+                     'days after their day'),
     'extract_counter_keys': ('TTL: voc-aggregates WS#{ws}#PRODUCTX#PROJECT#… counters hold a count or the last extract\'s '
                              'time only and expire two days after they were written (an extract started in a '
                              'workspace counts them there, since 3h-S8)'),

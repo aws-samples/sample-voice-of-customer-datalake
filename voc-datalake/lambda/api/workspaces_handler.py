@@ -342,10 +342,10 @@ def current_workspace() -> dict:
     return {'workspace': {
         'id': context.ws, 'name': context.name, 'slug': context.slug, 'role': context.role,
         'platform_admin': context.platform_admin, 'trial': trial, 'playbook': playbook,
-        # Always false since 8.00.00: the shared stores (the participants, a board request's Promote, the automations,
-        # the brief) are split per workspace on every deployment. Kept in the answer for this release's web app
-        # (frontend/src/workspace/sharedUntilSwitched.ts); a later release drops it.
-        'deployment_shared': False, 'projects_shared': projects_shared(context.slug),
+        # Since 8.00.00 the shared stores (the participants, a board request's Promote, the automations, the brief)
+        # are split per workspace on every deployment, so the answer no longer says whether a workspace shares them
+        # (`deployment_shared`, always false in 8.00.00's first builds, is gone); only the projects keep their switch.
+        'projects_shared': projects_shared(context.slug),
     }}
 
 
@@ -400,8 +400,8 @@ def add_workspace_member():  # a Response: the resolver validates a return annot
     _refuse_in_the_marked_workspace(context.ws)
     table = get_workspaces_table()
     try:
-        # A new account only for a deployment administrator (platform admins are ones): until the data path is keyed
-        # by workspace, every account reads the whole deployment (shared/workspace_members.py).
+        # A new account only for a deployment administrator (platform admins are ones), by design: the user pool is
+        # the deployment's, one account for every workspace a person joins (shared/workspace_members.py).
         actor = get_caller_subject(event)
 
         def before_create() -> None:

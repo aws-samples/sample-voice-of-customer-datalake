@@ -26,6 +26,7 @@ import hashlib
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
+from shared.plugin_capabilities import connector_of, scraper_configs_plugin
 from shared.ws_repo import WATERMARK_PARTITION, WorkspaceScope, WorkspaceTable, watermark_key
 
 __all__ = ['WATERMARK_PARTITION_KEY', 'last_imports', 'last_run_key']
@@ -50,16 +51,18 @@ def last_run_key(source: str, config: object) -> str | None:
     with no id)."""
     if not isinstance(config, Mapping):
         return None
-    if source in ('app_reviews_ios', 'app_reviews_android'):
+    # (each plugin by what its manifest declares, shared/plugin_capabilities.py: never by its id, TENETS.md tenet 5)
+    connectors = connector_of(source)
+    if connectors is not None and connectors.kind != 'review_page':
         name = _ident(config, 'app_name')
         return f'{name}{LAST_RUN_SUFFIX}' if name else None
-    if source == 'web_reviews':
+    if connectors is not None:
         key = _ident(config, 'id')
         url = _ident(config, 'url')
         if not key and not url:
             return None
         return f'target_{key or hashlib.sha256(url.encode()).hexdigest()[:16]}{LAST_RUN_SUFFIX}'
-    if source == 'webscraper':
+    if source == scraper_configs_plugin():
         # The webscraper ingestor uses the stored id as it is (its save route allows only an opaque id).
         key = config.get('id')
         return f'scraper_{key}{LAST_RUN_SUFFIX}' if isinstance(key, str) and key else None
@@ -78,8 +81,8 @@ def _workspace_rows(view: WorkspaceTable, keys: list[dict[str, str]]) -> list[di
 def _rows(table: Any, keys: list[dict[str, str]]) -> list[dict]:
     if isinstance(table, WorkspaceTable):
         return _workspace_rows(table, keys)
-    # The deployment-wide path (shared/ingest_tables.py DeploymentTable), raw until phase 2 moves it, as every
-    # deployment-wide data-path read (shared/test/test_ws_raw_access.py ALLOWED).
+    # The deployment-wide path (shared/ingest_tables.py DeploymentTable), kept for a deployment not on workspaces yet,
+    # raw as every deployment-wide data-path read (shared/test/test_ws_raw_access.py ALLOWED).
     return table.batch_get_item(keys, **_READ)
 
 

@@ -1,7 +1,8 @@
 /**
- * @fileoverview The Settings tab (UX §14.1, audit F5): General, Appearance, Category routing, Linked project and the
+ * @fileoverview The Settings tab (UX §14.1, audit F5): General, Appearance, Category routing, Linked project, Daily
+ * responses (a saved form's cap, 8.00.00: changed by an admin at once, outside the draft) and the
  * Danger zone, as cards on one page with an anchor list from `lg` that says which card is in view (`aria-current`).
- * They are part of the one draft (one Save, principle 2).
+ * The others are part of the one draft (one Save, principle 2).
  *
  * Appearance is the form's style (theme/ThemeEditor.tsx, the same editor as the Questions tab's Style panel) with its
  * own live preview at the card's end (beside it from xl), showing the palette being edited. `…/settings/appearance`
@@ -22,9 +23,10 @@ import ValidationLinkPicker from '../ValidationLinkPicker'
 import PreviewFrame from '../preview/PreviewFrame'
 import ThemeEditor from '../theme/ThemeEditor'
 import CategoryRoutingSection from './settings/CategoryRoutingSection'
+import DailyLimitSection from './settings/DailyLimitSection'
 import { DangerZone, GeneralSection } from './settings/GeneralSection'
 
-const SECTIONS = ['general', 'appearance', 'routing', 'project', 'danger'] as const
+const SECTIONS = ['general', 'appearance', 'routing', 'project', 'limits', 'danger'] as const
 type Section = (typeof SECTIONS)[number]
 /** The Appearance card's phone, in logical px: tall enough for a question and its Next. */
 const PREVIEW_HEIGHT = 640
@@ -98,11 +100,13 @@ export default function SettingsTab() {
   const { t } = useTranslation('feedbackForms')
   const { meta } = useDraft()
   const { rest } = useBuilderUi()
-  const shown = SECTIONS.filter((section) => section !== 'danger' || meta !== null)
+  // A new form has nothing to delete, nor a cap yet (the server answers one with every saved form).
+  const capShown = meta?.daily_limit !== undefined
+  const shown = SECTIONS.filter((section) => (section !== 'danger' || meta !== null) && (section !== 'limits' || capShown))
   const [current, setCurrent] = useCardInView(shown)
   const titles: Readonly<Record<Section, string>> = {
     general: t('settings.sections.general'), appearance: t('settings.sections.appearance'), routing: t('settings.sections.routing'),
-    project: t('settings.sections.project'), danger: t('settings.sections.danger'),
+    project: t('settings.sections.project'), limits: t('settings.sections.limits'), danger: t('settings.sections.danger'),
   }
   const title = (section: Section) => titles[section]
   const target = rest[0]
@@ -131,6 +135,7 @@ export default function SettingsTab() {
         <SettingsCard section="appearance" title={title('appearance')}><Appearance /></SettingsCard>
         <SettingsCard section="routing" title={title('routing')}><CategoryRoutingSection /></SettingsCard>
         <SettingsCard section="project" title={title('project')}><LinkedProject /></SettingsCard>
+        {capShown && <SettingsCard section="limits" title={title('limits')}><DailyLimitSection /></SettingsCard>}
         {meta !== null && <SettingsCard section="danger" title={title('danger')}><DangerZone /></SettingsCard>}
       </div>
     </div>

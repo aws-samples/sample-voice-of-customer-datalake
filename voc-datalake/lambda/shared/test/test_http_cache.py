@@ -39,6 +39,16 @@ def _app():
     def put_summary():
         return BODY
 
+    @app.get('/feedback-forms/<form_id>/iframe')
+    def page(form_id: str):
+        return Response(status_code=200, content_type='text/html', body=f'<p>{form_id}</p>',
+                        headers={'Cache-Control': 'private, max-age=300'})
+
+    @app.get('/feedback-forms/<form_id>/other')
+    def other_page(form_id: str):
+        return Response(status_code=200, content_type='text/html', body=f'<p>{form_id}</p>',
+                        headers={'Cache-Control': 'public, max-age=300'})
+
     return app
 
 
@@ -109,6 +119,17 @@ class TestNotTagged:
         response = _call('/metrics/summary', method='PUT')
         assert _header(response, 'ETag') is None
         assert _header(response, 'Cache-Control') is None
+
+
+class TestOwnCacheRule:
+    """G235: only a path of ``OWN_CACHE_PATTERNS`` keeps the rule its 200 answer chose; anywhere else it is no-store."""
+
+    def test_the_form_page_keeps_its_own_rule_without_a_tag(self):
+        response = _call('/feedback-forms/deadbeef/iframe')
+        assert (_header(response, 'Cache-Control'), _header(response, 'ETag')) == ('private, max-age=300', None)
+
+    def test_a_rule_chosen_on_any_other_path_is_overwritten(self):
+        assert _header(_call('/feedback-forms/deadbeef/other'), 'Cache-Control') == 'private, no-store'
 
 
 class TestNoStorePaths:

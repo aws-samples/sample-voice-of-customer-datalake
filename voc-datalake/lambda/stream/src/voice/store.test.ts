@@ -16,13 +16,29 @@ function named(name: string): Error {
 function store(answer: Partial<StoreDeps> = {}) {
   const update = vi.fn<(input: UpdateCommandInput) => Promise<Record<string, unknown> | undefined>>(() => Promise.resolve(undefined));
   const request = vi.fn<(input: SignedRequest) => Promise<Response>>(() => Promise.resolve(new Response('{"version":1}')));
-  return { update, request, store: createVoiceStore(CONFIG, { update: answer.update ?? update, request: answer.request ?? request }) };
+  const fetchLink = vi.fn<(url: string, timeoutMs: number) => Promise<Response>>(() => Promise.resolve(new Response('{"version":1}')));
+  const deps = { update: answer.update ?? update, request: answer.request ?? request, fetchLink: answer.fetchLink ?? fetchLink };
+  return { update, request, fetchLink, store: createVoiceStore(CONFIG, deps) };
+}
+
+/** A presigned GET of `key` in the fixture's bucket, signed at `signed` (SigV4's `X-Amz-Date`) for `expires` seconds. */
+function link(key: string, { signed = '20261121T115930Z', expires = '80', host = 'voc-raw.s3.us-west-2.amazonaws.com' } = {}): string {
+  return `https://${host}/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20261121%2Fus-west-2%2Fs3%2Faws4_request`
+    + `&X-Amz-Date=${signed}&X-Amz-Expires=${expires}&X-Amz-SignedHeaders=host&X-Amz-Security-Token=token&X-Amz-Signature=abc`;
 }
 
 describe('voice store: the session row', () => {
   it('activates a minted session once, until its row\'s connect_by with no skew of its own, in its own partition', async () => {
-    const run = store({ update: () => Promise.resolve({ evidence_prefix: `scratch/voice/${SESSION_ID}/` }) });
-    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toBe(`scratch/voice/${SESSION_ID}/`);
+    const evidence = link(`scratch/voice/${SESSION_ID}/evidence.json`);
+    const run = store({ update: () => Promise.resolve({ evidence_prefix: `scratch/voice/${SESSION_ID}/`, evidence_url: evidence }) });
+    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toStrictEqual({ prefix: `scratch/voice/${SESSION_ID}/`, evidenceUrl: evidence });
+  });
+
+  // G27 (8.00.00): the evidence link the projects API wrote at the mint comes back with the same update; a row minted
+  // before it has none, and its session is refused when it loads (below), never read some other way.
+  it('answers an empty link for a row the projects API wrote none on', async () => {
+    const run = store({ update: () => Promise.resolve({ evidence_prefix: `scratch/voice/${SESSION_ID}/`, evidence_url: '' }) });
+    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toStrictEqual({ prefix: `scratch/voice/${SESSION_ID}/`, evidenceUrl: '' });
   });
 
   // The owner's "Fix it first" (12-13): the session's scratch place is the row's, written by the projects API (its one
@@ -34,12 +50,13 @@ describe('voice store: the session row', () => {
     // F5 (7.71.04): the projects API wrote the deadline (the URL's minute and 10 s for the clocks); now's second is compared.
     expect(run.update).toHaveBeenCalledExactlyOnceWith({
       ...SESSION_KEY,
-      UpdateExpression: 'SET #status = :live, connected_at = :now, evidence_prefix = if_not_exists(evidence_prefix, :legacy)',
+      UpdateExpression: 'SET #status = :live, connected_at = :now, evidence_prefix = if_not_exists(evidence_prefix, :legacy), '
+        + 'evidence_url = if_not_exists(evidence_url, :nolink)',
       ConditionExpression: '#status = :minted AND connect_by >= :epoch',
       ExpressionAttributeNames: { '#status': 'status' },
       ExpressionAttributeValues: {
         ':live': 'live', ':minted': 'minted', ':now': '2026-11-21T12:00:00.000Z', ':epoch': 1_795_262_400,
-        ':legacy': `scratch/voice/${SESSION_ID}/`,
+        ':legacy': `scratch/voice/${SESSION_ID}/`, ':nolink': '',
       },
       ReturnValues: 'UPDATED_NEW',
     });
@@ -48,7 +65,7 @@ describe('voice store: the session row', () => {
   it('answers a workspace session\'s own prefix', async () => {
     const prefix = `ws/ws_01JCACME0000000000000000A1/scratch/voice/${SESSION_ID}/`;
     const run = store({ update: () => Promise.resolve({ evidence_prefix: prefix }) });
-    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toBe(prefix);
+    await expect(run.store.activate(SESSION_ID, NOW)).resolves.toStrictEqual({ prefix, evidenceUrl: '' });
   });
 
   it.each([
@@ -128,13 +145,30 @@ describe('voice store: the month and the live set', () => {
 describe('voice store: the scratch objects', () => {
   const WORKSPACE_PREFIX = `ws/ws_01JCACME0000000000000000A1/scratch/voice/${SESSION_ID}/`;
 
-  it('reads the session\'s evidence.json under its prefix, signed for S3 with the path as sent', async () => {
+  // G27 (8.00.00): the relay's role holds no s3:GetObject; it reads its evidence through the link the API signed.
+  it('reads the session\'s evidence.json through its link as signed, never with a request of its own', async () => {
     const run = store();
-    await expect(run.store.loadInput(WORKSPACE_PREFIX)).resolves.toStrictEqual({ version: 1 });
-    expect(run.request).toHaveBeenCalledWith({
-      method: 'GET', url: `https://voc-raw.s3.us-west-2.amazonaws.com/${WORKSPACE_PREFIX}evidence.json`,
-      service: 's3', region: 'us-west-2', timeoutMs: 10_000, uriEscapePath: false,
-    });
+    const evidence = link(`${WORKSPACE_PREFIX}evidence.json`);
+    await expect(run.store.loadInput({ prefix: WORKSPACE_PREFIX, evidenceUrl: evidence }, NOW)).resolves.toStrictEqual({ version: 1 });
+    expect(run.fetchLink).toHaveBeenCalledExactlyOnceWith(evidence, 10_000);
+    expect(run.request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['missing', '', 'EvidenceLinkMissing'],
+    ['expired', link(`${WORKSPACE_PREFIX}evidence.json`, { signed: '20261121T115830Z' }), 'EvidenceLinkExpired'],
+    ['another session\'s', link(`ws/ws_01JCACME0000000000000000A1/scratch/voice/vs_another/evidence.json`), 'EvidenceLinkForeign'],
+    ['another bucket\'s', link(`${WORKSPACE_PREFIX}evidence.json`, { host: 'elsewhere.s3.us-west-2.amazonaws.com' }), 'EvidenceLinkForeign'],
+  ])('refuses a %s link before any request', async (_case, evidenceUrl, name) => {
+    const run = store();
+    await expect(run.store.loadInput({ prefix: WORKSPACE_PREFIX, evidenceUrl }, NOW)).rejects.toHaveProperty('name', name);
+    expect(run.fetchLink).not.toHaveBeenCalled();
+  });
+
+  it('fails a refused evidence fetch with the status only', async () => {
+    const run = store({ fetchLink: () => Promise.resolve(new Response('<Error>secret</Error>', { status: 403 })) });
+    await expect(run.store.loadInput({ prefix: WORKSPACE_PREFIX, evidenceUrl: link(`${WORKSPACE_PREFIX}evidence.json`) }, NOW))
+      .rejects.toThrow(new ObjectStoreError('GetObject', 403));
   });
 
   it('writes a transcript part once (If-None-Match) under its prefix, numbered in four digits, tagged for the scratch expiry', async () => {

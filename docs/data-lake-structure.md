@@ -67,7 +67,9 @@ its manifest `version` for an ingestor (`webhook_<plugin>` for a webhook), or th
 | The processor | `raw/<source>/…/<item>/<sha16>.json` (the processing day) | A message's inline `raw_data`, when its producer's archive write failed (`lambda/shared/raw_fallback.py`) | `processor` |
 
 Each copy is written only when the source's profile permits one (strict read: an unreadable profile
-writes nothing); the feedback form and board copies also need an admin-saved profile for their source. A
+writes nothing); the feedback form and board copies also need an admin-saved profile for their source, by design: they
+hold respondents', reporters' and supporters' addresses, so without that profile they are replayed from their stored
+form only (TENETS.md D3, privacy over a raw replay). A
 failed write is logged, never a lost item (`lambda/shared/raw_copy.py`). An upload or run in a workspace writes
 the same keys under `ws/<ws>/raw/`. Whole-file copies (an import file, a mail) are deleted by a whole-source
 erasure of their source, except a workspace's S3 import originals (`ws/<ws>/raw/s3_import/`), which are only
@@ -128,6 +130,25 @@ Abandoned multipart uploads are aborted after 7 days and expired delete markers 
 when the stacks are deleted (`protectData`, the default); under `-c protectData=false` deleting the stack
 empties the bucket (every version) and deletes it; back up first
 ([Deployment → Teardown](deployment.md#teardown-with--c-protectdatafalse-back-up-first)).
+
+### Quarantine (`quarantine/`, 8.00.00)
+
+A plugin ingestor drops a message SQS keeps refusing as malformed on its third refused run in a row when its source
+keeps no raw copy ([Plugin architecture](plugin-architecture.md)). A **redact** source's message is first kept here,
+as the source policy left it (already redacted: the only copy that ever existed); a **summary-only** source's never
+is (that policy stores derived fields only). `lambda/shared/quarantine.py`:
+
+```
+quarantine/{source stem}/{YYYY}/{MM}/{DD}/{item stem}/{sha16}.json      (ws/{ws}/quarantine/… for a run in a workspace)
+  {version, quarantined_at, source_platform, item_id, refused_code, message}
+```
+
+The stems are the collision-free ones of `lambda/shared/archive_keys.py`, the day the day it was kept. Write-once (the
+bucket's policy refuses a write without `If-None-Match`, as under `raw/` and `silver/`), never expired by a lifecycle
+rule, read-only in Data explorer. Deleted only by voc-retention's `quarantine` phase
+(`lambda/jobs/retention/quarantine.py`: a source's retention window by the key's day, an erasure by any field, a
+whole-source erasure, every version) and, under a deleted workspace's `ws/{ws}/`, by its hard delete. A workspace's
+export carries its own.
 
 ### Silver history (`silver/`)
 
@@ -203,7 +224,7 @@ keys prefixed `WS#<ws>#` ([multi-workspace.md](multi-workspace.md)).
 
 | Table (base name) | Primary key | Purpose |
 |-------|-------------|---------|
-| `voc-feedback` | `pk=SOURCE#<brand_name, else source_platform>`, `sk=FEEDBACK#<id>` | Processed feedback and enrichment (`WS#<ws>#SOURCE#…` for a workspace's item). Producers send the deployment's brand name, so most items share one partition; filter by `source_platform` to select a source. Its stream (new and old images) feeds the aggregator |
+| `voc-feedback` | `pk=SOURCE#<brand_name, else source_platform>`, `sk=FEEDBACK#<id>` | Processed feedback and enrichment (`WS#<ws>#SOURCE#…` for a workspace's item). Producers send the deployment's brand name, so most items share one partition ([measure, then re-key](#the-feedback-key-measure-then-re-key-the-next-releases-work)); filter by `source_platform` to select a source. Its stream (new and old images) feeds the aggregator |
 | `voc-aggregates` | `pk`, `sk` | Daily metrics, settings, logs, form configs, source and scraper runs, prioritization rows, ballots and voting sessions |
 | `voc-watermarks` | `source` (`<plugin_id>#<key>`; `WS#<ws>#<plugin_id>#<key>` for a run in a workspace, [multi-workspace.md](multi-workspace.md)) | Per-source ingestion progress, and the email inbox's thread and dedupe rows (`ttl`) |
 | `voc-projects` | `pk`, `sk` | Project metadata, personas, artifacts, the product description, its sources, proposals and extract lock (`PRODUCT_CONTEXT`, `PRODUCT_DOC#`, `PRODUCT_PROPOSAL#`, `PRODUCT_EXTRACT`, below), document comments and review links, global MCP tokens (`MCPGTOKEN`), and managed-version state |
@@ -227,8 +248,77 @@ keys prefixed `WS#<ws>#` ([multi-workspace.md](multi-workspace.md)).
 | `gsi3-by-urgency` | `gsi3pk = URGENCY#<urgency>` | `gsi3sk = <timestamp>` | Urgent-item queries (slim projection) |
 | `gsi4-by-feedback-id` | `gsi4pk = FEEDBACK#<id>` | — | Direct lookup independent of source partition |
 | `gsi5-by-channel` | `gsi5pk = CHANNEL#<source_channel>` | `gsi1sk` (processing time) | Channel-filtered lists and metrics; slim projection (`CHANNEL_INDEX_FIELDS` in `lambda/shared/channel_index.py`, `source_channel` included), so a small channel in a big import is read without reading the whole day |
+| `gsi6-by-review-date` | `gsi6pk = RDATE#<day the review was written>` | `gsi6sk = <source_created_at>#<id>` | Review-date windows (`date_basis=review`, 8.00.00); keys only: a reader takes the window's keys and reads the rows from the table (`lambda/shared/review_date_index.py`) |
 
-The date index is keyed by when the processor stored the item, not by the review's own date.
+The date index is keyed by when the processor stored the item, not by the review's own date. The review-date index
+is keyed by the review's own date: `source_created_at`'s day, held to the processing day (a source date after it is a
+source's clock, and such a review sits on its processing day, with its processing time in `gsi6sk`); an item with no
+usable `source_created_at` sits on its processing day, as every review-basis read counts it. The processor writes the
+two keys and a confirmed CSV correction moves them with the review's date (`shared/csv_updates.py`).
+
+**The review-date backfill.** Items stored before 8.00.00 carry no `gsi6pk`. `cd voc-datalake &&
+.venv/bin/python scripts/retention/backfill_review_dates.py` (a dry run; then the same with `--apply`) sets the two keys on
+every `FEEDBACK#` item that has none, one conditional UpdateItem each (the item still there, no key yet: safe to
+re-run or interrupt; nothing is deleted or created), and then marks each scope it read: `REVIEW_INDEX` / `MARK` in
+voc-aggregates for the deployment, `WS#<ws>#REVIEW_INDEX` / `MARK` for a workspace. `--scope all` (the default)
+reads the table once and its deployment mark says `all_scopes`, so a workspace with no review yet, or created later,
+is ready too; `--scope deployment` or `--scope <ws id>` backfills one scope. It costs one Scan of voc-feedback and one
+UpdateItem per item it sets. Until a scope's mark exists (each warm Lambda reads it at most every 5 minutes) its
+review-date reads walk the import days through `gsi1-by-date`, exactly as before; an all-time window always does (it
+has no first day). Run it once on an existing deployment after deploying 8.00.00, and not while a workspace's hard
+delete runs. A deployment created on 8.00.00 or later needs no backfill: its creation writes the deployment's mark
+with `all_scopes` (VocCoreStack's `Custom::ReviewIndexBorn`, `lib/stacks/review-index-seed.ts`, Lambda
+`voc-review-index-seed`: on the stack's create only, on a voc-feedback no older than the stack, never over a mark
+there, never on an update). A workspace's mark goes with
+its other rows when it is deleted (`jobs/workspace_delete/sweeps.py`); the deployment's stays with the platform's.
+
+### The feedback key: measure, then re-key (the next release's work)
+
+The base table's key is `SOURCE#<brand_name, else source_platform>`, and the producers send the deployment's CDK
+`brandName`, a workspace's ingestors included (`plugins/_shared/base_ingestor.py`, `lambda/processor/handler.py`): most
+of a deployment's items share one partition, and a workspace's items carry the deployment's brand in their key and in
+`brand_handles_matched`, not the workspace's own. 8.00.00 keeps the key as it is (a re-key changes stored data) and
+measures first; the re-key below is the next release's work, built only if the measurement shows a hot partition.
+
+**How to measure.** DynamoDB serves at most 3,000 read units and 1,000 write units a second per partition
+([AWS: partition key design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html)),
+so the question is how close the busiest `SOURCE#` partition comes to that at peak.
+
+1. Free, already published: CloudWatch's `AWS/DynamoDB` metrics of voc-feedback and each of its indexes
+   (`ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents`, `ConsumedReadCapacityUnits`,
+   `ConsumedWriteCapacityUnits`, dimension `TableName`, and `GlobalSecondaryIndexName` for an index) over the busiest
+   week. No throttle at all means no partition reached its limit.
+2. Per operation, no fixed cost: in a test deployment loaded like production (the busiest import replayed), call the
+   processor's put and the metrics readers' queries with `ReturnConsumedCapacity='INDEXES'`, log the units per call
+   with its partition key, and sum them per partition and second. This is the measurement to rely on: it costs only
+   the calls.
+3. CloudWatch Contributor Insights for DynamoDB (opt-in, with a cost): it reports the most accessed and the most
+   throttled keys (`aws dynamodb update-contributor-insights --table-name <voc-feedback> --contributor-insights-action
+   ENABLE --contributor-insights-mode THROTTLED_KEYS`, then `DISABLE`). It is billed as a fixed monthly charge per rule
+   plus a charge per DynamoDB event processed (every item read or written is an event in the accessed-and-throttled
+   mode, two with a sort key; only throttled requests in the throttled-keys mode;
+   [AWS: Contributor Insights billing](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html#contributorinsights_HowItWorks.Billing),
+   priced on the [CloudWatch pricing page](https://aws.amazon.com/cloudwatch/pricing/)), so it is never on by default
+   (TENETS.md tenet 7), and it shows the keys in plaintext in CloudWatch, outside the table's customer-managed key,
+   which AWS advises against for a table that needs that key (tenet 6). Use it only with the operator's go, on
+   voc-feedback alone (its keys hold source and brand names and feedback ids, no personal data), for the measurement
+   window, and turn it off after.
+
+**The re-key plan (next release).** If a partition comes near its limit, or for G22's sake (a workspace's items keyed
+by the deployment's brand), the items move to `SOURCE#<source_platform>` (`WS#<ws>#SOURCE#<source_platform>` in a
+workspace), with no brand in the key; a workspace's `brand_handles_matched` then comes from its own brand
+(`WS#<ws>#SETTINGS#brand`), or none.
+
+1. New items are written under the new key; `shared/feedback_partitions.py` (`item_key`, `source_partition`) is the
+   one place that builds it, so every writer and reader switches together.
+2. A copy script, dry run by default, then `--apply`, scope by scope: each stored item is put again under its new key
+   (conditional on no item there), marked as a copy so the aggregator's stream handler counts nothing twice, and the
+   original keeps every attribute but its index keys, which move to the copy, so no index lists an item twice. Nothing
+   is deleted (TENETS.md D1); a done marker per scope records the end.
+3. Readers of a scope read the new partitions once its marker exists, both before (deduplicated by `feedback_id`);
+   the in-place updaters (the source updates, the feedback edits, the category reprocess) and `voc-retention` reach
+   both copies until then, and `voc-retention` erases both after (D5).
+4. Removing the originals once copied is a delete of stored items, the owner's decision, not part of the re-key.
 
 gsi4 and gsi5 are keyed on `gsi4pk` / `gsi5pk` (a workspace's item carries `WS#<ws>#…` in every key), not on
 `feedback_id` / `source_channel`: an older deployment whose indexes use those re-keys them in steps
@@ -262,6 +352,7 @@ deployment's rows carry no `ws_counter`. Common key families include:
 | `WS#<ws>#JOB#export` / `ex_<id>`, `LOCK` | A workspace's export jobs, one live at a time (`lambda/shared/export_jobs.py`) |
 | `WS#<ws>#PLUGIN_CONFIG` / `<plugin>`, `WS#<ws>#PLUGIN_CONFIG#HISTORY` | A workspace's scraper and connector lists, and every list a save replaced (kept, no TTL; `lambda/shared/plugin_configs.py`) |
 | `WS#<ws>#WATERMARK_KEYS` / `<plugin>#<key>` | The keys of a workspace's `voc-watermarks` rows, so its hard delete finds them without a Scan |
+| `WS#<ws>#EMAIL_SENDER_KEYS` / `email_intake#sender#<hash>#<day>` | The keys of a workspace's email senders' counter rows (8.00.00), listed apart so an erasure's delete there reaches no other plugin's listing; the hard delete reads both |
 | `AUDIT#platform-admins` / `<iso>#<random>` | Every grant and revoke of the `platform-admins` group (kept, no TTL; written only by the users API, [multi-workspace.md](multi-workspace.md#control-plane)) |
 | `LOGS#validation#<source>`, `LOGS#processing#<source>` | Validation and processing logs (7-day TTL); a workspace's under `WS#<ws>#LOGS#validation#<source>` and `WS#<ws>#LOGS#processing#<source>`, which `GET /logs/*` reads with `X-Workspace-Id` ([multi-workspace.md](multi-workspace.md)) |
 | `FEEDBACK_FORM` | Feedback-form configuration and statistics: each form (`FORM#<id>`), its revision snapshots (`FORMREV#`), its stored AI summaries (`FORMREPORT#`), its daily funnel counters (`FORMFUNNEL#`, kept) and per-visit dedupe rows (`FORMSESSION#`, 7-day TTL), and the AI drafts' hourly counters (`FORMDRAFT#`, 2-day TTL); a workspace's `WS#<ws>#FEEDBACK_FORM` ([feedback-forms.md](feedback-forms.md)) |
@@ -297,8 +388,10 @@ row, `url` or `interview`), with its status (`pending`, `extracting`, `ready`, `
 (`created_by`), its reading (`extracted_chars`, `truncated`, `method`, `pages`, `injection_flag`), a twin read's
 claim (`extract_token`, `claimed_at`), an upload's declared `sha256`, a link's `url`, `final_url`, `title` and
 `fetched_at`, and an interview's `interview_mode`, `session_id` and `proposal_id`. A project holds at most 20
-sources, links and answers included, and at most 10 links: a working-set limit checked before each add (two adds at
-once may both take the last place, and a voice interview the project filled up during is saved past it); an
+sources, links and answers included, and at most 10 links: a working-set limit checked as each add is written (the
+`META`'s `product_sources_rev`, moved by every add in the same transaction as its row and conditional on the version
+the check read, so two adds at once cannot both take the last place; a voice interview the project filled up during
+is saved past it and moves the version too); an
 extract's cost is bounded by what it sends and by the counters above, not by the count of rows.
 
 `PRODUCT_PROPOSAL#<YYYYMMDDTHHMMSSffffffZ>#<hex>` (`proposal_id` `pp_<stamp>_<hex>`, the newest sorts last) is one extract's proposal: its `status` (`open`, `partly_applied`, `applied`, `dismissed`, `superseded`),
@@ -345,7 +438,9 @@ artifacts through the application/API, not by deleting internal rows directly.
   assistant writes a separate marker item in the caller's partition, `sk RUNCANCEL#{conversation id}`
   (`run_id`, `ttl` one day) through `POST /chat/conversations/{id}/cancel`;
   the running stream Lambda polls it (GetItem every 1.5 s), stops generating and saves the partial answer as
-  `stopped`. The conversation list reads `CONV#` keys only, so the marker never lists.
+  `stopped`. The conversation list reads `CONV#` keys only, so the marker never lists. A platform admin who entered a
+  workspace they are not a member of (their run there saves nothing) gets the marker in their own partition outside
+  any workspace, `USER#{sub}` / `RUNCANCEL#{ws}#{conversation id}`.
 - Idempotency rows use the `expiration` TTL attribute. Processor and aggregator keys share the table but use
   distinct namespaces.
 
@@ -396,8 +491,10 @@ The S3 import bucket (`voc-import-<account>-<region>`, `VocIngestionStack` outpu
 `.jsonl` file uploaded under `<source>/` triggers the `s3_import` ingestor, which queues each row for
 processing under the source `S3 - <source>`. The bucket is versioned (an overwrite or delete is
 recoverable for 7 days), staged files expire 90 days after upload, and `processed/` is reserved
-(moved to Glacier after 30 days; that rule covers the bucket's root `processed/` only, so a workspace's
-`ws/{ws}/processed/` copies keep their storage class until they expire). The import bucket is an inbox, not the archive: before a file is read,
+(moved to Glacier after 30 days; a workspace's `ws/{ws}/processed/` copies move on the same day by the object tag
+`voc-import-archived=true`, since a lifecycle prefix takes no wildcard: the migration's copy step puts it on each copy,
+and a file an operator archives there by hand needs it too, e.g. `aws s3api put-object … --tagging voc-import-archived=true`;
+a copy made before 8.00.00 has no tag and keeps its storage class until it expires). The import bucket is an inbox, not the archive: before a file is read,
 its original goes to the raw lake (`raw/s3_import/…`, above) when the `s3_import` profile keeps whole
 files. Reprocess works on staged files only: once a file has expired, `POST /s3-import/reprocess`
 answers 404 naming the raw copy, and the file is uploaded again from it. Administrators use the file
@@ -511,7 +608,8 @@ existing deployments: [Deployment → Data Retention](deployment.md#data-retenti
 
 - **S3 raw data:** kept under `raw/` while the platform runs, with every version, unless a source's
   retention or an erasure removes it (nothing there is overwritten or expires); the same holds for the
-  Silver history under `silver/` and a workspace's `ws/<ws>/raw/` and `ws/<ws>/silver/`. Only `scratch/`, voice
+  Silver history under `silver/` and a workspace's `ws/<ws>/raw/` and `ws/<ws>/silver/`, and the quarantine
+  (`quarantine/`, `ws/<ws>/quarantine/`, [above](#quarantine-quarantine-80000)). Only `scratch/`, voice
   scratch, workspace exports and the engineering caches expire ([above](#s3-raw-data-structure)); other
   prefixes keep their old versions. The bucket is deleted with the stack only under `-c protectData=false`.
   Project assets in the same bucket are managed by the project APIs.

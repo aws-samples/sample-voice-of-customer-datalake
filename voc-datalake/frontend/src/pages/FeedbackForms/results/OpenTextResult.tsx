@@ -15,11 +15,13 @@ import type { QuestionAggregate } from '../../../api/feedbackFormsV2Results'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { formatRelativeDate } from '../../../utils/dateUtils'
 import { percentOf } from './scoreMath'
+import { useFormReviewPath } from './useFormReviewPath'
 
 const LATEST = 5
 
 export function OpenTextResult({ aggregate, onShowAll }: Readonly<{ aggregate: QuestionAggregate; onShowAll: () => void }>) {
   const { t, i18n } = useTranslation('feedbackForms')
+  const reviewPath = useFormReviewPath()
   const [search, setSearch] = useState('')
   const needle = search.trim().toLocaleLowerCase(i18n.language)
   const latest = (aggregate.latest ?? []).filter((answer) => needle === '' || answer.text.toLocaleLowerCase(i18n.language).includes(needle)).slice(0, LATEST)
@@ -38,7 +40,7 @@ export function OpenTextResult({ aggregate, onShowAll }: Readonly<{ aggregate: Q
                   : <SentimentBadge sentiment={answer.sentiment} />}
                 {answer.submitted_at !== undefined && <span className="text-[12px] text-muted">{formatRelativeDate(answer.submitted_at, i18n.language)}</span>}
                 {answer.feedback_id !== undefined && (
-                  <Link to={`/feedback/${encodeURIComponent(answer.feedback_id)}`} className="btn btn-ghost btn-sm">
+                  <Link to={reviewPath(answer.feedback_id)} className="btn btn-ghost btn-sm">
                     {t('results.text.open')}<ExternalLink size={12} aria-hidden="true" />
                   </Link>
                 )}

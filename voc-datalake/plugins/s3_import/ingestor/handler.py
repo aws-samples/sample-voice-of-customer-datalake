@@ -78,6 +78,8 @@ _BAD_SEGMENTS = frozenset({"", ".", ".."})
 # Why a key was refused unread, and the metric counting it: in a workspace run, and in a deployment-wide one.
 OUTSIDE_WORKSPACE = ("file is not in this workspace's import folder", "ImportFileOutsideWorkspace")
 IN_A_WORKSPACE_FOLDER = ("file is in a workspace's import folder", "ImportFileInWorkspaceFolder")
+#: The failed record of a file no parser reads (8.00.00; before, it wrote none).
+UNSUPPORTED_FILE = "unsupported file type: only .csv, .json and .jsonl files are imported"
 
 # What normalizing one parsed row can raise: AttributeError for a JSON row that is
 # not an object (no `.get`), TypeError/ValueError for a value of an unexpected
@@ -387,11 +389,13 @@ class S3ImportIngestor(BaseIngestor):
             metrics.add_metric(name=ARCHIVE_SKIPPED, unit="Count", value=1)
             return 0
         parser = _get_parser(key)
-        if not parser:
-            logger.warning(f"Unsupported file type: {key}")
-            return 0
         source_name = _get_source_from_key(staged, reprocess=reprocess)
         raw_s3_key = f"s3://{bucket}/{key}"
+        if not parser:
+            # (the bucket notifies this function of .csv, .json and .jsonl alone and the S3 import API takes no other,
+            # so only a hand-made event reaches here; nobody sees a response for it either, so it is recorded, 8.00.00)
+            logger.warning(f"Unsupported file type: {key}")
+            return self._refuse_file(started_at, UNSUPPORTED_FILE, source=source_name, raw_s3_key=raw_s3_key)
 
         # Validate file size
         head = s3_client.head_object(Bucket=bucket, Key=key)

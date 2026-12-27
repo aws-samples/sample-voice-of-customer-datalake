@@ -3,16 +3,19 @@
  * @module pages/Scrapers/scraper-helpers
  */
 import type { TFunction } from 'i18next'
+import { CONNECTOR_PLUGINS, connectorPluginOf, connectorsOf } from '@stream/plugin-capabilities'
 
-/** The generic web-review plugin: its "apps" are review pages, named by their URL. */
-export const WEB_REVIEWS_PLUGIN_ID = 'web_reviews'
+/** The generic web-review plugin: its "apps" are review pages, named by their URL. The plugin whose manifest's
+ *  `capabilities.connectors.kind` is `review_page` (`@stream/plugin-capabilities`: never a spelled id, TENETS.md
+ *  tenet 5); '' without one. */
+export const WEB_REVIEWS_PLUGIN_ID = connectorPluginOf('review_page') ?? ''
 
 /**
- * Plugins served by `/integrations/{source}/apps`. Mirrors APP_CONFIG_PLUGINS in
- * lambda/api/integrations_handler.py (and mock-server.js): any other source answers
- * 400 there, so nothing may ask it for app configs.
+ * Plugins served by `/integrations/{source}/apps`: the manifests' `capabilities.connectors`, as APP_CONFIG_PLUGINS in
+ * lambda/api/integrations_handler.py (and mock-server.js): any other source answers 400 there, so nothing may ask it
+ * for app configs.
  */
-const APP_CONFIG_PLUGIN_IDS: ReadonlySet<string> = new Set(['app_reviews_ios', 'app_reviews_android', WEB_REVIEWS_PLUGIN_ID])
+const APP_CONFIG_PLUGIN_IDS: ReadonlySet<string> = new Set(CONNECTOR_PLUGINS)
 
 /** Whether a plugin keeps a list of app configs (and so has the app editor). */
 export function supportsAppConfigs(pluginId: string): boolean {
@@ -36,11 +39,10 @@ export function appField(app: AppConfig, key: string): string {
   return ownValue(app, key) ?? ''
 }
 
+/** The connector's own app or page (its manifest's `connectors.identityField`), '' for any other plugin. */
 export function getAppIdentifier(app: AppConfig, pluginId: string): string {
-  if (pluginId === 'app_reviews_ios') return appField(app, 'app_id')
-  if (pluginId === 'app_reviews_android') return appField(app, 'package_name')
-  if (pluginId === WEB_REVIEWS_PLUGIN_ID) return appField(app, 'url')
-  return ''
+  const field = connectorsOf(pluginId)?.identityField
+  return field === undefined ? '' : appField(app, field)
 }
 
 /** What the card says a scraper is doing: running on a schedule, waiting for a manual run, or paused. */

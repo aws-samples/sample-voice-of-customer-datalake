@@ -3228,5 +3228,114 @@
       "notOffered": "{{model}} no se ejecuta aquí en los roles de esta ejecución: elige otro modelo.",
       "fableRetention": "Fable necesita que la retención de datos de Bedrock de esta cuenta esté en aws_review (Orquestación de agentes → Automatizaciones → Configurar o Cambiar configuración… → Antes de que pueda ejecutarse), o elige otro modelo; registrada como {{mode}} en la última implementación. ¿Ha cambiado desde entonces? Ejecuta tu implementación completa habitual (npm run deploy:infra con las mismas opciones -c) con un nuevo -c modelAgreementRetry=<value> (letras, dígitos, . _ -; p. ej., 20261218); con el interruptor activado, inherit o default se pone en aws_review; añade -c engineeringFableRetention=false para solo leerla."
     }
+  },
+  "curation": {
+    "retry": "inténtalo de nuevo en un momento",
+    "memory": {
+      "title": "Memoria de los agentes",
+      "hint": "Lo que los agentes recuerdan de este repositorio y las lecciones de cada rol. Los agentes solo redactan; un administrador aprueba. Una edición es una versión nueva y un recuerdo olvidado se puede restaurar: no se borra nada.",
+      "pending": "{{number}} esperan revisión",
+      "loading": "Cargando la memoria de los agentes",
+      "loadFailed": "No se pudo cargar la memoria de los agentes. Inténtalo de nuevo en un momento.",
+      "repositoryScope": "Este repositorio",
+      "roleScope": "Lecciones de {{role}}",
+      "none": "Aún no hay recuerdos.",
+      "statement": "Qué recordar",
+      "editHint": "Guardar crea una versión nueva, aprobada al momento; las anteriores quedan en el historial. Guardar las mismas palabras mueve su fecha de revisión.",
+      "save": "Guardar como versión nueva",
+      "status": {
+        "proposed": "Borrador",
+        "active": "Aprobado",
+        "archived": "Olvidado"
+      },
+      "reviewBy": "Revisar antes del {{day}}",
+      "due": {
+        "past_review": "Revisión vencida",
+        "unapproved_draft": "Nunca aprobado"
+      },
+      "draft": "Borrador en espera, versión {{version}}: {{statement}}",
+      "approve": "Aprobar la versión {{version}}",
+      "edit": "Editar",
+      "forget": "Olvidar",
+      "restore": "Restaurar",
+      "history": "Historial",
+      "versionLine": "v{{version}} · {{status}} · {{when}}:",
+      "versionApproved": "aprobada",
+      "versionDraft": "borrador",
+      "failed": "No se guardó: {{reason}}",
+      "add": "Añadir un recuerdo",
+      "scope": "Dónde",
+      "scopes": {
+        "repository": "Este repositorio",
+        "role": "Lecciones de un rol"
+      },
+      "role": "Rol",
+      "kind": "Tipo",
+      "kinds": {
+        "convention": "Convención",
+        "reviewer_preference": "Preferencia de revisión",
+        "recurring_bug": "Error recurrente",
+        "flaky_test": "Prueba inestable",
+        "gate_catch": "Lo que detectan los controles",
+        "lesson": "Lección"
+      },
+      "subject": "Tema",
+      "subjectHint": "unas pocas palabras en minúsculas",
+      "addButton": "Añadir, aprobado",
+      "retention": {
+        "preview": "Ocultar lo vencido…",
+        "hint": "Olvida los recuerdos con la revisión vencida hace más de 90 días y los borradores que nadie aprobó en 90 días. Primero ves la lista. No se borra nada.",
+        "nothing": "Nada tiene la revisión vencida.",
+        "done": "Ocultados: {{number}}. Puedes restaurar cualquiera aquí.",
+        "confirmTitle": "¿Ocultar estos recuerdos?",
+        "confirmMessage": "Se olvidarán {{number}} recuerdos: fuera de toda consulta, restaurables aquí.",
+        "apply": "Ocultarlos"
+      }
+    },
+    "promote": {
+      "button": "Proponer como compartida…",
+      "title": "Proponer {{role}} v{{version}} como habilidad compartida",
+      "hint": "Reescribe la versión de {{connection}} en términos generales, como la siguiente versión de la habilidad compartida que usa toda conexión sin una propia. Es una propuesta: un administrador la acepta en las habilidades compartidas.",
+      "general": "La habilidad compartida no nombra ningún repositorio: reescribe toda línea propia de este repositorio o se rechazará.",
+      "send": "Proponerla a la habilidad compartida",
+      "sent": "Propuesta como versión compartida {{version}}. Acéptala en las habilidades compartidas.",
+      "refused": "No se propuso: {{reason}}"
+    },
+    "packEdit": {
+      "title": "Añadir una afirmación a {{document}}",
+      "hint": "Tu afirmación se añade sobre la versión {{version}} como un borrador nuevo, contigo como autor, del mismo commit. Apruébalo como cualquier borrador; la próxima actualización la conserva.",
+      "send": "Guardar como borrador nuevo",
+      "drafted": "Versión {{version}} redactada. Revísala y apruébala arriba.",
+      "refused": "No se guardó: {{reason}}"
+    },
+    "caps": {
+      "title": "Subir los límites de esta ejecución",
+      "spent": "Gastado ${{spent}} de su límite de ${{cap}}.",
+      "cost": "Nuevo límite de coste (USD)",
+      "tokens": "Nuevo límite de tokens",
+      "reason": "Por qué (se guarda con la subida)",
+      "hint": "Un límite solo sube, nunca por encima de los límites de este despliegue y, con el límite estricto activo, nunca por encima de lo que le queda al flujo este mes. Después reanuda la ejecución desde sus controles.",
+      "send": "Subir los límites",
+      "raised": "Subido: el límite de coste es ahora ${{cost}} (el despliegue permite hasta ${{ceiling}}). Reanuda la ejecución desde sus controles.",
+      "refused": "No se subió: {{reason}}"
+    },
+    "learn": {
+      "title": "Aprendizaje semanal entre ejecuciones: {{flow}}",
+      "week": "Semana",
+      "loading": "Cargando el registro de aprendizaje",
+      "none": "Aún no hay registro semanal de este flujo.",
+      "loadFailed": "No se pudo cargar el registro de aprendizaje. Inténtalo de nuevo en un momento.",
+      "written": "Escrito {{when}} · resultado: {{outcome}}",
+      "failures": "Lo que se repite",
+      "proposals": "Propuesto: {{lessons}} lecciones y {{skills}} adiciones de habilidad. Cada una espera a un administrador.",
+      "lesson": "Lección para {{role}}: {{statement}}",
+      "skill": "Adición de habilidad para {{role}} ({{why}}):",
+      "spend": "Gastado ${{cost}} de ${{cap}} del aprendizaje este mes.",
+      "start": "Ejecutar ahora el aprendizaje de esta semana",
+      "confirmTitle": "¿Ejecutar ahora el aprendizaje de esta semana?",
+      "confirmMessage": "El pase se ejecuta una vez por semana y flujo, con una llamada al modelo cargada a la parte del presupuesto del flujo para el aprendizaje. Sus propuestas esperan a un administrador.",
+      "started": "Iniciado para {{week}}. El registro aparece aquí cuando termine el pase.",
+      "refused": "No se inició: {{reason}}"
+    }
   }
 }

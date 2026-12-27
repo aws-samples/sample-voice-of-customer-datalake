@@ -2300,7 +2300,21 @@
       "routing": "Roteamento de categoria",
       "project": "Projeto vinculado",
       "appearance": "Aparência",
-      "danger": "Zona de perigo"
+      "danger": "Zona de perigo",
+      "limits": "Respostas por dia"
+    },
+    "limits": {
+      "current": "Este formulário aceita até {{formatted}} respostas por dia.",
+      "isDefault": "Esse é o valor padrão.",
+      "raised": "Um administrador o aumentou acima do padrão.",
+      "hint": "Depois disso, o formulário pede a quem responde que tente novamente amanhã, para que um formulário muito usado nunca esgote as chamadas ao modelo que todos os formulários compartilham. A contagem recomeça à meia-noite UTC.",
+      "label": "Respostas por dia",
+      "save": "Salvar limite",
+      "reset": "Voltar ao padrão",
+      "range": "Um número inteiro de {{min}} a {{max}}. Vale na hora, sem Salvar.",
+      "saved": "Salvo.",
+      "failed": "Não foi possível salvar o limite. Tente novamente.",
+      "adminsOnly": "Só um administrador pode aumentá-lo."
     },
     "general": {
       "name": "Nome interno",

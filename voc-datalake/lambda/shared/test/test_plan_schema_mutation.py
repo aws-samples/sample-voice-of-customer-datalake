@@ -422,7 +422,10 @@ class TestConductorTables:
             'save_radar_brands', 'run_radar_scan', 'create_participant_list', 'add_participants',
             'draft_prototype_revision', 'set_prototype_walkthrough',
             'propose_knowledge_refresh', 'save_categories', 'draft_feedback_form',
+            'restore_document_version', 'update_prototype_pin',
         }) == CARD_ONLY_WRITE_TOOLS
 
     def test_admin_read_packs(self):
-        assert frozenset({'scrapers', 'settings', 'agents'}) == ADMIN_READ_PACKS   # (agents: get_engineering_run)
+        # (agents: get_engineering_run; participants, 8.00.00: list_participant_lists, an administrator's outside a
+        # workspace)
+        assert frozenset({'scrapers', 'settings', 'agents', 'participants'}) == ADMIN_READ_PACKS

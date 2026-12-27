@@ -9,8 +9,8 @@ later — goes through ``version_from_html`` here, so each new version gets:
 * its OWN pin form and widget: the given HTML's widget (which names the form of the
   version it came from) is stripped and the widget is re-injected for the new
   document's form, which is created first. A pin left on a restored version lands on
-  that version, never on the one it was copied from (the duplicate route's
-  server-side copy keeps the source's widget; this never copies the object);
+  that version, never on the one it was copied from (the duplicate route's copy gets its own the same way since
+  G234, through ``page_with_own_form``; nothing here copies an object);
 * the ``pin-submit-url`` metadata the prototype CSP function trusts, written only
   through ``prototype_object_metadata`` for the new document and the configured API
   base, never from a value in a request;
@@ -165,28 +165,41 @@ def version_from_html(store: PrototypeStore, project_id: str, source: Mapping[st
             series_head_version(store.table, project_id, PROTOTYPE_TYPE, base, workspace=store.workspace) != expected_last_version:
         raise ConflictError(STALE_SERIES_MESSAGE)
     doc_id = versioned_document_id(project_id, PROTOTYPE_TYPE, allocation_id)
-    if store.workspace is not None:
-        # The form's public lookup row first: once the form exists, its testers' pins route to this workspace.
-        try:
-            hold_lookup(store.lookups, scoped_pin_form_id(doc_id, workspace=store.workspace), store.workspace, now)
-        except Unroutable as error:
-            raise ConflictError(PIN_FORM_TAKEN_MESSAGE) from error
-    form_id = ensure_pin_form(store.pins_table, project_id, doc_id, base, workspace=store.workspace)
-    body = strip_pin_widget(html)
-    body = inject_walkthrough(body, extract_steps(body) if steps is None else steps)
-    page = inject_pin_widget(body, form_id, pin_submit_url(form_id, store.api_base))
-    identity = put_prototype_html(store.s3, store.bucket, project_id, doc_id, page, store.api_base, workspace=store.workspace)
+    own = page_with_own_form(store, project_id, doc_id, base, html, now=now, steps=steps)
     fields = {key: value for key, value in source.items() if key not in _PROTOTYPE_ROW_FIELDS}
     fields.update({
-        **identity, 'content': '', 'prototype_format': 'html',
-        # A workspace's version names its own form (``scoped_pin_form_id``); a deployment row keeps none, as before,
-        # and is read with the deployment's formula (``form_id_of``).
-        **({PIN_FORM_FIELD: form_id} if store.workspace is not None else {}),
+        **own, 'content': '', 'prototype_format': 'html',
         **document_listing(project_id, now, workspace=store.workspace),
         'created_at': now, 'updated_at': now, **provenance,
     })
     return persist_versioned_document(store.table, project_id, PROTOTYPE_TYPE, base, allocation_id, fields,
                                       expected_last_version=expected_last_version, workspace=store.workspace)
+
+
+def page_with_own_form(store: PrototypeStore, project_id: str, doc_id: str, title: str, html: str, *, now: str,
+                       steps: list[dict] | None = None) -> dict[str, str]:
+    """``html`` written as document ``doc_id``'s own page, and the row fields that name it: its S3 identity and, in a
+    workspace, its own pin form (``PIN_FORM_FIELD``; a deployment row keeps none and is read with the deployment's
+    formula, ``form_id_of``).
+
+    The document's pin form first (in a workspace its public lookup row before it, so its testers' pins route there;
+    a row naming another workspace is the 409 ``PIN_FORM_TAKEN_MESSAGE``), then ``html`` without the widget it
+    carried (which names the form it came from), its walkthrough re-validated (``steps`` None keeps the one it holds,
+    a list replaces it), the widget for THIS form with its standalone submit URL, and the write-once object with its
+    ``pin-submit-url`` metadata (``put_prototype_html``). A new version and a duplicated prototype (G234: projects.py
+    ``duplicate_document``) both go through here, so no copy's pins reach its source's form."""
+    if store.workspace is not None:
+        try:
+            hold_lookup(store.lookups, scoped_pin_form_id(doc_id, workspace=store.workspace), store.workspace, now)
+        except Unroutable as error:
+            raise ConflictError(PIN_FORM_TAKEN_MESSAGE) from error
+    form_id = ensure_pin_form(store.pins_table, project_id, doc_id, title, workspace=store.workspace)
+    body = strip_pin_widget(html)
+    body = inject_walkthrough(body, extract_steps(body) if steps is None else steps)
+    page = inject_pin_widget(body, form_id, pin_submit_url(form_id, store.api_base))
+    identity = put_prototype_html(store.s3, store.bucket, project_id, doc_id, page, store.api_base,
+                                  workspace=store.workspace)
+    return {**identity, **({PIN_FORM_FIELD: form_id} if store.workspace is not None else {})}
 
 
 # What JavaScript's ``trimStart`` drops and Python's ``str.lstrip`` keeps: a byte-order mark (U+FEFF is

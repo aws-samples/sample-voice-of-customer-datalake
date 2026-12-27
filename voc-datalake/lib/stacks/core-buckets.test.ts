@@ -31,6 +31,8 @@ import {
   VOICE_SCRATCH_TAG_KEY,
   VOICE_SCRATCH_TAG_VALUE,
   WORKSPACE_VOICE_SCRATCH_PREFIX,
+  QUARANTINE_PREFIX,
+  WORKSPACE_QUARANTINE_PREFIX,
 } from './core-buckets';
 import { DESIGN_ICONS_PREFIX, LOGO_PREVIEW_PREFIX } from './design-capture';
 import { DEFAULT_ENGINEERING_SCOPE } from '../utils/engineering-workspace';
@@ -598,8 +600,12 @@ describe('VocCoreStack raw bucket policy', () => {
     expect(placesOf(statement['NotResource'])).toStrictEqual(VOICE_PLACES);
   });
 
-  it('covers exactly the append-only layers: raw/ (bronze) and silver/ (Silver history), at the root and per workspace', () => {
-    expect(APPEND_ONLY_PREFIXES).toStrictEqual(['raw/', 'silver/', `ws/${ONE_WORKSPACE}/raw/`, `ws/${ONE_WORKSPACE}/silver/`]);
+  it('covers exactly the append-only layers: raw/ (bronze), silver/ (Silver history) and quarantine/, at the root and per workspace', () => {
+    // (8.00.00, G210) and the quarantine, at the root and per workspace: write-once, never expired.
+    expect(APPEND_ONLY_PREFIXES).toStrictEqual(['raw/', 'silver/', `ws/${ONE_WORKSPACE}/raw/`, `ws/${ONE_WORKSPACE}/silver/`,
+      'quarantine/', `ws/${ONE_WORKSPACE}/quarantine/`]);
+    expect([QUARANTINE_PREFIX, WORKSPACE_QUARANTINE_PREFIX])
+      .toStrictEqual(['quarantine/', `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/quarantine/`]);
     expect([WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX])
       .toStrictEqual([`${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${RAW_LAYER_PREFIX}`, `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${SILVER_HISTORY_PREFIX}`]);
   });
@@ -630,6 +636,8 @@ describe('raw bucket prefixes in lib/stacks', () => {
     ['VOICE_SCRATCH_PREFIX', VOICE_SCRATCH_PREFIX],
     // A workspace's voice scratch (the owner's "Fix it first", 12-13): voice-relay.ts, built from WORKSPACE_ID_PATTERN.
     ['WORKSPACE_VOICE_SCRATCH_PREFIX', WORKSPACE_VOICE_SCRATCH_PREFIX],
+    // A workspace's quarantine (8.00.00, G210), built from WORKSPACE_ID_PATTERN.
+    ['WORKSPACE_QUARANTINE_PREFIX', WORKSPACE_QUARANTINE_PREFIX],
   ]);
   for (const source of sources) {
     for (const match of source.matchAll(/const ([A-Z][A-Z0-9_]*) = '([^']*)'/g)) {
@@ -661,7 +669,7 @@ describe('raw bucket prefixes in lib/stacks', () => {
 
   it('names only raw/ or a known workspace prefix', () => {
     const known: readonly string[] = [
-      RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_DATA_PREFIX, ...RAW_BUCKET_WORKSPACE_PREFIXES,
+      RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, QUARANTINE_PREFIX, WORKSPACE_DATA_PREFIX, ...RAW_BUCKET_WORKSPACE_PREFIXES,
     ];
     const tops = [...new Set(grantedPrefixes().map((prefix) => `${prefix.split('/')[0] ?? ''}/`))];
     expect(tops.filter((top) => !known.includes(top))).toStrictEqual([]);

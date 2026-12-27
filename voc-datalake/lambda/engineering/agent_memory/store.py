@@ -17,11 +17,14 @@ person are read, and counted, apart from another's::
                                                                       its own source), at most MAX_CONFIRMATIONS
     WS#<ws>#AMEM#PERSON#<user>              / REF#<partition>         a partition whose rows name the person (as an
                                                                       author, approver or confirmer), for erasure
-    AUDIT#tombstone#agent_memory_person     / <sha256 of the user id> an erased person: legal basis, who, when
+    AUDIT#tombstone#agent_memory_person     / <sha256 of the user id> an erased person: legal basis, who, when (a later
+                                                                      erasure after a lift: ``<sha256>#<lifted at>``)
+    AUDIT#tombstone_lift#agent_memory_person / <a tombstone's key>    an admin's lift of it (shared/agent_memory_lifts.py)
     AUDIT#delete                            / <iso>#<random>          the erasure's delete record (shared/delete_audit
                                                                       field names): what, who, when, why
 
-Who does what (the routes, planned, check that the caller may read the connection; this store checks the rest).
+Who does what (the routes, shared/agents_engineering_memory_routes.py since 8.00.00, check that the caller may act on
+the connection; this store checks the rest).
 An agent is always a ``RunContext``: its connection, run, role and the people on its task, from the run's record.
 
 - **Learn** (an agent): only into its run's connection, a role's lessons only for its own role, a person's memory
@@ -63,7 +66,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from engineering.agent_memory.erasure import TOMBSTONE_PK, Erasure, erase_person_rows, tombstone_sks
+from engineering.agent_memory.erasure import Erasure, erase_person_rows
 from engineering.agent_memory.model import (
     LEARNED_CONFIDENCE_MIN,
     PACK_CONFIRMATIONS,
@@ -92,6 +95,7 @@ from engineering.rows import create_only as _put
 from engineering.rows import get_row, partition_rows, transact_or_refuse
 from engineering.rows import number_value as _number
 from engineering.rows import text_value as _text
+from shared.agent_memory_lifts import is_refused
 from shared.digests import sha256_hex
 from shared.ids import is_key_collision
 from shared.legal_basis import required_legal_basis
@@ -288,6 +292,17 @@ class AgentMemoryStore:
         head = self._head(ws, scope, memory_id)
         return [self._version(ws, scope, memory_id, n) for n in range(1, head.latest_version + 1)]
 
+    def agent_memories(self, ws: str, scope: Scope, *, by: Actor) -> list[AgentMemory]:
+        """Every memory of the scope for its connection, forgotten ones included (bounded: ``MAX_STORED_PER_SCOPE``),
+        for its approver (8.00.00, G204: the curation routes; an administrator never reads a person's)."""
+        _approver(scope, by, 'reads')
+        return self._heads(ws, scope)
+
+    def agent_memory(self, ws: str, scope: Scope, memory_id: str, *, by: Actor) -> AgentMemory:
+        """One memory as it stands, for its approver (``AgentMemoryNotFound`` for none)."""
+        _approver(scope, by, 'reads')
+        return self._head(ws, scope, memory_id)
+
     def pending_agent_memories(self, ws: str, scope: Scope, *,
                                by: Actor) -> list[tuple[AgentMemory, MemoryVersion]]:
         """What waits for its approver: each live memory whose latest version is a draft, with that version."""
@@ -297,11 +312,12 @@ class AgentMemoryStore:
                 if head.status != ARCHIVED and head.latest_version > head.approved_version]
 
     def _erased(self, ws: str, person: str) -> bool:
-        """Whether an erasure refused ``person`` to this scope's memory: the deployment's tombstone (everywhere) or,
-        since 8.00.00 per workspace, the scope's own (a workspace's own erasure, erasure.py ``tombstone_sks``)."""
+        """Whether an erasure refuses ``person`` to this scope's memory now: the deployment's tombstone (everywhere)
+        or, since 8.00.00 per workspace, the scope's own (a workspace's own erasure, erasure.py), each unless an admin
+        lifted it (shared/agent_memory_lifts.py: the tombstone, its lift, a later erasure's tombstone; key reads)."""
         _check_ws(ws)
-        return any(get_row(self.client, self.table, {'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': sk}}) is not None
-                   for sk in tombstone_sks(ws, person))
+        return is_refused(lambda pk, sk: get_row(self.client, self.table, {'pk': {'S': pk}, 'sk': {'S': sk}}),
+                          ws, person)
 
     # ── checks ───────────────────────────────────────────────────────────────
     def _check_run(self, ws: str, scope: Scope, run: RunContext, *, learning: bool) -> None:
@@ -348,11 +364,14 @@ class AgentMemoryStore:
             **self._key(ws, own, f'REF#{scope.partition(ws)}'), 'partition': {'S': scope.partition(ws)}}}}]
 
     def _log(self, ws: str, scope: Scope, memory_id: str, revision: int, event: str, by: Actor, at: str,
-             version: int) -> list[dict[str, Any]]:
-        """The create-only log row, and the actor's reference when a person writes it."""
-        row = _put({**self._key(ws, scope, f'LOG#{memory_id}#{revision:06d}'), 'event': {'S': event},
-                    'by': {'S': by.id}, 'by_kind': {'S': by.kind}, 'at': {'S': at},
-                    'version': {'N': str(version)}}, self.table)
+             version: int, reason: str = '') -> list[dict[str, Any]]:
+        """The create-only log row (``reason``: why a memory was forgotten, a code such as the retention pass's
+        ``past_review``), and the actor's reference when a person writes it."""
+        log = {**self._key(ws, scope, f'LOG#{memory_id}#{revision:06d}'), 'event': {'S': event},
+               'by': {'S': by.id}, 'by_kind': {'S': by.kind}, 'at': {'S': at}, 'version': {'N': str(version)}}
+        if reason:
+            log['reason'] = {'S': reason}
+        row = _put(log, self.table)
         return [row, *(self._reference(ws, scope, by.id) if by.kind == 'person' else [])]
 
     def _version_item(self, ws: str, scope: Scope, memory_id: str, version: int, *, approved: bool, statement: str,
@@ -586,7 +605,8 @@ class AgentMemoryStore:
         self._transact(items, 'the memory changed meanwhile: read it again')
         return self._head(ws, scope, memory_id)
 
-    def _set_status(self, ws: str, scope: Scope, memory_id: str, by: Actor, *, forget: bool) -> AgentMemory:
+    def _set_status(self, ws: str, scope: Scope, memory_id: str, by: Actor, *, forget: bool,
+                    reason: str = '') -> AgentMemory:
         _approver(scope, by, 'forgets' if forget else 'restores')
         head = self._head(ws, scope, memory_id)
         if (head.status == ARCHIVED) == forget:
@@ -595,12 +615,14 @@ class AgentMemoryStore:
         at, revision = self.now().isoformat(), head.revision + 1
         self._transact([self._head_update(ws, head, revision, at, status=status),
                         *self._log(ws, scope, memory_id, revision, FORGOTTEN if forget else RESTORED, by, at,
-                                   head.latest_version)], 'the memory changed meanwhile: read it again')
+                                   head.latest_version, reason)], 'the memory changed meanwhile: read it again')
         return self._head(ws, scope, memory_id)
 
-    def forget_agent_memory(self, ws: str, scope: Scope, memory_id: str, *, by: Actor) -> AgentMemory:
-        """Archived: out of every recall and never learned again by automation; restorable, never deleted."""
-        return self._set_status(ws, scope, memory_id, by, forget=True)
+    def forget_agent_memory(self, ws: str, scope: Scope, memory_id: str, *, by: Actor,
+                            reason: str = '') -> AgentMemory:
+        """Archived: out of every recall and never learned again by automation; restorable, never deleted.
+        ``reason``: a code kept on the log row (the retention pass's, retention.py)."""
+        return self._set_status(ws, scope, memory_id, by, forget=True, reason=reason)
 
     def restore_agent_memory(self, ws: str, scope: Scope, memory_id: str, *, by: Actor) -> AgentMemory:
         """A forgotten memory back as it was: active when it has an approved version, else a draft again."""

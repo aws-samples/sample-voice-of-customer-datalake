@@ -50,6 +50,8 @@ const VALID: Record<string, Record<string, unknown>> = {
   build_prototype: { title: 'Checkout prototype' },
   draft_prototype_revision: { document_id: 'doc_1', instruction: 'Make the summary a sticky footer' },
   set_prototype_walkthrough: { document_id: 'doc_1', steps: [{ title: 'Start', body: 'Pick a plan', selector: '#plan' }] },
+  restore_document_version: { document_id: 'prd_3', restore_from: 'prd_1' },
+  update_prototype_pin: { document_id: 'doc_1', pin_id: 'pin_1', action: 'resolve' },
   cancel_plan: { plan_id: 'pl_0123456789ab' },
   propose_plan: {
     schema: 'voc-plan/1',

@@ -79,8 +79,9 @@ def _sources(table: Any) -> set[str]:
     return {row['source'] for row in table.scan()['Items']}
 
 
-def _directory(aws, ws: str) -> set[str]:
-    rows = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(f'WS#{ws}#WATERMARK_KEYS'))['Items']
+def _directory(aws, ws: str, listing: str = 'EMAIL_SENDER_KEYS') -> set[str]:
+    """The sort keys of ``ws``'s senders' listing (8.00.00), or of ``listing``."""
+    rows = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(f'WS#{ws}#{listing}'))['Items']
     return {row['sk'] for row in rows}
 
 
@@ -204,6 +205,22 @@ class TestTheWorkspacesSenderRows:
 
         assert _sources(watermarks) & rows == set()
         assert _directory(aws, default) == set()
+
+    def test_a_listing_of_before_the_upgrade_goes_too_and_no_other_listing_row_does(self, aws, watermarks,
+                                                                                   worker_context):
+        """8.00.00, G164: a sender's row listed in the watermarks' listing before the upgrade (still there until its
+        ``ttl``) is deleted with the senders' own; another address's and another plugin's listing rows stay."""
+        from shared.email_intake_keys import legacy_sender_directory_key
+
+        _list_workspace(aws, WS, 'Alpha')
+        scope = WorkspaceScope(WS)
+        for bucket, back in ((ADDRESS, 0), (ADDRESS, 8), (OTHER, 0)):
+            aws['aggregates'].put_item(Item=legacy_sender_directory_key(bucket, days_ago(back), scope))
+        aws['aggregates'].put_item(Item={'pk': f'WS#{WS}#WATERMARK_KEYS', 'sk': 'webscraper#last_id'})
+
+        _erase(aws, worker_context)
+
+        assert _directory(aws, WS, 'WATERMARK_KEYS') == {f'email_intake#{_tail(OTHER, 0)}', 'webscraper#last_id'}
 
     def test_a_workspaces_own_job_reaches_its_own_rows_only(self, aws, watermarks, worker_context):
         for ws, name in ((WS, 'Alpha'), (WS_TWO, 'Beta')):
@@ -344,11 +361,17 @@ class TestTheGrants:
             key = sender_row_key(ADDRESS, days_ago(0), scope)['source']
             assert [fnmatch.fnmatchcase(key, pattern) for pattern in patterns].count(True) == 1, key
 
-    def test_the_aggregates_delete_names_a_workspaces_directory_partition(self):
-        from shared.email_intake_keys import sender_directory_key
+    def test_the_aggregates_delete_names_a_workspaces_directory_partitions(self):
+        """The senders' own listing (8.00.00), and the watermarks' one rows of before the upgrade are in."""
+        from shared.email_intake_keys import legacy_sender_directory_key, sender_directory_key
 
-        key = sender_directory_key(ADDRESS, days_ago(0), WorkspaceScope(WS))['pk']
-        assert any(fnmatch.fnmatchcase(key, pattern) for pattern in self._patterns('WATERMARK_DIRECTORY_PARTITIONS'))
+        scope = WorkspaceScope(WS)
+        new = sender_directory_key(ADDRESS, days_ago(0), scope)['pk']
+        legacy = legacy_sender_directory_key(ADDRESS, days_ago(0), scope)['pk']
+        assert [fnmatch.fnmatchcase(new, pattern) for pattern in self._patterns('SENDER_DIRECTORY_PARTITIONS')] == [True]
+        assert [fnmatch.fnmatchcase(legacy, pattern)
+                for pattern in self._patterns('WATERMARK_DIRECTORY_PARTITIONS')] == [True]
+        assert not any(fnmatch.fnmatchcase(new, pattern) for pattern in self._patterns('WATERMARK_DIRECTORY_PARTITIONS'))
 
 
 class TestAHandOver:

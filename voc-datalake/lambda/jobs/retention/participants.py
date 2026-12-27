@@ -55,12 +55,17 @@ refuses today) and a person a consistent read
 still finds after ``erase_person`` answered "not found" twice. Such an entry is saved again on the job's own row (its
 ``ttl`` pushed ``SAVED_FOR`` past the last run that refused it: no erasure of the address for that long, and the
 table's TTL removes it, usually within a few days after its ``ttl``), counted (``participants_not_erased``), and not
-tried again in the same run (the cursor's ``refused``, at most ``MAX_SAVED``: past that the job fails, named; only a
+tried again in the same pass (the cursor's ``refused``, at most ``MAX_SAVED``: past that the job fails, named; only a
 person still there after two "not found" reaches the cap: a workspace token holder is erased since 7.480.00, not
-refused, docs/multi-workspace.md 3d and 3g2); the walk goes on and the job completes, its row saying
-``participants_complete: false``. Every later erasure of the address tries it again. Any other error of the erasure (an
-API error such as a throttle, a service fault or a configuration error: ``ParticipantNotErased``, its type only; an AWS
-error) fails the job, the entry still saved for the next erasure of the address.
+refused, docs/multi-workspace.md 3d and 3g2); the walk goes on. Since 8.00.00 the worker tries the pass's refusals
+again once the walk has ended, at most ``RETRY_ROUNDS`` more passes (the cursor's ``retry_rounds``): a pass's
+refusals come off the counters when it starts (which counter each was: the cursor's ``refused_kept`` names the kept
+index rows), and each refused again is counted again, so the job's counts are those its last pass left. Still
+refused after them, the job completes, its row saying ``participants_complete: false``; every later erasure of the
+address tries it again, and an admin may resolve the job instead, with a recorded reason
+(``POST /settings/erasure/{job_id}/resolve-participants``, shared/erasure_resolution_routes.py). Any other error of
+the erasure (an API error such as a throttle, a service fault or a configuration error: ``ParticipantNotErased``, its
+type only; an AWS error) fails the job, the entry still saved for the next erasure of the address.
 
 Counted: ``participants_erased`` (each person this job's call erased; a person an earlier job's cut erasure had
 mostly erased is counted by the job that finishes it, and one whose erasure finished just before a crash is counted
@@ -107,7 +112,8 @@ listing (one empty page per listing with none), each billed on the asks' whole i
 
 The cursor (a hand-over carries it): the listing walk's state (workspaces.py ``start``), whether the deployment's scope
 was read (``deployment_done``), the people resolved and not yet erased (``to_erase``) and those refused in this run
-(``refused``), each at most ``MAX_SAVED``, the deployment's job's queue of workspaces whose asks' listing is still to
+(``refused``, and of those the kept index rows, ``refused_kept``), each at most ``MAX_SAVED``, the retry passes
+started (``retry_rounds``, 8.00.00), the deployment's job's queue of workspaces whose asks' listing is still to
 walk (``asks_todo``, at most a page of ids; a one-workspace job carries none), and the asks' listing's (where its next
 page starts, ``asks_after``, the listing's own last key, shared by the queued workspace being walked and, once the
 queue is empty, the job's own listing; and whether the job's own one ended, ``asks_done``). A carried state of the
@@ -132,6 +138,7 @@ from shared.engagement_common import is_id, normalize_email
 from shared.erasure_jobs import job_partition
 from shared.exceptions import ApiError, NotFoundError
 from shared.indexes import GSI1_PAGE_KEYS, PARTICIPANTS_LISTING_INDEX
+from shared.logging import logger
 from shared.ingest_tables import DeploymentTable, scoped_calls, table_view
 from shared.participants_asks import SENDER_EMAIL_FIELD
 from shared.participants_erasure import erase_person, finish_erasure
@@ -173,6 +180,8 @@ EMPTIED_FOR: Final = timedelta(days=1)
 ACTOR_KIND: Final = 'erasure'
 #: How many times one entry's erasure is tried in a run when the person is still there after "not found".
 _TRIES: Final = 2
+#: (8.00.00) How many more passes over its refusals a run makes once its walk has ended, before it leaves them.
+RETRY_ROUNDS: Final = 2
 #: The most pages of the people index one scope's lookup of the address reads.
 _INDEX_PAGES: Final = 10
 #: The asks the asks' listing step reads at a time (one Query page).
@@ -182,6 +191,11 @@ ASK_PAGE: Final = 100
 ASKS_SOURCE: Final = 'asks'
 _PENDING: Final = 'to_erase'
 _REFUSED: Final = 'refused'
+#: The pass's refusals that were a kept index row (counted ``participant_index_rows_kept``, the rest
+#: ``participants_not_erased``), so a retry pass takes each off its own counter.
+_KEPT: Final = 'refused_kept'
+#: The passes over the refusals the run has started (0 to ``RETRY_ROUNDS``).
+_ROUNDS: Final = 'retry_rounds'
 _ASKS_AFTER: Final = 'asks_after'
 _ASKS_DONE: Final = 'asks_done'
 #: The deployment's job: the listed workspaces whose asks' listing (``WS#{ws}#ASKS``) is still to walk, each added with
@@ -343,6 +357,15 @@ def checked_workspaces(carried: object, only: str | None) -> list[str]:
     return [str(ws) for ws in carried]
 
 
+def _carried_rounds(carried: object) -> int:
+    """The carried count of retry passes (none: 0); ValueError for anything that is not one."""
+    if carried is None:
+        return 0
+    if isinstance(carried, bool) or not isinstance(carried, int) or not 0 <= carried <= RETRY_ROUNDS:
+        raise ValueError(_BAD_STATE)
+    return carried
+
+
 def _scope_of(entry: str) -> str | None:
     """The workspace id an entry names, or None for the deployment's."""
     scope_part = entry.split('#', 1)[0]
@@ -376,11 +399,14 @@ class ParticipantEraser:
             here[workspaces.DEPLOYMENT_DONE] = False
         pending = checked_entries(here.get(_PENDING), only)
         refused = checked_entries(here.get(_REFUSED), only)
+        kept = checked_entries(here.get(_KEPT), only)
         if pending:
-            # A person this run already refused (found again by a re-walk of a renamed workspace) is not tried twice.
-            if pending[0] not in refused and not self._erase(pending[0], only):
+            # A person this pass already refused (found again by a re-walk of a renamed workspace) is not tried twice.
+            reason = None if pending[0] in refused else self._erase(pending[0], only)
+            if reason is not None:
                 refused = self._refused(refused, pending[0])
-            return {**here, _PENDING: pending[1:], _REFUSED: refused}
+                kept = [*kept, pending[0]] if reason == INDEX_KEPT_COUNTER else kept
+            return {**here, _PENDING: pending[1:], _REFUSED: refused, **({_KEPT: kept} if kept else {})}
         if only is None and here.get(workspaces.DEPLOYMENT_DONE) is not True:
             return {**here, workspaces.DEPLOYMENT_DONE: True, _PENDING: self._resolve([None])}
         following = self._workspaces_step(here, only)
@@ -394,6 +420,9 @@ class ParticipantEraser:
         saved, exists = self._saved(job_scope(self._run), only, set(refused))
         if saved:
             return {**here, _PENDING: saved}
+        retry = self._retry_pass(here, refused, kept)
+        if retry is not None:
+            return retry
         if exists:
             self._expire(job_scope(self._run))
         # The deployment's job without voc-workspaces read no workspace's people: not walked, never complete.
@@ -416,6 +445,18 @@ class ParticipantEraser:
         if part[_ASKS_DONE]:
             return {**here, _ASKS_TODO: todo[1:], _ASKS_AFTER: None}
         return {**here, _ASKS_AFTER: part[_ASKS_AFTER]}
+
+    def _retry_pass(self, here: dict[str, Any], refused: list[str], kept: list[str]) -> dict[str, Any] | None:
+        """(8.00.00) Once the walk has ended, the pass's refusals tried again, at most ``RETRY_ROUNDS`` more passes:
+        their counts come off (each is counted again if refused again), so the job's counts are its last pass's;
+        None when nothing was refused or the passes are spent."""
+        rounds = _carried_rounds(here.get(_ROUNDS))
+        if not refused or rounds >= RETRY_ROUNDS:
+            return None
+        workspaces.count(self._run, NOT_ERASED_COUNTER, -(len(refused) - len(kept)))
+        workspaces.count(self._run, INDEX_KEPT_COUNTER, -len(kept))
+        logger.info('Trying the refused participants again', extra={'refused': len(refused), 'pass': rounds + 1})
+        return {**here, _PENDING: refused, _REFUSED: [], _KEPT: [], _ROUNDS: rounds + 1}
 
     @staticmethod
     def _refused(refused: list[str], entry: str) -> list[str]:
@@ -544,17 +585,18 @@ class ParticipantEraser:
         prefix = (scope.prefix if scope is not None else '') + PERSON_PARTITION_PREFIX
         return [str(row['pk']).removeprefix(prefix) for row in rows if str(row.get('pk', '')).startswith(prefix)]
 
-    def _erase(self, entry: str, only: str | None) -> bool:
+    def _erase(self, entry: str, only: str | None) -> str | None:
         """Erase one saved person in its scope (a workspace's exports closed first), then take it off the saved rows;
-        False when it is refused, or when its guard's index row is left holding the address: it is saved again on the
-        job's own row (its ``ttl`` pushed ``SAVED_FOR`` past this run) and counted. A person found gone has its tail
+        None when done; the counter it was counted in when it is refused (``NOT_ERASED_COUNTER``), or when its guard's
+        index row is left holding the address (``INDEX_KEPT_COUNTER``): it is saved again on the job's own row (its
+        ``ttl`` pushed ``SAVED_FOR`` past this run) and counted. A person found gone has its tail
         finished first (``finish_erasure``). Any other API error fails the job (``ParticipantNotErased``). Inside the
         person's workspace (7.84.00: its lines are that workspace's)."""
         scope, person_id = parsed_entry(entry, only)
         with workspaces.inside(scope):
             return self._erase_in(scope, person_id, entry)
 
-    def _erase_in(self, scope: WorkspaceScope | None, person_id: str, entry: str) -> bool:
+    def _erase_in(self, scope: WorkspaceScope | None, person_id: str, entry: str) -> str | None:
         """``_erase`` of one parsed entry."""
         if scope is not None:
             exports.note_workspace(self._run, scope, self._aggregates)
@@ -564,7 +606,7 @@ class ParticipantEraser:
             # Its type only (never a message: none may quote the address); the entry stays saved for a later erasure.
             workspaces.count(self._run, NOT_ERASED_COUNTER)
             self._save(job_scope(self._run), [entry])
-            return False
+            return NOT_ERASED_COUNTER
         except ApiError as error:
             raise ParticipantNotErased(type(error).__name__) from error
         if removed is None:
@@ -577,9 +619,9 @@ class ParticipantEraser:
             # the entry stays saved for the next erasure (which unlists it) and the job is not complete.
             workspaces.count(self._run, INDEX_KEPT_COUNTER)
             self._save(job_scope(self._run), [entry])
-            return False
+            return INDEX_KEPT_COUNTER
         self._forget(entry)
-        return True
+        return None
 
     def _guard_back(self, scope: WorkspaceScope | None) -> bool:
         """Whether a guard of the address is there in ``scope`` (a person re-added meanwhile), read strongly

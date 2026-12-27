@@ -10,7 +10,9 @@ import { selectToolset } from '../registry.js';
 import { fakeContext, fakeDeps, type FakeDeps } from '../test-fixtures.js';
 import { ServiceError } from '../../../lib/errors.js';
 import type { ClientToolDefinition } from '../../types.js';
-import { RADAR_BRAND_KEY_PATTERN, SCRAPER_LIMITS, SORT_ORDERS_BY_SOURCE, createAppConnectorArgsSchema, publicUrlProblem } from './scraper-schemas.js';
+import {
+  RADAR_BRAND_KEY_PATTERN, SCRAPER_LIMITS, SORT_ORDERS_BY_KIND, createAppConnectorArgsSchema, publicUrlProblem,
+} from './scraper-schemas.js';
 
 const admin = fakeContext('scrapers', {}, { isAdmin: true });
 const user = fakeContext('scrapers');
@@ -49,6 +51,9 @@ describe('create_scraper argument bounds', () => {
     ['a negative frequency', { ...BASE, frequency_minutes: -1 }, false],
     ['a fractional frequency', { ...BASE, frequency_minutes: 1.5 }, false],
     ['"enabled" as a string', { ...BASE, enabled: 'true' }, false],
+    ["an admin's robots.txt opt-out", { ...BASE, ignore_robots_txt: true }, true],
+    ['robots.txt honoured explicitly', { ...BASE, ignore_robots_txt: false }, true],
+    ['"ignore_robots_txt" as a string', { ...BASE, ignore_robots_txt: 'true' }, false],
     ['pagination 50 pages from 10000', { ...BASE, pagination: { enabled: true, param: 'page', max_pages: 50, start: 10_000 } }, true],
     ['pagination 51 pages', { ...BASE, pagination: { enabled: true, max_pages: 51 } }, false],
     ['pagination start 10001', { ...BASE, pagination: { enabled: true, start: 10_001 } }, false],
@@ -137,7 +142,9 @@ describe('create_app_connector argument bounds', () => {
 describe('the sort orders and Radar brand keys the SPA cards read too', () => {
   const app = { app_name: 'Acme', frequency_minutes: 0 };
   it('a store takes only its own sort orders; a review page none', () => {
-    expect(SORT_ORDERS_BY_SOURCE).toStrictEqual({ app_reviews_ios: ['most_recent'], app_reviews_android: ['newest', 'rating'], web_reviews: [] });
+    expect(SORT_ORDERS_BY_KIND).toStrictEqual({
+      app_store: ['most_recent'], google_play: ['newest', 'rating'], review_page: [],
+    });
     expect(createAppConnectorArgsSchema.safeParse({ ...app, source: 'app_reviews_ios', app_id: '1', sort_by: 'newest' }).success).toBe(false);
     expect(createAppConnectorArgsSchema.safeParse({ ...app, source: 'app_reviews_android', package_name: 'com.example.app', sort_by: 'rating' }).success).toBe(true);
   });

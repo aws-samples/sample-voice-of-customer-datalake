@@ -13,10 +13,16 @@
  * One read every POLL_INTERVAL_MS at most, one in flight at a time; a failed read is logged
  * once and retried on the next tick (a run is never failed by its watch). The timer is
  * unref'd so it never holds the runtime open.
+ *
+ * A platform admin who entered a workspace they are not a member of has a run that saves
+ * nothing (workspace-member.ts); Stop still reaches it, through a marker in their own partition
+ * outside any workspace, keyed by the workspace (record.ts `enteredCancelKey`, `stopKeyFor`).
  */
 import type { SessionPersistence } from './run-session.js';
-import { isStorableThreadId } from './record.js';
+import { cancelKey, enteredCancelKey, isStorableThreadId, type ConversationKey } from './record.js';
 import { errorName } from '../../lib/error-name.js';
+import { WORKSPACE_ID } from '../../lib/workspace-id.js';
+import type { CallerClaims } from '../types.js';
 import type { SessionOwner } from './workspace-member.js';
 
 const POLL_INTERVAL_MS = 1500;
@@ -29,7 +35,8 @@ export interface CancelWatch {
 }
 
 export interface CancelTarget {
-  owner: SessionOwner;
+  /** The marker's key (`stopKeyFor`). */
+  key: ConversationKey;
   threadId: string;
   runId: string;
 }
@@ -61,9 +68,21 @@ export function createCancelWatch(check: () => Promise<boolean>, intervalMs: num
   return { signal: controller.signal, stop: () => clearInterval(timer) };
 }
 
+/**
+ * The Stop marker this run polls: its session owner's (`cancelKey`); with no owner, a run in the workspace the request
+ * names, which only an entered platform admin's run is (workspace-member.ts `resolveSessionOwner` refuses anyone
+ * else), `enteredCancelKey`; none for a run with neither.
+ */
+export function stopKeyFor(owner: SessionOwner | undefined, claims: Pick<CallerClaims, 'sub' | 'voc:workspace'>,
+  threadId: string): ConversationKey | undefined {
+  if (owner !== undefined) return cancelKey(owner, threadId);
+  const named = claims['voc:workspace']?.trim() ?? '';
+  return WORKSPACE_ID.test(named) ? enteredCancelKey(claims.sub, named, threadId) : undefined;
+}
+
 /** A watch for this run, or undefined when sessions are off or the thread cannot be stored. */
 export function watchForStop(persistence: SessionPersistence | undefined, target: CancelTarget): CancelWatch | undefined {
   if (persistence === undefined || !isStorableThreadId(target.threadId)) return undefined;
   const { store, stopPollMs } = persistence;
-  return createCancelWatch(() => store.cancelRequested(target.owner, target.threadId, target.runId), stopPollMs);
+  return createCancelWatch(() => store.cancelRequested(target.key, target.runId), stopPollMs);
 }

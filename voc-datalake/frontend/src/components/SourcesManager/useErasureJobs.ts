@@ -17,7 +17,7 @@
  *
  * @module components/SourcesManager/useErasureJobs
  */
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { invalidateFeedbackData } from '../../api/invalidateFeedbackData'
@@ -66,6 +66,7 @@ function useErasureList<T>(select: (list: ErasureList) => T, scope: HeaderScope,
 }
 
 const selectSources = (list: ErasureList): string[] => list.sources
+const selectNextCursor = (list: ErasureList): string | null => list.nextCursor
 const selectPersonSources = (list: ErasureList): string[] => list.personSources
 const selectSourcesUnread = (list: ErasureList): boolean => list.sourcesUnread
 
@@ -87,6 +88,31 @@ export function useErasureJobs(scope: HeaderScope = 'workspace', enabled = true)
   const selectJobs = useCallback((list: ErasureList): ErasureJob[] =>
     list.jobs.filter((job) => jobInScope(job, workspaceId)), [workspaceId])
   return useErasureList(selectJobs, scope, enabled)
+}
+
+/** (8.00.00) The cursor of the page older than `scope`'s listed jobs (null: none older), from the same query. */
+export function useErasureNextCursor(scope: HeaderScope = 'workspace', enabled = true) {
+  return useErasureList(selectNextCursor, scope, enabled)
+}
+
+/** (8.00.00) `scope`'s jobs older than its listed page, read a page at a time on asking (`load`, from `first`, the
+ *  list's own next cursor), each with the API's report; `next` is null once the last page is read. */
+export function useOlderErasureJobs(scope: HeaderScope, first: string | null) {
+  const workspaceId = scopeWorkspaceId(scope, useCurrentWorkspace()?.id ?? null)
+  const [read, setRead] = useState<{ jobs: ErasureJob[]; next: string | null } | null>(null)
+  const page = useMutation({
+    mutationFn: (cursor: string) => sourceProfilesApi.listOlderErasure(scope, cursor),
+    onSuccess: (older) => setRead((shown) => {
+      const seen = new Set((shown?.jobs ?? []).map((job) => job.job_id))
+      const added = older.jobs.filter((job) => jobInScope(job, workspaceId) && !seen.has(job.job_id))
+      return { jobs: [...(shown?.jobs ?? []), ...added], next: older.nextCursor }
+    }),
+  })
+  const next = read === null ? first : read.next
+  return {
+    jobs: read?.jobs ?? [], next, isPending: page.isPending, isError: page.isError,
+    load: () => { if (next !== null) page.mutate(next) },
+  }
 }
 
 /** The source ids a whole-source erasure may name, from the same query as its jobs: the deployment's by default,

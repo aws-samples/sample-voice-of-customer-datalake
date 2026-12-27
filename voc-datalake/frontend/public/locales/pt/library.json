@@ -103,6 +103,7 @@
     "deleteForbidden": "Somente um administrador ou a pessoa que o enviou pode excluir este item.",
     "notFound": "Este item da biblioteca não existe mais.",
     "notFailed": "Somente um item com falha pode ser lido novamente.",
+    "linkUnavailable": "Este item ainda não pode ser vinculado a um projeto neste espaço de trabalho. Salve-o sem projeto.",
     "uploadRefused": "Não foi possível enviar o arquivo. Tente novamente.",
     "network": "O envio parou: verifique sua conexão e tente novamente.",
     "other": "Algo deu errado. Tente novamente."

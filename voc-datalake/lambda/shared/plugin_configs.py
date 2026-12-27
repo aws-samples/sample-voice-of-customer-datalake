@@ -13,6 +13,15 @@ and writes there (its run rows), seen only through the workspace layer (shared/w
                                              replaced list's), superseded_at, superseded_by_sub
 
 The operator routes write it (shared/workspace_plugin_store.py), a run reads it (plugins/_shared/base_ingestor.py).
+
+The partition also holds the workspace's Radar brand guard (8.00.00, G225; shared/radar_brand_guard.py writes it)::
+
+    pk WS#{ws}#PLUGIN_CONFIG   sk #RADAR_BRANDS   brands (the brand list's keys), rev, updated_at
+
+never a plugin id (shared/plugin_identity.py admits no ``#``), and never read as a list (it holds no ``configs``). A
+save whose list names a Radar brand checks it in its transaction (``brand_guard_check``): the brand must still be one
+the guard holds, so a source cannot name a brand an admin's brand-list save is removing at that moment. With no guard
+row yet (no brand list saved since 8.00.00) the check passes, and the route's own check of the list stands.
 A save that changes the list keeps the list it replaces as a history row (what the shared secret's versions kept
 deployment-wide), kept forever (no ttl), in one transaction with the new row, which is conditioned on the row being
 the one the route read (its list and its ``updated_at`` as stored; no list at all for a first save, which has no
@@ -35,12 +44,20 @@ from botocore.exceptions import ClientError
 
 from shared.aws import CONDITION_FAILED, SECRET_STRING_MAX_BYTES, TRANSACTION_CONFLICT, cancellation_codes
 from shared.exceptions import ConflictError, ValidationError
+from shared.radar_brands import named_brand_keys
 from shared.timestamps import now_iso
 from shared.workspace_credentials import read_credentials
-from shared.ws_repo import WorkspaceTable, plugin_config_history_key, plugin_config_key, plugin_config_pk
+from shared.ws_repo import (
+    WorkspaceScope,
+    WorkspaceTable,
+    plugin_config_history_key,
+    plugin_config_key,
+    plugin_config_pk,
+)
 
-__all__ = ['CONFIGS_KEY', 'ConfigRow', 'delete_configs', 'read_all_configs', 'read_configs', 'read_plugin_values',
-           'save_configs']
+__all__ = ['BRAND_GUARD_BRANDS', 'BRAND_GUARD_REV', 'BRAND_GUARD_SK', 'BRAND_REMOVED', 'CONFIGS_KEY', 'ConfigRow',
+           'brand_guard_check', 'brand_guard_key', 'delete_configs', 'read_all_configs', 'read_configs',
+           'read_plugin_values', 'save_configs']
 
 #: The bare key a plugin's list goes under (``<plugin>_configs`` in the shared secret), and the row's attribute.
 CONFIGS_KEY: Final = 'configs'
@@ -49,6 +66,13 @@ CONFIG_CHANGED: Final = ('These settings were changed by someone else while you 
                          'Reload to see the latest, then save again.')
 #: A cancelled transaction's reasons that mean another write got there first (a 409), not a fault.
 _LOST_RACE: Final = frozenset({CONDITION_FAILED, TRANSACTION_CONFLICT})
+#: The Radar brand guard's sort key in the partition (never a plugin id: no ``#`` in one), and its attributes.
+BRAND_GUARD_SK: Final = '#RADAR_BRANDS'
+BRAND_GUARD_BRANDS: Final = 'brands'
+BRAND_GUARD_REV: Final = 'rev'
+#: The 409 of a save naming a Radar brand the workspace's brand list was removing while it saved.
+BRAND_REMOVED: Final = ('A Radar brand this source names was just removed from the workspace\'s brand list. '
+                        'Reload, then choose a brand the list holds (or none) and save again.')
 
 
 #: What a row records of its save, copied onto the history row of the list it holds once that list is replaced.
@@ -109,6 +133,26 @@ def checked_configs(plugin: str, configs: object) -> str:
     return configs
 
 
+def brand_guard_key(scope: WorkspaceScope) -> dict[str, str]:
+    """The workspace's Radar brand guard: ``WS#{ws}#PLUGIN_CONFIG`` / ``#RADAR_BRANDS``."""
+    return {'pk': plugin_config_pk(scope), 'sk': BRAND_GUARD_SK}
+
+
+def brand_guard_check(scope: WorkspaceScope, configs: str) -> dict[str, Any] | None:
+    """The ``ConditionCheck`` a save of ``configs`` (a list's JSON text) adds to its transaction, None when the list
+    names no Radar brand: the guard is absent (no brand list saved since 8.00.00), or holds every key the list
+    names. Each key goes in as a value, never into the expression."""
+    keys = sorted(named_brand_keys({'list': configs}))
+    if not keys:
+        return None
+    values = {f':brand{n}': key for n, key in enumerate(keys)}
+    held = ' AND '.join(f'contains(#brands, {name})' for name in values)
+    return {'ConditionCheck': {'Key': brand_guard_key(scope),
+                               'ConditionExpression': f'attribute_not_exists(pk) OR ({held})',
+                               'ExpressionAttributeNames': {'#brands': BRAND_GUARD_BRANDS},
+                               'ExpressionAttributeValues': values}}
+
+
 def _current_condition(replaced: ConfigRow | None) -> dict[str, Any]:
     """The new row's condition: the row is still the one ``replaced`` read, its list and its ``updated_at`` exactly as
     stored (so a save of another list and then the same one again, in between, is still a change); no list at all
@@ -160,9 +204,15 @@ def save_configs(table: WorkspaceTable, plugin: str, configs: object, *, replace
     if replaced is not None:
         history = _history_row(table, plugin, replaced, at=at, by=updated_by)
         entries.insert(0, {'Put': {'Item': history, 'ConditionExpression': 'attribute_not_exists(pk)'}})
+    guard = brand_guard_check(table.scope, text)
+    if guard is not None:
+        entries.append(guard)
     try:
         table.transact_write_items(entries)
     except ClientError as error:
+        codes = cancellation_codes(error)
+        if guard is not None and len(codes) == len(entries) and codes[-1] == CONDITION_FAILED:
+            raise ConflictError(BRAND_REMOVED) from error
         if _lost_race(error):
             raise ConflictError(CONFIG_CHANGED) from error
         raise

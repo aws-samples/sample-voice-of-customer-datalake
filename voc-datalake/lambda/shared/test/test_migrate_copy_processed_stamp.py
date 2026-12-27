@@ -18,6 +18,8 @@ from shared.test.migrate_scripts import copy_deployment, loaded_script, run_copy
 from shared.test.migration_verify_test_support import versioned_s3
 
 STAMP: Final = 'voc-source-uploaded'
+#: The lifecycle marker each processed copy is put with (lib/stacks/ingestion-stack.ts ``IMPORT_ARCHIVED_TAG``).
+ARCHIVED: Final = 'voc-import-archived'
 
 
 @pytest.fixture(scope='module')
@@ -110,6 +112,30 @@ def test_no_other_familys_copy_is_stamped(script, deployment):
 
     copied = _head(deployment, prefixes.RAW, _copy(deployment, prefixes.PAGE))
     assert copied['Metadata'] == {}
+    assert deployment.s3.get_object_tagging(Bucket=prefixes.RAW, Key=_copy(deployment, prefixes.PAGE))['TagSet'] == []
+
+
+def _tag_set(world, key: str) -> dict[str, str]:
+    tags = world.s3.get_object_tagging(Bucket=prefixes.IMPORT, Key=key)['TagSet']
+    return {tag['Key']: tag['Value'] for tag in tags}
+
+
+def test_a_processed_copy_carries_the_archive_tag_the_glacier_rule_reads_beside_its_sources_tags(script, deployment):
+    """G223: the bucket's Glacier rule cannot name ``ws/{ws}/processed/`` by prefix, so the copy carries the tag
+    (lib/stacks/ingestion-stack.ts ``IMPORT_ARCHIVED_TAG``) beside the source's own tags."""
+    deployment.s3.put_object(Bucket=prefixes.IMPORT, Key=prefixes.PROCESSED, Body=b'id,text\n1,good\n',
+                             ContentType='text/csv', Tagging='kind=reviews')
+
+    report = run_copy_step(script, 'import-processed', deployment.store, prefixes.HOLDER)
+
+    assert report['families']['processed']['copied'] == 1
+    assert _tag_set(deployment, _copy(deployment, prefixes.PROCESSED)) == {'kind': 'reviews', ARCHIVED: 'true'}
+
+
+def test_the_archive_tag_is_the_one_the_stacks_rule_reads(script):
+    """A copy made before 8.00.00 (stamped, no tag) stays ``already``
+    (``test_a_copy_there_with_the_sources_date_is_already_the_migrations``): the tag is left out of every compare."""
+    assert script.objects.ARCHIVED_TAG == ARCHIVED
 
 
 def test_the_stamp_is_the_sources_date_as_the_copy_reads_it(script):

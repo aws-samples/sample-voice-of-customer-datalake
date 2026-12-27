@@ -304,3 +304,53 @@ def test_a_deployment_wide_run_without_the_workspaces_table_cannot_tell_and_rais
         base_ingestor.run_in_workspace({}, run)
     run.assert_not_called()
     workspaces.get_item.assert_not_called()
+
+
+# 8.00.00 (G32): a deployment born on workspaces (-c workspacesNative=true: PROJECTS_RESOLVE=true on every Lambda,
+# shared/workspaces_native.py) has no deployment-wide data path: its tick fans out and skips the deployment's run, and
+# any other run that names no workspace is refused, each before any read (no freeze, no mark).
+NATIVE_SKIPPED = {'status': 'skipped', 'reason': 'workspaces_native'}
+NATIVE_REFUSED = {'status': 'refused', 'reason': 'workspaces_native'}
+
+
+@pytest.fixture
+def native(monkeypatch):
+    monkeypatch.setenv('PROJECTS_RESOLVE', 'true')
+
+
+@pytest.mark.usefixtures('native')
+def test_on_workspaces_the_tick_fans_out_then_skips_the_deployment_wide_run_reading_nothing(workspaces):
+    run = MagicMock(return_value={'status': 'success'})
+    with patch.object(base_ingestor, 'logger') as logger:
+        result, order, metrics = _tick(run, workspaces)
+    assert result == NATIVE_SKIPPED
+    assert order == [FAN_OUT]  # the workspaces ran; no freeze or mark read, run() never
+    metrics.add_metric.assert_called_once_with(name='IngestorDeploymentNative', unit='Count', value=1)
+    logger.info.assert_called_once_with("Scheduled tick's deployment-wide run skipped: the deployment is on workspaces",
+                                        extra={'plugin_id': 'test_source'})
+
+
+@pytest.mark.usefixtures('native')
+@pytest.mark.parametrize('event', DEPLOYMENT_WIDE_EVENTS, ids=['upload-or-empty', 'run-now', 'no-mapping'])
+def test_on_workspaces_a_run_naming_no_workspace_is_refused_before_any_read(workspaces, event):
+    run = MagicMock(return_value={'status': 'success'})
+    with patch.object(base_ingestor, 'logger') as logger, patch.object(base_ingestor, 'metrics') as metrics, \
+            patch('_shared.base_ingestor.fan_out_once') as fan_out:
+        assert base_ingestor.run_in_workspace(event, run) == NATIVE_REFUSED
+    run.assert_not_called()
+    fan_out.assert_not_called()
+    workspaces.get_item.assert_not_called()
+    metrics.add_metric.assert_called_once_with(name='IngestorDeploymentNative', unit='Count', value=1)
+    named = {'execution_id': event['execution_id']} if isinstance(event, dict) and 'execution_id' in event else {}
+    logger.warning.assert_called_once_with(
+        "Deployment-wide run refused: the deployment is on workspaces; nothing else was read or written",
+        extra={'plugin_id': 'test_source', **named})
+
+
+@pytest.mark.parametrize('value', ['True', 'true ', '', 'false'])
+def test_only_the_switchs_one_value_closes_the_deployment_wide_path(workspaces, monkeypatch, value):
+    monkeypatch.setenv('PROJECTS_RESOLVE', value)
+    run = MagicMock(return_value={'status': 'success'})
+    with patch.object(base_ingestor, 'metrics'):
+        assert base_ingestor.run_in_workspace(None, run) == {'status': 'success'}
+    run.assert_called_once_with(None)

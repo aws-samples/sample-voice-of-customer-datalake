@@ -474,12 +474,25 @@ def public_pin(item: dict) -> dict:
 
 def list_pins(table: Any, form_id: str, status: str | None = None, *,
               workspace: WorkspaceScope | None) -> list[dict]:
-    """The form's pins, oldest first, optionally one status, at most MAX_PINS_LISTED (the scope's pins)."""
+    """The form's pins, oldest first, optionally one status, at most MAX_PINS_LISTED (the scope's pins): the first
+    page of ``list_pins_page``."""
+    return list_pins_page(table, form_id, status, workspace=workspace)[0]
+
+
+def list_pins_page(table: Any, form_id: str, status: str | None = None, *, workspace: WorkspaceScope | None,
+                   after: str | None = None) -> tuple[list[dict], str | None]:
+    """One page of the form's pins (the scope's), oldest first, optionally one status: at most MAX_PINS_LISTED after
+    the pin ``after`` (a pin id the caller checked, ``is_pin_id``; None: from the first), and the cursor to read on
+    (the last listed pin's id) when more follow, else None (G233: one more pin is read, so a cut list says so)."""
     kwargs: dict[str, Any] = {
         'KeyConditionExpression': Key('pk').eq(pins_pk(form_id, workspace=workspace)) & Key('sk').begins_with('PIN#'),
     }
+    if after is not None:
+        kwargs['ExclusiveStartKey'] = pin_key(form_id, after, workspace=workspace)
     pins = (i for i in iter_query(table, kwargs) if status is None or i.get('status') == status)
-    return [public_pin(i) for i in islice(pins, MAX_PINS_LISTED)]
+    read = list(islice(pins, MAX_PINS_LISTED + 1))
+    listed = [public_pin(i) for i in read[:MAX_PINS_LISTED]]
+    return listed, (str(listed[-1]['pin_id']) if len(read) > MAX_PINS_LISTED else None)
 
 
 def validate_reply(body: dict) -> str:

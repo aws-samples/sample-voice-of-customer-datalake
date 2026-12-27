@@ -113,7 +113,7 @@ Paths below are relative to `voc-datalake/`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/projects/{id}/prototypes/{document_id}/pins` | List pins (`?status=`), oldest first, at most 200 (`MAX_PINS_LISTED` in `lambda/shared/prototype_pins.py`), with no flag saying the list was cut |
+| GET | `/projects/{id}/prototypes/{document_id}/pins` | List pins (`?status=`), oldest first, a page of at most 200 (`MAX_PINS_LISTED` in `lambda/shared/prototype_pins.py`, `list_pins_page`): `truncated` says the list was cut and `next_cursor` (the last listed pin's id) reads the next page as `?cursor=`; the review panel's **Show more pins** does |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/replies` | Reply |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/resolve` | Resolve |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/reopen` | Reopen |
@@ -149,7 +149,10 @@ Paths below are relative to `voc-datalake/`.
   `projects_get` lists documents in `document_sections` ([Part 4](#part-4-documents-in-sections));
   `documents_get` reads one (not a prototype's HTML); `documents_update` refuses prototypes; `projects_generate`
   with `step: prototype` builds one from the newest PRD or PR/FAQ, with only a `title` (no revision). The prototype
-  tools of parts 1 to 3 are listed under each part. No MCP tool replies to, resolves or reopens a pin.
+  tools of parts 1 to 3 are listed under each part. `documents_update_prototype_pin` (8.00.00) replies to, resolves
+  or reopens one pin (`action`), through the pin routes the page uses; its answer is the pin's status, never its text.
+  The assistant's twin is the `update_prototype_pin` card, and Back to vN is `documents_update` `restore_from` and the
+  `restore_document_version` card (`lambda/stream/src/assistant/tools/client/document-versions.ts`; both card-only).
 - **The AI-mode gate does not cover prototypes.** `lambda/shared/ai_writing.py` gates only `prfaq` and `prd`
   (`GATED_DOC_TYPES`); TENETS.md tenet 3 says prototypes are AI-backed by design, in every mode.
 - **The project export** is two operator scripts, not a route ([project-export.md](project-export.md)): the
@@ -326,8 +329,15 @@ and the server refuses one with 403.
 - **A draft lives as long as its job row.** A finished job expires 7 days after it ends (the job's TTL,
   `lambda/shared/jobs.py`), and an editor may delete it sooner (Discard). Once the row is gone, the draft GET and
   Apply answer 404; they never fall back to a key built from the request. DynamoDB removes an expired row late, so
-  both also treat a row whose `ttl` has passed as gone (`usable_draft`). The draft's object is removed with the
-  project; until then no app route reaches it.
+  both also treat a row whose `ttl` has passed as gone (`usable_draft`). Since 8.00.00 a Discard (the draft DELETE,
+  or the job DELETE on a draft job) deletes the draft for real (TENETS.md D5): it first records the delete
+  (`AUDIT#delete` / `prototype_draft#{[ws#]project#job}` in the projects table, once however often it is retried,
+  its target naming the workspace, so a workspace's record is also copied into its own audit `AUDIT#WS#{ws}`), then
+  deletes every S3 version of the draft's object (its one key; the projects API's version deletes on its prototype
+  prefixes), then the job row (`lambda/shared/prototype_draft_discard.py`). A Discard whose record cannot be written
+  deletes nothing; one whose bucket call fails keeps the job row, so it can be asked again. An expired draft's
+  object, and one discarded in the instant between its job recording the draft and writing its object, stay until
+  the project is deleted; no app route reaches them.
 - **Bound to its job.** The draft GET and Apply accept a draft only when the job row is a finished draft job of this
   project whose base is a version of this series; the GET signs only that job's draft key.
 - **The drafting job** (`_draft_prototype` in `lambda/jobs/document_generator/handler.py`): the base is the head of
@@ -361,9 +371,10 @@ and the server refuses one with 403.
   vN and Apply all use it): from the given HTML, strip the pin widget (`strip_pin_widget`) and every walkthrough
   marker and block; re-inject the walkthrough and the pin widget with the **new** document's pin form id
   (`inject_pin_widget`); create that form (`ensure_pin_form`); write the object at the new version's key with the
-  `pin-submit-url` metadata (`prototype_object_metadata`) using `put_object(IfNoneMatch='*')`, never the duplicate
-  route's server-side copy (`_copy_prototype_html` in `lambda/api/projects.py` keeps the source's widget and form
-  id). So a restored, applied or walkthrough version's pins land on its own form, never on the version it came
+  `pin-submit-url` metadata (`prototype_object_metadata`) using `put_object(IfNoneMatch='*')` (those steps are
+  `page_with_own_form`, which the duplicate route's `_copy_prototype_html` in `lambda/api/projects.py` uses too since
+  8.00.00, so a duplicated prototype gets its own form and widget as well). So a restored, applied, walkthrough or
+  duplicated version's pins land on its own form, never on the version it came
   from. These routes are synchronous routes of the projects Lambda, which has `PIN_SUBMIT_API_BASE`, the same value
   as the document generator's (pinned by `lib/stacks/api-stack-jobs.test.ts`); its assist twin shares the
   environment (`lib/stacks/api-stack-assist-workers.test.ts`). The projects Lambda is therefore a second writer of
@@ -414,7 +425,9 @@ already sees.
   read through `documents_get_prototype_draft` (the draft GET) without its `preview_url`: `public()` in
   `lambda/shared/mcp_global_kit.py` drops every key holding `url`, and Apply's answer drops the version's signed
   `prototype_url` the same way. `documents_get_prototype_outline` (read, project: the outline GET).
-- Back to vN has no tool: the restore route has no MCP or assistant tool for any document type.
+- Back to vN (8.00.00): `documents_update` with `restore_from` on MCP and the assistant's `restore_document_version`
+  card, both through the restore route the page uses, for every document type (a PR/FAQ / PRD only for people working
+  AI-driven when the caller is autonomous, as on the route).
 - `build_prototype` and the `build-prototype` route keep revising straight to a new version, as agents and plans
   use them.
 
@@ -625,8 +638,8 @@ managed row with no `document_type` (sort key `PRD#`, `PRFAQ#` or `PROTOTYPE#`) 
 
 No fixed cost: every model call is pay per use on the existing surfaces (`prototype` for drafts and
 incorporation, `documents` for walkthrough drafts), every long call runs as a job, every notice is an AppSync
-Events message, and storage is one object per draft (its HTML), kept until the project is deleted, beside its
-detail on the job row, which expires with the job. Grouping and deduplication use no model. Part 4 makes no call.
+Events message, and storage is one object per draft (its HTML), deleted at its Discard or else kept until the
+project is deleted, beside its detail on the job row, which expires with the job. Grouping and deduplication use no model. Part 4 makes no call.
 
 ## Tests that prove it
 
@@ -643,7 +656,9 @@ detail on the job row, which expires with the job. Grouping and deduplication us
 - **Part 2**: `lambda/api/test/test_prototype_drafts_moto.py` and `test_prototype_drafts_workspace.py` (start, read,
   apply, discard through the handler: a draft writes no row; 404 for another project's or series' job, an
   unfinished job, a non-draft job, a deleted row or a past `ttl`; replayed and concurrent Applies give one version;
-  a stale Apply is 409; the applied version's fields); `test_prototype_restore_moto.py` (Back to vN, version from
+  a stale Apply is 409; the applied version's fields); `test_prototype_draft_discard_moto.py` (a Discard by either
+  route deletes every version of the draft's object, writes one delete record, records first, and leaves a non-draft
+  job's objects); `test_prototype_restore_moto.py` (Back to vN, version from
   HTML, the new form and its `pin-submit-url`); `lib/stacks/core-cdn-drafts.test.ts` and
   `lib/stacks/core-stack.test.ts` (the draft behaviour); `lib/stacks/api-stack-jobs.test.ts`
   (`PIN_SUBMIT_API_BASE`); `frontend/src/pages/ProjectDetail/PrototypeDraftBanner.test.tsx` and
@@ -689,7 +704,9 @@ Against [TENETS.md](../TENETS.md).
   keep a walkthrough from carrying a document under another type.
 - **Tenet 4, parity.** Every action of the page has its route and MCP tool (Draft / Current is the page's view of
   two signed URLs), and the assistant's tools call the same routes; the assistant drafts but does not apply, by
-  design. One gap: Back to vN uses the restore route, which has no MCP or assistant tool for any document type.
+  design. Back to vN is `documents_update` `restore_from` on MCP and the `restore_document_version` card in the
+  assistant (8.00.00), and a pin's reply, resolve and reopen `documents_update_prototype_pin` and the
+  `update_prototype_pin` card.
   Authorization, caps, screening and the "apply needs an explicit call" rule are on the server.
 - **Tenets 6 and 7.** No new resource with a monthly cost, no new role that can delete customer data, no wider
   CSP (drafts get a narrower one); jobs, not model calls on the request path.

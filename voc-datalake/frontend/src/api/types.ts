@@ -117,6 +117,8 @@ export type DateBasis = 'imported' | 'review'
 export interface FeedbackFilters extends Omit<ItemFilterParams, 'urgent'> {
   days?: number
   date_basis?: DateBasis
+  /** The day the window ends on (8.00.00, the Categories page's URL range); imported basis only. */
+  until?: string
   /** `source` / `category` / `sentiment`: one value or a comma-separated any-of list. */
   source?: string
   category?: string
@@ -230,13 +232,8 @@ export interface SourceBreakdown {
   sources: Record<string, number>
 }
 
+/** `GET /integrations/status`: each plugin's status, by its id. */
 export interface IntegrationStatus {
-  webscraper: {
-    configured: boolean
-    webhook_url: string
-    last_webhook_received?: string
-    credentials_set: string[]
-  }
   [key: string]: {
     configured: boolean
     webhook_url?: string
@@ -282,6 +279,8 @@ export interface ScraperConfig {
   tags?: string[]
   /** Radar source (docs/radar.md): the Radar brand key its reviews go to; absent / '' = an ordinary source. */
   radar_brand?: string
+  /** An admin's opt-out of the site's robots.txt (a site they own; docs/scrapers.md → robots.txt); absent = false. */
+  ignore_robots_txt?: boolean
   /** The stored record's version, computed by GET /scrapers; a save's `base_etag` (docs/scrapers.md → Write rules). */
   etag?: string
 }
@@ -818,6 +817,10 @@ export interface ScraperLogEntry {
   pages_scraped: number
   items_found: number
   errors: string[]
+  /** The pages the site's robots.txt disallowed, not fetched (at most 50 listed; empty on a run that skipped none). */
+  skipped_by_robots: string[]
+  /** How many pages it skipped so (0 on a run that skipped none). */
+  skipped_by_robots_count: number
 }
 
 export interface LogsSummary {

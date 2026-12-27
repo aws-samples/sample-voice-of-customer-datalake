@@ -6,7 +6,7 @@ and job Lambdas (document generator, document merger).
 
 import logging
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 
@@ -16,6 +16,7 @@ from shared import category_access
 from shared.category_access import CategoryScope
 from shared.feedback_partitions import category_partition, date_partition
 from shared.feedback_sampling import (
+    POOL_FIELDS,
     POOL_MAX_ROWS,
     FeedbackPool,
     Partition,
@@ -26,9 +27,11 @@ from shared.feedback_sampling import (
 )
 from shared.indexes import FEEDBACK_BY_CATEGORY_INDEX, FEEDBACK_BY_DATE_INDEX
 from shared.item_filters import NO_ITEM_FILTERS, ItemFilters, parse_item_filters
+from shared.subcategory_scope import stored_subcategory_pairs
 from shared.logging import logger as powertools_logger
 from shared.model_config import CHARS_PER_TOKEN
 from shared.prompt_labels import PromptLabels
+from shared.review_date_index import index_ready, read_review_window
 from shared.time_budget import WalkBudget
 from shared.timestamps import ISO_DAY_RE
 from shared.ws_repo import WorkspaceScope
@@ -556,12 +559,33 @@ def _read_matching_pool(
         )
         if pool is not None:
             return pool
+    review_pool = _read_review_pool(feedback_table, request, budget=budget, max_rows=max_rows)
+    if review_pool is not None:
+        return review_pool
     return read_pool(
         feedback_table, request.partitions(), admit=request.admits, budget=budget,
         row_condition=request.extra.row_condition(),
         max_dated=0 if request.by_category else request.max_dated_days,
         stop_after=stop_after, max_rows=max_rows,
     )
+
+
+def _read_review_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudget,
+                      max_rows: int) -> FeedbackPool | None:
+    """A review-basis window's rows from ``gsi6-by-review-date`` (shared/review_date_index.py), or None: the request
+    is not one (the import basis, a category read, which its own partitions serve), its scope's reviews are not all
+    keyed yet (no backfill mark), or the window has no days the index serves; the caller then walks the import days.
+
+    Every row is read from the table with ``POOL_FIELDS`` and passes the request's predicate, as on the walk.
+    """
+    if request.date_basis != DATE_BASIS_REVIEW or request.by_category or not index_ready(request.workspace):
+        return None
+    window = read_review_window(feedback_table, request.workspace, request.window_floor, fields=POOL_FIELDS,
+                                budget=budget, max_rows=max_rows)
+    if window is None:
+        return None
+    rows, capped = window
+    return FeedbackPool(rows=[row for row in rows if request.admits(row)], read=len(rows), capped=capped)
 
 
 def _sample_window(feedback_table, request: _PoolRequest, size: int) -> list[dict]:
@@ -740,21 +764,25 @@ def context_query_args(filters: dict) -> dict:
 
 
 def _context_item_filters(filters: dict) -> ItemFilters:
-    """``channel`` / ``dims`` / ``tag`` from a stored filters dict; a malformed ``dims`` is ignored.
+    """``channel`` / ``dims`` / ``tag`` and (8.00.00) the ``subcategories`` pairs from a stored filters dict; a
+    malformed ``dims`` is ignored.
 
     ``dims`` may be the query-string form (``'key:value,...'``) or a mapping.
     Ignored rather than raised: these dicts come from stored jobs and tool calls,
-    and a bad filter must narrow nothing rather than fail the job.
+    and a bad filter must narrow nothing rather than fail the job. The pairs were checked when the job was started
+    (shared/subcategory_scope.py ``validate_subcategory_pairs``).
     """
     dims = filters.get('dims')
     if isinstance(dims, Mapping):
         dims = ','.join(f'{key}:{value}' for key, value in dims.items())
     params = {'channel': filters.get('channel'), 'tag': filters.get('tag'), 'dims': dims}
     try:
-        return parse_item_filters(params)
+        parsed = parse_item_filters(params)
     except ValueError:
         logger.warning('Ignoring a malformed dims filter')
-        return parse_item_filters({**params, 'dims': None})
+        parsed = parse_item_filters({**params, 'dims': None})
+    pairs = stored_subcategory_pairs(filters.get('subcategories'))
+    return replace(parsed, subcategory_pairs=pairs) if pairs else parsed
 
 
 def format_feedback_for_llm(items: list[dict], labels: PromptLabels | None = None) -> str:

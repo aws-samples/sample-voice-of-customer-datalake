@@ -13,8 +13,10 @@ import { runAssistant, type RuntimeDeps } from '../runtime/run.js';
 import { parseLambdaEvent } from '../runtime/event.js';
 import { lambdaEvent, recordingEmitter, runBody } from '../runtime/__fixtures__/fakes.js';
 import { harness, silenceConsole, types } from '../runtime/__fixtures__/harness.js';
-import { createCancelWatch } from './cancel.js';
+import { createCancelWatch, stopKeyFor } from './cancel.js';
+import { cancelKey } from './record.js';
 import { createDynamoSessionStore, type SessionStore } from './store.js';
+import type { WorkspaceMembership } from './workspace-member.js';
 
 silenceConsole();
 
@@ -34,8 +36,8 @@ function stoppableStore(): SessionStore & { puts: Put[]; stopNow: () => void; ch
       puts.push({ item });
       return Promise.resolve('written');
     },
-    cancelRequested: (owner, threadId, runId) => {
-      checks.push([owner.sub, threadId, runId]);
+    cancelRequested: (key, runId) => {
+      checks.push([key.pk, key.sk, runId]);
       return Promise.resolve(state.stopped);
     },
   };
@@ -63,13 +65,20 @@ function messagesOf(item: Record<string, unknown>): Message[] {
   return Array.isArray(parsed) ? parsed.filter((m): m is Message => typeof m === 'object' && m !== null && 'role' in m) : [];
 }
 
-async function runStopped() {
+async function runStopped(entered?: { ws: string }) {
   const store = stoppableStore();
   const h = harness([]);
   const converse = vi.fn(hangingTurn(() => store.stopNow()));
-  const deps: RuntimeDeps = { ...h.deps, converse, sessions: { store, nowMs: () => 1_800_000_000_000, stopPollMs: 5 } };
+  // An entered platform admin (G36): not a member of the live workspace the request names, so the run saves nothing.
+  const membership: WorkspaceMembership = { isMember: () => Promise.resolve(false), isActive: () => Promise.resolve(true) };
+  const sessions = { store, nowMs: () => 1_800_000_000_000, stopPollMs: 5, ...(entered ? { membership } : {}) };
+  const deps: RuntimeDeps = { ...h.deps, converse, sessions };
   const { emitter, events } = recordingEmitter();
-  const { persisted } = await runAssistant(parseLambdaEvent(lambdaEvent(runBody())), emitter, deps);
+  const event = entered
+    ? { ...lambdaEvent(runBody(), { sub: 'user-sub-1', 'cognito:groups': '[platform-admins, users]' }),
+      headers: { origin: 'https://app.example.com', 'X-Workspace-Id': entered.ws } }
+    : lambdaEvent(runBody());
+  const { persisted } = await runAssistant(parseLambdaEvent(event), emitter, deps);
   await persisted;
   return { store, events, converse };
 }
@@ -96,7 +105,17 @@ describe('Stop on a running answer', () => {
 
   it('polls the marker of exactly this caller, thread and run', async () => {
     const { store } = await runStopped();
-    expect(store.checks.at(0)).toStrictEqual(['user-sub-1', 'thread-1', 'run-1']);
+    expect(store.checks.at(0)).toStrictEqual(['USER#user-sub-1', 'RUNCANCEL#thread-1', 'run-1']);
+  });
+
+  it("stops an entered platform admin's run, which saves nothing, through the marker in their own partition (G36)", async () => {
+    const ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+    const { store, events, converse } = await runStopped({ ws });
+    expect(store.checks.at(0)).toStrictEqual(['USER#user-sub-1', `RUNCANCEL#${ws}#thread-1`, 'run-1']);
+    expect(types(events)).toContain('CUSTOM:assistant.stopped');
+    expect(types(events).at(-1)).toBe('RUN_FINISHED');
+    expect(converse).toHaveBeenCalledTimes(1);
+    expect(store.puts).toStrictEqual([]);
   });
 });
 
@@ -104,15 +123,35 @@ describe('the Stop marker read', () => {
   it('reads RUNCANCEL#<thread> in the caller partition and matches the run id', async () => {
     const send = vi.fn((command: unknown) => Promise.resolve(command instanceof GetCommand ? { Item: { run_id: 'run-1' } } : {}));
     const store = createDynamoSessionStore({ send }, 'conversations');
-    await expect(store.cancelRequested({ sub: 'sub-1' }, 'thread-1', 'run-1')).resolves.toBe(true);
-    await expect(store.cancelRequested({ sub: 'sub-1' }, 'thread-1', 'run-2')).resolves.toBe(false);
+    await expect(store.cancelRequested(cancelKey({ sub: 'sub-1' }, 'thread-1'), 'run-1')).resolves.toBe(true);
+    await expect(store.cancelRequested(cancelKey({ sub: 'sub-1' }, 'thread-1'), 'run-2')).resolves.toBe(false);
     const command = send.mock.calls.at(0)?.[0];
     expect(command instanceof GetCommand ? command.input.Key : null).toStrictEqual({ pk: 'USER#sub-1', sk: 'RUNCANCEL#thread-1' });
   });
 
   it('answers no stop when there is no marker', async () => {
     const store = createDynamoSessionStore({ send: () => Promise.resolve({}) }, 'conversations');
-    await expect(store.cancelRequested({ sub: 'sub-1' }, 'thread-1', 'run-1')).resolves.toBe(false);
+    await expect(store.cancelRequested(cancelKey({ sub: 'sub-1' }, 'thread-1'), 'run-1')).resolves.toBe(false);
+  });
+});
+
+describe('stopKeyFor', () => {
+  const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+
+  it("polls a saving run's owner's marker, inside a workspace theirs there", () => {
+    expect(stopKeyFor({ sub: 'sub-1' }, { sub: 'sub-1' }, 't1')).toStrictEqual({ pk: 'USER#sub-1', sk: 'RUNCANCEL#t1' });
+    expect(stopKeyFor({ sub: 'sub-1', workspace: WS }, { sub: 'sub-1', 'voc:workspace': WS }, 't1'))
+      .toStrictEqual({ pk: `WS#${WS}#USER#sub-1`, sk: 'RUNCANCEL#t1' });
+  });
+
+  it("polls an entered platform admin's marker (no owner) in their own partition, keyed by the workspace (G36)", () => {
+    expect(stopKeyFor(undefined, { sub: 'sub-1', 'voc:workspace': ` ${WS} ` }, 't1'))
+      .toStrictEqual({ pk: 'USER#sub-1', sk: `RUNCANCEL#${WS}#t1` });
+  });
+
+  it('polls nothing for a run with no owner and no workspace id', () => {
+    expect(stopKeyFor(undefined, { sub: 'sub-1' }, 't1')).toBeUndefined();
+    expect(stopKeyFor(undefined, { sub: 'sub-1', 'voc:workspace': 'ws_not-an-id' }, 't1')).toBeUndefined();
   });
 });
 

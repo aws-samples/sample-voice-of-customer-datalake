@@ -249,9 +249,9 @@
         "jsonld": "JSON-LD (dados estruturados de avaliações)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)",
-        "web_reviews": "Página de avaliações na web"
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)",
+        "review_page": "Página de avaliações na web"
       },
       "sort": {
         "most_recent": "Mais recentes",
@@ -285,8 +285,11 @@
         "url": "URL da página de avaliações",
         "max_pages": "Máx. páginas por execução",
         "max_reviews": "Limite de avaliações",
-        "radar_brand": "Fonte do Radar"
-      }
+        "radar_brand": "Fonte do Radar",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Respeitado: as páginas que o site não permite são ignoradas",
+      "robotsIgnored": "Ignorado: as páginas que o robots.txt do site não permite são obtidas"
     },
     "users": {
       "userFields": "Dados do usuário",
@@ -669,6 +672,15 @@
     "set_prototype_walkthrough": {
       "title": "Salvar um tour guiado do protótipo",
       "titleRemove": "Remover o tour guiado do protótipo"
+    },
+    "restore_document_version": {
+      "title": "Restaurar uma versão anterior"
+    },
+    "update_prototype_pin": {
+      "title": "Responder a um pin do protótipo",
+      "titleReply": "Responder a um pin de um testador",
+      "titleResolve": "Resolver um pin de um testador",
+      "titleReopen": "Reabrir um pin de um testador"
     },
     "draft_feedback_form": {
       "title": "Criar um formulário de opinião",

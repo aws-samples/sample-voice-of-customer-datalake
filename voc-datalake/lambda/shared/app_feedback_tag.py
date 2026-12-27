@@ -8,7 +8,7 @@ product, so they must not move a customer metric (TENETS.md tenet 1): an item ta
 aggregate the stream writes (lambda/aggregator/handler.py ``counter_dimensions``, its score in no average) and passes
 no read through the shared item filters (shared/item_filters.py: the metrics, the Feedback list and search, every
 evidence read), whatever the request asks. It stays a feedback item: the form's own Results, Report and CSV, the Data
-Explorer and a review opened by its id show it.
+Explorer and a review opened by its id from its form's own pages (``readable_by_id``, 8.00.00) show it.
 
 A tag the item gained or lost later (a person editing its tags) moves it in or out of the counters like any other
 counted dimension: the stream's MODIFY is a symmetric difference of what the two images count.
@@ -20,8 +20,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
-__all__ = ['APP_FEEDBACK_TAG', 'APP_FEEDBACK_TEMPLATE_ID', 'FEEDBACK_FORM_SOURCE', 'RESERVED_MESSAGE', 'has_tag',
-           'is_app_feedback', 'names_app_feedback', 'refuses_tag_edit']
+__all__ = ['APP_FEEDBACK_TAG', 'APP_FEEDBACK_TEMPLATE_ID', 'FEEDBACK_FORM_SOURCE', 'FORM_CHANNEL_PREFIX',
+           'RESERVED_MESSAGE', 'has_tag', 'is_app_feedback', 'names_app_feedback', 'readable_by_id', 'refuses_tag_edit']
 
 #: The tag (lower case; tags match ignoring case, as the ``tag`` filter does).
 APP_FEEDBACK_TAG: Final = 'voc_app'
@@ -47,6 +47,8 @@ APP_FEEDBACK_TEMPLATE_ID: Final = 'app_micro_feedback'
 #: The feedback forms' source id (the items' ``source_platform``; also the connector id of their raw copies,
 #: shared/feedback_form_raw.py): the one producer whose messages may carry the tag (shared/ingest_schemas.py).
 FEEDBACK_FORM_SOURCE: Final = 'feedback_form'
+#: A form response's ``source_channel`` is ``form_<form id>`` (the submit route's, lambda/api/feedback_form_handler.py).
+FORM_CHANNEL_PREFIX: Final = 'form_'
 #: Why a write that would give or take the tag is refused.
 RESERVED_MESSAGE: Final = (
     f'The tag {APP_FEEDBACK_TAG} is reserved for the in-app micro-feedback: only a form made from the In-app '
@@ -65,3 +67,17 @@ def refuses_tag_edit(item: Mapping[str, Any], new_tags: object) -> bool:
     giving = names_app_feedback(new_tags) and not is_app_feedback(item)
     taking = is_app_feedback(item) and not names_app_feedback(new_tags)
     return giving or (taking and item.get('source_platform') == FEEDBACK_FORM_SOURCE)
+
+
+def readable_by_id(item: Mapping[str, Any], form_id: object) -> bool:
+    """(8.00.00, G215) Whether a read by id (``GET /feedback/{id}`` and ``/similar``, so MCP ``feedback_get`` and the
+    assistant's lookup too) may answer ``item``: any item but the micro-feedback, and a micro-feedback answer only when
+    the request comes from its own form's pages, which name the form (``form_id``: the form's Results, responses and
+    report link to the review with ``?form=<form id>``) and the item is that form's response. Any other answer is the
+    404 of an item the caller cannot see. The form's id gives no more than its pages already show the reader. A review
+    of another source tagged before the tag was reserved is a customer's review, read as before (its own page is where
+    the tag is taken off it: ``refuses_tag_edit``)."""
+    if not is_app_feedback(item) or item.get('source_platform') != FEEDBACK_FORM_SOURCE:
+        return True
+    return isinstance(form_id, str) and bool(form_id) \
+        and item.get('source_channel') == f'{FORM_CHANNEL_PREFIX}{form_id}'

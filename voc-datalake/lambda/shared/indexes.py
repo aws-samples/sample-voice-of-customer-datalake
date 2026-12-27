@@ -29,6 +29,9 @@ FEEDBACK_BY_ID_INDEX = 'gsi4-by-feedback-id'
 FEEDBACK_BY_ID_POSITION = ('pk', 'sk', 'gsi4pk')
 # gsi5pk (CHANNEL#{channel}, or WS#{ws}#CHANNEL#{channel}) + gsi1sk, slim projection (shared/channel_index.py)
 FEEDBACK_BY_CHANNEL_INDEX = 'gsi5-by-channel'
+# (8.00.00) gsi6pk (RDATE#{day the review was written}, or WS#{ws}#RDATE#{day}) + gsi6sk, keys only: a review-date
+# window's keys (shared/review_date_index.py)
+FEEDBACK_BY_REVIEW_DATE_INDEX = 'gsi6-by-review-date'
 
 # voc-aggregates table
 AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type'

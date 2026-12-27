@@ -25,8 +25,9 @@ which holds the address's hash, goes with an erasure only while no guard of that
 The asks (``ASK#{id}`` / ``META``), their recipients (``ASK#{id}`` / ``RCPT#{person}``) and their ``gsi1`` listing
 ``ASKS`` are the scope's too since 7.454.00 (working): ``WS#{ws}#ASK#{id}``, ``WS#{ws}#ASKS`` (``ask_partition``,
 ``asks_index_pk``); each ask's partition is listed in the workspace's index before its first row, so the hard delete
-reaches it. The daily send counts (``SENDCOUNT#{day}``) stay the deployment's whatever the ask's scope: one sending
-account, one quota (shared/participants_asks.py ``claim_send``). The tokens (``TOKEN#{sha}`` / ``RESPONSE``,
+reaches it. The daily send counts stay in the deployment's day partition (``SENDCOUNT#{day}``), one sending account:
+``COUNT`` every scope's, ``SCOPE#{ws}`` one workspace's under its own cap (8.00.00; shared/participants_asks.py
+``claim_send``). The tokens (``TOKEN#{sha}`` / ``RESPONSE``,
 ``UNSUB``) stay deployment-wide by design, since the emailed link carries the token alone: a workspace's names it in
 ``workspace_id`` (7.480.00, working) and is listed in the workspace's index first (``token_index_key``), so the hard
 delete releases it (only while it names the workspace). The engagement settings have their

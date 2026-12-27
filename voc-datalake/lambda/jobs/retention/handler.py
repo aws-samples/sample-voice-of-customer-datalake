@@ -48,6 +48,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    ``FEEDBACK_FORM_TEST`` and, as for items, the workspaces' ``WS#{ws}#FEEDBACK_FORM_TEST``), when the run reaches the
    ``feedback_form`` source: its retention window, an erasure by email or name, or its whole-source erasure
    (``form_tests.py``, since 7.55.00's AI review); a job that names a workspace walks that workspace's only;
+   then ``quarantine`` (8.00.00, G210) — the redacted messages a plugin ingestor kept before it dropped them
+   (``quarantine/`` and each workspace's ``ws/{ws}/quarantine/``, shared/quarantine.py), each one the run matches
+   deleted with every version, in the scopes its items reach (``quarantine.py``), in every run;
    then (after the boards and memberships below, before the raw sweep's successor, lineage) ``exports`` — an erasure
    only, once it deleted any workspace's item or de-identified one of its memberships: that workspace's exports, a
    derived copy (``exports.py``): its export jobs marked ``erased``, its open export upload aborted, every version
@@ -193,6 +196,7 @@ from jobs.retention import (
     participants,
     person_own_data,
     project_people,
+    quarantine,
     radar_walk,
     registries,
     review_backfill,
@@ -294,6 +298,7 @@ PHASE_BRIEF_CITATIONS: Final = brief_backfill.PHASE
 PHASE_REVIEW_CITATIONS: Final = review_backfill.PHASE
 PHASE_ITEMS: Final = 'items'
 PHASE_FORM_TESTS: Final = 'form_tests'
+PHASE_QUARANTINE: Final = quarantine.PHASE
 PHASE_EXPORTS: Final = 'exports'
 PHASE_RADAR: Final = 'radar'
 PHASE_BOARDS: Final = 'boards'
@@ -1106,6 +1111,14 @@ def _erase_form_tests(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_FORM_TESTS, cursor, eraser.step)
 
 
+def _erase_quarantine(walk: Walk, cursor: dict | None) -> dict | None:
+    """Delete the quarantined messages the run reaches (``quarantine.py``), one listing page a step; nothing for a run
+    without the raw bucket."""
+    eraser = quarantine.QuarantineEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET,
+                                         str(walk.event.get('value') or ''), clock=walk.clock)
+    return _step_walk(walk, PHASE_QUARANTINE, cursor, eraser.step)
+
+
 def _erase_exports(walk: Walk, _cursor: dict | None) -> dict | None:
     """The exports of every workspace the erasure reached: marked erased, open uploads aborted, every version of
     their objects deleted (exports.py, TENETS.md D5). Each step is idempotent, so a hand-over resumes with none."""
@@ -1328,7 +1341,8 @@ def _phases(walk: Walk) -> list[str]:
     2b's review, D5): a window may fail closed as it reaches them (``_walk_phases``), every other mark made by then."""
     if walk.owed_only:
         return [PHASE_REGISTRIES, PHASE_LINEAGE]
-    phases = [PHASE_ITEMS, PHASE_FORM_TESTS]
+    # (8.00.00, G210) The quarantined messages after the form tests, in every run: the phase decides what it reaches.
+    phases = [PHASE_ITEMS, PHASE_FORM_TESTS, PHASE_QUARANTINE]
     first = _first_phases(walk)
     # The exports of every workspace the item scan, the memberships, the projects or the participants reached, after
     # them (decided when it is reached: exports.py), so an export started between them is swept too; before the
@@ -1504,6 +1518,7 @@ _ENGINEERING_REACH: Final = frozenset({PHASE_AGENT_MEMORY, PHASE_BOARD_BALLOTS, 
 _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_ITEMS: lambda walk, cursor: _walk_store(walk, PHASE_ITEMS, cursor),
     PHASE_FORM_TESTS: _erase_form_tests,
+    PHASE_QUARANTINE: _erase_quarantine,
     PHASE_EXPORTS: _erase_exports,
     PHASE_RADAR: lambda walk, cursor: _walk_store(walk, PHASE_RADAR, cursor),
     PHASE_BOARDS: _erase_from_boards,
@@ -1547,7 +1562,8 @@ def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str 
         # A workspace job whose row already reads finished (a duplicate invoke): its outcome, audit row and counts
         # are the first run's; this one adds none (runs.finish_erasure_job logged it).
         return {'status': 'already_finished', 'job_id': run['job_id']}
-    write_audit(aggregates_table, run, status, error)
+    # A workspace's job puts its review lists in its own audit, voc-workspaces' AUDIT#WS#{ws} (review_lists.py).
+    write_audit(aggregates_table, run, status, error, _tables().get(members.STORE_MEMBERS))
     metrics.add_metric(name='RetentionItemsDeleted', unit='Count',
                        value=run['deleted_items'] + run['deleted_radar_items'])
     return {'status': status, 'run_id': run['run_id'], 'deleted_items': run['deleted_items'],
@@ -1778,6 +1794,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
                                                           engineering_actors.EngineeringBucketUnset,
                                                           voice_scratch.VoiceScratchUnbounded,
                                                           voice_scratch.VoiceEvidenceUnreadable,
+                                                          quarantine.QuarantineUnreadable,
                                                           briefs.BriefKeptChanging)) else None
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.

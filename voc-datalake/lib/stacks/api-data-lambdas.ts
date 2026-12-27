@@ -33,6 +33,7 @@ import {
 } from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { grantBrandGuardCheck } from '../utils/radar-brand-guard-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
@@ -47,6 +48,7 @@ import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
 import { decisionMailSettingsEnv } from './agent-decision-mail';
+import { grantAgentMemoryLift } from './api-agent-memory-lift';
 
 /**
  * The `_last_run` watermark keys the scrapers API reads (lambda/shared/connector_last_import.py `last_run_key`), the
@@ -268,11 +270,14 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // (shared/plugin_circuit.py clear_circuit, the workspace segment one id), the only delete this role makes: the
   // ingestors' breaker rows, one list (lib/stacks/ingestion-roles.ts CIRCUIT_ROW_PARTITIONS).
   grantReadAndWrites(aggregatesTable, integrationsRole, ['PutItem']);
+  // A workspace's app connector save checks its Radar brand guard (lib/utils/radar-brand-guard-grants.ts).
+  grantBrandGuardCheck(aggregatesTable, integrationsRole);
   grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], CIRCUIT_ROW_PARTITIONS);
   // "Re-check methods" (DELETE /integrations/web_reviews/methods/{domain}): one site's learned-methods row, in the
   // deployment's WEB_REVIEWS#METHODS or the request's workspace's WS#{ws}#WEB_REVIEWS#METHODS only; while the plugin is
   // enabled. Its listing reads with the table's read grant above.
-  if (enabledPlugins.some((plugin) => plugin.id === 'web_reviews')) {
+  // (the review-page plugin, `capabilities.connectors.kind`, never its id: TENETS.md tenet 5)
+  if (enabledPlugins.some((plugin) => plugin.capabilities?.connectors?.kind === 'review_page')) {
     grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], WEB_REVIEW_METHOD_PARTITIONS);
   }
 
@@ -281,6 +286,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // SCRAPER_RUN#<id> run rows, deployment-wide and a workspace's WS#{ws}#SCRAPER_RUN#<id> (PutItem); no update, no delete.
   // The deployment key's encrypt and decrypt, unconditioned: the shared secret and the tables it reaches.
   grantReadAndWrites(aggregatesTable, scrapersRole, ['PutItem']);
+  // A workspace's scraper save checks its Radar brand guard (lib/utils/radar-brand-guard-grants.ts).
+  grantBrandGuardCheck(aggregatesTable, scrapersRole);
   scrapersRole.addToPolicy(new iam.PolicyStatement({
     actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
     resources: [secretsArn],
@@ -528,6 +535,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // policy for a member admin only (no platform-admin entry); the job's deletes stay voc-retention's.
   ctx.props.userPool.grant(settingsRole, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
   const workspaceResolutionEnv = grantWorkspaceResolution(ctx.props.workspacesTable, settingsRole);
+  // (8.00.00) POST /settings/erasure/agent-memory-lift: key reads and the lift's put in voc-engineering only.
+  const agentMemoryLiftEnv = grantAgentMemoryLift(settingsRole, ctx.props.engineeringTable);
 
   const settingsProps: lambda.FunctionProps = {
     functionName: settingsFunctionName,
@@ -543,6 +552,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     environment: {
       AGGREGATES_TABLE: aggregatesTable.tableName,
       ...workspaceResolutionEnv,
+      ...agentMemoryLiftEnv,
       // The category reprocess worker lives in VocProcessingStack. Named, not
       // imported: the deterministic physical name needs no cross-stack export,
       // and this stack already deploys after Processing.

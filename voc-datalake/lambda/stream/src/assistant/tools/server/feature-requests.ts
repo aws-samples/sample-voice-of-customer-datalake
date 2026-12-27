@@ -8,8 +8,9 @@
  * the model cites them as `[FR:<request_id>]`, never as a review.
  *
  * Only the slim fields reach the model (the route's slim item has no email and
- * no name; `pick` drops anything added upstream). Not a plan read:
- * voc-plan-step holds no ENGAGEMENT_FUNCTION (plan-step/think.ts excludes it).
+ * no name; `pick` drops anything added upstream). A plan think step reads it too (8.00.00), with
+ * the approver's verified email and the app pool's issuer asked of Cognito at the call and added to
+ * that call's claims only (plan-step/board-identity.ts, plan-step/think.ts `withBoardIdentity`).
  */
 import type { DocumentType } from '@smithy/types';
 import { z } from 'zod';

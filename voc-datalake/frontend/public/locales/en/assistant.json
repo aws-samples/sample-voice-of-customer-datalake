@@ -115,6 +115,7 @@
     "generic": "Something went wrong: {{message}}",
     "followTimeout": "The answer is taking longer than expected. Reopen this conversation later to see it.",
     "modelUnavailable": "No AI model can run the assistant right now. An administrator can check which models this deployment can call in Administration → AI models.",
+    "workspaceTokenCap": "This workspace has used today's AI tokens. The assistant works again after midnight UTC; an administrator of the deployment sets the daily limit.",
     "openAiModels": "Open AI models"
   },
   "export": {

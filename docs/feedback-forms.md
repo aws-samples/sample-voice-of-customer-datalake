@@ -827,6 +827,7 @@ button per language.
 | GET | `/feedback-forms/{id}/responses` | The responses, paged, or as CSV (`format=csv`, `layout=familiar\|detailed`, `ids=true`; [below](#results-and-responses)) |
 | DELETE | `/feedback-forms/{id}/responses?test=true` | Delete the form's test responses (an admin or the form's creator); recorded first ([Test mode](#test-mode)) |
 | POST | `/feedback-forms/{id}/test-link` | Issue or rotate the test link (admins) |
+| POST | `/feedback-forms/{id}/daily-limit` | Raise the form's daily response cap, up to 100,000, or put it back to 10,000 (admins acting as themselves; [Each form's own daily cap](#rate-limits-on-the-four-public-routes)) |
 | POST | `/feedback-forms/{id}/import` | An imported form's rows, a survey export's (admins acting as themselves; [import-wizard.md](import-wizard.md)) |
 | POST | `/settings/form-drafts` | Start an AI draft of a form ([AI drafts](#ai-drafts)); the settings API's |
 | GET | `/settings/form-drafts/{job_id}` | One of the caller's AI drafts; the settings API's |
@@ -839,7 +840,7 @@ config, iframe, submit and events routes answer the unknown id's 404, a create t
 save that turns it on a 409 (`imported_form` both), and it takes no test link. Its responses are the export's rows, imported by `POST …/import`: each is
 checked for its types and ranges, never for the logic path, and is dated with its own date.
 
-The signed-in routes (`results`, `responses`, `test-link`, `report`, `compare` and `import`) ride one Cognito-authorized proxy under
+The signed-in routes (`results`, `responses`, `test-link`, `daily-limit`, `report`, `compare` and `import`) ride one Cognito-authorized proxy under
 `/feedback-forms/{id}/` serving GET, POST and DELETE only (`stats` and `submissions` are explicit routes). The AI draft's and the AI summary's routes are the settings API's, on its own
 `/settings/{proxy+}` (Cognito-authorized too), served by its Lambda (`lambda/shared/forms_v2_draft_routes.py`,
 `lambda/shared/forms_report_routes.py`), not
@@ -898,14 +899,40 @@ Two properties surprise people:
 
   | Route | What a 429 looks like |
   |-------|-----------------------|
-  | `GET /config` | The widget renders a flat `Failed to load form.` in the container, with no retry. The gateway's 429 carries your deployment's frontend origin, not `*`, so the widget on a customer's site cannot read it and treats it as a network failure (a dev deployment, whose origin is `*`, shows `Feedback form unavailable.` instead, the same message a disabled form produces) |
+  | `GET /config` | The widget asks again after 1, 3 and 9 seconds (each with jitter, half to the whole wait; the init option `retryDelays` sets the waits, at most 5 of 0 to 60,000 ms, `[]` for none), then renders `Couldn't load this form.` in the container. The gateway's 429 carries your deployment's frontend origin, not `*`, so the widget on a customer's site cannot read it and treats it as a network failure, which it asks again after too; a 429 or 5xx it can read (a dev deployment's, whose origin is `*`) is asked again the same way and ends in the same message |
   | `POST /submit` | An inline `Failed to submit. Please try again.` notice beside the arrows (an alert region, so it is announced; when the API refused the submission with a reason, e.g. a text past the length bound, that reason is shown instead), with the visitor's typed feedback still in the form. Retryable: pressing Next submits again and clears the notice |
-  | `GET /iframe` | No widget code runs at all: the browser navigates here directly, so this is a raw API Gateway error page inside your `<iframe>`, i.e. a broken frame |
+  | `GET /iframe` | No widget code runs at all: the browser navigates here directly, so this is a raw API Gateway error page inside your `<iframe>`, i.e. a broken frame. Its page is kept 5 minutes by the visitor's browser (`Cache-Control: private, max-age=300`; never a shared cache, since a link's URL carries a token), so a visitor's reloads spend less of the limit; a form's new title shows within those minutes |
   | `POST /events` | Nothing at all: the widget sends a beacon and ignores the answer, so a throttled one costs one funnel count |
 
   If a busy page shows any of these intermittently, suspect the rate limit before
   the form's state; the fix is raising the number in `api-gateway.ts`, not a change
-  on the page.
+  on the page. With alerting on (Administration → System → Logs → Alerts), the
+  `api-4xx-rate` alarm says so: a quarter or more of the API's requests refused (a
+  429 is one) for 15 minutes ([deployment.md](deployment.md)).
+
+**Each form's own daily cap (8.00.00).** The `submit` limit is a rate every form and
+every workspace share, not a bound on one form's volume (that rate, sustained, is
+about 1.7 million responses a day, each a model call). So each form also counts its
+responses of the UTC day, once each, in voc-aggregates (`FORMSUBMITS#{form id}#{day}` /
+`COUNT`, kept 2 days; `voc-datalake/lambda/shared/form_submission_cap.py`). Past
+**10,000 responses in a day** a form answers 429 `form_daily_limit`, "This form has
+taken all the answers it can today. Please try again tomorrow.", which the widget
+shows in its notice (the API's own reason), with nothing queued or kept. The count is
+the form's own, whichever workspace holds it, so one busy embed never uses up another
+form's. A test response and a prototype's pin are not counted. One conditional write a
+response, pay per use; no WAF (a fixed monthly cost).
+
+An admin can raise one form's cap (Settings → **Daily responses** in the builder, or
+`POST /feedback-forms/{id}/daily-limit` `{daily_limit}`): a whole number from 10,000 to
+**100,000** a day (a form answered more than once a second all day, each response a model
+call), or `null` to put it back to the default (400 `daily_limit_out_of_range`
+otherwise). Only the admins of the form's workspace, or the deployment's `admins` outside
+one, acting as themselves (an MCP token, an agent or a plan step is refused), since a
+higher cap allows more model calls. The change applies at once, apart from the draft and
+its Save: the form row keeps `daily_response_limit` with who set it and when
+(`daily_response_limit_set_by`, `…_set_at`), its save count unchanged, so an editor's open
+draft still saves. Every signed-in form read shows the cap as `daily_limit`
+(`{limit, default, highest, raised, set_by?, set_at?}`); the public config never does.
 
 ## Processing Pipeline
 
@@ -1375,8 +1402,10 @@ approval card the person edits (its name, a question left out) before **Approve*
 (`POST /feedback-forms`, `enabled: false`); it is card-only, never a plan step. Its arguments are `{form, notes?,
 warnings?, channel?}`: the form (`name`, `language`, `languages`, `welcome`, `questions`, `hidden_fields`,
 `endings`), the model's notes and warnings (a sentence, or `{message, target?}` naming a question or ending id),
-and where it runs (`link`, `embed` or `in_app`). Its schema has no matrix question
-(`lambda/stream/src/assistant/tools/client/form-draft-schemas.ts`: the other ten types); add one in the builder.
+and where it runs (`link`, `embed` or `in_app`). Its schema takes every question type the builder and the server
+draft, the matrix included since 8.00.00 (`lambda/stream/src/assistant/tools/client/form-draft-schemas.ts`: 1-20 rows,
+2-10 columns with an optional score from -100 to 100, `display` auto, grid or stacked, `min_rows` on an optional matrix
+only; the bounds pinned against `lambda/shared/forms_v2.py`).
 
 **Where its rules hold (TENETS.md tenets 3 and 4).** No way-of-working gate applies
 to a form's AI draft, on any path: a form is not a gated document type (tenet 3's dial gates the PR/FAQ and the PRD,
@@ -1387,10 +1416,14 @@ result; the job row and the hourly counter are their only writes), they are for 
 codes and reserved names are made there (`sanitize`), and
 every save of a draft, the builder's, the assistant card's Approve or a script's, is `POST /feedback-forms` or `PUT
 /feedback-forms/{id}`, validated whole as any form (`shared/forms_v2.py` `validate_definition`, the lock of an
-answered form). What it does not hold: that an AI draft starts Off. The builder's Save and the assistant card's
-Approve send `enabled: false`, but the server keeps no draft's provenance and creates a form live for any
-caller who manages forms (as the builder's Publish does a new form's), so a direct REST caller can publish a drafted
-form in the call that creates it, with no review in between: a recorded gap of tenet 4 (TENETS.md, its row).
+answered form). That an AI draft starts Off is its clients' rule, by design (8.00.00): the builder's Save and the
+assistant card's Approve send `enabled: false`, and `POST /feedback-forms` keeps its stated default, creating a form
+live for any caller who manages forms (as the builder's Publish does a new form's). Two reasons. The server cannot
+tell AI text from typed text: a draft's questions reach it as an ordinary form definition, so a provenance flag would
+be the caller's own claim, and a check on it would hold back only the callers who tell the truth. And making every
+create start Off, published by a second `PUT`, would change a public route's contract for every script and
+integration that creates forms today. A person who manages forms may publish what they create, by hand or by script;
+the draft routes themselves save nothing, so an AI draft reaches customers only through a save that person makes.
 
 ## Custom Fields
 
@@ -1726,6 +1759,6 @@ the prototype: the persona panel agrees, or the final review passes. In the defa
 "Reviews → Prototype" template, the node sits between *Rework the PR/FAQ* and
 *Rebuild the prototype*.
 
-Known limits: duplicating a prototype document copies its HTML, so pins left on the
-copy inside the app go to the original's form, and the copy opened standalone shows
-the notice (its CSP gets no `connect-src`). No screenshots are captured.
+Known limits: no screenshots are captured. (A duplicated prototype gets its own pin form, widget and
+`pin-submit-url` since 8.00.00, as a new version does, so its pins never reach the original's form and the copy
+opened standalone gets its `connect-src`: `shared/prototype_versions.py` `page_with_own_form`.)

@@ -71,6 +71,11 @@ export const ENGINEERING_ISSUES_CONFIG_FUNCTION_BASE_NAME = 'voc-engineering-iss
 /** The Radar API (VocApiStack): /radar, /radar/{proxy+}; the assistant's `get_radar` reads it. */
 export const RADAR_API_FUNCTION_BASE_NAME = 'voc-radar-api';
 /**
+ * The engagement API (VocApiStack, api-participants-lambda.ts): participants and the feedback boards; also its
+ * POWERTOOLS_SERVICE_NAME. A plan think step's `list_participant_lists` reads it (8.00.00).
+ */
+export const ENGAGEMENT_API_FUNCTION_BASE_NAME = 'voc-engagement-api';
+/**
  * Plan mode (docs/assistant-plan-mode.md). `voc-plan-step` (VocProcessingStack) runs one step of an
  * approved assistant plan AS ITS APPROVER: it reads through the same domain APIs as the streaming
  * assistant and executes a plan's writes through the same REST routes the SPA's approval cards call.

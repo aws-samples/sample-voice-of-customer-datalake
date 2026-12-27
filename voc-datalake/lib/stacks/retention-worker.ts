@@ -33,7 +33,9 @@
  *     (the reads are a workspace's text product documents and the deployment's extracted text, below), no put, no ListBucket. Also each workspace's `ws/{ws}/exports/*` (its export zips and work objects, a derived copy that an
  *     erasure reaching the workspace deletes with every version), with AbortMultipartUpload there and
  *     ListBucketMultipartUploads on the bucket (that action takes no prefix condition: upload keys and ids only, no
- *     data; the code lists one workspace's exports) so its open export upload is aborted too. The
+ *     data; the code lists one workspace's exports) so its open export upload is aborted too. (8.00.00, G210) The
+ *     quarantine, `quarantine/*` and `ws/{one id}/quarantine/*`: its listing, reads and deletes in
+ *     retention-quarantine.ts. The
  *     whole-file uploads (`raw/csv_upload/`, `raw/json_upload/`) are under it: a
  *     whole-source erasure deletes the source's own uploaded files (every row of one
  *     is filed under the one source its upload named, shared/retention.py);
@@ -94,8 +96,10 @@
  *   - workspaces: Scan (an erasure by email finds the membership rows that hold the email: the table has no email
  *     index; a paged, time-budgeted Scan once per job, never on a request path, lambda/jobs/retention/members.py) and
  *     UpdateItem pinned to `WS#*` and to the attributes `email` and `name` (REMOVEd from a `MEMBER#` row; IAM cannot
- *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Put, no Delete, no other
- *     attribute; the audit-row guard denies it any write of an `AUDIT#` row there; (7.539.00, in
+ *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Delete, no other
+ *     attribute, and (8.00.00) a PutItem of one workspace id's own audit partition only (`ONE_WORKSPACE_AUDIT_PARTITION`:
+ *     a workspace erasure job's review lists, lambda/jobs/retention/review_lists.py); the audit-row guard denies it
+ *     any other write of an `AUDIT#` row there; (7.539.00, in
  *     `RetentionMigrationPolicy`, not the inline policy) GetItem and UpdateItem of a `WS#{ws}` row's keys and `link`
  *     only, every attribute named, no values returned (`savedReviewLinksStatement`: default's saved review link
  *     rows, lambda/jobs/retention/saved_links.py); GetItem of a `META`'s status
@@ -183,8 +187,9 @@ import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant
 import { BRIEFCITE_PARTITIONS } from './briefing-worker';
 import { grantErasureCopies } from './retention-person-data';
 import { grantParticipantsAccess } from './retention-participants';
-import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
+import { EMAIL_SENDER_PARTITIONS, SENDER_DIRECTORY_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
+import { grantQuarantineErasure } from './retention-quarantine';
 import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -209,6 +214,13 @@ const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
 const FEATURE_REQUEST_PARTITIONS = ['FR#*', `WS#${WORKSPACE_ID_PATTERN}#FR#*`] as const;
 /** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
 const WORKSPACE_PARTITIONS = 'WS#*';
+/**
+ * (8.00.00) A workspace's own audit partition in voc-workspaces, one workspace id per pattern (`AUDIT#WS#{ws}`,
+ * lambda/shared/ws_repo.py `control_partition`): a workspace erasure job's review lists go there, one row per run
+ * (lambda/jobs/retention/review_lists.py), never to the deployment-wide `AUDIT#retention` row. A PutItem alone, on a
+ * new key only (the code's condition): no read, no change, no delete (the audit-row guard denies those).
+ */
+const ONE_WORKSPACE_AUDIT_PARTITION = `AUDIT#WS#${WORKSPACE_ID_PATTERN}`;
 /** What an erasure by email removes from a membership row, and the key the update names. */
 const MEMBER_PERSON_ATTRIBUTES = ['email', 'name', 'pk', 'sk'];
 /** What a Radar version bump writes (lambda/shared/data_version.py `_bump`), and the key the update names. */
@@ -395,6 +407,9 @@ export const WORKSPACE_PRODUCT_DOC_READS = [`ws/${WORKSPACE_ID_PATTERN}/projects
 const ISSUE_CLAIM_ATTRIBUTES = ['pk', 'sk', 'feedback_id', 'engineering_run_id', 'erased_evidence'];
 const ENGINEERING_RUN_ATTRIBUTES = ['pk', 'sk', 'feedback', 'erased_evidence'];
 const AGENT_MEMORY_AUDIT_PARTITIONS = ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'];
+/** A person's refusals and their lifts (lambda/shared/agent_memory_lifts.py `TOMBSTONE_PK`, `LIFT_PK`), read by key. */
+const AGENT_MEMORY_REFUSAL_PARTITIONS = ['AUDIT#tombstone#agent_memory_person',
+  'AUDIT#tombstone_lift#agent_memory_person'];
 const AGENT_MEMORY_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'prov_person', 'approved_by', 'by'];
 /** A re-keyed confirmation row (erasure.py `CONFIRMATION_ATTRIBUTES`): the only item the memory partitions' put
  *  writes. IAM cannot pin the sort key: that put, and the delete there, reach any memory row of any memory partition;
@@ -534,6 +549,14 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
   }));
   walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.agentMemory,
     AGENT_MEMORY_UPDATE_ATTRIBUTES, { noReturnValues: true }));
+  // (8.00.00) The tombstone's key in its chain: the person's tombstones and their lifts, read by key
+  // (lambda/shared/agent_memory_lifts.py `next_tombstone_sk`), so an erasure after an admin's lift refuses them again.
+  walks.addStatements(new iam.PolicyStatement({
+    sid: 'GetAgentMemoryRefusals',
+    actions: ['dynamodb:GetItem'],
+    resources: [engineeringTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': AGENT_MEMORY_REFUSAL_PARTITIONS } },
+  }));
   // (The directory's AdminGetUser is in the reads policy since 7.170.00, in every build: createRetentionWorker.)
   // The role's own policy: the erasure's tombstone and delete record, a re-keyed confirmation row (its attributes
   // only) and the person's rows' deletes, one statement (8.00.00 per workspace: the inline policy's size, with every
@@ -670,9 +693,15 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // 7.170.00: and the prioritization boards' partitions, where an erasure by email deletes the person's ballots
   // (`BOARD_PARTITIONS`), in the same statement (the inline policy's size); and (the D5 row of 7.447.00's fix) a
   // workspace's watermark directory, where an erasure by email deletes each of its sender rows' directory rows
-  // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only).
+  // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only);
+  // since 8.00.00 (G164) the senders' own listing (`SENDER_DIRECTORY_PARTITIONS`), the watermarks' one kept for the
+  // rows of before the upgrade until they expire.
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
-    ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
+    ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
+  // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (`ONE_WORKSPACE_AUDIT_PARTITION`): an
+  // audit put, so in this inline policy with every other (the managed ones read and update only). The role holds the
+  // table key's actions already (kmsKey above is the tables' key), so the bare statement, with no key grant of its own.
+  role.addToPrincipalPolicy(keyScopedWriteStatement(workspacesTable, ['PutItem'], [ONE_WORKSPACE_AUDIT_PARTITION]));
   // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
   // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
   grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'], EMAIL_SENDER_PARTITIONS);
@@ -842,6 +871,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   }));
   grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf());   // (7.582.00)
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
+  grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
   // be a CloudFormation cycle); (8.00.00, W7b) in the listings policy, the inline one's margin under CDK's split.
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [functionName], 'SelfInvoke'));

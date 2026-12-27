@@ -2,7 +2,8 @@
 "Request flow").
 
 The read and edit routes of the data path (``/feedback/*``, ``/metrics/*``; lambda/api/metrics_handler.py and
-lambda/api/feedback_edit_handler.py) serve both paths until phase 2's last slice:
+lambda/api/feedback_edit_handler.py) serve both paths, the deployment-wide one kept for a deployment not on
+workspaces yet (not migrated):
 
 * a request that sends ``X-Workspace-Id`` acts in that workspace, as shared/workspace.py ``resolve_workspace``
   decides: 400 for an empty header, the one 404 for a malformed id, an unknown or ``deleting`` workspace and a caller

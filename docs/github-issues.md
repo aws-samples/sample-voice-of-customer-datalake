@@ -110,7 +110,9 @@ an installation saves its connections, and on **Check installation**, the Agents
   `{issues: write}` for that one repository, revoked at once. It creates no other label and never answers the token.
 
 Only a connection made through one of the deployment's GitHub Apps, or a public repository read through one (below),
-is followed: a fork, a connection made with a fine-grained token and a GitLab connection are not.
+is followed: a fork, a connection made with a fine-grained token and a GitLab connection are not. This is by design
+(the owner's decision of 2026-12-26): the source reads issues with the App's read-only installation tokens, which the
+token function mints and revokes per run; a token or GitLab connection is the engineering agents' own, for their runs.
 
 Each step is an audit row of the connections' partition (`issues_source_added`, `issues_source_removed`,
 `issues_schedule_enabled`, `issues_read_on` / `issues_read_off`, `issues_label_created`). The rules merge, they never
@@ -251,10 +253,12 @@ checks pass and kept a minute), so another workspace's App id typed into the set
 that App's secret. A delivery naming another App, or an App that is not the workspace's, is checked against the
 workspace's **Webhook secret**; a forged header, an App secret that cannot be read and an ownership that cannot be
 read are all the bad signature's 401. An App made in a workspace before 8.00.00 has its hook on the deployment's
-address, where its deliveries are refused: edit its webhook URL on GitHub (Settings → Developer settings → GitHub
-Apps → the App → **General** → Webhook URL, or the organization's Developer settings) to
-`<API endpoint>/webhooks/github_issues/{workspace id}`, then redeliver anything missed from the App's **Advanced** →
-Recent Deliveries.
+address, where its deliveries are refused: **Check installation** in the workspace (Agents → Connections) moves it
+(8.00.00): the token function reads the App's hook with the App's own JWT and sets its URL to
+`<API endpoint>/webhooks/github_issues/{workspace id}` when it differs (nothing else of the hook changes), and the
+move is recorded on the App (`hook_url`) with a `github_app_hook_moved` audit row. A move GitHub refuses is logged
+and tried again on the next check. Then redeliver anything missed from the App's **Advanced** → Recent Deliveries
+on GitHub.
 
 Verified deliveries for an unconfigured repository, pull requests, bot comments, deletions (and `transferred`,
 `pinned`, `locked` and their opposites), `ping` and other events are acknowledged with 200 and dropped. A webhook item
@@ -321,8 +325,13 @@ so an identical resend is still answered by the idempotency store while a change
 New items are written with `attribute_not_exists(pk)`, so a replayed first copy can never overwrite
 a later refresh.
 
-Known limit: an issue that leaves the configured **Labels** filter is no longer sent at all, so its
-stored copy keeps the labels it had when it last matched.
+An issue that leaves the configured **Labels** filter still refreshes what was stored while it matched
+(8.00.00): a changed issue outside the filter is sent, with its comments, as a `refresh_only` copy, which the
+processor applies to a stored item in place (its labels, state and the rest of `issue_attributes`) and never stores
+as a new item (counted `RefreshOnlyNotStored` when nothing was stored). A webhook `issues` event for such an issue
+sends the issue's copy at once; its comments follow on the next poll. A repository's first listing stored nothing,
+so it sends no refresh and fetches no comments for an issue outside the filter. Each such issue with comments costs
+one comments request on a later poll, and its copies count toward the run's item cap.
 
 Every copy's untouched GitHub payload is archived to the raw bucket by both the ingestor and the webhook, like every
 source: `raw/github_issues/{y}/{m}/{d}/<item stem>/<sha16>.json`, dated by the item's `created_at`, one write-once
@@ -344,7 +353,7 @@ two reports of one bug produce the same values and cluster. Validated by
 | `plus_one`, `reactions_total` | 👍 count and all reactions; the UI's **reach** is `1 + plus_one` |
 | `author_association` | `OWNER`, `MEMBER`, `CONTRIBUTOR`, `NONE`, … |
 | `comment_count`, `updated_at` | issue only / as on GitHub for an issue; for a comment, the later of its own and its issue's (it carries the issue's thread fields), which is what orders an in-place refresh |
-| `linked_prs` | PR numbers the text links (`github.com/<repo>/pull/N`, `PR #N`); a bare `#N` is not counted, because it may be an issue. GitHub's own linked-PR relation lives in the timeline API (one extra request per issue) and is not read |
+| `linked_prs` | PR numbers the text links (`github.com/<repo>/pull/N`, `PR #N`); a bare `#N` is not counted, because it may be an issue. GitHub's own linked-PR relation lives in the timeline API (one extra request per issue) and is not read, by design (the owner's decision of 2026-12-26: one request per issue per run for a field nothing decides on) |
 | `software_version`, `version_source` | see below |
 | `component` | an `area:` / `component:` / `comp:` / `scope:` / `module:` / `feature:` label (`:` or `/`), else an issue-form *Component* / *Area* / *Feature* / *Module* field; a comment takes its issue's |
 | `error_signature` | the first error line (code blocks first), lower-cased, with numbers, quoted strings, paths, URLs, hex and UUIDs masked: `TypeError: Cannot read properties of undefined (reading 'id')` → `typeerror: cannot read properties of undefined (reading <str>)` |
@@ -439,7 +448,8 @@ trends. PR numbers an issue links are kept in `linked_prs`.
   sign in with that App ([above](#signing-in-with-a-github-app-74500)) in place of a fine-grained token
   ([autonomous-agents.md, "To enable Bug fixer"](autonomous-agents.md#default-agents)). Labels are read from the
   stored item, which a refresh keeps current, so the label may be added after the issue was ingested, within the
-  look-back: a label added later than that is missed. One run per issue and stage, ever (its `ISSUE_RUN#` claim). The
+  look-back: a label added later than that is not picked up by the trigger, by design (the owner's decision of
+  2026-12-26): an administrator starts the run with Run now `{issue}` on the agent (`POST /agents/{id}/run`, [autonomous-agents.md](autonomous-agents.md#triggers-and-budgets)). One run per issue and stage, ever (its `ISSUE_RUN#` claim). The
   run is told the issue's number and repository only, never its text, and its pull request says `Fixes #N`. Only
   items of the agent's own engineering scope start a run (`lambda/agents/heartbeat/issues.py`): a workspace's agent
   reads its workspace's items (8.00.00), the deployment's agent the deployment's own (or, with

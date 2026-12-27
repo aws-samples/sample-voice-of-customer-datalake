@@ -971,6 +971,8 @@
     "hint": "Testerzy klikają element prototypu i zostawiają komentarz. Agenci poprawiają prototyp na podstawie otwartych pinów.",
     "empty": "Brak pinów. Kliknij Feedback w prototypie, aby dodać pin.",
     "loadFailed": "Nie udało się wczytać pinów.",
+    "more": "Pokaż więcej pinezek",
+    "moreFailed": "Nie udało się wczytać kolejnych pinezek. Spróbuj ponownie.",
     "flagged": "Oznaczony — wyłączony z dostępu agentów",
     "consoleErrors": "Błędy w konsoli: {{count, number}}",
     "addressedBy": "Uwzględniono w rewizji {{id}}",

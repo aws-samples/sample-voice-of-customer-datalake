@@ -225,6 +225,36 @@ class TestStart:
             _mint(store, body={'consent': True, 'language': 'xx'})
 
 
+class TestTheEvidenceLink:
+    """G27 (8.00.00): the relay's role holds no s3:GetObject; it reads a session's evidence only through the GET the
+    mint presigns for that one object, for the activate window only, written on the session row and nowhere else."""
+
+    def test_the_row_holds_a_get_of_its_own_evidence_for_the_activate_window(self, stores):
+        store, _ = stores
+        sid = _mint(store)['session_id']
+        link = urlsplit(item_at(store.projects, f'VOICE#{sid}', 'SESSION')['evidence_url'])
+        query = parse_qs(link.query)
+        assert (link.scheme, link.netloc.split('.')[0], link.path) == ('https', 'raw', f'/scratch/voice/{sid}/evidence.json')
+        # The row's connect_by (70 s after the mint) and the clocks' skew once more, for the fetch after it.
+        assert (query['X-Amz-Expires'], voice.EVIDENCE_LINK_SECONDS) == (['80'], 80)
+        assert query['X-Amz-Algorithm'] == ['AWS4-HMAC-SHA256']
+
+    def test_a_workspace_session_s_link_names_its_own_place(self, stores):
+        store, _ = stores
+        key = voice.evidence_key(f'ws/ws_01JCACME0000000000000000A1/scratch/voice/{"0" * 8}/')
+        assert urlsplit(voice.evidence_link(store.s3, 'raw', key)).path == f'/{key}'
+
+    def test_the_link_is_never_answered_nor_logged(self, stores):
+        store, _ = stores
+        with patch.object(voice.logger, 'info') as info:
+            started = _mint(store)
+        row = item_at(store.projects, f'VOICE#{started["session_id"]}', 'SESSION')
+        answered = json.dumps([started, voice.view(row)], default=str)
+        logged = ' '.join(str(call) for call in info.call_args_list)
+        assert row['evidence_url'].startswith('https://')
+        assert [row['evidence_url'] in text or 'evidence_url' in text for text in (answered, logged)] == [False, False]
+
+
 class TestLimits:
     def test_the_month_s_budget_caps_the_session_and_then_refuses(self, stores):
         store, _ = stores

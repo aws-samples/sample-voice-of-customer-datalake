@@ -117,6 +117,7 @@
     "generic": "Algo salió mal: {{message}}",
     "followTimeout": "La respuesta está tardando más de lo esperado. Vuelve a abrir esta conversación más tarde para verla.",
     "modelUnavailable": "Ahora mismo ningún modelo de IA puede ejecutar el asistente. Un administrador puede comprobar en Administración → Modelos de IA qué modelos puede usar esta implementación.",
+    "workspaceTokenCap": "Este espacio de trabajo ha usado los tokens de IA de hoy. El asistente vuelve a funcionar después de la medianoche UTC; un administrador de la implementación fija el límite diario.",
     "openAiModels": "Abrir modelos de IA"
   },
   "export": {

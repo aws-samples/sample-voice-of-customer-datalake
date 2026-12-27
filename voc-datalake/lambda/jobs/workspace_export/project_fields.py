@@ -43,6 +43,8 @@ test/test_project_fields.py ``RUN_TIME_TESTED_WRITERS`` names each such writer w
   ``model_id``, ``voice_gender``, ``session_seconds``, ``monthly_seconds``, ``session_cost_cap_microusd``,
   ``monthly_cost_cap_microusd`` (the cost caps, 7.71.00 review round 1), ``minutes_left``, ``usage_key``,
   ``evidence_key``, ``evidence_prefix`` (the session's scratch place, the owner's "Fix it first" of 12-13),
+  ``evidence_url`` (8.00.00, G27: the relay's presigned GET of the session's evidence, a credential that dies with the
+  activate window),
   ``persona``, ``seconds``, ``streams``, ``transcript_parts``, ``end_reason``, ``ended_at``,
   ``finalize_job_id``, ``finalized_at``, ``transcript_document_id``, ``source_doc_id`` (7.104.00: a product
   interview's saved source, exported as that source), ``over_source_cap`` (7.104.00: that source was saved past the
@@ -77,7 +79,8 @@ EXCLUDED: Final = frozenset({
     'schema', 'scorable_prd', 'slot', 'tested_sha', 'last', 'base', 'owner', 'expires',
     # A voice session's row, pointer, scratch evidence and counters (7.69.00, shared/voice_sessions.py).
     'session_id', 'starter_sub', 'connect_by', 'consent_at', 'language', 'model_id', 'voice_gender', 'session_seconds',
-    'monthly_seconds', 'minutes_left', 'usage_key', 'evidence_key', 'evidence_prefix', 'persona', 'seconds', 'streams',
+    'monthly_seconds', 'minutes_left', 'usage_key', 'evidence_key', 'evidence_prefix', 'evidence_url', 'persona',
+    'seconds', 'streams',
     'transcript_parts',
     'end_reason', 'ended_at', 'finalize_job_id', 'finalized_at', 'transcript_document_id', 'live', 'sessions',
     'session_cost_cap_microusd', 'monthly_cost_cap_microusd', 'source_doc_id', 'over_source_cap',
@@ -89,6 +92,8 @@ EXCLUDED: Final = frozenset({
     'lock_id', 'started_at', 'started_epoch', 'started_by', 'released_at', 'type', 'properties', 'required', 'items',
     # A product source's read in flight (7.104.00, shared/product_source_routes.py).
     'extract_token', 'claimed_at',
+    # The version of a project's set of product sources on its META (8.00.00, shared/product_sources.py).
+    'product_sources_rev',
 })
 
 EXPORTED: Final = frozenset({

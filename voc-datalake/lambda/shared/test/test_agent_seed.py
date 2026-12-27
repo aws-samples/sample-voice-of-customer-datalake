@@ -8,6 +8,7 @@ from botocore.exceptions import ClientError
 from shared import agent_seed, workflow_schema
 from shared import agents_store as store
 from shared.engineering_scope import scope_of, use_scope
+from shared.exceptions import ValidationError
 from shared.project_access import Caller
 from shared.test.agents_fixtures import CATEGORIES, agents_env, stored_workflow
 from shared.ws_repo import WorkspaceScope
@@ -288,3 +289,64 @@ def test_with_the_engineering_agents_off_a_workspace_gets_no_engineering_flow(mo
         assert _seed_in(env, WS_A) == []
         assert store.list_agents(env.agents, workspace=WS_A) == []
         assert _workspace_markers(env, WS_A) == ['failed', 'failed', 'failed']
+
+
+# --- (8.00.00) Each seeded agent names its automation, so a renamed one is still found ---------------------------------
+
+def test_each_seeded_agent_names_its_automation_and_keeps_it_through_a_rename():
+    with agents_env() as env:
+        agent_seed.ensure_default_agent(env.agents, ADMIN, _categories, workspace=None)
+        agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None)
+        assert {agent['name']: agent['seed'] for agent in store.list_agents(env.agents, workspace=None)} == {
+            'Autonomous Product': 'autonomous-product', 'Issue triage': 'issue-triage', 'Bug fixer': 'bug-fixer',
+            'Feature builder': 'feature-builder'}
+        triage = _seeded(env)['Issue triage']
+        store.update_agent(env.agents, triage['agent_id'], {'name': 'Sort the issues'}, updated_by='admin-sub',
+                           now=store.utc_now(), workspace=None)
+        renamed = _seeded(env)['Sort the issues']
+        assert (renamed['seed'], store.agent_view(renamed)['seed']) == ('issue-triage', 'issue-triage')
+        # The name is editable, the seed never is (the agents API refuses it as a field).
+        with pytest.raises(ValidationError, match='unknown agent fields: seed'):
+            store.normalize_agent({'name': 'x', 'seed': 'bug-fixer'}, CATEGORIES)
+
+
+def test_an_agent_made_by_hand_names_no_seed():
+    fields = store.normalize_agent({'name': 'Bug fixer', 'scope': {'all': True}}, CATEGORIES)
+    assert 'seed' not in fields
+    assert store.agent_view({'agent_id': 'ag_x', 'name': 'Bug fixer'})['seed'] is None
+
+
+def test_an_agent_seeded_before_gets_its_seed_from_its_marker_once_and_only_there():
+    with agents_env() as env:
+        agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None)
+        rows = _seeded(env)
+        # An agent seeded before 8.00.00: no seed on it, its marker done and naming it.
+        for name in ('Issue triage', 'Bug fixer'):
+            env.agents.update_item(Key=store.agent_key(rows[name]['agent_id'], workspace=None),
+                                   UpdateExpression='REMOVE seed')
+        # One that already says another seed is never rewritten.
+        env.agents.update_item(Key=store.agent_key(rows['Feature builder']['agent_id'], workspace=None),
+                               UpdateExpression='SET seed = :s', ExpressionAttributeValues={':s': 'kept'})
+        store.update_agent(env.agents, rows['Issue triage']['agent_id'], {'name': 'Renamed long ago'},
+                           updated_by='admin-sub', now=store.utc_now(), workspace=None)
+        agent_seed._settled.clear()
+        assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None) == []
+        assert {agent['name']: agent.get('seed') for agent in store.list_agents(env.agents, workspace=None)} == {
+            'Renamed long ago': 'issue-triage', 'Bug fixer': 'bug-fixer', 'Feature builder': 'kept'}
+
+
+def test_a_marker_naming_an_agent_that_is_gone_stamps_nothing_and_never_fails_the_listing():
+    with agents_env() as env:
+        env.agents.put_item(Item={'pk': 'AGENTSEED#issue-triage', 'sk': 'META', 'state': 'done',
+                                  'agent_id': store.new_agent_id()})
+        agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None)
+        names = sorted(agent['name'] for agent in store.list_agents(env.agents, workspace=None))
+        assert names == ['Bug fixer', 'Feature builder']   # the stamp made no row
+
+
+def test_the_listing_order_finds_a_renamed_seeded_automation_by_its_seed():
+    renamed = {'agent_id': 'ag_1', 'name': 'Zebra', 'seed': 'issue-triage', 'engineering': {'feedback_type': 'bug'}}
+    other = {'agent_id': 'ag_2', 'name': 'Bug fixer', 'engineering': {'feedback_type': 'bug'}}
+    by_hand = {'agent_id': 'ag_3', 'name': 'Alpha', 'engineering': {'feedback_type': 'bug'}}
+    ordered = sorted([by_hand, other, renamed], key=agent_seed.list_order)
+    assert [agent['name'] for agent in ordered] == ['Zebra', 'Bug fixer', 'Alpha']

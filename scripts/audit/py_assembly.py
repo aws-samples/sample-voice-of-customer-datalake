@@ -61,6 +61,9 @@ GATED_CONTEXT: dict[str, object] = {
     'inferenceScope': 'eu',          # BEDROCK_INFERENCE_SCOPE / AVATARS_ENABLED on every Lambda
     'enableWebSearch': False,        # the one default-ON feature: its env must look optional too
     'workspaceHardDelete': True,     # voc-workspace-delete and the delete routes' DELETE_FUNCTION
+    # WORKSPACE_DAILY_TOKENS / WORKSPACE_TOKENS_TABLE on every Claude-granted Lambda (8.00.00, the optional daily token
+    # cap per workspace, lib/utils/workspace-token-cap.ts; off by default, free when idle)
+    'workspaceDailyTokens': '5000000',
     # off here only so this synth sets MODEL_CHECK_ENFORCE on every Lambda (lib/utils/model-check-enforce.ts): the audit
     # reads the env contract, not the check's behaviour. The shipped default stays on (the switch unset: nothing set).
     'modelCheckEnforce': False,

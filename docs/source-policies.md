@@ -125,12 +125,23 @@ scope gets, so everyone who builds a form sees it, not only the scope's editors.
 
 **Web scrapers.** A scraper's reviews do not carry the plugin id `webscraper`: each scraper
 writes its own **name** (`name` in its config; the page's host name when it has none) as
-`source_platform`, so a `webscraper` profile never matches anything. To give a scraper a
-profile, name the scraper in the id format (for example `example_air_reviews`) and create a
-profile with exactly that id. A scraper whose name has spaces, capitals or dots (such as
-`Shop Reviews` or `www.example.com`) cannot have a profile until it is renamed, and renaming it
-changes the source of its new reviews only. **Administration → Privacy & access → Source policies** suggests the scraper names
-that fit the format, and never suggests `webscraper`.
+`source_platform`, so a `webscraper` profile never matches anything. Since 8.00.00 a source whose
+name is outside the id format binds to the name's **key** (`lambda/shared/source_keys.py`): the name
+decomposed, its accents dropped, lower-cased, each run of other characters made one `_`, `_` and `-`
+trimmed from the ends (`Shop Reviews` → `shop_reviews`, `www.example.com` → `www_example_com`,
+`Café Reviews` → `cafe_reviews`; a name that leaves nothing, or more than 48 characters, has no key
+and no profile). A profile saved under the key applies to the scraper's reviews, and so do the
+restricted-source rule and a person's source grants: an item is hidden, or shown, under every form
+of its name alike (the API, the processor, the feedback reads, the assistant's own reads and Radar).
+A name already in the id format is its own key, so every profile saved before keeps matching what it
+matched; two names with one key (`Shop Reviews` and `shop_reviews`) are one source to the profiles
+and to the access rules. A profile of exactly the name wins over one of its key. The ids themselves
+stay in the format: `PUT /settings/sources` refuses `Shop Reviews` (400) and names the id it binds
+through (`… a source named "Shop Reviews" takes the profile id "shop_reviews"`), and **Administration
+→ Privacy & access → Source policies** lists each scraper by its key, adds a name typed outside the
+format under its key ("Saved as shop_reviews"), and never suggests `webscraper`. A retention window
+still names a source's own id (voc-retention deletes a window's items by that very id), so a scraper
+named outside the format takes no window from its key.
 
 ## PII handling at ingestion
 
@@ -140,7 +151,12 @@ explorer. This is `shared/source_policy.apply_source_policy`.
 
 - **`allow`**: nothing changes.
 - **`redact`**:
-  - `text`, `title` and every string `metadata` value are redacted, and `author` is dropped.
+  - `text`, `title` and every string `metadata` value are redacted, and `author` is dropped. Since 8.00.00 a top-level
+    field the queue's schema does not declare is first folded into `metadata` (`lambda/shared/message_fold.py`, under
+    every policy: at most 20 flat values, 16 KiB), so it is redacted with the rest.
+  - A message SQS keeps refusing is kept in quarantine before a plugin ingestor drops it (a `redact` source's only;
+    never a `summary_only` one's): [Data lake structure → Quarantine](data-lake-structure.md#quarantine-quarantine-80000).
+    Retention windows and every erasure reach it.
   - Regex rules replace email addresses, phone numbers (E.164 and common EU/US formats),
     IBANs, payment cards (Luhn-checked, with an issuer prefix that issues that length, so a 13-digit timestamp or order id is kept) and IPv4/IPv6 addresses with `[EMAIL]`, `[PHONE]`,
     `[IBAN]`, `[CARD]` and `[IP]`.
@@ -385,7 +401,12 @@ How it works:
   and a daily window that cannot take it in its first invocation completes having run nothing
   (`skipped: migration_lock` on its audit row).
 - `POST /settings/erasure` answers 202 `{job}`. `GET /settings/erasure` lists the newest 20
-  jobs, `sources` (the sources a whole-source erasure may name, the scope's own: in the deployment, default and
+  jobs (`?cursor=<job id>`: the 20 older than that job; `next_cursor`, the next page's, null at the last; 8.00.00),
+  each with its `report` (`{steps, resolved, rerun_done, outcome}`: what it still needs, what a later job or the
+  deployment's owed lineage row resolved, and its badge's outcome, computed by the API with the web app's rules,
+  `lambda/shared/erasure_outcome.py`, over the page and up to 50 jobs either side of it), `lineage` (the
+  deployment's owed lineage: `{owing, sources, runs, runs_more, updated_at}`, null in a workspace or when its row
+  cannot be read), `sources` (the sources a whole-source erasure may name, the scope's own: in the deployment, default and
   any other workspace, none in one that only holds the `default` slug;
   `null` when they could not be read, never a shorter list) and `person_sources` (the sources a
   person's erasure by source or CSV row id may name, in every scope: its profiles and its counted sources, its own
@@ -412,6 +433,15 @@ How it works:
   admin passes them on; the panel shows the keys only, never the files).
 - The job row (`pk=JOB#erasure`, a workspace's `WS#{ws}#JOB#erasure`) stores `value_hash`, the SHA-256 of the value.
   **The value itself is never stored or logged.** Each run also writes an audit row (`pk=AUDIT#retention`, no `ttl`).
+  A workspace's own job (8.00.00, `lambda/jobs/retention/review_lists.py`) keeps its review lists
+  (`files_needing_review`, `files_not_checked`, `engineering_runs_holding`, keys only) on its job row and in the
+  workspace's own audit, one row per run (`AUDIT#WS#{ws}` / `{started_at}#{run_id}` in voc-workspaces, kind
+  `erasure_review_lists`, with the run and job ids and the legal basis): its `AUDIT#retention` row keeps each list's
+  `count` and `more` alone, never a key, and says where they are (`review_lists_in: workspace_audit`). When that
+  row cannot be written the run's `AUDIT#retention` row still keeps the counts, says the lists are on the job row only
+  (`review_lists_in: workspace_job_row`), the alarm's `RetentionRunFailed` metric is emitted
+  (`error_type` `ReviewListsNotRecorded`) and the invocation fails. The deployment's own runs keep their lists whole
+  on their `AUDIT#retention` row, as before.
 - Whole-file archives, below the raw root of an item's own scope (`raw/`, or a workspace's `ws/<ws>/raw/`): a CSV
   or JSON upload (`csv_upload/…`, `json_upload/…`), a form import's original
   (`feedback_form/import/<form_id>/<run>.<ext>`) and a paste's whole file (`manual_import/<y>/<m>/<d>/<job_id>.json`),
@@ -593,7 +623,8 @@ How it works:
   started, and a workspace whose `META` names no `created_at` (no first day; or voc-workspaces not configured: each
   logged with its own warning, and the job and audit rows say `workspace_item_scans: 1`). The deployment's
   erasures, an erasure by email that reaches every workspace included, and the retention window Scan the table.
-  `GET /settings/erasure` with the header lists that workspace's newest 20 jobs (one Query of its partition)
+  `GET /settings/erasure` with the header lists that workspace's newest 20 jobs, and older ones by `cursor` (a Query
+  of its partition, one more for a later page's newer neighbours)
   and its own sources; without it, the deployment's jobs. Inside a workspace, Administration sends the header for an
   erasure by author, source id or CSV row, and for one by email until the deployment has moved into default (once
   moved, an erasure by email is sent as the deployment's, which reaches every workspace), and lists that workspace's
@@ -731,14 +762,26 @@ How it works:
   guard's index row, unlisted while no guard of the address is back). An emptied row's `ttl` is brought to a day
   ahead. A person the participant erasure refuses (one a consistent read still finds after the erasure answered "not
   found" twice: a refusal that does not clear within the run), and a guard's index row every try to unlist conflicted on with no guard back, are saved again,
-  counted (`participants_not_erased`, `participant_index_rows_kept`), and do not stop the job, whose row then says
-  `participants_complete: false`; every later erasure of the address tries them again. Any other error fails the job,
+  counted (`participants_not_erased`, `participant_index_rows_kept`), and do not stop the job. Since 8.00.00 the
+  worker tries them again itself once its walk has ended, at most two more passes (`RETRY_ROUNDS`,
+  `lambda/jobs/retention/participants.py`; the counts are those its last pass left, so one that clears leaves the job
+  complete). Still refused after them, the job's row says `participants_complete: false`; every later erasure of the
+  address tries them again, and an admin of the job's scope may resolve the job instead, with a reason
+  (Administration → Privacy & access, the job's "Resolve with a reason", or
+  `POST /settings/erasure/{job_id}/resolve-participants {reason}`; `lambda/shared/erasure_resolution.py`): the
+  resolution is recorded first (the deployment's `AUDIT#erasure_resolutions` / `{job_id}` in voc-aggregates, a
+  workspace's own `AUDIT#WS#{ws}`, kind `erasure_participants_resolved`: the job, its field, its legal basis as the
+  job states it, the reason, who, when and the participants' counts, never the address), then the job row gets
+  `participants_resolution` `{by, at, reason}`, and the panel asks for no participants rerun. The reason follows the
+  legal basis's rules (at most 300 characters, no personal data). `participants_complete` stays false beside it: it
+  says what the worker did, the resolution what the admin decided. A completed job only, never one resolved already
+  (409); in a workspace its member admins, never a delegated caller. Any other error fails the job,
   the ids still saved. The job also counts `participants_erased` and `participant_guards_malformed` (a guard, index
   or saved row naming no person, skipped; a non-zero count also leaves `participants_complete: false`,
   as a skipped saved row may still name a person whose tail stays), and every email
   erasure without a source says `participants_walked` (false for the deployment's erasure without voc-workspaces) and
   `participants_complete` (the job's API view returns them). Run again every erasure by email without a source whose
-  row does not say `participants_complete: true`; that field speaks for voc-participants only, and the deployment's own projects'
+  row does not say `participants_complete: true` and holds no `participants_resolution`; that field speaks for voc-participants only, and the deployment's own projects'
   rule (`deployment_projects_walked`) still applies beside it. A workspace's own erasure is run again by that workspace's
   admin; the deployment's erasure only where the deployment has its own request for the address. Malformed, an
   operator first: a non-zero `participant_guards_malformed` needs an operator to inspect the guard, index or saved row
@@ -785,7 +828,17 @@ How it works:
   are erased under the job's legal basis, their tombstone first (and a delete record when anything of theirs is
   deleted). The tombstone is a lasting refusal, also for a person the memory never held: the memory never learns them
   again (the deployment's erasure: in every workspace's memory; a workspace's own erasure: in that workspace's alone,
-  its tombstone keyed by the workspace's id); an operator lifts it only by deleting that one row in voc-engineering with the account's own credentials. The
+  its tombstone keyed by the workspace's id). An admin of the tombstone's scope lifts it, since 8.00.00, with a
+  reason (Administration → Privacy & access → Erasure, **Agents' memory: lift a refusal**;
+  `POST /settings/erasure/agent-memory-lift {email, reason}`, shared/erasure_lift.py): the deployment's admins its
+  deployment-wide tombstone, a workspace's admins that workspace's own, never a delegated caller. The address is
+  resolved as the erasure resolves it (a verified account only); the lift is recorded first (the deployment's
+  `AUDIT#erasure_resolutions`, a workspace's `AUDIT#WS#<ws>`: the person's hash, the tombstone's key and time, the
+  reason, who, when, never the address), then put once as its own row
+  (`AUDIT#tombstone_lift#agent_memory_person` / the tombstone's key, shared/agent_memory_lifts.py). No tombstone is
+  changed or removed (TENETS.md D4): the memory reads the chain by key, the tombstone, its lift, then the tombstone a
+  later erasure writes after that lift (`<sha256>#<lifted at>`), so an erasure of a lifted person refuses them again
+  (a re-run of one writes nothing). The
   job row counts `engineering_rows_marked`, `agent_memory_people_erased` (rows deleted), `agent_memory_people_refused`
   (the tombstone only) and `agent_memory_accounts_not_erased` (an account holding the address unverified, which is not
   erased; the memory's counts on the deployment's job only), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not
@@ -948,7 +1001,9 @@ How it works:
   past its window (no documented bound) stays until it does. Left to their `ttl`: the forward, subject, thread and
   message rows and the `domain:` buckets (no address leads to them), and by choice the content rows (14 days; their
   key could be built from an erased item's `message_hash`). Without `EMAIL_SENDERS_TABLE` the phase does not
-  apply. Cost: at most 15 DeleteItems per scope (six counter rows; in a workspace, nine directory rows).
+  apply. Cost: at most 24 DeleteItems per scope (six counter rows; in a workspace, nine directory rows in the senders'
+  own listing, `WS#{ws}#EMAIL_SENDER_KEYS` since 8.00.00, and the same nine in `WS#{ws}#WATERMARK_KEYS`, where rows
+  of before the upgrade stay until their `ttl`).
 - **S3 import originals.** The `s3_import` plugin keeps each imported file as uploaded under
   `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files,
   and no row links an item to the file it came from. An erasure (by email, author, …) that deletes an S3 import's
@@ -1189,7 +1244,7 @@ person fields); `RetentionListingsPolicy` (the S3 listings); and, with the engin
 | Feature requests table | `Scan`, `GetItem`, `Query`, `UpdateItem` (de-identifies board rows, recounts totals; the table only, no index); `PutItem` / `DeleteItem` under `FR#*` and one workspace id's `WS#ws_<26 ?>#FR#*` only (re-keys an erased +1); in `RetentionMigrationPolicy`, a workspace's own job's keys-only `Query` of its board listing |
 | Workspaces table | `Scan` (finds the membership rows that hold an erased email); `Query` of the `WORKSPACES` listing only (the workspaces an erasure by email walks); in `RetentionMigrationPolicy`, `GetItem` of a `META`'s status, of the `default` slug's guard, of the move's mark, freeze row and hold, and of the records `erase_gone_copies` reads, and `GetItem` / `UpdateItem` of a `WS#<ws>` row's keys and `link` only (the default workspace's saved review links); in `RetentionReadsPolicy`, `GetItem` of a `META`'s `created_at` only (`pk`, `sk`, `created_at`, a projection required: where a workspace erasure's day walk starts); `UpdateItem` pinned to `WS#*` and the attributes `email` and `name` (de-identifies a `MEMBER#` row). No put, no delete; the audit-row guard denies it any `AUDIT#` row |
 | Raw bucket | In `RetentionWalksPolicy`, `GetObject` of a workspace's `ws/ws_<26 ?>/projects/*/product_docs/raw/*.md`, `…/raw/*.txt` and `…/extracted/*` (an erasure by email reads its text documents for the address), of the deployment's `projects/*/product_docs/extracted/*`, and of the Documents Library's `library/*/extracted` and `ws/ws_<26 ?>/library/*/extracted` only; `DeleteObject` and `DeleteObjectVersion` on `raw/*`, `silver/*` and each workspace's `ws/ws_<26 ?>/raw/*`, `ws/ws_<26 ?>/silver/*` and `ws/ws_<26 ?>/exports/*` (one workspace id per pattern: IAM's `*` also matches `/`), `AbortMultipartUpload` under a workspace's exports, and, in `RetentionListingsPolicy`, `ListBucketVersions` with those prefixes and `ListBucketMultipartUploads` on the bucket (it takes no prefix condition: upload keys and ids only; the code lists one workspace's exports). The whole-file uploads are under `raw/`: the code deletes one only for a whole-source erasure of its own source. The workspace prefixes are reached by an erasure by email, a workspace's own erasure and a retention window (D5, legal obligations), never by any other erasure (in code). An explicit Deny refuses deletes under `ws/ws_<26 ?>/raw/s3_import/*`: a workspace's S3 import originals are listed for review, never deleted. With the voice personas (`lib/stacks/retention-voice-scratch.ts`): `ListBucket` and `ListBucketVersions` of `scratch/voice/` and one workspace id's `ws/ws_<26 ?>/scratch/voice/`, `GetObject` of each session's `evidence.json` there, and `DeleteObject` / `DeleteObjectVersion` under those two places |
-| Aggregates table | `GetItem`, `PutItem` (also each tombstone), `UpdateItem`, `Query`, `BatchGetItem` (the lineage pass's tombstone lookups); the same `Query` reads the pin forms (`FEEDBACK_FORM`, keys only) and each form's pins (`PINS#*`, a workspace's `WS#<ws>#…` copies), and the same `UpdateItem` rewrites a pin's `replies`: no new grant, and no Scan or delete of a pin (`retention-policy-evaluation.test.ts`); `DeleteItem` in the test responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's `WS#<ws>#FEEDBACK_FORM_TEST`: the forms' test responses, which those partitions hold alone) and in the prioritization boards' partitions (`PRIORITIZATION` and one workspace id's `WS#<ws>#PRIORITIZATION`: the erased person's ballots; the `lineage_ack` and `updated_by` updates and the job's `AUDIT#tombstone#prioritization` records are the table's `UpdateItem` and `PutItem` above; IAM cannot pin the sort key, so the delete reaches any row of a board: the code deletes the erased person's ballots only, each conditioned only on still existing), and in one workspace id's watermark directory (`WS#<ws>#WATERMARK_KEYS`: each erased sender row's directory row; IAM cannot pin the sort key, so the delete reaches every plugin's directory rows of that workspace: the code deletes the erased address's `email_intake#sender#…` keys only, TENETS.md tenet 6's gaps), no other delete: never a form's definition, revision or funnel row (`FEEDBACK_FORM`) |
+| Aggregates table | `GetItem`, `PutItem` (also each tombstone), `UpdateItem`, `Query`, `BatchGetItem` (the lineage pass's tombstone lookups); the same `Query` reads the pin forms (`FEEDBACK_FORM`, keys only) and each form's pins (`PINS#*`, a workspace's `WS#<ws>#…` copies), and the same `UpdateItem` rewrites a pin's `replies`: no new grant, and no Scan or delete of a pin (`retention-policy-evaluation.test.ts`); `DeleteItem` in the test responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's `WS#<ws>#FEEDBACK_FORM_TEST`: the forms' test responses, which those partitions hold alone) and in the prioritization boards' partitions (`PRIORITIZATION` and one workspace id's `WS#<ws>#PRIORITIZATION`: the erased person's ballots; the `lineage_ack` and `updated_by` updates and the job's `AUDIT#tombstone#prioritization` records are the table's `UpdateItem` and `PutItem` above; IAM cannot pin the sort key, so the delete reaches any row of a board: the code deletes the erased person's ballots only, each conditioned only on still existing), and in one workspace id's senders' listing (`WS#<ws>#EMAIL_SENDER_KEYS`, 8.00.00: each erased sender row's directory row; IAM cannot pin the sort key, so the delete reaches every sender's directory rows of that workspace and nothing else) and, for the rows listed before the upgrade until their `ttl`, its watermark directory (`WS#<ws>#WATERMARK_KEYS`: each erased sender row's directory row; IAM cannot pin the sort key, so the delete reaches every plugin's directory rows of that workspace: the code deletes the erased address's `email_intake#sender#…` keys only, TENETS.md tenet 6's gaps), no other delete: never a form's definition, revision or funnel row (`FEEDBACK_FORM`) |
 | Watermarks table | `DeleteItem` alone, in the role's own policy, pinned by `dynamodb:LeadingKeys` to the email inbox's sender rows (`email_intake#sender#*` and one workspace id's `WS#ws_<26 ?>#email_intake#sender#*`): an erasure by email deletes the address's per-sender counters of the last six days by their exact keys (`lambda/jobs/retention/email_senders.py`). No GetItem, Query, Scan or write; IAM reaches every sender's row there, `domain:` buckets included, and the code deletes only the erased address's keys (TENETS.md tenet 6's gaps); `EMAIL_SENDERS_TABLE` |
 | User pool (every build, in `RetentionReadsPolicy`) | `cognito-idp:AdminGetUser`: one account by the erased address, at most two calls (as typed, then lower-cased; the prioritization ballots' person, and the agents' memory's), never a listing. IAM cannot hold it to the erased address: only the code does |
 | Agents and engineering tables (with the engineering agents, on by default; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | Every partition below is under each engineering scope the erasure's grants name (`lib/utils/migration-default.ts` `erasureScopesOf`): `<scope>` is `default` and (8.00.00 per workspace) any one workspace id (`ws_<26 ?>`, never a bare `*`), whatever the flags: every workspace's engineering data is the erasure's. voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#<scope>`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#<scope>#RUNLIST#*` and `WS#<scope>#RUN#*`, `UpdateItem` of `WS#<scope>#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person) in `WS#<scope>#AMEM#*`, and one statement of `PutItem` (a re-keyed confirmation row) and `DeleteItem` (a person's row) there held to a confirmation row's attributes (a delete names none); `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard). For the runs' actors (`engineering_actors.py`): `Query` of the runs list and run partitions of `pk`, `sk`, `status`, `started_by`, `stop_requested_by`, `parent`, `actor`, `posted_by`, `updated_by`, `lease_agent`, `by` only, `SPECIFIC_ATTRIBUTES`, and `UpdateItem` of the same partitions of those but `status` (a child run's list row's `parent.by` among them), asking for no returned values (IAM cannot pin the sort key or the value: the code sets only the person's sub, to the marker, on an ended run; TENETS.md tenet 6's gaps). The engineering workspace bucket (voc-eng-workspace, `lib/stacks/retention-engineering-objects.ts`): `ListBucketVersions` (in `RetentionListingsPolicy`) and `DeleteObjectVersion` under each scope's `ws/<scope>/runs/` and `ws/<scope>/reports/` only. Only the code holds a workspace's own job to its own scope (`engineering_scopes.py`, `fixed_scopes`) |

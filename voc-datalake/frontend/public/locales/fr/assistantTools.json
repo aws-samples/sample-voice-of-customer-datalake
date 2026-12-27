@@ -249,9 +249,9 @@
         "jsonld": "JSON-LD (données d’avis structurées)"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)",
-        "web_reviews": "Page d'avis web"
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)",
+        "review_page": "Page d'avis web"
       },
       "sort": {
         "most_recent": "Plus récents",
@@ -285,8 +285,11 @@
         "url": "URL de la page d'avis",
         "max_pages": "Pages max. par exécution",
         "max_reviews": "Limite d'avis",
-        "radar_brand": "Source Radar"
-      }
+        "radar_brand": "Source Radar",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "Respecté : les pages que le site interdit sont ignorées",
+      "robotsIgnored": "Ignoré : les pages que le robots.txt du site interdit sont récupérées"
     },
     "users": {
       "userFields": "Détails de l’utilisateur",
@@ -669,6 +672,15 @@
     "set_prototype_walkthrough": {
       "title": "Enregistrer une visite guidée du prototype",
       "titleRemove": "Retirer la visite guidée du prototype"
+    },
+    "restore_document_version": {
+      "title": "Restaurer une version antérieure"
+    },
+    "update_prototype_pin": {
+      "title": "Répondre à une épingle du prototype",
+      "titleReply": "Répondre à l’épingle d’un testeur",
+      "titleResolve": "Résoudre l’épingle d’un testeur",
+      "titleReopen": "Rouvrir l’épingle d’un testeur"
     },
     "draft_feedback_form": {
       "title": "Créer un formulaire d’avis",

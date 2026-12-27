@@ -740,7 +740,8 @@
     "addLabel": "Ajouter un profil de source",
     "add": "Ajouter",
     "addHint": "Choisissez un plugin, feedback_form ou manual_import, ou saisissez un id de source d'import comme sales_csv.",
-    "scraperHint": "Les avis d'un scraper web portent le nom du scraper comme id de source : seul un scraper nommé dans ce format (minuscules, chiffres, _ ou -, par exemple trustpilot_reviews) peut avoir un profil.",
+    "scraperHint": "Les avis d'un scraper web portent le nom du scraper comme source. Un nom hors du format d'id est rattaché par sa clé : Shop Reviews à shop_reviews, www.example.com à www_example_com ; un profil enregistré sous cet id s'applique donc au scraper.",
+    "savedAs": "Enregistré sous {{id}} : les avis d'une source de ce nom prennent son profil.",
     "problems": {
       "tooMany": "{{max, number}} profils de source au maximum.",
       "tooManyWindows": "Au plus {{max, number}} durées de conservation.",
@@ -777,6 +778,9 @@
     "jobsTitle": "Effacements récents",
     "deploymentJobsTitle": "Effacements par e-mail de tout le déploiement (tous les espaces de travail)",
     "noJobs": "Aucun pour l'instant.",
+    "showOlder": "Afficher les effacements plus anciens",
+    "olderLoading": "Chargement des effacements plus anciens…",
+    "olderFailed": "Les effacements plus anciens n'ont pas pu être chargés. Réessayez.",
     "counts": "{{items, number}} avis et {{objects, number}} objets bruts supprimés",
     "legalBasisShown": "Base légale : {{basis}}",
     "copies": "{{radar, number}} avis Radar supprimés, {{artifacts, number}} personas ou documents marqués",
@@ -900,7 +904,26 @@
     "notCheckedMore_many": "Seuls les {{count, number}} premiers documents non vérifiés sont listés : la tâche en a d'autres. Vérifiez le reste à la main.",
     "notCheckedMore_other": "Seuls les {{count, number}} premiers documents non vérifiés sont listés : la tâche en a d'autres. Vérifiez le reste à la main.",
     "lineageMadeLaterFailed": "Une exécution ultérieure a posé les marques de lignage que celle-ci devait ; l'effacement lui-même a échoué : voyez son erreur.",
-    "waitingForMigration": "En attente pendant que le transfert vers l'espace de travail par défaut termine une étape. L'effacement reprend de lui-même."
+    "waitingForMigration": "En attente pendant que le transfert vers l'espace de travail par défaut termine une étape. L'effacement reprend de lui-même.",
+    "resolution": {
+      "open": "Résoudre avec un motif",
+      "reasonLabel": "Pourquoi cette partie participants est résolue",
+      "reasonHint": "Conservé définitivement sur la tâche et dans son enregistrement d'audit, à côté de la base légale. Indiquez un ticket ou ce qui a été corrigé, jamais le nom ni l'e-mail de la personne.",
+      "submit": "Marquer comme résolu",
+      "cancel": "Annuler",
+      "failed": "Non résolu. {{reason}}",
+      "resolved": "Partie participants résolue par un administrateur le {{at}} : {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Mémoire des agents : lever un refus",
+      "description": "Un effacement par e-mail refuse la personne pour de bon à la mémoire des agents d'ingénierie. Levez ce refus quand on peut de nouveau se souvenir d'elle (elle l'a demandé, ou la mauvaise adresse a été effacée). Le refus reste consigné ; la levée est enregistrée avec votre motif.",
+      "emailLabel": "E-mail de la personne effacée",
+      "reasonLabel": "Pourquoi le refus est levé",
+      "reasonHint": "Conservé pour de bon dans le journal d'audit. Indiquez un ticket ou la demande, jamais le nom ni l'e-mail de la personne.",
+      "submit": "Lever le refus",
+      "lifted": "Refus levé. La mémoire des agents peut de nouveau se souvenir de cette personne ; un nouvel effacement la refuse de nouveau.",
+      "failed": "Non levé. {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Base légale",

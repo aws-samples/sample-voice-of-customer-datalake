@@ -896,6 +896,8 @@
     "hint": "Testers click an element in the prototype and leave a comment. Agents revise the prototype from the open pins.",
     "empty": "No pins yet. Click Feedback inside the prototype to leave one.",
     "loadFailed": "The pins could not be loaded.",
+    "more": "Show more pins",
+    "moreFailed": "More pins could not be loaded. Try again.",
     "status": {
       "open": "Open",
       "addressed": "Addressed",

@@ -105,7 +105,8 @@ async function dispatch(deps: PlanStepDeps, event: PlanStepEvent, limits: RunLim
       ...workspaceLiveCheck(deps.membership, claims) };
     return runThinkStep(deps, { step, ctx, context, modelId: id });
   }
-  return runWriteStep(deps, { event: { ...event, step }, claims, isAdmin, env, modelId });
+  // A write step never gets the board identity: its claims are the event's, and no email ever joins them.
+  return runWriteStep({ ...deps, boardIdentity: undefined }, { event: { ...event, step }, claims, isAdmin, env, modelId });
 }
 
 /** `deps` with its Converse calls counted. */
@@ -119,6 +120,7 @@ function counted(deps: PlanStepDeps): { deps: PlanStepDeps; calls: () => number 
       checkVerdicts: (workspace) => deps.checkVerdicts(workspace),
       lookupStoreApp: (platform, id) => deps.lookupStoreApp(platform, id),
       ...(deps.membership === undefined ? {} : { membership: deps.membership }),
+      ...(deps.boardIdentity === undefined ? {} : { boardIdentity: deps.boardIdentity }),
       converse: (command) => {
         tally.calls += 1;
         return deps.converse(command);

@@ -14,7 +14,7 @@ specific to one user as **personal**. "I like you to reply in short" is personal
 they compare prices before checkout" is company.
 
 **The autonomous engineering agents' part** (`lambda/engineering/agent_memory/`: the learning loop and the cross-run
-pass draft lessons, a run's board recalls the approved ones; the curation routes are planned) has three more scopes, a repository connection's, an agent role's within a connection, and a person's, and
+pass draft lessons, a run's board recalls the approved ones; an administrator curates them on Agents → Skills, a connection's **Agent memory**, since 8.00.00) has three more scopes, a repository connection's, an agent role's within a connection, and a person's, and
 follows this layer's rules: the same statement hygiene (`shared.memory_policy.clean_statement`), the same 0.8
 confidence for an automated write, proposed until approved, forget = archived and restorable, nothing deleted
 but a person's own memories on their erasure (with its legal basis, a tombstone and an `AUDIT#delete` row; their

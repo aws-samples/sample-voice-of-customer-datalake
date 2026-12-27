@@ -242,9 +242,9 @@
         "jsonld": "JSON-LD（结构化评论数据）"
       },
       "store": {
-        "app_reviews_ios": "Apple App Store（iOS）",
-        "app_reviews_android": "Google Play（Android）",
-        "web_reviews": "网页评论页面"
+        "app_store": "Apple App Store（iOS）",
+        "google_play": "Google Play（Android）",
+        "review_page": "网页评论页面"
       },
       "sort": {
         "most_recent": "最新",
@@ -278,8 +278,11 @@
         "url": "评论页面 URL",
         "max_pages": "每次运行最多页数",
         "max_reviews": "评论数上限",
-        "radar_brand": "Radar 来源"
-      }
+        "radar_brand": "Radar 来源",
+        "ignore_robots_txt": "robots.txt"
+      },
+      "robotsHonoured": "遵守：跳过网站禁止的页面",
+      "robotsIgnored": "忽略：抓取网站 robots.txt 禁止的页面"
     },
     "users": {
       "userFields": "用户详情",
@@ -646,6 +649,15 @@
     "set_prototype_walkthrough": {
       "title": "保存原型导览",
       "titleRemove": "移除原型的导览"
+    },
+    "restore_document_version": {
+      "title": "恢复早期版本"
+    },
+    "update_prototype_pin": {
+      "title": "处理原型图钉",
+      "titleReply": "回复测试者的图钉",
+      "titleResolve": "解决测试者的图钉",
+      "titleReopen": "重新打开测试者的图钉"
     },
     "draft_feedback_form": {
       "title": "创建反馈表单",

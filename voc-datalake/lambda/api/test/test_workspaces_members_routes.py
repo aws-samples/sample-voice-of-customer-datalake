@@ -277,8 +277,8 @@ def test_under_the_freeze_an_existing_account_is_still_added(world, lambda_conte
 
 
 def test_a_workspace_admin_outside_admins_cannot_create_an_account(world, lambda_context):
-    # Until the data path is keyed by workspace every account reads the whole deployment, so creating one stays
-    # with the deployment's administrators (the users API's rule); an existing account can still be added.
+    # By design the user pool is the deployment's (one account for every workspace a person joins), so creating one
+    # stays with the deployment's administrators (the users API's rule); an existing account can still be added.
     status, body = _call(world, lambda_context, 'POST', MEMBERS, body={'email': 'new@example.com', 'role': 'viewer'})
     assert (status, body['error']) == (403, NEW_ACCOUNT_ADMINS_ONLY)
     assert NEW_ACCOUNT_ADMINS_ONLY.startswith('This email has no account yet: only a deployment administrator')

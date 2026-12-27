@@ -28,6 +28,7 @@ from engineering_case_support import actor_of as _actor
 from engineering_case_support import case as _case
 from engineering_case_support import inside as _in
 from engineering_case_support import scope_id as _scope_id
+from engineering_curation_cases import CURATION_START_ANSWERS, curation_cases, curation_fixed_ids, seed_curation
 from engineering_github_cases import GITHUB_CASES
 from engineering_github_world import GITHUB_ENV, fixed_github_ids, github_world, invoking
 from moto_helpers import pk_sk_table
@@ -102,7 +103,7 @@ def fixed_ids(place: Place) -> frozenset[str]:
     """The place's ids of a fixed shape, which no mark is written into: its runs, its flow, its run request, its
     automation and its GitHub numbers."""
     return frozenset({run(place), ended_run(place), flow(place), run_request(place), automation(place),
-                      automation_flow(place), *fixed_github_ids(place)})
+                      automation_flow(place), *fixed_github_ids(place), *curation_fixed_ids(place)})
 
 
 def patch_key(place: Place) -> str:
@@ -214,6 +215,7 @@ def _seed(place: Place, connections: Any) -> None:
     _seed_flow(place)
     _seed_automation(place)
     _seed_run_request(place)
+    seed_curation(place, connection)
 
 
 def _seed_flow(place: Place) -> None:
@@ -454,6 +456,7 @@ _START_ANSWERS: Final[dict[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
     'publish_docs': lambda payload: {'status': 'opened', 'kind': payload['kind'], 'version': 1, 'draft': False,
                                      'pr': {'url': 'https://github.com/example-org/pull/7', 'number': 7,
                                             'branch': f"voc-agent/docs-{payload['kind']}-v1"}},
+    **CURATION_START_ANSWERS,
 }
 
 
@@ -511,7 +514,9 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
                               ('agents_handler._start_client', start),
                               ('shared.agents_engineering_kiro_routes._start_client', start),
                               ('shared.agents_engineering_knowledge_routes._start_client', start),
-                              ('shared.agents_engineering_run_routes._start_client', start)):
+                              ('shared.agents_engineering_run_routes._start_client', start),
+                              ('shared.agents_engineering_caps_routes._start_client', start),
+                              ('shared.agents_engineering_learn_routes._start_client', start)):
             stack.enter_context(patch(target, return_value=value))
         stack.enter_context(patch('shared.engineering_agent_runs.new_run_id', return_value=CHILD_RUN))
         issues = _issues_source(stack, agents_handler)
@@ -805,6 +810,7 @@ ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
     **_SETTINGS_CASES,
     **_KNOWLEDGE_CASES,
     **GITHUB_CASES,
+    **curation_cases(connection, run, learn_flow),
 }
 
 #: The world of each file (every engineering router runs under the agents API).

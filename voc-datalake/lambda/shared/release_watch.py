@@ -39,7 +39,7 @@ from shared import category_access
 from shared.brief_cards import BriefCard, BriefContext, CardAction, card_id
 from shared.dynamo_paging import iter_query
 from shared.feedback import DATE_BASIS_REVIEW, basis_date
-from shared.github_metrics import GITHUB_SOURCE, item_version, version_sort_key
+from shared.github_metrics import ISSUE_SOURCE, item_version, version_sort_key
 from shared.indexes import FEEDBACK_BY_DATE_INDEX
 from shared.item_filters import NO_ITEM_FILTERS
 from shared.time_budget import WalkBudget, budgeted_days
@@ -111,7 +111,7 @@ def github_releases(items: Iterable[Mapping[str, Any]], *, since: str, limit: in
     """The latest ``limit`` GitHub versions first seen on or after ``since``, in release order."""
     first_seen: dict[str, str] = {}
     for item in items:
-        if item.get('source_platform') != GITHUB_SOURCE:
+        if item.get('source_platform') != ISSUE_SOURCE:
             continue
         version = item_version(dict(item))
         day = item_day(item)
@@ -271,7 +271,8 @@ def read_recent_items(table: Any, days: int, *, now: datetime, budget: WalkBudge
 
 
 def _launches(extra: Mapping[str, Any]) -> list[Release]:
-    """Dated launches the brief worker passes in ``ctx.extra['launches']`` ({id, label, day})."""
+    """Dated launches the brief worker passes in ``ctx.extra['launches']`` ({id, label, day}): its scope's public
+    projects' launched decisions (briefing/launches.py ``scope_launches``, 8.00.00)."""
     raw = extra.get('launches')
     if not isinstance(raw, list):
         return []
@@ -297,6 +298,14 @@ def _dynamo_number(value: float | None) -> Decimal | None:
     return None if value is None else Decimal(str(value))
 
 
+def release_window(release_day: str, window_days: int, after_days: int) -> dict[str, str]:
+    """``{window_from, window_to}``: the first day before a release its watch reads and the last day after it
+    (``watch_release``'s sides, the after side cut at today)."""
+    start = date.fromisoformat(release_day)
+    return {'window_from': (start - timedelta(days=window_days)).isoformat(),
+            'window_to': (start + timedelta(days=max(after_days, 1) - 1)).isoformat()}
+
+
 def _card(watch: Mapping[str, Any], day: str, window_days: int) -> BriefCard:
     before, after = watch['before'], watch['after']
     label = watch['label']
@@ -313,6 +322,8 @@ def _card(watch: Mapping[str, Any], day: str, window_days: int) -> BriefCard:
         facts={
             'release': label, 'release_kind': watch['kind'], 'release_date': watch['date'],
             'window_days': window_days, 'after_days': after['days'],
+            # The import days both sides cover (8.00.00, G231): Categories opens them as its range (`?from=&to=`).
+            **release_window(watch['date'], window_days, after['days']),
             'before_count': before['count'], 'after_count': after['count'],
             'before_negative': before['negative'], 'after_negative': after['negative'],
             'before_sentiment': _dynamo_number(before['avg_sentiment']),

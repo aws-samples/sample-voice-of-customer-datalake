@@ -18,16 +18,16 @@ The panel sits above the composer on `/chat`. It is collapsed by default; its he
   answer.
 
 Inside, the panel offers the time range (the same picker and setting the other pages use), source,
-sentiment, rating (at least / at most N stars), channel, tag, "Urgent only" and categories (several
-at once). The choices list what the time window holds (`GET /feedback/entities`).
+sentiment, rating (at least / at most N stars), channel, tag, "Urgent only", usefulness (several bands at once,
+"Not scored" for a review without a band) and categories (several at once). The choices list what the time window holds (`GET /feedback/entities`).
 
 The scope belongs to one conversation and lives in the browser tab's memory: a new conversation,
 or a reload, starts with no filters. It is sent with every turn of that conversation.
 
 The count is read from `GET /metrics/sentiment`, the count route that takes every filter the panel
 offers. A sentiment filter reads its bucket, and several categories are one call (`category=a,b` is any
-of them). A Usefulness filter set on Categories or Problem Analysis is part of the floor (`unrated` = a
-review without a band); the panel itself has no Usefulness control.
+of them), and so are several usefulness bands (`usefulness=high,unrated`; `unrated` = a review without a band).
+A Usefulness filter set on Categories or Problem Analysis is part of the floor too.
 
 ## The wire contract
 
@@ -75,13 +75,13 @@ part of the floor: they change how Problem Analysis groups reviews, not which re
   model can tell the user. An id lookup of a review outside the floor is not shown. With a scope,
   the matches are capped at `limit` (newest first) and the result says how many matched.
 - **list_feedback, get_urgent_feedback, get_entities, get_metrics** call the metrics API, whose
-  parameters take one value each. Without a model argument the floor's value is sent; a model
-  argument inside the floor narrows; one outside it answers an empty result without calling the
-  API. When the floor allows several values of a parameter, the tool asks the model to call it once
-  per value. When the floor holds a filter the route cannot apply (subcategory and search text on
-  every one of them; category and sentiment on `get_entities` and most metrics), the tool refuses
-  and points to `search_feedback`, rather than read past the user's filters. `list_feedback` stops
-  paging at the scope's `limit`.
+  list facets (`source`, `category`, `subcategory`, `sentiment`, `usefulness`) each take one value or a
+  comma list meaning any of them, on every one of those routes (`lambda/shared/item_facets.py`).
+  Without a model argument the floor's values are sent, joined by commas; a model argument inside
+  the floor narrows; one outside it answers an empty result without calling the API. `channel` and
+  `tag` hold one value each. When the floor holds a search text (`q`), which none of those routes
+  applies, the tool refuses and points to `search_feedback`, rather than read past the user's
+  filters. `list_feedback` stops paging at the scope's `limit`.
 - With no page filters and no scope, there is no floor and the tools read with the model's arguments only.
 
 The caller's category and source access always applies as well (`GET /feedback/access`); the floor

@@ -73,7 +73,7 @@ These rows go through the CSV import (`POST /scrapers/manual/csv-upload`), which
 
 - the open-text columns are the text (several are joined, each under its header);
 - a 1-5 rating or a CSAT is the rating, and a 1-10 rating is halved up to 1-5 (its own value is kept in metadata);
-- an NPS is kept as a metadata value, never as the rating: the queue refuses a 0 rating;
+- an NPS is kept as a metadata value, never as the rating: the queue reads a 0 rating as no rating;
 - the date is normalised to UTC; a row whose date cannot be read keeps the import date, with a warning;
 - a choice column named like a configured dimension (by its key or its label) fills that dimension
   (`dimension:<key>`);
@@ -191,5 +191,5 @@ refusals ([import-history.md](import-history.md)).
   minutes.
 - **Timeouts.** Each call stays far inside the API's 29 s: at most 250 texts for Comprehend a call, several at once,
   and the rows sent to the queue ten at a time.
-- **Not included.** Live Google Sheets, a store API (the app review plugins exist), and de-duplication across
-  datasets beyond `csv-row-v2`.
+- **Not included, by design** (the owner's decision of 2026-12-26: the wizard imports files). Live Google Sheets, a
+  store API (the app review plugins read the stores), and de-duplication across datasets beyond `csv-row-v2`.

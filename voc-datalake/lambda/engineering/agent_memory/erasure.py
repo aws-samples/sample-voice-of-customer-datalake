@@ -9,7 +9,9 @@ The rows (store.py's module docstring has the whole layout)::
 
     WS#<ws>#AMEM#PERSON#<user>   / ...                       the person's own partition: deleted whole
                                  / REF#<partition>           a partition whose rows name them: de-identified
-    AUDIT#tombstone#agent_memory_person / <sha256 of the user id>   written first, once (a re-run keeps the first)
+    AUDIT#tombstone#agent_memory_person / <sha256 of the user id>   written first, once (a re-run keeps the first);
+                                        / <sha256>#<lifted at>      a later erasure's, once an admin lifted the
+                                                                    refusal (shared/agent_memory_lifts.py)
     AUDIT#delete                 / <iso>#<random>            the erasure's delete record, one per run
 
 In order: the tombstone (who, the legal basis, when; the person only as a hash; kept when there is one already); then,
@@ -28,14 +30,14 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from engineering.rows import get_row, whole_partition
 from engineering.rows import text_value as _text
-from engineering.rows import whole_partition
+from shared.agent_memory_lifts import TOMBSTONE_PK, next_tombstone_sk, tombstone_sks
 from shared.delete_audit import AUDIT_PK
 from shared.digests import sha256_hex
 from shared.ids import is_key_collision
 from shared.legal_basis import required_legal_basis
 
-TOMBSTONE_PK: Final = 'AUDIT#tombstone#agent_memory_person'
 ERASED_KIND: Final = 'agent_memory_person'
 #: The attributes of a version, log or memory row that name a person.
 PERSON_ATTRS: Final = ('author', 'prov_person', 'approved_by', 'by')
@@ -59,15 +61,6 @@ def person_partition(ws: str, person: str) -> str:
     return f'WS#{ws}#AMEM#PERSON#{person}'
 
 
-def tombstone_sks(ws: str, person: str) -> tuple[str, str]:
-    """(8.00.00 per workspace) The two tombstones that refuse ``person`` to the memory of scope ``ws``: the
-    deployment's, refusing them everywhere (``<sha256 of the user id>``), and that one scope's own
-    (``<ws>#<sha256 of the user id>``), which a workspace's own erasure writes, so it never reaches another workspace's
-    memory (TENETS.md D8)."""
-    hashed = sha256_hex(person)
-    return hashed, f'{ws}#{hashed}'
-
-
 def erase_person_rows(client: Any, table: str, ws: str, person: str, *, actor: Mapping[str, str], legal_basis: str,
                       now: datetime, everywhere: bool = True) -> Erasure:
     """Erase ``person`` from the agents' memory of scope ``ws`` (the module docstring), for a legal obligation:
@@ -81,14 +74,18 @@ def erase_person_rows(client: Any, table: str, ws: str, person: str, *, actor: M
     partitions = sorted({_text(row.get('partition')) for row in rows if _text(row.get('sk')).startswith('REF#')})
     at, hashed = now.isoformat(), sha256_hex(person)
     recorded = {'M': {name: {'S': str(value)} for name, value in actor.items()}}
-    refused = tombstone_sks(ws, person)[0 if everywhere else 1]
-    try:
-        client.put_item(TableName=table, ConditionExpression='attribute_not_exists(pk)', Item={
-            'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': refused}, 'legal_basis': {'S': basis}, 'actor': recorded,
-            'deleted_at': {'S': at}})
-    except ClientError as exc:
-        if not is_key_collision(exc):
-            raise   # an erasure re-run keeps the first tombstone
+    # The tombstone's key in its chain (shared/agent_memory_lifts.py): the base the first time, the next one once an
+    # admin lifted the refusal, none while it refuses already (a re-run keeps the first).
+    refused = next_tombstone_sk(lambda pk, sk: get_row(client, table, {'pk': {'S': pk}, 'sk': {'S': sk}}),
+                                tombstone_sks(ws, person)[0 if everywhere else 1])
+    if refused is not None:
+        try:
+            client.put_item(TableName=table, ConditionExpression='attribute_not_exists(pk)', Item={
+                'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': refused}, 'legal_basis': {'S': basis}, 'actor': recorded,
+                'deleted_at': {'S': at}})
+        except ClientError as exc:
+            if not is_key_collision(exc):
+                raise   # a concurrent run of the same erasure put it: the first one is kept
     if not rows:
         # Nothing of theirs is kept (never was, or a finished erasure removed it): the tombstone stands as the lasting
         # refusal (the memory never learns them again), and no delete is recorded where nothing is deleted (7.84.00).

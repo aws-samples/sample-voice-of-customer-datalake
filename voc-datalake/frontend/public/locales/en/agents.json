@@ -3154,5 +3154,114 @@
       "notOffered": "{{model}} doesn't run on this run's roles here: choose another model.",
       "fableRetention": "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as {{mode}} at the last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags) with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it."
     }
+  },
+  "curation": {
+    "retry": "try again in a moment",
+    "memory": {
+      "title": "Agent memory",
+      "hint": "What the agents remember of this repository and the lessons of each role. Agents only draft; an administrator approves. An edit is a new version, and a forgotten memory can be restored: nothing is deleted.",
+      "pending": "{{number}} waiting for review",
+      "loading": "Loading the agent memory",
+      "loadFailed": "The agent memory could not be loaded. Try again in a moment.",
+      "repositoryScope": "This repository",
+      "roleScope": "Lessons of {{role}}",
+      "none": "No memory yet.",
+      "statement": "What to remember",
+      "editHint": "Saving writes a new version, approved at once; the earlier ones stay in the history. Saving the same words again moves its review date.",
+      "save": "Save as a new version",
+      "status": {
+        "proposed": "Draft",
+        "active": "Approved",
+        "archived": "Forgotten"
+      },
+      "reviewBy": "Review by {{day}}",
+      "due": {
+        "past_review": "Past its review",
+        "unapproved_draft": "Never approved"
+      },
+      "draft": "Waiting draft, version {{version}}: {{statement}}",
+      "approve": "Approve version {{version}}",
+      "edit": "Edit",
+      "forget": "Forget",
+      "restore": "Restore",
+      "history": "History",
+      "versionLine": "v{{version}} · {{status}} · {{when}}:",
+      "versionApproved": "approved",
+      "versionDraft": "draft",
+      "failed": "Not saved: {{reason}}",
+      "add": "Add a memory",
+      "scope": "Where",
+      "scopes": {
+        "repository": "This repository",
+        "role": "A role's lessons"
+      },
+      "role": "Role",
+      "kind": "Kind",
+      "kinds": {
+        "convention": "Convention",
+        "reviewer_preference": "Reviewer preference",
+        "recurring_bug": "Recurring bug",
+        "flaky_test": "Flaky test",
+        "gate_catch": "What the gates catch",
+        "lesson": "Lesson"
+      },
+      "subject": "Subject",
+      "subjectHint": "a few lower-case words",
+      "addButton": "Add, approved",
+      "retention": {
+        "preview": "Hide what is past review…",
+        "hint": "Forgets memories more than 90 days past their review date, and drafts nobody approved in 90 days. You see the list first. Nothing is deleted.",
+        "nothing": "Nothing is past its review.",
+        "done": "Hidden: {{number}}. Restore any of them here.",
+        "confirmTitle": "Hide these memories?",
+        "confirmMessage": "{{number}} memories will be forgotten: out of every recall, restorable here.",
+        "apply": "Hide them"
+      }
+    },
+    "promote": {
+      "button": "Promote to shared…",
+      "title": "Promote {{role}} v{{version}} to the shared skill",
+      "hint": "Write {{connection}}'s version again in general terms, as the next version of the shared skill every connection without its own falls back to. It is a proposal: an administrator accepts it on the shared skills.",
+      "general": "The shared skill names no repository: rewrite any line that is this repository's own, or it is refused.",
+      "send": "Propose it to the shared skill",
+      "sent": "Proposed as shared version {{version}}. Accept it on the shared skills.",
+      "refused": "Not proposed: {{reason}}"
+    },
+    "packEdit": {
+      "title": "Add a claim to {{document}}",
+      "hint": "Your claim is added on top of version {{version}} as a new draft, with you as its author, built from the same commit. Approve it like any draft; the next refresh keeps it.",
+      "send": "Save as a new draft",
+      "drafted": "Version {{version}} drafted. Review and approve it above.",
+      "refused": "Not saved: {{reason}}"
+    },
+    "caps": {
+      "title": "Raise this run's caps",
+      "spent": "Spent ${{spent}} of its ${{cap}} cap.",
+      "cost": "New cost cap (USD)",
+      "tokens": "New token cap",
+      "reason": "Why (kept with the raise)",
+      "hint": "A cap only goes up, never past this deployment's own caps, and with the hard cap on never past what the flow has left this month. Then resume the run from its controls.",
+      "send": "Raise the caps",
+      "raised": "Raised: the cost cap is ${{cost}} now (the deployment allows up to ${{ceiling}}). Resume the run from its controls.",
+      "refused": "Not raised: {{reason}}"
+    },
+    "learn": {
+      "title": "Weekly cross-run Learn: {{flow}}",
+      "week": "Week",
+      "loading": "Loading the cross-run Learn record",
+      "none": "No weekly record of this flow yet.",
+      "loadFailed": "The cross-run Learn record could not be loaded. Try again in a moment.",
+      "written": "Written {{when}} · outcome: {{outcome}}",
+      "failures": "What recurs",
+      "proposals": "Proposed: {{lessons}} lessons and {{skills}} skill additions. Each waits for an administrator.",
+      "lesson": "Lesson for {{role}}: {{statement}}",
+      "skill": "Skill addition for {{role}} ({{why}}):",
+      "spend": "Spent ${{cost}} of Learn's ${{cap}} this month.",
+      "start": "Run this week's Learn now",
+      "confirmTitle": "Run this week's Learn now?",
+      "confirmMessage": "The pass runs once a week per flow, with one model call booked to Learn's share of the flow's budget. Its proposals wait for an administrator.",
+      "started": "Started for {{week}}. The record appears here when the pass ends.",
+      "refused": "Not started: {{reason}}"
+    }
   }
 }

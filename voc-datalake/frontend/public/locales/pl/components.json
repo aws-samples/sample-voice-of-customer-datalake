@@ -762,7 +762,8 @@
     "addLabel": "Dodaj profil źródła",
     "add": "Dodaj",
     "addHint": "Wybierz plugin, feedback_form lub manual_import albo wpisz identyfikator źródła importu, np. sales_csv.",
-    "scraperHint": "Opinie z web scrapera mają jako identyfikator źródła nazwę scrapera, więc profil może mieć tylko scraper o nazwie w tym formacie (małe litery, cyfry, _ lub -, np. trustpilot_reviews).",
+    "scraperHint": "Opinie z web scrapera mają jako źródło nazwę scrapera. Nazwa spoza formatu identyfikatora jest wiązana przez swój klucz: Shop Reviews z shop_reviews, www.example.com z www_example_com, więc profil zapisany pod tym identyfikatorem dotyczy scrapera.",
+    "savedAs": "Zapisano jako {{id}}: opinie ze źródła o tej nazwie otrzymają ten profil.",
     "problems": {
       "tooMany": "Można utworzyć maksymalnie {{max, number}} profili źródeł.",
       "tooManyWindows": "Najwyżej {{max, number}} okresów przechowywania.",
@@ -801,6 +802,9 @@
     "jobsTitle": "Ostatnie usunięcia",
     "deploymentJobsTitle": "Usunięcia według adresu e-mail w całym wdrożeniu (wszystkie obszary robocze)",
     "noJobs": "Brak.",
+    "showOlder": "Pokaż starsze usunięcia",
+    "olderLoading": "Wczytywanie starszych usunięć…",
+    "olderFailed": "Nie udało się wczytać starszych usunięć. Spróbuj ponownie.",
     "counts": "Usunięto opinie: {{items, number}}, obiekty surowe: {{objects, number}}",
     "legalBasisShown": "Podstawa prawna: {{basis}}",
     "copies": "Usunięte opinie Radar: {{radar, number}}, oznaczone persony lub dokumenty: {{artifacts, number}}",
@@ -936,7 +940,26 @@
     "notCheckedMore_many": "Wymieniono tylko pierwszych {{count, number}} niesprawdzonych dokumentów: zadanie zawiera więcej. Resztę sprawdź ręcznie.",
     "notCheckedMore_other": "Wymieniono tylko pierwsze {{count, number}} niesprawdzonego dokumentu: zadanie zawiera więcej. Resztę sprawdź ręcznie.",
     "lineageMadeLaterFailed": "Późniejsze uruchomienie wykonało oznaczenia pochodzenia zaległe po tym uruchomieniu; samo usunięcie nadal się nie powiodło: zobacz jego błąd.",
-    "waitingForMigration": "Oczekiwanie, aż przenoszenie do domyślnego obszaru roboczego zakończy etap. Usuwanie wznowi się samo."
+    "waitingForMigration": "Oczekiwanie, aż przenoszenie do domyślnego obszaru roboczego zakończy etap. Usuwanie wznowi się samo.",
+    "resolution": {
+      "open": "Rozwiąż z podaniem powodu",
+      "reasonLabel": "Dlaczego ta część uczestników jest rozwiązana",
+      "reasonHint": "Zapisywane na stałe w zadaniu i jego rekordzie audytu, obok podstawy prawnej. Podaj zgłoszenie lub to, co poprawiono, nigdy imienia ani adresu e-mail osoby.",
+      "submit": "Oznacz jako rozwiązane",
+      "cancel": "Anuluj",
+      "failed": "Nie rozwiązano. {{reason}}",
+      "resolved": "Część uczestników rozwiązana przez administratora {{at}}: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Pamięć agentów: zniesienie odmowy",
+      "description": "Usunięcie według adresu e-mail na stałe odmawia osobie miejsca w pamięci agentów inżynieryjnych. Znieś odmowę, gdy można ją znów zapamiętać (poprosiła o to albo usunięto błędny adres). Odmowa pozostaje w rejestrze; zniesienie jest zapisywane z Twoim uzasadnieniem.",
+      "emailLabel": "E-mail usuniętej osoby",
+      "reasonLabel": "Dlaczego odmowa jest znoszona",
+      "reasonHint": "Przechowywane na stałe w zapisie audytu. Podaj zgłoszenie lub prośbę, nigdy imienia ani adresu e-mail osoby.",
+      "submit": "Znieś odmowę",
+      "lifted": "Odmowa zniesiona. Pamięć agentów może znów zapamiętać tę osobę; nowe usunięcie ponownie jej odmówi.",
+      "failed": "Nie zniesiono. {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Podstawa prawna",

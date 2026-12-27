@@ -716,7 +716,8 @@
     "addLabel": "ソースプロファイルを追加",
     "add": "追加",
     "addHint": "プラグイン、feedback_form、manual_import を選ぶか、sales_csv のようなインポートソース ID を入力します。",
-    "scraperHint": "Web スクレイパーのレビューはスクレイパー名をソース ID として持つため、この形式の名前(小文字、数字、_ または -。例: trustpilot_reviews)のスクレイパーだけがプロファイルを持てます。",
+    "scraperHint": "Web スクレイパーのレビューはスクレイパー名をソースとして持ちます。ID 形式に合わない名前はそのキーで結び付きます(Shop Reviews は shop_reviews、www.example.com は www_example_com)。その ID で保存したプロファイルがスクレイパーに適用されます。",
+    "savedAs": "{{id}} として保存されます。この名前のソースのレビューにこのプロファイルが適用されます。",
     "problems": {
       "tooMany": "ソースプロファイルは最大 {{max, number}} 件です。",
       "tooManyWindows": "保持期間は最大 {{max, number}} 件です。",
@@ -753,6 +754,9 @@
     "jobsTitle": "最近の消去",
     "deploymentJobsTitle": "デプロイメント全体のメールによる消去（すべてのワークスペース）",
     "noJobs": "まだありません。",
+    "showOlder": "以前の消去を表示",
+    "olderLoading": "以前の消去を読み込んでいます…",
+    "olderFailed": "以前の消去を読み込めませんでした。もう一度お試しください。",
     "counts": "レビュー {{items, number}} 件、元データ {{objects, number}} 件を削除",
     "legalBasisShown": "法的根拠: {{basis}}",
     "copies": "削除した Radar レビュー: {{radar, number}}、印を付けたペルソナまたはドキュメント: {{artifacts, number}}",
@@ -864,7 +868,26 @@
     "notCheckedMore_one": "未確認のドキュメントは最初の {{count, number}} 件だけを表示しています。ジョブにはさらにあります。残りは手作業で確認してください。",
     "notCheckedMore_other": "未確認のドキュメントは最初の {{count, number}} 件だけを表示しています。ジョブにはさらにあります。残りは手作業で確認してください。",
     "lineageMadeLaterFailed": "後の実行が、この実行の未処理の系統マークを付けました。消去そのものは失敗したままです。エラーを確認してください。",
-    "waitingForMigration": "既定のワークスペースへの移行が1つの手順を終えるのを待っています。消去は自動的に再開されます。"
+    "waitingForMigration": "既定のワークスペースへの移行が1つの手順を終えるのを待っています。消去は自動的に再開されます。",
+    "resolution": {
+      "open": "理由を記入して解決済みにする",
+      "reasonLabel": "この参加者部分を解決済みにする理由",
+      "reasonHint": "ジョブと監査記録に法的根拠と並んで永続的に保存されます。チケットや修正内容を記入し、本人の氏名やメールアドレスは書かないでください。",
+      "submit": "解決済みにする",
+      "cancel": "キャンセル",
+      "failed": "解決できませんでした。{{reason}}",
+      "resolved": "参加者部分は {{at}} に管理者が解決済みにしました: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "エージェントの記憶: 拒否を解除",
+      "description": "メールによる消去は、その人をエンジニアリングエージェントの記憶から恒久的に拒否します。再び記憶してよい場合 (本人の依頼、誤ったアドレスの消去など) に解除してください。拒否の記録は残り、解除は理由とともに記録されます。",
+      "emailLabel": "消去された人のメールアドレス",
+      "reasonLabel": "拒否を解除する理由",
+      "reasonHint": "監査記録に恒久的に保存されます。チケットや依頼を記載し、本人の名前やメールアドレスは書かないでください。",
+      "submit": "拒否を解除",
+      "lifted": "拒否を解除しました。エージェントの記憶はこの人を再び記憶できます。新しい消去で再び拒否されます。",
+      "failed": "解除されませんでした。{{reason}}"
+    }
   },
   "legalBasis": {
     "label": "法的根拠",

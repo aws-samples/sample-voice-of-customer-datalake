@@ -110,3 +110,23 @@ class TestRadarBrand:
         status, body, put = save({**EDITOR_SCRAPER, 'radar_brand': bad})
         assert (status, put.call_count) == (400, 0)
         assert 'Radar brand key' in json.dumps(body)
+
+
+class TestIgnoreRobotsTxt:
+    """`ignore_robots_txt` (an admin's opt-out of the site's robots.txt, docs/scrapers.md "robots.txt"): true or
+    false is stored as sent, absent stays absent (the ingestor then honours robots.txt), anything else is a 400."""
+
+    @pytest.mark.parametrize('flag', [True, False])
+    def test_a_boolean_is_stored_on_the_scraper(self, save, flag):
+        status, body, put = save({**EDITOR_SCRAPER, 'ignore_robots_txt': flag})
+        assert (status, _stored_scraper(put)['ignore_robots_txt']) == (200, flag), body
+
+    def test_absent_is_not_written_in(self, save):
+        _, _, put = save(EDITOR_SCRAPER)
+        assert 'ignore_robots_txt' not in _stored_scraper(put)
+
+    @pytest.mark.parametrize('bad', ['true', 1, 0, 'yes', [], {}])
+    def test_anything_but_a_boolean_is_a_400_and_nothing_is_written(self, save, bad):
+        status, body, put = save({**EDITOR_SCRAPER, 'ignore_robots_txt': bad})
+        assert (status, put.call_count) == (400, 0)
+        assert 'ignore_robots_txt must be true or false' in json.dumps(body)

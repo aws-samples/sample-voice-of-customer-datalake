@@ -13,7 +13,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from shared import product_sources
-from shared.exceptions import ValidationError
+from shared.exceptions import ServiceUnavailableError, ValidationError
 from shared.product_sources import (
     MAX_DOCS_PER_PROJECT,
     MAX_INTERVIEW_CHARS,
@@ -292,9 +292,9 @@ class TestTheCaps:
 
 
 class TestPutSource:
-    """``put_source``: the caps checked (``require_room`` of ``list_sources``), then the row put (7.104.00 round 2, Q5:
-    the caps are a working-set limit, so there is no caps row and no race to win; two adds at once may both take the
-    last place, which the module docstring says)."""
+    """``put_source``: the caps checked (``require_room`` of ``list_sources``), then the row put in one transaction
+    with the set's version moved on the project's ``META``, conditional on the version read before the set (G224):
+    two adds at once cannot both take the last place."""
 
     @staticmethod
     def _row(doc_id: str, kind: str = 'file') -> dict[str, Any]:
@@ -329,6 +329,58 @@ class TestPutSource:
                                        ExpressionAttributeValues={':n': 1})
             with pytest.raises(ClientError):
                 put_source(world.projects, PROJECT, self._row('c'), workspace=None)
+
+    def _rival_lands_after_the_listing(self, monkeypatch, world, *, rivals: int = 1) -> list[str]:
+        """``list_sources`` answers the set as read, then another add (``rival{n}``) lands before the caller's put,
+        ``rivals`` times; the rivals' ids, as they landed."""
+        real = product_sources.list_sources
+        landed: list[str] = []
+
+        def listed_then_a_rival(table: Any, project_id: str, *, workspace: Any) -> list[dict]:
+            rows = real(table, project_id, workspace=workspace)
+            if len(landed) < rivals:
+                landed.append(f'rival{len(landed)}')
+                put_source(world.projects, PROJECT, self._row(landed[-1]), workspace=None, room=False)
+            return rows
+
+        monkeypatch.setattr(product_sources, 'list_sources', listed_then_a_rival)
+        return landed
+
+    def test_two_adds_at_once_cannot_both_take_the_last_place(self, monkeypatch):
+        """G224: the set read with one place left, another add lands before the put: the put fails on the moved
+        version, the set is read again, and the add is refused, the project at its cap, never past it."""
+        with sources_world() as world:
+            for index in range(MAX_DOCS_PER_PROJECT - 1):
+                put_source(world.projects, PROJECT, self._row(f'd{index:02d}'), workspace=None)
+            landed = self._rival_lands_after_the_listing(monkeypatch, world)
+            with pytest.raises(ValidationError) as refused:
+                put_source(world.projects, PROJECT, self._row('late'), workspace=None)
+            assert (len(world.sources()), world.maybe_row('late')) == (MAX_DOCS_PER_PROJECT, None)
+            assert world.maybe_row(landed[0]) is not None
+        assert refused.value.code == 'too_many_sources'
+
+    def test_an_add_that_lost_a_race_with_room_left_lands_on_its_next_read(self, monkeypatch):
+        with sources_world() as world:
+            landed = self._rival_lands_after_the_listing(monkeypatch, world)
+            put_source(world.projects, PROJECT, self._row('late'), workspace=None)
+            meta = world.projects.get_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': 'META'})['Item']
+            assert (len(world.sources()), world.maybe_row('late') is not None, landed) == (2, True, ['rival0'])
+            assert meta[product_sources.SOURCES_REVISION] == 2
+
+    def test_every_put_moves_the_version_a_voice_interview_past_the_cap_too(self):
+        with sources_world() as world:
+            put_source(world.projects, PROJECT, self._row('a'), workspace=None)
+            put_source(world.projects, PROJECT, self._row('b'), workspace=None, room=False)
+            meta = world.projects.get_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': 'META'})['Item']
+            assert meta[product_sources.SOURCES_REVISION] == 2
+
+    def test_an_add_that_loses_every_race_is_a_503_busy_and_writes_nothing_of_its_own(self, monkeypatch):
+        with sources_world() as world:
+            landed = self._rival_lands_after_the_listing(monkeypatch, world, rivals=product_sources.ROOM_ATTEMPTS)
+            with pytest.raises(ServiceUnavailableError) as busy:
+                put_source(world.projects, PROJECT, self._row('late'), workspace=None)
+            assert (world.maybe_row('late'), len(landed)) == (None, product_sources.ROOM_ATTEMPTS)
+        assert busy.value.code == 'busy'
 
 
 class TestTheReadCounters:

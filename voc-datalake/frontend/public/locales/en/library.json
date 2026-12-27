@@ -103,6 +103,7 @@
     "deleteForbidden": "Only an admin or the person who uploaded it can delete this item.",
     "notFound": "This library item no longer exists.",
     "notFailed": "Only a failed item can be read again.",
+    "linkUnavailable": "This item cannot be linked to a project in this workspace yet. Save it without a project.",
     "uploadRefused": "The file could not be uploaded. Try again.",
     "network": "The upload stopped: check your connection and try again.",
     "other": "Something went wrong. Try again."

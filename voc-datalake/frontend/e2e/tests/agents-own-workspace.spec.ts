@@ -1,8 +1,8 @@
 /**
  * 7.617.00 (W1c): a workspace switched to its own data runs its own product agents. Inside the mock's Acme Outfitters,
- * with the switch's `ownData` on (`GET /me/workspaces/current` says `deployment_shared: false`), the Agents page lists
- * acme's one agent and none of the deployment's, every agents call names acme (`X-Workspace-Id`), and Run now on its
- * agent sends that header too; Juniper Trail Co. lists none of either.
+ * with the switch's `ownData` on (every workspace holds its own agents, as on every deployment since 8.00.00), the
+ * Agents page lists acme's one agent and none of the deployment's, every agents call names acme (`X-Workspace-Id`), and
+ * Run now on its agent sends that header too; Juniper Trail Co. lists none of either.
  *
  * MOCK ONLY: it needs the mock's fictional workspaces, turned on through its dev switch (`PUT /__mock/workspaces`) and
  * off again afterwards (lib/workspaces.ts).

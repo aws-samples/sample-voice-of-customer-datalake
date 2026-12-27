@@ -1,6 +1,6 @@
 /**
- * The plans backfill mark of a deployment born on workspaces (8.00.00; lambda/custom_resources/plans_backfill_born.py;
- * docs/multi-workspace.md, "Upgrading").
+ * The plans backfill mark of a deployment born on workspaces (8.00.00; creation-seed-grants.ts createBornMarkSeed,
+ * its handler lambda/custom_resources/born_mark.py; docs/multi-workspace.md, "Upgrading").
  *
  * A workspace's export and hard delete note `plans_backfill_pending` until the plans' registry backfill
  * (scripts/workspaces/plans_registry_backfill.py) has written its mark (lambda/shared/plans_store.py `BACKFILL_MARK`).
@@ -19,22 +19,23 @@
 import type * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 
-import { createCreationSeed } from './creation-seed-grants';
+import { createBornMarkSeed } from './creation-seed-grants';
 
 /** Its own custom-resource type. */
 const PLANS_BACKFILL_SEED_TYPE = 'Custom::PlansBackfillBorn';
-/** The mark's partition (lambda/shared/plans_store.py `BACKFILL_MARK`). */
+/** The mark's key (lambda/shared/plans_store.py `BACKFILL_MARK`). */
 const PLANS_BACKFILL_MARK_PARTITION = 'PLAN#registry_backfill';
+const PLANS_BACKFILL_MARK_SORT = 'MARK';
 
 /** The seed (the header): its handler, exactly its grants, its provider and the resource. */
 export function seedPlansBackfillMark(
   stack: cdk.Stack, agentsTable: dynamodb.ITable, uniqueName: (baseName: string) => string,
 ): cdk.CustomResource {
-  return createCreationSeed(stack, agentsTable, uniqueName, 'PlansBackfillSeed', {
+  return createBornMarkSeed(stack, agentsTable, uniqueName, 'PlansBackfillSeed', {
     baseName: 'voc-plans-backfill-seed',
-    sourceFile: 'plans_backfill_born.py',
     description: "Writes a born deployment's plans backfill mark; an existing deployment runs the backfill",
     resourceType: PLANS_BACKFILL_SEED_TYPE,
-    putPartition: PLANS_BACKFILL_MARK_PARTITION,
+    markPartition: PLANS_BACKFILL_MARK_PARTITION,
+    markSort: PLANS_BACKFILL_MARK_SORT,
   });
 }

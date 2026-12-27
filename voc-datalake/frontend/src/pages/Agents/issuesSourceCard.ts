@@ -7,10 +7,12 @@
  *
  * @module pages/Agents/issuesSourceCard
  */
+import { GITHUB_APP_SIGN_IN_PLUGIN } from '../../plugins/capabilities'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { adminPath, deploymentSourcePath } from '../Settings/adminPaths'
 
-const ISSUES_SOURCE = 'github_issues'
+/** The GitHub Issues source: the plugin whose manifest signs in through a GitHub App (never its id, tenet 5). */
+const ISSUES_SOURCE = GITHUB_APP_SIGN_IN_PLUGIN ?? ''
 
 /** The scope's GitHub Issues card (the module's rule). */
 export function useIssuesSourceCardPath(): string {

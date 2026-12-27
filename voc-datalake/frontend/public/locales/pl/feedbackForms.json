@@ -2422,7 +2422,21 @@
       "routing": "Przypisywanie kategorii",
       "project": "Powiązany projekt",
       "appearance": "Wygląd",
-      "danger": "Strefa zagrożenia"
+      "danger": "Strefa zagrożenia",
+      "limits": "Odpowiedzi dziennie"
+    },
+    "limits": {
+      "current": "Ten formularz przyjmuje do {{formatted}} odpowiedzi dziennie.",
+      "isDefault": "To wartość domyślna.",
+      "raised": "Administrator podniósł ją powyżej wartości domyślnej.",
+      "hint": "Po jej przekroczeniu formularz prosi respondentów, by spróbowali jutro, aby jeden popularny formularz nigdy nie wyczerpał wywołań modelu, które dzielą wszystkie formularze. Licznik zaczyna się od nowa o północy UTC.",
+      "label": "Odpowiedzi dziennie",
+      "save": "Zapisz limit",
+      "reset": "Przywróć wartość domyślną",
+      "range": "Liczba całkowita od {{min}} do {{max}}. Obowiązuje od razu, bez zapisywania formularza.",
+      "saved": "Zapisano.",
+      "failed": "Nie udało się zapisać limitu. Spróbuj ponownie.",
+      "adminsOnly": "Tylko administrator może go podnieść."
     },
     "general": {
       "name": "Nazwa wewnętrzna",

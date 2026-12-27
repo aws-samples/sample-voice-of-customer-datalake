@@ -12,8 +12,8 @@
  * @module assistant/approvals/scraperSchemas
  */
 import {
-  APP_CONNECTOR_DEFAULTS, APP_ID_FIELD, SCRAPER_LIMITS, SORT_ORDERS_BY_SOURCE, WEB_REVIEW_PAGES, WEB_REVIEW_REVIEWS,
-  createScraperArgsSchema,
+  APP_CONNECTOR_DEFAULTS, SCRAPER_LIMITS, SORT_ORDERS_BY_KIND, WEB_REVIEW_PAGES, WEB_REVIEW_REVIEWS, connectorIdField,
+  connectorKind, createScraperArgsSchema,
 } from '@stream/assistant/tools/client/scraper-schemas'
 import type { z } from 'zod'
 import type { createAppConnectorArgsSchema, updateScraperArgsSchema } from '@stream/assistant/tools/client/scraper-schemas'
@@ -83,7 +83,8 @@ export function appConnectorRecord(args: CreateAppConnectorArgs): Record<string,
   const frequency = String(args.frequency_minutes ?? APP_CONNECTOR_DEFAULTS.frequencyMinutes)
   // Absent = an ordinary source; the card's "Radar source" row reads it from here.
   const radar: Record<string, string> = args.radar_brand === undefined ? {} : { radar_brand: args.radar_brand }
-  if (args.source === 'web_reviews') {
+  const kind = connectorKind(args.source)
+  if (kind === 'review_page') {
     return {
       app_name: args.app_name,
       url: args.url ?? '',
@@ -93,11 +94,12 @@ export function appConnectorRecord(args: CreateAppConnectorArgs): Record<string,
       ...radar,
     }
   }
-  const idField = APP_ID_FIELD[args.source]
+  const idField = connectorIdField(args.source)
+  const orders: readonly string[] = SORT_ORDERS_BY_KIND[kind]
   return {
     app_name: args.app_name,
     [idField]: args[idField] ?? '',
-    sort_by: args.sort_by ?? SORT_ORDERS_BY_SOURCE[args.source][0],
+    sort_by: args.sort_by ?? orders[0] ?? '',
     max_reviews_per_run: String(args.max_reviews_per_run ?? APP_CONNECTOR_DEFAULTS.maxReviewsPerRun),
     frequency_minutes: frequency,
     ...radar,

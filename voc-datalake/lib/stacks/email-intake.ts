@@ -77,6 +77,10 @@ const RAW_EMAIL_PREFIX = 'raw/email_intake/';
  *  hard delete's way to its email dedupe rows. One workspace id (8.00.00, G16: `WS#*#` before, whose `*` crosses `#`),
  *  as voc-retention's (retention-email-senders.ts). */
 export const WATERMARK_DIRECTORY_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#WATERMARK_KEYS`;
+/** A workspace's senders' own listing in voc-aggregates (8.00.00, G164; lambda/shared/ws_repo.py
+ *  sender_directory_row_key): where a per-sender counter row is listed, apart from every other watermark. One
+ *  workspace id, as the watermark directory's. */
+export const SENDER_DIRECTORY_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#EMAIL_SENDER_KEYS`;
 /** A workspace's raw copy of its email (E2, shared/raw_copy.py RawTarget with a scope): ws/{ws}/raw/email_intake/, one
  *  workspace id segment (`ws_` and 26 `?`, core-buckets.ts WORKSPACE_ID_PATTERN; 8.00.00, G16: `ws/*` before, whose `*`
  *  crosses `/` and so reached any prefix ending in `/raw/email_intake/`), as every other workspace grant. */
@@ -190,8 +194,9 @@ function intakeRole(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucket
   // (lambda/shared/workspace_routing.py route_marked).
   grantMigrationMarkRead(role, props.workspacesTable);
   grantMigrationFreezeRead(role, props.workspacesTable);
-  // (E2) a workspace's dedupe row is listed first in its watermark directory (a PutItem held to that partition)
-  grantKeyScopedWrites(props.aggregatesTable, role, ['PutItem'], [WATERMARK_DIRECTORY_PARTITION]);
+  // (E2) a workspace's dedupe row is listed first in its watermark directory (a PutItem held to that partition), and
+  // (8.00.00) a sender's counter row in the senders' own listing
+  grantKeyScopedWrites(props.aggregatesTable, role, ['PutItem'], [WATERMARK_DIRECTORY_PARTITION, SENDER_DIRECTORY_PARTITION]);
   props.watermarksTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem');
   // Caps row, the day's counters, the source profiles and the model picker's settings.
   props.aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:UpdateItem');

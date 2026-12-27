@@ -1,0 +1,72 @@
+"""OUR side of the Radar comparison for a reader who may not see every one of our sources (8.00.00, G226;
+docs/radar.md -> Compare).
+
+The plain "us" side sums counters that count every source (``METRIC#category_sentiment#…``), so a reader whose source
+rule hides one of our sources could not be shown it honestly (``radar_views.ours_visible``). The aggregator also counts
+each category and sentiment pair per source (``METRIC#daily_source_category_sentiment#<source>#<category>#<label>``,
+shared/metric_keys.py), so such a reader's side is the sum over the sources it may see: our sources are the ones with a
+``METRIC#daily_source#…`` row in the window (one Query of the ``metric_type`` index's ``source`` type), kept when the
+reader's source rule admits them (shared/category_access.py ``admits_source``).
+
+The per-source rows start with 8.00.00: a window reaching back before it counts only what the aggregator wrote since,
+until an operator rebuilds the counters (scripts/retention/rebuild_aggregates.py, which buckets every item with the
+aggregator's own ``counter_dimensions``). In a workspace every row is its own (``WS#{ws}#METRIC#…``).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from datetime import date
+from typing import Any
+
+from shared.category_access import CategoryScope, admits_source
+from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX
+from shared.ingest_tables import table_view
+from shared.metric_keys import SOURCE_PREFIX, metric_partition, metric_type_partition, source_category_sentiment_pk
+from shared.radar_counts import side_view
+from shared.radar_store import SENTIMENT_LABELS, sum_counter
+from shared.ws_repo import WorkspaceScope
+
+__all__ = ['own_sources', 'sourced_category_sides', 'sourced_overall', 'visible_own_sources']
+
+
+def own_sources(aggregates_table: Any, start: date, end: date, *, workspace: WorkspaceScope | None) -> list[str]:
+    """Our sources with a ``METRIC#daily_source#…`` row from ``start`` to ``end``, sorted (``workspace``'s own)."""
+    prefix = metric_partition(workspace, SOURCE_PREFIX)
+    rows = table_view(workspace, aggregates_table).iter_query(
+        'metric_type', metric_type_partition(workspace, 'source'), IndexName=AGGREGATES_BY_METRIC_TYPE_INDEX,
+        ProjectionExpression='pk, sk', FilterExpression='#sk BETWEEN :start AND :end',
+        ExpressionAttributeNames={'#sk': 'sk'},
+        ExpressionAttributeValues={':start': start.isoformat(), ':end': end.isoformat()})
+    partitions = (row.get('pk') for row in rows)
+    return sorted({pk.removeprefix(prefix) for pk in partitions
+                   if isinstance(pk, str) and pk.startswith(prefix) and pk != prefix})
+
+
+def visible_own_sources(aggregates_table: Any, scope: CategoryScope, radar_sources: Iterable[str], start: date,
+                        end: date, *, workspace: WorkspaceScope | None) -> tuple[str, ...]:
+    """Our sources ``scope`` may see in the window (never a Radar source: its reviews never reach our counters)."""
+    radar = frozenset(radar_sources)
+    return tuple(source for source in own_sources(aggregates_table, start, end, workspace=workspace)
+                 if source not in radar and admits_source(scope, source))
+
+
+def _counts(aggregates_table: Any, category: str, sources: Iterable[str], start: date, end: date,
+            workspace: WorkspaceScope | None) -> dict[str, int]:
+    names = list(sources)
+    return {label: sum(int(sum_counter(aggregates_table, source_category_sentiment_pk(source, category, label), start,
+                                       end, workspace=workspace))
+                       for source in names)
+            for label in SENTIMENT_LABELS}
+
+
+def sourced_category_sides(aggregates_table: Any, categories: Iterable[str], sources: Iterable[str], start: date,
+                           end: date, *, workspace: WorkspaceScope | None) -> dict[str, dict[str, int]]:
+    """Per category, its sentiment counts summed over ``sources`` only (one Query per source, category and label)."""
+    names = tuple(sources)
+    return {category: _counts(aggregates_table, category, names, start, end, workspace) for category in categories}
+
+
+def sourced_overall(counts: Mapping[str, Mapping[str, int]]) -> dict[str, Any]:
+    """The whole window as one side: ``sourced_category_sides``' counts summed over its categories."""
+    return side_view({label: sum(int(by_label.get(label, 0)) for by_label in counts.values())
+                      for label in SENTIMENT_LABELS})

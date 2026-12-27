@@ -28,17 +28,20 @@ import { ERASURE_FIELDS, sourceProfilesApi } from '../../api/sourceProfilesApi'
 import { isLegalBasis } from '../../utils/legalBasis'
 import LegalBasisField from '../LegalBasisField/LegalBasisField'
 import type { ErasureField, ErasureJob, ErasureJobField, SourceProfile } from '../../api/sourceProfilesApi'
-import type { RequestScope } from '../../api/baseUrl'
+import type { HeaderScope, RequestScope } from '../../api/baseUrl'
 import { sourceLabel } from '../../utils/displayLabels'
 import {
   ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote, ErasureWorkspaceItems,
 } from './erasureParts'
-import { errorReason, useErasureJobs, usePersonErasureSources, useStartErasure } from './useErasureJobs'
-import { jobReport } from './erasureOutcome'
+import {
+  errorReason, useErasureJobs, useErasureNextCursor, useOlderErasureJobs, usePersonErasureSources, useStartErasure,
+} from './useErasureJobs'
+import { reportOf } from './erasureServerReport'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { personErasureScope, readMoveAgain, useMoveReadOnFocus } from './erasureScope'
 import { Tooltip } from '../Tooltip/Tooltip'
+import AgentMemoryLift from './AgentMemoryLift'
 
 const FIELD_COPY: Record<ErasureJobField, { labelKey: string }> = {
   author: { labelKey: 'components:erasure.fields.author' },
@@ -59,8 +62,8 @@ function isErasureField(value: string): value is ErasureField {
 function JobRow({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly ErasureJob[] }>) {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
   const { t: tAll } = useTranslation()
-  // The row's follow-ups, what a later job resolved and its badge, computed once (q2-11).
-  const report = useMemo(() => jobReport(job, jobs), [job, jobs])
+  // The row's follow-ups, what a later job resolved and its badge: the API's (8.00.00), else computed once (q2-11).
+  const report = useMemo(() => reportOf(job, jobs), [job, jobs])
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs py-2 border-t border-border first:border-t-0">
       <ErasureStatusBadge report={report} />
@@ -98,15 +101,37 @@ function useReachNote(field: ErasureField, scope?: RequestScope): string | null 
   return field === 'email' ? t('emailReachesWorkspaces') : null
 }
 
-/** One scope's jobs, under its title; each resolved within its own list (`jobReport`'s `jobs`). */
-function JobList({ title, jobs }: Readonly<{ title: string; jobs: readonly ErasureJob[] }>) {
+/** The jobs past a list's newest page (8.00.00, `GET /settings/erasure?cursor=`), read a page at a time on asking. */
+function OlderJobs({ scope, first }: Readonly<{ scope: HeaderScope; first: string | null }>) {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
+  const older = useOlderErasureJobs(scope, first)
+  return (
+    <>
+      {older.jobs.length > 0 && <ul>{older.jobs.map((job) => <JobRow key={job.job_id} job={job} jobs={older.jobs} />)}</ul>}
+      {older.next !== null && (
+        <button type="button" className="btn btn-secondary btn-sm mt-2" disabled={older.isPending} onClick={older.load}>
+          {older.isPending ? t('olderLoading') : t('showOlder')}
+        </button>
+      )}
+      {older.isError && <p role="alert" className="text-xs text-danger mt-1">{t('olderFailed')}</p>}
+    </>
+  )
+}
+
+/** One scope's jobs, under its title; each with the API's report (else resolved within its own list, `jobReport`'s
+ *  `jobs`), then the older ones on asking. */
+function JobList({ title, jobs, scope, enabled = true }: Readonly<{
+  title: string; jobs: readonly ErasureJob[]; scope: HeaderScope; enabled?: boolean
+}>) {
+  const { t } = useTranslation('components', { keyPrefix: 'erasure' })
+  const { data: next = null } = useErasureNextCursor(scope, enabled)
   return (
     <div>
       <h4 className="text-xs font-medium text-text mb-1">{title}</h4>
       {jobs.length === 0 ? <p className="text-xs text-muted">{t('noJobs')}</p> : (
         <ul>{jobs.map((job) => <JobRow key={job.job_id} job={job} jobs={jobs} />)}</ul>
       )}
+      <OlderJobs scope={scope} first={next} />
     </div>
   )
 }
@@ -227,8 +252,9 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         <Eraser size={14} aria-hidden="true" /> {t('start')}
       </button>
       {start.isError && <ErasureStartError text={t('startError', { reason: errorReason(start.error) })} />}
-      <JobList title={t('jobsTitle')} jobs={jobs} />
-      {moved && <JobList title={t('deploymentJobsTitle')} jobs={deploymentJobs} />}
+      <JobList title={t('jobsTitle')} jobs={jobs} scope="workspace" />
+      {moved && <JobList title={t('deploymentJobsTitle')} jobs={deploymentJobs} scope="deployment" enabled={moved} />}
+      <AgentMemoryLift />
       <ConfirmModal
         isOpen={confirming !== null}
         title={t('confirmTitle')}

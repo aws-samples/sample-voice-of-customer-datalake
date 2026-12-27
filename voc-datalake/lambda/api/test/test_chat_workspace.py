@@ -253,6 +253,34 @@ def test_a_stop_outside_a_workspace_lists_nobody(lambda_context):
         assert [pk for pk in _rows() if pk.endswith('#CONVERSANTS')] == []
 
 
+def test_an_entered_platform_admin_stops_their_run_with_a_marker_in_their_own_partition(lambda_context):
+    """G36: a platform admin who entered a workspace they are not a member of runs the assistant there, which saves
+    nothing; their Stop writes the marker the run polls in their own partition outside any workspace, keyed by the
+    workspace (``RUNCANCEL#{ws}#{id}``, the stream's record.ts ``enteredCancelKey``), and nothing inside the
+    workspace: no partition of theirs, no owner row. Never elevated: no live group check, no audit row."""
+    with _platform_admin_world(lambda_context) as (world, cognito):
+        before = {pk: sks for pk, sks in _rows().items() if pk.startswith(f'WS#{WS_B}#')}
+        status, body = world.call('POST', '/chat/conversations/conv_b/cancel', ws=WS_B, caller=PLATFORM_ADMIN,
+                                  body={'runId': _RUN_ID})
+        assert (status, body) == (200, {'success': True, 'id': 'conv_b', 'runId': _RUN_ID})
+        assert f'RUNCANCEL#{WS_B}#conv_b' in _rows()['USER#sub-ada']
+        assert 'RUNCANCEL#conv_b' not in _rows()['USER#sub-ada']
+        assert {pk: sks for pk, sks in _rows().items() if pk.startswith(f'WS#{WS_B}#')} == before
+    cognito.admin_list_groups_for_user.assert_not_called()
+
+
+@pytest.mark.parametrize(('caller', 'ws'), [(ADA, WS_B), (PLATFORM_ADMIN, 'ws_not-an-id'),
+                                            (PLATFORM_ADMIN, 'ws_01JCJNPR0000000000000000J9')],
+                         ids=['deployment-admin', 'platform-admin-malformed-id', 'platform-admin-unknown'])
+def test_anyone_else_stopping_in_a_workspace_that_is_not_theirs_gets_the_one_404_and_writes_nothing(
+        lambda_context, caller, ws):
+    with _platform_admin_world(lambda_context) as (world, _cognito):
+        before = _rows()
+        assert world.call('POST', '/chat/conversations/conv_b/cancel', ws=ws, caller=caller,
+                          body={'runId': _RUN_ID}) == (404, {'success': False, 'error': 'Workspace not found'})
+        assert _rows() == before
+
+
 def test_a_save_outside_a_workspace_lists_nobody(lambda_context):
     with chat_world(lambda_context) as world:
         status, _ = world.call('POST', '/chat/conversations/conv_own', ws=None, body={'title': 'Mine', 'messages': []})

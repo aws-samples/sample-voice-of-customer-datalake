@@ -34,6 +34,7 @@ import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
 import { resetReviewRegistriesMarker } from './review-registries-marker';
 import { seedRetentionDefaults } from './retention-defaults-seed';
 import { seedPlansBackfillMark } from './plans-backfill-seed';
+import { seedReviewIndexMark } from './review-index-seed';
 import { seedSourcePolicyDefault } from './source-policy-default-seed';
 
 /**
@@ -312,6 +313,15 @@ export class VocCoreStack extends VocStack {
         'rating', 'issue_attributes', 'source_channel',
       ],
     });
+
+    // By review date (8.00.00): one partition per day the customer WROTE the review, `gsi6pk` (`RDATE#{day}`, a
+    // workspace's `WS#{ws}#RDATE#{day}`) and `gsi6sk` (`{source_created_at}#{id}`), written by the processor and moved
+    // by a CSV correction (lambda/shared/review_date_index.py). Keys only: a review-date reader takes the window's keys
+    // here and reads the rows it needs from the table, so the index stores no copy of the reviews. Items stored before
+    // it get the keys from scripts/retention/backfill_review_dates.py, and the readers use it only once a scope's mark
+    // says the backfill is done. An existing table takes this index in its own deploy (one index change per table
+    // update: docs/multi-workspace.md, "Upgrading").
+    this.addKeyPairIndex(this.feedbackTable, { indexName: 'gsi6-by-review-date', keyPrefix: 'gsi6', keysOnly: true });
 
     // Aggregates Table
     // TTL stays enabled for operational rows (processor logs, voting sessions);
@@ -658,6 +668,9 @@ export class VocCoreStack extends VocStack {
     // A new deployment redacts personal data by default (7.122.00, source-policy-default-seed.ts): its creation seeds
     // the deployment's default PII policy; an upgrade writes nothing (the stack is not being created).
     seedSourcePolicyDefault(this, this.aggregatesTable, (baseName) => this.uniqueName(baseName));
+    // Nor does a new deployment hold a review from before the review-date index (8.00.00, review-index-seed.ts): its
+    // creation writes the index's backfill mark with all_scopes; an existing one runs backfill_review_dates.py.
+    seedReviewIndexMark(this, this.aggregatesTable, this.feedbackTable, (baseName) => this.uniqueName(baseName));
     // A deployment born on workspaces starts with the platform's retention defaults present and empty (3h-S12a,
     // retention-defaults-seed.ts): written at its creation, never inferred; nothing is built without the switch,
     // and an existing deployment moves its windows with move_windows.py.
@@ -773,17 +786,17 @@ export class VocCoreStack extends VocStack {
   }
 
   /**
-   * A fully projected GSI keyed by the `<prefix>pk` / `<prefix>sk` string pair
-   * the handlers write. Call sites keep the `indexName:` literal because the
-   * Python and stream mirrors (lambda/shared/test/test_indexes.py,
+   * A GSI keyed by the `<prefix>pk` / `<prefix>sk` string pair the handlers write, fully projected unless
+   * `keysOnly` (gsi6-by-review-date: its readers read the rows from the table). Call sites keep the `indexName:`
+   * literal because the Python and stream mirrors (lambda/shared/test/test_indexes.py,
    * lambda/stream/src/indexes.test.ts) parse this file for it.
    */
-  private addKeyPairIndex(table: dynamodb.Table, index: { indexName: string; keyPrefix: string }): void {
+  private addKeyPairIndex(table: dynamodb.Table, index: { indexName: string; keyPrefix: string; keysOnly?: true }): void {
     table.addGlobalSecondaryIndex({
       indexName: index.indexName,
       partitionKey: { name: `${index.keyPrefix}pk`, type: dynamodb.AttributeType.STRING },
       sortKey: { name: `${index.keyPrefix}sk`, type: dynamodb.AttributeType.STRING },
-      projectionType: dynamodb.ProjectionType.ALL,
+      projectionType: index.keysOnly === true ? dynamodb.ProjectionType.KEYS_ONLY : dynamodb.ProjectionType.ALL,
     });
   }
 

@@ -15,8 +15,9 @@ uploaded document. Its ``source_kind`` says which kind it is, and so where it is
 
 Every kind's text is at ``product_doc_extracted_key``, which the PRD / PR-FAQ block, retention and a delete read.
 ``list_sources`` is the one reader of a project's rows (strongly consistent), and ``put_source`` the one way a new
-row is put within the caps (``require_room``, then the put). The caps (20 sources, 10 links) bound a project's working
-set, not its spend: two adds at once may both take the last place, and a voice interview the project filled up
+row is put within the caps (``require_room``, then the put with the set's version moved, ``SOURCES_REVISION``, so
+two adds at once cannot both take the last place). The caps (20 sources, 10 links) bound a project's working
+set, not its spend: a voice interview the project filled up
 during is saved past the cap on purpose (``InterviewAnswers.past_the_cap``); what an extract costs is bounded by the
 characters and images it sends (shared/product_extract.py) and by the read and extract counters, never by the count
 of rows. Its
@@ -53,19 +54,31 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 from botocore.exceptions import ClientError
 
 from shared.aws import (
+    TRANSACTION_CONFLICT,
     Counter,
+    cancellation_codes,
+    cancelled_by_condition,
     get_s3_client,
     is_conditional_check_failure,
     is_missing_s3_object,
 )
 from shared.dynamo_values import text_or_none
-from shared.exceptions import ConfigurationError, ValidationError
+from shared.exceptions import ConfigurationError, ServiceUnavailableError, ValidationError
 from shared.ingest_tables import table_view
 from shared.library_extract import MAX_UPLOAD_BYTES
 from shared.logging import logger
 from shared.project_keys import PRODUCT_DOC_SK_PREFIX, project_pk
 from shared.project_tables import iter_project_rows
-from shared.project_writes import put_project_item
+from shared.project_writes import (
+    NEW_ROW_CONDITION,
+    PROJECT_WRITABLE_ATTRIBUTE_NAMES,
+    PROJECT_WRITABLE_ATTRIBUTE_VALUES,
+    PROJECT_WRITABLE_CONDITION,
+    is_project_tombstone,
+    project_meta_key,
+    projects_table_name,
+    transact_project_writes,
+)
 from shared.prompt_safety import injection_findings, neutralise_tags
 from shared.s3_versions import delete_every_version_of_keys
 from shared.scoped_keys import scoped_object_key, scoped_pk
@@ -129,6 +142,15 @@ TOO_MANY_SOURCES: Final = (f'A project holds at most {MAX_DOCS_PER_PROJECT} sour
 TOO_MANY_LINKS: Final = f'A project holds at most {MAX_LINKS_PER_PROJECT} links. Delete one first.'
 #: The refusal's code at ``MAX_DOCS_PER_PROJECT`` sources (a voice interview's start answers it too).
 TOO_MANY_SOURCES_CODE: Final = 'too_many_sources'
+#: G224: the version of a project's set of sources, an attribute of its ``META``: every source row's put moves it in the
+#: same transaction (``put_source``), conditional on the version its room check read. A delete leaves it (it only
+#: frees room), so the caps are exact for every add, a voice interview past them included.
+SOURCES_REVISION: Final = 'product_sources_rev'
+#: Where the ``META``'s version sits in ``put_source``'s transaction: after the new row.
+META_ENTRY: Final = 1
+#: How many times an add reads the set again after another add moved it, before 503 ``busy``.
+ROOM_ATTEMPTS: Final = 3
+BUSY_SOURCES: Final = 'Another source is being added to this project. Try again.'
 
 # ── The fence ────────────────────────────────────────────────────────────────────────────────────────────────────
 # A source's text arrives from outside the platform (a file, a page, a person's answers) and reaches PRD / PR-FAQ and
@@ -437,13 +459,68 @@ def require_room(sources: list[dict], *, link: bool = False) -> None:
 
 
 def put_source(table: Any, project_id: str, row: Mapping[str, Any], *, workspace: WorkspaceScope | None,
-               link: bool = False) -> None:
-    """Put a new source row (refused for a deleted project) within the caps: 400 ``too_many_sources`` at
-    ``MAX_DOCS_PER_PROJECT`` sources, and for a ``link`` ``too_many_links`` at ``MAX_LINKS_PER_PROJECT`` links. A check,
-    then the put: the caps are a working-set limit (the module docstring), so two adds at once may both take the last
-    place, and nothing here waits on another add."""
-    require_room(list_sources(table, project_id, workspace=workspace), link=link)
-    put_project_item(table, project_id, dict(row), workspace=workspace)
+               link: bool = False, room: bool = True) -> None:
+    """Put a new source row (refused for a deleted project: the transaction's error, as raised) within the caps: 400
+    ``too_many_sources`` at ``MAX_DOCS_PER_PROJECT`` sources, and for a ``link`` ``too_many_links`` at
+    ``MAX_LINKS_PER_PROJECT`` links; ``room=False`` (a voice interview the project filled up during) puts it past
+    them, still moving the set's version.
+
+    G224: the set's version (``SOURCES_REVISION`` on the project's ``META``) is read first, then the set, and the row is
+    put in one transaction with the version moved, conditional on the one read: an add that landed in between fails
+    it, and the set is read again, so two adds at once cannot both take the last place. A lost race (or contention)
+    ``ROOM_ATTEMPTS`` times is 503 ``busy``."""
+    for _ in range(ROOM_ATTEMPTS):
+        revision = _sources_revision(table, project_id, workspace=workspace)
+        if room:
+            require_room(list_sources(table, project_id, workspace=workspace), link=link)
+        try:
+            transact_project_writes(table, _counted_put(table, project_id, row, revision, workspace=workspace),
+                                    workspace=workspace)
+            return
+        except ClientError as error:
+            if not _lost_the_race(table, project_id, error, workspace=workspace):
+                raise
+    raise ServiceUnavailableError(BUSY_SOURCES, code='busy')
+
+
+def _sources_revision(table: Any, project_id: str, *, workspace: WorkspaceScope | None) -> int | None:
+    """The version of the project's set of sources (``SOURCES_REVISION``), read strongly; None when none was written
+    (no source put since 8.00.00) or there is no ``META`` (its put then fails the project's writable check)."""
+    meta = get_scoped_item(table, project_meta_key(project_id, workspace=workspace), workspace, ConsistentRead=True,
+                           ProjectionExpression='#rev', ExpressionAttributeNames={'#rev': SOURCES_REVISION})
+    stored = meta.get(SOURCES_REVISION)
+    return int(stored) if isinstance(stored, (int, Decimal)) and not isinstance(stored, bool) else None
+
+
+def _counted_put(table: Any, project_id: str, row: Mapping[str, Any], revision: int | None, *,
+                 workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """``put_source``'s transaction: the new row, then the project's ``META`` moved to the next
+    version while it is writable and still at ``revision`` (``META_ENTRY``)."""
+    table_name = projects_table_name(table)
+    held = 'attribute_not_exists(#rev)' if revision is None else '#rev = :rev'
+    values: dict[str, Any] = {**PROJECT_WRITABLE_ATTRIBUTE_VALUES, ':next': (revision or 0) + 1}
+    if revision is not None:
+        values[':rev'] = revision
+    return [
+        {'Put': {'TableName': table_name, 'Item': dict(row), 'ConditionExpression': NEW_ROW_CONDITION}},
+        {'Update': {'TableName': table_name, 'Key': project_meta_key(project_id, workspace=workspace),
+                    'UpdateExpression': 'SET #rev = :next',
+                    'ConditionExpression': f'{PROJECT_WRITABLE_CONDITION} AND {held}',
+                    'ExpressionAttributeNames': {**PROJECT_WRITABLE_ATTRIBUTE_NAMES, '#rev': SOURCES_REVISION},
+                    'ExpressionAttributeValues': values}},
+    ]
+
+
+def _lost_the_race(table: Any, project_id: str, error: ClientError, *, workspace: WorkspaceScope | None) -> bool:
+    """Whether ``put_source``'s transaction lost to another add (read the set again): the ``META`` entry's condition
+    failed while the project still stands (a moved version), or another transaction was writing these rows. A deleted
+    or missing project, or any other failure, is not (the caller raises it)."""
+    if TRANSACTION_CONFLICT in cancellation_codes(error):
+        return True
+    if not cancelled_by_condition(error, META_ENTRY):
+        return False
+    meta = get_scoped_item(table, project_meta_key(project_id, workspace=workspace), workspace, ConsistentRead=True)
+    return bool(meta) and not is_project_tombstone(meta)
 
 
 def _claim_update(fields: Mapping[str, Any], statuses: tuple[str, ...], token: str | None,
@@ -605,10 +682,7 @@ def save_interview_source(project_id: str, answers: InterviewAnswers, *,
     put_text(project_id, doc_id, text, workspace=workspace)
     row = _interview_row(project_id, doc_id, answers, text, workspace=workspace, truncated=truncated)
     try:
-        if answers.past_the_cap:
-            put_project_item(table, project_id, row, workspace=workspace)
-        else:
-            put_source(table, project_id, row, workspace=workspace)
+        put_source(table, project_id, row, workspace=workspace, room=not answers.past_the_cap)
     except Exception:
         take_back_text(project_id, doc_id, workspace=workspace)
         raise

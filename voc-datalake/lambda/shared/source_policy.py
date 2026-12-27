@@ -12,7 +12,9 @@ it archives anything and before it queues the message, and archives only what
   — at any depth, inside nested maps such as ``custom_fields`` and inside lists
   — and no raw copy is archived (the redacted message is the only copy that exists). A caller that names its
   messages' free text (``quiet_policy``'s ``free_text``: a form import's open answers and hidden values) sends only
-  that, the text and the title to the entity model; their ids, codes and URLs get the patterns alone. With
+  that, the text and the title to the entity model; their ids, codes and URLs get the patterns alone. A top-level
+  field the queue's schema does not declare is first folded into ``metadata`` under every policy (8.00.00,
+  ``shared.message_fold``), so this redaction covers it. With
   ``strict`` (every redacting upload, shared/ingest_archive.py) a text the entity model should have read and could not
   raises ``EntityModelFailed`` instead of keeping its pattern-only redaction; one live record (``apply_source_policy``:
   a form's submission, an edit, a voice transcript) keeps the pattern result.
@@ -33,6 +35,7 @@ from typing import Any, Final
 
 from shared.ingest_schemas import MAX_METADATA_VALUE_LENGTH, MAX_TEXT_LENGTH, MAX_URL_LENGTH
 from shared.logging import logger, metrics
+from shared.message_fold import fold_unknown_fields
 from shared.pii_redaction import redact_text
 from shared.retention_defaults import WINDOW_UNKNOWN, refused
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SourceProfilesUnavailable, cached_source_profile_strict
@@ -156,7 +159,10 @@ def quiet_policy(message: Mapping[str, Any], profile: Mapping[str, Any], *,
     model reads (None: all of it). ``strict``: a text the entity model should have read and could not raises
     shared/pii_redaction.py ``EntityModelFailed`` (see the module docstring)."""
     pii = _pii(profile)
-    message = {key: value for key, value in _lower_cased_emails(message).items() if key != WORKSPACE_FIELD}
+    # (8.00.00, G208) A field the queue's schema does not declare goes into the metadata first, so the redaction
+    # below covers it (shared/message_fold.py).
+    message = {key: value for key, value in _lower_cased_emails(fold_unknown_fields(message)).items()
+               if key != WORKSPACE_FIELD}
     if pii == PII_ALLOW:
         return {**message, 'pii_policy_applied': PII_ALLOW}
     if not isinstance(message.get('text'), str) or not message['text'].strip():

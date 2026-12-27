@@ -19,7 +19,10 @@ The projects API (shared/voice_session_routes.py) decides everything about a ses
   presigned with this function's own credentials (SigV4 query auth, ``bedrock-agentcore``) for **60 seconds**, for
   this one session id and this one project, both signed. The browser never holds AWS credentials, and the relay
   accepts the URL once (``status: minted -> live``), until the row's ``connect_by`` (``CONNECT_SKEW_SECONDS`` after
-  the URL's minute, for the clocks).
+  the URL's minute, for the clocks). The row also holds ``evidence_url`` (8.00.00, G27): a GET of that session's
+  ``evidence.json`` presigned with this function's credentials for ``EVIDENCE_LINK_SECONDS``, the activate window
+  only, which the relay's activating update answers: the relay's role holds no ``s3:GetObject``, so IAM, not only its
+  code, holds it to its own session's evidence. The link is never logged nor answered (``view`` lists what is).
 * **The product interview** (7.104.00) is the same start on the same checks, in the same order, counters and budget,
   for the project's product instead of a persona: no persona and no evidence pack, the default voice of the project's
   id, and the questions and the form's known values in the evidence file instead (``product_interview``). Its row
@@ -129,6 +132,10 @@ CONNECT_SECONDS: Final = 60
 #: The session row's ``connect_by`` is the mint's time plus both (7.71.04): the one deadline, which the relay's
 #: activation (store.ts ``activate``) and ``status`` both read as written, so neither keeps a skew of its own.
 CONNECT_SKEW_SECONDS: Final = 10
+#: The life of the relay's link to a session's evidence (the row's ``evidence_url``, ``evidence_link``): the activate
+#: window (the row's ``connect_by``: the URL's minute and the clocks' skew) and the skew once more for the fetch that
+#: follows the activation. Past it the link is dead, so a link read from the row later opens nothing.
+EVIDENCE_LINK_SECONDS: Final = CONNECT_SECONDS + 2 * CONNECT_SKEW_SECONDS
 #: The approved per-person limits: sessions a day, and starts a minute (a rate limit on creation).
 DAILY_SESSIONS: Final = 5
 CREATES_PER_MINUTE: Final = 3
@@ -408,6 +415,14 @@ def connect_url(config: VoiceConfig, session_id: str, scope: str, credentials: A
     return 'wss://' + str(request.url).removeprefix('https://')
 
 
+def evidence_link(s3: Any, bucket: str, key: str) -> str:
+    """The relay's one way to a session's evidence: a GET of ``key`` presigned with this function's own credentials
+    (SigV4 query auth, no AWS call) for ``EVIDENCE_LINK_SECONDS``. It is a credential for that one object: written on
+    the session row only, never logged, never in an answer."""
+    return str(s3.generate_presigned_url(ClientMethod='get_object', Params={'Bucket': bucket, 'Key': key},
+                                         ExpiresIn=EVIDENCE_LINK_SECONDS))
+
+
 def _own_credentials() -> Any:
     """This function's role's credentials, frozen (the URL carries its session token, never its secret)."""
     credentials = boto3.Session().get_credentials()
@@ -683,6 +698,7 @@ def _write_scratch_and_rows(stores: Stores, config: VoiceConfig, project_id: str
         'connect_by': _connect_by(now), 'voice_id': start.voice_id, 'model_id': config.model_id,
         'language': start.language, 'session_seconds': start.session_seconds,
         'monthly_seconds': config.monthly_minutes * 60, 'usage_key': usage['pk'], 'evidence_prefix': prefix, 'evidence_key': evidence_key(prefix),
+        'evidence_url': evidence_link(stores.s3, stores.bucket, evidence_key(prefix)),
         'seconds': 0, 'transcript_parts': 0, 'streams': 0,
     }, ConditionExpression='attribute_not_exists(pk)')
     stores.projects.put_item(Item={

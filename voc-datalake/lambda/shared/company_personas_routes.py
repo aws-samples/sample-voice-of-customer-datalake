@@ -14,22 +14,31 @@ In a workspace (3h-S3c, behind the projects seam) the library is that workspace'
 (``project_access.admin_bypass``, never the deployment's ``admins`` group, never a delegated credential), as the board's
 admin is; on the deployment's library the deployment's ``admins`` as before. Its avatars are the workspace's own
 (3h-S6: the regenerate runs in the request's scope, its image under ``ws/{ws}/avatars/``).
+
+The read shows every persona to every reader (an archetype is the library's), but never a review a reader may not
+open (8.00.00, G29): for a reader whose category or source access is limited, each persona's review ids are held to
+those their access admits in the request's scope (``persona_grounding.visible_ids``, one read per distinct id), a quote
+from a review they may not open is left out, and the corpus (``input_feedback_ids``) is not sent. Nothing is read when
+no persona names a review, nor for a reader who sees every category (an admin acting for themselves).
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from aws_lambda_powertools.event_handler import Response
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
-from shared import project_access
+from shared import category_gate, persona_grounding, project_access
 from shared.company_personas import (
     COMPANY_PERSONAS_CONTAINER,
     company_persona_items,
     ensure_company_personas_meta,
+    names_evidence,
+    shown_evidence_ids,
     without_copier,
+    without_hidden_evidence,
 )
 from shared.document_review_routes import CALLER_CONTEXT_KEY
 from shared.exceptions import AuthorizationError, ConfigurationError
@@ -38,7 +47,7 @@ from shared.project_access import Caller
 from shared.project_gate import acts_as_admin, require_admin_caller
 from shared.project_request_scope import ProjectScope, held_scope
 from shared.request_body import json_object_body
-from shared.tables import configured_table, get_projects_table
+from shared.tables import configured_table, get_aggregates_table, get_feedback_table, get_projects_table
 
 app = Router()
 
@@ -144,12 +153,32 @@ def public_persona(persona: dict, *, admin: bool) -> dict:
     return shown
 
 
+def as_reader_sees(personas: list[dict], event: Mapping[str, Any], scope: ProjectScope) -> list[dict]:
+    """``personas`` with only the reviews the caller of ``event`` may open in ``scope`` (see the module docstring):
+    the library's read, and a copy of library personas into a project (shared/persona_copy_routes.py)."""
+    if not any(names_evidence(persona) for persona in personas):
+        return personas
+    reader = persona_grounding.Reader(
+        projects_table=projects_table(),
+        feedback_table=configured_table(get_feedback_table(), 'Feedback'),
+        scope=category_gate.scope_for_event(event, get_aggregates_table(), context=scope.context),
+    )
+    if reader.scope.all:
+        return personas
+    named = sorted({one for persona in personas for one in shown_evidence_ids(persona)})
+    visible = set(persona_grounding.visible_ids(reader, named, workspace=scope.workspace))
+    return [without_hidden_evidence(persona, visible) for persona in personas]
+
+
 @app.get("/company-personas")
 @tracer.capture_method
 def list_company_personas():
-    """``{personas, can_edit}``, newest first: every signed-in user reads the library."""
+    """``{personas, can_edit}``, newest first: every signed-in user reads the library, each persona's reviews held
+    to those they may open (``as_reader_sees``)."""
     admin = _shows_admin(request_caller())
-    personas = ops().sign_avatars(company_persona_items(projects_table(), workspace=request_scope().workspace))
+    scope = request_scope()
+    stored = company_persona_items(projects_table(), workspace=scope.workspace)
+    personas = ops().sign_avatars(as_reader_sees(stored, app.current_event.raw_event, scope))
     return {'personas': [public_persona(persona, admin=admin) for persona in personas], 'can_edit': admin}
 
 

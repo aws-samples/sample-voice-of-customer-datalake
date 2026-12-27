@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { EMPTY_KEY_PART, NOT_A_WORKSPACE_ID, datePartition, feedbackIdPartition, sourceRunPartition } from './workspace-keys.js';
+import {
+  EMPTY_KEY_PART, NOT_A_WORKSPACE_ID, datePartition, feedbackIdPartition, sourceRunPartition, tokenDayPartition,
+} from './workspace-keys.js';
 
 const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
 const OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9';
@@ -16,6 +18,11 @@ describe('workspace keys (LOCKSTEP with lambda/shared/ws_repo.py and its deploym
     expect(datePartition(WS, '2026-12-01')).toBe(`WS#${WS}#DATE#2026-12-01`);
     expect(feedbackIdPartition(WS, 'abc')).toBe(`WS#${WS}#FEEDBACK#abc`);
     expect(sourceRunPartition(WS, 'web_reviews')).toBe(`WS#${WS}#SOURCE_RUN#web_reviews`);
+  });
+
+  it('builds a workspace\'s daily token row (the optional cap, 8.00.00) and refuses anything but a workspace id', () => {
+    expect(tokenDayPartition(WS)).toBe(`WS#${WS}#TOKENS`);
+    expect(() => tokenDayPartition('DEPLOYMENT')).toThrow(NOT_A_WORKSPACE_ID);
   });
 
   it('builds the deployment\'s keys, as today, without a workspace', () => {

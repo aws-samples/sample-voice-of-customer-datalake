@@ -926,6 +926,8 @@
     "hint": "Os testadores clicam em um elemento do protótipo e deixam um comentário. Os agentes revisam o protótipo a partir dos pins abertos.",
     "empty": "Ainda não há pins. Clique em Feedback dentro do protótipo para deixar um.",
     "loadFailed": "Não foi possível carregar os pins.",
+    "more": "Mostrar mais pins",
+    "moreFailed": "Não foi possível carregar mais pins. Tente novamente.",
     "status": {
       "open": "Aberto",
       "addressed": "Tratado",

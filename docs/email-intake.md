@@ -121,7 +121,8 @@ hash, hashed together, naming the thread a re-sent copy joins; the sender row is
 `email_intake#sender#<hash>#<day>` (the first 32 hex characters of the address's unsalted SHA-256 when SPF or DKIM
 passed, else of `domain:<sender domain>`; the UTC day), its key built by `lambda/shared/email_intake_keys.py`, the
 one source the erasure reads too. A workspace's rows are the same under `WS#{ws}#email_intake#…`, each listed in
-voc-aggregates' `WS#{ws}#WATERMARK_KEYS`. Daily counters and caps live in `voc-aggregates`
+voc-aggregates' `WS#{ws}#WATERMARK_KEYS`, a sender row in the senders' own listing, `WS#{ws}#EMAIL_SENDER_KEYS`
+(8.00.00: so an erasure's delete there reaches no other plugin's listing). Daily counters and caps live in `voc-aggregates`
 (`EMAIL_INTAKE#stats` / day, `SETTINGS#email_intake` / `config`).
 
 ## Attachments
@@ -199,7 +200,10 @@ Set the budget to 0 to read no attachments and gate no replies at all (every suc
   the same sweep allowance, so one can outlive its counter row's window), counted on the job and audit rows
   (`email_sender_rows_deleted`, the counter rows that existed). DynamoDB documents no bound on its TTL sweep
   ("typically within a few days"): a sender or directory row it has not removed past its window stays until it does. IAM pins
-  these deletes to partitions only, every sender's rows and every plugin's directory rows of a workspace (TENETS.md
+  these deletes to partitions only, every sender's rows and, since 8.00.00, every sender's directory rows of a
+  workspace (its own listing, `WS#{ws}#EMAIL_SENDER_KEYS`, apart from the plugins' watermarks); for the rows listed
+  before the upgrade (in `WS#{ws}#WATERMARK_KEYS`, until their `ttl`) every plugin's directory rows of a workspace,
+  a grant the next release removes (TENETS.md
   tenet 6's gaps); the code holds them to the erased address's keys. The other state rows are reached only by their
   `ttl`: a forward is keyed on the original's content hash and keeps forwarder domains only, a subject row is the
   subject and the sender's domain, threads and messages are ids, and the `domain:<domain>` sender bucket is

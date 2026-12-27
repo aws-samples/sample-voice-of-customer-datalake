@@ -4,12 +4,15 @@
  * search_feedback reads rows itself and ANDs the floor in its predicate; this module only names
  * the arguments that fell outside it, so the result can say why they matched nothing.
  *
- * The REST-backed tools (list_feedback, get_urgent_feedback, get_entities, get_metrics) send
- * single-valued query parameters, so `floorQuery` turns floor + arguments into the parameters to
- * send: an argument inside the floor narrows, one outside it is an empty intersection (the route
- * is not called), and no argument sends the floor's own value. What a route cannot express is
- * refused rather than dropped, because dropping it would widen what the user set: several
- * allowed values of one parameter (call once per value), or a field the route does not filter on.
+ * The REST-backed tools (list_feedback, get_urgent_feedback, get_entities, get_metrics) call the
+ * metrics API, whose list facets (`source`, `category`, `subcategory`, `sentiment`, `usefulness`)
+ * each take one value or a comma list meaning any of them (lambda/shared/item_facets.py, on every
+ * one of those routes), so `floorQuery` turns floor + arguments into the parameters to send: an
+ * argument inside the floor narrows, one outside it is an empty intersection (the route is not
+ * called), and no argument sends the floor's own values, joined by commas (`channel` and `tag` are
+ * single-valued, and a floor holds at most one of each: feedback-floor.ts never splits them). What
+ * a route cannot express is refused rather than dropped, because dropping it would widen what the
+ * user set: a field the route does not filter on (a search text).
  */
 import { AssistantToolError } from '../errors.js';
 import { serializeDims } from './item-filters.js';
@@ -86,10 +89,17 @@ export function floorNote(floor: FeedbackFloor, conflicts: readonly FloorConflic
 /** What a route can filter on besides the window. */
 export type RouteFloorField = FloorListField | 'dims' | 'rating' | 'urgent' | 'text';
 
+/** What every metrics API read the floored tools call filters on (lambda/api/metrics_handler.py `_extra_filters`: every
+ *  list facet as a comma list, the channel, tag, dimensions, rating and urgency): all but a search text. */
+export const METRICS_API_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set([
+  'source', 'category', 'subcategory', 'sentiment', 'usefulness', 'channel', 'tag', 'dims', 'rating', 'urgent',
+]);
+
 /** The query parameters a floored REST read sends (undefined ones are dropped by the invoke layer). */
 export interface FloorQuery {
   source?: string;
   category?: string;
+  subcategory?: string;
   sentiment?: string;
   usefulness?: string;
   channel?: string;
@@ -104,22 +114,23 @@ export type FloorQueryOutcome =
   | { readonly kind: 'query'; readonly query: FloorQuery }
   | { readonly kind: 'empty'; readonly content: string };
 
-type QueryListField = 'source' | 'category' | 'sentiment' | 'usefulness' | 'channel' | 'tag';
-const QUERY_LIST_FIELDS: readonly QueryListField[] = ['source', 'category', 'sentiment', 'usefulness', 'channel', 'tag'];
+type QueryListField = 'source' | 'category' | 'subcategory' | 'sentiment' | 'usefulness' | 'channel' | 'tag';
+const QUERY_LIST_FIELDS: readonly QueryListField[] = [
+  'source', 'category', 'subcategory', 'sentiment', 'usefulness', 'channel', 'tag',
+];
+/** A list facet's "any of them" (lambda/shared/item_facets.py `parse_facet`). */
+const FACET_SEPARATOR = ',';
 
 function unsupported(tool: string, field: string): AssistantToolError {
   return new AssistantToolError('invalid_input', `The filters the user set include ${field}, which ${tool} cannot apply, `
     + 'so it would read past them. Use search_feedback instead (mode="aggregate" for counts).');
 }
 
-/** The value to send for one single-valued parameter, or null for an empty intersection. */
-function narrowOne(tool: string, field: QueryListField, asked: string | undefined, allowed: readonly string[] | undefined): string | null | undefined {
+/** The value to send for one parameter (the floor's values, any of them), or null for an empty intersection. */
+function narrowOne(field: QueryListField, asked: string | undefined, allowed: readonly string[] | undefined): string | null | undefined {
   if (allowed === undefined) return asked;
   if (asked !== undefined) return listConflict(field, asked, allowed).length === 0 ? asked : null;
-  if (allowed.length === 0) return null;
-  if (allowed.length === 1) return allowed[0];
-  throw new AssistantToolError('invalid_input', `The filters the user set allow several values of ${field} `
-    + `(${JSON.stringify(allowed)}); ${tool} takes one. Call it once per value, passing ${field}.`);
+  return allowed.length === 0 ? null : allowed.join(FACET_SEPARATOR);
 }
 
 /** `dims` to send: the model's pairs inside the floor plus the floor's own keys; null = empty intersection. */
@@ -174,7 +185,7 @@ export function floorQuery(
   checkSupported(floor, tool, supported);
   const query: FloorQuery = {};
   for (const field of QUERY_LIST_FIELDS) {
-    const value = narrowOne(tool, field, args[field], floor.lists[field]);
+    const value = narrowOne(field, args[field], floor.lists[field]);
     if (value === null) return emptyOutcome(floor, args);
     if (value !== undefined) query[field] = value;
   }

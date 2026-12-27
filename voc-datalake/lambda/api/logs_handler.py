@@ -54,7 +54,12 @@ from shared.platform_admin_gate import require_live_platform_admin
 from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE, log_partition
 from shared.request_body import json_object_body
 from shared.request_workspace import request_workspace, require_settings_admin
-from shared.scraper_run_errors import ERROR_TYPE_SHAPE, MAX_RETURNED_ERRORS, redacted_scraper_errors
+from shared.scraper_run_errors import (
+    ERROR_TYPE_SHAPE,
+    MAX_RETURNED_ERRORS,
+    redacted_scraper_errors,
+    robots_skipped_view,
+)
 from shared.system_environment import environment as system_environment
 from shared.system_logs import SearchRequest, parse_level, parse_query_ids
 from shared.system_logs import search as search_system_logs
@@ -234,6 +239,7 @@ def get_scraper_logs(scraper_id: str):
                 'pages_scraped': item.get('pages_scraped', 0),
                 'items_found': item.get('items_found', 0),
                 'errors': redacted_scraper_errors(item.get('errors')),
+                **robots_skipped_view(item),
             })
 
         return {

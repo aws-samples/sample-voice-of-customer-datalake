@@ -30,6 +30,9 @@ export const ALL_FEATURES_CONTEXT: Readonly<Record<string, unknown>> = {
   // The voice personas' relay (7.69.00, lib/stacks/voice-relay.ts): an AgentCore Runtime billed per session only.
   // Not in the audit synth's GATED_CONTEXT, whose eu scope and Region refuse it (lib/utils/voice-personas.ts).
   voicePersonas: true,
+  // The optional daily token cap per workspace (8.00.00, lib/utils/workspace-token-cap.ts): two on-demand DynamoDB
+  // requests per model call made for a workspace, no fixed cost; its env and its one policy per stack.
+  workspaceDailyTokens: '5000000',
   anthropicUseCase: {
     companyName: 'Example Air', companyWebsite: 'https://example.com', intendedUsers: '0',
     industryOption: 'Technology', useCases: 'Nag suppression audit synth.', otherIndustryOption: '',

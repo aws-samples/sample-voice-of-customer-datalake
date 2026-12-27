@@ -43,8 +43,27 @@ export function currentWorkspaceRecordKey(key: string): string {
   return workspace === null ? key : `${key}:${workspace.id}`
 }
 
-/** Whether `key` is a workspace's own record of the store `name` (`voc-config:w/acme`). */
+/**
+ * The persisted store `name` as this page load saves it for the signed-in user `sub` (`voc-config:u/{sub}`, inside a
+ * workspace `voc-config:w/acme:u/{sub}`; since 8.00.00, store/configStore.ts), so a second person on the same browser
+ * never reads or changes the first one's. Signed out (`''`) it is {@link workspaceStorageName}'s.
+ */
+export function userStorageName(name: WorkspaceStore, sub: string): string {
+  const base = workspaceStorageName(name)
+  return sub === '' ? base : `${base}:u/${sub}`
+}
+
+/** The user a record's key names (`…:u/{sub}`), `''` for a record of no user. */
+function recordUser(key: string): string {
+  const at = key.lastIndexOf(':u/')
+  return at < 0 ? '' : key.slice(at + 3)
+}
+
+/** Whether `key` is a workspace's own record of the store `name` (`voc-config:w/acme`, `voc-config:w/acme:u/{sub}`). */
 const isWorkspaceRecord = (name: string, key: string) => key.startsWith(`${name}:w/`)
+
+/** Whether `key` is a record of the store `name` outside workspaces: the plain one or a user's (`voc-config:u/{sub}`). */
+const isPlainRecord = (name: string, key: string) => key === name || key.startsWith(`${name}:u/`)
 
 /** Remove every key of `storage` that `matches`; a storage that is blocked holds nothing to remove. */
 function removeMatching(storage: () => Storage, matches: (key: string) => boolean): void {
@@ -80,17 +99,22 @@ export function forgetWorkspaceStores(): void {
  * takes its slug.
  */
 export function forgetWorkspaceRecords(slug: string): void {
-  const records = new Set<string>(WORKSPACE_STORES.map((name) => `${name}:w/${slug}`))
-  for (const storage of BROWSER_STORAGES) removeMatching(storage, (key) => records.has(key))
+  const records = WORKSPACE_STORES.map((name) => `${name}:w/${slug}`)
+  for (const storage of BROWSER_STORAGES) {
+    removeMatching(storage, (key) => records.some((record) => key === record || key.startsWith(`${record}:u/`)))
+  }
 }
 
 /**
- * Forget every record of the store `name` but this page load's own (the plain one and every workspace's): "Reset
- * local settings" resets this browser's config, in every workspace, not only the one in view.
+ * Forget every record of the store `name` but `own`, this page load's own (the plain one and every workspace's):
+ * "Reset local settings" resets this browser's config, in every workspace, not only the one in view. Another user's
+ * records (`…:u/{sub}` of a sub that is not `own`'s) are theirs and kept.
  */
-export function forgetOtherRecords(name: WorkspaceStore): void {
-  const own = workspaceStorageName(name)
+export function forgetOtherRecords(name: WorkspaceStore, own: string = workspaceStorageName(name)): void {
+  const owner = recordUser(own)
   for (const storage of BROWSER_STORAGES) {
-    removeMatching(storage, (key) => key !== own && (key === name || isWorkspaceRecord(name, key)))
+    removeMatching(storage, (key) => key !== own
+      && (isPlainRecord(name, key) || isWorkspaceRecord(name, key))
+      && (recordUser(key) === '' || recordUser(key) === owner))
   }
 }

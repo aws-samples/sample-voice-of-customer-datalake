@@ -19,7 +19,8 @@ when:
 The oldest kept issue that has not started a run yet (its ``ISSUE_RUN#`` row: ``shared/agents_store.py``
 ``issue_claimed``; at most ``MAX_ISSUE_CANDIDATES`` read a tick) starts one; the claim is written with the run, in its
 transaction, so two ticks or two agents never start the same issue. A label added after the look-back has passed is
-missed: the item's processing time is its first ingest.
+not picked up (the item's processing time is its first ingest), by design (the owner's decision of 2026-12-26): an
+administrator starts that issue's run with Run now ``{issue}`` (agents_handler.py).
 
 Claims per stage (7.50.00): a trigger's ``stage`` is ``act`` (the default: a Bug fixer, a Feature builder; 7.47.00's
 claim ``<repo>#<n>``) or ``triage`` (the Issue triage automation: its own claim ``<repo>#<n>#triage``, so a triage never
@@ -47,7 +48,7 @@ from shared.dynamo_paging import iter_query
 from shared.engineering_agent_runs import IssueRef
 from shared.feedback_partitions import channel_partition
 from shared.feedback_types import FEEDBACK_TYPE_KEY
-from shared.github_metrics import GITHUB_SOURCE
+from shared.github_metrics import ISSUE_SOURCE
 from shared.indexes import FEEDBACK_BY_CHANNEL_INDEX
 from shared.ws_repo import WorkspaceScope
 
@@ -100,7 +101,7 @@ def matching(item: Mapping[str, Any], *, repository: str, feedback_type: str | N
     None: any kind of issue (a triage trigger's, or one whose kind its trusted triage decides)."""
     attributes = item.get('issue_attributes')
     dimensions = item.get('dimensions')
-    if item.get('source_platform') != GITHUB_SOURCE or not isinstance(attributes, Mapping):
+    if not ISSUE_SOURCE or item.get('source_platform') != ISSUE_SOURCE or not isinstance(attributes, Mapping):
         return None
     if attributes.get('kind') != 'issue' or attributes.get('state') != 'open':
         return None

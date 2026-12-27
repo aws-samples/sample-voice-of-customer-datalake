@@ -13,9 +13,9 @@ Rules:
   (a ``ConditionCheck`` on that row), so two admins demoting each other at once cannot both succeed.
 * Adding an email that has a Cognito account makes that account a member at once. A new email first gets a Cognito
   account (``AdminCreateUser``, which emails the temporary password, as the users API does), then the membership;
-  only a caller in the deployment's ``admins`` group may create one (403 for any other workspace admin): until the
-  data path is keyed by workspace (phase 2) every account reads the whole deployment, and creating accounts stays
-  with the people the users API already lets do it.
+  only a caller in the deployment's ``admins`` group may create one (403 for any other workspace admin), by design:
+  the user pool is the deployment's, one account for every workspace a person joins, so creating accounts stays with
+  the people the users API already lets do it.
   No ``INVITE#`` row is written: the membership is immediate either way, so there is nothing to accept. With
   ``-c emailFrom`` an existing account is then told by email, best effort and at most once a day per workspace
   (shared/member_notice.py, which the route calls after this module's write; the answer's ``notified``); a new one
@@ -59,7 +59,7 @@ import hashlib
 import re
 import secrets
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
@@ -116,8 +116,8 @@ CHANGED_MEANWHILE: Final = 'The membership changed meanwhile: reload the members
 NO_LONGER_ADMIN: Final = 'You are no longer an admin of this workspace'
 AMBIGUOUS_EMAIL: Final = 'More than one account has this email: ask a platform admin to resolve it'
 EMAIL_ELSEWHERE: Final = 'An account already uses this email under another spelling: add it as that account writes it'
-NEW_ACCOUNT_ADMINS_ONLY: Final = ('This email has no account yet: only a deployment administrator can create one '
-                                  'while the data is shared across workspaces')
+NEW_ACCOUNT_ADMINS_ONLY: Final = ('This email has no account yet: only a deployment administrator can create one, '
+                                  'as accounts belong to the whole deployment')
 
 
 @dataclass(frozen=True)
@@ -772,11 +772,22 @@ def _user_workspace_rows(table: Any, sub: str) -> list[dict]:
     }))
 
 
-def plan_user_removal(table: Any, sub: str, *, caller_is_platform_admin: Callable[[], bool]) -> UserRemoval:
+def _membership(table: Any, ws: str, sub: str, name: str, slug: str) -> UserMembership:
+    """``sub``'s membership of ``ws`` as a removal reads it: the ``MEMBER#`` role and, for an admin, another admin."""
+    role = _stored_role(table, ws, sub)
+    other = _another_admin(table, ws, sub) if role == 'admin' else None
+    return UserMembership(ws=ws, name=name, slug=slug, role=role, other_admin=other)
+
+
+def plan_user_removal(table: Any, sub: str, *, caller_is_platform_admin: Callable[[], bool],
+                      also_in: Collection[str] = ()) -> UserRemoval:
     """Read every membership of ``sub`` (one Query of their ``USER#`` rows; per workspace their ``MEMBER#`` role and,
     for an admin, one Query for another admin) and check it may go: 409 when ``sub`` is the last member admin of a
     workspace, unless ``caller_is_platform_admin()`` (the live check; asked once, only when the user has a membership,
-    and recorded on every audit row as ``platform_admin``) says yes. Writes nothing."""
+    and recorded on every audit row as ``platform_admin``) says yes. Writes nothing.
+
+    ``also_in``: workspace ids where ``sub`` holds a ``MEMBER#`` row its ``USER#`` rows may not name (an orphan's
+    rows, scripts/workspaces/orphan_members.py); each one with a ``MEMBER#`` row is added, unnamed."""
     memberships = []
     malformed = 0
     for row in _user_workspace_rows(table, sub):
@@ -785,9 +796,12 @@ def plan_user_removal(table: Any, sub: str, *, caller_is_platform_admin: Callabl
         if not is_workspace_id(ws):
             malformed += 1
             continue
-        role = _stored_role(table, ws, sub)
-        other = _another_admin(table, ws, sub) if role == 'admin' else None
-        memberships.append(UserMembership(ws=ws, name=name, slug=slug, role=role, other_admin=other))
+        memberships.append(_membership(table, ws, sub, name, slug))
+    listed = {membership.ws for membership in memberships}
+    for ws in sorted(other for other in set(also_in) - listed if is_workspace_id(other)):
+        found = _membership(table, ws, sub, '', '')
+        if found.role is not None:
+            memberships.append(found)
     if malformed:
         logger.warning('Left out malformed my-workspaces rows of a deleted user', extra={'count': malformed})
     orphaned = [membership.name for membership in memberships if membership.last_admin]

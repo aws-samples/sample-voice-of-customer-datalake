@@ -79,6 +79,25 @@ class TestCopyPersonas:
             assert copy[field] == SOURCE[field]
         assert _personas(table, 'p2') == [copy]
 
+    def test_the_copy_is_made_from_the_sources_as_the_copier_may_see_them(self, world):
+        """G29: ``as_seen`` gets every source read, before anything is written, and the copy is made from its answer."""
+        table, s3 = world
+        seen: list[list[str]] = []
+
+        def as_seen(sources):
+            seen.append([source['persona_id'] for source in sources])
+            return [{**source, 'quotes': []} for source in sources]
+
+        [copy] = persona_copy.copy_personas(
+            table, s3, BUCKET, source_container='p1', source_scope='company', source_project_name='',
+            persona_ids=['persona_src'], target_container='p2', copied_by='admin-sub', now=NOW, workspace=None,
+            source_workspace=None, as_seen=as_seen,
+        )
+
+        assert seen == [['persona_src']]
+        assert copy['quotes'] == []
+        assert copy['name'] == SOURCE['name']
+
     def test_copied_from_names_the_project_source_and_replaces_older_provenance(self, world):
         table, s3 = world
 

@@ -8,6 +8,7 @@ import {
   Globe, Smartphone, Loader2, CheckCircle2, AlertCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { connectorsOf } from '@stream/plugin-capabilities'
 import { formatDateTime } from '../../utils/dateUtils'
 import {
   WEB_REVIEWS_PLUGIN_ID, appField, getAppIdentifier, getFrequencyLabel,
@@ -37,17 +38,20 @@ export interface RunStatusInfo {
 
 /** What kind of source a card is, in words (a web-review target is a "Review page", not "Platform: Web"). */
 function kindLabelKey(pluginId: string): string {
-  if (pluginId === 'app_reviews_ios') return 'appCard.kind.ios'
-  if (pluginId === 'app_reviews_android') return 'appCard.kind.android'
-  if (pluginId === WEB_REVIEWS_PLUGIN_ID) return 'appCard.kind.reviewPage'
+  // (by the connectors' kind, its manifest's `connectors.kind`: never the plugin's id, TENETS.md tenet 5)
+  const kind = connectorsOf(pluginId)?.kind
+  if (kind === 'app_store') return 'appCard.kind.ios'
+  if (kind === 'google_play') return 'appCard.kind.android'
+  if (kind === 'review_page') return 'appCard.kind.reviewPage'
   return 'appCard.kind.app'
 }
 
 /** Who a run of this card contacts, in words: the review page's site, or the app store. */
 function useRunSite(app: AppConfig, pluginId: string): string {
   const { t } = useTranslation('scrapers')
-  if (pluginId === 'app_reviews_ios') return t('card.siteAppStore')
-  if (pluginId === 'app_reviews_android') return t('card.siteGooglePlay')
+  const kind = connectorsOf(pluginId)?.kind
+  if (kind === 'app_store') return t('card.siteAppStore')
+  if (kind === 'google_play') return t('card.siteGooglePlay')
   const url = getAppIdentifier(app, pluginId)
   return reviewPageDomain(url) ?? (url === '' ? t('card.siteUnknown') : url)
 }

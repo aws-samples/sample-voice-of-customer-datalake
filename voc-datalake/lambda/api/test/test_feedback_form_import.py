@@ -173,12 +173,12 @@ class TestImportingItsRows:
         meta = first['metadata']
         assert (meta['form_revision'], meta['form_answers'], meta['form_hidden'], meta['form_import_run']) == (
             1, {'q_nps': 0, 'q_plan': {'code': 'pro'}, 'q_why': 'Too slow'}, {'channel': 'email'}, answer['run_id'])
-        assert first['rating'] is None  # an NPS stays an answer: the queue refuses a 0 rating
+        assert first['rating'] is None  # an NPS stays an answer: the queue reads a 0 rating as no rating
         assert second['rating'] == 4  # the CSAT is the item's rating
         assert first['text'] == 'Why?\nToo slow'
         assert second['text'] == 'How likely are you to recommend us?: 9/10\nWhich plan?: Free\nSatisfied?: 4/5'
         assert 'ana@example.com' not in json.dumps(messages)
-        for message in messages.values():  # what the processor's queue takes: a 0 rating or an empty text never is
+        for message in messages.values():  # what the processor's queue takes: an empty text never is
             IngestMessage(**message)
 
     def test_the_original_file_is_kept_write_once_and_the_run_recorded(self, world, lambda_context):

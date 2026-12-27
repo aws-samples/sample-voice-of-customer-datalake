@@ -31,7 +31,7 @@ from shared.dynamo_paging import iter_query
 from shared.dynamo_values import item_key
 from shared.pii_redaction import redact_text
 from shared.radar_reads import SortRange, partition_query, scoped_key
-from shared.radar_store import SENTIMENT_LABELS, item_partitions, marker_key, radar_day
+from shared.radar_store import SENTIMENT_LABELS, item_partitions, marker_key, radar_day, review_text
 from shared.timestamps import ISO_DAY_RE
 from shared.workspace_config import get_scoped_item
 from shared.ws_repo import WorkspaceScope
@@ -139,7 +139,7 @@ def same_review_key(item: Mapping[str, Any]) -> tuple[str, str]:
     A review with no text (rating only) is keyed by its id instead, so two different
     text-less reviews written the same day are never collapsed into one.
     """
-    text = ' '.join(str(item.get('original_text') or item.get('normalized_text') or '').split()).casefold()
+    text = review_text(item)
     return written_day(item), text or f"id:{item.get('feedback_id') or item.get('sk') or ''}"
 
 

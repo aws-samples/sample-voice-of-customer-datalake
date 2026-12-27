@@ -1,7 +1,7 @@
 """shared/mcp_global_tools_steps.py: each new MCP tool is ONE existing route, with its arguments checked."""
 import pytest
 
-from shared.mcp_global_tools import TOOLS_BY_NAME, InvalidToolArgument, RouteRequest, resolve_tool
+from shared.mcp_global_tools import TOOLS_BY_NAME, InvalidToolArgument, RouteRequest, tool_named
 
 
 def _build(name, args, project: str | None = 'proj_1') -> RouteRequest:
@@ -27,6 +27,9 @@ class TestGenerate:
         # 7.68.00: the Validate step's two documents, each its own route (the plan by AI: a person writes one by hand).
         ({'step': 'validation_plan'}, '/projects/proj_1/validation/plan', {}),
         ({'step': 'validation_report', 'title': 'ignored'}, '/projects/proj_1/validation/report', {}),
+        # 8.00.00: the persona card's Refresh evidence, folded in as a step (no job).
+        ({'step': 'persona_evidence', 'persona_id': 'per_1', 'count': 9}, '/projects/proj_1/personas/per_1/evidence/refresh',
+         {}),
     ])
     def test_each_step_is_its_route(self, args, path, body):
         request = _build('projects_generate', args)
@@ -39,12 +42,12 @@ class TestGenerate:
         with pytest.raises(InvalidToolArgument) as caught:
             _build('projects_generate', {'step': step, 'document_id': 'd1'})
         assert str(caught.value) == ('step must be one of: personas, research, prfaq, prd, prototype, validation_plan, '
-                                     'validation_report')
+                                     'validation_report, persona_evidence')
 
     def test_its_schema_offers_only_the_methodology_steps(self):
         properties = TOOLS_BY_NAME['projects_generate'].input_schema['properties']
         assert properties['step']['enum'] == ['personas', 'research', 'prfaq', 'prd', 'prototype', 'validation_plan',
-                                              'validation_report']
+                                              'validation_report', 'persona_evidence']
         assert not {'document_id', 'thread_ids', 'mark_addressed'} & set(properties)
 
     def test_a_project_is_required(self):
@@ -178,8 +181,8 @@ class TestPrototypeDrafts:
 
     def test_the_schema_offers_pin_ids_up_to_50(self):
         properties = TOOLS_BY_NAME[DRAFT].input_schema['properties']
-        assert properties['pin_ids'] == {'type': 'array', 'items': {'type': 'string', 'pattern': '^[A-Za-z0-9_-]{1,128}$'},
-                                         'minItems': 1, 'maxItems': 50}
+        # 8.00.00: the id rule is said once, in the server's instructions; the route checks each pin id.
+        assert properties['pin_ids'] == {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 50}
 
     def test_the_applied_answer_keeps_the_incorporation(self):
         payload = {'success': True, 'document': {'document_id': 'd4', 'prototype_url': SIGNED},
@@ -312,24 +315,23 @@ class TestPrototypeWalkthrough:
 
 
 class TestTheOldGenerateRevise:
-    """Before 6.10.00 "Revise from comments" was ``generate`` with ``step: revise``: still accepted this release."""
+    """Before 6.10.00 "Revise from comments" was ``generate`` with ``step: revise``; 8.00.00 removed it: ``generate`` is
+    an unknown tool, and ``projects_generate`` refuses the step whatever else the call carries."""
 
-    @pytest.mark.parametrize(('args', 'name', 'arguments'), [
-        ({'step': 'revise', 'document_id': 'd1'}, REVISE, {'document_id': 'd1'}),
-        ({'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'project_id': 'p'}, REVISE,
-         {'document_id': 'd1', 'thread_ids': [THREAD], 'project_id': 'p'}),
-        ({'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'mark_addressed': True}, MARK,
-         {'document_id': 'd1', 'thread_ids': [THREAD], 'addressed': True}),
-        ({'step': 'revise', 'document_id': 'd1', 'mark_addressed': False}, MARK,
-         {'document_id': 'd1', 'addressed': False}),
-        ({'step': 'revise', 'document_id': 'd1', 'mark_addressed': None}, REVISE, {'document_id': 'd1'}),
+    @pytest.mark.parametrize('args', [
+        {'step': 'revise', 'document_id': 'd1'},
+        {'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'project_id': 'p'},
+        {'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'mark_addressed': True},
+        {'step': 'revise', 'document_id': 'd1', 'mark_addressed': False},
+        {'step': 'revise', 'document_id': 'd1', 'mark_addressed': None},
     ])
-    def test_it_maps_to_the_review_tools(self, args, name, arguments):
-        assert resolve_tool('generate', args) == (TOOLS_BY_NAME[name], arguments)
+    def test_projects_generate_refuses_it_and_no_review_tool_is_reached(self, args):
+        with pytest.raises(InvalidToolArgument, match='^step must be one of: '):
+            _build('projects_generate', args)
 
-    def test_its_other_steps_map_to_projects_generate_unchanged(self):
-        args = {'step': 'prd', 'brief': 'b'}
-        assert resolve_tool('generate', args) == (TOOLS_BY_NAME['projects_generate'], args)
+    def test_the_old_generate_name_is_no_tool(self):
+        assert tool_named('generate') is None
+        assert tool_named(REVISE) is TOOLS_BY_NAME[REVISE]
 
 
 class TestGetJob:

@@ -2300,7 +2300,21 @@
       "routing": "Routage par catégorie",
       "project": "Projet lié",
       "appearance": "Apparence",
-      "danger": "Zone de danger"
+      "danger": "Zone de danger",
+      "limits": "Réponses par jour"
+    },
+    "limits": {
+      "current": "Ce formulaire accepte jusqu’à {{formatted}} réponses par jour.",
+      "isDefault": "C’est la valeur par défaut.",
+      "raised": "Un administrateur l’a relevée au-dessus de la valeur par défaut.",
+      "hint": "Au-delà, le formulaire invite les répondants à réessayer demain, pour qu’un formulaire très sollicité n’épuise jamais les appels au modèle que partagent tous les formulaires. Le compte repart de zéro à minuit UTC.",
+      "label": "Réponses par jour",
+      "save": "Enregistrer la limite",
+      "reset": "Revenir à la valeur par défaut",
+      "range": "Un nombre entier de {{min}} à {{max}}. Elle s’applique tout de suite, sans Enregistrer.",
+      "saved": "Enregistré.",
+      "failed": "La limite n’a pas pu être enregistrée. Réessayez.",
+      "adminsOnly": "Seul un administrateur peut la relever."
     },
     "general": {
       "name": "Nom interne",

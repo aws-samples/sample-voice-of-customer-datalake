@@ -6,8 +6,9 @@
  * text (stack traces, SDK messages, table names) never reaches the stream.
  */
 import { NO_MODEL } from '../../bedrock/model-pick.js';
-import { MODEL_UNAVAILABLE_CODE } from '../contract.js';
+import { MODEL_UNAVAILABLE_CODE, WORKSPACE_TOKEN_CAP_CODE } from '../contract.js';
 import { ApiError, isApiError } from '../../lib/errors.js';
+import { WorkspaceTokenCapError } from '../../lib/workspace-token-cap.js';
 
 /** The caller's identity is missing or unusable (fail closed). */
 export class UnauthorizedError extends ApiError {
@@ -31,7 +32,8 @@ export class NoModelAvailableError extends ApiError {
 
 export interface RunErrorPayload {
   message: string;
-  code: 'invalid_request' | 'unauthorized' | 'forbidden' | 'throttled' | 'service_error' | typeof MODEL_UNAVAILABLE_CODE;
+  code: 'invalid_request' | 'unauthorized' | 'forbidden' | 'throttled' | 'service_error' | typeof MODEL_UNAVAILABLE_CODE
+    | typeof WORKSPACE_TOKEN_CAP_CODE;
 }
 
 const GENERIC_MESSAGE = 'The assistant is temporarily unavailable. Please try again.';
@@ -39,6 +41,9 @@ const THROTTLED_MESSAGE = 'The AI model is busy right now. Please try again in a
 
 export function toRunError(err: unknown): RunErrorPayload {
   if (err instanceof NoModelAvailableError) return { message: NO_MODEL, code: MODEL_UNAVAILABLE_CODE };
+  // The workspace's daily token cap (8.00.00, lib/workspace-token-cap.ts): its own code, so the chat says it in the
+  // person's language.
+  if (err instanceof WorkspaceTokenCapError) return { message: err.message, code: WORKSPACE_TOKEN_CAP_CODE };
   if (isApiError(err) && err.statusCode < 500) {
     if (err.statusCode === 401) return { message: err.message, code: 'unauthorized' };
     if (err.statusCode === 403) return { message: err.message, code: 'forbidden' };

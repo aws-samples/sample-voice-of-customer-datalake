@@ -197,6 +197,7 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `voiceSessionMinutes` | `15` | With the voice personas: one session's limit, 1 to 15 |
 | `voiceMaxConcurrent` | `8` | With the voice personas: live sessions at once, 1 to 20 (Nova Sonic allows 20 streams per account and Region) |
 | `workspaceHardDelete` | `true` | A workspace's admins can delete it for good (Workspace settings → Delete workspace; `POST /me/workspaces/current/delete`, the slug typed and a reason): the `voc-workspace-delete` job sweeps everything of the workspace, its members' assistant conversations and personal memories included, which its export does not hold. It cannot be undone; until the job begins (about 21 minutes later) a platform admin can still cancel it with `POST /platform/workspaces/{ws}/delete/cancel` ([multi-workspace.md](multi-workspace.md#export-and-delete)). `false` turns it off: the request answers 403 |
+| `workspaceDailyTokens` | off | A whole number (1,000 to 1,000,000,000,000): the Bedrock tokens each workspace may use a UTC day; a call made for a workspace at its cap is refused (429 `workspace_token_cap`, the assistant says so) until midnight UTC. The deployment's own calls are never capped. No fixed cost: two on-demand DynamoDB requests per workspace model call; off, nothing is read, written or granted ([multi-workspace.md](multi-workspace.md#a-daily-token-cap-per-workspace)) |
 | `enableProjectsTtl` | off | `true` turns DynamoDB TTL on for voc-projects (expired review links, their routing and rate rows, verification fixtures); only with the owner's go, before M3's first run ([details](#enableprojectsttl)) |
 | `enableVerificationFixtureProvider`, `verificationFixtureInvokerArn` | off | Test-only fixture Lambda, never on production ([below](#verification-fixture-provider-opt-in-never-on-production)) |
 
@@ -657,7 +658,12 @@ npm run deploy:infra    # Deploy all CDK stacks, then refresh the API stage
 > `gsi4-by-feedback-id` and `gsi5-by-channel` onto `gsi4pk` / `gsi5pk`. CloudFormation cannot change an index's key
 > in one update, and items stored before carry neither attribute, so lookups by id and channel filters would miss
 > them. Multi-workspace starts on a fresh deployment: do not deploy this onto an existing stack, or re-key in steps
-> and backfill as [Multi-workspace → Upgrading](multi-workspace.md#upgrading) describes.
+> and backfill as [Multi-workspace → Upgrading](multi-workspace.md#upgrading) describes. The same section adds the
+> review-date index (`gsi6-by-review-date`) in a deploy of its own. An existing deployment then runs
+> `cd voc-datalake && .venv/bin/python scripts/retention/backfill_review_dates.py --apply` once (a dry run without
+> `--apply`): until then review-date windows walk the processing days, as before
+> ([data-lake-structure.md](data-lake-structure.md#feedback-table-indexes)). A new deployment's creation writes the
+> backfill's mark itself (`Custom::ReviewIndexBorn`): it has nothing to backfill.
 
 ### Faster deploys: skip what did not change
 
@@ -762,8 +768,12 @@ registries are not complete (or the owe could not be recorded) the job's badge r
 **Completed: lineage owed** (a failed job keeps **Failed**), and its follow-up list says why, in the admin's
 language, from the rows' `lineage_owed_reason` code (with the operator's command). A later run that replayed the
 marks says so, and an older job's owed lineage then reads as made by that later run, only when its code is not `owe_failed` and the later run is a completed one of the same scope started
-after it ended. The panel infers this from the newest 20 jobs only; a daily retention window's replay writes no
-erasure job, so the panel cannot see it. Owed lineage also shows in
+after it ended. Since 8.00.00 the API decides it (`GET /settings/erasure`, each job's `report`,
+`lambda/shared/erasure_outcome.py`) over the page and up to 50 jobs either side of it, and also from the deployment's
+owed lineage row (`JOB#retention` / `LINEAGE_OWED`): a deployment job the row no longer lists had its marks made, a
+daily retention window's replay included, which writes no erasure job (while the row keeps every run it lists; past
+its 50 it says `runs_more` and proves nothing). The answer's `lineage` says what the row owes now. Owed lineage also
+shows in
 the `retention-runs` alarm (when alerting is on), the job row (`GET /settings/erasure`) and the `AUDIT#retention`
 rows in voc-aggregates.
 
@@ -1386,6 +1396,7 @@ missing, the alarms themselves say whether alerting is on.
 | `briefing-dlq` | `voc-briefing-dlq` (Processing): morning-brief builds that failed 3 times ([docs/briefing.md](briefing.md)) | same |
 | `email-intake-dlq` | `voc-email-intake-dlq` (Ingestion, only with `-c inboundEmailDomain`): received emails that failed 9 times ([docs/email-intake.md](email-intake.md)) | same |
 | `email-intake-age` (only with `-c inboundEmailDomain`; one more alarm metric) | `voc-email-intake` (Ingestion): the intake queue's oldest message | Max of `ApproximateAgeOfOldestMessage` > 36 hours over one 5-minute period: mail waiting past a day, as an intake consumer that no longer receives (its event source mapping disabled or deleted, as M3's manual hold leaves it if not resumed) leaves it; check the mapping is `Enabled`. SQS leaves out a message received three times or more, so mail the intake receives and fails, or defers (a spent model budget; M3's freeze), drops out of it; `email-intake-dlq` covers that path. Like every alert it exists only while alerting is on |
+| `api-4xx-rate` (G235; two more alarm metrics) | The REST API's stage (`voc-analytics-api-…` / `v1`): `AWS/ApiGateway` `4XXError` and `Count` by `ApiName` and `Stage` (free stage metrics) | `IF(Count >= 100, 4XXError / Count, 0)` above 0.25 in three 5-minute periods running: a quarter of the requests refused, a public route's throttle reached among the causes (a 429; REST APIs publish no ThrottledRequests metric), a client sending bad requests, or a scan. Read Administration → System → Logs (warnings) and the API access log for the status and route; raise a route's throttle in `lib/stacks/api-gateway.ts` when real traffic outgrew it ([feedback-forms.md](feedback-forms.md)). A deployment whose alerting was already on gets it when an admin saves Alerts again |
 | `processor-errors` | `voc-feedback-processor` Lambda `Errors` | Sum > 0 over 5 minutes |
 | `model-refused` (and `model-refused-2`, ten surfaces an alarm) | `VoC` `ModelRefused` by this deployment's `Deployment` over every surface a call can name: the model check refused a call, or on the data path found no model of its walk passing, where the call is still made and Bedrock judges it (docs: the model check section) | Sum > 0 over 5 minutes |
 | `aggregator-errors` | `voc-aggregation-processor` Lambda `Errors` | Sum > 0 over 5 minutes |

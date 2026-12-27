@@ -17,7 +17,8 @@ Routes:
     GET  /radar                                 brands (with 90-day totals), last scan, settings
     GET  /radar/all?days=                       every brand side by side + one release feed (shared/radar_all.py)
     GET  /radar/brands        PUT /radar/brands (admin)
-                                                the effective brands {key, label, domains, origin, sources} /
+                                                the effective brands {key, label, domains, origin, sources,
+                                                fed_by} /
                                                 replace the brand list (shared/radar_brands.py)
     GET  /radar/brands/<brand>?days=            totals, sentiment trend, love / hate themes
     GET  /radar/brands/<brand>/releases?days=   releases timeline with citations
@@ -49,24 +50,25 @@ from shared.aws import get_dynamodb_resource, invoke_lambda_async
 from shared.category_access import CategoryScope
 from shared.category_gate import scope_in
 from shared.data_version import VersionRead, bump_radar_version
-from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError, ValidationError
+from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
 from shared.logging import logger, tracer
 from shared.model_profile import payload_fields
 from shared.plugin_configs import read_all_configs
 from shared.project_gate import caller_from_event
 from shared.radar_all import all_brands_view
+from shared.radar_brand_guard import guard_brand_list
 from shared.radar_brands import (
     RadarBrand,
     brand_key,
     brand_view,
     effective_brands,
     load_brand_list,
-    named_brand_keys,
     sources_naming,
     validate_brand_list,
 )
 from shared.radar_exa_routes import FAILED_WORKSPACE, settings_view
 from shared.radar_keys import radar_settings_key, scan_key
+from shared.radar_ours import visible_own_sources
 from shared.radar_releases import list_releases
 from shared.radar_reviews import review_detail_view, reviews_page, stored_review
 from shared.radar_settings import validate_settings
@@ -217,11 +219,28 @@ def _last_scan(table: Any) -> dict[str, Any] | None:
     return view
 
 
+def _with_fed_by(body: dict[str, Any]) -> dict[str, Any]:
+    """``body`` with each brand's ``fed_by`` (G228): the scope's saved scrapers, app connectors and review pages that
+    name it, each "name (plugin)" (shared/radar_brands.py ``sources_naming``), read fresh with one Query of the
+    workspace's config rows, outside the memo (a source's save moves no version the memo keys on). None outside a
+    workspace, by design: the deployment's sources live in the shared secret, which this API never reads (tenet 6).
+    A new dict: a memoized body is never changed in place."""
+    workspace = _workspace()
+    configs = None if workspace is None else read_all_configs(ws_table(workspace, _aggregates()))
+    brands = [{**brand, 'fed_by': None if configs is None else sources_naming(configs, {str(brand['key'])})}
+              for brand in body['brands']]
+    return {**body, 'brands': brands}
+
+
 @app.get('/radar')
 @tracer.capture_method
-@_memoized
 def overview():
-    """Every brand the caller may see, its 90-day totals, the last scan and the settings."""
+    """Every brand the caller may see (``fed_by`` included), its 90-day totals, the last scan and the settings."""
+    return _with_fed_by(_overview())
+
+
+@_memoized
+def _overview() -> dict[str, Any]:
     table = get_radar_table()
     days = window(DEFAULT_DAYS, datetime.now(UTC).date())
     scope = _scope()
@@ -269,9 +288,14 @@ def _bump() -> None:
 
 @app.get('/radar/brands')
 @tracer.capture_method
-@_memoized
 def list_brands():
-    """The effective brands the caller may see: the brand list, then legacy profile brands (``origin``)."""
+    """The effective brands the caller may see: the brand list, then legacy profile brands (``origin``), each with
+    the sources that feed it (``fed_by``)."""
+    return _with_fed_by(_listed_brands())
+
+
+@_memoized
+def _listed_brands() -> dict[str, Any]:
     return {'brands': [brand_view(brand) for brand in _visible_brands(_scope())]}
 
 
@@ -279,31 +303,25 @@ def list_brands():
 @tracer.capture_method
 def put_brands():
     """Admin: replace the brand list (Administration -> Sources -> Radar). Stored reviews are never deleted. In a
-    workspace a brand its saved sources still name cannot be dropped (``_refuse_dropping_named_brands``)."""
+    workspace a brand its saved sources still name cannot be dropped, and a source being saved to name a brand this
+    save drops cannot slip past it (shared/radar_brand_guard.py, 8.00.00): the guard is written first, the list
+    second."""
     brands = _admin_body(validate_brand_list)
     if (workspace := _workspace()) is not None:
-        _refuse_dropping_named_brands(workspace, brands)
+        guard_brand_list(ws_table(workspace, _aggregates()), {brand_key(entry['label']) for entry in brands},
+                         _listed_keys(workspace))
     _put_signed({**radar_settings_key('brands', workspace=workspace), 'brands': brands})
     _bump()
     logger.info('Radar brand list saved', extra={'brands': len(brands)})
     return {'success': True, **list_brands()}
 
 
-def _refuse_dropping_named_brands(workspace: WorkspaceScope, brands: list[dict[str, Any]]) -> None:
-    """409 when one of the workspace's saved scrapers, app connectors or review pages (its config rows, read
-    consistently in one Query of its own partition) names a brand ``brands`` does not hold. Judged on what the
-    sources name, never on the stored list, so a malformed stored list never blocks the save that repairs it. A
-    check, then a write: a source saved naming a brand while another admin drops it can still pass both (its reviews
-    are then dead-lettered as an unknown brand, failing closed), as the deployment's list always could."""
-    kept = {brand_key(entry['label']) for entry in brands}
-    configs = read_all_configs(ws_table(workspace, _aggregates()))
-    missing = named_brand_keys(configs) - kept
-    named = sources_naming(configs, missing)
-    if named:
-        raise ConflictError(f"These sources name a Radar brand this list does not hold ({', '.join(sorted(missing))}): "
-                            f"{', '.join(named)}. "
-                            'Remove the Radar brand from each of them first, or keep the brand in the list '
-                            '(renaming a brand changes its key).')
+def _listed_keys(workspace: WorkspaceScope) -> set[str]:
+    """The brand keys the workspace's stored list holds (none when it is malformed: a save repairs it)."""
+    try:
+        return {brand_key(entry['label']) for entry in load_brand_list(get_radar_table(), workspace=workspace)}
+    except ValueError:
+        return set()
 
 
 def _detail_body(scope: CategoryScope, brand: RadarBrand, days: int) -> dict[str, Any]:
@@ -331,9 +349,12 @@ def _compare_body(scope: CategoryScope, brands: list[RadarBrand], brand: RadarBr
     raw = get_raw_categories_config(aggregates, workspace=workspace)
     categories = configured_category_names(raw)
     radar_sources = [source for each in brands for source in each.sources]
+    # A caller whose source rule hides one of our sources: "ours" over the sources it may see (8.00.00, G226).
+    sources = None if ours_visible(scope, radar_sources) else visible_own_sources(
+        aggregates, scope, radar_sources, start, end, workspace=workspace)
     return {'brand': brand_view(brand), 'days': days,
             **compare(get_radar_table(), aggregates, brand.key, categories, start, end, scope,
-                      ours_available=ours_visible(scope, radar_sources), workspace=_workspace())}
+                      ours_available=True, workspace=workspace, ours_sources=sources)}
 
 
 @app.get('/radar/brands/<brand_key>')

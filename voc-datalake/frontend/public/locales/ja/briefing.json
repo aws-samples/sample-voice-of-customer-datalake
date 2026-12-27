@@ -46,6 +46,7 @@
     "prfaq": "PR/FAQ を下書き",
     "compare": "先月と比較",
     "openRadar": "レーダーを開く",
+    "openCategories": "カテゴリで開く",
     "investigatePrompt": "朝のブリーフのこのカードを調査してください：「{{title}}」。{{body}} 背景には何があり、どの程度の規模ですか？",
     "prfaqPrompt": "朝のブリーフのこのカードをもとに、改善策の PR/FAQ を下書きしてください：「{{title}}」。{{body}}",
     "comparePrompt": "これを先月と比較してください：「{{title}}」。何が変わり、良くなっていますか、それとも悪くなっていますか？",

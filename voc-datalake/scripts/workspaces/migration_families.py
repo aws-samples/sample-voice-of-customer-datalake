@@ -211,6 +211,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#erasure', personal=True),
     *_forms(_AGG, KEPT, 'platform', 'PLATFORM#retention', 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'),
+    # the review-date backfill's mark (shared/review_date_index.py, 8.00.00): the deployment's own, kept; default's
+    # copies are keyed by M2 (migrate_copy.py ``_filled_indexes``) and default gets its own mark from the backfill
+    *_forms(_AGG, KEPT, 'platform', 'REVIEW_INDEX'),
     # the migration lock (shared/migration_lock.py, 7.316.00): the migration's own control row, never moved
     *_forms(_AGG, KEPT, 'migration_lock', 'MIGRATION#lock'),
     # each applied M2 step's record (scripts/workspaces/migrate_copy.py ``record_run``, 7.334.00): who ran it, with which
@@ -239,7 +242,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # workspace's either way; kept where they are, as the tokens keep their rows (mcp_global_tokens.py)
     *_forms(_PRJ, KEPT, 'mcp_token_index', 'MCPGTOKEN', sk='CREATOR#', personal=True),
     *_forms(_PRJ, KEPT, 'mcp_token_index', 'MCPGTOKEN', sk='MIGRATION#'),
-    # the per-project tokens 3.00.00 retired: left in place and never read
+    # the per-project tokens 3.00.00 retired: never read, left in place until scripts/mcp_tokens/delete_retired_tokens.py
+    # deletes them (8.00.00)
     *_forms(_PRJ, KEPT, 'retired_mcp_tokens', 'MCPTOKEN', 'MCPTOKEN#', personal=True),
     # a voice session's row (shared/voice_sessions.py ``session_key``, the relay's partition by IAM): kept where it is.
     # A row naming no workspace is decided by its project's pointer (``session_row``, 7.295.00), which the projects'

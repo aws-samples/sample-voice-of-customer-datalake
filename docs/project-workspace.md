@@ -120,8 +120,9 @@ Extract, accepts, answers or the report; the project gate refuses each of those 
 ### Sources, Extract and the review
 
 **Sources** takes at most 20 sources in all, 10 links among them: a working-set
-limit, checked before each add (two adds at once may both take the last place, and a voice interview the project
-filled up during is saved past it, not lost). What an extract costs is bounded by the characters and images it sends
+limit, checked as each add is written (the project's set of sources carries a version that every add moves, so
+two adds at once cannot both take the last place: the second is refused, or 503 `busy` if it keeps losing the race;
+a voice interview the project filled up during is saved past it, not lost). What an extract costs is bounded by the characters and images it sends
 and by the read and extract counters below, never by how many sources there are:
 
 - **files**: PDF, Word (`.docx`) and PowerPoint (`.pptx`) up to 25 MB, Markdown and text up to 10 MB, and PNG, JPEG,
@@ -474,9 +475,11 @@ worker's lineage pass removes an erased review's id from a refresh entry (the en
 - The pack, the freshness count and the refresh act in the request's scope: in a workspace, its personas and its
   feedback. So does saving one (8.00.00): in a workspace the `focus_group` document is the workspace's project's, its
   cited reviews checked against the workspace's own feedback with the saver's categories there.
-- MCP: no focus group tool. The global server's tool list is at its token budget (TENETS.md tenet 4 records the gap);
-  an API client runs one through `POST /chat/stream` with a signed-in person's token, as the web app does, and an MCP
-  client reads a saved one with `documents_get`.
+- MCP (8.00.00, [mcp.md → Tools](mcp.md#tools)): `projects_get` with `persona_ids` reads the evidence pack and with
+  `fresh_for` one persona's freshness count; `projects_generate` with `step: persona_evidence` is Refresh evidence; an
+  MCP client reads a saved focus group with `documents_get`. Running a focus group stays the stream's, by design: its
+  rounds are model calls on the assistant's chat model, while an MCP client brings its own model and grounds it on the
+  pack. An API client runs one through `POST /chat/stream` with a signed-in person's token, as the web app does.
 
 ## Validate
 
@@ -690,7 +693,7 @@ Deleting a project or one of its artifacts really deletes it, and it is recorded
 
 ## Company personas
 
-The **Company** page (`/company`) has a **Personas** tab (`/company/personas`) beside Vision and Design system: one shared library of personas. Every signed-in user reads it; **only admins write it** (generate, import, edit, notes, regenerate the avatar, delete, and promote a project persona into it), never through a delegated credential. In a workspace the library is the workspace's own (`WS#{ws}#PROJECT#company_personas`, avatars under `ws/{ws}/avatars/`): its members read it and only its admin role writes it, never the deployment's `admins` group. Company personas are not filtered by category access.
+The **Company** page (`/company`) has a **Personas** tab (`/company/personas`) beside Vision and Design system: one shared library of personas. Every signed-in user reads it; **only admins write it** (generate, import, edit, notes, regenerate the avatar, delete, and promote a project persona into it), never through a delegated credential. In a workspace the library is the workspace's own (`WS#{ws}#PROJECT#company_personas`, avatars under `ws/{ws}/avatars/`): its members read it and only its admin role writes it, never the deployment's `admins` group. Every reader sees every persona (an archetype is the library's), but never a review they may not open: for a reader whose category or source access is limited, a persona's review ids (`source_feedback_ids`, `evidence_feedback_ids`, its evidence refreshes' ids) are held to those their access admits in that scope, a quote from a review they may not open is left out, and the corpus (`input_feedback_ids`, up to 500 ids, which would cost a read each) is not sent (`shared/company_personas_routes.py` `as_reader_sees`; nothing is read for a reader who sees every category, or when no persona names a review).
 
 **Copy, never link.** Moving a persona between the library and a project always makes an independent copy with a new id, its own avatar image, and a `copied_from` record (`{scope: 'project' | 'company', project_id?, project_name?, persona_id, copied_at, copied_by}`, replaced on a copy of a copy). **Research notes are never copied**, in either direction: the copy starts with no notes. Later edits to either side do not reach the other. Deleting a company persona is a hard delete, like a project persona.
 

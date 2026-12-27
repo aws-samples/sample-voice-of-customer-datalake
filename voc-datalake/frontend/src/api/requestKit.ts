@@ -6,6 +6,7 @@
  * spreads them into `api` at module load, so an import back into `client.ts`
  * would be a cycle that breaks whichever side loads first.
  */
+import { S3_TRIGGER_PLUGINS } from '../plugins/capabilities'
 
 /** The options of a JSON request: `method`, plus `body` serialised when one is given. */
 function jsonRequest(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown): RequestInit {
@@ -24,17 +25,18 @@ export const del = (body?: unknown): RequestInit => jsonRequest('DELETE', body)
 export type FetchApi = <T>(endpoint: string, options?: RequestInit, scope?: 'workspace' | 'deployment') => Promise<T>
 
 /**
- * The source whose Run now is the deployment's alone: the S3 import is no workspace plugin (a workspace's S3 import
- * runs from its upload or reprocess, through the S3 import API, which the explorer calls in its card's scope:
+ * The sources whose Run now is the deployment's alone: the S3 import (the plugin its manifest's `s3Trigger` names,
+ * its manifest (plugins/capabilities.ts), never a spelled id) is no workspace plugin (a workspace's S3 import runs from its
+ * upload or reprocess, through the S3 import API, which the explorer calls in its card's scope:
  * api/dataEndpoints.ts `s3ImportEndpoints`), so the integrations API refuses its Run now in a workspace (400) and the
  * web app sends it without `X-Workspace-Id`, inside a workspace too.
  */
-const DEPLOYMENT_ONLY_RUN_SOURCE = 's3_import'
+const DEPLOYMENT_ONLY_RUN_SOURCES: ReadonlySet<string> = new Set(S3_TRIGGER_PLUGINS)
 
-/** The scope of a source's Run now: `'deployment'` for {@link DEPLOYMENT_ONLY_RUN_SOURCE}, else none given (the
- *  default, the current workspace's). */
+/** The scope of a source's Run now: `'deployment'` for one of {@link DEPLOYMENT_ONLY_RUN_SOURCES}, else none given
+ *  (the default, the current workspace's). */
 export const runScope = (source: string): 'deployment' | undefined =>
-  (source === DEPLOYMENT_ONLY_RUN_SOURCE ? 'deployment' : undefined)
+  (DEPLOYMENT_ONLY_RUN_SOURCES.has(source) ? 'deployment' : undefined)
 
 /** `cursor=…`, the query of a page after the first of a `next_cursor` list. */
 export function cursorQuery(cursor: string): string {

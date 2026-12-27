@@ -57,6 +57,19 @@ def test_a_workspace_review_carries_its_day_and_id_keys(extra):
     assert item['sk'] == f'FEEDBACK#{feedback_id}'
     assert item['source_id'] == message['id']
     assert feedback_id == feedback_item_id(item['source_platform'], item['source_id'])
+    # (8.00.00) and its review-date keys: the day it was written (2026-01-01, before its processing day).
+    assert item['gsi6pk'] == f'{prefix}RDATE#2026-01-01'
+    assert item['gsi6sk'] == f"{item['source_created_at']}#{feedback_id}"
+
+
+def test_a_deployment_review_carries_its_review_date_keys():
+    """The deployment's path too (``RDATE#{day}``, no workspace prefix); the day held to the processing day is
+    shared/test/test_review_date_index.py's (the queue schema refuses a date more than a day ahead)."""
+    with issues.world() as (feedback, _):
+        assert issues.deliver(review())['status'] == 'success'
+        (item,) = _items(feedback)
+    assert (item['gsi6pk'], item['gsi6sk']) == (
+        'RDATE#2026-01-01', f"{item['source_created_at']}#{item['feedback_id']}")
 
 
 def test_a_message_without_an_id_is_never_stored():

@@ -102,6 +102,9 @@ from shared.dimension_config import (
     with_builtin_dimensions,
 )
 from shared.engagement_config import BRAND_KEY
+from shared.erasure_listing import erasure_page, parse_cursor
+from shared.erasure_lift import lift_requested
+from shared.erasure_resolution import resolve_participants
 from shared.erasure_scope import (
     fail_unstarted_job,
     job_event,
@@ -114,6 +117,7 @@ from shared.erasure_scope import (
     whole_source_in,
 )
 from shared.exceptions import (
+    AuthorizationError,
     ConfigurationError,
     ConflictError,
     NotFoundError,
@@ -1667,13 +1671,34 @@ def put_company_context_route():
     return company_context.get_company_context(table, workspace=scope.workspace)
 
 
+#: What a credential or an agent that asks to change a person's objectives is told (8.00.00): they are the person's.
+OBJECTIVES_SELF_ONLY: Final = "A person's objectives are changed by that person in the app"
+_NO_OBJECTIVES: Final = {'objectives': [], 'updated_at': None}
+
+
+def _objectives_owner(event: dict) -> str | None:
+    """Whose own objectives ``GET /settings/my-context`` reads: a person's own (their verified sub); for a global MCP
+    credential the person who minted it (``voc:acting_subject``, which shared/mcp_delegate.py ``synthetic_claims`` takes
+    from the stored token row, never from the request: ``company_get_context`` with ``my_objectives``, 8.00.00); None
+    for any other delegated principal (an agent) or a credential that names no minter, so nothing is read. Never
+    anyone else's: no argument or header names the person."""
+    caller = caller_from_event(event)
+    if not caller.delegated:
+        return get_caller_subject(event)
+    if caller.agent_id or not caller.subject:
+        return None
+    return caller.subject
+
+
 @app.get("/settings/my-context")
 @tracer.capture_method
 def get_my_context_route():
-    """The caller's own objectives and KPIs (in a workspace, their own there)."""
+    """The caller's own objectives and KPIs (in a workspace, their own there; an MCP credential's minter's own)."""
     event = app.current_event.raw_event
     scope = _context_scope(event, fresh=False)
-    sub = get_caller_subject(event)
+    sub = _objectives_owner(event)
+    if sub is None:
+        return dict(_NO_OBJECTIVES)
     return company_context.get_my_context(_configured_table(), sub, workspace=scope.workspace)
 
 
@@ -1681,8 +1706,11 @@ def get_my_context_route():
 @tracer.capture_method
 def put_my_context_route():
     """Replace the caller's own objectives and KPIs (self only — keyed by the caller's sub; in a workspace, their own
-    there: any member, a viewer too, as each person's own objectives are theirs to write)."""
+    there: any member, a viewer too, as each person's own objectives are theirs to write). A delegated caller (an MCP
+    credential, an agent) is refused before anything is read: it never writes a person's objectives."""
     event = app.current_event.raw_event
+    if caller_from_event(event).delegated:
+        raise AuthorizationError(OBJECTIVES_SELF_ONLY)
     scope = _context_scope(event, fresh=True)
     sub = get_caller_subject(event)
     table = _configured_table()
@@ -2993,6 +3021,9 @@ ERASURE_VIEW_FIELDS = (
     # and, since 7.72.03, no malformed guard, index or saved row skipped (`participant_guards_malformed` 0), the field
     # the rerun rule reads.
     'participants_walked', 'participants_complete',
+    # 8.00.00: an admin's resolution of a participants part the worker could not finish (`{by, at, reason}`,
+    # shared/erasure_resolution.py); `participants_complete` stays false beside it.
+    'participants_resolution',
     # 7.84.00 (3g3-b, with the engineering agents): whether the deployment's erasure by email without a source walked
     # the engineering agents' memory (jobs/retention/runs.py `agent_memory_fields`) and left no account holding the
     # address unverified (`agent_memory_accounts_not_erased` 0): `agent_memory_complete`, the field its rerun rule reads.
@@ -3343,11 +3374,49 @@ def start_erasure_route():
     )
 
 
+@app.post("/settings/erasure/<job_id>/resolve-participants")
+@tracer.capture_method
+def resolve_erasure_participants_route(job_id: str):
+    """Resolve a completed erasure's unfinished participants part with a reason (admin): ``{success, job_id,
+    participants_resolution}`` (shared/erasure_resolution.py: recorded first, the legal basis kept; 404 for a job not
+    in the request's scope, 409 ``already_resolved`` / ``not_resolvable``, 400 for a reason the legal basis's rules
+    refuse). In a workspace its member admins, never a delegated caller, as for a start."""
+    context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event, write=True)
+    body = json_object_body(app)
+    try:
+        reason = required_legal_basis(body.get('reason'), 'reason')
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    scope = scope_of(context) if context is not None else None
+    resolution = resolve_participants(
+        _configured_table(), get_workspaces_table() if scope is not None else None, job_id, scope=scope,
+        by_sub=get_caller_subject(app.current_event.raw_event), reason=reason, now=now_iso())
+    logger.info('Erasure participants resolved', extra={'job_id': job_id})
+    return {'success': True, 'job_id': job_id, 'participants_resolution': resolution}
+
+
+@app.post("/settings/erasure/agent-memory-lift")
+@tracer.capture_method
+def lift_agent_memory_refusal_route():
+    """Lift a person's refusal to the engineering agents' memory (8.00.00, shared/erasure_lift.py): ``{email,
+    reason}`` → ``{success, lift}``, recorded first. Without ``X-Workspace-Id`` the deployment's admins and its
+    deployment-wide tombstone; with it the workspace's member admins and its own; never a delegated caller (403). 404
+    for no verified account, no refusal or no engineering agents, 409 ``already_lifted``, 400 for a reason the legal
+    basis's rules refuse."""
+    event = app.current_event.raw_event
+    context = require_erasure_admin(_erasure_workspace, event, write=True)
+    lift = lift_requested(json_object_body(app), event, context, _configured_table(), now=now_iso())
+    logger.info('Agent memory refusal lifted', extra={'workspace_id': context.ws if context is not None else None})
+    return {'success': True, 'lift': lift}
+
+
 @app.get("/settings/erasure")
 @tracer.capture_method
 def list_erasure_route():
-    """The newest erasure jobs (admin), at most 20, the sources a whole-source erasure may name, and the sources a
-    person's erasure by source id or CSV row id may name.
+    """The newest erasure jobs (admin), 20 a page (``?cursor=``: the page after that job id; ``next_cursor``, the next
+    page's, null at the last), each with its ``report`` (8.00.00, shared/erasure_listing.py: what it still needs, what
+    a later job or the deployment's owed row resolved, its outcome; ``lineage``, the deployment's owed lineage), the
+    sources a whole-source erasure may name, and the sources a person's erasure by source id or CSV row id may name.
 
     With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and its own sources (default's
     since 7.475.00, any other's since 7.615.00; none in one that only holds the ``default`` slug); without it the
@@ -3359,10 +3428,12 @@ def list_erasure_route():
     whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_whole_sources``), so
     the panel says so; the jobs and ``person_sources`` still answer."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
-    jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
+    cursor = parse_cursor((app.current_event.query_string_parameters or {}).get('cursor'))
+    page = erasure_page(_configured_table(), context, limit=MAX_LISTED_ERASURE_JOBS, cursor=cursor,
+                        view_of=erasure_job_view)
     scope = scope_of(context) if context is not None else None
     profile_ids = _listed_profile_ids(scope)
-    return {'jobs': [erasure_job_view(item) for item in jobs],
+    return {**page,
             'sources': _whole_sources(scope, profile_ids) if whole_source_in(context, _configured_table()) else [],
             'person_sources': _listed_person_sources(scope, profile_ids)}
 

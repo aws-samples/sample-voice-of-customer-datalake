@@ -3208,5 +3208,114 @@
       "notOffered": "{{model}} 在此无法在本次运行的角色上运行：请选择其他模型。",
       "fableRetention": "Fable 需要将此账户的 Bedrock 数据保留设置为 aws_review（智能体编排 → 自动化 → 配置 或 更改配置… → 运行前），或选择其他模型；上次部署时记录为 {{mode}}。之后有更改吗？请使用新的 -c modelAgreementRetry=<value>（字母、数字、. _ -；例如 20261218）运行你常用的完整部署（使用相同 -c 参数的 npm run deploy:infra）；开关打开时，inherit 或 default 会设置为 aws_review；添加 -c engineeringFableRetention=false 则只读取。"
     }
+  },
+  "curation": {
+    "retry": "请稍后重试",
+    "memory": {
+      "title": "代理记忆",
+      "hint": "代理对这个仓库记住的内容以及每个角色的经验教训。代理只起草,由管理员批准。编辑会生成新版本,已遗忘的记忆可以恢复:不会删除任何内容。",
+      "pending": "{{number}} 条待审核",
+      "loading": "正在加载代理记忆",
+      "loadFailed": "无法加载代理记忆。请稍后重试。",
+      "repositoryScope": "此仓库",
+      "roleScope": "{{role}} 的经验教训",
+      "none": "还没有记忆。",
+      "statement": "要记住的内容",
+      "editHint": "保存会生成一个立即获批的新版本,之前的版本保留在历史中。用相同的文字再次保存会推迟其审核日期。",
+      "save": "另存为新版本",
+      "status": {
+        "proposed": "草稿",
+        "active": "已批准",
+        "archived": "已遗忘"
+      },
+      "reviewBy": "请在 {{day}} 前审核",
+      "due": {
+        "past_review": "已过审核期",
+        "unapproved_draft": "从未批准"
+      },
+      "draft": "待处理草稿,版本 {{version}}:{{statement}}",
+      "approve": "批准版本 {{version}}",
+      "edit": "编辑",
+      "forget": "遗忘",
+      "restore": "恢复",
+      "history": "历史",
+      "versionLine": "v{{version}} · {{status}} · {{when}}:",
+      "versionApproved": "已批准",
+      "versionDraft": "草稿",
+      "failed": "未保存:{{reason}}",
+      "add": "添加记忆",
+      "scope": "范围",
+      "scopes": {
+        "repository": "此仓库",
+        "role": "某个角色的经验教训"
+      },
+      "role": "角色",
+      "kind": "类型",
+      "kinds": {
+        "convention": "约定",
+        "reviewer_preference": "评审偏好",
+        "recurring_bug": "反复出现的缺陷",
+        "flaky_test": "不稳定的测试",
+        "gate_catch": "检查关卡发现的问题",
+        "lesson": "经验教训"
+      },
+      "subject": "主题",
+      "subjectHint": "几个小写词语",
+      "addButton": "添加并批准",
+      "retention": {
+        "preview": "隐藏已过审核期的内容…",
+        "hint": "遗忘审核日期已过去 90 天以上的记忆,以及 90 天内无人批准的草稿。你会先看到列表。不会删除任何内容。",
+        "nothing": "没有已过审核期的内容。",
+        "done": "已隐藏:{{number}} 条。可随时在此恢复。",
+        "confirmTitle": "隐藏这些记忆?",
+        "confirmMessage": "将遗忘 {{number}} 条记忆:不再用于任何回想,可在此恢复。",
+        "apply": "隐藏"
+      }
+    },
+    "promote": {
+      "button": "提升为共享…",
+      "title": "将 {{role}} v{{version}} 提升为共享技能",
+      "hint": "用通用的措辞重写 {{connection}} 的版本,作为共享技能的下一个版本,供所有没有自己技能的连接使用。这是一项提议:由管理员在共享技能中接受。",
+      "general": "共享技能不提及任何仓库:请改写所有仅属于此仓库的内容,否则会被拒绝。",
+      "send": "提议给共享技能",
+      "sent": "已作为共享版本 {{version}} 提议。请在共享技能中接受。",
+      "refused": "未提议:{{reason}}"
+    },
+    "packEdit": {
+      "title": "向 {{document}} 添加一条陈述",
+      "hint": "你的陈述会以你为作者,基于同一个提交,在版本 {{version}} 之上作为新草稿添加。像其他草稿一样批准即可;下一次刷新会保留它。",
+      "send": "另存为新草稿",
+      "drafted": "已起草版本 {{version}}。请在上方审核并批准。",
+      "refused": "未保存:{{reason}}"
+    },
+    "caps": {
+      "title": "提高此次运行的上限",
+      "spent": "已花费 ${{spent}},上限为 ${{cap}}。",
+      "cost": "新的费用上限 (USD)",
+      "tokens": "新的令牌上限",
+      "reason": "原因(随提高一起记录)",
+      "hint": "上限只能提高,绝不会超过此部署自身的上限;开启硬性上限时,也绝不会超过该流程本月的剩余额度。之后请在运行的控制中继续运行。",
+      "send": "提高上限",
+      "raised": "已提高:费用上限现为 ${{cost}}(部署最多允许 ${{ceiling}})。请在运行的控制中继续运行。",
+      "refused": "未提高:{{reason}}"
+    },
+    "learn": {
+      "title": "每周跨运行学习:{{flow}}",
+      "week": "周",
+      "loading": "正在加载学习记录",
+      "none": "此流程还没有每周记录。",
+      "loadFailed": "无法加载学习记录。请稍后重试。",
+      "written": "写于 {{when}} · 结果:{{outcome}}",
+      "failures": "反复出现的问题",
+      "proposals": "提议:{{lessons}} 条经验教训和 {{skills}} 项技能补充。每一项都等待管理员处理。",
+      "lesson": "给 {{role}} 的经验教训:{{statement}}",
+      "skill": "给 {{role}} 的技能补充({{why}}):",
+      "spend": "本月学习额度 ${{cap}} 中已花费 ${{cost}}。",
+      "start": "立即运行本周的学习",
+      "confirmTitle": "立即运行本周的学习?",
+      "confirmMessage": "每个流程每周运行一次,一次模型调用计入该流程预算中的学习份额。其提议等待管理员处理。",
+      "started": "已为 {{week}} 启动。运行结束后记录会显示在这里。",
+      "refused": "未启动:{{reason}}"
+    }
   }
 }

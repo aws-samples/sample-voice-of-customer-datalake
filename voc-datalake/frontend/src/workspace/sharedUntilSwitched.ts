@@ -12,7 +12,6 @@
  * @module workspace/sharedUntilSwitched
  */
 import i18n from 'i18next'
-import type { ServerWorkspace } from '../api/workspacesApi'
 import { apiErrorCode } from '../lib/errors'
 import { useCurrentWorkspace } from './currentWorkspace'
 import { useServerWorkspace } from './useMyWorkspaces'
@@ -24,16 +23,11 @@ function useCurrentAnswer() {
   return { workspace, server: useServerWorkspace(workspace?.id ?? null) }
 }
 
-/** Whether the server's answer says the current workspace still shows the deployment's projects. */
-function projectsShared(answer: ServerWorkspace): boolean {
-  return answer.projects_shared === true
-}
-
 /** Whether the current workspace still shows and writes the deployment's projects (the projects' switch off): false
  *  outside a workspace, until the server answers, for an answer about another workspace, and when it says no. */
 export function useProjectsShared(): boolean {
   const { workspace, server } = useCurrentAnswer()
-  return workspace !== null && server.data?.id === workspace.id && projectsShared(server.data)
+  return workspace !== null && server.data?.id === workspace.id && server.data.projects_shared
 }
 
 /** A new project's refusal here: in a workspace, until the server says its projects are its own (unknown counts as
@@ -41,7 +35,7 @@ export function useProjectsShared(): boolean {
 export function useProjectWriteRefused(): boolean {
   const { workspace, server } = useCurrentAnswer()
   if (workspace === null) return false
-  return server.data?.id !== workspace.id || projectsShared(server.data)
+  return server.data?.id !== workspace.id || server.data.projects_shared
 }
 
 /** Whether the server's answer about the current workspace failed (a new project stays refused then). */

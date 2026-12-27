@@ -164,4 +164,7 @@ filter: the reviews of one day are equal candidates for that day's share of the 
 lands on a day takes that day's next-best review by band (high, medium, low, unrated). Every day keeps
 exactly its share, a day of only `low` reviews is still sampled, a pool with one band throughout is the
 plain even sample, and the sample stays nested (pages and trims are unchanged). A channel-filtered
-sample reads through `gsi5-by-channel`, which does not project the band, so it has no tiebreak.
+sample reads through `gsi5-by-channel`, which does not project the band, so it reads each row's band from the table
+by its key (a BatchGetItem projected to the key and the band, 100 keys a call, for a pool of at most 5,000 rows;
+`feedback_sampling.py` `_with_bands`). A larger channel pool, or one whose read budget runs out first, keeps no band
+at all and is the plain even sample (logged), since bands on part of a day would favour that part.

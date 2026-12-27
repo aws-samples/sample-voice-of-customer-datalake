@@ -1,6 +1,8 @@
-"""The scheduled cross-run Learn pass's weekly record, read (7.53.00; included by ``api/agents_handler.py``).
+"""The scheduled cross-run Learn pass's weekly record, read (7.53.00; included by ``api/agents_handler.py``), and since
+8.00.00 (G204) this week's pass started by hand.
 
-    GET /agents/engineering/learn?flow=<flow>&week=<yyyy-Www>   -> {flow, week, weeks, key, record, label, model_text}
+    GET  /agents/engineering/learn?flow=<flow>&week=<yyyy-Www>   -> {flow, week, weeks, key, record, label, model_text}
+    POST /agents/engineering/learn  {flow}                       -> 202 {flow, week, status: asked}
 
 The pass (``engineering/learning/cross_run.py``: voc-engineering-runtime's ``learn_cross_run``, on its weekly schedule
 while ``-c engineeringCrossRunLearn=weekly``) writes one record per flow and ISO week, create-only, at
@@ -32,10 +34,16 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import engineering_agent_runs as eng_runs
+from shared.agents_store import require_agents_table
+from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_agents_on
+from shared.engineering_audit import audited
 from shared.engineering_gate import require_engineering_admin
-from shared.exceptions import NotFoundError, ServiceUnavailableError, ValidationError
+from shared.exceptions import ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
+from shared.request_body import json_object_body
+from shared.route_answers import json_response
 
 __all__ = ['app']
 
@@ -142,3 +150,57 @@ def get_cross_run_learn() -> dict[str, Any]:
         raise NotFoundError(NOT_FOUND)
     return {'flow': flow, 'week': week, 'weeks': weeks[:MAX_WEEKS], 'key': key, 'record': record,
             'label': cross_run.MODEL_LABEL, 'model_text': list(cross_run.MODEL_TEXT)}
+
+
+#: The Agents API's copy of ``-c engineeringCrossRunLearn`` (lib/stacks/engineering-cross-run.ts ``crossRunLearnEnv``):
+#: ``off`` refuses a hand start, as the schedule is disabled.
+CROSS_RUN_LEARN_ENV: Final = 'ENGINEERING_CROSS_RUN_LEARN'
+LEARN_OFF: Final = ('The cross-run Learn pass is off in this deployment (-c engineeringCrossRunLearn=off): turn it on to '
+                    'start it by hand.')
+
+
+@app.post('/agents/engineering/learn')
+@tracer.capture_method(capture_response=False)
+def start_cross_run_learn():
+    """``{flow}`` → 202 ``{flow, week, status: asked}`` (8.00.00, G204): this week's pass of the flow, started now by an
+    administrator through voc-engineering-start's ``learn_now`` (engineering/runtime/learn_now.py: handed on as the
+    schedule's own invocation, so it is the same pass, once a week per flow, its call booked to Learn's share of the
+    flow's monthly budget and skipped when that share is spent or the flow's Learn is off). 409 ``learn_off`` while the
+    deployment's pass is off, 409 ``already_ran`` when this week's record exists; recorded in the scope's
+    engineering audit."""
+    bucket = os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
+    if not (engineering_agents_on() and bucket):
+        raise NotFoundError(NOT_FOUND)
+    caller = require_engineering_admin(app.current_event.raw_event)
+    from engineering.learning import cross_run
+    from shared.aws import get_s3_client
+
+    body = json_object_body(app)
+    if set(body) != {'flow'}:
+        raise ValidationError('the body is {flow}')
+    try:
+        prefix = cross_run.flow_prefix(body['flow'])
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    flow = str(body['flow'])
+    if os.environ.get(CROSS_RUN_LEARN_ENV, 'weekly') == 'off':
+        return json_response(409, {'error': LEARN_OFF, 'code': 'learn_off'})
+    week = cross_run.week_of(datetime.now(UTC))
+    try:
+        ran = week in _weeks(get_s3_client(), bucket, prefix)
+    except (ClientError, BotoCoreError) as exc:
+        raise ServiceUnavailableError(UNREADABLE) from exc
+    if ran:
+        return json_response(409, {'error': f'This week\'s pass of {flow} has run already: its record is {week}\'s.',
+                                   'code': 'already_ran', 'week': week})
+    function = os.environ.get(eng_runs.START_FUNCTION_ENV, '')
+    if not function:
+        raise ServiceUnavailableError('Learn cannot be started from here: the deployment names no start function')
+    answer = audited(require_agents_table(), 'learn.started', by=caller.subject, ids={'flow': flow, 'week': week},
+                     write=lambda: eng_runs.ask_start(
+                         _start_client(), function, {'action': 'learn_now', 'flow': flow, 'actor': caller.subject},
+                         answers=frozenset({'asked'}), failed='the Learn pass could not be started',
+                         again='start it again: a pass runs once a week, so a second start does nothing new'),
+                     refusals=(ConflictError,))
+    logger.info('engineering: a cross-run Learn pass started by hand', extra={'flow': flow, 'week': week})
+    return json_response(202, {'flow': flow, 'week': answer.get('week') or week, 'status': 'asked'})

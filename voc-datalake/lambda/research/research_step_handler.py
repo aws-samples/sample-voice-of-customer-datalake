@@ -60,6 +60,7 @@ from shared.prompts import (
     get_response_language_instruction,
 )
 from shared.research_title import research_document_title
+from shared.subcategory_scope import subcategory_selection
 from shared.tables import get_feedback_table, get_projects_table
 from shared.web_search import is_web_search_configured
 from shared.ws_repo import WorkspaceScope, event_scope
@@ -496,6 +497,8 @@ def step_initialize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
         'sources': validate_string_list(config.get('sources'), 'sources'),
         'categories': validate_string_list(config.get('categories'), 'categories'),
         'sentiments': validate_string_list(config.get('sentiments'), 'sentiments'),
+        # (8.00.00) The subcategories its categories are narrowed to (an agent's scope), checked as the route does.
+        **subcategory_selection(config),
         'days': config.get('days', RESEARCH_FEEDBACK_DAYS),
         # Step Functions execution input is an unvalidated boundary (anyone
         # with StartExecution can pass arbitrary JSON), so validate here

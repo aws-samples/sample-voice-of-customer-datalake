@@ -130,8 +130,8 @@ complete minimal example:
 | `setup` | No | `{title, color?, steps (≤ 15)}`; color `blue`, `orange`, `green` or `gray` | Setup instructions on the card |
 | `secrets` | Yes in practice | Keys match `^[a-z][a-z0-9_]*$` (≤ 64), values are strings | Keys and default values seeded into the shared secret ([Secrets](#secrets)) |
 | `version` | No | `X.Y.Z` | Shown in the UI manifest |
-| `minPlatformVersion` | No | `X.Y.Z` | Format-checked only; not compared with the platform version |
-| `integrity` | No | `{ingestor?, webhook?}` as `sha256-<hex>` | Optional code hashes ([Tooling](#tooling)) |
+| `minPlatformVersion` | No | `X.Y.Z` | The platform release the plugin needs: a manifest that names a later one than the repo-root `package.json` `version` fails the load, so the synth stops (each part compared as a number, `8.00.00` = `8.0.0`) |
+| `integrity` | No | `{ingestor?, webhook?}` as `sha256-<hex>` | Code hashes, verified on every load when recorded ([Tooling](#tooling)) |
 | `capabilities` | No | `{updatesItems?: boolean}`, no other key (a misspelt one fails the load) | What the platform does differently for this source's records ([Capabilities](#capabilities)) |
 
 A **safe string** is at most 256 characters, has no control characters and does not contain
@@ -169,9 +169,10 @@ only when invoked: by **Run now**, by an S3 trigger, or by the API (`s3_import` 
 | `memory` | 256 | 128-1024 MB: the receiver's Lambda memory (pin it in `lib/sizing/policy.ts` too) |
 
 The route is always `/webhooks/<id>`, whatever `path` says. `signatureHeader` and
-`signatureMethod` are validated but CDK does not act on them: the handler verifies the request
-([Writing a webhook](#writing-a-webhook)). Set `path` to `/webhooks/<id>` so the manifest matches
-the route.
+`signatureMethod` are informational, by design: CDK never acts on them, because the handler verifies
+the request ([Writing a webhook](#writing-a-webhook)) and a signature scheme is more than a header
+name; they stay accepted so a manifest that names them keeps loading. Set `path` to `/webhooks/<id>`
+so the manifest matches the route.
 
 ### `infrastructure.s3Trigger`
 
@@ -185,10 +186,18 @@ The trigger needs an enabled ingestor. The ingestor gets read access to the impo
 
 ### Capabilities
 
-Platform code should not branch on a plugin id (TENETS.md tenet 5): a source that needs different
-handling declares it in its manifest, and the stacks render the declaration into what the platform
-reads. The one grant still keyed on an id is the `github_issues` GitHub App sign-in
-([Roles](#ingestor-vocingestionstack)).
+Platform code never branches on a plugin id (TENETS.md tenet 5): a source that needs different
+handling declares it in its manifest, and the platform finds the plugin by the declaration. Since
+8.00.00 the manifest generator (`npm run generate:manifests`, `scripts/generate-manifests.ts`) writes
+every plugin's capabilities (`lib/plugin-capabilities.ts`) to `lambda/shared/plugin_capabilities.json`
+(the Python Lambdas, `lambda/shared/plugin_capabilities.py`), `lambda/stream/src/plugin-capabilities.json`
+(the assistant, and the web app's assistant cards through `@stream/plugin-capabilities`) and each entry's
+`capabilities` in `frontend/src/plugins/manifests.json` (`frontend/src/plugins/capabilities.ts`);
+`lib/plugin-capabilities.test.ts` fails when one differs from the manifests (regenerate and commit). The
+stacks read the manifests themselves. Two guards fail on a string literal whose whole text is a bundled
+plugin's id anywhere in deployed code: `lib/no-plugin-id-branches.test.ts` (the stacks, the CDK app, the
+web app, the assistant) and `lambda/shared/test/test_no_plugin_id_branches.py` (`lambda/` and
+`plugins/_shared/`). A plugin's own folder and tests may name ids.
 
 | Declaration | Read by | Effect | Declared by |
 |-------------|---------|--------|-------------|
@@ -196,6 +205,12 @@ reads. The one grant still keyed on an id is the `github_issues` GitHub App sign
 | `infrastructure.ingestor.jobNotices` | `ingestion-stack.ts`, `ingestion-roles.ts` | Dedicated role + the `jobs` publish policy and host; a reprocess run's end reaches its starter (docs/realtime.md) | `s3_import` |
 | `infrastructure.ingestor.bedrock` / `browser` / `webSearch` | `ingestion-roles.ts` | Dedicated role with the Bedrock / browser / web search grants | `bedrock`: `web_reviews`, `synthetic_reviews`; `browser`, `webSearch`: `web_reviews` |
 | `infrastructure.webhook.memory` | `api-stack.ts` | Receiver MemorySize | `github_issues` (512) |
+| `capabilities.issueAnalytics` | `GET /metrics/github` (`lambda/shared/github_metrics.py` `ISSUE_SOURCE`), the release watch, the engineering agents' issue triggers, the assistant's `get_metrics` issues metric, the dashboard's issues panel | Its records are issues with releases and labels (`issue_attributes`), which the issue analytics read | `github_issues` |
+| `capabilities.scraperConfigs` | the scrapers and integrations APIs (`/scrapers`, the `configs` checks), the Source policies page, the source picker | Its settings are a list of scrapers, each checked by the scraper rules and the URL policy; its reviews carry each scraper's name, never the plugin's id | `webscraper` |
+| `capabilities.connectors` `{identityField, kind, sourceSuffix?}` | `/integrations/{source}/apps` and `GET /scrapers/connectors`, the assistant's `create_app_connector`, the Data sources page | A multi-instance plugin: `kind` `app_store` / `google_play` (an app, its reviews under `<app_name><sourceSuffix>`) or `review_page` (a target the route checks and mints a source id for); `identityField` names the same app or page twice | `app_reviews_ios` (`app_id`, `app_store`, `_iOS`), `app_reviews_android` (`package_name`, `google_play`, `_Android`), `web_reviews` (`url`, `review_page`) |
+| `infrastructure.ingestor.githubAppSignIn` | `ingestion-roles.ts`, `engineering-app-tokens.ts`, the engineering agents' issues source | With the engineering agents on: a dedicated role that may invoke the GitHub App token function, its name in `ENGINEERING_APP_TOKENS_FUNCTION`, the webhook's App secrets; one plugin at most | `github_issues` |
+| `infrastructure.s3Trigger` | the S3 import API (`lib/stacks/api-s3-import-lambda.ts`), the integrations API (Run now refused in a workspace), the source picker (admin-only) | The S3 import: one plugin exactly | `s3_import` |
+| `infrastructure.ingestor.browser` | the design capture (`lib/stacks/design-capture.ts`), which reuses its browser modules | One plugin exactly | `web_reviews` |
 
 Every declaration is off by default. `updatesItems` is read from every loaded plugin, enabled or
 not (`processing-stack-consolidated.ts`).
@@ -313,10 +328,11 @@ Plugins that need nothing else share one role. A plugin gets its own role when i
   under every inference scope;
 - `jobNotices: true`: the `jobs` publish policy.
 
-One grant is keyed on a plugin id rather than a manifest declaration: with the engineering agents on
-(the default; `-c engineeringAgents=false` opts out), `github_issues` gets its own role with
-`lambda:InvokeFunction` on the GitHub App token function (`voc-engineering-app-tokens`) and its name in
-`ENGINEERING_APP_TOKENS_FUNCTION` ([github-issues.md](github-issues.md)).
+- `githubAppSignIn: true` (since 8.00.00 a declaration, no longer keyed on the plugin's id): with the
+  engineering agents on (the default; `-c engineeringAgents=false` opts out), its own role with
+  `lambda:InvokeFunction` on the GitHub App token function (`voc-engineering-app-tokens`) and its name in
+  `ENGINEERING_APP_TOKENS_FUNCTION` ([github-issues.md](github-issues.md)); the same grant as before, for
+  `github_issues`.
 
 An app-review run (`app_reviews_ios`, `app_reviews_android`) continues a long run in a new invocation
 of its own function, with the grant its schedule brings; each part of a run in a workspace carries its
@@ -381,8 +397,11 @@ costs no extra secret read.
 Load: the `{ws}` route has one stage throttle for every workspace together (API Gateway keys a method
 setting by resource path, not by the path's value), so a busy or hostile sender to one workspace's
 endpoint can push other workspaces' deliveries into 429s, never the deployment's route. The plugin's
-scheduled ingestor then fills the gap. A throttle per workspace would need a usage plan or a WAF rule
-per workspace.
+scheduled ingestor then fills the gap. This stays by design (8.00.00): the throttle refuses before any
+Lambda runs, so a counter per workspace in DynamoDB could not keep one workspace's deliveries from
+another's 429s (it would only add a write to every delivery); a throttle per workspace would need a usage
+plan or a WAF rule per workspace, a fixed cost (tenet 7). A delivery's volume is the sender's own events,
+and each one is signed with the workspace's own secret.
 
 `/webhooks/<id>` stays deployment-wide; once the deployment has been moved into a workspace with the
 migration, its deliveries go to that workspace. The source card in the web app shows the address of its scope
@@ -498,12 +517,15 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
    itself first:
    - web reviews and GitHub keep a reserve;
    - app reviews checks its budget between apps and, inside an app, between its storefronts and pages,
-     keeping time to send what it holds (a collection cut short moves none of the app's watermarks,
-     and its first storefront is always started);
+     keeping time to send what it holds (a collection cut short moves none of the app's dated watermarks,
+     and its first storefront is always started); since 8.00.00 it keeps where it stopped as the app's backfill
+     cursor (`plugins/_shared/backfill_cursor.py`, [mobile-app-reviews.md](mobile-app-reviews.md)) and the app's
+     next collection goes on from there;
    - the webscraper starts no page with less than `RESERVE_SECONDS` (90 s) left. The scraper it stops
      in keeps its `last_run` and its place (`scraper_<id>_resume`), and the ones after it wait for the
-     next run. That run takes the longest-waiting scrapers first, and a scraper with a place reads on
-     from it to its end (a pass that ends clears it); its pages before the place wait one pass.
+     next run. That run takes the longest-waiting scrapers first, and a scraper with a place reads its
+     first page (the newest on a listing, 8.00.00), then on from the place to its end (a pass that ends
+     clears it).
 
    Web reviews gives a resumed read's page up after three failed reads of it in a row
    (`MAX_FAILED_RUNS`), or six that lost the browser (`MAX_LOST_RUNS`, counted apart).
@@ -523,13 +545,28 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
      holds the watermarks back for two runs and is dropped on its third in a row (`MAX_REFUSED_RUNS`):
      counted (`IngestSetAside` with `outcome=dropped`), named on the completed run's row,
      `<id>: dropped, SQS refused it (<code>) on <n> runs in a row; no raw copy was kept by the source's
-     policy (<source>)`, and the watermarks move. Counts are of each try, so an item dropped on a run
+     policy (<source>)`, and the watermarks move. Since 8.00.00 a **redact** source's message is first
+     kept in quarantine (`lambda/shared/quarantine.py`), as the policy left it (redacted), and the line
+     ends `; its redacted message is kept at <key>`: `quarantine/<source>/<YYYY>/<MM>/<DD>/<stem>/<sha16>.json`,
+     or the same under a workspace's `ws/<ws>/` for a run in one. The object is write-once (a message
+     dropped again maps to the same key) and never expires: only voc-retention deletes it (a source's
+     retention window, an erasure by any field, a whole-source erasure:
+     `lambda/jobs/retention/quarantine.py`), and a workspace's hard delete with the rest of `ws/<ws>/`; a
+     workspace's export carries it. Data explorer shows it read-only. A quarantine write that fails, or no
+     `RAW_DATA_BUCKET`, fails the run (its watermarks stay back), so nothing is dropped unkept. A
+     **summary-only** source's message is never kept, by design: that policy stores derived fields only. Counts are of each try, so an item dropped on a run
      that then fails for another cause is counted again on the next. A completed run marks the item
      dropped, so the same item read again is dropped at once and only logged. Its runs in a row are
      counted by item id under the source's `refused_runs` watermark, written at once (a failed run keeps
      it; the newest 200 items kept). A run that completes ends the count of each item it handed on and
      did not drop, and only theirs, so a run in parts (app reviews) keeps the other parts' counts. An
-     item whose id changes every run never reaches the bound and holds the source back.
+     item whose id changes every run never reaches its own bound, so the source's runs in a row held
+     back by such items are counted too, under its `refused_held_runs` watermark (8.00.00): on the
+     source's third the run drops every such item it holds back, named
+     `<id>: dropped, SQS refused it (<code>) while its source was held back 2 runs in a row by refused
+     items; …` and counted the same way, and its watermarks move. A completed run that did so marks the
+     source, so the next run drops such an item at once (named and counted: its id is new); a completed
+     run with no such item ends the count.
    - Anything else holds the watermarks back and counts no refused run: a throttle, a timeout, access
      denied, a KMS key's error, a code not listed, a response that does not account for its entries, a
      refused item with no raw object for another cause (no `RAW_DATA_BUCKET`, a raw write that failed),
@@ -570,6 +607,7 @@ way before it propagates. See [Secrets](#secrets).
 | `brand_handles_matched` | No | Up to 10 strings |
 | `dimensions` / `tags` | No | Values the source already knows; the processor keeps only what the dimensions config admits ([dimensions.md](dimensions.md)) |
 | `issue_attributes` | No | Issue-tracker fields (`github_issues`) |
+| `refresh_only` | No | `True` with `issue_attributes`: a refresh of the stored copy alone, never a new item (8.00.00) |
 | `radar_brand_key` | No | The Radar brand the source's config names; its reviews go to Radar, not to feedback ([radar.md](radar.md)) |
 | `source_platform_override` | No | Archive and send under a different source id |
 
@@ -636,7 +674,11 @@ that polls the same items, as `github_issues` does, so the processor's de-duplic
 ## The queue message contract
 
 The processor validates every message against `IngestMessage` in `lambda/shared/ingest_schemas.py`
-(Pydantic, unknown fields forbidden). A message that fails is logged to the `LOGS#validation#<source>`
+(Pydantic, unknown fields forbidden). Since 8.00.00 a producer never sends one: the source policy every
+producer calls first folds each top-level field `IngestMessage` does not declare into `metadata`
+(`lambda/shared/message_fold.py`: at most 20 fields and 16 KiB, flat values only, a string cut to 1,000 characters,
+never over a metadata key the message has or one the schema declares; a field left out is logged by name), so the
+policy's redaction covers it. A rating of 0 is read as no rating (the field left out), never as a 0 score. A message that fails is logged to the `LOGS#validation#<source>`
 rows read by `GET /logs/validation`, counted in `ValidationFailures` and goes to
 `voc-processing-dlq` after three receives.
 
@@ -653,6 +695,9 @@ rows read by `GET /logs/validation`, counted in `ValidationFailures` and goes to
 | `dimensions` | ≤ 10 entries; keys ≤ 32, values ≤ 64 chars |
 | `metadata` | Typed keys (`MessageMetadata`) and other flat keys: keys ≤ 64 chars, primitive values ≤ 1,000 chars; ≤ 192 KiB in all as UTF-8 JSON (`MAX_METADATA_BYTES`) |
 | `s3_raw_uri` | ≤ 512 chars |
+| `issue_attributes` | Issue-tracker sources only (`IssueAttributes`: kind, repo, number, labels, …) |
+| `refresh_only` | With `issue_attributes` only: refreshes the stored item in place and never stores a new one (an issue that left its source's filter, 8.00.00) |
+| The whole message | What the item stores of it (every field but an inline `raw_data`, as UTF-8 JSON) ≤ 340 KiB (`MAX_STORED_MESSAGE_BYTES`: DynamoDB's 400 KB item less 60 KiB for the enrichment), refused before any model call; the widest a real source sends is about 330 KB |
 
 The base classes build conforming messages. Code that builds messages by hand must stay inside
 these limits.
@@ -855,9 +900,9 @@ offers `synthetic` plugins as generators.
 
 The card shows the plugin's name and description from the locale files, not the manifest. Add
 `pluginCopy.<camelCaseId>.name` and `.description` to `frontend/public/locales/<lang>/settings.json`
-in all nine locales (`de`, `en`, `es`, `fr`, `ja`, `ko`, `pl`, `pt`, `zh`), and the id to
-`PLUGIN_COPY_KEYS` in `frontend/src/plugins/pluginCopy.ts`. `pluginCopy.test.tsx` fails for a
-manifest without them.
+in all nine locales (`de`, `en`, `es`, `fr`, `ja`, `ko`, `pl`, `pt`, `zh`): `frontend/src/plugins/pluginCopy.ts`
+builds the key from the id (since 8.00.00 no table lists the ids). `pluginCopy.test.tsx` fails for a
+manifest without them. A plugin's own source (`source_platform` equal to its id) takes its manifest's icon.
 
 ## Tooling
 
@@ -865,14 +910,16 @@ Run these from the repository root (they forward to `voc-datalake/`):
 
 | Command | What it does |
 |---------|--------------|
-| `npm run validate:plugins` | Loads and validates every manifest, prints a summary; `--verify-integrity` (run in `voc-datalake/`: `npx ts-node scripts/validate-plugins.ts --verify-integrity`) also checks recorded hashes |
+| `npm run validate:plugins` | Loads and validates every manifest (the platform release each needs and every recorded hash included), prints a summary |
 | `npm run generate:manifests` | Regenerates `frontend/src/plugins/manifests.json` |
 | `npm run generate:config` | `generate:manifests` plus the menu config |
 | `cd voc-datalake && npm run generate:integrity [-- <id>]` | Writes `integrity` hashes into manifests |
 
 An integrity hash is the SHA-256 of every `.py` file under `ingestor/` or `webhook/` (sorted,
-`__pycache__` excluded). The synth does not verify hashes, and no bundled manifest records one; use
-them when you review third-party plugin code and want to detect later edits.
+`__pycache__` excluded). Every load verifies a recorded hash, the synth's included, so a plugin whose
+code changed after its hash was recorded fails the synth until `generate:integrity` records it again;
+a manifest that records none is not checked, and no bundled manifest records one. Record them when you
+review third-party plugin code and want later edits to stop the deploy.
 
 Plugin tests are pytest files under the plugin folder. `plugins/conftest.py` sets fake environment
 variables and blocks real AWS calls. Run one plugin's tests with

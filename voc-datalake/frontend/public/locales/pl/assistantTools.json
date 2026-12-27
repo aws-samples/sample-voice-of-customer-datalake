@@ -228,9 +228,9 @@
         "jsonld": "JSON-LD (ustrukturyzowane dane opinii)"
       },
       "store": {
-        "web_reviews": "Strona z opiniami",
-        "app_reviews_ios": "Apple App Store (iOS)",
-        "app_reviews_android": "Google Play (Android)"
+        "review_page": "Strona z opiniami",
+        "app_store": "Apple App Store (iOS)",
+        "google_play": "Google Play (Android)"
       },
       "sort": {
         "most_recent": "Najnowsze",
@@ -264,7 +264,8 @@
         "max_reviews": "Limit opinii",
         "radar_brand": "Źródło Radar",
         "id": "ID",
-        "app_id": "ID aplikacji w App Store"
+        "app_id": "ID aplikacji w App Store",
+        "ignore_robots_txt": "robots.txt"
       },
       "nothingSaved": "Nic nie zostanie zapisane, dopóki nie zatwierdzisz.",
       "savedFields": "Pola, które zostaną zapisane",
@@ -276,7 +277,9 @@
       "none": "Brak",
       "notSet": "Nie ustawiono",
       "unchangedFields_few": "{{count, number}} niezmienione pola",
-      "unchangedFields_many": "{{count, number}} niezmienionych pól"
+      "unchangedFields_many": "{{count, number}} niezmienionych pól",
+      "robotsHonoured": "Respektowany: strony, których witryna zabrania, są pomijane",
+      "robotsIgnored": "Ignorowany: strony, których zabrania robots.txt witryny, są pobierane"
     },
     "users": {
       "userFields": "Dane użytkownika",
@@ -692,6 +695,15 @@
     "set_prototype_walkthrough": {
       "title": "Zapisz przewodnik prototypu",
       "titleRemove": "Usuń przewodnik prototypu"
+    },
+    "restore_document_version": {
+      "title": "Przywróć wcześniejszą wersję"
+    },
+    "update_prototype_pin": {
+      "title": "Odpowiedz na pinezkę prototypu",
+      "titleReply": "Odpowiedz na pinezkę testera",
+      "titleResolve": "Rozwiąż pinezkę testera",
+      "titleReopen": "Otwórz ponownie pinezkę testera"
     },
     "draft_feedback_form": {
       "title": "Utwórz formularz opinii",

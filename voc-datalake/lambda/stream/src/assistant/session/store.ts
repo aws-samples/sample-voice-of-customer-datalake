@@ -22,7 +22,7 @@ import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { MessageSchema } from '@ag-ui/core/schemas';
 import type { Message } from '@ag-ui/core';
 import { z } from 'zod';
-import { callerPartition, cancelKey, conversantKey, sessionKey } from './record.js';
+import { callerPartition, conversantKey, sessionKey, type ConversationKey } from './record.js';
 import type { PutOutcome } from './writer.js';
 import { WorkspaceNotFoundError, type SessionOwner } from './workspace-member.js';
 import type { WorkspaceStatusCheck } from './workspace-status.js';
@@ -38,8 +38,9 @@ export interface SessionStore {
   load(owner: SessionOwner, threadId: string): Promise<StoredSession | null>;
   /** Conditional put scoped to `owner`'s partition; refused when the stored revision is not older. */
   put(owner: SessionOwner, item: Record<string, unknown>, revision: number): Promise<PutOutcome>;
-  /** The user pressed Stop on this run: chat_handler's cancel marker names `runId`. */
-  cancelRequested(owner: SessionOwner, threadId: string, runId: string): Promise<boolean>;
+  /** The user pressed Stop on this run: chat_handler's cancel marker at `key` (record.ts `cancelKey`, or
+   *  `enteredCancelKey` for an entered platform admin's run, session/cancel.ts `stopKeyFor`) names `runId`. */
+  cancelRequested(key: ConversationKey, runId: string): Promise<boolean>;
 }
 
 /** What the store needs of a document client. */
@@ -122,10 +123,10 @@ export function createDynamoSessionStore(
         ...(customTitle === undefined ? {} : { customTitle }),
       };
     },
-    async cancelRequested(owner, threadId, runId) {
+    async cancelRequested(key, runId) {
       const response = await client.send(new GetCommand({
         TableName: tableName,
-        Key: cancelKey(owner, threadId),
+        Key: key,
         ProjectionExpression: '#run',
         ExpressionAttributeNames: { '#run': 'run_id' },
       }));

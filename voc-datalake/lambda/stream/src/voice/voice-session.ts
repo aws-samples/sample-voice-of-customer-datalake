@@ -5,8 +5,9 @@
  * tool) and whether its turns are cited (the persona's, turn-citations.ts); everything below is the same for both.
  *
  * - Start: the session row goes `minted` → `live` once (store.ts `activate`: the presigned URL is single use and
- *   taken until the row's `connect_by`, its minute and 10 s for the clocks), then the projects API's input is read and
- *   must name this session and its signed scope; any refusal, a first connection past `connect_by` included, is
+ *   taken until the row's `connect_by`, its minute and 10 s for the clocks), then the projects API's input is read
+ *   through the evidence link the same update answers (evidence-link.ts) and must name this session and its signed
+ *   scope; any refusal, a first connection past `connect_by` and a missing or expired link included, is
  *   `ended {refused}` and close 1008. Then the first stream opens and the browser hears `ready`.
  * - Rollover: a Bedrock stream lasts at most 8 minutes, so at the persona's first finished turn after 7:00 of a
  *   stream's life (or at 7:45 whatever it is doing) a new stream opens with the same prompt and the conversation so far
@@ -35,6 +36,7 @@ import { errorName } from '../lib/error-name.js';
 import { CitationBudget } from './citation-cost.js';
 import { Conversation } from './conversation.js';
 import { isBusyError, SonicStream, type SonicTransport } from './bedrock-stream.js';
+import { EvidenceLinkError } from './evidence-link.js';
 import { logEvent } from './log.js';
 import { Meter, centsOf } from './meter.js';
 import { GOODBYE_TURN, sessionSetup } from './prompt.js';
@@ -189,11 +191,12 @@ export class VoiceSession {
     const { sessionId, scope } = this.ids;
     try {
       if (!SESSION_ID.test(sessionId) || !SCOPE_ID.test(scope)) return refused;
-      this.prefix = await this.deps.store.activate(sessionId, new Date(this.deps.clock.now()));
-      if (this.prefix === undefined) return refused;
+      const activated = await this.deps.store.activate(sessionId, new Date(this.deps.clock.now()));
+      if (activated === undefined) return refused;
+      this.prefix = activated.prefix;
       this.activated = true;
       this.startedAt = this.deps.clock.now();
-      const input = parseSessionInput(await this.deps.store.loadInput(this.prefix), sessionId, scope);
+      const input = parseSessionInput(await this.deps.store.loadInput(activated, new Date(this.startedAt)), sessionId, scope);
       if (input === undefined) return refused;
       if (this.endRequested()) return undefined;
       this.begin(input);
@@ -205,6 +208,8 @@ export class VoiceSession {
       return undefined;
     } catch (error) {
       logEvent('session_failed', { session_id: sessionId, error: errorName(error) });
+      // A missing, foreign or expired evidence link (evidence-link.ts): the browser reads it as a link to start again.
+      if (error instanceof EvidenceLinkError) return refused;
       return { reason: isBusyError(error) ? 'busy' : 'error', code: VOICE_CLOSE.error };
     }
   }

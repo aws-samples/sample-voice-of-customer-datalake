@@ -10,7 +10,8 @@
  *   - the stack's workspace-resolution policy (`WORKSPACES_TABLE`) and Cognito AdminListGroupsForUser /
  *     AdminGetUser on the user pool (`USER_POOL_ID`: a platform admin's entry, live-checked);
  *   - aggregates: GetItem / Query (source profiles = the brands, category access
- *     and config, and OUR per-category counters for the comparison);
+ *     and config, and OUR per-category counters for the comparison); PutItem + ConditionCheckItem on one workspace
+ *     id's `WS#{ws}#PLUGIN_CONFIG` (the brand guard a workspace's brand-list save writes, lib/utils/radar-brand-guard-grants.ts);
  *   - lambda:InvokeFunction on `voc-radar-scan` by name ("Scan now", admin);
  *   - ssm:PutParameter / DeleteParameter / GetParameter on exactly the Exa key parameter
  *     (`lib/utils/radar-exa-parameter.ts`; PUT / DELETE /radar/settings/exa-key, admin; GET reads it
@@ -29,6 +30,7 @@ import { RADAR_API_FUNCTION_BASE_NAME, RADAR_SCAN_FUNCTION_BASE_NAME } from '../
 import {
   grantCacheVersionBump, grantWorkspaceRadarVersionBump, RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION,
 } from '../utils/cache-version-grants';
+import { grantBrandGuardWrite } from '../utils/radar-brand-guard-grants';
 import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
 import { grantWorkspaceRadarExaKey, WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
@@ -51,6 +53,7 @@ export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
     } },
   }));
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:BatchGetItem');
+  grantBrandGuardWrite(aggregatesTable, role);
   grantCacheVersionBump(radarTable, role, RADAR_VERSION_PARTITION);
   grantWorkspaceRadarVersionBump(radarTable, role);
   // Inside a workspace every route acts on its Radar (lambda/api/radar_handler.py): the caller's membership, and a

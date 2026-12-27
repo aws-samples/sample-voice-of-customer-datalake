@@ -146,8 +146,12 @@ then are the pages marked read. A browser connection that closes on a later page
 keeps its place, and a new session reads the run's other targets; a resumed read that loses the browser at its own
 page counts that apart (`lost_runs`) and gives its place up only on the sixth such read in a row. A resumed read
 that fails at its own page for any other reason keeps the cursor and counts it (`failed_runs`); the third such read
-in a row gives the place up and says so in the run's errors, and the next read starts at the first page (where, as
-any read, it stops at the pages it read before). A failure on the first page of a fresh read is the target's error
+in a row gives the page up and says so in the run's errors. When the listing numbers its pages (`?page=N`) and the
+next one is within the target's pages, the backfill then goes on at the page after it (8.00.00): the run's error
+says `it is given up, and the next browser read goes on at page N`, and the pages after it are still read. A listing
+that only links its next page cannot be stepped over (a page that never loads gives no link): its place is given up
+and the next read starts at the first page (where, as any read, it stops at the pages it read before). The same
+holds for the sixth lost read. A failure on the first page of a fresh read is the target's error
 and stores no cursor.
 Bedrock web search and the snippets never touch the cursor: they read the page's newest reviews, while the cursor
 is the browser's backfill of the older pages.
@@ -404,8 +408,10 @@ blocked.
 - **A browser profile** (`AWS::BedrockAgentCore::BrowserProfile`, `voc_web_reviews`, on by default): each run's
   session starts from it and is saved into it (`SaveBrowserSessionProfile`) before it is stopped, so the review
   sites' cookies and local storage (consent, the sites' own tokens) carry over to the next run. It is one per
-  deployment, shared by every workspace's runs: the plugin reads public pages only and never signs in, so a
-  profile holds no workspace's data; runs at the same time each save, and the last save wins. A failed save is
+  deployment, shared by every workspace's runs, by design: the plugin reads public pages only and never signs in, so
+  a profile holds no workspace's data (only the review sites' own cookies and consent), and one profile per
+  workspace would make each workspace pass the sites' consent and bot checks again; runs at the same time each save,
+  and the last save wins. A failed save is
   logged and the run goes on. A Lambda runtime whose boto3 does not know profiles starts the session without one.
   `-c webReviewsBrowserProfile=false` keeps no profile: every run starts with no cookies.
 - Not done, on purpose or until measured: blocking images, media or fonts (it changes what the site sees and can

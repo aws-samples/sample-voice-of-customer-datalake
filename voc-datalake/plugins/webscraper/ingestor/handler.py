@@ -23,6 +23,7 @@ from shared.http_utils import MAX_PAGE_BYTES, UnsafeURLError, fetch_public_url
 from shared.invocation_cost import measure_invocation_cost
 from shared.producer_labels import message_labels
 from shared.radar_brands import radar_stamp
+from shared.robots_policy import MAX_LISTED_SKIPS, RobotsPolicy
 from shared.run_rows import scraper_run_partition
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
@@ -51,13 +52,23 @@ _clock = time.monotonic
 
 @dataclass
 class _PagesRead:
-    """What one scraper's pages gave (``_scrape_urls``): its items and pages, their errors, and the page the run's
-    time ran out before (``None``: every page was started)."""
+    """What one scraper's pages gave (``_scrape_urls``): its items and pages, their errors, the pages the site's
+    robots.txt disallows (not fetched), and the page the run's time ran out before (``None``: every page was
+    started)."""
 
     items: int = 0
     pages: int = 0
     errors: list[str] = field(default_factory=list)
+    robots_skipped: list[str] = field(default_factory=list)
     stopped_at: int | None = None
+
+    def robots_fields(self) -> dict:
+        """The run row's ``skipped_by_robots`` (at most MAX_LISTED_SKIPS urls) and its count; nothing when no page
+        was skipped (shared/scraper_run_errors.py ``robots_skipped_view`` reads them back)."""
+        if not self.robots_skipped:
+            return {}
+        return {'skipped_by_robots': self.robots_skipped[:MAX_LISTED_SKIPS],
+                'skipped_by_robots_count': len(self.robots_skipped)}
 
 
 def _scraper_defaults(config: dict) -> dict:
@@ -111,6 +122,8 @@ class WebScraperIngestor(BaseIngestor):
             'Sec-Fetch-User': '?1',
             'Upgrade-Insecure-Requests': '1',
         }
+        #: This run's robots.txt check (RFC 9309, shared/robots_policy.py), for the User-Agent the pages are read with.
+        self._robots = RobotsPolicy(self.headers['User-Agent'])
         # The scraper run rows go through BaseIngestor's aggregates table (seen through the run's workspace, if any).
 
     def _load_scraper_configs(self) -> list:
@@ -486,17 +499,34 @@ class WebScraperIngestor(BaseIngestor):
             return 0, True  # (the config changed since: a pass from its first page)
         return index, True
 
+    def _robots_allow(self, config: dict, url: str) -> bool:
+        """Whether *url* may be fetched: the site's robots.txt allows it (shared/robots_policy.py), or an admin marked
+        the scraper ``ignore_robots_txt`` (a site they own or may scrape regardless). A disallowed page is logged and
+        counted; the run row lists it (``_PagesRead.robots_fields``)."""
+        if config.get('ignore_robots_txt') is True or self._robots.allows(url):
+            return True
+        logger.info(f"Skipping {url}: the site's robots.txt disallows it")
+        metrics.add_metric(name="ScraperPagesSkippedByRobots", unit="Count", value=1)
+        return False
+
     def _scrape_urls(self, config: dict, scraper_id: str, urls: list[str],
                      start: int = 0) -> Generator[dict, None, _PagesRead]:
         """The items of *config*'s pages from *start* (a resumed pass), each page's progress on its run row and a
-        delay after it, until the run's time is up (``_has_time``; the pass's first page is always started); returns
-        what they gave."""
+        delay after it, until the run's time is up (``_has_time``; the pass's first page is always started); a page
+        the site's robots.txt disallows is not fetched (``_robots_allow``); returns what they gave.
+
+        A resumed pass reads the scraper's first page first (8.00.00, ``_pass_order``), then goes on from *start*: a
+        listing's newest reviews are on its first page, so they no longer wait for the pass to end."""
         read = _PagesRead()
-        for index, url in enumerate(urls[start:], start):
-            if index > start and not self._has_time():
+        for position, index in enumerate(_pass_order(len(urls), start)):
+            url = urls[index]
+            if position and not self._has_time():
                 read.stopped_at = index
                 break
             try:
+                if not self._robots_allow(config, url):
+                    read.robots_skipped.append(url)
+                    continue
                 items_before_page = read.items
                 for item in self._scrape_page(config, url):
                     read.items += 1
@@ -525,8 +555,10 @@ class WebScraperIngestor(BaseIngestor):
 
         Out of time, the run ends itself, so its items are sent and its watermarks written (since 7.624.00 they are
         written only by a run that completes). A scraper it stopped in keeps its last run and its place
-        (``scraper_<id>_resume``: its next run reads on from there, ``_resume_at``); the scrapers after it wait for the
-        next run, where the longest waiting go first (``_in_run_order``)."""
+        (``scraper_<id>_resume``: its next run reads its first page, then on from there, ``_resume_at``, 8.00.00); the
+        scrapers after it wait for the next run, where the longest waiting go first (``_in_run_order``). The place is
+        one of the scraper's watermarks, so it is kept in the run's own scope (a workspace's apart, its directory
+        listed)."""
         if not self.scraper_configs:
             logger.warning("No webscraper configurations found")
             if self.execution_id and self.target_scraper_id:
@@ -577,6 +609,7 @@ class WebScraperIngestor(BaseIngestor):
                 'pages_scraped': read.pages,
                 'items_found': read.items,
                 'errors': errors,
+                **read.robots_fields(),
             })
 
             metrics.add_metric(name=f"Scraper_{scraper_id}_Items", unit="Count", value=read.items)
@@ -584,6 +617,12 @@ class WebScraperIngestor(BaseIngestor):
             if read.stopped_at is not None:
                 logger.warning(f"Out of time in scraper {scraper_name}: the ones after it wait for the next run")
                 break
+
+
+def _pass_order(pages: int, start: int) -> list[int]:
+    """The indexes of a pass's pages in the order it reads them: from the first, or, resumed at *start*, the first
+    page (the newest on a listing) and then from *start* on; the place a cut pass stores is always one of the latter."""
+    return [0, *range(start, pages)] if start else list(range(pages))
 
 
 def _run_error_text(url: str, error: Exception) -> str:

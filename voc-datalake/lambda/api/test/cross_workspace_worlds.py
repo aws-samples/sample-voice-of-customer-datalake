@@ -2670,6 +2670,11 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('feedback_form_handler.py', 'POST /feedback-forms/<form_id>/test-link'): RouteCase(
         ids=_FORM_IDS, body={}, without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,
         deployment_admins_without_a_workspace=True),
+    # The form's daily response cap (8.00.00): an admin of the place acting as themselves, on that place's form only.
+    ('feedback_form_handler.py', 'POST /feedback-forms/<form_id>/daily-limit'): RouteCase(
+        ids=_FORM_IDS, body={'daily_limit': 20000}, literals={'20000': 'a daily response cap, the same everywhere'},
+        without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,
+        deployment_admins_without_a_workspace=True),
     ('feedback_form_handler.py', 'DELETE /feedback-forms/<form_id>/responses'): RouteCase(
         ids=_FORM_IDS, query={'test': 'true'}, literals={'true': 'the test-responses switch, the same everywhere'},
         without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,

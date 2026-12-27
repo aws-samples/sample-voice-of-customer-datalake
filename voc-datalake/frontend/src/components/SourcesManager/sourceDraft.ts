@@ -10,6 +10,8 @@
 import {
   MANUAL_IMPORT_SOURCE, MAX_RETENTION_DAYS, MAX_SOURCE_PROFILES, MIN_RETENTION_DAYS, SOURCE_ID_RE, defaultSourceProfile,
 } from '../../api/sourceProfilesApi'
+import { SCRAPER_CONFIGS_PLUGIN } from '../../plugins/capabilities'
+import { sourceKey } from '@stream/tools/source-key'
 import { isLegalBasis } from '../../utils/legalBasis'
 import { DEFAULT_RETENTION_DAYS } from './piiPolicy'
 import type { SourceProfile } from '../../api/sourceProfilesApi'
@@ -56,20 +58,28 @@ export function toWire(draft: readonly DraftProfile[]): SourceProfile[] {
 }
 
 /**
- * The web scraper plugin's id is never an item's source: each scraper's reviews
- * carry the SCRAPER'S NAME as `source_platform` (docs/source-policies.md).
+ * The scraper list's plugin's id (its manifest's `capabilities.scraperConfigs`, `@stream/plugin-capabilities`: never a
+ * spelled id) is never an item's source: each scraper's reviews carry the SCRAPER'S NAME as `source_platform`
+ * (docs/source-policies.md).
  */
-const WEB_SCRAPER_PLUGIN_ID = 'webscraper'
+const WEB_SCRAPER_PLUGIN_ID = SCRAPER_CONFIGS_PLUGIN
 
 /**
  * Source ids items really carry: every enabled plugin except the web scraper,
- * `feedback_form`, `manual_import`, and each scraper name that is a valid
- * profile id (a name outside the id format cannot be profiled).
+ * `feedback_form`, `manual_import`, and each scraper name's key in the id format
+ * (`Shop Reviews` → `shop_reviews`, `@stream/tools/source-key`: the profile its
+ * reviews bind to, 8.00.00); a name with no key cannot be profiled.
  */
 export function knownSourceIds(pluginIds: readonly string[], scraperNames: readonly string[] = []): string[] {
   const plugins = pluginIds.filter((id) => id !== WEB_SCRAPER_PLUGIN_ID)
-  const scrapers = scraperNames.filter((name) => SOURCE_ID_RE.test(name))
+  const scrapers = scraperNames.flatMap((name) => sourceKey(name) ?? [])
   return [...new Set([...plugins, ...scrapers, 'feedback_form', MANUAL_IMPORT_SOURCE])]
+}
+
+/** The id a new profile is saved under for what was typed: the name's key when it is outside the id format
+ *  (`Shop Reviews` → `shop_reviews`), so a scraper's own name can be typed; the text as it is when it has none. */
+export function newProfileId(typed: string): string {
+  return sourceKey(typed) ?? typed
 }
 
 /** A new profile's draft row, at `pii` (the page passes the new-profile default, api/sourceProfilesApi.ts `newProfilePii`). */

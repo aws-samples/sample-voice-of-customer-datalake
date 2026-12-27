@@ -740,7 +740,8 @@
     "addLabel": "Añadir un perfil de fuente",
     "add": "Añadir",
     "addHint": "Elija un plugin, feedback_form o manual_import, o escriba un id de fuente de importación como sales_csv.",
-    "scraperHint": "Las reseñas de un web scraper llevan el nombre del scraper como id de fuente, así que solo un scraper con un nombre en este formato (minúsculas, dígitos, _ o -, por ejemplo trustpilot_reviews) puede tener un perfil.",
+    "scraperHint": "Las reseñas de un web scraper llevan el nombre del scraper como fuente. Un nombre fuera del formato de id se asocia por su clave: Shop Reviews a shop_reviews, www.example.com a www_example_com, así que un perfil guardado con ese id se aplica al scraper.",
+    "savedAs": "Se guarda como {{id}}: las reseñas de una fuente con este nombre toman su perfil.",
     "problems": {
       "tooMany": "Como máximo {{max, number}} perfiles de fuente.",
       "tooManyWindows": "Como máximo {{max, number}} periodos de conservación.",
@@ -777,6 +778,9 @@
     "jobsTitle": "Borrados recientes",
     "deploymentJobsTitle": "Eliminaciones por correo electrónico de toda la implementación (todos los espacios de trabajo)",
     "noJobs": "Ninguno todavía.",
+    "showOlder": "Mostrar borrados anteriores",
+    "olderLoading": "Cargando borrados anteriores…",
+    "olderFailed": "No se pudieron cargar los borrados anteriores. Inténtalo de nuevo.",
     "counts": "{{items, number}} opiniones y {{objects, number}} objetos sin procesar eliminados",
     "legalBasisShown": "Base legal: {{basis}}",
     "copies": "{{radar, number}} opiniones de Radar eliminadas, {{artifacts, number}} personas o documentos marcados",
@@ -900,7 +904,26 @@
     "notCheckedMore_many": "Solo se muestran los primeros {{count, number}} documentos no revisados: el trabajo tiene más. Revisa el resto a mano.",
     "notCheckedMore_other": "Solo se muestran los primeros {{count, number}} documentos no revisados: el trabajo tiene más. Revisa el resto a mano.",
     "lineageMadeLaterFailed": "Una ejecución posterior hizo las marcas de linaje que esta dejó pendientes; la eliminación en sí sigue fallida: consulta su error.",
-    "waitingForMigration": "En espera mientras el traslado al espacio de trabajo predeterminado termina un paso. El borrado continúa por sí solo."
+    "waitingForMigration": "En espera mientras el traslado al espacio de trabajo predeterminado termina un paso. El borrado continúa por sí solo.",
+    "resolution": {
+      "open": "Resolver con un motivo",
+      "reasonLabel": "Por qué se resuelve esta parte de participantes",
+      "reasonHint": "Se guarda para siempre en el trabajo y en su registro de auditoría, junto a la base legal. Indica un ticket o lo que se corrigió, nunca el nombre ni el correo de la persona.",
+      "submit": "Marcar como resuelto",
+      "cancel": "Cancelar",
+      "failed": "No se resolvió. {{reason}}",
+      "resolved": "Parte de participantes resuelta por un administrador el {{at}}: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Memoria de los agentes: levantar un rechazo",
+      "description": "Un borrado por correo electrónico rechaza para siempre a la persona en la memoria de los agentes de ingeniería. Levántelo cuando se la pueda recordar de nuevo (lo pidió, o se borró una dirección equivocada). El rechazo queda registrado; el levantamiento se registra con su motivo.",
+      "emailLabel": "Correo electrónico de la persona borrada",
+      "reasonLabel": "Por qué se levanta el rechazo",
+      "reasonHint": "Se guarda para siempre en el registro de auditoría. Indique un ticket o la solicitud, nunca el nombre ni el correo de la persona.",
+      "submit": "Levantar el rechazo",
+      "lifted": "Rechazo levantado. La memoria de los agentes puede volver a recordar a esta persona; un nuevo borrado la rechaza de nuevo.",
+      "failed": "No se levantó. {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Base legal",

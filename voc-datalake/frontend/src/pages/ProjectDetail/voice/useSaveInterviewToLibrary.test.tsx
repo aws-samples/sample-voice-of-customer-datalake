@@ -10,7 +10,7 @@ import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
 import { isRecord } from '../../../lib/typeGuards'
 import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
-import { LINK_NOT_IN_A_WORKSPACE } from '../../../workspace/projectLinks'
+import { LINK_UNAVAILABLE_CODE } from '../../../workspace/projectLinks'
 import { Q3_ID, libraryItem } from '../../Library/library-fixtures'
 import { useSaveInterviewToLibrary } from './useSaveInterviewToLibrary'
 
@@ -105,7 +105,8 @@ describe('useSaveInterviewToLibrary', () => {
       'POST /projects/library': (body) => {
         const projectId = projectIdSent(body)
         sent.push(projectId)
-        if (projectId !== null) throw new ApiError(400, LINK_NOT_IN_A_WORKSPACE)
+        // Read by its code, never its words: other words with the code are still the link refusal.
+        if (projectId !== null) throw new ApiError(400, 'Any sentence the server says', LINK_UNAVAILABLE_CODE)
         return PENDING()
       },
       [`POST /projects/library/${Q3_ID}/uploaded`]: () => ({ item: libraryItem() }),
@@ -117,6 +118,10 @@ describe('useSaveInterviewToLibrary', () => {
 
   it('keeps another 400 of the save an error, never retried', async () => {
     await expectRefusedOnce(new ApiError(400, 'This file type cannot be added to the library'))
+  })
+
+  it('keeps a 400 with the link refusal\'s words but no code an error (the code decides, not the sentence)', async () => {
+    await expectRefusedOnce(new ApiError(400, 'Linking a library item to a project is not available in a workspace yet.'))
   })
 
   it('keeps the 409 workspace_required an error, never retried (an unlinked save would land in the deployment)', async () => {

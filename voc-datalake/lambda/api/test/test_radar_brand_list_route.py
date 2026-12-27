@@ -74,6 +74,29 @@ class TestListing:
         status, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/initech')
         assert (status, body['brand']['origin'], body['total']) == (200, 'list', 1)
 
+    def test_outside_a_workspace_fed_by_is_null_the_shared_secret_never_read(self, tables, lambda_context):
+        """G228: the deployment's sources live in the shared secret, which the Radar API never reads."""
+        assert {b['key']: b['fed_by'] for b in _brands(tables, lambda_context)} == {
+            'initech': None, 'acme': None, 'globex': None}
+
+    def test_in_a_workspace_each_brand_names_the_sources_that_feed_it(self, tables, lambda_context):
+        """G228: ``fed_by`` lists the workspace's scrapers, app connectors and review pages naming the brand (read
+        fresh from its config rows), where ``sources`` lists only legacy profiles."""
+        radar, aggregates = tables
+        radar.put_item(Item={**radar_settings_key('brands', workspace=SCOPE),
+                             'brands': [{'label': 'Rival Co.', 'domains': []}, {'label': 'Other', 'domains': []}]})
+        aggregates.put_item(Item={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': 'webscraper', 'configs': json.dumps(
+            [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}, {'id': 's2', 'name': 'Ours'}])})
+        aggregates.put_item(Item={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': 'app_reviews_ios', 'configs': json.dumps(
+            [{'id': 'a1', 'app_name': 'Rival app', 'radar_brand': 'rival-co'}])})
+        with patch.object(radar_handler, '_workspace', return_value=SCOPE), \
+                patch.object(radar_handler, 'route_workspace', return_value=None):
+            listed = _brands(tables, lambda_context)
+            status, overview, _ = _call(tables, lambda_context, 'GET', '/radar')
+        expected = {'rival-co': ['Rival app (app_reviews_ios)', 'Rival reviews (webscraper)'], 'other': []}
+        assert {b['key']: sorted(b['fed_by']) for b in listed} == expected
+        assert (status, {b['key']: sorted(b['fed_by']) for b in overview['brands']}) == (200, expected)
+
 
 class TestSaving:
     def test_only_admins_save_the_list(self, tables, lambda_context):
@@ -168,6 +191,30 @@ class TestSaving:
         status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
                                           [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
         assert status == 200
+
+    def test_a_workspace_save_writes_its_brand_guard_before_the_list(self, tables, lambda_context):
+        """G225: the guard in the sources' partition holds the saved list's keys, so a source save racing this one
+        cannot name the dropped brand (shared/radar_brand_guard.py)."""
+        _, aggregates = tables
+        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
+                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        assert status == 200
+        guard = aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})['Item']
+        assert guard['brands'] == ['rival-co']
+
+    def test_a_refused_workspace_save_writes_no_guard(self, tables, lambda_context):
+        _, aggregates = tables
+        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Other', 'domains': []}],
+                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        assert status == 409
+        assert 'Item' not in aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})
+
+    def test_the_deployment_list_writes_no_guard(self, tables, lambda_context):
+        """The deployment's sources live in the shared secret, which the Radar API never reads: unchecked by design."""
+        _, aggregates = tables
+        status, _, _ = _call(tables, lambda_context, 'PUT', '/radar/brands', claims=ADMIN, body={'brands': LISTED})
+        assert status == 200
+        assert [item for item in aggregates.scan()['Items'] if item.get('sk') == '#RADAR_BRANDS'] == []
 
     def test_saving_the_scan_settings_never_clobbers_the_list(self, tables, lambda_context):
         radar, _ = tables

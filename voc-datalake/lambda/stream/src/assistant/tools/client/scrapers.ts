@@ -9,6 +9,7 @@
  * an id that does not, is refused here. The SPA re-checks right before it
  * executes — a create never overwrites, an update refuses a changed scraper.
  */
+import { CONNECTOR_PLUGINS, connectorPluginOf } from '../../../plugin-capabilities.js';
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 import { stringsAt } from '../server/feedback-shape.js';
@@ -20,6 +21,7 @@ import {
   SCRAPER_LIMITS,
   WEB_REVIEW_PAGES,
   WEB_REVIEW_REVIEWS,
+  connectorKind,
   createAppConnectorArgsSchema,
   createScraperArgsSchema,
   updateScraperArgsSchema,
@@ -71,6 +73,11 @@ const SCRAPER_PROPERTIES: JsonSchemaProperties = {
     description: 'Minutes between scheduled runs; 0 = manual runs only.',
   },
   enabled: { type: 'boolean', description: 'Whether the schedule runs. Leave false unless the user asked to schedule it.' },
+  ignore_robots_txt: {
+    type: 'boolean',
+    description: "true = fetch pages the site's robots.txt disallows. Only when the user says they own the site or may "
+      + 'scrape it regardless; omit otherwise (the scraper honours robots.txt). In update_scraper, false honours it again.',
+  },
   dimension_defaults: { type: 'object', description: 'Dimension values stamped on every review found ({key: value}, from list_dimensions).' },
   tags: { type: 'array', items: { type: 'string' }, maxItems: MAX_LABEL_TAGS, description: 'Tags stamped on every review found.' },
   radar_brand: RADAR_BRAND_PROPERTY,
@@ -125,36 +132,41 @@ function updateScraper(deps: ToolDeps): ClientToolDefinition {
 
 type CreateAppConnectorArgs = z.infer<typeof createAppConnectorArgsSchema>;
 
-const CONNECTOR_LABEL = { app_reviews_ios: 'iOS app', app_reviews_android: 'Android app', web_reviews: 'web reviews' } as const;
+/** How a summary names each kind of connector. */
+const CONNECTOR_LABEL = { app_store: 'iOS app', google_play: 'Android app', review_page: 'web reviews' } as const;
+/** The connector plugins by kind, as the tool's words name them (their manifests' `connectors`, never a spelled id). */
+const IOS = connectorPluginOf('app_store') ?? 'the App Store source';
+const ANDROID = connectorPluginOf('google_play') ?? 'the Google Play source';
+const WEB = connectorPluginOf('review_page') ?? 'the review page source';
 
 const createAppConnector = (deps: ToolDeps) => defineClientTool({
   name: 'create_app_connector',
   pack: 'scrapers',
-  description: 'Add a review connector (admin): app_reviews_ios takes app_id (the numeric App Store id), '
-    + 'app_reviews_android takes package_name (e.g. com.example.app), web_reviews takes url (a public https review '
+  description: `Add a review connector (admin): ${IOS} takes app_id (the numeric App Store id), `
+    + `${ANDROID} takes package_name (e.g. com.example.app), ${WEB} takes url (a public https review `
     + 'page, e.g. a Trustpilot or TripAdvisor page, saved with method auto: the signed browser, then the Amazon Bedrock '
     + 'web index, then AgentCore web search excerpts; call list_review_site_methods first for what this workspace '
     + 'learned of the site), max_pages and max_reviews. Defaults: newest reviews first, '
     + `${APP_CONNECTOR_DEFAULTS.maxReviewsPerRun} reviews per run (apps) or the latest ${WEB_REVIEW_PAGES.default} pages per run with no review limit (web), `
-    + 'manual runs only (frequency_minutes 0) unless the user asked for a schedule. A web_reviews connector\u2019s reviews '
+    + `manual runs only (frequency_minutes 0) unless the user asked for a schedule. A ${WEB} connector\u2019s reviews `
     + 'import as their own source "web_<site>_<app_name>" (app_name "Example Air" on a www.trustpilot.com page is '
     + 'web_trustpilot_example_air), named once when it is created and kept if it is renamed. With radar_brand its reviews '
     + `go to Radar (that other brand), never to our own feedback. ${CATEGORIES_FIRST_NOTE}`,
   properties: {
-    source: { type: 'string', enum: ['app_reviews_ios', 'app_reviews_android', 'web_reviews'], description: 'Which store, or web_reviews for a review web page.' },
+    source: { type: 'string', enum: [...CONNECTOR_PLUGINS], description: `Which store, or ${WEB} for a review web page.` },
     app_name: stringProperty('Short name (letters, digits, spaces, ".", "_", "-").', APP_CONNECTOR_LIMITS.maxAppName),
     app_id: stringProperty('iOS only: numeric App Store id.', APP_CONNECTOR_LIMITS.maxAppIdLength),
     package_name: stringProperty('Android only: package name.', APP_CONNECTOR_LIMITS.maxPackageName),
-    url: urlProperty('web_reviews only: the review page (https), copied from a web_search result that names the company; never built from a name.'),
+    url: urlProperty(`${WEB} only: the review page (https), copied from a web_search result that names the company; never built from a name.`),
     sort_by: { type: 'string', enum: ['most_recent', 'newest', 'rating'], description: 'iOS: most_recent. Android: newest or rating.' },
     max_reviews_per_run: { type: 'integer', minimum: 1, maximum: APP_CONNECTOR_LIMITS.maxReviewsPerRun, description: 'Apps only: cap per run.' },
     max_pages: {
       type: 'integer', minimum: WEB_REVIEW_PAGES.min, maximum: WEB_REVIEW_PAGES.max,
-      description: `web_reviews only: latest N pages per run (default ${WEB_REVIEW_PAGES.default}; 0 = all pages).`,
+      description: `${WEB} only: latest N pages per run (default ${WEB_REVIEW_PAGES.default}; 0 = all pages).`,
     },
     max_reviews: {
       type: 'integer', minimum: WEB_REVIEW_REVIEWS.min, maximum: WEB_REVIEW_REVIEWS.max,
-      description: `web_reviews only: stop after N reviews (default ${WEB_REVIEW_REVIEWS.default} = no limit). `
+      description: `${WEB} only: stop after N reviews (default ${WEB_REVIEW_REVIEWS.default} = no limit). `
         + "Use max_pages 0 + max_reviews N for 'latest N reviews', both 0 for everything.",
     },
     frequency_minutes: { type: 'integer', enum: [...APP_FREQUENCY_MINUTES], description: 'Minutes between runs; 0 = manual only.' },
@@ -169,7 +181,7 @@ const createAppConnector = (deps: ToolDeps) => defineClientTool({
 
 function connectorSummary(args: CreateAppConnectorArgs): string {
   const identifier = args.app_id ?? args.package_name ?? args.url ?? '';
-  return `Add ${CONNECTOR_LABEL[args.source]} connector ${q(args.app_name)} (${identifier})${radarSuffix(args.radar_brand)}.`;
+  return `Add ${CONNECTOR_LABEL[connectorKind(args.source)]} connector ${q(args.app_name)} (${identifier})${radarSuffix(args.radar_brand)}.`;
 }
 
 export function createScraperClientTools(deps: ToolDeps): ClientToolDefinition[] {

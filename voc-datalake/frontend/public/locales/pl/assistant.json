@@ -119,6 +119,7 @@
     "generic": "Coś poszło nie tak: {{message}}",
     "followTimeout": "Odpowiedź trwa dłużej niż zwykle. Otwórz tę rozmowę później, aby ją zobaczyć.",
     "modelUnavailable": "Żaden model AI nie może teraz uruchomić asystenta. Administrator może sprawdzić w Administracja → Modele AI, które modele to wdrożenie może wywołać.",
+    "workspaceTokenCap": "Ten obszar roboczy wykorzystał dzisiejsze tokeny AI. Asystent znów zadziała po północy UTC; dzienny limit ustala administrator wdrożenia.",
     "openAiModels": "Otwórz modele AI"
   },
   "export": {

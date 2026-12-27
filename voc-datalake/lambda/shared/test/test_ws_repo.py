@@ -36,6 +36,7 @@ from shared.ws_repo import (
     plugin_config_history_pk,
     plugin_config_key,
     plugin_config_pk,
+    review_date_pk,
     s3_key,
     s3_prefix,
     scope_from_key,
@@ -457,9 +458,10 @@ def _feedback_index_partitions() -> set[str]:
 def test_every_feedback_index_partition_is_scoped():
     """Lockstep with lib/stacks/core-stack.ts: each voc-feedback index partition is one the layer checks for the
     workspace prefix. gsi4 and gsi5 are keyed on ``gsi4pk`` / ``gsi5pk``, never again on a raw attribute
-    (``feedback_id``, ``source_channel``) that holds the same value in every workspace."""
+    (``feedback_id``, ``source_channel``) that holds the same value in every workspace; gsi6 (8.00.00, the review
+    date) on ``gsi6pk``."""
     partitions = _feedback_index_partitions()
-    assert partitions == {'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk'}
+    assert partitions == {'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'gsi6pk'}
     assert partitions <= set(PARTITION_ATTRIBUTES)
 
 
@@ -507,6 +509,14 @@ class TestTheFeedbackPartitionsOnEitherPath:
         channels = {partitions.channel_partition(scope, 'email') for scope in (None, A, B)}
         assert (len(ids), len(channels)) == (3, 3)
         assert (partitions.FEEDBACK_ID_INDEX_PARTITION, partitions.CHANNEL_INDEX_PARTITION) == ('gsi4pk', 'gsi5pk')
+
+    def test_the_review_date_partition_on_either_path(self):
+        """gsi6 (8.00.00): ``RDATE#{day}`` deployment-wide, the layer's ``review_date_pk`` in a workspace, so two
+        workspaces and the deployment never share a review day."""
+        days = [partitions.review_date_partition(scope, '2026-01-15') for scope in (None, A, B)]
+        assert days == ['RDATE#2026-01-15', review_date_pk(A, '2026-01-15'), review_date_pk(B, '2026-01-15')]
+        assert days[1] == f'WS#{A.ws}#RDATE#2026-01-15' and len(set(days)) == 3
+        assert (partitions.REVIEW_DATE_INDEX_PARTITION, partitions.REVIEW_DATE_INDEX_SORT) == ('gsi6pk', 'gsi6sk')
 
 
 def test_an_item_carries_its_id_and_channel_as_plain_attributes():

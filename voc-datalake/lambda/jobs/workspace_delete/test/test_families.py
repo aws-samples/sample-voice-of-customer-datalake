@@ -59,6 +59,7 @@ from shared.scoped_keys import scoped_pk
 from shared.web_review_methods import methods_partition
 from shared.workspace_settings import settings_key
 from shared.ws_repo import (
+    SENDER_DIRECTORY,
     WATERMARK_DIRECTORY,
     WorkspaceScope,
     agent_registry_pk,
@@ -87,10 +88,12 @@ from shared.ws_repo import (
     plugin_config_key,
     plugin_config_pk,
     reprocess_job_pk,
+    review_date_pk,
     s3_key,
     s3_prefix,
     scheduled_run_pk,
     scraper_run_pk,
+    sender_directory_row_key,
     source_run_pk,
     urgency_pk,
     user_context_owners_pk,
@@ -149,6 +152,14 @@ def _watermark(world: World) -> Probe:
     _put(world, 'aggregates', watermark_directory_key(SCOPE, 'webscraper', 'fam'))
     return _put(world, 'watermarks', {'source': watermark_key(SCOPE, 'webscraper', 'fam'), 'value': '1'},
                 ('source',))
+
+
+def _sender_row(world: World) -> Probe:
+    """An inbox sender's counter row and its listing in the senders' own directory (8.00.00, email_intake/state.py
+    ``_listed``): the sweep finds the row by it, as it finds a watermark."""
+    tail = 'sender#fam1#2026-11-02'
+    _put(world, 'aggregates', sender_directory_row_key(SCOPE, 'email_intake', tail))
+    return _put(world, 'watermarks', {'source': watermark_key(SCOPE, 'email_intake', tail), 'count': 1}, ('source',))
 
 
 def _personal_memory(world: World) -> Probe:
@@ -317,6 +328,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'urgency_pk': lambda w: _item(w, 'urgency', gsi3pk=urgency_pk(SCOPE, 'high')),
     'feedback_id_pk': lambda w: _item(w, 'id', gsi4pk=feedback_id_pk(SCOPE, 'fam-id')),
     'channel_pk': lambda w: _item(w, 'channel', gsi5pk=channel_pk(SCOPE, 'email')),
+    # (8.00.00) a review on the review-date index, and the backfill's mark of the workspace.
+    'review_date_pk': lambda w: _item(w, 'review-day', gsi6pk=review_date_pk(SCOPE, day(3)),
+                                      gsi6sk=f'{day(3)}T08:00:00Z#fam-review-day'),
+    'REVIEW_INDEX': lambda w: _aggregate(w, SCOPE.key('REVIEW_INDEX'), 'MARK', at='2026-12-01T00:00:00+00:00'),
     'metric_pk': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_total'), day(1), count=1),
     # A tag counter no stored item names: found through the metric-type index.
     'metric_type': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_tag', 'fam-tag'), day(1), count=1,
@@ -394,6 +409,9 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'watermark_key': _watermark,
     'watermark_directory_key': lambda w: _put(w, 'aggregates', watermark_directory_key(SCOPE, 'app_reviews_ios', 'fam')),
     WATERMARK_DIRECTORY: lambda w: _aggregate(w, SCOPE.key(WATERMARK_DIRECTORY), 'feedback_form#fam'),
+    # (8.00.00) A sender's counter row and its listing in the senders' own directory: the sweep finds it there.
+    'sender_directory_row_key': _sender_row,
+    SENDER_DIRECTORY: lambda w: _aggregate(w, SCOPE.key(SENDER_DIRECTORY), 'email_intake#sender#fam2#2026-11-02'),
     # An inventory row of a kind the sweeps read (a source with nothing under it).
     'delete_work_pk': lambda w: _aggregate(w, delete_work_pk(SCOPE), 'source#fam-source'),
     's3_key': lambda w: _object(w, s3_key(SCOPE, 'raw', 'fam', 'item.json')),

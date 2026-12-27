@@ -180,12 +180,12 @@ describe('voice personas on: the relay', () => {
       [...new Set(grant.statements.flatMap((s) => s.actions))]]).toStrictEqual([[], [], ['bedrock:InvokeModel']]);
   });
 
-  it('holds exactly its seven statements', () => {
+  // G27 (8.00.00): no s3:GetObject; a session's evidence comes through the presigned GET its row holds.
+  it('holds exactly its six statements', () => {
     expect(statements.map((statement) => [statement.Sid ?? '', [statement.Action].flat()])).toStrictEqual([
       ['SpeakWithNovaSonic', ['bedrock:InvokeModel']],
       ['TheSessionRow', ['dynamodb:UpdateItem']],
       ['TheVoiceUsage', ['dynamodb:UpdateItem']],
-      ['ReadTheEvidence', ['s3:GetObject']],
       ['WriteTheTranscript', ['s3:PutObject', 's3:PutObjectTagging']],
       ['', ['kms:Decrypt', 'kms:GenerateDataKey']],
       ['RuntimeLogs', ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents']],
@@ -205,7 +205,7 @@ describe('voice personas on: the relay', () => {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['VOICE#*'] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', 'connected_at', 'ended_at',
         'end_reason', 'seconds', 'tokens', 'cost_microusd', 'transcript_parts', 'streams', 'connect_by',
-        'evidence_prefix'] },
+        'evidence_prefix', 'evidence_url'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
@@ -213,14 +213,13 @@ describe('voice personas on: the relay', () => {
     expect(text(usage)).toContain('"dynamodb:Attributes":["pk","sk","seconds","cost_microusd","live","updated_at"]');
   });
 
-  it('reads only a session\'s evidence and writes only its transcript parts, in the deployment\'s scratch or a workspace\'s', () => {
+  it('reads no object and writes only a session\'s transcript parts, in the deployment\'s scratch or a workspace\'s', () => {
     const s3 = statements.filter((statement) => text(statement.Action).includes('s3:'));
     const ws = `/ws/ws_${'?'.repeat(26)}/scratch/voice/*`;
     expect(s3.map((statement) => [statement.Resource].flat().map((resource) => text(resource)))).toStrictEqual([
-      [expect.stringContaining('"/scratch/voice/*/evidence.json"'), expect.stringContaining(`"${ws}/evidence.json"`)],
       [expect.stringContaining('"/scratch/voice/*/transcript/*"'), expect.stringContaining(`"${ws}/transcript/*"`)],
     ]);
-    expect(text(statements)).not.toMatch(/s3:(DeleteObject|ListBucket)|dynamodb:(GetItem|PutItem|Query|Scan|DeleteItem|BatchWriteItem)/);
+    expect(text(statements)).not.toMatch(/s3:(GetObject|DeleteObject|ListBucket)|evidence\.json|dynamodb:(GetItem|PutItem|Query|Scan|DeleteItem|BatchWriteItem)/);
   });
 
   it('writes a transcript part only with the voice scratch tag, and no other tag', () => {
@@ -229,7 +228,6 @@ describe('voice personas on: the relay', () => {
       StringEquals: { 's3:RequestObjectTag/voc-scratch': 'voice' },
       'ForAllValues:StringEquals': { 's3:RequestObjectTagKeys': ['voc-scratch'] },
     });
-    expect(statements.find((statement) => statement.Sid === 'ReadTheEvidence')?.Condition).toBeUndefined();
   });
 
   it('never reaches the feedback table, SSM, secrets, Lambda, ECR or another project\'s rows', () => {

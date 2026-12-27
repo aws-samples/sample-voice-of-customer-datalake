@@ -17,6 +17,13 @@ The modes are cumulative: each one adds to the one before it. **AI-driven is the
 everyone, admins included**, so nothing changes on upgrade until an administrator moves someone.
 There is no deploy flag.
 
+**The same in every workspace, by design.** A way of working is the person's own preference, not a workspace's
+setting: it is one row per person (`USERFLAGS#{sub}` / `ai_mode`, `shared/ai_mode.py`), read whichever workspace a
+request names, and set by a deployment administrator on the deployment's Users page. So is their role playbook
+([playbooks.md](playbooks.md#data-and-routes)). The person's two other flags, `memory_reviewer` and `fallback_owner`
+(`shared/user_flags.py`), act outside any workspace only: inside one, its own roles decide who curates its memory, and
+an agent run there falls back to the agent's own owner.
+
 **Not set.** The default is for documents only. The engineering agents' dial
 (`lambda/engineering/connectors/dial.py`) fails closed: a run pushes and opens a pull request only for a person whose
 AI-assisted or AI-driven was **saved**. So the Users table shows a person with nothing saved as **Not set** (the editor:

@@ -103,6 +103,7 @@
     "deleteForbidden": "Seul un administrateur ou la personne qui l'a importé peut supprimer cet élément.",
     "notFound": "Cet élément de la bibliothèque n'existe plus.",
     "notFailed": "Seul un élément en échec peut être relu.",
+    "linkUnavailable": "Cet élément ne peut pas encore être lié à un projet dans cet espace de travail. Enregistrez-le sans projet.",
     "uploadRefused": "Le fichier n'a pas pu être importé. Réessayez.",
     "network": "L'import s'est arrêté : vérifiez votre connexion et réessayez.",
     "other": "Une erreur s'est produite. Réessayez."

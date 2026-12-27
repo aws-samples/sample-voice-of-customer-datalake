@@ -5,8 +5,9 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions.
 - **The rows** (voc-aggregates, the family ``board``, one partition ``PRIORITIZATION``; shared/prioritization_keys.py):
   each row ``ROW#{row}`` (a project's documents: its ``project_id`` and ``document_ids``, its freeze mark and ballot
   count), each ballot ``BALLOT#{row}#user:{sub}`` (a signed-in reviewer's) or ``#anon:{id}`` (a room's), the scoring
-  setup ``CONFIG`` (``config_version``, the next edit's base, shared/prioritization_axes.py) and the legacy scores
-  ``SCORES``. Each moves to ``WS#{d}#PRIORITIZATION`` with every attribute as it is (``board_item``): the ids stay,
+  setup ``CONFIG`` (``config_version``, the next edit's base, shared/prioritization_axes.py), the legacy scores
+  ``SCORES`` and (8.00.00) each project's row count ``ROWCOUNT#{project}`` (shared/prioritization_row_counts.py). Each
+  moves to ``WS#{d}#PRIORITIZATION`` with every attribute as it is (``board_item``): the ids stay,
   as the projects step keeps a project's; a room's ballot is copied too, so default's board scores what the
   deployment's does (its session, ``voting_session``, is a TTL row never copied, as it expires in the deployment).
   A ballot of a reviewer who will not be default's member is copied as a comment by anyone is (P1): the board is
@@ -36,7 +37,7 @@ from typing import Any, Final
 import migration_copy as copier
 
 from shared.prioritization_axes import CONFIG_SK
-from shared.prioritization_keys import BALLOT_SK_PREFIX, ROW_SK_PREFIX, parse_ballot_sk
+from shared.prioritization_keys import BALLOT_SK_PREFIX, ROW_COUNT_SK_PREFIX, ROW_SK_PREFIX, parse_ballot_sk
 from shared.project_writes import is_verification_fixture, is_verification_fixture_project
 
 FAMILY: Final = 'board'
@@ -65,7 +66,8 @@ def board_item(item: dict[str, Any]) -> dict[str, Any]:
     if is_verification_fixture(item) or is_verification_fixture_project(item.get('project_id')):
         raise Refused(VERIFICATION_FIXTURE)
     sk = str(item[copier.MIGRATED_FROM]['sk'])
-    if sk in (CONFIG_SK, LEGACY_SCORES_SK):
+    if sk in (CONFIG_SK, LEGACY_SCORES_SK) or sk.startswith(ROW_COUNT_SK_PREFIX):
+        # (a project's row count, 8.00.00: copied as it is, beside the rows it counts)
         return item
     if sk.startswith(ROW_SK_PREFIX):
         row_id = sk.removeprefix(ROW_SK_PREFIX)

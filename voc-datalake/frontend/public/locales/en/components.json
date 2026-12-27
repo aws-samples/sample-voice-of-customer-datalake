@@ -716,7 +716,8 @@
     "addLabel": "Add a source profile",
     "add": "Add",
     "addHint": "Pick a plugin, feedback_form or manual_import, or type an import source id such as sales_csv.",
-    "scraperHint": "A web scraper's reviews carry the scraper's name as their source id, so only a scraper named in this format (lowercase letters, digits, _ or -, for example trustpilot_reviews) can have a profile.",
+    "scraperHint": "A web scraper's reviews carry the scraper's name as their source. A name outside the id format binds to its key: Shop Reviews to shop_reviews, www.example.com to www_example_com, so a profile saved under that id applies to the scraper.",
+    "savedAs": "Saved as {{id}}: the reviews of a source with this name take its profile.",
     "problems": {
       "tooMany": "At most {{max, number}} source profiles.",
       "tooManyWindows": "At most {{max, number}} retention windows.",
@@ -753,6 +754,9 @@
     "jobsTitle": "Recent erasures",
     "deploymentJobsTitle": "Deployment-wide erasures by email (every workspace)",
     "noJobs": "None yet.",
+    "showOlder": "Show older erasures",
+    "olderLoading": "Loading older erasures…",
+    "olderFailed": "The older erasures could not be loaded. Try again.",
     "counts": "{{items, number}} reviews, {{objects, number}} raw objects deleted",
     "legalBasisShown": "Legal basis: {{basis}}",
     "copies": "{{radar, number}} Radar reviews deleted, {{artifacts, number}} personas or documents marked",
@@ -864,7 +868,26 @@
     "notCheckedMore_one": "Only the first document not checked is listed: the job holds more. Check the rest by hand.",
     "notCheckedMore_other": "Only the first {{count, number}} documents not checked are listed: the job holds more. Check the rest by hand.",
     "lineageMadeLaterFailed": "A later run made the lineage marks this run owed; the erasure itself still failed: see its error.",
-    "waitingForMigration": "Waiting while the move into the default workspace finishes a step. The erasure goes on by itself."
+    "waitingForMigration": "Waiting while the move into the default workspace finishes a step. The erasure goes on by itself.",
+    "resolution": {
+      "open": "Resolve with a reason",
+      "reasonLabel": "Why this participants part is resolved",
+      "reasonHint": "Kept for good on the job and its audit record, beside the legal basis. Name a ticket or what was mended, never the person's name or email.",
+      "submit": "Mark as resolved",
+      "cancel": "Cancel",
+      "failed": "Not resolved. {{reason}}",
+      "resolved": "Participants part resolved by an admin on {{at}}: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "Agents' memory: lift a refusal",
+      "description": "An erasure by email refuses the person to the engineering agents' memory for good. Lift it when they may be remembered again (they asked, or the wrong address was erased). The refusal stays on record; the lift is recorded with your reason.",
+      "emailLabel": "Email of the erased person",
+      "reasonLabel": "Why the refusal is lifted",
+      "reasonHint": "Kept for good on the audit record. Name a ticket or the request, never the person's name or email.",
+      "submit": "Lift the refusal",
+      "lifted": "Refusal lifted. The agents' memory may remember this person again; a new erasure refuses them again.",
+      "failed": "Not lifted. {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Legal basis",

@@ -115,6 +115,7 @@
     "generic": "Etwas ist schiefgelaufen: {{message}}",
     "followTimeout": "Die Antwort dauert länger als erwartet. Öffnen Sie diese Unterhaltung später erneut, um sie zu sehen.",
     "modelUnavailable": "Derzeit kann kein KI-Modell den Assistenten ausführen. Ein Administrator kann unter Administration → KI-Modelle prüfen, welche Modelle diese Bereitstellung aufrufen kann.",
+    "workspaceTokenCap": "Dieser Arbeitsbereich hat die KI-Tokens für heute verbraucht. Der Assistent funktioniert nach Mitternacht UTC wieder; ein Administrator der Bereitstellung legt das Tageslimit fest.",
     "openAiModels": "KI-Modelle öffnen"
   },
   "export": {

@@ -716,7 +716,8 @@
     "addLabel": "소스 프로필 추가",
     "add": "추가",
     "addHint": "플러그인, feedback_form, manual_import 중에서 고르거나 sales_csv 같은 가져오기 소스 ID를 입력하세요.",
-    "scraperHint": "웹 스크레이퍼의 리뷰는 스크레이퍼 이름을 소스 ID로 사용하므로, 이 형식의 이름(소문자, 숫자, _ 또는 -, 예: trustpilot_reviews)을 가진 스크레이퍼만 프로필을 가질 수 있습니다.",
+    "scraperHint": "웹 스크레이퍼의 리뷰는 스크레이퍼 이름을 소스로 사용합니다. ID 형식에 맞지 않는 이름은 키로 연결됩니다(Shop Reviews는 shop_reviews, www.example.com은 www_example_com). 해당 ID로 저장한 프로필이 스크레이퍼에 적용됩니다.",
+    "savedAs": "{{id}}(으)로 저장됩니다. 이 이름의 소스 리뷰에 이 프로필이 적용됩니다.",
     "problems": {
       "tooMany": "소스 프로필은 최대 {{max, number}}개입니다.",
       "tooManyWindows": "보존 기간은 최대 {{max, number}}개입니다.",
@@ -753,6 +754,9 @@
     "jobsTitle": "최근 삭제",
     "deploymentJobsTitle": "배포 전체의 이메일 기준 삭제(모든 워크스페이스)",
     "noJobs": "아직 없습니다.",
+    "showOlder": "이전 삭제 보기",
+    "olderLoading": "이전 삭제를 불러오는 중…",
+    "olderFailed": "이전 삭제를 불러오지 못했습니다. 다시 시도하세요.",
     "counts": "리뷰 {{items, number}}건, 원본 객체 {{objects, number}}개 삭제",
     "legalBasisShown": "법적 근거: {{basis}}",
     "copies": "Radar 리뷰 {{radar, number}}개 삭제, 페르소나 또는 문서 {{artifacts, number}}개 표시",
@@ -864,7 +868,26 @@
     "notCheckedMore_one": "확인하지 못한 문서는 처음 {{count, number}}개만 표시됩니다. 작업에 더 있습니다. 나머지는 직접 확인하세요.",
     "notCheckedMore_other": "확인하지 못한 문서는 처음 {{count, number}}개만 표시됩니다. 작업에 더 있습니다. 나머지는 직접 확인하세요.",
     "lineageMadeLaterFailed": "이후 실행이 이 실행이 보류한 계보 표시를 처리했습니다. 삭제 자체는 여전히 실패 상태이니 오류를 확인하세요.",
-    "waitingForMigration": "기본 작업 공간으로의 이전이 한 단계를 마치는 동안 기다리는 중입니다. 삭제는 자동으로 계속됩니다."
+    "waitingForMigration": "기본 작업 공간으로의 이전이 한 단계를 마치는 동안 기다리는 중입니다. 삭제는 자동으로 계속됩니다.",
+    "resolution": {
+      "open": "사유를 적어 해결",
+      "reasonLabel": "이 참여자 부분을 해결 처리하는 이유",
+      "reasonHint": "작업과 감사 기록에 법적 근거와 함께 영구 보관됩니다. 티켓이나 수정한 내용을 적고, 당사자의 이름이나 이메일은 적지 마세요.",
+      "submit": "해결됨으로 표시",
+      "cancel": "취소",
+      "failed": "해결하지 못했습니다. {{reason}}",
+      "resolved": "참여자 부분을 {{at}}에 관리자가 해결함: {{reason}}"
+    },
+    "agentMemoryLift": {
+      "title": "에이전트 기억: 거부 해제",
+      "description": "이메일로 삭제하면 해당 사람은 엔지니어링 에이전트의 기억에서 영구히 거부됩니다. 다시 기억해도 될 때(본인이 요청했거나 잘못된 주소가 삭제된 경우) 해제하세요. 거부 기록은 남고, 해제는 사유와 함께 기록됩니다.",
+      "emailLabel": "삭제된 사람의 이메일",
+      "reasonLabel": "거부를 해제하는 이유",
+      "reasonHint": "감사 기록에 영구히 보관됩니다. 티켓이나 요청을 적고, 그 사람의 이름이나 이메일은 적지 마세요.",
+      "submit": "거부 해제",
+      "lifted": "거부가 해제되었습니다. 에이전트 기억이 이 사람을 다시 기억할 수 있으며, 새로 삭제하면 다시 거부됩니다.",
+      "failed": "해제되지 않았습니다. {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "법적 근거",

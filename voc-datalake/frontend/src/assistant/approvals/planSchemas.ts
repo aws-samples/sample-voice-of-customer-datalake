@@ -4,7 +4,8 @@
  * `cancel_plan` and `propose_plan`.
  *
  * `run_source`, `set_source_enabled` and `build_prototype` are the stream Lambda's own schemas
- * (`@stream/assistant/tools/client/plan-write-schemas`), `build_prototype` with the SPA's id rule; the REST request
+ * (`@stream/assistant/tools/client/plan-write-schemas`), `build_prototype` with the SPA's id rule, and the sources
+ * the first two accept are the manifests' (`@stream/plugin-capabilities`, 8.00.00, never spelled out); the REST request
  * each executor makes is pinned to `plan/write-requests.ts` by `plan/writeRequests.lockstep.test.ts`.
  *
  * @module assistant/approvals/planSchemas

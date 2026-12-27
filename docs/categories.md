@@ -100,7 +100,10 @@ only restriction is categories (every source), `/metrics/categories` and the
 exactly for any window, all time included. Summary sentiment and urgency (which
 no per-category counter keeps) and every route under a source rule come from
 the item walk, which pushes the caller's scope into each day's query
-(`shared/category_scope_query.py`) so its cap counts only visible reviews. The
+(`shared/category_scope_query.py`) so its cap counts only visible reviews; an
+explicit source grant is not pushed down (8.00.00: it admits a scraper named outside
+the id format by its name's key as well, `docs/source-policies.md` → Web scrapers),
+so a caller with one has the cap count every source's rows of their categories. The
 aggregate routes (summary, categories, sentiment, sources, personas, dimensions,
 `/feedback/entities`) read slim rows with a cap of 100,000 rows per request and per
 import day, the `/feedback/problems` capacity; the list routes (`/feedback`,
@@ -224,6 +227,35 @@ keys (`/categories?category=delivery,other&usefulness=high`), through one shared
 sends every selection to the server, so its counts and pages are exact; nothing is refined in the
 browser. A filtered Dashboard window with no reviews says so and offers **Clear filters** instead
 of the "no feedback yet" state.
+
+## A date range
+
+Since 8.00.00 the Categories page takes a date range in its URL, `/categories?from=YYYY-MM-DD&to=YYYY-MM-DD` (both real
+days, `from` not after `to`, `to` today at the latest). A link opens the page over that range instead of the header's
+time range: the morning brief's release watch card (**Open in Categories**, its `window_from` / `window_to` facts) and
+each category of a release watch row (docs/decisions-and-release-watch.md). The page says so above its filters, with
+**Clear the range** to go back to the header's range (`frontend/src/pages/Categories/urlDateRange.ts`).
+
+The range is sent as the API's window ending on its last day: `days` (the range's length) and `until=<to>`
+(`lambda/shared/window_end.py`). The routes the page reads take it: `/feedback`, `/feedback/urgent`,
+`/feedback/search`, `/feedback/entities`, `/metrics/categories` and `/metrics/sentiment`. Every day walk starts on
+`until`, every counter window ends on it, and an index read past it (a category's, the urgency index, a channel's) is
+filtered down to it. It applies to the import date: with `date_basis=review`, or on any other route, `until` is a 400
+(a review written in the range can be imported after it, past the walk's start), never a window quietly ending today.
+
+## Review date windows
+
+Every route and job that takes `date_basis` (the read routes above, the persona, research and document generation,
+the wizards' live count) windows by the day a review was **processed** by default (`imported`), or by the day the
+customer **wrote** it (`review`: `source_created_at`; a review without a usable one counts on its processed day).
+Since 8.00.00 a review window reads its own days from the review-date index (`gsi6-by-review-date`,
+[data-lake-structure.md](data-lake-structure.md#feedback-table-indexes)), so a 30-day window no longer reads every
+review imported in those 30 days: a big import of years-old reviews costs it nothing. Until the scope's
+backfill mark exists (the upgrade step, `scripts/retention/backfill_review_dates.py`), and for an all-time window,
+the read walks the processing days and keeps the reviews written in the window, as before: the answer is the same,
+only the read is longer. A review whose source date is after its processing day (a source's clock ahead of ours) sits
+on its processing day in the index, so both reads find it. A category-filtered generation keeps its category partitions, and a channel filter its channel index; the
+category reprocess (below) keeps its resumable walk of the processing days.
 
 ## Review types
 

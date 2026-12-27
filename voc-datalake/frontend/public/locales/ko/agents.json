@@ -3208,5 +3208,114 @@
       "notOffered": "{{model}}은(는) 여기서 이 실행의 역할에서 실행되지 않습니다. 다른 모델을 선택하세요.",
       "fableRetention": "Fable을 사용하려면 이 계정의 Bedrock 데이터 보존을 aws_review로 설정해야 합니다(에이전트 오케스트레이션 → 자동화 → 설정 또는 설정 변경… → 실행하기 전에). 또는 다른 모델을 선택하세요. 마지막 배포 때 {{mode}}(으)로 기록되었습니다. 그 뒤에 바뀌었나요? 새 -c modelAgreementRetry=<value>(문자, 숫자, . _ -; 예: 20261218)로 평소의 전체 배포를 실행하세요(같은 -c 플래그로 npm run deploy:infra). 스위치가 켜져 있으면 inherit 또는 default는 aws_review로 설정됩니다. 읽기만 하려면 -c engineeringFableRetention=false를 추가하세요."
     }
+  },
+  "curation": {
+    "retry": "잠시 후 다시 시도하세요",
+    "memory": {
+      "title": "에이전트 기억",
+      "hint": "에이전트가 이 저장소에 대해 기억하는 내용과 각 역할의 교훈입니다. 에이전트는 초안만 만들고 승인은 관리자가 합니다. 편집은 새 버전이 되며 잊은 기억은 복원할 수 있습니다. 아무것도 삭제되지 않습니다.",
+      "pending": "검토 대기 {{number}}개",
+      "loading": "에이전트 기억을 불러오는 중",
+      "loadFailed": "에이전트 기억을 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
+      "repositoryScope": "이 저장소",
+      "roleScope": "{{role}}의 교훈",
+      "none": "아직 기억이 없습니다.",
+      "statement": "기억할 내용",
+      "editHint": "저장하면 바로 승인된 새 버전이 만들어지고 이전 버전은 기록에 남습니다. 같은 말로 다시 저장하면 검토일이 미뤄집니다.",
+      "save": "새 버전으로 저장",
+      "status": {
+        "proposed": "초안",
+        "active": "승인됨",
+        "archived": "잊음"
+      },
+      "reviewBy": "{{day}}까지 검토",
+      "due": {
+        "past_review": "검토 기한 지남",
+        "unapproved_draft": "승인된 적 없음"
+      },
+      "draft": "대기 중인 초안, 버전 {{version}}: {{statement}}",
+      "approve": "버전 {{version}} 승인",
+      "edit": "편집",
+      "forget": "잊기",
+      "restore": "복원",
+      "history": "기록",
+      "versionLine": "v{{version}} · {{status}} · {{when}}:",
+      "versionApproved": "승인됨",
+      "versionDraft": "초안",
+      "failed": "저장되지 않음: {{reason}}",
+      "add": "기억 추가",
+      "scope": "위치",
+      "scopes": {
+        "repository": "이 저장소",
+        "role": "역할의 교훈"
+      },
+      "role": "역할",
+      "kind": "종류",
+      "kinds": {
+        "convention": "규칙",
+        "reviewer_preference": "리뷰어 선호",
+        "recurring_bug": "반복되는 버그",
+        "flaky_test": "불안정한 테스트",
+        "gate_catch": "게이트가 잡는 것",
+        "lesson": "교훈"
+      },
+      "subject": "주제",
+      "subjectHint": "소문자 단어 몇 개",
+      "addButton": "승인된 상태로 추가",
+      "retention": {
+        "preview": "검토 기한이 지난 항목 숨기기…",
+        "hint": "검토일이 90일 넘게 지난 기억과 90일 동안 아무도 승인하지 않은 초안을 잊습니다. 먼저 목록을 확인합니다. 아무것도 삭제되지 않습니다.",
+        "nothing": "검토 기한이 지난 항목이 없습니다.",
+        "done": "숨김: {{number}}개. 여기에서 언제든 복원할 수 있습니다.",
+        "confirmTitle": "이 기억들을 숨길까요?",
+        "confirmMessage": "기억 {{number}}개를 잊습니다. 어떤 회상에도 쓰이지 않으며 여기에서 복원할 수 있습니다.",
+        "apply": "숨기기"
+      }
+    },
+    "promote": {
+      "button": "공유로 올리기…",
+      "title": "{{role}} v{{version}}을 공유 스킬로 올리기",
+      "hint": "{{connection}}의 버전을 일반적인 말로 다시 써서, 자체 스킬이 없는 모든 연결이 사용하는 공유 스킬의 다음 버전으로 만듭니다. 이것은 제안입니다. 관리자가 공유 스킬에서 승인합니다.",
+      "general": "공유 스킬에는 저장소 이름이 들어가지 않습니다. 이 저장소에만 해당하는 줄은 다시 쓰세요. 그렇지 않으면 거부됩니다.",
+      "send": "공유 스킬에 제안",
+      "sent": "공유 버전 {{version}}으로 제안했습니다. 공유 스킬에서 승인하세요.",
+      "refused": "제안되지 않음: {{reason}}"
+    },
+    "packEdit": {
+      "title": "{{document}}에 주장 추가",
+      "hint": "작성한 주장은 같은 커밋에서 버전 {{version}} 위에, 작성자를 본인으로 하는 새 초안으로 추가됩니다. 다른 초안처럼 승인하세요. 다음 갱신에서도 유지됩니다.",
+      "send": "새 초안으로 저장",
+      "drafted": "버전 {{version}} 초안을 만들었습니다. 위에서 검토하고 승인하세요.",
+      "refused": "저장되지 않음: {{reason}}"
+    },
+    "caps": {
+      "title": "이 실행의 한도 올리기",
+      "spent": "한도 ${{cap}} 중 ${{spent}} 사용.",
+      "cost": "새 비용 한도 (USD)",
+      "tokens": "새 토큰 한도",
+      "reason": "이유 (한도 상향과 함께 기록됨)",
+      "hint": "한도는 올리기만 할 수 있으며, 이 배포의 한도를 넘을 수 없고, 하드 캡이 켜져 있으면 이번 달 플로의 남은 금액도 넘을 수 없습니다. 그런 다음 실행을 컨트롤에서 재개하세요.",
+      "send": "한도 올리기",
+      "raised": "올렸습니다. 비용 한도는 이제 ${{cost}}입니다(배포 한도는 ${{ceiling}}). 실행을 컨트롤에서 재개하세요.",
+      "refused": "올리지 못함: {{reason}}"
+    },
+    "learn": {
+      "title": "주간 실행 간 학습: {{flow}}",
+      "week": "주",
+      "loading": "학습 기록을 불러오는 중",
+      "none": "이 플로의 주간 기록이 아직 없습니다.",
+      "loadFailed": "학습 기록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
+      "written": "{{when}} 작성 · 결과: {{outcome}}",
+      "failures": "반복되는 것",
+      "proposals": "제안: 교훈 {{lessons}}개, 스킬 추가 {{skills}}개. 모두 관리자를 기다립니다.",
+      "lesson": "{{role}}에 대한 교훈: {{statement}}",
+      "skill": "{{role}}에 대한 스킬 추가({{why}}):",
+      "spend": "이번 달 학습 몫 ${{cap}} 중 ${{cost}} 사용.",
+      "start": "이번 주 학습 지금 실행",
+      "confirmTitle": "이번 주 학습을 지금 실행할까요?",
+      "confirmMessage": "이 작업은 플로마다 주 1회 실행되며, 모델 호출 1회가 플로 예산의 학습 몫에 반영됩니다. 제안은 관리자를 기다립니다.",
+      "started": "{{week}}에 대해 시작했습니다. 작업이 끝나면 기록이 여기에 나타납니다.",
+      "refused": "시작되지 않음: {{reason}}"
+    }
   }
 }

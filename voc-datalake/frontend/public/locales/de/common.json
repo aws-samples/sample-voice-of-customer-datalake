@@ -387,7 +387,7 @@
       "ambiguousEmail": "Mehrere Konten haben diese E-Mail-Adresse. Bitten Sie einen Plattform-Admin, das zu klären.",
       "emailElsewhere": "Ein Konto verwendet diese E-Mail-Adresse bereits mit anderer Groß- und Kleinschreibung. Geben Sie sie so ein, wie das Konto sie schreibt.",
       "noLongerAdmin": "Sie sind kein Admin dieses Arbeitsbereichs mehr. Laden Sie die Seite neu.",
-      "newAccountAdminsOnly": "Für diese E-Mail-Adresse gibt es noch kein Konto. Nur die Administration der Bereitstellung kann eines anlegen, solange die Arbeitsbereiche ihre Daten teilen.",
+      "newAccountAdminsOnly": "Für diese E-Mail-Adresse gibt es noch kein Konto. Nur die Administration der Bereitstellung kann eines anlegen: Die Konten gehören der ganzen Bereitstellung.",
       "notWorkspaceAdmin": "Das können nur die Admins des Arbeitsbereichs.",
       "memberGone": "Diese Person ist kein Mitglied mehr. Laden Sie die Seite neu.",
       "workspaceGone": "Dieser Arbeitsbereich ist nicht mehr verfügbar.",

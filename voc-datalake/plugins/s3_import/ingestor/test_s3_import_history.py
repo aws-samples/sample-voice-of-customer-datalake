@@ -175,9 +175,14 @@ def test_a_file_outside_the_workspace_is_recorded_as_refused_without_being_read(
 
 
 @patch(f"{HANDLER}.s3_client")
-def test_an_unsupported_file_type_writes_no_record(mock_s3, ingestor, recorded):
+def test_an_unsupported_file_type_is_recorded_as_failed_without_being_read(mock_s3, ingestor, recorded):
+    # (8.00.00: nobody sees a response for a file the bucket hands over, so it is recorded, as an empty one is)
+    from s3_import.ingestor.handler import UNSUPPORTED_FILE
+
     ingestor.process_file("bucket", WS_PREFIX + "web/notes.txt")
-    assert recorded == []
+    [run] = recorded
+    assert ((run.counts.received, run.counts.imported), run.errors, run.source, run.raw_s3_key) == (
+        (0, 0), [UNSUPPORTED_FILE], "S3 - web", f"s3://bucket/{WS_PREFIX}web/notes.txt")
     mock_s3.head_object.assert_not_called()
 
 

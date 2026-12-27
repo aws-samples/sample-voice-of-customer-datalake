@@ -9,14 +9,15 @@ parsing and the review-list helpers live in ``app_reviews_config.py``.
 """
 
 from abc import abstractmethod
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from datetime import UTC, datetime, timedelta
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 
 from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import BotoCoreError, ClientError
 
 from _shared import app_reviews_parts as parts
+from _shared import backfill_cursor as backfill
 from _shared.app_reviews_config import parse_int
 from _shared.app_reviews_health import StorefrontTally, check_review_drop
 from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
@@ -33,15 +34,19 @@ DEFAULT_FREQUENCY_MINUTES = 1440
 
 
 class StoppedForTime(list[dict]):
-    """An app's collection its part's time cut short (``RunBudget.has_time_to_collect``): the reviews it got, and how
-    many of its ``total`` storefronts it ``started``. ``process_app_reviews`` sends them but moves none of the app's
-    watermarks: its ``last_published_at`` would pass the reviews it never read. Its next run reads it again, newest
-    first, and the processor skips the ones it stored."""
+    """An app's collection its part's time cut short (``RunBudget.has_time_to_collect``): the reviews it got, how
+    many of its ``total`` storefronts it ``started``, and where it stopped (``resume``, the plugin's place, or None
+    when it cannot say). ``process_app_reviews`` sends them but moves none of the app's dated watermarks: its
+    ``last_published_at`` would pass the reviews it never read. With a ``resume`` it stores the app's backfill cursor
+    (_shared/backfill_cursor.py, 8.00.00), so the app's next collection goes on from there; without one its next run
+    reads it again, newest first, and the processor skips the ones it stored."""
 
-    def __init__(self, reviews: list[dict], *, started: int, total: int) -> None:
+    def __init__(self, reviews: list[dict], *, started: int, total: int,
+                 resume: Mapping[str, Any] | None = None) -> None:
         super().__init__(reviews)
         self.started = started
         self.total = total
+        self.resume = resume
 
 
 def _count_collection_stopped(platform_label: str, app_name: str) -> None:
@@ -70,7 +75,10 @@ def _end_cut_short(stopped: StoppedForTime, yielded: int, *, platform_label: str
     # (its part's first app: its last run keeps it to its frequency, its newest date stays back)
     set_watermark_fn(f"{app_name}_last_run", now_iso())
     logger.warning(f"{platform_label} {cut}; {yielded} reviews sent, its newest date kept back")
-    on_warning(f"{cut}; read again from its newest on its next due run")
+    if stopped.resume is not None:
+        on_warning(f"{cut}; its next due run goes on from where it stopped")
+    else:
+        on_warning(f"{cut}; read again from its newest on its next due run")
     return False
 
 
@@ -182,6 +190,11 @@ def process_app_reviews(
     part's first app), it writes no watermark at all and returns True, so the next
     part, which finds it due, runs it first; otherwise (its part's first) it writes
     its ``last_run``, keeping to its frequency.
+
+    Since 8.00.00 a collection cut short that says where it stopped (``StoppedForTime.resume``) stores the app's
+    backfill cursor (_shared/backfill_cursor.py), and the app's next scheduled collection goes on from it (the
+    collector reads it, ``AppReviewsIngestor.backfill_place``); the one that reads to the end clears it and moves
+    ``last_published_at`` to the newest date the pass's first collection sent.
     """
     # Manual run (has execution_id): always run, skip frequency check
     # Scheduled run (no execution_id): check frequency, skip if manual-only (0)
@@ -210,6 +223,9 @@ def process_app_reviews(
         logger.info("Manual run: skipping watermark filter for backfill")
     else:
         watermark_dt = load_watermark_dt(get_watermark_fn, watermark_key)
+    # (a scheduled collection goes on from the cursor a cut one left; a manual run reads from the newest)
+    stored_cursor = backfill.load_cursor(get_watermark_fn, app_name)
+    cursor = None if execution_id else stored_cursor
 
     try:
         reviews = collect_fn(app_config)
@@ -222,7 +238,8 @@ def process_app_reviews(
         return False
 
     stopped = reviews if isinstance(reviews, StoppedForTime) else None
-    if stopped is None:
+    if stopped is None and cursor is None:
+        # (a resumed collection reads only the pass's rest: its count says nothing of a drop)
         drop = check_review_drop(
             get_watermark_fn, set_watermark_fn,
             platform_label=platform_label, app_name=app_name, candidates=len(reviews),
@@ -243,14 +260,22 @@ def process_app_reviews(
             newest_date = review_dt
 
     if stopped is not None:
+        if stopped.resume is not None:
+            # (the pass's newest is its first collection's: a later part's dates would pass a storefront read before)
+            newest = cursor.newest if cursor is not None else (newest_date.isoformat() if newest_date else None)
+            backfill.save_cursor(set_watermark_fn, app_name, stopped.resume, newest)
         # (cut short: its newest date would pass the reviews it never read)
         return _end_cut_short(stopped, yielded, platform_label=platform_label, app_name=app_name,
                               set_watermark_fn=set_watermark_fn, on_warning=on_warning, next_part=next_part)
 
-    # Update watermarks
-    # Every dated review yielded is newer than the watermark, so any newest date advances it.
-    if newest_date:
-        set_watermark_fn(watermark_key, newest_date.isoformat())
+    if stored_cursor is not None:
+        backfill.clear_cursor(set_watermark_fn, app_name)  # (the pass ended: the next one starts from the newest)
+    # Update watermarks: a pass that went on from a cursor ends at its first collection's newest
+    # (``_pass_newest``); otherwise every dated review yielded is newer than the watermark, so any newest
+    # date advances it.
+    advanced_to = _pass_newest(cursor, watermark_dt) if cursor is not None else newest_date
+    if advanced_to:
+        set_watermark_fn(watermark_key, advanced_to.isoformat())
 
     set_watermark_fn(
         f"{app_name}_last_run", now_iso()
@@ -264,6 +289,15 @@ def process_app_reviews(
         f"(from {len(reviews)} candidates)"
     )
     return False
+
+
+def _pass_newest(cursor: backfill.BackfillCursor, watermark_dt: datetime | None) -> datetime | None:
+    """Where a pass that went on from *cursor* moves ``last_published_at``: its first collection's newest when that is
+    a date past *watermark_dt*, else nowhere (None)."""
+    newest = load_watermark_dt(lambda _key: cursor.newest, "newest")
+    if newest is None or (watermark_dt is not None and newest <= watermark_dt):
+        return None
+    return newest
 
 
 def process_enabled_apps[AppT: AppConfigLike](
@@ -353,6 +387,14 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
         self.set_aside_unlisted = 0
         self.budget = parts.RunBudget()
         self.pending_apps: list[AppT] = []
+
+    def backfill_place(self, app: AppT) -> Mapping[str, Any] | None:
+        """Where *app*'s collection goes on: the place its backfill cursor stores (_shared/backfill_cursor.py), or None
+        to read from the newest (no cursor, or a manual Run now, which always does)."""
+        if self.execution_id:
+            return None
+        cursor = backfill.load_cursor(self.get_watermark, app.name)
+        return None if cursor is None else cursor.at
 
     def frequency_for(self, app: AppT) -> int:
         """The app connector's own schedule, else the plugin's top-level one."""

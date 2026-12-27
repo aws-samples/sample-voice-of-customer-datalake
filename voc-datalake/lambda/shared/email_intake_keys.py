@@ -4,7 +4,8 @@
 
 The row (voc-watermarks, keyed on ``source`` alone): ``email_intake#sender#<hash>#<day>``, a workspace's
 ``WS#{ws}#email_intake#sender#<hash>#<day>`` (shared/ws_repo.py ``watermark_key``), listed in voc-aggregates'
-``WS#{ws}#WATERMARK_KEYS`` / ``email_intake#sender#<hash>#<day>`` (``watermark_directory_key``). ``<hash>`` is
+``WS#{ws}#EMAIL_SENDER_KEYS`` / ``email_intake#sender#<hash>#<day>`` (``sender_directory_key``; since 8.00.00, G164: in
+``WS#{ws}#WATERMARK_KEYS`` before, ``legacy_sender_directory_key``). ``<hash>`` is
 ``key_hash`` of the sender's bucket (the first 32 hex characters of its unsalted SHA-256), ``<day>`` the UTC day
 (``YYYY-MM-DD``) the email was counted on. The bucket is the sender's address, lower-cased and trimmed
 (email_intake/guards.py ``sender_address``), when SPF or DKIM passed, else ``domain:<sender domain>``
@@ -21,7 +22,7 @@ from email.utils import parseaddr
 from typing import Final
 
 from shared.email_intake_settings import EMAIL_INTAKE_SOURCE
-from shared.ws_repo import WorkspaceScope, watermark_directory_key, watermark_key
+from shared.ws_repo import WorkspaceScope, sender_directory_row_key, watermark_directory_key, watermark_key
 
 #: The shared bucket of an unauthenticated sender's domain (email_intake/intake.py ``_sender_bucket``): never one
 #: person's, so an erasure by email never names it.
@@ -32,8 +33,10 @@ __all__ = [
     'DIRECTORY_MARGIN',
     'DOMAIN_BUCKET_PREFIX',
     'SENDER_TTL',
+    'directory_key',
     'erasure_days',
     'key_hash',
+    'legacy_sender_directory_key',
     'sender_address_of',
     'sender_directory_key',
     'sender_row_key',
@@ -84,9 +87,26 @@ def sender_row_key(bucket: str, day: str, scope: WorkspaceScope | None = None) -
 
 
 def sender_directory_key(bucket: str, day: str, scope: WorkspaceScope) -> dict[str, str]:
-    """The voc-aggregates directory row of ``scope``'s sender row of ``bucket`` and ``day``:
-    ``WS#{ws}#WATERMARK_KEYS`` / ``email_intake#sender#…``."""
+    """The voc-aggregates directory row of ``scope``'s sender row of ``bucket`` and ``day`` (8.00.00, G164):
+    ``WS#{ws}#EMAIL_SENDER_KEYS`` / ``email_intake#sender#…``, a partition of its own, so an erasure's delete there
+    reaches no other plugin's watermark listing."""
+    return sender_directory_row_key(scope, EMAIL_INTAKE_SOURCE, sender_tail(bucket, day))
+
+
+def legacy_sender_directory_key(bucket: str, day: str, scope: WorkspaceScope) -> dict[str, str]:
+    """Where a sender row of ``bucket`` and ``day`` was listed before 8.00.00: ``WS#{ws}#WATERMARK_KEYS`` /
+    ``email_intake#sender#…``. Nothing writes one any more; one written before the upgrade expires by its ``ttl``
+    within ``DIRECTORY_ERASURE_DAYS`` (plus the TTL sweep), and until then an erasure deletes it too."""
     return watermark_directory_key(scope, EMAIL_INTAKE_SOURCE, sender_tail(bucket, day))
+
+
+def directory_key(scope: WorkspaceScope, tail: str) -> dict[str, str]:
+    """The directory row of one inbox row of ``scope`` named ``email_intake#<tail>``: a sender row's in the senders'
+    own listing (``sender_directory_key``), every other row's (threads, messages, subjects, contents, forwards) in the
+    workspace's watermark listing, as before (``watermark_directory_key``)."""
+    if tail.startswith(f'{_SENDER_KIND}#'):
+        return sender_directory_row_key(scope, EMAIL_INTAKE_SOURCE, tail)
+    return watermark_directory_key(scope, EMAIL_INTAKE_SOURCE, tail)
 
 
 def sender_address_of(value: str) -> str | None:

@@ -6,13 +6,16 @@ deduplicates by review ID, and yields to the base ingestor pipeline.
 """
 
 import random
+from collections.abc import Mapping
+from typing import Any
 
 from countries import IOS_COUNTRIES
-from itunes_client import create_session, fetch_reviews_for_country
+from itunes_client import MAX_FEED_PAGES, create_session, fetch_reviews_for_country
 from models import IOSAppConfig
 
 from _shared.app_reviews_config import (
     app_entry_fields,
+    ios_app_id,
     load_app_configs,
     merge_reviews_by_composite_id,
     newest_first,
@@ -48,11 +51,11 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
             legacy_id_key="app_id",
             from_entry=lambda cfg: IOSAppConfig(
                 **app_entry_fields(cfg),
-                app_id=str(cfg.get("app_id", "")).strip(),
+                app_id=ios_app_id(cfg.get("app_id")),
             ),
             from_legacy=lambda app_name, app_id, max_reviews: IOSAppConfig(
                 name=app_name,
-                app_id=app_id,
+                app_id=ios_app_id(app_id),
                 enabled=True,
                 max_reviews_per_run=max_reviews,
             ),
@@ -75,10 +78,14 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
 
         It stops before a storefront when its part runs out of time
         (``RunBudget.has_time_to_collect``): what it got comes back as
-        ``StoppedForTime``, which moves none of the app's watermarks.
+        ``StoppedForTime``, which moves none of the app's dated watermarks.
+
+        Since 8.00.00 it says where it stopped (``StoppedForTime.resume``: the
+        storefronts not read to their end, in its order, and the page of the
+        first), which the app's backfill cursor keeps; the app's next
+        collection goes on from there (``backfill_place``), not from the newest.
         """
-        countries = list(IOS_COUNTRIES)
-        random.shuffle(countries)
+        countries, start_page = _resumed_order(self.backfill_place(app))
 
         all_reviews: dict[str, dict] = {}
         tally = self.new_tally(app)
@@ -87,6 +94,7 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
         has_time = self.budget.collection_time(app.max_reviews_per_run, lambda: len(all_reviews))
 
         started = 0
+        resume_page = None
         for country in countries:
             if not has_time():  # (the part's time: the rest wait for the app's next run)
                 break
@@ -99,6 +107,8 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
                 sort_by=self.sort_by_for(app),
                 # (between its pages too; a part with no deadline has nothing to check)
                 **({"has_time": has_time} if self.budget.limited else {}),
+                # (a resumed pass's first storefront goes on at its page)
+                **({"start_page": start_page} if started == 1 and start_page > 1 else {}),
             )
             tally.record(country, fetch)
             merge_reviews_by_composite_id(
@@ -107,13 +117,20 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
                 country=country,
                 composite_id_for=lambda review: f"ios_{app.app_id}_{review['id']}",
             )
+            if isinstance(fetch.resume, int):
+                resume_page = fetch.resume  # (stopped inside this storefront: the rest of it waits)
+                break
 
         self.report_storefronts(tally)
         collected = newest_first(
             all_reviews.values(), date_field="date", cap=app.max_reviews_per_run
         )
-        # (a storefront left, or its pages cut, for time: the app moves no watermark)
-        return StoppedForTime(collected, started=started, total=len(countries)) if has_time.refused else collected
+        if not has_time.refused:
+            return collected
+        # (a storefront left, or its pages cut, for time: the app moves no dated watermark, its place is kept)
+        left = countries[started - 1:] if resume_page is not None else countries[started:]
+        place = {"storefronts": left, "page": resume_page or 1} if left else None
+        return StoppedForTime(collected, started=started, total=len(countries), resume=place)
 
     def _format_review(self, review: dict, app: IOSAppConfig) -> dict:
         """Format a raw review into the VoC pipeline schema."""
@@ -142,6 +159,23 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
             # The RSS entry as received: archived with the item, never queued (_shared/raw_source.py).
             RAW_SOURCE_KEY: review.get("rss_entry"),
         }
+
+
+def _resumed_order(place: Mapping[str, Any] | None) -> tuple[list[str], int]:
+    """The storefronts to read, in order, and the RSS page of the first: a backfill cursor's (``{storefronts, page}``,
+    only those still offered, in its order) when it names any, else every storefront, shuffled for fair coverage,
+    from page 1. A place that does not read as one (a list of storefront codes, a page of the feed) starts anew."""
+    stored = place.get("storefronts") if place is not None else None
+    page = place.get("page") if place is not None else None
+    if isinstance(stored, list) and type(page) is int and 1 <= page <= MAX_FEED_PAGES:
+        offered = set(IOS_COUNTRIES)
+        resumed = [country for country in stored if isinstance(country, str) and country in offered]
+        if resumed:
+            # (a first storefront no longer offered: the rest start at their page 1)
+            return resumed, page if resumed[0] == stored[0] else 1
+    countries = list(IOS_COUNTRIES)
+    random.shuffle(countries)
+    return countries, 1
 
 
 @logger.inject_lambda_context

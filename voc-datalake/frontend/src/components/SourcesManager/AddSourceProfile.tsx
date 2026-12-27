@@ -2,15 +2,18 @@
  * @fileoverview Add a profile: pick a source the platform already writes
  * (plugins, feedback forms, manual import) or type an import source id of your
  * own (`sales_csv`, `support_tickets`) — that id is what CSV uploads select.
- * A web scraper's source id is its scraper NAME, so suggestions list scraper
- * names in the id format (`knownSourceIds`).
+ * A web scraper's source id is its scraper NAME, so suggestions list each
+ * scraper name's key in the id format (`knownSourceIds`), and a name typed
+ * outside the format is added under its key (`Shop Reviews` → `shop_reviews`,
+ * the profile its reviews bind to, 8.00.00). The windows' editor adds the id
+ * exactly as typed: a window deletes the items of that very id.
  *
  * @module components/SourcesManager/AddSourceProfile
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
-import { newIdProblem } from './sourceDraft'
+import { newIdProblem, newProfileId } from './sourceDraft'
 import { sourceLabel } from '../../utils/displayLabels'
 import type { DraftProfile } from './sourceDraft'
 
@@ -40,12 +43,15 @@ export default function AddSourceProfile({ knownIds, draft, disabled, onAdd, cop
   const listId = useId()
   const [id, setId] = useState('')
   const trimmed = id.trim()
-  const problem = trimmed === '' ? null : newIdProblem(trimmed, draft)
+  // (a profile binds a name outside the id format through its key; the windows' editor keeps the id as typed)
+  const candidate = copy === undefined ? newProfileId(trimmed) : trimmed
+  const problem = trimmed === '' ? null : newIdProblem(candidate, draft)
+  const savedAs = problem === null && candidate !== trimmed ? t('savedAs', { id: candidate }) : null
   const unprofiled = knownIds.filter((known) => !draft.some((d) => d.profile.id === known))
 
   const add = () => {
     if (trimmed === '' || problem !== null) return
-    onAdd(trimmed)
+    onAdd(candidate)
     setId('')
   }
 
@@ -72,7 +78,7 @@ export default function AddSourceProfile({ knownIds, draft, disabled, onAdd, cop
         </button>
       </div>
       <p className={problem === null ? 'text-xs text-muted mt-1' : 'text-xs text-danger mt-1'}>
-        {problemText(problem, copy, tAll) ?? copy?.hint ?? t('addHint')}
+        {problemText(problem, copy, tAll) ?? savedAs ?? copy?.hint ?? t('addHint')}
       </p>
       {copy === undefined && <p className="text-xs text-muted mt-1">{t('scraperHint')}</p>}
     </div>

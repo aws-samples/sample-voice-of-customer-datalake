@@ -168,6 +168,7 @@ from shared.feature_boards_store import board_key, list_boards
 from shared.feedback_partitions import (
     CHANNEL_INDEX_PARTITION,
     FEEDBACK_ID_INDEX_PARTITION,
+    REVIEW_DATE_INDEX_PARTITION,
     channel_partition,
     date_partition,
     feedback_id_partition,
@@ -185,6 +186,7 @@ from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.review_citations import CITATIONS_INDEXED, WALK_STATE_KEY, WALK_STEP_NO
 from shared.review_copies import MEMORY_CITED
+from shared.review_date_index import item_index_keys
 from shared.review_share_audience import SHARE_PK_PREFIX, SHARE_SK
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
@@ -2696,9 +2698,10 @@ def feedback_item(item: dict[str, Any], *, context: FeedbackCopy) -> dict[str, A
 
 
 def _filled_indexes(item: Mapping[str, Any], scope: WorkspaceScope) -> dict[str, Any]:
-    """``gsi4pk`` and ``gsi5pk`` where the item stored none (an empty one is default's prefix alone after the keys'
-    rewrite), as the processor writes them in a workspace (shared/feedback_partitions.py); ItemRefused for an item
-    without a ``feedback_id`` to key gsi4 by."""
+    """``gsi4pk``, ``gsi5pk`` and (8.00.00) ``gsi6pk`` / ``gsi6sk`` where the item stored none (an empty one is
+    default's prefix alone after the keys' rewrite), as the processor writes them in a workspace
+    (shared/feedback_partitions.py, shared/review_date_index.py); ItemRefused for an item without a ``feedback_id`` to
+    key gsi4 by."""
     filled: dict[str, Any] = {}
     gsi4, gsi5 = item.get(FEEDBACK_ID_INDEX_PARTITION), item.get(CHANNEL_INDEX_PARTITION)
     if not isinstance(gsi4, str) or not gsi4.removeprefix(scope.prefix):
@@ -2708,6 +2711,10 @@ def _filled_indexes(item: Mapping[str, Any], scope: WorkspaceScope) -> dict[str,
         filled[FEEDBACK_ID_INDEX_PARTITION] = feedback_id_partition(scope, feedback_id)
     if not isinstance(gsi5, str) or not gsi5.removeprefix(scope.prefix):
         filled[CHANNEL_INDEX_PARTITION] = channel_partition(scope, str(item.get('source_channel') or UNKNOWN_CHANNEL))
+    gsi6 = item.get(REVIEW_DATE_INDEX_PARTITION)
+    if not isinstance(gsi6, str) or not gsi6.removeprefix(scope.prefix):
+        # (8.00.00) an item the review-date backfill had not reached yet: keyed as the processor keys one.
+        filled.update(item_index_keys(item, scope))
     return filled
 
 

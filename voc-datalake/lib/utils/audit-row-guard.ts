@@ -113,10 +113,12 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // The settings API (and its assist twin, same role): the AUDIT#delete row of an archived design reference's copies;
   // since 7.122.00 a change of a scope's default PII policy (PUT /settings/sources, in the row's transaction): the
   // deployment's AUDIT#source_default and a workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern);
-  // since 7.618.00 an admin's Check again of the models (POST /settings/model/check, AUDIT#model_check).
+  // since 7.618.00 an admin's Check again of the models (POST /settings/model/check, AUDIT#model_check); since
+  // 8.00.00 an admin's resolution of a deployment erasure's participants part (AUDIT#erasure_resolutions,
+  // lambda/shared/erasure_resolution.py).
   { table: 'aggregatesTable', rolePathSuffix: '/SettingsLambdaRole',
     partitionKey: ['AUDIT#delete', 'AUDIT#source_default', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#source_default`,
-      'AUDIT#model_check'] },
+      'AUDIT#model_check', 'AUDIT#erasure_resolutions'] },
   // The users API: a grant or revoke of the platform-admins group (AUDIT#platform-admins, lambda/api/users_handler.py).
   // The feedback forms (7.55.00): a deployment form's delete (AUDIT#delete, lambda/api/feedback_form_handler.py through
   // shared/delete_audit.py record_delete_once; a workspace form's goes to voc-workspaces, below).
@@ -162,6 +164,11 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // (a workspace form's FORM# lookup row, and its form_deleted audit row before the delete), so the role is named a
   // writer of AUDIT#WS#* itself (lib/stacks/api-engagement-lambdas.ts).
   { table: 'workspacesTable', rolePathSuffix: '/FeedbackFormLambdaRole', partitionKey: 'AUDIT#WS#*' },
+  // The ballots API (8.00.00): a room vote opened or closed (lambda/shared/room_vote_audit.py), a workspace's in its
+  // AUDIT#WS#<ws> (its PutItem there is pinned to that partition, lib/stacks/api-engagement-lambdas.ts), the
+  // deployment's in voc-aggregates' AUDIT#write#<day> (the write audit's partitions).
+  { table: 'workspacesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: 'AUDIT#WS#*' },
+  { table: 'aggregatesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: 'AUDIT#write#*' },
   // The projects API's pin form lookup policy (3h-S7, lib/stacks/api-projects-lambda.ts): it puts only `FORM#pf_…`
   // rows, but the role also holds the resolution policy's AUDIT#WS#* put, which a non-writer's put Deny here would
   // cancel. So it is named a writer of that partition: it carries the change and other-partition Denies only.
@@ -184,6 +191,20 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // partitions, as its reads policy is in voc-participants.
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionEngineeringPolicy',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
+  // The settings API (8.00.00): an admin's lift of a person's refusal to the agents' memory puts one lift row
+  // (AUDIT#tombstone_lift#agent_memory_person, put only if new; lambda/shared/agent_memory_lifts.py), never a
+  // tombstone; lib/stacks/api-agent-memory-lift.ts.
+  { table: 'engineeringTable', rolePathSuffix: '/SettingsLambdaRole',
+    partitionKey: 'AUDIT#tombstone_lift#agent_memory_person' },
+  // voc-retention (8.00.00): a workspace erasure job's review lists in that workspace's own audit (AUDIT#WS#<one id>,
+  // lambda/jobs/retention/review_lists.py; the PutItem in the role's inline policy). Its reads and migration policies
+  // update voc-workspaces, so they are named writers of the same partition: no forge Deny in them cancels the role's put.
+  { table: 'workspacesTable', rolePathSuffix: '/RetentionWorker/RetentionRole',
+    partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
+  { table: 'workspacesTable', rolePathSuffix: '/RetentionWorker/RetentionReadsPolicy',
+    partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
+  { table: 'workspacesTable', rolePathSuffix: '/RetentionWorker/RetentionMigrationPolicy',
+    partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
 ];
 
 const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'featureRequestsTable',

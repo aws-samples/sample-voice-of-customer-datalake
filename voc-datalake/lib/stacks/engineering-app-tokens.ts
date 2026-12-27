@@ -23,6 +23,7 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
+import { githubAppSignInPlugin } from '../plugin-capabilities';
 import { ENGINEERING_APP_TOKENS_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
@@ -34,8 +35,9 @@ import { grantAppRemovedReads } from './engineering-run-scopes';
 
 /** The Apps' parameters under the connections' path (lambda/engineering/connectors/connections.py APP_PARAMETERS). */
 const GITHUB_APP_PARAMETERS = '_github-app/';
-/** The one plugin that signs in with a GitHub App and verifies its deliveries (plugins/github_issues). */
-export const GITHUB_APP_SIGN_IN_PLUGIN = 'github_issues';
+/** The one plugin that signs in with a GitHub App and verifies its deliveries: its manifest's
+ *  `infrastructure.ingestor.githubAppSignIn` (lib/plugin-capabilities.ts: never its id, TENETS.md tenet 5); '' without one. */
+export const GITHUB_APP_SIGN_IN_PLUGIN = githubAppSignInPlugin() ?? '';
 /** The env var the github_issues ingestor finds the token function by (plugins/github_issues/ingestor/handler.py). */
 export const APP_TOKENS_FUNCTION_ENV = 'ENGINEERING_APP_TOKENS_FUNCTION';
 

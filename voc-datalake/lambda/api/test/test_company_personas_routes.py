@@ -17,6 +17,7 @@ from moto_helpers import pk_sk_table
 
 from shared import aws
 from shared.avatar import AVATAR_OWNER_METADATA_KEY
+from shared.category_access import NOTHING, UNRESTRICTED
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
 BUCKET = os.environ['RAW_DATA_BUCKET']
@@ -173,6 +174,80 @@ class TestLibraryReads:
         assert 'copied_by' not in reader['copied_from']
         assert reader['copied_from']['project_id'] == 'p1'
         assert admin['copied_from']['copied_by'] == 'admin-sub'
+
+
+EVIDENCE = {
+    'input_feedback_ids': ['fb_open', 'fb_closed', 'fb_corpus'],
+    'source_feedback_ids': ['fb_open', 'fb_closed'],
+    'evidence_feedback_ids': ['fb_closed', 'fb_open'],
+    'quotes': [{'text': 'It never loads', 'source_feedback_id': 'fb_closed'},
+               {'text': 'Love the app', 'source_feedback_id': 'fb_open'}, {'text': 'Written by hand'}],
+    'evidence_updates': [{'at': '2026-10-02', 'reason': 'manual_refresh', 'feedback_ids': ['fb_closed', 'fb_new']}],
+}
+
+
+class TestLibraryEvidenceIsTheReaders:
+    """G29: every reader sees every archetype, but a review id, or a quote of a review, only when their category and
+    source access opens it in the request's scope; the corpus never reaches a reader whose access is limited."""
+
+    def _read(self, call, world, scope, visible=('fb_open',)):
+        world['table'].put_item(Item=_persona(CONTAINER, 'cited', name='Cited', **EVIDENCE))
+        asked: list[list[str]] = []
+
+        def visible_ids(_reader, ids, *, workspace):
+            assert workspace is None
+            asked.append(list(ids))
+            return [one for one in ids if one in visible]
+
+        with patch('shared.company_personas_routes.category_gate.scope_for_event', return_value=scope) as access, \
+                patch('shared.company_personas_routes.get_aggregates_table', return_value=object()), \
+                patch('shared.company_personas_routes.get_feedback_table', return_value=object()), \
+                patch('shared.company_personas_routes.persona_grounding.visible_ids', side_effect=visible_ids):
+            status, body = call('GET', '/company-personas', STRANGER)
+        assert status == 200
+        return body['personas'][0], access, asked
+
+    def test_a_reader_with_limited_access_sees_only_the_reviews_they_may_open(self, call, world):
+        persona, _access, asked = self._read(call, world, NOTHING)
+
+        assert asked == [['fb_closed', 'fb_new', 'fb_open']]
+        assert (persona['name'], persona['tagline']) == ('Cited', 'Cited tagline')
+        assert 'input_feedback_ids' not in persona
+        assert persona['source_feedback_ids'] == ['fb_open']
+        assert persona['evidence_feedback_ids'] == ['fb_open']
+        assert [quote['text'] for quote in persona['quotes']] == ['Love the app', 'Written by hand']
+        assert persona['evidence_updates'][0]['feedback_ids'] == []
+        assert persona['evidence_updates'][0]['reason'] == 'manual_refresh'
+
+    def test_a_reader_who_sees_every_category_gets_the_persona_whole_with_no_review_read(self, call, world):
+        persona, access, asked = self._read(call, world, UNRESTRICTED)
+
+        assert access.call_count == 1
+        assert asked == []
+        assert {key: persona[key] for key in EVIDENCE} == EVIDENCE
+
+    def test_a_copy_into_a_project_carries_only_the_reviews_the_copier_may_open(self, call, world):
+        world['table'].put_item(Item=_persona(CONTAINER, 'cited', name='Cited', **EVIDENCE))
+        with patch('shared.company_personas_routes.category_gate.scope_for_event', return_value=NOTHING), \
+                patch('shared.company_personas_routes.get_aggregates_table', return_value=object()), \
+                patch('shared.company_personas_routes.get_feedback_table', return_value=object()), \
+                patch('shared.company_personas_routes.persona_grounding.visible_ids',
+                      side_effect=lambda _reader, ids, *, workspace: [one for one in ids if one == 'fb_open']):
+            status, body = call('POST', '/projects/p2/personas/copy', OWNER,
+                                body={'source': {'scope': 'company'}, 'persona_ids': ['cited']})
+
+        assert status == 201
+        [copy] = [item for item in world['table'].scan()['Items']
+                  if item['pk'] == 'PROJECT#p2' and item['sk'] == f"PERSONA#{body['personas'][0]['persona_id']}"]
+        assert 'input_feedback_ids' not in copy
+        assert (copy['source_feedback_ids'], copy['evidence_feedback_ids']) == (['fb_open'], ['fb_open'])
+        assert [quote['text'] for quote in copy['quotes']] == ['Love the app', 'Written by hand']
+
+    def test_a_library_naming_no_review_reads_no_access(self, call, world):
+        world['table'].put_item(Item=_persona(CONTAINER, 'plain', name='Plain'))
+        with patch('shared.company_personas_routes.category_gate.scope_for_event') as access:
+            assert call('GET', '/company-personas', STRANGER)[0] == 200
+        access.assert_not_called()
 
 
 class TestLibraryWritesAreAdminOnly:

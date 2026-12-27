@@ -49,23 +49,28 @@ describe('workspacesApi', () => {
     routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace }) })
     return workspacesApi.current()
   }
-  /** What a workspace with no trial, no playbook and its own data reads as. */
-  const UNSET = { trial: null, playbook: null, deployment_shared: false }
+  /** What a workspace with no trial, no playbook and its own projects reads as. */
+  const UNSET = { trial: null, playbook: null, projects_shared: false }
 
   it('reads GET /me/workspaces/current as the workspace, without platform_admin', async () => {
     await expect(currentAnswering({ ...ACME, platform_admin: true })).resolves.toStrictEqual({ ...ACME, ...UNSET })
   })
 
-  it('reads whether the workspace still shows the deployment’s data, and anything else as no', async () => {
-    await expect(currentAnswering({ ...ACME, deployment_shared: true })).resolves.toMatchObject({ deployment_shared: true })
-    await expect(currentAnswering({ ...ACME, deployment_shared: 'yes' })).resolves.toMatchObject({ deployment_shared: false })
+  it('reads whether the workspace still shows the deployment’s projects, and anything else as no', async () => {
+    await expect(currentAnswering({ ...ACME, projects_shared: true })).resolves.toMatchObject({ projects_shared: true })
+    await expect(currentAnswering({ ...ACME, projects_shared: 'yes' })).resolves.toMatchObject({ projects_shared: false })
+  })
+
+  it('no longer reads deployment_shared (8.00.00: every workspace holds its own people, agents and brief)', async () => {
+    const read = await currentAnswering({ ...ACME, deployment_shared: true })
+    expect(Object.keys(read)).not.toContain('deployment_shared')
   })
 
   // 7.71.00: a trial workspace's state and the playbook suggested to the caller, read leniently.
   it('reads its trial and the suggested playbook, and reads anything else as none', async () => {
     const trial = { days: 14, expires_at: '2026-12-05T09:00:00+00:00', paused_at: null, converted_at: null, paused: null }
     await expect(currentAnswering({ ...ACME, trial, playbook: 'qa' }))
-      .resolves.toStrictEqual({ ...ACME, trial, playbook: 'qa', deployment_shared: false })
+      .resolves.toStrictEqual({ ...ACME, trial, playbook: 'qa', projects_shared: false })
     await expect(currentAnswering({ ...ACME, trial: 'soon', playbook: 'ceo' })).resolves.toStrictEqual({ ...ACME, ...UNSET })
   })
 

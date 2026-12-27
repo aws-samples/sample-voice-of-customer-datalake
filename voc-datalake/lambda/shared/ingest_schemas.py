@@ -19,6 +19,9 @@ and every VALUE shape a producer legitimately sends must be accepted, or
 switching validation on rejects (and dead-letters) a whole source. Each
 producer's shape is pinned by a test in ``plugins/_shared/test/test_schemas.py``
 (``TestProducerShapes``). Adding a field to a producer means adding it here.
+Since 8.00.00 a field a producer sends that is not declared here is folded into ``metadata`` by the source policy
+before it is queued (shared/message_fold.py), so its redaction covers it; one that reaches the processor unfolded
+skipped the policy and is refused.
 """
 
 import json
@@ -63,6 +66,16 @@ MAX_METADATA_VALUE_LENGTH = 1000
 # 50 options with 40-character codes, its 20,000 characters of free text and 20 hidden values: ~165 KB in a four-byte
 # script) and a CSV import's 30 columns (64-character keys, 1,000-character values: ~128 KB in a four-byte script).
 MAX_METADATA_BYTES = 192 * 1024
+#: DynamoDB's item limit, and the room the processor's own attributes take beside a message's (8.00.00): a
+#: translation of at most ``MAX_SERVICE_TEXT_CHARS`` (5,000) characters (shared/categorization.py), the model's answer
+#: of at most ``ENRICHMENT_MAX_TOKENS`` (800) visible tokens plus 20 a dimension, the index keys, the provenance and
+#: the scores: under 45 KB together, so 60 KiB stands for them. A message is refused at validation, before its model
+#: call, when what the item stores of it (every field but an inline ``raw_data``, which is archived, never stored)
+#: passes the rest; the widest a real source sends (a CSV row: text of 50,000 four-byte characters beside 30 full
+#: metadata columns, ~330 KB) fits.
+DYNAMODB_ITEM_BYTES = 400 * 1024
+ENRICHMENT_RESERVE_BYTES = 60 * 1024
+MAX_STORED_MESSAGE_BYTES = DYNAMODB_ITEM_BYTES - ENRICHMENT_RESERVE_BYTES
 # Feedback-form custom field answers (feedback_form_handler.MAX_CUSTOM_FIELDS etc.).
 MAX_CUSTOM_FIELDS = 20
 MAX_CUSTOM_FIELD_KEY_LENGTH = 64
@@ -138,6 +151,16 @@ def stored_source_platform(value: str) -> str:
 
 
 _DATETIME_ADAPTER = TypeAdapter(datetime)
+
+
+def _reads_as_zero(value: int | float | str) -> bool:
+    """A number equal to 0, or text that parses as one ("0", " 0.0 ")."""
+    if isinstance(value, str):
+        try:
+            return float(value.strip()) == 0
+        except ValueError:
+            return False
+    return value == 0
 
 
 def _parses_as_datetime(value: object) -> bool:
@@ -401,6 +424,10 @@ class IngestMessage(BaseModel):
     brand_handles_matched: list[str] | None = Field(None, max_length=10)
     metadata: MessageMetadata | None = None
     issue_attributes: IssueAttributes | None = None
+    # (8.00.00) An issue tracker's copy of an item that left the source's filter (a GitHub issue whose labels no
+    # longer match): it refreshes the stored item in place when there is one and is never stored as a new item
+    # (processor/handler.py ``_handled_as_existing``). Only with ``issue_attributes``.
+    refresh_only: bool | None = None
     # Dimensions and tags the producer already knows (a CSV column, a form's
     # embed option, a scraper's defaults). The processor keeps only what the
     # dimensions config admits (shared.dimension_config.resolve_dimensions).
@@ -461,6 +488,17 @@ class IngestMessage(BaseModel):
         # and the `{source_platform}:{id}` idempotency key, so one spelling must
         # mean one key: see _normalized_source_platform.
         return _normalized_source_platform(v)
+
+    @field_validator("rating", mode="before")
+    def zero_rating_is_no_rating(cls, v: object) -> object:
+        """A rating of 0 (a number, or text that reads as one) is no rating: the field is left out, never stored as a
+        0 score below the 1-``MAX_RATING`` scale (8.00.00, G208: a source that writes 0 for "not rated" no longer
+        loses the review). A boolean is left for the field's own check; any other value below 1 is still refused."""
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, int | float | str):
+            return None if _reads_as_zero(v) else v
+        return v
 
     @field_validator("workspace_id")
     def require_workspace_id(cls, v: str | None) -> str | None:
@@ -562,6 +600,14 @@ class IngestMessage(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def refresh_only_from_an_issue_tracker(self) -> "IngestMessage":
+        """``refresh_only`` comes with an issue tracker's record (``issue_attributes``), whose stored copy it refreshes;
+        on any other record it could only mean "store nothing", a producer bug, refused."""
+        if self.refresh_only is True and self.issue_attributes is None:
+            raise ValueError("refresh_only is accepted only with issue_attributes")
+        return self
+
+    @model_validator(mode="after")
     def app_feedback_tag_only_from_a_form(self) -> "IngestMessage":
         """The in-app micro-feedback's reserved tag (``voc_app``, shared/app_feedback_tag.py) comes only with a feedback
         form's response (a form may carry it only when made from its template, feedback_form_handler.py): from any
@@ -581,6 +627,16 @@ class IngestMessage(BaseModel):
         now = datetime.now(UTC)
         if self.created_at > now + timedelta(days=1):
             raise ValueError("created_at cannot be more than 1 day in the future")
+        return self
+
+    @model_validator(mode="after")
+    def fits_one_item(self) -> "IngestMessage":
+        """What the item stores of the message (UTF-8 JSON, an inline ``raw_data`` left out: the processor archives
+        it) is at most ``MAX_STORED_MESSAGE_BYTES``, so the item fits DynamoDB's 400 KB with its enrichment. Refused
+        here, before any model call, rather than failing its write after one (the record goes to the DLQ)."""
+        size = len(self.model_dump_json(exclude={"raw_data"}, exclude_none=True).encode())
+        if size > MAX_STORED_MESSAGE_BYTES:
+            raise ValueError(f"the message is {size} bytes, over the {MAX_STORED_MESSAGE_BYTES} one item may store")
         return self
 
 

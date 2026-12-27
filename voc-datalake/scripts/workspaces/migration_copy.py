@@ -48,6 +48,8 @@ import migration_families  # each table's key attributes, the one map M1 reads t
 from email_intake.state import DIRECTORY_MARGIN as INTAKE_DIRECTORY_MARGIN
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
+from shared.email_intake_keys import directory_key as intake_directory_key
+from shared.email_intake_settings import EMAIL_INTAKE_SOURCE
 from shared.engineering_settings_rows import REGISTRY_PREFIX as ENGINEERING_REGISTRY_PREFIX
 from shared.engineering_settings_rows import setting_partition
 from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
@@ -83,9 +85,10 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
     # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
     'voc-watermarks': ('source',),
-    # voc-feedback (M2h2): ``pk`` and the five index partitions, each as shared/feedback_partitions.py builds it in a
-    # workspace (``WS#{d}#DATE#…`` to ``WS#{d}#CHANNEL#…``), so default's readers and its hard delete find the copies.
-    'voc-feedback': ('pk', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk'),
+    # voc-feedback (M2h2): ``pk`` and the six index partitions, each as shared/feedback_partitions.py builds it in a
+    # workspace (``WS#{d}#DATE#…`` to ``WS#{d}#CHANNEL#…``, and 8.00.00's ``WS#{d}#RDATE#…``), so default's readers and
+    # its hard delete find the copies.
+    'voc-feedback': ('pk', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'gsi6pk'),
     # voc-engineering (3g3-c Option A, M2's engineering step): ``pk`` only; the table has no index.
     'voc-engineering': ('pk',),
     # voc-agents (3g3-c Option A, M2's engineering-agents step): ``pk``, and ``gsi1pk``, its listing index's partition
@@ -477,14 +480,19 @@ INTAKE_TTL_NOT_A_NUMBER: Final = 'email_intake_ttl_not_a_number'
 
 
 def _email_intake_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
-    """An email intake dedupe row is listed as a watermark is (``WS#{d}#WATERMARK_KEYS`` / ``email_intake#…``), and its
-    directory row expires ``DIRECTORY_MARGIN`` after the row, as E2's worker writes it (lambda/email_intake/state.py
-    ``_listed``), so the directory never outgrows the rows that can still exist. A row with no ttl lists one with none;
+    """An email intake dedupe row is listed as E2's worker lists it (lambda/email_intake/state.py ``_listed``,
+    shared/email_intake_keys.py ``directory_key``): a sender's counter row in the senders' own listing
+    (``WS#{d}#EMAIL_SENDER_KEYS``, 8.00.00), every other row as a watermark is (``WS#{d}#WATERMARK_KEYS`` /
+    ``email_intake#…``); its directory row expires ``DIRECTORY_MARGIN`` after the row, as the worker writes it, so the
+    directory never outgrows the rows that can still exist. A row with no ttl lists one with none;
     one whose ttl is not a number (DynamoDB's TTL reads numbers only) refuses the step, named, nothing written.
     M3's delta must refresh this ttl when a row's grows after the copy (a thread bumped), or the directory row expires
     first and default's hard delete no longer finds that copy: the put here is put-if-new, never a rewrite."""
     listing = _watermarks_listing(item, ws, at)
     ttl = item.get('ttl')
+    if listing is not None:
+        tail = str(item['source']).removeprefix(f'{EMAIL_INTAKE_SOURCE}#')
+        listing = {**listing, **intake_directory_key(WorkspaceScope(ws), tail)}
     if listing is None or ttl is None:
         return listing
     if isinstance(ttl, bool) or not isinstance(ttl, (int, Decimal)):

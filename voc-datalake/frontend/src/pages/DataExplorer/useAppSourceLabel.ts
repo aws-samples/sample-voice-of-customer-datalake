@@ -12,12 +12,15 @@
 import { useQueries } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { appConfigsKey } from '../../api/queryKeys'
+import { CONNECTOR_PLUGINS, connectorsOf } from '@stream/plugin-capabilities'
 
-/** Each app-review plugin, the config field holding its store id, and the platform word. */
-const APP_PLUGINS = [
-  { pluginId: 'app_reviews_android', idField: 'package_name', platform: 'Android' },
-  { pluginId: 'app_reviews_ios', idField: 'app_id', platform: 'iOS' },
-] as const
+/** Each app-review plugin (a connector plugin whose manifest names a `sourceSuffix`, `@stream/plugin-capabilities`:
+ *  never a spelled id), the config field holding its store id, and the platform word (its suffix's, `_iOS` → `iOS`). */
+const APP_PLUGINS = CONNECTOR_PLUGINS.flatMap((pluginId) => {
+  const connectors = connectorsOf(pluginId)
+  const suffix = connectors?.sourceSuffix
+  return connectors === undefined || suffix === undefined ? [] : [{ pluginId, idField: connectors.identityField, platform: suffix.slice(1) }]
+})
 
 const APP_SOURCE_RE = /^(.+)_(android|ios)$/i
 

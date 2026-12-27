@@ -65,7 +65,8 @@ link still goes to the right screen.
 ## Data and routes
 
 The person's choice and ticks are stored on their own onboarding row (`USERCTX#{sub}` / `onboarding`, the same row as
-the buddy's state, and the same row whichever workspace the request names). The row has `playbook` (`product`,
+the buddy's state, and the same row whichever workspace the request names: by design a person's own choice, as
+their way of working is, [ways-of-working.md](ways-of-working.md)). The row has `playbook` (`product`,
 `scrum_master`, `qa`, `engineering`, or no value) and `playbook_done` (a sorted list of step ids, at most 40). The
 playbooks use no partition, table or API resource of their own.
 

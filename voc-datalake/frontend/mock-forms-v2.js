@@ -26,6 +26,9 @@
 //   POST   /feedback-forms/{id}/test-link            {rotate?, link_enabled?, record?} → {test: {token,…}, test_link,
 //                                                    test_query}: the only answer with the token (no record has it;
 //                                                    `settings.test.token_issued` says whether one was issued)
+//   POST   /feedback-forms/{id}/daily-limit          {daily_limit: number | null} → {daily_limit}: the form's daily
+//                                                    response cap (8.00.00, mock-forms-daily-limit.js); every record
+//                                                    carries `daily_limit`
 //   DELETE /feedback-forms/{id}/responses?test=true  delete the test responses (D2) → {deleted}
 //   GET    /feedback-forms/{id}/results?…            per-question results (include_test, language, ending, hidden.<id>,
 //                                                    from) and the funnel {opened, left: {qid: n}, completed}
@@ -57,8 +60,9 @@ import { formResults, filteredResponses, headlineOf, responseView, responsesCsv 
 import { draftAnswer, draftJob } from './mock-forms-draft.js';
 import { familiarCsv, familiarFilename } from './mock-forms-csv.js';
 import { formCompare, formReport, startSummary, summaryJob } from './mock-forms-report.js';
+import { DAILY_LIMIT_STORED, dailyLimitView, setDailyLimit } from './mock-forms-daily-limit.js';
 
-const ROUTE = /^\/feedback-forms\/([^/]+)(?:\/(test-link|responses|results|report|compare|config|submit|events|import))?$/;
+const ROUTE = /^\/feedback-forms\/([^/]+)(?:\/(test-link|daily-limit|responses|results|report|compare|config|submit|events|import))?$/;
 /** A beacon's visit id and question id (lambda/shared/forms_v2_responses.py SESSION_ID, forms_v2.py QUESTION_ID). */
 const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const QUESTION_ID = /^q_[a-z0-9_]{1,40}$/;
@@ -71,8 +75,9 @@ const fail = (status, error, extra = {}) => [status, { success: false, error, ..
 const newToken = () => randomBytes(24).toString('base64url');
 /** `item` without `keys` (a projection that drops the stored-only fields). */
 const without = (item, keys) => Object.fromEntries(Object.entries(item).filter(([key]) => !keys.includes(key)));
-/** What the mock keeps on a form that no answer carries: the token, when it was issued, the funnel flag. */
-const STORED_ONLY = ['test_token', 'test_token_issued_at', 'funnel'];
+/** What the mock keeps on a form that no answer carries: the token, when it was issued, the funnel flag, the cap's
+ * stored attributes (answered as `daily_limit` instead). */
+const STORED_ONLY = ['test_token', 'test_token_issued_at', 'funnel', ...DAILY_LIMIT_STORED];
 const CHANGED_MEANWHILE = 'The form was changed by someone else: reload it, then save again';
 
 const responsesByForm = seedResponses();
@@ -115,6 +120,8 @@ function formRecord(item, shared, projectV1, counted) {
     has_responses: item.has_responses === true || real > 0, updated_by: item.updated_by ?? '',
     // (8.00.00) What the caller may do to it: the dev user is an admin, who changes and deletes any form.
     ...ADMIN_PERMISSIONS,
+    // (8.00.00) Its daily response cap (mock-forms-daily-limit.js).
+    daily_limit: dailyLimitView(item),
     ...(counted ? { response_count: real } : {}),
   };
   if (!isV2(item)) return { ...projectV1(item), ...meta, migrated_from: 1 };
@@ -630,7 +637,8 @@ function classify(method, pathname, shared) {
   if (!match) return null;
   const item = shared.mockFeedbackForms.find((form) => form.form_id === decodeURIComponent(match[1])) ?? null;
   const ops = {
-    '': { GET: 'get', PUT: 'update' }, 'test-link': { POST: 'testLink' }, responses: { DELETE: 'deleteTest', GET: 'responses' },
+    '': { GET: 'get', PUT: 'update' }, 'test-link': { POST: 'testLink' }, 'daily-limit': { POST: 'dailyLimit' },
+    responses: { DELETE: 'deleteTest', GET: 'responses' },
     results: { GET: 'results' }, report: { GET: 'report' }, compare: { GET: 'compare' }, config: { GET: 'config' },
     submit: { POST: 'submit' }, events: { POST: 'event' }, import: { POST: 'importRows' },
   };
@@ -678,6 +686,7 @@ function writeRoute(shared, route, url, body, projectV1) {
   if (route.op === 'submit') return v2Submit(route.item, input);
   if (route.op === 'event') return v2Event(route.item, input);
   if (route.op === 'testLink') return testLink(route.item, input);
+  if (route.op === 'dailyLimit') return setDailyLimit(route.item, input);
   return fail(405, 'Not mocked');
 }
 

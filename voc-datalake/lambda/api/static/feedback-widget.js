@@ -16,7 +16,8 @@
  *     language: 'pl',                           // optional: the respondent's language, if the form has it
  *     hidden: { user_id: 'u_1823' },            // optional: hidden-field values (undeclared ids are dropped)
  *     test: '<test token>',                     // optional: the form's test link token
- *     dimensions: { product: 'app' }            // optional: the deployment's embed dimensions (as before)
+ *     dimensions: { product: 'app' },           // optional: the deployment's embed dimensions (as before)
+ *     retryDelays: [1000, 3000, 9000]           // optional: the waits (ms) before asking for the form again
  *   });
  *   form.setHiddenFields({ screen: 'invoice_list' });  // or VoCFeedbackForm.setHiddenFields(...) for every form
  *
@@ -3403,8 +3404,37 @@
       linkHidden: link.hidden,
       testToken: test,
       dimensions: embedDimensions(options.dimensions),
+      retryDelays: retryDelays(options.retryDelays),
       participantToken: participantToken((window.VoCFeedbackForm || {}).participantToken)
     };
+  }
+
+  // G235: a busy deployment throttles the config read (429, docs/feedback-forms.md). The gateway's 429 names the
+  // platform's own origin, so on a customer's site it reaches the widget as a failed fetch, like a dropped
+  // connection: either one, and a 429 or 5xx it can read, is asked again after each wait, with jitter (half to the
+  // whole wait), before the form says it could not load. `retryDelays`: at most 5 waits of 0 to 60,000 ms each.
+  var CONFIG_RETRY_DELAYS = [1000, 3000, 9000];
+  var MAX_RETRIES = 5;
+  var MAX_RETRY_MS = 60000;
+
+  function retryDelays(value) {
+    if (!Array.isArray(value)) return CONFIG_RETRY_DELAYS;
+    return value.slice(0, MAX_RETRIES).filter(function(ms) {
+      return typeof ms === 'number' && isFinite(ms) && ms >= 0 && ms <= MAX_RETRY_MS;
+    });
+  }
+
+  /** The config's answer: asked again after each of `delays` while the read fails or is refused as busy. */
+  function fetchConfig(url, delays) {
+    var again = function(error) {
+      if (!delays.length) throw error;
+      var wait = delays[0] * (0.5 + Math.random() / 2);
+      return new Promise(function(resolve) { setTimeout(resolve, wait); })
+        .then(function() { return fetchConfig(url, delays.slice(1)); });
+    };
+    return fetch(url).then(function(r) {
+      return r.status === 429 || r.status >= 500 ? again(new Error('busy: ' + r.status)) : r.json();
+    }, again);
   }
 
   // The forms whose open this page load has counted (D6; by config address, the test link's token included): a
@@ -3416,8 +3446,7 @@
     var opts = readOptions(options);
     if (!opts.apiEndpoint) return;
     var url = opts.apiEndpoint + opts.configEndpoint;
-    fetch(url)
-      .then(function(r) { return r.json(); })
+    fetchConfig(url, opts.retryDelays)
       .then(function(data) {
         var answer = isObject(data) ? data : {};
         var config = isObject(answer.config) ? answer.config : answer;

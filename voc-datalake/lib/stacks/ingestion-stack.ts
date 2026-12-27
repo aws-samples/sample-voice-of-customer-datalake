@@ -57,6 +57,14 @@ export const IMPORT_NONCURRENT_VERSION_DAYS = 7;
 /** A staged import file (and its `processed/` copy) is deleted this many days after upload. */
 export const IMPORT_STAGED_EXPIRATION_DAYS = 90;
 export const IMPORT_ABORT_MULTIPART_DAYS = 1;
+/**
+ * The object tag (value `true`) of an archived import file outside the root `processed/`: a workspace's
+ * `ws/{ws}/processed/` copy. A lifecycle prefix takes no wildcard, so its Glacier move keys on this tag, which the
+ * migration's copy step sets (scripts/workspaces/migration_objects.py `ARCHIVED_TAG`).
+ */
+export const IMPORT_ARCHIVED_TAG = 'voc-import-archived';
+/** Days after upload an archived import file moves to Glacier (the root `processed/` and the tagged copies). */
+export const IMPORT_ARCHIVE_GLACIER_DAYS = 30;
 
 /**
  * Scheduled-ingestion delivery (#253). EventBridge invokes the ingestor
@@ -289,7 +297,16 @@ export class VocIngestionStack extends VocStack {
           id: 'move-processed-to-glacier',
           prefix: 'processed/',
           transitions: [
-            { storageClass: s3.StorageClass.GLACIER, transitionAfter: cdk.Duration.days(30) },
+            { storageClass: s3.StorageClass.GLACIER, transitionAfter: cdk.Duration.days(IMPORT_ARCHIVE_GLACIER_DAYS) },
+          ],
+        },
+        {
+          // A workspace's archive (`ws/{ws}/processed/`): no prefix rule can name every workspace, so its copies
+          // carry the tag and move on the same day.
+          id: 'move-tagged-archive-to-glacier',
+          tagFilters: { [IMPORT_ARCHIVED_TAG]: 'true' },
+          transitions: [
+            { storageClass: s3.StorageClass.GLACIER, transitionAfter: cdk.Duration.days(IMPORT_ARCHIVE_GLACIER_DAYS) },
           ],
         },
         {

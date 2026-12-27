@@ -7,6 +7,7 @@
     "lastSummary": "Último: {{pages, number}} páginas, {{reviews, number}} reseñas",
     "never": "Nunca",
     "notConfigured": "No configurado",
+    "robotsIgnoredBadge": "Ignora robots.txt",
     "radarBadge": "Radar: {{brand}}",
     "runConfirmTitle": "¿Obtener reseñas ahora?",
     "runConfirmMessage": "Esto contacta con {{site}} y añade las reseñas nuevas que encuentre. Puede tardar unos minutos.",
@@ -180,6 +181,8 @@
     "warnings": "Advertencias:",
     "websiteUrl": "URL del sitio web",
     "websiteUrlPlaceholder": "https://ejemplo.com/resenas",
+    "ignoreRobotsTxt": "Ignorar el robots.txt del sitio",
+    "ignoreRobotsTxtHint": "Solo para un sitio que es suyo o que puede scrapear sin importar su robots.txt. Si no, el scraper omite cada página que el robots.txt del sitio no permite.",
     "adminOnlyNotice": "Solo los administradores pueden crear o modificar scrapers web. Puede ver esta configuración."
   },
   "empty": {
@@ -321,6 +324,8 @@
     "moreErrors_many": "...y {{count, number}} errores más",
     "moreErrors_other": "...y {{count, number}} errores más",
     "pagesScraped": "Páginas scrapeadas:",
+    "skippedByRobots": "Omitidas por robots.txt:",
+    "skippedByRobotsHint": "El robots.txt del sitio no permite estas páginas, así que no se descargaron.",
     "reviewsFound": "Reseñas encontradas:",
     "running": "Ejecutando...",
     "blockedHint": "El sitio rechaza los navegadores automatizados, así que no se pudieron leer sus reseñas. Consulta «Blocked sites» en la documentación de fuentes de datos (docs/web-reviews.md).",

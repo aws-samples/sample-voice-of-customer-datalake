@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { EvidenceLinkError } from './evidence-link.js';
 import { Meter, pricesFor } from './meter.js';
 import { GOODBYE_TURN } from './prompt.js';
 import type { Deadline } from './turn-citations.js';
@@ -102,6 +103,15 @@ describe('VoiceSession start', () => {
     expect(run.channel.of('ended')).toStrictEqual([{ type: 'ended', reason: 'refused' }]);
     expect(run.store.ended).toBe('refused');
     expect(run.store.calls).toContain(`leaveLive:${SESSION_ID}`);
+  });
+
+  // G27 (8.00.00): the evidence is read only through the link the projects API signed; without it nothing starts.
+  it('refuses a session whose evidence link is missing or expired, opens no stream and marks the activated row ended', async () => {
+    const run = harness();
+    run.store.inputError = new EvidenceLinkError('expired');
+    await run.session.start();
+    expect([run.channel.of('ended'), run.channel.closedWith, run.store.ended, run.transport.streams.length])
+      .toStrictEqual([[{ type: 'ended', reason: 'refused' }], 1008, 'refused', 0]);
   });
 
   it('refuses a malformed session id or scope before it reads anything', async () => {

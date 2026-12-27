@@ -60,7 +60,7 @@ import { dataProtectionOf } from './data-protection';
 import { validateDeploymentPrefix } from './naming';
 
 const CONTEXT_KEY = 'workspacesNative';
-/** LOCKSTEP with lambda/shared/project_request_scope.py `RESOLVE_ENV` and its one value, `RESOLVE_ON`. */
+/** LOCKSTEP with lambda/shared/workspaces_native.py `RESOLVE_ENV` and its one value, `RESOLVE_ON`. */
 export const PROJECTS_RESOLVE_ENV = 'PROJECTS_RESOLVE';
 export const PROJECTS_RESOLVE_ON = 'true';
 

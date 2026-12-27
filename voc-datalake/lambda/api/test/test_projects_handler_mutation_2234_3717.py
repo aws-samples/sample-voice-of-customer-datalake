@@ -67,7 +67,7 @@ from projects_handler import (
     _row_ballot_sort_keys,
     _row_holds_a_value_bearing_ballot,
     _scorable_documents,
-    _sibling_row_sk,
+    _row_count_decrement,
     _split_prioritization_partition,
     _transact_delete_row,
     _validated_row_document_ids,
@@ -500,19 +500,36 @@ class TestTheProjectRowCount:
         )
 
 
-class TestTheSiblingRow:
+class TestTheRowCountDecrement:
+    """8.00.00 (G232): the delete's fence is the project's row count, never a walk for one sibling row."""
+
     @pytest.mark.parametrize('project_id', ['', 7, None])
-    def test_a_row_without_a_project_has_no_sibling_and_reads_nothing(self, project_id):
+    def test_a_row_without_a_project_has_no_count_and_reads_nothing(self, project_id):
         table = MagicMock()
-        assert _sibling_row_sk(table, {'project_id': project_id}, 'row-1') is None
+        assert _row_count_decrement(table, {'project_id': project_id}, is_default=True) is None
+        table.get_item.assert_not_called()
         table.query.assert_not_called()
 
-    def test_two_rows_are_enough_to_find_one_other(self):
-        sort_keys = MagicMock(return_value=['ROW#row-1', 'ROW#row-2'])
-        table = MagicMock()
-        with patch('projects_handler._project_row_sort_keys', sort_keys):
-            assert _sibling_row_sk(table, {'project_id': 'p1'}, 'row-1') == 'ROW#row-2'
-        sort_keys.assert_called_once_with(table, 'p1', limit=2)
+    def test_a_default_row_counted_alone_has_none_and_a_composed_one_has_no_floor(self):
+        table = FakeAggregatesTable().seed_rows('row-1', project_id='p1', is_default=True)
+        assert _row_count_decrement(table, {'project_id': 'p1'}, is_default=True) is None
+        entry = _row_count_decrement(table, {'project_id': 'p1'}, is_default=False)
+        assert entry is not None
+        assert entry['Update']['ConditionExpression'] == 'attribute_exists(#rows)'
+
+    def test_a_default_row_with_a_sibling_keeps_one_row(self):
+        table = FakeAggregatesTable().seed_rows('row-1', project_id='p1', is_default=True)
+        table.seed_rows('row-2', project_id='p1', is_default=False)
+        entry = _row_count_decrement(table, {'project_id': 'p1'}, is_default=True)
+        assert entry is not None
+        assert entry['Update']['Key'] == {'pk': PARTITION, 'sk': 'ROWCOUNT#p1'}
+        assert entry['Update']['ExpressionAttributeValues'][':keep'] == 1
+
+    def test_a_stored_count_is_read_and_the_board_is_not_walked(self):
+        table = FakeAggregatesTable([{'pk': PARTITION, 'sk': 'ROWCOUNT#p1', 'rows': 3, 'project_id': 'p1'}])
+        with patch('projects_handler._project_row_sort_keys') as walk:
+            assert _row_count_decrement(table, {'project_id': 'p1'}, is_default=True) is not None
+        walk.assert_not_called()
 
 
 class TestTheDeletesBallotEnumeration:
@@ -700,7 +717,8 @@ class TestTheDefaultRowCreate:
     ])
     def test_a_failed_put_is_logged_and_named(self, error, api_gateway_event, lambda_context):
         aggregates = FakeAggregatesTable()
-        aggregates.put_item = MagicMock(side_effect=error)
+        # The row's put is in one transaction with its project's row count (8.00.00, G232).
+        aggregates.meta.client.transact_write_items = MagicMock(side_effect=error)
         logger = MagicMock()
         with patch('projects_handler.logger', logger):
             status, body = _create_p1(aggregates, api_gateway_event, lambda_context)
@@ -713,7 +731,8 @@ class TestTheDefaultRowCreate:
         self, api_gateway_event, lambda_context,
     ):
         aggregates = FakeAggregatesTable()
-        aggregates.put_item = MagicMock(side_effect=_client_error('ConditionalCheckFailedException'))
+        aggregates.meta.client.transact_write_items = MagicMock(
+            side_effect=cancelled_transaction([CONDITION_FAILED, {'Code': 'None'}]))
         aggregates.get_item = MagicMock(return_value={})
         status, body = _create_p1(aggregates, api_gateway_event, lambda_context)
         assert (status, body['error']) == (500, 'Failed to read the prioritization row back')

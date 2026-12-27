@@ -4,6 +4,8 @@
  *   - voc-plan-step reaches data and writes ONLY through the domain API Lambdas, by unqualified
  *     name — exactly PLAN_STEP_DELEGATES — and holds no table write at all (aggregates GetItem +
  *     Query, feedback read for think steps); it runs S's real handler, bundled like the assistant;
+ *   - its one Cognito action is AdminGetUser on the user pool (8.00.00: a think step's board search reads the
+ *     approver's verified email at the call, never from the step's event);
  *   - the state machine (not the conductor) invokes voc-plan-step: the conductor never runs a write;
  *   - the conductor re-checks the approver in Cognito with exactly the two read actions it calls.
  */
@@ -16,7 +18,9 @@ import { itemAt } from '../test-support/guards';
 import { roleStatements, type NormalizedStatement } from '../test-support/iam-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { byCodeUnit } from '../utils/compare';
-import { USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
+import {
+  ENGAGEMENT_API_FUNCTION_BASE_NAME, RADAR_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME,
+} from '../utils/function-names';
 import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
 import { PLAN_STEP_DELEGATES } from './plan-step-lambda';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -64,10 +68,23 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     expect(variables).toStrictEqual(expect.arrayContaining([...Object.keys(PLAN_STEP_DELEGATES), 'AGGREGATES_TABLE', 'FEEDBACK_TABLE']));
   });
 
-  it('has nine delegates: the assistant\'s eight without the Users API, + integrations + feedback edit', () => {
-    expect(Object.keys(PLAN_STEP_DELEGATES)).toHaveLength(9);
-    expect(Object.keys(PLAN_STEP_DELEGATES)).toStrictEqual(expect.arrayContaining(['INTEGRATIONS_FUNCTION', 'FEEDBACK_EDIT_FUNCTION']));
+  it('has eleven delegates: the assistant\'s eight without the Users API, + integrations + feedback edit, + Radar and engagement for think steps\' reads', () => {
+    expect(Object.keys(PLAN_STEP_DELEGATES)).toHaveLength(11);
+    expect(Object.keys(PLAN_STEP_DELEGATES)).toStrictEqual(expect.arrayContaining([
+      'INTEGRATIONS_FUNCTION', 'FEEDBACK_EDIT_FUNCTION', 'RADAR_FUNCTION', 'ENGAGEMENT_FUNCTION']));
     expect(Object.keys(PLAN_STEP_DELEGATES)).not.toContain('USERS_FUNCTION');
+    expect(Object.keys(PLAN_STEP_DELEGATES)).not.toContain('MANUAL_IMPORT_FUNCTION');
+  });
+
+  it('invokes the Radar and engagement APIs by their exact names, in the one invoke statement (8.00.00)', () => {
+    const invoke = policyOf(template, 'AgentRuntimePlanStepRole').filter((s) => s.actions.includes('lambda:InvokeFunction'));
+    const resources = invoke.map((s) => s.resource).join(' ');
+    expect(resources).toContain(`:function:${RADAR_API_FUNCTION_BASE_NAME}-`);
+    expect(resources).toContain(`:function:${ENGAGEMENT_API_FUNCTION_BASE_NAME}-`);
+    for (const statement of invoke) expect(statement.actions).toStrictEqual(['lambda:InvokeFunction']);
+    const variables = lambdaNamed(template, 'voc-plan-step').Environment.Variables;
+    expect(JSON.stringify(variables.RADAR_FUNCTION)).toContain(`${RADAR_API_FUNCTION_BASE_NAME}-`);
+    expect(JSON.stringify(variables.ENGAGEMENT_FUNCTION)).toContain(`${ENGAGEMENT_API_FUNCTION_BASE_NAME}-`);
   });
 
   it('can neither name nor invoke the Users API', () => {
@@ -135,6 +152,15 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     const policies = planStepStatements();
     expect(MOVE_PARTITIONS.flatMap((partition) => policies.filter((statement) =>
       JSON.stringify(statement.Condition ?? {}).includes(partition)))).toStrictEqual([]);
+  });
+
+  it("reads the approver's account with exactly AdminGetUser on the user pool, for think steps' board search (8.00.00)", () => {
+    const cognito = policyOf(template, 'AgentRuntimePlanStepRole').filter((s) => s.actions.some((a) => a.startsWith('cognito-idp:')));
+    expect(actions(cognito, 'cognito-idp:')).toStrictEqual(['cognito-idp:AdminGetUser']);
+    expect(cognito.map((s) => s.resource).join(' ')).toContain('UserPool');
+    // Serialized: a wildcard resource reads `"*"`.
+    expect(cognito.map((s) => s.resource).join(' ')).not.toContain('"*"');
+    expect(Object.keys(lambdaNamed(template, 'voc-plan-step').Environment.Variables)).toContain('USER_POOL_ID');
   });
 
   it('invokes Bedrock on the allowlisted models only', () => {

@@ -84,6 +84,7 @@ from shared.model_profile import E2E_PROFILE, active_profile
 from shared.usage_meter import log_usage, remember_request
 from shared.workspace_ids import is_workspace_id
 from shared.workspace_settings import settings_key
+from shared.workspace_token_cap import count_tokens, refuse_over_cap
 
 MODEL_SETTINGS_PK = "SETTINGS#model"
 MODEL_SETTINGS_SK = "config"
@@ -588,13 +589,17 @@ def scope_bedrock_client[ClientT](client: ClientT) -> ClientT:
     shared/converse.py (image input, invoke bodies). Idempotent with
     invocation_model_id, so a caller that already maps is unaffected. The
     ``after-call`` hook logs one ``bedrock_usage`` line per successful model
-    call (shared/usage_meter.py, docs/multi-workspace.md "Cost per workspace").
+    call (shared/usage_meter.py, docs/multi-workspace.md "Cost per workspace"). With the optional daily token cap per
+    workspace (8.00.00, shared/workspace_token_cap.py; its env only with ``-c workspaceDailyTokens``), a call counted
+    to a workspace is refused before Bedrock once the workspace's day is used up, and its tokens are added after it.
     """
     events = getattr(getattr(client, "meta", None), "events", None)
     if events is not None:
         events.register("provide-client-params.bedrock-runtime", _scope_model_id_param,
                         unique_id="voc-inference-scope")
+        events.register("before-call.bedrock-runtime", refuse_over_cap, unique_id="voc-workspace-token-cap")
         events.register("after-call.bedrock-runtime", log_usage, unique_id="voc-bedrock-usage")
+        events.register("after-call.bedrock-runtime", count_tokens, unique_id="voc-workspace-tokens")
     return client
 
 

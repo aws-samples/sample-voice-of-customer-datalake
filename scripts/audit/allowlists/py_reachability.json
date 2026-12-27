@@ -397,24 +397,12 @@
       "reason": "A diff as text for the skill history's screen (phase 5's routes): the coach's proposal reaches diff.py through the store (the learning loop, runtime/handler.py's retrospective action), but nothing renders a diff yet. lambda/engineering/skills/test runs it."
     },
     {
-      "key": "lambda/engineering/skills/store.py::SkillStore.promote_version",
-      "reason": "An administrator's promotion of a connection's lesson to the shared skill (phase 5's routes: proposing and promoting from a route are planned; accept, reject, roll back and record a benchmark have theirs since 7.08.00). lambda/engineering/skills/test runs it."
-    },
-    {
       "key": "lambda/engineering/skills/store.py::SkillStore.promotion_source",
-      "reason": "The administrators' read of a promoted version's source (phase 5's routes; see promote_version's entry)."
+      "reason": "The administrators' read of a promoted version's source: no route reads it yet (the promotion's own route, 8.00.00, writes it; the history never shows it, as the shared skill names no connection). lambda/engineering/skills/test runs it."
     },
     {
       "key": "lambda/engineering/skills/store.py::SkillVersion.trusted_rates",
-      "reason": "The rates a reader trusts as one pair; the history's answer gives the claimed and the measured rates apart instead (see promote_version's entry)."
-    },
-    {
-      "key": "lambda/engineering/skills/store.py::MIN_COPIED_TEXT",
-      "reason": "promote_version's bound (see its entry)."
-    },
-    {
-      "key": "lambda/engineering/skills/store.py::_own_text",
-      "reason": "promote_version's check (see its entry)."
+      "reason": "The rates a reader trusts as one pair; the history's answer gives the claimed and the measured rates apart instead. lambda/engineering/skills/test runs it."
     },
     {
       "key": "lambda/engineering/orchestration/*",
@@ -437,56 +425,16 @@
       "reason": "The real-model comparison's driver (the engineering model plan, part E): an operator's command, `python -m engineering.benchmark.drive`, run from a checkout with a Bedrock profile, never by a Lambda or an image; lambda/engineering/benchmark/test/test_drive.py runs it end to end on a scripted model."
     },
     {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.write_agent_memory",
-      "reason": "A person's memory (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.edit_agent_memory",
-      "reason": "A person's edit (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.approve_agent_memory",
-      "reason": "An approver's approval of a draft (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
       "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.confirm_agent_memory",
       "reason": "An agent's or a person's confirmation (phase 4's agents, phase 5's routes; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.forget_agent_memory",
-      "reason": "An approver's forget (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.restore_agent_memory",
-      "reason": "An approver's restore (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
     },
     {
       "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.pending_agent_memories",
       "reason": "What waits for its approver (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
     },
     {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.agent_memory_history",
-      "reason": "A memory's versions (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
       "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.erase_person_memories",
       "reason": "An administrator's erasure of a person for a legal obligation (phase 5's routes; since 7.84.00 voc-retention's erasure by email erases through agent_memory/erasure.py, which this calls; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore._head_update",
-      "reason": "approve_agent_memory's and edit_agent_memory's write (see their entries)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore._set_status",
-      "reason": "forget_agent_memory's and restore_agent_memory's write (see their entries)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::_approver",
-      "reason": "The approver's check of approve, forget, restore and pending (see their entries)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::_writer",
-      "reason": "The person's check of write, edit and history (see their entries)."
     },
     {
       "key": "lambda/engineering/workspace/layout.py::agent_shard_key",
@@ -703,10 +651,6 @@
     {
       "key": "lambda/custom_resources/retention_defaults_born.py",
       "reason": "The retention defaults' seed (7.310.00): an inline custom resource (Code.fromInline) that VocCoreStack builds only with -c workspacesNative=true, so the audit's default synth holds no function with its source; its CDK test pins the inlined source and its own tests run it."
-    },
-    {
-      "key": "lambda/custom_resources/plans_backfill_born.py",
-      "reason": "The plans registry's backfill mark for a deployment born on workspaces: an inline custom resource (Code.fromInline) that VocCoreStack builds only with -c workspacesNative=true, like the retention defaults' seed above, so the audit's default synth holds no function with its source; plans-backfill-seed.test.ts pins the inlined source and test_plans_backfill_born.py runs it."
     },
     {
       "key": "lambda/shared/retention_defaults.py::holding_windows",

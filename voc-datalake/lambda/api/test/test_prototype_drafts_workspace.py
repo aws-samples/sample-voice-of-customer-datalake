@@ -315,6 +315,21 @@ def test_a_members_discard_removes_their_workspaces_draft_only(world):
     assert world.job('deployment') is not None
 
 
+def test_a_members_discard_deletes_their_workspaces_draft_object_and_records_it_naming_the_workspace(world):
+    """8.00.00: the draft's object (every version, its own key) goes with its job row, and the delete is recorded in
+    the projects table's ``AUDIT#delete``, its target naming A (copied into A's own audit, shared/delete_audit.py)."""
+    status, _answer = _call(world, 'discard', ED, P_A, WS_A, _doc('A'))
+    assert status == 200
+    keys = {row['Key'] for row in world.proto.s3.list_object_versions(Bucket=BUCKET).get('Versions', [])}
+    held = {scope: prototype_draft_s3_key(SCOPES[scope][0], DRAFT_ID, workspace=SCOPES[scope][1]) in keys
+            for scope in SCOPES}
+    assert held == {scope: scope != 'A' for scope in SCOPES}
+    records = [row for row in world.proto.world.table.scan()['Items'] if row['pk'] == 'AUDIT#delete']
+    assert [(row['kind'], row['sk'], row['target']) for row in records] == [
+        ('prototype_draft', f'prototype_draft#{WS_A}#{P_A}#{DRAFT_ID}',
+         {'project_id': P_A, 'draft_id': DRAFT_ID, 'workspace': WS_A})]
+
+
 def test_a_members_walkthrough_draft_starts_and_runs_in_their_workspace(world):
     """The assist's start records its job in A (its event naming A), and its work, handed A's scope, drafts from A's
     version and its PRD: the model is shown A's prototype and A's PRD, never the deployment's PRD of the same project

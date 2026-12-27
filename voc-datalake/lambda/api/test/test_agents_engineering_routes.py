@@ -2,8 +2,8 @@
 monitor's actions (signals through voc-engineering-start since 7.51.02, a person's answers on the bus).
 
 On only with the engineering agents' table and bucket in the environment (404 otherwise); read by administrators only,
-acting for themselves, until a connection can be shared: a plain user and a delegated (MCP) credential, even one an
-administrator minted, get 403; an unknown run and a malformed id answer 404.
+acting for themselves, by design (docs/autonomous-engineering.md, "Who can read and use"): a plain user and a
+delegated (MCP) credential, even one an administrator minted, get 403; an unknown run and a malformed id answer 404.
 """
 from __future__ import annotations
 

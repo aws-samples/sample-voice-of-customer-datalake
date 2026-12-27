@@ -36,6 +36,8 @@ def normalized_item_fields(
         "brand_name": brand_name,
         "brand_handles_matched": item.get("brand_handles_matched", []),
         **({"issue_attributes": issue_attributes} if issue_attributes else {}),
+        # (8.00.00: an issue that left its source's filter refreshes its stored copy, never stores a new one)
+        **({"refresh_only": True} if issue_attributes and item.get("refresh_only") is True else {}),
         **_optional_fields(item),
     }
 

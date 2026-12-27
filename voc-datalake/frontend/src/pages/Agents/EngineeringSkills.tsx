@@ -22,7 +22,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, PenLine } from 'lucide-react'
+import { ArrowLeft, PenLine, Share2 } from 'lucide-react'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { engineeringSkillsApi, engineeringSkillsKeys } from '../../api/engineeringSkillsApi'
 import { useConfigStore } from '../../store/configStore'
@@ -35,6 +35,8 @@ import { skillsViewOf } from './skillsView'
 import { ScopePicker } from './ScopePicker'
 import { SkillHistory } from './SkillHistory'
 import { SkillProposeSheet } from './SkillProposeSheet'
+import { SkillPromoteSheet } from './SkillPromoteSheet'
+import { AgentMemoryPanel } from './AgentMemoryPanel'
 import { SkillRolesTable } from './SkillRolesTable'
 import { SkillScorecards } from './SkillScorecards'
 import { SkillVersionDetail } from './SkillVersionDetail'
@@ -73,8 +75,9 @@ function ScopeRoles({ connection, onOpen, onReview }: Readonly<{
   )
 }
 
-/** What the role's page has open over it: a version from the history, or the Propose sheet. */
-type Sheet = { readonly kind: 'version'; readonly version: number } | { readonly kind: 'propose' } | null
+/** What the role's page has open over it: a version from the history, the Propose sheet, or (a connection's version
+ * in use) the Promote to shared sheet (8.00.00, G204). */
+type Sheet = { readonly kind: 'version'; readonly version: number } | { readonly kind: 'propose' } | { readonly kind: 'promote' } | null
 
 function RolePanel({ view, role, onView }: Readonly<{ view: SkillsView; role: SkillRole; onView: (next: Partial<SkillsView>) => void }>) {
   const { t } = useTranslation('agents')
@@ -98,6 +101,11 @@ function RolePanel({ view, role, onView }: Readonly<{ view: SkillsView; role: Sk
             <PenLine size={14} aria-hidden="true" />{t('skills.propose.button')}
           </button>
         )}
+        {connection !== '' && current > 0 && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSheet({ kind: 'promote' })}>
+            <Share2 size={14} aria-hidden="true" />{t('curation.promote.button')}
+          </button>
+        )}
       </div>
       <SkillTemplateUpdate key={`${connection}-${role}`} connection={connection} role={role} onOpen={openProposal} />
       {version === null
@@ -111,6 +119,9 @@ function RolePanel({ view, role, onView }: Readonly<{ view: SkillsView; role: Sk
       )}
       {sheet?.kind === 'propose' && (
         <SkillProposeSheet connection={connection} role={role} onClose={() => setSheet(null)} onProposed={openProposal} />
+      )}
+      {sheet?.kind === 'promote' && (
+        <SkillPromoteSheet connection={connection} role={role} version={current} shared={fallback} onClose={() => setSheet(null)} />
       )}
     </div>
   )
@@ -151,8 +162,13 @@ export function EngineeringSkills() {
           <ScopePicker connection={view.connection} label={t('skills.scope')} sharedLabel={t('skills.shared')}
             onChange={(connection) => change({ connection, role: null, version: null })} />
           {view.role === null
-            ? <ScopeRoles connection={view.connection} onOpen={(role) => change({ role, version: null })}
-              onReview={(role, version) => change({ role, version })} />
+            ? (
+              <>
+                <ScopeRoles connection={view.connection} onOpen={(role) => change({ role, version: null })}
+                  onReview={(role, version) => change({ role, version })} />
+                <AgentMemoryPanel key={view.connection} connection={view.connection} />
+              </>
+            )
             : <RolePanel key={`${view.connection}-${view.role}`} view={view} role={view.role} onView={change} />}
         </>
       )}

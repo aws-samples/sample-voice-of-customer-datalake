@@ -133,7 +133,24 @@ BEHIND_THE_SWITCH: dict[str, frozenset[str]] = {
         'POST /agents/engineering/registry/cards',
         'PUT /agents/engineering/registry/<role>/model',
     }),
-    'agents_engineering_learn_routes.py': frozenset({'GET /agents/engineering/learn'}),
+    'agents_engineering_learn_routes.py': frozenset({'GET /agents/engineering/learn', 'POST /agents/engineering/learn'}),
+    # A person's curation (8.00.00, G204): the agents' memory and its retention pass, a skill promoted, a knowledge
+    # pack edited, a run's caps raised (their cases: engineering_curation_cases.py, in ``ENGINEERING_CASES``).
+    'agents_engineering_memory_routes.py': frozenset({
+        'GET /agents/engineering/memory/<connection_id>',
+        'GET /agents/engineering/memory/<connection_id>/<memory_id>',
+        'POST /agents/engineering/memory/<connection_id>',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/approve',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/edit',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/forget',
+        'POST /agents/engineering/memory/<connection_id>/<memory_id>/restore',
+        'POST /agents/engineering/memory/<connection_id>/retention',
+    }),
+    'agents_engineering_curation_routes.py': frozenset({
+        'POST /agents/engineering/skills/<role>/versions/<version>/promote',
+        'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/edit',
+    }),
+    'agents_engineering_caps_routes.py': frozenset({'POST /agents/engineering/<run_id>/caps'}),
     'agents_engineering_kiro_routes.py': frozenset({
         'DELETE /agents/engineering/kiro-key',
         'GET /agents/engineering/kiro',

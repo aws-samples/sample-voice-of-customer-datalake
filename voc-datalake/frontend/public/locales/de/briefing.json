@@ -46,6 +46,7 @@
     "prfaq": "PR/FAQ entwerfen",
     "compare": "Mit dem Vormonat vergleichen",
     "openRadar": "Radar öffnen",
+    "openCategories": "In Kategorien öffnen",
     "investigatePrompt": "Untersuche diese Karte aus meinem Morgenbriefing: „{{title}}\". {{body}} Was steckt dahinter, und wie groß ist es?",
     "prfaqPrompt": "Entwirf ein PR/FAQ für eine Lösung auf Basis dieser Karte aus meinem Morgenbriefing: „{{title}}\". {{body}}",
     "comparePrompt": "Vergleiche das mit dem Vormonat: „{{title}}\". Was hat sich geändert, und wird es besser oder schlechter?",

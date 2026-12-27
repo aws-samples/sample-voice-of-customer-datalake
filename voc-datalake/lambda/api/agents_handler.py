@@ -133,10 +133,13 @@ from shared import (
     agent_run_decisions,
     agent_run_resume,
     agent_seed,
+    agents_engineering_caps_routes,
+    agents_engineering_curation_routes,
     agents_engineering_judgement_routes,
     agents_engineering_kiro_routes,
     agents_engineering_knowledge_routes,
     agents_engineering_learn_routes,
+    agents_engineering_memory_routes,
     agents_engineering_registry_routes,
     agents_engineering_run_routes,
     agents_engineering_setup_routes,
@@ -1639,9 +1642,10 @@ def decline_plan_step(plan_id: str, step_id: str):
 # --------------------------------------------------------------------------
 # Engineering runs (lambda/engineering/views.py): the board, the conversation, the reports. On only when the
 # deployment turned the engineering agents on (shared.engineering_agents, with their table and bucket); otherwise 404.
-# Administrators only, acting for themselves, until a repository connection can be shared (docs/autonomous-engineering.md,
-# "Who can read and use"): anyone else, a delegated (MCP) credential included, gets 403. An administrator sees every
-# category, so the run's feedback ids hide nothing from them.
+# Administrators only, acting for themselves, by design (docs/autonomous-engineering.md, "Who can read and use": a
+# connection's credential and the code read with it are the deployment's administrators' to use): anyone else, a
+# delegated (MCP) credential included, gets 403. An administrator sees every category, so the run's feedback ids hide
+# nothing from them.
 # --------------------------------------------------------------------------
 
 ENGINEERING_RUN_NOT_FOUND = agents_engineering_run_routes.RUN_NOT_FOUND
@@ -1833,6 +1837,13 @@ def get_engineering_scorecards(role: str):
 
 # The knowledge flows' routes (7.52.00, shared/agents_engineering_knowledge_routes.py), before the run's routes.
 app.include_router(agents_engineering_knowledge_routes.app)
+# A person's curation (8.00.00, G204), before the run's routes, whose ``<run_id>`` would read ``memory`` as a run id:
+# the agents' memory and its retention pass (shared/agents_engineering_memory_routes.py), a skill version promoted to
+# the shared skill and a knowledge pack's edit (shared/agents_engineering_curation_routes.py), a live run's caps
+# raised (shared/agents_engineering_caps_routes.py).
+app.include_router(agents_engineering_memory_routes.app)
+app.include_router(agents_engineering_curation_routes.app)
+app.include_router(agents_engineering_caps_routes.app)
 
 
 def _engineering_tables(run_id: str, op: str | None = None) -> tuple[str, str]:

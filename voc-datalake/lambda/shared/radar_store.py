@@ -8,6 +8,7 @@ Key layout (``brand`` = ``shared.radar_brands.brand_key``)::
 
     RADAR#{brand}#ITEMS#{YYYY-MM} / {day}#{feedback_id}    enriched review (month partition)
     RADARID#{brand}               / {feedback_id}          dedupe marker (one per review)
+    RADARTEXT#{brand}             / {day}#{sha256 of text}  content marker (one per written day and text, G227)
     RADAR#{brand}#{metric}        / {day}                  daily counter {count[, sentiment_sum]}
 
 ``{day}`` is the day the review was WRITTEN (``radar_day``: ``source_created_at``, else the
@@ -19,7 +20,11 @@ Love / hate themes are read from the reviews themselves (``recent_items``), not 
 
 A review, its marker and its counters are written in ONE transaction guarded by
 the marker, so an SQS redelivery never double-counts and a half-written review
-never exists.
+never exists. G227: the transaction also puts the review's content marker (its brand, written day and
+whitespace- and case-folded text, ``review_text``: the list's "same review" rule) only if absent; a second stored copy
+of one review (a file imported twice) fails it and is written again without the content marker and the counters, so
+the daily counters count each review once, as the list does (a review with no text has no content marker and is
+always counted; a copy stored before 8.00.00 has none, so a later copy of it still counts once more).
 
 A workspace's review (a message its own sources stamped with one of its own brands, processor/handler.py) is
 written the same way under the workspace's keys (``WS#{ws}#RADAR…``, ``scoped_pk``), through the workspace's view
@@ -30,6 +35,7 @@ delete finds it.
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 import time
 from collections.abc import Mapping
@@ -55,11 +61,13 @@ __all__ = [
     'daily_rows',
     'is_stored',
     'item_partitions',
+    'content_key',
     'marker_key',
     'query_all',
     'radar_day',
     'radar_item',
     'recent_items',
+    'review_text',
     'store_item',
     'sum_counter',
 ]
@@ -68,8 +76,11 @@ SENTIMENT_LABELS: Final = ('positive', 'negative', 'neutral', 'mixed')
 # Love = positive themes, hate = negative ones; neutral/mixed reviews make no theme.
 THEME_POLARITIES: Final = ('positive', 'negative')
 TRANSACT_ATTEMPTS: Final = 3
+#: Where the content marker sits in a review's transaction (``_transaction``: the id marker, the review, then it).
+CONTENT_ENTRY: Final = 2
 # The GSI keys of a feedback item: the radar table has no index, so they are dropped.
-_FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk')
+_FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk',
+                                'gsi6pk', 'gsi6sk')
 
 
 def _items_pk(brand: str, month: str) -> str:
@@ -79,6 +90,23 @@ def _items_pk(brand: str, month: str) -> str:
 def marker_key(brand: str, feedback_id: str) -> dict[str, str]:
     """The key of one review's dedupe marker; it also points at the review (``item_pk`` / ``item_sk``)."""
     return {'pk': f'RADARID#{brand}', 'sk': feedback_id}
+
+
+def review_text(item: Mapping[str, Any]) -> str:
+    """The text two stored copies of one review share: its original (else translated) text, whitespace and case
+    folded; '' for a review with no text (shared/radar_reviews.py ``same_review_key`` reads the same rule)."""
+    return ' '.join(str(item.get('original_text') or item.get('normalized_text') or '').split()).casefold()
+
+
+def content_key(brand: str, item: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, str] | None:
+    """The key of ``item``'s content marker in ``workspace``'s Radar (the deployment's when None): its brand, the day
+    it was written and a SHA-256 of its text (never the text: the marker is a count's guard); None for no text."""
+    text = review_text(item)
+    if not text:
+        return None
+    day = str(item.get('radar_day') or item['date'])
+    return {'pk': scoped_pk(workspace, f'RADARTEXT#{brand}'),
+            'sk': f"{day}#{hashlib.sha256(text.encode('utf-8')).hexdigest()}"}
 
 
 def counter_pk(brand: str, metric: str) -> str:
@@ -163,16 +191,24 @@ def _counter_update(pk: str, day: str, score: Decimal | None = None) -> dict[str
     }}
 
 
-def _transaction(brand: str, stored: Mapping[str, Any], workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
-    """The review's marker, the review and its counters, under ``workspace``'s keys (``stored`` is its
-    ``radar_item``), with no ``TableName`` (``store_item`` names the table for the deployment's)."""
+def _transaction(brand: str, stored: Mapping[str, Any], workspace: WorkspaceScope | None, *,
+                 counted: bool = True) -> list[dict[str, Any]]:
+    """The review's marker, the review and, ``counted``, its content marker (at ``CONTENT_ENTRY``, only if absent)
+    and its counters, under ``workspace``'s keys (``stored`` is its ``radar_item``), with no ``TableName``
+    (``store_item`` names the table for the deployment's)."""
     day = str(stored.get('radar_day') or stored['date'])
     marker = {**_scoped_marker(brand, str(stored['feedback_id']), workspace), 'item_pk': stored['pk'],
               'item_sk': stored['sk']}
+    written = [{'Put': {'Item': marker, 'ConditionExpression': 'attribute_not_exists(pk)'}},
+               {'Put': {'Item': dict(stored)}}]
+    if not counted:
+        return written
+    content = content_key(brand, stored, workspace=workspace)
     score = stored.get('sentiment_score')
     return [
-        {'Put': {'Item': marker, 'ConditionExpression': 'attribute_not_exists(pk)'}},
-        {'Put': {'Item': dict(stored)}},
+        *written,
+        *([{'Put': {'Item': {**content, 'feedback_id': stored['feedback_id']},
+                    'ConditionExpression': 'attribute_not_exists(pk)'}}] if content is not None else []),
         _counter_update(scoped_pk(workspace, counter_pk(brand, 'daily_total')), day,
                         score if isinstance(score, Decimal) else Decimal(0)),
         *(_counter_update(scoped_pk(workspace, counter_pk(brand, metric)), day) for metric in _metrics(stored)),
@@ -201,19 +237,37 @@ def store_item(table: Any, brand: str, stored: Mapping[str, Any], *, workspace: 
     actions = _transaction(brand, stored, workspace)
     if workspace is not None:
         _name_partitions(ws_table(workspace, table), workspace, actions)
+    outcome = _written(table, actions, workspace)
+    if outcome == _COPY:
+        # A second stored copy of one review (G227): kept, never counted again (every partition already named).
+        outcome = _written(table, _transaction(brand, stored, workspace, counted=False), workspace)
+    return outcome == _STORED
+
+
+#: ``_written``'s outcomes: written; the review's id was stored before; its text and day were counted under another id.
+_STORED: Final = 'stored'
+_STORED_BEFORE: Final = 'stored_before'
+_COPY: Final = 'copy'
+
+
+def _written(table: Any, actions: list[dict[str, Any]], workspace: WorkspaceScope | None) -> str:
+    """One review's transaction, tried again on contention (up to ``TRANSACT_ATTEMPTS``); its outcome. Any other
+    failure propagates."""
     for attempt in range(1, TRANSACT_ATTEMPTS + 1):
         try:
             # (one TransactWriteItems: the deployment's on the table itself, a workspace's through its view)
             transact(table, actions, workspace=workspace)
         except ClientError as e:
             if _marker_existed(e):
-                return False
+                return _STORED_BEFORE
+            if _copy_of_a_counted_review(e):
+                return _COPY
             if attempt == TRANSACT_ATTEMPTS or not _contended(e):
                 raise
             time.sleep((0.05 + secrets.randbelow(150) / 1000) * attempt)
             continue
-        return True
-    return False
+        return _STORED
+    return _STORED_BEFORE
 
 
 def _marker_existed(error: ClientError) -> bool:
@@ -221,6 +275,13 @@ def _marker_existed(error: ClientError) -> bool:
     if is_conditional_check_failure(error):
         return True
     return cancellation_codes(error)[:1] == [CONDITION_FAILED]
+
+
+def _copy_of_a_counted_review(error: ClientError) -> bool:
+    """A cancelled transaction whose content marker (``CONTENT_ENTRY``) failed its condition: the review's text and
+    written day were stored and counted before, under another id."""
+    codes = cancellation_codes(error)
+    return len(codes) > CONTENT_ENTRY and codes[CONTENT_ENTRY] == CONDITION_FAILED
 
 
 def _contended(error: ClientError) -> bool:

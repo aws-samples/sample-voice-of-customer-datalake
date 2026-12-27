@@ -55,9 +55,14 @@ truth). Its scrapers, app connectors, review pages and uploads may name a brand 
   save with a 400.
 - The brand list cannot drop a brand one of the workspace's saved scrapers, app connectors or review pages still
   names: the save is a 409 naming them (remove the brand from each source first; renaming a brand changes its key).
-  It is a check, then a write: a source saved naming a brand at the moment another admin drops it can pass both, and
-  its reviews are then dead-lettered as an unknown brand (failing closed). The deployment's list has no such check:
-  its sources live in the shared secret, which the Radar API does not read.
+  Since 8.00.00 a source saved naming a brand at the moment another admin drops it cannot pass both: the brand-list
+  save first writes a guard row in the sources' own partition (`WS#{ws}#PLUGIN_CONFIG` / `#RADAR_BRANDS`, the list's
+  brand keys), in one transaction with a check of each saved source's `updated_at` as it read it, and reads the
+  partition again for a source's first list saved meanwhile; a source save checks in its own transaction that the
+  guard still holds every brand it names. The loser of the race is a 409 (`lambda/shared/radar_brand_guard.py`,
+  `lambda/shared/plugin_configs.py`). The guard is written before the list, so a fault between the two leaves the
+  dropped brands refused to sources until the list is saved again (failing closed). The deployment's list has no such
+  check, by design: its sources live in the shared secret, which the Radar API does not read.
 
 ## How Radar data stays out of your numbers
 
@@ -80,6 +85,7 @@ Table layout (`lambda/shared/radar_store.py`, `lambda/shared/radar_releases.py`)
 |---|---|---|
 | `RADAR#{brand}#ITEMS#{YYYY-MM}` | `{day}#{feedback_id}` | enriched review |
 | `RADARID#{brand}` | `{feedback_id}` | dedupe marker |
+| `RADARTEXT#{brand}` | `{day}#{sha256 of the text}` | content marker (8.00.00): the first stored copy of a review's written day and text counts, a later copy does not; `feedback_id` of the copy that counted |
 | `RADAR#{brand}#{metric}` | `{day}` | daily counter (`daily_total` with `sentiment_sum`, `daily_sentiment#…`, `daily_category#…`, `category_sentiment#…#…`) |
 | `RELEASE#{brand}` | `{first_date}#{id}` | news record (`kind`, `found_via`) |
 | `RADARSCAN` | `LOCK` / `LAST` | scan lock / latest scan outcome |
@@ -196,7 +202,7 @@ One view per brand, chosen with a selector, over the last 7, 30, 90 or 365 days 
 - **Compared with us:** per category where the brand has reviews, their positive share and volume against yours, and a verdict ("they are better", "we are better" or "even", with a 10-point margin).
   - A category needs at least **10 of their reviews** in the window for a verdict (`MIN_COMPARE_REVIEWS`); below that the row reads "Not enough reviews to compare" (`too_few: true`, `verdict: null`) and one footnote under the table says why. The morning brief's "where they beat us" card follows the same rule.
   - Your side comes from your aggregates, and only for categories you may see.
-  - A user whose source access hides one of your own sources gets no "us" side, because the aggregates cannot be split by source.
+  - A user whose source access hides one of your own sources gets the "us" side of the sources they may see (8.00.00): the aggregator also counts each category and sentiment pair per source (`METRIC#daily_source_category_sentiment#<source>#<category>#<label>`), and the side sums the visible sources' rows (`lambda/shared/radar_ours.py`), the overall row over your configured categories. Those rows start with 8.00.00: a window reaching back before it counts only what was written since, until an operator rebuilds the counters (`scripts/retention/rebuild_aggregates.py`, see the upgrade notes). The morning brief's "where they beat us" card does the same.
 - **Love / hate:** the top praise and complaint themes, grouped by top-level category (one heading with its count, the subcategory themes under it with theirs), up to 2 quotes per theme. A quote appears once per column, under its highest-ranked theme. Quotes are PII-redacted again on the way out.
   - Themes are read from up to the 1,000 newest reviews of the window.
   - Categories the user may not see are left out.
@@ -240,13 +246,13 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/radar` | signed in | brands (`key`, `label`, `domains`, `origin`, `sources` = the legacy source profile ids naming the brand) with 90-day totals, last scan, settings |
+| GET | `/radar` | signed in | brands (`key`, `label`, `domains`, `origin`, `sources` = the legacy source profile ids naming the brand, `fed_by` = inside a workspace the workspace's scrapers, app connectors and review pages naming it, each "name (plugin)", null outside one) with 90-day totals, last scan, settings |
 | GET | `/radar/all?days=` | signed in | "All brands": every visible brand with its totals over `days`, `releases_in_window` and `latest_release`, then one release feed of every brand (`brand: {key, label}`, newest first, at most 100; `releases_total` / `releases_capped` say when there were more). `releases_total` and each brand's `releases_in_window` are exact: a brand whose read reaches 100 records is counted with one `Select=COUNT` query. A brand label whose key would be `all` is refused when the brand list is saved |
-| GET | `/radar/brands` | signed in | the effective brands `{brands: [{key, label, domains, origin: 'list'\|'profile', sources, language, effective_language, feed_urls, search_terms, exclude_terms}]}`: the list in order, then legacy profile brands (`language` null = auto) |
+| GET | `/radar/brands` | signed in | the effective brands `{brands: [{key, label, domains, origin: 'list'\|'profile', sources, fed_by, language, effective_language, feed_urls, search_terms, exclude_terms}]}`: the list in order, then legacy profile brands (`language` null = auto; `fed_by` as on `GET /radar`, read fresh from the workspace's config rows; null outside a workspace by design, since the deployment's sources live in the shared secret, which the Radar API never reads) |
 | PUT | `/radar/brands` | admin | replace the list: body `{brands: [{label, domains?, language?, feed_urls?, search_terms?, exclude_terms?}]}` -> `{success, brands}` (the GET shape). At most 25 brands, unique keys, at most 10 domains, 3 feed URLs, 8 search terms and 8 exclude terms each, a language from the list above or empty / `auto`; 400 with the reason otherwise. Never deletes stored reviews or releases |
 | GET | `/radar/brands/{brand}?days=` | signed in | totals, trend, love / hate |
 | GET | `/radar/brands/{brand}/releases?days=` | signed in | news items (default 365 days, at most 50), each with `kind` and `found_via` |
-| GET | `/radar/brands/{brand}/compare?days=` | signed in | per-category comparison (their volume counts distinct reviews, like the list): `{categories: [{category, theirs, ours, too_few, verdict}], ours_available, overall: {theirs, ours}}`; a side is `{volume, positive_share, negative_share}`, `too_few` = fewer than 10 of their reviews (then `verdict: null`), `overall` = the whole window per side (`ours` null without `ours_available`; summed over your visible categories when your category access is restricted) |
+| GET | `/radar/brands/{brand}/compare?days=` | signed in | per-category comparison (their volume counts distinct reviews, like the list): `{categories: [{category, theirs, ours, too_few, verdict}], ours_available, overall: {theirs, ours}}`; a side is `{volume, positive_share, negative_share}`, `too_few` = fewer than 10 of their reviews (then `verdict: null`), `overall` = the whole window per side (`ours` null without `ours_available`; summed over your visible categories when your category access is restricted, and over your visible sources when your source access hides one of yours) |
 | GET | `/radar/brands/{brand}/page?days=` | signed in | what the Radar page reads for a brand, in one request: `{detail, releases, compare}` = the three answers above (releases over their own 365 days); one read of the brand list and profiles, and one cold start instead of three parallel ones ([caching.md → First load](caching.md#first-load)) |
 | GET | `/radar/brands/{brand}/reviews?days=&category=&subcategory=&sentiment=&day=&cursor=&limit=` | signed in | the reviews themselves, newest first (below) |
 | GET | `/radar/brands/{brand}/reviews/{feedback_id}` | signed in | one review for the review modal: `{brand: {key, label}, review}` = the list fields plus `persona_name`, `persona_type`, `journey_stage`, `impact_area`, `problem_root_cause_hypothesis`, `source_created_at`, `source_channel`, `language` when set (redacted like the list, never the author). 404 when absent, of a hidden brand, or in a category the caller may not see |
@@ -269,13 +275,14 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
   - Never `author` or an email.
   - `day` is the day the review was written (`radar_day`; for a row stored before `radar_day` existed, computed the same way from `source_created_at`), the date the review modal shows too. The modal adds a labelled "Source date" only when the source's own timestamp names another day.
   - The same review stored twice (same text and written day, e.g. a file imported twice) is listed once per page. Both stored copies are kept; nothing is deleted.
-  - The counts on the page come from that same reading: the brand total and per-sentiment counts (`GET /radar`, `GET /radar/brands/{brand}`), the daily trend, and each love / hate theme's count. So a second stored copy counts once, the counts follow the caller's category access like the list does, and "Read the 2 reviews" opens 2 (`shared/radar_counts.py`). A window holding more than 2,000 stored reviews falls back to the daily counters, which count every stored copy. A review with no text is never merged with another one.
+  - The counts on the page come from that same reading: the brand total and per-sentiment counts (`GET /radar`, `GET /radar/brands/{brand}`), the daily trend, and each love / hate theme's count. So a second stored copy counts once, the counts follow the caller's category access like the list does, and "Read the 2 reviews" opens 2 (`shared/radar_counts.py`). A window holding more than 2,000 stored reviews falls back to the daily counters, which count each review once too: a second stored copy (same written day and text) fails the review's content marker (`RADARTEXT#{brand}` / `{day}#{sha256 of the text}`, `shared/radar_store.py`) and moves no counter (a copy stored before 8.00.00 has no marker, so a later copy of it counts once more; a review with no text is counted each time). An erasure of the review deletes its content marker with it. A review with no text is never merged with another one.
 - Paging: `next_cursor` is opaque base64url JSON of the last review's key. Pass it back as `cursor`; it is `null` at the end.
   - A request reads at most 1,000 stored reviews. A sparse filter can therefore answer fewer reviews (even none) with a cursor to go on.
   - A cursor that does not decode, names another brand or partition, or falls outside the window is a 400. So are an unknown sentiment and a malformed or out-of-window day.
 - The assistant's `get_radar` (core pack, read-only) calls these routes as the user. In its view `brands` each brand's
   `sources` is passed on as `profile_sources` with a note: it lists only legacy source profiles, so a brand fed by
-  scrapers, review pages or app connectors (`radar_brand`) shows an empty list. To check that an import reached Radar,
+  scrapers, review pages or app connectors (`radar_brand`) shows an empty list there; inside a workspace `fed_by`
+  names those sources, and outside one (`fed_by` null) `list_scrapers` does. To check that an import reached Radar,
   the assistant reads the run (`get_source_run`) and the per-brand review totals (`get_radar` without a brand).
   - `list_scrapers` (scrapers pack) lists the scrapers AND, as `connectors`, every iOS / Android app connector and
     Web Reviews page with the `radar_brand` it feeds. It reads `GET /scrapers/connectors` on the scrapers API
@@ -285,7 +292,7 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
     (same bounds as the route; a brand the card names none for keeps its stored ones).
   - With a brand and no view it answers in ONE call: the summary, the newest 12 releases and the comparison together (the three routes read in parallel).
   - Each release reaches the model as ready-made markdown `links` ("Coding sessions · Jun 11"): https only (an `http` link is upgraded), one per page across the list, no raw `urls` / `titles`. A compare row with fewer than 10 of their reviews carries `small_sample: true`, and the system prompt asks the answer to say so.
-- `get_radar` is not available to plan think steps. On `/mcp/global` the read is `radar_read`: the brands and their totals, or one brand's reviews ([mcp.md](mcp.md)).
+- Plan think steps read `get_radar` too since 8.00.00, as their approver (`voc-plan-step` may invoke the Radar API, read only: `save_radar_brands` and `run_radar_scan` stay approval cards in the chat, never a plan step; [assistant-plan-mode.md](assistant-plan-mode.md)). On `/mcp/global` the read is `radar_read`: the brands and their totals, or one brand's reviews ([mcp.md](mcp.md)).
 
 ## Cost
 

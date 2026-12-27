@@ -12,7 +12,7 @@ product-discovery tools use).
   notes, and press **Save Scores**. Scoring needs view access to the row's project. The board hides rows whose
   project you cannot view (admins see every row).
 - **Compose rows.** **Add row** picks the documents a new row holds; **Edit documents** changes a row. Both need edit
-  access to the project. A project holds at most 50 rows (409 past it). A row is locked once its first score lands, so later regeneration cannot change what
+  access to the project. A project holds at most 50 rows (409 past it; since 8.00.00 the count is a row of its own, `ROWCOUNT#{project}`, moved in the same transaction as each row's create and delete, so the bound is exact and no request walks the whole board: `lambda/shared/prioritization_row_counts.py`). A row is locked once its first score lands, so later regeneration cannot change what
   reviewers scored: add another row to score a different combination. A project's only default row cannot be deleted.
   An admin can delete a row with at most 98 ballots; the row and its ballots go together.
 - **Run a room vote.** **Open a room vote** (edit access) puts a public link and QR code on screen. Everyone in the
@@ -111,6 +111,15 @@ voc-aggregates, partition `PRIORITIZATION`:
   (a signed-in reviewer's by `user:{sub}`, a room vote's reviewer as `anon`, never its ballot or session id), each
   score under the setup's metric ids, and the legacy `SCORES` map; the room votes' sessions are not exported.
 
+**Why the ballots share the board's partition (8.00.00).** IAM pins a delete to a partition, never to a sort key, so
+voc-retention's delete of an erased person's ballot reaches every row of the board in IAM (its rows, its setup, every
+ballot); only the code, which deletes that person's ballots one by one, holds it to them. Moving new ballots to a
+partition of their own would not change that while the earlier ones stay where they are: a copy into the new partition
+deletes nothing (TENETS.md D1), so every earlier ballot would then exist twice, and an erasure, a row's delete and the
+workspace's hard delete would have to reach both copies, the board's partition included. The move is built only with
+a way to remove each earlier copy once its new one is in place (recorded, as a workspace artifact's removal is): the
+owner's decision.
+
 **What an erasure does to a ballot** ([source-policies.md](source-policies.md#retention-and-erasure)):
 an erasure by email without a source resolves the address to the person's account (a verified email only) and
 **deletes each of their ballots** (`sk=BALLOT#{row}#user:{sub}`), one conditioned delete each. **The team's scores
@@ -144,6 +153,15 @@ operator-run migration into `default` makes.
 | DELETE | `/projects/prioritization/rows/{row_id}` | the board's admins | the row and its ballots in one transaction (at most 98 ballots) |
 | GET | `/voting-sessions/{id}/config` | public | adds `axes: [{id, label, description, low_label, high_label, direction, builtin}]` — active metrics, no weights (`[]` for a closed or unknown room) |
 | POST | `/voting-sessions/{id}/submit` | public | scores active metric ids only; an archived or unknown id → 400 `reason: invalid` |
+
+**A room vote opened or closed is recorded (8.00.00, TENETS.md D4).** Each accepted `POST /voting-sessions` that opens a
+vote (not one that answers the vote already running) and each accepted `POST /voting-sessions/{id}/close` puts one
+create-only audit row (`lambda/shared/room_vote_audit.py`): a workspace's in its own `AUDIT#WS#{ws}`, the
+deployment's in voc-aggregates' `AUDIT#write#{YYYY-MM-DD}`, with the route as declared, the row's and project's ids,
+the actor's kind (`admin`, `user`, `mcp`, `agent`, `plan`), the release and the time. Never the facilitator's sub and
+never the session id, which is the credential the room's QR carries. A row that cannot be written never fails the open
+or the close; it is logged and counted (`WriteAuditFailures`). The rows have the shape of the write audit of the other
+APIs (`lambda/shared/write_audit.py`).
 
 ## Keep both versions (lineage acknowledgement)
 

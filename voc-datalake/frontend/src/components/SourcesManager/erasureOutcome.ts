@@ -2,7 +2,10 @@
  * @fileoverview What an erasure job's row asks of an admin (7.97.00, projects 3g-ui; docs/multi-workspace.md): its
  * review list by kind, the follow-ups its flags call for and the rerun text each gets, what a later job of the list
  * resolved, the outcome its badge reads (`jobReport`, once per row), and which jobs belong to a panel's scope. Pure:
- * the panels render it (erasureParts.tsx). When in doubt it says something is still needed.
+ * the panels render it (erasureParts.tsx). When in doubt it says something is still needed. Since 8.00.00 the API
+ * computes the same report (lambda/shared/erasure_outcome.py, `GET /settings/erasure` `report`, over more jobs than
+ * one page and the deployment's owed row), which the panels read first (erasureServerReport.ts `reportOf`); these
+ * rules answer for a row without it, and erasureOutcome.lockstep.test.ts holds both to one fixture.
  *
  * The rules (TENETS.md D5, docs/source-policies.md), for a finished erasure by email without a source:
  * - the operator's, before any rerun: a malformed participant row (`participant_guards_malformed`: a rerun does not
@@ -10,7 +13,8 @@
  *   malformed project id (`project_ids_malformed`, whatever the field), and owed lineage whose code (or, without one,
  *   its registries check) says the registries are not complete or its owe could not be recorded;
  * - submit again when `participants_complete` is not true (every one that finished before 7.72.00 too; a kept index
- *   row needs only this), and, the deployment's only, when `deployment_projects_walked` is not true (7.48.00) or the
+ *   row needs only this), unless an admin resolved the participants part with a reason (`participants_resolution`,
+ *   8.00.00: erasureResolution.tsx), and, the deployment's only, when `deployment_projects_walked` is not true (7.48.00) or the
  *   agents' memory was not walked (7.84.00); only the participants rerun of the deployment's own erasure carries the
  *   condition that the deployment has its own request for the address;
  * - an agents' memory account holding the address unverified (`agent_memory_accounts_not_erased`) is not a rerun: the
@@ -114,7 +118,7 @@ export type FollowUp =
   | { kind: 'engineeringRuns'; runs: number }
   | { kind: 'engineeringRunsHeld'; runs: number; holding: readonly string[]; more: boolean }
   | { kind: 'unverifiedAccounts'; accounts: number }
-  | { kind: 'lineageOwed'; code: ErasureJob['lineage_owed_reason']; reason: string }
+  | { kind: 'lineageOwed'; code?: ErasureJob['lineage_owed_reason']; reason: string }
   | { kind: 'filesToReview' }
 
 type Kind = FollowUp['kind']
@@ -123,7 +127,7 @@ type Kind = FollowUp['kind']
 type ResolvableKind = 'malformedRows' | 'indexRowsKeptAgain' | 'participants' | 'deploymentProjects' | 'agentMemory'
   | 'agentMemoryAccounts' | 'boardBallots' | 'boardBallotsAccounts' | 'unverifiedAccounts' | 'engineeringRuns'
   | 'engineeringRunsHeld'
-type Resolved = 'lineage' | ResolvableKind
+export type Resolved = 'lineage' | ResolvableKind
 
 const RERUN_KINDS: ReadonlySet<Kind> = new Set<Kind>(['participants', 'deploymentProjects', 'agentMemory', 'boardBallots',
   'engineeringRuns', 'engineeringRunsHeld'])
@@ -184,6 +188,8 @@ function keptAgain(job: ErasureJob, jobs: readonly ErasureJob[]): boolean {
 }
 
 function participantSteps(job: ErasureJob, jobs: readonly ErasureJob[]): FollowUp[] {
+  // (8.00.00) An admin resolved what the worker could not finish, with a recorded reason: nothing is asked of it.
+  if (job.participants_resolution !== undefined) return []
   if (job.participant_guards_malformed > 0) return [{ kind: 'malformedRows', malformed: job.participant_guards_malformed }]
   if (keptAgain(job, jobs)) return [{ kind: 'indexRowsKeptAgain', kept: job.participant_index_rows_kept }]
   return job.participants_complete === true ? [] : [{ kind: 'participants', kept: job.participant_index_rows_kept }]
