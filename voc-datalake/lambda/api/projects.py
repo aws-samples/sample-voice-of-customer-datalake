@@ -4361,9 +4361,10 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     """Delete a persona of ``workspace``'s project (None: the deployment's), keeping the project's ``persona_count``
     at zero or above.
 
-    Its avatar objects (every version, under the scope's avatar prefix) and saved revisions go BEFORE its row
-    (shared/persona_delete.py ``delete_persona_objects``, 8.01.00: one the bucket refused is the 500, the persona kept
-    for the retry), the delete is recorded, the documents that were written from it gain a ``deleted_sources`` entry
+    The delete is recorded first (``_record_persona_deletes``, 8.01.00: a record that cannot be written is the 503 and
+    deletes nothing); then its avatar objects (every version, under the scope's avatar prefix) and saved revisions go
+    BEFORE its row (shared/persona_delete.py ``delete_persona_objects``: one the bucket refused is the 500, the persona
+    kept for the retry); then the row, and the documents that were written from it gain a ``deleted_sources`` entry
     and its review threads an ``author_deleted_at`` mark (``mark_persona_threads``). A persona the project does not
     hold is its 404 ("Persona not found", as the read answers), before any write.
     """
