@@ -151,7 +151,6 @@ export class VocCoreStack extends VocStack {
   // Auth exports
   public readonly userPool: cognito.UserPool;
   public readonly userPoolClient: cognito.UserPoolClient;
-  public readonly identityPool: cognito.CfnIdentityPool;
   /** The board pool (feedback boards and review links) and its client, on every deployment (core-board-auth.ts). */
   public readonly boardUserPool: cognito.UserPool;
   public readonly boardUserPoolClient: cognito.UserPoolClient;
@@ -632,7 +631,6 @@ export class VocCoreStack extends VocStack {
     const auth = createCoreAuth(buildContext, this.aggregatesTable, this.frontendDomainName);
     this.userPool = auth.userPool;
     this.userPoolClient = auth.userPoolClient;
-    this.identityPool = auth.identityPool;
     this.userPoolDomainPrefix = auth.domainPrefix;
     // Push notifications (AppSync Events): here because every publisher's stack deploys after this one.
     this.realtime = createCoreRealtime(buildContext, auth.userPool, auth.userPoolClient);
@@ -719,12 +717,11 @@ export class VocCoreStack extends VocStack {
     // The app pool takes passkeys (core-auth.ts); frontend/scripts/deploy.sh reads a missing output as
     // `features.passkey: false`, so a frontend-only deploy over an older stack offers none.
     new cdk.CfnOutput(this, 'PasskeyAvailable', { value: 'true', description: 'The app user pool allows passkey sign-in (drives the frontend features.passkey flag)' });
-    new cdk.CfnOutput(this, 'IdentityPoolId', { value: this.identityPool.ref, description: 'Cognito Identity Pool ID (unused by the app since 5.64.00)' });
-    // TRANSITIONAL (5.64.00): kept explicitly so the release that drops `identityPoolId` from config.json
-    // (VocApiStack's last import of it) can deploy: CDK would remove the export with its last consumer,
-    // VocCoreStack deploys first, and CloudFormation refuses to delete an export still imported by the
-    // deployed VocApiStack ("export in use"). Removed in the release after that, with the pool.
-    this.exportValue(this.identityPool.attrId);
+    // TRANSITIONAL (8.00.00): the deployed 7.x VocApiStack imports the identity pool's id (its config.json carried
+    // it); 8.00.00's VocApiStack no longer does, but VocCoreStack deploys first and CloudFormation refuses to delete
+    // an export still imported ("export in use"), so the export is kept explicitly, and with it the pool (which has no
+    // role since 8.00.00, core-auth.ts). Both go in the release after 8.00.00. No plain output names the pool any more.
+    this.exportValue(auth.identityPool.attrId);
     new cdk.CfnOutput(this, 'InitialAdminPassword', { 
       value: auth.initialAdminPassword, 
       // ASCII only: CloudFormation mangles non-ASCII in output descriptions
