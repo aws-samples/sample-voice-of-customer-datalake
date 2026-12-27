@@ -1925,22 +1925,23 @@ full `--apply`.
 
 ### Upgrading from a release with a 90-day TTL (before 2.03.00)
 
-Older releases stamped a `ttl` on feedback items and `METRIC#` rows. Current code writes
-none, but items written before the upgrade still carry it, and the `METRIC#` rows would
-keep expiring because the aggregates table keeps TTL enabled. Run the migration once,
-promptly after deploying (from `voc-datalake/`, with credentials for the target account):
+Older releases stamped a `ttl` on feedback items and `METRIC#` rows, and releases before 5.76.00 on the import
+history (`IMPORT_RUN`, `IMPORT_RUN#{run_id}`) and the MCP token audit (`MCPAUDIT#{token_id}` in voc-jobs). Current
+code writes none, but items written before the upgrade still carry it, and those rows would
+keep expiring because the aggregates and jobs tables keep TTL enabled (the last audit rows around 2027-01-31). Run the
+migration once, promptly after deploying (from `voc-datalake/`, with credentials for the target account):
 
 ```bash
 # Dry run (default): scans and reports what it would change. Writes nothing.
 .venv/bin/python scripts/retention/remove_ttl.py --stack VocCoreStack --region us-east-1
 
-# Apply: REMOVE ttl from feedback items and METRIC# rows, and lower the
+# Apply: REMOVE ttl from feedback items, METRIC# rows, the import history and the MCP token audit, and lower the
 # earliest-data watermark (METRIC#meta / earliest_date) to the oldest feedback date.
 .venv/bin/python scripts/retention/remove_ttl.py --stack VocCoreStack --region us-east-1 --apply
 
 # Explicit table names instead of reading them from the stack outputs
 .venv/bin/python scripts/retention/remove_ttl.py \
-  --feedback-table <voc-feedback-name> --aggregates-table <voc-aggregates-name> --apply
+  --feedback-table <voc-feedback-name> --aggregates-table <voc-aggregates-name> --jobs-table <voc-jobs-name> --apply
 ```
 
 Every write is conditional and idempotent, so the script is safe to interrupt

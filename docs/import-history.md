@@ -4,7 +4,7 @@ Every import writes one **run record**: who imported what, from which file, how 
 and the warnings and errors the import returned. Administrators read the records in the
 **Import history** section at the bottom of the Data sources page (`/scrapers`), and through two
 admin-only API routes. Records are kept for good: an audit trail does not expire. (Records written
-by older releases still carry a 90-day `ttl` and expire on it, see Storage.)
+by releases before 5.76.00 carried a 90-day `ttl`; `scripts/retention/remove_ttl.py --apply` removes it, see Storage.)
 
 The record is an audit trail: reading it changes nothing. To run one S3 import file through the
 ingestor again, see [data-lake-structure.md → Reprocessing a file](data-lake-structure.md#reprocessing-a-file).
@@ -69,9 +69,12 @@ starts when a workspace's admin uploads a file to the workspace's folder of the 
 through the S3 import API with `X-Workspace-Id` ([data-lake-structure.md](data-lake-structure.md#s3-import-bucket)).
 
 The detail row is written first, so a listed run always has a detail. One partition holds every
-summary row; imports are a few per day, far below a partition's write limit. A row written by an
-older release still carries a `ttl` 90 days after its run finished, and DynamoDB deletes it then
-(up to a few days late; the routes hide a row past its `ttl`). No migration removes that `ttl`.
+summary row; imports are a few per day, far below a partition's write limit. A row written by a
+release before 5.76.00 carries a `ttl` 90 days after its run finished, and DynamoDB deletes it then
+(up to a few days late; the routes hide a row past its `ttl`); the last of them expire around 2027-01-31. Since
+8.00.00 `scripts/retention/remove_ttl.py --apply` removes that `ttl` from the `IMPORT_RUN` and `IMPORT_RUN#{run_id}`
+rows (a dry run first; [Deployment → Upgrading from a release with a 90-day TTL](deployment.md)); run it after the
+upgrade, before the end of January 2027, or those rows go.
 
 Writing the record never fails an import. A DynamoDB error is logged as a warning
 (`Import run record not written`) and the import answers as before. The writer is
