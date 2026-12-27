@@ -47,7 +47,8 @@ from dataclasses import dataclass, field
 
 import boto3
 
-from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.base_ingestor import WORKSPACE_NOT_ACTIVE, BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.late_uploads import hand_late_uploads
 from _shared.raw_original import archive_original
 from _shared.raw_source import RAW_SOURCE_KEY
 from _shared.sqs_utils import MessagesSetAside
@@ -56,7 +57,7 @@ from shared.import_runs import MAX_MESSAGES, S3_UPLOAD_ACTOR, ImportCounts, Impo
 from shared.invocation_cost import measure_invocation_cost
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, s3_prefix
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, s3_prefix, scope_from_message
 
 s3_client = boto3.client("s3")
 
@@ -634,14 +635,14 @@ def _run_upload_groups(event: Mapping, groups: list[tuple[str | None, list]]) ->
     events = [({**event, "Records": records} if ws is None else {"Records": records, WORKSPACE_FIELD: ws}, ws)
               for ws, records in groups]
     if len(events) == 1:
-        return _run_event(events[0][0])
+        return _run_place(*events[0])
     results: list[dict] = []
     refused: list[dict] = []
     ran = 0
     first_error: Exception | None = None
     for group_event, ws in events:
         try:
-            answer = _run_event(group_event)
+            answer = _run_place(group_event, ws)
         except Exception as error:
             logger.exception("An upload's records failed in one place; the other places still run",
                              extra={"place": ws or "deployment"})
@@ -664,6 +665,18 @@ def _run_upload_groups(event: Mapping, groups: list[tuple[str | None, list]]) ->
     if refused:
         combined["refused"] = refused
     return combined
+
+
+def _run_place(event: Mapping, ws: str | None) -> dict:
+    """One place's run (``_run_event``); for a workspace refused as not active, its objects are handed to the
+    workspace's hard delete when it is deleting or gone (8.01.00, G108: _shared/late_uploads.py), and the answer says
+    so (``handed_to_delete``). A failed hand-over raises, so Lambda retries the S3 event."""
+    answer = _run_event(event)
+    if ws is None or answer.get("reason") != WORKSPACE_NOT_ACTIVE:
+        return answer
+    if hand_late_uploads(scope_from_message(event), len(event.get("Records") or [])):
+        return {**answer, "handed_to_delete": True}
+    return answer
 
 
 def _handle_in_workspace(scope: WorkspaceScope | None, event: Mapping) -> dict:
