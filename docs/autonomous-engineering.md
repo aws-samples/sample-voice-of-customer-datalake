@@ -703,7 +703,9 @@ launch an agent on the run's own connection and commit, report, save, finish).
   epoch. A session ending without its finish sends its task to a person. Tools: the checkout's files (no links, no
   `.git`), repository commands, the dependency step, progress, checkpoint, submit (a patch up to 50 MB, to the broker),
   finish, plus its skill's tools within its role's ([the agent catalog](#the-agent-catalog)). Everything from the
-  repository, pack, memory or a checkpoint is fenced as data. Converse pauses after 150 turns or 120,000 input tokens.
+  repository, pack, memory or a checkpoint is fenced as data. Converse pauses after 150 turns, or once a call's prompt
+  passes 120,000 tokens, its cached part included; since 8.00.00 it first compacts the conversation at 100,000
+  ([Compaction inside a session](#compaction-inside-a-session-80000)), so the pause is the fallback.
   Every skill runs on Converse; kiro-cli has its own adapter, for the roles a deployment moves to it with
   `-c engineeringHarness` ([The Kiro harness](#the-kiro-harness-75300)). 8.00.00 removed the CLI adapter
   (`--adapter cli`), which no image ever installed a CLI for. Python 3.11, boto3 `BOTO3_VERSION`.
@@ -800,6 +802,32 @@ overview's `steer_available`, `signals_available` and `stop_available` show whic
 and `engineering_run_request`. Only a write token of a current administrator; the call is never an admin. A start is
 a request an administrator confirms in Agents → Runs (pending 24 hours, at most 3 per token); acting tools are held to
 20 an hour per token.
+
+### Compaction inside a session (8.00.00)
+
+The native harness's conversation grows with every turn. Once a call's whole prompt (its input and its prompt cache's
+reads and writes) reaches 100,000 tokens, the loop compacts it in place before the next call
+(`lambda/engineering/runtime/harness/compaction.py`, `converse_loop.py` `_compact`):
+
+- its work is checkpointed first; the older part is summarised by the session's own model in a fixed format (`## Goal`,
+  `## Decisions`, `## Open items`), and the harness adds `## Files read` and `## Files changed` from the tool calls
+  themselves (`read_file`, `list_files`; `write_file`, `edit_file`), over every compaction of the session, never from
+  the model's words;
+- about the last 20,000 tokens are kept as they were, cut at an assistant reply so no tool result is kept without its
+  call, and rendered as text: the replies' reasoning is never sent again under a changed conversation (reasoning blocks
+  are bound to the prefix that produced them, the Fable 5.2 model card's "Preserved thinking"), so the new conversation
+  is one message, as a model fallback's is;
+- the summary and the kept part go back fenced as data with the session's fence, below the task's opening, the agent's
+  notes and the messages it had since its last save;
+- the transcript records a `compaction` event (why, the prompt's size, how many messages were summarised and kept, the
+  files, the summary) and the summary call as a `model_call` with `purpose: compaction`; its tokens are on the status
+  report, so the session's spend prices them like any turn. The run's thread shows one line for it.
+
+A call Bedrock refuses for its context (a `ValidationException` about the input's length) is compacted and made once
+more. The pause at 120,000 tokens, with a continuation in a new session from the agent's notes, stays the fallback:
+when the summary call fails, is cut or refused, or leaves out a section (a `compaction_failed` event, and no further
+compaction in that session), after four compactions in one session, when the conversation after its opening is too
+short to summarise, and when a compacted conversation still overflows. Kiro is not changed.
 
 ### The Kiro harness (7.53.00)
 

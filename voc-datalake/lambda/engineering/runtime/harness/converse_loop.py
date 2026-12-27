@@ -9,7 +9,10 @@ paused; past ``max_turns`` in one session, or once a call's prompt passes ``MAX_
 and pauses too, so a continuation starts with a fresh conversation from its notes. On any error it checkpoints
 before the crash is raised. Tokens in and out are counted per model on the status report, and (8.00.00) the prompt
 cache's reads and writes beside them: an agent's loop puts Converse cache points after the system prompt and at the
-end of the last user messages, on a model whose card says it takes them (``caching.py``).
+end of the last user messages, on a model whose card says it takes them (``caching.py``). (8.00.00) A conversation
+whose prompt nears the input budget is compacted in place first (``compaction.py``: the older part summarised in a
+fixed format, the latest part kept, both as data), and one Bedrock refuses for its length is compacted and asked
+again once; the pause stays the fallback.
 
 The run coordinator's ``wait_for_agents`` (7.54.00, ``waiting.py``) takes the same inbox while it waits
 (``AgentSession.news``): a pause that comes then ends the session as paused, as at a turn's start. An answer without a
@@ -29,6 +32,18 @@ from engineering.runtime.harness.caching import (
     cached_system,
     caches,
     prompt_tokens,
+)
+from engineering.runtime.harness.compaction import (
+    COMPACT_AT,
+    MAX_COMPACTIONS,
+    answer_text,
+    compacted_lines,
+    files_touched,
+    merged,
+    names_overflow,
+    split,
+    summary_of,
+    summary_request,
 )
 from engineering.runtime.harness.effort import claude_effort
 from engineering.runtime.harness.interface import AgentSession, Ending
@@ -58,8 +73,9 @@ MAX_TOKENS: Final = 32_000
 #: A call that stops at ``MAX_TOKENS`` (its reply cut short, a tool call perhaps lost) is made again, once; a second
 #: one is a crash (``OutputCut``), never a reply taken as it is.
 CUT: Final = 'max_tokens'
-#: Past this many input tokens in one call the session checkpoints and pauses, well before the models' own limit
-#: (a few files read whole can fill a conversation long before its 150 turns).
+#: Past this many prompt tokens in one call the session checkpoints and pauses, well before the models' own limit
+#: (a few files read whole can fill a conversation long before its 150 turns). (8.00.00) The fallback: the loop first
+#: compacts the conversation at ``compaction.COMPACT_AT`` (100,000), and only a compaction that cannot be made pauses.
 MAX_INPUT_TOKENS: Final = 120_000
 SYSTEM_PROMPT: Final = (
     'You are one agent of an autonomous engineering run, working on one task in a checkout of a repository. '
@@ -74,6 +90,12 @@ COORDINATOR_NUDGE: Final = ('Continue with your tools: if agents are working, ca
 def nudge(role: str) -> str:
     """What an answer without a tool is followed by: the coordinator's own nudge, ``NUDGE`` for every other role."""
     return COORDINATOR_NUDGE if role == 'coordinator' else NUDGE
+
+
+#: A model's answer as the loop takes it: its usage and its message, or (7.607.00) after a refusal the first message of
+#: its fallback's new conversation. (An implicit alias: the images run the harness on Python 3.11, which has no
+#: ``type`` statement.)
+_Answer = tuple[dict[str, Any], dict[str, Any]] | list[dict[str, Any]]
 
 
 #: Claude on Bedrock thinks adaptively by default but sends its thinking with an empty text (``display: omitted``):
@@ -206,6 +228,11 @@ class ConverseAdapter:
         self._cache = cache
         self._stream = stream
         self._idle = idle
+        # (8.00.00: the session's compactions, compaction.py: how many, whether one failed, and the files its tool calls
+        # read and changed, over every compaction)
+        self._compactions = 0
+        self._compaction_failed = False
+        self._files: tuple[list[str], list[str]] = ([], [])
 
     def run(self, session: AgentSession) -> Ending:
         turn = [0]
@@ -236,7 +263,13 @@ class ConverseAdapter:
                 # (steering in its own block below the platform rules, any other notice as data: AgentContext.note)
                 messages[-1]['content'].append({'text': '\n'.join(session.context.note(note) for note in notes)})
                 _said(session, 'user', [messages[-1]['content'][-1]])
-            reply = self._answer(session, messages, tools, turn, fell_back)
+            fitting = self._answer_fitting(session, messages, tools, turn, fell_back)
+            if fitting is None:
+                # (8.00.00) Bedrock refused the conversation for its context, and compacting it did not make it fit:
+                # the pause, so a continuation starts afresh from the notes (the fallback, as before compaction)
+                session.checkpoint(turn=turn)
+                return 'paused'
+            reply, messages = fitting
             if isinstance(reply, list):   # (7.607.00: a refusal; its fallback's new conversation)
                 messages, fell_back, nudged = reply, True, False
                 continue
@@ -259,17 +292,25 @@ class ConverseAdapter:
                 session.checkpoint(turn=turn)
                 return 'paused'
             messages.append({'role': 'user', 'content': results})
-            if prompt_tokens(usage) >= MAX_INPUT_TOKENS:
+            prompt = prompt_tokens(usage)
+            if prompt >= COMPACT_AT:
+                # (8.00.00) The conversation nears the input budget: compacted in place first (compaction.py)
+                compacted = self._compact(session, messages, turn, 'budget', prompt)
+                if compacted is not None:
+                    messages = compacted
+                    continue
+            if prompt >= MAX_INPUT_TOKENS:
                 # The conversation nears what the model takes: checkpoint, and a continuation starts afresh from
                 # the notes (a pause, never a crash for a model's input limit). (8.00.00: its whole prompt, the part
-                # read from the prompt cache too, which Bedrock leaves out of inputTokens.)
+                # read from the prompt cache too, which Bedrock leaves out of inputTokens; the fallback once a
+                # compaction cannot be made.)
                 session.checkpoint(turn=turn)
                 return 'paused'
         session.checkpoint(turn=self._max_turns)
         return 'paused'
 
     def _answer(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any], turn: int,
-                fell_back: bool) -> tuple[dict[str, Any], dict[str, Any]] | list[dict[str, Any]]:
+                fell_back: bool) -> _Answer:
         """The model's reply (its usage and its message), or (7.607.00) after a refusal the first message of its
         ``FALLBACK``'s new conversation; ``ModelDeclined`` for a model with none, or once the session ``fell_back``.
         (7.614.00) A ``ValidationException`` or ``AccessDeniedException`` naming the data retention
@@ -304,15 +345,84 @@ class ConverseAdapter:
         said = (f'{declined} {reason}, so you continue it on {self._model_id} in a new '
                 'conversation. Check what is already done before you repeat a step.')
         # (a restored session's opening carries the notes already: never twice)
+        return self._fresh(session, [said])
+
+    def _fresh(self, session: AgentSession, said: list[str]) -> list[dict[str, Any]]:
+        """A new conversation's first message (a fallback's, 7.607.00; a compaction's, 8.00.00): the task's opening,
+        ``said``, the agent's notes and plan (unless its restored opening carries them already) and the messages it
+        had since its last save and those it was just handed (7.607.00 round 2: they are done only once it saves its
+        notes again, so the new conversation must have them too), in the transcript."""
         notes = ([] if session.restored is not None
                  else ['Your notes and plan:', session.context.data('checkpoint', f'{session.notes}\nplan: {session.plan}')])
-        # (7.607.00 round 2) the messages it had since its last save, and those it was just handed: they are done only
-        # once this model saves its notes, so it must have them too
         news = [session.context.note(message) for message in (*session.heard, *session.handed)]
-        text = '\n'.join([opening(session), '', said, *notes, *(['Messages you had since then:', *news] if news else [])])
+        text = '\n'.join([opening(session), '', *said, *notes, *(['Messages you had since then:', *news] if news else [])])
         first = [{'role': 'user', 'content': [{'text': text}]}]
         _said(session, 'user', first[0]['content'])
         return first
+
+    def _answer_fitting(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any], turn: int,
+                        fell_back: bool) -> tuple[_Answer, list[dict[str, Any]]] | None:
+        """``_answer`` and the conversation it answered; (8.00.00) when Bedrock refuses the conversation for its
+        context (``compaction.names_overflow``), the call made once more on it compacted (``_compact``); None when it
+        cannot be compacted or still does not fit (the caller pauses)."""
+        try:
+            return self._answer(session, messages, tools, turn, fell_back), messages
+        except Exception as error:
+            if not names_overflow(error):
+                raise
+        compacted = self._compact(session, messages, turn, 'overflow')
+        if compacted is None:
+            return None
+        try:
+            return self._answer(session, compacted, tools, turn, fell_back), compacted
+        except Exception as error:
+            if not names_overflow(error):
+                raise
+            return None
+
+    def _compact(self, session: AgentSession, messages: list[dict[str, Any]], turn: int, why: str,
+                 prompt: int | None = None) -> list[dict[str, Any]] | None:
+        """(8.00.00) The conversation compacted (``compaction.py``): its work checkpointed first, its older part
+        summarised by the session's model in the fixed format with the files read and changed from the tool calls (over
+        the session's compactions), its latest part kept, both fenced as data in a new conversation's first message
+        (``_fresh``); the summary and the call in the transcript, the call's tokens on the status report. None, the
+        conversation left as it was, past ``MAX_COMPACTIONS``, after a compaction that failed, when nothing would be
+        summarised (``compaction.split``), or when the summary call fails, is cut or refused or leaves out a section."""
+        at = None if self._compactions >= MAX_COMPACTIONS or self._compaction_failed else split(messages)
+        if at is None:
+            return None
+        session.checkpoint(turn=turn)
+        read, changed = files_touched(messages)
+        self._files = (merged(self._files[0], read), merged(self._files[1], changed))
+        summary, failure = None, 'the summary was cut, refused or left out a section'
+        try:
+            summary = self._summary(session, messages[:at], turn)
+        except Exception as error:  # noqa: BLE001 - a compaction that fails leaves the pause (the fallback)
+            failure = f'{type(error).__name__}: {error}'
+        transcript = session.context.transcript
+        if summary is None:
+            self._compaction_failed = True
+            if transcript is not None:
+                transcript.record('compaction_failed', model=self._model_id, turn=turn, why=why, error=failure)
+            return None
+        self._compactions += 1
+        if transcript is not None:
+            transcript.record('compaction', model=self._model_id, turn=turn, why=why, prompt_tokens=prompt,
+                              summarised_messages=at, kept_messages=len(messages) - at, files_read=self._files[0],
+                              files_changed=self._files[1], summary=summary)
+        return self._fresh(session, compacted_lines(session.context, summary, messages[at:]))
+
+    def _summary(self, session: AgentSession, older: list[dict[str, Any]], turn: int) -> str | None:
+        """(8.00.00) The summary call on ``older`` (``compaction.summary_request``), counted and recorded as any call
+        (``_counted``: its tokens reach the session's spend): its fixed-format summary, None for a reply cut, refused
+        or off the format."""
+        started = time.monotonic()
+        answer = self._call(session, summary_request(session.context, self._model_id, older,
+                                                     model_request_fields(self._model_id, self._effort)))
+        stop = self._counted(session, answer, turn, started, purpose='compaction')
+        if stop == CUT or stop in REFUSALS:
+            return None
+        return summary_of(answer_text(answer), *self._files)
 
     def _reply(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any],
                turn: int) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -340,21 +450,28 @@ class ConverseAdapter:
         answer = self._call(session, {'modelId': self._model_id, 'messages': messages, 'system': system,
                                       'toolConfig': tools, 'inferenceConfig': {'maxTokens': MAX_TOKENS},
                                       **model_request_fields(self._model_id, self._effort)})
+        stop = self._counted(session, answer, turn, started)
+        message = answer['output']['message']
+        _said(session, 'assistant', message.get('content', []))
+        return answer.get('usage', {}), message, stop
+
+    def _counted(self, session: AgentSession, answer: dict[str, Any], turn: int, started: float,
+                 purpose: str = '') -> str:
+        """A call's tokens on the status report (so the session's spend prices them) and the call in the transcript
+        (8.00.00: a compaction's summary call too, its ``purpose`` named): its stop reason. The call's whole prompt
+        judges its long-context tier (``status.within_standard``), its cache tokens are priced at the cache figures
+        (``caps.token_usd``)."""
         usage = answer.get('usage', {})
         tokens_in, tokens_out = int(usage.get('inputTokens', 0)), int(usage.get('outputTokens', 0))
-        # (8.00.00: the call's whole prompt judges its long-context tier, status.within_standard; its cache tokens are
-        # priced at the cache figures, caps.token_usd)
         cache_read, cache_write = int(usage.get(CACHE_READ_USAGE, 0)), int(usage.get(CACHE_WRITE_USAGE, 0))
         session.context.status.add_tokens(self._model_id, tokens_in, tokens_out, cache_read, cache_write)
-        message = answer['output']['message']
+        stop = str(answer.get('stopReason', ''))
         transcript = session.context.transcript
         if transcript is not None:
             transcript.record('model_call', model=self._model_id, turn=turn, tokens_in=tokens_in,
-                              tokens_out=tokens_out, cache_read=cache_read, cache_write=cache_write,
-                              stop_reason=str(answer.get('stopReason', '')),
-                              ms=int((time.monotonic() - started) * 1000))
-        _said(session, 'assistant', message.get('content', []))
-        return usage, message, str(answer.get('stopReason', ''))
+                              tokens_out=tokens_out, cache_read=cache_read, cache_write=cache_write, stop_reason=stop,
+                              ms=int((time.monotonic() - started) * 1000), **({'purpose': purpose} if purpose else {}))
+        return stop
 
     def _call(self, session: AgentSession, request: dict[str, Any]) -> dict[str, Any]:
         """One request to the model, held as the call in flight (7.58.01: the harness's heartbeat reports one that runs
