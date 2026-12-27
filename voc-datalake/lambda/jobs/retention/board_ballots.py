@@ -2,7 +2,9 @@
 docs/prioritization.md "Storage", docs/multi-workspace.md 3h-S3c).
 
 What a board holds about a signed-in person (voc-aggregates, the deployment's ``PRIORITIZATION`` and each workspace's
-``WS#{ws}#PRIORITIZATION``, shared/prioritization_keys.py): their ballot on each row they scored,
+``WS#{ws}#PRIORITIZATION``, and since 8.01.00 (G164) its ballots' own partition, ``PRIORITIZATION_BALLOTS`` /
+``WS#{ws}#PRIORITIZATION_BALLOTS``, shared/prioritization_keys.py; a board's walk reads the board's partition, then the
+ballots' own, board_partitions.py, so a ballot not moved yet and its copy both go): their ballot on each row they scored,
 ``BALLOT#{row_id}#user:{sub}`` (its ``reviewer`` ``user:{sub}``, the axis numbers, ``notes``, free text, and
 ``updated_at``; an MCP token's ballot is keyed by its minter's sub); a row's ``lineage_ack.acknowledged_by`` (a sub,
 never published) with its ``acknowledged_at``; and the scoring setup's ``CONFIG.updated_by`` (the editor's name or
@@ -22,12 +24,12 @@ scoring setup's ``CONFIG.updated_by`` becomes "Team member" (shared/document_com
 editor was the person; in the same conditioned update, their ``acknowledged_at`` and ``updated_at`` are cut to the day.
 The editor is matched by the sub the setup keeps beside its label (``updated_by_sub``, shared/prioritization_axes.py
 ``EDITOR_SUB_FIELD``, the ballots' subject), REMOVEd with it: a colleague of the very same name is never taken for them.
-A setup saved before that sub was kept holds a name only, which cannot be tied to the person: an erasure never rewrites
-it. When it matches the person's username or directory ``name`` (compared stripped and cut as the setup stores them,
-``value.strip()[:128].rstrip()``), it is left as it is and listed on the job's review list by its route
-(``prioritization/config``, a workspace's under ``ws/{ws}/``), as a whole file is, for an admin to clear if it is this
-person. The cost: the person's own legacy labels stay until an admin clears them or the setup's next save keeps its
-editor's sub. A value that is not a string is left alone.
+A setup saved before that sub was kept holds a label only (compared stripped and cut as the setup stores it,
+``value.strip()[:128].rstrip()``). Since 8.01.00 (G102) a label that is the person's username, unique in the user pool,
+is theirs and becomes "Team member" the same way (``updated_at`` cut to the day), in one update conditioned on the label
+as read and no sub kept since. A label that is only their directory ``name``, which a colleague may share, is left and
+listed on the job's review list by its route (``prioritization/config``, a workspace's under ``ws/{ws}/``), as a whole
+file is, for an admin to clear if it is this person. A value that is not a string is left alone.
 
 The audit trail: ONE record pair per JOB, ``AUDIT#tombstone#prioritization`` / ``ballots#{job}`` (a workspace's own job:
 ``{ws}#ballots#{job}``, with its ``workspace_id``), put only if new before the job's first change, and its outcome
@@ -73,9 +75,11 @@ user pool configured (``USER_POOL_ID`` empty) the phase does not apply. The subs
 (``BOARD_BALLOTS#{sha256 of the address}`` in the job's own scope's partition) and taken off once every board is walked,
 so a job cut short is finished by the next erasure of the address in the same scope, even once the account is gone. The
 username and name travel in the cursor only, never saved: a rerun after the account is deleted no longer lists a legacy
-setup's label (a setup with a sub is matched from the saved subs). Not reached either: an account deleted, or whose
-email changed, before any erasure of the address reached its ballots (no account, no saved sub: the job reads complete;
-TENETS.md D5's gap, the operator's path in the upgrade notes).
+setup's label (a setup with a sub is matched from the saved subs). Since 8.01.00 an account the users
+API remembered for the address (directory.py ``with_identities``) is taken too, so a deleted account's ballots, or those
+of an account whose email changed, are reached by its remembered sub and username. Not reached either: an account
+deleted, or whose email changed, before 8.01.00 remembered it and before any erasure of the address reached its
+ballots (no account, no saved sub: the job reads complete; the operator's path in the upgrade notes).
 
 Which boards: the deployment's erasure by email without a source walks the deployment's board, then every workspace's
 the platform lists (workspaces.py ``listing_page``, as ``workspace_projects`` does): every one, not only the person's
@@ -99,6 +103,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import engineering_actors, person_fields, person_walks, workspaces
+from jobs.retention.board_partitions import BALLOTS, board_part, next_part
 from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_lineage import STORE_ENGINEERING
@@ -110,8 +115,9 @@ from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
 from shared.prioritization_axes import CONFIG_SK, EDITOR_SUB_FIELD
+from shared.prioritization_ballots import ballots_pk
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, parse_ballot_sk
-from shared.project_walk import checked_key, query_page
+from shared.project_walk import query_page
 from shared.retention import BOARD_BALLOTS_COUNTER, BOARD_BALLOTS_NOT_ERASED_COUNTER
 from shared.row_lineage_ack import LINEAGE_ACK_FIELD
 from shared.scoped_keys import scoped_object_key, scoped_pk
@@ -188,10 +194,8 @@ def _day(value: object) -> str | None:
 
 
 def _board_part(carried: object) -> dict[str, Any]:
-    """A carried board's part (``{from}``), checked; ValueError otherwise."""
-    if not isinstance(carried, Mapping):
-        raise ValueError(_BAD_STATE)
-    return {'from': checked_key(carried.get('from'))}
+    """A carried board's part (``{from, ballots}``: board_partitions.py), checked; ValueError otherwise."""
+    return board_part(carried, _BAD_STATE)
 
 
 class BoardBallotEraser(PersonPhase):
@@ -342,13 +346,15 @@ class BoardBallotEraser(PersonPhase):
         return {**rest, **workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
 
     def _board_page(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any] | None:
-        """One strongly consistent page of the scope's board, each row judged; the board's part for its next page, None
-        at its end (a page answering with the key it started from fails the job: ``StuckQuery``)."""
-        items, following = query_page(table_view(scope, self._aggregates), scoped_pk(scope, PRIORITIZATION_PK),
+        """One strongly consistent page of the scope's board, each row judged: its partition, then (8.01.00, G164) its
+        ballots' own (board_partitions.py); the board's part for its next page, None at its end (a page answering with
+        the key it started from fails the job: ``StuckQuery``)."""
+        pk = ballots_pk(scope) if at[BALLOTS] else scoped_pk(scope, PRIORITIZATION_PK)
+        items, following = query_page(table_view(scope, self._aggregates), pk,
                                       at['from'] or None, ConsistentRead=True, Limit=BOARD_PAGE)
         for item in items:
             self._judge(scope, item)
-        return None if following is None else {'from': following}
+        return next_part(at, following)
 
     def _scope_step(self, scope: WorkspaceScope | None, carried: object) -> dict[str, Any] | None:
         """One step of a scope: a page of its board; once the board is walked, the person taken off its Radar rows
@@ -384,9 +390,13 @@ class BoardBallotEraser(PersonPhase):
             if isinstance(editor, str) and editor:
                 if editor in self._people:   # the editor by their sub: a namesake is never taken for them
                     self._replace_editor(scope, item, editor)
-            elif _label(item.get('updated_by')) in self._labels:
-                # Saved before its editor's sub was kept: a name only, which cannot be tied to the person. Never
-                # rewritten; listed for an admin to clear if it is them.
+            elif (label := _label(item.get('updated_by'))) is not None and label in self._username_labels():
+                # (8.01.00, G102) Saved before its editor's sub was kept, a label only: the person's username, unique in
+                # the user pool, so it is theirs: rewritten to "Team member" while it still reads so.
+                self._replace_legacy_label(scope, item)
+            elif label is not None and label in self._labels:
+                # Their directory name only, which a colleague may share: never rewritten; listed for an admin to clear
+                # if it is them.
                 note_review_file(self._run, scoped_object_key(scope, SETUP_ROUTE))
 
     # ── Resolve and save ──────────────────────────────────────────────────────────────────────────────────────────
@@ -481,6 +491,24 @@ class BoardBallotEraser(PersonPhase):
             names['#at'], values[':day'] = 'updated_at', day
             expression += ', #at = :day'
         self._update(scope, config, expression + ' REMOVE #sub', '#sub = :sub', names, values)
+
+    def _username_labels(self) -> frozenset[str]:
+        """The person's usernames as a setup label is compared (``_label``)."""
+        return frozenset(label for label in (_label(name) for name in self._usernames) if label is not None)
+
+    def _replace_legacy_label(self, scope: WorkspaceScope | None, config: Mapping[str, Any]) -> None:
+        """(8.01.00, G102) A legacy setup's ``updated_by`` (no editor's sub) that is the person's username set to "Team
+        member", ``updated_at`` cut to the day, while it still holds that label and no sub (a setup saved since is
+        left)."""
+        self._started()
+        names = {'#by': 'updated_by', '#sub': EDITOR_SUB_FIELD}
+        values: dict[str, Any] = {':team': TEAM_MEMBER_NAME, ':old': config.get('updated_by')}
+        expression = 'SET #by = :team'
+        day = _day(config.get('updated_at'))
+        if day is not None:
+            names['#at'], values[':day'] = 'updated_at', day
+            expression += ', #at = :day'
+        self._update(scope, config, expression, '#by = :old AND attribute_not_exists(#sub)', names, values)
 
     def _update(self, scope: WorkspaceScope | None, row: Mapping[str, Any], expression: str, condition: str,
                 names: dict[str, str], values: dict[str, Any]) -> None:

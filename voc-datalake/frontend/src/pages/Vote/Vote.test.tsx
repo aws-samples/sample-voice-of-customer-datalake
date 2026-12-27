@@ -107,6 +107,12 @@ describe('an open vote', () => {
     expect(await screen.findByText(key('ballot.done.title'))).toBeInTheDocument()
   })
 
+  it('shows the ballot id, the one way to ask for this ballot\'s erasure (8.01.00)', async () => {
+    await submit()
+
+    expect(await screen.findByText(t('prioritization:ballot.done.erasureId', { id: 'abc' }))).toBeInTheDocument()
+  })
+
   it.each([
     'ballot.axes.impact', 'ballot.axes.timeToMarket', 'ballot.axes.strategicFit', 'ballot.axes.confidence',
   ])('names the %s slider by its visible label', async (axis) => {

@@ -477,8 +477,9 @@ class TestTheBoardsReadAfterwards:
 class TestWhoTheAddressNames:
     def test_a_legacy_setup_label_is_compared_stripped_and_cut_and_listed_and_odd_values_are_left_alone(
             self, aws, pool, worker_context):
-        """A setup saved before its editor's sub was kept: its label is compared as the setup stores it, and a match
-        is listed for review, never rewritten (a name cannot be tied to the person)."""
+        """A setup saved before its editor's sub was kept: its label is compared as the setup stores it; a match of the
+        person's username is rewritten (8.01.00, G102: a username is unique), a match of their name only is listed for
+        review, never rewritten (a name cannot be tied to the person)."""
         long_name = 'A' * 127 + ' Reviewer'
         avery = _account(pool, ADDRESS, name=long_name, username='  avery ')
         _row(aws, None, ROW_A, lineage_ack={'document_ids': ['doc_1'], 'acknowledged_by': {'sub': avery}})
@@ -494,11 +495,11 @@ class TestWhoTheAddressNames:
         assert _erase(aws, worker_context)['status'] == 'completed'
 
         rows = {(ws, item['sk']): item for ws in (None, WS, WS_TWO) for item in _items(aws, ws)}
-        assert rows[(None, 'CONFIG')]['updated_by'] == 'avery'
+        assert rows[(None, 'CONFIG')]['updated_by'] == 'Team member'
         assert rows[(WS, 'CONFIG')]['updated_by'] == long_name[:128]
         assert rows[(WS_TWO, 'CONFIG')]['updated_by'] == {'n': 1}
         job, _audit = erasure_rows(aws, JOB_ID)
-        assert job['files_needing_review']['keys'] == ['prioritization/config', f'ws/{WS}/prioritization/config']
+        assert job['files_needing_review']['keys'] == [f'ws/{WS}/prioritization/config']
         assert rows[(None, f'ROW#{ROW_A}')]['lineage_ack']['acknowledged_by'] == {'sub': avery}
         assert rows[(None, f'ROW#{ROW_B}')]['lineage_ack'] == 'not a map'
 
@@ -543,6 +544,25 @@ class TestWhoTheAddressNames:
         job, audit = erasure_rows(aws, JOB_ID)
         for row in (job, audit):
             assert row['files_needing_review']['keys'] == ['prioritization/config']
+
+    def test_the_person_s_own_legacy_username_label_becomes_team_member(self, aws, pool, worker_context):
+        """8.01.00 (G102): a legacy label that is the person's username (unique in the user pool) is theirs: it reads
+        "Team member", its time cut to the day, and is not listed; a colleague's username label stays."""
+        _account(pool, ADDRESS, name='Avery Reviewer')
+        _account(pool, OTHER_ADDRESS, username='blake.two')
+        _list_workspace(aws, WS, 'Acme')
+        setup = {'pk': _board(None), 'sk': 'CONFIG', 'axes': [], 'updated_at': STAMP, 'updated_by': 'avery.reviewer'}
+        theirs = {'pk': _board(WS), 'sk': 'CONFIG', 'axes': [], 'updated_at': STAMP, 'updated_by': 'blake.two'}
+        for item in (setup, theirs):
+            aws['aggregates'].put_item(Item=item)
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        assert next(i for i in _items(aws, None) if i['sk'] == 'CONFIG') == {
+            **setup, 'updated_by': 'Team member', 'updated_at': DAY}
+        assert next(i for i in _items(aws, WS) if i['sk'] == 'CONFIG') == theirs
+        job, _audit = erasure_rows(aws, JOB_ID)
+        assert 'files_needing_review' not in job
 
     def test_a_namesake_s_legacy_label_is_left_and_listed_for_review(self, aws, pool, worker_context):
         """A namesake's legacy label (another account of the same name saved it, on a board the erased person never
@@ -741,6 +761,9 @@ class TestWhenThePhaseApplies:
 
         from shared.prioritization_keys import PRIORITIZATION_PK
         source = (Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-worker.ts').read_text()
+        from shared.prioritization_keys import PRIORITIZATION_BALLOTS_PK
+        # (8.01.00, G164) and the ballots' own partitions, the board's kept this release for the ballots not moved yet
         assert (f"const BOARD_PARTITIONS = ['{PRIORITIZATION_PK}', "
-                f"`WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_PK}`];") in source
-        assert '...BOARD_PARTITIONS]' in source
+                f"`WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_PK}`, '{PRIORITIZATION_BALLOTS_PK}',\n"
+                f"  `WS#${{WORKSPACE_ID_PATTERN}}#{PRIORITIZATION_BALLOTS_PK}`];") in source
+        assert '...BOARD_PARTITIONS,' in source

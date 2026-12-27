@@ -110,6 +110,27 @@ def test_a_workspaces_board_is_swept_alone_and_its_records_name_it(script, table
     assert all(row['target']['workspace'] == WS for row in records)
 
 
+def test_an_orphan_in_the_ballots_own_partition_is_found_and_removed_there(script, table):
+    """(8.01.00, G164) A ballot written since goes to the ballots' own partition: an orphan there is found and removed
+    there, beside the board's own until the move's marker; the rows stay in the board's partition."""
+    _board(table, 'PRIORITIZATION')
+    for sk in ('BALLOT#r1#user:sub-c', 'BALLOT#gone2#user:sub-d'):
+        table.put_item(Item={'pk': 'PRIORITIZATION_BALLOTS', 'sk': sk})
+    sweep = script.find_orphans(table, None)
+    assert sorted((orphan.pk, orphan.sk) for orphan in sweep.orphans) == [
+        ('PRIORITIZATION', 'BALLOT#doc_1#user:sub-b'), ('PRIORITIZATION', 'BALLOT#gone#anon:b1'),
+        ('PRIORITIZATION_BALLOTS', 'BALLOT#gone2#user:sub-d')]
+    script.remove_orphans(table, None, sweep, OPERATOR)
+    assert _sks(table, 'PRIORITIZATION_BALLOTS') == {'BALLOT#r1#user:sub-c'}
+
+
+def test_once_the_move_is_done_the_board_s_partition_holds_no_ballot_it_reads(script, table):
+    _board(table, 'PRIORITIZATION')
+    table.put_item(Item={'pk': 'PRIORITIZATION_BALLOTS', 'sk': 'MOVED'})
+    sweep = script.find_orphans(table, None)
+    assert (sweep.rows, sweep.ballots, sweep.orphans) == (1, 0, [])
+
+
 @pytest.mark.parametrize('argv', [['--apply'], ['--apply', '--operator', 'a@example.com'], ['--workspace', 'ws/x']])
 def test_the_command_line_refuses_before_any_read(script, argv):
     with pytest.raises(SystemExit) as stopped:

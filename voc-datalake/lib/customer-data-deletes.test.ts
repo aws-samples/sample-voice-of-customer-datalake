@@ -99,7 +99,9 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       scope: ['BRIEFCITE', 'WS#ws_??????????????????????????#BRIEFCITE',
         'FEEDBACK_FORM_TEST', 'WS#ws_??????????????????????????#FEEDBACK_FORM_TEST',
         'WS#ws_??????????????????????????#EMAIL_SENDER_KEYS', 'WS#ws_??????????????????????????#WATERMARK_KEYS',
-        'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION'],
+        'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION',
+        // (8.01.00, G164) the ballots' own partitions; (8.01.00, G64) the remembered accounts' rows
+        'PRIORITIZATION_BALLOTS', 'WS#ws_??????????????????????????#PRIORITIZATION_BALLOTS', 'IDENTITY#*'],
       why: 'erasure requests and the feedback_form retention window reach the forms\' test responses (the '
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
         + '(lambda/jobs/retention/board_ballots.py) and a workspace\'s directory rows of its email inbox\'s sender '
@@ -113,9 +115,10 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       why: 'a rebuilt brief\'s stale citation index rows (lambda/shared/brief_index_writes.py)',
     },
     [PROJECTS_API]: {
-      scope: ['PRIORITIZATION', 'VOTING_SESSION_ROW', `WS#${ONE_WORKSPACE}#PRIORITIZATION`,
-        `WS#${ONE_WORKSPACE}#VOTING_SESSION_ROW`],
-      why: 'a deleted Prioritization row with its ballots, and a closed vote\'s pointer (the deployment\'s or one '
+      scope: ['PRIORITIZATION', 'PRIORITIZATION_BALLOTS', 'VOTING_SESSION_ROW', `WS#${ONE_WORKSPACE}#PRIORITIZATION`,
+        `WS#${ONE_WORKSPACE}#PRIORITIZATION_BALLOTS`, `WS#${ONE_WORKSPACE}#VOTING_SESSION_ROW`],
+      why: 'a deleted Prioritization row with its ballots (since 8.01.00 in their own partition, and in the board\'s '
+        + 'until scripts/projects/move_ballots.py moved them), and a closed vote\'s pointer (the deployment\'s or one '
         + 'workspace\'s)',
     },
     // E1: a workspace inbox's claim of its address (routing configuration, not customer data; EMAIL_INBOX#{local} /

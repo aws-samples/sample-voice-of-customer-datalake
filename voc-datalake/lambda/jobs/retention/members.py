@@ -16,6 +16,10 @@ request path, and voc-workspaces is the control plane's table (workspaces, membe
 the feedback tables the job already scans. The match is made here, case-insensitively, because a member's email is
 stored as Cognito spelled it (DynamoDB cannot lower-case in a filter).
 
+A workspace's own erasure by name without a source (8.01.00, G65, ``applies_by_name``) reaches its own membership
+rows whose ``name`` is the value exactly, by the same Scan, filtered to its own partition (``name_page``): a name is not
+unique across workspaces, so the deployment's erasure by name reaches no workspace's memberships.
+
 For each matching row, in order: a tombstone (``AUDIT#tombstone#workspace_members`` / ``{ws}#{sub}#{job}`` in
 voc-aggregates; the workspace, the run and the legal basis, never the email), written for the page before any row
 changes; then the ``REMOVE`` of email and name, conditional on the row still being there. Counted as
@@ -35,13 +39,15 @@ from typing import Any, Final
 from jobs.retention import exports, workspaces
 from jobs.retention.boards import remove_fields
 from jobs.retention.copies import tombstone_record
-from jobs.retention.runs import email_without_source
+from jobs.retention.runs import MODE_ERASE, email_without_source
 from shared.retention import MEMBER_COUNTER
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
 from shared.workspace_members import MEMBER_PREFIX as _MEMBER_SK_PREFIX
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
+#: An erasure by name (``shared/retention.py`` ``ERASE_FIELDS``' ``author``): the membership's ``name`` (8.01.00).
+NAME_FIELD: Final = 'author'
 #: The tables key of voc-workspaces in ``Walk.tables``, and the tombstones' source.
 STORE_MEMBERS: Final = 'workspace_members'
 PAGE_SIZE: Final = 100
@@ -54,6 +60,14 @@ _PROJECTION: Final = ('pk', 'sk', 'email')
 def applies(run: Mapping[str, Any]) -> bool:
     """An erasure by email that is not limited to a source."""
     return email_without_source(run)
+
+
+def applies_by_name(run: Mapping[str, Any]) -> bool:
+    """(8.01.00, G65) A workspace's own erasure by name (``author``) not limited to a source: its memberships whose
+    ``name`` is the value exactly. Only the workspace's own job: a name is not unique across workspaces, so the
+    deployment's erasure by name reaches no workspace's rows (shared/retention.py ``reaches_workspaces``)."""
+    return (run.get('mode') == MODE_ERASE and run.get('field') == NAME_FIELD and not run.get('source')
+            and is_workspace_id(run.get('workspace_id')))
 
 
 def _matches(row: Mapping[str, Any], wanted: str) -> bool:
@@ -77,6 +91,27 @@ def scan_page(table: Any, value: str, cursor: Mapping[str, Any] | None) -> dict[
     wanted = value.strip().casefold()
     # Only the keys travel on: the email is not kept past the match.
     items = [{'pk': row['pk'], 'sk': row['sk']} for row in page.get('Items', []) if _matches(row, wanted)]
+    return {**page, 'Items': items}
+
+
+def name_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
+    """(8.01.00, G65) One page of the table, its ``Items`` narrowed to ``workspace``'s own membership rows whose
+    ``name`` is ``value`` exactly: the same paged Scan as by email (the role's one read of the table's members, no
+    index holds a name), filtered by DynamoDB to the workspace's partition, so no other workspace's row is returned;
+    the keys alone travel on."""
+    own = f'{_WORKSPACE_PK_PREFIX}{workspace.ws}'
+    kwargs: dict[str, Any] = {
+        'Limit': PAGE_SIZE,
+        'FilterExpression': '#pk = :ws AND begins_with(#sk, :member) AND #name = :name',
+        'ProjectionExpression': '#pk, #sk',
+        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#name': 'name'},
+        'ExpressionAttributeValues': {':ws': own, ':member': _MEMBER_SK_PREFIX, ':name': value},
+    }
+    if cursor:
+        kwargs['ExclusiveStartKey'] = dict(cursor)
+    page = table.scan(**kwargs)
+    items = [{'pk': row['pk'], 'sk': row['sk']} for row in page.get('Items', [])
+             if row.get('pk') == own and str(row.get('sk', '')).startswith(_MEMBER_SK_PREFIX)]
     return {**page, 'Items': items}
 
 

@@ -80,7 +80,7 @@ class TestAOneSliderSaveMerges:
               {'scores': {row_id: {'impact': 4, 'time_to_market': 0,
                                    'confidence': 0, 'strategic_fit': 0}}})
         stored = aggregates.get_item(
-            Key={'pk': 'PRIORITIZATION', 'sk': f'BALLOT#{row_id}#user:alice'}).get('Item')
+            Key={'pk': 'PRIORITIZATION_BALLOTS', 'sk': f'BALLOT#{row_id}#user:alice'}).get('Item')
         assert stored is not None
         assert {axis: stored[axis] for axis in FULL} == {
             'impact': Decimal(4), 'time_to_market': Decimal(5),

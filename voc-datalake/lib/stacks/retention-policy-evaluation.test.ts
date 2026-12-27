@@ -25,6 +25,7 @@ import {
 import { tablesOf } from '../test-support/table-keys';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { CONVERSATION_FIELDS, CONVERSATION_KINDS } from './retention-review-copies';
+import { AUDIT_ID_REPLACEMENT_ATTRIBUTES } from '../utils/audit-row-guard';
 
 const WS = `ws_${'A'.repeat(26)}`;
 
@@ -321,6 +322,13 @@ const EVERY_BUILD: readonly Request[] = [
   // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (lambda/jobs/retention/
   // review_lists.py): a put on a new key, no Deny of the reads' or the migration's policy cancelling it.
   { what: 'a workspace job\'s review lists', action: 'dynamodb:PutItem', table: 'Workspaces', key: `AUDIT#WS#${WS}` },
+  // (8.01.00, G104) a +1 delete record's email-derived id replaced, the deployment's record and a workspace's copy
+  // (lambda/jobs/retention/support_audit_ids.py): the one change of an audit row the guard lets through.
+  { what: 'a +1 record\'s id replaced', action: 'dynamodb:UpdateItem', table: 'FeatureRequests', key: 'AUDIT#delete',
+    attributes: AUDIT_ID_REPLACEMENT_ATTRIBUTES, context: NONE },
+  { what: 'a +1 record copy\'s id replaced', action: 'dynamodb:UpdateItem', table: 'Workspaces', key: `AUDIT#WS#${WS}`,
+    attributes: AUDIT_ID_REPLACEMENT_ATTRIBUTES, context: NONE },
+  { what: 'the +1 records\' page', action: 'dynamodb:Query', table: 'FeatureRequests', key: 'AUDIT#delete' },
   { what: 'a participant\'s lists', action: 'dynamodb:UpdateItem', table: 'Participants', key: 'PERSON#pp_1',
     attributes: ['pk', 'sk', 'list_ids'], context: NONE },
   { what: 'a list\'s count', action: 'dynamodb:UpdateItem', table: 'Participants', key: `WS#${WS}#LIST#ls_1`,
@@ -563,8 +571,19 @@ const WORKSPACE_AUDIT_REFUSED: readonly Request[] = [
   { what: 'a put past a workspace id', action: 'dynamodb:PutItem', table: 'Workspaces', key: `AUDIT#WS#${WS}#x` },
   { what: 'a read of a workspace\'s audit', action: 'dynamodb:GetItem', table: 'Workspaces', key: `AUDIT#WS#${WS}`,
     attributes: ['pk', 'sk', 'files_needing_review'], context: SPECIFIC },
-  ...CHANGES.map((action): Request => ({ what: `${action} of a workspace's audit row`, action, table: 'Workspaces',
-    key: `AUDIT#WS#${WS}`, attributes: [] })),
+  ...CHANGES.filter((action) => action !== 'dynamodb:UpdateItem').map((action): Request => ({
+    what: `${action} of a workspace's audit row`, action, table: 'Workspaces', key: `AUDIT#WS#${WS}`, attributes: [] })),
+  // (8.01.00, G104) an update only to replace a +1 record's id (lambda/jobs/retention/support_audit_ids.py): of any
+  // other attribute, or of a review list's, it is refused
+  { what: 'an update of a workspace audit row\'s other attribute', action: 'dynamodb:UpdateItem', table: 'Workspaces',
+    key: `AUDIT#WS#${WS}`, attributes: ['pk', 'sk', 'files_needing_review'], context: NONE },
+  { what: 'an id replacement that also rewrites the actor', action: 'dynamodb:UpdateItem', table: 'Workspaces',
+    key: `AUDIT#WS#${WS}`, attributes: ['pk', 'sk', 'target', 'id_replaced_by', 'actor'], context: NONE },
+  { what: 'an id replacement in another audit partition of the boards', action: 'dynamodb:UpdateItem',
+    table: 'FeatureRequests', key: 'AUDIT#tombstone#x', attributes: ['pk', 'sk', 'target', 'id_replaced_by'],
+    context: NONE },
+  { what: 'a +1 record\'s actor rewritten', action: 'dynamodb:UpdateItem', table: 'FeatureRequests', key: 'AUDIT#delete',
+    attributes: ['pk', 'sk', 'actor'], context: NONE },
 ];
 
 describe.each([

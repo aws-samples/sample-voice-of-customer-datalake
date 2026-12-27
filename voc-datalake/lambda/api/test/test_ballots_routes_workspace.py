@@ -38,6 +38,8 @@ ROW_A, ROW_B, ROW_DEP = 'row-alderbrook', 'row-bramblewood', 'row-deployment'
 #: One row id on two boards: A's and the deployment's.
 ROW_SHARED = 'row-shared'
 BOARDS: Final = {WS_A: f'WS#{WS_A}#PRIORITIZATION', WS_B: f'WS#{WS_B}#PRIORITIZATION', None: 'PRIORITIZATION'}
+#: (8.01.00, G164) Each board's ballots' own partition, where a ballot is written.
+BALLOTS: Final = {ws: f'{pk}_BALLOTS' for ws, pk in BOARDS.items()}
 #: A well-formed session id no table holds.
 SESSION_UNKNOWN = 'vs_' + 'ee' * 16
 #: A's scoring setup: one axis of its own, so a phone's form shows whose setup it scored.
@@ -247,7 +249,7 @@ def test_a_phones_ballot_lands_on_the_workspaces_board_only(world):
     status, answer = world('POST', f'/voting-sessions/{session_id}/submit', None, body={'reach': 4})
     assert status == 200, answer
     ballots = [item for item in _items(world) if item['sk'].startswith('BALLOT#')]
-    assert [(item['pk'], item['reach']) for item in ballots] == [(BOARDS[WS_A], 4)]
+    assert [(item['pk'], item['reach']) for item in ballots] == [(BALLOTS[WS_A], 4)]
     row = world.aggregates.get_item(Key={'pk': BOARDS[WS_A], 'sk': f'ROW#{ROW_A}'})['Item']
     assert row['ballot_writes'] == 1
     assert _stored(world, session_id, A)['ballot_count'] == 1
@@ -265,7 +267,7 @@ def test_a_header_on_a_public_route_is_ignored(world):
     session_id = _open(world, ED, ROW_A, WS_A)
     status, _answer = world('POST', f'/voting-sessions/{session_id}/submit', None, ws=WS_B, body={'reach': 2})
     assert status == 200
-    assert [item['pk'] for item in _items(world) if item['sk'].startswith('BALLOT#')] == [BOARDS[WS_A]]
+    assert [item['pk'] for item in _items(world) if item['sk'].startswith('BALLOT#')] == [BALLOTS[WS_A]]
     assert world('GET', f'/voting-sessions/{session_id}/config', None, ws=WS_B)[1]['session']['open'] is True
 
 
@@ -318,7 +320,7 @@ def test_a_deployment_votes_public_routes_are_as_before(world):
     session_id = _open(world, DAN, ROW_DEP, None)
     status, answer = world('POST', f'/voting-sessions/{session_id}/submit', None, body={'impact': 5})
     assert status == 200, answer
-    assert [item['pk'] for item in _items(world) if item['sk'].startswith('BALLOT#')] == [BOARDS[None]]
+    assert [item['pk'] for item in _items(world) if item['sk'].startswith('BALLOT#')] == [BALLOTS[None]]
 
 
 # ── Deleting a row closes its own board's vote ─────────────────────────────────────────────────────────────────────

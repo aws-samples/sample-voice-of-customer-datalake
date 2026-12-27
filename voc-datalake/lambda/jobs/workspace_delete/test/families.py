@@ -34,6 +34,9 @@ FAMILIES: Final = {
     # (8.00.00) its partition by its one constant (shared/prioritization_keys.py PRIORITIZATION_PK), as the export
     # and the hard delete spell it.
     'PRIORITIZATION': 'board',
+    # (8.01.00, G164) its ballots' own partition (WS#{ws}#PRIORITIZATION_BALLOTS): its builder
+    # (shared/prioritization_ballots.py ``ballots_pk``) and its constant, as the hard delete spells it.
+    'ballots_pk': 'board', 'PRIORITIZATION_BALLOTS': 'board',
     # Its room votes (7.301.00, shared/voting_session_close.py): the sessions and the rows' open-vote pointers, and a
     # project's rows read to close their votes.
     'session_key': 'board', 'open_row_session_key': 'board', 'project_row_ids': 'board',

@@ -43,10 +43,11 @@ FEATURE_REQUESTS_SOURCE: Final = 'feature_requests'
 
 def erasure_reaches_boards(field: object, source: object) -> bool:
     """(7.550.00) Whether an erasure of ``field`` limited to ``source`` (None or '': unlimited) walks the feedback
-    boards and re-keys their +1s: one by email, unlimited or limited to the boards' own source. The one rule both the
-    worker's boards phase (jobs/retention/boards.py ``applies``) and the restart's lookup (api/settings_handler.py
-    ``_restart_source``) read."""
-    return field == 'email' and source in (None, '', FEATURE_REQUESTS_SOURCE)
+    boards and re-keys their +1s: one by email or (8.01.00, G65) by name (``author``: a request's reporter name, a
+    +1's name), unlimited or limited to the boards' own source. The one rule both the worker's boards phase
+    (jobs/retention/boards.py ``applies``) and the restart's lookup (api/settings_handler.py ``_restart_source``)
+    read."""
+    return field in ('email', 'author') and source in (None, '', FEATURE_REQUESTS_SOURCE)
 
 
 REQUEST_CONTENT: Final = ('request_id', 'board_id', 'title', 'description', 'fields', 'reporter_email',

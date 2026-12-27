@@ -23,7 +23,7 @@ import { createCoreRealtime, type CoreRealtime } from './core-realtime';
 import { emailSenderOf } from '../utils/email-sender';
 import { createCoreCdn, type CoreBuildContext } from './core-cdn';
 import {
-  CDN_SIGNING_KEY_PARAMETER_PATH, DESIGN_INTEGRATIONS_PARAMETER_PATH, deploymentParameterName,
+  CDN_SIGNING_KEY_PARAMETER_PATH, DESIGN_INTEGRATIONS_PARAMETER_PATH, deploymentParameterName, digestKeyParameterName,
 } from '../utils/deployment-parameters';
 import {
   WORKSPACE_ID_PATTERN, createCoreBuckets, engineeringCacheWriterRoleArn, createEngineeringWorkspaceBucket,
@@ -262,6 +262,7 @@ export class VocCoreStack extends VocStack {
       parameterNames: {
         cdnSigningKey: deploymentParameterName(this.prefixed(CDN_SIGNING_KEY_PARAMETER_PATH)),
         designIntegrations: deploymentParameterName(this.prefixed(DESIGN_INTEGRATIONS_PARAMETER_PATH)),
+        digestKey: digestKeyParameterName((name) => this.prefixed(name)),
       },
     });
     this.frontendDistribution = cdn.frontendDistribution;

@@ -42,7 +42,7 @@ import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantWorkspaceSlugGuardRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import type { EmailSender } from '../utils/email-sender';
 import type { CoreBuildContext } from './core-cdn';
-import { USER_POOL_STANDARD_ATTRIBUTES, lambdaLogGroup } from './core-auth';
+import { USER_POOL_STANDARD_ATTRIBUTES, lambdaLogGroup, selfWritableAttributes } from './core-auth';
 
 /** Base physical names of the two trigger functions (lib/sizing/policy.ts sizes them). */
 const BOARD_PRE_SIGN_UP_FUNCTION_BASE_NAME = 'voc-board-pre-sign-up';
@@ -278,6 +278,8 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     disableOAuth: true,
     preventUserExistenceErrors: true,
     generateSecret: false,
+    // (8.01.00, G64) a board user writes their name, never their address (core-auth.ts `selfWritableAttributes`)
+    writeAttributes: selfWritableAttributes(),
     authSessionValidity: cdk.Duration.minutes(10),
     accessTokenValidity: cdk.Duration.hours(1),
     idTokenValidity: cdk.Duration.hours(1),

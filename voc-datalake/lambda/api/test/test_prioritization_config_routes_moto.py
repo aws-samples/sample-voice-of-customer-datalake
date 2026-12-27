@@ -187,7 +187,7 @@ class TestBallotsAgainstTheSetup:
         status, _ = _call(tables, lambda_context, 'PATCH', '/projects/prioritization',
                           {'scores': {'r1': {'row_id': 'r1', 'value': 5, 'effort': 2}}})
         aggregates, _ = tables
-        stored = aggregates.get_item(Key={'pk': PARTITION, 'sk': 'BALLOT#r1#user:alice'})['Item']
+        stored = aggregates.get_item(Key={'pk': f'{PARTITION}_BALLOTS', 'sk': 'BALLOT#r1#user:alice'})['Item']
         assert (status, stored['value'], stored['effort']) == (200, 5, 2)
 
     def test_an_archived_metric_is_a_400(self, tables, lambda_context):

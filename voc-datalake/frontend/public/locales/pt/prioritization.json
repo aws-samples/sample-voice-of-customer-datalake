@@ -34,6 +34,7 @@
     },
     "done": {
       "description": "Seu voto conta para a pontuação da equipe deste documento. Você pode reabrir esta página no mesmo celular para alterá-lo enquanto a votação estiver aberta.",
+      "erasureId": "O id do seu voto: {{id}}. Guarde-o: se você pedir, um administrador apaga este voto com ele.",
       "title": "Voto registrado"
     },
     "loading": "Carregando esta votação...",

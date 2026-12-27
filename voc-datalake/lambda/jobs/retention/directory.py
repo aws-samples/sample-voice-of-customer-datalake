@@ -13,6 +13,10 @@ its ``email`` is the address (compared lower-cased), its ``sub`` is a sub, and t
 verified (which the alias rule rules out) is taken for none. The accounts that hold the address but are not taken are
 the phase's to count (``held``). A directory error other than "no such user" is raised: the job fails.
 
+Remembered accounts (8.01.00, G64, ``with_identities``): the users API remembers which account an address named when it
+creates or deletes one (shared/identity_rows.py); each such account is taken for the person beside the pool's own
+answer, so a deleted account, or one whose email changed, is still found by its ``sub`` and username.
+
 Saved before anything is erased: the subs a lookup resolves, with those an earlier job of the address left, go into
 the job's partition of voc-aggregates (``JOB#erasure`` or ``WS#{ws}#JOB#erasure`` / ``{prefix}{sha256 of the
 lower-cased address}``, a string set ``people``, its ``ttl`` ahead), and are taken off once erased; once empty the
@@ -32,6 +36,7 @@ from botocore.exceptions import ClientError
 from jobs.retention import workspaces
 from jobs.retention.participants import SAVED_PEOPLE, add_saved, expire_saved, guard_address, take_off_saved, ttl_ahead
 from jobs.retention.runs import job_scope
+from shared import identity_rows
 from shared.digests import sha256_hex
 from shared.erasure_jobs import job_partition
 from shared.ingest_tables import table_view
@@ -52,6 +57,8 @@ class Account:
     verified: bool
     username: str = ''
     name: str = ''
+    #: (8.01.00, G64) an account the address is remembered for (shared/identity_rows.py), not one the pool answered
+    remembered: bool = False
 
 
 #: The directory's lookup of an address (as the erasure got it, trimmed): every account whose email it may be.
@@ -94,12 +101,29 @@ class Resolved:
 
 def resolve(directory: Directory, typed: str, address: str) -> Resolved:
     """The address's person in ``directory`` (the module docstring): ``typed`` is asked, ``address`` (the guard's
-    lower-cased form) is what an account's email must be."""
-    matching = [account for account in directory(typed)
-                if account.email.strip().lower() == address and SUB.fullmatch(account.sub)]
+    lower-cased form) is what an account's email must be. A remembered account (``with_identities``) is the person's
+    too, beside the pool's one verified account (never counted as held)."""
+    answered = directory(typed)
+    remembered = [account for account in answered if account.remembered and SUB.fullmatch(account.sub)]
+    matching = [account for account in answered if not account.remembered
+                and account.email.strip().lower() == address and SUB.fullmatch(account.sub)]
     verified = [account for account in matching if account.verified]
     taken = verified if len(verified) == 1 else []
-    return Resolved(taken, len(matching) - len(taken))
+    people = {account.sub: account for account in taken}
+    for account in remembered:
+        people.setdefault(account.sub, account)
+    return Resolved(list(people.values()), len(matching) - len(taken))
+
+
+def with_identities(directory: Directory, aggregates: Any) -> Directory:
+    """(8.01.00, G64) ``directory`` and the accounts the address is remembered for (shared/identity_rows.py: written by
+    the users API when it creates an account and before it deletes one), so an erasure still finds a deleted account's
+    ``sub`` and username, or an account whose email changed since: each such account is taken for the person."""
+    def lookup(address: str) -> list[Account]:
+        found = directory(address)
+        return [*found, *(Account(row['sub'], address.strip().lower(), True, row['username'], remembered=True)
+                          for row in identity_rows.remembered(aggregates, address))]
+    return lookup
 
 
 class PersonPhase:

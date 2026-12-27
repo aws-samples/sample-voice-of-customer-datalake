@@ -804,6 +804,7 @@
     "fieldLabel": "Corresponder por",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Id de voto na sala",
       "source_id": "Id de origem",
       "csv_row_id": "Id da linha CSV",
       "email": "E-mail",
@@ -927,6 +928,9 @@
       "engineeringRunsHeld": "Execuções de engenharia deixadas como estavam porque uma execução que reiniciaram ainda está em curso (volte a executar o apagamento quando terminar): {{n, number}}",
       "engineeringObjects": "Ficheiros de execuções de engenharia eliminados, cada versão (uma execução que indicava a pessoa): {{n, number}}",
       "voiceSessions": "Sessões de voz eliminadas, cada versão dos seus ficheiros (as suas evidências citavam uma avaliação apagada): {{n, number}}",
+      "accountsDeleted": "Contas excluídas: {{n, number}}",
+      "accountsRefused": "Contas mantidas pelas regras de usuários (o último administrador): exclua-as em Usuários quando houver outro administrador: {{n, number}}",
+      "auditIdsReplaced": "Registos de eliminação de +1 dos quadros cujo id derivado do endereço foi substituído: {{n, number}}",
       "engineeringRows": "Linhas de execuções de engenharia atualizadas: {{n, number}}",
       "unscopedRows": "Linhas ignoradas que não indicam um espaço de trabalho: {{n, number}}",
       "freeTextRedacted": "Linhas cujo texto livre perdeu o endereço: {{n, number}}",

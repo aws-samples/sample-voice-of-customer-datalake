@@ -14,14 +14,15 @@ const BOARD_LISTING_INDEX = 'gsi1';
 /** What the walk reads of it: the keys alone (LOCKSTEP with lambda/jobs/retention/boards.py `LISTING_KEYS`). */
 const BOARD_LISTING_ATTRIBUTES = ['pk', 'sk', 'gsi1pk', 'gsi1sk'];
 
-/** The Query of one workspace's request listing, for its keys alone. */
+/** The Query of one workspace's request listing (and, 8.01.00, its boards' listing), for its keys alone. */
 export function workspaceBoardListingStatement(featureRequestsTable: dynamodb.ITable): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid: 'QueryWorkspaceBoardListing',
     actions: ['dynamodb:Query'],
     resources: [`${featureRequestsTable.tableArn}/index/${BOARD_LISTING_INDEX}`],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#${WORKSPACE_ID_PATTERN}#FRS`] },
+      // (8.01.00, G83) and its boards' listing, `WS#{one id}#BOARDS`: a list board's audience names addresses
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#${WORKSPACE_ID_PATTERN}#FRS`, `WS#${WORKSPACE_ID_PATTERN}#BOARDS`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': BOARD_LISTING_ATTRIBUTES },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },

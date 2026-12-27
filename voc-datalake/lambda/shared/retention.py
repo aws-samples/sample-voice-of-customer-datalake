@@ -5,8 +5,8 @@ two opt-in modes and nothing else may call it:
 
 - ``retention``: items of a source whose window sets ``retention_days`` (the platform's row since 7.133.00,
   shared/retention_defaults.py) and whose ``date`` is older than that many days.
-- ``erase``: items whose ``author`` / ``source_id`` / ``csv_row_id`` equals a
-  value, or whose ``metadata.email`` / ``metadata.submitter_email`` does —
+- ``erase``: items whose ``author`` (or a form response's ``metadata.submitter_name``) / ``source_id`` /
+  ``csv_row_id`` equals a value, or whose ``metadata.email`` / ``metadata.submitter_email`` does —
   optionally within one source. ``field = 'source'`` is the whole-source
   erasure: every item whose ``source_platform`` is the value, then every
   remaining object under ``raw/{source}/`` (``raw_source_prefix``,
@@ -146,6 +146,12 @@ __all__ = [
 # The whole-source erasure's field: the value IS a source id (``source_platform``).
 SOURCE_FIELD: Final = 'source'
 ERASE_FIELDS: Final = ('author', 'source_id', 'csv_row_id', 'email', SOURCE_FIELD)
+#: (8.01.00, G85) A room vote's ballot id (the voter's device keeps it; the vote page shows it): the prioritization
+#: boards' anonymous ballots of that id, and nothing else (jobs/retention/room_ballots.py). Not an item field: an
+#: erasure by it reads no item (``erase_filter`` never sees it), so it is kept apart from ``ERASE_FIELDS``; the
+#: settings API takes it beside them (``REQUEST_FIELDS``), in a workspace too.
+BALLOT_FIELD: Final = 'ballot_id'
+REQUEST_FIELDS: Final = (*ERASE_FIELDS[:-1], BALLOT_FIELD, SOURCE_FIELD)
 # The erasure fields that name one person the same wherever their data is: the ones that reach every workspace.
 # An email only: an author is a display name, not unique even within one source.
 PERSON_FIELDS: Final = ('email',)
@@ -176,6 +182,8 @@ ERASURE_ID_RE: Final = re.compile(rf'\A{ERASURE_JOB_PREFIX}[0-9a-f]{{12}}\Z')
 # an export.
 REKEY_KEY_FIELD: Final = 'rekey_key'
 _EMAIL_PATHS: Final = ('metadata.email', 'metadata.submitter_email')
+#: (8.01.00, G65) Where a form response keeps its submitter's name: an erasure by ``author`` matches it too.
+_SUBMITTER_NAME_PATH: Final = 'metadata.submitter_name'
 FEEDBACK_SK_PREFIX: Final = 'FEEDBACK#'
 # The counters an erasure job's row records (voc-retention writes them, Settings lists them; 0 when absent).
 ERASURE_JOB_COUNTERS: Final = ('deleted_items', 'deleted_objects', 'deleted_radar_items', 'artifacts_marked')
@@ -285,6 +293,13 @@ FREE_TEXT_COUNTER: Final = 'free_text_redacted'
 # (8.01.00, G95) The kept Silver versions an erasure deleted because they held the erased value its item no longer
 # holds (jobs/retention/silver_history.py).
 SILVER_VERSIONS_COUNTER: Final = 'silver_versions_erased'
+# (8.01.00, G120, G79) The erased person's accounts the users API deleted (the app pool's and the board pool's), and
+# the app accounts its rules kept (the last administrator, platform admin or workspace admin; jobs/retention/accounts.py).
+ACCOUNTS_DELETED_COUNTER: Final = 'accounts_deleted'
+ACCOUNTS_REFUSED_COUNTER: Final = 'accounts_refused'
+# (8.01.00, G104) The +1 delete records whose email-derived id an erasure by email replaced (a workspace's copy of one
+# counted with it; jobs/retention/support_audit_ids.py).
+AUDIT_IDS_REPLACED_COUNTER: Final = 'audit_ids_replaced'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -299,7 +314,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
-                                    MEMORIES_REDACTED_COUNTER, FREE_TEXT_COUNTER, SILVER_VERSIONS_COUNTER)
+                                    MEMORIES_REDACTED_COUNTER, FREE_TEXT_COUNTER, SILVER_VERSIONS_COUNTER,
+                                    ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER, AUDIT_IDS_REPLACED_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'
@@ -455,6 +471,10 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
         match = Attr(_EMAIL_PATHS[0]).is_in(spellings) | Attr(_EMAIL_PATHS[1]).is_in(spellings)
     elif field == SOURCE_FIELD:
         match = Attr('source_platform').eq(value)
+    elif field == 'author':
+        # (8.01.00, G65) A form response keeps its submitter's name as ``metadata.submitter_name`` and carries no
+        # ``author`` (api/feedback_form_handler.py ``_ingest``): an erasure by name matches either, exactly.
+        match = Attr('author').eq(value) | Attr(_SUBMITTER_NAME_PATH).eq(value)
     else:
         match = Attr(field).eq(value)
     if scope is not None:
@@ -502,6 +522,10 @@ def erase_matches(item: Mapping[str, Any], field: str, value: str, source: str |
         metadata = item.get('metadata')
         names = [path.split('.', 1)[1] for path in _EMAIL_PATHS]
         found = isinstance(metadata, Mapping) and any(_string_in(metadata.get(name), spellings) for name in names)
+    elif field == 'author':
+        metadata = item.get('metadata')
+        found = _string_in(item.get('author'), {value}) or (
+            isinstance(metadata, Mapping) and _string_in(metadata.get(_SUBMITTER_NAME_PATH.split('.', 1)[1]), {value}))
     else:
         found = _string_in(item.get('source_platform' if field == SOURCE_FIELD else field), {value})
     if not found:

@@ -68,6 +68,7 @@ from shared.feature_requests_store import (
     request_view,
     requests_of_board,
     require_request,
+    support_ref,
     support_view,
     supports_of,
     update_request,
@@ -343,8 +344,10 @@ def delete_support_route(request_id: str, support_id: str):
     board, _ = _own_support(scope, request_id, support_id)
     _unpaused_unless_admin(scope.viewer, board)
     delete_support(scope.table, request_id, support_id, workspace=scope.workspace)
+    # (8.01.00, G104) the +1 by its keyed reference, never its id, which may derive from the supporter's address
     record_delete(scope.table, kind='feature_request_support', actor=_delete_actor(scope.viewer),
-                  target=delete_target(scope.workspace, request_id=request_id, support_id=support_id))
+                  target=delete_target(scope.workspace, request_id=request_id,
+                                       support_ref=support_ref(request_id, support_id)))
     return {'request': _recomputed(scope, request_id, board)}
 
 

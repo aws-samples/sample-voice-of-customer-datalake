@@ -16,9 +16,8 @@ Which rows a run reaches (``row_matcher``):
   ``erase_filter`` matches the lower-cased value and the value as typed);
 - ``erase``, ``author``: a row whose contact name (``submitter_name``, or a contact answer's ``name``) equals the
   value exactly, as an ``author`` erasure matches ``author``. A form's REAL response keeps that name only as
-  ``metadata.submitter_name`` and carries no ``author`` (lambda/api/feedback_form_handler.py ``_ingest``, the
-  processor copies ``author`` from the record), so an erasure by name does not reach it; it reaches the test copy,
-  the safe side for a copy that serves no analysis (docs/source-policies.md, "What erasure does not reach");
+  ``metadata.submitter_name`` and carries no ``author`` (lambda/api/feedback_form_handler.py ``_ingest``), which an
+  erasure by name matches too since 8.01.00 (shared/retention.py ``erase_filter``);
 - ``erase``, ``source`` = ``feedback_form`` (Delete all data from a source): every test response;
 - ``source_id``, ``csv_row_id``, a job limited to another source: none (a test row has no source id or CSV row).
 

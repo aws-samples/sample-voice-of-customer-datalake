@@ -181,7 +181,9 @@ describe('voc-retention worker', () => {
         'BRIEFCITE', `WS#ws_${'?'.repeat(26)}#BRIEFCITE`,
         'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#EMAIL_SENDER_KEYS`,
         `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
-        'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`] } }],
+        'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`,
+        // (8.01.00, G164) the ballots' own partitions; (8.01.00, G64) the remembered accounts' rows
+        'PRIORITIZATION_BALLOTS', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION_BALLOTS`, 'IDENTITY#*'] } }],
     ]);
   });
 
@@ -477,7 +479,9 @@ describe('voc-retention worker', () => {
     // its Denies there are the change Deny and the other-partition one, never a Deny of the role's own puts
     // (retention-policy-evaluation.test.ts evaluates them together).
     expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).not.toContain('Participants');
-    expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).toContain('FeatureRequests');
+    // (8.01.00, G104) the boards' table in the change-but-id Deny (no put, no change but the +1 records' id replacement)
+    expect(tablesOf('DenyAuditRowChangesButIdReplacement2').join()).toContain('FeatureRequests');
+    expect(tablesOf('DenyAuditRowWritesByNonWriters').join()).not.toContain('FeatureRequests');
     expect(tablesOf('DenyAuditRowChanges').join()).toContain('Participants');
     expect(tablesOf('DenyAuditRowWritesOutsideOwnPartition').join()).toContain('Participants');
   });
@@ -511,7 +515,8 @@ describe('voc-retention worker', () => {
       .toStrictEqual([[['dynamodb:Query'], '/index/gsi1']]);
     const text = JSON.stringify(template.toJSON());
     expect(text).toContain(JSON.stringify({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#ws_${'?'.repeat(26)}#FRS`] },
+      // 8.01.00 (G83): and its boards' listing (a list board's audience)
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#ws_${'?'.repeat(26)}#FRS`, `WS#ws_${'?'.repeat(26)}#BOARDS`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'gsi1pk', 'gsi1sk'] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }));
   });

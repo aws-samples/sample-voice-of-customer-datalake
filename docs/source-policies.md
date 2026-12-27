@@ -355,7 +355,7 @@ raw bucket. The worker runs 15 minutes at most per invocation (512 MB, no async 
 | Mode | Trigger | Deletes |
 |---|---|---|
 | `retention` | Daily schedule, 04:15 UTC | Items (in `voc-feedback` and `voc-radar`) of sources whose window sets `retention_days` (the platform row's), with `date` older than the cutoff, under the window's `retention_legal_basis`; with the `feedback_form` source's window, also the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`, the deployment's and every workspace's) created before the cutoff |
-| `erase` | `POST /settings/erasure` (admin) `{field, value, source?, legal_basis}` | Items where `field == value` (`value` a non-empty string of at most 1,000 characters). `field` is `author`, `source_id`, `csv_row_id` or `email` (`metadata.email` / `metadata.submitter_email`); optionally limited to one `source`, which is **required** for `source_id` and `csv_row_id` (an id is unique only within its source; 400 without it). An `email` or `author` erasure (no source, or `feedback_form`) also deletes the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`) whose contact email or name it is (by email every workspace's too, by name the deployment's) |
+| `erase` | `POST /settings/erasure` (admin) `{field, value, source?, legal_basis}` | Items where `field == value` (`value` a non-empty string of at most 1,000 characters). `field` is `author` (also a form response's `metadata.submitter_name`, since 8.01.00), `source_id`, `csv_row_id` or `email` (`metadata.email` / `metadata.submitter_email`); optionally limited to one `source`, which is **required** for `source_id` and `csv_row_id` (an id is unique only within its source; 400 without it). An `email` or `author` erasure (no source, or `feedback_form`) also deletes the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`) whose contact email or name it is (by email every workspace's too, by name the deployment's). Since 8.01.00 an erasure by name also de-identifies the feedback boards' rows of that exact name (a request's `reporter_name`, a +1's `name`: the deployment's job its own boards and the migrating default's copy, a workspace's own job its own boards) and, in a workspace's own job without a source, its memberships of that name (`email` and `name` removed, a tombstone first) |
 | `erase`, `field: source` | `POST /settings/erasure` (admin), Administration → Privacy & access → Source policies → **Delete all data from a source** (the erasure panels, `/admin/access/policies#erasure`) | Every item whose `source_platform` is the source, its Radar reviews, its whole-file uploads, then every object version left under `raw/<source>/` and `silver/<source>/` (see [Delete all data from a source](#delete-all-data-from-a-source)); for `feedback_form`, the deployment's forms' test responses (`FEEDBACK_FORM_TEST`) too, never a form itself |
 | `erase` in one workspace | `POST /settings/erasure` with `X-Workspace-Id` (that workspace's member admin) `{field, value, source?, legal_basis}` | That workspace's items only where `field == value` (`author`, `source_id`, `csv_row_id` or `email`), with their copies under `ws/<ws>/` (see Workspace items, below), and (by `email` or `author`) that workspace's forms' test responses. A whole source (`field: source`) is the workspace's own: one of the sources it profiles or counts, its items of it, its folders `ws/<ws>/raw/<source>/` and `ws/<ws>/silver/<source>/`, its uploads of it, and its exports marked `erased`, under its one-live-erasure lock; the deployment's and every other workspace's copies stay. In a workspace that holds the `default` slug without being the move's own default ([multi-workspace.md](multi-workspace.md)), a whole-source erasure is refused (400) |
 | `erase_gone_copies` | The operator, during the deployment's move into its default workspace (`scripts/workspaces/erase_gone_copies.py`, [deployment.md](deployment.md)) | The default workspace's copies of deployment items an erasure or a retention window removed after they were copied, each after its own tombstone (`lambda/jobs/retention/gone_copies.py`) |
@@ -860,12 +860,12 @@ How it works:
   and mend it, or erase by id the person it names, before the erasure is run again (a rerun does not mend it; the job
   reads complete only once no malformed row remains). Refused or kept, run again: a refused
   person or a non-zero `participant_index_rows_kept` needs only the erasure run again (it tries a kept index row
-  again; one it reports kept again stays for an operator). The same scope rule holds for both. Not reached: a
-  board promote already running while the erasure runs (it may add the person back: run the erasure again once it
-  has finished).
+  again; one it reports kept again stays for an operator). The same scope rule holds for both. A board
+  promote running meanwhile reads each +1 again before and after it writes a person, so it never adds the person back
+  (since 8.01.00, [feature-requests.md](feature-requests.md)).
   A board supporter, or a +1's customer contact, promoted to a list is a participant too: the `boards` phase first
   re-keys the person's +1s without the address and removes a matching `contact_email` from a +1 or a request, so a
-  later promote cannot make them a participant again. A person erased by id keeps their +1s (erase them by email).
+  later promote cannot make them a participant again. A person erased by id (since 8.01.00) starts the boards erasure of their stored address first, so their +1s are re-keyed too ([participants.md](participants.md)).
   An ask's sender: the deployment's erasure, once its people are walked, reads the asks' listing (one Query page of
   100 asks a step, their keys and `created_by_email` only, never a Scan) and, for each ask whose sender's address is
   the erased one (any case), writes the job's record first (`AUDIT#tombstone#asks` / the ask id: the job, its legal
@@ -914,8 +914,10 @@ How it works:
   job row counts `engineering_rows_marked`, `agent_memory_people_erased` (rows deleted), `agent_memory_people_refused`
   (the tombstone only) and `agent_memory_accounts_not_erased` (an account holding the address unverified, which is not
   erased; the memory's counts on the deployment's job only), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not
-  say `agent_memory_complete: true`. Not reached: an account deleted before the erasure; an account whose email changed
-  since, or whose email is unverified (also erase by the account's current, verified address); on a pool made before
+  say `agent_memory_complete: true`. Not reached: an account deleted, or whose email an operator changed in the
+  Cognito console, before 8.01.00 or `scripts/retention/remember_identities.py` remembered it (below, "The person's
+  accounts"); an account whose email is unverified (also
+  erase by the account's current, verified address); on a pool made before
   #105 an address stored in a spelling other than the typed or lower-cased one (erase with the stored spelling); the
   migrating default's own erasure before the cut-over (its id is one of the deployment's scopes, M2's copies, which the
   deployment's erasure walks). Cost: the deployment's erasure by email reads, per listed workspace, its claims
@@ -926,8 +928,9 @@ How it works:
   at most two calls: as typed, then lower-cased; a verified email only). The account's `sub` is saved first in the
   job's own scope (`BOARD_BALLOTS#<sha256>` in its job partition), so a job cut short is finished by the next erasure of
   the address in the same scope (a workspace's job: that workspace's next erasure), even once the account is gone. The
-  deployment's erasure walks the deployment's board (`PRIORITIZATION`) and every listed workspace's
-  (`WS#<ws>#PRIORITIZATION`): every one, not only the person's current memberships, because a former member's ballots
+  deployment's erasure walks the deployment's board (`PRIORITIZATION`, and since 8.01.00 its ballots' own partition
+  `PRIORITIZATION_BALLOTS`, both until the board's ballots are moved) and every listed workspace's
+  (`WS#<ws>#PRIORITIZATION`, `WS#<ws>#PRIORITIZATION_BALLOTS`): every one, not only the person's current memberships, because a former member's ballots
   stay on a board they left. A workspace's own erasure walks that workspace's board only. **Each ballot of the person
   (`BALLOT#<row>#user:<sub>`) is deleted**: one DeleteItem, conditioned only on the ballot still existing (one saved
   since its read goes all the same; one gone meanwhile is left uncounted). **The team's scores and a row's
@@ -938,12 +941,12 @@ How it works:
   scoring setup's `updated_by` becomes "Team member" where they saved it; in the same conditioned
   update their `acknowledged_at` and `updated_at` are cut to the day. The editor is matched by the sub the setup
   keeps beside its label (`updated_by_sub`, never shown to a reader), so a colleague of the same name keeps theirs;
-  a setup saved before that sub was kept holds a name only and is never rewritten: when it matches the person's
-  username or name (stripped and cut to 128 characters), it is left unchanged and listed on the job's review list by
-  its route (`prioritization/config`, `ws/<ws>/…`), shown in the erasure panel with what to do (if it was this
-  person, open that setup and save it, from inside its workspace for a workspace's: the label becomes the saving
-  admin's). The cost: the person's own legacy labels stay until an admin re-saves those setups or their next
-  save keeps an editor's sub. A name changed since is missed. **The erasure is
+  a setup saved before that sub was kept holds a label only: since 8.01.00 a label that is the person's username
+  (stripped and cut to 128 characters; a username is unique in the user pool) becomes "Team member" the same way, in
+  one update conditioned on the label as read and no sub kept since; a label that is only their directory name, which a
+  colleague may share, is left unchanged and listed on the job's review list by its route (`prioritization/config`,
+  `ws/<ws>/…`), shown in the erasure panel with what to do (if it was this person, open that setup and save it, from
+  inside its workspace for a workspace's: the label becomes the saving admin's). A name changed since is missed. **The erasure is
   recorded**: one record pair per job in `AUDIT#tombstone#prioritization`, `ballots#<job>` (a workspace's own job:
   `<ws>#ballots#<job>`) before its first change and `ballots#<job>#done` at the phase's end, both put only if new,
   naming nothing but the job and its legal basis (no board, row, person or count: the trail does not say which boards
@@ -965,8 +968,37 @@ How it works:
   --user-pool-id <pool> --filter 'sub = "<sub>"'` answers none) and deletes them. Without a user pool (`USER_POOL_ID`
   empty) the phase does not apply; every build hands the worker the pool. Erasures by author, source id,
   CSV row or of a whole source never reach a ballot. Cost: every page of every listed workspace's board is read once per
-  deployment erasure that names a person. Not reached: room votes (below), and the setup's `updated_by` after the
+  deployment erasure that names a person. Not reached: the setup's `updated_by` after the
   account is deleted (the name travels with the job, it is not saved).
+- **The person's accounts** (since 8.01.00, `lambda/jobs/retention/accounts.py`,
+  `lambda/shared/erasure_accounts.py`, `lambda/shared/identity_rows.py`). The deployment's erasure by email without a
+  source ends its people phases with `accounts`: the job's record first (`AUDIT#tombstone#accounts` / `<job>`, the job
+  and its legal basis only), then one call to the users API (`voc-users-api`, by name), which acts only for a running
+  erasure job of that address and deletes the person's app-pool account exactly as `DELETE /users/{username}` does
+  (its workspace memberships removed and audited, a platform admin's revoke recorded), under the same rules: the last
+  enabled administrator, the last enabled platform admin and a workspace's last admin are KEPT, counted in
+  `accounts_refused` (delete them from Administration → Users once the rule no longer holds), and the board pool's
+  account of the address (the feedback boards' and review links' sign-in), counted with the app's in
+  `accounts_deleted`. A workspace's own erasure never deletes an account (an account is the deployment's). Who the
+  address names: the user pool's verified account, and every account the users API remembered for the address
+  (`IDENTITY#<sha256 of the address>` / `<sub>` in voc-aggregates, with the username: written when it creates an
+  account and before it deletes one, no `ttl`), so the phases that reach rows keyed by a sub or a username (the agents'
+  memory, the ballots, the person's own conversations and memories, the people fields) still find a deleted account,
+  or one whose email changed since it was remembered. The erasure forgets the address's rows once the accounts phase
+  has run. Since 8.01.00 a person cannot change their own address: both app clients (the app's and the boards') let a
+  signed-in person write their name only (`lib/stacks/core-auth.ts` `selfWritableAttributes`), and no route changes an
+  address. The accounts that exist when a deployment upgrades are remembered once by
+  `scripts/retention/remember_identities.py` (`--user-pool-id <the app pool> --apply`; a dry run counts them first).
+  Not remembered: an account created and deleted in the Cognito console, or whose email an operator changed there,
+  before that script ran.
+- **Room votes** (since 8.01.00, `lambda/jobs/retention/room_ballots.py`). A room vote's ballot
+  (`BALLOT#<row>#anon:<ballot id>`) holds no person key; its optional `display_name` is the voter's own text. The vote
+  page shows the voter the ballot's id once it is recorded, and an erasure with `field: ballot_id` and that id (32
+  characters, never with a source; a workspace's admins in their workspace) deletes it: the deployment's job on its own
+  board and every listed workspace's (the migration's copy in `default` among them), a workspace's own job on its own
+  board, one conditioned delete each, the job's record first (`AUDIT#tombstone#prioritization` / `room#<job>`, then
+  `…#done`, naming nothing but the job and its legal basis), each workspace's exports closed before its ballot goes;
+  counted in `board_ballots_erased`. Such a job walks only the boards and the exports.
 - **Radar's savers and requesters** (`lambda/jobs/retention/person_fields.py`). The same walk
   takes the person off each scope's Radar rows that record who saved or started them, as that scope's board ends:
   `updated_by` on `SETTINGS#radar` / `config` and `brands` (the saver's username or `sub`) and `requested_by` on
@@ -1280,10 +1312,8 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A project's product documents (uploads and their extracted text, a PDF, DOCX or PPTX under `source/`, and a link's or an interview's text under `extracted/`) | a workspace's `ws/<ws>/projects/<id>/product_docs/`; the deployment's `projects/<id>/product_docs/` | An erasure by email without a source lists the documents whose filename or text holds the address as `files_needing_review`, and those it cannot judge as `files_not_checked` (in each workspace: images, other kinds, unreadable text; in the deployment's projects, judged by their extracted text of any kind, a document with none; both in the job view and Administration's erasure panel too). Look through each and delete a document that names the person from its project. A document not checked does not close the workspace's exports: its copy in an export's zip stays until the zip expires (10 days) |
 | A reviewer's comments, a review link's audience, a project's owner and member addresses in the deployment's own projects, for an erasure by email that finished on 7.09.05 or earlier | `voc-projects` (`DCOMMENTS#…`, `DOCSHARE#…`, a project's `META`) | Reached now: run such an erasure again (the job kept only the address's hash) |
 | Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | See the archive naming note above |
-| A form response's contact name, for an erasure by name | `metadata.submitter_name` of the `feedback_form` item in `voc-feedback` (a workspace's too) | An `author` erasure matches `author`, and a form's response carries none: its contact name is `metadata.submitter_name`. Erase the person by email (it matches `metadata.submitter_email`), or by the item's `source_id`. The form's test responses, kept apart, are matched by the contact name as well |
 | A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
-| A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
 | A value a hand edit removed from an item's text | `silver/<source>/<feedback_id>/` | An edit changes the enrichment and the text, never a person field, so no erasure looks in that item's history (since 8.01.00 one by `author`, email or CSV row does reach a version whose item a CSV correction moved on: `silver_versions_erased`). Erase the value before editing it out, or delete every version under that item's folder with an admin role |
 | A workspace's engineering data for a workspace the listing no longer names | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. The walk pages the listing by workspace id (8.00.00 W7b: `gsi1-listing-by-id`), so a rename while it runs moves no workspace out of its reach |
 

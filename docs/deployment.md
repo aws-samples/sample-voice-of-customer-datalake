@@ -1124,9 +1124,12 @@ When upgrading from 7.09.05 or earlier, the rerun above covers these fields too.
 - `cognito-idp:AdminGetUser` on the user pool, in its `RetentionReadsPolicy`, in every build: an erasure by email resolves its
   address to the person's account, one account by the address, at most two calls (as typed, then lower-cased), never a listing. IAM cannot hold it to the erased address; the code
   asks only for that one. Its environment gains `USER_POOL_ID`.
-- `dynamodb:DeleteItem` in voc-aggregates' `PRIORITIZATION` and `WS#ws_<26 ?>#PRIORITIZATION` partitions: the erased
-  person's ballots. IAM cannot pin the sort key, so it reaches every row of a board; the code deletes the erased
-  person's ballots only.
+- `dynamodb:DeleteItem` in voc-aggregates' `PRIORITIZATION_BALLOTS` and `WS#ws_<26 ?>#PRIORITIZATION_BALLOTS`
+  partitions (8.01.00: the ballots' own, which hold ballots only; IAM cannot pin the sort key, so it reaches every
+  ballot of a board and the code deletes the erased person's only) and, in 8.01.00 only, in the boards' own
+  `PRIORITIZATION` and `WS#ws_<26 ?>#PRIORITIZATION` for the ballots not moved yet ([Move the prioritization
+  ballots](#move-the-prioritization-ballots-801)), a delete that reaches every row of a board in IAM; the release after
+  8.01.00 drops it.
 
 **The default PII policy.** A source without a profile gets its scope's default PII policy
 ([source-policies.md → Sources without a profile](source-policies.md#sources-without-a-profile)). A **new
@@ -1941,6 +1944,23 @@ Parameter Store SecureStrings, standard tier (no monthly fee, 4 KB each), encryp
 
 (On a prefixed deployment each name has its prefix: `/<prefix>-voc/…`, `<prefix>-voc-cdn-signing-key-…`.)
 
+### The digest key (8.01.00)
+
+A few short-lived rows are keyed by a person's address without storing it: a review link's reviewer counters
+(`DCRATE#{share}#{digest}`), an `anyone` board's poster counters (`RATE#{board}#{digest}#{day}`) and, in a +1's
+delete record, the +1's reference. Since 8.01.00 each digest is an HMAC-SHA256 of the trimmed, lower-cased address
+under the deployment's own digest key, so no one who reads a table and knows an address can recompute it
+(`lambda/shared/deployment_digest.py`). The key is 32 random bytes, hex, in the SSM SecureString
+`/[<prefix>-]voc/digest/key` (standard tier, no monthly fee, the deployment's KMS key), minted once at deploy by
+VocCoreStack's `CdnSigningKeys` custom resource and never replaced. The projects API and the engagement API read it
+(`ssm:GetParameter` on that one name, the key's Decrypt through SSM for it alone); voc-retention does not (a +1
+record it re-keys takes the erasure's own secret).
+
+**Nothing to run.** The counters written before the upgrade keep their bare SHA-256 key and expire with their
+`ttl` (two days); a reviewer or poster counted under the old key that day starts again under the new one, so the
+day of the upgrade allows at most twice the daily budget once. Deleting the parameter and redeploying mints a new
+key: every counter starts again, which is harmless. `-c protectData=false` removes the parameter with the stack.
+
 **Nothing to run.** The deploy is the upgrade step: VocCoreStack's `CdnSigningKeys` custom resource copies each old
 secret's value into its parameter once, when the parameter does not exist yet, and never overwrites one that does.
 The key pair keeps its public key, so no signed URL already handed out breaks; the tokens keep working without a
@@ -1972,6 +1992,39 @@ aws secretsmanager delete-secret --secret-id voc-datalake/api-credentials-<accou
 Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day recovery window (`restore-secret` undoes
 the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
 stacks also removes the two SecureStrings (the custom resource's delete).
+
+### Move the prioritization ballots (8.01)
+
+Since 8.01.00 every prioritization ballot is written to its board's own ballot partition (`PRIORITIZATION_BALLOTS`, a
+workspace's `WS#{ws}#PRIORITIZATION_BALLOTS`), so voc-retention's and the row delete's grants there reach no row and
+no scoring setup ([prioritization.md](prioritization.md#storage), TENETS.md tenet 6). The ballots written before
+stay readable where they are until you move them; every reader and deleter reaches both partitions until a board's
+done marker exists. **Move every board before you deploy the release after 8.01.00**: it drops the deletes on the
+boards' own partitions and the readers' second partition, and a ballot left there would no longer be read, erased or
+deleted with its row.
+
+After the 8.01.00 deploy, from `voc-datalake/` with the operator's credentials (the core stack's
+`AggregatesTableName` names voc-aggregates; voc-workspaces has no output: its name is the core stack's
+`WorkspacesTable…` resource):
+
+```bash
+# 1. The dry run: how many ballots each board still holds in its own partition. Writes nothing.
+.venv/bin/python scripts/projects/move_ballots.py --all --workspaces-table <prefix->voc-workspaces-<account>-<region>
+# 2. The move: each ballot copied, read back, its removal recorded (AUDIT#delete, kind prioritization_ballot,
+#    reason "moved: copy verified"; a workspace's record also in its AUDIT#WS#{ws}), the old one deleted only if
+#    unchanged; then each board marked moved.
+.venv/bin/python scripts/projects/move_ballots.py --all --workspaces-table <prefix->voc-workspaces-<account>-<region> \
+  --apply --operator <your role name or user sub>
+# 3. Again, until every board says "already moved" (a ballot saved or erased between the steps is left for the next run).
+```
+
+`--workspace ws_…` moves one workspace's board, and no option the deployment's alone. The run reads each board
+strongly consistent and makes about six requests per ballot (three strongly consistent reads: the copy, its row and
+the copy read back; then the copy's conditional put in a transaction with its row, the record and its workspace copy,
+and the conditional delete): a few thousand ballots take minutes and cost cents. A row delete or a ballot saved during the run is safe (the copy moves the row's fence, and a changed ballot
+is left), so the app may stay up; do not run it while the workspace migration's board step runs
+(`scripts/workspaces/migrate_copy.py board`). The point-in-time recovery of voc-aggregates keeps the removed copies for
+up to 35 days, as for every delete.
 
 ### Upgrading from 7.09.05 or earlier: the workspace counters' backfill
 

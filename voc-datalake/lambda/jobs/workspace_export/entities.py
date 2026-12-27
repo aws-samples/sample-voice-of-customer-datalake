@@ -48,7 +48,7 @@ workspace layer (shared/ws_repo.py):
   (never an address guard or a token's hash);
 * from voc-aggregates (8.00.00, jobs/workspace_export/prioritization.py): ``prioritization``, its board
   (``WS#{ws}#PRIORITIZATION``: the scoring setup, rows and ballots, a signed-in reviewer's by member id, a room vote's
-  as ``anon``).
+  as ``anon``; since 8.01.00 the ballots' own partition too, ``WS#{ws}#PRIORITIZATION_BALLOTS``, each ballot once).
 
 The members' conversations in voc-conversations are their own: not included; only how many people have any is
 counted (7.24.00, jobs/workspace_export/conversations.py).

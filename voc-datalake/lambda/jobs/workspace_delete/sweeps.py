@@ -127,7 +127,7 @@ from shared.participants_keys import TOKEN_INDEX_PREFIX, indexed_partitions, ind
 from shared.participants_settings import settings_partition as participant_settings_partition
 from shared.platform_costs import cost_partition
 from shared.plugin_identity import is_valid_plugin_identifier
-from shared.prioritization_keys import PRIORITIZATION_PK
+from shared.prioritization_keys import PRIORITIZATION_BALLOTS_PK, PRIORITIZATION_PK
 from shared.project_keys import (
     COMMENT_SERIES_PREFIX,
     PROTOTYPE_SK_PREFIX,
@@ -2154,9 +2154,12 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     # the sessions, then the rows' open-vote pointers), then its rows, ballots, scoring setup and legacy scores, one
     # partition (WS#{ws}#PRIORITIZATION, api/projects_handler.py ``_board_pk``, shared/prioritization_axes.py). A
     # vote's routing row (VOTE#{id} / META, shared/workspace_routing.py) is not the workspace's partition: it expires
-    # with its session, and routes nowhere once the workspace is not active.
+    # with its session, and routes nowhere once the workspace is not active. (8.01.00, G164) Then its ballots' own
+    # partition (WS#{ws}#PRIORITIZATION_BALLOTS, shared/prioritization_ballots.py: every ballot written since, those
+    # moved there, and the move's done marker), whether or not the move ran: the board's partition still holds the
+    # ballots not moved yet, so both go.
     'board': lambda ctx: [ctx.scope.key(VOTING_SESSION_PK), ctx.scope.key(OPEN_ROW_SESSION_PK),
-                          ctx.scope.key(PRIORITIZATION_PK)],
+                          ctx.scope.key(PRIORITIZATION_PK), ctx.scope.key(PRIORITIZATION_BALLOTS_PK)],
     # voc-radar: the workspace's Radar settings (config, brands, version), its scan rows, every per-brand partition
     # its owner list names (releases, scan state; a review's when written; shared/radar_keys.py), then
     # the list itself, last.

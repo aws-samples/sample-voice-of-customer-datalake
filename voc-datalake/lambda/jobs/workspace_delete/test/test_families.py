@@ -316,6 +316,9 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # voc-retention's walk of the board (7.170.00): a signed-in reviewer's ballot, as the erasure reads it.
     '_board_page': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'BALLOT#row_fam#user:sub-fam', impact=3),
     'PRIORITIZATION': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'ROW#row_fam2', project_id='proj_fam'),
+    # (8.01.00, G164) The ballots' own partition: a signed-in reviewer's ballot written since, and the move's marker.
+    'ballots_pk': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION_BALLOTS', 'BALLOT#row_fam#user:sub-fam2', impact=5),
+    'PRIORITIZATION_BALLOTS': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION_BALLOTS', 'MOVED'),
     # Its room votes (7.301.00): a session, a row's open-vote pointer, and an anonymous ballot beside the row.
     'session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION', 'SESSION#vs_fam', status='open'),
     'open_row_session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION_ROW', 'ROW#row_fam', session_id='vs_fam'),

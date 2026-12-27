@@ -177,6 +177,7 @@ from boto3.dynamodb.conditions import ConditionBase
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.retention import (
+    accounts,
     agent_memory,
     board_ballots,
     boards,
@@ -200,8 +201,10 @@ from jobs.retention import (
     radar_walk,
     registries,
     review_backfill,
+    room_ballots,
     saved_links,
     silver_history,
+    support_audit_ids,
     voice_scratch,
     workspaces,
 )
@@ -235,6 +238,7 @@ from jobs.retention.runs import (
 from shared import retention
 from shared.aws import (
     get_cognito_idp_client,
+    get_lambda_client,
     get_dynamodb_client,
     get_dynamodb_resource,
     get_s3_client,
@@ -257,6 +261,7 @@ from shared.platform_workspaces import (
     migrating_default,
 )
 from shared.retention import (
+    BALLOT_FIELD,
     BOARD_COUNTER,
     SOURCE_FIELD,
     STORE_FEEDBACK,
@@ -281,6 +286,8 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope
     for name in ('FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'RAW_DATA_BUCKET', 'RADAR_TABLE', 'PROJECTS_TABLE',
                  'FEATURE_REQUESTS_TABLE', 'WORKSPACES_TABLE', 'PARTICIPANTS_TABLE', 'ENGINEERING_TABLE',
                  'AGENTS_TABLE', 'USER_POOL_ID', 'EMAIL_SENDERS_TABLE'))
+#: (8.01.00, G120 and G79) voc-users-api, by name: the erased person's accounts are deleted there (accounts.py).
+USERS_FUNCTION: Final = os.environ.get('USERS_FUNCTION', '')
 #: (7.582.00) voc-eng-workspace, with the engineering agents: its reached runs' objects (engineering_objects.py).
 ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get(engineering_objects.BUCKET_ENV, '')
 #: (the owner's "Fix it first", 12-13) With the voice personas: the lineage passes reach the voice sessions' scratch
@@ -313,6 +320,12 @@ PHASE_EMAIL_SENDERS: Final = 'email_senders'
 PHASE_SAVED_LINKS: Final = 'saved_links'
 PHASE_AGENT_MEMORY: Final = 'agent_memory'
 PHASE_BOARD_BALLOTS: Final = 'board_ballots'
+#: (8.01.00, G85) An erasure by ``ballot_id``: a room vote's anonymous ballots (room_ballots.py).
+PHASE_ROOM_BALLOTS: Final = 'room_ballots'
+#: (8.01.00, G120 and G79) The deployment's erasure by email: the person's accounts, through the users API.
+PHASE_ACCOUNTS: Final = 'accounts'
+#: (8.01.00, G104) An erasure by email: the +1 delete records that kept the address's derived id.
+PHASE_SUPPORT_AUDIT_IDS: Final = 'support_audit_ids'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
 #: (8.01.00, G97) Printed (registries.py ``emit``) each time a page skips rows under a ``WS#`` key naming no workspace:
 #: the ``retention-runs`` alarm sums it (shared/ops_alerts.py ``RETENTION_ALARM_METRICS``).
@@ -672,7 +685,7 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
         if deployment_frozen(listing):
             raise CutOverUnderway
         return scope
-    if field not in WORKSPACE_ERASE_FIELDS:
+    if field not in WORKSPACE_ERASE_FIELDS and field != BALLOT_FIELD:
         raise ValueError('This erasure cannot name a workspace')
     return scope
 
@@ -1101,22 +1114,37 @@ def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every board request and +1 of the erased email (``boards.py``): the deployment's
     job by its Scan (every place's rows), a job that names a workspace by that workspace's listing alone (7.506.00)."""
     table, value = walk.tables[boards.STORE_BOARDS], str(walk.event.get('value') or '')
-    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, _migration_copy(walk))
+    # (8.01.00, G65) by email, or by name (``boards.NAME_FIELD``: the deployment's own boards and default's copy)
+    field = str(walk.run.get('field') or boards.ERASE_FIELD)
+    copy = _migration_copy(walk)
+    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, copy, field)
     if walk.run.get('workspace_id'):
         place = _named_scope(walk)
         return _erase_pages(walk, PHASE_BOARDS, cursor,
-                            lambda at: _without_unscoped_rows(walk.run, boards.workspace_page(table, place, value, at)),
+                            lambda at: _without_unscoped_rows(walk.run,
+                                                              boards.workspace_page(table, place, value, at, field)),
                             eraser.tombstones, eraser.erase, boards.listing_position)
     # (8.01.00, G97) A row under a WS# key naming no workspace is skipped and counted, never failing the job.
     return _erase_pages(walk, PHASE_BOARDS, cursor,
-                        lambda at: _without_unscoped_rows(walk.run, boards.scan_page(table, value, at)),
+                        lambda at: _without_unscoped_rows(walk.run, boards.scan_page(table, value, at, field, copy)),
                         eraser.tombstones, eraser.erase)
+
+
+def _replace_support_audit_ids(walk: Walk, cursor: dict | None) -> dict | None:
+    """Replace the email-derived id each +1 delete record of the erased address kept (``support_audit_ids.py``)."""
+    replacer = support_audit_ids.SupportAuditIds(walk.run, walk.tables, str(walk.event.get('value') or ''))
+    return _step_walk(walk, PHASE_SUPPORT_AUDIT_IDS, cursor, replacer.step)
 
 
 def _erase_from_members(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every workspace membership row of the erased email (``members.py``)."""
     table, value = walk.tables[members.STORE_MEMBERS], str(walk.event.get('value') or '')
     eraser = members.MemberEraser(walk.run, walk.tables)
+    if members.applies_by_name(walk.run):
+        # (8.01.00, G65) a workspace's own erasure by name: its own memberships of that name
+        place = _named_scope(walk)
+        return _erase_pages(walk, PHASE_MEMBERS, cursor, lambda at: members.name_page(table, place, value, at),
+                            eraser.tombstones, eraser.erase)
     return _erase_pages(walk, PHASE_MEMBERS, cursor, lambda at: members.scan_page(table, value, at),
                         eraser.tombstones, eraser.erase)
 
@@ -1299,7 +1327,8 @@ def _erase_email_senders(walk: Walk, cursor: dict | None) -> dict | None:
 
 def _erase_agent_memory(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, from the engineering agents' memory, the person the address's account names (``agent_memory.py``)."""
-    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    directory = directory_lookup.with_identities(
+        directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID), walk.aggregates)
     eraser = agent_memory.AgentMemoryEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
                                             client=get_dynamodb_client(), clock=walk.clock)
     return _step_walk(walk, PHASE_AGENT_MEMORY, cursor, eraser.step)
@@ -1309,7 +1338,8 @@ def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, on the prioritization boards, the ballots of the person the address's account names
     (``board_ballots.py``: deleted), and in each scope it walks take them off Radar's rows that record who saved or
     started them (``person_fields.py``), step by step."""
-    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    directory = directory_lookup.with_identities(
+        directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID), walk.aggregates)
     # (7.582.00) The engineering runs' objects the actors walk reaches; none without the bucket (a reached run then
     # fails the job, named: engineering_actors.py ``EngineeringBucketUnset``).
     objects = engineering_objects.EngineeringObjects(walk.s3, ENGINEERING_WORKSPACE_BUCKET) \
@@ -1317,6 +1347,21 @@ def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     eraser = board_ballots.BoardBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
                                              clock=walk.clock, objects=objects)
     return _step_walk(walk, PHASE_BOARD_BALLOTS, cursor, eraser.step)
+
+
+def _erase_room_ballots(walk: Walk, cursor: dict | None) -> dict | None:
+    """Delete a room vote's anonymous ballots of the erased ballot id, on every board the job walks
+    (``room_ballots.py``), step by step."""
+    eraser = room_ballots.RoomBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), walk.clock)
+    return _step_walk(walk, PHASE_ROOM_BALLOTS, cursor, eraser.step)
+
+
+def _erase_accounts(walk: Walk, _cursor: dict | None) -> dict | None:
+    """Delete the person's app and board accounts through the users API, one call (``accounts.py``)."""
+    accounts.erase_accounts(walk.run, walk.aggregates, str(walk.event.get('value') or ''), USERS_FUNCTION,
+                            accounts.invoke_users(get_lambda_client()))
+    record_progress(walk.aggregates, walk.run, PHASE_ACCOUNTS)
+    return None
 
 
 def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
@@ -1361,6 +1406,10 @@ def _phases(walk: Walk) -> list[str]:
     2b's review, D5): a window may fail closed as it reaches them (``_walk_phases``), every other mark made by then."""
     if walk.owed_only:
         return [PHASE_REGISTRIES, PHASE_LINEAGE]
+    if room_ballots.applies(walk.run):
+        # (8.01.00, G85) An erasure by a room vote's ballot id reaches those ballots only (no item, row or person
+        # holds the id), then the exports of each workspace it deleted one in.
+        return [PHASE_ROOM_BALLOTS, PHASE_EXPORTS]
     # (8.00.00, G210) The quarantined messages after the form tests, in every run: the phase decides what it reaches.
     phases = [PHASE_ITEMS, PHASE_FORM_TESTS, PHASE_QUARANTINE]
     first = _first_phases(walk)
@@ -1393,6 +1442,9 @@ def _phases(walk: Walk) -> list[str]:
     # The boards (an erasure by email): the deployment's Scan reaches every workspace's rows (7.491.00); a job that names
     # a workspace walks its own, by its listing, no Scan (7.506.00, B4b), after its Radar, before its people phases.
     boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
+    # (8.01.00, G104) then the +1 delete records that kept the address's derived id (support_audit_ids.py)
+    if boards_phase and support_audit_ids.applies(walk.run):
+        boards_phase.append(PHASE_SUPPORT_AUDIT_IDS)
     if walk.run.get('workspace_id'):
         # A workspace's own whole-source job (default's, 7.475.00; any other's, 7.615.00) sweeps its own folders of
         # the source after its items.
@@ -1402,8 +1454,11 @@ def _phases(walk: Walk) -> list[str]:
         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
         engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
             engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
-        return [*phases, *radar_phase, *boards_phase, *projects_phase, *memory_phase, *ballots_phase, *raw_phase,
-                *exports_phase, *workspace_lineage, *engineering_phase]
+        # (8.01.00, G65) a workspace's own erasure by name: its memberships of that name, after its boards.
+        members_phase = [PHASE_MEMBERS] if (members.STORE_MEMBERS in walk.tables
+                                            and members.applies_by_name(walk.run)) else []
+        return [*phases, *radar_phase, *boards_phase, *members_phase, *projects_phase, *memory_phase, *ballots_phase,
+                *raw_phase, *exports_phase, *workspace_lineage, *engineering_phase]
     phases.extend(radar_phase)
     phases.extend(boards_phase)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
@@ -1418,6 +1473,9 @@ def _phases(walk: Walk) -> list[str]:
     if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)):
         phases.append(PHASE_AGENT_MEMORY)
     phases.extend(ballots_phase)
+    # (8.01.00, G120 and G79) The person's accounts, once every phase that resolves the address to them has run.
+    if accounts.applies(walk.run, USERS_FUNCTION):
+        phases.append(PHASE_ACCOUNTS)
     if walk.run.get('field') == SOURCE_FIELD:
         phases.append(PHASE_RAW)
     phases.extend(exports_phase)
@@ -1542,6 +1600,7 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_EXPORTS: _erase_exports,
     PHASE_RADAR: lambda walk, cursor: _walk_store(walk, PHASE_RADAR, cursor),
     PHASE_BOARDS: _erase_from_boards,
+    PHASE_SUPPORT_AUDIT_IDS: _replace_support_audit_ids,
     PHASE_MEMBERS: _erase_from_members,
     PHASE_RAW: _sweep_raw,
     PHASE_LINEAGE: _mark_lineage,
@@ -1557,6 +1616,8 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_SAVED_LINKS: _erase_saved_links,
     PHASE_AGENT_MEMORY: _erase_agent_memory,
     PHASE_BOARD_BALLOTS: _erase_board_ballots,
+    PHASE_ROOM_BALLOTS: _erase_room_ballots,
+    PHASE_ACCOUNTS: _erase_accounts,
     PHASE_ENGINEERING_LINEAGE: _mark_engineering_lineage,
 }
 

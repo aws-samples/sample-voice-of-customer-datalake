@@ -195,3 +195,41 @@ def test_the_real_store_reads_the_claim_the_projects_step_puts(script, monkeypat
         assert len(_copies(dep)) == len(ROWS)
     finally:
         next(deployments, None)
+
+
+# ── (8.01.00, G164) The ballots' own partition moves with the board ────────────────────────────────────────────────
+
+BALLOTS = 'PRIORITIZATION_BALLOTS'
+OWN_BALLOTS = [
+    {'pk': BALLOTS, 'sk': 'BALLOT#row_proj_1_default#user:sub-bo', 'row_id': 'row_proj_1_default',
+     'reviewer': 'user:sub-bo', 'impact': 2},
+    {'pk': BALLOTS, 'sk': 'MOVED', 'moved_at': '2026-12-28T09:00:00+00:00'},
+]
+
+
+@pytest.fixture
+def moved_deployment(script):
+    """The board as an 8.01.00 deployment holds it once its ballots moved: rows and setup in ``PRIORITIZATION``, the
+    ballots and the done marker in ``PRIORITIZATION_BALLOTS``."""
+    board = [row for row in ROWS if not str(row['sk']).startswith('BALLOT#')]
+    deployments = copy_deployment(script, [*board, *OWN_BALLOTS, *LEFT])
+    dep = next(deployments)
+    dep.store = replace(dep.store, project_claim=lambda project: dep.ws if project == PROJECT else None)
+    yield dep
+    next(deployments, None)
+
+
+def test_the_ballots_partition_and_its_marker_move_to_defaults_as_they_are(script, moved_deployment):
+    copied(_run(script, moved_deployment.store))
+    copies = {key: row for key, row in rows_by_key(moved_deployment.aggregates).items()
+              if key[0] == f'WS#{moved_deployment.ws}#{BALLOTS}'}
+    assert set(copies) == {(f'WS#{moved_deployment.ws}#{BALLOTS}', row['sk']) for row in OWN_BALLOTS}
+    assert copies[f'WS#{moved_deployment.ws}#{BALLOTS}', 'MOVED']['moved_at'] == '2026-12-28T09:00:00+00:00'
+
+
+@pytest.mark.parametrize('sk', ['ROW#row_proj_1_default', 'CONFIG', 'OTHER'])
+def test_a_row_the_ballots_partition_does_not_hold_refuses_the_step(script, moved_deployment, sk):
+    moved_deployment.aggregates.put_item(Item={'pk': BALLOTS, 'sk': sk, 'project_id': PROJECT})
+    report = _run(script, moved_deployment.store, apply=False)
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'unknown_board_row',
+                                                                              'board'), report

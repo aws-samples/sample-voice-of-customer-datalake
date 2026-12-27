@@ -48,11 +48,14 @@ const FIELD_COPY: Record<ErasureJobField, { labelKey: string }> = {
   source_id: { labelKey: 'components:erasure.fields.source_id' },
   csv_row_id: { labelKey: 'components:erasure.fields.csv_row_id' },
   email: { labelKey: 'components:erasure.fields.email' },
+  ballot_id: { labelKey: 'components:erasure.fields.ballot_id' },
   source: { labelKey: 'components:erasure.fields.source' },
 }
 
 /** An item id / CSV row id is unique only within a source, so the API requires `source` for these. */
 const SOURCE_SCOPED_FIELDS: ReadonlySet<ErasureField> = new Set<ErasureField>(['source_id', 'csv_row_id'])
+/** A room vote's ballot id (8.01.00) names no source: the API refuses one, so none is offered or sent. */
+const SOURCELESS_FIELDS: ReadonlySet<ErasureField> = new Set<ErasureField>(['ballot_id'])
 
 function isErasureField(value: string): value is ErasureField {
   return ERASURE_FIELDS.some((f) => f === value)
@@ -209,6 +212,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   // Once moved, the deployment-wide erasures by email are the deployment's jobs: read only then.
   const { data: deploymentJobs = [] } = useErasureJobs('deployment', moved)
   const { sources, source, pick } = useWithinSource(profiles)
+  const sourceless = SOURCELESS_FIELDS.has(field)
   const needsSource = SOURCE_SCOPED_FIELDS.has(field) && source === ''
   const hintId = useId()
   const confirmMessage = useConfirmMessage(field, source, confirming)
@@ -218,7 +222,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
   const start = useStartErasure(async (drawn: Drawn) => {
     if (personErasureScope(field, (await readMoveAgain(queryClient)).moved) !== drawn.scope) throw new Error(t('scopeChanged'))
     return sourceProfilesApi.startErasure(
-      { field, value: value.trim(), source: drawn.source, legal_basis: legalBasis.trim() }, drawn.scope)
+      { field, value: value.trim(), source: sourceless ? '' : drawn.source, legal_basis: legalBasis.trim() }, drawn.scope)
   }, {
     onAccepted: () => {
       setValue('')
@@ -238,8 +242,8 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         </div>
         <div>
           <label htmlFor={sourceId} className="block text-xs font-medium text-text mb-1">{t('sourceLabel')}</label>
-          <select id={sourceId} value={source} onChange={(e) => pick(e.target.value)} className="select"
-            aria-describedby={needsSource ? hintId : undefined}>
+          <select id={sourceId} value={sourceless ? '' : source} onChange={(e) => pick(e.target.value)} className="select"
+            disabled={sourceless} aria-describedby={needsSource ? hintId : undefined}>
             <option value="">{t('allSources')}</option>
             {sources.map((id) => <option key={id} value={id}>{sourceLabel(id, profiles)}</option>)}
           </select>
@@ -247,7 +251,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         </div>
       </div>
       <LegalBasisField value={legalBasis} onChange={setLegalBasis} disabled={start.isPending} />
-      <button type="button" onClick={() => setConfirming({ scope: personErasureScope(field, moved), source })}
+      <button type="button" onClick={() => setConfirming({ scope: personErasureScope(field, moved), source: sourceless ? '' : source })}
         disabled={value.trim() === '' || needsSource || !isLegalBasis(legalBasis) || start.isPending} className="btn btn-danger">
         <Eraser size={14} aria-hidden="true" /> {t('start')}
       </button>

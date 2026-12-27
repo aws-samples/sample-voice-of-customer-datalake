@@ -34,6 +34,7 @@
     },
     "done": {
       "description": "Tu voto cuenta para la puntuación del equipo de este documento. Puedes volver a abrir esta página desde el mismo teléfono para cambiarlo mientras la votación esté abierta.",
+      "erasureId": "El id de tu voto: {{id}}. Guárdalo: si lo pides, un administrador borra este voto con él.",
       "title": "Voto registrado"
     },
     "loading": "Cargando esta votación...",

@@ -40,6 +40,7 @@ describe('voc-retention reaches the email inbox\'s sender rows', () => {
     expect(json).toContain(JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
       'BRIEFCITE', `${ONE_WORKSPACE}#BRIEFCITE`,
       'FEEDBACK_FORM_TEST', `${ONE_WORKSPACE}#FEEDBACK_FORM_TEST`, `${ONE_WORKSPACE}#EMAIL_SENDER_KEYS`,
-      `${ONE_WORKSPACE}#WATERMARK_KEYS`, 'PRIORITIZATION', `${ONE_WORKSPACE}#PRIORITIZATION`] } }));
+      `${ONE_WORKSPACE}#WATERMARK_KEYS`, 'PRIORITIZATION', `${ONE_WORKSPACE}#PRIORITIZATION`, 'PRIORITIZATION_BALLOTS',
+      `${ONE_WORKSPACE}#PRIORITIZATION_BALLOTS`, 'IDENTITY#*'] } }));
   });
 });

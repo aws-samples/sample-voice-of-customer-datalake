@@ -32,6 +32,8 @@ from ballots_fixtures import ConditionalFakeTable, cancelled_transaction, thrott
 
 SESSION_PK = 'VOTING_SESSION'
 PRIORITIZATION_PK = 'PRIORITIZATION'
+#: (8.01.00, G164) Where a room ballot is written: the ballots' own partition.
+BALLOTS_PK = 'PRIORITIZATION_BALLOTS'
 OPEN_SESSION_ID = 'vs_' + '1a' * 16
 AXES = {'impact': 4, 'time_to_market': 3, 'confidence': 2, 'strategic_fit': 5}
 
@@ -160,13 +162,18 @@ class FakeAggregatesTable(ConditionalFakeTable):
         this partition, and every "nothing was written" assertion here is about
         ballots — counting a fixture's row record among them would make each of them
         fail while saying nothing about the ballot."""
-        return sorted(
+        return sorted({
             sk for (pk, sk) in self.items
-            if pk == PRIORITIZATION_PK and sk.startswith('BALLOT#')
-        )
+            if pk in (PRIORITIZATION_PK, BALLOTS_PK) and sk.startswith('BALLOT#')
+        })
 
     def find_ballot(self, sort_key) -> dict | None:
-        return self.items.get((PRIORITIZATION_PK, sort_key))
+        """The ballot as the board reads it (8.01.00, G164): its copy in the ballots' own partition over one left in
+        the board's (shared/prioritization_ballots.py ``merged_ballot``)."""
+        old, new = self.items.get((PRIORITIZATION_PK, sort_key)), self.items.get((BALLOTS_PK, sort_key))
+        if old is None and new is None:
+            return None
+        return {**(old or {}), **(new or {})}
 
     def ballot(self, sort_key) -> dict:
         """The stored ballot at `sort_key`; failing here names the missing record."""

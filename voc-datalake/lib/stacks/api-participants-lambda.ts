@@ -17,16 +17,17 @@ import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
-import { grantExactReads } from '../utils/table-write-grants';
+import { grantExactReads, grantKeyScopedWrites } from '../utils/table-write-grants';
 import { emailSenderOf, sesSendStatement } from '../utils/email-sender';
 import { appVersion } from '../utils/connector-version';
-import { ENGAGEMENT_API_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { DIGEST_KEY_PARAMETER_ENV, digestKeyParameterName, grantDeploymentParameter } from '../utils/deployment-parameters';
+import { ENGAGEMENT_API_FUNCTION_BASE_NAME, RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { functionArnByName } from './api-assist-workers';
 import {
   grantRequestWorkspace, grantWorkspaceSlugGuardRead,
 } from '../utils/workspace-resolution-grants';
-import { WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS } from './core-buckets';
+import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS } from './core-buckets';
 
 /** API Gateway still cuts the REST path at 29 s; the self-invoked send slices get the full minute. */
 const ENGAGEMENT_TIMEOUT = cdk.Duration.seconds(60);
@@ -36,6 +37,12 @@ const ENGAGEMENT_MEMORY_MB = 1024;
 
 /** A queued send continuation older than this is dropped to the failure destination. */
 const ENGAGEMENT_MAX_EVENT_AGE = cdk.Duration.hours(1);
+
+/** (8.01.00, G103) The erasure job partitions a participant's erasure by id writes its boards erasure's job row in
+ *  (lambda/shared/participant_supports.py, as the settings API writes one): the deployment's, and one workspace id's
+ *  (its row and its one-live-erasure lock, LOCK). PutItem and UpdateItem only (the lock's take and release, a job the
+ *  worker never received marked failed); no delete. */
+const ERASURE_JOB_PARTITIONS = ['JOB#erasure', `WS#${WORKSPACE_ID_PATTERN}#JOB#erasure`];
 
 export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function {
   const { stack, allowedOrigin, apiLayer, apiCode } = ctx;
@@ -61,6 +68,10 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   // The brand name (default sender name), the categories config and the model picker (the board requests'
   // enrichment, lambda/shared/feature_requests_enrich.py): single items, no index.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn] }));
+  // (8.01.00, G103) A participant erased by id: the boards erasure of their stored address, started as the settings
+  // API starts one (its job row, then the retention worker invoked by name, below).
+  grantKeyScopedWrites(aggregatesTable, role, ['PutItem', 'UpdateItem'], ERASURE_JOB_PARTITIONS);
+  const retentionFunctionName = ctx.uniqueName(RETENTION_FUNCTION_BASE_NAME);
   kmsKey.grantEncryptDecrypt(role);
   // The participants routes act in the request's workspace (8.00.00, lambda/shared/participants_access.py
   // participants_scope): its admins, or a platform admin who entered it (the live check in the user pool, and the
@@ -82,11 +93,16 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   rawDataBucket.grantPut(role, 'raw/feature_requests/*');
   rawDataBucket.grantPut(role, WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS);
   if (sender !== undefined) role.addToPolicy(sesSendStatement(stack, sender));
+  // (8.01.00, G79) The deployment's digest key (lib/utils/deployment-parameters.ts): an `anyone` board's daily counters
+  // and a +1's delete record name a person's address by its HMAC (shared/deployment_digest.py); GetParameter on that
+  // one name and the key's Decrypt through SSM for it alone.
+  const digestKeyName = digestKeyParameterName(ctx.prefixed);
+  grantDeploymentParameter(stack, role, kmsKey, digestKeyName, 'read');
   // The send continuation invokes this function by NAME: grantInvoke() would make the role's
   // policy depend on the function that depends on the role.
   role.addToPolicy(new iam.PolicyStatement({
     actions: ['lambda:InvokeFunction'],
-    resources: [functionArnByName(ctx, functionName)],
+    resources: [functionArnByName(ctx, functionName), functionArnByName(ctx, retentionFunctionName)],
   }));
 
   return new lambda.Function(stack, 'EngagementApi', {
@@ -117,6 +133,9 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
       // The board pool exists on every deployment since 5.45.00 (core-board-auth.ts).
       BOARD_USER_POOL_ID: boardUserPool.userPoolId,
       ENGAGEMENT_FUNCTION: functionName,
+      // (8.01.00, G103) the retention worker (VocProcessingStack), by name: a participant's erasure by id starts it
+      RETENTION_FUNCTION: retentionFunctionName,
+      [DIGEST_KEY_PARAMETER_ENV]: digestKeyName,
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: ENGAGEMENT_API_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',

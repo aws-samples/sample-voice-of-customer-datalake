@@ -780,6 +780,7 @@
     "fieldLabel": "匹配字段",
     "fields": {
       "author": "作者",
+      "ballot_id": "现场投票的选票 ID",
       "source_id": "来源 ID",
       "csv_row_id": "CSV 行 ID",
       "email": "电子邮件",
@@ -894,6 +895,9 @@
       "engineeringRunsHeld": "因其重新启动的运行仍在进行而保持原样的工程运行（结束后请再次执行删除）：{{n, number}}",
       "engineeringObjects": "已删除的工程运行文件（曾显示此人的运行，包括每个版本）：{{n, number}}",
       "voiceSessions": "已删除的语音会话（其依据引用了已删除的评价，包括文件的每个版本）：{{n, number}}",
+      "accountsDeleted": "已删除的账户：{{n, number}}",
+      "accountsRefused": "因用户规则保留的账户（最后一位管理员）：有其他管理员后请在“用户”中删除：{{n, number}}",
+      "auditIdsReplaced": "已替换由地址派生 ID 的看板 +1 删除记录：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}",
       "freeTextRedacted": "已从自由文本中移除地址的行：{{n, number}}",

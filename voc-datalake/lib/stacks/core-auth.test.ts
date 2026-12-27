@@ -50,6 +50,13 @@ describe('app user pool passkeys', () => {
     const { CallbackURLs, LogoutURLs } = onlyProperties(template, 'AWS::Cognito::UserPoolClient', APP_CLIENT);
     expect(JSON.stringify([CallbackURLs, LogoutURLs])).not.toContain('localhost');
   });
+
+  it('lets a person write their own name through either client, never their address (8.01.00, G64)', () => {
+    // An erasure by email reaches a person's sub-keyed rows through their address: none may change it themselves.
+    const clients = Object.values(template.findResources('AWS::Cognito::UserPoolClient'));
+    expect(clients).toHaveLength(2);
+    for (const client of clients) expect(client.Properties.WriteAttributes).toStrictEqual(['name']);
+  });
 });
 
 describe('app client OAuth URLs in a dev deployment', () => {

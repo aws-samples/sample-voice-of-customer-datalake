@@ -160,6 +160,10 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                         time_left=MagicMock())
     erase = mode == MODE_ERASE
     by_email = erase and field == 'email'
+    # 8.01.00 (G65): an erasure by name reaches the boards' names too (the deployment's own, a workspace's own), and a
+    # workspace's own erasure by name without a source its memberships of that name. (G104) An erasure by email then
+    # replaces the derived ids the +1 delete records kept (support_audit_ids.py).
+    boards = erase and field in ('email', 'author') and STORE_BOARDS in stores and source in (None, BOARDS_SOURCE)
     projects = 'projects' in stores
     # 7.43.00: an erasure by email without a source walks the workspaces' projects (one workspace's when the job
     # names it; every listed workspace's, read from voc-workspaces, when it does not), and every run with the
@@ -175,8 +179,8 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
         # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests; 7.506.00 (B4b):
         # then, an erasure by email, its own boards (by its listing, no Scan).
         expected = ['items', 'form_tests', 'quarantine', *(['radar'] if STORE_RADAR in stores else []),
-                    *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
-                      else []),
+                    *(['boards'] if boards else []), *(['support_audit_ids'] if boards and by_email else []),
+                    *(['members'] if STORE_MEMBERS in stores and erase and field == 'author' and not source else []),
                     *(['workspace_projects'] if walks_projects else []), *ballots,
                     *(['raw'] if field == 'source' else []),
                     *(['exports'] if erase else []), *(['workspace_lineage'] if projects else [])]
@@ -185,8 +189,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
         # 8.00.00 (W7b): then indexes the briefs written before 8.00.00 (brief_backfill.py).
         expected = [*(['registries'] if projects else []), 'brief_citations', 'items', 'form_tests', 'quarantine',
                     *(['radar'] if STORE_RADAR in stores else []),
-                    *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
-                      else []),
+                    *(['boards'] if boards else []), *(['support_audit_ids'] if boards and by_email else []),
                     *(['members'] if STORE_MEMBERS in stores and by_email and not source else []),
                     *(['workspace_projects'] if walks_projects else []),
                     # 7.539.00: default's saved review link rows (the deployment's erasure by email), after them

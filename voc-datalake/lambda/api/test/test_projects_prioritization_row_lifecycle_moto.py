@@ -33,6 +33,8 @@ from moto import mock_aws
 from moto_helpers import invoke, pk_sk_table, rest_event
 
 PARTITION = 'PRIORITIZATION'
+#: (8.01.00, G164) The board's ballots' own partition, where every ballot is written.
+BALLOTS = 'PRIORITIZATION_BALLOTS'
 AXES = {'impact': 4, 'time_to_market': 3, 'confidence': 2, 'strategic_fit': 5}
 
 
@@ -195,7 +197,8 @@ class TestTheRowLifecycleAgainstARealTable:
         row = _stored(aggregates, f'ROW#{row_id}')
         assert row['first_ballot_at']
         assert row['ballot_writes'] == Decimal(1)
-        ballot = _stored(aggregates, f'BALLOT#{row_id}#user:alice')
+        ballot = aggregates.get_item(  # (8.01.00, G164) in the ballots' own partition
+            Key={'pk': BALLOTS, 'sk': f'BALLOT#{row_id}#user:alice'})['Item']
         assert ballot['impact'] == Decimal(4)
         assert ballot['notes'] == 'ship it'
 
@@ -536,7 +539,8 @@ class TestAnAnonymousBallotCarriesTheSameInvariantsAsASignedInOne:
         assert raced['done'], 'the race never happened, so this asserts nothing'
         assert status == 409
         assert 'reload' in body['error']
-        stored = sorted(_stored_sort_keys(aggregates, partition=PARTITION))
+        stored = sorted([*_stored_sort_keys(aggregates, partition=PARTITION),
+                         *_stored_sort_keys(aggregates, partition=BALLOTS)])
         assert stored[-1] == f'ROW#{row_id}', 'the row survived'
         assert any(sk.startswith(f'BALLOT#{row_id}#anon:') for sk in stored), (
             "and so did the room's ballot"
@@ -559,7 +563,7 @@ class TestAnAnonymousBallotCarriesTheSameInvariantsAsASignedInOne:
         assert status == 200
         assert body['ballots_deleted'] == 2, 'the room ballot and the reviewer ballot'
         assert [item['sk'] for item in _board_items(aggregates)
-                if item['pk'] == PARTITION] == []
+                if item['pk'] in (PARTITION, BALLOTS)] == []
 
     @mock_aws
     def test_a_room_ballot_on_a_deleted_row_is_refused_rather_than_resurrecting_it(

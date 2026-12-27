@@ -32,7 +32,8 @@ SORT_KEYS = st.sampled_from(['FEEDBACK#'] * 4 + ['OTHER#', 'feedback#'])
 FIELD_VALUES = st.one_of(st.none(), VALUES, st.just(Decimal(12345)), st.just(['Jane Doe']))
 METADATA = st.one_of(
     st.none(), st.just('jane@example.com'),
-    st.fixed_dictionaries({}, optional={'email': FIELD_VALUES, 'submitter_email': FIELD_VALUES, 'name': VALUES}))
+    st.fixed_dictionaries({}, optional={'email': FIELD_VALUES, 'submitter_email': FIELD_VALUES, 'name': VALUES,
+                                        'submitter_name': FIELD_VALUES}))
 
 
 def _near(value: str) -> st.SearchStrategy[Any]:
@@ -61,7 +62,7 @@ def cases(draw: st.DrawFn) -> tuple[list[dict[str, Any]], str, str | None]:
         if platform is not None:
             row['source_platform'] = platform
         metadata = draw(st.one_of(METADATA, st.fixed_dictionaries(
-            {}, optional={'email': _near(value), 'submitter_email': _near(value)})))
+            {}, optional={'email': _near(value), 'submitter_email': _near(value), 'submitter_name': _near(value)})))
         if metadata is not None:
             row['metadata'] = {k: v for k, v in metadata.items() if v is not None} if isinstance(metadata, dict) \
                 else metadata
@@ -118,6 +119,25 @@ class TestTheRule:
         assert not retention.erase_matches({**base, 'metadata': {'email': 'JANE@EXAMPLE.COM'}}, 'email',
                                            'Jane@Example.com', None, scope)
         assert not retention.erase_matches({**base, 'metadata': JANE_EMAIL}, 'email', JANE_EMAIL, None, scope)
+
+    def test_an_author_erasure_also_matches_a_form_submitters_name_exactly(self):
+        # 8.01.00 (G65): a form response keeps the name as metadata.submitter_name and carries no author.
+        row = {'pk': 'SOURCE#feedback_form', 'sk': 'FEEDBACK#a', 'source_platform': 'feedback_form',
+               'metadata': {'submitter_name': JANE}}
+        assert retention.erase_matches(row, 'author', JANE, None)
+        assert retention.erase_matches(row, 'author', JANE, 'feedback_form')
+        assert not retention.erase_matches(row, 'author', JANE.upper(), None)
+        assert not retention.erase_matches({**row, 'metadata': {'name': JANE}}, 'author', JANE, None)
+        assert not retention.erase_matches({**row, 'metadata': {'submitter_name': [JANE]}}, 'author', JANE, None)
+        assert not retention.erase_matches(row, 'source_id', JANE, None)
+
+    def test_the_scan_finds_a_form_submitters_name(self, table):
+        row = {'pk': 'SOURCE#feedback_form', 'sk': 'FEEDBACK#form1', 'source_platform': 'feedback_form',
+               'metadata': {'submitter_name': JANE, 'submitter_email': JANE_EMAIL}}
+        with EmptiedAfter(table):
+            table.put_item(Item=row)
+            table.put_item(Item={**row, 'sk': 'FEEDBACK#form2', 'metadata': {'submitter_name': 'John Roe'}})
+            assert _scanned(table, retention.erase_filter('author', JANE, None)) == {(row['pk'], row['sk'])}
 
     def test_a_source_narrows_it(self):
         row = {'pk': f'WS#{WS}#SOURCE#web', 'sk': 'FEEDBACK#a', 'csv_row_id': 'row-7', 'source_platform': 'web'}

@@ -804,6 +804,7 @@
     "fieldLabel": "Coincidir por",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Id de voto en sala",
       "source_id": "Id de origen",
       "csv_row_id": "Id de fila CSV",
       "email": "Correo electrónico",
@@ -927,6 +928,9 @@
       "engineeringRunsHeld": "Ejecuciones de ingeniería sin cambios porque una ejecución que reiniciaron sigue en curso (vuelva a ejecutar la eliminación cuando termine): {{n, number}}",
       "engineeringObjects": "Archivos de ejecuciones de ingeniería eliminados, cada versión (una ejecución que nombraba a la persona): {{n, number}}",
       "voiceSessions": "Sesiones de voz eliminadas, cada versión de sus archivos (sus evidencias citaban una reseña eliminada): {{n, number}}",
+      "accountsDeleted": "Cuentas eliminadas: {{n, number}}",
+      "accountsRefused": "Cuentas conservadas por las reglas de usuarios (el último administrador): elimínalas en Usuarios cuando haya otro administrador: {{n, number}}",
+      "auditIdsReplaced": "Registros de borrado de +1 de tableros cuyo id derivado de la dirección se sustituyó: {{n, number}}",
       "engineeringRows": "Filas de ejecuciones de ingeniería actualizadas: {{n, number}}",
       "unscopedRows": "Filas omitidas que no indican un espacio de trabajo: {{n, number}}",
       "freeTextRedacted": "Filas cuyo texto libre perdió la dirección: {{n, number}}",

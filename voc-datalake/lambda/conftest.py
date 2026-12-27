@@ -132,6 +132,14 @@ def _reset_model_cooldowns():
 
 
 @pytest.fixture(autouse=True)
+def _deployment_digest_key(monkeypatch):
+    """A fixed deployment digest key (shared/deployment_digest.py, 8.01.00): production reads its SSM SecureString, a
+    test never does. shared/test/test_deployment_digest.py reads the real reader against moto."""
+    from shared import deployment_digest
+    monkeypatch.setattr(deployment_digest, '_key', lambda: bytes(range(32)))
+
+
+@pytest.fixture(autouse=True)
 def _reset_log_group_discovery():
     """Forget shared.system_log_sources' cached log-group listing between tests.
 

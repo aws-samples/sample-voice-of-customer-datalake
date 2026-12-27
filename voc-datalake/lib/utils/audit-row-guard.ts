@@ -22,7 +22,9 @@
  * explicit Deny pinned by `dynamodb:LeadingKeys` to `AUDIT#*` and `WS#{one id}#AUDIT#*`:
  *
  *   - a table the role is that table's audit writer for: Deny DeleteItem, UpdateItem and BatchWriteItem (no audit
- *     row is ever changed or removed, a batch delete included; every writer puts its rows one PutItem at a time);
+ *     row is ever changed or removed, a batch delete included; every writer puts its rows one PutItem at a time; the one
+ *     exception since 8.01.00, G104: voc-retention's replacement of a +1 delete record's email-derived id,
+ *     {@link AUDIT_ID_REPLACERS}, an update of that one partition's named attributes only);
  *   - every other table it writes: ONE Deny of those actions plus PutItem (it cannot forge, overwrite, change or
  *     remove one). Each table's ARN appears in one of the two statements only, to keep the policies small;
  *   - a writer limited to one audit partition (the settings API's `AUDIT#delete` and, since 7.122.00, a scope's
@@ -105,6 +107,15 @@ export interface NamedAuditWriter {
 export interface AuditGuardOptions {
   readonly tables: readonly dynamodb.ITable[];
   readonly writers: readonly NamedAuditWriter[];
+  /** (8.01.00, G104) The id replacements allowed ({@link AuditIdReplacer}); none when absent. */
+  readonly idReplacers?: readonly GuardIdReplacer[];
+}
+
+/** An id replacement on one table, by a part of its holders' construct paths. */
+export interface GuardIdReplacer {
+  readonly table: dynamodb.ITable;
+  readonly holderPathPart: string;
+  readonly partitionKey: string;
 }
 
 /** Every audit writer, per table (lambda/shared/delete_audit.py's callers, voc-retention, shared/workspace.py). Each entry is pinned over
@@ -219,13 +230,48 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
 const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'featureRequestsTable',
   'conversationsTable', 'workspacesTable', 'engineeringTable'] as const satisfies readonly (keyof AuditRowTables)[];
 
+/**
+ * (8.01.00, G104; TENETS.md D4, D5) The one change an audit row may take: voc-retention, in an erasure by email,
+ * replaces the email-derived id a +1's delete record kept (`target.support_id`, lambda/shared/feature_requests_store.py
+ * `support_id_for`: anyone who knows the address could recompute it) with a reference keyed by the erasure's own secret
+ * (`target.support_ref`), and records the replacement (`id_replaced_at`, `id_replaced_by`, and a tombstone first:
+ * lambda/jobs/retention/support_audit_ids.py). An UpdateItem only, on that one partition only, of those attributes only;
+ * its holders are every policy of the retention worker's role that writes the table (an explicit Deny in any of them
+ * would cancel the role's Allow). Every other change of an audit row stays denied to every role, this one included.
+ */
+interface AuditIdReplacer {
+  readonly table: keyof AuditRowTables;
+  /** The holders: the retention worker's role and its customer-managed policies (their construct paths hold it). */
+  readonly holderPathPart: string;
+  /** The one audit partition (a pattern: a workspace id's `?`s) whose rows' ids it replaces. */
+  readonly partitionKey: string;
+}
+
+/** The attributes an id replacement may write (LOCKSTEP with lambda/jobs/retention/support_audit_ids.py
+ *  `REPLACED_ATTRIBUTES`, and the record's keys). */
+export const AUDIT_ID_REPLACEMENT_ATTRIBUTES: readonly string[] = ['pk', 'sk', 'target', 'id_replaced_at', 'id_replaced_by'];
+export const AUDIT_DENY_CHANGE_BUT_ID_SID = 'DenyAuditRowChangesButIdReplacement';
+export const AUDIT_DENY_UPDATE_OUTSIDE_ID_SID = 'DenyAuditRowUpdatesOutsideIdReplacement';
+export const AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID = 'DenyAuditIdReplacementOfOtherAttributes';
+
+const AUDIT_ID_REPLACERS: readonly AuditIdReplacer[] = [
+  // The deployment's +1 delete records (lambda/shared/delete_audit.py: every scope's in the one partition).
+  { table: 'featureRequestsTable', holderPathPart: '/RetentionWorker/', partitionKey: 'AUDIT#delete' },
+  // A workspace's copy of such a record (`AUDIT#WS#{ws}`, delete_audit.py `workspace_twin`).
+  { table: 'workspacesTable', holderPathPart: '/RetentionWorker/', partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
+];
+
 /** The guard options for the audit tables `tables` names (the tables it leaves out are not guarded). */
 export function auditRowGuardFor(tables: AuditRowTables): AuditGuardOptions {
   const writers = AUDIT_WRITERS.flatMap((writer) => {
     const table = tables[writer.table];
     return table === undefined ? [] : [{ table, rolePathSuffixes: [writer.rolePathSuffix], partitionKey: writer.partitionKey }];
   });
-  return { tables: TABLE_KEYS.flatMap((key) => tables[key] ?? []), writers };
+  const idReplacers = AUDIT_ID_REPLACERS.flatMap((replacer) => {
+    const table = tables[replacer.table];
+    return table === undefined ? [] : [{ table, holderPathPart: replacer.holderPathPart, partitionKey: replacer.partitionKey }];
+  });
+  return { tables: TABLE_KEYS.flatMap((key) => tables[key] ?? []), writers, idReplacers };
 }
 
 const StatementSchema = z.looseObject({
@@ -290,17 +336,22 @@ export interface GuardedHolder {
 }
 
 /** Add the audit-row Denies to one holder (see the module comment). Each guarded table appears in ONE of the first two
- *  statements, so its ARN is written once (the projects API's inline policy is close to the 70% size check): */
-function guardHolder(holder: GuardedHolder, written: ReadonlySet<string>, writers: readonly NamedAuditWriter[]): void {
-  const rights = [...written].map((arn) => ({ arn, right: putRight(holder, arn, writers) }));
+ *  statements, so its ARN is written once (the projects API's inline policy is close to the 70% size check); a table
+ *  whose audit ids the holder replaces ({@link GuardIdReplacer}) in its own pair instead (`idDenies`): */
+function guardHolder(holder: GuardedHolder, written: ReadonlySet<string>, writers: readonly NamedAuditWriter[],
+  replacers: readonly GuardIdReplacer[] = []): void {
+  const rights = [...written].map((arn) => ({ arn, right: putRight(holder, arn, writers),
+    replacer: replacers.find((r) => r.table.tableArn === arn && holder.path.includes(r.holderPathPart)) }));
+  const plain = rights.filter(({ replacer }) => replacer === undefined);
   //  - the tables it writes audit rows in: no change, no delete (a batch included);
-  const writes = rights.filter(({ right }) => right.kind !== 'none').map(({ arn }) => arn);
+  const writes = plain.filter(({ right }) => right.kind !== 'none').map(({ arn }) => arn);
   if (writes.length > 0) holder.add(denyOnAuditRows(AUDIT_DENY_CHANGE_SID, CHANGE_ACTIONS, writes));
   //  - the tables it does not: no put either (it cannot forge or overwrite a row);
-  const none = rights.filter(({ right }) => right.kind === 'none').map(({ arn }) => arn);
+  const none = plain.filter(({ right }) => right.kind === 'none').map(({ arn }) => arn);
   if (none.length > 0) {
     holder.add(denyOnAuditRows(AUDIT_DENY_WRITE_SID, [...new Set([...CHANGE_ACTIONS, ...PUT_ACTIONS])], none));
   }
+  idDenies(holder, rights.flatMap(({ arn, right, replacer }) => (replacer === undefined ? [] : [{ arn, right, replacer }])));
   //  - a writer limited to one partition: no put on any other audit partition. A pattern (`AUDIT#WS#*`, or
   //    `WS#{ws}#AUDIT#…` with a workspace id's `?`s, 7.122.00) is matched with StringNotLike, exact keys alone with
   //    StringNotEquals (StringNotEquals would compare a pattern literally and deny every key it means). A role
@@ -321,8 +372,37 @@ function guardHolder(holder: GuardedHolder, written: ReadonlySet<string>, writer
  *  the module comment). */
 export function applyAuditRowGuard(scope: IConstruct, options: AuditGuardOptions): void {
   for (const { holder, written } of tableWriters(scope, options.tables.map((table) => table.tableArn))) {
-    guardHolder(holder, written, options.writers);
+    guardHolder(holder, written, options.writers, options.idReplacers);
   }
+}
+
+/**
+ * (8.01.00, G104) The Denies of the tables whose audit ids `holder` replaces, the same as {@link guardHolder}'s but for
+ * the one UpdateItem an id replacement makes: every change but an update (and every put, for a table it is no audit
+ * writer of) on any audit row; an update on any audit partition but the replaced ones; and on those, an update of any
+ * attribute but {@link AUDIT_ID_REPLACEMENT_ATTRIBUTES} (both operators of a statement must hold). One statement each,
+ * every replaced table of the holder in it (the holders' policies are near their size quota), the change Deny split
+ * only by the put right (`…ButIdReplacement` a writer's, `…ButIdReplacement2` a non-writer's).
+ */
+function idDenies(holder: GuardedHolder,
+  tables: readonly { arn: string; right: PutRight; replacer: GuardIdReplacer }[]): void {
+  if (tables.length === 0) return;
+  const changes = CHANGE_ACTIONS.filter((action) => action !== 'dynamodb:UpdateItem');
+  const writes = tables.filter(({ right }) => right.kind !== 'none').map(({ arn }) => arn);
+  const none = tables.filter(({ right }) => right.kind === 'none').map(({ arn }) => arn);
+  if (writes.length > 0) holder.add(denyOnAuditRows(AUDIT_DENY_CHANGE_BUT_ID_SID, changes, writes));
+  if (none.length > 0) {
+    holder.add(denyOnAuditRows(`${AUDIT_DENY_CHANGE_BUT_ID_SID}2`, [...new Set([...changes, ...PUT_ACTIONS])], none));
+  }
+  const arns = tables.map(({ arn }) => arn);
+  const partitions = [...new Set(tables.map(({ replacer }) => replacer.partitionKey))];
+  holder.add(denyOnAuditRows(AUDIT_DENY_UPDATE_OUTSIDE_ID_SID, ['dynamodb:UpdateItem'], arns, {
+    ...AUDIT_KEYS, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': partitions },
+  }));
+  holder.add(denyOnAuditRows(AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID, ['dynamodb:UpdateItem'], arns, {
+    'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': partitions },
+    'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': [...AUDIT_ID_REPLACEMENT_ATTRIBUTES] },
+  }));
 }
 
 /**

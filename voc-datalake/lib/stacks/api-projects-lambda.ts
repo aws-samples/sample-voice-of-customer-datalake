@@ -7,7 +7,9 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { appVersion } from '../utils/connector-version';
-import { CDN_SIGNING_PARAMETER_ENV, deploymentParameterStatements } from '../utils/deployment-parameters';
+import {
+  CDN_SIGNING_PARAMETER_ENV, DIGEST_KEY_PARAMETER_ENV, deploymentParameterStatements, digestKeyParameterName,
+} from '../utils/deployment-parameters';
 import { corePolicyFor } from './api-core-policies';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
@@ -56,9 +58,13 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // Its aggregates deletes are workspace rows only: a Prioritization row with its ballots (PRIORITIZATION) and a closed
   // vote's pointer (VOTING_SESSION_ROW), the deployment's and, since 7.301.00's per-workspace votes, one workspace's
   // (`WS#{one id}#…`: a workspace project's delete closes its board's vote and drops the pointer, 3h-S4; a workspace's
-  // row delete drops its row).
-  grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW',
-    `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#VOTING_SESSION_ROW`]);
+  // row delete drops its row). (8.01.00, G164) A row's ballots are in their own partition (PRIORITIZATION_BALLOTS,
+  // lambda/shared/prioritization_ballots.py), where the row delete's one transaction removes them; the board's
+  // partition keeps its delete for the row and, in this release only, for the ballots written before 8.01.00 that
+  // scripts/projects/move_ballots.py has not moved yet (the release after drops those reads, docs/prioritization.md).
+  grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'PRIORITIZATION_BALLOTS',
+    'VOTING_SESSION_ROW', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION_BALLOTS`,
+    `WS#${WORKSPACE_ID_PATTERN}#VOTING_SESSION_ROW`]);
   kmsKey.grantEncryptDecrypt(projectsRole);
   projectsRole.addToPolicy(new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [researchStateMachine.stateMachineArn] }));
   // Claude models through the stack's shared customer-managed policies (lib/utils/claude-model-grant.ts),
@@ -107,6 +113,10 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const projectsCore = corePolicyFor(ctx, projectsRole, PROJECTS_API_CORE_POLICY_ID,
     'The projects API\'s read of the URL-signing key pair, its member picker\'s user listing and its assist twin\'s invoke');
   projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, cdnSigningParameterName, 'read'));
+  // (8.01.00, G79) The deployment's digest key: a review link's reviewer counters (`DCRATE#`) name the reviewer's address
+  // by its HMAC (shared/deployment_digest.py, shared/document_share.py), the same exact statements on that one name.
+  const digestKeyName = digestKeyParameterName(ctx.prefixed);
+  projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, digestKeyName, 'read'));
   // Member picker / invite resolution for per-project sharing. ListUsers
   // only: the projects Lambda never administers users (that stays with
   // UsersApi), it just resolves a sub/prefix to an enabled user.
@@ -163,6 +173,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
       AVATARS_CDN_URL: avatarsCdnUrl,
       PROTOTYPES_CDN_URL: prototypesCdnUrl,
       [CDN_SIGNING_PARAMETER_ENV]: cdnSigningParameterName,
+      [DIGEST_KEY_PARAMETER_ENV]: digestKeyName,
       CDN_SIGNING_KEY_PAIR_ID: cdnSigningKeyPairId,
       USER_POOL_ID: userPool.userPoolId,
       // The two pools the /review routes' board authorizer accepts (shared/engagement_identity.py

@@ -136,6 +136,8 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   erasure_jobs: ['aggregates'],
   reprocess_jobs: ['aggregates'],
   web_review_methods: ['aggregates'],
+  // The board's partitions: its room votes, its rows and (until moved) older ballots, and (8.01.00, G164) its ballots'
+  // own `WS#{id}#PRIORITIZATION_BALLOTS`, all under the `aggregates` grant's `WS#{id}#*` (no new statement).
   board: ['aggregates'],
   watermarks: ['aggregates', 'watermarks'],
   memory: ['memory', 'tombstones'],
