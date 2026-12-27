@@ -25,7 +25,7 @@ const withUrl = makeScraper({ base_url: 'https://shop.example.com/reviews' })
 function run(status: string, errors: string[] = []): ScraperRunStatus {
   return {
     scraper_id: 's-1', execution_id: undefined, status, started_at: '2026-03-20T14:30:00Z', completed_at: undefined,
-    pages_scraped: 3, items_found: 12, errors,
+    pages_scraped: 3, items_found: 12, errors, skipped_by_robots: [], skipped_by_robots_count: 0,
   }
 }
 

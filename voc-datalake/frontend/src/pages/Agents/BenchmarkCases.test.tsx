@@ -11,6 +11,7 @@ import { renderWithQueryClient } from '@test/query-client'
 import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
 import type { RouteHandler } from '@test/fetchApiRoutes'
+import { at } from '@test/defined'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
@@ -51,7 +52,8 @@ describe('Benchmark cases: the list', () => {
   it('lists each case with its kind, its version or Retired, and who changed it last', async () => {
     renderCases({})
     const table = await screen.findByRole('table', { name: 'Benchmark cases' })
-    const [, live, retired] = within(table).getAllByRole('row')
+    const rows = within(table).getAllByRole('row')
+    const [live, retired] = [at(rows, 1), at(rows, 2)]
     expect(live).toHaveTextContent('cart-total-bug')
     expect(live).toHaveTextContent('A cart of one item totals zero')
     expect(live).toHaveTextContent('Bug')

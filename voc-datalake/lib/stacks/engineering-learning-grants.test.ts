@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { pkSkTable } from '../test-support/api-stack-fixture';
 import { IamPolicySchema, statementActions } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
-import { RECALL_MEMORY_PARTITIONS, REPOSITORY_MEMORY_PARTITIONS, grantLearningTables } from './engineering-learning-grants';
+import { RECALL_MEMORY_PARTITIONS, grantLearningTables } from './engineering-learning-grants';
+import { REPOSITORY_MEMORY_PARTITIONS } from './engineering-proposals';
 
 /** The role's statements, granted on a stack of their own. */
 function statements(): IamStatement[] {

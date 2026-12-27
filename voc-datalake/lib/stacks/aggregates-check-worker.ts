@@ -114,7 +114,7 @@ export function createAggregatesCheckWorker(scope: Construct, id: string, props:
         ['pk', 'sk', 'workspace_id', 'status']));
       grantMigrationFreezeRead(role, props.workspacesTable);
       grantMigrationMarkRead(role, props.workspacesTable);
-      grantScheduledRunRecord(role, props.aggregatesTable);
+      grantScheduledRunRecord(role, props.aggregatesTable, 'aggregates_check');
       grantInvokeByName(cdk.Stack.of(scope), role, [functionName], 'HandOverTheRestOfTheDay');
     },
     environment: workerEnvironment(props),

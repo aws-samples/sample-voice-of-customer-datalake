@@ -111,6 +111,7 @@ export default function RegistryPage() {
   // An administrator of the page's scope (useAgentsAdmin.ts: in a workspace its admins, whatever the deployment's
   // group), the engineering routes' gate.
   const isAdmin = useAgentsAdmin()
+  const read = readRegistryAddress(useLocation())
   useReplaceAddress(read?.replaceWith ?? null)
   if (!isAdmin || !isEngineeringAvailable()) {
     return <p className="card p-6 text-center text-sm text-muted">{t('registry.notAvailable')}</p>

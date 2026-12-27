@@ -4,7 +4,7 @@
  * back with `toBlob('image/png')`. jsdom has no canvas and no `decode()`, so the prototypes those calls
  * reach are swapped for recorders and put back after each test.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { isSvgConversionError, svgToPng } from './svgToPng'
 
 const restores: Array<() => void> = []

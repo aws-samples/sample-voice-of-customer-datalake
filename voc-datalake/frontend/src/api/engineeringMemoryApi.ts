@@ -99,7 +99,8 @@ export interface MemoryPlace {
   readonly role: string | null
 }
 
-const scopeBody = (place: MemoryPlace) => (place.scope === 'role' ? { scope: place.scope, role: place.role ?? '' } : { scope: place.scope })
+const scopeBody = (place: MemoryPlace): Record<string, string> =>
+  (place.scope === 'role' ? { scope: place.scope, role: place.role ?? '' } : { scope: place.scope })
 const memoryPath = (connection: string) => `/agents/engineering/memory/${encodeURIComponent(connection)}`
 const memoryDetailPath = (connection: string, memoryId: string, place: MemoryPlace) =>
   `${memoryPath(connection)}/${encodeURIComponent(memoryId)}?${new URLSearchParams(scopeBody(place)).toString()}`

@@ -108,9 +108,9 @@ describe('parseGroups / isAdminCaller', () => {
   });
 
   it('is admin only for the exact admins group', () => {
-    expect(isAdminCaller({ sub: 's', 'cognito:groups': '[users admins]' })).toBe(true);
-    expect(isAdminCaller({ sub: 's', 'cognito:groups': 'superadmins' })).toBe(false);
-    expect(isAdminCaller({ sub: 's' })).toBe(false);
+    expect(isAdminCaller({ 'cognito:groups': '[users admins]' })).toBe(true);
+    expect(isAdminCaller({ 'cognito:groups': 'superadmins' })).toBe(false);
+    expect(isAdminCaller({})).toBe(false);
   });
 });
 

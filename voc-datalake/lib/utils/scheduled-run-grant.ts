@@ -18,7 +18,7 @@ export const SCHEDULED_RUNS_PARTITION_PREFIX = 'MIGRATION#job_runs#';
 /** The jobs that record their deployment runs (LOCKSTEP with scheduled_runs.py `RECORDED_JOBS`; voc-retention's
  *  `retention_window` writes its rows through its own table-wide grant). */
 export type ScheduledJob = 'memory_scanner' | 'memory_retention' | 'briefing_dispatch' | 'agent_heartbeat'
-  | 'cost_rollup' | 'adoption_rollup' | 'radar_scan';
+  | 'cost_rollup' | 'adoption_rollup' | 'radar_scan' | 'aggregates_check';
 
 /** `job`'s runs' partition (scheduled_runs.py `runs_partition`). */
 export function scheduledRunsPartition(job: ScheduledJob | 'retention_window'): string {
