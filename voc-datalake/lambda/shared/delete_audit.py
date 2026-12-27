@@ -35,11 +35,14 @@ missing copy can be found. A target that names its workspace in ``workspace_id``
 participant's erasure and an ask's delete, also run by voc-retention, whose grants reach only the participants'
 audit partitions) is left as it was: the erasure keeps the workspace's own tombstone already.
 
-Recording a delete never fails the delete: ``record_delete`` logs a warning (the kind
-only), counts the ``DeleteRecordFailures`` metric (namespace ``VoC``) so a missing record is visible, and
-returns. ``record_delete_once`` and ``record_delete_first`` are the strict pair: their record is written BEFORE the
-delete and raises when it cannot be, so nothing is deleted without its row (the one exception: a project's late row,
-7.199.00, written by a retry after its delete finished without one).
+Every delete is recorded BEFORE it runs (8.01.00, G115: until then most kinds were recorded after their delete, best
+effort, so a failed write left a delete without its row). ``record_delete_once`` and ``record_delete_first`` raise when
+their record cannot be written; ``record_before_delete`` is what a route calls: with a ``record_id`` once (a delete that
+may be retried until it finishes keeps one row), without one a new row each time (a +1 or a list member removed, which
+can come back), and a record that cannot be written is logged by its kind and type, counted (``DeleteRecordFailures``,
+namespace ``VoC``) and refused as ``DeleteNotRecorded``: the route's 503 ``DELETE_NOT_RECORDED``, with nothing
+deleted, so a retry is safe. The one row written after its delete: a project's late row (7.199.00), written by a
+retry after its delete finished without one.
 """
 
 from __future__ import annotations
@@ -47,15 +50,16 @@ from __future__ import annotations
 import hashlib
 import uuid
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, NoReturn
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.actor_stamp import PLAN_ACTOR_KIND, PLAN_ID_FIELD
 from shared.ai_writing import PLAN_PRINCIPAL_CLAIM, PLAN_PRINCIPAL_PREFIX
 from shared.api import get_caller_groups
 from shared.audit_rows import put_new_audit_row
 from shared.aws import is_conditional_check_failure
+from shared.exceptions import ServiceUnavailableError
 from shared.logging import logger, metrics
 from shared.project_access import (
     ADMIN_GROUP,
@@ -72,8 +76,9 @@ from shared.workspace import audit_key
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
-__all__ = ['TARGET_WORKSPACE', 'actor_from_event', 'delete_target', 'record_delete', 'record_delete_first',
-           'record_delete_once', 'scoped_record_id', 'workspace_of', 'workspace_twin']
+__all__ = ['DELETE_NOT_RECORDED', 'DELETE_NOT_RECORDED_CODE', 'TARGET_WORKSPACE', 'DeleteNotRecorded',
+           'actor_from_event', 'delete_target', 'record_before_delete', 'record_delete_first', 'record_delete_once',
+           'refuse_unrecorded_delete', 'scoped_record_id', 'workspace_of', 'workspace_twin']
 
 AUDIT_PK: Final = 'AUDIT#delete'
 #: The target field a workspace's delete names its workspace in (``delete_target``): its record is copied into that
@@ -83,6 +88,18 @@ TARGET_WORKSPACE: Final = 'workspace'
 _TWIN_DIGEST_CHARS: Final = 16
 #: Each target id / actor field / reason is cut to this many characters.
 _MAX_TEXT: Final = 300
+#: The one answer of a delete whose record could not be written first (TENETS.md D5): a retryable 503, nothing
+#: deleted (8.01.00, G115).
+DELETE_NOT_RECORDED: Final = 'The delete could not be recorded, so nothing was deleted. Try again.'
+#: Its machine-readable word, the answer's ``code``.
+DELETE_NOT_RECORDED_CODE: Final = 'delete_not_recorded'
+
+
+class DeleteNotRecorded(ServiceUnavailableError):
+    """A delete refused because its record could not be written first: the 503 ``DELETE_NOT_RECORDED``."""
+
+    def __init__(self) -> None:
+        super().__init__(DELETE_NOT_RECORDED, code=DELETE_NOT_RECORDED_CODE)
 
 
 def actor_from_event(event: Mapping[str, Any], *, admin: bool | None = None) -> dict[str, str]:
@@ -140,8 +157,8 @@ def record_delete_once(
     and one delete has exactly one row, never two and never none. True when this call wrote it, False when an earlier
     attempt had. ``counts``: what else the delete is about to remove, by name (a form's ``test_responses_deleted``),
     as the first attempt counted it. ``deleted_at``: a row written after its delete (a project's lost row, since
-    7.199.00) gives the delete's own time, and the row's ``recorded_at`` says when it was written. Unlike
-    ``record_delete`` it RAISES on any other failure: the delete is not done until its record is."""
+    7.199.00) gives the delete's own time, and the row's ``recorded_at`` says when it was written. It RAISES on any
+    other failure: the delete is not done until its record is."""
     item = _record_item(lambda _now: f'{kind}#{record_id}', kind=kind, target=target, actor=actor, reason=reason,
                         counts=counts, deleted_at=deleted_at)
     try:
@@ -164,17 +181,50 @@ def record_delete_first(
     kind: str,
     target: Mapping[str, str],
     actor: Mapping[str, str] | None,
-    count: int,
+    count: int | None = None,
     reason: str | None = None,
 ) -> None:
     """The ``AUDIT#delete`` row of a delete that is recorded BEFORE it runs and may happen again later (a form's test
-    responses, since 7.55.00: each delete is its own event): a new row each time (``sk`` ``{iso}#{uuid4 hex}``, as
-    ``record_delete``), with ``count``, the rows the delete is about to remove. Unlike ``record_delete`` it RAISES on
-    any failure: the caller deletes nothing without its record."""
+    responses, since 7.55.00: each delete is its own event; since 8.01.00 a +1 or a list member removed, a
+    conversation, a board): a new row each time (``sk`` ``{iso}#{uuid4 hex}``), with ``count`` when given, the rows
+    the delete is about to remove. It RAISES on any failure: the caller deletes nothing without its record."""
     item = _record_item(lambda now: f'{now}#{uuid.uuid4().hex}', kind=kind, target=target, actor=actor,
                         reason=reason, count=count)
     _put_new(table, item)
     _put_twin(item)
+
+
+def record_before_delete(
+    table: Any,
+    *,
+    kind: str,
+    target: Mapping[str, str],
+    actor: Mapping[str, str] | None,
+    record_id: str | None = None,
+    reason: str | None = None,
+) -> None:
+    """Record a delete BEFORE it runs (8.01.00, G115), in ``table``'s ``AUDIT#delete`` (and its workspace's copy when
+    ``target`` names one): with ``record_id`` once (``record_delete_once``: a delete retried until it finishes keeps
+    one row; ``scoped_record_id`` builds it), without one a new row each time (``record_delete_first``: something that
+    can come back and be deleted again). A record that cannot be written raises ``DeleteNotRecorded`` (the route's
+    503, ``refuse_unrecorded_delete``): the caller deletes nothing."""
+    try:
+        if record_id is None:
+            record_delete_first(table, kind=kind, target=target, actor=actor, reason=reason)
+        else:
+            record_delete_once(table, kind=kind, record_id=record_id, target=target, actor=actor, reason=reason)
+    except (ClientError, BotoCoreError) as error:
+        refuse_unrecorded_delete(kind, error)
+
+
+def refuse_unrecorded_delete(kind: str, error: Exception) -> NoReturn:
+    """Log (``kind`` and the error's type only) and count (``DeleteRecordFailures``) a delete whose record could not be
+    written first, and refuse it: ``DeleteNotRecorded``, the 503 ``DELETE_NOT_RECORDED``. Also for a record a route
+    writes in its workspace's own audit (an agent's or a workflow's, shared/agents_delete.py)."""
+    logger.warning('A delete was refused: its record could not be written',
+                   extra={'kind': kind, 'error_type': type(error).__name__})
+    metrics.add_metric(name='DeleteRecordFailures', unit='Count', value=1)
+    raise DeleteNotRecorded() from error
 
 
 #: The fields every ``AUDIT#delete`` row has or may have; a ``counts`` name is never one of them.
@@ -281,25 +331,3 @@ def scoped_record_id(workspace: WorkspaceScope | None, *ids: str) -> str:
     ``AUDIT#delete`` partition (a workspace id holds no ``#``)."""
     joined = '#'.join(ids)
     return joined if workspace is None else f'{workspace.ws}#{joined}'
-
-
-def record_delete(
-    table: Any,
-    *,
-    kind: str,
-    target: Mapping[str, str],
-    actor: Mapping[str, str] | None,
-    reason: str | None = None,
-) -> None:
-    """Write one ``AUDIT#delete`` row to ``table``, and its copy in its workspace's audit when its target names one;
-    never raises (see the module docstring)."""
-    try:
-        item = _record_item(lambda now: f'{now}#{uuid.uuid4().hex}', kind=kind, target=target, actor=actor,
-                            reason=reason)
-        _put_new(table, item)
-    except Exception as exc:  # noqa: BLE001 - recording a delete never fails the delete
-        logger.warning('Could not record a delete', extra={'kind': kind, 'error_type': type(exc).__name__})
-        # Visible, not silent: a delete that went through without its record can be found and backfilled.
-        metrics.add_metric(name='DeleteRecordFailures', unit='Count', value=1)
-        return
-    _put_twin(item)

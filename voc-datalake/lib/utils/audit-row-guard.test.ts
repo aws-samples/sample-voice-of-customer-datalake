@@ -71,7 +71,9 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // (8.00.00, G18) The chat API and the persona generator: a workspace's delete record's copy in its own audit
   // (AUDIT#WS#* only, lambda/shared/delete_audit.py workspace_twin). The ballots API (8.00.00): a room vote opened or
   // closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in voc-aggregates only, lambda/shared/write_audit.py).
-  WorkspacesTable: ['VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole',
+  // (8.01.00, G118) The agents API: a workspace's agent or workflow deleted for good (AUDIT#WS#* only).
+  WorkspacesTable: ['VocApiStack/AgentsLambdaRole', 'VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole',
+    'VocApiStack/FeedbackFormLambdaRole',
     'VocApiStack/PersonaGeneratorRole', 'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
     // The pin form lookup policy is VocCoreStack's since 8.00.00 (the table's stack: VocApiStack's resource budget).
@@ -204,9 +206,10 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect(deniedPut('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context')).toBe(true);
   });
 
-  it('only the ballots, settings, users, logs, feedback-form and chat APIs, the persona generator, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
+  it('only the agents, ballots, settings, users, logs, feedback-form and chat APIs, the persona generator, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
     const holders = [...byRole].filter(([, statements]) => denied(statements, AUDIT_DENY_OTHER_PARTITION_SID) !== NO_STATEMENT);
-    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/BallotsLambdaRole',
+    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/AgentsLambdaRole',
+      'VocApiStack/BallotsLambdaRole',
       'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole',
       'VocApiStack/PersonaGeneratorRole', 'VocApiStack/SettingsLambdaRole',
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy', 'VocCoreStack/PinFormLookupPolicy',
@@ -243,8 +246,8 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     ]);
   });
 
-  it.each(['VocApiStack/ChatLambdaRole', 'VocApiStack/PersonaGeneratorRole'])(
-    '%s puts no audit row in voc-workspaces but a workspace delete record\'s copy in AUDIT#WS#* (G18)', (role) => {
+  it.each(['VocApiStack/AgentsLambdaRole', 'VocApiStack/ChatLambdaRole', 'VocApiStack/PersonaGeneratorRole'])(
+    '%s puts no audit row in voc-workspaces but a workspace delete record (or its copy) in AUDIT#WS#* (G18, G118)', (role) => {
       expect(partitionLimits(role)).toStrictEqual([
         { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
           'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },

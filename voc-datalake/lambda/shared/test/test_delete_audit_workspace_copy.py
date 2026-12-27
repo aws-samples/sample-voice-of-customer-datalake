@@ -13,7 +13,7 @@ from moto import mock_aws
 from shared.delete_audit import (
     AUDIT_PK,
     delete_target,
-    record_delete,
+    record_before_delete,
     record_delete_first,
     record_delete_once,
     workspace_twin,
@@ -59,7 +59,7 @@ def _target() -> dict[str, str]:
 
 
 def test_a_workspaces_conversation_delete_is_recorded_and_copied_into_its_own_audit(world):
-    record_delete(world.table, kind='conversation', target=_target(), actor=ACTOR)
+    record_before_delete(world.table, kind='conversation', target=_target(), actor=ACTOR)
     [record] = world.records()
     [copy] = world.copies()
     assert record['target'] == {'conversation_id': 'c1', 'workspace': WS}
@@ -71,7 +71,7 @@ def test_a_workspaces_conversation_delete_is_recorded_and_copied_into_its_own_au
 
 
 def test_a_deployments_delete_has_no_copy(world):
-    record_delete(world.table, kind='conversation', target={'conversation_id': 'c1'}, actor=ACTOR)
+    record_before_delete(world.table, kind='conversation', target={'conversation_id': 'c1'}, actor=ACTOR)
     assert len(world.records()) == 1
     assert world.every_workspace_row() == []
 
@@ -123,7 +123,8 @@ def test_a_target_naming_its_workspace_in_workspace_id_is_not_copied():
 
 #: Each recorder, called for one workspace conversation's delete on ``table``.
 RECORDERS: dict[str, Callable[[Any], object]] = {
-    'record_delete': lambda table: record_delete(table, kind='conversation', target=_target(), actor=ACTOR),
+    'record_before_delete': lambda table: record_before_delete(table, kind='conversation', target=_target(),
+                                                               actor=ACTOR),
     'record_delete_first': lambda table: record_delete_first(table, kind='conversation', target=_target(),
                                                              actor=ACTOR, count=1),
     'record_delete_once': lambda table: record_delete_once(table, kind='conversation', record_id='c1',

@@ -455,18 +455,24 @@ class TestTheRoutesCheckIdentityThenConfiguration:
         assert chat_handler._conversations_store() is table
 
     def test_a_delete_targets_exactly_the_callers_key(self, table):
+        table.get_item = MagicMock(return_value={})
         table.delete_item = MagicMock(return_value={})
         table.put_item = MagicMock()
         with _as(USER_A):
             assert chat_handler.delete_conversation(conversation_id='conv_1') == {'success': True}
-        table.delete_item.assert_called_once_with(Key={'pk': PK_A, 'sk': 'CONV#conv_1'}, ReturnValues='ALL_OLD')
+        table.get_item.assert_called_once_with(Key={'pk': PK_A, 'sk': 'CONV#conv_1'}, ConsistentRead=True,
+                                               ProjectionExpression='pk')
+        table.delete_item.assert_called_once_with(Key={'pk': PK_A, 'sk': 'CONV#conv_1'})
         table.put_item.assert_not_called()  # nothing was there: no delete record
 
-    def test_a_delete_that_removed_a_conversation_is_recorded_as_the_caller(self, table):
-        table.delete_item = MagicMock(return_value={'Attributes': {'pk': PK_A, 'sk': 'CONV#conv_1'}})
-        table.put_item = MagicMock()
+    def test_a_delete_of_a_conversation_is_recorded_as_the_caller_before_it_runs(self, table):
+        order = MagicMock()
+        table.get_item = MagicMock(return_value={'Item': {'pk': PK_A}})
+        table.delete_item = MagicMock(side_effect=lambda **kw: order('delete', kw) or {})
+        table.put_item = MagicMock(side_effect=lambda **kw: order('record', kw['Item']['pk']))
         with _as(USER_A):
             chat_handler.delete_conversation(conversation_id='conv_1')
+        assert [entry.args[0] for entry in order.call_args_list] == ['record', 'delete']
         item = table.put_item.call_args.kwargs['Item']
         assert (item['pk'], item['kind'], item['target']) == ('AUDIT#delete', 'conversation', {'conversation_id': 'conv_1'})
         assert item['actor']['kind'] == 'user'
