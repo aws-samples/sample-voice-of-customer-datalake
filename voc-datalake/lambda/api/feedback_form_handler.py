@@ -85,7 +85,7 @@ from shared.feedback_form_participants import record_form_response, resolve_form
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE, archive_submission
 from shared.feedback_partitions import source_partition
 from shared.form_contact_policy import hides_contacts, reader_rows
-from shared.form_submission_cap import count_submission
+from shared.form_submission_cap import count_submission, daily_limit_view, limit_update, validated_daily_limit
 from shared.form_test_responses import form_sk_prefix, test_response_key, test_responses_partition
 from shared.form_theme import validate_theme
 from shared.forms_v2_report import REPORT_PREFIX, ai_view, latest_report, report_sections, themes
@@ -909,6 +909,8 @@ def item_to_form(item: dict) -> dict:
         'questions': definition.get('questions') or [],
         'hidden_fields': definition.get('hidden_fields') or [],
         'settings': {'test': _test_settings_view(item)},
+        # Its daily response cap (8.00.00, shared/form_submission_cap.py): signed-in callers only, never the widget's.
+        'daily_limit': daily_limit_view(item),
         'custom_fields': item.get('custom_fields', []),
         'category': item.get('category', ''),
         'subcategory': item.get('subcategory', ''),
@@ -1927,7 +1929,7 @@ def submit_form_feedback(form_id: str):
     if test_mode is not None:
         return _record_test_response(form_id, scope, submission, test_mode, body)
     # The form's own daily cap (shared/form_submission_cap.py): its 429 names itself to the widget.
-    count_submission(_forms_table(), form_id, datetime.now(UTC))
+    count_submission(_forms_table(), form, form_id, datetime.now(UTC))
     return _ingest(form_id, form, routed, body, submission, widget_dimensions)
 
 
@@ -2518,17 +2520,55 @@ def issue_test_link(form_id: str):
             'test_link': f'{iframe}?{query}' if iframe else ''}
 
 
+@app.post("/feedback-forms/<form_id>/daily-limit")
+@tracer.capture_method
+def set_daily_limit(form_id: str):
+    """Raise the form's daily response cap, or put it back to the default (8.00.00; shared/form_submission_cap.py,
+    docs/feedback-forms.md "Each form's own daily cap").
+
+    Body ``{daily_limit}``: a whole number from 10,000 to 100,000, or null for the default (400
+    ``daily_limit_out_of_range`` otherwise). Each response past the cap would be one more model call, so only an admin
+    sets it: of the workspace the request names, else of the deployment, acting as themselves (never a delegated
+    caller: an MCP token, an agent or a plan step). Stored on the form row with who set it and when; the row's save
+    count does not move, so an editor's open draft still saves. An imported form takes no responses (409
+    ``imported_form``). Answers ``{form_id, daily_limit}`` as the form routes show it.
+    """
+    scope = _request_scope(write=True)
+    _require_admin_acting_as_themselves("Changing a form's daily response cap needs an admin acting as themselves")
+    limit = validated_daily_limit(json_object_body(app))
+    if scope is None:
+        _refuse_a_workspaces_id(form_id, 'Failed to set the daily response cap')
+    stored = _read_form(form_id, 'Failed to set the daily response cap', scope)
+    if fv2.imported_of(stored) is not None:
+        raise ConflictError(_IMPORTED_STAYS_OFF, code='imported_form')
+    try:
+        response = _forms(scope).update_item(
+            _form_key(form_id, scope), **limit_update(limit, get_caller_subject(app.current_event.raw_event), now_iso()))
+    except Exception as e:
+        if _is_conditional_check_failure(e):
+            raise NotFoundError('Form not found') from e
+        logger.exception(f"Error setting the daily response cap of form {form_id}: {type(e).__name__}")
+        raise ServiceError('Failed to set the daily response cap') from e
+    return {'success': True, 'form_id': form_id, 'daily_limit': daily_limit_view(response.get('Attributes', {}))}
+
+
 # ============================================
 # Imported responses (7.67.00, the import wizard: docs/import-wizard.md)
 # ============================================
+
+def _require_admin_acting_as_themselves(refusal: str) -> None:
+    """``_require_test_link_admin``, and never a delegated caller (an MCP token, an agent or a plan step acting for a
+    person): 403 ``refusal`` for one."""
+    _require_test_link_admin()
+    if caller_from_event(app.current_event.raw_event).delegated:
+        raise AuthorizationError(refusal)
+
 
 def _require_import_admin() -> None:
     """403 unless an admin acting as themselves imports (#242: importing writes customer data into the pipeline): of
     the workspace the request names, else of the deployment (``_require_test_link_admin``), never a delegated caller
     (an MCP token, an agent or a plan step acting for a person)."""
-    _require_test_link_admin()
-    if caller_from_event(app.current_event.raw_event).delegated:
-        raise AuthorizationError('Importing responses needs an admin acting as themselves')
+    _require_admin_acting_as_themselves('Importing responses needs an admin acting as themselves')
 
 
 def _kept_file(form_id: str, scope: WorkspaceScope | None, run_id: str,

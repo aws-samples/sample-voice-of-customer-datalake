@@ -2298,7 +2298,21 @@
       "routing": "Category routing",
       "project": "Linked project",
       "appearance": "Appearance",
-      "danger": "Danger zone"
+      "danger": "Danger zone",
+      "limits": "Daily responses"
+    },
+    "limits": {
+      "current": "This form takes up to {{formatted}} responses a day.",
+      "isDefault": "That is the default.",
+      "raised": "An admin raised it from the default.",
+      "hint": "Past it, the form tells respondents to try again tomorrow, so one busy form never uses up the model calls every form shares. The count starts again at midnight UTC.",
+      "label": "Responses a day",
+      "save": "Save cap",
+      "reset": "Back to the default",
+      "range": "A whole number from {{min}} to {{max}}. It applies at once, without Save.",
+      "saved": "Saved.",
+      "failed": "The cap could not be saved. Try again.",
+      "adminsOnly": "Only an admin can raise it."
     },
     "general": {
       "name": "Internal name",

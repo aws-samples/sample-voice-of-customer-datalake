@@ -2298,7 +2298,21 @@
       "routing": "Kategorie-Routing",
       "project": "Verknüpftes Projekt",
       "appearance": "Darstellung",
-      "danger": "Gefahrenbereich"
+      "danger": "Gefahrenbereich",
+      "limits": "Antworten pro Tag"
+    },
+    "limits": {
+      "current": "Dieses Formular nimmt bis zu {{formatted}} Antworten pro Tag an.",
+      "isDefault": "Das ist der Standardwert.",
+      "raised": "Eine Administratorin oder ein Administrator hat ihn über den Standardwert angehoben.",
+      "hint": "Darüber hinaus bittet das Formular die Antwortenden, es morgen erneut zu versuchen, damit ein stark genutztes Formular nie die Modellaufrufe aufbraucht, die sich alle Formulare teilen. Die Zählung beginnt um Mitternacht UTC neu.",
+      "label": "Antworten pro Tag",
+      "save": "Obergrenze speichern",
+      "reset": "Auf den Standardwert zurücksetzen",
+      "range": "Eine ganze Zahl von {{min}} bis {{max}}. Sie gilt sofort, ohne Speichern.",
+      "saved": "Gespeichert.",
+      "failed": "Die Obergrenze konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "adminsOnly": "Nur Administratoren können sie anheben."
     },
     "general": {
       "name": "Interner Name",

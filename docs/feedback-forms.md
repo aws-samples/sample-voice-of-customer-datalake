@@ -825,6 +825,7 @@ button per language.
 | GET | `/feedback-forms/{id}/responses` | The responses, paged, or as CSV (`format=csv`, `layout=familiar\|detailed`, `ids=true`; [below](#results-and-responses)) |
 | DELETE | `/feedback-forms/{id}/responses?test=true` | Delete the form's test responses (an admin or the form's creator); recorded first ([Test mode](#test-mode)) |
 | POST | `/feedback-forms/{id}/test-link` | Issue or rotate the test link (admins) |
+| POST | `/feedback-forms/{id}/daily-limit` | Raise the form's daily response cap, up to 100,000, or put it back to 10,000 (admins acting as themselves; [Each form's own daily cap](#rate-limits-on-the-four-public-routes)) |
 | POST | `/feedback-forms/{id}/import` | An imported form's rows, a survey export's (admins acting as themselves; [import-wizard.md](import-wizard.md)) |
 | POST | `/settings/form-drafts` | Start an AI draft of a form ([AI drafts](#ai-drafts)); the settings API's |
 | GET | `/settings/form-drafts/{job_id}` | One of the caller's AI drafts; the settings API's |
@@ -837,7 +838,7 @@ config, iframe, submit and events routes answer the unknown id's 404, a create t
 save that turns it on a 409 (`imported_form` both), and it takes no test link. Its responses are the export's rows, imported by `POST …/import`: each is
 checked for its types and ranges, never for the logic path, and is dated with its own date.
 
-The signed-in routes (`results`, `responses`, `test-link`, `report`, `compare` and `import`) ride one Cognito-authorized proxy under
+The signed-in routes (`results`, `responses`, `test-link`, `daily-limit`, `report`, `compare` and `import`) ride one Cognito-authorized proxy under
 `/feedback-forms/{id}/` serving GET, POST and DELETE only (`stats` and `submissions` are explicit routes). The AI draft's and the AI summary's routes are the settings API's, on its own
 `/settings/{proxy+}` (Cognito-authorized too), served by its Lambda (`lambda/shared/forms_v2_draft_routes.py`,
 `lambda/shared/forms_report_routes.py`), not
@@ -916,6 +917,18 @@ shows in its notice (the API's own reason), with nothing queued or kept. The cou
 the form's own, whichever workspace holds it, so one busy embed never uses up another
 form's. A test response and a prototype's pin are not counted. One conditional write a
 response, pay per use; no WAF (a fixed monthly cost).
+
+An admin can raise one form's cap (Settings → **Daily responses** in the builder, or
+`POST /feedback-forms/{id}/daily-limit` `{daily_limit}`): a whole number from 10,000 to
+**100,000** a day (a form answered more than once a second all day, each response a model
+call), or `null` to put it back to the default (400 `daily_limit_out_of_range`
+otherwise). Only the admins of the form's workspace, or the deployment's `admins` outside
+one, acting as themselves (an MCP token, an agent or a plan step is refused), since a
+higher cap allows more model calls. The change applies at once, apart from the draft and
+its Save: the form row keeps `daily_response_limit` with who set it and when
+(`daily_response_limit_set_by`, `…_set_at`), its save count unchanged, so an editor's open
+draft still saves. Every signed-in form read shows the cap as `daily_limit`
+(`{limit, default, highest, raised, set_by?, set_at?}`); the public config never does.
 
 ## Processing Pipeline
 

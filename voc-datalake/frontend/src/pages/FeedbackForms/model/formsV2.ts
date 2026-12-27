@@ -308,6 +308,20 @@ export interface StoredFormMeta {
   readonly migrated_from_v1: boolean
   /** A v1 form whose language was '' (the visitor's browser): the primary must be confirmed (D15). */
   readonly language_unconfirmed: boolean
+  /** Its daily response cap (8.00.00), when the server says: absent from an older server's answer. */
+  readonly daily_limit?: DailyLimit
+}
+
+/** A form's daily response cap as the form routes show it (lambda/shared/form_submission_cap.py `daily_limit_view`):
+ * past `limit` responses in a UTC day the form answers 429 until the next day. `default` until an admin raises it, up
+ * to `highest`; `set_by` / `set_at`: who raised it, when. */
+export interface DailyLimit {
+  readonly limit: number
+  readonly default: number
+  readonly highest: number
+  readonly raised: boolean
+  readonly set_by?: string
+  readonly set_at?: string
 }
 
 /** A form read from the server: its content and what the server says about it. */
