@@ -674,7 +674,8 @@ of the workspace, every key the workspace's).
      (counted); a review link's id and a reviewer's email digest; participant lists and people; the members' morning
      briefs, subscriptions and brief preferences (`morning_briefs`, rebuilt where imported); the GitHub App setup's
      one-time states (`engineering_setup_states`) and a run's routing rows (`engineering_routing`: `RUN_SCOPE#{run}`,
-     `RUN_SCOPES`), listed as not exported with why.
+     `RUN_SCOPES`), and the pending enrichment registry (`enrichment_pending`: `ENRICH_PENDING`, 8.01.00; the
+     reviews are exported, marked `enrichment: pending`), listed as not exported with why.
    - The starter gets a job notice. The page offers the download for 7 days; each link
      (`POST …/export/link`, audited `export_link_issued`) works 15 minutes; no email. Objects are tagged
      `voc-export=true` and expire after 10 days; an erasure that reaches the workspace deletes them at once. The zip is

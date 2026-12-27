@@ -13,7 +13,9 @@ and the outage's cause: what the re-enrich pass reads. No ``ttl``: the row goes 
 
 The row is deleted by the re-enrich pass (jobs/category_reprocess/pending.py) once the item is enriched or gone, by
 voc-retention with the item it deletes (jobs/retention/copies.py), and by a workspace's hard delete with the
-workspace's partition (jobs/workspace_delete/sweeps.py, family ``enrichment_pending``).
+workspace's partition (jobs/workspace_delete/sweeps.py, family ``enrichment_pending``). A workspace's export leaves
+the registry out (operational: jobs/workspace_export/entities.py ``NOT_EXPORTED`` ``enrichment_pending``); the
+pending reviews themselves are exported with the feedback.
 
 Light on purpose (the aggregator imports it): which errors are an outage, and the last receive, are
 shared/enrichment_outage.py's, the processor's alone.

@@ -310,8 +310,10 @@ review as it is (counted `unchanged`): its enrichment is the pass's.
 
 **Where the rows go.** The pass deletes a row once its review is enriched or gone; voc-retention deletes a deleted
 pending review's row after it (an erasure or a retention window, `lambda/jobs/retention/copies.py`); a workspace's
-hard delete sweeps `WS#{ws}#ENRICH_PENDING` (family `enrichment_pending`). The migration into default refuses while
-the deployment's partition holds a row (a blocker family): wait for the pass to empty it.
+hard delete sweeps `WS#{ws}#ENRICH_PENDING` (family `enrichment_pending`). A workspace's export leaves the registry
+out, listed in its manifest's `not_exported.enrichment_pending` as operational rows (the owner's decision): the
+reviews themselves are exported with the feedback, each marked `enrichment: pending`. The migration into default
+refuses while the deployment's partition holds a row (a blocker family): wait for the pass to empty it.
 
 **How many wait.** Administration → System → Logs → Environment shows `pending_enrichment` (`GET
 /logs/system/environment`): the total, the deployment's, and how many workspaces hold any (counts only, no workspace
