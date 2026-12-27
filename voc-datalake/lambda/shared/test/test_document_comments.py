@@ -234,9 +234,17 @@ def test_a_status_change_on_a_deleted_thread_is_refused(table):
 
 def _reviewer_thread():
     reviewer = dc.reviewer_author('rev@x.example', 'Rev')
-    item = _item(author=reviewer, text='hm', share_id='shr_' + 'a' * 32)
+    item = _item(author=reviewer, text='hm', share_id='shk_' + 'a' * 64)
     item['replies'] = [dc.reply_item(MEMBER, 'answer'), dc.reply_item(reviewer, 'ok')]
     return item
+
+
+def test_a_thread_never_stores_a_review_links_raw_id():
+    """G78 (8.00.00): a reviewer's thread names its link by the stored hash; the id itself (the link's secret) is
+    refused before a row is built."""
+    reviewer = dc.reviewer_author('rev@x.example', 'Rev')
+    with pytest.raises(ValueError, match='stored'):
+        _item(author=reviewer, text='hm', share_id='shr_' + 'a' * 32)
 
 
 def test_the_team_view_shows_a_reviewers_address_and_a_members_subject():

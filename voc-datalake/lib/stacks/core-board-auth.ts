@@ -106,9 +106,13 @@ export const BOARD_TRIGGER_FILES = [
  * The voc-projects partitions the PreSignUp trigger may read: a review link's `DOCSHARE#{id}` row (a deployment's
  * link, or a workspace link's routing row, lambda/shared/review_share_audience.py) and, since 3h-S5, a workspace's
  * link row `WS#{ws}#DOCSHARE#{id}`, read only once that workspace's status says active; nothing else. Each pattern
- * names the id prefixes (`shr_`, `ws_`), so no other key family that might hold `#DOCSHARE#` falls inside it.
+ * names the id prefixes (`shk_` or `shr_`, `ws_`), so no other key family that might hold `#DOCSHARE#` falls inside it.
+ * Since 8.00.00 (G78) a link is keyed by its id's hash, `shk_…` (lambda/shared/review_share_audience.py
+ * `share_key_id`), which the trigger reads first; `shr_…` is a link made before, keyed by its id until it expires.
  */
-const BOARD_TRIGGER_PROJECT_KEYS = ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] as const;
+const BOARD_TRIGGER_PROJECT_KEYS = [
+  'DOCSHARE#shk_*', 'DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shk_*', 'WS#ws_*#DOCSHARE#shr_*',
+] as const;
 
 /** The partitions of voc-participants the PreSignUp trigger reads: the deployment's `SETTINGS` (its engagement settings
  *  and its boards' audience row) and, for a sign-up that names a workspace (7.513.00), that workspace's own

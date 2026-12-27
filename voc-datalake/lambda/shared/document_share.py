@@ -6,7 +6,8 @@ One ACTIVE link per series. Rows in the projects table:
   ``expires_at_epoch``, ``revoked``, creator). Read by the review routes and by the board pool's
   PreSignUp trigger (``shared.review_share_audience``). Kept after revocation or expiry, with a
   DynamoDB ``ttl`` 30 days past expiry, so an old link answers "no longer valid" for a while.
-- ``DCOMMENTS#{project_id}#{series_id}`` / ``SHARE``: which link is the series' current one.
+- ``DCOMMENTS#{project_id}#{series_id}`` / ``SHARE``: which link is the series' current one (its stored id; since
+  8.00.00 its id too, ``raw_share_id``, while it is active, and a ``ttl`` at its expiry).
 - ``DCRATE#{share_id}#{reviewer digest}`` / ``{UTC day}``: a reviewer's comments that day (``ttl``; since 8.00.00 the
   digest is the address's HMAC under the deployment's digest key, ``reviewer_digest``).
 
@@ -24,10 +25,18 @@ alone (``require_share_for``): the ``DOCSHARE#`` row, and for a routing row the 
 Without a workspace every request is the one sent before, but for a link's create, whose transaction since 7.48.00
 (projects 3g-d) also puts the series in the deployment's series registry (``COMMENT_SERIES_IDS``) and the link in the
 deployment's link registry (``DOCSHARE_IDS``), so an erasure by email finds every deployment link by a Query.
+
+Since 8.00.00 (G78, TENETS.md D5) a link is stored only by its hash, its STORED id (shared/review_share_audience.py
+``share_key_id``, which says why SHA-256): every row of it is keyed by that id and its ``share_id`` field holds it (the
+link, its routing and registry rows, a reviewer's counters and threads). Only the series' ``SHARE`` pointer keeps the
+id itself (``RAW_SHARE_ID_FIELD``), so ``GET …/share`` still answers the path, and only while the link is active: a
+revoke deletes the pointer, the first read after expiry removes the id (``current_share``), and the pointer's ``ttl``
+(the link's expiry, with ``-c enableProjectsTtl=true``) removes it from a series no one reads again. A link made
+before keeps its raw id as its stored id (no migration) and works until it expires (the legacy window, at most
+``MAX_EXPIRY_DAYS``); every reader of stored ids takes both shapes (``is_stored_share_id``).
 """
 from __future__ import annotations
 
-import hashlib
 import secrets
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -68,13 +77,18 @@ from shared.review_share_audience import (
     MODE_ANYONE,
     MODE_LIST,
     MODES,
+    RAW_SHARE_ID_FIELD,
     is_active,
     is_share_id,
+    is_share_key_id,
+    is_stored_share_id,
+    link_digest,
     routed_share,
     share_admits,
+    share_key_id,
 )
 from shared.workspace_config import get_scoped_item
-from shared.ws_repo import WorkspaceScope, read_share_route, release_share_route, route_share_id
+from shared.ws_repo import WorkspaceScope, find_share_route, release_share_route, route_share_id
 
 DEFAULT_EXPIRY_DAYS: Final = 30
 MAX_EXPIRY_DAYS: Final = 90
@@ -130,12 +144,17 @@ def _audience(raw: object) -> dict[str, Any]:
 
 
 def share_view(item: Mapping[str, Any]) -> dict[str, Any]:
-    """A link as its project's team sees it (the SPA builds the full URL from its own origin)."""
-    view = {key: item.get(key) for key in (
-        'share_id', 'series_id', 'document_type', 'base_title', 'audience', 'created_at', 'created_by_name',
-        'expires_at', 'revoked',
-    )}
-    view['path'] = f'{REVIEW_PATH_PREFIX}{item.get("share_id", "")}'
+    """A link as its project's team sees it (the SPA builds the full URL from its own origin): ``current_share``'s or
+    ``create_share``'s answer, whose ``RAW_SHARE_ID_FIELD`` is the link's id (its ``share_id`` the stored one, never
+    shown)."""
+    raw = item.get(RAW_SHARE_ID_FIELD)
+    share_id = raw if is_share_id(raw) else ''
+    view: dict[str, Any] = {'share_id': share_id}
+    view.update({key: item.get(key) for key in (
+        'series_id', 'document_type', 'base_title', 'audience', 'created_at', 'created_by_name', 'expires_at',
+        'revoked',
+    )})
+    view['path'] = f'{REVIEW_PATH_PREFIX}{share_id}'
     view['active'] = is_active(item, _now_epoch())
     return plain(view)
 
@@ -151,11 +170,49 @@ def _get(table: Any, key: Mapping[str, str], workspace: WorkspaceScope | None) -
 
 def current_share(table: Any, project_id: str, series_id: str, *,
                   workspace: WorkspaceScope | None) -> dict[str, Any] | None:
-    """The series' active link, or None (the workspace's series when given)."""
-    index = _get(table, _index_key(project_id, series_id, workspace), workspace)
-    share_id = index.get('share_id') if index else None
-    share = _get(table, review_link_key(share_id, workspace=workspace), workspace) if is_share_id(share_id) else None
-    return share if is_active(share, _now_epoch()) else None
+    """The series' active link, with its id beside it (``RAW_SHARE_ID_FIELD``, for ``share_view``), or None (the
+    workspace's series when given). A pointer whose link is no longer active loses the id it still holds
+    (``_forget_raw_id``): an expired link's id is kept nowhere from then on."""
+    pointer = _index_key(project_id, series_id, workspace)
+    index = _get(table, pointer, workspace)
+    stored = index.get('share_id') if index else None
+    if index is None or not is_stored_share_id(stored):
+        return None
+    share = _get(table, review_link_key(stored, workspace=workspace), workspace)
+    raw = _raw_id(index, stored)
+    if not is_active(share, _now_epoch()):
+        _forget_raw_id(table, pointer, index, workspace)
+        return None
+    if share is None or raw is None:
+        return None
+    return {**share, RAW_SHARE_ID_FIELD: raw}
+
+
+def _raw_id(index: Mapping[str, Any], stored: str) -> str | None:
+    """The link's id a series' pointer gives: its ``RAW_SHARE_ID_FIELD`` when it is the id of the stored hash (a link
+    made since 8.00.00), the stored id itself for a link made before (the legacy window); None otherwise."""
+    if not is_share_key_id(stored):
+        return stored if is_share_id(stored) else None
+    raw = index.get(RAW_SHARE_ID_FIELD)
+    return raw if is_share_id(raw) and share_key_id(raw) == stored else None
+
+
+def _forget_raw_id(table: Any, pointer: Mapping[str, str], index: Mapping[str, Any],
+                   workspace: WorkspaceScope | None) -> None:
+    """Remove the id from the pointer ``index`` (at ``pointer``) whose link is no longer active (expired; a revoke
+    deletes the pointer), only while it still names that link and holds it: a new link's pointer, put meanwhile, is left
+    alone. A legacy pointer holds no ``RAW_SHARE_ID_FIELD`` (its link's rows keep the id in their keys until they go)."""
+    if RAW_SHARE_ID_FIELD not in index:
+        return
+    try:
+        scoped_calls(table, workspace).update_item(
+            Key=dict(pointer), UpdateExpression='REMOVE #raw',
+            ConditionExpression='share_id = :id AND attribute_exists(#raw)',
+            ExpressionAttributeNames={'#raw': RAW_SHARE_ID_FIELD},
+            ExpressionAttributeValues={':id': index['share_id']})
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
 
 
 def create_share(table: Any, *, project_id: str, series: Mapping[str, str], document_id: str,
@@ -168,7 +225,9 @@ def create_share(table: Any, *, project_id: str, series: Mapping[str, str], docu
         return existing, False
     now = datetime.now(UTC)
     expires = _now_epoch() + int(values['expires_in_days']) * SECONDS_PER_DAY
-    share_id = new_share_id()
+    raw_id = new_share_id()
+    # Every row is keyed by the stored id, the id's hash (the module docstring); the id itself only on the pointer.
+    share_id = share_key_id(raw_id)
     item = {
         **review_link_key(share_id, workspace=workspace), 'share_id': share_id, 'project_id': project_id,
         'document_id': document_id,
@@ -179,7 +238,7 @@ def create_share(table: Any, *, project_id: str, series: Mapping[str, str], docu
         'ttl': expires + KEPT_AFTER_EXPIRY_SECONDS,
     }
     index = {**_index_key(project_id, series['series_id'], workspace), 'share_id': share_id,
-             'updated_at': now.isoformat()}
+             RAW_SHARE_ID_FIELD: raw_id, 'updated_at': now.isoformat(), 'ttl': expires}
     entries = [
         {'Put': {'TableName': table.name, 'Item': item, 'ConditionExpression': 'attribute_not_exists(pk)'}},
         {'Put': {'TableName': table.name, 'Item': index}},
@@ -205,7 +264,7 @@ def create_share(table: Any, *, project_id: str, series: Mapping[str, str], docu
                 raise ConflictError(PROJECT_BEING_DELETED) from error
             raise ConflictError('The review link changed meanwhile; reload and try again') from error
         raise
-    return item, True
+    return {**item, RAW_SHARE_ID_FIELD: raw_id}, True
 
 
 def registry_ttl(link_ttl: int) -> int:
@@ -243,10 +302,11 @@ def _deployment_rows(table: Any, project_id: str, series_id: str, share_id: str,
 
 def revoke_share(table: Any, project_id: str, series_id: str, actor_name: str, *,
                  workspace: WorkspaceScope | None) -> bool:
-    """Turn off the series' link (kept as revoked); False when there was none (the workspace's series when given)."""
+    """Turn off the series' link (kept as revoked); False when there was none (the workspace's series when given). The
+    pointer, which holds the link's id, is deleted."""
     index = _get(table, _index_key(project_id, series_id, workspace), workspace)
     share_id = index.get('share_id') if index else None
-    if not is_share_id(share_id):
+    if not is_stored_share_id(share_id):
         return False
     calls = scoped_calls(table, workspace)
     try:
@@ -273,16 +333,17 @@ def not_being_deleted(table_name: str, project_id: str, *, workspace: WorkspaceS
 
 @dataclass(frozen=True)
 class ProjectLink:
-    """One of a project's review links (the deployment's, or a workspace's since 3h-S4 part 2): its id and the series
-    it shares."""
+    """One of a project's review links (the deployment's, or a workspace's since 3h-S4 part 2): its stored id (the id's
+    hash since 8.00.00, a legacy link's id) and the series it shares."""
 
     share_id: str
     series_id: str
 
     @property
     def digest(self) -> str:
-        """The link's id as an audit row names it: a digest, never the id, which is the secret its URL carries."""
-        return hashlib.sha256(self.share_id.encode()).hexdigest()[:24]
+        """The link's id as an audit row names it: a digest, never the id, which is the secret its URL carries; the same
+        for both stored shapes (shared/review_share_audience.py ``link_digest``)."""
+        return link_digest(self.share_id)
 
     def audit_target(self, project_id: str) -> dict[str, str]:
         """What its delete's audit row names (no content, shared/delete_audit.py): the project and the link's
@@ -322,12 +383,12 @@ def _project_links(table: Any, project_id: str, registry_pk: str, series_ids: It
     for row in iter_query(table, {'KeyConditionExpression': Key('pk').eq(registry_pk),
                                   'FilterExpression': Attr('project_id').eq(project_id), 'ConsistentRead': True}):
         share_id, series_id = row.get('sk'), row.get('series_id')
-        if is_share_id(share_id) and isinstance(series_id, str) and series_id:
+        if is_stored_share_id(share_id) and isinstance(series_id, str) and series_id:
             found.setdefault(share_id, series_id)
     for series_id in sorted(set(series_ids)):
         index = _get(table, _index_key(project_id, series_id, workspace), workspace)
         share_id = index.get('share_id') if index else None
-        if is_share_id(share_id):
+        if is_stored_share_id(share_id):
             found.setdefault(share_id, series_id)
     return [ProjectLink(share_id, series_id) for share_id, series_id in sorted(found.items())]
 
@@ -356,8 +417,9 @@ def delete_workspace_link(table: Any, project_id: str, link: ProjectLink, *, wor
 
 
 def _delete_pointer(table: Any, project_id: str, link: ProjectLink, workspace: WorkspaceScope | None) -> None:
-    """The series' ``SHARE`` pointer, only while it names this link (a revoked link's series may point elsewhere), in
-    ``workspace`` (None: the deployment's, the table itself as before)."""
+    """The series' ``SHARE`` pointer, only while it names this link (a revoked link's series may point elsewhere; its
+    ``share_id`` is the link's stored id, either shape), in ``workspace`` (None: the deployment's, the table itself as
+    before)."""
     try:
         scoped_calls(table, workspace).delete_item(
             Key=_index_key(project_id, link.series_id, workspace), ConditionExpression='share_id = :id',
@@ -371,19 +433,19 @@ def require_share_for(table: Any, share_id: str, email_lc: str, *,
                       workspace_active: Callable[[WorkspaceScope], bool] | None,
                       ) -> tuple[dict[str, Any], WorkspaceScope | None]:
     """The active link when it admits ``email_lc``, and the workspace it is kept in (None: the deployment's); 404
-    (one message) for anything else. The id alone names it (shared/ws_repo.py ``read_share_route``: the one GetItem
-    sent before for a deployment's link); a routing row's link is read from the workspace it names, and nowhere else,
-    only once ``workspace_active`` says that workspace is ``active`` (since 3h-S5: a workspace being deleted, or gone,
+    (one message) for anything else. The id alone names it, hashed before any read (since 8.00.00, G78:
+    shared/ws_repo.py ``find_share_route``, the hashed key first, then a legacy link's raw one); a routing row's link
+    is read from the workspace it names, and nowhere else, only once ``workspace_active`` says that workspace is ``active`` (since 3h-S5: a workspace being deleted, or gone,
     answers the same 404 before anything of it is read, so nothing is written there either; a caller must say which
     check it makes, and one that passes None serves no workspace's link), and kept only when it is that id's (``routed_share``); a routing row naming
     anything but a workspace refuses."""
     if not is_share_id(share_id):
         raise NotFoundError(LINK_GONE)
-    share, workspace = read_share_route(table, share_id)
+    stored, (share, workspace) = find_share_route(table, share_id)
     if workspace is not None:
         if workspace_active is None or not workspace_active(workspace):
             raise NotFoundError(LINK_GONE)
-        share = routed_share(share_id, _get(table, review_link_key(share_id, workspace=workspace), workspace))
+        share = routed_share(stored, _get(table, review_link_key(stored, workspace=workspace), workspace))
     if share is None or not share_admits(share, email_lc, _now_epoch()):
         raise NotFoundError(LINK_GONE)
     return share, workspace
@@ -401,11 +463,14 @@ def reviewer_digest(email_lc: str) -> str:
 
 
 def count_reviewer_write(table: Any, share_id: str, email_lc: str, *, workspace: WorkspaceScope | None) -> None:
-    """One more reviewer write today; 429 ``rate_limited`` past the daily budget (the link's workspace when given)."""
+    """One more reviewer write today on the link whose id is ``share_id`` (as presented); 429 ``rate_limited`` past the
+    daily budget (the link's workspace when given). The counter is keyed by the id's hash (8.00.00, G78), a legacy
+    link's too, so no counter's key holds a link's id."""
     day = datetime.now(UTC).strftime('%Y-%m-%d')
     try:
         scoped_calls(table, workspace).update_item(
-            Key={'pk': reviewer_rate_pk(share_id, reviewer_digest(email_lc), workspace=workspace), 'sk': day},
+            Key={'pk': reviewer_rate_pk(share_key_id(share_id), reviewer_digest(email_lc), workspace=workspace),
+                 'sk': day},
             UpdateExpression='ADD n :one SET #ttl = :ttl',
             ConditionExpression='attribute_not_exists(n) OR n < :max',
             ExpressionAttributeNames={'#ttl': 'ttl'},

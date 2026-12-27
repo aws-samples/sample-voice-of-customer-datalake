@@ -9,7 +9,8 @@ review link needs EDIT. Deleting a thread is its author's, or an editor's.
 
 ``/review/{share_id}…`` (the BOARD authorizer: the app pool and the board pool, api-gateway.ts).
 The middleware does not gate these (no project in the path); every route here re-reads the link and
-admits the caller's VERIFIED email (``shared.document_share.require_share_for``). A reviewer reads
+admits the caller's VERIFIED email (``shared.document_share.require_share_for``, which hashes the presented id before
+any read: links are stored by their hash since 8.00.00, G78). A reviewer reads
 the newest version of the series and their own threads, and comments or replies on them, within a
 daily budget. A reviewer never sees another reviewer's threads, the team's internal threads, or any
 address but their own.
@@ -49,6 +50,7 @@ from shared.logging import tracer
 from shared.project_access import LEVEL_EDIT, Caller, ProjectAccess, claim_text, claims_from_event
 from shared.project_request_scope import held_scope
 from shared.request_body import json_object_body
+from shared.review_share_audience import share_key_id
 from shared.tables import configured_table, get_projects_table, get_workspaces_table
 from shared.ws_repo import WorkspaceScope, WorkspaceStatusCache, workspace_is_active
 
@@ -339,7 +341,7 @@ def create_review_comment(share_id: str):
     item = comments.thread_item(
         project_id=str(share['project_id']), series_id=str(share['series_id']), document=document,
         author=comments.reviewer_author(viewer.email, viewer.name), text=values['text'], anchor=values['anchor'],
-        share_id=share_id, workspace=workspace)
+        share_id=share_key_id(share_id), workspace=workspace)
     comments.put_thread(_table(), item, workspace=workspace)
     return {'thread': comments.thread_view(item, team=False)}
 

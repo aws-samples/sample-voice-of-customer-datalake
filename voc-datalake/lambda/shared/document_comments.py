@@ -65,6 +65,7 @@ from shared.project_writes import (
 )
 from shared.prompt_safety import injection_findings
 from shared.request_body import validated_text
+from shared.review_share_audience import is_share_key_id
 from shared.scoped_query import iter_partition
 from shared.timestamps import now_iso
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
@@ -212,7 +213,11 @@ def reviewer_author(email_lc: str, name: str = '') -> dict[str, str]:
 def thread_item(*, project_id: str, series_id: str, document: Mapping[str, Any], author: Mapping[str, Any],
                 text: str, anchor: Mapping[str, str] | None, share_id: str = '',
                 extra: Mapping[str, Any] | None = None, workspace: WorkspaceScope | None) -> dict[str, Any]:
-    """A new thread row on the version ``document`` (in the workspace's series partition when given)."""
+    """A new thread row on the version ``document`` (in the workspace's series partition when given). ``share_id``, for
+    a reviewer's thread, is the STORED id of the link it came through, the id's hash (8.00.00, G78: shared/
+    review_share_audience.py ``share_key_id``); the id itself, the link's secret, is refused (ValueError)."""
+    if share_id and not is_share_key_id(share_id):
+        raise ValueError("a thread names its review link by the link's stored (hashed) id")
     moment = datetime.now(UTC)
     comment_id = new_comment_id(moment)
     at = moment.isoformat()
