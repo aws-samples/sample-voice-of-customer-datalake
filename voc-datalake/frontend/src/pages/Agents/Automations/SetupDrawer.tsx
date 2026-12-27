@@ -30,6 +30,7 @@ import { agentsPath } from '../agentsPaths'
 import { FailingChecks } from '../ReadinessChecks'
 import { RUN_LANGUAGES } from '../startRunRules'
 import { DrawerReadiness, StepTitle } from './DrawerReadiness'
+import { isReviewFlowRefusal } from './reviewFlowRefusal'
 import { useSetupDrawerForm } from './useSetupDrawerForm'
 import type { SetupForm } from './useSetupDrawerForm'
 import type { ReactNode, RefObject } from 'react'
@@ -110,11 +111,13 @@ function LanguageAndBudget({ form, budgetIssue, fieldRef, onChange }: Readonly<{
   )
 }
 
-/** The refusal of a save or an Enable: the failing checks a 409 names, else the server's words. */
+/** The refusal of a save or an Enable: the failing checks a 409 names, (8.00.00) a flow that reviews a pull request in
+ *  the app's words, else the server's. */
 function SaveError({ error }: Readonly<{ error: unknown }>) {
   const { t } = useTranslation('agents')
   const failing = failingChecksOf(error)
   if (failing !== null && failing.length > 0) return <FailingChecks checks={failing} />
+  if (isReviewFlowRefusal(error)) return <p role="alert" className="text-[12px] text-danger">{t('automations.reviewFlow')}</p>
   return <p role="alert" className="text-[12px] text-danger">{serverReason(error) ?? t('engineeringAgent.setupFailed')}</p>
 }
 

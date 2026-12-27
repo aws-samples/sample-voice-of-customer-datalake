@@ -102,6 +102,7 @@
       "saved": "Die Einrichtung von {{name}} wurde gespeichert."
     },
     "pauseFailed": "Die Automatisierung konnte nicht pausiert oder fortgesetzt werden.",
+    "reviewFlow": "Dieser Flow prüft einen Pull Request: Nur ein Administrator startet ihn, mit „Lauf starten“ und der Nummer des Pull Requests. Eine Automatisierung führt ihn nie aus, wählen Sie also einen anderen Flow.",
     "groups": {
       "engineering": {
         "title": "Engineering-Automatisierungen",

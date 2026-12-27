@@ -107,6 +107,7 @@
       "saved": "A configuração de {{name}} foi salva."
     },
     "pauseFailed": "Não foi possível pausar ou retomar a automação.",
+    "reviewFlow": "Este fluxo revê um pull request: só um administrador o inicia, com Iniciar uma execução e o número do pull request. Uma automação nunca o executa, por isso escolha outro fluxo.",
     "groups": {
       "engineering": {
         "title": "Automações de engenharia",

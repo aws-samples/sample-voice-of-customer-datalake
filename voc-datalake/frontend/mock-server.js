@@ -3542,6 +3542,8 @@ const AGENT_EDITABLE_FIELDS = ['name', 'description', 'enabled', 'owner_sub', 's
 const BUG_FIXER_FLOW_ID = 'wf_b0f1e2d3c4a5';
 const ISSUE_TRIAGE_FLOW_ID = 'wf_17a9e5c3b2d0';
 const FEATURE_BUILDER_FLOW_ID = 'wf_fe4b1d2c3a5e';
+// (8.00.00) A saved PR review flow, from its template: an automation's Run another flow lists it, and refuses it.
+const PR_REVIEW_FLOW_ID = 'wf_9c1d2e3f4a5b';
 const SEEDED_MONTHLY_BUDGET_USD = 50;
 const NOT_SET_UP = "set the agent up first: its repository connection, its language and its flow's monthly budget (Agents → Connections adds a connection)";
 const WORKFLOW_NODE_TYPES = new Set([
@@ -3758,7 +3760,8 @@ storeMockWorkflow(SAMPLE_FLOW_ID, sampleEngineeringFlow(), { at: daysAgo(3) });
 // The seeded engineering agents' flows, from the default engineering flow templates (agent_seed.py: each its
 // automation's flow, named for the agent, with its monthly budget).
 for (const [workflowId, templateId, name] of [[BUG_FIXER_FLOW_ID, 'bug-hunt-and-fix', 'Bug fixer workflow'],
-  [FEATURE_BUILDER_FLOW_ID, 'feature', 'Feature builder workflow'], [ISSUE_TRIAGE_FLOW_ID, 'issue-triage', 'Issue triage workflow']]) {
+  [FEATURE_BUILDER_FLOW_ID, 'feature', 'Feature builder workflow'], [ISSUE_TRIAGE_FLOW_ID, 'issue-triage', 'Issue triage workflow'],
+  [PR_REVIEW_FLOW_ID, 'pr-review', 'PR review']]) {
   const template = ENGINEERING_TEMPLATES.find((entry) => entry.template_id === templateId);
   storeMockWorkflow(workflowId, { ...structuredClone(template.definition), name, budget: { monthly_usd: SEEDED_MONTHLY_BUDGET_USD } },
     { at: daysAgo(1) });
@@ -3875,6 +3878,22 @@ function agentFieldsError(body, agent = null) {
   return engineeringSettingsError(body.engineering);
 }
 
+// (8.00.00) An engineering automation on a flow that reviews a pull request (its inputs take a pull_request_ref, as
+// shared/engineering_agent_runs.py reviews_pull_request reads them) is refused at a save that picks the flow or turns it
+// on (400) and at an Enable (409), with the code the web app reads (agents_handler.py _refuse_review_flow).
+const REVIEW_FLOW_REFUSAL = { success: false, code: 'review_flow_needs_a_person', error: "this flow reviews a pull request: only an administrator starts it, with Start a run and the pull request's number, and an automation never runs it: choose another flow" };
+function mockFlowReviews(workflowId) {
+  const entry = mockWorkflows.get(workflowId);
+  const inputs = entry ? currentRevision(entry).definition.inputs : null;
+  return isPlainObject(inputs) && Object.values(inputs).some((spec) => isPlainObject(spec) && spec.type === 'pull_request_ref');
+}
+function reviewFlowSave(agent, body) {
+  const engineering = ('engineering' in body ? body.engineering : agent.engineering) != null;
+  const workflowId = body.workflow_id ?? agent.workflow_id;
+  const moved = 'workflow_id' in body && body.workflow_id !== agent.workflow_id;
+  return engineering && (moved || (body.enabled === true && !agent.enabled)) && mockFlowReviews(workflowId);
+}
+
 /** An engineering agent is enabled only once it is set up (agents_handler.py _check_engineering). */
 function engineeringSetUp(agent) {
   const settings = agent.engineering;
@@ -3930,6 +3949,7 @@ function createMockAgent(agents, body) {
   if (!MOCK_AGENTS_ADMIN) return AGENTS_FORBIDDEN;
   const error = agentFieldsError(body) ?? (typeof body?.name === 'string' ? null : 'name is required');
   if (error) return [400, { success: false, error }];
+  if (body.engineering != null && mockFlowReviews(body.workflow_id)) return [400, REVIEW_FLOW_REFUSAL];
   const stamp = new Date().toISOString();
   const agent = {
     ...defaultAgentFields(), ...body, enabled: false, workflow_id: body.workflow_id ?? 'wf_default',
@@ -3973,11 +3993,13 @@ function routeAgentItem(req, agent, action, body) {
   if (req.method === 'PUT' && !action) {
     const error = agentFieldsError(body, agent);
     if (error) return [400, { success: false, error }];
+    if (reviewFlowSave(agent, body)) return [400, REVIEW_FLOW_REFUSAL];
     Object.assign(agent, body, { updated_at: stamp });
     return [200, { agent: agentView(agent) }];
   }
   if (req.method === 'POST' && (action === 'enable' || action === 'disable')) {
     const enabling = action === 'enable';
+    if (enabling && agent.engineering && mockFlowReviews(agent.workflow_id)) return [409, REVIEW_FLOW_REFUSAL];
     if (enabling && agent.engineering && !engineeringSetUp(agent)) return [400, { success: false, error: NOT_SET_UP }];
     // (7.50.00: an engineering agent's Enable waits for the readiness checks a run needs: 409 with the failing ones)
     const refused = enabling && agent.engineering && !agent.enabled ? readinessRefusal(agent) : null;

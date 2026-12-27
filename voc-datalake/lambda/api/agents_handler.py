@@ -420,6 +420,15 @@ def _require_workflow(workflow_id: str, *, engineering: bool = False, context: W
         raise ValidationError('an engineering agent runs an engineering flow: pick one')
 
 
+def _refuse_review_flow(workflow_id: str, context: WorkspaceContext | None,
+                        error: type[ValidationError] | type[ConflictError]) -> None:
+    """(8.00.00) An engineering automation on a flow that reviews a pull request is refused (``error``: 400 at a save,
+    409 at an Enable; code ``review_flow_needs_a_person``): only an administrator starts such a flow, with Start a run
+    and the pull request's number, so an automation on it could never run (every due tick would be refused)."""
+    if eng_runs.stored_flow_reviews(_find_workflow(workflow_id, context=context)):
+        raise error(eng_runs.REVIEW_FLOW_AUTOMATION, code=eng_runs.REVIEW_FLOW_CODE)
+
+
 # --------------------------------------------------------------------------
 # Engineering agents (7.47.00, docs/autonomous-agents.md "Engineering agents"): an agent with ``engineering``
 # settings runs an engineering flow on a stored repository connection, as the administrator who enabled it. Its runs
@@ -627,6 +636,8 @@ def create_agent():
         fields['workflow_id'] = _default_workflow_for(fields['name'], caller, context)
     else:
         _require_workflow(fields['workflow_id'], engineering=engineering, context=context)
+        if engineering:
+            _refuse_review_flow(fields['workflow_id'], context, ValidationError)
     _check_engineering(fields, enabling=False)
     if engineering and fields['owner_sub'] is not None:
         raise ValidationError(RUNS_AS_ENABLER)
@@ -662,8 +673,12 @@ def update_agent(agent_id: str):
     engineering = fields['engineering'] is not None
     if fields['workflow_id'] is None:
         fields['workflow_id'] = existing.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID
-    if fields['workflow_id'] != existing.get('workflow_id') or engineering != store.is_engineering_agent(existing):
+    moved = fields['workflow_id'] != existing.get('workflow_id') or engineering != store.is_engineering_agent(existing)
+    if moved:
         _require_workflow(fields['workflow_id'], engineering=engineering, context=context)
+    if engineering and (moved or (fields['enabled'] is True and existing.get('enabled') is not True)):
+        # (8.00.00: a save that picks such a flow or turns the automation on; one saved before stays editable while off)
+        _refuse_review_flow(str(fields['workflow_id']), context, ValidationError)
     _check_engineering(fields, enabling=False)
     if engineering and 'owner_sub' in body:
         raise ValidationError(RUNS_AS_ENABLER)
@@ -726,6 +741,7 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
         # leave one whose owner an erasure cleared, or who is not in default, off for good.
         _start_checks({**agent, **change}, context)
     if enabled and store.is_engineering_agent(agent):
+        _refuse_review_flow(str(agent.get('workflow_id') or ''), context, ConflictError)
         fields = store.normalize_agent({}, _categories(context), base=agent)
         _check_engineering(fields, enabling=True)
         if agent.get('enabled') is not True or not agent.get('owner_sub'):   # (7.462.00: one on, with no owner, too)

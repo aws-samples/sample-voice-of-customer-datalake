@@ -145,6 +145,15 @@ PULL_REQUEST_INPUT: Final = 'pull_request_ref'
 #: (8.00.00) Why an engineering agent never starts such a flow: no trigger of its names a pull request.
 REVIEW_BY_START: Final = ('a flow that reviews a pull request starts from Start a run with the pull request\'s number: '
                           'an engineering agent does not start it')
+#: (8.00.00) The code of an automation refused for such a flow: its save (400) and its Enable (409) in the Agents API,
+#: and its start (409, ``start_request``), so no automation is ever left on a flow it cannot run.
+REVIEW_FLOW_CODE: Final = 'review_flow_needs_a_person'
+#: (8.00.00) The heartbeat's named skip of an automation saved on such a flow before its save was refused.
+REVIEW_FLOW_SKIP: Final = 'review_flow'
+#: (8.00.00) What an automation's save or Enable on such a flow is refused with.
+REVIEW_FLOW_AUTOMATION: Final = ('this flow reviews a pull request: only an administrator starts it, with Start a '
+                                 'run and the pull request\'s number, and an automation never runs it: choose another '
+                                 'flow')
 
 
 def reviews_pull_request(definition: Mapping[str, Any]) -> bool:
@@ -155,6 +164,13 @@ def reviews_pull_request(definition: Mapping[str, Any]) -> bool:
     declared = isinstance(inputs, Mapping) and any(
         isinstance(spec, Mapping) and spec.get('type') == PULL_REQUEST_INPUT for spec in inputs.values())
     return declared or bool(pr_pages_review_maps(definition))
+
+
+def stored_flow_reviews(workflow: Mapping[str, Any] | None) -> bool:
+    """(8.00.00) Whether a stored workflow's CURRENT row holds a flow that reviews a pull request
+    (``reviews_pull_request`` on its stored definition; False for none or one that does not decode)."""
+    definition = workflow_schema.decode_definition(workflow.get('definition')) if workflow is not None else None
+    return isinstance(definition, Mapping) and reviews_pull_request(definition)
 
 
 #: Why a flow is never started with its calls in it (the runtime has no ``call_flow`` step to run).
@@ -397,7 +413,7 @@ def start_request(plan: StartPlan) -> dict[str, Any]:
     if plan.flow.calls:
         raise ConflictError(UNEXPANDED)
     if plan.flow.reviews:
-        raise ConflictError(REVIEW_BY_START)
+        raise ConflictError(REVIEW_BY_START, code=REVIEW_FLOW_CODE)
     request: dict[str, Any] = {
         'action': 'start_run', 'run_id': plan.run_id, 'flow': plan.workflow_id,
         'flow_definition': plan.flow.definition, 'flow_revision': plan.flow.revision,

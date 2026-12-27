@@ -107,6 +107,7 @@
       "saved": "Se guardó la configuración de {{name}}."
     },
     "pauseFailed": "No se pudo pausar ni reanudar la automatización.",
+    "reviewFlow": "Este flujo revisa una pull request: solo un administrador lo inicia, con Iniciar una ejecución y el número de la pull request. Una automatización nunca lo ejecuta, así que elija otro flujo.",
     "groups": {
       "engineering": {
         "title": "Automatizaciones de ingeniería",

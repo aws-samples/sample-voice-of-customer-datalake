@@ -23,6 +23,7 @@ import { FlowInspector } from '../../components/WorkflowEditor/FlowInspector'
 import type { FlowSelection } from '../../components/WorkflowEditor/FlowCanvas'
 import { DEFAULT_WORKFLOW_ID, workflowsApi, workflowsKeys } from '../../api/workflowsApi'
 import { isEngineeringAgent } from '../../api/agentsApi'
+import { isReviewFlowRefusal } from './Automations/reviewFlowRefusal'
 import { useAgentMutations } from './useAgents'
 import { workflowPath } from './workflowPaths'
 import type { Agent } from '../../api/agentsApi'
@@ -57,7 +58,8 @@ function RunAnotherFlow({ agent, current }: Readonly<{ agent: Agent; current: st
         face={<>{t('detail.flow.another')} <ChevronDown size={14} aria-hidden="true" /></>}
         entries={flows.map((flow) => ({ kind: 'action', id: flow.workflow_id, label: flow.name, icon: Workflow, onSelect: () => { setNotice(''); update.reset(); setChosen(flow) } }))} />
       {notice !== '' && <p role="status" className="w-full text-[12px] text-ok">{notice}</p>}
-      {update.isError && <p role="alert" className="w-full text-[12px] text-danger">{t('editor.switchFailed')}</p>}
+      {update.isError && <p role="alert" className="w-full text-[12px] text-danger">
+        {isReviewFlowRefusal(update.error) ? t('automations.reviewFlow') : t('editor.switchFailed')}</p>}
       <ConfirmModal isOpen={chosen !== null} title={t('editor.switchTitle')}
         message={t('detail.flow.switchMessage', { name: agent.name, flow: chosen?.name ?? '' })}
         confirmLabel={t('editor.switchConfirm')} cancelLabel={t('common.cancel')} variant="warning"

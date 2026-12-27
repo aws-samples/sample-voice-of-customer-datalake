@@ -112,6 +112,7 @@
       "saved": "Zapisano konfigurację {{name}}."
     },
     "pauseFailed": "Nie udało się wstrzymać ani wznowić automatyzacji.",
+    "reviewFlow": "Ten przepływ przegląda pull request: uruchamia go tylko administrator, przez Uruchom przebieg z numerem pull requesta. Automatyzacja nigdy go nie uruchamia, więc wybierz inny przepływ.",
     "groups": {
       "engineering": {
         "title": "Automatyzacje inżynierskie",

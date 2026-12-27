@@ -297,6 +297,12 @@
         "body": {
           "description": "x"
         }
+      },
+      {
+        "path": "/agents/ag_b0f1e2d3c4a5",
+        "body": {
+          "workflow_id": "wf_9c1d2e3f4a5b"
+        }
       }
     ]
   },

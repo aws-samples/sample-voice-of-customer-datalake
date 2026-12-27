@@ -107,6 +107,7 @@
       "saved": "La configuration de {{name}} a été enregistrée."
     },
     "pauseFailed": "L'automatisation n'a pas pu être mise en pause ni reprise.",
+    "reviewFlow": "Ce flux examine une pull request : seul un administrateur le lance, avec Lancer une exécution et le numéro de la pull request. Une automatisation ne l’exécute jamais : choisissez un autre flux.",
     "groups": {
       "engineering": {
         "title": "Automatisations d'ingénierie",

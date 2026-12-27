@@ -581,7 +581,11 @@ way (`shared/engineering_agent_runs.py` `reviews_pull_request`), and so does a P
   request's head commit and records it on META's `review` (`{host, number, url, commit, base}`, and `instance` on a
   self-managed GitLab, whose merge request address is then on that instance, the run's `gitlab_host`;
   `engineering/run_links.py` `ReviewLink`). A Restart keeps the review on the same commit; a Restart on the branch's
-  head is refused (start a new review for a newer head). An engineering agent never starts such a flow (409).
+  head is refused (start a new review for a newer head). An engineering agent never starts such a flow (409), so an
+  automation is never put on one: a save that picks such a flow or turns the automation on is 400 and an Enable 409,
+  code `review_flow_needs_a_person` (`api/agents_handler.py` `_refuse_review_flow`; the app says so where the
+  automation is set up, enabled or moved to another flow), and one saved on it before is the heartbeat's named skip
+  `review_flow` on every due tick, never an error.
 - **Map.** `map` by `pr_files` (cap 50): the coordinator counts the changed files' pages and records them.
 - **Review.** One PR reviewer per group: it reads its group with `read_pull_request_files` (its own page only) and the
   whole files with `read_file` (the checkout is the pull request's head), writes its findings and its verdict. A
