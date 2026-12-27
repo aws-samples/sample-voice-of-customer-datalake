@@ -157,7 +157,7 @@
     "all": "Alle Kategorien",
     "some": "Beobachtet: {{list}}",
     "sources": "Nur diese Quellen",
-    "sourcesHint": "Keine auswählen, um alle Quellen zu beobachten. Ein Schwellenwert-Auslöser zählt dann nur diese Quellen, pro Kategorie."
+    "sourcesHint": "Keine auswählen, um alle Quellen zu beobachten. Ein Schwellenwert-Auslöser zählt dann nur diese Quellen."
   },
   "list": {
     "createHint": "Er wird deaktiviert mit einer eigenen, bearbeitbaren Kopie des Workflows „Bewertungen → Prototyp“ erstellt. Konfigurieren Sie Auslöser und Workflow und aktivieren Sie ihn dann.",

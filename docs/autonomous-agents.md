@@ -407,7 +407,7 @@ Pause and Resume are also in the automation's ⋯ menu, on its row and on its pa
 |---|---|
 | `new_reviews` | ≥ `min_new` in-scope reviews since the agent's cursor, and `cooldown_hours` have passed; an engineering agent counts only those of its kind (`dimensions.feedback_type`) |
 | `schedule` | every 12 h / 24 h / cron, in the agent's timezone |
-| `threshold` | `count` reviews per category or subcategory within `window_days` (the aggregator's `METRIC#daily_category#{cat}` and `METRIC#daily_subcategory#{cat}#{sub}` rows); with `scope.sources` (8.00.00) only the scope's sources, per category (below); an engineering agent with none of its kind in the window skips (`no_bug_reports`, `no_feature_requests`) and its baseline moves on |
+| `threshold` | `count` reviews per category or subcategory within `window_days` (the aggregator's `METRIC#daily_category#{cat}` and `METRIC#daily_subcategory#{cat}#{sub}` rows); with `scope.sources` (8.00.00) only the scope's sources, per category or per subcategory (below); an engineering agent with none of its kind in the window skips (`no_bug_reports`, `no_feature_requests`) and its baseline moves on |
 | `github_issue` (engineering agents with a GitHub connection) | an open issue of the connection's repository, ingested by the [GitHub Issues connector](github-issues.md) within `lookback_days` (1-30, default 7), classified as the agent's kind (or triaged as it, `requires_triage`; any kind for a `triage` stage) and in scope, that may start a run (below); at most one such trigger per agent |
 
 `scope.sources` (any agent): the `source_platform` ids its reviews must come from, at most 20 (none: every
@@ -417,16 +417,23 @@ subcategories, those subcategories only; the persona, research and document jobs
 `subcategories` pairs (`[{category, name}]`, `shared/subcategory_scope.py`, a document's `feedback_subcategories`),
 which their read applies to every review, so a subcategory scope never reads its whole category.
 
-**A `threshold` with `scope.sources`** (8.00.00, `agents/heartbeat/sourced_threshold.py`) counts only those sources:
-each category's per-source counters (`METRIC#daily_source_category_sentiment#{source}#{cat}#{label}`, the aggregator's,
-one per source and sentiment label) summed day by day over the scope's sources and the four labels, in the
-deployment's keys or the workspace's (`WS#{ws}#METRIC#…`), exactly as the category counter is read without sources.
-These counters have no subcategory, so with sources the trigger is per `category` and the scope names no subcategory
-(400 otherwise, and the Triggers tab warns). Each tick reads at most 800 of these partitions per agent (one per source,
-category and label: 20 sources and 10 categories); the categories past that are not read, logged, and counted in the
-run's `trigger_detail.unread_buckets`. A trigger without sources reads the category counters as before.
+**A `threshold` with `scope.sources`** (8.00.00, `agents/heartbeat/sourced_threshold.py`) counts only those sources,
+from the aggregator's per-source counters summed day by day over the scope's sources, in the deployment's keys or the
+workspace's (`WS#{ws}#METRIC#…`), exactly as the category and subcategory counters are read without sources:
 
-The per-source counters start with 8.00.00. A day before the scope's `METRIC#meta` / `source_counters_from` row (the
+- a category bucket from `METRIC#daily_source_category_sentiment#{source}#{cat}#{label}` (one row per source and
+  sentiment label), summed over the four labels;
+- a subcategory bucket (`per: subcategory`, or a subcategory the scope names) from
+  `METRIC#daily_source_subcategory#{source}#{cat}#{sub}` (one row per source, no sentiment split; the owner's decision
+  of 2026-12-27).
+
+Each tick reads at most 800 of these partitions per agent: a category bucket costs four per source, a subcategory
+bucket one (20 sources and 10 categories, or 20 sources and 40 subcategories). The buckets past that are not read,
+logged, and counted in the run's `trigger_detail.unread_buckets`. A trigger without sources reads the category and
+subcategory counters as before.
+
+Both per-source families start with 8.00.00. A day before the scope's `METRIC#meta` / `source_counters_from` row (one
+row for both families; the
 day after the aggregator first counted after the deploy; lowered by `rebuild_aggregates.py` run with no `--to`,
 [processing-pipeline.md](processing-pipeline.md#rebuilding-aggregates-for-a-window)) holds only what was counted since.
 A count that reaches back before it still fires once it crosses (a partial count crosses only when the whole one

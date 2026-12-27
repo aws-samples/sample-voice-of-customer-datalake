@@ -167,7 +167,7 @@
     "all": "Todas las categorías",
     "some": "Vigila: {{list}}",
     "sources": "Solo estas fuentes",
-    "sourcesHint": "No marques ninguna para vigilar todas las fuentes. Un disparador de umbral cuenta entonces solo estas fuentes, por categoría."
+    "sourcesHint": "No marques ninguna para vigilar todas las fuentes. Un disparador de umbral cuenta entonces solo estas fuentes."
   },
   "list": {
     "createHint": "Se crea desactivado con su propia copia editable del flujo de trabajo “Reseñas → Prototipo”. Configura los disparadores y el flujo de trabajo y, después, actívalo.",

@@ -167,7 +167,7 @@
     "all": "Todas as categorias",
     "some": "Monitora: {{list}}",
     "sources": "Somente estas fontes",
-    "sourcesHint": "Não marque nenhuma para acompanhar todas as fontes. Um gatilho de limite conta então só estas fontes, por categoria."
+    "sourcesHint": "Não marque nenhuma para acompanhar todas as fontes. Um gatilho de limite conta então só estas fontes."
   },
   "list": {
     "createHint": "Ele é criado desativado com a sua própria cópia editável do fluxo “Avaliações → Protótipo”. Configure os gatilhos e o fluxo e depois ative-o.",

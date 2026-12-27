@@ -167,7 +167,7 @@
     "all": "Toutes les catégories",
     "some": "Surveille : {{list}}",
     "sources": "Uniquement ces sources",
-    "sourcesHint": "N'en cochez aucune pour surveiller toutes les sources. Un déclencheur de seuil ne compte alors que ces sources, par catégorie."
+    "sourcesHint": "N'en cochez aucune pour surveiller toutes les sources. Un déclencheur de seuil ne compte alors que ces sources."
   },
   "list": {
     "createHint": "Il est créé désactivé avec sa propre copie modifiable du workflow « Avis → Prototype ». Configurez les déclencheurs et le workflow, puis activez-le.",

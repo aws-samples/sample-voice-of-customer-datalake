@@ -157,7 +157,7 @@
     "all": "All categories",
     "some": "Watches: {{list}}",
     "sources": "Only these sources",
-    "sourcesHint": "Leave all unticked to watch every source. A threshold trigger then counts only these sources, per category."
+    "sourcesHint": "Leave all unticked to watch every source. A threshold trigger then counts only these sources."
   },
   "list": {
     "createHint": "It is created disabled with its own editable copy of the “Reviews → Prototype” workflow. Configure triggers and the workflow, then enable it.",

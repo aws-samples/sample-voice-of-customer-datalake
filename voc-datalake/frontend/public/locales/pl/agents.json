@@ -177,7 +177,7 @@
     "all": "Wszystkie kategorie",
     "some": "Obserwuje: {{list}}",
     "sources": "Tylko te źródła",
-    "sourcesHint": "Nie zaznaczaj żadnego, aby obserwować wszystkie źródła. Wyzwalacz progowy liczy wtedy tylko te źródła, według kategorii."
+    "sourcesHint": "Nie zaznaczaj żadnego, aby obserwować wszystkie źródła. Wyzwalacz progowy liczy wtedy tylko te źródła."
   },
   "list": {
     "createHint": "Agent jest tworzony wyłączony, z własną edytowalną kopią przepływu „Recenzje → Prototyp”. Skonfiguruj wyzwalacze i przepływ, a następnie go włącz.",
