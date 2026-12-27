@@ -155,7 +155,8 @@ class SessionCost:
 TOKENS_PER_MILLION: Final = Decimal(1_000_000)
 #: The highest price a deployment may set, in USD per million tokens (a typo of a few orders of magnitude fails).
 MAX_USD_PER_MILLION_TOKENS: Final = Decimal('1000')
-#: A price's parts, as ``-c engineeringModelPrices`` names them; a part left out is 0.
+#: A price's parts, as ``-c engineeringModelPrices`` names them; (8.00.00) a cache part left out is priced from the
+#: row's input (``override_row``).
 TOKEN_PRICE_PARTS: Final = ('input', 'output', 'cacheRead', 'cacheWrite')
 #: A model id as ``ENGINEERING_MODEL_PRICES`` names one (Bedrock's ids and inference profiles).
 MODEL_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}\Z')
@@ -253,8 +254,9 @@ class TokenPrices:
         return self.prices.get(model) or self.dearest()
 
     def for_call(self, model: str, tokens_in: int) -> TokenPrice:
-        """(8.00.00) The price of a call of ``model`` with ``tokens_in`` input tokens (the engineering harness sends no
-        cache point, so that is all its context held): past its tier's threshold (shared/model_prices.py
+        """(8.00.00) The price of a call of ``model`` whose prompt held ``tokens_in`` tokens (its input and its prompt
+        cache's reads and writes: the native harness sends cache points, ``harness/caching.py``): past its tier's
+        threshold (shared/model_prices.py
         ``past_threshold``, the cost estimate's rule: over the threshold, exactly the threshold standard; always, for a
         tier whose threshold AWS names nowhere) its long-context figures, each at least the model's own (a
         ``-c engineeringModelPrices`` row above them never makes a long call cheaper than a short one), else ``of``.
@@ -293,13 +295,16 @@ class TokenPrices:
 NO_TOKEN_PRICES: Final = TokenPrices(prices={}, long_context={})
 
 
-def _usd(price: TokenPrice, tokens_in: int, tokens_out: int) -> Decimal:
-    """Input and output at ``price``, unrounded (``token_usd`` rounds the whole once)."""
-    return (Decimal(tokens_in) * price.input + Decimal(tokens_out) * price.output) / TOKENS_PER_MILLION
+def _usd(price: TokenPrice, tokens_in: int, tokens_out: int, cache_read: int = 0, cache_write: int = 0) -> Decimal:
+    """Input, output and (8.00.00) the prompt cache's reads and writes at ``price``, unrounded (``token_usd`` rounds
+    the whole once)."""
+    return (Decimal(tokens_in) * price.input + Decimal(tokens_out) * price.output
+            + Decimal(cache_read) * price.cache_read + Decimal(cache_write) * price.cache_write) / TOKENS_PER_MILLION
 
 
 def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int, *, standard_in: int = 0,
-              standard_out: int = 0) -> Decimal:
+              standard_out: int = 0, cache_read: int = 0, cache_write: int = 0, standard_cache_read: int = 0,
+              standard_cache_write: int = 0) -> Decimal:
     """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices``, in USD, rounded up to
     the 12th digit (a sum DynamoDB stores exactly, never below what was used; a plain 0, never 0E-12). Pure: the
     session store prices each write's tokens with it, and the learning step its own model call.
@@ -310,13 +315,20 @@ def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int, 
     the threshold, so the whole is exact (twenty calls of 10,000 Haiku 5.5 tokens cost the standard figures). With none
     said (0: Kiro's credits, an older harness) the rest is every token, priced as one sum: an upper bound that
     overstates a sum over the threshold of calls each under it, never below. A part said above its tokens counts as
-    the tokens (never a negative rest)."""
-    if min(tokens_in, tokens_out, standard_in, standard_out) < 0:
+    the tokens (never a negative rest).
+
+    (8.00.00) ``cache_read`` / ``cache_write``: the prompt cache's tokens of the same calls (Bedrock's
+    ``cacheReadInputTokens`` / ``cacheWriteInputTokens``, which its ``inputTokens`` leaves out), at the cache figures,
+    with their standard parts (``standard_cache_read`` / ``standard_cache_write``) split the same way; the rest's
+    prompt, which the long-context rule judges, is its input and both cache parts (a call's whole prompt)."""
+    parts = (tokens_in, tokens_out, cache_read, cache_write)
+    said = (standard_in, standard_out, standard_cache_read, standard_cache_write)
+    if min(*parts, *said) < 0:
         raise ValueError('a token count is never below zero')
-    standard_in, standard_out = min(standard_in, tokens_in), min(standard_out, tokens_out)
-    rest_in, rest_out = tokens_in - standard_in, tokens_out - standard_out
-    usd = (_usd(prices.standard(model), standard_in, standard_out)
-           + _usd(prices.for_call(model, rest_in), rest_in, rest_out))
+    standard = tuple(min(part, tokens) for part, tokens in zip(said, parts, strict=True))
+    rest_in, rest_out, rest_read, rest_write = (tokens - part for part, tokens in zip(standard, parts, strict=True))
+    usd = (_usd(prices.standard(model), *standard)
+           + _usd(prices.for_call(model, rest_in + rest_read + rest_write), rest_in, rest_out, rest_read, rest_write))
     return usd.quantize(USD_STEP, rounding=ROUND_CEILING) or Decimal(0)
 
 
@@ -421,7 +433,8 @@ def _read_once(read: str | None) -> PriceRead | None:
 
 def model_prices(raw: str | None, read: str | None = None) -> TokenPrices:
     """``ENGINEERING_MODEL_PRICES``: a JSON object of model id to its prices (``TOKEN_PRICE_PARTS``, USD per million
-    tokens; ``input`` and ``output`` required, a cache part left out is 0), each replacing that model's default; unset
+    tokens; ``input`` and ``output`` required, (8.00.00) a cache part left out priced from the input, ``override_row``),
+    each replacing that model's default; unset
     or ``{}``: ``DEFAULT_TOKEN_PRICES``. Anything else is refused, never half read.
 
     (7.617.00) ``read``, ``ENGINEERING_MODEL_PRICE_READ`` (``price_read``), first raises each default it has prices for
@@ -448,9 +461,26 @@ def model_prices(raw: str | None, read: str | None = None) -> TokenPrices:
         if not {'input', 'output'} <= set(parts) <= set(TOKEN_PRICE_PARTS):
             raise RuntimeRefused(f'ENGINEERING_MODEL_PRICES[{model!r}] names input and output, and optionally '
                                  'cacheRead and cacheWrite')
-        prices[model] = TokenPrice(*(_price_part(model, part, parts[part]) if part in parts else Decimal(0)
-                                     for part in TOKEN_PRICE_PARTS))
+        prices[model] = override_row(model, parts)
     return TokenPrices(prices)
+
+
+#: (8.00.00) What a ``-c engineeringModelPrices`` row's cache write left out is priced at, per its input: 1.25 times,
+#: the ratio every row of the price list has (shared/model_prices.py, the 5-minute write: a test holds it). Since the
+#: native harness sends cache points (``harness/caching.py``), a cache part priced at 0 would let the caps count less
+#: than AWS bills.
+CACHE_WRITE_PER_INPUT: Final = Decimal('1.25')
+
+
+def override_row(model: str, parts: Mapping[str, object]) -> TokenPrice:
+    """(8.00.00) One ``-c engineeringModelPrices`` row (its parts already checked): its input and output, and each cache
+    part it names; a cache read left out at its input (no row of the price list reads above its input) and a cache
+    write left out at ``CACHE_WRITE_PER_INPUT`` times it, so a row that names neither never prices the cache below
+    what it costs. Before 8.00.00 a cache part left out was 0, when the harness sent no cache point."""
+    given = {part: _price_part(model, part, parts[part]) for part in TOKEN_PRICE_PARTS if part in parts}
+    tokens_in = given['input']
+    return TokenPrice(tokens_in, given['output'], given.get('cacheRead', tokens_in),
+                      given.get('cacheWrite', tokens_in * CACHE_WRITE_PER_INPUT))
 
 
 #: (7.58.00) What one Kiro credit costs by default, in USD: Kiro's price for a credit past a plan's own (its add-on

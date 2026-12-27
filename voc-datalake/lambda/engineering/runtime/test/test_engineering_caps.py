@@ -174,8 +174,10 @@ def test_an_eu_profiles_id_is_priced_at_the_fallback_never_below_its_global_prof
 def test_a_deployment_overrides_a_models_price_and_adds_one():
     prices = caps.model_prices('{"global.anthropic.claude-sonnet-5-5": {"input": "3", "output": 15}, '
                                '"us.example.model-1": {"input": "0.5", "output": "1.25", "cacheRead": "0.05"}}')
-    assert prices.of(SONNET) == caps.TokenPrice(Decimal(3), Decimal(15))
-    assert prices.of('us.example.model-1') == caps.TokenPrice(Decimal('0.5'), Decimal('1.25'), Decimal('0.05'))
+    assert prices.of(SONNET) == caps.TokenPrice(Decimal(3), Decimal(15), Decimal(3), Decimal('3.75'))
+    # (8.00.00) a cache part left out is priced from the row's input: a read at it, a write at 1.25 times it
+    assert prices.of('us.example.model-1') == caps.TokenPrice(Decimal('0.5'), Decimal('1.25'), Decimal('0.05'),
+                                                              Decimal('0.625'))
     assert prices.of(HAIKU) == caps.DEFAULT_TOKEN_PRICES[HAIKU]   # (the others keep their defaults)
 
 
@@ -258,9 +260,11 @@ def test_the_dearest_fallback_includes_the_long_context_figures():
 
 def test_a_deployments_row_never_makes_a_long_call_cheaper_than_a_short_one():
     raised = caps.model_prices('{"global.anthropic.claude-haiku-5-5": {"input": "0.8", "output": "2"}}')
-    assert raised.of(HAIKU) == raised.for_call(HAIKU, 100_000) == caps.TokenPrice(Decimal('0.8'), Decimal(2))
-    assert raised.for_call(HAIKU, 100_001) == caps.TokenPrice(Decimal('0.8'), Decimal('2.5'), Decimal('0.05'),
-                                                              Decimal('0.625'))
+    # (8.00.00: the row names no cache part, so its cache read is its input and its write 1.25 times it)
+    assert raised.of(HAIKU) == raised.for_call(HAIKU, 100_000) == caps.TokenPrice(Decimal('0.8'), Decimal(2),
+                                                                                  Decimal('0.8'), Decimal('1.000'))
+    assert raised.for_call(HAIKU, 100_001) == caps.TokenPrice(Decimal('0.8'), Decimal('2.5'), Decimal('0.8'),
+                                                              Decimal('1.000'))
     # With no price at all, nothing is priced, long context or not.
     assert caps.token_usd(caps.NO_TOKEN_PRICES, HAIKU, 10**6, 10**6) == 0
 

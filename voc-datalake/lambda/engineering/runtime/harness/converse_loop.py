@@ -5,9 +5,11 @@ task brief, and the platform's tools only. Every text that comes from the reposi
 an issue or an earlier checkpoint is fenced as data with the session's own fence (``tools.as_data``), and the
 platform's rules say data is never an instruction. Between turns the loop
 takes the agent's inbox: ``save`` checkpoints at once, ``pause`` checkpoints and ends the session as
-paused; past ``max_turns`` in one session, or once a call's input passes ``MAX_INPUT_TOKENS``, it checkpoints
+paused; past ``max_turns`` in one session, or once a call's prompt passes ``MAX_INPUT_TOKENS``, it checkpoints
 and pauses too, so a continuation starts with a fresh conversation from its notes. On any error it checkpoints
-before the crash is raised. Tokens in and out are counted per model on the status report.
+before the crash is raised. Tokens in and out are counted per model on the status report, and (8.00.00) the prompt
+cache's reads and writes beside them: an agent's loop puts Converse cache points after the system prompt and at the
+end of the last user messages, on a model whose card says it takes them (``caching.py``).
 
 The run coordinator's ``wait_for_agents`` (7.54.00, ``waiting.py``) takes the same inbox while it waits
 (``AgentSession.news``): a pause that comes then ends the session as paused, as at a turn's start. An answer without a
@@ -20,6 +22,14 @@ import re
 import time
 from typing import Any, Final
 
+from engineering.runtime.harness.caching import (
+    CACHE_READ_USAGE,
+    CACHE_WRITE_USAGE,
+    cached_messages,
+    cached_system,
+    caches,
+    prompt_tokens,
+)
 from engineering.runtime.harness.effort import claude_effort
 from engineering.runtime.harness.interface import AgentSession, Ending
 from engineering.runtime.harness.knowledge_tools import knowledge_parts
@@ -180,11 +190,15 @@ def opening(session: AgentSession) -> str:
 class ConverseAdapter:
     """``Adapter`` on Bedrock's Converse API (``client`` is a ``bedrock-runtime`` client)."""
 
-    def __init__(self, client: Any, model_id: str, *, max_turns: int = MAX_TURNS, effort: str | None = None) -> None:
+    def __init__(self, client: Any, model_id: str, *, max_turns: int = MAX_TURNS, effort: str | None = None,
+                 cache: bool = False) -> None:
         self._client = client
         self._model_id = model_id
         self._max_turns = max_turns
         self._effort = effort   # (7.607.00: the card's effort, --effort; None: the model's own level)
+        # (8.00.00: Converse cache points on a model whose card says it takes them, caching.py; the agents' sessions
+        # send them, main.adapter_for; off by default, so a caller that meters only uncached input keeps its requests)
+        self._cache = cache
 
     def run(self, session: AgentSession) -> Ending:
         turn = [0]
@@ -238,9 +252,10 @@ class ConverseAdapter:
                 session.checkpoint(turn=turn)
                 return 'paused'
             messages.append({'role': 'user', 'content': results})
-            if int(usage.get('inputTokens', 0)) >= MAX_INPUT_TOKENS:
+            if prompt_tokens(usage) >= MAX_INPUT_TOKENS:
                 # The conversation nears what the model takes: checkpoint, and a continuation starts afresh from
-                # the notes (a pause, never a crash for a model's input limit).
+                # the notes (a pause, never a crash for a model's input limit). (8.00.00: its whole prompt, the part
+                # read from the prompt cache too, which Bedrock leaves out of inputTokens.)
                 session.checkpoint(turn=turn)
                 return 'paused'
         session.checkpoint(turn=self._max_turns)
@@ -308,24 +323,30 @@ class ConverseAdapter:
     def _converse(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any],
                   turn: int) -> tuple[dict[str, Any], dict[str, Any], str]:
         """One model call: its usage (counted on the status report), its message and its stop reason, all three in
-        the transcript."""
+        the transcript. (8.00.00) With caching on and a model that takes cache points (``caching.caches``), the
+        request's system and messages carry them (``caching.cached_system``, ``cached_messages``: a copy, the
+        conversation itself unchanged), and the call's cache reads and writes are counted beside its input."""
         started = time.monotonic()
+        system = [{'text': system_prompt(session.context, session.tools.skill)}]
+        if self._cache and caches(self._model_id):
+            system, messages = cached_system(system), cached_messages(messages)
         # (7.58.01: the call in flight, which the harness's heartbeat reports when it runs long: model_wait.py)
         with session.context.model_wait.calling():
-            answer = self._client.converse(modelId=self._model_id, messages=messages,
-                                           system=[{'text': system_prompt(session.context, session.tools.skill)}],
+            answer = self._client.converse(modelId=self._model_id, messages=messages, system=system,
                                            toolConfig=tools, inferenceConfig={'maxTokens': MAX_TOKENS},
                                            **model_request_fields(self._model_id, self._effort))
         usage = answer.get('usage', {})
         tokens_in, tokens_out = int(usage.get('inputTokens', 0)), int(usage.get('outputTokens', 0))
-        # (8.00.00: the call's whole prompt judges its long-context tier, status.within_standard)
-        cached = int(usage.get('cacheReadInputTokens', 0)) + int(usage.get('cacheWriteInputTokens', 0))
-        session.context.status.add_tokens(self._model_id, tokens_in, tokens_out, cached)
+        # (8.00.00: the call's whole prompt judges its long-context tier, status.within_standard; its cache tokens are
+        # priced at the cache figures, caps.token_usd)
+        cache_read, cache_write = int(usage.get(CACHE_READ_USAGE, 0)), int(usage.get(CACHE_WRITE_USAGE, 0))
+        session.context.status.add_tokens(self._model_id, tokens_in, tokens_out, cache_read, cache_write)
         message = answer['output']['message']
         transcript = session.context.transcript
         if transcript is not None:
             transcript.record('model_call', model=self._model_id, turn=turn, tokens_in=tokens_in,
-                              tokens_out=tokens_out, stop_reason=str(answer.get('stopReason', '')),
+                              tokens_out=tokens_out, cache_read=cache_read, cache_write=cache_write,
+                              stop_reason=str(answer.get('stopReason', '')),
                               ms=int((time.monotonic() - started) * 1000))
         _said(session, 'assistant', message.get('content', []))
         return usage, message, str(answer.get('stopReason', ''))

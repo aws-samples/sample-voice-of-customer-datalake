@@ -19,7 +19,15 @@ from engineering.runtime import caps, unit_runner
 from engineering.runtime.harness import status
 from engineering.runtime.harness.converse_loop import ConverseAdapter
 from engineering.runtime.harness.status import StatusReport, within_standard
-from engineering.runtime.interface import MICRO_CREDITS, STANDARD_IN, STANDARD_OUT
+from engineering.runtime.interface import (
+    CACHE_READ,
+    CACHE_WRITE,
+    MICRO_CREDITS,
+    STANDARD_CACHE_READ,
+    STANDARD_CACHE_WRITE,
+    STANDARD_IN,
+    STANDARD_OUT,
+)
 from engineering.runtime.runs import RunCaps, RunStore
 from engineering.runtime.sessions import SessionStore
 from engineering.runtime.test.conftest import RUN
@@ -69,9 +77,11 @@ def test_each_call_within_its_threshold_is_reported_standard_and_one_over_it_is_
 
 def test_a_calls_cache_reads_and_writes_count_to_its_prompt(tmp_path):
     report = StatusReport(str(tmp_path))
-    report.add_tokens(HAIKU, 60_000, 10, cached=40_000)    # (a prompt of 100,000: standard)
-    report.add_tokens(HAIKU, 60_000, 10, cached=40_001)    # (100,001: long)
-    assert report.tokens[HAIKU] == {'in': 120_000, 'out': 20, STANDARD_IN: 60_000, STANDARD_OUT: 10}
+    report.add_tokens(HAIKU, 60_000, 10, cache_read=30_000, cache_write=10_000)    # (a prompt of 100,000: standard)
+    report.add_tokens(HAIKU, 60_000, 10, cache_read=30_000, cache_write=10_001)    # (100,001: long)
+    assert report.tokens[HAIKU] == {'in': 120_000, 'out': 20, STANDARD_IN: 60_000, STANDARD_OUT: 10,
+                                    CACHE_READ: 60_000, CACHE_WRITE: 20_001, STANDARD_CACHE_READ: 30_000,
+                                    STANDARD_CACHE_WRITE: 10_000}
 
 
 class _Usages(FakeBedrock):
@@ -94,7 +104,7 @@ def test_the_converse_loop_reports_each_calls_tokens_by_its_whole_prompt(tmp_pat
                        {'inputTokens': 60_000, 'cacheReadInputTokens': 50_000, 'outputTokens': 100}])
     assert ConverseAdapter(bedrock, HAIKU).run(w.session) == 'done'
     assert w.session.context.status.tokens[HAIKU] == {'in': 70_000, 'out': 600, STANDARD_IN: 10_000,
-                                                      STANDARD_OUT: 500}
+                                                      STANDARD_OUT: 500, CACHE_READ: 50_000}
 
 
 def test_the_runner_keeps_the_standard_counts_and_drops_one_off_its_shape():

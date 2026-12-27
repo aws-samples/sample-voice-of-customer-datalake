@@ -565,9 +565,10 @@ KIRO_TOOL_ENV: Final = ('HTTPS_PROXY', 'https_proxy', 'NO_PROXY', 'no_proxy', 'A
 
 
 def adapter_for(args: argparse.Namespace, env: Mapping[str, str], bedrock: Callable[[], Any]) -> Adapter:
-    """The session's adapter: the Converse loop, or (``--adapter kiro``, the parser's only other choice) Kiro."""
+    """The session's adapter: the Converse loop, or (``--adapter kiro``, the parser's only other choice) Kiro. (8.00.00)
+    An agent's Converse loop sends prompt cache points (``caching.py``)."""
     if args.adapter == 'converse':
-        return ConverseAdapter(bedrock(), args.model, effort=args.effort or None)
+        return ConverseAdapter(bedrock(), args.model, effort=args.effort or None, cache=True)
     return KiroAcp(binary=args.kiro_binary, version=args.kiro_version, agent_home=env['HOME'], environment=env,
                    tool_env={name: env[name] for name in (*TOOL_ENV, *KIRO_TOOL_ENV) if name in env},
                    key=ssm_key(args.kiro_key_parameter, env['AWS_REGION']), model=args.kiro_model,

@@ -55,7 +55,9 @@ def test_an_unpriced_model_stays_unpriced() -> None:
 
 def test_the_override_row_beats_a_higher_read() -> None:
     setting = json.dumps({FABLE: {'input': '7', 'output': '35'}})
-    assert model_prices(setting, _read()).of(FABLE) == TokenPrice(Decimal('7'), Decimal('35'))
+    # (8.00.00: its cache parts left out, priced from its input: the read at 7, the write at 1.25 times it)
+    assert model_prices(setting, _read()).of(FABLE) == TokenPrice(Decimal('7'), Decimal('35'), Decimal('7'),
+                                                                  Decimal('8.75'))
 
 
 @pytest.mark.parametrize('read', [

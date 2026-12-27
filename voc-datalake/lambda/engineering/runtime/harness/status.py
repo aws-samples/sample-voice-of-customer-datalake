@@ -1,6 +1,7 @@
 """The harness's own report for the run monitor: its step, its recent tool calls, its tokens per model (and, 7.58.00,
 a Kiro session's credits: ``add_credits``; 7.616.00, its model fallback: ``fell_back``; 8.00.00, of each model's tokens
-those of its calls within the model's long-context threshold: ``add_tokens``, ``within_standard``).
+those of its calls within the model's long-context threshold, and its prompt cache's reads and writes: ``add_tokens``,
+``within_standard``).
 
 Written to ``~/.voc/status.json`` in the agent's home (the runner reads it without following links,
 bounded and scrubbed: ``unit_runner.Runner.status``), atomically, after every model call and tool call.
@@ -13,7 +14,15 @@ import tempfile
 from collections import deque
 from typing import Final
 
-from engineering.runtime.interface import MICRO_CREDITS, STANDARD_IN, STANDARD_OUT
+from engineering.runtime.interface import (
+    CACHE_READ,
+    CACHE_WRITE,
+    MICRO_CREDITS,
+    STANDARD_CACHE_READ,
+    STANDARD_CACHE_WRITE,
+    STANDARD_IN,
+    STANDARD_OUT,
+)
 
 MAX_RECENT: Final = 10
 #: (8.00.00) The long-context thresholds the cost caps price by: per model, the largest prompt (input, cache read and
@@ -43,17 +52,25 @@ class StatusReport:
         #: while its model runs on.
         self.model_fallback: dict[str, str | int] | None = None
 
-    def add_tokens(self, model_id: str, tokens_in: int, tokens_out: int, cached: int = 0) -> None:
+    def add_tokens(self, model_id: str, tokens_in: int, tokens_out: int, cache_read: int = 0,
+                   cache_write: int = 0) -> None:
         """One model call's tokens on its model's counts; (8.00.00) also on ``standard_in`` / ``standard_out`` when
         the call was within its model's long-context threshold (``within_standard``), judged on its whole prompt: its
-        input and ``cached``, the call's cache read and write tokens (none today: the harness sends no cache point, so
-        they are not counted here)."""
+        input, ``cache_read`` and ``cache_write`` (the call's prompt cache tokens, ``caching.py``). The cache tokens are
+        counted too (``CACHE_READ``, ``CACHE_WRITE``, and their standard parts), each only once a call had some, so a
+        session that never caches reports the shape it did before."""
         counts = self.tokens.setdefault(model_id, {'in': 0, 'out': 0})
         counts['in'] += tokens_in
         counts['out'] += tokens_out
-        standard = within_standard(model_id, tokens_in + cached)
+        standard = within_standard(model_id, tokens_in + cache_read + cache_write)
         counts[STANDARD_IN] = counts.get(STANDARD_IN, 0) + (tokens_in if standard else 0)
         counts[STANDARD_OUT] = counts.get(STANDARD_OUT, 0) + (tokens_out if standard else 0)
+        for kind, standard_kind, tokens in ((CACHE_READ, STANDARD_CACHE_READ, cache_read),
+                                            (CACHE_WRITE, STANDARD_CACHE_WRITE, cache_write)):
+            if tokens > 0:
+                counts[kind] = counts.get(kind, 0) + tokens
+                if standard:
+                    counts[standard_kind] = counts.get(standard_kind, 0) + tokens
         self.write()
 
     def add_credits(self, model_id: str, micro_credits: int) -> None:

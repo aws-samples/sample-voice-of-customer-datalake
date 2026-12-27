@@ -1054,6 +1054,17 @@ Haiku 5.5 `medium`, Fable 5.2 `high`, unless the card names its own. Output cap 
 once, then `OutputCut`); Bedrock read timeout 600 s, never resent (`ModelTimedOut`). A call in flight after a minute
 reports "waiting on the model" once (`harness/model_wait.py`), so the stall rule does not stop a busy agent.
 
+**Prompt caching (8.00.00)** (`lambda/engineering/runtime/harness/caching.py`): each native call puts a Converse cache
+point after the system prompt (it caches the tool specs with it: a request reads tools, then system, then messages)
+and at the end of the conversation's last two user messages, so each turn reads the conversation so far from the cache
+and writes only what the last turn added; a one-message conversation gets no message point (its write, about 1.25 times
+the input price, would be read by nothing). The 5-minute TTL; a prefix under its model's minimum (512 tokens for the
+5.5 models, Opus 5 and Fable 5.2, 1,024 for Opus 4.8, Sonnet 5 and Sonnet 4.6, 4,096 for Haiku 4.5) is not cached and
+costs nothing more. Only a model whose Amazon Bedrock model card says it supports explicit prompt caching gets points
+(the table in `caching.py`, read 2026-12-26: every Claude model the agents may run, Fable 5.2 included); any other goes
+uncached. The input budget (`MAX_INPUT_TOKENS`) judges a call's whole prompt, its cached part too, and so does the run's
+token cap (a session row's `input_tokens`). Kiro is not changed.
+
 ### Fable 5.2 and the data retention (7.614.00)
 
 Fable 5.2 runs only where the account's Bedrock data retention mode, in the region, is `aws_review`. The deployment
@@ -1144,7 +1155,10 @@ $0.50 / $2.50 (its Amazon Bedrock model card), judged call by call: the native h
 tokens, those of its calls within the threshold (`standard_in`, `standard_out`), priced at the standard figures, and
 the rest at the long-context ones, so twenty 10,000-token calls cost the standard figures; a harness that does not
 report them (Kiro, whose turns report credits, or an older harness) has each session write's summed tokens judged
-together, an upper bound;
+together, an upper bound; (8.00.00) the prompt cache's reads and writes of the native harness's calls
+([Prompt caching](#choosing-the-model-75800)) at the cache figures, their long-context split by call as the input's, and a
+`-c engineeringModelPrices` row that names no cache part has its cache read priced at its input and its write at 1.25
+times it (the ratio of every row of the price list), never at nothing;
 `-c engineeringModelPrices`),
 Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engineeringRunCapUsd` (50 USD).
 
