@@ -120,8 +120,9 @@ Extract, accepts, answers or the report; the project gate refuses each of those 
 ### Sources, Extract and the review
 
 **Sources** takes at most 20 sources in all, 10 links among them: a working-set
-limit, checked before each add (two adds at once may both take the last place, and a voice interview the project
-filled up during is saved past it, not lost). What an extract costs is bounded by the characters and images it sends
+limit, checked as each add is written (the project's set of sources carries a version that every add moves, so
+two adds at once cannot both take the last place: the second is refused, or 503 `busy` if it keeps losing the race;
+a voice interview the project filled up during is saved past it, not lost). What an extract costs is bounded by the characters and images it sends
 and by the read and extract counters below, never by how many sources there are:
 
 - **files**: PDF, Word (`.docx`) and PowerPoint (`.pptx`) up to 25 MB, Markdown and text up to 10 MB, and PNG, JPEG,

@@ -299,8 +299,10 @@ row, `url` or `interview`), with its status (`pending`, `extracting`, `ready`, `
 (`created_by`), its reading (`extracted_chars`, `truncated`, `method`, `pages`, `injection_flag`), a twin read's
 claim (`extract_token`, `claimed_at`), an upload's declared `sha256`, a link's `url`, `final_url`, `title` and
 `fetched_at`, and an interview's `interview_mode`, `session_id` and `proposal_id`. A project holds at most 20
-sources, links and answers included, and at most 10 links: a working-set limit checked before each add (two adds at
-once may both take the last place, and a voice interview the project filled up during is saved past it); an
+sources, links and answers included, and at most 10 links: a working-set limit checked as each add is written (the
+`META`'s `product_sources_rev`, moved by every add in the same transaction as its row and conditional on the version
+the check read, so two adds at once cannot both take the last place; a voice interview the project filled up during
+is saved past it and moves the version too); an
 extract's cost is bounded by what it sends and by the counters above, not by the count of rows.
 
 `PRODUCT_PROPOSAL#<YYYYMMDDTHHMMSSffffffZ>#<hex>` (`proposal_id` `pp_<stamp>_<hex>`, the newest sorts last) is one extract's proposal: its `status` (`open`, `partly_applied`, `applied`, `dismissed`, `superseded`),
