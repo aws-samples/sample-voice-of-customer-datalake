@@ -120,6 +120,7 @@
       "feedbackHint": "Beschreiben Sie, was geändert werden soll. PRD/PR/FAQ bleiben maßgeblich; der Prototyp wird auf Ihr Feedback ausgerichtet (z. B. „aus Admin-Sicht zeigen“).",
       "feedbackPlaceholder": "z. B. Ändere dies zur Admin-Dashboard-Ansicht — zeige Freigaben, Nutzerverwaltung und Kennzahlen statt der Endnutzer-Screens.",
       "feedbackRebased": "Ein Dokument, aus dem dieser Prototyp erstellt wurde, existiert nicht mehr. Die Überarbeitung verwendet daher das neueste Dokument dieses Typs.",
+      "visualsUnready": "Ein oder mehrere Bilder, aus denen dieser Prototyp erstellt wurde, konnten nicht gelesen werden. Die Überarbeitung wird daher ohne sie erstellt. Laden Sie sie auf dem Tab „Produkt“ erneut hoch, um sie zu verwenden.",
       "feedbackSubmit": "Neu generieren",
       "backTo": "Zurück zu v{{n}}",
       "restoreThis": "v{{n}} wiederherstellen",

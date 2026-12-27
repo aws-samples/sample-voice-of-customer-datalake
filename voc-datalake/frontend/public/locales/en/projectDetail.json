@@ -120,6 +120,7 @@
       "feedbackHint": "Describe what to change. The PRD/PR/FAQ stays in effect; the prototype is re-centered on your feedback (e.g. “show the admin’s perspective”).",
       "feedbackPlaceholder": "e.g. Change this to the admin dashboard view — show approvals, user management, and metrics instead of the end-user screens.",
       "feedbackRebased": "A document this prototype was built from no longer exists, so the revision will use the latest of that type instead.",
+      "visualsUnready": "One or more images this prototype was built from could not be read, so the revision is built without them. Upload them again on the Product tab to use them.",
       "feedbackSubmit": "Regenerate",
       "backTo": "Back to v{{n}}",
       "restoreThis": "Restore v{{n}}",

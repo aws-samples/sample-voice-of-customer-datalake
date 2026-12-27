@@ -141,6 +141,7 @@
       "feedbackHint": "Opisz, co zmienić. PRD i PR/FAQ nadal obowiązują; prototyp zostanie ukierunkowany na przekazaną opinię (np. „pokaż perspektywę administratora”).",
       "feedbackPlaceholder": "np. Zmień to na widok panelu administratora — pokaż zatwierdzenia, zarządzanie użytkownikami i metryki zamiast ekranów użytkowników końcowych.",
       "feedbackRebased": "Dokument, na podstawie którego utworzono ten prototyp, już nie istnieje, więc poprawka użyje najnowszego dokumentu tego typu.",
+      "visualsUnready": "Nie udało się odczytać co najmniej jednego obrazu, na podstawie którego utworzono ten prototyp, więc poprawka powstanie bez nich. Prześlij je ponownie na karcie Produkt, aby ich użyć.",
       "feedbackSubmit": "Wygeneruj ponownie",
       "backTo": "Wróć do v{{n}}",
       "restoreThis": "Przywróć v{{n}}",

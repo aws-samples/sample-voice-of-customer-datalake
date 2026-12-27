@@ -75,6 +75,12 @@ export interface InheritedExtraSources {
    */
   readonly visualIds: ReadonlyArray<string>
   /**
+   * How many of `visualIds` the Product tab lists as failed (their extraction did not succeed): the revision sends
+   * them, the API accepts them and the generator skips them, so the revision is built without them. The revise
+   * dialog says so (G189), beside the note for a dropped source. 0 when the product docs are not known.
+   */
+  readonly visualsUnready: number
+  /**
    * The base build's design-system choice: true read, false told not to read it,
    * null not recorded (none was configured, or a build from before the option). A
    * revision sends it as `use_design_system` only when recorded, so an unticked box
@@ -133,6 +139,9 @@ export function inheritedExtraSources(
     // under the old bound becomes un-revisable, with a 400 naming a list length
     // the user never chose and cannot shorten from this button.
     .slice(0, MAX_SELECTED_RESEARCH_IDS)
+  const visualIds = derivation.visual_document_ids
+    .filter((docId) => productDocs == null || productDocs.some((d) => d.doc_id === docId))
+    .slice(0, MAX_SELECTED_PRODUCT_DOC_IDS)
   return {
     useProductContext: derivation.product_context_included,
     // The recorded visuals, in the order the base build read them — that order is
@@ -148,18 +157,14 @@ export function inheritedExtraSources(
     // an id it cannot resolve, so a mockup deleted after the build would otherwise
     // make this prototype unrevisable for good.
     //
-    // PRESENCE is the test, NOT readiness, and the difference is visible to the
-    // user: a visual whose extraction has since FAILED still passes this filter, so
-    // the revision sends it, the API accepts it, and the generator then skips it —
-    // the revision quietly comes back with less grounding than the prototype it
-    // revises. Filtering on `status === 'ready'` instead would not fix that, it
-    // would only move the silence one layer earlier; and it would newly drop a
-    // visual that is merely mid-re-extraction, which resolves on its own. Saying it
-    // belongs with `feedbackRebased` (which already tells the user when an inherited
-    // SOURCE was dropped) and is left for that follow-up rather than half-done here.
-    visualIds: derivation.visual_document_ids
-      .filter((docId) => productDocs == null || productDocs.some((d) => d.doc_id === docId))
-      .slice(0, MAX_SELECTED_PRODUCT_DOC_IDS),
+    // PRESENCE is the test, NOT readiness: a visual whose extraction has since FAILED still passes this filter, so
+    // the revision sends it, the API accepts it, and the generator skips it. Filtering on `status === 'ready'` would
+    // only move that silence one layer earlier and newly drop a visual merely mid-re-extraction, which resolves on its
+    // own. The failed ones are counted instead (`visualsUnready`), and the revise dialog tells the user (G189).
+    visualIds,
+    visualsUnready: visualIds.filter(
+      (docId) => productDocs?.some((d) => d.doc_id === docId && d.status === 'failed') === true,
+    ).length,
     // Inherited research means research: no reports, no flag. Deriving the flag
     // from the ids here — after the filter that drops deleted reports and after
     // the slice — is what keeps it true of the list actually being sent.

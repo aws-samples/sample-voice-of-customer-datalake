@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { renderWithQueryClient } from '../../test/query-client'
 import { PrototypeView } from './DocumentPrototypeView'
 
-const EXTRA_SOURCES = { useProductContext: false, useResearch: false, researchIds: [], visualIds: [], designSystem: null }
+const EXTRA_SOURCES = { useProductContext: false, useResearch: false, researchIds: [], visualIds: [], visualsUnready: 0, designSystem: null }
 
 function renderPrototype(canEdit: boolean) {
   return renderWithQueryClient(
