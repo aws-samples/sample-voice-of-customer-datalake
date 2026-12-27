@@ -489,14 +489,13 @@ describe('applyAuditRowGuard (one stack)', () => {
       idReplacers: [{ table, holderPathPart: '/R', partitionKey: 'AUDIT#delete' }] });
     const statements = Object.values(Template.fromStack(stack).findResources('AWS::IAM::Policy'))
       .flatMap((policy) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement);
-    const bySid = (sid: string) => statements.find((statement) => statement.Sid === sid);
     expect(statements.flatMap((statement) => statement.Sid ?? []).sort(byCodeUnit)).toStrictEqual([
-      `${AUDIT_DENY_CHANGE_BUT_ID_SID}2`, AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID]);
-    expect([bySid(`${AUDIT_DENY_CHANGE_BUT_ID_SID}2`)?.Action].flat().sort(byCodeUnit)).toStrictEqual(
+      AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID, `${AUDIT_DENY_CHANGE_BUT_ID_SID}2`, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID]);
+    expect(actionsOf(denied(statements, `${AUDIT_DENY_CHANGE_BUT_ID_SID}2`)).sort(byCodeUnit)).toStrictEqual(
       ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem']);
-    expect(bySid(AUDIT_DENY_UPDATE_OUTSIDE_ID_SID)?.Condition).toStrictEqual({ ...AUDIT_CONDITION,
+    expect(denied(statements, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID).Condition).toStrictEqual({ ...AUDIT_CONDITION,
       'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] } });
-    expect(bySid(AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID)?.Condition).toStrictEqual({
+    expect(denied(statements, AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID).Condition).toStrictEqual({
       'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] },
       'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': [...AUDIT_ID_REPLACEMENT_ATTRIBUTES] } });
   });

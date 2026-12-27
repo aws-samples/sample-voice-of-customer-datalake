@@ -20,6 +20,14 @@ import {
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { WORKSPACE_AUDIT_PARTITION, grantPinFormLookup } from '../utils/workspace-resolution-grants';
 import { wireFeatureRequestEvidence } from '../utils/feature-request-evidence-grant';
+import { pythonLambdaAsset } from '../utils/python-lambda-asset';
+import type { ApiStackContext } from './api-context';
+import { createDocumentStateMachine } from './api-document-workflow';
+import { grantMarketplaceSubscription } from './api-marketplace';
+import type { ProjectsLambda } from './api-projects-lambda';
+import {
+  WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_PROTOTYPE_OBJECTS,
+} from './core-buckets';
 
 /** Every job updates its own job row (shared/jobs.py: put + update); none deletes one. */
 const JOB_ROW_WRITES: readonly TableWrite[] = ['PutItem', 'UpdateItem'];
@@ -40,14 +48,6 @@ const JOB_PROJECT_WRITES_WITH_DELETE: readonly TableWrite[] = [...JOB_PROJECT_WR
  *  no other attribute of any form can change. */
 const CLOSE_CARD_PARTITIONS = ['FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`];
 const CLOSE_CARD_ATTRIBUTES = ['form_type', 'pk', 'sk', 'updated_at', 'updated_by', 'validation_open', 'write_count'];
-import { pythonLambdaAsset } from '../utils/python-lambda-asset';
-import type { ApiStackContext } from './api-context';
-import { createDocumentStateMachine } from './api-document-workflow';
-import { grantMarketplaceSubscription } from './api-marketplace';
-import type { ProjectsLambda } from './api-projects-lambda';
-import {
-  WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_PROTOTYPE_OBJECTS,
-} from './core-buckets';
 
 /** What the document generator reads of a project's product sources (7.104.00): every source's text, and an image upload. */
 export const PRODUCT_SOURCE_TEXT_READ = 'projects/*/product_docs/extracted/*';
