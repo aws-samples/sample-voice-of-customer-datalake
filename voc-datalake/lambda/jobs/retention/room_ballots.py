@@ -2,7 +2,8 @@
 docs/prioritization.md "Storage").
 
 A room vote (api/ballots_handler.py) stores each phone's ballot on the board as ``BALLOT#{row_id}#anon:{ballot_id}``
-(voc-aggregates, the deployment's ``PRIORITIZATION``, a workspace's ``WS#{ws}#PRIORITIZATION``; default's copy of a
+(voc-aggregates, the deployment's ``PRIORITIZATION``, a workspace's ``WS#{ws}#PRIORITIZATION``, and since 8.01.00
+(G164) the ballots' own partition, ``PRIORITIZATION_BALLOTS`` / ``WS#{ws}#PRIORITIZATION_BALLOTS``; default's copy of a
 room vote is default's own board): the axis numbers, ``notes`` and an optional ``display_name``, the voter's own free
 text. No person key ties it to anyone, but the voter's device keeps the ballot id the API minted (the vote page shows
 it, so the voter can ask for its erasure), and an admin starts an erasure with ``field: 'ballot_id'`` and that id
@@ -10,7 +11,8 @@ it, so the voter can ask for its erasure), and an admin starts an erasure with `
 
 Which boards: the deployment's job its own board, then every workspace's the platform lists (workspaces.py, as the
 signed-in ballots' walk, board_ballots.py); a workspace's own job its own board only. One strongly consistent page of
-one board a step (``BOARD_PAGE`` rows). Each ballot of the id is deleted, one DeleteItem conditioned on it still
+one board a step (``BOARD_PAGE`` rows): the board's partition, then the ballots' own; once the scope's ballots are all
+moved (its done marker, read once as its walk starts), the ballots' own only (board_partitions.py). Each ballot of the id is deleted, one DeleteItem conditioned on it still
 existing (counted in ``board_ballots_erased``; one gone meanwhile is left uncounted), and the team's scores then count
 without it, as for a signed-in ballot. A workspace's exports are closed before its ballot goes (exports.py; its board
 is in its export).
@@ -28,13 +30,15 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import exports, workspaces
+from jobs.retention.board_partitions import BALLOTS, next_part, start_part
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import MODE_ERASE, job_scope
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
+from shared.prioritization_ballots import ballots_pk
 from shared.prioritization_keys import PRIORITIZATION_PK, ROOM_BALLOT_ID_RE, ROOM_BALLOT_KIND, parse_ballot_sk
-from shared.project_walk import checked_key, query_page
+from shared.project_walk import query_page
 from shared.retention import BALLOT_FIELD, BOARD_BALLOTS_COUNTER
 from shared.scoped_keys import scoped_pk
 from shared.timestamps import now_iso
@@ -101,18 +105,18 @@ class RoomBallotEraser:
         return workspaces.page_step(here, page, here.get('at') or {}, self._board_page)
 
     def _board_page(self, scope: WorkspaceScope | None, at: Mapping[str, Any]) -> dict[str, Any] | None:
-        """One strongly consistent page of the scope's board, each ballot of the id deleted; the board's part for its
-        next page, None at its end."""
-        if not isinstance(at, Mapping):
-            raise ValueError(_BAD_STATE)
-        start = checked_key(at.get('from'))
-        items, following = query_page(table_view(scope, self._aggregates), scoped_pk(scope, PRIORITIZATION_PK),
-                                      start or None, ConsistentRead=True, Limit=BOARD_PAGE)
+        """One strongly consistent page of the scope's board, each ballot of the id deleted: its partition, then (8.01.00,
+        G164) its ballots' own, or the ballots' own only once the scope's move is done (board_partitions.py); the
+        board's part for its next page, None at its end."""
+        view = table_view(scope, self._aggregates)
+        part = start_part(view, scope, at, _BAD_STATE)
+        pk = ballots_pk(scope) if part[BALLOTS] else scoped_pk(scope, PRIORITIZATION_PK)
+        items, following = query_page(view, pk, part['from'] or None, ConsistentRead=True, Limit=BOARD_PAGE)
         for item in items:
             parsed = parse_ballot_sk(str(item.get('sk') or ''))
             if parsed is not None and parsed[1] == self._reviewer and self._delete(scope, item):
                 workspaces.count(self._run, BOARD_BALLOTS_COUNTER)
-        return None if following is None else {'from': following}
+        return next_part(part, following)
 
     def _delete(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> bool:
         """The job's record first (once), the scope's exports closed, then one DeleteItem while the ballot exists."""

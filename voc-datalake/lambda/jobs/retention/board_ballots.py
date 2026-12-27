@@ -2,7 +2,9 @@
 docs/prioritization.md "Storage", docs/multi-workspace.md 3h-S3c).
 
 What a board holds about a signed-in person (voc-aggregates, the deployment's ``PRIORITIZATION`` and each workspace's
-``WS#{ws}#PRIORITIZATION``, shared/prioritization_keys.py): their ballot on each row they scored,
+``WS#{ws}#PRIORITIZATION``, and since 8.01.00 (G164) its ballots' own partition, ``PRIORITIZATION_BALLOTS`` /
+``WS#{ws}#PRIORITIZATION_BALLOTS``, shared/prioritization_keys.py; a board's walk reads the board's partition, then the
+ballots' own, board_partitions.py, so a ballot not moved yet and its copy both go): their ballot on each row they scored,
 ``BALLOT#{row_id}#user:{sub}`` (its ``reviewer`` ``user:{sub}``, the axis numbers, ``notes``, free text, and
 ``updated_at``; an MCP token's ballot is keyed by its minter's sub); a row's ``lineage_ack.acknowledged_by`` (a sub,
 never published) with its ``acknowledged_at``; and the scoring setup's ``CONFIG.updated_by`` (the editor's name or
@@ -101,6 +103,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import engineering_actors, person_fields, person_walks, workspaces
+from jobs.retention.board_partitions import BALLOTS, board_part, next_part
 from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_lineage import STORE_ENGINEERING
@@ -112,8 +115,9 @@ from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
 from shared.prioritization_axes import CONFIG_SK, EDITOR_SUB_FIELD
+from shared.prioritization_ballots import ballots_pk
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, parse_ballot_sk
-from shared.project_walk import checked_key, query_page
+from shared.project_walk import query_page
 from shared.retention import BOARD_BALLOTS_COUNTER, BOARD_BALLOTS_NOT_ERASED_COUNTER
 from shared.row_lineage_ack import LINEAGE_ACK_FIELD
 from shared.scoped_keys import scoped_object_key, scoped_pk
@@ -190,10 +194,8 @@ def _day(value: object) -> str | None:
 
 
 def _board_part(carried: object) -> dict[str, Any]:
-    """A carried board's part (``{from}``), checked; ValueError otherwise."""
-    if not isinstance(carried, Mapping):
-        raise ValueError(_BAD_STATE)
-    return {'from': checked_key(carried.get('from'))}
+    """A carried board's part (``{from, ballots}``: board_partitions.py), checked; ValueError otherwise."""
+    return board_part(carried, _BAD_STATE)
 
 
 class BoardBallotEraser(PersonPhase):
@@ -344,13 +346,15 @@ class BoardBallotEraser(PersonPhase):
         return {**rest, **workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
 
     def _board_page(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any] | None:
-        """One strongly consistent page of the scope's board, each row judged; the board's part for its next page, None
-        at its end (a page answering with the key it started from fails the job: ``StuckQuery``)."""
-        items, following = query_page(table_view(scope, self._aggregates), scoped_pk(scope, PRIORITIZATION_PK),
+        """One strongly consistent page of the scope's board, each row judged: its partition, then (8.01.00, G164) its
+        ballots' own (board_partitions.py); the board's part for its next page, None at its end (a page answering with
+        the key it started from fails the job: ``StuckQuery``)."""
+        pk = ballots_pk(scope) if at[BALLOTS] else scoped_pk(scope, PRIORITIZATION_PK)
+        items, following = query_page(table_view(scope, self._aggregates), pk,
                                       at['from'] or None, ConsistentRead=True, Limit=BOARD_PAGE)
         for item in items:
             self._judge(scope, item)
-        return None if following is None else {'from': following}
+        return next_part(at, following)
 
     def _scope_step(self, scope: WorkspaceScope | None, carried: object) -> dict[str, Any] | None:
         """One step of a scope: a page of its board; once the board is walked, the person taken off its Radar rows
