@@ -1777,18 +1777,17 @@ yourself; the card lists email recipients only.
 and `Subscribe` / `Unsubscribe` / `ListSubscriptionsByTopic` only on the topic ARN.
 Every route is admin-only. Addresses are never logged.
 
-**Cost.** CloudWatch bills $0.10 per standard alarm metric per month (us-east-1, at
-the time of writing), and the first 10 alarm metrics in an account each month are
-free. A metric-math alarm is billed per metric it reads, so the one ingestor `SUM`
-costs the same as one alarm per ingestor, but notifies once. With the committed plugins (7 ingestors, 1 webhook)
-and the defaults (the engineering agents and the hard delete on), alerting reads 71 alarm metrics, about $7.10 a month
-before the free tier: 7 queue alarms, 3 for the processor and the aggregator, 7 ingestors, 4 MCP, 4 engineering denied
-reads, 2 retention runs, 1 migration hold, 1 workspace delete, 24 for the freeze (one per function that refuses a
-write under it), 13 for the model refusals (one per surface), and since 8.00.00 1 aggregates mismatch, 1 unrecorded
-pull request, 1 refused plugin secret and 2 for the API's 4XX share. Without the engineering agents it is 63. The
-topic adds no KMS key (it uses the Core key, the
-deployment's one customer-managed key); SNS email delivery is free at alarm volumes. Check current
-CloudWatch and KMS pricing for your region.
+**Cost.** CloudWatch bills $0.10 per standard alarm metric per month (us-east-1, at the time of writing), and the
+first 10 alarm metrics in an account each month are free. A metric-math alarm is billed per metric it reads, so the
+one ingestor `SUM` costs the same as one alarm per ingestor, but notifies once. With the committed plugins (7
+ingestors, 1 webhook) and the defaults (the engineering agents and the hard delete on), alerting reads 70 alarm
+metrics, about $7.00 a month before the free tier: 7 queue alarms, 3 for the processor and the aggregator, 7
+ingestors, 4 MCP, 4 engineering denied reads, 2 retention runs, 1 migration hold, 1 workspace delete, 23 for the
+freeze (one per function that refuses a write under it: 20 APIs, the webhook and the engineering board and broker),
+13 for the model refusals (one per surface), and since 8.00.00 1 aggregates mismatch, 1 unrecorded pull request, 1
+refused plugin secret and 2 for the API's 4XX share. Without the engineering agents it is 63. The topic adds no KMS
+key (it uses the Core key, the deployment's one customer-managed key); SNS email delivery is free at alarm volumes.
+Check current CloudWatch and KMS pricing for your region.
 
 **Upgrading from a release that deployed the alarms with CDK (before 5.00.00).** The next deploy deletes the
 five `…-messages-visible` alarms and any `-c alarmEmail` subscription; the

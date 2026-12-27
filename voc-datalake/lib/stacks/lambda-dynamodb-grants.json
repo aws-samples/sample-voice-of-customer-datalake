@@ -15,104 +15,14 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "ENGINEERING_APP_TOKENS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "ENGINEERING_BOARD_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "ENGINEERING_BUS_NAME": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "ENGINEERING_ISSUES_CONFIG_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "ENGINEERING_START_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
+          "VocCoreStack/EngineeringTable4A6E1C35"
         ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
         ],
         "ENGINEERING_WATERMARKS_TABLE": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
+          "VocCoreStack/WatermarksTable48C36C42"
         ],
         "PROJECTS_TABLE": [
           "VocCoreStack/ProjectsTableAA0A2089"
@@ -131,7 +41,6 @@
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem",
@@ -139,16 +48,9 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
         "VocCoreStack/ProjectsTableAA0A2089": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/RadarTableA2D64F1A": [],
         "VocCoreStack/WatermarksTable48C36C42": [
           "dynamodb:GetItem"
         ],
@@ -384,22 +286,6 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "ENGAGEMENT_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "FEATURE_REQUESTS_TABLE": [
           "VocCoreStack/FeatureRequestsTable08A3D6C3"
         ],
@@ -414,12 +300,9 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
         "VocCoreStack/FeatureRequestsTable08A3D6C3": [
           "dynamodb:BatchGetItem",
           "dynamodb:BatchWriteItem",
@@ -430,10 +313,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
         "VocCoreStack/ParticipantsTable064D2F22": [
           "dynamodb:BatchGetItem",
           "dynamodb:BatchWriteItem",
@@ -447,8 +326,6 @@
         "VocCoreStack/ProjectsTableAA0A2089": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -545,22 +422,6 @@
         }
       ],
       "tables": {
-        "COGNITO_DOMAIN_URL": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "JOBS_TABLE": [
           "VocCoreStack/JobsTable1970BC16"
         ],
@@ -572,24 +433,13 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
-        "VocCoreStack/AggregatesTable0F8EFB12": [],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
         "VocCoreStack/JobsTable1970BC16": [
           "dynamodb:PutItem"
         ],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
         "VocCoreStack/ProjectsTableAA0A2089": [
           "dynamodb:GetItem",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -604,22 +454,6 @@
         }
       ],
       "tables": {
-        "COGNITO_DOMAIN_URL": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "JOBS_TABLE": [
           "VocCoreStack/JobsTable1970BC16"
         ],
@@ -631,20 +465,11 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
-        "VocCoreStack/AggregatesTable0F8EFB12": [],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
         "VocCoreStack/JobsTable1970BC16": [
           "dynamodb:DeleteItem",
           "dynamodb:PutItem",
           "dynamodb:Query"
         ],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
         "VocCoreStack/ProjectsTableAA0A2089": [
           "dynamodb:BatchGetItem",
           "dynamodb:GetItem",
@@ -652,8 +477,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -671,70 +494,6 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "DEPLOY_ACCOUNT_ID": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "DEPLOY_REGION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "INGESTOR_FUNCTION_NAME_PATTERN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "INGEST_SCHEDULE_RULE_NAME_PATTERN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "RADAR_TABLE": [
           "VocCoreStack/RadarTableA2D64F1A"
         ],
@@ -743,7 +502,6 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:BatchGetItem",
           "dynamodb:ConditionCheckItem",
@@ -752,19 +510,9 @@
           "dynamodb:PutItem",
           "dynamodb:Query"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
         "VocCoreStack/RadarTableA2D64F1A": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -783,188 +531,11 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "OPS_ALERTS_AGGREGATOR_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "OPS_ALERTS_ALARM_PREFIX": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "OPS_ALERTS_API_NAME": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "OPS_ALERTS_INGESTOR_FUNCTIONS": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "OPS_ALERTS_INTAKE_QUEUE": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "OPS_ALERTS_PROCESSOR_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "OPS_ALERTS_QUEUES": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "OPS_ALERTS_TOPIC_ARN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "SYSTEM_API_ACCESS_LOG_GROUP": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "SYSTEM_LOG_GROUP_PATTERN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "SYSTEM_WORKFLOW_LOG_GROUP_PATTERN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:BatchGetItem",
           "dynamodb:BatchWriteItem",
@@ -973,17 +544,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -1005,22 +565,6 @@
         "FEEDBACK_TABLE": [
           "VocCoreStack/FeedbackTableF528636C"
         ],
-        "MANUAL_IMPORT_PROCESSOR_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "RADAR_TABLE": [
           "VocCoreStack/RadarTableA2D64F1A"
         ],
@@ -1029,28 +573,18 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
         "VocCoreStack/FeedbackTableF528636C": [
           "dynamodb:BatchGetItem"
         ],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
         "VocCoreStack/RadarTableA2D64F1A": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -1266,22 +800,6 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "ASSIST_WORKER_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "FEEDBACK_TABLE": [
           "VocCoreStack/FeedbackTableF528636C"
         ],
@@ -1299,7 +817,6 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:DeleteItem",
           "dynamodb:GetItem",
@@ -1307,9 +824,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
         "VocCoreStack/FeedbackTableF528636C": [
           "dynamodb:BatchGetItem",
           "dynamodb:DescribeTable",
@@ -1317,7 +831,6 @@
           "dynamodb:Query",
           "dynamodb:Scan"
         ],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
         "VocCoreStack/JobsTable1970BC16": [
           "dynamodb:BatchWriteItem",
           "dynamodb:DeleteItem",
@@ -1326,7 +839,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/MemoryTable77C28B76": [],
         "VocCoreStack/ParticipantsTable064D2F22": [
           "dynamodb:DeleteItem",
           "dynamodb:Query",
@@ -1342,8 +854,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -1362,22 +872,6 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "RADAR_SCAN_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "RADAR_TABLE": [
           "VocCoreStack/RadarTableA2D64F1A"
         ],
@@ -1386,7 +880,6 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:BatchGetItem",
           "dynamodb:ConditionCheckItem",
@@ -1394,15 +887,6 @@
           "dynamodb:PutItem",
           "dynamodb:Query"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
         "VocCoreStack/RadarTableA2D64F1A": [
           "dynamodb:BatchGetItem",
           "dynamodb:GetItem",
@@ -1410,7 +894,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -1429,45 +912,17 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "S3_IMPORT_INGESTOR_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -1486,22 +941,6 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "ASSIST_WORKER_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "JOBS_TABLE": [
           "VocCoreStack/JobsTable1970BC16"
         ],
@@ -1509,62 +948,24 @@
           "VocCoreStack/RadarTableA2D64F1A"
         ],
         "WATERMARKS_TABLE": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "WEBSCRAPER_FUNCTION_NAME": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
+          "VocCoreStack/WatermarksTable48C36C42"
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
         "VocCoreStack/JobsTable1970BC16": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
         "VocCoreStack/RadarTableA2D64F1A": [
           "dynamodb:GetItem"
         ],
@@ -1586,149 +987,20 @@
         }
       ],
       "tables": {
-        "AGGREGATES_REBUILD_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
-        ],
-        "ASSIST_WORKER_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "BRIEFING_QUEUE_URL": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "BRIEFING_TOPIC_ARN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "CATEGORY_REPROCESS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "DESIGN_CAPTURE_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
         ],
-        "INBOUND_EMAIL_RULE_SET": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "JOBS_TABLE": [
           "VocCoreStack/JobsTable1970BC16"
-        ],
-        "RETENTION_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:DeleteItem",
           "dynamodb:GetItem",
@@ -1736,24 +1008,15 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
         ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
         "VocCoreStack/JobsTable1970BC16": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -1850,61 +1113,17 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "DELETE_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "EXPORT_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:ConditionCheckItem",
           "dynamodb:DeleteItem",
@@ -2145,22 +1364,6 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "ENGINEERING_APP_TOKENS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "IDEMPOTENCY_TABLE": [
           "VocCoreStack/IdempotencyTable22A5A209"
         ],
@@ -2172,7 +1375,6 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:DeleteItem",
           "dynamodb:GetItem",
@@ -2180,18 +1382,9 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
         "VocCoreStack/IdempotencyTable22A5A209": [
           "dynamodb:PutItem"
         ],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
         "VocCoreStack/WatermarksTable48C36C42": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
@@ -2419,40 +1612,8 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "DECISION_MAIL_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "JOBS_TABLE": [
           "VocCoreStack/JobsTable1970BC16"
-        ],
-        "PROJECTS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
@@ -2468,19 +1629,9 @@
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
         "VocCoreStack/JobsTable1970BC16": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -2500,22 +1651,6 @@
         ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
-        ],
-        "ENGINEERING_START_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
@@ -2539,21 +1674,12 @@
           "dynamodb:PutItem",
           "dynamodb:Query"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
         "VocCoreStack/FeedbackTableF528636C": [
           "dynamodb:Query"
         ],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -2573,54 +1699,6 @@
         ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
-        ],
-        "MEMORY_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "METRICS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "PROJECTS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
@@ -2633,19 +1711,7 @@
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem",
           "dynamodb:Query"
-        ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
-        "VocCoreStack/WorkspacesTable4AC35086": []
+        ]
       },
       "any_table": []
     },
@@ -2662,22 +1728,6 @@
         ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
-        ],
-        "PROJECTS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
@@ -2689,19 +1739,7 @@
         ],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem"
-        ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
-        "VocCoreStack/WorkspacesTable4AC35086": []
+        ]
       },
       "any_table": []
     },
@@ -2936,43 +1974,15 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "SYSTEM_LOG_GROUP_PATTERN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem",
           "dynamodb:PutItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -3006,59 +2016,11 @@
         }
       ],
       "tables": {
-        "AGENT_ROLE_NAME_PATTERN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
         "ENGINEERING_CONNECTIONS_TABLE": [
           "VocCoreStack/AgentsTable78E0948F"
-        ],
-        "ENGINEERING_RUNTIME_FUNCTION_NAME": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "ENGINEERING_START_FUNCTION_NAME": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
@@ -3074,22 +2036,12 @@
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -3104,38 +2056,6 @@
         }
       ],
       "tables": {
-        "AGENT_ROLE_NAME_PATTERN": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "ENGINEERING_RUNTIME_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
         ],
@@ -3144,9 +2064,6 @@
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
-        "VocCoreStack/AggregatesTable0F8EFB12": [],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem",
@@ -3154,15 +2071,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -3198,45 +2106,16 @@
         }
       ],
       "tables": {
-        "ENGINEERING_DELIVERY_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
-        "VocCoreStack/AggregatesTable0F8EFB12": [],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:UpdateItem"
-        ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
-        "VocCoreStack/WorkspacesTable4AC35086": []
+        ]
       },
       "any_table": []
     },
@@ -3247,40 +2126,8 @@
           "handler": "lambda_handler"
         }
       ],
-      "tables": {
-        "ISSUES_SCHEDULE_RULE": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ]
-      },
-      "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
-        "VocCoreStack/AggregatesTable0F8EFB12": [],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
-        "VocCoreStack/EngineeringTable4A6E1C35": [],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
-        "VocCoreStack/WorkspacesTable4AC35086": []
-      },
+      "tables": {},
+      "grants": {},
       "any_table": []
     },
     "VocProcessingStack/EngineeringRuntimeEngineeringDeliveryRole9A5898F4": {
@@ -3291,46 +2138,17 @@
         }
       ],
       "tables": {
-        "ENGINEERING_AGENT_ROLES": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
         ]
       },
       "grants": {
-        "VocCoreStack/AgentsTable78E0948F": [],
-        "VocCoreStack/AggregatesTable0F8EFB12": [],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
-        ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
-        "VocCoreStack/WorkspacesTable4AC35086": []
+        ]
       },
       "any_table": []
     },
@@ -3373,43 +2191,11 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
-        "ENGINEERING_AGENT_ROLES": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "ENGINEERING_SETTINGS_TABLE": [
           "VocCoreStack/AgentsTable78E0948F"
         ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
-        ],
-        "SUPERVISOR_RULE_NAME": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
@@ -3422,22 +2208,12 @@
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem"
         ],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]
@@ -3452,91 +2228,11 @@
         }
       ],
       "tables": {
-        "ENGINEERING_AGENT_ROLES": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "ENGINEERING_REACTIONS_GROUP": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "ENGINEERING_REPORTS_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
         "ENGINEERING_SETTINGS_TABLE": [
           "VocCoreStack/AgentsTable78E0948F"
         ],
         "ENGINEERING_TABLE": [
           "VocCoreStack/EngineeringTable4A6E1C35"
-        ],
-        "MEMORY_FUNCTION": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
-        ],
-        "SUPERVISOR_RULE_NAME": [
-          "VocCoreStack/AgentsTable78E0948F",
-          "VocCoreStack/AggregatesTable0F8EFB12",
-          "VocCoreStack/ConversationsTableCD91EB96",
-          "VocCoreStack/EngineeringTable4A6E1C35",
-          "VocCoreStack/FeatureRequestsTable08A3D6C3",
-          "VocCoreStack/FeedbackTableF528636C",
-          "VocCoreStack/IdempotencyTable22A5A209",
-          "VocCoreStack/JobsTable1970BC16",
-          "VocCoreStack/MemoryTable77C28B76",
-          "VocCoreStack/ParticipantsTable064D2F22",
-          "VocCoreStack/ProjectsTableAA0A2089",
-          "VocCoreStack/RadarTableA2D64F1A",
-          "VocCoreStack/WatermarksTable48C36C42",
-          "VocCoreStack/WorkspacesTable4AC35086"
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
@@ -3547,8 +2243,6 @@
           "dynamodb:GetItem",
           "dynamodb:PutItem"
         ],
-        "VocCoreStack/AggregatesTable0F8EFB12": [],
-        "VocCoreStack/ConversationsTableCD91EB96": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:ConditionCheckItem",
           "dynamodb:DeleteItem",
@@ -3557,15 +2251,6 @@
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
-        "VocCoreStack/FeatureRequestsTable08A3D6C3": [],
-        "VocCoreStack/FeedbackTableF528636C": [],
-        "VocCoreStack/IdempotencyTable22A5A209": [],
-        "VocCoreStack/JobsTable1970BC16": [],
-        "VocCoreStack/MemoryTable77C28B76": [],
-        "VocCoreStack/ParticipantsTable064D2F22": [],
-        "VocCoreStack/ProjectsTableAA0A2089": [],
-        "VocCoreStack/RadarTableA2D64F1A": [],
-        "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem"
         ]

@@ -56,8 +56,10 @@ TEMPLATES = {
                          _allow(['dynamodb:BatchGetItem'], {'Fn::GetAtt': ['Orders', 'Arn']})),
     }},
 }
+#: A function's name, built as the tables' are: its pseudo parameters are no piece of any table's name.
+ORDERS_FUNCTION_NAME = {'Fn::Join': ['', ['voc-orders-api-', {'Ref': 'AWS::AccountId'}, '-', {'Ref': 'AWS::Region'}]]}
 ENV = {'ORDERS_TABLE': {'Ref': 'Orders'}, 'SHARED_TABLE': {'Fn::ImportValue': 'Core:SharedName'},
-       'WATERMARKS_TABLE': WATERMARKS_NAME, 'LOG_LEVEL': 'INFO'}
+       'WATERMARKS_TABLE': WATERMARKS_NAME, 'LOG_LEVEL': 'INFO', 'ORDERS_FUNCTION': ORDERS_FUNCTION_NAME}
 
 
 def test_a_roles_grants_are_read_from_every_policy_attached_to_it_and_placed_on_its_named_tables(make_tree: TreeMaker):
@@ -67,7 +69,8 @@ def test_a_roles_grants_are_read_from_every_policy_attached_to_it_and_placed_on_
 
     assert manifest['roles'] == {'Api/Role1': {
         'entries': [{'file': 'lambda/api/orders_handler.py', 'handler': 'lambda_handler'}],
-        # The env vars that name a table, by reference or by a piece of its name; LOG_LEVEL names none.
+        # The env vars that name a table, by reference or by a piece of its name; LOG_LEVEL names none, nor
+        # ORDERS_FUNCTION, whose name shares only the account and region every name holds.
         'tables': {'ORDERS_TABLE': ['Api/Orders'], 'SHARED_TABLE': ['Core/Shared'],
                    'WATERMARKS_TABLE': ['Core/Watermarks']},
         # Inline, attached, managed (its own stack and another's, by ARN), an index ARN, a table ARN by name; the
