@@ -196,7 +196,8 @@ class TestANonAdminCannotWriteTheSharedSecret:
         response = lambda_handler(api_gateway_event(
             method='POST',
             path='/scrapers',
-            body={'scraper': {'id': 'legit', 'name': 'Legit', 'base_url': 'https://example.com'}},
+            # (a save names whether it creates or updates: shared/config_write_guard.py, 8.00.00)
+            body={'scraper': {'id': 'legit', 'name': 'Legit', 'base_url': 'https://example.com'}, 'mode': 'create'},
         ), lambda_context)
 
         assert response['statusCode'] == 200

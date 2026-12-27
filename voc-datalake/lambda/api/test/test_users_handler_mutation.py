@@ -393,7 +393,8 @@ class TestTypedErrorsRaisedInsideKeepTheirStatus:
         ('PUT', '/users/alice/group', {'group': 'admins'}, 'admin_list_groups_for_user'),
         ('DELETE', '/users/alice', None, 'admin_delete_user'),
     ])
-    @pytest.mark.usefixtures('no_table')
+    # (8.00.00, G157: the delete holds the administrators' lease in voc-aggregates, kept in memory by held_leases)
+    @pytest.mark.usefixtures('aggregates')
     def test_a_conflict_stays_409(
             self, cognito, method, path, body, operation, api_gateway_event, lambda_context):
         cognito.list_groups.return_value = {'Groups': []}
@@ -418,7 +419,8 @@ class TestEachFaultIsLoggedUnderItsOwnName:
         ('PUT', '/users/alice/disable', None, 'admin_disable_user', 'Error disabling user', 'Failed to disable user'),
         ('DELETE', '/users/alice', None, 'admin_delete_user', 'Error deleting user', 'Failed to delete user'),
     ])
-    @pytest.mark.usefixtures('no_table')
+    # (8.00.00, G157: the disable and the delete hold the administrators' lease in voc-aggregates, in memory here)
+    @pytest.mark.usefixtures('aggregates')
     def test_fault(self, cognito, log, method, path, body, operation, logged, public,
                    api_gateway_event, lambda_context):
         cognito.list_groups.return_value = {'Groups': []}
@@ -526,7 +528,7 @@ class TestUpdateUserGroup:
 
         assert (status, decoded['error']) == (404, 'User not found')
 
-    @pytest.mark.usefixtures('no_table')
+    @pytest.mark.usefixtures('aggregates')
     def test_a_user_in_no_group_is_only_added(self, cognito, api_gateway_event, lambda_context):
         cognito.admin_list_groups_for_user.return_value = {}
 
@@ -552,13 +554,17 @@ class TestUpdateUserGroup:
         clear.assert_not_called()
 
     @pytest.mark.usefixtures('no_table')
-    def test_without_a_table_a_demotion_touches_no_flags(self, cognito, api_gateway_event, lambda_context):
+    def test_without_a_table_a_demotion_is_refused_before_any_change(self, cognito, api_gateway_event, lambda_context):
+        # (8.00.00, G157: a demotion holds the administrators' lease in voc-aggregates, so without the table there is
+        # no demotion at all: nothing in Cognito, no flag)
         cognito.admin_list_groups_for_user.return_value = {'Groups': []}
         with patch.object(users_handler.user_flags, 'clear_fallback_owner_if') as clear:
-            status, _ = _call(api_gateway_event, lambda_context, 'PUT', '/users/alice/group', {'group': 'users'})
+            status, body = _call(api_gateway_event, lambda_context, 'PUT', '/users/alice/group', {'group': 'users'})
 
-        assert status == 200
+        assert (status, body['error']) == (500, 'Aggregates table not configured')
         clear.assert_not_called()
+        cognito.admin_add_user_to_group.assert_not_called()
+        cognito.admin_remove_user_from_group.assert_not_called()
 
     @pytest.mark.usefixtures('aggregates')
     def test_a_failed_flag_drop_is_logged_and_the_demotion_stands(

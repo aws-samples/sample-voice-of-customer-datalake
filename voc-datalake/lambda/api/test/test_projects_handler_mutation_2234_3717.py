@@ -254,8 +254,10 @@ class TestTheComposeRoute:
         )
 
     def test_a_failed_put_is_logged_and_named(self, api_gateway_event, lambda_context):
+        # (8.00.00, G232: the row's put is one transaction with its project's count; the count itself, missing, is
+        # computed and put first, so it is the transaction that fails here)
         aggregates = FakeAggregatesTable()
-        aggregates.put_item = MagicMock(side_effect=RuntimeError('boom'))
+        aggregates.meta.client.transact_write_items = MagicMock(side_effect=RuntimeError('boom'))
         logger = MagicMock()
         with patch('projects_handler.logger', logger):
             status, body = _compose_p1(aggregates, api_gateway_event, lambda_context)
@@ -273,8 +275,14 @@ class TestTheComposeRoute:
     def test_the_put_is_conditioned_on_the_key_being_free(self, api_gateway_event, lambda_context):
         aggregates = FakeAggregatesTable()
         _compose_p1(aggregates, api_gateway_event, lambda_context)
-        (put_kwargs,) = aggregates.put_item_calls
-        assert put_kwargs['ConditionExpression'] == 'attribute_not_exists(sk)'
+        # (8.00.00, G232: the row's put rides in one transaction with its project's count, and the count missing
+        # before is put once, create-only too)
+        (count_put,) = [put for put in aggregates.put_item_calls if put['Item']['sk'].startswith('ROWCOUNT#')]
+        assert (count_put['Item']['sk'], count_put['ConditionExpression']) == ('ROWCOUNT#p1', 'attribute_not_exists(sk)')
+        ((row_put, count_update),) = aggregates.transact_calls
+        assert row_put['Put']['ConditionExpression'] == 'attribute_not_exists(sk)'
+        assert row_put['Put']['Item']['sk'].startswith('ROW#')
+        assert count_update['Update']['Key']['sk'] == 'ROWCOUNT#p1'
 
 
 def _gate_refusing(refused_project_id: str) -> MagicMock:

@@ -267,7 +267,8 @@ class TestACorruptStoredDefault:
         _stored(table, default_pii='keep')
         status, body = route('PUT', '/settings/sources', body={'sources': []})
         assert status == 200
-        assert body == {'success': True, 'sources': []}
+        assert body == {'success': True, 'sources': [],
+                        'etag': config_write_guard.etag({'updated_at': _row(table)['updated_at']})}
         assert (_row(table)['default_pii'], _audit(table)) == ('keep', [])
 
     def test_a_save_with_one_repairs_it_audited(self, route, table):

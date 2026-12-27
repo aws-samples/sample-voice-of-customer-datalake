@@ -94,6 +94,12 @@ def _board(world: BoardWorld, pk: str) -> list[dict]:
     return sorted(items, key=lambda item: item['sk'])
 
 
+def _rows(world: BoardWorld, pk: str) -> list[dict]:
+    """The board's ``ROW#`` rows of one partition, in key order (8.00.00, G232: a project's row count sits beside them,
+    ``ROWCOUNT#{project_id}``, moved with each row: never one of the board's rows)."""
+    return [item for item in _board(world, pk) if str(item['sk']).startswith('ROW#')]
+
+
 def _ensure(world: BoardWorld, claims: dict, project_id: str, ws: str | None) -> tuple[int, Any]:
     return world('POST', '/projects/prioritization/rows', claims, ws=ws, body={'project_id': project_id})
 
@@ -177,7 +183,7 @@ def test_another_workspaces_member_gets_a_missing_projects_404_for_a_row(world):
 
 def test_a_members_row_lands_on_their_workspaces_board_only(world):
     row_id = _row_id(world, ED, P_A, WS_A)
-    assert [(item['sk'], item['project_id']) for item in _board(world, BOARD_A)] == [(f'ROW#{row_id}', P_A)]
+    assert [(item['sk'], item['project_id']) for item in _rows(world, BOARD_A)] == [(f'ROW#{row_id}', P_A)]
     assert _board(world, BOARD_DEP) == _board(world, BOARD_B) == []
 
 
@@ -333,7 +339,7 @@ def test_a_workspace_rows_delete_never_closes_the_deployments_room_vote(world):
     assert world('DELETE', f'/projects/prioritization/rows/{row_id}', VI, ws=WS_A)[0] == 403
     status, answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', ADA, ws=WS_A)
     assert status == 200, answer
-    assert [item['sk'] for item in _board(world, BOARD_A)] == [f'ROW#{default}']
+    assert [item['sk'] for item in _rows(world, BOARD_A)] == [f'ROW#{default}']
     assert _session(world, 'vs_1', None)['status'] == 'open'
     assert _pointer(world, row_id, None)
 
@@ -358,7 +364,7 @@ def test_with_the_seam_off_a_row_is_the_deployments_whatever_the_header(world, m
 
     monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
     with_header = _row_id(world, DAN, P_DEP, WS_A)
-    assert [item['sk'] for item in _board(world, BOARD_DEP)] == [f'ROW#{with_header}']
+    assert [item['sk'] for item in _rows(world, BOARD_DEP)] == [f'ROW#{with_header}']
     assert _board(world, BOARD_A) == []
     status, answer = world('GET', '/projects/prioritization', DAN, ws=WS_A)
     assert (status, set(answer['rows'])) == (200, {with_header})

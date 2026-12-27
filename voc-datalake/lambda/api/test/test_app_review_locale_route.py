@@ -14,7 +14,8 @@ APP = {'app_name': 'Example Air', 'package_name': 'com.exampleair.app'}
 def _save(api_gateway_event, lambda_context, mock_secrets: MagicMock, app: dict):
     mock_secrets.get_secret_value.return_value = {'SecretString': json.dumps({})}
     return call_route(lambda_handler, api_gateway_event, lambda_context, method='POST',
-                      path=f'/integrations/{SOURCE}/apps', path_params={'source': SOURCE}, body={'app': app})
+                      path=f'/integrations/{SOURCE}/apps', path_params={'source': SOURCE},
+                      body={'app': app, 'mode': 'create'})   # (a save names create or update: config_write_guard.py)
 
 
 def _saved(mock_secrets: MagicMock) -> list:
