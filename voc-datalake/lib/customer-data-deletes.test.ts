@@ -106,6 +106,13 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         + 'rows (lambda/jobs/retention/email_senders.py); and (8.00.00, W7b) an erased review\'s rows of the morning '
         + 'brief\'s citation index (keys and ids, no content: lambda/jobs/retention/briefs.py)',
     },
+    // (8.01.00, G177) The re-enrich pass (lambda/jobs/category_reprocess/pending.py): a pending review's registry row
+    // (its key, source, date and outage cause, no content) once the review is enriched or gone; the review itself is
+    // only ever updated in place.
+    'VocProcessingStack/CategoryReprocessRole': {
+      scope: ['ENRICH_PENDING', `WS#${ONE_WORKSPACE}#ENRICH_PENDING`],
+      why: 'the re-enrich pass deletes a pending review\'s registry row once the review is enriched or gone',
+    },
     // (8.00.00, W7b) The brief worker: the citation index rows of the reviews a rebuilt brief no longer cites (keys
     // and review ids, no content; lambda/shared/briefing_citations.py), the deployment's or one workspace's.
     'VocProcessingStack/BriefingWorkerBriefingRole': {

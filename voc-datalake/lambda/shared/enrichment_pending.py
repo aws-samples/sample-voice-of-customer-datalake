@@ -11,6 +11,10 @@ Each pending item has one row in voc-aggregates, ``ENRICH_PENDING`` (a workspace
 with the workspace key builders, shared/ws_repo.py) / ``FEEDBACK#{feedback_id}``, holding the item's key, its source
 and the outage's cause: what the re-enrich pass reads. No ``ttl``: the row goes when the item is enriched.
 
+The row is deleted by the re-enrich pass (jobs/category_reprocess/pending.py) once the item is enriched or gone, by
+voc-retention with the item it deletes (jobs/retention/copies.py), and by a workspace's hard delete with the
+workspace's partition (jobs/workspace_delete/sweeps.py, family ``enrichment_pending``).
+
 Light on purpose (the aggregator imports it): which errors are an outage, and the last receive, are
 shared/enrichment_outage.py's, the processor's alone.
 """
@@ -28,6 +32,8 @@ PENDING: Final = 'pending'
 REGISTRY_PARTITION: Final = 'ENRICH_PENDING'
 #: A registry row's sort key: ``FEEDBACK#{feedback_id}`` (the item's own key is on the row, ``item_pk`` / ``item_sk``).
 REGISTRY_SORT_PREFIX: Final = 'FEEDBACK#'
+#: The re-enrich pass's lease, in the deployment's partition (jobs/category_reprocess/pending_lease.py): no registry row.
+LEASE_SK: Final = 'LEASE'
 
 THROTTLED: Final = 'ThrottlingException'
 UNAVAILABLE: Final = 'ServiceUnavailableException'
@@ -77,6 +83,13 @@ def registry_row(scope: WorkspaceScope | None, item: Mapping[str, Any], cause: s
         'cause': cause if cause in CAUSES else 'unknown',
         'pending_at': at,
     }
+
+
+def delete_registry_row(view: Any, scope: WorkspaceScope | None, feedback_id: str) -> None:
+    """Delete one pending item's registry row through ``view`` (voc-aggregates in ``scope``: shared/ingest_tables.py
+    ``table_view``): the re-enrich pass once the item is enriched or gone, voc-retention once it deleted the item.
+    Absent already: nothing happens."""
+    view.delete_item(registry_key(scope, feedback_id))
 
 
 def pending_cause(item: Mapping[str, Any]) -> str:

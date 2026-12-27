@@ -65,10 +65,11 @@ class _World:
     def __init__(self, model: MagicMock, write: MagicMock, context: MagicMock) -> None:
         self.model, self.write, self.context = model, write, context
 
-    def run(self, error: BaseException, receive: int, workspace: str | None = None) -> object:
-        """One record through ``handler.lambda_handler`` on its ``receive``-th delivery, the model call raising."""
+    def run(self, error: BaseException, receive: int, workspace: str | None = None, **fields: object) -> object:
+        """One record through ``handler.lambda_handler`` on its ``receive``-th delivery, the model call raising
+        (``fields`` over the record's body)."""
         self.model.side_effect = error
-        record = sqs_record('m0', _record(workspace))
+        record = sqs_record('m0', {**_record(workspace), **fields})
         record['attributes'] = {'ApproximateReceiveCount': str(receive)}
         try:
             return handler.lambda_handler({'Records': [record]}, self.context)
@@ -166,3 +167,19 @@ def test_a_served_record_is_enriched_as_before(world):
     assert handler.lambda_handler({'Records': [record]}, world.context) == {'batchItemFailures': []}
     assert ('enrichment' in world.stored, 'category' in world.stored, 'gsi2pk' in world.stored,
             _registry('ENRICH_PENDING')) == (False, True, True, [])
+
+
+def test_a_summary_only_record_with_no_raw_copy_raises_on_the_last_receive(world):
+    """(8.01.00) Its stored text would be a placeholder: pending, the re-enrich pass could never enrich it and its words
+    would be lost; it goes to the DLQ as before, which keeps the message for a redrive."""
+    response = world.run(_after_retries('ThrottlingException'), receive=MAX, pii_policy_applied='summary_only')
+    assert response != {'batchItemFailures': []}
+    assert (world.write.call_count, _registry('ENRICH_PENDING')) == (0, [])
+
+
+def test_a_summary_only_record_linking_its_raw_copy_is_stored_pending(world):
+    """The pass reads the raw object then (jobs/category_reprocess/pending.py)."""
+    uri = 's3://test-raw-data-bucket/raw/manual_import/2026/10/05/r1/0123456789abcdef.json'
+    assert world.run(_after_retries('ThrottlingException'), receive=MAX, pii_policy_applied='summary_only',
+                     s3_raw_uri=uri) == {'batchItemFailures': []}
+    assert (world.stored['enrichment'], world.stored['original_text']) == ('pending', '[withheld]')

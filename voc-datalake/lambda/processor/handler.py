@@ -1047,7 +1047,8 @@ def _enrichment_or_pending(raw_record: dict, scope: WorkspaceScope | None,
         return run_enrichment(raw_record, _enrichment_steps(scope), PRIMARY_LANGUAGE, categories_config), False
     except Exception as error:
         cause = outage_cause(error)
-        if cause is None or not last_receive(_RECEIVE_COUNT.get(), MAX_RECEIVE_COUNT):
+        if cause is None or not last_receive(_RECEIVE_COUNT.get(), MAX_RECEIVE_COUNT) \
+                or not _enrichable_later(raw_record, scope):
             raise
         logger.warning(f"Enrichment outage ({cause}) on the last receive of "
                        f"{raw_record.get('source_platform', 'unknown')}/{raw_record.get('id', 'unknown')}: stored pending")
@@ -1057,6 +1058,14 @@ def _enrichment_or_pending(raw_record: dict, scope: WorkspaceScope | None,
 
 
 WITHHELD_TEXT = '[withheld]'
+
+
+def _enrichable_later(raw_record: dict, scope: WorkspaceScope | None) -> bool:
+    """Whether the re-enrich pass (jobs/category_reprocess/pending.py) will have the record's text to enrich it from:
+    always, but for a ``summary_only`` source with no raw copy linked, whose stored text would only be a placeholder.
+    That record raises as before (SQS, then the DLQ, which keeps the message for a redrive): stored pending, its words
+    would be lost for good (8.01.00, G177)."""
+    return bool(raw_record.get('s3_raw_uri')) or pii_policy_for(raw_record, scope) != PII_SUMMARY_ONLY
 
 
 def pii_policy_for(raw_record: dict, scope: WorkspaceScope | None = None) -> str:
