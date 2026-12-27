@@ -25,7 +25,7 @@
 
 import clsx from 'clsx'
 import {
-  FilePlus2, Lock, Pencil, Trash2,
+  FilePlus2, History, Lock, Pencil, Trash2,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -57,6 +57,12 @@ type OpenPicker = 'none' | 'recompose' | 'compose'
  * see — which is exactly the shape `performRowWrite` avoids in `useRowLifecycle`.
  */
 type SubmittingPicker = Exclude<OpenPicker, 'none'>
+
+/**
+ * Where the Add-row picker's selection starts (G190): the row's own documents, or — from the "newer documents" button
+ * a superseded frozen row offers — its `fresherDocumentIds`, the project's newest document of each type the row holds.
+ */
+type ComposeSeed = 'held' | 'fresher'
 
 /**
  * Everything a row needs to offer its composition, in one object threaded whole
@@ -140,6 +146,7 @@ export interface RowCompositionActions {
 
 /** Shared empty list, so a project with no read documents allocates nothing per render. */
 const NO_CANDIDATES: readonly ProjectDocument[] = []
+const NO_IDS: readonly string[] = []
 
 /**
  * Would deleting this row be refused before it started?
@@ -181,7 +188,7 @@ function isProjectsOnlyDefaultRow(
  * than in the parent, so closing the picker discards a half-made choice instead of
  * leaving it to reappear later, and NOTHING re-seeds it while it is open: not a prop
  * (state is seeded once, by `useState`) and not a `key` at the call site, which is only
- * the mode. That is what makes the promise real — a background refetch changing the
+ * the mode and where its selection starts (`ComposeSeed`), never the ids. That is what makes the promise real — a background refetch changing the
  * row's stored composition (the hourly prototype re-sign, another reviewer's recompose)
  * must not rewrite what somebody has ticked, and a `key` carrying the stored ids used to
  * do exactly that by remounting.
@@ -327,9 +334,16 @@ export default function RowCompositionPanel({
   } = composition
   const { t } = useTranslation('prioritization')
   const [openPicker, setOpenPicker] = useState<OpenPicker>('none')
+  const [seed, setSeed] = useState<ComposeSeed>('held')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const candidates = candidatesByProject.get(row.project_id) ?? NO_CANDIDATES
   const heldIds = row.documents.map((doc) => doc.document_id)
+  // The combination to score instead, offered only where the row is superseded (its lineage's own contract).
+  const fresherIds = row.lineage.stale ? row.lineage.fresherDocumentIds : NO_IDS
+  const openCompose = (from: ComposeSeed) => {
+    setSeed(from)
+    setOpenPicker((open) => (open === 'compose' && seed === from ? 'none' : 'compose'))
+  }
   const isOnlyDefaultRow = isProjectsOnlyDefaultRow(row, rowsByProject)
   /**
    * The three action-row buttons, so a write can name the control it came from and the
@@ -389,14 +403,28 @@ export default function RowCompositionPanel({
         <button
           type="button"
           ref={addRowButton}
-          onClick={() => setOpenPicker((open) => (open === 'compose' ? 'none' : 'compose'))}
-          aria-expanded={openPicker === 'compose'}
+          onClick={() => openCompose('held')}
+          aria-expanded={openPicker === 'compose' && seed === 'held'}
           disabled={pending}
           className="btn btn-secondary btn-sm"
         >
           <FilePlus2 size={14} aria-hidden="true" />
           {t('composition.addRow')}
         </button>
+        {/* A superseded frozen row's switch to the newer documents (G190): the Add-row picker with them ticked. The row
+            itself is never re-pointed: its ballots describe the documents it holds. */}
+        {fresherIds.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => openCompose('fresher')}
+            aria-expanded={openPicker === 'compose' && seed === 'fresher'}
+            disabled={pending}
+            className="btn btn-secondary btn-sm"
+          >
+            <History size={14} aria-hidden="true" />
+            {t('composition.addFresherRow')}
+          </button>
+        ) : null}
       </div>
       {/* Delete in its own region under the two composition asks: two buttons a row (docs/kiro-design-system.md rule 10). */}
       {canDelete && !isOnlyDefaultRow ? (
@@ -442,12 +470,12 @@ export default function RowCompositionPanel({
             // ids used to be part of this key, and remounting on them silently discarded
             // an in-progress selection; reopening the picker is what picks up a landed
             // save, since it closes on submit.
-            key={openPicker}
+            key={`${openPicker}:${seed}`}
             documents={candidates}
             // The row's own documents either way. For an edit that is the composition
             // being changed; for a new row it is a starting point a reviewer narrows
             // or widens, since "another combination" is stated relative to this one.
-            initialIds={heldIds}
+            initialIds={openPicker === 'compose' && seed === 'fresher' ? fresherIds : heldIds}
             submitLabel={openPicker === 'compose' ? t('composition.saveNewRow') : t('composition.save')}
             pending={pending}
             // The mode is narrowed HERE, where it is already known not to be `'none'`,

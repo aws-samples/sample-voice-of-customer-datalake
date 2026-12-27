@@ -159,7 +159,8 @@ export function RowStaleBadge({ lineage }: { readonly lineage: RowLineage }): Re
  *
  * Beside the composition panel, because both sentences are about which documents
  * this row holds rather than about the numbers on it, and because the control the
- * stale sentence points at — "Add row" — is the next thing on screen. That
+ * stale sentence points at — "Add a row with the newer documents" (G190: the Add-row picker with the row's
+ * `fresherDocumentIds` ticked; "Add row" when there are none) — is the next thing on screen. That
  * adjacency is the whole of the advice: a reviewer told to score a fresher
  * combination should not have to go looking for how.
  *
@@ -169,7 +170,7 @@ export function RowStaleBadge({ lineage }: { readonly lineage: RowLineage }): Re
  *
  * THE BUTTON IS NAMED BY INTERPOLATION, never restated in prose. The sentence's
  * whole value is that it points at a control the reader can see, so the label has
- * to be the one that control renders — `composition.addRow`, the same key
+ * to be the one that control renders — `composition.addFresherRow` (else `composition.addRow`), the same keys
  * `RowCompositionPanel` reads — rather than eight independent copies of it that a
  * relabel or a translation pass silently desynchronises. Not hypothetical: spelled
  * out per locale, zh already said 新增行 while the button said 添加行. Each catalogue
@@ -196,7 +197,9 @@ export function RowLineageNote({ lineage }: { readonly lineage: RowLineage }): R
       {lineage.stale ? (
         <p className="flex items-start gap-1.5 text-xs text-danger">
           <History size={14} className="mt-0.5 flex-shrink-0 text-danger" aria-hidden="true" />
-          {t('lineage.staleAction', { action: t('composition.addRow') })}
+          {t('lineage.staleAction', {
+            action: t(lineage.fresherDocumentIds.length > 0 ? 'composition.addFresherRow' : 'composition.addRow'),
+          })}
         </p>
       ) : null}
     </div>

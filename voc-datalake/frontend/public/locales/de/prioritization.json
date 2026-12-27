@@ -58,6 +58,7 @@
   },
   "composition": {
     "addRow": "Zeile hinzufügen",
+    "addFresherRow": "Zeile mit den neueren Dokumenten hinzufügen",
     "addRowHint": "Wählen Sie die Dokumente, die die neue Zeile enthalten soll. Sie erhält eigene Stimmzettel, sodass dieses Projekt in mehreren Kombinationen bewertet werden kann.",
     "cancel": "Abbrechen",
     "delete": {

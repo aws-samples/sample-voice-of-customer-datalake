@@ -58,6 +58,7 @@
   },
   "composition": {
     "addRow": "Ajouter une ligne",
+    "addFresherRow": "Ajouter une ligne avec les documents plus récents",
     "addRowHint": "Choisissez les documents que la nouvelle ligne doit contenir. Elle aura ses propres bulletins, ce projet peut donc être évalué selon plusieurs combinaisons.",
     "cancel": "Annuler",
     "delete": {
