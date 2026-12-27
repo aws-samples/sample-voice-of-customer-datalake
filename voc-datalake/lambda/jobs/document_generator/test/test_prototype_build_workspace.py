@@ -18,6 +18,7 @@ import pytest
 from jobs.document_generator import handler as H
 from jobs.document_generator.test.test_prototype_draft_mode import BUCKET, PROJECT, World, world
 from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
+from shared.actor_stamp import REQUESTED_BY_CONFIG
 from shared.document_versions import persist_versioned_document, versioned_document_id
 from shared.exceptions import ServiceError
 from shared.product_sources import product_doc_extracted_key
@@ -49,6 +50,8 @@ STAMP: Final = '2026-12-06T09:00:00+00:00'
 #: An API base the pin submit URL accepts (shared/prototype_pins.py ``_API_BASE_RE``).
 API_BASE: Final = 'https://abcde12345.execute-api.us-east-1.amazonaws.com/prod'
 HTML: Final = '<!DOCTYPE html><html><body><main>Checkout</main></body></html>'
+#: Who asked for a build, as the route records it (api/projects_handler.py ``api_build_prototype``).
+REQUESTER: Final = {'sub': 'sub-editor', 'kind': 'user'}
 
 
 @pytest.fixture
@@ -79,6 +82,23 @@ def _keys(world: World) -> list[str]:
     return sorted(o['Key'] for o in world.s3.list_objects_v2(Bucket=BUCKET).get('Contents', []))
 
 
+def _requested_build(world: World, *, revision: bool) -> dict[str, Any]:
+    """A build's config naming its requester and, for a revision, a feedback revision of a base A holds (the row then
+    also records what it revised and why)."""
+    config: dict[str, Any] = {REQUESTED_BY_CONFIG: REQUESTER}
+    if not revision:
+        return config
+    base = _twins(world, 'prototype', 'job_base', '', prototype_format='html')
+    world.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, base, workspace=A),
+                        Body=b'<!DOCTYPE html><html><body>A base page</body></html>')
+    return {**config, 'base_prototype_id': base, 'feedback': 'Make it bolder'}
+
+
+def _built_row(world: World) -> dict[str, Any]:
+    doc_id = versioned_document_id(PROJECT, 'prototype', BUILD_JOB)
+    return world.projects.get_item(Key={'pk': project_pk(PROJECT, workspace=A), 'sk': f'PROTOTYPE#{doc_id}'})['Item']
+
+
 def test_the_build_work_takes_a_workspace():
     assert H._per_workspace_work({'doc_type': 'build_prototype'}) is True
 
@@ -89,18 +109,29 @@ def test_a_workspace_builds_row_holds_only_fields_the_export_classifies(build, r
     static check (jobs/workspace_export/test/test_project_fields.py) cannot read; both reached a workspace export as
     ``unclassified:*``. Every field the stored row holds is EXPORTED or EXCLUDED."""
     world, _lookups, _model = build
-    config: dict[str, Any] = {}
-    if revision:  # a feedback revision of a base A holds: the row also records what it revised and why
-        base = _twins(world, 'prototype', 'job_base', '', prototype_format='html')
-        world.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, base, workspace=A),
-                            Body=b'<!DOCTYPE html><html><body>A base page</body></html>')
-        config = {'base_prototype_id': base, 'feedback': 'Make it bolder'}
-    _run(world, **config)
-    doc_id = versioned_document_id(PROJECT, 'prototype', BUILD_JOB)
-    row = world.projects.get_item(Key={'pk': project_pk(PROJECT, workspace=A), 'sk': f'PROTOTYPE#{doc_id}'})['Item']
-    assert {'prototype_etag', PIN_FORM_FIELD} <= set(row)
-    assert ({'revised_from_id', 'revision_feedback'} <= set(row)) is revision
+    _run(world, **_requested_build(world, revision=revision))
+    row = _built_row(world)
+    assert {'prototype_etag', PIN_FORM_FIELD, 'created_by'} <= set(row)
+    assert ({'revised_from_id', 'revision_feedback', 'edited_by'} <= set(row)) is revision
     assert sorted(set(row) - EXPORTED - EXCLUDED) == []
+
+
+@pytest.mark.parametrize('revision', [False, True])
+def test_a_built_version_names_who_asked_for_it(build, revision):
+    """D4 (8.00.00): the requester lived on the job row only, which expires. The version keeps them as ``created_by``,
+    and a revision through ``build-prototype`` as ``edited_by`` too (red before: neither field was written)."""
+    world, _lookups, _model = build
+    _run(world, **_requested_build(world, revision=revision))
+    row = _built_row(world)
+    assert row['created_by'] == REQUESTER
+    assert row.get('edited_by') == (REQUESTER if revision else None)
+
+
+def test_a_build_started_before_the_route_named_its_requester_stamps_nobody(build):
+    """A job in flight across the upgrade has no ``requested_by``: the version names nobody rather than a guess."""
+    world, _lookups, _model = build
+    _run(world)
+    assert {'created_by', 'edited_by'} & set(_built_row(world)) == set()
 
 
 def test_a_workspaces_build_reads_its_own_prd_and_stores_under_its_own_keys(build):

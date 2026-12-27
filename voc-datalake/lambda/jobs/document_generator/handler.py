@@ -48,6 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from boto3.dynamodb.conditions import Key
 
 from shared import category_access, methodology, product_extract
+from shared.actor_stamp import REQUESTED_BY_CONFIG, stored_actor
 from shared.api import validate_date_basis
 from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client
 from shared.company_context import company_context_block, design_system_block, get_design_system_row
@@ -1504,6 +1505,16 @@ def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, ba
                             workspace=workspace), logo_uses
 
 
+def _requested_by_fields(doc_config: Mapping[str, Any], *, revision: bool) -> dict[str, dict[str, str]]:
+    """A built prototype's actor fields: ``created_by`` the build's requester (``REQUESTED_BY_CONFIG``, from its route)
+    and, for a revision through ``build-prototype``, ``edited_by`` too. Empty for a job started before the route
+    recorded one (an upgrade's in-flight build): nothing is stamped rather than a guess."""
+    requested_by = stored_actor(doc_config.get(REQUESTED_BY_CONFIG))
+    if requested_by is None:
+        return {}
+    return {'created_by': requested_by, **({'edited_by': requested_by} if revision else {})}
+
+
 def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
                         workspace: WorkspaceScope | None) -> dict:
     """
@@ -1742,6 +1753,8 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         # decision), so the revision fields stay as they are.
         item_fields['revised_from_id'] = base_prototype_id or None
         item_fields['revision_feedback'] = feedback[:2000]
+    # Who asked (D4): the job row that also names them expires, the version does not.
+    item_fields.update(_requested_by_fields(doc_config, revision=bool(feedback)))
     # The source the build read without: a PRD or a PR/FAQ it could not find (tenet 2).
     item_fields['methodology'] = methodology.build('prototype', [
         {'step': step, 'reason': methodology.REASON_MISSING}

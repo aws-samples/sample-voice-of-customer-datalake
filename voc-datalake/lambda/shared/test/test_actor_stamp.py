@@ -1,7 +1,7 @@
 """The actor a stored write names (shared/actor_stamp.py; TENETS.md D4)."""
 import pytest
 
-from shared.actor_stamp import MAX_ACTOR_CHARS, stamped_actor
+from shared.actor_stamp import MAX_ACTOR_CHARS, stamped_actor, stored_actor
 from shared.silver_provenance import SYSTEM_ACTOR, change_stamp
 
 PLAN = 'pl_0123456789ab'
@@ -26,6 +26,16 @@ class TestStampedActor:
     @pytest.mark.parametrize('actor', [{}, {'sub': '  ', 'kind': 7}, {'sub': None, 'kind': ''}])
     def test_a_missing_field_is_the_fallbacks(self, actor):
         assert stamped_actor(actor, fallback=SYSTEM_ACTOR) == SYSTEM_ACTOR
+
+
+class TestStoredActor:
+    def test_a_job_configs_actor_is_stamped(self):
+        assert stored_actor({'sub': 'u-1', 'kind': 'plan', 'plan_id': PLAN, 'email': 'a@example.com'}) == {
+            'sub': 'u-1', 'kind': 'plan', 'plan_id': PLAN}
+
+    @pytest.mark.parametrize('value', [None, 'u-1', [], {}, {'sub': 'u-1'}, {'kind': 'user'}, {'sub': ' ', 'kind': 'x'}])
+    def test_a_config_naming_nobody_is_none(self, value):
+        assert stored_actor(value) is None
 
 
 def test_a_feedback_change_stamp_keeps_the_plan():

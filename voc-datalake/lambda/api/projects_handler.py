@@ -121,6 +121,7 @@ from shared import (
     voice_session_routes,
 )
 from shared import prioritization_axes as axes_mod
+from shared.actor_stamp import REQUESTED_BY_CONFIG
 from shared.api import (
     MAX_PERSONAS_PER_GENERATION,
     RESEARCH_FEEDBACK_DAYS,
@@ -1161,7 +1162,8 @@ def api_delete_persona(project_id: str, persona_id: str):
 
 def _delete_actor() -> dict[str, str]:
     """The request's caller, an agent / MCP token / plan as such: who is deleting (``shared.delete_audit``), and who
-    wrote a product field (``field_meta``) or added a product source (``created_by``)."""
+    wrote a product field (``field_meta``), added a product source (``created_by``) or asked for a prototype build
+    (``REQUESTED_BY_CONFIG``)."""
     return actor_from_event(app.current_event.raw_event)
 
 
@@ -5722,6 +5724,9 @@ def api_build_prototype(project_id: str):
     doc_config = {
         'doc_type': 'build_prototype',
         'title': title,
+        # Who asked (D4): the built version records it as `created_by` (and a revision as `edited_by`), since the job
+        # row that also names them expires (shared/actor_stamp.py).
+        REQUESTED_BY_CONFIG: _delete_actor(),
         'response_language': body.get('response_language'),
         # Optional brand targeting (e.g. "UNNI" / a domain). Blank → neutral defaults.
         'brand': body.get('brand'),
