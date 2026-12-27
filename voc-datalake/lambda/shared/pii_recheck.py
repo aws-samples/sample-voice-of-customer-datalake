@@ -28,9 +28,10 @@ Every other field is the item as it was, its mark included. A check that finds n
 
 The versions OTHER changes kept while the item was marked (a category edit, a reprocess, a source update) are
 redacted too (the owner's decision of 2026-12-27): a check that redacts more asks voc-retention, after its own version
-and before its update (``RecheckDeps.request_rewrite``, shared/pii_silver_rewrite.py), to rewrite the versions kept
-from the item's ``pii_pending_since`` on with the stricter texts in the changed fields; the update removes the mark
-and its start together. A check that changes nothing asks nothing.
+and before its update (``RecheckDeps.request_rewrite``, shared/pii_silver_rewrite.py), to check the versions kept
+from the item's ``pii_pending_since`` on, each strictly on its own text through ``rechecked_fields`` (every field, not
+only those this check changed; lambda/jobs/retention/silver_redaction.py); the update removes the mark and its start
+together. A check that changes nothing asks nothing.
 """
 from __future__ import annotations
 

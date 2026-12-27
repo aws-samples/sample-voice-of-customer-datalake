@@ -5,22 +5,24 @@ A live record whose name and address check Comprehend owed it is kept with the p
 ``pii_check: pending`` (shared/pii_check.py), and since 8.00.00 it records when: ``pii_pending_since``. While it stays
 marked, every other in-place change (a category or dimensions edit, a reprocess, a Data Explorer edit, a source
 update) keeps the item as it was under Silver first (shared/silver_provenance.py), so those versions hold the
-patterns' redaction alone. The recheck's own version already holds the stricter texts (``SilverRedaction``). When the
-recheck passes and redacts more, it asks voc-retention, the one role allowed to change ``silver/``, to redact the
-versions kept in the window too: one asynchronous invoke of ``MODE`` (``rewrite_event``) naming
+patterns' redaction alone, and each its own texts (an older summary, an earlier text). When the recheck passes and
+redacts more, it asks voc-retention, the one role allowed to change ``silver/``, to check the versions kept in the
+window too, each strictly on its own text (the recheck's strict path, never the recheck's texts): one asynchronous
+invoke of ``MODE`` (``rewrite_event``) naming
 
 - the item: its ``source_platform`` and ``feedback_id`` (the Silver folder's names, shared/silver_provenance.py
   ``silver_item_prefix``) and the workspace it is in (``workspace_id``, from the processor's verified scope; none
   deployment-wide);
 - the window: from ``since`` (the item's ``pii_pending_since``; None for an item marked without one, every version
   then counts from the folder's first) to ``until`` (when the recheck asked);
-- the fields the recheck changed, and its stamp's ``updated_at`` (``stamp_at``), which names the recheck's own
-  version: voc-retention reads the stricter texts from that version (its ``redacted``), so the request carries no text.
+- the fields the recheck changed (kept on the record), and its stamp's ``updated_at`` (``stamp_at``), which names the
+  recheck's own version: voc-retention takes the stamp from that version (its ``redacted``), so the request carries no
+  text.
 
 The request is idempotent: the same request again rewrites nothing more (lambda/jobs/retention/silver_redaction.py).
 It is sent after the recheck's own version is kept and before its update, so a send that fails fails the try with
 nothing changed (SQS retries it); an update refused after the send leaves versions redacted to a strict reading of
-texts the item held, as the recheck's own version is.
+their own texts.
 """
 from __future__ import annotations
 

@@ -30,8 +30,8 @@ engineering agents' transcripts past their lifetime (365 days, ``-c engineeringT
 ``AUDIT#delete`` row first (engineering_transcripts.py).
 (8.00.00, the owner's decision of 2026-12-27) And ``{"mode": "pii_silver_rewrite", "rewrite": ...}``, asked by the
 processor when an item's owed name and address check passes and redacts more: the Silver versions other changes kept
-while the item was marked ``pii_check: pending`` rewritten with the stricter texts, each old version deleted, the
-record first (silver_redaction.py).
+while the item was marked ``pii_check: pending`` each redacted strictly from its own text (the recheck's strict path:
+Comprehend, and the model for a ``pii_llm`` source), each old version deleted, the record first (silver_redaction.py).
 A run walks its PHASES in order, each paged and time-budgeted:
 
 1. ``items`` — voc-feedback. An erasure by email and a retention window reach every workspace's items too

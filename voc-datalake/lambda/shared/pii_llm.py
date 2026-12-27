@@ -78,12 +78,14 @@ def needs_model(language: str | None) -> bool:
     return code not in COMPREHEND_PII_LANGUAGES
 
 
-def enrichment_model_call(prompt: str, system: str) -> str:
-    """One Converse call to the ``enrichment`` surface's model (``ModelCall``)."""
-    from shared.converse import converse  # lazy: only the processor's opted-in sources need Bedrock
+def enrichment_model_call(prompt: str, system: str, model_id: str | None = None) -> str:
+    """One Converse call to the ``enrichment`` surface's model (``ModelCall``), or to ``model_id`` on that surface's
+    walk when given (8.00.00: voc-retention's Silver pass pins the surface's built-in model,
+    lambda/jobs/retention/silver_redaction.py)."""
+    from shared.converse import converse  # lazy: only the opted-in sources need Bedrock
 
     return converse(prompt=prompt, system_prompt=system, max_tokens=_MAX_TOKENS, temperature=None,
-                    surface='enrichment', step_name='pii_llm')
+                    surface='enrichment', model_id=model_id, step_name='pii_llm')
 
 
 def texts_of(value: object) -> list[str]:
