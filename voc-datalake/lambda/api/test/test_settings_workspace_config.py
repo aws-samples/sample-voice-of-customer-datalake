@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from cross_workspace_worlds import A_MARK, ADA, ADA_MEMBER_ONLY, B_MARK, BEA, WORLDS, WS_A, WS_B, table_snapshot
 
+from shared import config_write_guard
 from shared.workspace import NOT_FOUND
 
 #: A's viewer, also in the deployment's `admins` group: the group grants nothing inside A.
@@ -92,7 +93,7 @@ class TestReads:
         # Its own default too (7.122.00): a workspace that saved none redacts, never the deployment's default, and
         # so do its forms.
         assert sources == {'sources': [], 'default_pii': 'redact', 'default_pii_saved': False,
-                           'feedback_form_pii': 'redact'}
+                           'feedback_form_pii': 'redact', 'etag': config_write_guard.etag({'updated_at': None})}
 
     def test_a_workspace_viewer_gets_the_profiles_reduced_even_from_the_deployments_admins(self, world):
         _, body = world.call('GET', '/settings/sources', ws=WS_A, caller=VIC_ADMINS)

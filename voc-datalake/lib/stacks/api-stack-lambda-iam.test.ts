@@ -314,10 +314,10 @@ describe.each([
       forTheNames: true });
   });
 
-  it('holds no secret of a workspace any more, only the shared one\'s Get and Put', () => {
+  it('holds no secret of a workspace any more, only the shared one\'s Get, Put and (8.00.00) Describe', () => {
     const secrets = policyStatementsOf(apiTemplate(), role).filter((s) => s.actions.some((a) => a.startsWith('secretsmanager:')));
     expect(actionsWithPrefix(secrets, 'secretsmanager:'))
-      .toStrictEqual(['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
+      .toStrictEqual(['secretsmanager:DescribeSecret', 'secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
     expect(secrets.some((s) => s.resource.includes('voc/ws'))).toBe(false);
     expect(actionsWithPrefix(policyStatementsOf(apiTemplate(), role), 'ssm:DeleteParameter')).toStrictEqual([]);
   });

@@ -453,23 +453,29 @@ def clear_secret_cache():
 SECRET_STRING_MAX_BYTES = 65536
 
 
-def read_secret_json(client, secret_arn: str) -> dict:
-    """The secret's JSON object via *client* (``{}`` when it holds no string): the read half of
-    a read-modify-write whose write half is ``put_secret_json`` with the same *client*.
+def secret_object(response: Any) -> dict:
+    """A ``get_secret_value`` answer's JSON object (``{}`` when it holds no string): the read half of a
+    read-modify-write whose write half is ``put_secret_json`` with the same client.
 
-    Unlike ``get_secret`` it is not cached and does not swallow errors, so a writer
-    always starts from the stored value. A secret whose JSON is not an object (a hand-edited
-    one) raises ``ValueError``, as malformed JSON does, so no writer merges into it.
+    The read is never cached and its errors are not swallowed, so a writer always starts from the stored value. A
+    secret whose JSON is not an object (a hand-edited one) raises ``ValueError``, as malformed JSON does, so no writer
+    merges into it.
     """
-    response = client.get_secret_value(SecretId=secret_arn)
     secrets = json.loads(response.get('SecretString', '{}'))
     if not isinstance(secrets, dict):
         raise ValueError('the credentials secret is not a JSON object')
     return secrets
 
 
-def put_secret_json(client, secret_arn: str, secrets: dict) -> None:
-    """Serialize *secrets* and write it via *client*, refusing an over-limit payload.
+def secret_version(response: Any) -> str | None:
+    """A ``get_secret_value`` (or ``put_secret_value``) answer's version id, None when it names none."""
+    version = response.get('VersionId') if isinstance(response, Mapping) else None
+    return version if isinstance(version, str) and version else None
+
+
+def put_secret_json(client, secret_arn: str, secrets: dict) -> str | None:
+    """Serialize *secrets* and write it via *client*, refusing an over-limit payload; the new version's id (None when
+    the answer names none).
 
     Every writer of the shared API-credentials secret does read-modify-write on
     ONE JSON blob, so the bound that actually matters is the SERIALIZED TOTAL,
@@ -502,7 +508,8 @@ def put_secret_json(client, secret_arn: str, secrets: dict) -> None:
             f'{SECRET_STRING_MAX_BYTES}-byte limit. Remove some entries and retry.'
         )
 
-    client.put_secret_value(SecretId=secret_arn, SecretString=payload)
+    response = client.put_secret_value(SecretId=secret_arn, SecretString=payload)
+    return secret_version(response)
 
 
 # Default Bedrock model — Claude Sonnet 5.5 global cross-region inference profile.

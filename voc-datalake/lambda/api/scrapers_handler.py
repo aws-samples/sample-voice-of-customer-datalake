@@ -154,7 +154,7 @@ app = create_api_resolver()
 # the stored scraper configs (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
-_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json)
+_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, get_aggregates_table)
 #: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`).
 WEBSCRAPER_PLUGIN = 'webscraper'
 

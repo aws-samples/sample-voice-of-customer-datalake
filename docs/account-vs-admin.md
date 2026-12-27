@@ -97,8 +97,11 @@ that then fails leaves the row) ([multi-workspace.md](multi-workspace.md) → Co
 
 The SPA and the assistant's `update_user` card check the own-account and last-admin rules before asking (the
 platform-admin rules only the API checks); the API is the rule (TENETS.md tenet 4). A Cognito fault during the check answers the route's own fixed error message (500). Cognito has no
-conditional write, so the last-admin and last-platform-admin checks read before they write: two administrators who
-demote, disable or delete each other at the same moment can both pass them. An account administrator can always restore an admin in the AWS
+conditional write, so since 8.00.00 a demotion, a disable, a delete and a platform-admin revoke hold one lease around
+their checks and their change (`lambda/shared/leases.py`, the `voc-aggregates` row `LEASE#admin_membership`): two
+administrators who demote, disable or delete each other at the same moment no longer both pass them, the second
+answers 409 ("Another change to the administrators is under way; nothing was changed. Try again in a moment.") and
+changes nothing. A lease whose request died expires after 3 minutes. An account administrator can always restore an admin in the AWS
 console.
 
 ## Account: five tabs

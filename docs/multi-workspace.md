@@ -129,7 +129,9 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
   (Administration → Privacy & access → Users).
 - In the users API, demoting a user also revokes it; demoting, disabling, enabling, deleting or resetting a platform
   admin is for platform admins only (403); nothing may leave the deployment without an enabled platform admin (409).
-  These checks read before they write, so two concurrent requests can both pass them.
+  A demotion, a disable, a delete and a revoke hold one lease around these checks and their change (8.00.00,
+  `lambda/shared/leases.py`, voc-aggregates `LEASE#admin_membership`), so two concurrent requests can no longer both
+  pass them: the second answers 409 and changes nothing.
 - **The live check** (`lambda/shared/platform_admin.py`: the token's group, the live Cognito membership, an enabled
   account) serves the users API, the `/platform` routes and a platform admin's entry, which runs it on each fill of
   the 30 s membership cache that would elevate the caller. A revoke or disable ends a cached entry within 30 s; a
@@ -1112,7 +1114,8 @@ voc-engineering's literal
 `AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, the briefs' citation backfill row `BRIEFINDEX`
 (`brief_index`), a workspace's runs' routing rows `RUN_SCOPE#` / `RUN_SCOPES` (`engineering_routing`), `PLANCAP#` and every plan row but its stamp
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
-`MCPTOKEN`. **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
+`MCPTOKEN`, the leases `LEASE#<name>` / `LEASE` (`leases`, 8.00.00: the administrators' changes and the shared
+secret's saves, shared/leases.py; a holder token and times only). **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
 `engineering_other`, and any unplaced row (today `SETTINGS#engineering_setup`).

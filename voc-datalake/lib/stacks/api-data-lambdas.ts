@@ -190,8 +190,11 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const enabledSourcesEnv = JSON.stringify(enabledPlugins.map((p) => p.id));
 
   const integrationsRole = ctx.role('IntegrationsLambdaRole');
+  // The shared secret, read and written whole; DescribeSecret (8.00.00): its versions' ids, no value, which a save
+  // checks before and after its write so it never goes over another save (lambda/shared/shared_secret_writes.py).
+  // The save's lease (LEASE#shared_secret, shared/leases.py) is a voc-aggregates PutItem the role holds below.
   integrationsRole.addToPolicy(new iam.PolicyStatement({
-    actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
+    actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue', 'secretsmanager:DescribeSecret'],
     resources: [secretsArn],
   }));
   // A request's X-Workspace-Id (docs/multi-workspace.md; lambda/shared/workspace_request.py): its membership read,
@@ -280,8 +283,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // SCRAPER_RUN#<id> run rows, deployment-wide and a workspace's WS#{ws}#SCRAPER_RUN#<id> (PutItem); no update, no delete.
   // The deployment key's encrypt and decrypt, unconditioned: the shared secret and the tables it reaches.
   grantReadAndWrites(aggregatesTable, scrapersRole, ['PutItem']);
+  // (8.00.00) DescribeSecret: a save's version checks, as the integrations API's above (its lease: the PutItem above).
   scrapersRole.addToPolicy(new iam.PolicyStatement({
-    actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
+    actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue', 'secretsmanager:DescribeSecret'],
     resources: [secretsArn],
   }));
   kmsKey.grantEncryptDecrypt(scrapersRole);

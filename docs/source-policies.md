@@ -102,10 +102,13 @@ one of the three (400 otherwise); absent, the stored value is kept exactly (abse
 another value). A stored default other than that one answers 409 ("reload and save again"), so a page left open while
 another admin saved a default never puts its own over it. The app sends `default_pii` only when the admin changed it
 on the page, so a profile-only save never sends it. The row is also written on the condition that its stored default
-is still the one the save read, so a change between the read and the write answers 409 too. (The profiles list itself
-is replaced whole, last writer wins.) It answers `{success, sources, default_pii,
-default_pii_saved, feedback_form_pii}`, the forms' policy as saved (the app caches it for the form builder); a save
-that keeps a corrupt stored default answers `{success, sources}` only, never "none saved". The default is on REST only, as the profiles are: an MCP token never acts as an
+is still the one the save read, so a change between the read and the write answers 409 too. The profiles list is
+replaced whole, so since 8.00.00 the row is also written on the condition that its `updated_at` is still the one the
+save read, and `GET` answers its editors the row's version (`etag`), which the app sends back as `base_etag`: a save
+another admin made since the page (or the request) read the row answers 409 ("The source settings were changed by
+someone else meanwhile; reload and save again") and changes nothing. It answers `{success, sources, default_pii,
+default_pii_saved, feedback_form_pii, etag}`, the forms' policy as saved (the app caches it for the form builder); a save
+that keeps a corrupt stored default answers `{success, sources, etag}` only, never "none saved". The default is on REST only, as the profiles are: an MCP token never acts as an
 admin (TENETS.md tenet 4's gap).
 
 **What redaction costs.** `redact` and `summary_only` run Amazon Comprehend `DetectPiiEntities` on each non-blank

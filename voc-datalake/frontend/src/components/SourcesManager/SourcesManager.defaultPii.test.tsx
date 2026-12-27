@@ -118,6 +118,20 @@ describe("the deployment's sources without a profile", () => {
     expect(body).not.toHaveProperty('default_pii_read')
   })
 
+  it("sends back the row's version it read (8.00.00), so another admin's save since is a 409, never replaced", async () => {
+    routeFetchApi({
+      'GET /settings/sources': () => ({ ...sourcesWire, default_pii: 'redact', default_pii_saved: true, etag: 'read-1' }),
+      'PUT /settings/sources': (body) => ({ success: true, sources: isRecord(body) ? body['sources'] : [],
+        default_pii: 'redact', default_pii_saved: true, feedback_form_pii: 'redact', etag: 'saved-2' }),
+      ...sourcesPageRoutes(),
+    })
+    const user = userEvent.setup()
+    renderDeployment()
+    await addWebscraperKeepSupportAndSave(user)
+    await putSent()
+    expect(savedSourcesBody()).toMatchObject({ base_etag: 'read-1' })
+  })
+
   it.each([
     ['allow', false, 'Redact', 'redact', null],
     ['summary_only', true, 'Redact', 'redact', 'summary_only'],
