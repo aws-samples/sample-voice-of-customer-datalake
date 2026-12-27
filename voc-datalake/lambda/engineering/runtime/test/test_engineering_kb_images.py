@@ -1,5 +1,5 @@
 """The code knowledge base in the four engineering images: pinned and hashed wheels, the package without its tests,
-the check in every validate hook, Python 3.11, and the native binding imported by one module only."""
+the check in every validate hook, the harness's own Python 3.15, and the native binding imported by one module only."""
 import ast
 import re
 import sys
@@ -8,8 +8,12 @@ from pathlib import Path
 import pytest
 
 from engineering.codekb.languages import LANGUAGES, PACKAGES
+from engineering.runtime import unit_runner
 from engineering.runtime.egress import REGISTRY_HOSTS
-from engineering.runtime.test.test_engineering_images import DATALAKE, IMAGES, _imports, _newer_than_3_11
+from engineering.runtime.test.test_engineering_images import DATALAKE, IMAGES, _imports, _parses_on_the_images_python
+
+#: How the validate hooks run the KB's check: on the harness's own Python, which the binding was installed for.
+KB_CHECK = f'{unit_runner.PYTHON} -I /opt/voc/kb.py check'
 
 CODEKB = DATALAKE / 'lambda' / 'engineering' / 'codekb'
 KB_DIR = IMAGES / 'common' / 'kb'
@@ -56,7 +60,7 @@ def test_each_image_installs_the_kb_wheels_with_their_hashes(language):
     install = (KB_DIR / 'install-kb.sh').read_text()
     for flag in ('--require-hashes', '--only-binary=:all:', '--no-deps', '--target "$site"'):
         assert flag in install
-    assert '/usr/bin/python3 -m pip install' in install   # the harness's own python3, the one kb.py runs on
+    assert f'{unit_runner.PYTHON} -I -m pip install' in install   # the harness's own Python, the one kb.py runs on
 
 
 @pytest.mark.parametrize('language', sorted(REGISTRY_HOSTS))
@@ -80,15 +84,15 @@ def test_each_image_ships_the_kb_package_without_its_tests_and_eval(language):
 def test_each_validate_hook_checks_the_kb_with_the_harness_python(language):
     hook = (IMAGES / language / 'validate.sh').read_text()
     lines = hook.splitlines()
-    assert '/usr/bin/python3 -I /opt/voc/kb.py check' in lines
-    assert lines.index('/usr/bin/python3 -I /opt/voc/kb.py check') < next(
+    assert KB_CHECK in lines
+    assert lines.index(KB_CHECK) < next(
         i for i, line in enumerate(lines) if line.startswith('exec '))
 
 
 def test_every_kb_pin_is_exact_and_hashed_for_every_target():
     pins = _pins()
     assert all(re.fullmatch(r'\d+(?:\.\d+){2}', version) for version, _count in pins.values())
-    assert pins['tree-sitter'][1] == 9          # cp311, cp312, cp315 x manylinux aarch64, x86_64, macOS arm64
+    assert pins['tree-sitter'][1] == 3          # cp315 x manylinux aarch64 (the images), x86_64 (CI), macOS arm64
     assert {name: count for name, (_v, count) in pins.items() if name != 'tree-sitter'} == \
         dict.fromkeys(PACKAGES, 3)          # abi3: once per platform
 
@@ -105,8 +109,8 @@ def test_the_dev_requirements_pin_the_kb_wheels_the_images_install():
 
 
 @pytest.mark.parametrize('path', KB_SHIPPED, ids=_id)
-def test_what_the_images_run_of_the_kb_needs_nothing_newer_than_python_3_11(path):
-    assert _newer_than_3_11(path) == []
+def test_what_the_images_run_of_the_kb_parses_on_the_images_python(path):
+    _parses_on_the_images_python(path)
 
 
 def _binding_imports(path: Path) -> set[str]:

@@ -1,16 +1,23 @@
 # Engineering agent image: Python toolchain, and Node.js for a repository's TypeScript half (docs/autonomous-engineering.md
 # → Runtime). The toolchains are pinned to the gate packs' [image] versions (templates/orchestration/gates/python: Python
-# 3.12, Node 26; test_engineering_images.py holds them equal).
+# 3.15, Node 26; test_engineering_images.py holds them equal): a repository under test here builds with the base image's
+# Python 3.15 (8.00.00; 3.12 before). The harness runs on its own pinned CPython at /opt/voc/python, as in every image.
 # Build from voc-datalake/ (docs/deployment.md, "engineeringImages"):  docker buildx build --platform linux/arm64 \
 #   -f templates/orchestration/images/python/Dockerfile --build-arg MOUNTPOINT_VERSION=<x.y.z> \
 #   --build-arg MOUNTPOINT_SHA256=<sha256 of that release's arm64 .deb> --build-arg BOTO3_VERSION=<x.y.z> .
 # AgentCore Runtime (platform version V2) runs arm64 images: build for linux/arm64 and push to the stack's
 # repository for the language (docs/deployment.md), which an AgentCore runtime then runs.
-FROM --platform=linux/arm64 public.ecr.aws/docker/library/python:3.12.16-slim-bookworm
+FROM --platform=linux/arm64 public.ecr.aws/docker/library/python:3.15.3-slim-bookworm
 
 ARG MOUNTPOINT_VERSION
 ARG MOUNTPOINT_SHA256
 ARG BOTO3_VERSION
+# The harness's own Python (8.00.00): CPython 3.15.3, python-build-standalone's 20261215 build, its tarball checked
+# against the release's SHA256SUMS, root-owned at /opt/voc/python and on no PATH
+# (templates/orchestration/images/common/install-python.sh; test_engineering_images.py holds every image to one pin).
+COPY templates/orchestration/images/common/install-python.sh /tmp/install-python.sh
+RUN sh /tmp/install-python.sh 3.15.3 20261215 f3cc37a6c2bc9e6e7b1dbae6c4b831a9c40721e06030b8421d0dc1669057e46d \
+ && rm /tmp/install-python.sh
 COPY templates/orchestration/images/common/install-base.sh /tmp/install-base.sh
 RUN sh /tmp/install-base.sh "$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION" && rm /tmp/install-base.sh
 # Node.js from its official release tarball, checked against the release's SHASUMS256.txt, root-owned under /opt/node
@@ -27,7 +34,7 @@ RUN sh /tmp/install-kiro.sh 3.12.0 8a2cb33eedd3f151a35b3c5a615da7d6419fbab161193
  && rm /tmp/install-kiro.sh
 
 # The code knowledge base's indexer (KB-2): tree-sitter and 15 grammar wheels for 16 languages (common/kb/requirements.txt: wheels only,
-# each pinned with its sha256) root-owned in /opt/voc/kb/site for the system python3, their licences in
+# each pinned with its sha256) root-owned in /opt/voc/kb/site for the harness's own Python, their licences in
 # /opt/voc/kb/licenses; the codekb package without its tests and eval, the package detector it reads
 # (knowledge/workspaces.py), the packages' dependency graph (knowledge/package_graph.py), the shards' budget the
 # harness holds a mapper to (knowledge/shards.py) and /opt/voc/kb.py (check, index). test_engineering_kb_images.py holds the pins to
@@ -41,7 +48,7 @@ COPY lambda/engineering/__init__.py /opt/voc/engineering/__init__.py
 COPY lambda/engineering/runtime/__init__.py lambda/engineering/runtime/interface.py lambda/engineering/runtime/tokens.py lambda/engineering/runtime/checkout.py lambda/engineering/runtime/checkpoints.py lambda/engineering/runtime/outputs.py lambda/engineering/runtime/listing.py lambda/engineering/runtime/unit_runner.py /opt/voc/engineering/runtime/
 COPY lambda/engineering/connectors/__init__.py lambda/engineering/connectors/identity.py lambda/engineering/connectors/deps_layout.py /opt/voc/engineering/connectors/
 # The engineering scope's one reader (identity.py's WORKSPACE, -c engineeringWorkspace) and the workspace id check.
-COPY lambda/shared/__init__.py lambda/shared/engineering_scope.py lambda/shared/workspace_ids.py lambda/shared/plugin_identity.py /opt/voc/shared/
+COPY lambda/shared/__init__.py lambda/shared/engineering_scope.py lambda/shared/workspace_ids.py lambda/shared/plugin_identity.py lambda/shared/plugin_capabilities.py lambda/shared/plugin_capabilities.json /opt/voc/shared/
 COPY lambda/engineering/runtime/harness/*.py /opt/voc/engineering/runtime/harness/
 # The deterministic gate (7.50.00, the gate runner's run_gate): the stdlib-only gate modules, the orchestration loader
 # (bundle.py, never the compiler) and its bundle, and the gate packs at /opt/voc/gates

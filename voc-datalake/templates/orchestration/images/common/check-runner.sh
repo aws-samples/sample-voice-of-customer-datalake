@@ -3,7 +3,7 @@
 # Usage: check-runner.sh <program> [args...]   (the toolchain command the image's validate hook proves)
 set -eu
 base="http://127.0.0.1:8081"
-python3 - "$base" "$@" <<'PY'
+/opt/voc/python/bin/python3 -I - "$base" "$@" <<'PY'
 import json, sys, time, urllib.request
 
 base, argv = sys.argv[1], sys.argv[2:]

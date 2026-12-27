@@ -160,7 +160,7 @@ def test_a_source_that_does_not_read_is_the_one_problem(copy: Path) -> None:
     assert problem.startswith('flows/feature.yaml: not readable YAML')
 
 
-SERVER = r"its one tool server is the harness's, voc: /usr/bin/python3 -I /opt/voc/harness\.py tool-server"
+SERVER = r"its one tool server is the harness's, voc: /opt/voc/python/bin/python3 -I /opt/voc/harness\.py tool-server"
 
 
 ONLY_SERVER = r"tool server alone \(@voc\): no Kiro builtin, no subagent"

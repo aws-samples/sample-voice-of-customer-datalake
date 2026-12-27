@@ -45,7 +45,15 @@ from engineering.runtime.test.harness_fakes import (
 )
 from engineering.runtime.test.test_engineering_caps import SESSION as SUPERVISED
 from engineering.runtime.test.test_engineering_coordinator import FakePlanner
-from engineering.runtime.test.test_engineering_images import DATALAKE, IMAGES, RUNTIME, SHIPPED
+from engineering.runtime.test.test_engineering_images import (
+    DATALAKE,
+    IMAGES,
+    KB_MODULES,
+    RUNTIME,
+    SHARED,
+    SHIPPED,
+    SHIPPED_SHARED_DATA,
+)
 from engineering.runtime.understand_end import own_notes_agent, package_notes
 from engineering.runtime.unit_runner import Runner, serve
 from engineering.workspace.layout import parse_agent_key
@@ -1006,10 +1014,12 @@ def test_the_images_entry_script_imports_the_harness_from_its_own_directory_unde
     # The image's layout: /opt/voc/harness.py beside /opt/voc/engineering/... and (the engineering scope's reader)
     # /opt/voc/shared/..., run with -I (no path but its own).
     opt = tmp_path / 'opt-voc'
-    for module in SHIPPED:
+    for module in [*SHIPPED, *KB_MODULES]:   # (the code knowledge base's and the knowledge package's too, as the image)
         target = opt / module.relative_to(RUNTIME.parent.parent)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(module, target)
+    for name in SHIPPED_SHARED_DATA:   # (the capability table plugin_capabilities.py reads beside itself)
+        shutil.copy(SHARED / name, opt / 'shared' / name)
     shutil.copy(RUNTIME.parent / '__init__.py', opt / 'engineering' / '__init__.py')
     shutil.copy(IMAGES / 'common' / 'harness.py', opt / 'harness.py')
     # (7.53.00: the shipped skills are read from the compiled bundle, which the image copies beside them)

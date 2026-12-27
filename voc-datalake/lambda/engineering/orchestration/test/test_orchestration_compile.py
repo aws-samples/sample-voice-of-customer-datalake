@@ -241,7 +241,7 @@ def test_the_fixers_kiro_config_offers_only_the_platforms_tool_server_each_card_
                                      '@voc/write_file', '@voc/edit_file', '@voc/run', '@voc/install_dependencies',
                                      '@voc/submit_work', '@voc/read_issue', '@voc/read_skill', '@voc/report_progress',
                                      '@voc/save_checkpoint', '@voc/finish']
-    assert fixer['mcpServers'] == {'voc': {'command': '/usr/bin/python3',
+    assert fixer['mcpServers'] == {'voc': {'command': '/opt/voc/python/bin/python3',
                                            'args': ['-I', '/opt/voc/harness.py', 'tool-server']}}
     assert fixer['resources'] == []
     # (the mcp match sorted, as `kiro-cli agent upgrade` derives it from allowedTools; no fs_read, no skill allow)

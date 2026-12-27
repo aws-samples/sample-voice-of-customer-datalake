@@ -45,7 +45,7 @@ aws-lambda-powertools==3.42.2
 # The code knowledge base's indexer (lambda/engineering/codekb): the same exact pins as the engineering images'
 # templates/orchestration/images/common/kb/requirements.txt (which also holds their hashes; test_engineering_kb_images.py
 # holds the two equal), so CI and a developer's machine run the indexer's tests on the images' parsers. tree-sitter
-# 0.27.0 is the one release with a cp315 wheel (this venv's Python).
+# 0.27.0 is the one release with a cp315 wheel (this venv's Python, and since 8.00.00 the images' own, /opt/voc/python).
 tree-sitter==0.27.0
 tree-sitter-bash==0.25.1
 tree-sitter-c==0.24.2

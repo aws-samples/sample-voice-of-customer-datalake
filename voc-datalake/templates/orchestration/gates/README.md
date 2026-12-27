@@ -97,7 +97,7 @@ name = "Example"
 network = ["pypi.org", "files.pythonhosted.org"]   # the setup steps' registries
 
 [image]                     # toolchain -> version the pack's image installs
-python = "3.12"
+python = "3.15"
 
 [languages.python]          # a root: a directory with a marker and a source file under it
 markers = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt"]

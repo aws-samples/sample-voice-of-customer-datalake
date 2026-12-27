@@ -14,7 +14,7 @@ name = "Python"
 network = ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org"]
 
 [image]
-python = "3.12"
+python = "3.15"
 node = "26"     # pyright and the other Node tools a Python repository pins in its package.json
 
 [languages.python]

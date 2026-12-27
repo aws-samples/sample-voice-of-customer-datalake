@@ -336,7 +336,7 @@ class BugHunt:
             vm = self.tmp / agent_id / 'vm'
             checkout, runner = str(vm / 'work' / 'repo'), GitRunner(_vm_directory(vm, self.cache, self.commit))
         monkeypatch.setattr(harness_main, 'build_session', functools.partial(BUILD_SESSION, checkout=checkout))
-        # argv[3:]: past the image's entry script (/usr/bin/python3 -I /opt/voc/harness.py), as the image runs it.
+        # argv[3:]: past the image's entry script (/opt/voc/python/bin/python3 -I /opt/voc/harness.py), as the image runs it.
         code = harness_main.main(list(argv[3:]), env, s3=self.s3,
                                  ports=self.ports(agent_id, env['VOC_TASK_ID'], int(env['VOC_ATTEMPT'])),
                                  bedrock=lambda: model, runner=runner)

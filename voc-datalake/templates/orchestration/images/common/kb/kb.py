@@ -1,4 +1,5 @@
-"""The code knowledge base's command in an engineering image: /opt/voc/kb.py (python3 -I, root-owned).
+"""The code knowledge base's command in an engineering image: /opt/voc/kb.py (root-owned), run isolated with the
+harness's own Python (``/opt/voc/python/bin/python3 -I``, written ``python3 -I`` below).
 
   python3 -I /opt/voc/kb.py check
       Every grammar loads, compiles its queries and parses a snippet; FTS5 opens; the versions are printed as JSON.
