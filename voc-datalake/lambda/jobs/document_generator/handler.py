@@ -337,11 +337,14 @@ def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:
 
     The route's forecast names the upstream steps skipped; the job adds what only it
     knows: the evidence that reached the prompts and the reference documents the cap
-    left out. A job config from before the forecast existed starts from no skipped steps.
+    left out; of the forecast's warnings it keeps the personas-without-evidence one (8.01.00). A job config from
+    before the forecast existed starts from no skipped steps.
     """
     forecast = doc_config.get('methodology')
     skipped = forecast.get('skipped', []) if isinstance(forecast, dict) else []
-    extra = []
+    # The forecast's personas-without-evidence warning stays on the document (8.01.00): only the route read the markers.
+    extra = [warning for warning in (forecast.get('warnings') or [] if isinstance(forecast, dict) else [])
+             if isinstance(warning, dict) and warning.get('code') == methodology.W_PERSONAS_WITHOUT_EVIDENCE]
     if gathered.skipped_document_ids:
         extra.append(methodology.documents_skipped_warning(
             list(gathered.skipped_document_ids), REFERENCE_DOCUMENT_CAP))

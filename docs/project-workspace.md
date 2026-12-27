@@ -65,8 +65,9 @@ steps ("Generate personas first", "Write the PR/FAQ before the PRD"), and the pr
 - `warnings`: `[{code, message, …}]`, one per skipped step (`missing_upstream`, `upstream_not_selected`, with
   `step`), `no_evidence` when no customer feedback reached the document, `reference_documents_skipped`
   (`document_ids`, `cap`) when more reference documents were selected than the generator reads (3),
-  `no_source_document` for a prototype with no source, and (8.01.00) `legacy_document` on a document made before
-  6.04.00 (below).
+  `no_source_document` for a prototype with no source, (8.01.00) `personas_without_evidence` (`persona_ids`, at most
+  20, and `count`) when the personas a research, PR/FAQ or PRD start reads include imported ones or copies without
+  reviews (kept and marked, never refused: below), and `legacy_document` on a document made before 6.04.00 (below).
   The messages are English for headless clients; the SPA renders by `code`;
 - `evidence`: the number of feedback items (and board requests) that reached the prompts; `null` in the start answer
   (the job has not read anything yet), `0` for a hand-written document that cites none (else the reviews it cites).
@@ -103,7 +104,13 @@ the company library) is not generated from feedback, so it stores an evidence ma
 - `methodology: {step: personas, skipped: [], warnings, evidence: count}`, with a `no_evidence` warning when
   `count` is 0.
 
-The import START answer carries the same `methodology` block. Evidence is never invented: the marker repeats no
+The import START answer carries the same `methodology` block. They are kept and marked, never refused, by design
+(TENETS.md tenet 2: an import is a learning aid and a start, and a copy carries what its source had): what reads them
+says so. Since 8.01.00 a research, PR/FAQ or PRD start whose personas (the selected ones; for a PR/FAQ or PRD every
+one when none is selected) include some with no evidence answers the `personas_without_evidence` warning naming them
+(the route reads the markers with the artifacts' keys, `_methodology_items`), and a PR/FAQ or PRD stores it on the
+document, shown as "N of the personas it read are not based on customer feedback". Evidence is never invented: the
+marker repeats no
 review id (the ids stay in the two existing fields, which an erasure already clears). The persona header shows
 "No customer evidence: imported" (or "copied from an imported persona" / "copied from a persona without reviews").
 An imported persona with no marker still shows the imported note from its `imported_from`.

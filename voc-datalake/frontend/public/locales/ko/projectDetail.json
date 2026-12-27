@@ -218,6 +218,8 @@
       "documentsSkipped_one": "선택한 참고 문서 {{count, number}}개가 제외되었습니다(처음 {{cap, number}}개만 읽습니다).",
       "documentsSkipped_other": "선택한 참고 문서 {{count, number}}개가 제외되었습니다(처음 {{cap, number}}개만 읽습니다).",
       "handWritten": "직접 작성한 문서: 아직 고객 피드백을 인용하지 않습니다.",
+      "personasWithoutEvidence_one": "읽은 페르소나 중 {{count, number}}개는 고객 피드백에 기반하지 않습니다(가져왔거나 가져온 페르소나에서 복사함).",
+      "personasWithoutEvidence_other": "읽은 페르소나 중 {{count, number}}개는 고객 피드백에 기반하지 않습니다(가져왔거나 가져온 페르소나에서 복사함).",
       "legacy": "플랫폼이 방법론을 기록하기 전에 만들어졌습니다: 건너뛴 단계와 읽은 근거를 알 수 없습니다.",
       "missingPrototype": "프로토타입 없이 작성됨: 프로젝트에 프로토타입이 없었습니다."
     },

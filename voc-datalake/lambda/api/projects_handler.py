@@ -874,7 +874,9 @@ def _methodology_items(project_id: str, *, workspace: WorkspaceScope | None) -> 
         return query_all(table, {
             'KeyConditionExpression': pk & Key('sk').begins_with(prefix),
             'ConsistentRead': True,
-            'ProjectionExpression': 'sk, document_id, persona_id',
+            # A persona's evidence marker too (8.01.00): the methodology warns of personas with none behind them.
+            'ProjectionExpression': 'sk, document_id, persona_id, #evidence',
+            'ExpressionAttributeNames': {'#evidence': 'evidence'},
         })
 
     return [item for rows in ordered_map(under, METHODOLOGY_PREFIXES) for item in rows]
@@ -1358,8 +1360,11 @@ def api_run_research(project_id: str):
     workspace = _request_scope().workspace
     # The methodology is read before anything starts: a failed read is a 500 with no job and no paid run.
     # Research reads personas only when some are selected: say so when it runs without.
+    selected_personas = research_config['selected_persona_ids']
     assessment = methodology.assess('research', _methodology_items(project_id, workspace=workspace),
-                                    used={'personas': bool(research_config['selected_persona_ids'])})
+                                    used={'personas': bool(selected_personas)},
+                                    read_persona_ids=({str(i) for i in selected_personas}
+                                                      if isinstance(selected_personas, list) else None))
     # 400 before any job row or execution when nothing matches (F1).
     job_id = _started_job(
         project_id, 'research', 'research_config', research_config, status='pending',

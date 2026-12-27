@@ -228,6 +228,8 @@
       "documentsSkipped_one": "{{count, number}} document de référence sélectionné a été laissé de côté (seuls les {{cap, number}} premiers sont lus).",
       "documentsSkipped_other": "{{count, number}} documents de référence sélectionnés ont été laissés de côté (seuls les {{cap, number}} premiers sont lus).",
       "handWritten": "Écrit à la main : ne cite encore aucun avis client.",
+      "personasWithoutEvidence_one": "{{count, number}} des personas lus ne repose pas sur des avis clients (importé, ou copié d’un persona importé).",
+      "personasWithoutEvidence_other": "{{count, number}} des personas lus ne reposent pas sur des avis clients (importés, ou copiés d’un persona importé).",
       "legacy": "Créé avant que la plateforme n’enregistre sa méthodologie : les étapes omises et les preuves lues sont inconnues.",
       "missingPrototype": "Fait sans prototype : le projet n'en avait pas."
     },

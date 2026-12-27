@@ -65,6 +65,18 @@ class TestDocumentRoute:
         assert status == 200
         assert body['methodology']['skipped'] == []
 
+    def test_an_imported_persona_it_reads_is_a_warning_on_the_answer_and_the_job(self, api_gateway_event, lambda_context):
+        """8.01.00 (G176): the persona's no-evidence mark is said on what reads it, never refused."""
+        imported = {'sk': 'PERSONA#p2', 'persona_id': 'p2', 'evidence': {'source': 'import', 'count': 0}}
+        status, body, config = _call(api_gateway_event, lambda_context, '/projects/p1/document', {
+            'doc_type': 'prd', 'data_sources': {'personas': True, 'documents': True},
+        }, [PERSONA, imported, PRFAQ])
+        assert status == 200
+        [warning] = body['methodology']['warnings']
+        assert (warning['code'], warning['persona_ids']) == ('personas_without_evidence', ['p2'])
+        assert config is not None
+        assert config['methodology'] == body['methodology']
+
     def test_a_client_sent_block_is_replaced(self, api_gateway_event, lambda_context):
         _, _, config = _call(api_gateway_event, lambda_context, '/projects/p1/document',
                              {'doc_type': 'prd', 'methodology': {'skipped': []}}, [])
