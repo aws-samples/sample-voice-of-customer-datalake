@@ -572,6 +572,7 @@ way before it propagates. See [Secrets](#secrets).
 | `brand_handles_matched` | No | Up to 10 strings |
 | `dimensions` / `tags` | No | Values the source already knows; the processor keeps only what the dimensions config admits ([dimensions.md](dimensions.md)) |
 | `issue_attributes` | No | Issue-tracker fields (`github_issues`) |
+| `refresh_only` | No | `True` with `issue_attributes`: a refresh of the stored copy alone, never a new item (8.00.00) |
 | `radar_brand_key` | No | The Radar brand the source's config names; its reviews go to Radar, not to feedback ([radar.md](radar.md)) |
 | `source_platform_override` | No | Archive and send under a different source id |
 
