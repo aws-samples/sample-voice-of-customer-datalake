@@ -367,8 +367,16 @@ How it works:
   `deleted_objects`. A whole-source erasure also sweeps what is left under `silver/<source>/`. A kept
   version holds only what its item held, and under a `summary_only` policy never the fields that policy
   drops (`normalized_text`, `direct_customer_quote`, `author`, `title`, `metadata`), even if an item from
-  before 6.03.00 still holds them. **Removing personal data by hand** (a Data Explorer edit of a leaked email)
-  keeps the version from before the edit, which still holds it. Erase the value BEFORE editing it out (the
+  before 6.03.00 still holds them. **A value only a kept version holds** (since 8.01.00): a CSV correction that
+  replaces an item's `author`, address (`metadata.email`, `submitter_email`) or `csv_row_id` names the field on the
+  item (`replaced_person_fields`, `lambda/shared/silver_people.py`), and an erasure by that field reads, beside its
+  matches, the kept versions of each such item (`lambda/jobs/retention/silver_history.py`: one listing of its folder
+  and one read of each version), and deletes every version of each kept file whose item matches the erasure by the
+  erasure's own rule, tombstoned first (`AUDIT#tombstone#<source>` / `[<ws>#]<feedback_id>#silver#<file>`), counted in
+  `silver_versions_erased`; the item and its other versions stay (in a workspace's own job, through its index walk:
+  its own items only). **Removing personal data by hand** (a Data Explorer edit of a leaked email
+  in the text) keeps the version from before the edit, which still holds it (an edit changes no person field, so no
+  erasure looks there). Erase the value BEFORE editing it out (the
   erasure matches the item while it still holds the value, and deletes the item with every kept version), or
   afterwards erase the item by a value it still holds (its `source_id`). An erasure by the removed value
   alone finds nothing, because it matches items as they are stored now (see "What erasure does not reach").
@@ -1222,7 +1230,7 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
 | A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
-| An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |
+| A value a hand edit removed from an item's text | `silver/<source>/<feedback_id>/` | An edit changes the enrichment and the text, never a person field, so no erasure looks in that item's history (since 8.01.00 one by `author`, email or CSV row does reach a version whose item a CSV correction moved on: `silver_versions_erased`). Erase the value before editing it out, or delete every version under that item's folder with an admin role |
 | A workspace's engineering data for a workspace the listing no longer names | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. The walk pages the listing by workspace id (8.00.00 W7b: `gsi1-listing-by-id`), so a rename while it runs moves no workspace out of its reach |
 
 **The corpus ids on generated artefacts.** A persona, research report, PRD, PR/FAQ or

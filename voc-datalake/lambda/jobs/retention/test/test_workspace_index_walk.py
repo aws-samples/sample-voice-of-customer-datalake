@@ -575,6 +575,15 @@ class TestTheGrantsMatchTheReads:
                 # Top-level names only (``metadata.email``'s ``email`` is a path inside ``metadata``).
                 top = re.findall(r'(?<![.\w])(#n\d+)', built.condition_expression)
                 named |= {built.attribute_name_placeholders[placeholder] for placeholder in top}
+        # (8.01.00, G95) and the kept Silver history's candidates beside them (silver_history.py)
+        from jobs.retention.silver_history import FIELDS, SilverHistory
+
+        for field in sorted(FIELDS & set(retention.WORKSPACE_ERASE_FIELDS)):
+            for source in (None, 'tickets'):
+                history = SilverHistory({}, None, '', None, field, 'x@example.com', source, scope)
+                built = ConditionExpressionBuilder().build_expression(history.candidates())
+                top = re.findall(r'(?<![.\w])(#n\d+)', built.condition_expression)
+                named |= {built.attribute_name_placeholders[placeholder] for placeholder in top}
         allowed = self._list('FEEDBACK_ERASE_FILTER_ATTRIBUTES')
         assert named - {'pk', 'sk'} == set(allowed)
         assert {'pk', 'sk'} <= set(self._list('FEEDBACK_DAY_INDEX_KEYS')) & set(self._list('FEEDBACK_ID_INDEX_KEYS'))

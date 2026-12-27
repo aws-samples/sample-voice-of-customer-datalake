@@ -894,7 +894,8 @@
       "voiceSessions": "삭제한 음성 세션(근거가 삭제된 리뷰를 인용하던 세션, 파일의 모든 버전): {{n, number}}",
       "engineeringRows": "업데이트된 엔지니어링 실행 행: {{n, number}}",
       "unscopedRows": "워크스페이스가 없어 건너뛴 행: {{n, number}}",
-      "freeTextRedacted": "자유 텍스트에서 주소를 지운 행: {{n, number}}"
+      "freeTextRedacted": "자유 텍스트에서 주소를 지운 행: {{n, number}}",
+      "silverVersionsErased": "값을 보관한 이전 Silver 버전 삭제: {{n, number}}"
     },
     "notCheckedListed": "{{total, number}}개 중 {{listed, number}}개 표시: 작업은 처음 항목만 보관합니다. 나머지는 직접 확인하세요.",
     "lineageMadeLater": "이후 실행이 이 실행이 보류한 계보 표시를 처리했습니다.",

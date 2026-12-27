@@ -40,6 +40,7 @@ from typing import Any
 from shared.feedback_partitions import CHANNEL_INDEX_PARTITION, channel_partition
 from shared.raw_file_links import keep_earlier_file
 from shared.review_date_index import index_keys
+from shared.silver_people import replaced_people_marker
 from shared.silver_provenance import REASON_CSV_CORRECTION, SYSTEM_ACTOR, change_stamp
 from shared.source_profiles import PII_ALLOW, PII_SUMMARY_ONLY
 from shared.source_updates import UPDATE_APPLY, UPDATE_UNCHANGED, ItemUpdate, text_changed
@@ -117,6 +118,9 @@ def csv_update(
     """
     update = ItemUpdate(stored)
     fields = _row_fields(raw_record, pii_policy, now_iso, scope)
+    # (8.01.00, G95) A replaced author, address or CSV row id then lives only in the version kept before this change:
+    # the item names the field, so an erasure of the old value reads that version (shared/silver_people.py).
+    fields.update(replaced_people_marker(stored, fields))
     # The review's day moves with its date, so the review-date index never keeps it under the old day.
     fields.update(_review_index_keys(stored, raw_record, scope))
     if enrichment_failed:

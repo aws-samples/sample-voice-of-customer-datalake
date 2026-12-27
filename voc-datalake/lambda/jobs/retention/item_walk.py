@@ -58,6 +58,7 @@ from typing import Any, Final, Literal
 
 from boto3.dynamodb.conditions import ConditionBase
 
+from jobs.retention.silver_history import SilverHistory
 from shared.feedback_keys import feedback_item_id
 from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition
 from shared.indexes import FEEDBACK_BY_DATE_POSITION, FEEDBACK_BY_ID_INDEX, FEEDBACK_BY_ID_POSITION
@@ -138,6 +139,9 @@ class IndexWalk:
     matches: Callable[[Mapping[str, Any]], bool]
     recheck_read: IndexRead
     settle: Callable[[], None] = _settle
+    #: (8.01.00, G95) The job's reach into the kept Silver versions (silver_history.py), or None: a hit that does not
+    #: match but names the job's field as replaced has its matching versions erased, the item itself left.
+    history: SilverHistory | None = None
     _positions: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
 
     def page(self, cursor: Mapping[str, Any] | None) -> dict:
@@ -161,6 +165,9 @@ class IndexWalk:
                 rows.append(key)
                 continue
             row = self.view.get_item(key, ConsistentRead=True).get('Item')
+            if row is not None and self.history is not None and self.history.is_candidate(row):
+                self.history.erase_versions(row)
+                continue
             if row is None or not self.matches(row):
                 continue
             rows.append(row)
@@ -231,7 +238,8 @@ def _first_day(run: dict[str, Any], workspaces_table: Any | None, scope: Workspa
 
 
 def index_walk(run: dict[str, Any], value: str, feedback: Any, workspaces_table: Any | None, scope: WorkspaceScope,
-               cursor: Mapping[str, Any] | None, today: date, page_size: int) -> IndexWalk | None:
+               cursor: Mapping[str, Any] | None, today: date, page_size: int,
+               history: SilverHistory | None = None) -> IndexWalk | None:
     """The ``items`` pages of a job that names ``scope``'s workspace in voc-feedback (``feedback``), from ``cursor``
     (the module docstring), or None when it Scans instead (a Scan cursor; a workspace with no ``created_at``,
     counted). ValueError for a cursor of another read than the job's."""
@@ -248,6 +256,9 @@ def index_walk(run: dict[str, Any], value: str, feedback: Any, workspaces_table:
     if (kind == 'id') != by_id and kind != 'start':
         raise ValueError('The erasure cursor is not the one its job reads')
     hits = erase_filter(field_name, value, source, STORE_FEEDBACK, scope)
+    if history is not None:
+        # (8.01.00, G95) and the items whose replaced value only a kept Silver version holds (silver_history.py)
+        hits = hits | history.candidates()
     if by_id:
         partition = feedback_id_partition(scope, feedback_item_id(str(source), value))
         read, position = _id_read(feedback, scope, partition, page_size, hits), _id_position
@@ -268,4 +279,4 @@ def index_walk(run: dict[str, Any], value: str, feedback: Any, workspaces_table:
         position = position_after
     return IndexWalk(view=ws_table(scope, feedback), read=read, position_of=position,
                      matches=lambda row: erase_matches(row, field_name, value, source, scope),
-                     recheck_read=recheck_read)
+                     recheck_read=recheck_read, history=history)

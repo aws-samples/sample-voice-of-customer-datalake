@@ -175,4 +175,8 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
        pii='personal'),
     _f('updated_at', 'string', ('source_update', 'edit'), 'When the item last changed in place (ISO 8601 UTC)'),
     _f('change_reason', 'string', ('source_update', 'reprocess', 'edit'), 'Why it last changed in place'),
+    # (8.01.00, G95) shared/silver_people.py
+    _f('replaced_person_fields', 'list', ('source_update',),
+       'The person fields (`author`, `email`, `csv_row_id`) a CSV correction replaced, whose earlier values only the '
+       "item's kept Silver versions hold: an erasure by one of them reads those versions (8.01.00)"),
 )

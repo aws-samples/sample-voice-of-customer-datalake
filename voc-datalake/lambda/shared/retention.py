@@ -282,6 +282,9 @@ MEMORIES_REDACTED_COUNTER: Final = 'memories_redacted'
 # comment thread or a pin's replies, a run's journal event, a board request or +1 (each walk counts the rows it
 # rewrote, a row once).
 FREE_TEXT_COUNTER: Final = 'free_text_redacted'
+# (8.01.00, G95) The kept Silver versions an erasure deleted because they held the erased value its item no longer
+# holds (jobs/retention/silver_history.py).
+SILVER_VERSIONS_COUNTER: Final = 'silver_versions_erased'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -296,7 +299,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
-                                    MEMORIES_REDACTED_COUNTER, FREE_TEXT_COUNTER)
+                                    MEMORIES_REDACTED_COUNTER, FREE_TEXT_COUNTER, SILVER_VERSIONS_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

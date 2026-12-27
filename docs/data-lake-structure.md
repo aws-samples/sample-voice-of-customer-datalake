@@ -175,6 +175,10 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
   anything under it. Only `voc-retention` deletes there (and `voc-workspace-delete` under a deleted workspace's
   `ws/<ws>/`): every version of an erased or expired item goes
   with it ([Source policies → Retention and erasure](source-policies.md#retention-and-erasure)).
+- **An erasure reaches a replaced value** (8.01.00). A CSV correction that replaces an item's `author`, address or
+  `csv_row_id` names the field on the item (`replaced_person_fields`); an erasure by that field deletes every version
+  of each kept file whose item holds the erased value, the item itself staying
+  ([Source policies](source-policies.md#retention-and-erasure)).
 - **The same data protection as the item.** A kept version is a copy of the Silver row, which is already
   policy-applied: for a `redact` or `summary_only` source it holds only what the item held (redacted text,
   or the summary and no customer words), never more.

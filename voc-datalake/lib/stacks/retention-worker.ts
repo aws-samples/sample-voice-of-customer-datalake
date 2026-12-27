@@ -338,7 +338,10 @@ const FEEDBACK_ID_INDEX_KEYS = ['pk', 'sk', 'gsi4pk'];
  * `dynamodb:Attributes` beside the keys, since that key may count a filter's names and the Query must never be refused
  * for them. Nothing is returned but the keys: `SPECIFIC_ATTRIBUTES` stays required, `ALL_ATTRIBUTES` refused.
  */
-const FEEDBACK_ERASE_FILTER_ATTRIBUTES = ['author', 'csv_row_id', 'metadata', 'source_id', 'source_platform'];
+// (8.01.00, G95) `replaced_person_fields`: an item whose replaced value only a kept Silver version holds
+// (lambda/jobs/retention/silver_history.py `candidates`).
+const FEEDBACK_ERASE_FILTER_ATTRIBUTES = ['author', 'csv_row_id', 'metadata', 'replaced_person_fields', 'source_id',
+  'source_platform'];
 const PROJECT_REGISTRY_PARTITIONS = ['PROJECT_IDS'];
 const PROJECT_REGISTRY_KEYS = ['pk', 'sk'];
 /**
@@ -783,6 +786,15 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // for review those that hold the address (lambda/jobs/retention/project_people.py); read only, nothing written.
   // 7.48.00: and the deployment's product documents' extracted text (every kind has one there), never an upload.
   // In the erasure walks' policy (7.72.00).
+  // (8.01.00, G95) An erasure by author, email or CSV row reads the kept Silver versions of the items whose such value
+  // a correction replaced, to delete those that hold the erased value (lambda/jobs/retention/silver_history.py); read
+  // only, of the Silver history's prefixes: the listing and the deletes are the raw deletes' grants.
+  walks.addStatements(new iam.PolicyStatement({
+    sid: 'ReadSilverHistory',
+    actions: ['s3:GetObject'],
+    resources: [SILVER_HISTORY_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX].map((prefix) => rawDataBucket.arnForObjects(
+      `${prefix}*`)),
+  }));
   walks.addStatements(new iam.PolicyStatement({
     sid: 'ReadWorkspaceProductDocuments',
     actions: ['s3:GetObject'],

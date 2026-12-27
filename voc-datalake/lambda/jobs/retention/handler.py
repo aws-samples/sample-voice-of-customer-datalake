@@ -201,6 +201,7 @@ from jobs.retention import (
     registries,
     review_backfill,
     saved_links,
+    silver_history,
     voice_scratch,
     workspaces,
 )
@@ -922,8 +923,15 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
     # The copy only when one migrates: a filter built for one store alone (no copy to reach) is called as it was.
     condition = walk.filters(store) if copy is None else walk.filters(store, copy=copy)
     table, run = walk.tables[store], walk.run
-    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy)
     named = run.get('workspace_id')
+    # (8.01.00, G95) An erasure by a field a correction can replace also reaches the kept Silver versions that alone
+    # hold the value (silver_history.py): their items come back beside the matches, and only the matches are erased.
+    history = silver_history.for_run(run, str(walk.event.get('value') or ''), walk.s3, RAW_DATA_BUCKET,
+                                     walk.aggregates, _named_scope(walk) if named else None,
+                                     copy) if store == STORE_FEEDBACK else None
+    if history is not None:
+        condition = condition | history.candidates()
+    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy)
     def tombstones(items: list[dict]) -> None:
         write_tombstones(walk.aggregates, run, items, store)
 
@@ -935,7 +943,7 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
 
     # 7.96.00: a job that names a workspace reads that workspace's index partitions, filtered there, keys only, each
     # hit re-read (item_walk.py); it Scans only when handed over with a Scan cursor or its workspace names no creation time.
-    indexed = _workspace_index_walk(walk, cursor) if named and store == STORE_FEEDBACK else None
+    indexed = _workspace_index_walk(walk, cursor, history) if named and store == STORE_FEEDBACK else None
     if indexed is not None:
         def walk_page(at: dict | None) -> dict:
             page = _without_unscoped_rows(run, indexed.page(at))
@@ -956,6 +964,8 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
 
     def scan(at: dict | None) -> dict:
         page = _without_unscoped_rows(run, _scan_page(table, condition, at))
+        if history is not None:
+            page = history.split(page)
         if named:
             _only_in_workspace(str(named), page)
         return page
@@ -971,12 +981,14 @@ def _named_scope(walk: Walk) -> WorkspaceScope:
     return scope
 
 
-def _workspace_index_walk(walk: Walk, cursor: dict | None) -> item_walk.IndexWalk | None:
-    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``), or None to Scan."""
+def _workspace_index_walk(walk: Walk, cursor: dict | None,
+                          history: silver_history.SilverHistory | None = None) -> item_walk.IndexWalk | None:
+    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``; with ``history``, its
+    kept Silver versions' candidates too, 8.01.00), or None to Scan."""
     scope = _named_scope(walk)
     return item_walk.index_walk(walk.run, str(walk.event.get('value') or ''), walk.tables[STORE_FEEDBACK],
                                 walk.tables.get(members.STORE_MEMBERS), scope, cursor,
-                                walk.clock().astimezone(UTC).date(), PAGE_SIZE)
+                                walk.clock().astimezone(UTC).date(), PAGE_SIZE, history)
 
 
 def _migration_copy(walk: Walk) -> WorkspaceScope | None:
