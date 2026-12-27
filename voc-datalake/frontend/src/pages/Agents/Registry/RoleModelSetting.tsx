@@ -18,17 +18,21 @@ import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar
 import { modelShortName } from '../../../components/WorkflowEditor/nodes/nodeText'
 import { serverReason } from '../../../lib/errors'
 import { ModelChoiceField } from '../ModelChoiceField'
-import { checkRefuses, fableUnlisted, modelChoiceOf, draftOf, modelIssue, modelOn, type ModelDraft } from '../modelChoice'
+import {
+  checkRefuses, fableUnlisted, listedFableFor, modelChoiceOf, draftOf, modelIssue, modelOn, type ModelDraft,
+} from '../modelChoice'
 import { useModelChoiceText } from '../modelChoiceText'
 import { useSkillFormats } from '../skillFormats'
 import type { RegistryCard } from '../../../api/engineeringRegistryApi'
 
 /** What the choice runs on the harness the role is on here, in a sentence (on Kiro, the role's default by Kiro's name
- * for it: a model Kiro cannot use stops the step for a person). */
+ * for it: a model Kiro cannot use stops the step for a person; (8.00.00) a Fable id typed as the key lists it, that
+ * id, else the listing's first Fable, as the launch runs it). */
 function useRunsOn(card: RegistryCard, choice: string | null): string {
   const { t } = useTranslation('agents')
   const text = useModelChoiceText()
-  const model = modelOn(choice, card.runs_on, card.model, card.kiro?.fable ?? null)
+  const fable = listedFableFor(choice, card.kiro?.fable ?? null, card.kiro?.fable_models ?? [])
+  const model = modelOn(choice, card.runs_on, card.model, fable)
   if (card.runs_on === 'native') return t('registry.model.runsNative', { model: text.model(model), id: model })
   return model === 'auto' ? t('registry.model.runsKiroAuto') : t('registry.model.runsKiro', { model: text.model(model), id: model })
 }

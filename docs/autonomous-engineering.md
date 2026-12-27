@@ -1341,7 +1341,9 @@ on Kiro with a Fable choice (the role's in the Registry or the run's, since 8.00
 2026-12-26, "allow it"), and a judgement seat on Kiro (the setting above), call the Fable model the Kiro key lists
 through Kiro's service, by the exact name the key's listing gives (`runtime/harness/model_choice.py` `listed_fable`, one
 matching for both; the listing read at the Registry save, the run's start and each launch, in the key's Kiro region,
-`-c engineeringKiroRegion`); while the listing names no Fable model, or the key has not been listed yet, the save and the
+`-c engineeringKiroRegion`; a Fable id typed as the listing names it runs itself, any other Fable choice the first
+Fable the listing names, and the Registry's line says which: its card's `kiro.fable_models`); while the listing names
+no Fable model, or the key has not been listed yet, the save and the
 start refuse it, saying to refresh the models on the Kiro CLI card. That call runs under Kiro's terms, outside this
 account's Bedrock data retention mode, and its retention and review are Kiro's (as for every model a session on Kiro
 calls); the Registry and the run's model field say so beside the choice. An erasure here reaches neither copy.

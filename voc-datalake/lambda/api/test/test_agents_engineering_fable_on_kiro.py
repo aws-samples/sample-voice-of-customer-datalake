@@ -2,7 +2,7 @@
 save (``PUT /agents/engineering/registry/<role>/model``) and a run's model (Run now, Restart run:
 ``shared/agents_engineering_run_routes.py`` ``requested_model``) take it once the scope's stored Kiro key listing names
 a Fable model, and refuse it, saying how to fix it, while it names none; the Registry's cards say the listed Fable
-(``kiro.fable``); a native role's Fable is as before."""
+(``kiro.fable``) and every listed Fable name (``kiro.fable_models``); a native role's Fable is as before."""
 from __future__ import annotations
 
 import json
@@ -72,6 +72,17 @@ def test_the_registry_cards_say_the_listed_fable(lambda_context: Any, monkeypatc
     before = fixer_fable()
     _listed(LISTED)
     assert (before, fixer_fable()) == (None, 'claude-fable-5.2')
+
+
+def test_the_registry_cards_list_every_listed_fable_name_for_a_typed_id(lambda_context: Any,
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    # (8.00.00: the Registry's line names a Fable id typed as Kiro lists it, which the launch runs itself)
+    _env(monkeypatch, KIRO)
+    _listed([*LISTED, 'claude-fable-5.2-1m'])
+    status, body = _call(lambda_context, 'GET', REGISTRY)
+    kiro = next(card for card in body['cards'] if card['id'] == 'fixer')['kiro']
+    assert (status, kiro['fable'], kiro['fable_models']) == (200, 'claude-fable-5.2',
+                                                            ['claude-fable-5.2', 'claude-fable-5.2-1m'])
 
 
 def test_a_native_roles_fable_save_is_unchanged(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:

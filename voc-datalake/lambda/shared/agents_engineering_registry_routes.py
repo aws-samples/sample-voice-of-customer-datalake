@@ -226,16 +226,18 @@ def _with_kiro(cards: list[dict[str, Any]], bundle: Mapping[str, Any]) -> list[d
     engineering/kiro_models.py ``pick``, from its card's defaults; a made card's are its base role's): the defaults,
     the main and backup the listing has, the defaults it does not list, whether the role runs on Kiro, when the
     key was listed and (7.616.00) whether a key is stored at all; (8.00.00) ``fable``, the Fable model the listing
-    names, which a Fable choice for a role on Kiro runs (None: such a choice is refused); None for a role with no Kiro
-    defaults (the coach)."""
+    names, which a Fable choice for a role on Kiro runs (None: such a choice is refused), and ``fable_models``, every
+    listed name that names Fable, in the listing's order (a Fable id typed as Kiro lists it runs itself:
+    ``listed_fable``, which the Registry's line says); None for a role with no Kiro defaults (the coach)."""
     from engineering.kiro_models import pick
-    from engineering.runtime.harness.model_choice import listed_fable
+    from engineering.runtime.harness.model_choice import listed_fable, native_only
 
     defaults = {str(agent['id']): agent['kiro'] for agent in bundle['agents'] if agent.get('kiro')}
     table = _agents_table()
     listing = kiro_key.stored_listing(table)
     key_set = kiro_key.read_state(table).set
     fable = listed_fable(listing['models'])
+    fable_models = [name for name in listing['models'] if native_only(name)]
 
     def kiro_of(card: Mapping[str, Any]) -> dict[str, Any] | None:
         named = defaults.get(str(card.get('base_role') or card.get('id', '')))
@@ -244,7 +246,7 @@ def _with_kiro(cards: list[dict[str, Any]], bundle: Mapping[str, Any]) -> list[d
         chosen = pick(named, set(listing['models']))
         return {'defaults': dict(named), 'main': chosen.main, 'backup': chosen.backup,
                 'not_listed': list(chosen.not_listed), 'on_kiro': chosen.on_kiro, 'listed_at': listing['listed_at'],
-                'key_set': key_set, 'fable': fable}
+                'key_set': key_set, 'fable': fable, 'fable_models': list(fable_models)}
 
     return [{**card, 'kiro': kiro_of(card)} for card in cards]
 

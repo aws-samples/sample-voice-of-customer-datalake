@@ -57,6 +57,9 @@ const KiroPickSchema = z.object({
   key_set: z.boolean().catch(false),
   /** (8.00.00) The Fable model the key's listing names, which a Fable choice for a role on Kiro runs; null for none. */
   fable: maybeText,
+  /** (8.00.00) Every listed name that names Fable, in the listing's order: a Fable id typed as Kiro lists it runs
+   *  itself (the server's `model_choice.listed_fable`). */
+  fable_models: names,
 })
 
 /** The skill a card runs: the store's version the scope resolves to, or the role's bundled template. */

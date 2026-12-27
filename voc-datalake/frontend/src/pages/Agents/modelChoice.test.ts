@@ -6,8 +6,8 @@
 import { describe, it, expect } from 'vitest'
 import { modelShortName } from '../../components/WorkflowEditor/nodes/nodeText'
 import {
-  BEDROCK_MODELS, KIRO_MODELS, NAMED_MODEL_CHOICES, choicesOn, draftOf, fableUnlisted, isModelId, kiroName, modelChoiceOf,
-  modelIssue, modelOn, otherModelsOn, runHarness,
+  BEDROCK_MODELS, KIRO_MODELS, NAMED_MODEL_CHOICES, choicesOn, draftOf, fableUnlisted, isModelId, kiroName, listedFableFor,
+  modelChoiceOf, modelIssue, modelOn, otherModelsOn, runHarness,
 } from './modelChoice'
 import type { ModelDraft } from './modelChoice'
 
@@ -111,6 +111,16 @@ describe('modelChoice', () => {
       modelIssue({ pick: 'other', other: DEFAULT }, enabled), modelIssue({ pick: 'other', other: 'claude-sonnet-5.5' }),
     ]
     expect(issues).toStrictEqual([null, 'empty', 'format', 'notEnabled', null, null])
+  })
+
+  it('runs a Fable id typed as the Kiro key lists it itself, and anything else on the first listed Fable (8.00.00)', () => {
+    const listed = ['claude-fable-5.2', 'claude-fable-5.2-1m']
+    const runs = [listedFableFor('claude-fable-5.2-1m', listed[0] ?? null, listed),
+      listedFableFor('claude-fable-5.3', listed[0] ?? null, listed), listedFableFor('fable', listed[0] ?? null, listed),
+      listedFableFor('claude-opus-5.5', listed[0] ?? null, [...listed, 'claude-opus-5.5']), listedFableFor(null, null, [])]
+    expect(runs).toStrictEqual(['claude-fable-5.2-1m', 'claude-fable-5.2', 'claude-fable-5.2', 'claude-fable-5.2', null])
+    expect(modelOn('claude-fable-5.2-1m', 'kiro', DEFAULT, listedFableFor('claude-fable-5.2-1m', 'claude-fable-5.2', listed)))
+      .toBe('claude-fable-5.2-1m')
   })
 
   it('gives Bedrock\'s and Kiro\'s ids the same short name, and Kiro\'s auto its own', () => {

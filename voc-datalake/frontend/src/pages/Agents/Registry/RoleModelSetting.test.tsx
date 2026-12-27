@@ -33,10 +33,11 @@ const PATH = '/agents/engineering/registry/builder/model'
 /** (7.614.00) The greyed note, the recorded mode `inherit` in it (the server's value itself only marks Fable held). */
 const RETENTION = fableRetentionNote('inherit')
 const NOT_ENABLED = "global.anthropic.claude-opus-5 isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md)."
-/** (8.00.00) A role's `kiro` as the Registry answers it, the key's listing naming `fable` (null: no Fable model). */
-const kiroListing = (fable: string | null) => ({ defaults: { main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5' },
-  main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5', not_listed: [], on_kiro: true, listed_at: '2026-12-26T05:00:00+00:00',
-  key_set: true, fable })
+/** (8.00.00) A role's `kiro` as the Registry answers it, the key's listing naming `fable` first (null: no Fable model)
+ *  among its Fable names (`fableModels`). */
+const kiroListing = (fable: string | null, fableModels: readonly string[] = fable === null ? [] : [fable]) => ({
+  defaults: { main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5' }, main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5',
+  not_listed: [], on_kiro: true, listed_at: '2026-12-26T05:00:00+00:00', key_set: true, fable, fable_models: [...fableModels] })
 
 function renderSetting(card: Record<string, unknown>, enabled: readonly string[] = ENABLED, price: number | null = null,
   refused: Record<string, string> = {}) {
@@ -169,6 +170,15 @@ describe('Registry: a role\'s model', () => {
     expect(screen.getByText(/This deployment runs the role on Kiro: it runs on .*\(claude-fable-5\.2\)/)).toBeInTheDocument()
     await user.click(save())
     await waitFor(() => { expect(sentFetchApiBody(PATH, 'PUT')).toStrictEqual({ model: 'fable' }) })
+  })
+
+  it('says a Kiro role runs a saved Fable id as typed where the key lists it, else the first listed Fable (8.00.00)', () => {
+    const listed = ['claude-fable-5.2', 'claude-fable-5.2-1m']
+    const { unmount } = renderSetting({ runs_on: 'kiro', model_choice: 'claude-fable-5.2-1m', kiro: kiroListing(listed[0] ?? null, listed) })
+    expect(screen.getByText(/This deployment runs the role on Kiro: it runs on .*\(claude-fable-5\.2-1m\)/)).toBeInTheDocument()
+    unmount()
+    renderSetting({ runs_on: 'kiro', model_choice: 'claude-fable-5.3', kiro: kiroListing(listed[0] ?? null, listed) })
+    expect(screen.getByText(/This deployment runs the role on Kiro: it runs on .*\(claude-fable-5\.2\)/)).toBeInTheDocument()
   })
 
   it('holds a Kiro role\'s Fable while the Kiro key lists none, saying how to fix it (8.00.00)', async () => {

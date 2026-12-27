@@ -126,7 +126,7 @@ function kiroPick(template) {
   const offered = order.filter((name) => KIRO.models.includes(name));
   return { defaults: { ...template.kiro }, main: offered[0] ?? null, backup: offered[1] ?? null,
     not_listed: order.filter((name) => !KIRO.models.includes(name)), on_kiro: offered.length > 0,
-    listed_at: KIRO.listed_at, key_set: KIRO.set, fable: listedFable() };
+    listed_at: KIRO.listed_at, key_set: KIRO.set, fable: listedFable(), fable_models: KIRO.models.filter(namesFable) };
 }
 
 /** The skill a scope runs of a role (the fixer's shared v3 and storefront's v1; the template elsewhere). */

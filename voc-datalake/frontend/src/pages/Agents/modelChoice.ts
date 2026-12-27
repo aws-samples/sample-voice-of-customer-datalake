@@ -185,6 +185,13 @@ export function checkRefuses(draft: ModelDraft, harness: RunHarness, refused: Re
   return harness !== 'kiro' && model !== null && model !== BEDROCK_MODELS.fable && Object.hasOwn(refused, model)
 }
 
+/** (8.00.00) The Fable model a choice runs on Kiro, as the server's `model_choice.listed_fable` reads the key's
+ *  listing: a typed id that names Fable and that the listing names (`fableModels`) runs itself; anything else, the
+ *  listing's first Fable (`fable`, the Registry's `kiro.fable`; null: none). */
+export function listedFableFor(choice: string | null, fable: string | null, fableModels: readonly string[]): string | null {
+  return choice !== null && namesFable(choice) && fableModels.includes(choice) ? choice : fable
+}
+
 /** A Claude model's Bedrock id (its family, major and minor version), as the backend's `kiro_pin.py` reads one. */
 const CLAUDE_MODEL = /^(?:[a-z]+\.)?anthropic\.claude-(opus|sonnet|haiku)-(\d+)(?:-(\d))?(?:-\d{8}-v\d+:\d+)?$/
 
