@@ -130,6 +130,7 @@ from shared.logging import logger, metrics, tracer
 from shared.model_config import surface_context_window_tokens
 from shared.participants_lists import delete_project_links
 from shared.persona_context import personas_prompt_context
+from shared.persona_delete import delete_persona_objects, mark_persona_threads
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, resolve_evidence_ids
 from shared.persona_gender import persona_gender
 from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_fields, with_persona_knowledge
@@ -2743,7 +2744,7 @@ def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str], *,
                                    workspace: WorkspaceScope | None) -> None:
     """Best effort: delete the avatar objects of personas whose rows were just removed.
 
-    Without this a persona removed by regeneration or by delete_persona leaves its
+    Without this a persona removed by regeneration leaves its
     avatar in the raw-data bucket for good: the project delete sweep finds avatar
     keys only through the PERSONA# rows that still exist, and the bucket has no
     lifecycle expiration. Only objects stamped with this project are touched
@@ -4340,14 +4341,18 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     """Delete a persona of ``workspace``'s project (None: the deployment's), keeping the project's ``persona_count``
     at zero or above.
 
-    Its avatar objects go (every version, under the scope's avatar prefix), the delete is recorded, and the documents
-    that were written from it gain a ``deleted_sources`` entry. A persona the project does not hold is its 404
-    ("Persona not found", as the read answers), before any write.
+    Its avatar objects (every version, under the scope's avatar prefix) and saved revisions go BEFORE its row
+    (shared/persona_delete.py ``delete_persona_objects``, 8.01.00: one the bucket refused is the 500, the persona kept
+    for the retry), the delete is recorded, the documents that were written from it gain a ``deleted_sources`` entry
+    and its review threads an ``author_deleted_at`` mark (``mark_persona_threads``). A persona the project does not
+    hold is its 404 ("Persona not found", as the read answers), before any write.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
     name = _persona_name(project_id, persona_id, workspace=workspace)
+    # Its objects first (8.01.00, G117): a refused one stops the delete here, the persona kept for the retry.
+    delete_persona_objects(projects_table, project_id, persona_id, s3=get_s3_client, workspace=workspace)
     try:
         now = now_iso()
         table_name = projects_table_name(projects_table)
@@ -4370,11 +4375,10 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
     except Exception as e:
         logger.exception(f"Failed to delete persona: {e}")
         raise ServiceError('Failed to delete persona') from e
-    _sweep_removed_persona_avatars(project_id, [persona_id], workspace=workspace)
-    _delete_persona_revisions(project_id, [persona_id], workspace=workspace)
     kind = 'company_persona' if is_company_container(project_id) else 'persona'
     _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], kind=kind, actor=actor,
                             workspace=workspace)
+    mark_persona_threads(projects_table, project_id, persona_id, deleted_at=now_iso(), workspace=workspace)
     return {'success': True}
 
 
