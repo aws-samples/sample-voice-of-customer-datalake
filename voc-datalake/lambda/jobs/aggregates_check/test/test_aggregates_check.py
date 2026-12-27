@@ -70,6 +70,24 @@ def test_a_drifted_counter_is_a_mismatch_of_its_own_scope_with_both_numbers_and_
     assert _metric_lines(capsys) == [2]
 
 
+def test_a_missing_per_source_subcategory_counter_is_a_mismatch(world):
+    """(8.00.00, the owner's decision of 2026-12-27) The recount writes and compares the subcategory per source too:
+    a review with a subcategory whose per-source row the aggregator lost is named, with both numbers."""
+    aggregates = world['aggregates']
+    extra = item(BIRCH, 7, subcategory='late')
+    world['feedback'].put_item(Item=extra)
+    for pk, sk in [key for key in counter_rows(aggregates) if key[0].startswith(f'WS#{BIRCH}#')]:
+        aggregates.delete_item(Key={'pk': pk, 'sk': sk})
+    counted(aggregates, [*world['stored'][BIRCH], extra], BIRCH)
+    row = {'pk': f'WS#{BIRCH}#METRIC#daily_source_subcategory#web#delivery#late', 'sk': DAY}
+    assert aggregates.get_item(Key=row)['Item']['count'] == 1   # the recount (the rebuild's own) writes the family
+    aggregates.delete_item(Key=row)
+    assert handle_event({}, _check(world))['mismatched_rows'] == 1
+    birch = _results(world)[f'WS#{BIRCH}#AGGREGATES_CHECK']
+    assert {(entry['pk'], entry['field'], entry['stored'], entry['expected']) for entry in birch['mismatches']} == {
+        ('METRIC#daily_source_subcategory#web#delivery#late', 'count', Decimal(0), Decimal(1))}
+
+
 def test_an_item_processed_within_the_settle_window_leaves_its_scope_unsettled(world):
     recent = item(BIRCH, 6, processed_at='2026-12-10T04:00:00+00:00')
     world['feedback'].put_item(Item=recent)

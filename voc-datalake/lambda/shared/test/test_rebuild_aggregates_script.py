@@ -127,6 +127,11 @@ def test_the_rebuild_matches_what_the_aggregator_produced_for_the_same_items(reb
     assert ('METRIC#daily_subcategory#delivery#late', '2026-02-11') in expected
     # 8.00.00 (G226): the category and sentiment pair per source, rebuilt like every other family.
     assert expected[('METRIC#daily_source_category_sentiment#webscraper#delivery#negative', '2026-02-11')] == {'count': 1}
+    # 8.00.00 (the owner's decision of 2026-12-27): the subcategory per source, a key-safe subcategory only (item 2's
+    # 'has space' gets no row).
+    assert {pk: values for (pk, day), values in expected.items()
+            if day == '2026-02-11' and pk.startswith('METRIC#daily_source_subcategory#')} == {
+        'METRIC#daily_source_subcategory#webscraper#delivery#late': {'count': 1}}
     assert rebuild.daily_total_sum(plan) == len(ITEMS)
     assert plan.conflicted == []
     meta = tables['rebuilt'].get_item(Key={'pk': 'METRIC#meta', 'sk': 'earliest_date'})['Item']
