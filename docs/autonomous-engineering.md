@@ -480,16 +480,39 @@ is a note in the record.
   from the store for each brief, so one forgotten or erased since is left out) and the company memories as answered.
   Each later agent's brief (the board's `memory` op) takes them for its role, in one fenced DATA block of at most
   8,000 characters.
-- **A learning loop**, and **a memory write** (`mode: write`), run the run's Learn at that point over the attempts so
+- **A memory write** (`mode: write`) saves by its `scope` (the owner's decision of 2026-12-26), and its record lists
+  what it saved, by id (`saved`: its evidence, tenet 2); nothing to save passes and says why.
+  - `repo`: what the run learned of the repository (`runtime/repo_memory.py`, `agent_memory/repository.py`), taken
+    from what it recorded, read as the run's end reads it for the knowledge pack: the packages its maps fanned out and
+    each done mapper's own notes on them. In the Understand flow as 7.47.00 stored it, "Remember the repository"
+    follows the understander, after the mappers and the reduce; the pack's draft is made only at the run's end, from the
+    same notes. Any other flow's write takes the same sources. It is kept as the connection's repository memory
+    (`WS#<ws>#AMEM#REPO#<connection>`, kind `repository_fact`), a few short entries, one per topic (`build`, `test`,
+    `packages`, `conventions`, `layout`), each at most 400 characters of at most 4 whole claims, each version
+    create-only with its run, step and commit. A later run's entry on the same topic is that memory's next version, the
+    older ones kept (D1); the same statement again writes nothing (`unchanged`); a memory an administrator forgot is
+    never written again by a run (`forgotten`). Unlike a learned lesson it is approved at once, by the run's step, so
+    the next run on that repository recalls only the current version in its `repo` read (and its agents in their own
+    recall). The runtime's role writes it with `PutItem` and `UpdateItem` on those partitions alone
+    (`FlowRepositoryMemoryWrites`, `lib/stacks/engineering-learning-grants.ts`), never a delete.
+  - `person`: a short note of what the run did, in the run starter's own personal memory in the VoC memory store, the
+    one their AI assistant recalls ([memory.md](memory.md#who-writes-what)): the run, its repository, its goal (cut
+    to 160 characters), how many of its flow's steps were done and its pull request's link when it has one, never
+    repository content or customer text (`runtime/person_note.py`). It goes through the memory API's `POST /memory` as
+    `agent:engineering-run-<run>` acting for the person who started the run, in the run's scope, through the same
+    invoke as the company recall; the API writes only that person's own memory, live for a person working AI-driven
+    and `proposed` for anyone else (their Needs review; [ways-of-working.md](ways-of-working.md#enforcement-server-side)),
+    one note a run and step. A run that names no person (an automation's) saves nothing and says so.
+  - `role`: as a learning loop (below): the run's Learn at that point.
+- **A learning loop**, and **a memory write of scope `role`**, run the run's Learn at that point over the attempts so
   far (`learning/loop.py` `learn_at_step`): the same retrospective, people's reactions and carried failures included,
   and the same coach. Their failures come out of the run's one choice of at most three, shared with its end
   (`learning/steps.py`: `RETRO#step#<step>` names what the step took and weighed; the end weighs only what no step
   weighed, never takes a role and kind a step took, and writes `RETRO#coach` with every key the run took). Each lesson
   is drafted before the step is recorded (`LESSON#<key>`, once, wherever first) and reaches the later agents of its
   role in the same run, marked as this run's draft; each coach call is handed on as at the end, its spend in the run's
-  Learn budget. With Learn off the step passes and says so. A write's lessons are role lessons whatever its `scope`:
-  a rule-made lesson is a role's memory. Scorecards are written at the run's end only. Placement: a learning loop is
-  the last step before an end, or comes right after a board.
+  Learn budget. With Learn off the step passes and says so. Scorecards are written at the run's end only. Placement: a
+  learning loop is the last step before an end, or comes right after a board.
 
 A run started before 8.00.00 that recorded such a step `not_yet_run` keeps it so: its release went on without it.
 
@@ -996,9 +1019,14 @@ non-bot authors with write access; the coach sees labels, not handles.
 `WS#<ws>#AMEM#PERSON#<user>`), not `voc-memory`, so lessons never reach customer outputs or another connection. A
 statement is at most 400 characters and passes the [memory](memory.md) hygiene. Agents write drafts (confidence 0.8+)
 for their own run's connection and role; an administrator approves repository and role memories, a person their own.
+The one exception (8.00.00, the owner's decision of 2026-12-26): a flow's memory write of scope `repo` saves what the
+run learned of the repository (kind `repository_fact`, one memory a topic, each later run's entry its next version),
+approved at once by the run's step so the next run's `repo` read recalls it ([the flow a run follows](#the-flow-a-run-follows));
+an administrator forgets it as any other.
 Recall returns approved memories, flags stale and conflicting ones, in one fenced block; at most 200 live per scope. A
 flow's memory step recalls them for the steps after it, and its learning steps' lessons reach the later agents of their
-role in the same run as drafts (8.00.00, [the flow a run follows](#the-flow-a-run-follows)).
+role in the same run as drafts (8.00.00, [the flow a run follows](#the-flow-a-run-follows)). A memory write of scope
+`person` writes nothing here: its note goes to the run starter's own memory in `voc-memory`, through the memory API.
 Erasure (`agent_memory/erasure.py`, run by voc-retention for `POST /settings/erasure`) tombstones, de-identifies and
 deletes, in every workspace's memory for the deployment's erasure and in the workspace's own for a workspace's
 (8.00.00 per workspace: its tombstone keyed by the workspace's id, `tombstone_sks`, so the person is refused there

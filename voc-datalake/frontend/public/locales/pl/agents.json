@@ -883,7 +883,7 @@
     },
     "memory": {
       "label": "Pamięć",
-      "description": "Odczyt przywołuje dla kolejnych kroków pamięć repozytorium, roli lub osoby oraz pamięć firmy; zapis utrwala dotychczasowe lekcje uruchomienia."
+      "description": "Odczyt przywołuje dla kolejnych kroków pamięć repozytorium, roli lub osoby oraz pamięć firmy; zapis zachowuje zależnie od zakresu: czego uruchomienie nauczyło się o repozytorium, lekcje roli lub notatkę o uruchomieniu we własnej pamięci osoby, która je uruchomiła."
     },
     "call_flow": {
       "label": "Wywołaj przepływ",

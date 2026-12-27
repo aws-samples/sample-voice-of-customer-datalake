@@ -795,7 +795,7 @@
     },
     "memory": {
       "label": "Mémoire",
-      "description": "Une lecture rappelle la mémoire du dépôt, d'un rôle ou d'une personne, et celle de l'entreprise, pour les étapes suivantes ; une écriture consigne les leçons de l'exécution jusqu'ici."
+      "description": "Une lecture rappelle la mémoire du dépôt, d'un rôle ou d'une personne, et celle de l'entreprise, pour les étapes suivantes ; une écriture enregistre selon sa portée : ce que l'exécution a appris du dépôt, les leçons d'un rôle ou une note de l'exécution dans la mémoire personnelle de la personne qui l'a lancée."
     },
     "call_flow": {
       "label": "Appeler un flux",

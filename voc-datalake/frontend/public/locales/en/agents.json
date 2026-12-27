@@ -772,7 +772,7 @@
     },
     "memory": {
       "label": "Memory",
-      "description": "A read recalls the repository's, a role's or a person's memory, and the company's, for the steps after it; a write records the run's lessons so far."
+      "description": "A read recalls the repository's, a role's or a person's memory, and the company's, for the steps after it; a write saves by its scope: what the run learned of the repository, a role's lessons, or a note of the run in its starter's own memory."
     },
     "call_flow": {
       "label": "Call a flow",

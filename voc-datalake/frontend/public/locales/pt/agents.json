@@ -795,7 +795,7 @@
     },
     "memory": {
       "label": "Memória",
-      "description": "Uma leitura recupera a memória do repositório, de um papel ou de uma pessoa, e a da empresa, para os passos seguintes; uma escrita regista as lições da execução até agora."
+      "description": "Uma leitura recupera a memória do repositório, de um papel ou de uma pessoa, e a da empresa, para os passos seguintes; uma escrita guarda conforme o seu âmbito: o que a execução aprendeu do repositório, as lições de um papel ou uma nota da execução na memória própria de quem a iniciou."
     },
     "call_flow": {
       "label": "Chamar um fluxo",

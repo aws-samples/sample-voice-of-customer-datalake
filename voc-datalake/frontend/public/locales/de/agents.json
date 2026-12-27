@@ -778,7 +778,7 @@
     },
     "memory": {
       "label": "Gedächtnis",
-      "description": "Lesen ruft für die folgenden Schritte das Gedächtnis des Repositorys, einer Rolle oder einer Person und das des Unternehmens ab; Schreiben hält die bisherigen Lektionen des Laufs fest."
+      "description": "Lesen ruft für die folgenden Schritte das Gedächtnis des Repositorys, einer Rolle oder einer Person und das des Unternehmens ab; Schreiben speichert je nach Bereich: was der Lauf über das Repository gelernt hat, die Lektionen einer Rolle oder eine Notiz zum Lauf im eigenen Gedächtnis der Person, die ihn gestartet hat."
     },
     "call_flow": {
       "label": "Flow aufrufen",

@@ -795,7 +795,7 @@
     },
     "memory": {
       "label": "Memoria",
-      "description": "Una lectura recupera la memoria del repositorio, de un rol o de una persona, y la de la empresa, para los pasos siguientes; una escritura guarda las lecciones de la ejecución hasta ahora."
+      "description": "Una lectura recupera la memoria del repositorio, de un rol o de una persona, y la de la empresa, para los pasos siguientes; una escritura guarda según su ámbito: lo que la ejecución aprendió del repositorio, las lecciones de un rol o una nota de la ejecución en la memoria propia de quien la inició."
     },
     "call_flow": {
       "label": "Llamar a un flujo",

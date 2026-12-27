@@ -14,7 +14,8 @@ specific to one user as **personal**. "I like you to reply in short" is personal
 they compare prices before checkout" is company.
 
 **The autonomous engineering agents' part** (`lambda/engineering/agent_memory/`: the learning loop, a flow's learning
-steps and the cross-run pass draft lessons, a run's board and a flow's memory steps recall the approved ones; the
+steps and the cross-run pass draft lessons, a flow's memory write of scope `repo` saves what a run learned of its
+repository (approved at once, 8.00.00), a run's board and a flow's memory steps recall the approved ones; the
 curation routes are planned) has three more scopes, a repository connection's, an agent role's within a connection, and a person's, and
 follows this layer's rules: the same statement hygiene (`shared.memory_policy.clean_statement`), the same 0.8
 confidence for an automated write, proposed until approved, forget = archived and restorable, nothing deleted
@@ -200,7 +201,22 @@ and on the deployment's without one ([multi-workspace](multi-workspace.md)).
 `POST /memory/review/{id}/resolve`, `POST /memory/imports` (≤ 200k chars → 202), `GET /memory/imports/{id}`,
 and two internal routes: `POST /memory/retrieve` (called by the assistant stream Lambda,
 `/mcp/global`, the agent nodes Lambda `voc-agent-nodes` — not the conductor — and, since 8.00.00, the engineering
-runtime for a flow's memory step) and `GET /memory/conflict-check`.
+runtime for a flow's memory step) and `GET /memory/conflict-check`. `POST /memory` also takes one delegated caller
+since 8.00.00, the engineering runtime's run principal (below).
+
+## Who writes what
+
+| Writer | Scope | How | Lands as |
+|---|---|---|---|
+| A person (the Memory page, the assistant's approved `remember` card) | company or their own personal | `POST /memory` as themselves | personal: `active`; company: `active` for a curator, else `proposed` |
+| The extractor (idle assistant sessions, project chats, page imports) | company, and the session owner's personal | `voc-memory-extract` queue | the write rules below (`active` at 0.8+, else `proposed` or dropped) |
+| An autonomous agent's run (`voc-agent-run`, its conductor) | company only, never anyone's personal memory | its journal queued as an `agent_run` source | the same write rules |
+| An engineering flow's memory write of scope `person` (`voc-engineering-runtime`, 8.00.00, the owner's decision of 2026-12-26) | the personal memory of the person who started the run, and no one else's (in the run's workspace for a workspace's run) | `POST /memory` as `agent:engineering-run-<run>` acting for that person (`shared/memory_run_notes.py`): a short note of what the run did (the run, its repository, its goal, how far its flow got, its pull request's link; never repository content or customer text), kind `agents`, source `agent`; one note a run and step | `active` for a person working AI-driven, else `proposed`, waiting in their **Needs review** to keep or forget (`shared/ai_writing.py` `autonomous_write_is_live`, [ways-of-working.md](ways-of-working.md#enforcement-server-side)); an unreadable way of working is `proposed` too |
+
+Every other delegated caller (an MCP token, any other `agent:` principal) writes nothing here: `POST /memory` answers
+it 403. The engineering agents' own memory (repositories, roles, people's pull request preferences) is not here but in
+`voc-engineering` ([autonomous-engineering.md](autonomous-engineering.md#getting-better-skills-the-coach-the-learning-loop-memory));
+a flow's memory write of scope `repo` saves there.
 
 ## Who recalls what
 
