@@ -1031,15 +1031,17 @@ def warn_unknown_surface(surface: str) -> None:
 def get_active_model_id(surface: str = DEFAULT_SURFACE, *, call: bool = False) -> str:
     """The model ``surface`` runs: ``resolved_model_id``'s, or, when the model check fails it, the first model of its
     walk that passes (shared/model_pick.py: its surface default's line, newest first, then the capacity fallback); a
-    fall is logged once per container. Never raises: with nothing usable it answers the resolved model; a converse()
-    call is then refused (``fallback_chain``), and a caller that sends its own request off the data path
-    (``converse_blocks``' own resolution, the persona importer, the logo pick) meets Bedrock's own refusal (the product
-    extract walks its own ``fallback_chain``, so the check refuses it; a data-path call resolves its model here,
-    uncounted, and its walk, shared/converse.py ``run_on_data_path``, counts it once, in ``data_path_chain``).
+    fall is logged once per container. Never raises: with nothing usable it answers the resolved model, and the call is
+    refused where it is sent: a converse() call by its walk (``fallback_chain``), a ``converse_blocks`` call off the
+    data path (its own resolution, the persona importer, the logo pick, the library reading, a design reference's
+    image) by ``_checked_model`` before any model call (8.01.00, G178), both ``NoModelAvailable`` in the check's words;
+    the product extract walks its own ``fallback_chain``, and the product-doc extractor (a stdlib bundle) reads the
+    check's row itself. A data-path call resolves its model here, uncounted, and its walk, shared/converse.py
+    ``run_on_data_path``, counts it once, in ``data_path_chain``.
 
-    ``call``: the answer is the model of a call about to be sent by its caller, whose request no ``fallback_chain``
-    of its own counts (the callers above): its fall (``ModelCheckFall``) or, with nothing
-    usable, its refusal (``ModelRefused``; the call is still sent, Bedrock the judge) is counted here, once per call.
+    ``call``: the answer is the model of a call about to be sent by its caller with ``model_id`` (the persona importer,
+    the logo pick), whose ``converse_blocks`` walk counts nothing: its fall (``ModelCheckFall``) or, with nothing
+    usable, its refusal (``ModelRefused``; ``converse_blocks`` then refuses the call) is counted here, once per call.
     Without it nothing is counted: a converse() call's walk counts its own."""
     resolved = resolved_model_id(surface)
     try:

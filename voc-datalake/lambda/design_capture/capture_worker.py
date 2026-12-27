@@ -75,6 +75,7 @@ from shared.cdp_page import HTTP_ERROR_RESPONSE, PROGRESS_JS, SettleTimings, wai
 from shared.component_overlay import overlay_components
 from shared.css_tokens import custom_properties, tokens_from_css
 from shared.logging import logger
+from shared.model_pick import NoModelAvailable
 from shared.tailwind_components import Theme
 from shared.timestamps import now_iso
 from shared.url_policy import NotPublicURLError, require_public
@@ -424,6 +425,9 @@ def run_capture(event: dict, deps: CaptureDeps) -> dict:
     except design_references.ReferenceFetchError as exc:
         trace.failed('model_answer')
         outcome = design_references.error_outcome(str(exc), deps.now())
+    except NoModelAvailable as exc:  # (G178: the model check refused the vision call, in its words)
+        trace.failed('model_unavailable')
+        outcome = design_references.error_outcome(exc.message, deps.now())
     except Exception as exc:  # noqa: BLE001 - every failure is recorded on the reference, never retried blind
         logger.warning(f'Design capture failed: {type(exc).__name__}')
         trace.failed(f'unexpected_{type(exc).__name__}')

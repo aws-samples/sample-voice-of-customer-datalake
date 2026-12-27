@@ -44,15 +44,19 @@ import { seedSourcePolicyDefault } from './source-policy-default-seed';
 
 /**
  * What the product-doc extractor's bundle ships, relative to `lambda/` — and nothing else: its handler and the
- * standard-library-only shared modules it imports. No `shared/__init__.py`: the bundle holds two modules, not the
+ * standard-library-only shared modules it imports. No `shared/__init__.py`: the bundle holds a few modules, not the
  * shared package, so `shared` is a namespace package there and nothing else of it is importable (the code
- * audits read a shipped `shared/__init__.py` as "the whole package ships"). lambda/product_doc_extractor/test/
+ * audits read a shipped `shared/__init__.py` as "the whole package ships"). 8.01.00 (G178) adds the model check's pure
+ * rules (`shared/model_pick.py`) and its refusal's base class (`shared/exceptions.py`), both standard library only.
+ * lambda/product_doc_extractor/test/
  * test_bundle.py imports the handler with ONLY these files on sys.path to keep it that way.
  */
 const PRODUCT_DOC_EXTRACTOR_FILES = [
   'product_doc_extractor/handler.py',
   'shared/dynamodb_errors.py',
+  'shared/exceptions.py',
   'shared/invocation_cost_line.py',
+  'shared/model_pick.py',
 ] as const;
 
 /**

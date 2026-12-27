@@ -46,6 +46,7 @@ from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import persona_evidence_marker
 from shared.exceptions import ServiceError
 from shared.logging import logger, metrics, tracer
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.prompts import PERSONA_IMPORT_PROMPTS, load_prompt_file
 from shared.test.emf_fixtures import cold_start_metric_names
 from shared.test.instrumentation_fixtures import assert_reload_registers_the_handler_with_the_tracer
@@ -266,6 +267,18 @@ class TestTheResponseIsUnfenced:
         assert _job_errors(mock_jobs_table) == [
             'Persona import failed: Expecting value: line 1 column 1 (char 0)',
         ]
+        mock_dynamodb['table'].put_item.assert_not_called()
+
+    def test_the_model_checks_refusal_fails_the_job_in_its_words(
+        self, run, mock_jobs_table, mock_dynamodb, mock_bedrock, text_import_event,
+    ):
+        # (8.01.00, G178: converse_blocks refuses the call before any model call when no model of the walk passes)
+        with patch('shared.converse.fallback_chain', side_effect=NoModelAvailable), \
+                pytest.raises(ServiceError):
+            run(text_import_event)
+
+        assert _job_errors(mock_jobs_table) == [f'Persona import failed: {NO_MODEL}']
+        mock_bedrock.converse.assert_not_called()
         mock_dynamodb['table'].put_item.assert_not_called()
 
 

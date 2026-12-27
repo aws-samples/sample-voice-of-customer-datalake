@@ -230,8 +230,10 @@ def extractor():
     """
     from product_doc_extractor import handler
     handler._clients.clear()
+    handler._last_check.clear()
     yield handler
     handler._clients.clear()
+    handler._last_check.clear()
 
 
 @pytest.fixture(autouse=True)

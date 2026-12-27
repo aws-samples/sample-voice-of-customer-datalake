@@ -34,6 +34,7 @@ from shared.library_index import delete_chunks, write_chunks
 from shared.library_objects import LibraryObjects
 from shared.library_store import get_item, set_status
 from shared.logging import logger
+from shared.model_pick import NoModelAvailable
 from shared.tables import configured_table, get_projects_table
 from shared.timestamps import now_iso
 from shared.ws_repo import message_scope
@@ -147,6 +148,9 @@ def _extract_item(table: Any, scope: WorkspaceScope | None, item: Mapping[str, A
         extraction = extract(fmt, data, describe)
     except ExtractionError as exc:
         _fail(table, scope, item_id, token, str(exc))
+        return
+    except NoModelAvailable as exc:  # (G178: the model check refused the reading before any model call: its words)
+        _fail(table, scope, item_id, token, exc.message)
         return
     chunks, cut = chunk_pages(extraction.text, paged=extraction.pages is not None)
     delete_chunks(table, scope, item_id)  # a retry's earlier passages

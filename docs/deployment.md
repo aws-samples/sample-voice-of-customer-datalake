@@ -2771,11 +2771,16 @@ several times the cost per item, logged once per container with its from and to,
 (`ModelCheckFall`). On the web search surface, whose walk is a price order, a wrong verdict on Luna alone moves every
 web reviews call to Terra, about ten times its price per token.
 
-Not read yet: the product doc extractor (its own Lambda, which cannot import the shared code) resolves the `documents`
-surface's model for its image descriptions and reads no check (the GET gives that surface's `default_id` and
-`fallback.to` by the check's walk all the same, so the page can name a model those calls do not run), and the
-callers that send their own request off the data path (every `converse_blocks` call: the persona importer, the logo pick, the design references' and design vision's image reads, the library worker)
-take a fallen pick's substitute but, with no model usable, meet Bedrock's own refusal (counted `ModelRefused`), not the check's words. The AI models page
+Read off the data path too (8.01.00): the product doc extractor (its own Lambda, which cannot import the shared code)
+reads the check's row itself (`SETTINGS#model_check`, its release stamp and verdicts only) before an image description,
+with the same rules (`shared/model_pick.py`, which its bundle ships): the resolved `documents` model while the check
+lets it run, else that surface's default, else the document fails in the check's words (counted `ModelRefused`, a fall
+`ModelCheckFall`) with no model call. It walks no line (its bundle has the allowlist's ids, not their lines), so where
+the page names a line-mate as the surface's `fallback.to` the extractor takes the surface default instead. Every
+`converse_blocks` call off the data path (the persona importer, the logo pick, the design references' and design
+vision's image reads, the library worker) is judged by the check before any model call: a fallen pick's substitute, or,
+with no model usable, `NoModelAvailable` in the check's words (counted `ModelRefused`), which the persona import job,
+the library item and the design reference record as their error; the logo pick falls to its rules. The AI models page
 shows each verdict ("not confirmed", "not checked"), the check's age and whether enforcement is off
 (`pages/Settings/ModelCheckStatus.tsx`).
 

@@ -38,15 +38,18 @@ WHY NO aws_lambda_powertools, AND ONLY STDLIB-ONLY `lambda/shared/` MODULES
     `shared/model_config.py` imports `shared/logging.py`, which imports
     aws-lambda-powertools. Depending on it would force this function onto a
     LayerVersion. So the bundle is self-contained (no layer): this file plus the
-    standard-library-only shared modules it imports, `shared/dynamodb_errors.py`
-    and `shared/invocation_cost_line.py` (lib/stacks/core-stack.ts
+    standard-library-only shared modules it imports, `shared/dynamodb_errors.py`,
+    `shared/invocation_cost_line.py`, `shared/model_pick.py` (the model check's
+    pure rules, 8.01.00) and `shared/exceptions.py` (its refusal's base class)
+    (lib/stacks/core-stack.ts
     PRODUCT_DOC_EXTRACTOR_FILES; test/test_bundle.py imports the handler with
     only those files on the path), the way CoreStack's Cognito triggers ship.
 
     The cost of the isolation is this file re-implements four small things that
     exist in powertools-dependent `shared/` modules: model resolution (see
     _resolve_model_id, which mirrors `shared/model_config.py::resolved_model_id`
-    exactly: it reads no model check), the reserved-word aliasing in the status
+    exactly, and _checked_model_id, which reads the model check's row with
+    shared/model_pick.py's own rules, 8.01.00), the reserved-word aliasing in the status
     writes (pattern from `shared/jobs.py`), structured JSON logging with
     per-record context (see JsonFormatter — powertools' output shape and
     `append_keys` behaviour, in a stdlib Formatter subclass, on a named logger
@@ -82,6 +85,15 @@ import boto3
 
 from shared.dynamodb_errors import is_conditional_check_failure
 from shared.invocation_cost_line import write_invocation_cost
+from shared.model_pick import (
+    CHECK_KEY,
+    NO_MODEL,
+    deployment_of,
+    of_this_release,
+    release_now,
+    verdicts_of,
+    walk,
+)
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime.literals import ImageFormatType
@@ -702,6 +714,71 @@ def _resolve_model_id(*, workspace: str | None) -> str:
     return DEFAULT_MODEL_ID
 
 
+# ── The model check (8.01.00, G178: shared/model_pick.py's pure rules, read from its one row) ──
+
+#: The env `-c modelCheckEnforce=false` sets (lib/utils/model-check-enforce.ts; shared/model_config.py's name).
+MODEL_CHECK_ENFORCE_ENV = 'MODEL_CHECK_ENFORCE'
+#: The model check's counts (shared/model_config.py MODEL_REFUSED_METRIC / MODEL_CHECK_FALL_METRIC, its namespace and
+#: dimensions): the alarms read them by `Deployment` and `Surface`.
+MODEL_REFUSED_METRIC = 'ModelRefused'
+MODEL_CHECK_FALL_METRIC = 'ModelCheckFall'
+#: What is read of the check's row: its release stamp and its verdicts (shared/model_pick.py ``verdicts_of``).
+_CHECK_READ_ATTRIBUTES = ('release', 'models')
+#: The verdicts this container last read (``'verdicts'``: None for no check), kept through a failed read (ruling A,
+#: shared/model_config.py ``kept_verdicts``).
+_last_check: dict[str, dict[str, bool] | None] = {}
+
+
+def _check_verdicts() -> dict[str, bool] | None:
+    """The model check's verdicts (``{model id: usable}``), or None: no check yet (no row, another release's row),
+    enforcement off, no table, or a failed read in a container that has read none yet. Never raises."""
+    if not AGGREGATES_TABLE or os.environ.get(MODEL_CHECK_ENFORCE_ENV, '').strip().lower() == 'false':
+        return None
+    try:
+        item = _table(AGGREGATES_TABLE).get_item(
+            Key=dict(CHECK_KEY), ProjectionExpression=', '.join(f'#{name}' for name in _CHECK_READ_ATTRIBUTES),
+            ExpressionAttributeNames={f'#{name}': name for name in _CHECK_READ_ATTRIBUTES}).get('Item')
+    except Exception as error:  # noqa: BLE001 - a check read must never break extraction
+        logger.warning('Model check unread; the verdicts this container last read answer',
+                       extra={'error_type': type(error).__name__})
+        return _last_check.get('verdicts')
+    verdicts = verdicts_of(item) if of_this_release(item, release_now()) else None
+    _last_check['verdicts'] = verdicts
+    return verdicts
+
+
+def _count_model_check(metric: str) -> None:
+    """One embedded-metric line, ``metric`` = 1 by ``Deployment`` and ``Surface`` (shared/model_config.py
+    ``count_model_check``'s shape). Never raises."""
+    try:
+        sys.stdout.write(json.dumps({
+            '_aws': {'Timestamp': int(time.time() * 1000), 'CloudWatchMetrics': [{
+                'Namespace': METRICS_NAMESPACE, 'Dimensions': [['Deployment', 'Surface']],
+                'Metrics': [{'Name': metric, 'Unit': 'Count'}]}]},
+            'Deployment': deployment_of(), 'Surface': MODEL_SURFACE, metric: 1}) + '\n')
+        sys.stdout.flush()
+    except Exception as error:  # noqa: BLE001 - a count must never fail the extraction
+        logger.warning('Model check count not written', extra={'metric': metric, 'error_type': type(error).__name__})
+
+
+def _checked_model_id(model_id: str) -> str:
+    """The model the image description sends, judged by the model check before the call (8.01.00, G178):
+    ``model_id`` while the check lets it run, else the `documents` default (``DEFAULT_MODEL_ID``) when that one
+    passes (a fall, counted and logged); neither: ``_ExtractionError`` in the check's words (``NO_MODEL``), counted,
+    and no model call. No line walk: this bundle has the allowlist's ids, not its lines (shared/model_config.py
+    RANKED), so its walk is the resolved model, then the surface default."""
+    usable = walk(model_id, [DEFAULT_MODEL_ID], _check_verdicts(), {}, None, home=None)
+    if not usable:
+        _count_model_check(MODEL_REFUSED_METRIC)
+        logger.warning('Model check refused the image description', extra={'error_type': 'model_unavailable'})
+        raise _ExtractionError(NO_MODEL)
+    if usable[0] != model_id:
+        _count_model_check(MODEL_CHECK_FALL_METRIC)
+        logger.info('Model check: a pick that stopped passing falls to another model',
+                    extra={'from': model_id, 'to': usable[0]})
+    return usable[0]
+
+
 # ── Image header parsing (stdlib only) ───────────────────────────────────────
 # One parse, three jobs, which is what makes it worth writing by hand:
 #   1. the MAX_IMAGE_DIMENSION_PX cap;
@@ -1197,7 +1274,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *
         )
 
     image_bytes = _s3().get_object(Bucket=bucket, Key=key)['Body'].read()
-    model_id = _resolve_model_id(workspace=workspace)
+    model_id = _checked_model_id(_resolve_model_id(workspace=workspace))  # (the check before the call, G178)
     _refuse_over_cap(workspace)
     logger.info(f'Describing {detected} image {width}x{height} with {model_id}')
     # Raw converse with an image content block, copied from

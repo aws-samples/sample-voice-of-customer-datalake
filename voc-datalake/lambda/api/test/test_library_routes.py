@@ -19,6 +19,7 @@ from moto_helpers import invoke, pk_sk_table, rest_event
 
 from shared import library_index, library_objects, library_routes, library_store, library_worker
 from shared.library_keys import chunks_pk, item_key, slug_key
+from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.test.library_fixtures import docx, pdf
 from shared.test.memory_fixtures import fake_vector
 
@@ -257,6 +258,14 @@ def test_a_transcription_cut_at_the_models_cap_is_marked_truncated(library):
     with patch.object(library_worker, 'converse_blocks', return_value=reply):
         item = library.upload(pdf(''), content_type='application/pdf', filename='scan.pdf')
     assert (item['status'], item['truncated']) == ('ready', True)
+
+
+def test_the_model_checks_refusal_fails_the_item_in_its_words(library):
+    """8.01.00 (G178): with no model of the walk passing, the reading is refused before any model call, and the item
+    says why (the check's words), not a generic failure; a retry can extract it once a model passes."""
+    with patch.object(library_worker, 'converse_blocks', side_effect=NoModelAvailable()):
+        item = library.upload(pdf(''), content_type='application/pdf', filename='scan.pdf')
+    assert (item['status'], item['error']) == ('failed', NO_MODEL)
 
 
 def test_the_list_filters_sorts_and_pages(library):
