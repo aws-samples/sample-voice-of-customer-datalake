@@ -165,6 +165,8 @@ export function shapeReviews(body: unknown): unknown {
 export const BRANDS_NOTE = 'profile_sources lists only older source profiles that name the brand. Scrapers, review pages '
   + 'and app connectors created with radar_brand never appear there, so an empty list does not mean a brand has no '
   + 'source; list_scrapers lists every scraper, app connector and review page with the radar_brand it feeds. '
+  + 'Inside a workspace, fed_by names the workspace\u2019s own scrapers, app connectors and review pages that feed the '
+  + 'brand ("name (plugin)"); fed_by is null outside a workspace, where list_scrapers is the way to see them. '
   + 'To see whether reviews arrived, call get_radar without a brand (each brand\u2019s review total) or '
   + 'get_source_run for an import.';
 

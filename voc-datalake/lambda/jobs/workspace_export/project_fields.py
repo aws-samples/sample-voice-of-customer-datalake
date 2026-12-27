@@ -92,6 +92,8 @@ EXCLUDED: Final = frozenset({
     'lock_id', 'started_at', 'started_epoch', 'started_by', 'released_at', 'type', 'properties', 'required', 'items',
     # A product source's read in flight (7.104.00, shared/product_source_routes.py).
     'extract_token', 'claimed_at',
+    # The version of a project's set of product sources on its META (8.00.00, shared/product_sources.py).
+    'product_sources_rev',
 })
 
 EXPORTED: Final = frozenset({

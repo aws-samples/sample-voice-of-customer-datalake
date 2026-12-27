@@ -80,6 +80,7 @@ Table layout (`lambda/shared/radar_store.py`, `lambda/shared/radar_releases.py`)
 |---|---|---|
 | `RADAR#{brand}#ITEMS#{YYYY-MM}` | `{day}#{feedback_id}` | enriched review |
 | `RADARID#{brand}` | `{feedback_id}` | dedupe marker |
+| `RADARTEXT#{brand}` | `{day}#{sha256 of the text}` | content marker (8.00.00): the first stored copy of a review's written day and text counts, a later copy does not; `feedback_id` of the copy that counted |
 | `RADAR#{brand}#{metric}` | `{day}` | daily counter (`daily_total` with `sentiment_sum`, `daily_sentiment#…`, `daily_category#…`, `category_sentiment#…#…`) |
 | `RELEASE#{brand}` | `{first_date}#{id}` | news record (`kind`, `found_via`) |
 | `RADARSCAN` | `LOCK` / `LAST` | scan lock / latest scan outcome |
@@ -240,9 +241,9 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/radar` | signed in | brands (`key`, `label`, `domains`, `origin`, `sources` = the legacy source profile ids naming the brand) with 90-day totals, last scan, settings |
+| GET | `/radar` | signed in | brands (`key`, `label`, `domains`, `origin`, `sources` = the legacy source profile ids naming the brand, `fed_by` = inside a workspace the workspace's scrapers, app connectors and review pages naming it, each "name (plugin)", null outside one) with 90-day totals, last scan, settings |
 | GET | `/radar/all?days=` | signed in | "All brands": every visible brand with its totals over `days`, `releases_in_window` and `latest_release`, then one release feed of every brand (`brand: {key, label}`, newest first, at most 100; `releases_total` / `releases_capped` say when there were more). `releases_total` and each brand's `releases_in_window` are exact: a brand whose read reaches 100 records is counted with one `Select=COUNT` query. A brand label whose key would be `all` is refused when the brand list is saved |
-| GET | `/radar/brands` | signed in | the effective brands `{brands: [{key, label, domains, origin: 'list'\|'profile', sources, language, effective_language, feed_urls, search_terms, exclude_terms}]}`: the list in order, then legacy profile brands (`language` null = auto) |
+| GET | `/radar/brands` | signed in | the effective brands `{brands: [{key, label, domains, origin: 'list'\|'profile', sources, fed_by, language, effective_language, feed_urls, search_terms, exclude_terms}]}`: the list in order, then legacy profile brands (`language` null = auto; `fed_by` as on `GET /radar`, read fresh from the workspace's config rows; null outside a workspace by design, since the deployment's sources live in the shared secret, which the Radar API never reads) |
 | PUT | `/radar/brands` | admin | replace the list: body `{brands: [{label, domains?, language?, feed_urls?, search_terms?, exclude_terms?}]}` -> `{success, brands}` (the GET shape). At most 25 brands, unique keys, at most 10 domains, 3 feed URLs, 8 search terms and 8 exclude terms each, a language from the list above or empty / `auto`; 400 with the reason otherwise. Never deletes stored reviews or releases |
 | GET | `/radar/brands/{brand}?days=` | signed in | totals, trend, love / hate |
 | GET | `/radar/brands/{brand}/releases?days=` | signed in | news items (default 365 days, at most 50), each with `kind` and `found_via` |
@@ -269,13 +270,14 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
   - Never `author` or an email.
   - `day` is the day the review was written (`radar_day`; for a row stored before `radar_day` existed, computed the same way from `source_created_at`), the date the review modal shows too. The modal adds a labelled "Source date" only when the source's own timestamp names another day.
   - The same review stored twice (same text and written day, e.g. a file imported twice) is listed once per page. Both stored copies are kept; nothing is deleted.
-  - The counts on the page come from that same reading: the brand total and per-sentiment counts (`GET /radar`, `GET /radar/brands/{brand}`), the daily trend, and each love / hate theme's count. So a second stored copy counts once, the counts follow the caller's category access like the list does, and "Read the 2 reviews" opens 2 (`shared/radar_counts.py`). A window holding more than 2,000 stored reviews falls back to the daily counters, which count every stored copy. A review with no text is never merged with another one.
+  - The counts on the page come from that same reading: the brand total and per-sentiment counts (`GET /radar`, `GET /radar/brands/{brand}`), the daily trend, and each love / hate theme's count. So a second stored copy counts once, the counts follow the caller's category access like the list does, and "Read the 2 reviews" opens 2 (`shared/radar_counts.py`). A window holding more than 2,000 stored reviews falls back to the daily counters, which count each review once too: a second stored copy (same written day and text) fails the review's content marker (`RADARTEXT#{brand}` / `{day}#{sha256 of the text}`, `shared/radar_store.py`) and moves no counter (a copy stored before 8.00.00 has no marker, so a later copy of it counts once more; a review with no text is counted each time). An erasure of the review deletes its content marker with it. A review with no text is never merged with another one.
 - Paging: `next_cursor` is opaque base64url JSON of the last review's key. Pass it back as `cursor`; it is `null` at the end.
   - A request reads at most 1,000 stored reviews. A sparse filter can therefore answer fewer reviews (even none) with a cursor to go on.
   - A cursor that does not decode, names another brand or partition, or falls outside the window is a 400. So are an unknown sentiment and a malformed or out-of-window day.
 - The assistant's `get_radar` (core pack, read-only) calls these routes as the user. In its view `brands` each brand's
   `sources` is passed on as `profile_sources` with a note: it lists only legacy source profiles, so a brand fed by
-  scrapers, review pages or app connectors (`radar_brand`) shows an empty list. To check that an import reached Radar,
+  scrapers, review pages or app connectors (`radar_brand`) shows an empty list there; inside a workspace `fed_by`
+  names those sources, and outside one (`fed_by` null) `list_scrapers` does. To check that an import reached Radar,
   the assistant reads the run (`get_source_run`) and the per-brand review totals (`get_radar` without a brand).
   - `list_scrapers` (scrapers pack) lists the scrapers AND, as `connectors`, every iOS / Android app connector and
     Web Reviews page with the `radar_brand` it feeds. It reads `GET /scrapers/connectors` on the scrapers API

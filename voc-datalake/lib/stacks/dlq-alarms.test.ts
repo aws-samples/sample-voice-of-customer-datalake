@@ -31,6 +31,7 @@ import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture'
 import { applyAppAspects } from '../utils/app-aspects';
 import { itemAt } from '../test-support/guards';
 import { byCodeUnit } from '../utils/compare';
+import { API_STAGE_NAME } from '../utils/api-names';
 
 const env = { account: SYNTH_ACCOUNT, region: SYNTH_REGION };
 
@@ -369,6 +370,19 @@ describe("the email intake queue's age alarm's queue (7.597.00): only when the i
   it('passes no intake queue when the inbox is off', () => {
     expect(intakeQueueWith({})).toBeUndefined();
   });
+});
+
+describe("the API stage's 4XX rate alarm's API (G235)", () => {
+  const RestApiSchema = z.object({ Properties: z.object({ Name: z.unknown() }) });
+
+  it('names the REST API and the stage the gateway synthesizes, so the alarm never reads a name no API has', () => {
+    const template = apiTemplateAllPlugins();
+    const environment = serviceEnvironment(template, 'voc-logs-api');
+    const names = Object.values(template.findResources('AWS::ApiGateway::RestApi'))
+      .map((api) => JSON.stringify(RestApiSchema.parse(api).Properties.Name));
+    expect(names).toContain(JSON.stringify(environment.OPS_ALERTS_API_NAME));
+    expect(environment.OPS_ALERTS_API_STAGE).toBe(API_STAGE_NAME);
+  }, SYNTH_TIMEOUT_MS);
 });
 
 describe("the freeze alarm's engineering services (3g3-c, slice 2a; only with the engineering agents)", () => {

@@ -1275,7 +1275,9 @@ M2 also count the rows holding a person's data.
   deployment had switched off with credentials set runs in default after M3.
 - The secret steps never report a value (`would_write`, `key_set`); M3's delta puts again what the deployment changed
   and clears what it removed (`recopied`, `cleared`). `import-processed` stamps each copy with its source's date
-  (`voc-source-uploaded`); after the cut-over `scripts/workspaces/expire_processed.py` deletes it on that date.
+  (`voc-source-uploaded`); after the cut-over `scripts/workspaces/expire_processed.py` deletes it on that date. Each
+  copy is also put with the tag `voc-import-archived=true` (8.00.00), which the import bucket's Glacier rule reads (no
+  prefix rule names `ws/{d}/processed/`); the tag is left out of every compare, so a copy made before it stays `already`.
 
 **Erasure reach (addition 1).** While default is `migrating`, every erasure also reaches default's copies (items,
 objects, form test responses, sender counters: `shared/retention.py` `erase_filter`, `migration_copy_key`); M3 keeps it

@@ -126,12 +126,21 @@ describe('feedback widget states', () => {
     expect(widgetRoot(container).querySelector('[role="status"]')?.textContent).toBe('Feedback form unavailable.')
   })
 
-  it("says the form couldn't load when the config route can't be reached", async () => {
+  it("says the form couldn't load when the config route can't be reached, after asking again each wait", async () => {
     document.body.dataset.configMode = 'reject'
-    const container = await renderWidget(BASE)
+    const container = await renderWidget(BASE, { retryDelays: [0, 0] })
 
     expect(widgetRoot(container).querySelector('[role="status"]')?.textContent)
       .toBe("Couldn't load this form. Check your connection and reload the page.")
+    expect(calls().filter((call) => call.url.endsWith('/config'))).toHaveLength(3)
+  })
+
+  it.each(['reject-once', 'busy-once'])('draws the form once a read that failed (%s) is asked again (G235)', async (mode) => {
+    document.body.dataset.configMode = mode
+    const container = await renderWidget(BASE, { retryDelays: [0] })
+
+    expect(startButton(container).textContent).toBe(WIDGET_START_LABEL.en)
+    expect(calls().filter((call) => call.url.endsWith('/config'))).toHaveLength(2)
   })
 
   it('labels its Back and Next buttons, each at least 48 px tall, and hides Back on the first question', async () => {

@@ -13,7 +13,7 @@ POST needs EDIT, so a viewer is refused; an MCP token acts as its minter, capped
 shared/product_source_worker.py, an interview's answers are saved by shared/product_sources.py.
 
 The limits (shared/product_sources.py): at most 20 sources a project, every kind together, at most 10 links among
-them (``put_source``: a working-set limit, checked before each add; the spend is bounded by the reads' counters and
+them (``put_source``: a working-set limit, exact for adds at once, G224; the spend is bounded by the reads' counters and
 the extract's own caps, not by these); at most 30 link reads (an add or a refresh)
 a project a UTC day and 60 a person, and 60 reads of a PDF, DOCX or PPTX (an announced upload or a retry) a person a
 UTC day (429 ``rate_limited``, shared/aws.py ``count_once``). A link is https,

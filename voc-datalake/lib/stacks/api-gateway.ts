@@ -18,6 +18,7 @@ import { addRequestValidationResponse } from './api-request-validation';
 import type { ApiStackContext } from './api-context';
 import { MCP_OAUTH_METHOD_THROTTLE, mcpResourceMetadataUrl } from './api-mcp-oauth';
 import { GLOBAL_MCP_METHOD_THROTTLE } from './global-mcp';
+import { API_NAME_BASE, API_STAGE_NAME } from '../utils/api-names';
 
 /**
  * The MCP transport headers a browser-based client may send.
@@ -45,9 +46,6 @@ export const WORKSPACE_HEADER = 'X-Workspace-Id';
 /** The header a workspace's public board page names its workspace in, by slug (lambda/shared/request_workspace.py
  *  `BOARD_WORKSPACE_HEADER`, case-insensitive; 7.514.00). */
 export const BOARD_WORKSPACE_HEADER = 'X-Board-Workspace';
-
-/** The REST API's name and its access-log group's, before `uniqueName`. */
-const API_NAME_BASE = 'voc-analytics-api';
 
 /**
  * Every header this API accepts on a cross-origin request, declared ONCE.
@@ -194,10 +192,6 @@ const REVIEW_THROTTLE: apigateway.MethodDeploymentOptions = {
   throttlingBurstLimit: 20,
 };
 
-/** The one deployment stage, named once so a URL can be built from the RestApi id
- *  alone (a Lambda env var naming the Stage would depend on every Method). */
-const API_STAGE_NAME = 'v1';
-
 /** `https://<restApiId>.execute-api.<region>.<urlSuffix>/<stage>` — the API's base URL
  *  without a dependency on its Deployment/Stage (so a Lambda behind it may hold it). */
 export function restApiBaseUrl(stack: cdk.Stack, api: apigateway.IRestApi): string {
@@ -251,8 +245,8 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
    *  Deliberately NOT shared with the two widget READS either, whose demand is
    *  a third party's page-view rate — see publicWidgetReadThrottle.
    *
-   *  NOTHING OBSERVES THIS CEILING — see the note on `methodOptions` below,
-   *  where both pairs are applied.
+   *  WHAT OBSERVES THIS CEILING: with alerting on, the stage's 4XX rate alarm —
+   *  see the note on `methodOptions` below, where both pairs are applied.
    *
    *  WHAT THIS PAIR DOES NOT CLOSE, for the widget's `submit`: it is a RATE
    *  ceiling, not a bound on lifetime volume, and the two members of this pair
@@ -311,24 +305,18 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
    *  form_id into a static HTML shell around a module-cached widget script.
    *
    *  CACHING, not a throttle, is the right primary control for `iframe`: the
-   *  response is a pure function of form_id and host. It is not adopted here
-   *  because both available forms are out of a CDK-only change — an API Gateway
-   *  cache is a priced cluster on the stage, and a Cache-Control header is a
-   *  feedback_form_handler.py change. Recorded so nobody reads the throttle as
-   *  evidence that the route is uncacheable.
+   *  response is a pure function of form_id and host. Since G235 its 200 page
+   *  answers `Cache-Control: private, max-age=300` (feedback_form_handler.py
+   *  `IFRAME_CACHE_CONTROL`, kept by shared/http_cache.py `OWN_CACHE_PATTERNS`):
+   *  the visitor's browser keeps it, never a shared cache, since a link's URL
+   *  carries a token. An API Gateway cache stays out: a priced cluster on the
+   *  stage (tenet 7). #379's precondition holds: every reflected value is
+   *  escaped (`_js_value`) and an unknown or malformed id is a 404.
    *
-   *  DO NOT CACHE `iframe` BEFORE ESCAPING ITS INPUT — issue #379. That route
-   *  reflects caller-supplied input into its response unescaped, so caching
-   *  would turn a reflected flaw into a stored one served to every subsequent
-   *  visitor. The escaping is therefore a PRECONDITION of the caching follow-up,
-   *  not a parallel cleanup. Pre-existing and out of scope for a CDK-only
-   *  change; the constraint is recorded HERE because this is where the next
-   *  reader decides to implement the caching, and the mechanism and fix are in
-   *  #379 rather than restated here — one description to keep correct, and it
-   *  stops this comment asserting a live vulnerability after #379 is closed.
-   *
-   *  NOTHING OBSERVES THIS CEILING EITHER — see the note on `methodOptions`
-   *  below, where both pairs are applied. */
+   *  The widget asks for `config` again after a failed or throttled read
+   *  (static/feedback-widget.js `fetchConfig`), and the opt-in runtime alerts
+   *  watch the stage's 4XX rate — see the note on `methodOptions` below, where
+   *  both pairs are applied. */
   const publicWidgetReadThrottle: apigateway.MethodDeploymentOptions = {
     throttlingRateLimit: 100,
     throttlingBurstLimit: 200,
@@ -459,9 +447,11 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
       // table absorbs. That argument is about a bounded room and does NOT
       // generalise to the widget reads below.
       //
-      // NOTHING OBSERVES ANY OF THESE CEILINGS. There is no CloudWatch alarm
-      // and no metric filter anywhere in this stack, so a wrongly-sized limit
-      // produces no signal on the operator's side: each budget is shared
+      // WHAT OBSERVES THESE CEILINGS (G235): with alerting on (Administration →
+      // System → Logs → Alerts), one runtime alarm on the stage's 4XX rate
+      // (lambda/shared/ops_alerts.py `_gateway_4xx_alarm`; a throttle is a 429,
+      // and REST APIs publish no ThrottledRequests metric). Without it a
+      // wrongly-sized limit produces no signal on the operator's side: each budget is shared
       // deployment-wide and can be spent by traffic this account does not own or
       // see, and a breach reaches the customer as one of three symptoms that
       // name neither the limit nor each other (per route — see
@@ -470,13 +460,12 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
       // broken frame on `iframe`), so support looks for the wrong cause in all
       // three. Not a regression — these routes had no alarm at the stage default
       // either — and out of scope for a throttle change, but it is what would
-      // make these numbers tunable in practice rather than only in principle. A
-      // single alarm on the stage's 4XXError, or better a ThrottledRequests one,
-      // is the smallest useful follow-up: smaller than the per-form submission
-      // cap (see publicRouteThrottle) or the iframe caching (see
-      // publicWidgetReadThrottle). It is not added here because an alarm needs a
-      // destination to be worth anything and this stack has no SNS topic or
-      // notification path to attach one to.
+      // make these numbers tunable in practice rather than only in principle. The
+      // alarm lives with the other runtime alerts (created when an admin turns
+      // alerting on, deleted when it is turned off: no fixed cost by default),
+      // since that is where the SNS topic and its recipients are; the widget
+      // asks for its config again after a throttled read, and the iframe page is
+      // kept 5 minutes by the visitor's browser (see publicWidgetReadThrottle).
       methodOptions: {
         '/voting-sessions/{session_id}/config/GET': publicRouteThrottle,
         '/voting-sessions/{session_id}/submit/POST': publicRouteThrottle,

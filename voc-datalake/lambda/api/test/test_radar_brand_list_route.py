@@ -74,6 +74,29 @@ class TestListing:
         status, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/initech')
         assert (status, body['brand']['origin'], body['total']) == (200, 'list', 1)
 
+    def test_outside_a_workspace_fed_by_is_null_the_shared_secret_never_read(self, tables, lambda_context):
+        """G228: the deployment's sources live in the shared secret, which the Radar API never reads."""
+        assert {b['key']: b['fed_by'] for b in _brands(tables, lambda_context)} == {
+            'initech': None, 'acme': None, 'globex': None}
+
+    def test_in_a_workspace_each_brand_names_the_sources_that_feed_it(self, tables, lambda_context):
+        """G228: ``fed_by`` lists the workspace's scrapers, app connectors and review pages naming the brand (read
+        fresh from its config rows), where ``sources`` lists only legacy profiles."""
+        radar, aggregates = tables
+        radar.put_item(Item={**radar_settings_key('brands', workspace=SCOPE),
+                             'brands': [{'label': 'Rival Co.', 'domains': []}, {'label': 'Other', 'domains': []}]})
+        aggregates.put_item(Item={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': 'webscraper', 'configs': json.dumps(
+            [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}, {'id': 's2', 'name': 'Ours'}])})
+        aggregates.put_item(Item={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': 'app_reviews_ios', 'configs': json.dumps(
+            [{'id': 'a1', 'app_name': 'Rival app', 'radar_brand': 'rival-co'}])})
+        with patch.object(radar_handler, '_workspace', return_value=SCOPE), \
+                patch.object(radar_handler, 'route_workspace', return_value=None):
+            listed = _brands(tables, lambda_context)
+            status, overview, _ = _call(tables, lambda_context, 'GET', '/radar')
+        expected = {'rival-co': ['Rival app (app_reviews_ios)', 'Rival reviews (webscraper)'], 'other': []}
+        assert {b['key']: sorted(b['fed_by']) for b in listed} == expected
+        assert (status, {b['key']: sorted(b['fed_by']) for b in overview['brands']}) == (200, expected)
+
 
 class TestSaving:
     def test_only_admins_save_the_list(self, tables, lambda_context):

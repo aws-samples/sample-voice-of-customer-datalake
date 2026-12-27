@@ -142,57 +142,35 @@ def test_every_entry_point_is_the_tracer_wrapper_around_the_named_function(name)
 
 
 class TestCopyPrototypeHtml:
-    @pytest.mark.parametrize('bucket', ['', None])
-    def test_without_a_bucket_the_refusal_names_the_storage(self, monkeypatch, bucket):
-        if bucket is None:
-            monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
-        else:
-            monkeypatch.setenv('RAW_DATA_BUCKET', bucket)
-        with pytest.raises(ConfigurationError) as exc:
-            projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None)
-        assert str(exc.value) == 'Prototype storage not configured'
+    """G234: the copy is the source's HTML written as the copy's own page (shared/prototype_versions.py
+    ``page_with_own_form``: its own form, widget and pin-submit-url), never the source's object copied as it is."""
 
-    def test_the_copy_targets_the_new_key_and_replaces_the_metadata(self, monkeypatch):
-        monkeypatch.setenv('RAW_DATA_BUCKET', 'the-bucket')
-        s3 = MagicMock()
-        s3.copy_object.return_value = {
-            'CopyObjectResult': {'ETag': '"etag-1"'}, 'VersionId': 'v-7',
-        }
-        with patch.object(projects, 'get_s3_client', return_value=s3):
-            identity = projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None)
-        s3.copy_object.assert_called_once_with(
-            Bucket='the-bucket',
-            Key='prototypes/dst/d2.html',
-            CopySource={'Bucket': 'the-bucket', 'Key': 'prototypes/src/d1.html'},
-            ContentType='text/html; charset=utf-8',
-            MetadataDirective='REPLACE',
-        )
-        assert identity == {'prototype_etag': '"etag-1"', 'prototype_version_id': 'v-7'}
+    @staticmethod
+    def _store() -> MagicMock:
+        store = MagicMock()
+        store.s3, store.bucket = MagicMock(), 'the-bucket'
+        return store
 
-    @pytest.mark.parametrize(('response', 'expected'), [
-        ({}, {}),
-        ({'CopyObjectResult': {}}, {}),
-        ({'CopyObjectResult': {'ETag': 'e'}}, {'prototype_etag': 'e'}),
-        ({'VersionId': 'v'}, {'prototype_version_id': 'v'}),
-        ({'CopyObjectResult': {'ETag': ''}, 'VersionId': ''}, {}),
-    ])
-    def test_only_the_identity_fields_s3_returned_are_recorded(self, monkeypatch, response, expected):
-        monkeypatch.setenv('RAW_DATA_BUCKET', 'the-bucket')
-        s3 = MagicMock()
-        s3.copy_object.return_value = response
-        with patch.object(projects, 'get_s3_client', return_value=s3):
-            assert projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None) == expected
+    def test_the_sources_html_becomes_the_copys_own_page(self):
+        store, source = self._store(), {'document_id': 'd1', 'content': ''}
+        with patch.object(projects, 'prototype_store', return_value=store) as made, \
+                patch.object(projects, 'version_html', return_value='<html>p</html>') as read, \
+                patch.object(projects, 'page_with_own_form', return_value={'prototype_etag': 'E'}) as own:
+            identity = projects._copy_prototype_html(source, 'src', 'dst', 'd2', 'Proto', workspace=None)
+        made.assert_called_once_with(workspace=None)
+        read.assert_called_once_with(store.s3, 'the-bucket', 'src', source, workspace=None)
+        own.assert_called_once_with(store, 'dst', 'd2', 'Proto', '<html>p</html>', now=NOW)
+        assert identity == {'prototype_etag': 'E'}
 
-    def test_a_failed_copy_is_logged_and_asks_for_a_retry(self, monkeypatch, log):
-        monkeypatch.setenv('RAW_DATA_BUCKET', 'the-bucket')
-        s3 = MagicMock()
-        error = _client_error('NoSuchKey', 'CopyObject')
-        s3.copy_object.side_effect = error
-        with patch.object(projects, 'get_s3_client', return_value=s3), \
+    def test_a_failed_read_is_logged_and_asks_for_a_retry(self, log):
+        error = _client_error('SlowDown', 'GetObject')
+        with patch.object(projects, 'prototype_store', return_value=self._store()), \
+                patch.object(projects, 'version_html', side_effect=error), \
+                patch.object(projects, 'page_with_own_form') as own, \
                 pytest.raises(ServiceError) as exc:
-            projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None)
+            projects._copy_prototype_html({}, 'src', 'dst', 'd2', 'Proto', workspace=None)
         assert str(exc.value) == 'Could not copy the prototype. Please retry.'
-        assert exc.value.__cause__ is error
+        assert (exc.value.__cause__ is error, own.called) == (True, False)
         log.exception.assert_called_once_with('Prototype copy failed')
 
 
@@ -394,7 +372,8 @@ class TestDuplicateDocument:
                 patch.object(projects, 'persist_versioned_document', return_value={}) as persist:
             projects.duplicate_document('src', 'd1', 'dst', workspace=None)
         new_id.assert_called_once_with('dst', 'prototype', 'duplicate:src:d1')
-        copy_html.assert_called_once_with('src', 'd1', 'dst', 'proto_new', workspace=None)
+        copy_html.assert_called_once_with(table.get_item.return_value['Item'], 'src', 'dst', 'proto_new', 'Proto',
+                                          workspace=None)
         fields = persist.call_args.args[5]
         assert fields['prototype_etag'] == 'E'
         assert persist.call_args.args[:5] == (table, 'dst', 'prototype', 'Proto', 'duplicate:src:d1')

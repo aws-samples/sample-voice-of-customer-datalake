@@ -113,7 +113,7 @@ Paths below are relative to `voc-datalake/`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/projects/{id}/prototypes/{document_id}/pins` | List pins (`?status=`), oldest first, at most 200 (`MAX_PINS_LISTED` in `lambda/shared/prototype_pins.py`), with no flag saying the list was cut |
+| GET | `/projects/{id}/prototypes/{document_id}/pins` | List pins (`?status=`), oldest first, a page of at most 200 (`MAX_PINS_LISTED` in `lambda/shared/prototype_pins.py`, `list_pins_page`): `truncated` says the list was cut and `next_cursor` (the last listed pin's id) reads the next page as `?cursor=`; the review panel's **Show more pins** does |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/replies` | Reply |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/resolve` | Resolve |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/reopen` | Reopen |
@@ -364,9 +364,10 @@ and the server refuses one with 403.
   vN and Apply all use it): from the given HTML, strip the pin widget (`strip_pin_widget`) and every walkthrough
   marker and block; re-inject the walkthrough and the pin widget with the **new** document's pin form id
   (`inject_pin_widget`); create that form (`ensure_pin_form`); write the object at the new version's key with the
-  `pin-submit-url` metadata (`prototype_object_metadata`) using `put_object(IfNoneMatch='*')`, never the duplicate
-  route's server-side copy (`_copy_prototype_html` in `lambda/api/projects.py` keeps the source's widget and form
-  id). So a restored, applied or walkthrough version's pins land on its own form, never on the version it came
+  `pin-submit-url` metadata (`prototype_object_metadata`) using `put_object(IfNoneMatch='*')` (those steps are
+  `page_with_own_form`, which the duplicate route's `_copy_prototype_html` in `lambda/api/projects.py` uses too since
+  8.00.00, so a duplicated prototype gets its own form and widget as well). So a restored, applied, walkthrough or
+  duplicated version's pins land on its own form, never on the version it came
   from. These routes are synchronous routes of the projects Lambda, which has `PIN_SUBMIT_API_BASE`, the same value
   as the document generator's (pinned by `lib/stacks/api-stack-jobs.test.ts`); its assist twin shares the
   environment (`lib/stacks/api-stack-assist-workers.test.ts`). The projects Lambda is therefore a second writer of

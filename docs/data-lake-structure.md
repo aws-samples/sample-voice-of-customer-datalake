@@ -67,7 +67,9 @@ its manifest `version` for an ingestor (`webhook_<plugin>` for a webhook), or th
 | The processor | `raw/<source>/…/<item>/<sha16>.json` (the processing day) | A message's inline `raw_data`, when its producer's archive write failed (`lambda/shared/raw_fallback.py`) | `processor` |
 
 Each copy is written only when the source's profile permits one (strict read: an unreadable profile
-writes nothing); the feedback form and board copies also need an admin-saved profile for their source. A
+writes nothing); the feedback form and board copies also need an admin-saved profile for their source, by design: they
+hold respondents', reporters' and supporters' addresses, so without that profile they are replayed from their stored
+form only (TENETS.md D3, privacy over a raw replay). A
 failed write is logged, never a lost item (`lambda/shared/raw_copy.py`). An upload or run in a workspace writes
 the same keys under `ws/<ws>/raw/`. Whole-file copies (an import file, a mail) are deleted by a whole-source
 erasure of their source, except a workspace's S3 import originals (`ws/<ws>/raw/s3_import/`), which are only
@@ -365,8 +367,10 @@ row, `url` or `interview`), with its status (`pending`, `extracting`, `ready`, `
 (`created_by`), its reading (`extracted_chars`, `truncated`, `method`, `pages`, `injection_flag`), a twin read's
 claim (`extract_token`, `claimed_at`), an upload's declared `sha256`, a link's `url`, `final_url`, `title` and
 `fetched_at`, and an interview's `interview_mode`, `session_id` and `proposal_id`. A project holds at most 20
-sources, links and answers included, and at most 10 links: a working-set limit checked before each add (two adds at
-once may both take the last place, and a voice interview the project filled up during is saved past it); an
+sources, links and answers included, and at most 10 links: a working-set limit checked as each add is written (the
+`META`'s `product_sources_rev`, moved by every add in the same transaction as its row and conditional on the version
+the check read, so two adds at once cannot both take the last place; a voice interview the project filled up during
+is saved past it and moves the version too); an
 extract's cost is bounded by what it sends and by the counters above, not by the count of rows.
 
 `PRODUCT_PROPOSAL#<YYYYMMDDTHHMMSSffffffZ>#<hex>` (`proposal_id` `pp_<stamp>_<hex>`, the newest sorts last) is one extract's proposal: its `status` (`open`, `partly_applied`, `applied`, `dismissed`, `superseded`),
@@ -466,8 +470,10 @@ The S3 import bucket (`voc-import-<account>-<region>`, `VocIngestionStack` outpu
 `.jsonl` file uploaded under `<source>/` triggers the `s3_import` ingestor, which queues each row for
 processing under the source `S3 - <source>`. The bucket is versioned (an overwrite or delete is
 recoverable for 7 days), staged files expire 90 days after upload, and `processed/` is reserved
-(moved to Glacier after 30 days; that rule covers the bucket's root `processed/` only, so a workspace's
-`ws/{ws}/processed/` copies keep their storage class until they expire). The import bucket is an inbox, not the archive: before a file is read,
+(moved to Glacier after 30 days; a workspace's `ws/{ws}/processed/` copies move on the same day by the object tag
+`voc-import-archived=true`, since a lifecycle prefix takes no wildcard: the migration's copy step puts it on each copy,
+and a file an operator archives there by hand needs it too, e.g. `aws s3api put-object … --tagging voc-import-archived=true`;
+a copy made before 8.00.00 has no tag and keeps its storage class until it expires). The import bucket is an inbox, not the archive: before a file is read,
 its original goes to the raw lake (`raw/s3_import/…`, above) when the `s3_import` profile keeps whole
 files. Reprocess works on staged files only: once a file has expired, `POST /s3-import/reprocess`
 answers 404 naming the raw copy, and the file is uploaded again from it. Administrators use the file

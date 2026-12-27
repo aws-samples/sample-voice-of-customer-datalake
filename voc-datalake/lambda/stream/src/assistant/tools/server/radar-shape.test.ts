@@ -106,6 +106,14 @@ describe('shapeBrands', () => {
     expect(BRANDS_NOTE).toContain('list_scrapers lists every scraper, app connector and review page with the radar_brand it feeds');
   });
 
+  it('passes a workspace brand\u2019s fed_by through unchanged and says how to read it (G228)', () => {
+    const body = { brands: [{ key: 'acme', sources: [], fed_by: ['Acme reviews (webscraper)'] }] };
+    expect(shapeBrands(body)).toStrictEqual({
+      brands: [{ key: 'acme', profile_sources: [], fed_by: ['Acme reviews (webscraper)'] }], note: BRANDS_NOTE,
+    });
+    expect(BRANDS_NOTE).toContain('fed_by is null outside a workspace');
+  });
+
   it('leaves a list whose brands carry no sources, and a body without a brand list, unchanged', () => {
     expect(shapeBrands({ brands: [{ key: 'acme' }] })).toStrictEqual({ brands: [{ key: 'acme' }] });
     expect(shapeBrands({ error: 'nope' })).toStrictEqual({ error: 'nope' });

@@ -1517,6 +1517,8 @@ function suggestResearchQuestions() {
 const PIN_STATUSES = ['open', 'addressed', 'resolved'];
 const PIN_DOCUMENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const PIN_ID = /^pin_\d{20}[0-9a-f]{6}$/;
+// The pins one list page holds (lambda/shared/prototype_pins.py MAX_PINS_LISTED).
+const MAX_PINS_LISTED = 200;
 const MAX_REPLIES = 50;
 const MAX_REPLY_CHARS = 2000;
 const SEEDED_PIN_PROJECT = 'proj_1';
@@ -1601,12 +1603,17 @@ function listPins(ctx, documentId) {
   if (error) return error;
   const status = ctx.params.get('status') || null;
   if (status !== null && !PIN_STATUSES.includes(status)) return bad('status must be open, addressed or resolved');
-  const listed = pins
+  const cursor = ctx.params.get('cursor') || null;
+  if (cursor !== null && !PIN_ID.test(cursor)) return bad('cursor is not valid');
+  // A page of at most MAX_PINS_LISTED after the cursor, and the cursor to read on when more follow (G233).
+  const matching = pins
     .filter((p) => status === null || p.status === status)
-    .sort((a, b) => a.pin_id.localeCompare(b.pin_id))
-    .slice(0, 200)
-    .map(publicPin);
-  return [200, { form_id: pinFormId(documentId), document_id: documentId, count: listed.length, pins: listed }];
+    .filter((p) => cursor === null || p.pin_id > cursor)
+    .sort((a, b) => a.pin_id.localeCompare(b.pin_id));
+  const listed = matching.slice(0, MAX_PINS_LISTED).map(publicPin);
+  const truncated = matching.length > MAX_PINS_LISTED;
+  return [200, { form_id: pinFormId(documentId), document_id: documentId, count: listed.length, pins: listed,
+    truncated, next_cursor: truncated ? listed[listed.length - 1].pin_id : null }];
 }
 
 function replyToPin(ctx, documentId, pinId) {

@@ -894,6 +894,8 @@
     "hint": "Tester klicken auf ein Element des Prototyps und hinterlassen einen Kommentar. Agenten überarbeiten den Prototyp anhand der offenen Pins.",
     "empty": "Noch keine Pins. Klicke im Prototyp auf „Feedback“, um einen zu setzen.",
     "loadFailed": "Die Pins konnten nicht geladen werden.",
+    "more": "Weitere Pins anzeigen",
+    "moreFailed": "Weitere Pins konnten nicht geladen werden. Versuchen Sie es erneut.",
     "status": {
       "open": "Offen",
       "addressed": "Bearbeitet",

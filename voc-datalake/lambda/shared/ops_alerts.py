@@ -55,6 +55,12 @@ What is alarmed, and from where, comes from CDK as environment variables:
   answered 503); outside a migration any count is a fault (a missing grant or ``WORKSPACES_TABLE``). The chat stream
   (Node) counts its failed reads too, in an EMF line of the same metric and namespace under the service
   ``voc-chat-stream`` (lambda/stream/src/assistant/runtime/deployment-freeze.ts), which is among the services.
+* ``OPS_ALERTS_API_NAME`` / ``OPS_ALERTS_API_STAGE`` (G235): the REST API and its stage. ONE metric math alarm on
+  the stage's 4XX rate (``AWS/ApiGateway`` ``4XXError`` over ``Count``, each the 5-minute Sum by ``ApiName`` and
+  ``Stage``, free stage metrics; REST APIs publish no ``ThrottledRequests``, and a throttled route answers 429)
+  above ``GATEWAY_4XX_RATE_THRESHOLD`` in ``GATEWAY_4XX_PERIODS`` periods running, counted only past
+  ``GATEWAY_4XX_MIN_REQUESTS`` requests a period: a public form's or board's ceiling reached, a broken client or a
+  scan (the throttles: lib/stacks/api-gateway.ts).
 * ``OPS_ALERTS_INTAKE_QUEUE`` (only with the email inbox, 7.597.00): the intake queue. ONE alarm on its
   ``ApproximateAgeOfOldestMessage`` over one 5-minute period above ``INTAKE_AGE_THRESHOLD_SECONDS``: mail waiting
   past a day, as a consumer that no longer receives (its event source mapping disabled or deleted) leaves it.
@@ -132,6 +138,12 @@ FREEZE_UNREADABLE_METRIC: Final = 'DeploymentFreezeUnreadable'
 # for at most about a day: never lower this below that. 36 hours leaves about 12 of the queue's 14 days.
 INTAKE_AGE_THRESHOLD_SECONDS: Final = 36 * 3600
 
+# G235: the API stage's 4XX rate that alarms (the throttles' 429s among them): a quarter of the requests, in 3
+# periods running, and only once a period holds 100 requests, so a quiet deployment's few refused tokens never page.
+GATEWAY_4XX_RATE_THRESHOLD: Final = 0.25
+GATEWAY_4XX_PERIODS: Final = 3
+GATEWAY_4XX_MIN_REQUESTS: Final = 100
+
 # Deliberately simple and linear (every repetition is bounded or separated by a
 # literal): a local part, one `@`, then two or more dot-separated domain labels.
 # SNS sends the recipient a confirmation mail, which is the real check.
@@ -162,6 +174,9 @@ class AlertTargets:
     workspace_delete_service: str = ''
     freeze_services: tuple[str, ...] = ()
     intake_queue: str = ''
+    #: The REST API and its stage its 4XX rate alarm reads (G235).
+    api_name: str = ''
+    api_stage: str = ''
     #: The deployment its model check refusal alarms read (shared/model_pick.py ``deployment_of``).
     deployment: str = UNKNOWN_DEPLOYMENT
 
@@ -199,6 +214,8 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         workspace_delete_service=source.get('OPS_ALERTS_WORKSPACE_DELETE_SERVICE', '').strip(),
         freeze_services=tuple(_csv(source.get('OPS_ALERTS_FREEZE_SERVICES'))),
         intake_queue=source.get('OPS_ALERTS_INTAKE_QUEUE', '').strip(),
+        api_name=source.get('OPS_ALERTS_API_NAME', '').strip(),
+        api_stage=source.get('OPS_ALERTS_API_STAGE', '').strip(),
         deployment=deployment_of(source),
     )
 
@@ -411,6 +428,36 @@ def _intake_age_alarm(targets: AlertTargets) -> dict[str, Any]:
     }
 
 
+_GATEWAY_4XX_DESCRIPTION: Final = (
+    'A quarter or more of the API\'s requests were refused (4XX) for 15 minutes: a public route\'s throttle reached '
+    '(a 429: a feedback form\'s widget shows "Couldn\'t load this form" once its retries are spent, a submission asks '
+    'the respondent to try again), a client sending bad requests, or a scan. Read Administration -> System -> Logs '
+    '(warnings), then the API access log for the status and route; raise a route\'s throttle in '
+    'lib/stacks/api-gateway.ts if real traffic outgrew it.'
+)
+
+
+def _gateway_4xx_alarm(targets: AlertTargets) -> dict[str, Any]:
+    """G235: the API stage's 4XX rate above ``GATEWAY_4XX_RATE_THRESHOLD`` in ``GATEWAY_4XX_PERIODS`` periods
+    running, read as 0 in a period of fewer than ``GATEWAY_4XX_MIN_REQUESTS`` requests (and with no traffic: missing
+    data is not breaching)."""
+    dimensions = [{'Name': 'ApiName', 'Value': targets.api_name}, {'Name': 'Stage', 'Value': targets.api_stage}]
+    metrics: list[dict[str, Any]] = [{
+        'Id': metric_id,
+        'MetricStat': {'Metric': {'Namespace': 'AWS/ApiGateway', 'MetricName': metric, 'Dimensions': dimensions},
+                       'Period': PERIOD_SECONDS, 'Stat': 'Sum'},
+        'ReturnData': False,
+    } for metric_id, metric in (('refused', '4XXError'), ('requests', 'Count'))]
+    metrics.append({'Id': 'rate', 'Label': 'Refused share of requests', 'ReturnData': True,
+                    'Expression': f'IF(requests >= {GATEWAY_4XX_MIN_REQUESTS}, refused / requests, 0)'})
+    return {
+        **_base(targets, 'api-4xx-rate', _GATEWAY_4XX_DESCRIPTION),
+        'Metrics': metrics,
+        'Threshold': GATEWAY_4XX_RATE_THRESHOLD,
+        'EvaluationPeriods': GATEWAY_4XX_PERIODS, 'DatapointsToAlarm': GATEWAY_4XX_PERIODS,
+    }
+
+
 _MODEL_REFUSED_DESCRIPTION: Final = (
     'The model check refused model calls: no model of a surface\'s walk passes it (shared/model_pick.py). Jobs and '
     'runs that call a model then fail, until the check reads right; new feedback is counted here but asked of Bedrock '
@@ -475,6 +522,8 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_freeze_unreadable_alarm(targets, slug, chunk))
     if targets.intake_queue:
         alarms.append(_intake_age_alarm(targets))
+    if targets.api_name and targets.api_stage:
+        alarms.append(_gateway_4xx_alarm(targets))
     refusals = _chunks(model_refused_surfaces()) if targets.deployment != UNKNOWN_DEPLOYMENT else []
     for number, chunk in enumerate(refusals, start=1):
         alarms.append(_model_refused_alarm(targets, 'model-refused' if number == 1 else f'model-refused-{number}', chunk))

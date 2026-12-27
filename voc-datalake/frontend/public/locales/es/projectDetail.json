@@ -924,6 +924,8 @@
     "hint": "Los testers hacen clic en un elemento del prototipo y dejan un comentario. Los agentes revisan el prototipo a partir de los pines abiertos.",
     "empty": "Aún no hay pines. Haz clic en Feedback dentro del prototipo para dejar uno.",
     "loadFailed": "No se pudieron cargar los pines.",
+    "more": "Mostrar más pines",
+    "moreFailed": "No se pudieron cargar más pines. Inténtalo de nuevo.",
     "status": {
       "open": "Abierto",
       "addressed": "Atendido",

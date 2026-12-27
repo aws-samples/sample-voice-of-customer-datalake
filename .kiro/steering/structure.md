@@ -592,13 +592,17 @@ embeddable widget calls from the customer's own site.
 > Above it, **each of the first three fails differently and none names the limit**
 > (a throttled `POST /events` beacon only costs a funnel count), so a
 > busy embed is fixed by raising the number rather than widget-side: `GET /config`
-> renders a flat "Failed to load form." with no retry (the gateway 429 carries the
-> deployment's frontend origin, `*` only in dev, so the widget cannot read it
-> cross-origin); `POST /submit` shows an inline "Failed to submit. Please try again."
+> is asked again after 1, 3 and 9 seconds (with jitter; the gateway 429 carries the
+> deployment's frontend origin, `*` only in dev, so the widget sees it as a failed
+> fetch; init option `retryDelays`), then renders "Couldn't load this form.";
+> `POST /submit` shows an inline "Failed to submit. Please try again."
 > notice (an alert region beside the arrows; the API's own reason when it gave one)
 > and is retryable with the typed feedback kept; `GET /iframe` runs no widget code at
 > all (the browser navigates to it directly), so it is a raw API Gateway error page
-> inside the customer's iframe.
+> inside the customer's iframe; its 200 page is kept 5 minutes by the visitor's
+> browser (`Cache-Control: private, max-age=300`), so reloads spend less of the
+> ceiling. With alerting on, the `api-4xx-rate` alarm watches the stage's 4XX share
+> (a 429 is one; lambda/shared/ops_alerts.py).
 > `GET /voting-sessions/{session_id}/config` carries 20 rps / 40 for a different
 > reason (a room is bounded by `MAX_BALLOT_CAP`), and its sibling
 > `POST /voting-sessions/{session_id}/submit` carries 20 rps / 40 on that same reasoning.
@@ -705,7 +709,7 @@ Owner and member `email` (and `owner_email`) appear in project list/get and
 | PUT | `/projects/{id}/members/{sub}` | Change member role (manage) |
 | DELETE | `/projects/{id}/members/{sub}` | Remove member (manage) or leave (self) |
 | POST | `/projects/{id}/owner` | Transfer ownership (manage) |
-| GET | `/projects/{id}/prototypes/{document_id}/pins` | Tester pins on a prototype, `?status=open\|addressed\|resolved` (edit) — docs/feedback-forms.md |
+| GET | `/projects/{id}/prototypes/{document_id}/pins` | Tester pins on a prototype, `?status=open\|addressed\|resolved`, a page of at most 200 with `truncated` and `next_cursor` (`?cursor=`) (edit) — docs/feedback-forms.md |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/replies\|resolve\|reopen` | Pin thread reply / resolve / reopen (edit) |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/addressed\|resolve` | Batch: mark pins addressed by a revision / resolve addressed pins (edit; used by agents) |
 | GET, PUT | `/projects/{id}/prototypes/{document_id}/walkthrough` (+ `POST …/walkthrough/draft`, 202 assist job) | A prototype version's walkthrough steps (view) / save them as a new version (edit) — docs/prototype-builder.md |
@@ -772,7 +776,7 @@ Rows (projects table): `DCOMMENTS#{project}#{series}` / `C#{id}` (threads) and `
 ### Radar (radar_handler.py, `voc-radar-api`) — all under `/radar/{proxy+}`, see docs/radar.md
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/radar/brands` | Effective brands `{brands: [{key, label, domains, origin: list\|profile, sources, language, effective_language, feed_urls, search_terms, exclude_terms}]}` (the list ∪ legacy profile brands, by key) |
+| GET | `/radar/brands` | Effective brands `{brands: [{key, label, domains, origin: list\|profile, sources, fed_by, language, effective_language, feed_urls, search_terms, exclude_terms}]}` (the list ∪ legacy profile brands, by key) |
 | PUT | `/radar/brands` | Replace the brand list `{brands: [{label, domains?, language?, feed_urls?, search_terms?, exclude_terms?}]}` (admin; ≤ 25, ≤ 10 domains, ≤ 3 feeds, ≤ 8 search / exclude terms of ≤ 60 chars each; never deletes reviews) |
 | GET | `/radar/brands/{brand}/reviews/{feedback_id}` | One Radar review for the review modal `{brand: {key, label}, review}` (404 when absent / hidden) |
 | GET | `/radar`, `/radar/all` | Every brand the caller may see with its 90-day totals, the last scan and the settings; the "All brands" view (totals, latest releases, one release feed over `days`) |
