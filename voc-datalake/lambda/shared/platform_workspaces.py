@@ -6,10 +6,10 @@ lambda/api/workspaces_handler.py, which checks the caller live first (shared/pla
 Creating a workspace is ONE DynamoDB transaction (all or nothing), every put conditional on a new key:
 
     SLUG#{slug}     / META              workspace_id, created_at: the slug guard (taken: 409, nothing written)
-    WS#{ws}         / META              name, slug, status active, created_by, created_at, secret_status ready
+    WS#{ws}         / META              name, slug, status active, created_by, created_at
     WS#{ws}         / MEMBER#{sub}      role admin, invited_by (the creator), joined_at
     USER#{sub}      / WS#{ws}           name, slug, role admin: the creator's "my workspaces" row
-    WORKSPACES      / {name}#{ws}       workspace_id, name, slug, status, created_at, secret_status: the listing row
+    WORKSPACES      / {name}#{ws}       workspace_id, name, slug, status, created_at: the listing row
     AUDIT#WS#{ws}   / {iso}#{random}    kind workspace_created, actor, at, slug (under the audit-row guard)
     PLUGIN#{plugin} / WS#{ws}           enabled_by (the creator), enabled_at: one per plugin the deployment offers
                                         (7.40.00: every plugin starts on in a new workspace; Workspace settings
@@ -34,10 +34,9 @@ sort key, stamped ``renamed_at``; a status change (the hard delete) updates it.
 
 Nothing else is made for a new workspace (decision 19): its plugin credentials are SSM Parameter Store
 SecureStrings, one per plugin, created by the first save in the workspace (shared/workspace_credentials.py),
-so no secret is created here and the create cannot leave a workspace without one. ``secret_status`` is written
-``ready`` on ``META`` and the listing row, and the create answers it, only because the platform API's answer and
-list carry it since 6.09.00 (``GET /platform/workspaces``): nothing in the app gates on it any more, and the field
-goes when the platform routes drop it.
+so no secret is created here and the create cannot leave a workspace without one. Since 8.00.00 (G170) no row is
+written with ``secret_status`` and no answer carries it: it was always ``ready`` since decision 19 and read by nothing.
+A row written before keeps it (stored rows are never rewritten for it); nothing reads it.
 """
 from __future__ import annotations
 
@@ -74,8 +73,6 @@ LISTING_PK: Final = 'WORKSPACES'
 #: began before it reads the row again (jobs/retention/workspaces.py), as it does one whose ``created_at`` is later.
 RENAMED_AT: Final = 'renamed_at'
 WORKSPACE_CREATED: Final = 'workspace_created'
-#: META's ``secret_status``, always ``ready`` since decision 19 (the module docstring): kept for the platform API.
-CREDENTIALS_READY: Final = 'ready'
 SLUG_TAKEN: Final = 'That slug is taken: choose another'
 #: Crockford base32: 0-9 and A-Z without I, L, O and U.
 _CROCKFORD: Final = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -147,12 +144,11 @@ def _creation_items(table_name: str, new: NewWorkspace, ws: str, creator: str, a
         'days': trial['days'], 'expires_at': trial['expires_at'], 'pack': trial['pack']}]
     return [_put(table_name, item) for item in (
         {'pk': f'SLUG#{new.slug}', 'sk': 'META', 'workspace_id': ws, 'created_at': at},
-        {'pk': ws_key(ws), 'sk': 'META', **base, 'status': ACTIVE, 'created_by': creator, 'created_at': at,
-         'secret_status': CREDENTIALS_READY, **on_trial},
+        {'pk': ws_key(ws), 'sk': 'META', **base, 'status': ACTIVE, 'created_by': creator, 'created_at': at, **on_trial},
         {'pk': ws_key(ws), 'sk': f'MEMBER#{creator}', 'role': 'admin', 'invited_by': creator, 'joined_at': at},
         {'pk': f'USER#{creator}', 'sk': f'WS#{ws}', **base, 'role': 'admin'},
         {'pk': LISTING_PK, 'sk': listing_sort_key(new.name, ws), 'workspace_id': ws, **base, 'status': ACTIVE,
-         'created_at': at, 'secret_status': CREDENTIALS_READY, **on_trial},
+         'created_at': at, **on_trial},
         {'pk': audit_key(ws), 'sk': audit_sort_key(at), 'kind': WORKSPACE_CREATED, 'actor': creator, 'at': at,
          'slug': new.slug},
         *trial_audit,
@@ -175,7 +171,7 @@ def _default_creation_items(table_name: str, ws: str, at: str, created_at: str) 
     time, before ``at``, so an erasure's day walk of default (shared/reprocess_slices.py ``first_walk_day``) starts
     before every copied item; the guard and the audit row keep ``at``, when default was made."""
     base = {'name': DEFAULT_WORKSPACE_NAME, 'slug': DEFAULT_WORKSPACE_SLUG}
-    made = {'created_at': created_at, 'secret_status': CREDENTIALS_READY}
+    made = {'created_at': created_at}
     return [_put(table_name, item) for item in (
         {'pk': f'SLUG#{DEFAULT_WORKSPACE_SLUG}', 'sk': 'META', 'workspace_id': ws, 'created_at': at},
         {'pk': ws_key(ws), 'sk': 'META', **base, 'status': MIGRATING, 'created_by': MIGRATION_ACTOR, **made},
@@ -365,7 +361,7 @@ LISTING_BY_ID_KEY: Final = ('pk', 'sk', 'workspace_id')
 
 
 def list_workspaces(table: Any, *, limit: int, cursor: str | None) -> tuple[list[dict[str, Any]], str | None]:
-    """One page of every workspace ``[{id, name, slug, status, created_at, secret_status, trial}]`` by name, and the next
+    """One page of every workspace ``[{id, name, slug, status, created_at, trial}]`` by name, and the next
     page's cursor (``trial``: the listing row's copy, shared/trial_state.py ``trial_summary``; None for no trial).
 
     One Query of the listing partition (never a Scan). ``ValueError`` for a cursor that did not come from it. A
@@ -383,11 +379,11 @@ def list_workspaces(table: Any, *, limit: int, cursor: str | None) -> tuple[list
     response = table.query(**request)
     workspaces = []
     for row in response.get('Items', []):
-        ws, name, slug, status, created_at, secret_status = text_fields(
-            row, 'workspace_id', 'name', 'slug', 'status', 'created_at', 'secret_status')
+        # (A listing row written before 8.00.00 may still carry `secret_status`: never answered, G170.)
+        ws, name, slug, status, created_at = text_fields(row, 'workspace_id', 'name', 'slug', 'status', 'created_at')
         if is_workspace_id(ws):
             workspaces.append({'id': ws, 'name': name, 'slug': slug, 'status': status, 'created_at': created_at,
-                               'secret_status': secret_status, 'trial': trial_summary(row.get(TRIAL))})
+                               'trial': trial_summary(row.get(TRIAL))})
     if left_out := len(response.get('Items', [])) - len(workspaces):
         logger.warning('Left out malformed workspace listing rows', extra={'count': left_out})
     last = response.get('LastEvaluatedKey')

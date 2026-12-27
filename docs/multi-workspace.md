@@ -109,7 +109,7 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 
 | PK | SK | Holds |
 |---|---|---|
-| `WS#{ws}` | `META` | name, slug, status (`active`, `deleting`; `migrating` for default while the migration copies), created_by, created_at, `secret_status` (always `ready`, read by nothing), a trial's `trial` map ([Trial workspaces](#trial-workspaces)) |
+| `WS#{ws}` | `META` | name, slug, status (`active`, `deleting`; `migrating` for default while the migration copies), created_by, created_at (a row written before 8.00.00 may still hold `secret_status`, read and answered by nothing), a trial's `trial` map ([Trial workspaces](#trial-workspaces)) |
 | `WS#{ws}` | `MEMBER#{sub}` | role (`admin`, `editor`, `viewer`), invited_by, joined_at; the email and name Cognito had at the add (removed by an erasure by email); an optional `playbook` ([playbooks.md](playbooks.md)) |
 | `USER#{sub}` | `WS#{ws}` | the inverse row behind "my workspaces" (name, slug, role), written in the same transaction as `MEMBER#` |
 | `WS#{ws}` | `INVITE#{id}` | reserved, not written (an add is immediate): email, role, invited_by, expires_at, `ttl` |
@@ -428,7 +428,8 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
   host and are not re-checked at run time (known gap).
 - **Nothing is made with a workspace.** A missing parameter or row reads as nothing saved: an empty list,
   `WorkspaceCredentialsNotSet` for a run (not counted by the breaker), a webhook delivery refused like a bad signature.
-  `secret_status: ready` is still written on `META` but nothing reads it.
+  Since 8.00.00 no `secret_status` is written on `META` or the listing row, and the platform routes answer none; a
+  row written before keeps it, and nothing reads it.
 - **Readers.** A run reads its parameter and config row fresh each run (`plugins/_shared/base_ingestor.py`). A delivery to
   `/webhooks/{plugin}/{ws}` reads the parameter of the workspace its `META` routes to, cached 60 s, at most 256 names
   (`plugins/_shared/base_webhook.py`). The integrations and scrapers APIs read and write the resolved workspace's. A

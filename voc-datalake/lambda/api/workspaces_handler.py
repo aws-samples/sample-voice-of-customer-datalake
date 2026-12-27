@@ -30,15 +30,15 @@ Routes:
                                 400 for a bad name (the create's rules), 409 when it was renamed or marked deleting
                                 meanwhile; the slug never changes. The same name repeats the members' sync only.
     POST /platform/workspaces   {name, slug, trial?: {days?, pack?}} -> 201 {workspace: {id, name, slug, role: 'admin',
-                                secret_status, trial}}: a new workspace with the caller as its admin, in one
+                                trial}}: a new workspace with the caller as its admin, in one
                                 transaction (shared/platform_workspaces.py). 400 for a bad name, slug or trial, 409
-                                for a slug that is taken; secret_status is always 'ready' (decision 19: nothing else
-                                is made, a plugin's credentials parameters come with its first save). A trial
+                                for a slug that is taken (decision 19: nothing else is made, a plugin's credentials
+                                parameters come with its first save; no `secret_status` since 8.00.00). A trial
                                 (7.71.00, shared/trials.py): 14, 30 or 60 days (30), in the same transaction with
                                 the trial on META and the listing row and a trial_created audit row (the expiry's
                                 hourly tick reads its end from the listing); `trial` answers its view (null for
                                 none).
-    GET /platform/workspaces    {workspaces: [{id, name, slug, status, created_at, secret_status, trial}], next_cursor}:
+    GET /platform/workspaces    {workspaces: [{id, name, slug, status, created_at, trial}], next_cursor}:
                                 every workspace by name, ?limit= (1-100, default 25) and ?cursor= (one Query of the
                                 listing partition, never a Scan); `trial` is the listing row's copy (or null).
     POST /platform/workspaces/{ws}/trial/extend   {days} -> {trial}: 14, 30 or 60 more days from its end (or from now
@@ -174,7 +174,6 @@ from shared.platform_admin import require_platform_admin
 from shared.platform_admin_gate import confirm_live_platform_admin, require_live_platform_admin
 from shared.platform_costs import cost_page, parse_cost_limit, parse_range
 from shared.platform_workspaces import (
-    CREDENTIALS_READY,
     create_workspace,
     list_workspaces,
     new_workspace_id,
@@ -643,10 +642,9 @@ def create_platform_workspace():  # a Response: the resolver validates a return 
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error creating a workspace')
         raise ServiceError(FAILED_CREATE) from exc
-    # Nothing else to make (decision 19: a plugin's parameters are created by its first save in the workspace);
-    # `secret_status` stays in the answer for the platform API's callers, always `ready`.
-    workspace = {'id': ws, 'name': new.name, 'slug': new.slug, 'role': 'admin', 'secret_status': CREDENTIALS_READY,
-                 'trial': trial_view(trial)}
+    # Nothing else to make (decision 19: a plugin's parameters are created by its first save in the workspace; the
+    # answer's `secret_status`, always `ready`, went in 8.00.00).
+    workspace = {'id': ws, 'name': new.name, 'slug': new.slug, 'role': 'admin', 'trial': trial_view(trial)}
     return Response(status_code=201, content_type=content_types.APPLICATION_JSON,
                     body=json.dumps({'workspace': workspace}))
 

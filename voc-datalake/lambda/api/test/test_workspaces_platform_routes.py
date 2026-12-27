@@ -64,10 +64,11 @@ def test_a_platform_admin_creates_a_workspace_and_is_its_admin(world, lambda_con
     status, body = _call(world, lambda_context, 'POST', '/platform/workspaces', body=BODY)
     assert status == 201
     ws = body['workspace']['id']
-    assert body == {'workspace': {'id': ws, 'name': 'Acme Outfitters', 'slug': 'acme', 'role': 'admin',
-                                  'secret_status': 'ready', 'trial': None}}
+    # (8.00.00, G170) No `secret_status` in the answer or on the rows: it was always `ready` and read by nothing.
+    assert body == {'workspace': {'id': ws, 'name': 'Acme Outfitters', 'slug': 'acme', 'role': 'admin', 'trial': None}}
     assert [row['role'] for row in _rows(world, 'USER#sub-pat')] == ['admin']
-    assert world.table.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'})['Item']['secret_status'] == 'ready'
+    assert 'secret_status' not in world.table.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'})['Item']
+    assert [row for row in _rows(world, 'WORKSPACES') if 'secret_status' in row] == []
     # The creator's own picker lists it at once.
     assert _call(world, lambda_context, 'GET', '/me/workspaces')[1]['workspaces'][0]['id'] == ws
 
@@ -97,7 +98,7 @@ def test_a_create_makes_no_secret_and_no_parameter(world, lambda_context):
                          headers={'X-Workspace-Id': WS})
 
     assert status == 201
-    assert body['workspace']['secret_status'] == 'ready'
+    assert 'secret_status' not in body['workspace']
     assert world.secrets.list_secrets()['SecretList'] == []
     assert world.ssm.describe_parameters()['Parameters'] == []
 
@@ -166,7 +167,7 @@ def test_the_list_pages_every_workspace_by_name(world, lambda_context):
         _call(world, lambda_context, 'POST', '/platform/workspaces', body={'name': name, 'slug': slug})
     status, first = _call(world, lambda_context, 'GET', '/platform/workspaces', query={'limit': '2'})
     assert (status, [w['name'] for w in first['workspaces']]) == (200, ['Acme', 'birch'])
-    assert set(first['workspaces'][0]) == {'id', 'name', 'slug', 'status', 'created_at', 'secret_status', 'trial'}
+    assert set(first['workspaces'][0]) == {'id', 'name', 'slug', 'status', 'created_at', 'trial'}
     _, second = _call(world, lambda_context, 'GET', '/platform/workspaces',
                       query={'limit': '2', 'cursor': first['next_cursor']})
     assert ([w['name'] for w in second['workspaces']], second['next_cursor']) == (['zephyr'], None)
