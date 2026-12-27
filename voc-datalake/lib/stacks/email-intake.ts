@@ -13,8 +13,8 @@
  * - E3: the rule's S3 action publishes SES's receipt notification (the object's key and the
  *   envelope recipients, so a Bcc'd workspace address routes; lambda/email_intake/handler.py
  *   notified_emails) to the intake topic, which only this rule may publish to; the topic delivers
- *   it raw to the intake queue, which only this topic may send to. The S3 event it replaces named
- *   no envelope (its queue and key statements stay one release, for the cut-over). A delivery the
+ *   it raw to the intake queue, which only this topic may send to. The S3 event it replaced named
+ *   no envelope (its cut-over queue and key statements went in 8.00.00). A delivery the
  *   topic cannot make goes to the intake DLQ, which is alarmed. SES's key use for the topic is held
  *   to this rule, the topic's to the queue and the DLQ (the `aws:sqs:arn` encryption context) and
  *   this topic. The key statements name the bucket, topic and queues by their deterministic names,
@@ -291,22 +291,6 @@ function keyStatements(props: EmailIntakeProps): void {
     resources: ['*'],
     conditions: { StringEquals: sourceAccount, ArnLike: { 'aws:SourceArn': ruleArn(props.config, props.names) } },
   }));
-  // (E3, the cut-over: kept one release so the S3 event still queues until the rule names the topic; VocCoreStack
-  // deploys first. Its queue statement is in cutOverStatement(). The release after 7.340.00 removes both.)
-  props.kmsKey.addToResourcePolicy(new iam.PolicyStatement({
-    sid: 'InboundEmailS3NotifiesTheIntakeQueue',
-    principals: [new iam.ServicePrincipal('s3.amazonaws.com')],
-    actions: ['kms:GenerateDataKey*', 'kms:Decrypt'],
-    resources: ['*'],
-    conditions: {
-      StringEquals: {
-        'kms:EncryptionContext:aws:sqs:arn':
-          `arn:${cdk.Aws.PARTITION}:sqs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:${props.names.queue}`,
-        ...sourceAccount,
-      },
-      ArnLike: { 'aws:SourceArn': bucketArn },
-    },
-  }));
   props.kmsKey.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'InboundEmailTopicDeliversToTheIntakeQueue',
     principals: [new iam.ServicePrincipal('sns.amazonaws.com')],
@@ -363,21 +347,6 @@ function intakeTopic(scope: Construct, props: EmailIntakeProps, queue: sqs.Queue
     topic, protocol: sns.SubscriptionProtocol.SQS, endpoint: queue.queueArn, rawMessageDelivery: true, deadLetterQueue: dlq,
   });
   return { topic, policy: policyDependable, subscription };
-}
-
-/**
- * E3, the cut-over (removed the release after 7.340.00): S3 may still send its event to the queue, from this bucket
- * only, while a deploy replaces the S3 notification with the topic. CloudFormation deletes the notification only in
- * its cleanup, after the rule names the topic, so no email goes unqueued; one queued both ways is decided once (the
- * second finds its object gone, lambda/email_intake/handler.py).
- */
-function cutOverStatement(queue: sqs.Queue, bucket: s3.Bucket): void {
-  queue.addToResourcePolicy(new iam.PolicyStatement({
-    principals: [new iam.ServicePrincipal('s3.amazonaws.com')],
-    actions: ['sqs:SendMessage', 'sqs:GetQueueAttributes', 'sqs:GetQueueUrl'],
-    resources: [queue.queueArn],
-    conditions: { ArnLike: { 'aws:SourceArn': bucket.bucketArn }, StringEquals: { 'aws:SourceAccount': cdk.Aws.ACCOUNT_ID } },
-  }));
 }
 
 function receiptRule(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucket,
@@ -468,7 +437,6 @@ export function createEmailIntake(scope: Construct, props: EmailIntakeProps): vo
   });
   keyStatements(props);
   const notify = intakeTopic(scope, props, queue, dlq);
-  cutOverStatement(queue, bucket);
   intakeFunction(scope, props, bucket, queue);
   receiptRule(scope, props, bucket, notify);
   dnsRecords(scope, props.config);

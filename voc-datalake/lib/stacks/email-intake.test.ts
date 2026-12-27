@@ -110,18 +110,19 @@ describe('email inbox: joining an existing rule set, with a hosted zone', () => 
     expect(Object.keys(ingestion.findResources('AWS::SES::EmailIdentity')), 'AWS::SES::EmailIdentity').toHaveLength(1);
   });
 
-  it('extends the platform key only for SES-through-S3, S3-to-this-queue (the cut-over), SES-to-the-topic and the-topic-to-this-queue (E3)', () => {
+  it('extends the platform key only for SES-through-S3, SES-to-the-topic and the-topic-to-this-queue (E3)', () => {
     const policy = JSON.stringify(deps.toJSON());
-    const sids = ['InboundEmailSesWritesThroughS3', 'InboundEmailS3NotifiesTheIntakeQueue', 'InboundEmailSesPublishesTheIntakeTopic',
+    const sids = ['InboundEmailSesWritesThroughS3', 'InboundEmailSesPublishesTheIntakeTopic',
       'InboundEmailTopicDeliversToTheIntakeQueue'];
     expect(sids.filter((sid) => !policy.includes(sid))).toStrictEqual([]);
+    // (the cut-over's S3-to-this-queue statement went in 8.00.00)
+    expect(policy).not.toContain('InboundEmailS3NotifiesTheIntakeQueue');
     expect(policy).toContain('kms:EncryptionContext:aws:s3:arn');
     expect(policy).toContain('kms:EncryptionContext:aws:sqs:arn');
   });
 
   it.each([
     ['InboundEmailSesWritesThroughS3', ':receipt-rule-set/ActiveRuleSet:receipt-rule/'],
-    ['InboundEmailS3NotifiesTheIntakeQueue', ':s3:::'],
     ['InboundEmailSesPublishesTheIntakeTopic', ':receipt-rule-set/ActiveRuleSet:receipt-rule/'],
     ['InboundEmailTopicDeliversToTheIntakeQueue', ':sns:'],
   ])('scopes the key statement %s to this account and its source ARN', (sid, arnPart) => {
