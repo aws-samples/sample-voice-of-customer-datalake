@@ -73,7 +73,7 @@ class TestTheLease:
 
     @pytest.mark.parametrize('name', ['', 'a#b'])
     def test_a_name_is_a_plain_word(self, name):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r'^a lease name is a plain word$'):
             leases.lease_key(name)
 
 

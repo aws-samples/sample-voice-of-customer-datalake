@@ -51,7 +51,7 @@ def _app(*, in_workspace: bool = False, admin_of=None) -> APIGatewayRestResolver
         resolve_scope()
         # As shared/assist_jobs.py ``accepted`` answers: the body already JSON text.
         return Response(status_code=202, content_type='application/json',
-                        body=json.dumps({'success': True, 'job_id': 'job_1', 'status': 'pending'}))
+                        body=json.dumps({'success': bool(project_id), 'job_id': 'job_1', 'status': 'pending'}))
 
     @app.post('/review/<share_id>/comments')
     def review_comment(share_id: str):
@@ -150,7 +150,8 @@ def test_the_handler_decides_who_is_an_admin_when_it_takes_another_pools_tokens(
     assert kinds == [('p1', 'user'), ('p2', 'admin')]
 
 
-def test_a_row_that_cannot_be_written_never_fails_the_write_and_is_counted(tables, monkeypatch):
+@pytest.mark.usefixtures('tables')
+def test_a_row_that_cannot_be_written_never_fails_the_write_and_is_counted(monkeypatch):
     refusing = MagicMock()
     refusing.put_item.side_effect = ClientError({'Error': {'Code': 'AccessDeniedException', 'Message': 'x'}}, 'PutItem')
     monkeypatch.setattr(write_audit, '_table', lambda _env: refusing)

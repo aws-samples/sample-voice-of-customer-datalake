@@ -107,8 +107,9 @@ def _routes(tree: ast.Module) -> list[str]:
             if method not in MUTATING:
                 continue
             path = decorator.args[0] if decorator.args else None
-            assert isinstance(path, ast.Constant) and isinstance(path.value, str), (
-                f'{node.name}: a route path that is not a literal cannot be checked')
+            not_literal = f'{node.name}: a route path that is not a literal cannot be checked'
+            assert isinstance(path, ast.Constant), not_literal
+            assert isinstance(path.value, str), not_literal
             keys.append(f'{method.upper()} {path.value}')
     return keys
 
@@ -169,7 +170,8 @@ def _reads(name: str) -> set[str]:
         value = _module_value(_tree(API_DIR / f'{name}.py'), value.id)
     if value is None:
         return set()
-    assert isinstance(value, ast.Call) and value.args, f'{name}: reads must be a literal frozenset'
+    assert isinstance(value, ast.Call), f'{name}: reads must be a literal frozenset'
+    assert value.args, f'{name}: reads must be a literal frozenset'
     return set(ast.literal_eval(value.args[0]))
 
 

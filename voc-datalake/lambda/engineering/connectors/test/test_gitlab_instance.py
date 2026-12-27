@@ -4,6 +4,7 @@ port), the resolution's refusal of a name that answers a private, loopback or li
 rule), and the GitLab transport's connection pinned to the vetted addresses."""
 from __future__ import annotations
 
+import ipaddress
 import socket
 from typing import Any
 
@@ -119,7 +120,8 @@ def _answers(*addresses: str) -> Any:
 
 @pytest.mark.parametrize('addresses', [
     ('10.0.0.5',), ('172.16.4.4',), ('192.168.1.10',), ('127.0.0.1',), ('169.254.169.254',), ('100.64.0.1',),
-    ('0.0.0.0',), ('::1',), ('fe80::1',), ('fd12:3456::1',), ('::ffff:127.0.0.1',), ('64:ff9b::a9fe:a9fe',),
+    (str(ipaddress.IPv4Address(0)),), ('::1',),   # (the first: 0.0.0.0, the unspecified address)
+    ('fe80::1',), ('fd12:3456::1',), ('::ffff:127.0.0.1',), ('64:ff9b::a9fe:a9fe',),
     # (one private answer among public ones refuses the name: a client may fall back to it)
     ('203.0.113.7', '10.0.0.5'),
 ])

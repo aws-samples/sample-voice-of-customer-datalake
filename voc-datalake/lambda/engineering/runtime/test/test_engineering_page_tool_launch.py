@@ -56,7 +56,8 @@ def test_every_page_readers_template_has_its_pages_tool_in_the_card_the_bundle_a
         for role in sorted(roles):
             assert tool in cards[role]['tools'], (role, tool)
             template = templates.skill(role)
-            assert template is not None and tool in template.skill.tool_policy, (role, tool)
+            assert template is not None, (role, tool)
+            assert tool in template.skill.tool_policy, (role, tool)
             assert tool in SKILLS[role].tool_policy, (role, tool)
             allowed = json.loads((ROOT / 'kiro-agents' / f'{role}.json').read_text(encoding='utf-8'))['allowedTools']
             assert f'@voc/{tool}' in allowed, (role, tool)

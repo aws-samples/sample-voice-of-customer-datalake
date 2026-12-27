@@ -87,7 +87,8 @@ def test_the_mcp_tool_offers_exactly_these_datasets():
 def test_the_doc_holds_each_generated_table(dataset):
     doc = data_catalogue.DOC_PATH.read_text(encoding='utf-8')
     start, end = data_catalogue.start_marker(dataset), data_catalogue.end_marker(dataset)
-    assert start in doc and end in doc, f'docs/data-catalogue.md lost the {dataset} markers'
+    assert start in doc, f'docs/data-catalogue.md lost the {dataset} markers'
+    assert end in doc, f'docs/data-catalogue.md lost the {dataset} markers'
     section = doc.split(start, 1)[1].split(end, 1)[0].strip('\n')
     assert section == data_catalogue.render_markdown(dataset), (
         'docs/data-catalogue.md is stale: cd voc-datalake/lambda && ../.venv/bin/python -m shared.data_catalogue')

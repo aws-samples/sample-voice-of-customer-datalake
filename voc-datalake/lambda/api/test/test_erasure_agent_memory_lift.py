@@ -44,7 +44,7 @@ class Directory:
     def __init__(self, *, verified: bool = True) -> None:
         self.verified = verified
 
-    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict:
+    def admin_get_user(self, *, Username: str, **_pool: Any) -> dict:
         if Username != EMAIL:
             raise ClientError({'Error': {'Code': 'UserNotFoundException', 'Message': 'none'}}, 'AdminGetUser')
         return {'Username': 'dana', 'UserAttributes': [
@@ -188,6 +188,7 @@ def test_an_unverified_or_unknown_address_is_not_found(world, route):
     assert _lifts(world) == []
 
 
-def test_without_the_engineering_agents_there_is_nothing_to_lift(world, route, monkeypatch):
+@pytest.mark.usefixtures('world')
+def test_without_the_engineering_agents_there_is_nothing_to_lift(route, monkeypatch):
     monkeypatch.delenv('ENGINEERING_TABLE')
     assert route(claims=DEPLOYMENT_ADMIN)[0] == 404

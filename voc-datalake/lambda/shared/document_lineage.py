@@ -92,11 +92,12 @@ def _line_sentences(line: str) -> list[str]:
     out: list[str] = []
     for chunk in _SENTENCE_END.split(line):
         lead = _LEADING_CITATIONS.match(chunk)
+        sentence = chunk
         if lead is not None and out:
             out[-1] = f'{out[-1]} {lead.group(0).strip()}'
-            chunk = chunk[lead.end():]
-        if chunk.strip():
-            out.append(chunk.strip())
+            sentence = chunk[lead.end():]
+        if sentence.strip():
+            out.append(sentence.strip())
     return out
 
 

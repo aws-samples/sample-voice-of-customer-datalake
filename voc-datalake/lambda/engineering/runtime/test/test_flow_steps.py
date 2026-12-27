@@ -4,6 +4,7 @@ writers, ``role`` the run's Learn) and a learning loop runs the run's Learn, eac
 is not a ready platform step of an active run is never run."""
 from __future__ import annotations
 
+import itertools
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -76,6 +77,7 @@ class Learner:
     asked: list[str] = field(default_factory=list)
 
     def learn_at_step(self, ws: str, run_id: str, step: str) -> StepLearned:
+        assert (ws in ('default', WORKSPACE), run_id) == (True, RUN)
         self.asked.append(step)
         return self.learned
 
@@ -113,7 +115,7 @@ def _flow(*steps: tuple[str, str, dict[str, Any]]) -> dict[str, Any]:
              {'id': 'end', 'type': 'end', 'data': {'title': 'End', 'params': {'status': 'completed'}}}]
     ids = [node['id'] for node in nodes]
     return {'schema': 'voc-workflow/2', 'nodes': nodes,
-            'edges': [{'id': f'e{n}', 'source': a, 'target': b} for n, (a, b) in enumerate(zip(ids, ids[1:]))]}
+            'edges': [{'id': f'e{n}', 'source': a, 'target': b} for n, (a, b) in enumerate(itertools.pairwise(ids))]}
 
 
 REPO = Scope('repository', CONNECTION)

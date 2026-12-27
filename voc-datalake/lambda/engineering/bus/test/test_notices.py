@@ -112,7 +112,8 @@ def test_a_starter_that_cannot_be_read_tells_no_one_and_the_message_is_still_rou
     published.assert_not_called()
 
 
-def test_without_the_event_api_nothing_is_read_or_sent(client, monkeypatch):
+@pytest.mark.usefixtures('client')
+def test_without_the_event_api_nothing_is_read_or_sent(monkeypatch):
     monkeypatch.delenv(realtime.HTTP_DNS_ENV, raising=False)
     starters = MagicMock(spec=notices.RunStarters)
     with patch.object(notices.realtime, 'publish') as publish:
@@ -148,7 +149,8 @@ def test_an_end_naming_no_listing_outcome_or_person_tells_no_one(published, list
     published.assert_not_called()
 
 
-def test_a_listings_end_reads_nothing_and_builds_no_router(monkeypatch, published):
+@pytest.mark.usefixtures('published')
+def test_a_listings_end_reads_nothing_and_builds_no_router(monkeypatch):
     monkeypatch.setattr(router_module, '_router', None)
     with patch.object(router_module, '_from_environment', side_effect=AssertionError('no clients for a notice')):
         assert handler(notices.kiro_listing_event(LISTING, STARTER, 'capped'), None) == {'status': 'told'}

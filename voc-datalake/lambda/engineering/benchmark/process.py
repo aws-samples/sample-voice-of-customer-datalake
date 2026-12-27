@@ -101,7 +101,7 @@ def open_to_group(scratch: Path, tree: Path, home: Path) -> None:
             for name in files:
                 held = (Path(directory) / name).lstat()
                 if stat.S_ISREG(held.st_mode):   # (a link is never followed, and Linux has no lchmod)
-                    os.chmod(Path(directory) / name, stat.S_IMODE(held.st_mode) | 0o660)
+                    os.chmod(Path(directory) / name, stat.S_IMODE(held.st_mode) | 0o660)  # noqa: S103 - the scratch's group only, never others: the check's user reads and writes its copy
         parent = writable.parent
         while parent != scratch.parent and parent.is_relative_to(scratch):
             os.chmod(parent, TRAVERSE_MODE)

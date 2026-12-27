@@ -53,8 +53,8 @@ def test_its_source_is_held_back_two_runs_and_the_third_drops_it(ingestor_aws, s
     assert (outcome, [line.split('; its redacted message is kept at ')[0] for line in row['errors']], counted,
             store.values[NEWEST]) == (
         {'status': 'success', 'items_processed': 2},
-        ['r1-2: dropped, SQS refused it (InvalidMessageContents) while its source was held back 2 runs in a row by '
-         "refused items; no raw copy was kept by the source's policy (test_source)"],
+        [('r1-2: dropped, SQS refused it (InvalidMessageContents) while its source was held back 2 runs in a row by '
+          "refused items; no raw copy was kept by the source's policy (test_source)")],
         [('source=test_source', 1), ('outcome=dropped', 1)], '2025-01-01T00:02:00Z')
 
 

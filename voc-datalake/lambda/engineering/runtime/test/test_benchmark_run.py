@@ -67,17 +67,19 @@ class _Runtime:
         return RuntimeSession(vm_id='vm-1', agent_id=spec.agent_id, endpoint='arn:aws:runtime/bench')
 
     def hand_session(self, vm: RuntimeSession, session: Any, mount: Any) -> None:
+        assert vm.vm_id == 'vm-1'   # (the session goes to the runtime it started)
         assert mount is None   # (no cache: the session clones nothing)
         self.handed.append(session)
 
     def start_exec(self, vm: RuntimeSession, command: Command) -> str:
+        assert vm.vm_id == 'vm-1'
         if self.fail_on == 'start_exec':
             raise RuntimeRefused('the runner refused it')
         self.commands.append(command)
         return 'exec1'
 
     def poll_exec(self, vm: RuntimeSession, exec_id: str) -> ExecResult | None:
-        assert exec_id == 'exec1'
+        assert (vm.vm_id, exec_id) == ('vm-1', 'exec1')
         return self.answers.pop(0) if self.answers else None
 
     def terminate(self, vm: RuntimeSession) -> None:

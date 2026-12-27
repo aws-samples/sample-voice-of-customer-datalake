@@ -67,8 +67,8 @@ def _write(lambda_context: Any, claims: dict[str, Any] = ADMIN, **body: Any) -> 
         'statement': 'Tests run in a container.', **body})
 
 
-def test_an_administrators_memory_is_approved_at_once_and_audited_without_its_statement(lambda_context: Any,
-                                                                                         client: Any) -> None:
+@pytest.mark.usefixtures('client')
+def test_an_administrators_memory_is_approved_at_once_and_audited_without_its_statement(lambda_context: Any) -> None:
     status, answer = _write(lambda_context)
     assert status == 201, answer
     memory = answer['memory']

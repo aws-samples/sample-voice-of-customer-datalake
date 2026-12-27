@@ -139,7 +139,7 @@ def test_a_stream_that_idles_ends_the_call_as_timed_out_its_work_saved_and_nothi
     w = world(tmp_path)
     bedrock = _SilentBedrock()
     try:
-        with pytest.raises(ModelTimedOut, match='sent nothing for 0.05 s'):
+        with pytest.raises(ModelTimedOut, match=r'sent nothing for 0\.05 s'):
             ConverseAdapter(bedrock, 'model-a', stream=True, idle=0.05).run(w.session)
     finally:
         bedrock.release.set()

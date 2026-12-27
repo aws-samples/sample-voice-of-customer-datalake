@@ -79,7 +79,8 @@ def test_people_changing_half_the_files_after_the_merge_is_a_heavy_edit() -> Non
     assert found_verdict.how == 'heavy_edit'
     assert found_verdict.why == ('2 commit(s) by people changed 2 of the 4 pull request files read within 14 days of '
                                  'its merge.')
-    assert 'drew' not in found_verdict.why and 'casey' not in found_verdict.why   # (no handle, no body)
+    assert 'drew' not in found_verdict.why   # (no handle, no body)
+    assert 'casey' not in found_verdict.why
 
 
 @pytest.mark.parametrize(('changes', 'why'), [

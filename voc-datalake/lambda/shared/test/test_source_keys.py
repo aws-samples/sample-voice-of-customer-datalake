@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -47,7 +48,7 @@ def test_a_name_without_a_key_matches_only_itself():
 
 
 class TestTheProfile:
-    PROFILES = [{'id': 'shop_reviews', 'label': 'Shop', 'pii': PII_SUMMARY_ONLY, 'restricted': True}]
+    PROFILES: ClassVar = [{'id': 'shop_reviews', 'label': 'Shop', 'pii': PII_SUMMARY_ONLY, 'restricted': True}]
 
     @pytest.mark.parametrize('name', FORMS)
     def test_either_form_of_the_name_takes_the_profile_of_its_key(self, name):
@@ -65,8 +66,8 @@ class TestTheProfile:
     def test_a_save_of_a_name_outside_the_format_says_which_id_it_binds_through(self):
         with pytest.raises(ValueError, match=r'.') as refused:
             validate_source_profiles([{'id': 'Shop Reviews'}], [])
-        assert str(refused.value) == f'{ID_FORMAT_MESSAGE}; a source named "Shop Reviews" takes the profile id ' \
-                                     f'"shop_reviews"'
+        assert str(refused.value) == (f'{ID_FORMAT_MESSAGE}; a source named "Shop Reviews" takes the profile id '
+                                      f'"shop_reviews"')
 
     def test_a_save_of_a_name_with_no_key_says_only_the_format(self):
         with pytest.raises(ValueError, match=r'.') as refused:

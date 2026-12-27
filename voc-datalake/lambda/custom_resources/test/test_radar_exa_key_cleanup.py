@@ -60,18 +60,21 @@ def test_a_create_or_an_update_never_deletes_the_key(ssm, request_type):
     assert _stored(ssm)
 
 
-def test_a_key_never_stored_is_fine(ssm):
+@pytest.mark.usefixtures('ssm')
+def test_a_key_never_stored_is_fine():
     assert cleanup.handler(_event('Delete'), None)['Data'] == {'outcome': 'absent'}
 
 
-def test_the_physical_id_never_changes_so_no_update_replaces_the_resource(ssm):
+@pytest.mark.usefixtures('ssm')
+def test_the_physical_id_never_changes_so_no_update_replaces_the_resource():
     ids = {cleanup.handler(_event(kind, flag), None)['PhysicalResourceId']
            for kind in ('Create', 'Update', 'Delete') for flag in ('true', 'false')}
     assert ids == {cleanup.PHYSICAL_ID}
 
 
 @pytest.mark.parametrize('missing', ['ParameterName', 'DeleteOnStackDelete'])
-def test_a_property_missing_is_refused(ssm, missing):
+@pytest.mark.usefixtures('ssm')
+def test_a_property_missing_is_refused(missing):
     event = _event('Delete')
     del event['ResourceProperties'][missing]
     with pytest.raises(ValueError, match=missing):

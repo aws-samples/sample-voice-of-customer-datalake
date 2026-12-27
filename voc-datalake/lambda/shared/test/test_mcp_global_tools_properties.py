@@ -60,7 +60,7 @@ class TestARemovedNameRunsNothing:
     @PROPERTY
     @given(arguments=ARGUMENTS)
     def test_projects_generate_refuses_the_old_revise_step_whatever_else_it_carries(self, arguments: dict) -> None:
-        with pytest.raises(tools.InvalidToolArgument, match='^step must be one of: '):
+        with pytest.raises(tools.InvalidToolArgument, match=r'^step must be one of: '):
             tools.TOOLS_BY_NAME['projects_generate'].build({**arguments, 'step': 'revise'}, 'proj_1')
 
 

@@ -109,8 +109,8 @@ def _packages(packages: Sequence[str]) -> str:
         return 'The repository was mapped as one package, its root.'
     more = len(named) - MAX_PACKAGES_NAMED
     listed = ', '.join('the root' if package == ROOT else package for package in named[:MAX_PACKAGES_NAMED])
-    return _joined([f'{len(named)} package{"" if len(named) == 1 else "s"} mapped: {listed}'
-                    f'{f" and {more} more" if more > 0 else ""}.'])
+    return _joined([(f'{len(named)} package{"" if len(named) == 1 else "s"} mapped: {listed}'
+                     f'{f" and {more} more" if more > 0 else ""}.')])
 
 
 def repository_entries(notes: Mapping[str, Sequence[Note]], packages: Sequence[str]) -> tuple[RepositoryEntry, ...]:

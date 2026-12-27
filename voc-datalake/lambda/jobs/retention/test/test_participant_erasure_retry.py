@@ -102,5 +102,5 @@ def test_a_refusal_that_clears_on_a_retry_pass_leaves_the_job_complete(aws, peop
 def test_a_malformed_carried_retry_count_fails_the_step(aws, people, rounds):
     eraser = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r'^a carried participant is not one$'):
         eraser.step({**WALKED, 'refused': [], 'retry_rounds': rounds})

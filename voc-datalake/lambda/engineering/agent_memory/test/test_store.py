@@ -731,7 +731,7 @@ def test_a_refusal_is_lifted_once_and_a_rerun_erasure_writes_no_second_tombstone
 
 def test_a_chain_past_its_bound_reads_as_refused() -> None:
     """Fail closed: a person erased and lifted more than ``MAX_CYCLES`` times is refused until lifted by hand."""
-    def get(pk: str, sk: str) -> dict[str, Any]:
+    def get(pk: str, _sk: str) -> dict[str, Any]:
         return {'lifted_at': {'S': 'x'}} if pk == lifts.LIFT_PK else {'deleted_at': {'S': 'x'}}
     assert lifts.is_refused(get, WS, DANA.id) is True
     assert lifts.next_tombstone_sk(get, lifts.tombstone_sk(DANA.id, None)) is None

@@ -326,7 +326,7 @@ class TestTheOldGenerateRevise:
         {'step': 'revise', 'document_id': 'd1', 'mark_addressed': None},
     ])
     def test_projects_generate_refuses_it_and_no_review_tool_is_reached(self, args):
-        with pytest.raises(InvalidToolArgument, match='^step must be one of: '):
+        with pytest.raises(InvalidToolArgument, match=r'^step must be one of: '):
             _build('projects_generate', args)
 
     def test_the_old_generate_name_is_no_tool(self):

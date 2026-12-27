@@ -18,7 +18,11 @@ REVIEW_ROW = {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'feedback_id': 'f1', 'sou
               'date': '2026-12-01', 'source_created_at': '2026-12-01T08:00:00Z'}
 
 
-def _scan(date_basis: str, *, ready: bool, extra=NO_ITEM_FILTERS, read=None, window=([REVIEW_ROW], False)):
+#: What the index read answers by default: the one review row, the window complete.
+INDEXED = ([REVIEW_ROW], False)
+
+
+def _scan(date_basis: str, *, ready: bool, extra=NO_ITEM_FILTERS, read=None, window=INDEXED):
     with patch.object(metrics_handler, 'index_ready', return_value=ready) as readiness, \
             patch.object(metrics_handler, 'read_review_window', return_value=window) as index_read, \
             patch.object(metrics_handler, '_scan_recent_items', return_value=([], False)) as walk:

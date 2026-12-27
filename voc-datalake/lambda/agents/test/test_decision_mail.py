@@ -130,7 +130,7 @@ class TestWhoGetsIt:
         roles = {'sub-admin': 'admin', 'sub-owner': 'viewer', 'sub-reader': 'editor'}
         for username in ('admin', 'owner', 'reader'):
             _opt_in(world['aggregates'], _row(username, ACCOUNTS[username][0]), WS)
-        with patch.object(recipients, 'current_role', side_effect=lambda ws, sub: roles.get(sub)) as role:
+        with patch.object(recipients, 'current_role', side_effect=lambda _ws, sub: roles.get(sub)) as role:
             handler.send_for_run(_event(WS), now=NOW)
         assert _recipients_of(world) == ['admin@example.com', 'owner@example.com']
         # Every read is the run's own workspace's; the deployment's admins group is never asked there.
@@ -279,7 +279,7 @@ class TestContent:
 
     @pytest.mark.parametrize(('site', 'agent_id'), [('http://app.example.invalid', AGENT_ID), (SITE, '../x')])
     def test_no_link_is_made_from_a_bad_address_or_id(self, site, agent_id):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r'^not an (agent id|https address)$'):
             message.runs_link(site, agent_id)
 
 

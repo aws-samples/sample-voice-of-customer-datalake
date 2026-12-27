@@ -134,7 +134,7 @@ def test_an_account_that_is_not_the_readers_gets_no_brief(directory, user):
 ])
 def test_a_directory_fault_is_retried_as_directory_unavailable(directory, error):
     directory(FakeDirectory(_user(), get_error=error))
-    with pytest.raises(DirectoryUnavailable, match='^admin_get_user$') as raised:
+    with pytest.raises(DirectoryUnavailable, match=r'^admin_get_user$') as raised:
         lookup_reader('dana', 'sub-dana', FlagsTable())
     assert raised.value.__cause__ is error
 

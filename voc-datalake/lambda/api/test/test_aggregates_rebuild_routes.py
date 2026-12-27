@@ -90,7 +90,8 @@ class TestTheRebuildStart:
         assert _call(api_gateway_event, lambda_context, 'POST', REBUILD, RANGE)[0] == 409
         invoke.assert_not_called()
 
-    def test_a_running_rebuild_holds_the_scope_so_a_reprocess_cannot_start(self, table, invoke):
+    @pytest.mark.usefixtures('invoke')
+    def test_a_running_rebuild_holds_the_scope_so_a_reprocess_cannot_start(self, table):
         assert rebuild_jobs.start_job(table, date_from='2026-11-01', date_to='2026-11-01', started_by='a',
                                       started_by_sub='s', now=datetime.now(UTC)) is not None
         assert reprocess_jobs.start_job(table, mode='processed', days=0, include_manual=False, started_by='x',

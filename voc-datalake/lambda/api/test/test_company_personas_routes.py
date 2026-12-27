@@ -232,7 +232,7 @@ class TestLibraryEvidenceIsTheReaders:
                 patch('shared.company_personas_routes.get_aggregates_table', return_value=object()), \
                 patch('shared.company_personas_routes.get_feedback_table', return_value=object()), \
                 patch('shared.company_personas_routes.persona_grounding.visible_ids',
-                      side_effect=lambda _reader, ids, *, workspace: [one for one in ids if one == 'fb_open']):
+                      side_effect=lambda _reader, ids, **_scope: [one for one in ids if one == 'fb_open']):
             status, body = call('POST', '/projects/p2/personas/copy', OWNER,
                                 body={'source': {'scope': 'company'}, 'persona_ids': ['cited']})
 

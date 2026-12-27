@@ -822,7 +822,7 @@ class _ErasedPersonDirectory:
     """``cognito-idp`` as the agents' memory lift reads it (shared/erasure_lift.py ``_verified_sub``): the erased
     person's one account, by their verified address; anyone else is not found."""
 
-    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict[str, Any]:
+    def admin_get_user(self, *, Username: str, **_pool: Any) -> dict[str, Any]:
         from botocore.exceptions import ClientError
 
         if Username != ERASED_EMAIL:
@@ -2499,8 +2499,8 @@ CASES: dict[tuple[str, str], RouteCase] = {
         literals={ERASURE_BASIS: 'the reason the admin typed (the legal basis rules), not a row of a workspace'},
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     # (8.00.00) The lift of a person's refusal to the engineering agents' memory: the header's workspace's own
-    # tombstone, recorded in its own AUDIT#WS#; without the header the deployment's tombstone and
-    # AUDIT#erasure_resolutions (shared/erasure_lift.py).
+    # tombstone, recorded in its own AUDIT#WS#; without the header the deployment's tombstone and the
+    # deployment's erasure resolutions row, as shared/erasure_lift.py writes them.
     ('settings_handler.py', 'POST /settings/erasure/agent-memory-lift'): RouteCase(
         no_ids="the person is the account the address names in the one user pool; the refusal lifted is the header's "
                "workspace's own tombstone: check 1 (A lifts its own, never B's or the deployment's)",

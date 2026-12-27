@@ -130,7 +130,7 @@ def test_a_partition_is_retired_by_its_own_key(partition, expected):
 
 
 def test_a_ws_key_naming_no_workspace_is_refused():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r'^not a workspace id$'):
         retired.retired_scope('WS#not-a-workspace#MCPTOKEN')
 
 

@@ -893,7 +893,7 @@ class BaseIngestor(ABC):
             why = (f"on {runs[item_id]} runs in a row" if runs[item_id] >= MAX_REFUSED_RUNS else
                    f"while its source was held back {MAX_REFUSED_RUNS - 1} runs in a row by refused items")
             kept = f"; its redacted message is kept at {kept_at[item_id]}" if item_id in kept_at else ""
-            logger.exception(f"Dropped: SQS refused {item_id} ({code}) {why}; its source keeps no raw copy{kept}")
+            logger.error(f"Dropped: SQS refused {item_id} ({code}) {why}; its source keeps no raw copy{kept}")
             self.report_set_aside(f"{item_id}: dropped, SQS refused it ({code}) {why}; "
                                   f"no raw copy was kept by the source's policy ({self._source_of(message)}){kept}")
         return first_drops

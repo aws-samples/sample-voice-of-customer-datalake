@@ -146,7 +146,8 @@ def test_a_row_that_names_another_workspace_fails_and_rebuilds_nothing(world, ru
 
 @pytest.mark.parametrize('event', [{}, {'job_id': 'rp_000000000001'}, {'job_id': 'ab_'},
                                    {'job_id': 'ab_000000000001', 'workspace_id': 'not-a-workspace'}])
-def test_an_event_it_cannot_run_is_ignored(world, run, event):
+@pytest.mark.usefixtures('world')
+def test_an_event_it_cannot_run_is_ignored(run, event):
     assert run(event) == {'status': 'ignored'}
 
 

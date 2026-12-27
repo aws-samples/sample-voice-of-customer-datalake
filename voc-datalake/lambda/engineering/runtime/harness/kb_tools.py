@@ -171,7 +171,7 @@ def build_at_opening(context: Built) -> str:
         parent = os.path.dirname(os.path.abspath(context.workspace.root))
         scratch = tempfile.mkdtemp(prefix='.voc-kb-', dir=parent)
         try:
-            os.chmod(scratch, 0o2770)   # the group `work`'s, so `code` writes the file there, and nothing else
+            os.chmod(scratch, 0o2770)  # noqa: S103 - the group `work`'s, so `code` writes the file there, and nothing else
             summary = _index(context, scratch)
             if summary.get('status') not in ('built', 'partial'):
                 outcome = f'{STEP}: no code knowledge base ({str(summary.get("reason", "refused"))[:200]})'

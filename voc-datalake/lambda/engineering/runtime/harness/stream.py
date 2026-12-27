@@ -27,7 +27,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, Self
 
 #: The longest silence of a streaming call: no event for this long and the call ends (``StreamTimedOut``).
 STREAM_IDLE_SECONDS: Final = 300
@@ -146,7 +146,7 @@ class _Reader:
         self._stream = stream
         self._queue: queue.Queue[tuple[str, Any]] = queue.Queue()
 
-    def __enter__(self) -> _Reader:
+    def __enter__(self) -> Self:
         threading.Thread(target=self._read, daemon=True).start()
         return self
 

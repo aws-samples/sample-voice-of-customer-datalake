@@ -149,7 +149,7 @@ def _publish(aggregates: Any, scope: WorkspaceScope | None, job_id: str) -> None
     try:
         if scope is None or workspace_active(scope):
             bump_data_version(aggregates, scope)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - best effort: a failed bump never replaces the job's own outcome
         logger.warning('The data version was not bumped after a rebuild', extra={
             'job_id': job_id, 'error_type': type(error).__name__})
 
@@ -176,9 +176,9 @@ def run_job(event: dict[str, Any], context: Any) -> dict[str, Any]:
         return _finish(aggregates, str(job_id), jobs.STATUS_FAILED, token, scope, WRONG_WORKSPACE_ERROR)
     try:
         return _walk(feedback, aggregates, context, job, token, scope)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - any failure ends the job failed, on its own row
         # The error's type only: a message could quote a stored value.
-        logger.error('Aggregates rebuild failed', extra={'job_id': job_id, 'error_type': type(error).__name__})
+        logger.error('Aggregates rebuild failed', extra={'job_id': job_id, 'error_type': type(error).__name__})  # noqa: TRY400 - the type only: a traceback could quote a stored value
         return _finish(aggregates, str(job_id), jobs.STATUS_FAILED, token, scope,
                        f'Rebuild failed ({type(error).__name__})')
 

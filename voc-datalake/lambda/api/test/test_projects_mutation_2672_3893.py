@@ -38,6 +38,7 @@ import hashlib
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from typing import ClassVar
 from unittest.mock import MagicMock, call, patch
 
 import pytest
@@ -394,7 +395,7 @@ class TestUpdatePersona:
     """An edit keeps the persona it replaces as a revision (8.00.00, shared/persona_history.py, its own suite
     test_persona_revisions.py against moto): what reaches ``replace_persona``, and when nothing does."""
 
-    STORED = {**PERSONA_KEY, 'persona_id': 'per_1', 'name': 'Old', 'updated_at': 'T0'}
+    STORED: ClassVar = {**PERSONA_KEY, 'persona_id': 'per_1', 'name': 'Old', 'updated_at': 'T0'}
 
     @pytest.fixture
     def replace(self, table: MagicMock) -> Iterator[MagicMock]:

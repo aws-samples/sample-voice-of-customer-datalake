@@ -78,8 +78,8 @@ def test_a_notes_object_that_cannot_be_read_is_named_and_the_rest_saved(world: W
     world.s3.delete_object(Bucket=BUCKET, Key=_key(API, 'mapper-2'))
     written = save(world)
     assert [item.subject for item in written.saved] == ['packages', 'conventions']
-    assert written.notes == (f'not read: the notes of {API} (missing, too large or refused), so what they hold is not '
-                             'saved',)
+    assert written.notes == ((f'not read: the notes of {API} (missing, too large or refused), so what they hold is '
+                              'not saved'),)
 
 
 def test_nothing_to_save_passes_and_says_why(world: World):

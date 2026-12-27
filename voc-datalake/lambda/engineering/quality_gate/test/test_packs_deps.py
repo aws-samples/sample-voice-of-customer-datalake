@@ -122,7 +122,7 @@ def _manifest(alternative: dict[str, Any], kind: str = 'setup') -> dict[str, Any
     ({'when': [{'deps_cache': '../package-lock.json'}], 'argv': ['x', '{deps}']}, 'setup', 'inside the repository'),
 ])
 def test_a_cache_alternative_off_its_rules_is_refused(alternative: dict[str, Any], kind: str, said: str) -> None:
-    with pytest.raises(PackError, match='demo.toml') as raised:
+    with pytest.raises(PackError, match=r'demo\.toml') as raised:
         parse_pack(_manifest(alternative, kind), 'demo.toml')
     assert said in str(raised.value)
 

@@ -119,7 +119,8 @@ class TestNeverCapped:
         resource.assert_not_called()
         assert table.scan()['Items'] == []
 
-    def test_without_the_env_nothing_is_read_or_written(self, table, client, monkeypatch):
+    @pytest.mark.usefixtures('table')
+    def test_without_the_env_nothing_is_read_or_written(self, client, monkeypatch):
         monkeypatch.delenv(cap.CAP_ENV)
         usage_meter.attribute(WS)
         with patch.object(cap, 'token_day_view', side_effect=AssertionError('read')) as resource, \
@@ -135,7 +136,8 @@ class TestNeverCapped:
 
 
 class TestNeverFailsACall:
-    def test_a_failed_read_and_write_are_logged_and_the_call_goes_on(self, table, client):
+    @pytest.mark.usefixtures('table')
+    def test_a_failed_read_and_write_are_logged_and_the_call_goes_on(self, client):
         usage_meter.attribute(WS)
         broken = MagicMock()
         broken.get_item.side_effect = RuntimeError('boom')
@@ -153,7 +155,7 @@ def test_converse_hands_the_refusal_on_at_once_never_retrying_it():
 
     def refused() -> str:
         calls.append(1)
-        raise cap.WorkspaceTokenCapReached()
+        raise cap.WorkspaceTokenCapReached
 
     with patch.object(converse.time, 'sleep') as sleep, pytest.raises(cap.WorkspaceTokenCapReached):
         converse.bedrock_call_with_retry(refused, max_retries=5, step_name='test')

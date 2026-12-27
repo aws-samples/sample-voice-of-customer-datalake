@@ -58,7 +58,7 @@ def client():
 
 
 @pytest.fixture
-def table(client):
+def table(client):  # noqa: ARG001 - in client's moto
     """voc-aggregates, where the secret's lease lives (inside ``client``'s moto)."""
     return create_pk_sk_table('test-aggregates', boto3.resource('dynamodb', region_name='us-east-1'))
 

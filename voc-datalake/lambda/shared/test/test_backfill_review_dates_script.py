@@ -146,7 +146,7 @@ def test_an_item_keyed_between_the_scan_and_the_write_is_skipped_not_overwritten
 
 def test_a_malformed_workspace_id_is_refused_before_anything_is_read(backfill, tables):
     feedback, aggregates = tables
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r'^not a workspace id$'):
         backfill.run(feedback, aggregates, apply=True, only='ws_nope')
 
 

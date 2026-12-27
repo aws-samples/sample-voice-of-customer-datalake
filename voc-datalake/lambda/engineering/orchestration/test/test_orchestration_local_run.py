@@ -187,4 +187,5 @@ def test_a_stored_7_47_understand_runs_its_remember_the_repository_step_and_save
                           }, text
     [flow_line] = [line for line in lines if line.startswith('flow: ')]
     assert 'mapper done, reduce done, understander done, memory done' in flow_line, text
-    assert code == 1 and lines[-1] == 'result: did not reach its end; every blocking assertion passed', text
+    assert code == 1, text
+    assert lines[-1] == 'result: did not reach its end; every blocking assertion passed', text

@@ -127,8 +127,8 @@ class TestAPass:
                 set_watermark_fn=store.__setitem__, frequency_minutes=60, format_fn=_format,
                 collect_fn=lambda _app: StoppedForTime(reviews(1), started=2, total=5, resume=PLACE),
                 on_warning=warnings.append))
-        assert warnings == ["MyApp: collection stopped before the time limit after 2 of 5 storefronts; its next due "
-                            "run goes on from where it stopped"]
+        assert warnings == [("MyApp: collection stopped before the time limit after 2 of 5 storefronts; its next due "
+                             "run goes on from where it stopped")]
 
 
 class TestTheScope:

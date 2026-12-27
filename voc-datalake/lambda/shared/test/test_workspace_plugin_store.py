@@ -66,7 +66,7 @@ class TestTheSharedSecretStore:
         client, put = MagicMock(), MagicMock()
         client.get_secret_value.return_value = {'SecretString': '{}'}
         with pytest.raises(RuntimeError, match='read'):
-            SharedSecretStore(StoreClients('arn:shared', client, None, put, lambda: MagicMock())).write({'a_b': 'd'})
+            SharedSecretStore(StoreClients('arn:shared', client, None, put, MagicMock)).write({'a_b': 'd'})
         unleased = SharedSecretStore(StoreClients('arn:shared', client, None, put))
         unleased.read()
         with pytest.raises(ConfigurationError):

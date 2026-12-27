@@ -235,7 +235,7 @@ def test_a_run_cut_short_keeps_the_last_complete_figures(tables):
     handle_event({}, _rollup(tables))
     before = _written(tables)
     with patch.object(handler, 'RESERVE_SECONDS', 0.0):
-        outcome = handle_event({}, _rollup(tables, remaining=lambda: 0.0, hand_over=lambda event: None))
+        outcome = handle_event({}, _rollup(tables, remaining=lambda: 0.0, hand_over=lambda _event: None))
     assert (outcome['kept'], outcome['written'], outcome['handed_over']) == (1, 0, ACME)
     after = _written(tables)
     assert after['ADOPTION#ROLLUP'] == before['ADOPTION#ROLLUP']

@@ -85,7 +85,8 @@ def _written_details() -> dict[str, set[str]]:
             if name != 'append_event' or detail is None:
                 continue
             action = node.args[2] if len(node.args) > 2 else None
-            assert isinstance(action, ast.Constant) and isinstance(action.value, str), relative
+            assert isinstance(action, ast.Constant), relative
+            assert isinstance(action.value, str), relative
             assert isinstance(detail, ast.Dict), relative
             keys = {key.value for key in detail.keys if isinstance(key, ast.Constant) and isinstance(key.value, str)}
             assert len(keys) == len(detail.keys), relative

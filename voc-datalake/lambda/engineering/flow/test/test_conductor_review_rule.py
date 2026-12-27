@@ -9,6 +9,7 @@ Y11's meaning (the pages of the repository's pull requests)."""
 from __future__ import annotations
 
 import copy
+import itertools
 from typing import Any
 
 from engineering.flow.conductor import (
@@ -53,7 +54,7 @@ def _mapped(*roles: str) -> dict[str, Any]:
     steps = [(f's{n}', 'agent', {'role': role}) for n, role in enumerate(roles)]
     ids = ['map', *(step for step, _kind, _params in steps), 'r']
     return _definition([START, ('map', 'map', {'shard_by': 'pr_pages', 'shard_cap': 3}), *steps, ('r', 'reduce', {}),
-                        END], [('start', 'map'), *zip(ids, ids[1:], strict=False), ('r', 'end')])
+                        END], [('start', 'map'), *itertools.pairwise(ids), ('r', 'end')])
 
 
 def _plan(definition: dict[str, Any], **board: Any) -> Plan:

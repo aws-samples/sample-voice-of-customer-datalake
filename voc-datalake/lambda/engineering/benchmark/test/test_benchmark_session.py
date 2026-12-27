@@ -105,8 +105,8 @@ class _Runner:
         if self.answer is not None:
             return self.answer
         command, cwd, env = _unwrapped(list(argv))
-        done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout_seconds,
-                              check=False)
+        done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True,  # noqa: S603 - the check's own argv as the harness hands it to the runner, no shell
+                              timeout=timeout_seconds, check=False)
         return {'exit_code': done.returncode, 'stdout_tail': done.stdout, 'stderr_tail': done.stderr,
                 'timed_out': False}
 
@@ -196,7 +196,7 @@ def test_the_command_writes_its_scorecards_once_at_the_requests_key(tmp_path: Pa
     monkeypatch.setattr(benchmark_cmd, 'measure', lambda request, **_: json.dumps({'k': request.role}).encode())
     s3 = _S3({'req': _request().to_body()})
     code = benchmark_cmd.run_benchmark('req', {'VOC_WORKSPACE_BUCKET': 'voc-eng-workspace'}, s3=s3,
-                                       bedrock=lambda: object(), runner=_Runner())
+                                       bedrock=object, runner=_Runner())
     assert code == 0
     [put] = s3.puts
     assert (put['Key'], put['IfNoneMatch'], put['Body']) == (RESULT_KEY, '*', b'{"k": "fixer"}')
@@ -206,6 +206,6 @@ def test_the_command_writes_its_scorecards_once_at_the_requests_key(tmp_path: Pa
 def test_a_request_off_its_shape_writes_nothing_and_says_so(capsys: pytest.CaptureFixture[str]) -> None:
     s3 = _S3({'req': _request().to_body().replace(b'voc-bench-request/1', b'other')})
     code = benchmark_cmd.run_benchmark('req', {'VOC_WORKSPACE_BUCKET': 'voc-eng-workspace'}, s3=s3,
-                                       bedrock=lambda: object(), runner=_Runner())
+                                       bedrock=object, runner=_Runner())
     assert (code, s3.puts) == (benchmark_cmd.EXIT_FAILED, [])
     assert capsys.readouterr().err == 'the benchmark could not run: BenchmarkError\n'

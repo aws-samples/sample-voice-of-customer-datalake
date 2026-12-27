@@ -78,7 +78,7 @@ class Check:
     remaining: Callable[[], float] = field(default=lambda: float('inf'))
     monotonic: Callable[[], float] = time.monotonic
     #: Starts the next invocation with an event (the function's own async invoke).
-    hand_over: Callable[[dict[str, Any]], Any] = field(default=lambda event: None)
+    hand_over: Callable[[dict[str, Any]], Any] = field(default=lambda _event: None)
 
 
 def _active_workspaces(table: Any) -> list[WorkspaceScope]:

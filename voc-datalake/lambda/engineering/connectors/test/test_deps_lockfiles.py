@@ -323,7 +323,7 @@ def test_the_index_file_keeps_the_locked_versions_with_their_checksum_and_yanked
 
 def test_an_index_that_lacks_a_locked_version_or_gives_another_checksum_refuses() -> None:
     crate = CrateIndex('serde', 'index/se/rd/serde', 'https://index.crates.io/se/rd/serde', {'1.0.210': CHECKSUM})
-    with pytest.raises(EntryRefused, match='has no serde 1.0.210'):
+    with pytest.raises(EntryRefused, match=r'has no serde 1\.0\.210'):
         index_lines(crate, b'')
     with pytest.raises(EntryRefused, match='another checksum'):
         index_lines(crate, json.dumps({'vers': '1.0.210', 'cksum': 'f' * 64}).encode())

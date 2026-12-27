@@ -93,7 +93,6 @@ from engineering.agent_memory.model import (
 from engineering.agent_memory.recall import DEFAULT_MAX_CHARS, DEFAULT_MAX_MEMORIES, Candidate, Recall, assemble
 from engineering.agent_memory.repository import (
     CREATED,
-    FORGOTTEN,
     REPOSITORY_FACT,
     RUN_AUTHOR_PREFIX,
     SUPERSEDED,
@@ -117,7 +116,7 @@ from shared.legal_basis import required_legal_basis
 PROPOSED, ACTIVE, ARCHIVED = 'proposed', 'active', 'archived'
 #: A version's status.
 DRAFT, APPROVED = 'draft', 'approved'
-FORGOTTEN, RESTORED = 'forgotten', 'restored'
+FORGOTTEN, RESTORED = 'forgotten', 'restored'   # (FORGOTTEN: also the repository save's outcome, the same word)
 #: Per scope and connection (a person's: per person and connection): live memories, and memories in all.
 MAX_PER_SCOPE: Final = 200
 MAX_STORED_PER_SCOPE: Final = 500

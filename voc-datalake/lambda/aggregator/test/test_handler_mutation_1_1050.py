@@ -310,8 +310,8 @@ class TestTheHandlerReportsPerRecordThroughItsBatchProcessor:
 
         assert response == {'batchItemFailures': []}
         # seven counters (no urgent row for a low-urgency item; 8.00.00's source, category and sentiment row
-        # among them), the three profile rows and the running average, then ONE data_version bump for the batch
-        # (shared/data_version.py)
+        # among them), the three profile rows and the running average, then ONE data_version bump for the batch,
+        # as shared/data_version.py counts it
         assert table.update_item.call_count == 12
         assert table.update_item.call_args.kwargs['Key'] == {'pk': 'METRIC#meta', 'sk': 'data_version'}
 

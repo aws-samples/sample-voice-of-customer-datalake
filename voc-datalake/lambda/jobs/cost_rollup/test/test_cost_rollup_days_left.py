@@ -48,14 +48,14 @@ def _calls(world: World, pk: str) -> dict[str, int]:
 
 def _every_day(rows: list[Any]) -> Logs:
     """Each day queried answers the same ``rows``."""
-    return Logs(GROUPS, lambda query: ('Complete', rows))
+    return Logs(GROUPS, lambda _query: ('Complete', rows))
 
 
 class TestAWorkspaceNoLongerActive:
     def test_with_its_own_row_of_the_day_it_is_not_counted_again(self, world):
         """The delete's fence: the day was rolled up while BIRCH was active (its row), and again once it is deleting."""
         logs = Logs(GROUPS, by_day({YESTERDAY: [usage(ACME, calls=1), usage(BIRCH, calls=4)]}))
-        handle_event({'days': [YESTERDAY]}, world.rollup(logs, is_active=lambda scope: True))
+        handle_event({'days': [YESTERDAY]}, world.rollup(logs, is_active=lambda _scope: True))
         assert _calls(world, f'WS#{BIRCH}#COST') == {YESTERDAY: 4}
 
         outcome = handle_event({'days': [YESTERDAY]}, world.rollup(logs))   # BIRCH no longer active

@@ -78,7 +78,7 @@ class TestPages:
         assert page_arguments({}) == (1, MAX_PAGE_LINES)
         assert page_arguments({'offset': 7, 'limit': 9_000}) == (7, MAX_PAGE_LINES)
         for bad in ({'offset': 0}, {'offset': True}, {'offset': '3'}, {'limit': 0}, {'limit': 2.5}):
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match=r'^(offset|limit) is a '):
                 page_arguments(bad)
 
 
@@ -136,6 +136,7 @@ class PagingRunner(FakeRunner):
                 'stdout_bytes': self.reported or len(self.stdout.encode()), 'stderr_bytes': 0, 'exec_id': 'e' * 32}
 
     def output(self, exec_id: str, stream: str, offset: int) -> dict[str, Any]:
+        assert exec_id == 'e' * 32   # (the exec its run answered)
         data = self.stdout.encode() if stream == 'stdout' else b''
         chunk = data[offset:offset + self.page_bytes]
         end = offset + len(chunk)

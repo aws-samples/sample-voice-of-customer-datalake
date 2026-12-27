@@ -133,10 +133,11 @@ def _put_mark(aggregates: Any, scope: WorkspaceScope | None, *, all_scopes: bool
     try:
         aggregates.put_item(Item={**key, 'at': now, 'by': 'backfill_review_dates', 'all_scopes': all_scopes},
                             ConditionExpression='attribute_not_exists(pk)')
-        return True
     except ClientError as error:
         if not _is_conditional_failure(error):
             raise
+    else:
+        return True
     if all_scopes:
         aggregates.update_item(Key=key, UpdateExpression='SET all_scopes = :t, all_scopes_at = :at',
                                ExpressionAttributeValues={':t': True, ':at': now})

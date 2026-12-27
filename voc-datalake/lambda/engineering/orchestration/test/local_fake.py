@@ -230,14 +230,16 @@ class Host(bug_hunt.GitHost):
         read as the bug hunt's host answers it."""
         if kind != 'pull_request_files':
             return super().read(connection_id, kind, target, cursor, branch)
-        assert (connection_id, target, cursor) == ('conn-1', str(REVIEWED), '1')
+        if (connection_id, target, cursor) != ('conn-1', str(REVIEWED), '1'):
+            raise AssertionError(f'a read of another pull request page: {(connection_id, target, cursor)}')
         files = [{'path': path, 'previous_path': None, 'status': 'added', 'patch': '', 'patch_cut': False}
                  for path in self.changed[:PULL_REQUEST_FILES_PAGE]]
         return ReadPage(content=json.dumps({'pull_request': REVIEWED, 'files': files, 'page': 1, 'last_page': 1}),
                         next_cursor=None)
 
     def post_comment(self, connection_id: str, on: CommentTarget, number: int, body: str) -> str:
-        assert connection_id == 'conn-1'
+        if connection_id != 'conn-1':
+            raise AssertionError(f'a comment on another connection: {connection_id}')
         self.comments.append({'on': on, 'number': number, 'body': body})
         return f'https://github.com/{bug_hunt.REPOSITORY}/pull/{number}#issuecomment-{len(self.comments)}'
 

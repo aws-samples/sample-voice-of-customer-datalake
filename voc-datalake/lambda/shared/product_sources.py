@@ -476,10 +476,11 @@ def put_source(table: Any, project_id: str, row: Mapping[str, Any], *, workspace
         try:
             transact_project_writes(table, _counted_put(table, project_id, row, revision, workspace=workspace),
                                     workspace=workspace)
-            return
         except ClientError as error:
             if not _lost_the_race(table, project_id, error, workspace=workspace):
                 raise
+        else:
+            return
     raise ServiceUnavailableError(BUSY_SOURCES, code='busy')
 
 

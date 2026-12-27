@@ -206,8 +206,8 @@ class TestTheWorkspacesSenderRows:
         assert _sources(watermarks) & rows == set()
         assert _directory(aws, default) == set()
 
-    def test_a_listing_of_before_the_upgrade_goes_too_and_no_other_listing_row_does(self, aws, watermarks,
-                                                                                   worker_context):
+    @pytest.mark.usefixtures('watermarks')
+    def test_a_listing_of_before_the_upgrade_goes_too_and_no_other_listing_row_does(self, aws, worker_context):
         """8.00.00, G164: a sender's row listed in the watermarks' listing before the upgrade (still there until its
         ``ttl``) is deleted with the senders' own; another address's and another plugin's listing rows stay."""
         from shared.email_intake_keys import legacy_sender_directory_key

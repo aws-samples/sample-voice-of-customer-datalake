@@ -110,7 +110,8 @@ def test_a_review_start_names_no_commit(broker: Broker) -> None:
     assert (broker.sent, _meta()) == ([], None)
 
 
-def test_a_review_on_another_repositorys_address_is_refused_before_anything_is_written(broker: Broker) -> None:
+@pytest.mark.usefixtures('broker')
+def test_a_review_on_another_repositorys_address_is_refused_before_anything_is_written() -> None:
     # (runs.start checks the review again: a host it cannot address it on is no review)
     with pytest.raises(RuntimeRefused, match='a review is a pull request of the run'):
         _start(host='bitbucket')

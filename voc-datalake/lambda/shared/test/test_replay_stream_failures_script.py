@@ -109,7 +109,7 @@ def test_a_readable_range_names_each_images_day_in_its_scope_and_stops_at_its_en
     assert replay.windows(plan) == [(None, ('2026-01-15', '2026-03-09')), (A, ('2026-02-20', '2026-03-09'))]
 
 
-@pytest.mark.parametrize('streams_trimmed, arrived', [
+@pytest.mark.parametrize(('streams_trimmed', 'arrived'), [
     (False, NOW - timedelta(days=3)),   # older than the stream keeps: not even asked
     (True, NOW - timedelta(hours=2)),   # the stream answers it trimmed
 ])

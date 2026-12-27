@@ -52,7 +52,7 @@ from shared.exceptions import ConflictError
 #: The key Secrets Manager generates into the secret (``generateStringKey`` in lib/stacks/ingestion-stack.ts).
 GENERATED_KEY: Final = 'placeholder'
 #: The ingestion stack's outputs naming the secret and the release's plugin ids (lib/stacks/ingestion-stack.ts).
-SECRET_OUTPUT: Final = 'ApiSecretsArn'
+SECRETS_ARN_OUTPUT: Final = 'ApiSecretsArn'
 PLUGINS_OUTPUT: Final = 'LoadedPlugins'
 #: The core stack's output naming voc-aggregates, where the secret's lease lives (lib/stacks/core-stack.ts).
 TABLE_OUTPUT: Final = 'AggregatesTableName'
@@ -161,7 +161,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """The command line: a dry run unless ``--apply``."""
     parser = argparse.ArgumentParser(description="List the shared plugin secret's keys that no plugin reads.")
     parser.add_argument('--apply', action='store_true', help='remove them from the secret (default: dry run)')
-    parser.add_argument('--secret-arn', help=f'the secret (default: the stack output {SECRET_OUTPUT})')
+    parser.add_argument('--secret-arn', help=f'the secret (default: the stack output {SECRETS_ARN_OUTPUT})')
     parser.add_argument('--plugins', help=f'comma-separated plugin ids (default: the stack output {PLUGINS_OUTPUT})')
     parser.add_argument('--stack', default='VocIngestionStack', help='ingestion stack holding those outputs')
     parser.add_argument('--core-stack', default='VocCoreStack',
@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
 
     aws = boto3.session.Session(region_name=options.region)
     cloudformation = aws.client('cloudformation')
-    secret_id = options.secret_arn or stack_output(cloudformation, options.stack, SECRET_OUTPUT, 'pass --secret-arn')
+    secret_id = options.secret_arn or stack_output(cloudformation, options.stack, SECRETS_ARN_OUTPUT, 'pass --secret-arn')
     listed = options.plugins or stack_output(cloudformation, options.stack, PLUGINS_OUTPUT, 'pass --plugins')
     plugins = [plugin.strip() for plugin in listed.split(',') if plugin.strip()]
     lease_table = None

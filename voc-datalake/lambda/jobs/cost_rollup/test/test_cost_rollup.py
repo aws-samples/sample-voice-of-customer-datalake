@@ -575,20 +575,20 @@ def _over(threshold: int) -> tuple[str, ...]:
     """The clauses of a line whose input is over ``threshold``: each combination of the input fields present, summing
     those (the query text the rollup sends, written out)."""
     return (
-        f'(ispresent(input_tokens) and ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
-        f'(input_tokens + cache_read_tokens + cache_write_tokens) > {threshold})',
-        f'(ispresent(input_tokens) and ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
-        f'(input_tokens + cache_read_tokens) > {threshold})',
-        f'(ispresent(input_tokens) and not ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
-        f'(input_tokens + cache_write_tokens) > {threshold})',
-        f'(ispresent(input_tokens) and not ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
-        f'(input_tokens) > {threshold})',
-        f'(not ispresent(input_tokens) and ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
-        f'(cache_read_tokens + cache_write_tokens) > {threshold})',
-        f'(not ispresent(input_tokens) and ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
-        f'(cache_read_tokens) > {threshold})',
-        f'(not ispresent(input_tokens) and not ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
-        f'(cache_write_tokens) > {threshold})',
+        (f'(ispresent(input_tokens) and ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+         f'(input_tokens + cache_read_tokens + cache_write_tokens) > {threshold})'),
+        (f'(ispresent(input_tokens) and ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
+         f'(input_tokens + cache_read_tokens) > {threshold})'),
+        (f'(ispresent(input_tokens) and not ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+         f'(input_tokens + cache_write_tokens) > {threshold})'),
+        (f'(ispresent(input_tokens) and not ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
+         f'(input_tokens) > {threshold})'),
+        (f'(not ispresent(input_tokens) and ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+         f'(cache_read_tokens + cache_write_tokens) > {threshold})'),
+        (f'(not ispresent(input_tokens) and ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
+         f'(cache_read_tokens) > {threshold})'),
+        (f'(not ispresent(input_tokens) and not ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+         f'(cache_write_tokens) > {threshold})'),
     )
 
 

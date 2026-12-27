@@ -94,7 +94,8 @@ def test_a_conversation_near_its_input_budget_is_compacted_in_place_and_goes_on(
     asked = summary_call['messages'][0]['content'][0]['text']
     assert opened('conversation', w.session.context.fence) in asked
     assert asked.endswith(SUMMARY_ASK)
-    assert '[tool call read_file t1]' in asked and LONG not in asked   # (the long reply is in the kept part)
+    assert '[tool call read_file t1]' in asked
+    assert LONG not in asked   # (the long reply is in the kept part)
     # The new conversation: one message, the opening, the summary with the files from the tool calls, the kept part.
     [first] = after['messages']
     text = first['content'][0]['text']

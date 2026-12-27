@@ -31,7 +31,8 @@ def test_the_platform_records_a_coachs_version_once_as_itself(store: SkillStore)
     recorded = store.record_benchmark(WS, CONN, 'fixer', 1, GAINED, PlatformStep(), 'Measured in a session of its own.')
     assert recorded.benchmark_run is not None
     assert (recorded.benchmark_run.by, recorded.benchmark_run.by_kind) == (BENCHMARK_STEP, 'platform')
-    assert recorded.benchmark_passed and recorded.status == 'proposed'   # (an administrator still accepts it)
+    assert recorded.benchmark_passed
+    assert recorded.status == 'proposed'   # (an administrator still accepts it)
     log = row(store, CONN, 'LOG#000001#benchmarked')
     assert (log['by']['S'], log['comment']['S']) == (BENCHMARK_STEP, 'Measured in a session of its own.')
     stored = json.loads(row(store, CONN, 'VER#000001')['benchmark_run']['S'])

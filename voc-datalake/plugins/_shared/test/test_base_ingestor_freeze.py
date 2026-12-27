@@ -348,7 +348,8 @@ def test_on_workspaces_a_run_naming_no_workspace_is_refused_before_any_read(work
 
 
 @pytest.mark.parametrize('value', ['True', 'true ', '', 'false'])
-def test_only_the_switchs_one_value_closes_the_deployment_wide_path(workspaces, monkeypatch, value):
+@pytest.mark.usefixtures('workspaces')
+def test_only_the_switchs_one_value_closes_the_deployment_wide_path(monkeypatch, value):
     monkeypatch.setenv('PROJECTS_RESOLVE', value)
     run = MagicMock(return_value={'status': 'success'})
     with patch.object(base_ingestor, 'metrics'):

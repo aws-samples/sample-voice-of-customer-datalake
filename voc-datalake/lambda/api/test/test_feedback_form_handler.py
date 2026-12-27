@@ -1182,10 +1182,13 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         mock_aggregates.get_item.return_value = {
             'Item': _form_with_legacy_brand(brand_name='')
         }
+        class Throttled(Exception):
+            pass
+
         def update_item(**kwargs):
             # The form's daily count goes through (shared/form_submission_cap.py); the anchor fails.
             if not kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
-                raise Exception('Throttled')
+                raise Throttled('Throttled')
             return {}
 
         mock_aggregates.update_item.side_effect = update_item

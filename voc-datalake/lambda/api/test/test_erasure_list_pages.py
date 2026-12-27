@@ -88,7 +88,8 @@ def test_a_window_s_replay_shows_through_the_owed_row(table, listed):
                                'updated_at': '2026-12-02T03:00:00Z'}
 
 
-def test_a_cursor_that_is_no_job_id_is_refused(table, listed):
+@pytest.mark.usefixtures('table')
+def test_a_cursor_that_is_no_job_id_is_refused(listed):
     status, body = listed('WS#other')
     assert (status, body['success']) == (400, False)
 

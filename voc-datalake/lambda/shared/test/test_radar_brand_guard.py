@@ -115,18 +115,18 @@ class TestTheBrandListSave:
         # Saved again since the read: a stamp the read never saw (set by hand, so no clock can make the two equal).
         table.put_item({**plugin_config_key(SCOPE, 'webscraper'), 'configs': _list(None, None),
                         'updated_at': 'a later save', 'updated_by': SUB})
-        with patch.object(radar_brand_guard, 'read_guarded_configs', side_effect=[read]):
-            with pytest.raises(ConflictError) as raised:
-                guard_brand_list(table, {'other'}, set())
+        with patch.object(radar_brand_guard, 'read_guarded_configs', side_effect=[read]), \
+                pytest.raises(ConflictError) as raised:
+            guard_brand_list(table, {'other'}, set())
         assert str(raised.value) == BRANDS_CHANGED
         assert _guard(table) == {}
 
     def test_another_brand_save_since_the_read_cancels_it(self, table):
         read = read_guarded_configs(table)
         guard_brand_list(table, {'other'}, set())
-        with patch.object(radar_brand_guard, 'read_guarded_configs', side_effect=[read]):
-            with pytest.raises(ConflictError) as raised:
-                guard_brand_list(table, {'rival-co'}, set())
+        with patch.object(radar_brand_guard, 'read_guarded_configs', side_effect=[read]), \
+                pytest.raises(ConflictError) as raised:
+            guard_brand_list(table, {'rival-co'}, set())
         assert str(raised.value) == BRANDS_CHANGED
         assert _guard(table)['brands'] == ['other']
 
