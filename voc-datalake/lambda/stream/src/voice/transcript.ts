@@ -13,6 +13,8 @@
  *   its text anyway is moved to the turn's citations the same way and removed from the text (`keepCitations`), so no
  *   id is read aloud or shown. Text shaped like a tool call is dropped from the turn's joined text (tool-shaped.ts),
  *   so one split across two text events goes too.
+ *   A turn whose call was not made for the cost caps (8.00.00) is marked `citations_skipped`, and the transcript
+ *   document says so on it (lambda/shared/voice_transcripts.py).
  *   What a caption or a citation says stays within the wire schema's bounds (protocol.ts `MAX_CAPTION_CHARS`, the
  *   ellipsis of a clipped one included, and `MAX_CITED_IDS` at a time).
  * - A rollover (`keepPartial`): the old stream's FINAL text of the turn just spoken never arrives, so the persona's
@@ -29,13 +31,15 @@ import { withoutToolShaped } from './tool-shaped.js';
 
 type Role = 'user' | 'assistant';
 
-/** One turn as a transcript part stores it. */
+/** One turn as a transcript part stores it (`citations_skipped`, 8.00.00: its citation call was not made, its cost
+ *  would have passed the session's or the month's cap; present only then). */
 export interface TranscriptTurn {
   role: Role;
   text: string;
   at: string;
   interrupted: boolean;
   feedback_ids: string[];
+  citations_skipped?: true;
 }
 
 interface Turn {
@@ -46,7 +50,11 @@ interface Turn {
   speculative: string[];
   interrupted: boolean;
   feedbackIds: string[];
+  citationsSkipped: boolean;
 }
+
+/** What a turn whose citation call was not made carries. */
+const SKIPPED_MARK: Pick<TranscriptTurn, 'citations_skipped'> = { citations_skipped: true };
 
 /** A session's turns at most (a 15-minute interview has far fewer); later ones are captioned, not kept. */
 const MAX_TURNS = 400;
@@ -89,6 +97,7 @@ export class Transcript {
     if (this.turns.length >= MAX_TURNS) return undefined;
     const turn: Turn = {
       turn: this.turns.length + 1, role, at: this.now(), final: [], speculative: [], interrupted: false, feedbackIds: [],
+      citationsSkipped: false,
     };
     this.turns.push(turn);
     return turn;
@@ -139,6 +148,12 @@ export class Transcript {
     return found?.role === 'assistant' ? this.addCitations(found, ids) : [];
   }
 
+  /** The persona turn `turn`'s citation call was not made: its cost would have passed a cap (the turn says so). */
+  skipCitations(turn: number): void {
+    const found = this.turns[turn - 1];
+    if (found?.role === 'assistant') found.citationsSkipped = true;
+  }
+
   /** One citation call for `turn` is over (answered, empty or failed). */
   settle(turn: number): void {
     const left = (this.pending.get(turn) ?? 0) - 1;
@@ -187,8 +202,9 @@ export class Transcript {
     const until = all ? this.turns.length : held;
     const settled = this.turns.slice(this.taken, until);
     this.taken = until;
-    return settled.map((turn) => ({
+    return settled.map((turn): TranscriptTurn => ({
       role: turn.role, text: textOf(turn), at: turn.at, interrupted: turn.interrupted, feedback_ids: turn.feedbackIds,
+      ...(turn.citationsSkipped ? SKIPPED_MARK : {}),
     })).filter((turn) => turn.text !== '' || turn.feedback_ids.length > 0);
   }
 

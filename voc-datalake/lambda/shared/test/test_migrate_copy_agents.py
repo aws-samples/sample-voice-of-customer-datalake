@@ -47,10 +47,10 @@ ROWS = [
     {'pk': f'WORKFLOW#{WORKFLOW}', 'sk': 'REV#000001', 'workflow_id': WORKFLOW,
      'definition': '{"schema": "voc-workflow/1", "steps": []}'},
 ]
-#: Not this step's: an agent's run (agent_runs, a blocker), a seed marker (kept), a plan (kept).
+#: Not this step's: an agent's run (agent_runs, a blocker), a plan (kept). The seed markers are this step's own
+#: family (``agent_seed``, test_migrate_copy_agent_seed.py).
 LEFT = [
     {'pk': f'AGENT#{AGENT}', 'sk': 'RUN#ar_0123456789abcd', 'status': 'done'},
-    {'pk': 'AGENTSEED#bug-fixer', 'sk': 'META', 'state': 'done', 'seeded_at': '2026-01-01T00:00:00+00:00'},
     {'pk': 'PLAN#p1', 'sk': 'META', 'title': 'a plan'},
 ]
 

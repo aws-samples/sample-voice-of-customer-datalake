@@ -166,7 +166,7 @@
     "all": "Toutes les catégories",
     "some": "Surveille : {{list}}",
     "sources": "Uniquement ces sources",
-    "sourcesHint": "N'en cochez aucune pour surveiller toutes les sources. Un déclencheur de seuil compte toutes les sources : il n'est donc pas proposé avec des sources."
+    "sourcesHint": "N'en cochez aucune pour surveiller toutes les sources. Un déclencheur de seuil compte toutes les sources : il n'est donc pas proposé avec des sources. Utilisez le déclencheur Nouveaux avis, qui ne compte que ces sources."
   },
   "list": {
     "createHint": "Il est créé désactivé avec sa propre copie modifiable du workflow « Avis → Prototype ». Configurez les déclencheurs et le workflow, puis activez-le.",
@@ -313,7 +313,7 @@
       "subcategory": "Sous-catégorie"
     },
     "engineeringHint": "Ce qui réveille l'agent d'ingénierie. Une exécution à la fois, et jamais deux exécutions pour le même ticket.",
-    "thresholdWithSources": "Un seuil compte toutes les sources : supprimez-le, ou videz les sources dans l'onglet Paramètres.",
+    "thresholdWithSources": "Un seuil compte toutes les sources : utilisez le déclencheur Nouveaux avis, qui ne compte que les sources choisies, ou videz les sources dans l'onglet Paramètres.",
     "label": "Étiquette",
     "labelHint": "Sur un dépôt public, un ticket ne lance une exécution qu'avec cette étiquette, qu'ajoute un mainteneur.",
     "lookbackDays": "Période (jours)",

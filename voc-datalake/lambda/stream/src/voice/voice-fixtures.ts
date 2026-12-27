@@ -9,6 +9,7 @@ import type { RelayMessage, VoiceEndReason } from './protocol.js';
 import type { MonthTotals, SessionUsage, VoiceStore } from './store.js';
 import type { ClientChannel, Clock } from './voice-session.js';
 import type { CitationModel } from './turn-citations.js';
+import type { CallTokens, TextAnswer } from '../bedrock/answer-text.js';
 
 export const SESSION_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 export const PROJECT_ID = 'proj_1';
@@ -259,28 +260,33 @@ export function productInput(overrides: Record<string, unknown> = {}): Record<st
 }
 
 /** A call that never answers. */
-function neverAnswered(): Promise<string> {
-  return new Promise<string>(() => {
+function neverAnswered(): Promise<TextAnswer> {
+  return new Promise<TextAnswer>(() => {
     // (neither resolved nor rejected)
   });
 }
+
+/** A call that spent nothing. */
+const NO_TOKENS: CallTokens = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 /** The citation model in a test (7.627.00): each call answers the next queued reply ('[]' when none is queued), only
  *  once `release` is called when `later` is set, or never when `hang` is set (a timeout); what it was asked is kept. */
 export class FakeCitations implements CitationModel {
   readonly asked: Array<{ modelId: string; system: string; user: string; signal: AbortSignal }> = [];
   replies: string[] = [];
+  /** What each answered call spent (8.00.00: its cost goes on the session's meter); none by default. */
+  tokens: CallTokens = NO_TOKENS;
   hang = false;
   later = false;
   private readonly held: Array<() => void> = [];
 
-  ask(modelId: string, system: string, user: string, signal: AbortSignal): Promise<string> {
+  ask(modelId: string, system: string, user: string, signal: AbortSignal): Promise<TextAnswer> {
     this.asked.push({ modelId, system, user, signal });
     // (a call that never answers: the citer's timeout settles it)
     if (this.hang) return neverAnswered();
-    const reply = this.replies.shift() ?? '[]';
-    if (!this.later) return Promise.resolve(reply);
-    return new Promise<string>((resolve) => { this.held.push(() => { resolve(reply); }); });
+    const answer: TextAnswer = { text: this.replies.shift() ?? '[]', tokens: this.tokens };
+    if (!this.later) return Promise.resolve(answer);
+    return new Promise<TextAnswer>((resolve) => { this.held.push(() => { resolve(answer); }); });
   }
 
   /** Every call held by `later` answers now. */

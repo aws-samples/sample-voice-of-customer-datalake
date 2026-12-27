@@ -29,3 +29,20 @@ describe('Meter', () => {
     expect(centsOf(meter.costMicroUsd())).toBeCloseTo(0.27, 6);
   });
 });
+
+describe('Meter\'s calls beside Nova Sonic (8.00.00: the citation calls)', () => {
+  it('adds each call\'s cost to the session\'s, never to its Nova Sonic tokens', () => {
+    const meter = new Meter(pricesFor('amazon.nova-2-5-sonic', 'us-west-2'));
+    meter.record(0, { speech_in: 157, speech_out: 143, text_in: 953, text_out: 41 });
+    meter.addCall(5100);
+    meter.addCall(299.2);
+    expect([meter.costMicroUsd(), meter.tokens()]).toStrictEqual([
+      2733 + 5100 + 300, { speech_in: 157, speech_out: 143, text_in: 953, text_out: 41 }]);
+  });
+
+  it('counts a negative call as nothing', () => {
+    const meter = new Meter(pricesFor('amazon.nova-2-5-sonic', 'us-west-2'));
+    meter.addCall(-40);
+    expect(meter.costMicroUsd()).toBe(0);
+  });
+});
