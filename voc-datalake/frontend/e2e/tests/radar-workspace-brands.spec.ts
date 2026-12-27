@@ -160,7 +160,7 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
   })
 
   test('in acme another key is refused with the server\'s words; deployment-wide it is saved as before', async () => {
-    const scraper = (id: string) => ({ scraper: { id, name: id, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: DEPLOYMENT_BRAND.key } })
+    const scraper = (id: string) => ({ mode: 'create', scraper: { id, name: id, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: DEPLOYMENT_BRAND.key } })
     const refused = await apiCall('admin', 'POST', '/scrapers', scraper(API_IDS.refused), { workspace })
     expect([refused.status, errorOf(refused.body)]).toStrictEqual([400, NOT_IN_WORKSPACE])
     expect(await scraperIdsNamed(API_IDS.refused)).toStrictEqual([])
@@ -181,7 +181,9 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
 
   test('in acme, removing a brand a saved scraper names is refused with the server\'s words; once no source names it, it goes', async ({ page }, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', 'the Radar brand list is admin-only')
-    const naming = { scraper: { id: API_IDS.naming, name: API_IDS.naming, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: RIVAL.key } }
+    const naming = { mode: 'create', scraper: { id: API_IDS.naming, name: API_IDS.naming, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: RIVAL.key } }
+    // A create (mode required since 8.00.00): one a crashed earlier run left goes first (a delete of none is a 200).
+    await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(API_IDS.naming)}`, undefined, { workspace })
     expect((await apiCall('admin', 'POST', '/scrapers', naming, { workspace })).status).toBe(200)
     // Only this test's scraper names Rival Co. (the UI test's, and any a crashed earlier run left, removed).
     const others = (await scraperIdsNamingBrand(RIVAL.key, workspace)).filter((id) => id !== API_IDS.naming)
