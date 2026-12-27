@@ -164,6 +164,11 @@ describe('WAF logging (lib/utils/waf-logging.ts)', () => {
     ['VocWebSearchStack', 'FrontendWebAcl', 'voc-frontend-waf'],
     ['VocApiStack', 'ApiWebAcl', 'voc-api-waf'],
   ] as const;
+  /** The stack holding each ACL's log group: the CloudFront ACL's beside it, the API ACL's in VocCoreStack (8.00.00,
+   *  off VocApiStack's resource budget; same account and region, waf-logging.ts `logWebAcl`). */
+  const WAF_LOG_GROUP_STACK: Readonly<Record<(typeof WAF_ACLS)[number][0], string>> = {
+    VocWebSearchStack: 'VocWebSearchStack', VocApiStack: 'VocCoreStack',
+  };
   const wafLogging = (stack: string, acl: string) => {
     const configs = templateOf(SHAPES.performanceTier, stack).findResources('AWS::WAFv2::LoggingConfiguration');
     return { names: Object.keys(configs), logging: LoggingSchema.parse(configs[`${acl}Logging`]?.Properties) };
@@ -184,7 +189,7 @@ describe('WAF logging (lib/utils/waf-logging.ts)', () => {
   });
 
   it.each(WAF_ACLS)('%s keeps one aws-waf-logs- group (for %s) for a month', (stack, _acl, baseName) => {
-    const groups = wafLogGroups(SHAPES.performanceTier, stack);
+    const groups = wafLogGroups(SHAPES.performanceTier, WAF_LOG_GROUP_STACK[stack]);
     expect(groups).toHaveLength(1);
     // The operational retention (lib/utils/log-retention.ts LOG_RETENTION, one month), never kept forever.
     expect(groups[0]?.Properties?.RetentionInDays).toBe(30);
@@ -199,7 +204,15 @@ describe('WAF logging (lib/utils/waf-logging.ts)', () => {
 
   it('keeps the CloudFront ACL\'s log group in us-east-1 with the app elsewhere (VocWebSearchStack)', () => {
     expect(wafLogGroups(SHAPES.wafOutsideUsEast1, 'VocWebSearchStack')).toHaveLength(1);
-    expect(wafLogGroups(SHAPES.wafOutsideUsEast1, 'VocCoreStack')).toStrictEqual([]);
+    // VocCoreStack, in the app's region, holds the API ACL's group alone.
+    expect(wafLogGroups(SHAPES.wafOutsideUsEast1, 'VocCoreStack')
+      .map((group) => JSON.stringify(group.Properties?.LogGroupName))).toStrictEqual([
+      expect.stringContaining('aws-waf-logs-voc-api-waf-'),
+    ]);
+  });
+
+  it('holds no aws-waf-logs- group in VocApiStack: the API ACL\'s is VocCoreStack\'s', () => {
+    expect(wafLogGroups(SHAPES.performanceTier, 'VocApiStack')).toStrictEqual([]);
   });
 
   it('keeps no request record outside the EU under -c inferenceScope=eu: the API ACL logs, the CloudFront one not', () => {

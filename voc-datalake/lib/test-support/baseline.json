@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "d5cd59fe947b4e62cc4b8b5cbb86667c4b3131a38b3adfcf1b3c8430cf82460d",
+      "templateSha256": "172087889659ab24ac30f2e2fb08bf23546111305df457ffbf41528aa7a9e232",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -37,7 +37,6 @@
           "AWS::Lambda::Function FunctionName = voc-projects-api-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-projects-assist-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-radar-api-<AWS::AccountId>-<AWS::Region>",
-          "AWS::Lambda::Function FunctionName = voc-radar-exa-key-cleanup-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-s3-import-api-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-scrapers-api-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-scrapers-assist-<AWS::AccountId>-<AWS::Region>",
@@ -70,7 +69,6 @@
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-projects-api-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-projects-assist-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-radar-api-<AWS::AccountId>-<AWS::Region>",
-          "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-radar-exa-key-cleanup-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-s3-import-api-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-scrapers-api-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-scrapers-assist-<AWS::AccountId>-<AWS::Region>",
@@ -80,8 +78,7 @@
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-webhook-github_issues-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-workspaces-api-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/stepfunctions/voc-document-workflow-<AWS::AccountId>-<AWS::Region>",
-          "AWS::StepFunctions::StateMachine StateMachineName = voc-document-workflow-<AWS::AccountId>-<AWS::Region>",
-          "Custom::RadarExaKeyCleanup ParameterName = /voc/radar/exa-api-key"
+          "AWS::StepFunctions::StateMachine StateMachineName = voc-document-workflow-<AWS::AccountId>-<AWS::Region>"
         ],
         "exportNames": [],
         "policyResources": [
@@ -225,7 +222,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "121ae779aac023e92f8eae437721b8fc005381d47f61eef3171c4dc00f5e3147",
+      "templateSha256": "42f343c92d8da2daeae2d8567a30eb36fdb71750f2ca28a3bfb8be37c7a3b829",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -318,11 +315,13 @@
           "VocCoreStack:ExportsOutputRefJobsTable1970BC16EDB4A824",
           "VocCoreStack:ExportsOutputRefMemoryTable77C28B76AEAB9256",
           "VocCoreStack:ExportsOutputRefParticipantsTable064D2F22351DCEE1",
+          "VocCoreStack:ExportsOutputRefPinFormLookupPolicy09F47AE30206D416",
           "VocCoreStack:ExportsOutputRefPluginConfigHistoryDeleteOnly1A813EA11CBF493F",
           "VocCoreStack:ExportsOutputRefPluginConfigHistoryNoWrites182125140B90DEBC",
           "VocCoreStack:ExportsOutputRefPluginConfigHistoryPutOnlyAA6850211F354633",
           "VocCoreStack:ExportsOutputRefProjectsApiCorePolicyCBD73F452C161942",
           "VocCoreStack:ExportsOutputRefProjectsApiTableReadsPolicy681C24B625913BB3",
+          "VocCoreStack:ExportsOutputRefProjectsParticipantLinksPolicyFF153C4520352300",
           "VocCoreStack:ExportsOutputRefProjectsTableAA0A2089BD3C4802",
           "VocCoreStack:ExportsOutputRefRadarTableA2D64F1AE4798DC5",
           "VocCoreStack:ExportsOutputRefRawDataBucket57F26C0354920F72",
@@ -426,7 +425,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "036984b187c02bc924074b8ac635967b53912982055a3bf6573a149470eb0cb6",
+      "templateSha256": "617316c3ca8a13c185073a7863962666bea8aab8252711bc9cbb8eb05306d4ff",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
@@ -490,6 +489,7 @@
           "AWS::Lambda::Function FunctionName = voc-memory-retention-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-memory-scanner-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-plan-step-<AWS::AccountId>-<AWS::Region>",
+          "AWS::Lambda::Function FunctionName = voc-radar-exa-key-cleanup-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-radar-scan-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-research-step-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-retention-<AWS::AccountId>-<AWS::Region>",
@@ -523,6 +523,7 @@
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-memory-retention-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-memory-scanner-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-plan-step-<AWS::AccountId>-<AWS::Region>",
+          "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-radar-exa-key-cleanup-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-radar-scan-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-research-step-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-retention-<AWS::AccountId>-<AWS::Region>",
@@ -545,7 +546,8 @@
           "AWS::Scheduler::ScheduleGroup Name = voc-migration-holds-<AWS::AccountId>-<AWS::Region>",
           "AWS::StepFunctions::StateMachine StateMachineName = voc-agent-run-<AWS::AccountId>-<AWS::Region>",
           "AWS::StepFunctions::StateMachine StateMachineName = voc-research-workflow-<AWS::AccountId>-<AWS::Region>",
-          "Custom::FablePrice recordParameter = /voc/engineering-fable/price-read"
+          "Custom::FablePrice recordParameter = /voc/engineering-fable/price-read",
+          "Custom::RadarExaKeyCleanup ParameterName = /voc/radar/exa-api-key"
         ],
         "exportNames": [
           "VocProcessingStack:ExportsOutputFnGetAttAgentRuntimeAgentRunStateMachine62103E58NameD657FC17",

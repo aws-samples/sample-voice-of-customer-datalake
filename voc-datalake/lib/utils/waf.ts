@@ -14,7 +14,7 @@
  *   us-east-1, the app's only stack there; the app is capped at five stacks). VocCoreStack's distribution reads its
  *   ARN through the same CDK cross-region reference VocProcessingStack / VocApiStack already use for the web-search
  *   gateway (plain CloudFormation exports when the app region is us-east-1, SSM-backed otherwise).
- * - API: a REGIONAL ACL in VocApiStack, associated with the `v1` stage. The stage's per-method throttles stay as
+ * - API: a REGIONAL ACL in VocApiStack, associated with the `v1` stage (its log group in VocCoreStack, 8.00.00). The stage's per-method throttles stay as
  *   they are; the rate-based rule is a per-IP backstop above them.
  *
  * Rules (AWS Managed Rules, https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-list.html):
@@ -152,11 +152,12 @@ export function createCloudFrontWebAcl(stack: cdk.Stack, logGroupName: string | 
 
 /**
  * The REGIONAL ACL on the REST API's deployment stage, and its traffic log `logGroupName` (waf-logging.ts
- * `wafLogGroupName`). `stageName` is the literal name the stage was created with (`api.deploymentStage.stageName` is
- * a token, and the path matcher needs the text).
+ * `wafLogGroupName`), the group made in `logGroupStack` (VocCoreStack, waf-logging.ts `logWebAcl`). `stageName` is
+ * the literal name the stage was created with (`api.deploymentStage.stageName` is a token, and the path matcher needs
+ * the text).
  */
 export function protectApiStage(
-  stack: cdk.Stack, api: apigateway.RestApi, stageName: string, logGroupName: string,
+  stack: cdk.Stack, api: apigateway.RestApi, stageName: string, logGroupName: string, logGroupStack: cdk.Stack,
 ): wafv2.CfnWebACL {
   if (cdk.Token.isUnresolved(stageName)) throw new Error('protectApiStage needs the literal stage name');
   const webAcl = createWebAcl(stack, 'ApiWebAcl', {
@@ -170,6 +171,6 @@ export function protectApiStage(
     resourceArn: api.deploymentStage.stageArn,
     webAclArn: webAcl.attrArn,
   });
-  logWebAcl(stack, webAcl, 'ApiWebAcl', logGroupName);
+  logWebAcl(stack, webAcl, 'ApiWebAcl', logGroupName, logGroupStack);
   return webAcl;
 }

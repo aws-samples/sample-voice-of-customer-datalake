@@ -398,10 +398,11 @@ function pinFormLookupPolicy(stack: cdk.Stack, workspacesTable: dynamodb.ITable)
   });
 }
 
-/** `role` may claim a workspace pin form's lookup row: the stack's one {@link pinFormLookupPolicy}, attached by the role
- *  (so its functions deploy after it), and the table key's write actions; the table's name for its environment. */
+/** `role` may claim a workspace pin form's lookup row: the one {@link pinFormLookupPolicy}, made in the table's stack
+ *  (VocCoreStack, off VocApiStack's resource budget, 8.00.00) and attached by the role (so its functions deploy after
+ *  it; its ARN an import of VocCoreStack's export), and the table key's write actions; the table's name for its env. */
 export function grantPinFormLookup(role: iam.Role, workspacesTable: dynamodb.ITable): Record<string, string> {
-  role.addManagedPolicy(pinFormLookupPolicy(cdk.Stack.of(role), workspacesTable));
+  role.addManagedPolicy(pinFormLookupPolicy(cdk.Stack.of(workspacesTable), workspacesTable));
   workspacesTable.encryptionKey?.grant(role, ...KEY_ACTIONS_FOR_WRITE_ONLY_GRANT);
   return { WORKSPACES_TABLE: workspacesTable.tableName };
 }

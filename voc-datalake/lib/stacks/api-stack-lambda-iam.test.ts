@@ -28,6 +28,7 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_RESOLUTION_POLICY_ID } from '../utils/workspace-resolution-grants';
 import { itemAt } from '../test-support/guards';
+import { corePolicyIdsOf, coreTemplateOf } from '../test-support/core-held-policies';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { DESIGN_TOOLS_PARAMETER, RESERVED_NAME_MARK } from '../utils/workspace-secrets';
 import { DESIGN_INTEGRATIONS_PARAMETER_PATH } from '../utils/deployment-parameters';
@@ -392,11 +393,11 @@ describe('FeedbackFormLambdaRole routes a workspace\'s forms', () => {
 // 3h-S7 (the owner's decision on 7.355.00's Open): a workspace prototype version's save claims its pin form's lookup row,
 // which the public pin submit finds the form by (lambda/shared/workspace_routing.py hold_lookup): a conditional put,
 // and on a replay one consistent read of it. In a customer-managed policy of its own, so the role's inline policy keeps
-// its size (api-stack-mcp.test.ts).
+// its size (api-stack-mcp.test.ts). VocCoreStack's since 8.00.00 (the table's stack: VocApiStack's resource budget).
 describe('ProjectsLambdaRole claims a workspace pin form\'s lookup row', () => {
   const pinForms = { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`FORM#pf_${'?'.repeat(16)}`] } };
-  const policyEntry = () => Object.entries(apiTemplate().findResources('AWS::IAM::ManagedPolicy'))
-    .find(([id]) => id.startsWith('PinFormLookupPolicy'));
+  const corePolicies = () => coreTemplateOf(apiTemplate()).findResources('AWS::IAM::ManagedPolicy');
+  const policyEntry = () => Object.entries(corePolicies()).find(([id]) => id.startsWith('PinFormLookupPolicy'));
 
   it('puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role', () => {
     const entry = policyEntry();
@@ -405,16 +406,14 @@ describe('ProjectsLambdaRole claims a workspace pin form\'s lookup row', () => {
       .filter((s) => (s.Effect ?? 'Allow') === 'Allow')
       .map((s) => ({ actions: [...statementActions(s)].sort(byCodeUnit), resource: s.Resource, condition: s.Condition }));
     // The workspaces table itself, never `*`, another table or an index.
-    const workspacesTable = { 'Fn::ImportValue': expect.stringMatching(/FnGetAttWorkspaces[0-9A-F]{8}Arn/) };
+    const workspacesTable = { 'Fn::GetAtt': [expect.stringMatching(/^Workspaces[0-9A-F]{8}$/), 'Arn'] };
     // The put held to the attributes the claim writes (7.372.00): an overwrite IAM allows carries routing fields only.
     const putHeld = { ...pinForms, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id', 'created_at'] } };
     expect(allows).toStrictEqual([
       { actions: ['dynamodb:PutItem'], resource: workspacesTable, condition: putHeld },
       { actions: ['dynamodb:GetItem'], resource: workspacesTable, condition: pinForms },
     ]);
-    const attached = JSON.stringify(Object.entries(apiTemplate().findResources('AWS::IAM::Role'))
-      .find(([id]) => id.startsWith('ProjectsLambdaRole'))?.[1]);
-    expect(attached).toContain(JSON.stringify({ Ref: entry?.[0] }));
+    expect(corePolicyIdsOf(apiTemplate(), 'ProjectsLambdaRole')).toContain(entry?.[0]);
     // Nothing of voc-workspaces in the role's inline policy (its size check): no put, read or delete of a FORM# row.
     const inline = policyStatementsOf(apiTemplate(), 'ProjectsLambdaRoleDefaultPolicy');
     expect(inline.filter((s) => s.resource.includes('Workspaces'))).toStrictEqual([]);
@@ -422,12 +421,12 @@ describe('ProjectsLambdaRole claims a workspace pin form\'s lookup row', () => {
 
   it('is the document generator\'s too, for a workspace build, with the table named and nothing inline (7.397.00)', () => {
     const entry = policyEntry();
-    // One policy for both roles: no second copy (the stack's resource headroom).
-    expect(Object.keys(apiTemplate().findResources('AWS::IAM::ManagedPolicy'))
-      .filter((id) => id.startsWith('PinFormLookupPolicy'))).toHaveLength(1);
-    const role = JSON.stringify(Object.entries(apiTemplate().findResources('AWS::IAM::Role'))
-      .find(([id]) => id.startsWith('DocumentGeneratorRole'))?.[1]);
-    expect(role).toContain(JSON.stringify({ Ref: entry?.[0] }));
+    // One policy for both roles: no second copy, and none in VocApiStack (the stack's resource headroom).
+    const copies = (policies: Record<string, unknown>) => Object.keys(policies)
+      .filter((id) => id.startsWith('PinFormLookupPolicy')).length;
+    expect({ core: copies(corePolicies()), api: copies(apiTemplate().findResources('AWS::IAM::ManagedPolicy')) })
+      .toStrictEqual({ core: 1, api: 0 });
+    expect(corePolicyIdsOf(apiTemplate(), 'DocumentGeneratorRole')).toContain(entry?.[0]);
     const inline = policyStatementsOf(apiTemplate(), 'DocumentGeneratorRoleDefaultPolicy');
     expect(inline.filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:'))))
       .toStrictEqual([]);

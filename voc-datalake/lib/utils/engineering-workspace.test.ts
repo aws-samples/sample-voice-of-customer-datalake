@@ -130,9 +130,10 @@ function documents(synthesized: Template): { id: string; document: z.infer<typeo
 const statementsOf = (synthesized: Template) => documents(synthesized)
   .flatMap(({ id, document }) => document.Statement.map((statement) => ({ id, statement })));
 
-/** (7.614.00) The Bedrock data retention resource's handler, and (7.617.00) the Fable price resource's: the one
- *  variable of each is the flag's `ENGINEERING_WORKSPACE`. */
-const RETENTION_HANDLER = /^EngineeringRuntimeFable(?:Retention|Price)Lambda[0-9A-F]{8}$/;
+/** (7.614.00) The Bedrock data retention resource's handler, (7.617.00) the Fable price resource's and (8.00.00) the
+ *  Radar Exa key cleanup's (radar-exa-key-cleanup.ts, in this stack beside the scan worker): the one variable of each
+ *  is the flag's `ENGINEERING_WORKSPACE`. */
+const RETENTION_HANDLER = /^(?:EngineeringRuntimeFable(?:Retention|Price)|RadarExaKeyCleanup)Lambda[0-9A-F]{8}$/;
 const HandlerSchema = z.looseObject({ Properties: z.looseObject({
   Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
 }) });

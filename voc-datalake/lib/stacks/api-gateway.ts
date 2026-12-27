@@ -18,6 +18,7 @@ import { applyApiTlsPolicy } from './api-tls';
 import { scopeApiGatewayLoggingRole } from './api-gateway-logging-role';
 import { addRequestValidationResponse } from './api-request-validation';
 import type { ApiStackContext } from './api-context';
+import { coreStackOf } from './api-core-policies';
 import { MCP_OAUTH_METHOD_THROTTLE, mcpResourceMetadataUrl } from './api-mcp-oauth';
 import { GLOBAL_MCP_METHOD_THROTTLE } from './global-mcp';
 import { API_STAGE_NAME } from '../utils/api-names';
@@ -547,8 +548,11 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
     cloudWatchRoleRemovalPolicy: cdk.RemovalPolicy.DESTROY
   });
 
-  // Opt-in AWS WAF on the stage (`-c enableWaf=true` / performanceTier, lib/utils/waf.ts); off = acknowledged.
-  if (wafEnabled(stack)) protectApiStage(stack, api, API_STAGE_NAME, wafLogGroupName(ctx.uniqueName('voc-api-waf')));
+  // Opt-in AWS WAF on the stage (`-c enableWaf=true` / performanceTier, lib/utils/waf.ts); off = acknowledged. Its log
+  // group is VocCoreStack's (the stack's resource budget, api-engagement-budget.test.ts).
+  if (wafEnabled(stack)) {
+    protectApiStage(stack, api, API_STAGE_NAME, wafLogGroupName(ctx.uniqueName('voc-api-waf')), coreStackOf(ctx));
+  }
   else acknowledgeNag(api, apiWafOffSuppressions);
   // The account's API Gateway logging role: a write-only inline grant on "*" in place of the managed policy (IAM4);
   // API Gateway refuses the account setting with log-group-scoped grants (api-gateway-logging-role.ts).

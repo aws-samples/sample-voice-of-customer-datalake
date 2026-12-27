@@ -106,6 +106,13 @@
  * customer-managed policy holding a project's delete's keys-only Query and `project_ids` UpdateItem on voc-participants
  * (api-projects-participant-links.ts), which inline would take the role's policy past its 70% check. The
  * performance-tier synth goes 425 → 426: the ceiling is 426, at the gate again, which is unchanged.
+ *
+ * 8.00.00's merged streams took the performance-tier synth to 437 (the Radar Exa key cleanup, 9; the API web ACL's
+ * traffic log, its group and its logging configuration, 2). Neither the ceiling nor the gate moves: twelve resources
+ * leave the stack for earlier ones. The Exa key cleanup goes to VocProcessingStack beside `voc-radar-scan` (radar-scan-worker.ts),
+ * and to VocCoreStack go the API web ACL's log group (waf-logging.ts `logWebAcl`; its logging configuration names the
+ * ACL and stays), the PinFormLookupPolicy and the ProjectsParticipantLinksPolicy (each made in its table's stack, as
+ * api-core-policies.ts's). The performance-tier synth is 425, all plugins 414, snapStart 422.
  */
 import { describe, expect, it } from 'vitest';
 

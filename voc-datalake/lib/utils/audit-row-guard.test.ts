@@ -72,8 +72,10 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // (AUDIT#WS#* only, lambda/shared/delete_audit.py workspace_twin). The ballots API (8.00.00): a room vote opened or
   // closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in voc-aggregates only, lambda/shared/write_audit.py).
   WorkspacesTable: ['VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole',
-    'VocApiStack/PersonaGeneratorRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/UsersLambdaRole',
+    'VocApiStack/PersonaGeneratorRole', 'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
+    // The pin form lookup policy is VocCoreStack's since 8.00.00 (the table's stack: VocApiStack's resource budget).
+    'VocCoreStack/PinFormLookupPolicy',
     // voc-retention (8.00.00): a workspace erasure job's review lists (AUDIT#WS#<one id> only); its reads and migration
     // policies, which update voc-workspaces, are named writers of the same partition so no Deny of theirs cancels it.
     'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy',
@@ -206,8 +208,8 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     const holders = [...byRole].filter(([, statements]) => denied(statements, AUDIT_DENY_OTHER_PARTITION_SID) !== NO_STATEMENT);
     expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/BallotsLambdaRole',
       'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole',
-      'VocApiStack/PersonaGeneratorRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/SettingsLambdaRole',
-      'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy',
+      'VocApiStack/PersonaGeneratorRole', 'VocApiStack/SettingsLambdaRole',
+      'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy', 'VocCoreStack/PinFormLookupPolicy',
       'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy',
       'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionRole',
       'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole']);
@@ -250,11 +252,11 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     });
 
   it('the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)', () => {
-    expect(partitionLimits('VocApiStack/PinFormLookupPolicy')).toStrictEqual([
+    expect(partitionLimits('VocCoreStack/PinFormLookupPolicy')).toStrictEqual([
       { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
         'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
     ]);
-    const statements = byRole.get('VocApiStack/PinFormLookupPolicy') ?? [];
+    const statements = byRole.get('VocCoreStack/PinFormLookupPolicy') ?? [];
     expect(denied(statements, AUDIT_DENY_CHANGE_SID)).not.toBe(NO_STATEMENT);
     expect(denied(statements, AUDIT_DENY_WRITE_SID)).toBe(NO_STATEMENT);
   });

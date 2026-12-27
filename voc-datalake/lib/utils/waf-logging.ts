@@ -37,14 +37,21 @@ export function wafLogGroupName(uniqueName: string): string {
 }
 
 /**
- * Logs `webAcl`'s traffic to a new group `logGroupName` (made with {@link wafLogGroupName}): `<aclId>Logs` and
- * `<aclId>Logging` beside the ACL, the credential headers redacted.
+ * Logs `webAcl`'s traffic to a new group `logGroupName` (made with {@link wafLogGroupName}): `<aclId>Logging` beside
+ * the ACL, the credential headers redacted, and the group `<aclId>Logs` in `logGroupStack` (the ACL's own stack by
+ * default; an earlier stack of the same account and region may hold it: VocCoreStack holds the API ACL's, off
+ * VocApiStack's resource budget, 8.00.00). The configuration names the group by its ARN, built from the name, so no
+ * export crosses the stacks; the dependency only orders them, as they already are.
  */
-export function logWebAcl(stack: cdk.Stack, webAcl: wafv2.CfnWebACL, aclId: string, logGroupName: string): void {
+export function logWebAcl(stack: cdk.Stack, webAcl: wafv2.CfnWebACL, aclId: string, logGroupName: string,
+  logGroupStack: cdk.Stack = stack): void {
   if (!logGroupName.startsWith(WAF_LOG_GROUP_PREFIX)) {
     throw new Error(`${aclId}: a WAF log group's name must start with ${WAF_LOG_GROUP_PREFIX}, not ${logGroupName}`);
   }
-  const logGroup = new logs.LogGroup(stack, `${aclId}Logs`, {
+  if (logGroupStack.account !== stack.account || logGroupStack.region !== stack.region) {
+    throw new Error(`${aclId}: WAF delivers only to a log group in the web ACL's own account and region`);
+  }
+  const logGroup = new logs.LogGroup(logGroupStack, `${aclId}Logs`, {
     logGroupName,
     retention: LOG_RETENTION,
     removalPolicy: cdk.RemovalPolicy.DESTROY,

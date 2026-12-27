@@ -21,8 +21,8 @@
  * (`ProjectsParticipantLinksPolicy`, attached by the role), not its inline policy, which all three would take past
  * its 70% check (api-stack-mcp.test.ts: 7,697 characters); the DeleteItem in the inline policy, as voc-retention
  * keeps its (no table delete lives in a managed policy: customer-data-deletes.test.ts). The policy's one
- * resource is the one the beacons' fold gave back (option (b) of 2026-12-10), so VocApiStack stays at its ceiling
- * (api-engagement-budget.test.ts). The key comes from the role's `kmsKey.grantEncryptDecrypt`: voc-participants is
+ * resource was the one the beacons' fold gave back (option (b) of 2026-12-10); since 8.00.00 it is VocCoreStack's
+ * (the table's stack), so it costs VocApiStack none (api-engagement-budget.test.ts). The key comes from the role's `kmsKey.grantEncryptDecrypt`: voc-participants is
  * encrypted with the core stack's one key.
  */
 import * as cdk from 'aws-cdk-lib';
@@ -49,7 +49,9 @@ const PARTICIPANT_LINKS_POLICY_ID = 'ProjectsParticipantLinksPolicy';
 /** `role` may delete a project's participant links, as the module's docstring says; the table's name for its
  *  environment (`PARTICIPANTS_TABLE`, lambda/shared/tables.py `get_participants_table`). */
 export function grantProjectParticipantLinks(role: iam.Role, participantsTable: dynamodb.ITable): Record<string, string> {
-  const policy = new iam.ManagedPolicy(cdk.Stack.of(role), PARTICIPANT_LINKS_POLICY_ID, {
+  // In the table's stack (VocCoreStack, 8.00.00: off VocApiStack's resource budget, api-engagement-budget.test.ts), as
+  // api-core-policies.ts's policies: its statements name that table alone.
+  const policy = new iam.ManagedPolicy(cdk.Stack.of(participantsTable), PARTICIPANT_LINKS_POLICY_ID, {
     description: 'A deleted project\'s participant links in the participants table (keys-only Query, project_ids)',
   });
   policy.addStatements(new iam.PolicyStatement({
@@ -66,7 +68,7 @@ export function grantProjectParticipantLinks(role: iam.Role, participantsTable: 
     LINK_KEY_ATTRIBUTES, { noReturnValues: true }));
   policy.addStatements(keyScopedWriteStatement(participantsTable, ['UpdateItem'], LINKED_ROW_PARTITIONS,
     LINKED_ROW_ATTRIBUTES, { noReturnValues: true }));
-  // Attached by the role (its ManagedPolicyArns Ref it), so the functions, which use the role, deploy after it.
+  // Attached by the role (its ManagedPolicyArns import it), so the functions, which use the role, deploy after it.
   role.addManagedPolicy(policy);
   return { PARTICIPANTS_TABLE: participantsTable.tableName };
 }

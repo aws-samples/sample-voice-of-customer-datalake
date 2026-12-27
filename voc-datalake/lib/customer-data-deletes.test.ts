@@ -325,9 +325,10 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // form_deleted audit rows go through the workspace-resolution policy above.
   'VocApiStack/FeedbackFormLambdaRole': ['FORM#*'],
   // A workspace prototype's pin form lookup row (3h-S7, lib/stacks/api-projects-lambda.ts): a conditional put of a new
-  // `FORM#pf_<16 hex>` row by the projects API's own policy; routing configuration, deleted only by a workspace's hard
-  // delete (its DeleteRole's `FORM#*`, above).
-  'VocApiStack/PinFormLookupPolicy': [`FORM#pf_${'?'.repeat(16)}`],
+  // `FORM#pf_<16 hex>` row by the projects API's own policy (VocCoreStack's since 8.00.00, the table's stack, off
+  // VocApiStack's resource budget); routing configuration, deleted only by a workspace's hard delete (its DeleteRole's
+  // `FORM#*`, above).
+  'VocCoreStack/PinFormLookupPolicy': [`FORM#pf_${'?'.repeat(16)}`],
   // The ballots API (8.00.00): a workspace's room vote opened or closed, its one audit row (lambda/shared/write_audit.py).
   'VocApiStack/BallotsLambdaRole': ['AUDIT#WS#*'],
   // A trial's end (7.71.00): its trial_paused and plugin_disabled audit rows, the `trial` map of META and the listing
