@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { engineeringConnectionsApi, engineeringConnectionsKeys } from '../../api/engineeringConnectionsApi'
+import type { ConnectionList } from '../../api/engineeringConnectionsApi'
 import { sourcesStatusKey, usersKey } from '../../api/queryKeys'
 import { readStoredAiMode } from '../../api/aiModeApi'
 import { isEngineeringAvailable } from '../../runtimeConfig'
@@ -79,11 +80,26 @@ function useAttentionFacts(viewer: Pick<AdminViewer, 'isAdmin' | 'agentsShown'>,
   const connections = useQuery({ queryKey: engineeringConnectionsKeys.list(), queryFn: engineeringConnectionsApi.list, enabled: agents })
   return {
     paused: pausedSources(sources.data),
-    waysUnset: ways ? (users.data?.users ?? []).filter((user) => user.enabled && !readStoredAiMode(user).saved).length : 0,
-    modelsBlocked: (capacity.data?.models ?? []).filter((row) => isBlockedAccess(row.access?.status ?? 'unknown')).length,
-    tokens: agents ? tokensToReplace(connections.data?.connections ?? []).length : 0,
-    gitlabTokens: agents ? gitlabTokensToRotate(connections.data?.connections ?? []).length : 0,
+    waysUnset: ways ? unsetWays(users.data) : 0,
+    modelsBlocked: blockedModels(capacity.data),
+    ...(agents ? tokenCounts(connections.data) : { tokens: 0, gitlabTokens: 0 }),
   }
+}
+
+/** The enabled people with no way of working saved (none until the users are read). */
+function unsetWays(list: Awaited<ReturnType<typeof api.getUsers>> | undefined): number {
+  return (list?.users ?? []).filter((user) => user.enabled && !readStoredAiMode(user).saved).length
+}
+
+/** The AI models this account cannot call (none until the capacity is read). */
+function blockedModels(capacity: Awaited<ReturnType<typeof api.getModelCapacity>> | undefined): number {
+  return (capacity?.models ?? []).filter((row) => isBlockedAccess(row.access?.status ?? 'unknown')).length
+}
+
+/** The fine-grained tokens to replace and the GitLab tokens to rotate (none until the connections are read). */
+function tokenCounts(list: ConnectionList | undefined): Pick<AttentionFacts, 'tokens' | 'gitlabTokens'> {
+  const connections = list?.connections ?? []
+  return { tokens: tokensToReplace(connections).length, gitlabTokens: gitlabTokensToRotate(connections).length }
 }
 
 /** The attention items, in the strip's order, and each tab's count. */
