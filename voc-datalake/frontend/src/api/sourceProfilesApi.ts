@@ -29,6 +29,7 @@ import { z } from 'zod'
 import { fetchApi } from './client'
 import type { HeaderScope, RequestScope } from './baseUrl'
 import { StringMapSchema, TagsSchema } from './dimensionsSchema'
+import { ErasureResolutionSchema } from './erasureResolutionApi'
 import { toOptionalFiniteNumber } from './lenientFields'
 import { parsedList } from './schemaList'
 import type { PiiPolicy } from './types'
@@ -341,6 +342,8 @@ const ErasureJobSchema = z.object({
    *  (nobody refused, no index row kept, no malformed row skipped). */
   participants_walked: optionalFlag,
   participants_complete: optionalFlag,
+  /** 8.00.00: an admin's resolution of a participants part the worker could not finish (api/erasureResolutionApi.ts). */
+  participants_resolution: ErasureResolutionSchema.optional().catch(undefined),
   participant_guards_malformed: count,
   participant_index_rows_kept: count,
   /** With the engineering agents (7.84.00): whether the run walked their memory and left no account unverified. */

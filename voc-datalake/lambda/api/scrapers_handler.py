@@ -103,7 +103,7 @@ from shared.scraper_limits import (
     MAX_WEBSCRAPER_CONFIGS_BYTES,
     reserved_name_error,
 )
-from shared.scraper_run_errors import redacted_scraper_errors
+from shared.scraper_run_errors import redacted_scraper_errors, robots_skipped_view
 from shared.tables import get_aggregates_table
 from shared.timestamps import now_iso
 from shared.url_policy import (
@@ -360,10 +360,16 @@ def _pagination_error(pagination: object) -> str | None:
     return None
 
 
+#: A scraper's optional true/false fields: `ignore_robots_txt` is an admin's opt-out of the site's robots.txt (a site
+#: they own or may scrape regardless; docs/scrapers.md "robots.txt"), absent = false.
+BOOLEAN_FIELDS = ('enabled', 'ignore_robots_txt')
+
+
 def _schedule_fields_error(scraper: dict) -> str | None:
-    enabled = scraper.get('enabled')
-    if enabled is not None and not isinstance(enabled, bool):
-        return 'enabled must be true or false'
+    for field in BOOLEAN_FIELDS:
+        value = scraper.get(field)
+        if value is not None and not isinstance(value, bool):
+            return f'{field} must be true or false'
     if 'frequency_minutes' in scraper:
         return _bounded_int_error(scraper['frequency_minutes'], 'frequency_minutes', 0, MAX_FREQUENCY_MINUTES)
     return None
@@ -715,8 +721,10 @@ def get_scraper_status(scraper_id: str):
 
 
 def _scraper_run_fields(run: dict) -> dict:
-    # Readable by every user: the errors are redacted exactly as GET /logs/scraper/<id> does.
-    return {'pages_scraped': run.get('pages_scraped', 0), 'errors': redacted_scraper_errors(run.get('errors'))}
+    # Readable by every user: the errors are redacted exactly as GET /logs/scraper/<id> does, and the pages the site's
+    # robots.txt disallowed (only on a run that skipped any) read through the same allowlist.
+    return {'pages_scraped': run.get('pages_scraped', 0), 'errors': redacted_scraper_errors(run.get('errors')),
+            **robots_skipped_view(run)}
 
 
 def _fetch_html(url: str) -> str:

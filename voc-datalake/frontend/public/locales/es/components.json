@@ -904,7 +904,16 @@
     "notCheckedMore_many": "Solo se muestran los primeros {{count, number}} documentos no revisados: el trabajo tiene más. Revisa el resto a mano.",
     "notCheckedMore_other": "Solo se muestran los primeros {{count, number}} documentos no revisados: el trabajo tiene más. Revisa el resto a mano.",
     "lineageMadeLaterFailed": "Una ejecución posterior hizo las marcas de linaje que esta dejó pendientes; la eliminación en sí sigue fallida: consulta su error.",
-    "waitingForMigration": "En espera mientras el traslado al espacio de trabajo predeterminado termina un paso. El borrado continúa por sí solo."
+    "waitingForMigration": "En espera mientras el traslado al espacio de trabajo predeterminado termina un paso. El borrado continúa por sí solo.",
+    "resolution": {
+      "open": "Resolver con un motivo",
+      "reasonLabel": "Por qué se resuelve esta parte de participantes",
+      "reasonHint": "Se guarda para siempre en el trabajo y en su registro de auditoría, junto a la base legal. Indica un ticket o lo que se corrigió, nunca el nombre ni el correo de la persona.",
+      "submit": "Marcar como resuelto",
+      "cancel": "Cancelar",
+      "failed": "No se resolvió. {{reason}}",
+      "resolved": "Parte de participantes resuelta por un administrador el {{at}}: {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Base legal",

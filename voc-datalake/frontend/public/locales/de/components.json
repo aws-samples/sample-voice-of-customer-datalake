@@ -868,7 +868,16 @@
     "notCheckedMore_one": "Nur das erste nicht geprüfte Dokument ist aufgeführt: der Auftrag enthält mehr. Prüfe den Rest von Hand.",
     "notCheckedMore_other": "Nur die ersten {{count, number}} nicht geprüften Dokumente sind aufgeführt: der Auftrag enthält mehr. Prüfe den Rest von Hand.",
     "lineageMadeLaterFailed": "Ein späterer Lauf hat die Herkunftsmarkierungen gesetzt, die dieser Lauf schuldete; die Löschung selbst ist trotzdem fehlgeschlagen: siehe ihren Fehler.",
-    "waitingForMigration": "Wartet, während die Übertragung in den Standard-Arbeitsbereich einen Schritt abschließt. Die Löschung läuft danach von selbst weiter."
+    "waitingForMigration": "Wartet, während die Übertragung in den Standard-Arbeitsbereich einen Schritt abschließt. Die Löschung läuft danach von selbst weiter.",
+    "resolution": {
+      "open": "Mit Begründung als erledigt markieren",
+      "reasonLabel": "Warum dieser Teilnehmerteil erledigt ist",
+      "reasonHint": "Wird dauerhaft beim Auftrag und in seinem Prüfprotokoll neben der Rechtsgrundlage gespeichert. Nennen Sie ein Ticket oder was korrigiert wurde, nie den Namen oder die E-Mail-Adresse der Person.",
+      "submit": "Als erledigt markieren",
+      "cancel": "Abbrechen",
+      "failed": "Nicht erledigt. {{reason}}",
+      "resolved": "Teilnehmerteil am {{at}} von einem Admin als erledigt markiert: {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Rechtsgrundlage",

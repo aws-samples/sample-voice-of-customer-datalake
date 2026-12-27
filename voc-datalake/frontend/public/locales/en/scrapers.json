@@ -7,6 +7,7 @@
     "lastSummary": "Last: {{pages, number}} pages, {{reviews, number}} reviews",
     "never": "Never",
     "notConfigured": "Not configured",
+    "robotsIgnoredBadge": "Ignores robots.txt",
     "radarBadge": "Radar: {{brand}}",
     "runConfirmTitle": "Fetch reviews now?",
     "runConfirmMessage": "This contacts {{site}} and adds any new reviews it finds. It can take a few minutes.",
@@ -171,6 +172,8 @@
     "warnings": "Warnings:",
     "websiteUrl": "Website URL",
     "websiteUrlPlaceholder": "https://example.com/reviews",
+    "ignoreRobotsTxt": "Ignore the site's robots.txt",
+    "ignoreRobotsTxtHint": "Only for a site you own or may scrape regardless of its robots.txt. Otherwise the scraper skips every page the site's robots.txt disallows.",
     "adminOnlyNotice": "Only admins can create or change web scrapers. You can view this configuration."
   },
   "empty": {
@@ -298,6 +301,8 @@
     "moreErrors_one": "...and {{count, number}} more error",
     "moreErrors_other": "...and {{count, number}} more errors",
     "pagesScraped": "Pages scraped:",
+    "skippedByRobots": "Skipped by robots.txt:",
+    "skippedByRobotsHint": "The site's robots.txt disallows these pages, so they were not fetched.",
     "reviewsFound": "Reviews found:",
     "running": "Running...",
     "blockedHint": "The site refuses automated browsers, so its reviews could not be read. See \"Blocked sites\" in the Data sources docs (docs/web-reviews.md).",

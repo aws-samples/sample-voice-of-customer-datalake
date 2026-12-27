@@ -251,6 +251,7 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
                                 'PUT /settings/dimensions', 'PUT /settings/sources',
                                 'POST /settings/categories/reprocess',
                                 'POST /settings/categories/reprocess/<job_id>/cancel', 'POST /settings/erasure',
+                                'POST /settings/erasure/<job_id>/resolve-participants',
                                 'PUT /settings/company-context', 'PUT /settings/my-context',
                                 'PUT /settings/design-system', 'PUT /settings/design-system/integrations',
                                 'POST /settings/design-system/logo', 'POST /settings/design-system/references',

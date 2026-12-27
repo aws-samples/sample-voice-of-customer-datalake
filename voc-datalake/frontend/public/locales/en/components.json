@@ -868,7 +868,16 @@
     "notCheckedMore_one": "Only the first document not checked is listed: the job holds more. Check the rest by hand.",
     "notCheckedMore_other": "Only the first {{count, number}} documents not checked are listed: the job holds more. Check the rest by hand.",
     "lineageMadeLaterFailed": "A later run made the lineage marks this run owed; the erasure itself still failed: see its error.",
-    "waitingForMigration": "Waiting while the move into the default workspace finishes a step. The erasure goes on by itself."
+    "waitingForMigration": "Waiting while the move into the default workspace finishes a step. The erasure goes on by itself.",
+    "resolution": {
+      "open": "Resolve with a reason",
+      "reasonLabel": "Why this participants part is resolved",
+      "reasonHint": "Kept for good on the job and its audit record, beside the legal basis. Name a ticket or what was mended, never the person's name or email.",
+      "submit": "Mark as resolved",
+      "cancel": "Cancel",
+      "failed": "Not resolved. {{reason}}",
+      "resolved": "Participants part resolved by an admin on {{at}}: {{reason}}"
+    }
   },
   "legalBasis": {
     "label": "Legal basis",

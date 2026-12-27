@@ -508,8 +508,9 @@ describe('voc-retention worker', () => {
   it('scans workspaces and updates only email and name under WS#* (it de-identifies membership rows)', () => {
     // GetItem: a META's status only, before an erasure takes a workspace's export lock (jobs/retention/exports.py).
     // Query: the platform's `WORKSPACES` listing only (7.43.00: an erasure by email walks every listed workspace).
+    // PutItem: a workspace erasure job's review lists in its own audit only (8.00.00, the test below).
     expect(allowedActions(statements(), 'dynamodb:', 'Workspaces'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     const update = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Workspaces')
       && s.actions.includes('dynamodb:UpdateItem'));
     // 7.539.00: and default's saved review link rows' (GetItem and UpdateItem of a workspace partition, the keys and

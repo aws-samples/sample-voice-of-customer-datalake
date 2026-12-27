@@ -1562,7 +1562,8 @@ def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str 
         # A workspace job whose row already reads finished (a duplicate invoke): its outcome, audit row and counts
         # are the first run's; this one adds none (runs.finish_erasure_job logged it).
         return {'status': 'already_finished', 'job_id': run['job_id']}
-    write_audit(aggregates_table, run, status, error)
+    # A workspace's job puts its review lists in its own audit, voc-workspaces' AUDIT#WS#{ws} (review_lists.py).
+    write_audit(aggregates_table, run, status, error, _tables().get(members.STORE_MEMBERS))
     metrics.add_metric(name='RetentionItemsDeleted', unit='Count',
                        value=run['deleted_items'] + run['deleted_radar_items'])
     return {'status': status, 'run_id': run['run_id'], 'deleted_items': run['deleted_items'],

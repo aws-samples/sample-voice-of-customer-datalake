@@ -1009,15 +1009,15 @@ class TestRefusals:
 
         assert (_saved(aws) or {})[participants.SAVED_PEOPLE] == {entry}
 
-    def test_a_refused_entry_is_not_tried_again_in_the_same_run(self, aws, people):
-        """The end loop reads the saved row again but skips what this run refused, so it ends."""
+    def test_a_refused_entry_is_not_tried_again_in_the_same_pass(self, aws, people):
+        """The end loop skips what this pass refused, so it ends once the retry passes (8.00.00) are spent."""
         ids = _seed(aws, people)
         entry = f"deployment#{ids['deployment']}"
         eraser = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS)
         eraser._save(None, [entry])
-
-        following = eraser.step({'ws': [], 'listing_done': True, 'at': {}, workspaces.DEPLOYMENT_DONE: True,
-                                 'to_erase': [], 'refused': [entry], 'asks_done': True})
+        cursor = {'ws': [], 'listing_done': True, 'at': {}, workspaces.DEPLOYMENT_DONE: True, 'to_erase': [],
+                  'asks_done': True, 'retry_rounds': participants.RETRY_ROUNDS}
+        following = eraser.step({**cursor, 'refused': [entry]})
 
         assert following is None
 

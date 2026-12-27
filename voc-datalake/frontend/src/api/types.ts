@@ -279,6 +279,8 @@ export interface ScraperConfig {
   tags?: string[]
   /** Radar source (docs/radar.md): the Radar brand key its reviews go to; absent / '' = an ordinary source. */
   radar_brand?: string
+  /** An admin's opt-out of the site's robots.txt (a site they own; docs/scrapers.md → robots.txt); absent = false. */
+  ignore_robots_txt?: boolean
   /** The stored record's version, computed by GET /scrapers; a save's `base_etag` (docs/scrapers.md → Write rules). */
   etag?: string
 }

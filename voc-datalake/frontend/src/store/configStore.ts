@@ -8,7 +8,8 @@ import { isRecord } from '../lib/typeGuards'
 import type { DateBasis } from '../api/types'
 import { versionedPersist } from './persistVersion'
 import { DEFAULT_DATE_BASIS, DEFAULT_TIME_RANGE, TIME_RANGES, type TimeRange } from './timeRanges'
-import { workspaceStorageName } from '../workspace/workspaceStorage'
+import { userStorageName } from '../workspace/workspaceStorage'
+import { useAuthStore } from './authStore'
 
 /**
  * Return true when `endpoint` is safe to persist as the API endpoint.
@@ -124,20 +125,61 @@ function getApiEndpoint(): string {
   return getEnvString('VITE_API_ENDPOINT')
 }
 
+type PersistedConfig = z.infer<typeof PersistedConfigSchema>
+
+/** The data fields as a person with nothing saved starts: what a new record, or another user's switch, begins from. */
+function defaultConfigData(): Required<PersistedConfig> {
+  return {
+    config: {
+      apiEndpoint: getApiEndpoint(),
+      brandName: '',
+      brandHandles: [],
+      hashtags: [],
+      urlsToTrack: [],
+      sources: {},
+    },
+    timeRange: DEFAULT_TIME_RANGE,
+    customDays: null,
+    dateBasis: DEFAULT_DATE_BASIS,
+  }
+}
+
+/** The signed-in user's Cognito `sub` as the auth store holds it, `''` signed out (or a session saved before `sub`). */
+function signedInSub(): string {
+  return useAuthStore.getState().user?.sub ?? ''
+}
+
+/** A record's data fields, each one it lacks (or the whole record when it is not a valid one) at its default. */
+function storedOrDefault(persisted: unknown): Required<PersistedConfig> {
+  const parsed = PersistedConfigSchema.safeParse(persisted)
+  const stored: PersistedConfig = parsed.success ? parsed.data : {}
+  const defaults = defaultConfigData()
+  return {
+    config: stored.config ?? defaults.config,
+    timeRange: stored.timeRange ?? defaults.timeRange,
+    customDays: stored.customDays ?? defaults.customDays,
+    dateBasis: stored.dateBasis ?? defaults.dateBasis,
+  }
+}
+
+/**
+ * The key the config is saved under for `sub` (since 8.00.00): each signed-in person's own, `voc-config:u/{sub}`
+ * (inside a workspace `voc-config:w/{slug}:u/{sub}`), so a second person on the same browser never sees or changes the
+ * first one's time range, date basis or cached brand. The shared record of earlier releases (`voc-config`) is read
+ * only signed out, never carried into a person's: it held UI preferences only. Nothing on the server changes.
+ */
+const configStorageKeyFor = (sub: string) => userStorageName('voc-config', sub)
+
+/** The key this page load's config is saved under now: follows sign-in and sign-out ({@link useAuthStore}). */
+let currentConfigKey = configStorageKeyFor(signedInSub())
+
+/** The key the config is saved under now (Account → This browser's reset keeps it and this person's other records). */
+export const configStorageKey = (): string => currentConfigKey
+
 export const useConfigStore = create<ConfigStore>()(
   persist(
     (set, get) => ({
-      config: {
-        apiEndpoint: getApiEndpoint(),
-        brandName: '',
-        brandHandles: [],
-        hashtags: [],
-        urlsToTrack: [],
-        sources: {},
-      },
-      timeRange: DEFAULT_TIME_RANGE,
-      customDays: null,
-      dateBasis: DEFAULT_DATE_BASIS,
+      ...defaultConfigData(),
       setConfig: (newConfig) => {
         // If an apiEndpoint is supplied, validate it at the store boundary.
         // An out-of-allowlist value is discarded so the store never holds a
@@ -199,11 +241,11 @@ export const useConfigStore = create<ConfigStore>()(
       }
     }),
     {
-      // Per workspace inside one (workspace/workspaceStorage.ts); unchanged outside.
-      name: workspaceStorageName('voc-config'),
+      // Per workspace inside one (workspace/workspaceStorage.ts), and per signed-in user.
+      name: currentConfigKey,
       // The data fields only — exactly what was persisted before (functions
       // never serialise), now named so the shape can be versioned.
-      partialize: (state): z.infer<typeof PersistedConfigSchema> => ({
+      partialize: (state): PersistedConfig => ({
         config: state.config,
         timeRange: state.timeRange,
         customDays: state.customDays,
@@ -216,3 +258,21 @@ export const useConfigStore = create<ConfigStore>()(
     }
   )
 )
+
+/**
+ * A sign-in, a sign-out or another person's sign-in moves the config to that person's own record: it is read (or,
+ * with none, the defaults are in view) and nothing of the previous person's is written to it.
+ */
+useAuthStore.subscribe((state, previous) => {
+  const sub = state.user?.sub ?? ''
+  if (sub === (previous.user?.sub ?? '')) return
+  currentConfigKey = configStorageKeyFor(sub)
+  // From a switch on, a record read starts from the defaults, never from what is in memory: the previous person's
+  // choices must not show through a record that lacks a field, or holds none (localStorage is untrusted, so the
+  // record is validated too). The load's first read keeps the default merge, as before.
+  useConfigStore.persist.setOptions({
+    name: currentConfigKey,
+    merge: (persisted, current) => ({ ...current, ...storedOrDefault(persisted) }),
+  })
+  void useConfigStore.persist.rehydrate()
+})

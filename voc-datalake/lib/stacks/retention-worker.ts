@@ -96,8 +96,10 @@
  *   - workspaces: Scan (an erasure by email finds the membership rows that hold the email: the table has no email
  *     index; a paged, time-budgeted Scan once per job, never on a request path, lambda/jobs/retention/members.py) and
  *     UpdateItem pinned to `WS#*` and to the attributes `email` and `name` (REMOVEd from a `MEMBER#` row; IAM cannot
- *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Put, no Delete, no other
- *     attribute; the audit-row guard denies it any write of an `AUDIT#` row there; (7.539.00, in
+ *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Delete, no other
+ *     attribute, and (8.00.00) a PutItem of one workspace id's own audit partition only (`ONE_WORKSPACE_AUDIT_PARTITION`:
+ *     a workspace erasure job's review lists, lambda/jobs/retention/review_lists.py); the audit-row guard denies it
+ *     any other write of an `AUDIT#` row there; (7.539.00, in
  *     `RetentionMigrationPolicy`, not the inline policy) GetItem and UpdateItem of a `WS#{ws}` row's keys and `link`
  *     only, every attribute named, no values returned (`savedReviewLinksStatement`: default's saved review link
  *     rows, lambda/jobs/retention/saved_links.py); GetItem of a `META`'s status
@@ -212,6 +214,13 @@ const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
 const FEATURE_REQUEST_PARTITIONS = ['FR#*', `WS#${WORKSPACE_ID_PATTERN}#FR#*`] as const;
 /** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
 const WORKSPACE_PARTITIONS = 'WS#*';
+/**
+ * (8.00.00) A workspace's own audit partition in voc-workspaces, one workspace id per pattern (`AUDIT#WS#{ws}`,
+ * lambda/shared/ws_repo.py `control_partition`): a workspace erasure job's review lists go there, one row per run
+ * (lambda/jobs/retention/review_lists.py), never to the deployment-wide `AUDIT#retention` row. A PutItem alone, on a
+ * new key only (the code's condition): no read, no change, no delete (the audit-row guard denies those).
+ */
+const ONE_WORKSPACE_AUDIT_PARTITION = `AUDIT#WS#${WORKSPACE_ID_PATTERN}`;
 /** What an erasure by email removes from a membership row, and the key the update names. */
 const MEMBER_PERSON_ATTRIBUTES = ['email', 'name', 'pk', 'sk'];
 /** What a Radar version bump writes (lambda/shared/data_version.py `_bump`), and the key the update names. */
@@ -678,6 +687,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // rows of before the upgrade until they expire.
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
     ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
+  // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (`ONE_WORKSPACE_AUDIT_PARTITION`): an
+  // audit put, so in this inline policy with every other (the managed ones read and update only). The role holds the
+  // table key's actions already (kmsKey above is the tables' key), so the bare statement, with no key grant of its own.
+  role.addToPrincipalPolicy(keyScopedWriteStatement(workspacesTable, ['PutItem'], [ONE_WORKSPACE_AUDIT_PARTITION]));
   // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
   // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
   grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'], EMAIL_SENDER_PARTITIONS);

@@ -21,7 +21,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import registries
+from jobs.retention import registries, review_lists
 from jobs.retention.exports import ERASED_WORKSPACES
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
@@ -392,22 +392,28 @@ def files_needing_review(run: Mapping[str, Any]) -> dict[str, Any] | None:
     return {'count': len(keys), 'keys': keys, 'more': bool(run['review_files_more'])}
 
 
-def write_audit(aggregates_table: Any, run: Mapping[str, Any], status: str, error: str | None = None) -> None:
-    """One audit row for a finished (or failed) run: mode, counts, legal basis, never the erased value."""
+def write_audit(aggregates_table: Any, run: Mapping[str, Any], status: str, error: str | None = None,
+                workspaces_table: Any = None) -> None:
+    """One audit row for a finished (or failed) run: mode, counts, legal basis, never the erased value. A workspace's
+    job's review lists go to its own audit in ``workspaces_table`` (voc-workspaces), this row keeping their counts
+    alone (review_lists.py, 8.00.00); when they cannot, this row is written and then ``ReviewListsNotRecorded``
+    raised."""
     now = now_iso()
-    review, unchecked, holding = files_needing_review(run), files_not_checked(run), runs_holding(run)
+    named = (('files_needing_review', files_needing_review(run)), ('files_not_checked', files_not_checked(run)),
+             (HOLDING_RUNS, runs_holding(run)))
+    lists, failure = review_lists.audit_fields(workspaces_table, job_scope(run), run, status,
+                                               {name: listed for name, listed in named if listed})
     item = {
         'pk': AUDIT_PK, 'sk': f"{now}#{run['run_id']}", 'run_id': run['run_id'], 'mode': run['mode'],
         'status': status, **{counter: run[counter] for counter in COUNTERS}, **optional_counts(run),
         'started_at': run['started_at'], 'finished_at': now,
         **{key: run[key] for key in _AUDIT_OPTIONAL if run.get(key)},
-        **_job_fields(run),
-        **({'files_needing_review': review} if review else {}),
-        **({'files_not_checked': unchecked} if unchecked else {}),
-        **({HOLDING_RUNS: holding} if holding else {}),
+        **_job_fields(run), **lists,
         **({'error': error} if error else {}),
     }
     aggregates_table.put_item(Item=item)
+    if failure is not None:
+        raise failure
 
 
 #: On a run of the migration's default as the deployment's scope (its job row's workspace in ``JOB_WORKSPACE_FIELD``,

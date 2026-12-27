@@ -372,6 +372,8 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
         **_place("the deployment's erasure by email, kept as its job record, which reaches default's copies too; by "
                  'any other field the route refuses it after the move (settings_handler.py '
                  '_refuse_a_deployment_erasure_past_the_move)', _AGG, 'jobs_records', 'POST /settings/erasure'),
+        **_place("an admin's resolution of a deployment erasure job's participants part (8.00.00), kept on the job's "
+                 'record and its own audit row', _AGG, 'jobs_records', 'POST /settings/erasure/<job_id>/resolve-participants'),
     },
     'retention_windows_routes.py': _place("the platform's retention windows", _AGG, 'platform',
                                           'PUT /settings/retention-windows'),

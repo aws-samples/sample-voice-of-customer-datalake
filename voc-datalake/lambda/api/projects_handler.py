@@ -111,6 +111,7 @@ from shared import (
     project_gate,
     project_request_scope,
     project_validation_routes,
+    prototype_draft_discard,
     prototype_drafts,
     prototype_feedback,
     prototype_outline,
@@ -1796,7 +1797,19 @@ def _job_list(project_id: str) -> dict:
 @app.delete("/projects/<project_id>/jobs/<job_id>")
 @tracer.capture_method
 def api_delete_job(project_id: str, job_id: str):
-    return _delete_job_row(project_id, job_id, workspace=_request_scope().workspace)
+    """Delete a job row; a prototype draft's job is a Discard (its record and its object first, 8.00.00)."""
+    workspace = _request_scope().workspace
+    if prototype_draft_discard.is_draft_job(_project_job_row(project_id, job_id, workspace=workspace)):
+        _discard_draft_objects(project_id, job_id, workspace)
+    return _delete_job_row(project_id, job_id, workspace=workspace)
+
+
+def _discard_draft_objects(project_id: str, job_id: str, workspace: WorkspaceScope | None) -> None:
+    """A draft's Discard before its job row goes: its delete recorded, every version of its object deleted, in
+    ``workspace``'s (shared/prototype_draft_discard.py)."""
+    store = projects.prototype_store(workspace=workspace)
+    prototype_draft_discard.discard_draft_objects(store.table, store.s3, store.bucket, project_id, job_id,
+                                                  actor=_delete_actor(), workspace=workspace)
 
 
 def _delete_job_row(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> dict:
@@ -5504,7 +5517,8 @@ def resolve_addressed_prototype_pins(project_id: str, document_id: str):
 # ---- Prototype drafts (docs/prototype-builder.md, part 2) ----------------------
 #
 # A draft is a finished `draft_prototype` job plus its own object; Apply makes it
-# the next version, Discard deletes its job row: its own DELETE below (a draft job of
+# the next version, Discard records its delete, then deletes its object and its job row
+# (shared/prototype_draft_discard.py): its own DELETE below (a draft job of
 # this series only, what the MCP tool calls), or the job DELETE the page uses
 # (`DELETE /projects/{id}/jobs/{job_id}`). The gate requires EDIT for all four draft
 # routes: the two POSTs and the DELETE by default, the GET by its `_ROUTE_OVERRIDES`
@@ -5586,7 +5600,8 @@ def api_apply_prototype_draft(project_id: str, document_id: str, draft_id: str):
 @app.delete("/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>")
 @tracer.capture_method
 def api_discard_prototype_draft(project_id: str, document_id: str, draft_id: str):
-    """Discard: the draft's job row deleted, as the job DELETE does; ``{success: true}``.
+    """Discard: the draft's delete recorded, its object's every version and its job row deleted, as the job
+    DELETE does (shared/prototype_draft_discard.py); ``{success: true}``.
 
     Only a draft job of this prototype's series, in any state (a draft still being made can
     be discarded too): any other job is a 404, so this route deletes nothing but drafts. The
@@ -5600,6 +5615,7 @@ def api_discard_prototype_draft(project_id: str, document_id: str, draft_id: str
         raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)
     prototype_drafts.drafted_base(get_projects_table(), project_id, document, {'base_document_id': base_id},
                                   workspace=workspace)
+    _discard_draft_objects(project_id, draft_id, workspace)
     return _delete_job_row(project_id, draft_id, workspace=workspace)
 
 

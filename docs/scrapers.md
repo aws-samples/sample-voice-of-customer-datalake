@@ -61,6 +61,8 @@ this shape:
   container), `rating_attribute` (default `data-rating`), `dimension_defaults` and `tags` (stamped on every review
   it finds), and `radar_brand` (a Radar brand key: its reviews go to Radar, not your own feedback,
   [radar.md](radar.md)).
+- `ignore_robots_txt: true` makes the scraper fetch pages the site's robots.txt disallows. Absent or `false`, the
+  default, it honours robots.txt ([robots.txt](#robotstxt)). `POST /scrapers` accepts only `true` or `false`.
 
 ## Extraction Methods
 
@@ -250,6 +252,11 @@ latest run (`execution_id`, `started_at`, `completed_at`), with stored errors re
 - **Errors**: URLs the URL policy refused (with its reason), any other unexpected failure of a page (its exception
   type only) and a pass the time limit stopped. A page that cannot be fetched (a time-out, an HTTP error, a 403 bot
   wall) is logged and counted with no reviews.
+- **Skipped by robots.txt** (`skipped_by_robots`, `skipped_by_robots_count`): the pages the site's robots.txt
+  disallows, which the scraper did not fetch. The row lists at most 50 URLs, and the count says how many there were.
+  Both fields are present only on a run that skipped a page. The card shows the count and the first URL, and
+  `GET /logs/scraper/{id}` returns both fields too ([robots.txt](#robotstxt)). A skipped page is not an error: the run
+  can still be **Completed**.
 
 ## API Endpoints
 
@@ -439,10 +446,35 @@ vetted at connect time, so a DNS answer that changes between the check and the
 connect (rebinding) cannot reach a private address. Both ignore proxy environment
 variables; the ingestor also ignores `.netrc` and refuses `https` → `http` redirects. A page is read up to 5 MB.
 
+### robots.txt
+
+The webscraper ingestor honours each site's robots.txt by default ([RFC 9309](https://www.rfc-editor.org/rfc/rfc9309)),
+in `voc-datalake/lambda/shared/robots_policy.py`. Before it fetches a page, it reads `/robots.txt` from that page's
+scheme and host. The read goes through the same URL policy and pinned connection as the page itself, follows at most
+5 redirects, reads at most 512 KB and waits 5 seconds per attempt. The answer decides:
+
+| robots.txt answer | What the scraper does on that site |
+|---|---|
+| 2xx | Parses the file and applies the group that names its user agent's product token (`Mozilla`, the first word of the `User-Agent` it sends), else the `*` group. With no group that applies, every page is allowed. |
+| 4xx, including 404 ("unavailable") | Fetches every page. |
+| 5xx, 429, a time-out, a network failure, too many redirects, or a robots.txt URL the URL policy refuses ("unreachable") | Fetches no page of that site for the rest of the run. The next run asks again. |
+
+A parsed or unavailable answer is kept in the ingestor's Lambda container for an hour, for at most 256 sites (the
+oldest is dropped first). A run with many pages on one site reads its robots.txt once, and runs within the hour read
+it from memory. An unreachable answer is never kept beyond the run.
+
+A disallowed page is not fetched. The run logs it, adds it to the `ScraperPagesSkippedByRobots` metric and lists it
+in the run's **Skipped by robots.txt** ([Run Status](#run-status)). A scheduled run writes no run row, so its skips
+are visible in the logs and the metric only.
+
+**Opting out.** An administrator who owns a site, or may scrape it regardless of its robots.txt, can turn on
+**Ignore the site's robots.txt** in the scraper's editor (`ignore_robots_txt: true`). That scraper then reads no
+robots.txt, and its card shows an **Ignores robots.txt** badge. The URL policy still applies to every fetch.
+
 ## Best Practices
 
 1. **Respect rate limits**: Don't scrape too frequently
-2. **Check robots.txt**: Ensure scraping is allowed
+2. **Scrape only what a site allows**: the scraper skips pages the site's robots.txt disallows ([robots.txt](#robotstxt)); turn on **Ignore the site's robots.txt** only for a site you own or may scrape regardless
 3. **Use specific selectors**: More specific = more reliable
 4. **Test before scheduling**: Verify extraction works correctly
 5. **Monitor run history**: Check for errors and adjust as needed

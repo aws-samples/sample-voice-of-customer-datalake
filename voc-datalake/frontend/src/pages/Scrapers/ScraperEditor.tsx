@@ -24,6 +24,7 @@ import {
   AnalyzeResultDisplay, CssSelectorToggle, CssSelectors, EditorFooter, JsonLdIndicator, ReadOnlyNotice,
   type AnalyzeResult, type SectionProps,
 } from './ScraperEditorParts'
+import { IgnoreRobotsToggle } from './ScraperRobotsParts'
 
 interface ScraperEditorProps {
   readonly scraper: ScraperConfig | null
@@ -173,6 +174,7 @@ export default function ScraperEditor({
             {analyzeResult ? <AnalyzeResultDisplay result={analyzeResult} /> : null}
             <AdditionalUrls urlInput={urlInput} setUrlInput={setUrlInput} />
             <PaginationSettings config={config} setConfig={setConfig} />
+            <IgnoreRobotsToggle config={config} setConfig={setConfig} />
           </fieldset>
           {config.extraction_method === 'jsonld' && <JsonLdIndicator />}
           {config.extraction_method !== 'jsonld' && (

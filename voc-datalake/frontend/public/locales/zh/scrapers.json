@@ -7,6 +7,7 @@
     "lastSummary": "上次：{{pages, number}}页，{{reviews, number}}条评论",
     "never": "从未",
     "notConfigured": "未配置",
+    "robotsIgnoredBadge": "忽略 robots.txt",
     "radarBadge": "雷达：{{brand}}",
     "runConfirmTitle": "现在获取评论？",
     "runConfirmMessage": "这会访问 {{site}} 并添加找到的新评论，可能需要几分钟。",
@@ -171,6 +172,8 @@
     "warnings": "警告：",
     "websiteUrl": "网站URL",
     "websiteUrlPlaceholder": "https://example.com/reviews",
+    "ignoreRobotsTxt": "忽略该网站的 robots.txt",
+    "ignoreRobotsTxtHint": "仅适用于您拥有的网站，或无论其 robots.txt 如何您都可以抓取的网站。否则，抓取器会跳过该网站 robots.txt 不允许的每个页面。",
     "adminOnlyNotice": "只有管理员可以创建或更改网页抓取器。您可以查看此配置。"
   },
   "empty": {
@@ -298,6 +301,8 @@
     "moreErrors_one": "...及 {{count, number}} 个更多错误",
     "moreErrors_other": "...及 {{count, number}} 个更多错误",
     "pagesScraped": "已抓取页面：",
+    "skippedByRobots": "因 robots.txt 跳过：",
+    "skippedByRobotsHint": "该网站的 robots.txt 不允许抓取这些页面，因此未获取它们。",
     "reviewsFound": "发现评论：",
     "running": "运行中...",
     "blockedHint": "该网站拒绝自动化浏览器，因此无法读取其评价。请参阅数据源文档（docs/web-reviews.md）中的“Blocked sites”。",

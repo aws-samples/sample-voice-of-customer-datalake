@@ -17,6 +17,8 @@
 //                                       moved, the deployment takes an erasure by email only (409
 //                                       moved_into_default, 7.606.00); an erasure by email
 //                                       without a source walks the ballots phase, 7.170.00: BALLOT_ACCOUNTS)
+//   POST /settings/erasure/{id}/resolve-participants  {success, job_id, participants_resolution} (8.00.00,
+//                                       mock-erasure-resolution.js)
 //   GET /metrics/dimensions?key=…       {key, period_days, is_partial, values, unassigned}
 //   PUT /feedback/{id}/dimensions       {success, feedback_id, dimensions, tags}
 //
@@ -32,6 +34,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { REASON_DIMENSIONS_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { facetFilterOf } from './mock-facets.js';
+import { RESOLVABLE_JOB, RESOLVE_ROUTE, resolveParticipants } from './mock-erasure-resolution.js';
 import { legalBasisError } from './mock-legal-basis.js';
 import { feedbackTypeDimension, isBuiltinDimension, stampFeedbackTypes } from './mock-feedback-types.js';
 import { isDeploymentMoved } from './mock-workspaces.js';
@@ -116,7 +119,7 @@ const state = {
     files_needing_review: {
       count: 2, keys: ['raw/csv_upload/2026/01/05/survey.csv', 'raw/web_reviews/2026/01/05/r-17.json'], more: false,
     },
-  }],
+  }, { ...RESOLVABLE_JOB }],
 };
 
 // ── Fixtures on the shared feedback ──────────────────────────────────────────
@@ -704,6 +707,10 @@ function route(req, url, body, shared) {
     case 'GET /metrics/dimensions': return dimensionMetrics(url, shared);
     default: break;
   }
+  const resolve = url.pathname.match(RESOLVE_ROUTE);
+  if (resolve && req.method === 'POST') {
+    return resolveParticipants(state.erasureJobs, decodeURIComponent(resolve[1]), body, erasureWorkspace(req));
+  }
   const edit = url.pathname.match(/^\/feedback\/([^/]+)\/dimensions$/);
   if (edit && req.method === 'PUT') return editFeedbackDimensions(decodeURIComponent(edit[1]), body, shared);
   return [405, { success: false, error: 'Method not allowed' }];
@@ -721,7 +728,7 @@ function erasurePage(jobs, cursor) {
   return { jobs: page, next_cursor: more ? page[page.length - 1].job_id : null, lineage: null };
 }
 
-const ROUTE = /^\/(settings\/(dimensions|sources|erasure|retention-windows)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
+const ROUTE = /^\/(settings\/(dimensions|sources|erasure|retention-windows|erasure\/[^/]+\/resolve-participants)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
 
 /** Handle this module's routes; returns true when the request was taken. */
 export function handleDimensionRoutes(req, res, url, send, shared) {
