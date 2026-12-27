@@ -1947,7 +1947,7 @@
     },
     "prReview": {
       "name": "PR review",
-      "description": "Reviews a pull request in one pass, its pages in parallel, against the repository's tenets and review guide, and leaves review comments."
+      "description": "Reviews the pull request a run is started on, its changed files in groups in parallel, against the repository's tenets and review guide, and leaves review comments."
     }
   },
   "engineeringAgent": {
@@ -3186,7 +3186,7 @@
       "otherNative": "Another Bedrock model this deployment grants and prices, from its list.",
       "fableNative": "{{model}} runs on the native harness ({{bedrock}}, Amazon Bedrock). It needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it.",
       "fableKiro": "On Kiro, {{model}} runs as {{kiro}}, the Fable model this Kiro key lists, billed in Kiro credits. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention mode.",
-      "fableKiroNone": "On Kiro, {{model}} runs as the Fable model the Kiro key lists, and this key's list names none yet: refresh the models on the Kiro CLI card (Administration → Engineering agents → Refresh models) once the key offers one, or choose another model. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention mode.",
+      "fableKiroNone": "On Kiro, {{model}} runs as the Fable model the Kiro key lists, and this key's list names none yet: refresh the models on the Kiro CLI card (Administration → Engineering agents → Kiro CLI → Refresh models) once the key offers one, or choose another model. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention mode.",
       "fableBoth": "{{model}} runs on the native harness for a native role ({{bedrock}}, Amazon Bedrock: it needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it), and on Kiro as the Fable model the Kiro key lists. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention mode.",
       "kiroOnly": "{{model}} on Kiro only ({{kiro}}): the native harness runs Claude alone. Kiro bills it in credits at its own rate."
     },

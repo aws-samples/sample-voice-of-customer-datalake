@@ -41,12 +41,17 @@ function lookup(map: Readonly<Record<string, LucideIcon>>, key: string | undefin
   return key !== undefined && Object.hasOwn(map, key) ? map[key] : undefined
 }
 
-/** The icon for a feedback item's source; scrapers (`scraper_*`) and web-review sites (`web_*`) are web sources. */
+/** The icon a plugin's own source id, or a source in {@link PLATFORM_ICONS}, takes; undefined for any other id. */
+function knownIcon(id: string | undefined): LucideIcon | undefined {
+  const plugin = id === undefined ? undefined : bundledPlugin(id)
+  return plugin === undefined ? lookup(PLATFORM_ICONS, id) : manifestIcon(plugin.icon, plugin.category)
+}
+
+/** The icon for a feedback item's source; scrapers (`scraper_*`) and web-review sites (`web_*`) are web sources. An
+ *  unknown platform falls back to its channel's icon (a plugin's id there too), then to a generic message icon. */
 export function sourceIcon(platform: string, channel?: string): LucideIcon {
-  const plugin = bundledPlugin(platform)
-  if (plugin !== undefined) return manifestIcon(plugin.icon, plugin.category)
-  if (platform.startsWith('scraper_') || platform.startsWith('web_')) return Globe
-  return lookup(PLATFORM_ICONS, platform) ?? lookup(PLATFORM_ICONS, channel) ?? MessageSquare
+  const webSource = platform.startsWith('scraper_') || platform.startsWith('web_')
+  return knownIcon(platform) ?? (webSource ? Globe : knownIcon(channel)) ?? MessageSquare
 }
 
 /** The icon for a plugin manifest; an unknown word falls back by category. */

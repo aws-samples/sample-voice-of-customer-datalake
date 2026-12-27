@@ -14,10 +14,8 @@ import { ACME } from '../../test/workspaceFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 // `useIsAdmin` answers the test's flag (a DEV build without Cognito would always answer admin).
-vi.mock('../../store/authStore', async (importOriginal) => {
-  const { adminFlag } = await import('@test/fetchApiRoutes')
-  return { ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => adminFlag.isAdmin }
-})
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'

@@ -44,9 +44,9 @@ describe('Agents → Skills: a role\'s scorecards', () => {
       ['Shipped skill', '75%', '4', '6', '1', '1', '5', '8', '$1.50', '30 min'])
   })
 
-  it('says plainly that the sessions do not name a version\'s scope, and labels a source it does not know as such', async () => {
+  it('says plainly that some runs were recorded without their skill\'s scope (G251), and labels a source it does not know as such', async () => {
     renderScores({ [DEFAULT]: () => ({ scope_known: false, versions: [1], cards: [card(1, { source: 'elsewhere' })] }) })
-    expect(await screen.findByText(/These numbers are the shipped skills’ versions, not the history’s above/)).toBeInTheDocument()
+    expect(await screen.findByText(/Some runs these cards read were recorded before this release, without where their skill came from/)).toBeInTheDocument()
     expect(within(screen.getByRole('row', { name: /^Version 1/ })).getAllByRole('cell')[0]).toHaveTextContent('Not known')
   })
 

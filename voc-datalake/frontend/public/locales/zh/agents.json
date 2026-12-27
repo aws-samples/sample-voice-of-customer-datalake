@@ -2001,7 +2001,7 @@
     },
     "prReview": {
       "name": "PR 评审",
-      "description": "依据代码仓库的原则和评审指南，一次性并行评审拉取请求的各页，并留下评审意见。"
+      "description": "依据代码仓库的原则和评审指南，评审启动运行时指定的拉取请求，将其更改的文件分组并行评审，并留下评审意见。"
     }
   },
   "engineeringAgent": {
@@ -3240,7 +3240,7 @@
       "otherNative": "此部署启用并定价的其他 Bedrock 模型，从列表中选择。",
       "fableNative": "{{model}} 在原生 Harness 上运行（{{bedrock}}，Amazon Bedrock）。它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行。",
       "fableKiro": "在 Kiro 上，{{model}} 以此 Kiro 密钥列出的 Fable 模型 {{kiro}} 运行，按 Kiro 积分计费。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
-      "fableKiroNone": "在 Kiro 上，{{model}} 以 Kiro 密钥列出的 Fable 模型运行，但此密钥的列表尚未包含任何 Fable 模型：在密钥提供 Fable 模型后，请在 Kiro CLI 卡片（管理 → 工程智能体 → 刷新模型）上刷新模型，或选择其他模型。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
+      "fableKiroNone": "在 Kiro 上，{{model}} 以 Kiro 密钥列出的 Fable 模型运行，但此密钥的列表尚未包含任何 Fable 模型：在密钥提供 Fable 模型后，请在 Kiro CLI 卡片（管理 → 工程智能体 → Kiro CLI → 刷新模型）上刷新模型，或选择其他模型。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
       "fableBoth": "对于原生角色，{{model}} 在原生 Harness 上运行（{{bedrock}}，Amazon Bedrock：它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行）；在 Kiro 上，它以 Kiro 密钥列出的 Fable 模型运行。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
       "kiroOnly": "仅在 Kiro 上为 {{model}}（{{kiro}}）：原生 Harness 只运行 Claude。Kiro 按其自身费率以积分计费。"
     },

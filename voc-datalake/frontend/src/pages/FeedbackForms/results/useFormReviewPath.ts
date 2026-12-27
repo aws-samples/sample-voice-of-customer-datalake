@@ -5,11 +5,13 @@
  *
  * @module pages/FeedbackForms/results/useFormReviewPath
  */
-import { useParams } from 'react-router-dom'
+import { useMatch } from 'react-router-dom'
 import { formReviewPath, parseFormsPath } from '../builder/builderPaths'
 
 export function useFormReviewPath(): (feedbackId: string) => string {
-  const place = parseFormsPath(useParams()['*'] ?? '', '')
-  const formId = place.kind === 'builder' ? place.formId : null
+  // (the forms pages' own splat: under another route's `*` a segment such as `categories` is no form id)
+  const splat = useMatch('/feedback-forms/*')?.params['*']
+  const place = splat === undefined ? null : parseFormsPath(splat, '')
+  const formId = place?.kind === 'builder' ? place.formId : null
   return (feedbackId) => formReviewPath(feedbackId, formId)
 }

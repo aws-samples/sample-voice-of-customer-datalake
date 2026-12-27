@@ -141,12 +141,12 @@ describe('SettingsSection — its fields', () => {
     expect(sent()?.workflow_id).toBe('wf_1')
   })
 
-  it("offers an engineering agent its engineering flows only, on the deployment's feedback", async () => {
+  it('offers an engineering agent its engineering flows only, on the feedback of where it is set up (G268)', async () => {
     renderSection(SettingsSection, draftWith({ workflow_id: null }), { engineering: true })
     const picker = screen.getByLabelText('Workflow')
     expect(await within(picker).findByRole('option', { name: 'Bug hunt · r1' })).toBeInTheDocument()
     expect(within(picker).queryByRole('option', { name: 'Reviews → Prototype (built-in)' })).not.toBeInTheDocument()
-    expect(screen.getByText("Runs on the deployment's feedback.")).toBeInTheDocument()
+    expect(screen.getByText('Runs only on the feedback of where it is set up.')).toBeInTheDocument()
   })
 })
 

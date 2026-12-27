@@ -30,6 +30,7 @@ const COUNT_PARAMS = new Set([
 const ORDINAL = 'a position, revision or version number, not a count — an identifier is not grouped'
 const PRE_FORMATTED = 'the call site passes an already formatted string'
 const SCALE_POINT = 'an end of a rating scale (0 to 10), written as the scale buttons write it, not a count'
+const DOLLARS = 'a dollar budget, as the call site writes it (to the cent, or a dash for none), not a count'
 
 /** `namespace:key` (plural suffix dropped) → the count-named placeholders it deliberately keeps bare. */
 const LEFT_PLAIN: Readonly<Record<string, { params: readonly string[]; why: string }>> = {
@@ -94,6 +95,12 @@ const LEFT_PLAIN: Readonly<Record<string, { params: readonly string[]; why: stri
   // highest values, never a count.
   'scrapers:importWizard.reasons.values_range': { params: ['min', 'max'], why: SCALE_POINT },
   'scrapers:importWizard.reasons.numbers': { params: ['min', 'max'], why: 'a column\'s lowest and highest values as the file writes them (a year or a code), not a count' },
+  'components:categoriesManager.rebuild.progress': { params: ['done', 'total'], why: PRE_FORMATTED },
+  'components:categoriesManager.reprocess.changes.truncated': { params: ['shown', 'total'], why: PRE_FORMATTED },
+  'feedbackForms:settings.limits.range': { params: ['min', 'max'], why: PRE_FORMATTED },
+  'components:prototypeWalkthrough.stepActions': { params: ['n'], why: ORDINAL },
+  'agents:curation.caps.spent': { params: ['cap'], why: DOLLARS },
+  'agents:curation.learn.spend': { params: ['cap'], why: DOLLARS },
 }
 
 /** Every `[namespace:key, value]` string of one locale, plural suffix dropped from the key. */

@@ -64,6 +64,9 @@ const ALLOWED: Readonly<Record<string, Allowed>> = {
   'pages/Settings/adminPaths.ts': { kind: 'filter', keys: ['scope'], reason: 'the Data sources scope switch (this workspace or the deployment); the tab, card and source are the path' },
   'pages/FeedbackForms/results/resultFilters.ts': { kind: 'filter', keys: ['range', 'lang', 'ending'], reason: 'a form\'s Results filters (7.55.00: the window, language, ending and one `hf.<id>` per hidden field) so a view can be shared; the form, its Results tab and Responses are the path' },
   'pages/FeedbackForms/results/ResultsTab.tsx': { kind: 'filter', keys: [], reason: 'reads and writes the Results filters through resultFilters.ts' },
+  'pages/Categories/urlDateRange.ts': { kind: 'filter', keys: ['from', 'to'], reason: 'a date window a link opens Categories over (8.00.00, G231: the brief\'s release window, a release row), in place of the header\'s time range' },
+  'pages/Categories/useUrlDateRange.ts': { kind: 'filter', keys: [], reason: 'reads and clears the Categories date window through urlDateRange.ts' },
+  'pages/FeedbackDetail/FeedbackDetail.tsx': { kind: 'filter', keys: ['form'], reason: 'the form whose own pages opened the review (8.00.00, G215: builderPaths.ts formReviewPath): the read\'s scope the API checks; the review itself is the path' },
   // The review modal.
   'hooks/useReviewModal.ts': { kind: 'overlay', keys: ['review', 'reviewBrand'], reason: 'one review over whatever page is open; Back closes it' },
   // The Documents Library's preview drawer (7.62.00).
@@ -81,6 +84,7 @@ const ALLOWED: Readonly<Record<string, Allowed>> = {
   'pages/Board/BoardLogin.tsx': { kind: 'callback', keys: ['email', 'code'], reason: 'the emailed board sign-in link, read once and removed' },
   'pages/Board/signInLink.ts': { kind: 'callback', keys: [], reason: 'strips the emailed sign-in link\'s `email` and `code`' },
   'pages/Unsubscribe/Unsubscribe.tsx': { kind: 'callback', keys: ['t'], reason: 'the emailed one-click unsubscribe token' },
+  'pages/Agents/RunWorkspace/runWorkspacePaths.ts': { kind: 'callback', keys: ['report'], reason: 'the run\'s pull request\'s link to its report (8.00.00, G246: `?report=pr`, written by the broker into the PR\'s description, lambda/engineering/run_pages.py REPORT_QUERY); the run and its agent are the path' },
   // Not the app's address.
   'components/prototypeLinkLifetime.ts': { kind: 'other-url', keys: ['Expires'], reason: 'a CloudFront signed URL\'s own expiry' },
   'pages/FeedbackForms/preview/previewChannel.ts': { kind: 'other-url', keys: ['p', 's', 'tab', 'ui'], reason: 'the form preview window\'s own page (`/form-preview.html`, not the app\'s router, 7.55.01): its hash holds the session, the language, the size preset and whether it opened as a tab' },

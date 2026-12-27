@@ -48,7 +48,8 @@ describe('Knowledge review: Reject', () => {
       [`POST ${BASE}/%3D2E/versions/2/reject`]: () => ({ connection: 'storefront', version: version(2, 'rejected') }),
     })
     await rejectWithTheReason()
-    expect(await screen.findByRole('status')).toHaveTextContent('Rejected v2.')
+    // (the pack's edit form keeps a live region of its own beside it, G204)
+    expect(await screen.findByText('Rejected v2.')).toHaveAttribute('role', 'status')
     await waitFor(() => { expect(sentFetchApiBody(`${BASE}/%3D2E/versions/2/reject`, 'POST')).toStrictEqual({ reason: REASON }) })
   })
 

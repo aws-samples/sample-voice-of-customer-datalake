@@ -232,8 +232,9 @@ export default function PrototypeRenderer({
             {active.subheading ? <p className="text-sm text-muted mt-0.5">{active.subheading}</p> : null}
           </div>
         ) : null}
+        {/* (keyed by the screen too: a block's state, a form's "submitted", never carries over to another screen) */}
         {(active.blocks ?? []).map((block, i) => (
-          <PrototypeBlockView key={i} block={block} onNavigate={goto} />
+          <PrototypeBlockView key={`${active.id}-${String(i)}`} block={block} onNavigate={goto} />
         ))}
       </div>
     </div>

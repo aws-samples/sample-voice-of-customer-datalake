@@ -11,12 +11,14 @@ import { configStoreModule } from '../Categories/categories-fixtures'
 
 const mockGetFeedbackById = vi.fn<(id: string, form: string | undefined) => Promise<unknown>>()
 
-vi.mock('../../api/client', () => ({
-  api: {
-    getFeedbackById: (id: string, form?: string) => mockGetFeedbackById(id, form),
+// (the real read normalizes the wire record, api/client.ts: a sparse one reads its defaults)
+vi.mock('../../api/client', async () => {
+  const { normalizeFeedbackItem } = await import('../../api/feedbackSchema')
+  return { api: {
+    getFeedbackById: async (id: string, form?: string) => normalizeFeedbackItem(await mockGetFeedbackById(id, form)),
     getSimilarFeedback: () => Promise.resolve({ items: [] }),
-  },
-}))
+  } }
+})
 
 vi.mock('../../store/configStore', () => configStoreModule())
 
@@ -37,9 +39,8 @@ function renderAt(entry: string) {
 beforeEach(() => {
   mockGetFeedbackById.mockReset().mockResolvedValue({
     feedback_id: 'fb_1', source_platform: 'feedback_form', source_channel: 'form_fm_app', original_text: 'Thumbs up',
-    normalized_text: null, original_language: 'en', sentiment_label: 'positive', sentiment_score: 0.8,
-    category: 'other', urgency: 'low', tags: ['voc_app'], keywords: [], problem_summary: null,
-    problem_root_cause_hypothesis: null, source_created_at: '2026-01-01T10:00:00Z',
+    original_language: 'en', sentiment_label: 'positive', sentiment_score: 0.8,
+    category: 'other', urgency: 'low', tags: ['voc_app'], keywords: [], source_created_at: '2026-01-01T10:00:00Z',
     processed_at: '2026-01-01T10:05:00Z',
   })
 })

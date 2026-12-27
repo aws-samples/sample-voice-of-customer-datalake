@@ -2001,7 +2001,7 @@
     },
     "prReview": {
       "name": "PR-Review",
-      "description": "Prüft einen Pull Request in einem Durchgang, seine Seiten parallel, anhand der Grundsätze und des Review-Leitfadens des Repositorys, und hinterlässt Review-Kommentare."
+      "description": "Prüft den Pull Request, mit dem ein Lauf gestartet wird, seine geänderten Dateien in Gruppen parallel, anhand der Grundsätze und des Review-Leitfadens des Repositorys, und hinterlässt Review-Kommentare."
     }
   },
   "engineeringAgent": {
@@ -3240,7 +3240,7 @@
       "otherNative": "Ein weiteres Bedrock-Modell, das diese Bereitstellung freigibt und bepreist, aus ihrer Liste.",
       "fableNative": "{{model}} läuft auf dem nativen Harness ({{bedrock}}, Amazon Bedrock). Es braucht die 30-Tage-Datenaufbewahrung des Kontos in Bedrock und läuft nur, wo diese Bereitstellung es freigibt und bepreist.",
       "fableKiro": "Auf Kiro läuft {{model}} als {{kiro}}, das Fable-Modell, das dieser Kiro-Schlüssel auflistet, abgerechnet in Kiro-Credits. Ein Fable-Aufruf über Kiro läuft unter den Bedingungen von Kiro, außerhalb des Bedrock-Datenaufbewahrungsmodus dieses Kontos.",
-      "fableKiroNone": "Auf Kiro läuft {{model}} als das Fable-Modell, das der Kiro-Schlüssel auflistet, und die Liste dieses Schlüssels nennt noch keines: Aktualisieren Sie die Modelle auf der Karte Kiro CLI (Administration → Engineering-Agenten → Modelle aktualisieren), sobald der Schlüssel eines anbietet, oder wählen Sie ein anderes Modell. Ein Fable-Aufruf über Kiro läuft unter den Bedingungen von Kiro, außerhalb des Bedrock-Datenaufbewahrungsmodus dieses Kontos.",
+      "fableKiroNone": "Auf Kiro läuft {{model}} als das Fable-Modell, das der Kiro-Schlüssel auflistet, und die Liste dieses Schlüssels nennt noch keines: Aktualisieren Sie die Modelle auf der Karte Kiro CLI (Administration → Engineering-Agenten → Kiro CLI → Modelle aktualisieren), sobald der Schlüssel eines anbietet, oder wählen Sie ein anderes Modell. Ein Fable-Aufruf über Kiro läuft unter den Bedingungen von Kiro, außerhalb des Bedrock-Datenaufbewahrungsmodus dieses Kontos.",
       "fableBoth": "{{model}} läuft für eine native Rolle auf dem nativen Harness ({{bedrock}}, Amazon Bedrock: Es braucht die 30-Tage-Datenaufbewahrung des Kontos in Bedrock und läuft nur, wo diese Bereitstellung es freigibt und bepreist) und auf Kiro als das Fable-Modell, das der Kiro-Schlüssel auflistet. Ein Fable-Aufruf über Kiro läuft unter den Bedingungen von Kiro, außerhalb des Bedrock-Datenaufbewahrungsmodus dieses Kontos.",
       "kiroOnly": "{{model}} nur auf Kiro ({{kiro}}): Der native Harness führt nur Claude aus. Kiro rechnet es in Credits zu seinem eigenen Satz ab."
     },

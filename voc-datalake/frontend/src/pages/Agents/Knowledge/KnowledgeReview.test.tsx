@@ -56,7 +56,8 @@ describe('Knowledge review: Approve', () => {
   it('approves the draft, sending nothing but its path', async () => {
     renderReview({ [`POST ${BASE}/%3D2E/versions/2/approve`]: () => ({ connection: 'storefront', version: version('.', 2, 'approved') }) })
     await userEvent.click(await screen.findByRole('button', { name: 'Approve v2' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Approved v2.')
+    // (the pack's edit form keeps a live region of its own beside it, G204)
+    expect(await screen.findByText('Approved v2.')).toHaveAttribute('role', 'status')
     await waitFor(() => { expect(sentFetchApiBody(`${BASE}/%3D2E/versions/2/approve`, 'POST')).toStrictEqual({}) })
   })
 

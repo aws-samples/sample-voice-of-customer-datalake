@@ -130,7 +130,7 @@ describe('Composer controls', () => {
 
     await user.click(screen.getByRole('button', { name: 'Stop' }))
 
-    expect(props.onStop).toHaveBeenCalledWith()
+    expect(props.onStop).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument()
   })
 

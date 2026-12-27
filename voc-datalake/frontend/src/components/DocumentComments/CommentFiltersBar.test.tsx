@@ -99,7 +99,7 @@ describe('CommentFiltersBar', () => {
     const onCommentWhole = vi.fn<() => void>()
     const user = renderBar(THREADS, DEFAULT_FILTER, onCommentWhole)
     await user.click(screen.getByRole('button', { name: text.commentWhole }))
-    expect(onCommentWhole).toHaveBeenCalledWith()
+    expect(onCommentWhole).toHaveBeenCalledTimes(1)
   })
 
   it('offers no whole-document comment to a reader who cannot comment', () => {

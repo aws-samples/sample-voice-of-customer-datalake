@@ -71,6 +71,6 @@ describe('DimensionValueRow', () => {
   it('removes the value with its bin', async () => {
     const user = renderRow(LOGIN)
     await user.click(screen.getByRole('button', { name: 'Remove value login' }))
-    expect(onRemove).toHaveBeenCalledWith()
+    expect(onRemove).toHaveBeenCalledTimes(1)
   })
 })

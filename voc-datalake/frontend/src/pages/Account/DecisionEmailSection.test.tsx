@@ -90,8 +90,9 @@ describe('DecisionEmailSection', () => {
 
 describe('decisionEmailApi', () => {
   it('reads a drifted answer as unavailable and off', () => {
+    // (an absent `updated_at` stays absent: Zod leaves out an optional field the answer does not carry)
     expect(normalizeDecisionEmail({ available: 'yes', enabled: 1, language: 'xx' })).toStrictEqual(
-      { available: false, enabled: false, language: 'en', updated_at: undefined })
+      { available: false, enabled: false, language: 'en' })
     expect(normalizeDecisionEmail(null)).toStrictEqual(
       { available: false, enabled: false, language: 'en', updated_at: undefined })
   })

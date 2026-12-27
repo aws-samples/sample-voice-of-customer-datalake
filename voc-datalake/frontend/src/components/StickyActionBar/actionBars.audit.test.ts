@@ -162,6 +162,11 @@ const EXEMPT: Readonly<Record<string, string>> = {
   TrialPackResult: 'Open the import wizard in ‹name› is rendered only inside the Create trial dialog (CreateTrialDialog, a ModalShell), after the trial is made',
   ValidationTab: 'Save criteria, Save the card and Write the report each end their own card of the Validate tab (7.68.00), left-aligned in the card, one of several cards',
   LeadershipFilters: 'Leadership → Group by: the pressed grain of a toggle group (aria-pressed) wears the primary style (7.70.00); nothing is saved',
+  ScrapersHeaderActions: 'New source is the Data sources page header\'s action (8.00.00), beside Refresh or its More menu; it opens the source picker, nothing to save',
+  AgentMemoryItem: 'Approve and Save act on one memory of the list on Agents → Skills (8.00.00, G204): per-item controls inside its row',
+  erasureResolution: 'Resolve with a reason acts on one erasure job of the jobs list (8.00.00), inside that job\'s row: a per-item control',
+  RunCapsRaise: 'Raise caps is a banner above an engineering run\'s header while the run waits at its cap (8.00.00, G204), at the top of the page, never its foot',
+  DailyLimitSection: 'Save cap and Back to the default end the Daily responses card of a form\'s Settings tab (8.00.00), left-aligned in the card, one of several cards; the change is immediate, apart from the form\'s own draft',
 }
 
 // (a SideSheet is a ModalShell too: its footer sits over the launcher)

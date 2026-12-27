@@ -122,7 +122,7 @@ export default function FeedbackDetailContent({ id, variant, back, form }: Feedb
     retry: retryOnceUnlessNotFound,
   })
   const similar = useQuery({
-    queryKey: form === undefined ? ['feedback-similar', id] : ['feedback-similar', id, form],
+    queryKey: ['feedback-similar', id, ...(form === undefined ? [] : [form])],
     queryFn: () => api.getSimilarFeedback(id, 8, form),
     enabled: enabled && showSimilar,
   })

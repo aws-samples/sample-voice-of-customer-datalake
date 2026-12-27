@@ -2001,7 +2001,7 @@
     },
     "prReview": {
       "name": "PR 리뷰",
-      "description": "리포지토리의 원칙과 리뷰 가이드에 따라 풀 리퀘스트의 페이지를 병렬로 한 번에 리뷰하고 리뷰 댓글을 남깁니다."
+      "description": "실행을 시작할 때 지정한 풀 리퀘스트를, 변경된 파일을 그룹으로 나누어 병렬로, 리포지토리의 원칙과 리뷰 가이드에 따라 리뷰하고 리뷰 댓글을 남깁니다."
     }
   },
   "engineeringAgent": {
@@ -3240,7 +3240,7 @@
       "otherNative": "이 배포가 사용하도록 설정하고 가격을 정한 다른 Bedrock 모델(목록에서 선택).",
       "fableNative": "{{model}}은 네이티브 하네스에서 실행됩니다({{bedrock}}, Amazon Bedrock). 계정의 Bedrock 30일 데이터 보존이 필요하며, 이 배포가 사용하도록 설정하고 가격을 정한 곳에서만 실행됩니다.",
       "fableKiro": "Kiro에서는 {{model}}이 이 Kiro 키가 나열한 Fable 모델인 {{kiro}}로 실행되며, Kiro 크레딧으로 청구됩니다. Kiro를 통한 Fable 호출은 Kiro의 약관에 따라 실행되며, 이 계정의 Bedrock 데이터 보존 모드의 적용을 받지 않습니다.",
-      "fableKiroNone": "Kiro에서는 {{model}}이 Kiro 키가 나열한 Fable 모델로 실행되지만, 이 키의 목록에는 아직 없습니다. 키가 Fable 모델을 제공하면 Kiro CLI 카드(관리 → 엔지니어링 에이전트 → 모델 새로 고침)에서 모델을 새로 고치거나, 다른 모델을 선택하세요. Kiro를 통한 Fable 호출은 Kiro의 약관에 따라 실행되며, 이 계정의 Bedrock 데이터 보존 모드의 적용을 받지 않습니다.",
+      "fableKiroNone": "Kiro에서는 {{model}}이 Kiro 키가 나열한 Fable 모델로 실행되지만, 이 키의 목록에는 아직 없습니다. 키가 Fable 모델을 제공하면 Kiro CLI 카드(관리 → 엔지니어링 에이전트 → Kiro CLI → 모델 새로 고침)에서 모델을 새로 고치거나, 다른 모델을 선택하세요. Kiro를 통한 Fable 호출은 Kiro의 약관에 따라 실행되며, 이 계정의 Bedrock 데이터 보존 모드의 적용을 받지 않습니다.",
       "fableBoth": "{{model}}은 네이티브 역할에서는 네이티브 하네스에서 실행되고({{bedrock}}, Amazon Bedrock: 계정의 Bedrock 30일 데이터 보존이 필요하며, 이 배포가 사용하도록 설정하고 가격을 정한 곳에서만 실행됩니다), Kiro에서는 Kiro 키가 나열한 Fable 모델로 실행됩니다. Kiro를 통한 Fable 호출은 Kiro의 약관에 따라 실행되며, 이 계정의 Bedrock 데이터 보존 모드의 적용을 받지 않습니다.",
       "kiroOnly": "Kiro에서만 {{model}}({{kiro}}): 네이티브 하네스는 Claude만 실행합니다. Kiro가 자체 요율의 크레딧으로 청구합니다."
     },

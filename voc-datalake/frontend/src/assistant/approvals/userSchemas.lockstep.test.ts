@@ -21,8 +21,9 @@ const usersHandler = read('lambda/api/users_handler.py')
 const projectAccess = read('lambda/shared/project_access.py')
 const categoryAccess = read('lambda/shared/category_access.py')
 const categoryConfig = read('lambda/shared/category_config.py')
-// The source id rule lives beside the windows since 7.133.00 (shared/source_profiles.py takes it from there).
-const sourceIdRule = read('lambda/shared/retention_defaults.py')
+// The source id rule lives in shared/source_keys.py since 8.00.00 (retention_defaults.py and source_profiles.py take it
+// from there).
+const sourceIdRule = read('lambda/shared/source_keys.py')
 
 /** `NAME: Final = <int>` in a Python module. */
 function pythonFinalInt(source: string, name: string): number {

@@ -68,6 +68,7 @@ export const FAMILY_POLICIES: Readonly<Record<CacheFamily, FamilyPolicy>> = {
  */
 export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'agents': 'live', // runs, run events, assistant plans; the list is `polled` (below)
+  'aggregates-rebuild': 'live', // (8.00.00) Taxonomy → the counters' rebuild job, polled while it runs
   'all-app-configs': 'config',
   'all-project-details': 'standard',
   'app-configs': 'config',
@@ -80,6 +81,7 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'categories-feedback-search': 'feedbackData',
   'categories-feedback-urgent': 'feedbackData',
   'category-reprocess-job': 'live',
+  'category-reprocess-changes': 'live', // (8.00.00) a reprocess job's changed reviews, which grow while it runs
   'chat-scope-count': 'feedbackData', // the /chat panel's live review count (pages/Chat/useScopeCount)
   'chat-scope-options': 'feedbackData', // the /chat panel's source and category choices
   'company-context': 'config',
@@ -100,12 +102,15 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'dimension-metrics': 'feedbackData',
   'dimensions-config': 'config',
   'document-comments': 'live', // margin comment threads of a PR/FAQ / PRD series (reviewers comment meanwhile)
+  'document-lineage': 'standard', // (8.00.00) the reviews a document's sentences cite (an erasure or a new version moves them)
   'engineering-benchmark-cases': 'config', // (8.00.00) Agents → Skills → a connection's own benchmark cases (change only when an administrator saves or retires one)
   'engineering-gates': 'config', // (7.52.00) Registry → Quality gates: the packs, steps and briefs (a release changes them)
   'engineering-knowledge': 'live', // (7.52.00) the setup guide's Knowledge and Tenets reviews: versions a run drafts and a person decides
   'engineering-registry': 'config', // (7.52.00) the Registry's cards (a release, or an administrator making a card, changes them)
   'engineering-kiro': 'config', // (7.615.00) the Kiro key's state and listing (an administrator storing or removing it changes it)
+  'engineering-learn': 'live', // (8.00.00) a flow's cross-run learning of a week, which each ended run adds to
   'engineering-judgement-fable': 'config', // (7.616.00) "Use Fable for the judgement seats" (an administrator's switch)
+  'engineering-memory': 'live', // (8.00.00) a connection's agent memory, which runs write and administrators curate
   'engineering-templates': 'config', // (7.52.00) a template's source text from the bundle (a release changes it)
   'engineering-github-apps': 'config', // Agents → Connections → Connect GitHub: the deployment's GitHub Apps (change only when an administrator changes them)
   'engineering-public-repositories': 'standard', // (7.57.00) Add a public repository: GitHub's answer to the picker's search (stars and pushes move meanwhile)

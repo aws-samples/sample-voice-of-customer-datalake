@@ -14,6 +14,7 @@ import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { BUILD_INFO } from '../../pages/Settings/buildInfo'
 import { useAuthStore } from '../../store/authStore'
+import { useConfigStore } from '../../store/configStore'
 import MicroFeedback from './MicroFeedback'
 import DocumentMicroFeedback from './DocumentMicroFeedback'
 import { MAX_REMEMBERED, rememberAnswered, wasAnswered } from './answeredInstances'
@@ -42,6 +43,9 @@ beforeEach(() => {
   vi.mocked(window.localStorage.getItem).mockImplementation((key) => stored.get(key) ?? null)
   vi.mocked(window.localStorage.setItem).mockImplementation((key, value) => { stored.set(key, value) })
   useAuthStore.setState({ user: { username: 'ada', email: 'ada@example.com', groups: [], sub: 'sub-ada' } })
+  // (the config is per person since 8.00.00 (24e61af76): signing Ada in reads her own record, which names no API
+  // endpoint in a test, so the settings read would never run; point it at one, as a deployment's runtime config does)
+  useConfigStore.setState((state) => ({ config: { ...state.config, apiEndpoint: 'https://api.example.com' } }))
   // (the page is the address's first segment: the browser's own, as the app reads it)
   window.history.replaceState({}, '', '/projects/p_1/documents/doc_1')
   submits.mockReset()

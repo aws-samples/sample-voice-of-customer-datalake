@@ -161,15 +161,20 @@ describe('Scrapers without an API endpoint', () => {
 })
 
 describe('Scrapers header', () => {
+  // (an admin's Refresh and Import a file share the header's More menu: two buttons a row, rule 10)
+  const MORE = i18n.t('actions.more', { ns: 'common' })
+
   it('reads the sources again on Refresh', async () => {
     const user = await renderPage()
-    await user.click(screen.getByRole('button', { name: S('refresh') }))
+    await user.click(screen.getByRole('button', { name: MORE }))
+    await user.click(screen.getByRole('menuitem', { name: S('refresh') }))
     await waitFor(() => expect(mockGetScrapers).toHaveBeenCalledTimes(2))
   })
 
   it('offers the import wizard to an admin', async () => {
-    await renderPage()
-    expect(screen.getByRole('link', { name: S('importWizard.open') })).toHaveAttribute('href', '/scrapers/import')
+    const user = await renderPage()
+    await user.click(screen.getByRole('button', { name: MORE }))
+    expect(screen.getByRole('menuitem', { name: S('importWizard.open') })).toHaveAttribute('href', '/scrapers/import')
   })
 })
 
