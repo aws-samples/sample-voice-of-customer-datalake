@@ -45,6 +45,7 @@ import { grantRealtimePublish, type RealtimePublishing } from '../utils/realtime
 import { FEATURE_REQUESTS_TABLE_ENV, grantFeatureRequestEvidenceRead } from '../utils/feature-request-evidence-grant';
 import { createAggregatorRole, createProcessorRole, grantProcessorDropCount, grantProcessorHold } from './processing-roles';
 import { PROCESSING_QUEUE_MAX_RECEIVE_COUNT } from './ingestion-processing-queue';
+import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { loadPlugins, pluginIdsWithCapability } from '../plugin-loader';
 import { WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 
@@ -162,9 +163,11 @@ export class VocProcessingStack extends VocStack {
     // PROCESSOR + AGGREGATOR ROLES (one each, lib/stacks/processing-roles.ts)
     // ============================================
     const { workspacesTable } = props;
+    // voc-retention's name, built later in this stack (createRetentionWorker): the processor invokes it by name.
+    const retentionFunctionName = this.uniqueName(RETENTION_FUNCTION_BASE_NAME);
     const processingRole = createProcessorRole(this, {
       feedbackTable, aggregatesTable, idempotencyTable, radarTable: props.radarTable, workspacesTable, processingQueue,
-      kmsKey, rawDataBucket,
+      kmsKey, rawDataBucket, retentionFunctionName,
     });
     const aggregatorRole = createAggregatorRole(this, { aggregatesTable, idempotencyTable, workspacesTable, kmsKey });
 
@@ -196,6 +199,9 @@ export class VocProcessingStack extends VocStack {
         // queue (lambda/shared/pii_check.py).
         ...PII_REDACTION_ENV,
         PROCESSING_QUEUE_URL: processingQueue.queueUrl,
+        // (8.00.00) A recheck that redacts more asks voc-retention, by name, to redact the pending window's Silver
+        // versions (lambda/shared/pii_silver_rewrite.py; the invoke grant: processing-roles.ts).
+        RETENTION_FUNCTION: retentionFunctionName,
         ENRICHMENT_CONCURRENCY: String(PROCESSOR_ENRICHMENT_CONCURRENCY),
         // (8.00.00, G177) The queue's dead-letter maxReceiveCount: on a record's last receive an enrichment outage
         // stores the item pending, never the DLQ (lambda/shared/enrichment_pending.py). The queue's own value; a
@@ -316,6 +322,8 @@ export class VocProcessingStack extends VocStack {
       // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories; (8.00.00,
       // G75) the lineage passes rewrite a persona job's result in voc-jobs.
       conversationsTable: props.conversationsTable, memoryTable: props.memoryTable, jobsTable,
+      // (8.00.00, M3b) the Silver pass's enrichment texts' language
+      primaryLanguage: config.primaryLanguage,
       // (8.00.00, G66) the email inbox's originals, by the bucket's deterministic name, only with the inbox
       inboundEmailBucketName: inboundEmailConfig(this.node) === undefined
         ? undefined : this.uniqueDnsName(INBOUND_EMAIL_BUCKET_BASE_NAME),

@@ -199,4 +199,8 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('pii_check', 'string', ('producer', 'edit'),
        '`pending`: Comprehend could not run the name and address check this item\'s texts were owed, so they hold the '
        "patterns' redaction only until the processor's recheck passes and removes it (8.00.00)"),
+    # (8.00.00, the owner's decision of 2026-12-27) shared/pii_check.py, shared/pii_silver_rewrite.py
+    _f('pii_pending_since', 'string', ('processor', 'source_update', 'edit'),
+       'When the item was first marked `pii_check: pending` (ISO 8601 UTC), removed with the mark: once its recheck '
+       'redacts more, the Silver versions kept since then are redacted too (8.00.00)'),
 )

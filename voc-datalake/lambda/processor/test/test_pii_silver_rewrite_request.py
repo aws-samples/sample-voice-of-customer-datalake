@@ -1,0 +1,111 @@
+"""(8.00.00, the owner's decision of 2026-12-27) A stored item marked ``pii_check: pending`` records when
+(``pii_pending_since``), and a recheck that redacts more asks voc-retention to redact the Silver versions other
+changes kept since then (shared/pii_silver_rewrite.py): one async invoke by name, after the recheck's own version and
+before its update, naming the item, the window, the changed fields and the stamp, no text. A recheck that changes
+nothing asks nothing; a send that fails changes nothing. On moto, through the real ``record_handler``.
+
+Before this release no request existed: the versions kept in the window held the patterns' redaction alone."""
+from __future__ import annotations
+
+import json
+from typing import Any
+from unittest.mock import MagicMock, Mock, patch
+
+import pytest
+
+from processor import handler
+from processor.test.test_csv_updates import deliver, items, world
+from processor.test.test_pii_check_owed import BUCKET, QUEUE, message
+from shared import pii_redaction
+from shared.pii_silver_rewrite import MODE, REWRITABLE_FIELDS
+from shared.test.pii_fixtures import comprehend_client as comprehend
+
+RETENTION = 'voc-retention'
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('RAW_DATA_BUCKET', BUCKET)
+    monkeypatch.setenv('PII_COMPREHEND', '1')
+
+
+def _wired(sqs: MagicMock, invoke: MagicMock) -> Any:
+    return patch.multiple(handler, PROCESSING_QUEUE_URL=QUEUE, get_sqs_client=Mock(return_value=sqs),
+                          RETENTION_FUNCTION=RETENTION, invoke_lambda_async=invoke)
+
+
+def _recheck_body(sqs: MagicMock) -> dict[str, Any]:
+    (call,) = sqs.send_message.call_args_list
+    return json.loads(call.kwargs['MessageBody'])
+
+
+def test_an_item_stored_marked_records_when_its_window_opened() -> None:
+    sqs, invoke = MagicMock(), MagicMock()
+    with world() as (feedback, _llm), _wired(sqs, invoke), \
+            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
+        deliver(message())
+        (item,) = items(feedback)
+    assert item['pii_check'] == 'pending'
+    assert item['pii_pending_since'] == item['processed_at']
+    invoke.assert_not_called()
+
+
+def test_an_item_stored_clear_records_no_window() -> None:
+    sqs, invoke = MagicMock(), MagicMock()
+    with world() as (feedback, _llm), _wired(sqs, invoke), \
+            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)):
+        deliver(message())
+        (item,) = items(feedback)
+    assert 'pii_pending_since' not in item
+
+
+def test_a_recheck_that_redacts_more_asks_retention_to_redact_the_window_and_removes_its_start() -> None:
+    # (The order, after the recheck's own version and before its update: shared/test/test_pii_silver_rewrite.py.)
+    sqs, invoke = MagicMock(), MagicMock()
+    with world() as (feedback, _llm), _wired(sqs, invoke):
+        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
+            deliver(message())
+        (marked,) = items(feedback)
+        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)):
+            outcome = deliver(_recheck_body(sqs))
+        (item,) = items(feedback)
+    assert outcome['status'] == 'pii_check_passed'
+    ((function, event),) = [call.args for call in invoke.call_args_list]
+    assert function == RETENTION
+    request = event['rewrite']
+    assert event['mode'] == MODE
+    assert (request['source_platform'], request['feedback_id']) == ('feedback_form', item['feedback_id'])
+    assert request['since'] == marked['pii_pending_since']
+    assert 'original_text' in request['fields'] and set(request['fields']) <= REWRITABLE_FIELDS
+    # The recheck's stamp names its own version, whose stricter texts voc-retention copies: no text travels.
+    assert request['stamp_at'] == item['updated_at']
+    assert request['until'] >= request['stamp_at']
+    assert 'Jane Doe' not in json.dumps(event) and '[NAME]' not in json.dumps(event)
+    assert 'workspace_id' not in event
+    assert 'pii_check' not in item and 'pii_pending_since' not in item
+
+
+def test_a_recheck_that_finds_nothing_new_asks_nothing() -> None:
+    sqs, invoke = MagicMock(), MagicMock()
+    with world() as (feedback, _llm), _wired(sqs, invoke):
+        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
+            deliver(message())
+        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False, name='Nobody Here')):
+            assert deliver(_recheck_body(sqs))['status'] == 'pii_check_passed'
+        (item,) = items(feedback)
+    invoke.assert_not_called()
+    assert 'pii_check' not in item and 'pii_pending_since' not in item
+
+
+def test_a_request_that_cannot_be_sent_changes_nothing() -> None:
+    sqs, invoke = MagicMock(), MagicMock(side_effect=RuntimeError('lambda down'))
+    with world() as (feedback, _llm), _wired(sqs, invoke):
+        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
+            deliver(message())
+        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)), \
+                pytest.raises(RuntimeError):
+            deliver(_recheck_body(sqs))
+        (item,) = items(feedback)
+    # The record is retried by SQS: the item is as it was, still marked, its window's start kept.
+    assert (item['pii_check'], item['original_text']) == ('pending', 'Jane Doe here: the app crashes, mail [EMAIL]')
+    assert 'pii_pending_since' in item

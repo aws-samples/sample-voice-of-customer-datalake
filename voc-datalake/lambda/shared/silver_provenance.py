@@ -33,7 +33,10 @@ keeps before it writes stricter texts (shared/pii_recheck.py). It holds those st
 changes (``SilverRedaction``), so no history keeps a name or address the check found, and it says so: its body's
 ``redacted`` names those fields and the change's stamp (``updated_by``, ``updated_at``, ``change_reason``), beside the
 usual ``reason`` and ``changed_fields``. Its every other field is the item as it was, the mark ``pii_check: pending``
-included.
+included. The versions other changes kept while the item was so marked are then checked by ``voc-retention``, each
+strictly on its own text, and rewritten where that check changes a text (8.00.00, the owner's decision of 2026-12-27:
+``redacted_version_body``, a new object under the same time, ``version_key``; lambda/jobs/retention/
+silver_redaction.py), their old objects deleted.
 """
 
 from __future__ import annotations
@@ -55,11 +58,13 @@ from shared.dynamo_values import plain
 from shared.logging import logger, metrics
 from shared.raw_versions import UNKNOWN_VERSION
 from shared.source_profiles import PII_SUMMARY_ONLY, SUMMARY_ONLY_DROPPED_FIELDS
+from shared.timestamps import parse_iso
 from shared.ws_repo import WorkspaceScope, is_workspace_key, s3_key
 
 # Also part of the contract, imported by name (the reprocess worker, tests): PIPELINE_VERSION,
 # REASON_REPROCESS, EnrichmentMode, contract_llm_metadata.
 __all__ = [
+    'KEY_TIME_FORMAT',
     'REASON_CATEGORY_EDIT',
     'REASON_CSV_CORRECTION',
     'REASON_DATA_EXPLORER_EDIT',
@@ -71,11 +76,15 @@ __all__ = [
     'SYSTEM_ACTOR',
     'SilverRedaction',
     'SilverVersionNotKept',
+    'as_key_time',
     'change_stamp',
     'fields_of_update',
     'keep_silver_version',
+    'key_time',
     'provenance',
+    'redacted_version_body',
     'silver_item_prefix',
+    'version_key',
 ]
 
 PIPELINE_VERSION: Final[str] = os.environ.get('APP_VERSION') or UNKNOWN_VERSION
@@ -115,6 +124,9 @@ FAILURE_METRIC: Final = 'SilverVersionFailures'
 _STAMP_FIELDS: Final = frozenset({'updated_by', 'updated_at', 'change_reason'})
 #: An attribute-name placeholder in an UpdateExpression.
 _ALIAS_RE: Final = re.compile(r'#\w+')
+#: A version key's time (UTC, microseconds), its first part: ``{KEY_TIME_FORMAT}-{sha8}.json``.
+KEY_TIME_FORMAT: Final = '%Y%m%dT%H%M%S%fZ'
+_KEY_NAME_RE: Final = re.compile(r'(\d{8}T\d{12}Z)-[0-9a-f]{8}\.json')
 
 
 class SilverVersionNotKept(Exception):
@@ -214,6 +226,11 @@ def _policy_safe(item: Mapping[str, Any]) -> Mapping[str, Any]:
     return {key: value for key, value in item.items() if key not in SUMMARY_ONLY_DROPPED_FIELDS}
 
 
+def _redacted_entry(fields: Mapping[str, Any], stamp: Mapping[str, Any]) -> dict[str, Any]:
+    """A redacted version's ``redacted``: the fields holding the stricter texts and the change's stamp."""
+    return {'fields': sorted(str(name) for name in fields), 'stamp': plain(dict(stamp))}
+
+
 def _version_body(
     item: Mapping[str, Any], actor: Mapping[str, str], reason: str, changed_fields: Sequence[str], kept_at: str,
     redaction: SilverRedaction | None = None,
@@ -227,9 +244,43 @@ def _version_body(
         'kept_at': kept_at,
     }
     if redaction is not None:
-        body['redacted'] = {'fields': sorted(str(name) for name in redaction.fields),
-                            'stamp': plain(dict(redaction.stamp))}
+        body['redacted'] = _redacted_entry(redaction.fields, redaction.stamp)
     return json.dumps(body, sort_keys=True, default=str)
+
+
+def redacted_version_body(body: Mapping[str, Any], redaction: SilverRedaction) -> str | None:
+    """(8.00.00, the owner's decision of 2026-12-27) A kept version's decoded ``body`` with ``redaction``'s stricter
+    texts written over the fields its item holds (only those: a field it did not hold is never added), and
+    ``redacted`` naming them and the change's stamp, the shape a recheck's own version has; every other part of the
+    body as it was kept. None when its item holds none of the fields. voc-retention writes it for a version another
+    change kept while the item was marked ``pii_check: pending`` (lambda/jobs/retention/silver_redaction.py)."""
+    item = body.get('item')
+    if not isinstance(item, Mapping):
+        return None
+    fields = {name: value for name, value in redaction.fields.items() if name in item}
+    if not fields:
+        return None
+    rewritten = {**body, 'item': plain(_policy_safe({**item, **fields})),
+                 'redacted': _redacted_entry(fields, redaction.stamp)}
+    return json.dumps(rewritten, sort_keys=True, default=str)
+
+
+def version_key(prefix: str, key_time: str, body: str) -> str:
+    """A version's key: ``{prefix}{key_time}-{sha8 of body}.json`` (``key_time`` in ``KEY_TIME_FORMAT``)."""
+    digest = hashlib.sha256(body.encode('utf-8')).hexdigest()[:_SHA_CHARS]
+    return f'{prefix}{key_time}-{digest}.json'
+
+
+def key_time(key: str) -> str | None:
+    """The time part (``KEY_TIME_FORMAT``) of a version's key, None for a key no version of this platform has."""
+    match = _KEY_NAME_RE.fullmatch(key.rsplit('/', 1)[-1])
+    return match.group(1) if match else None
+
+
+def as_key_time(value: str) -> str | None:
+    """An ISO 8601 time in a version key's ``KEY_TIME_FORMAT`` (UTC), None when it is not one."""
+    moment = parse_iso(value)
+    return moment.astimezone(UTC).strftime(KEY_TIME_FORMAT) if moment is not None else None
 
 
 def _is_already_kept(error: ClientError) -> bool:
@@ -267,8 +318,7 @@ def keep_silver_version(
     moment = _now()
     body = _version_body(item, actor, reason, changed_fields, moment.isoformat(),
                          redaction if redaction is not None and redaction.fields else None)
-    digest = hashlib.sha256(body.encode('utf-8')).hexdigest()[:_SHA_CHARS]
-    key = f"{prefix}{moment.strftime('%Y%m%dT%H%M%S%fZ')}-{digest}.json"
+    key = version_key(prefix, moment.strftime(KEY_TIME_FORMAT), body)
     try:
         _s3().put_object(Bucket=bucket, Key=key, Body=body.encode('utf-8'),
                          ContentType='application/json', IfNoneMatch='*')

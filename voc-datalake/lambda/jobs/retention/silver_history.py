@@ -39,7 +39,8 @@ from shared.silver_provenance import silver_item_prefix
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope
 
-__all__ = ['FIELDS', 'SILVER_COUNTER', 'SilverHistory', 'SilverVersionsNotDeleted', 'for_run']
+__all__ = ['FIELDS', 'SILVER_COUNTER', 'SilverHistory', 'SilverVersionsNotDeleted', 'for_run', 'kept_body',
+           'versions_by_key']
 
 #: The erasure fields an in-place change can replace (shared/silver_people.py): a ``source_id`` never changes.
 FIELDS: Final = frozenset({'author', 'email', 'csv_row_id'})
@@ -108,7 +109,7 @@ class SilverHistory:
         prefix = silver_item_prefix(item, scope)
         if prefix is None or not self.bucket:
             return
-        for key, versions in _versions_by_key(self.s3, self.bucket, prefix).items():
+        for key, versions in versions_by_key(self.s3, self.bucket, prefix).items():
             kept = _kept_item(self.s3, self.bucket, key)
             if kept is None or not self._matches(kept):
                 continue
@@ -140,7 +141,7 @@ def for_run(run: dict[str, Any], value: str, s3: Any, bucket: str, aggregates: A
     return SilverHistory(run, s3, bucket, aggregates, str(field), value, source, scope, copy)
 
 
-def _versions_by_key(s3: Any, bucket: str, prefix: str) -> dict[str, list[str]]:
+def versions_by_key(s3: Any, bucket: str, prefix: str) -> dict[str, list[str]]:
     """Every version id (data and delete markers) of each key under ``prefix``, by key."""
     found: dict[str, list[str]] = {}
     marker: dict[str, str] = {}
@@ -153,9 +154,9 @@ def _versions_by_key(s3: Any, bucket: str, prefix: str) -> dict[str, list[str]]:
         marker = {'KeyMarker': page['NextKeyMarker'], 'VersionIdMarker': page['NextVersionIdMarker']}
 
 
-def _kept_item(s3: Any, bucket: str, key: str) -> Mapping[str, Any] | None:
-    """The item a kept version file holds (its ``item``), or None when the file is gone, too large or not one (a
-    file over ``MAX_VERSION_BYTES`` is no version this platform kept)."""
+def kept_body(s3: Any, bucket: str, key: str) -> Mapping[str, Any] | None:
+    """A kept version file's decoded body, or None when the file is gone, too large or not one (a file over
+    ``MAX_VERSION_BYTES`` is no version this platform kept)."""
     try:
         response = s3.get_object(Bucket=bucket, Key=key)
     except ClientError as error:
@@ -169,5 +170,11 @@ def _kept_item(s3: Any, bucket: str, key: str) -> Mapping[str, Any] | None:
         body = json.loads(response['Body'].read())
     except ValueError:
         return None
-    kept = body.get('item') if isinstance(body, Mapping) else None
+    return body if isinstance(body, Mapping) else None
+
+
+def _kept_item(s3: Any, bucket: str, key: str) -> Mapping[str, Any] | None:
+    """The item a kept version file holds (its ``item``), or None (``kept_body``)."""
+    body = kept_body(s3, bucket, key)
+    kept = body.get('item') if body is not None else None
     return kept if isinstance(kept, Mapping) else None

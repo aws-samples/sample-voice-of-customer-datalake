@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
-  assertFitsManagedPolicy, CLAUDE_INVOKE_ACTIONS, type ClaudeInvokeVariant, grantClaudeModels, MODELS_PER_POLICY,
+  assertFitsManagedPolicy, CLAUDE_INVOKE_ACTIONS, claudeModelStatementsFor, type ClaudeInvokeVariant, grantClaudeModels,
+  MODELS_PER_POLICY,
 } from './claude-model-grant';
 import { parseCustomModels, type RegistryTarget } from './custom-models';
 import { ALLOWED_MODEL_IDS, toFoundationModelId } from './model-allowlist';
@@ -249,5 +250,32 @@ describe('grantClaudeModels with -c customModels (7.65.00)', () => {
     expect(() => assertFitsManagedPolicy(stack, 'P', [statement])).toThrow(/over the 6144-character managed-policy quota/);
     expect(() => assertFitsManagedPolicy(stack, 'P', [new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: arns.slice(0, 5) })]))
       .not.toThrow();
+  });
+});
+
+describe('claudeModelStatementsFor (8.00.00: a caller that pins its models, voc-retention\'s Silver pass)', () => {
+  const HAIKU = 'global.anthropic.claude-haiku-5-5';
+  /** The statements' resolved document, as text. */
+  const statementsIn = (region: string, context: Record<string, unknown> = {}, ids: readonly string[] = [HAIKU]): string => {
+    const stack = new cdk.Stack(new cdk.App({ context }), 'Pinned', { env: { account: ACCOUNT, region } });
+    const statements = claudeModelStatementsFor(stack, 'invoke', ids, 'Pinned');
+    return JSON.stringify(stack.resolve(new iam.PolicyDocument({ statements }).toJSON()));
+  };
+
+  it('builds the three parts on those models alone, their Sids prefixed', () => {
+    const text = statementsIn('us-east-1');
+    expect(text).toContain(`inference-profile/${HAIKU}"`);
+    expect(text).toContain(`"arn:aws:bedrock:::foundation-model/${toFoundationModelId(HAIKU)}"`);
+    expect(text.match(/"Sid":"Pinned(Profiles|RegionalModels|GlobalModels)"/g)).toHaveLength(3);
+    expect(ALLOWED_MODEL_IDS.filter((id) => id !== HAIKU && text.includes(`/${toFoundationModelId(id)}"`))).toStrictEqual([]);
+  });
+
+  it('grants InvokeModel alone (Converse), never the stream', () => {
+    expect(statementsIn('us-east-1')).not.toContain('InvokeModelWithResponseStream');
+  });
+
+  it('builds the eu. shape under -c inferenceScope=eu, and refuses a model off the allowlist', () => {
+    expect(statementsIn('eu-central-1', { inferenceScope: 'eu' })).toContain('inference-profile/eu.anthropic.claude-haiku-5-5"');
+    expect(() => statementsIn('us-east-1', {}, ['global.anthropic.claude-fable-5-2'])).toThrow(/not an allowlisted Claude model/);
   });
 });

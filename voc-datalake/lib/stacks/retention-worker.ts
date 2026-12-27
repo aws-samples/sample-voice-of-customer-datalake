@@ -31,6 +31,12 @@
  *     `If-None-Match`) on the whole-file folders of `raw/` and one workspace id's `ws/{id}/raw/` and the deployment's
  *     `raw/s3_import/` (retention-whole-files.ts): an erasure rewrites a file without the erased records, and a
  *     whole-source erasure reads an upload's head to delete one no item points at;
+ *   - (8.00.00) raw bucket, the Silver history: GetObject (walks policy, `ReadSilverHistory`) and PutObject (listings
+ *     policy, `RedactSilverVersions`, `If-None-Match`) on `silver/*` and one workspace id's `ws/{id}/silver/*`: the
+ *     versions kept while an item's `pii_check` was pending, rewritten redacted once it passes
+ *     (lambda/jobs/retention/silver_redaction.py), each checked strictly on its own text first: Comprehend
+ *     DetectPiiEntities (`"*"`) and, for a `pii_llm` source, InvokeModel on the enrichment surface's pinned Haiku line,
+ *     both in the listings policy (retention-silver-pii.ts);
  *   - raw bucket: DeleteObject + DeleteObjectVersion on `raw/*`, `silver/*` and each workspace's
  *     `ws/{ws}/raw/*` and `ws/{ws}/silver/*` (an erasure by email or a retention window reaches a workspace's copies; the workspace
  *     segment is one id, `WORKSPACE_ID_PATTERN`), and ListBucketVersions restricted to those prefixes — no other read
@@ -200,6 +206,7 @@ import { EMAIL_COPY_PARTITIONS, grantEmailCopies } from './retention-email-copie
 import { grantQuarantineErasure } from './retention-quarantine';
 import { grantLayoutBackfills } from './retention-layout-backfills';
 import { grantWholeFileRewrites } from './retention-whole-files';
+import { grantSilverPiiPass, silverPiiPassFunction } from './retention-silver-pii';
 import { grantVoiceScratchErasure } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -468,6 +475,10 @@ export const RETENTION_ENGINEERING_FILES = ['engineering/__init__.py', 'engineer
  */
 const DELETE_PREFIXES = [RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX] as const;
+/** The Silver history's objects, the deployment's and one workspace id's (`ReadSilverHistory`, `RedactSilverVersions`). */
+function silverHistoryObjects(bucket: s3.IBucket): string[] {
+  return [SILVER_HISTORY_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX].map((prefix) => bucket.arnForObjects(`${prefix}*`));
+}
 export interface RetentionWorkerProps {
   uniqueName: (baseName: string) => string;
   layer: lambda.ILayerVersion;
@@ -507,6 +518,8 @@ export interface RetentionWorkerProps {
   /** (8.00.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id
    *  (lambda/jobs/retention/lineage_jobs.py; retention-review-copies.ts holds the grants). */
   jobsTable: dynamodb.ITable;
+  /** (8.00.00, M3b) The deployment's primary language: the Silver pass's enrichment texts' (retention-silver-pii.ts). */
+  primaryLanguage: string;
 }
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
@@ -852,8 +865,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   walks.addStatements(new iam.PolicyStatement({
     sid: 'ReadSilverHistory',
     actions: ['s3:GetObject'],
-    resources: [SILVER_HISTORY_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX].map((prefix) => rawDataBucket.arnForObjects(
-      `${prefix}*`)),
+    resources: silverHistoryObjects(rawDataBucket),
   }));
   walks.addStatements(new iam.PolicyStatement({
     sid: 'ReadWorkspaceProductDocuments',
@@ -932,6 +944,18 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
   grantWholeFileRewrites(role, listings, rawDataBucket);   // (8.00.00, G91, G92: retention-whole-files.ts)
+  // (8.00.00, the owner's decision of 2026-12-27) A passed pii_check recheck's window: each Silver version another
+  // change kept while the item was marked is written again, redacted, as a NEW object beside it (If-None-Match: the
+  // bucket policy's write-once rule binds it), then its old versions go with the deletes above
+  // (lambda/jobs/retention/silver_redaction.py; its reads are `ReadSilverHistory`). Put only, on the Silver prefixes
+  // alone. In the listings policy, which has room: the inline policy keeps its margin under CDK's split, and the walks'
+  // and reads' policies are at their quota; no new managed policy (the role holds ten with the engineering agents).
+  listings.addStatements(new iam.PolicyStatement({
+    sid: 'RedactSilverVersions', actions: ['s3:PutObject'], resources: silverHistoryObjects(rawDataBucket),
+  }));
+  // (8.00.00, M3b) and checks each such version strictly on its own text first: Comprehend and, for a `pii_llm` source,
+  // the enrichment surface's pinned model, in the listings policy too (retention-silver-pii.ts).
+  const silverPiiEnvironment = grantSilverPiiPass(listings, props.primaryLanguage);
   // (8.00.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
   const emailCopiesEnvironment = grantEmailCopies(role, listings, props.watermarksTable, props.inboundEmailBucketName);
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
@@ -943,11 +967,12 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [usersFunctionName], 'InvokeUsersForAccounts'));
 
   const fn = createRetentionFunction(worker, props, { functionName, usersFunctionName, role, migration,
-    code: retentionCode(RETENTION_ENGINEERING_FILES), emailCopiesEnvironment });
+    code: retentionCode(RETENTION_ENGINEERING_FILES), emailCopiesEnvironment, silverPiiEnvironment });
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
   fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
+  silverPiiPassFunction(fn);
 
   createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end
   scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),

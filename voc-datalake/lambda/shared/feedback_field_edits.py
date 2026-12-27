@@ -31,10 +31,11 @@ from typing import Any, Final
 
 from shared.exceptions import ValidationError
 from shared.ingest_schemas import MAX_RATING, MAX_TEXT_LENGTH
-from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING, count_pending
+from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING, PII_PENDING_SINCE_FIELD, count_pending, is_pending
 from shared.pii_llm import needs_model
 from shared.pii_redaction import redact_text
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, PII_SUMMARY_ONLY, cached_source_profile_strict
+from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['EDITABLE_FIELDS', 'ENUM_VALUES', 'FieldEdits', 'field_edits']
@@ -179,4 +180,9 @@ def field_edits(item: Mapping[str, Any], data: Mapping[str, Any], *,
         language = item.get('original_language')
         _apply_policy(edits, language if isinstance(language, str) else None,
                       model_pass=profile.get('pii_llm') is True)
+        if edits.pii_pending and not is_pending(item):
+            # (8.00.00) The window opens with this edit: the Silver versions kept while the item stays marked are
+            # redacted too once its recheck redacts more (shared/pii_silver_rewrite.py). An item already marked keeps
+            # its start (the update is conditional on the item as read).
+            edits.sets[PII_PENDING_SINCE_FIELD] = now_iso()
     return edits

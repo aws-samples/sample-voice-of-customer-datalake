@@ -23,6 +23,8 @@ from shared.ws_repo import WorkspaceScope
 
 WS = 'ws_01JABCDEFGHJKMNPQRSTVWXYZ0'
 REDACT = {'pii': 'redact'}
+#: When a mark is set in the tests (8.00.00: its window's start, ``pii_pending_since``).
+MARKED_AT = '2026-12-27T10:00:00+00:00'
 
 
 @pytest.fixture
@@ -168,8 +170,8 @@ class TestTheStoredItemsRecheck:
         assert written['problem_summary'] == '[NAME] waits'
         assert written['metadata'] == {'note': 'ask [NAME]', 'seats': 5}
         assert (written['change_reason'], written['updated_by']) == ('pii_check', {'sub': 'system', 'kind': 'system'})
-        assert kwargs['UpdateExpression'].endswith('REMOVE #piicheck')
-        assert names['#piicheck'] == 'pii_check'
+        assert kwargs['UpdateExpression'].endswith('REMOVE #piicheck, #piisince')
+        assert (names['#piicheck'], names['#piisince']) == ('pii_check', 'pii_pending_since')
         assert 'sentiment_label' not in written
 
     @pytest.mark.usefixtures('comprehend_on')
@@ -280,19 +282,34 @@ class TestTheStoredItemsRecheck:
 
 
 def test_a_refreshed_copy_still_owed_its_check_marks_the_item():
-    marked = pii_recheck.marked_update({'Key': KEY, 'UpdateExpression': 'SET #a = :a REMOVE #b',
-                                        'ExpressionAttributeNames': {'#a': 'text', '#b': 'gone'},
-                                        'ExpressionAttributeValues': {':a': 'new'}})
-    assert marked['UpdateExpression'] == 'SET #piimark = :piimark, #a = :a REMOVE #b'
+    with patch.object(pii_recheck, 'now_iso', return_value=MARKED_AT):
+        marked = pii_recheck.marked_update({'Key': KEY, 'UpdateExpression': 'SET #a = :a REMOVE #b',
+                                            'ExpressionAttributeNames': {'#a': 'text', '#b': 'gone'},
+                                            'ExpressionAttributeValues': {':a': 'new'}})
+    # (8.00.00) The mark's start is set only when absent: an item already marked keeps its window's start.
+    assert marked['UpdateExpression'] == (
+        'SET #piimark = :piimark, #piisince = if_not_exists(#piisince, :piisince), #a = :a REMOVE #b')
     assert (marked['ExpressionAttributeNames']['#piimark'], marked['ExpressionAttributeValues'][':piimark']) == (
         'pii_check', 'pending')
+    assert (marked['ExpressionAttributeNames']['#piisince'], marked['ExpressionAttributeValues'][':piisince']) == (
+        'pii_pending_since', MARKED_AT)
 
 
 @pytest.mark.usefixtures('comprehend_on')
 def test_a_data_explorer_edit_the_model_could_not_read_marks_the_item():
     item = _item(pii_check=None, original_text='Old text')
     with patch.object(feedback_field_edits, 'cached_source_profile_strict', return_value=REDACT), \
+            patch.object(feedback_field_edits, 'now_iso', return_value=MARKED_AT), \
             patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)):
         edits = feedback_field_edits.field_edits(item, {'original_text': 'Jane Doe called'})
     assert edits.pii_pending is True
+    assert edits.sets == {'original_text': 'Jane Doe called', 'pii_check': 'pending',
+                          'pii_pending_since': MARKED_AT}
+
+
+def test_a_data_explorer_edit_of_an_item_already_marked_keeps_its_windows_start(comprehend_on):
+    item = _item(original_text='Old text', pii_pending_since='2026-12-20T00:00:00+00:00')
+    with patch.object(feedback_field_edits, 'cached_source_profile_strict', return_value=REDACT), \
+            patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=True)):
+        edits = feedback_field_edits.field_edits(item, {'original_text': 'Jane Doe called'})
     assert edits.sets == {'original_text': 'Jane Doe called', 'pii_check': 'pending'}

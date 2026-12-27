@@ -28,6 +28,10 @@ what and how), and only for a legal obligation (TENETS.md D5). Two modes:
 (8.00.00, G124) A third, ``{"mode": "engineering_transcripts"}``, once a day with the engineering agents: the
 engineering agents' transcripts past their lifetime (365 days, ``-c engineeringTranscriptDays``) deleted, each page's
 ``AUDIT#delete`` row first (engineering_transcripts.py).
+(8.00.00, the owner's decision of 2026-12-27) And ``{"mode": "pii_silver_rewrite", "rewrite": ...}``, asked by the
+processor when an item's owed name and address check passes and redacts more: the Silver versions other changes kept
+while the item was marked ``pii_check: pending`` each redacted strictly from its own text (the recheck's strict path:
+Comprehend, and the model for a ``pii_llm`` source), each old version deleted, the record first (silver_redaction.py).
 A run walks its PHASES in order, each paged and time-budgeted:
 
 1. ``items`` — voc-feedback. An erasure by email and a retention window reach every workspace's items too
@@ -212,6 +216,7 @@ from jobs.retention import (
     room_ballots,
     saved_links,
     silver_history,
+    silver_redaction,
     support_audit_ids,
     voice_scratch,
     workspaces,
@@ -1776,6 +1781,9 @@ def _maintenance_alone(mode: object, event: dict[str, Any], context: Any) -> dic
     if mode == lineage_reowe.MODE:   # 8.00.00 (G76): the retry of an owe a failed run could not write
         return lineage_reowe.handle(_tables()['aggregates'], event,
                                     lambda payload: invoke_lambda_async(context.function_name, payload))
+    if mode == silver_redaction.MODE:   # 8.00.00: a passed pii_check's window of Silver versions redacted
+        return silver_redaction.handle(event, get_s3_client(), RAW_DATA_BUCKET, _tables()['aggregates'],
+                                       lambda payload: invoke_lambda_async(context.function_name, payload))
     return None
 
 

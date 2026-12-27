@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { claudeRoleGrants, e2eProfileModels, IamPolicyResourceSchema, missingModelGrants } from './test-support/bedrock-grants';
+import { resolvedPolicySize } from './test-support/policy-size';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
 import { LambdaEnvironmentSchema } from './test-support/template-resources';
 
@@ -187,6 +188,18 @@ describe('inferenceScope=eu with -c customModels', () => {
   it('leaves the avatar image model\'s grant as it is without the key', () => {
     const imageStatements = (text: string) => text.match(/\{[^{}]*foundation-model\/stability\.[^{}]*\}/g) ?? [];
     expect(imageStatements(customText)).toStrictEqual(imageStatements(allTemplatesText));
+  });
+
+  it('keeps each of voc-retention\'s managed policies under 6,144 characters with its eu. Silver pass grant (M3b)', () => {
+    // The Silver pass's Haiku line in every eu. destination Region sits in the listings policy (retention-silver-pii.ts).
+    const managedQuota = 6144;
+    const sizes = customResources('VocProcessingStack').flatMap(([id, resource]) => {
+      const policy = ManagedPolicySchema.safeParse(resource);
+      return policy.success && id.startsWith('RetentionWorker')
+        ? [[id, resolvedPolicySize(policy.data.Properties.PolicyDocument)] as const] : [];
+    });
+    expect(sizes.map(([id]) => id).filter((id) => id.startsWith('RetentionWorkerRetentionListingsPolicy'))).toHaveLength(1);
+    expect(sizes.filter(([, size]) => size >= managedQuota)).toStrictEqual([]);
   });
 
   it('refuses a global. custom model at synth', () => {

@@ -137,6 +137,7 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `change_reason` | string | Why it last changed in place | source_update, reprocess, edit | none | kept / kept | `category_edit`, `csv_correction`, `data_explorer_edit`, `dimensions_edit`, `enrichment_retry`, `pii_check`, `reprocess`, `source_update` |  |
 | `replaced_person_fields` | list | The person fields (`author`, `email`, `csv_row_id`) a CSV correction replaced, whose earlier values only the item's kept Silver versions hold: an erasure by one of them reads those versions (8.00.00) | source_update | none | kept / kept |  |  |
 | `pii_check` | string | `pending`: Comprehend could not run the name and address check this item's texts were owed, so they hold the patterns' redaction only until the processor's recheck passes and removes it (8.00.00) | producer, edit | none | kept / kept |  |  |
+| `pii_pending_since` | string | When the item was first marked `pii_check: pending` (ISO 8601 UTC), removed with the mark: once its recheck redacts more, the Silver versions kept since then are redacted too (8.00.00) | processor, source_update, edit | none | kept / kept |  |  |
 <!-- catalogue:end -->
 
 ## Adding a stored attribute

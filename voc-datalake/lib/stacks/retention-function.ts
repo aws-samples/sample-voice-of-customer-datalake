@@ -29,11 +29,15 @@ export interface RetentionFunctionParts {
   code: lambda.Code;
   /** (8.00.00, G66) The email inbox's originals, with the email inbox only (retention-email-copies.ts). */
   emailCopiesEnvironment: Record<string, string>;
+  /** (8.00.00, M3b) The Silver pass's entity pass and primary language (retention-silver-pii.ts). */
+  silverPiiEnvironment: Record<string, string>;
 }
 
 export function createRetentionFunction(worker: Construct, props: RetentionWorkerProps,
   parts: RetentionFunctionParts): lambda.Function {
-  const { functionName, usersFunctionName, role, migration, code, emailCopiesEnvironment } = parts;
+  const {
+    functionName, usersFunctionName, role, migration, code, emailCopiesEnvironment, silverPiiEnvironment,
+  } = parts;
   return new lambda.Function(worker, 'Retention', {
     functionName,
     runtime: lambda.Runtime.PYTHON_3_15,
@@ -73,6 +77,7 @@ export function createRetentionFunction(worker: Construct, props: RetentionWorke
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // (8.00.00, G120 and G79) the users API, by name: the erased person's accounts (accounts.py)
       USERS_FUNCTION: usersFunctionName,
+      ...silverPiiEnvironment,   // (8.00.00, M3b) the Silver pass's entity pass and primary language
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',
