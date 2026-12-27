@@ -83,7 +83,7 @@ from shared.project_keys import (
 from shared.project_tables import REGISTRY_PROJECTION, registered_project
 from shared.project_walk import ID_PAGE, checked_ids, checked_key, is_project_id, query_page, registry_page
 from shared.prototype_pins import PIN_FORM_FIELD, prototype_row_form
-from shared.review_share_audience import is_share_id
+from shared.review_share_audience import is_stored_share_id
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
 from shared.tables import JOBS_TABLE_ENV
 from shared.ws_repo import PROJECTS_TABLE_ENV, WorkspaceScope, WorkspaceTable
@@ -152,7 +152,8 @@ AUTHOR_FIELDS: Final = ('kind', 'name', 'persona_id', 'sub', 'email')
 REPLY_FIELDS: Final = ('reply_id', 'author', 'text', 'flagged', 'at')
 #: A mark that a version answered a thread, without who made it (``by_sub``: the API never shows it).
 ADDRESSED_FIELDS: Final = ('version', 'document_id', 'at', 'by_kind', 'addressed')
-#: A review link without its id (the secret in its URL), its key, ``ttl`` and the derived ``expires_at_epoch``.
+#: A review link without its id (the secret in its URL; since 8.00.00 its stored hash, ``share_id``, is left out too),
+#: its key, ``ttl`` and the derived ``expires_at_epoch``.
 LINK_FIELDS: Final = (
     'project_id', 'document_id', 'series_id', 'document_type', 'base_title', 'audience', 'revoked', 'revoked_by',
     'created_at', 'created_by_sub', 'created_by_name', 'expires_at',
@@ -285,7 +286,7 @@ def check_cursor(cursor: Mapping[str, Any]) -> None:
     ids each a project id, a series id or a review link id, as the walk would name them; ValueError for any other
     (the job then fails as a malformed run state), and each key it carries a map (shared/project_walk.py
     ``checked_key``)."""
-    for name, valid in (('ids', is_project_id), ('series', SERIES_ID_RE.fullmatch), ('links', is_share_id)):
+    for name, valid in (('ids', is_project_id), ('series', SERIES_ID_RE.fullmatch), ('links', is_stored_share_id)):
         checked_ids(cursor.get(name), valid, name)
     for name in ('registry', 'series_from', 'start'):
         checked_key(cursor.get(name))
@@ -418,8 +419,9 @@ class ProjectSource:
     def _links_page(self, cursor: Mapping[str, Any]) -> Page:
         """The first link still to do (its row read to find its project; exported when that project is live), or
         the link registry's next page of ids (no rows)."""
+        # A link's stored id, either shape (8.00.00, G78): its hash, or a link made before keyed by its id.
         links = [str(share_id) for share_id in cursor.get('links') or []]
-        if not all(is_share_id(share_id) for share_id in links):
+        if not all(is_stored_share_id(share_id) for share_id in links):
             raise ValueError('a carried review link id is not one')
         if not links:
             if cursor.get('done'):
@@ -429,7 +431,7 @@ class ProjectSource:
                                       ProjectionExpression='sk')
             ids = [str(item.get('sk', '')) for item in listed]
             return Page([], {'registry': last, 'done': last is None,
-                             'links': [share_id for share_id in ids if is_share_id(share_id)]})
+                             'links': [share_id for share_id in ids if is_stored_share_id(share_id)]})
         following = {**cursor, 'links': links[1:]}
         link_key = review_link_key(links[0], workspace=self.scope)
         found = items(self._projects.query('pk', link_key['pk'], **_on_sk((_EQUALS, link_key['sk']))))

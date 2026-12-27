@@ -223,7 +223,7 @@ from shared.project_walk import (
 )
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
 from shared.retention import DOCS_NOT_CHECKED_COUNTER, FREE_TEXT_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
-from shared.review_share_audience import MODE_LIST, is_share_id
+from shared.review_share_audience import MODE_LIST, is_stored_share_id, link_digest
 from shared.scoped_keys import scoped_object_key
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
 from shared.timestamps import now_iso
@@ -516,7 +516,8 @@ class ProjectPeopleEraser:
         """The next page of the scope's links: a workspace's link registry, or the deployment's (``DOCSHARE_IDS``, the
         backfill's own rows left out)."""
         partition = DEPLOYMENT_LINK_REGISTRY_PK if scope is None else review_link_registry_pk(workspace=scope)
-        links, following = self._registry_ids(scope, partition, at.get('links_from'), is_share_id)
+        # A link's stored id, either shape (8.00.00, G78): its hash, or a link made before keyed by its id.
+        links, following = self._registry_ids(scope, partition, at.get('links_from'), is_stored_share_id)
         return {**at, 'links': links, 'links_from': following, 'links_done': following is None}
 
     def _registry_ids(self, scope: WorkspaceScope | None, partition: str, start: object,
@@ -542,11 +543,12 @@ class ProjectPeopleEraser:
         return {**at, 'pairs': pairs, 'pairs_from': following, 'pairs_done': following is None, 'threads_from': None}
 
     def _link_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
-        links = checked_ids(at.get('links'), is_share_id, 'links')
+        links = checked_ids(at.get('links'), is_stored_share_id, 'links')
         key = review_link_key(links[0], workspace=scope)
         for row in self._read(scope, key, 'link'):
-            # The ref names the link by a digest of its id: its id is the secret its URL carries.
-            self._erase_row(scope, row, 'link', f"{row.get('project_id') or '-'}#{sha256_hex(links[0])[:24]}")
+            # The ref names the link by a digest of its id (its id is the secret its URL carries), the same for both
+            # stored shapes (shared/review_share_audience.py ``link_digest``).
+            self._erase_row(scope, row, 'link', f"{row.get('project_id') or '-'}#{link_digest(links[0])}")
         return {**at, 'links': links[1:]}
 
     def _registry_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:

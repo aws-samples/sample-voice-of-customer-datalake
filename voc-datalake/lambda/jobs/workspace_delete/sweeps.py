@@ -158,7 +158,7 @@ from shared.radar_store import SENTIMENT_LABELS
 from shared.retention import STORE_FEEDBACK, STORE_MEMORY, UNKNOWN_SOURCE, item_feedback_id, item_source
 from shared.review_citations import FAMILIES as REVIEW_CITATION_FAMILIES
 from shared.review_date_index import mark_key as review_index_mark_key
-from shared.review_share_audience import is_share_id
+from shared.review_share_audience import is_stored_share_id
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import JOBS_TABLE_ENV
 from shared.voice_sessions import release_workspace_session, session_keys_of_pointers
@@ -1845,13 +1845,14 @@ def _review_link_pages(ctx: Context, _cursor: dict[str, Any] | None) -> Batch:
 def _delete_review_links(ctx: Context, batch: Batch) -> int:
     """For each registered link id, in order: its deployment-wide routing row released (``_release_route``), then the
     link's own row in the workspace (``WS#{ws}#DOCSHARE#{id}``), then its registry row, LAST. Only ids the registry
-    lists are attempted. A registry row whose id is not shaped like a link id names no routing row the code writes: it
+    lists are attempted, by their stored id (the id's hash since 8.00.00, a link made before by its id: both shapes are
+    released and deleted). A registry row whose id is not shaped like a link id names no routing row the code writes: it
     is counted (``share_ids_malformed``) and its row deleted, nothing else touched. The link's pointer in its series'
     comment partition went with the projects entry's comments child."""
     deleted = 0
     for row in batch.rows:
         share_id = str(row['sk'])
-        if is_share_id(share_id):
+        if is_stored_share_id(share_id):   # either shape (8.00.00, G78): the id's hash, or a link made before
             _release_route(ctx, share_id)
             deleted += _remove(ctx.projects, [review_link_key(share_id, workspace=ctx.scope)])
             ctx.count('share_ids')
