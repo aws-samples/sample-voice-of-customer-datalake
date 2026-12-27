@@ -2598,6 +2598,16 @@
       "refused": "Solo el dueño del token da el visto bueno a esta ejecución.",
       "failed": "No se pudo dar el visto bueno: inténtalo de nuevo."
     },
+    "giveGo": {
+      "hint": "Esta ejecución trabaja asistida por IA: el paso {{step}} hace commit en la rama de la ejecución, así que espera tu visto bueno.",
+      "give": "Dar el visto bueno",
+      "given": "Diste tu visto bueno: el paso {{step}} continúa.",
+      "givenResume": "Diste tu visto bueno: reanuda la ejecución para continuar con el paso {{step}}.",
+      "already": "Este paso ya tiene un visto bueno.",
+      "refused": "Solo el propietario del token da el visto bueno a esta ejecución.",
+      "moved": "Este paso ya no espera un visto bueno: la ejecución se volvió a leer.",
+      "failed": "No se pudo dar el visto bueno: inténtalo de nuevo."
+    },
     "startWarnings": {
       "title": "La ejecución empezó con un aviso",
       "dismiss": "Descartar"

@@ -2598,6 +2598,16 @@
       "refused": "Só o dono do token dá o aval a esta execução.",
       "failed": "Não foi possível dar o aval: tente de novo."
     },
+    "giveGo": {
+      "hint": "Esta execução trabalha assistida por IA: a etapa {{step}} faz commit no branch da execução, então aguarda o seu aval.",
+      "give": "Dar o aval",
+      "given": "Seu aval foi dado: a etapa {{step}} continua.",
+      "givenResume": "Seu aval foi dado: retome a execução para continuar a etapa {{step}}.",
+      "already": "Esta etapa já tem um aval.",
+      "refused": "Só o dono do token dá o aval a esta execução.",
+      "moved": "Esta etapa não aguarda mais um aval: a execução foi lida de novo.",
+      "failed": "Não foi possível dar o aval: tente de novo."
+    },
     "startWarnings": {
       "title": "A execução começou com um aviso",
       "dismiss": "Dispensar"

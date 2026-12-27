@@ -650,3 +650,32 @@ describe('Restart run on an ended run', () => {
     })
   })
 })
+
+/** (8.01.00, G174) A live AI-assisted run waiting at its committing step for a person's go (the overview's
+ * `awaiting_go`): Give the go for an administrator, in the token go's place; for anyone else, nothing. */
+describe('a run waiting for a person\'s go on a committing step', () => {
+  const waiting = { ...fixture.overview.answer,
+    run: { ...fixture.overview.answer.run, status: 'needs_human', waiting_at: 'flow:commit', awaiting_go: 'commit' } }
+
+  beforeEach(() => {
+    resetFetchApi()
+    workspaceRoutes({ [`GET ${RUN_PATH}`]: () => waiting })
+  })
+
+  afterEach(() => { adminFlag.isAdmin = true })
+
+  it('offers an administrator Give the go on that step, in the token go\'s place', async () => {
+    adminFlag.isAdmin = true
+    renderWorkspace(RUN_PATH)
+    expect(await screen.findByTestId('run-give-go')).toHaveTextContent('step commit commits to the run\'s branch')
+    expect(screen.getByRole('button', { name: 'Give the go' })).toBeInTheDocument()
+    expect(screen.queryByTestId('run-token-go')).not.toBeInTheDocument()
+  })
+
+  it('offers it to no one else', async () => {
+    adminFlag.isAdmin = false
+    renderWorkspace(RUN_PATH)
+    expect(await screen.findAllByTestId('run-lane')).not.toHaveLength(0)
+    expect(screen.queryByTestId('run-give-go')).not.toBeInTheDocument()
+  })
+})

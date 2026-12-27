@@ -823,6 +823,12 @@
       {
         "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/go",
         "body": {}
+      },
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/go",
+        "body": {
+          "step": "commit"
+        }
       }
     ]
   },
