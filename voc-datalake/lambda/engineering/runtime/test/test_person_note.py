@@ -46,6 +46,7 @@ def test_it_posts_the_note_as_the_runs_agent_acting_for_its_starter_and_records_
         ('person', 'mem_0123456789abcdef', 'proposed')]
     (call, claims, workspace), = api.asked
     assert (call.function_name, call.method, call.path) == ('voc-memory-api', 'POST', MEMORY_PATH)
+    assert call.body is not None
     assert (call.body['scope'], call.body['kind'], call.body['step']) == ('personal', 'agents', 'note')
     assert PR in call.body['statement']
     assert workspace is None

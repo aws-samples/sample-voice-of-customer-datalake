@@ -99,16 +99,18 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
             if not has_time():  # (the part's time: the rest wait for the app's next run)
                 break
             started += 1
+            options: dict[str, Any] = {}
+            if self.budget.limited:  # (between its pages too; a part with no deadline has nothing to check)
+                options["has_time"] = has_time
+            if started == 1 and start_page > 1:  # (a resumed pass's first storefront goes on at its page)
+                options["start_page"] = start_page
             fetch = fetch_reviews_for_country(
                 app_id=app.app_id,
                 country=country,
                 session=self.session,
                 limit=app.max_reviews_per_run,
                 sort_by=self.sort_by_for(app),
-                # (between its pages too; a part with no deadline has nothing to check)
-                **({"has_time": has_time} if self.budget.limited else {}),
-                # (a resumed pass's first storefront goes on at its page)
-                **({"start_page": start_page} if started == 1 and start_page > 1 else {}),
+                **options,
             )
             tally.record(country, fetch)
             merge_reviews_by_composite_id(

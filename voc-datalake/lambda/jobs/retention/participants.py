@@ -417,6 +417,12 @@ class ParticipantEraser:
         if here.get(_ASKS_DONE) is not True:
             # The job's own scope's asks: the deployment's ``ASKS``, or a workspace's own job's ``WS#{ws}#ASKS``.
             return {**here, **self._asks_page(here.get(_ASKS_AFTER))}
+        return self._last_steps(here, only, refused, kept)
+
+    def _last_steps(self, here: dict[str, Any], only: str | None, refused: list[str],
+                    kept: list[str]) -> dict[str, Any] | None:
+        """Once every listing is walked: erase whom the job's saved row still names, else a retry pass of the
+        refusals, else the end (None)."""
         saved, exists = self._saved(job_scope(self._run), only, set(refused))
         if saved:
             return {**here, _PENDING: saved}

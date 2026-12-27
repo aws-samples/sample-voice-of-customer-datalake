@@ -148,7 +148,7 @@ def index_ready(scope: WorkspaceScope | None, *, table: Any = None,
     return ready
 
 
-def window_days(cutoff_day: str, today: datetime | None = None) -> list[str]:
+def window_days(cutoff_day: object, today: datetime | None = None) -> list[str]:
     """The days of a review window from today back to ``cutoff_day``, newest first; [] for no cutoff (all time), a
     malformed one, one after today or one more than ``MAX_WINDOW_DAYS`` back (the import walk serves those)."""
     if not (isinstance(cutoff_day, str) and ISO_DAY_RE.match(cutoff_day)):
@@ -222,7 +222,7 @@ def _read_rows(table: Any, scope: WorkspaceScope | None, keys: Sequence[dict[str
     for chunk in _chunks(keys):
         rows = ws_table(scope, table).batch_get_item(chunk, **options) if scope is not None else batch_get_all(
             table, chunk, failure=RuntimeError('BatchGetItem left review-date keys unprocessed'), read_options=options)
-        found.update({(row['pk'], row['sk']): row for row in rows if isinstance(row, dict)})
+        found.update({(row['pk'], row['sk']): row for row in rows})
     return [found[(key['pk'], key['sk'])] for key in keys if (key['pk'], key['sk']) in found]
 
 

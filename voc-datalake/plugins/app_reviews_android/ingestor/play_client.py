@@ -8,7 +8,7 @@ import functools
 from collections.abc import Callable
 
 from google_play_scraper import Sort, reviews
-from google_play_scraper.features.reviews import _ContinuationToken
+from google_play_scraper.features.reviews import _ContinuationToken  # pyright: ignore[reportPrivateUsage]  (the library's own token type: `reviews` takes only it, and it exports no public name)
 
 from _shared.app_reviews_health import StorefrontFetch, failure_cause
 from _shared.base_ingestor import logger

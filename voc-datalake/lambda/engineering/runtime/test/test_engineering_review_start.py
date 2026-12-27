@@ -81,7 +81,8 @@ def test_a_review_run_starts_on_its_open_pull_requests_head_and_records_it(broke
                               'commit': HEAD, 'base': 'main'}
     # The board's claim names it to the run's agents (the PR reviewer's comment), from META alone.
     low_level = boto3.client('dynamodb', region_name='us-east-1').get_item(
-        TableName=TABLE, Key={'pk': {'S': meta['pk']}, 'sk': {'S': 'META'}})['Item']
+        TableName=TABLE, Key={'pk': {'S': meta['pk']}, 'sk': {'S': 'META'}}).get('Item')
+    assert low_level is not None
     assert _run_facts(low_level)['review'] == 7
 
 

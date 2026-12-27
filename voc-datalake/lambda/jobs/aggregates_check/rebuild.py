@@ -114,7 +114,7 @@ def _walk(feedback: Any, aggregates: Any, context: Any, job: dict[str, Any], tok
     """Rebuild the days left of the job (its ``cursor`` names the next), checkpointing after each."""
     job_id = str(job['sk'])
     days = rebuild_jobs.days_between(str(job['date_from']), str(job['date_to']))
-    cursor = job.get('cursor') if isinstance(job.get('cursor'), str) else days[0]
+    cursor = carried if isinstance(carried := job.get('cursor'), str) else days[0]
     left = [day for day in days if day >= cursor]
     started = datetime.fromisoformat(str(job['created_at'])) if job.get('created_at') else datetime.now(UTC)
     stored = existing_rows(aggregates, scope, left[0], left[-1]) if left else []

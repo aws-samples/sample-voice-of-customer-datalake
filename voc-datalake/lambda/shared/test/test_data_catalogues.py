@@ -8,6 +8,7 @@ focus group's item builders. The projects API's REST writers are run in api/test
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from decimal import Decimal
 
 import pytest
@@ -33,10 +34,11 @@ def _names(dataset: str) -> set[str]:
     return {entry['name'] for entry in data_catalogue.catalogue(dataset)['fields']}
 
 
-def _update_names(request: dict) -> set[str]:
-    expression = request['UpdateExpression']
-    names = request.get('ExpressionAttributeNames', {})
-    return {names.get(token, token) for token in re.findall(r'#?\b[a-z_]+\b(?= =)', expression)}
+def _update_names(request: Mapping[str, object]) -> set[str]:
+    expression, names = request['UpdateExpression'], request.get('ExpressionAttributeNames') or {}
+    assert isinstance(expression, str)
+    assert isinstance(names, Mapping)
+    return {str(names.get(token, token)) for token in re.findall(r'#?\b[a-z_]+\b(?= =)', expression)}
 
 
 # ── The shape ──────────────────────────────────────────────────────────────────────────────────────────────────

@@ -89,7 +89,9 @@ REVIEW = {'host': 'gitlab', 'number': 7, 'commit': REVIEWED, 'base': 'main'}
 
 def _low_level_meta() -> dict[str, Any]:
     key = {name: {'S': value} for name, value in META.items()}
-    return boto3.client('dynamodb', region_name='us-east-1').get_item(TableName=TABLE, Key=key)['Item']
+    item = boto3.client('dynamodb', region_name='us-east-1').get_item(TableName=TABLE, Key=key).get('Item')
+    assert item is not None
+    return dict(item)
 
 
 def test_a_review_run_on_the_instance_records_its_merge_request_there(aws: Any) -> None:

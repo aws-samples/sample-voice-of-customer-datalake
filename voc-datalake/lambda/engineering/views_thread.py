@@ -444,18 +444,8 @@ class _Transcript:
         kind = data.get('kind')
         if kind in ('message', 'agent_message_chunk', 'agent_thought_chunk'):
             return self._message_items(data, ref, at)
-        if kind == 'session':
-            how = 'continuing from its checkpoint' if data.get('continuation') else 'from the start of its task'
-            text = (f'Session started, {how}: {data.get("role", "")} on {data.get("model", "")}'
-                    + (f', skill {data["skill"]}' if data.get('skill') else ''))
-            return [thread_item(ref=ref, at=at, kind='checkpoint', sender=HARNESS, text=text)]
-        if kind == 'checkpoint':
-            return [thread_item(ref=ref, at=at, kind='checkpoint', sender=HARNESS,
-                                text=f'Checkpoint saved at turn {data.get("turn", "?")}')]
-        if kind == 'crash':
-            return [thread_item(ref=ref, at=at, kind='crash', sender=HARNESS, text=display(str(data.get('error', ''))))]
-        if kind == 'end':
-            return [thread_item(ref=ref, at=at, kind='end', sender=HARNESS, text=f'Session ended: {data.get("ending", "")}')]
+        if kind in ('session', 'checkpoint', 'crash', 'end'):
+            return _session_items(kind, data, ref, at)
         if kind == 'model_fallback':
             return [thread_item(ref=ref, at=at, kind='fallback', sender=HARNESS, text=display(fallback_text(data)))]
         if kind in ('compaction', 'compaction_failed'):   # (8.00.00: harness/compaction.py)
@@ -707,3 +697,18 @@ class ThreadView:
 def _end_of(chunks: Sequence[Chunk]) -> tuple[int, int]:
     """The position past the last chunk's last byte ((0, 0) with none)."""
     return (chunks[-1].number, chunks[-1].size) if chunks else (0, 0)
+
+
+def _session_items(kind: str, data: Mapping[str, Any], ref: str, at: str) -> list[dict[str, Any]]:
+    """The item of a session's own event: its start, a checkpoint, a crash or its end."""
+    if kind == 'session':
+        how = 'continuing from its checkpoint' if data.get('continuation') else 'from the start of its task'
+        text = (f'Session started, {how}: {data.get("role", "")} on {data.get("model", "")}'
+                + (f', skill {data["skill"]}' if data.get('skill') else ''))
+        return [thread_item(ref=ref, at=at, kind='checkpoint', sender=HARNESS, text=text)]
+    if kind == 'checkpoint':
+        return [thread_item(ref=ref, at=at, kind='checkpoint', sender=HARNESS,
+                            text=f'Checkpoint saved at turn {data.get("turn", "?")}')]
+    if kind == 'crash':
+        return [thread_item(ref=ref, at=at, kind='crash', sender=HARNESS, text=display(str(data.get('error', ''))))]
+    return [thread_item(ref=ref, at=at, kind='end', sender=HARNESS, text=f'Session ended: {data.get("ending", "")}')]

@@ -175,7 +175,7 @@ def _pin_updated(payload: object, _args: Mapping[str, Any]) -> dict:
     """The pin's id, status and addressing revision with its reply count: never a tester's comment or reply text
     (a pin may be flagged, so its text stays out of a model's context as documents_list_prototype_feedback keeps it)."""
     answer = payload if isinstance(payload, Mapping) else {}
-    pin = answer.get('pin') if isinstance(answer.get('pin'), Mapping) else {}
+    pin = found if isinstance(found := answer.get('pin'), Mapping) else {}
     replies = pin.get('replies')
     return {'success': answer.get('success'),
             'pin': {**{key: pin.get(key) for key in _PIN_FIELDS},

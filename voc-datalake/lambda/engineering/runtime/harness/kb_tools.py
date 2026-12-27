@@ -32,7 +32,7 @@ import re
 import shutil
 import stat
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -135,7 +135,7 @@ def _index(context: Built, scratch: str) -> dict[str, Any]:
 
 
 @contextlib.contextmanager
-def _removed(path: str) -> Iterator[str]:
+def _removed(path: str) -> Generator[str, None, None]:
     """``path``, removed when the block ends, however it ends."""
     try:
         yield path
@@ -177,7 +177,7 @@ def build_at_opening(context: Built) -> str:
                 outcome = f'{STEP}: no code knowledge base ({str(summary.get("reason", "refused"))[:200]})'
             else:
                 _keep(context, scratch, summary)
-                counts = summary.get('counts') if isinstance(summary.get('counts'), dict) else {}
+                counts = held if isinstance(held := summary.get('counts'), dict) else {}
                 outcome = (f'{STEP}: {"a partial" if summary["status"] == "partial" else "the"} code knowledge base '
                            f'kept ({counts.get("files", 0)} files, {counts.get("symbols", 0)} symbols)')
         finally:
@@ -271,7 +271,9 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
         if 'kb' in held:
             return held['kb']
         fetch = getattr(context.store, 'fetch_file', None)
-        key = find_kb(context) if callable(fetch) else None
+        if not callable(fetch):
+            return None
+        key = find_kb(context)
         if key is None:
             return None
         local = os.path.join(_private_dir(context), f'run-{context.commit}.sqlite')

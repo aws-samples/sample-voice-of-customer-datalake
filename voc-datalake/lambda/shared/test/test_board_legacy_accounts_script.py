@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sys
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import boto3
 import pytest
@@ -59,7 +60,7 @@ class StubCognito:
         assert (UserPoolId, AttributesToGet) == (POOL, [])
         assert Limit <= 60
         start = int(PaginationToken)
-        page = {'Users': self.users[start:start + 2]}
+        page: dict[str, Any] = {'Users': self.users[start:start + 2]}
         if start + 2 < len(self.users):
             page['PaginationToken'] = str(start + 2)
         return page

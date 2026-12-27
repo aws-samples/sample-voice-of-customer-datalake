@@ -257,6 +257,24 @@ def next_phase(phase: str) -> str:
     return PHASES[PHASES.index(phase) + 1]
 
 
+
+def _check_entity_cursor(phase: str, cursor: Mapping[str, Any], scope: WorkspaceScope) -> None:
+    """What a carried entity cursor names, checked by its entity's own module (ValueError) before a Query is sent."""
+    if phase in PROJECT_ENTITIES:
+        check_cursor(cursor)  # the ids a project entity's cursor carries (projects.py)
+    if phase in AGENT_ENTITIES:
+        check_agents_cursor(cursor)  # the entries the agents' cursor carries (agents.py, 7.80.00)
+    if phase in PLAN_ENTITIES:
+        check_plans_cursor(cursor)  # the plans its cursor carries (plans.py, W6b)
+    if phase == 'prototype_pins':
+        check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
+    if phase == 'settings':
+        check_settings_cursor(cursor)  # the settings kind its cursor names (entities.py, 7.614.00)
+    if phase == 'radar':
+        check_radar_cursor(cursor, scope)  # the Radar stage and partition its cursor names (entities.py, 7.614.00)
+    if phase in PARTICIPANT_ENTITIES:
+        check_participants_cursor(cursor)  # the stage and partitions its cursor names (participants.py, 8.00.00)
+
 @dataclass
 class RunState:
     """What one invocation hands the next (the event's ``run``)."""
@@ -344,20 +362,8 @@ class RunState:
             raise ValueError('part is not a part number')
         tail = carried.get('tail_generation')
         cursor = carried.get('cursor')
-        if phase in PROJECT_ENTITIES and isinstance(cursor, Mapping):
-            check_cursor(cursor)  # the ids a project entity's cursor carries (projects.py)
-        if phase in AGENT_ENTITIES and isinstance(cursor, Mapping):
-            check_agents_cursor(cursor)  # the entries the agents' cursor carries (agents.py, 7.80.00)
-        if phase in PLAN_ENTITIES and isinstance(cursor, Mapping):
-            check_plans_cursor(cursor)  # the plans its cursor carries (plans.py, W6b)
-        if phase == 'prototype_pins' and isinstance(cursor, Mapping):
-            check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
-        if phase == 'settings' and isinstance(cursor, Mapping):
-            check_settings_cursor(cursor)  # the settings kind its cursor names (entities.py, 7.614.00)
-        if phase == 'radar' and isinstance(cursor, Mapping):
-            check_radar_cursor(cursor, scope)  # the Radar stage and partition its cursor names (entities.py, 7.614.00)
-        if phase in PARTICIPANT_ENTITIES and isinstance(cursor, Mapping):
-            check_participants_cursor(cursor)  # the stage and partitions its cursor names (participants.py, 8.00.00)
+        if isinstance(cursor, Mapping):
+            _check_entity_cursor(phase, cursor, scope)
         listed = ENGINEERING_OBJECTS in mapping_or_empty(carried.get('counts'), 'counts')
         # (the run state's own ``engineering_objects`` checkpoint: written by 7.509.00 and later, ``to_json``)
         if 'engineering_objects' not in carried and PHASES.index(phase) >= PHASES.index(ENGINEERING_OBJECTS) and (

@@ -1070,20 +1070,10 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
     run_id, runs, status = str(event.get('run_id', '')), _runs(), 'active'
     language = str(event.get('language', ''))
     budget_usd, flow = _optional_number(event, 'budget_usd', float), str(event.get('flow', ''))
-    issue, commit, verified = _optional_number(event, 'issue', int) or 0, str(event.get('commit', '')), False
+    issue = _optional_number(event, 'issue', int) or 0
     first = runs.get(run_id) is None
-    if first:   # (a run that cannot fit is refused before anything is written)
-        _run_fits(caps)
-    if language and first:   # (any first start naming a language: no run records one it cannot run)
-        _coordinator_launchable(language)
-    if first and event.get('resolve_commit') is True:
-        # (an engineering agent's run, 7.47.00: the head of the connection's default branch, and its issue confirmed)
-        commit, verified = _resolved_head(event, issue)
-    review = None
-    if first and (reviewed := _optional_number(event, 'pull_request', int)):
-        # (8.00.00: a review run, on the head of the open pull request its start names: runtime/review_start.py)
-        from engineering.runtime.review_start import resolved_review
-        commit, review = resolved_review(event, reviewed, _start_head)
+    commit, verified, review = (_first_start_checks(event, caps, language, issue) if first
+                                else (str(event.get('commit', '')), False, None))
     definition = event.get('flow_definition', '')
     if not isinstance(definition, str):
         raise RuntimeRefused('flow_definition is the stored flow\'s definition, as its JSON text')
@@ -1120,19 +1110,42 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
         if held:
             _give_back_hold(runs, flow, run_id, now)   # (the run was not written: its hold goes back now)
         raise
+    _switch_on_and_launch(run_id, str(event.get('actor') or ''), launch=launch)
+    return {'run_id': run_id, 'status': status}
+
+
+def _first_start_checks(event: Mapping[str, Any], caps: RunCaps, language: str, issue: int) -> tuple[str, bool, Any]:
+    """A first start's refusals, before anything is written (a run that cannot fit; a language no coordinator can
+    run, so no run records one), then ``(commit, issue_verified, review)``: the commit its start names, or the head
+    it resolves to."""
+    _run_fits(caps)
+    if language:
+        _coordinator_launchable(language)
+    commit, verified, review = str(event.get('commit', '')), False, None
+    if event.get('resolve_commit') is True:
+        # (an engineering agent's run, 7.47.00: the head of the connection's default branch, and its issue confirmed)
+        commit, verified = _resolved_head(event, issue)
+    if reviewed := _optional_number(event, 'pull_request', int):
+        # (8.00.00: a review run, on the head of the open pull request its start names: runtime/review_start.py)
+        from engineering.runtime.review_start import resolved_review
+        commit, review = resolved_review(event, reviewed, _start_head)
+    return commit, verified, review
+
+
+def _switch_on_and_launch(run_id: str, actor: str, *, launch: bool) -> None:
+    """The supervisor's rule switched on, and (``launch``) the run's coordinator launched."""
     try:
         _switch(True)
         if launch:
-            _ensure_coordinator(run_id, str(event.get('actor') or ''))
+            _ensure_coordinator(run_id, actor)
     except SessionBusy:
         raise   # (another start's launch of it is under way: ask again)
     except Exception:
         # The rule could not be switched on, its session did not start, or the runtime refused it: the run goes to a
         # person (the coordinator's decision point, the run monitor's Resume prompt), never left active with no
         # coordinator and no session.
-        _to_person(run_id, str(event.get('actor') or ''))
+        _to_person(run_id, actor)
         raise
-    return {'run_id': run_id, 'status': status}
 
 
 def _role_model_choices() -> dict[str, str]:
@@ -2641,6 +2654,19 @@ def _beside_a_start(event: Mapping[str, Any]) -> dict[str, Any] | None:
     """voc-engineering-start's actions other than a run's start, each answered by its own handler (looked up when
     called); None for ``start_run`` and for an action it does not take (start_handler refuses that one)."""
     action = event.get('action')
+    if action == run_caps_raise.ACTION:
+        # (8.00.00, G204) a person's raise of a live run's caps: the run's rows, which this role writes already
+        return run_caps_raise.raise_caps(_runs(), run_caps_raise.parse(event), hard_cap_on=_hard_cap_on,
+                                         now=int(clock()))
+    if action == learn_now.ACTION:
+        # (8.00.00, G204) a person's start of a flow's cross-run Learn pass this week, handed on to the runtime
+        return learn_now.learn_now(event, hand_on=_hand_on_runtime, now=utc(clock()))
+    return _run_control(action, event)
+
+
+def _run_control(action: object, event: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``_beside_a_start``'s actions on a run or the deployment's agents (each handler looked up when called); None
+    for any other."""
     if action == ASK_REACTIONS_ACTION:
         return ask_reactions(event)
     if action == STOP_ACTION:
@@ -2653,13 +2679,6 @@ def _beside_a_start(event: Mapping[str, Any]) -> dict[str, Any] | None:
         return publish_docs(event)
     if action == LIST_KIRO_MODELS_ACTION:
         return list_kiro_models(event)
-    if action == run_caps_raise.ACTION:
-        # (8.00.00, G204) a person's raise of a live run's caps: the run's rows, which this role writes already
-        return run_caps_raise.raise_caps(_runs(), run_caps_raise.parse(event), hard_cap_on=_hard_cap_on,
-                                         now=int(clock()))
-    if action == learn_now.ACTION:
-        # (8.00.00, G204) a person's start of a flow's cross-run Learn pass this week, handed on to the runtime
-        return learn_now.learn_now(event, hand_on=_hand_on_runtime, now=utc(clock()))
     return None
 
 

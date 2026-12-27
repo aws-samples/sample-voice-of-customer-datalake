@@ -69,9 +69,9 @@ class Written:
 
 class MemoryWriter(Protocol):
     """(8.00.00) A memory write's save for its scope (``runtime/repo_memory.py``, ``runtime/person_note.py``):
-    ``(ws, run_id, step, facts, plan) -> Written``."""
+    ``(ws, run_id, step, facts, plan) -> Written``, called by position."""
 
-    def __call__(self, ws: str, run_id: str, step: str, facts: RunFacts, plan: Plan) -> Written: ...
+    def __call__(self, ws: str, run_id: str, step: str, facts: RunFacts, plan: Plan, /) -> Written: ...
 
 
 class StepRecorder(Protocol):

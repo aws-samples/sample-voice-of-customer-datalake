@@ -32,7 +32,7 @@ _RESTATED: Final = frozenset({'access-control-allow-origin', 'access-control-all
                               'access-control-allow-credentials', 'vary'})
 
 
-def _without_restated(headers: Mapping[str, Any]) -> dict[str, Any]:
+def _without_restated(headers: Mapping[Any, Any]) -> dict[Any, Any]:
     """``headers`` without the ones the public answer states again."""
     return {k: v for k, v in headers.items() if not (isinstance(k, str) and k.lower() in _RESTATED)}
 

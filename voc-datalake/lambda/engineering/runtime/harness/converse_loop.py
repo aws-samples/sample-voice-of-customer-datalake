@@ -23,6 +23,7 @@ from __future__ import annotations
 import contextlib
 import re
 import time
+from collections.abc import Mapping
 from typing import Any, Final
 
 from engineering.runtime.harness.caching import (
@@ -284,30 +285,38 @@ class ConverseAdapter:
                 messages.append({'role': 'user', 'content': [{'text': nudge(session.context.role)}]})
                 continue
             nudged = False
-            results, finished, paused = _call_tools(session, calls, turn)
-            if finished:
-                return 'done'
-            if paused:
-                # (a pause asked while wait_for_agents waited: acted on as at a turn's start)
-                session.checkpoint(turn=turn)
-                return 'paused'
-            messages.append({'role': 'user', 'content': results})
-            prompt = prompt_tokens(usage)
-            if prompt >= COMPACT_AT:
-                # (8.00.00) The conversation nears the input budget: compacted in place first (compaction.py)
-                compacted = self._compact(session, messages, turn, 'budget', prompt)
-                if compacted is not None:
-                    messages = compacted
-                    continue
-            if prompt >= MAX_INPUT_TOKENS:
-                # The conversation nears what the model takes: checkpoint, and a continuation starts afresh from
-                # the notes (a pause, never a crash for a model's input limit). (8.00.00: its whole prompt, the part
-                # read from the prompt cache too, which Bedrock leaves out of inputTokens; the fallback once a
-                # compaction cannot be made.)
-                session.checkpoint(turn=turn)
-                return 'paused'
+            ending, messages = self._tool_turn(session, messages, calls, usage, turn)
+            if ending is not None:
+                return ending
         session.checkpoint(turn=self._max_turns)
         return 'paused'
+
+    def _tool_turn(self, session: AgentSession, messages: list[dict[str, Any]], calls: list[dict[str, Any]],
+                   usage: Mapping[str, Any], turn: int) -> tuple[Ending | None, list[dict[str, Any]]]:
+        """A turn whose answer called tools: their results added to the conversation, which is then compacted, or
+        paused, near the input budget. ``(ending, messages)``: the ending None while the loop goes on."""
+        results, finished, paused = _call_tools(session, calls, turn)
+        if finished:
+            return 'done', messages
+        if paused:
+            # (a pause asked while wait_for_agents waited: acted on as at a turn's start)
+            session.checkpoint(turn=turn)
+            return 'paused', messages
+        messages.append({'role': 'user', 'content': results})
+        prompt = prompt_tokens(usage)
+        if prompt >= COMPACT_AT:
+            # (8.00.00) The conversation nears the input budget: compacted in place first (compaction.py)
+            compacted = self._compact(session, messages, turn, 'budget', prompt)
+            if compacted is not None:
+                return None, compacted
+        if prompt >= MAX_INPUT_TOKENS:
+            # The conversation nears what the model takes: checkpoint, and a continuation starts afresh from
+            # the notes (a pause, never a crash for a model's input limit). (8.00.00: its whole prompt, the part
+            # read from the prompt cache too, which Bedrock leaves out of inputTokens; the fallback once a
+            # compaction cannot be made.)
+            session.checkpoint(turn=turn)
+            return 'paused', messages
+        return None, messages
 
     def _answer(self, session: AgentSession, messages: list[dict[str, Any]], tools: dict[str, Any], turn: int,
                 fell_back: bool) -> _Answer:

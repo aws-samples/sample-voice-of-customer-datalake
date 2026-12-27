@@ -26,7 +26,16 @@ from engineering.runtime.benchmark_run import (
     State,
     step,
 )
-from engineering.runtime.interface import AgentSpec, Command, ExecResult, RuntimeRefused, RuntimeSession
+from engineering.runtime.interface import (
+    AgentSpec,
+    AgentStatus,
+    CacheMount,
+    Command,
+    ExecResult,
+    HandedSession,
+    RuntimeRefused,
+    RuntimeSession,
+)
 from engineering.skills.model import BenchmarkRun
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0AB'
@@ -66,7 +75,7 @@ class _Runtime:
         self.started.append(spec)
         return RuntimeSession(vm_id='vm-1', agent_id=spec.agent_id, endpoint='arn:aws:runtime/bench')
 
-    def hand_session(self, vm: RuntimeSession, session: Any, mount: Any) -> None:
+    def hand_session(self, vm: RuntimeSession, session: HandedSession, mount: CacheMount | None) -> None:
         assert vm.vm_id == 'vm-1'   # (the session goes to the runtime it started)
         assert mount is None   # (no cache: the session clones nothing)
         self.handed.append(session)
@@ -86,6 +95,26 @@ class _Runtime:
         self.ended.append(vm.vm_id)
         if self.fail_on == 'terminate':
             raise RuntimeRefused('the session would not stop')
+
+    # (a benchmark session is never held, resumed or asked for its harness's report)
+    def suspend(self, vm: RuntimeSession) -> None:
+        raise AssertionError(f'a benchmark session is never suspended: {vm.vm_id}')
+
+    def resume(self, vm: RuntimeSession) -> None:
+        raise AssertionError(f'a benchmark session is never resumed: {vm.vm_id}')
+
+    def status(self, vm: RuntimeSession) -> AgentStatus:
+        raise AssertionError(f"a benchmark session's status is never read: {vm.vm_id}")
+
+
+@dataclass(frozen=True)
+class _BenchSession:
+    """The launcher's role session a benchmark step hands its runtime (its credentials never read here)."""
+
+    name: str = 'the bench session'
+
+    def process_credentials(self) -> dict[str, Any]:
+        return {}
 
 
 @dataclass
@@ -107,7 +136,7 @@ class _World:
         self.recorded.append((run, comment))
 
     def ports(self) -> Ports:
-        return Ports(runtime=self.runtime, bench_session=lambda _state: 'the bench session',
+        return Ports(runtime=self.runtime, bench_session=lambda _state: _BenchSession(),
                      spec=lambda state: AgentSpec(run_id=state.run_id, agent_id=state.agent_id, role=state.role,
                                                   task_id=benchmark_run.TASK_ID, language='python', egress=(),
                                                   connection=state.connection),
@@ -123,7 +152,7 @@ def test_a_proposed_version_is_measured_in_its_own_session_and_its_verdict_recor
     assert step(_state(), world.ports()) == {'outcome': RECORDED}
     [spec] = world.runtime.started
     assert (spec.agent_id, spec.role, spec.run_id, spec.connection) == ('fixer-999', 'fixer', RUN, 'conn-lumen')
-    assert world.runtime.handed == ['the bench session']
+    assert world.runtime.handed == [_BenchSession()]
     [command] = world.runtime.commands
     assert command.argv[-3:] == ('benchmark', '--request-key', REQUEST)
     assert (command.repository_code, command.network) == (False, True)   # (the harness's: each check runs as code)

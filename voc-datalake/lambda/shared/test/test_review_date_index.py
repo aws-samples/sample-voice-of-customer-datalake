@@ -165,41 +165,48 @@ def feedback():
         yield table
 
 
+def _served(*args: Any, **kwargs: Any) -> tuple[list[dict], bool]:
+    """``read_review_window`` for a window the index serves (never None here)."""
+    served = index.read_review_window(*args, **kwargs)
+    assert served is not None
+    return served
+
+
 def _ids(rows: list[dict]) -> list[str]:
     return [row['feedback_id'] for row in rows]
 
 
 def test_a_window_reads_the_reviews_written_in_it_newest_day_first(feedback):
-    rows, capped = index.read_review_window(feedback, None, '2026-12-18', fields=FIELDS, budget=WalkBudget(),
-                                            max_rows=100, today=TODAY)
+    rows, capped = _served(feedback, None, '2026-12-18', fields=FIELDS, budget=WalkBudget(),
+                           max_rows=100, today=TODAY)
     assert (_ids(rows), capped) == (['written-today', 'old-import'], False)
     assert set(rows[0]) == {'pk', 'sk', *FIELDS}  # the fields asked for, read from the table
 
 
 def test_empty_fields_read_whole_rows(feedback):
-    rows, _ = index.read_review_window(feedback, None, '2026-12-20', fields=(), budget=WalkBudget(), max_rows=100,
-                                       today=TODAY)
+    rows, _ = _served(feedback, None, '2026-12-20', fields=(), budget=WalkBudget(), max_rows=100,
+                      today=TODAY)
     assert rows[0]['original_text'] == 'Late again'
 
 
 def test_a_workspace_reads_its_own_reviews_only(feedback):
-    rows, _ = index.read_review_window(feedback, A, '2026-12-18', fields=FIELDS, budget=WalkBudget(), max_rows=100,
-                                       today=TODAY)
+    rows, _ = _served(feedback, A, '2026-12-18', fields=FIELDS, budget=WalkBudget(), max_rows=100,
+                      today=TODAY)
     assert _ids(rows) == ['ws-review']
 
 
 def test_the_row_cap_ends_the_read_and_names_the_last_day_read_in_full(feedback):
     budget = WalkBudget()
-    rows, capped = index.read_review_window(feedback, None, '2026-12-18', fields=FIELDS, budget=budget, max_rows=1,
-                                            today=TODAY)
+    rows, capped = _served(feedback, None, '2026-12-18', fields=FIELDS, budget=budget, max_rows=1,
+                           today=TODAY)
     assert (_ids(rows), capped, budget.partial_reason, budget.scanned_through) == (
         ['written-today'], True, 'row_cap', '2026-12-20')
 
 
 def test_a_spent_budget_ends_the_read(feedback):
     budget = WalkBudget(seconds=0)
-    _, capped = index.read_review_window(feedback, None, '2026-12-18', fields=FIELDS, budget=budget, max_rows=100,
-                                         today=TODAY)
+    _, capped = _served(feedback, None, '2026-12-18', fields=FIELDS, budget=budget, max_rows=100,
+                        today=TODAY)
     assert (capped, budget.partial_reason) == (True, 'time_budget')
 
 

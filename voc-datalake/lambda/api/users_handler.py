@@ -31,7 +31,7 @@ unless the caller is a platform admin.
 import os
 import secrets
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, nullcontext
 from typing import Any, Final
 
@@ -458,7 +458,7 @@ ADMIN_CHANGE_BUSY: Final = 'Another change to the administrators is under way; n
 
 
 @contextmanager
-def _admin_change(public_error: str) -> Iterator[None]:
+def _admin_change(public_error: str) -> Generator[None]:
     """Hold the administrators' lease for the block: 409 while another change holds it, the route's fixed 500 when
     it cannot be taken (#263); given back when the block ends, whatever it raised."""
     table = _access_table()

@@ -165,7 +165,9 @@ def test_the_gitlab_transport_connects_only_to_the_vetted_addresses_of_its_insta
     made = gitlab_transport(host=INSTANCE)
     assert isinstance(made, HttpsTransport)
     assert (made._host, made._connect) == (INSTANCE, PinnedHTTPSConnection)
-    assert gitlab_transport()._host == GITLAB_HOST
+    default = gitlab_transport()
+    assert isinstance(default, HttpsTransport)
+    assert default._host == GITLAB_HOST
     connection = PinnedHTTPSConnection(INSTANCE, timeout=1.0)
     assert connection._create_connection is connect_to_validated_address
     assert connection.host == INSTANCE   # (the Host header, SNI and the certificate's check stay on the name)

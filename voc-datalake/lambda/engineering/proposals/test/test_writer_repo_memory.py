@@ -45,7 +45,9 @@ def test_a_runs_repository_memory_is_written_on_its_scope_alone_create_only(clie
     assert {name for name, _ in client.writes} == {'transact_write_items'}
     for name, body in client.items():
         assert name in {'Put', 'Update'}
-        assert (body.get('Item') or body.get('Key'))['pk']['S'] == partition
+        row = body.get('Item') or body.get('Key')
+        assert row is not None
+        assert row['pk']['S'] == partition
         if name == 'Put':
             assert body['ConditionExpression'] == 'attribute_not_exists(pk)'
     heads = AgentMemoryStore(client.client, TABLE, is_user=lambda _user: False).approved_heads(WS, [REPO])

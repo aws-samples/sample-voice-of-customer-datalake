@@ -48,7 +48,7 @@ def edges(conn: sqlite3.Connection) -> tuple[frozenset[str], list[Edge]]:
     return packages, found + _declared(conn, packages)
 
 
-def change_impact(conn: sqlite3.Connection, paths: Iterable[str], kb: Mapping[str, Any]) -> dict[str, Any]:
+def change_impact(conn: sqlite3.Connection, paths: Iterable[object], kb: Mapping[str, Any]) -> dict[str, Any]:
     """The packages ``paths`` reach (each with the package it was reached through, the edge's kind and its depth),
     at most ``limits.MAX_CHANGED_PATHS`` paths read; ``kb``: the reader's ``{commit, built_at, partial}``."""
     wanted = [path for path in paths if isinstance(path, str) and 0 < len(path) <= 4096][:limits.MAX_CHANGED_PATHS]

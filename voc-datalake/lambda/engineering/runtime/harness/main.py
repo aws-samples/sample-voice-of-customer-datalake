@@ -662,16 +662,26 @@ def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any =
         import boto3
         s3 = boto3.client('s3', region_name=env.get('AWS_REGION'))
     if args.command == 'tool-server':
-        # (kiro-cli's key is its own: its config blanks it for this server, and nothing here would hold it anyway)
-        os.environ.pop(KEY_ENV, None)
-        env = {name: value for name, value in env.items() if name != KEY_ENV}
-        session = build_session(env, s3=s3, ports=ports, runner=runner or RunnerClient(), restore=False)
-        files = SessionFiles(env['VOC_SESSION_FILES'])
-        # (its wait takes what the harness, the inbox's one reader here, leaves for it: never the inbox itself)
-        session.context.waiter = waiter(files)
-        serve(session.tools, files, sys.stdin, sys.stdout)
-        return DONE_EXIT_CODE
+        return _serve_tools(env, s3=s3, ports=ports, runner=runner)
+    return _run_session(args, env, s3=s3, ports=ports, bedrock=bedrock, runner=runner)
 
+
+def _serve_tools(env: Mapping[str, str], *, s3: Any, ports: Ports, runner: Runs | None) -> int:
+    """``tool-server``: the session's tools served to kiro-cli over stdin and stdout."""
+    # (kiro-cli's key is its own: its config blanks it for this server, and nothing here would hold it anyway)
+    os.environ.pop(KEY_ENV, None)
+    env = {name: value for name, value in env.items() if name != KEY_ENV}
+    session = build_session(env, s3=s3, ports=ports, runner=runner or RunnerClient(), restore=False)
+    files = SessionFiles(env['VOC_SESSION_FILES'])
+    # (its wait takes what the harness, the inbox's one reader here, leaves for it: never the inbox itself)
+    session.context.waiter = waiter(files)
+    serve(session.tools, files, sys.stdin, sys.stdout)
+    return DONE_EXIT_CODE
+
+
+def _run_session(args: argparse.Namespace, env: Mapping[str, str], *, s3: Any, ports: Ports,
+                 bedrock: Callable[[], Any] | None, runner: Runs | None) -> int:
+    """``run``: the session built (or restored), run by its adapter to its end, and that end reported."""
     # (7.58.01) The model call in flight, which the heartbeat reports once a request of it has run a minute.
     wait = ModelWait(after=HEARTBEAT_SECONDS)
 

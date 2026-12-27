@@ -27,7 +27,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from engineering.agent_memory.model import SCOPE_KINDS, AgentMemoryError, Scope
+from engineering.agent_memory.model import SCOPE_KINDS, AgentMemoryError, Scope, ScopeKind
 from engineering.agent_memory.store import ACTIVE, PROPOSED, AgentMemory
 from engineering.board.store import COORDINATOR
 from engineering.connectors.identity import AGENT_ROLES
@@ -76,9 +76,13 @@ class AgentItem:
         return scope_or_none(self.scope, self.connection, self.role, self.person)
 
 
+#: Each memory scope's kind, by its name.
+_SCOPE_KINDS_BY_NAME: Final[Mapping[str, ScopeKind]] = {scope_kind: scope_kind for scope_kind in SCOPE_KINDS}
+
+
 def scope_or_none(kind: str, connection: str, role: str = '', person: str = '') -> Scope | None:
     """The memory scope a record names, None for one off its shape (a record is read, never trusted)."""
-    known = next((scope_kind for scope_kind in SCOPE_KINDS if scope_kind == kind), None)
+    known = _SCOPE_KINDS_BY_NAME.get(kind)
     if known is None:
         return None
     try:

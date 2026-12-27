@@ -593,6 +593,15 @@ def _chunks(values: Iterable[str]) -> list[list[str]]:
 
 def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
     """Every alarm alerting creates, as ``PutMetricAlarm`` arguments."""
+    alarms = [*_pipeline_alarms(targets), *_service_alarms(targets)]
+    refusals = _chunks(model_refused_surfaces()) if targets.deployment != UNKNOWN_DEPLOYMENT else []
+    for number, chunk in enumerate(refusals, start=1):
+        alarms.append(_model_refused_alarm(targets, 'model-refused' if number == 1 else f'model-refused-{number}', chunk))
+    return alarms
+
+
+def _pipeline_alarms(targets: AlertTargets) -> list[dict[str, Any]]:
+    """The feedback pipeline's alarms: its failure queues, processor, aggregator and ingestors, and the MCP server's."""
     alarms = [_queue_alarm(targets, slug, queue) for slug, queue in targets.queues]
     if targets.processor_function:
         alarms.append(_errors_alarm(targets, 'processor-errors', targets.processor_function, 'feedback processor'))
@@ -606,6 +615,12 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_ingestor_alarm(targets, 'ingestor-errors' if number == 1 else f'ingestor-errors-{number}', chunk))
     if targets.mcp_service:
         alarms.extend(_mcp_alarm(targets, *alarm) for alarm in MCP_ALARMS)
+    return alarms
+
+
+def _service_alarms(targets: AlertTargets) -> list[dict[str, Any]]:
+    """The alarms of the services alerting watches beside the pipeline, each one only when its service is built."""
+    alarms: list[dict[str, Any]] = []
     if targets.engineering_services:
         alarms.append(_engineering_denied_reads_alarm(targets))
     if targets.retention_service:
@@ -626,9 +641,6 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_plugin_secrets_alarm(targets))
     if targets.api_name:
         alarms.append(_api_4xx_alarm(targets))
-    refusals = _chunks(model_refused_surfaces()) if targets.deployment != UNKNOWN_DEPLOYMENT else []
-    for number, chunk in enumerate(refusals, start=1):
-        alarms.append(_model_refused_alarm(targets, 'model-refused' if number == 1 else f'model-refused-{number}', chunk))
     return alarms
 
 

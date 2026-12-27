@@ -179,7 +179,7 @@ class Reader:
         row = self.conn.execute('SELECT key FROM modules WHERE id = ?', (module_id,)).fetchone()
         return row[0] if row else None
 
-    def search(self, query: str, kinds: list[str] | None = None, language: str | None = None,
+    def search(self, query: object, kinds: list[str] | None = None, language: str | None = None,
                path_prefix: str | None = None, limit: int | None = None) -> dict[str, Any]:
         text = _text_arg(query, 'query')
         count = _bounded(limit, 1, limits.MAX_SEARCH_LIMIT, 10)
@@ -265,11 +265,11 @@ class Reader:
                 'tests': [{'path': p, 'line': line, 'name': n} for p, line, n in tests],
                 'callers_count': callers, 'callees_count': callees}
 
-    def symbol(self, name: str, path: str | None = None, kind: str | None = None) -> dict[str, Any]:
+    def symbol(self, name: object, path: str | None = None, kind: str | None = None) -> dict[str, Any]:
         found = self._find_symbols(_text_arg(name, 'name'), path, kind)
         return self._answer(symbols=[self._symbol(symbol_id) for symbol_id in found], approximate=True)
 
-    def _resolve_symbol(self, symbol: int | str, path: str | None) -> int:
+    def _resolve_symbol(self, symbol: object, path: str | None) -> int:
         if isinstance(symbol, int) and not isinstance(symbol, bool):
             if self.conn.execute('SELECT 1 FROM symbols WHERE id = ?', (symbol,)).fetchone() is None:
                 raise KbError('no such symbol')
@@ -318,14 +318,14 @@ class Reader:
             frontier = following
         return found
 
-    def _bounded_walk(self, symbol: int | str, path: str | None, depth: int | None, limit: int | None, *,
+    def _bounded_walk(self, symbol: object, path: str | None, depth: int | None, limit: int | None, *,
                       callers: bool) -> tuple[int, list[dict[str, Any]]]:
         """The resolved symbol, and its call edges (its callers, or its callees) within the bounded depth and limit."""
         start = self._resolve_symbol(symbol, path)
         return start, self._walk(start, _bounded(depth, 1, limits.MAX_EDGE_DEPTH, 1),
                                  _bounded(limit, 1, limits.MAX_EDGE_LIMIT, 50), callers=callers)
 
-    def callers(self, symbol: int | str, path: str | None = None, depth: int | None = None,
+    def callers(self, symbol: object, path: str | None = None, depth: int | None = None,
                 limit: int | None = None) -> dict[str, Any]:
         start, found = self._bounded_walk(symbol, path, depth, limit, callers=True)
         name = self.conn.execute('SELECT name FROM symbols WHERE id = ?', (start,)).fetchone()[0]
@@ -333,7 +333,7 @@ class Reader:
             "SELECT count(*) FROM calls WHERE callee_name = ? AND callee_id IS NULL", (name,)).fetchone()[0]
         return self._answer(callers=found, unresolved_names=unresolved, approximate=True)
 
-    def callees(self, symbol: int | str, path: str | None = None, depth: int | None = None,
+    def callees(self, symbol: object, path: str | None = None, depth: int | None = None,
                 limit: int | None = None) -> dict[str, Any]:
         _, found = self._bounded_walk(symbol, path, depth, limit, callers=False)
         return self._answer(callees=found, approximate=True)

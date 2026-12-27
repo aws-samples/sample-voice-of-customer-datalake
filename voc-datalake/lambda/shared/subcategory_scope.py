@@ -27,7 +27,7 @@ PAIR_KEYS: Final = frozenset({'category', 'name'})
 
 def _pair(entry: object) -> tuple[str, str] | None:
     """``(category, name)`` of a well-formed pair: exactly those two keys, each a non-empty string within the cap."""
-    if not isinstance(entry, Mapping) or set(entry) != PAIR_KEYS:
+    if not isinstance(entry, Mapping) or frozenset(entry) != PAIR_KEYS:
         return None
     category, name = entry.get('category'), entry.get('name')
     if not isinstance(category, str) or not isinstance(name, str):

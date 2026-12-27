@@ -192,8 +192,12 @@ def score_line(request: Mapping[str, Any]) -> ScoreLine:
         raise ProposalRefused('cost_usd is a decimal number') from exc
     if not cost.is_finite() or cost < 0:
         raise ProposalRefused('cost_usd is a decimal number')
+    # (each of SCORE_COUNTS by name: the line's other fields are not counts)
     return ScoreLine(text(line, 'role', empty=False), text(line, 'version', empty=False), cost_usd=cost,
-                     **{name: whole(line, name) for name in SCORE_COUNTS})
+                     tasks_done=whole(line, 'tasks_done'), tasks_failed=whole(line, 'tasks_failed'),
+                     needs_human=whole(line, 'needs_human'), reposts=whole(line, 'reposts'),
+                     review_rounds=whole(line, 'review_rounds'), attempts=whole(line, 'attempts'),
+                     seconds=whole(line, 'seconds'))
 
 
 # ── writing a request (the runtime's side) ──────────────────────────────────

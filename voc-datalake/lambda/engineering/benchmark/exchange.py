@@ -69,7 +69,7 @@ RESULT_ROW_FIELDS: Final = frozenset({'case_id', 'passed', 'why', 'input_tokens'
 
 
 def _object(value: object, fields: frozenset[str], what: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or set(value) != fields:
+    if not isinstance(value, Mapping) or frozenset(value) != fields:
         raise BenchmarkError(f'{what} has exactly its fields: {", ".join(sorted(fields))}')
     return value
 
@@ -100,7 +100,7 @@ class ConnectionCase:
             raise BenchmarkError(f"a connection's case holds 1-{MAX_CASE_FILES} fixture files")
         for path, text in self.files.items():
             plain_path(path, "a fixture file's path")
-            if not isinstance(text, str) or len(text.encode('utf-8')) > MAX_FILE_BYTES:
+            if len(text.encode('utf-8')) > MAX_FILE_BYTES:
                 raise BenchmarkError(f'a fixture file is text of at most {MAX_FILE_BYTES} bytes')
         if _json_bytes(self.record) > MAX_CASE_BYTES or _json_bytes(self.to_json()) > MAX_STORED_CASE_BYTES:
             raise BenchmarkError(f"a connection's case is at most {MAX_STORED_CASE_BYTES} bytes")
@@ -116,6 +116,8 @@ class ConnectionCase:
             raise BenchmarkError("a connection's case is {id, record, files}")
         if not all(isinstance(path, str) for path in files):
             raise BenchmarkError("a fixture file's path is text")
+        if not all(isinstance(text, str) for text in files.values()):
+            raise BenchmarkError(f'a fixture file is text of at most {MAX_FILE_BYTES} bytes')
         return cls(id=found['id'], record=dict(record), files=dict(files))
 
     def materialize(self, root: Path) -> Case:

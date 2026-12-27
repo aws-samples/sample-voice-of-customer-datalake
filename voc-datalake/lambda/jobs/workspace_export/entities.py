@@ -596,6 +596,13 @@ class Source:
                'radar': self._radar_page, **dict.fromkeys(PLAN_ENTITIES, self._plans_page)}.get(entity)
         if own is not None:
             return own(cursor)
+        viewed = self._view_page(entity, cursor)
+        if viewed is not None:
+            return viewed
+        return self._partition_page(entity, cursor)
+
+    def _view_page(self, entity: str, cursor: Mapping[str, Any]) -> Page | None:
+        """A page of an entity a view of its own walks; None for an entity no view walks."""
         if entity in MEMORY_ENTITIES:
             # Already only the fields each memory entity lists (memory.py ``FIELDS``).
             return self.memory.page(entity, cursor)
@@ -618,6 +625,10 @@ class Source:
             # The rows (``engineering``) only: the workspace's own, whole but their index keys
             # (engineering.py). Since 3g3-c part 4 the objects never come here: the handler copies them whole.
             return self.engineering.page(entity, cursor)
+        return None
+
+    def _partition_page(self, entity: str, cursor: Mapping[str, Any]) -> Page:
+        """A page of an entity that is one partition of voc-aggregates or of the control plane."""
         if entity in _AGGREGATE_PARTITIONS:
             partition, condition, values = _AGGREGATE_PARTITIONS[entity](self.scope)
             page = self._aggregates.query('pk', partition, **sort_key(condition, values), **start(cursor.get('start')))

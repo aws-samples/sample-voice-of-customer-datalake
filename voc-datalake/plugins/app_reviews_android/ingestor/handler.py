@@ -118,15 +118,18 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
             if not has_time():  # (the part's time: the rest wait for the app's next run)
                 break
             started += 1
+            options: dict[str, Any] = {}
+            if self.budget.limited:  # (between its paging rounds too; a part with no deadline has nothing to check)
+                options["has_time"] = has_time
+            if place is not None:
+                options["resume_token"] = place.token
             fetch = fetch_reviews_for_country(
                 package_name=app.package_name,
                 country=country,
                 count=count,
                 sort_by=self.sort_by_for(app),
                 lang=lang,
-                # (between its paging rounds too; a part with no deadline has nothing to check)
-                **({"has_time": has_time} if self.budget.limited else {}),
-                **({"resume_token": place.token} if place is not None else {}),
+                **options,
             )
             tally.record(f"{lang}-{country}", fetch)
             merge_reviews_by_composite_id(

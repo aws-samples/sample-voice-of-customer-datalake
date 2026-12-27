@@ -79,15 +79,16 @@ class _Index:
 
     def __init__(self, rows: Rows) -> None:
         self.files = {row[_FILE_ID]: row for row in rows.files}
-        self.callers: Counter[int] = Counter(call[_CALL_CALLEE] for call in rows.calls if call[_CALL_CALLEE])
+        self.callers: Counter[int] = Counter(callee for call in rows.calls if (callee := call[_CALL_CALLEE]))
         self.defined: dict[int, list[tuple]] = defaultdict(list)
         for symbol in rows.symbols:
             if symbol[_SYMBOL_KIND] != 'module' and symbol[_SYMBOL_PARENT] is None:
                 self.defined[symbol[_SYMBOL_FILE]].append(symbol)
         self.tested: dict[int, set[int]] = defaultdict(set)
         for test in rows.tests:
-            if test[_TEST_TARGET_FILE] is not None:
-                self.tested[test[_TEST_TARGET_FILE]].add(test[_TEST_FILE])
+            target = test[_TEST_TARGET_FILE]
+            if target is not None:
+                self.tested[target].add(test[_TEST_FILE])
         self.module_keys = {module[0]: module[1] for module in rows.modules}
         self.out_edges: dict[int, list[tuple[float, int]]] = defaultdict(list)
         self.in_edges: dict[int, list[tuple[float, int]]] = defaultdict(list)

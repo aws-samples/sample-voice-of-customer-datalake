@@ -327,9 +327,11 @@ class TestReviewPlumbing:
 
     @pytest.mark.usefixtures('seams')
     def test_three_workers_consult_the_panel(self):
-        with patch.object(panel, 'ThreadPoolExecutor', wraps=panel.ThreadPoolExecutor) as executor:
+        # (each persona in its own copy of the context: shared/concurrency.py ``ordered_map``, at most three at once)
+        with patch.object(panel, 'ordered_map', wraps=panel.ordered_map) as pool:
             panel.review(_ctx())
-        executor.assert_called_once_with(max_workers=3)
+        pool.assert_called_once()
+        assert pool.call_args.args[2] == 3
 
     def test_a_failing_consultation_is_logged_by_type_and_skipped(self, seams):
         seams['personas_of'].return_value = ('Checkout', [_persona(1), _persona(2), _persona(3)])

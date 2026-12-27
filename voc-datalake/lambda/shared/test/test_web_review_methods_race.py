@@ -114,5 +114,5 @@ def test_a_run_that_keeps_losing_gives_up_with_the_failed_condition(table):
     losing = AlwaysStale()
     with pytest.raises(ClientError) as raised:
         save_learned(losing, SCOPE, DOMAIN, [Attempt('bedrock_web_search', 'readable', 2)], at(9))
-    assert raised.value.response['Error']['Code'] == 'ConditionalCheckFailedException'
+    assert raised.value.response.get('Error', {}).get('Code') == 'ConditionalCheckFailedException'
     assert losing.puts == SAVE_ATTEMPTS

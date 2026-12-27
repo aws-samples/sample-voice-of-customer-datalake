@@ -4,6 +4,7 @@ the next page's continuation token and the reviews still due), and the app's nex
 import sys
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import patch
 
 from test_app_reviews_android_handler_mutation import ACME, _build, android  # noqa: F401 (android: a fixture)
@@ -19,7 +20,7 @@ play_client = import_plugin_client_offline(__file__, "play_client")
 def store(per_page: int = 200):
     """``google_play_scraper.reviews``: pages of *per_page* reviews, each with a next page's token; and the
     continuation tokens it was asked with (None for a first page)."""
-    asked: list[object] = []
+    asked: list[Any] = []   # (the library's own token type, or None for a first page)
 
     def reviews(_package, **kwargs):
         asked.append(kwargs.get("continuation_token"))

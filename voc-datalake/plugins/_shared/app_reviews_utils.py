@@ -158,6 +158,23 @@ def _ignore_warning(_text: str) -> None:
     """The default ``on_warning``: a caller without a run row to fill."""
 
 
+def _scheduled_run_due(get_watermark_fn, app_name: str, platform_label: str, frequency_minutes: int) -> bool:
+    """Whether a scheduled run (no execution_id) collects the app: never at a manual-only frequency (0), else once
+    it is due. A manual run always runs, skipping this check."""
+    if frequency_minutes == 0:
+        logger.info(
+            f"Skipping {platform_label} {app_name} - manual-only frequency"
+        )
+        return False
+    if not is_due_for_run(get_watermark_fn, app_name, frequency_minutes):
+        logger.info(
+            f"Skipping {platform_label} {app_name} - not due yet "
+            f"(frequency: {frequency_minutes}m)"
+        )
+        return False
+    return True
+
+
 def process_app_reviews(
     *,
     app_config,
@@ -196,20 +213,8 @@ def process_app_reviews(
     collector reads it, ``AppReviewsIngestor.backfill_place``); the one that reads to the end clears it and moves
     ``last_published_at`` to the newest date the pass's first collection sent.
     """
-    # Manual run (has execution_id): always run, skip frequency check
-    # Scheduled run (no execution_id): check frequency, skip if manual-only (0)
-    if not execution_id:
-        if frequency_minutes == 0:
-            logger.info(
-                f"Skipping {platform_label} {app_name} - manual-only frequency"
-            )
-            return False
-        if not is_due_for_run(get_watermark_fn, app_name, frequency_minutes):
-            logger.info(
-                f"Skipping {platform_label} {app_name} - not due yet "
-                f"(frequency: {frequency_minutes}m)"
-            )
-            return False
+    if not execution_id and not _scheduled_run_due(get_watermark_fn, app_name, platform_label, frequency_minutes):
+        return False
 
     logger.info(f"Collecting {platform_label} reviews for {app_name}")
 

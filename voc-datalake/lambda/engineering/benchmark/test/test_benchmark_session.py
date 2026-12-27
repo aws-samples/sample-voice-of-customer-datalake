@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from engineering.benchmark.cases import CommandCheck
 from engineering.benchmark.exchange import BenchRequest, read_result
 from engineering.benchmark.process import TRAVERSE_MODE, WRITABLE_MODE, Executor, Outcome, open_to_group
 from engineering.benchmark.runner import Tools, run_case
@@ -54,7 +55,7 @@ def test_a_check_runs_through_the_executor_on_its_repository_and_environment(tmp
     assert tree.is_relative_to(tmp_path)
     assert cwd.is_relative_to(tree)
     assert home == Path(env['HOME'])
-    assert timeout == CASES[SLUG].check.timeout_seconds
+    assert timeout == _command_check().timeout_seconds
     assert not any(name.startswith('AWS') for name in env)
 
 
@@ -67,11 +68,18 @@ def test_a_refused_patch_never_reaches_the_executor(tmp_path: Path) -> None:
     assert recording.seen == []
 
 
+def _command_check() -> CommandCheck:
+    """The command check of the ``SLUG`` case (a bug case: its check runs a command)."""
+    check = CASES[SLUG].check
+    assert isinstance(check, CommandCheck)
+    return check
+
+
 def test_a_check_the_executor_timed_out_fails_its_case_saying_so(tmp_path: Path) -> None:
     executor = Executor(run=_Recording(Outcome(None, 'still running')), scratch=tmp_path)
     result = run_case(CASES[SLUG], Answers('fix', known_fix(SLUG)), TOOLS, executor)
     assert not result.passed
-    assert result.why == f'the check timed out after {CASES[SLUG].check.timeout_seconds} s: still running'
+    assert result.why == f'the check timed out after {_command_check().timeout_seconds} s: still running'
 
 
 def test_a_checks_copy_is_opened_to_the_group_and_nothing_above_its_scratch(tmp_path: Path) -> None:
@@ -170,8 +178,11 @@ def test_measure_runs_both_skills_on_the_roles_cases_alone(tmp_path: Path, monke
     result = read_result(body)
     fixer_cases = {case_id for case_id, case in CASES.items() if case.kind == 'bug'}
     assert set(result.baseline.case_ids) == set(result.candidate.case_ids) == fixer_cases   # (no review, no feature)
-    assert not result.baseline.result(DIVIDE).passed
-    assert result.candidate.result(DIVIDE).passed
+    baseline, candidate = result.baseline.result(DIVIDE), result.candidate.result(DIVIDE)
+    assert baseline is not None
+    assert candidate is not None
+    assert not baseline.passed
+    assert candidate.passed
     assert runner.seen
     assert all(how['repository_code'] and not how['network'] for _argv, how in runner.seen)
 

@@ -66,6 +66,13 @@ def _mark(aggregates, pk: str) -> dict | None:
     return aggregates.get_item(Key={'pk': pk, 'sk': 'MARK'}).get('Item')
 
 
+def _marked(aggregates, pk: str) -> dict:
+    """The scope's mark, which the run wrote."""
+    mark = _mark(aggregates, pk)
+    assert mark is not None, pk
+    return mark
+
+
 def test_a_dry_run_counts_and_writes_nothing(backfill, tables):
     feedback, aggregates = tables
     report = backfill.run(feedback, aggregates, apply=False)
@@ -87,8 +94,8 @@ def test_the_backfill_keys_every_scope_as_the_processor_would_and_marks_them(bac
     assert d1 == {**_review('SOURCE#web', 'd1'),
                   **review_date_index.item_index_keys(_review('SOURCE#web', 'd1'), None)}
     assert sorted(report.marked) == sorted(['deployment', WS, OTHER])
-    assert _mark(aggregates, 'REVIEW_INDEX')['all_scopes'] is True
-    assert _mark(aggregates, f'WS#{WS}#REVIEW_INDEX')['all_scopes'] is False
+    assert _marked(aggregates, 'REVIEW_INDEX')['all_scopes'] is True
+    assert _marked(aggregates, f'WS#{WS}#REVIEW_INDEX')['all_scopes'] is False
 
 
 def test_rows_that_are_no_feedback_item_and_keyed_items_are_left_alone(backfill, tables):
@@ -114,17 +121,17 @@ def test_one_scope_is_backfilled_and_marked_alone(backfill, tables):
     assert (list(report.scopes), report.marked) == ([WS], [WS])
     assert _listed(feedback, 'RDATE#2026-11-02') == []
     assert _mark(aggregates, 'REVIEW_INDEX') is None
-    assert _mark(aggregates, f'WS#{WS}#REVIEW_INDEX')['all_scopes'] is False
+    assert _marked(aggregates, f'WS#{WS}#REVIEW_INDEX')['all_scopes'] is False
 
 
 def test_the_deployments_own_run_does_not_ready_its_workspaces_but_a_full_run_adds_it(backfill, tables):
     feedback, aggregates = tables
     backfill.run(feedback, aggregates, apply=True, only='deployment')
-    assert _mark(aggregates, 'REVIEW_INDEX')['all_scopes'] is False
+    assert _marked(aggregates, 'REVIEW_INDEX')['all_scopes'] is False
     assert review_date_index.index_ready(WorkspaceScope(WS), table=aggregates) is False
     review_date_index._ready.clear()
     backfill.run(feedback, aggregates, apply=True)
-    assert _mark(aggregates, 'REVIEW_INDEX')['all_scopes'] is True
+    assert _marked(aggregates, 'REVIEW_INDEX')['all_scopes'] is True
     assert review_date_index.index_ready(WorkspaceScope(WS), table=aggregates) is True
 
 

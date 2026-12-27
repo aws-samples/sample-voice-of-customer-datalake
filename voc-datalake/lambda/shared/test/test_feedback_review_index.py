@@ -44,15 +44,17 @@ def _item(scope: WorkspaceScope | None, feedback_id: str, *, written: int, proce
 def feedback():
     import boto3
 
+    # (the indexes as moto_tables.gsi builds them, as create_pk_sk_table passes its own)
+    indexes: dict[str, Any] = {'GlobalSecondaryIndexes': [
+        gsi('gsi1-by-date', 'gsi1pk', 'gsi1sk'),
+        gsi('gsi6-by-review-date', 'gsi6pk', 'gsi6sk', projection={'ProjectionType': 'KEYS_ONLY'})]}
     with mock_aws():
         table = boto3.resource('dynamodb', region_name='us-east-1').create_table(
             TableName='voc-feedback-review-readers', BillingMode='PAY_PER_REQUEST',
             KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
             AttributeDefinitions=[{'AttributeName': name, 'AttributeType': 'S'}
                                   for name in ('pk', 'sk', 'gsi1pk', 'gsi1sk', 'gsi6pk', 'gsi6sk')],
-            GlobalSecondaryIndexes=[gsi('gsi1-by-date', 'gsi1pk', 'gsi1sk'),
-                                    gsi('gsi6-by-review-date', 'gsi6pk', 'gsi6sk',
-                                        projection={'ProjectionType': 'KEYS_ONLY'})])
+            **indexes)
         for item in (
             _item(None, 'both', written=3, processed=2, day_index=True, review_index=True),
             _item(None, 'day-only', written=4, processed=4, day_index=True, review_index=False),

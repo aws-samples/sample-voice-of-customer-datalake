@@ -296,7 +296,7 @@ def meter_service_client[ClientT](client: ClientT) -> ClientT:
 def _text_lengths(params: Mapping[str, Any]) -> list[int]:
     """The characters of each text a Comprehend or Translate request sends: its ``Text``, or each of a batch's
     ``TextList``."""
-    texts = params.get('TextList') if isinstance(params.get('TextList'), list) else [params.get('Text')]
+    texts = listed if isinstance(listed := params.get('TextList'), list) else [params.get('Text')]
     return [len(text) for text in texts if isinstance(text, str)]
 
 

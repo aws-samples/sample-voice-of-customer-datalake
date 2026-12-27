@@ -6,6 +6,7 @@ path that had one ran only in tests)."""
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 
@@ -67,7 +68,7 @@ def _web_run(world: World, run_id: str, notes: tuple[Note, ...], listing: bytes 
     assert drafts.outcome == DRAFTED
 
 
-def _later_pack(world: World, listing: bytes | None, *, recorded: bool = True) -> dict[str, object]:
+def _later_pack(world: World, listing: bytes | None, *, recorded: bool = True) -> dict[str, Any]:
     """v1 (WEB_NOTE, V1_TESTS, V1_HOME) approved, then a later run learning conventions only: v2's pack.json."""
     _web_run(world, RUN, (WEB_NOTE, V1_TESTS, V1_HOME))
     world.store().approve('default', CONN, WEB, 1, ADMIN)

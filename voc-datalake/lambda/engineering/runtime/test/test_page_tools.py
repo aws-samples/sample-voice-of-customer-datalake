@@ -13,14 +13,14 @@ import pytest
 from engineering.runtime.harness import knowledge_tools, page_tools, role_tools
 from engineering.runtime.harness.ports import BrokerRefused
 from engineering.runtime.harness.tools import ToolResult, ToolSpec
-from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, opened, world
+from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBroker, FakeStore, opened, world
 
 #: A full commit sha (40 hex digits): a citation write_notes keeps as a sha, never as a path.
 MERGE = 'a1' * 20
 
 
 @dataclass
-class PagedBroker:
+class PagedBroker(FakeBroker):
     """The broker's read as the page tools ask it: canned contents by ``(kind, target, cursor)``, every read kept."""
 
     pages: dict[tuple[str, str, str | None], dict[str, Any]] = field(default_factory=dict)
@@ -148,6 +148,7 @@ def test_a_mappers_notes_on_a_page_go_under_the_repositorys_root(tmp_path: Any) 
          'citations': [MERGE]}]})
     key = json.loads(written.text)['key']
     assert key == f'ws/default/runs/{RUN_ID}/mapper-1/commits/{HARNESS_COMMIT}/=2E/attempt-1/h1.jsonl'
+    assert isinstance(context.store, FakeStore)
     assert json.loads(context.store.objects[key].decode().splitlines()[0])['package'] == '.'
 
 

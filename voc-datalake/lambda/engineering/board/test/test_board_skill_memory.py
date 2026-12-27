@@ -3,7 +3,7 @@ it names), and its task's approved lessons, as its run's flow sets the recall.""
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +37,11 @@ class Memories:
         self.asked.append({'ws': ws, 'connection': run.connection, 'run': run.run_id, 'role': run.role,
                            'people': run.people, 'max': max_memories, 'chars': max_chars, 'kinds': kinds})
         return Recall(self.text, (), 0)
+
+    def memories_by_id(self, ws: str, scope: Any, memory_ids: Sequence[str]) -> dict[str, Any]:
+        """(8.00.00) No flow step recorded a memory in these runs: nothing to read again."""
+        del ws, scope, memory_ids
+        return {}
 
 
 @pytest.fixture

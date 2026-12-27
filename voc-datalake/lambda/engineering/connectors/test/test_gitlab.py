@@ -174,7 +174,8 @@ def test_the_repository_and_the_fetch_token_are_the_credentials_own() -> None:
 
 
 def test_the_default_transport_is_gitlab_coms() -> None:
-    transport = GitLabHost(lambda _: credential())._transport
+    # (8.00.00, G256: a connection's own instance; a credential that names none is gitlab.com's)
+    transport = GitLabHost(lambda _: credential())._via(credential())
     assert isinstance(transport, HttpsTransport)
     assert transport._host == 'gitlab.com'
 

@@ -94,8 +94,9 @@ def _origin(url: str) -> str | None:
 
 
 def _allow_all() -> RobotFileParser:
+    """Rules that allow every path: an empty robots.txt, as RFC 9309 reads one."""
     rules = RobotFileParser()
-    rules.allow_all = True
+    rules.parse([])
     return rules
 
 

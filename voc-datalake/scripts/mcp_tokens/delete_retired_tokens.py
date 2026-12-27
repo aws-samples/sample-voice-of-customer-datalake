@@ -37,11 +37,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Final
 
-# one_off_cli (scripts/projects/), which puts lambda/ on the path for the imports below.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'projects'))
+# voc-datalake/, for scripts/projects/one_off_cli.py (by its path from here, as the type checker reads it), which
+# puts lambda/ on the path for the imports below.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import one_off_cli
 from boto3.dynamodb.conditions import Attr
+from scripts.projects import one_off_cli
 
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
 from shared.mcp_global_tokens import is_path_id

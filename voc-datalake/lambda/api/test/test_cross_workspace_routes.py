@@ -1830,12 +1830,20 @@ _REFUSING = sorted(key for key, case in CASES.items() if case.deployment_ids is 
 
 
 def _stored_job(job_id: str) -> dict | None:
-    """The manual import's job row for ``job_id`` (its world's table), wherever it started."""
+    """The manual import's job row for ``job_id`` (its world's table), wherever it started: the deployment's
+    ``MANUAL_IMPORT#{job}`` / ``JOB``, else a workspace's ``WS#{ws}#MANUAL_IMPORT`` / ``JOB#{job}`` (8.00.00,
+    shared/manual_import_jobs.py)."""
     import manual_import_handler
+    from shared.manual_import_jobs import JOB_SK, MANUAL_IMPORT_JOBS_PK, job_key
 
     table = manual_import_handler.aggregates_table
     assert table is not None
-    return table.get_item(Key=manual_import_handler._job_key(job_id)).get('Item')
+    found = table.get_item(Key=job_key(job_id, None)).get('Item')
+    if found is not None:
+        return found
+    in_a_workspace = [item for item in table.scan()['Items'] if item.get('sk') == f'{JOB_SK}#{job_id}'
+                      and str(item.get('pk', '')).endswith(f'#{MANUAL_IMPORT_JOBS_PK}')]
+    return in_a_workspace[0] if in_a_workspace else None
 
 
 def _job_anywhere(job_id: str, not_found_message: str, context: Any = None) -> dict:

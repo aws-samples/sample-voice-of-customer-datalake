@@ -417,7 +417,8 @@ class TestTheRowLifecycleAgainstARealTable:
 
         assert allowed == 200
         assert [item['sk'] for item in _board_items(aggregates)] != []
-        count = aggregates.get_item(Key={'pk': PARTITION, 'sk': 'ROWCOUNT#p1'})['Item']
+        count = aggregates.get_item(Key={'pk': PARTITION, 'sk': 'ROWCOUNT#p1'}).get('Item')
+        assert count is not None
         assert count['rows'] == 1
 
     @mock_aws

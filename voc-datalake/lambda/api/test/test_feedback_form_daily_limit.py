@@ -134,7 +134,7 @@ class TestInAWorkspace:
         assert _set(lambda_context, form_id, 30_000, claims=who, ws=WS)[0] == 403
         assert cap.LIMIT_ATTRIBUTE not in _stored(world, form_id, f'WS#{WS}#FEEDBACK_FORM')
 
-    def test_the_deployments_admins_group_grants_nothing_there(self, lambda_context):
+    def test_the_deployments_admins_group_grants_nothing_there(self, world, lambda_context):
         """The deployment's admin is no member of ``WS``: the one 404 of the workspace resolution."""
         form_id = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
         assert _set(lambda_context, form_id, 30_000, claims=ADMIN, ws=WS)[0] == 404
