@@ -59,9 +59,10 @@ its results stay in your projects. To run a plan again, ask again and approve th
   only an administrator's Approve on its own card may do, and on a categories or feedback-form card you edit the
   categories or the form before they are saved ([categories.md](categories.md#proposed-by-the-assistant),
   [feedback-forms.md](feedback-forms.md)).
-- **PR/FAQ and PRD writing follows your way of working with AI.** A plan step that writes a PR/FAQ or PRD is
-  autonomous AI writing: the Projects API refuses it unless you (and the project owner) work AI-driven, and the
-  assistant does not propose such a step for anyone else ([ways-of-working.md](ways-of-working.md)).
+- **PR/FAQ, PRD and custom document writing follows your way of working with AI.** A plan step that writes a PR/FAQ
+  or PRD, or (8.01.00) creates, merges into or edits a custom document, is autonomous AI writing: the Projects API
+  refuses it unless you (and the project owner) work AI-driven, and the assistant does not propose such a step for
+  anyone else ([ways-of-working.md](ways-of-working.md)).
 - **Android package names need web search.** `find_app_store_app` finds iOS apps through Apple's public iTunes
   Search API. Google Play has no public search API, so Android package names come from `web_search`. When web
   search is off for the conversation, or deployed off (`-c enableWebSearch=false`), the tool returns no Android

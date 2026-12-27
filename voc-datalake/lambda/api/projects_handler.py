@@ -663,14 +663,14 @@ def _require_ai_writing(project_id: str, doc_type: object, workspace: WorkspaceS
     """403 with a coaching message unless the AI may write ``doc_type`` here (shared/ai_writing.py), the project's
     owner read in ``workspace`` (the request's scope).
 
-    Only prfaq / prd are gated. An autonomous call (agent, plan step, MCP token) writes for
-    the person it acts as AND for the project's owner when that is someone else (an agent
-    hands its project to a category owner): both must work AI-driven. Answers the caller's
-    mode it read (None for an ungated type).
+    Only prfaq / prd are gated, and (8.01.00) a custom document for an autonomous caller. An autonomous call (agent,
+    plan step, MCP token) writes for the person it acts as AND for the project's owner when that is someone else (an
+    agent hands its project to a category owner): both must work AI-driven. Answers the caller's mode it read (None
+    for an ungated type).
     """
-    if not ai_writing.is_gated(doc_type):
-        return None
     kind = ai_writing.writing_kind(app.current_event.raw_event)
+    if not ai_writing.is_gated(doc_type, kind):
+        return None
     subject = _request_caller().subject
     table = get_aggregates_table()
     caller_mode = ai_writing.require_ai_writing(table, subject, doc_type, kind)
@@ -681,8 +681,8 @@ def _require_ai_writing(project_id: str, doc_type: object, workspace: WorkspaceS
 
 
 def _require_autonomous_edit_allowed(project_id: str, document_id: str, workspace: WorkspaceScope | None) -> None:
-    """An agent, plan step or MCP token editing a PR/FAQ / PRD is AI writing for its person (the document read in
-    ``workspace``, the request's scope).
+    """An agent, plan step or MCP token editing a PR/FAQ / PRD, or (8.01.00) a custom document, is AI writing for its
+    person (the document read in ``workspace``, the request's scope).
 
     A person's own PUT (the editor, or an assistant card they approved) is their text and
     stays allowed in every mode, so the document is read only for an autonomous caller.
@@ -1617,12 +1617,14 @@ def api_create_document(project_id: str):
     """A custom document, or a hand-written PR/FAQ / PRD (blank template, ``origin: human``).
 
     Writing one by hand is allowed in every way of working; an autonomous caller that
-    files PR/FAQ / PRD text is AI writing and is gated like any other."""
+    files PR/FAQ / PRD text, or (8.01.00) a custom document (MCP ``documents_create``, an agent's
+    ``custom_llm`` step), is AI writing and is gated like any other. A body that names no type is a
+    custom document (``create_document``'s default), so the gate reads it as one."""
     body = json_object_body(app)
     caller = _request_caller()
     workspace = _request_scope().workspace
     if ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS:
-        _require_ai_writing(project_id, body.get('document_type'), workspace)
+        _require_ai_writing(project_id, body.get('document_type', ai_writing.CUSTOM_DOC_TYPE), workspace)
     # A saved focus group keeps only the cited reviews its saver may see (shared/focus_group_documents.py): in a
     # workspace, its categories and its reviews (8.00.00).
     categories = _caller_category_scope() if body.get('document_type') == FOCUS_GROUP_TYPE else None

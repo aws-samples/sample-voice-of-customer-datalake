@@ -890,8 +890,9 @@ Node executors call the existing Projects and Memory APIs with synthetic API Gat
 same delegation model as MCP tokens. So every project permission check stays in the Projects API, and the agent
 runtime roles hold **no projects-table grant at all**.
 
-A PR/FAQ or PRD step (`write_prfaq`, `write_prd`, `revise_document`) is autonomous AI writing: the Projects API
-refuses it unless the agent's owner, and the project's owner when that is someone else, work **AI-driven**
+A PR/FAQ or PRD step (`write_prfaq`, `write_prd`, `revise_document`), and since 8.01.00 a custom step (`custom_llm`)
+that saves its answer as a custom document in the project, is autonomous AI writing: the Projects API refuses it
+unless the agent's owner, and the project's owner when that is someone else, work **AI-driven**
 ([ways-of-working.md](ways-of-working.md)). The step then fails with a plain sentence saying so.
 
 ## Runtime — `voc-agent-run` (Processing stack)

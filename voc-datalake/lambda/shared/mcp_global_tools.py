@@ -802,7 +802,7 @@ _CATALOGUE: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
         'documents_create', 'Create a document',
         'Create a markdown document (notes, analysis, report) in a project you can edit: `title`, `content`; cite '
-        'the feedback ids its claims rest on.',
+        'the feedback ids its claims rest on. Needs the user and the project owner to work AI-driven.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'title': {'type': 'string', 'maxLength': MAX_TITLE_LENGTH},
                  'content': {'type': 'string', 'maxLength': MAX_DOCUMENT_CHARS}}, ('title', 'content')),
         _create_document, stripped, write=True, project_scoped=True),
@@ -810,7 +810,8 @@ _CATALOGUE: Final[tuple[GlobalTool, ...]] = (
         'documents_update', 'Update a document',
         'A new version of `document_id`: a new `title` and/or `content` (a PRD or PR/FAQ keeps its series title; '
         'no prototype HTML), or `restore_from` an earlier version (its document_id; r<N> for a custom document) '
-        'saved again as the newest. A PRD or PR/FAQ needs the user and the project owner to work AI-driven.',
+        'saved again as the newest. A PRD, PR/FAQ or custom document needs the user and the project owner to work '
+        'AI-driven.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA,
                  'title': {'type': 'string', 'maxLength': MAX_TITLE_LENGTH},
                  'content': {'type': 'string', 'maxLength': MAX_DOCUMENT_CHARS},

@@ -33,6 +33,7 @@ from shared import (
     project_access,
 )
 from shared.actor_stamp import stamped_actor
+from shared.ai_writing import CUSTOM_DOC_TYPE
 from shared.api import (
     FEEDBACK_REQUEST_DAYS,
     MAX_PERSONAS_PER_GENERATION,
@@ -3681,8 +3682,17 @@ def get_document_versions(project_id: str, document_id: str, *, workspace: Works
 
 
 def stored_document_type(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> str | None:
-    """The managed type (prd / prfaq / prototype) of a stored document, else None (404 when absent)."""
-    return managed_document_type(_source_document_item(project_id, document_id, workspace))
+    """The type the AI-writing gate reads of a stored document (404 when absent): its managed type (prd / prfaq /
+    prototype), else ``custom`` for a custom document (8.01.00: an autonomous edit of one is gated too; a ``DOC#`` row
+    that names no type is the oldest custom documents' shape, read as one so the gate fails closed), else None."""
+    item = _source_document_item(project_id, document_id, workspace)
+    managed = managed_document_type(item)
+    if managed is not None:
+        return managed
+    stored = item.get('document_type')
+    if stored == CUSTOM_DOC_TYPE or (stored is None and str(item.get('sk', '')).startswith('DOC#')):
+        return CUSTOM_DOC_TYPE
+    return None
 
 
 def prototype_store(*, workspace: WorkspaceScope | None) -> PrototypeStore:

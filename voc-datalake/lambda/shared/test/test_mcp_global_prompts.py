@@ -93,6 +93,8 @@ class TestPrompts:
         text = _prompt_text('prfaq_from_feedback', {'topic': 'Lost bags', 'project_id': 'proj_1'}, scope='write')
         assert 'Only when the user confirms, save it with documents_create in project proj_1' in text
         assert 'projects_get in project proj_1' in text
+        # 8.01.00 (G171): the save is AI writing of a custom document, refused unless both work AI-driven.
+        assert 'refused unless the user and the project owner work AI-driven' in text
 
     @pytest.mark.parametrize(('arguments', 'message'), [
         ({}, 'topic is required'),
