@@ -26,6 +26,7 @@ from agents import llm, principal
 from agents.fields import dict_field
 from agents.graph import Node
 from shared import methodology as methodology_mod
+from shared.agents_store import MAX_SCOPE_SOURCES
 from shared.display_labels import humanize_id
 from shared.logging import logger
 
@@ -155,20 +156,69 @@ class NodeFailure(Exception):
     """A node cannot complete; the message is recorded on the run (no content)."""
 
 
-def scope_categories(agent: dict) -> list[str]:
-    """The agent's category scope as a list ([] = all categories)."""
-    scope = dict_field(agent, 'scope')
-    if scope.get('all') is True:
-        return []
+#: The most categories a step's read names (each a partition read of its own).
+MAX_SCOPE_CATEGORIES = 10
+
+
+def _whole_categories(scope: dict) -> list[str]:
     names: list[str] = []
     for name in scope.get('categories') or []:
         if isinstance(name, str) and name and name not in names:
             names.append(name)
+    return names
+
+
+def scope_categories(agent: dict) -> list[str]:
+    """The categories a step reads ([] = all categories): the scope's whole ones, then each its subcategories
+    belong to (narrowed to those by ``scope_subcategories``)."""
+    scope = dict_field(agent, 'scope')
+    if scope.get('all') is True:
+        return []
+    names = _whole_categories(scope)
     for sub in scope.get('subcategories') or []:
         category = sub.get('category') if isinstance(sub, dict) else None
         if isinstance(category, str) and category and category not in names:
             names.append(category)
-    return names[:10]
+    return names[:MAX_SCOPE_CATEGORIES]
+
+
+def scope_subcategories(agent: dict) -> list[dict[str, str]]:
+    """(8.00.00) The scope's subcategories, ``[{category, name}]``, that narrow the categories ``scope_categories``
+    reads: a category the scope names whole is read whole (as shared/agents_store.py ``item_in_scope`` admits it), so
+    none of its pairs is kept; [] for a scope of every category."""
+    scope = dict_field(agent, 'scope')
+    if scope.get('all') is True:
+        return []
+    whole, read = set(_whole_categories(scope)), set(scope_categories(agent))
+    pairs: list[dict[str, str]] = []
+    for sub in scope.get('subcategories') or []:
+        category, name = (sub.get('category'), sub.get('name')) if isinstance(sub, dict) else (None, None)
+        if not isinstance(category, str) or not isinstance(name, str) or not category or not name:
+            continue
+        pair = {'category': category, 'name': name}
+        if category in read and category not in whole and pair not in pairs:
+            pairs.append(pair)
+    return pairs
+
+
+def scope_sources(agent: dict) -> list[str]:
+    """(8.00.00) The ``source_platform`` ids the agent's reviews must come from ([] = every source), whatever its
+    categories (``scope.sources`` applies with ``all`` too)."""
+    names: list[str] = []
+    for name in dict_field(agent, 'scope').get('sources') or []:
+        if isinstance(name, str) and name and name not in names:
+            names.append(name)
+    return names[:MAX_SCOPE_SOURCES]
+
+
+def scope_selection(agent: dict, *, sources_key: str = 'sources', categories_key: str = 'categories',
+                    subcategories_key: str = 'subcategories') -> dict[str, list[Any]]:
+    """The feedback selection a job route reads the agent's scope by (the persona generation and research routes'
+    names; a document's are ``feedback_*``): its categories always, its sources and its subcategories only when the
+    scope names some, so a body that names none keeps the shape it had."""
+    sources, pairs = scope_sources(agent), scope_subcategories(agent)
+    return {categories_key: scope_categories(agent), **({sources_key: sources} if sources else {}),
+            **({subcategories_key: pairs} if pairs else {})}
 
 
 def _summary(text: str) -> str:

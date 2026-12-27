@@ -393,7 +393,11 @@ Pause and Resume are also in the automation's ⋯ menu, on its row and on its pa
 | `github_issue` (engineering agents with a GitHub connection) | an open issue of the connection's repository, ingested by the [GitHub Issues connector](github-issues.md) within `lookback_days` (1-30, default 7), classified as the agent's kind (or triaged as it, `requires_triage`; any kind for a `triage` stage) and in scope, that may start a run (below); at most one such trigger per agent |
 
 `scope.sources` (any agent): the `source_platform` ids its reviews must come from, at most 20 (none: every
-source).
+source). Every step of a run reads exactly the scope (8.00.00, `agents/nodes/base.py` `scope_selection`): the
+aggregate sends `GET /feedback` its sources (a comma list) and, for a category the scope narrows to some
+subcategories, those subcategories only; the persona, research and document jobs get the sources and the
+`subcategories` pairs (`[{category, name}]`, `shared/subcategory_scope.py`, a document's `feedback_subcategories`),
+which their read applies to every review, so a subcategory scope never reads its whole category.
 
 **`github_issue`** (`agents/heartbeat/issues.py`): `{label, trusted_authors, lookback_days}`, label `voc-agent` by
 default. The heartbeat reads the deployment's `CHANNEL#issue` partition of the feedback table's channel index, items

@@ -6,7 +6,7 @@ and job Lambdas (document generator, document merger).
 
 import logging
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 
@@ -26,6 +26,7 @@ from shared.feedback_sampling import (
 )
 from shared.indexes import FEEDBACK_BY_CATEGORY_INDEX, FEEDBACK_BY_DATE_INDEX
 from shared.item_filters import NO_ITEM_FILTERS, ItemFilters, parse_item_filters
+from shared.subcategory_scope import stored_subcategory_pairs
 from shared.logging import logger as powertools_logger
 from shared.model_config import CHARS_PER_TOKEN
 from shared.prompt_labels import PromptLabels
@@ -738,21 +739,25 @@ def context_query_args(filters: dict) -> dict:
 
 
 def _context_item_filters(filters: dict) -> ItemFilters:
-    """``channel`` / ``dims`` / ``tag`` from a stored filters dict; a malformed ``dims`` is ignored.
+    """``channel`` / ``dims`` / ``tag`` and (8.00.00) the ``subcategories`` pairs from a stored filters dict; a
+    malformed ``dims`` is ignored.
 
     ``dims`` may be the query-string form (``'key:value,...'``) or a mapping.
     Ignored rather than raised: these dicts come from stored jobs and tool calls,
-    and a bad filter must narrow nothing rather than fail the job.
+    and a bad filter must narrow nothing rather than fail the job. The pairs were checked when the job was started
+    (shared/subcategory_scope.py ``validate_subcategory_pairs``).
     """
     dims = filters.get('dims')
     if isinstance(dims, Mapping):
         dims = ','.join(f'{key}:{value}' for key, value in dims.items())
     params = {'channel': filters.get('channel'), 'tag': filters.get('tag'), 'dims': dims}
     try:
-        return parse_item_filters(params)
+        parsed = parse_item_filters(params)
     except ValueError:
         logger.warning('Ignoring a malformed dims filter')
-        return parse_item_filters({**params, 'dims': None})
+        parsed = parse_item_filters({**params, 'dims': None})
+    pairs = stored_subcategory_pairs(filters.get('subcategories'))
+    return replace(parsed, subcategory_pairs=pairs) if pairs else parsed
 
 
 def format_feedback_for_llm(items: list[dict], labels: PromptLabels | None = None) -> str:

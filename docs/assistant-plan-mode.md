@@ -193,8 +193,10 @@ proposes:
   `days`), picks the recurring problem, may reuse a project that fits, makes personas and research, writes the
   PR/FAQ until the personas agree and builds and reviews the prototype. Imported reviews older than that window are
   left out, which the assistant says;
-- no source of another product is in that window: the run's aggregate reads its scope's categories (it does not
-  honour `scope.sources`), so it would pick their problems, and the plan above (scoped by source) is the one to use;
+- the agent's scope keeps out every other product's reviews: since 8.00.00 every step of its run reads exactly its
+  scope (`scope.sources` and its subcategories, never the whole category), so an agent with no `scope.sources` reads
+  every source and, when another product's source is in that window, the plan above (scoped by source) is the one
+  to use;
 - its project will be the user's: its output is public, or the user says it is their agent (a private agent's run
   and project are its owner's);
 - inside a workspace, the agent is that workspace's own: since W1 its agents run there, and since 8.00.00 the

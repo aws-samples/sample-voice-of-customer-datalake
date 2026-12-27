@@ -10,7 +10,7 @@ from agents.nodes.base import (
     done,
     job_document_id,
     job_methodology,
-    scope_categories,
+    scope_selection,
     started_job,
 )
 from shared.agentic_search import MAX_TOTAL_QUERIES
@@ -34,7 +34,7 @@ def start(ctx: NodeContext) -> dict:
     payload = ctx.projects('POST', f'/projects/{project_id}/research', body={
         'question': question[:2000],
         'title': f"Research: {clip_words(str(aggregate.get('title') or question), TITLE_SUBJECT_CHARS)}",
-        'categories': scope_categories(ctx.agent),
+        **scope_selection(ctx.agent),
         'days': days if isinstance(days, int) else DEFAULT_DAYS,
         'selected_persona_ids': persona_ids[:20],
         'use_web_search': web_queries > 0,
