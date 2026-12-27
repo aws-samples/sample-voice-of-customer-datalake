@@ -28,8 +28,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import (
     adoption_metrics_routes,
     category_access,
+    data_catalogue,
     data_quality,
-    feedback_catalogue,
     other_category,
     release_watch,
     source_profile,
@@ -1618,12 +1618,14 @@ def get_feedback_access():
 @app.get("/feedback/catalogue")
 @tracer.capture_method
 def get_feedback_catalogue():
-    """What every stored attribute of a feedback item means (TENETS.md D7; shared/feedback_catalogue.py).
+    """What every stored attribute of a feedback item means (TENETS.md D7; shared/feedback_catalogue.py); with
+    ``?dataset=projects|documents|aggregates`` (8.00.00) a project's META row's, a document row's or a Gold row's, in
+    the same shape (shared/data_catalogue.py; an unknown dataset is a 400).
 
     Any signed-in user; no data and no configuration, so no scope applies and the answer is the same for
     everyone (ETag-revalidated like every GET). Static route: never read as a feedback id.
     """
-    return feedback_catalogue.catalogue()
+    return data_catalogue.catalogue_for((app.current_event.query_string_parameters or {}).get('dataset'))
 
 
 @app.get("/feedback/<feedback_id>")

@@ -104,12 +104,11 @@ CATALOGUE: dict[str, tuple[str, str, dict, bool, bool, bool]] = {
         _object({'feedback_id': ID, 'category': {'type': 'string', 'maxLength': 128}, 'subcategory': {'type': 'string', 'maxLength': 128}, 'dimensions': {'type': 'object', 'additionalProperties': {'type': ['string', 'null']}}, 'tags': {'type': 'array', 'maxItems': 20, 'items': {'type': 'string'}}}, 'feedback_id'),
         True, False, False),
     'feedback_get_catalogue': (
-        'Get the feedback data catalogue',
-        ("A feedback item's data dictionary: each stored field's type, meaning, the step that sets it, PII class, "
-         'what a redact / summary_only source policy does to it, allowed values. Read it before filtering on or '
-         "quoting an unfamiliar field. `sources: true`: each data source's schedule (enabled or not) and circuit "
-         'breaker.'),
-        _object({'sources': BOOL}),
+        'Get a data catalogue',
+        ("Data dictionary of a feedback item (or `dataset`): each stored field's type, meaning, setting step, PII "
+         'class, redact / summary_only effect, allowed values. Read before filtering on or quoting an unfamiliar '
+         "field. `sources: true`: each source's schedule and circuit breaker."),
+        _object({'sources': BOOL, 'dataset': {'enum': ['projects', 'documents', 'aggregates']}}),
         False, False, False),
     # The forms tools, read only (7.63.00's Results; 7.104.00's list, definition, responses and report; docs/mcp.md):
     # the forms Lambda's routes, as the minter (shared/mcp_global_tools_forms.py).

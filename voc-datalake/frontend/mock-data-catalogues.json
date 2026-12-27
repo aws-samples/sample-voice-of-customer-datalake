@@ -1,0 +1,1137 @@
+{
+  "aggregates": {
+    "fields": [
+      {
+        "always_present": true,
+        "key": true,
+        "meaning": "The counter partition: one of the families listed (a workspace counter: `WS#{ws}#` before it)",
+        "name": "pk",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild",
+          "watermark"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable",
+        "values": [
+          "METRIC#daily_total",
+          "METRIC#urgent",
+          "METRIC#daily_sentiment_avg",
+          "METRIC#daily_source#{source}",
+          "METRIC#daily_category#{category}",
+          "METRIC#daily_subcategory#{category}#{subcategory}",
+          "METRIC#daily_sentiment#{sentiment}",
+          "METRIC#category_sentiment#{category}#{sentiment}",
+          "METRIC#persona#{persona_type}",
+          "METRIC#daily_dim#{key}#{value}",
+          "METRIC#daily_dim_sentiment#{key}#{value}#{sentiment}",
+          "METRIC#daily_tag#{tag}",
+          "METRIC#daily_channel#{channel}",
+          "METRIC#daily_usefulness#{source}#{band}",
+          "METRIC#daily_profile_rating#{source}#{rating}",
+          "METRIC#daily_profile_sentiment#{source}#{sentiment}",
+          "METRIC#daily_profile_length#{source}#{length}",
+          "METRIC#meta"
+        ]
+      },
+      {
+        "always_present": true,
+        "key": true,
+        "meaning": "The day counted, `YYYY-MM-DD` (the watermark: `earliest_date`)",
+        "name": "sk",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild",
+          "watermark"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "How many items the row counts that day (the average: how many scores it sums)",
+        "name": "count",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "`METRIC#daily_sentiment_avg` only: the sum of the day's sentiment scores (the average is sum / count)",
+        "name": "sum",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "`METRIC#daily_total` only: the VoC app's own micro-feedback that day, counted nowhere else",
+        "name": "app_feedback_items",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": true,
+        "meaning": "The breakdown a row belongs to (source, persona, tag, channel, usefulness, a dimension, a profile facet; a workspace: `WS#{ws}#{type}`): the metric_type index",
+        "name": "metric_type",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": true,
+        "meaning": "`WS#{ws}#COUNTERS` on every workspace counter: its sparse keys-only index (gsi2-by-workspace-counter) lists them for the workspace delete",
+        "name": "ws_counter",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": true,
+        "key": false,
+        "meaning": "When the row last moved (ISO 8601)",
+        "name": "updated_at",
+        "pii": "none",
+        "set_by": [
+          "aggregator",
+          "rebuild",
+          "watermark"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "`METRIC#meta` only: the earliest day with data (an all-time window starts there)",
+        "name": "date",
+        "pii": "none",
+        "set_by": [
+          "watermark"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      }
+    ],
+    "policy_effects": [
+      {
+        "meaning": "no source's PII policy runs on this dataset: people, jobs and the aggregator write it, from reviews the policy already applied to",
+        "name": "not_applicable"
+      }
+    ],
+    "steps": [
+      {
+        "meaning": "The aggregator, from voc-feedback's stream: an item's arrival adds to its counters, a change or a removal moves them back (lambda/aggregator/handler.py)",
+        "name": "aggregator"
+      },
+      {
+        "meaning": "An operator's rebuild of a scope's counters from Silver (scripts/retention/rebuild_aggregates.py)",
+        "name": "rebuild"
+      },
+      {
+        "meaning": "The earliest day with data, lowered by the aggregator (shared/earliest_date.py)",
+        "name": "watermark"
+      }
+    ],
+    "table": "voc-aggregates",
+    "version": 1
+  },
+  "documents": {
+    "fields": [
+      {
+        "always_present": true,
+        "key": true,
+        "meaning": "`PROJECT#{project_id}` (a workspace project: `WS#{ws}#PROJECT#{project_id}`): its project's partition",
+        "name": "pk",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": true,
+        "key": true,
+        "meaning": "`DOC#{id}`, `RESEARCH#{id}`, `PRODUCT_REPORT#{id}`, or a version of a series: `PRFAQ#{id}`, `PRD#{id}`, `PROTOTYPE#{id}`",
+        "name": "sk",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": true,
+        "meaning": "`{pk}#DOCUMENTS`: the project's document listing (index gsi1-by-type)",
+        "name": "gsi1pk",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": true,
+        "meaning": "When it was listed (gsi1-by-type)",
+        "name": "gsi1sk",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": true,
+        "key": false,
+        "meaning": "The document id (a version of a series: its own id)",
+        "name": "document_id",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "What it is: `custom`, `focus_group`, `prfaq`, `prd`, `prototype`, `research`, a decision, a voice interview or a Validate step record, among others",
+        "name": "document_type",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "Its title (a version: `Title (vN)`)",
+        "name": "title",
+        "pii": "derived_text",
+        "set_by": [
+          "create",
+          "generation",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "Its text (markdown); a prototype keeps its HTML in the raw bucket instead. A review it cites is written `[fb:<id>]` (docs/project-workspace.md, Lineage)",
+        "name": "content",
+        "pii": "derived_text",
+        "set_by": [
+          "create",
+          "generation",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "When it (this version) was written (ISO 8601)",
+        "name": "created_at",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "When it last changed (ISO 8601)",
+        "name": "updated_at",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "Who created it, a person",
+        "name": "created_by_sub",
+        "pii": "personal",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "`human`: a hand-written PR/FAQ or PRD, citing no evidence",
+        "name": "origin",
+        "pii": "none",
+        "set_by": [
+          "create"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable",
+        "values": [
+          "human"
+        ]
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "True for what personas said (a focus group, a voice interview, a synthetic validation run): never evidence",
+        "name": "synthetic",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "boolean",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The series title, without its version",
+        "name": "base_title",
+        "pii": "none",
+        "set_by": [
+          "versioning"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "Its version in the series (1, 2, ...)",
+        "name": "version",
+        "pii": "none",
+        "set_by": [
+          "versioning"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "What allocated the version (a job, an edit, a restore): a retry answers the same version",
+        "name": "version_allocation_id",
+        "pii": "none",
+        "set_by": [
+          "versioning"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The job that wrote it",
+        "name": "job_id",
+        "pii": "none",
+        "set_by": [
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The brief a PR/FAQ or PRD was written from",
+        "name": "feature_idea",
+        "pii": "derived_text",
+        "set_by": [
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "What it was made from: source documents, personas, research, its model and prompt (shared/derivation.py); a focus group: its personas, documents, library items, rounds and how many reviews it cited",
+        "name": "derivation",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The generator's analysis of the feedback it read",
+        "name": "analysis",
+        "pii": "none",
+        "set_by": [
+          "generation"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The methodology block: the steps skipped, the evidence, the warnings (shared/methodology.py)",
+        "name": "methodology",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The reviews it was written from (at most 500), in prompt order; an erased one is taken out",
+        "name": "input_feedback_ids",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "generation",
+          "lineage"
+        ],
+        "type": "list",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The feedback board requests it read",
+        "name": "input_feature_request_ids",
+        "pii": "none",
+        "set_by": [
+          "generation",
+          "lineage"
+        ],
+        "type": "list",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "How many reviews reached its prompts",
+        "name": "feedback_items_used",
+        "pii": "none",
+        "set_by": [
+          "generation"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "True when its prompts saw less than the filters matched",
+        "name": "context_truncated",
+        "pii": "none",
+        "set_by": [
+          "generation"
+        ],
+        "type": "boolean",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "Which date the feedback window applied to: `imported` or `review`",
+        "name": "date_basis",
+        "pii": "none",
+        "set_by": [
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "A custom or research document: its revision, each edit saving the one it replaces",
+        "name": "revision",
+        "pii": "none",
+        "set_by": [
+          "edit"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "How this version or revision was made",
+        "name": "edit_kind",
+        "pii": "none",
+        "set_by": [
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable",
+        "values": [
+          "edit",
+          "restore",
+          "revise"
+        ]
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "`{sub, kind}`: who saved a revise pass",
+        "name": "edited_by",
+        "pii": "personal",
+        "set_by": [
+          "edit"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The version it was edited from",
+        "name": "edited_from_id",
+        "pii": "none",
+        "set_by": [
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The Revise from comments pass it saves",
+        "name": "revise_job_id",
+        "pii": "none",
+        "set_by": [
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "A revise pass's model and prompt version",
+        "name": "llm_metadata",
+        "pii": "none",
+        "set_by": [
+          "edit"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The version a Restore copied",
+        "name": "restored_from_id",
+        "pii": "none",
+        "set_by": [
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The version number a Restore copied",
+        "name": "restored_from_version",
+        "pii": "none",
+        "set_by": [
+          "edit"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "A prototype's format: its HTML, or an early JSON screen spec",
+        "name": "prototype_format",
+        "pii": "none",
+        "set_by": [
+          "generation",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "A prototype's HTML object version",
+        "name": "prototype_etag",
+        "pii": "none",
+        "set_by": [
+          "generation",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "A documents merge's instructions",
+        "name": "merge_instructions",
+        "pii": "derived_text",
+        "set_by": [
+          "generation"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The documents a merge read",
+        "name": "source_documents",
+        "pii": "none",
+        "set_by": [
+          "generation"
+        ],
+        "type": "list",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "A decision record: its verdict, rationale and history (shared/decision_records.py)",
+        "name": "decision",
+        "pii": "derived_text",
+        "set_by": [
+          "create",
+          "edit"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "Set when an erasure took cited reviews out: how many, its job and when",
+        "name": "erased_evidence",
+        "pii": "none",
+        "set_by": [
+          "lineage"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      }
+    ],
+    "policy_effects": [
+      {
+        "meaning": "no source's PII policy runs on this dataset: people, jobs and the aggregator write it, from reviews the policy already applied to",
+        "name": "not_applicable"
+      }
+    ],
+    "steps": [
+      {
+        "meaning": "POST /projects/{id}/documents: a custom document, a hand-written PR/FAQ or PRD, a saved focus group (api/projects.py create_document, shared/human_documents.py, shared/focus_group_documents.py)",
+        "name": "create"
+      },
+      {
+        "meaning": "A job that writes a document: the document generator (PR/FAQ, PRD, prototype, product report), research, a documents merge, a voice interview, a Validate step (jobs/, research/, shared/)",
+        "name": "generation"
+      },
+      {
+        "meaning": "A version series: the next version of a PR/FAQ, PRD or prototype (shared/document_versions.py)",
+        "name": "versioning"
+      },
+      {
+        "meaning": "PUT /projects/{id}/documents/{doc} and Restore: a new version, or a revision of a custom or research document (shared/document_history.py)",
+        "name": "edit"
+      },
+      {
+        "meaning": "voc-retention: an erased review's id taken out of the lists, and the row marked (jobs/retention/lineage.py)",
+        "name": "lineage"
+      }
+    ],
+    "table": "voc-projects",
+    "version": 1
+  },
+  "projects": {
+    "fields": [
+      {
+        "always_present": true,
+        "key": true,
+        "meaning": "`PROJECT#{project_id}` (a workspace project: `WS#{ws}#PROJECT#{project_id}`): the project's partition, its personas and documents beside this row",
+        "name": "pk",
+        "pii": "none",
+        "set_by": [
+          "create"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": true,
+        "key": true,
+        "meaning": "`META`: the project's own row",
+        "name": "sk",
+        "pii": "none",
+        "set_by": [
+          "create"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": true,
+        "meaning": "`TYPE#PROJECT` (a workspace: `WS#{ws}#TYPE#PROJECT`; index gsi1-by-type, the project list); removed when its delete begins",
+        "name": "gsi1pk",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "delete"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": true,
+        "meaning": "When it was created (gsi1-by-type); removed with gsi1pk",
+        "name": "gsi1sk",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "delete"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": true,
+        "key": false,
+        "meaning": "`proj_{stamp}_{suffix}`: unique in the deployment (a workspace project claims it, `PROJECT_ID#{id}`)",
+        "name": "project_id",
+        "pii": "none",
+        "set_by": [
+          "create"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The project's name, as a person typed it",
+        "name": "name",
+        "pii": "derived_text",
+        "set_by": [
+          "create",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "What it is about, as a person typed it",
+        "name": "description",
+        "pii": "derived_text",
+        "set_by": [
+          "create",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "What it is for (at most 2,000 characters): how a later agent run matches an issue to it",
+        "name": "purpose",
+        "pii": "derived_text",
+        "set_by": [
+          "create",
+          "edit"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": true,
+        "key": false,
+        "meaning": "The project's state: a person archives it, its delete marks it `deleting`, then `deleted`",
+        "name": "status",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "edit",
+          "delete"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable",
+        "values": [
+          "active",
+          "archived",
+          "deleting",
+          "deleted"
+        ]
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The feedback its generations read: `sources`, `categories`, `sentiments` and `days` (api/projects.py validated_project_filters)",
+        "name": "filters",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "edit"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "When it was created (ISO 8601)",
+        "name": "created_at",
+        "pii": "none",
+        "set_by": [
+          "create"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "When it last changed (ISO 8601)",
+        "name": "updated_at",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "edit",
+          "sharing",
+          "counters"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "How many personas it holds",
+        "name": "persona_count",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "counters"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "How many documents it holds",
+        "name": "document_count",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "counters"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "`private` (the default): its owner, members and the scope's admins; `public`: every signed-in member of the scope",
+        "name": "visibility",
+        "pii": "none",
+        "set_by": [
+          "create",
+          "sharing"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable",
+        "values": [
+          "private",
+          "public"
+        ]
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The owner's Cognito sub",
+        "name": "owner_sub",
+        "pii": "personal",
+        "set_by": [
+          "create",
+          "sharing"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The owner's username",
+        "name": "owner_username",
+        "pii": "personal",
+        "set_by": [
+          "create",
+          "sharing",
+          "retention"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The owner's email address",
+        "name": "owner_email",
+        "pii": "personal",
+        "set_by": [
+          "create",
+          "sharing",
+          "retention"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "`{sub: {role, username, email, added_by, added_at}}`: the invited members and their role",
+        "name": "members",
+        "pii": "personal",
+        "set_by": [
+          "create",
+          "sharing",
+          "retention"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable",
+        "values": [
+          "editor",
+          "viewer"
+        ]
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The agent that created it for its owner (an agent run)",
+        "name": "created_by_agent",
+        "pii": "none",
+        "set_by": [
+          "create"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The Validate step: its criteria, the testers card and its revision (shared/project_validation.py)",
+        "name": "validation",
+        "pii": "none",
+        "set_by": [
+          "validation"
+        ],
+        "type": "map",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "When its delete began (the fence): from then on it is read as gone, and a stopped delete is resumed from it",
+        "name": "deletion_started_at",
+        "pii": "none",
+        "set_by": [
+          "delete"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "When its delete finished: the row stays, as its tombstone",
+        "name": "deleted_at",
+        "pii": "none",
+        "set_by": [
+          "delete"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      }
+    ],
+    "policy_effects": [
+      {
+        "meaning": "no source's PII policy runs on this dataset: people, jobs and the aggregator write it, from reviews the policy already applied to",
+        "name": "not_applicable"
+      }
+    ],
+    "steps": [
+      {
+        "meaning": "POST /projects (api/projects.py create_project; in a workspace with its registry row and id claim, shared/project_writes.py)",
+        "name": "create"
+      },
+      {
+        "meaning": "PUT /projects/{id}: name, description, purpose, status, filters",
+        "name": "edit"
+      },
+      {
+        "meaning": "PUT /projects/{id}/visibility, the members routes and POST /projects/{id}/owner",
+        "name": "sharing"
+      },
+      {
+        "meaning": "A persona's or a document's create or delete, in the same transaction as the child row",
+        "name": "counters"
+      },
+      {
+        "meaning": "The Validate step (shared/project_validation.py)",
+        "name": "validation"
+      },
+      {
+        "meaning": "DELETE /projects/{id}: the fence, then the tombstone (api/projects.py delete_project)",
+        "name": "delete"
+      },
+      {
+        "meaning": "voc-retention's erasure by email: a person's address removed (jobs/retention/project_people.py)",
+        "name": "retention"
+      }
+    ],
+    "table": "voc-projects",
+    "version": 1
+  }
+}

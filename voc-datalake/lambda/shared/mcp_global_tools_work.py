@@ -5,7 +5,8 @@ Each tool calls ONE existing route as the token's minter, like every tool in
 every rule:
 
 * ``feedback_get_catalogue``: ``GET /feedback/catalogue`` (what every stored field of
-  a feedback item means); ``sources: true`` reads ``GET /sources/status`` instead
+  a feedback item means; with ``dataset`` a project's, a document's or a Gold row's, 8.00.00);
+  ``sources: true`` reads ``GET /sources/status`` instead
   (each source's schedule and circuit breaker; enable / disable / run are
   admin-only routes, so no tool reaches them).
 * ``prioritization_get``: ``GET /projects/prioritization`` (rows the minter can view,
@@ -69,10 +70,19 @@ MAX_SCORE: Final = 5
 _PROJECT_KEYS: Final = ('rows', 'scores', 'aggregates')
 
 
+#: The catalogues beside the feedback item's (shared/data_catalogue.py DATASETS; the route names them in its 400).
+CATALOGUE_DATASETS: Final = ('projects', 'documents', 'aggregates')
+
+
 def _catalogue(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
     if bool_arg(args, 'sources'):
         return RouteRequest(DOMAIN_INTEGRATIONS, 'GET', '/sources/status')
-    return RouteRequest(DOMAIN_METRICS, 'GET', '/feedback/catalogue')
+    dataset = args.get('dataset')
+    if dataset is None:
+        return RouteRequest(DOMAIN_METRICS, 'GET', '/feedback/catalogue')
+    if dataset not in CATALOGUE_DATASETS:
+        raise InvalidToolArgument(f'dataset must be one of: {", ".join(CATALOGUE_DATASETS)}')
+    return RouteRequest(DOMAIN_METRICS, 'GET', '/feedback/catalogue', query={'dataset': dataset})
 
 
 def _prioritization(_args: Mapping[str, Any], _project: str | None) -> RouteRequest:
@@ -165,12 +175,11 @@ def _adoption(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
 
 WORK_TOOLS: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
-        'feedback_get_catalogue', 'Get the feedback data catalogue',
-        "A feedback item's data dictionary: each stored field's type, meaning, the step that sets it, PII class, "
-        'what a redact / summary_only source policy does to it, allowed values. Read it before filtering on or '
-        "quoting an unfamiliar field. `sources: true`: each data source's schedule (enabled or not) and circuit "
-        'breaker.',
-        schema({'sources': BOOL_SCHEMA}), _catalogue, stripped),
+        'feedback_get_catalogue', 'Get a data catalogue',
+        "Data dictionary of a feedback item (or `dataset`): each stored field's type, meaning, setting step, PII "
+        'class, redact / summary_only effect, allowed values. Read before filtering on or quoting an unfamiliar '
+        "field. `sources: true`: each source's schedule and circuit breaker.",
+        schema({'sources': BOOL_SCHEMA, 'dataset': {'enum': list(CATALOGUE_DATASETS)}}), _catalogue, stripped),
     GlobalTool(
         'prioritization_get', 'Get prioritization',
         'Read the Prioritization board (roadmap ranking): rows (a project and its documents), your own scores, the '
