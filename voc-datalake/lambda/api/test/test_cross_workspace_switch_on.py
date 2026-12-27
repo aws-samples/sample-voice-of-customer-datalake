@@ -203,6 +203,12 @@ _DEPLOYMENT_ADMINS_ONLY = frozenset({('voice_session_routes.py', 'GET /projects/
 #: A delete's record: the deployment's audit partition holds every workspace delete's row, each naming its
 #: workspace (shared/delete_audit.py ``delete_target``; test_a_delete_inside_a_names_a_in_its_audit_row below).
 _AUDIT = {('AUDIT#delete', ''): "the deployment's audit partition: each workspace delete's row names its workspace"}
+#: (8.00.00, G17) A person's Product tab reads and extracts of the day: one cap a person however many workspaces they
+#: work in, each a count keyed by their sub alone (shared/product_sources.py ``person_counter_key``,
+#: shared/product_proposals.py ``extract_counter_keys``), no workspace's data.
+_PERSON_COUNTS = {('PRODUCTX#USER#', 'COUNT'): "a person's extracts today, one count across every place (G17)",
+                  ('PRODUCTURL#USER#', 'COUNT'): "a person's link reads today, one count across every place (G17)",
+                  ('PRODUCTFILE#USER#', 'COUNT'): "a person's file reads today, one count across every place (G17)"}
 _SCORES = {'scores': {'{row_id}': {'impact': 4}}}
 _SCORE_LITERALS = {'4': 'a score on the impact axis'}
 #: The default setup saved as it is (each axis's words and weights), over a setup never saved (version 0).
@@ -394,13 +400,13 @@ SWITCHED_CASES: dict[tuple[str, str], RouteCase] = {
     ('document_lineage_routes.py', 'GET /projects/<project_id>/documents/<document_id>/lineage'): _projects(_PRFAQ),
     # S2, shared/product_source_routes.py and product_proposal_routes.py: the Product tab's sources and proposals.
     ('product_source_routes.py', 'POST /projects/<project_id>/product-docs/<doc_id>/uploaded'): _projects(
-        {**_P, 'doc_id': _child('src', 3)}, body={}, ok_status=202, payload_names_a='invoke'),
+        {**_P, 'doc_id': _child('src', 3)}, body={}, ok_status=202, payload_names_a='invoke', outside_a=_PERSON_COUNTS),
     ('product_source_routes.py', 'POST /projects/<project_id>/product-docs/<doc_id>/refresh'): _projects(
-        {**_P, 'doc_id': _child('src', 2)}, body={}, ok_status=202, payload_names_a='invoke'),
+        {**_P, 'doc_id': _child('src', 2)}, body={}, ok_status=202, payload_names_a='invoke', outside_a=_PERSON_COUNTS),
     ('product_source_routes.py', 'POST /projects/<project_id>/product-docs/urls'): _projects(
         _P, body={'url': 'https://www.example.com/product'},
         literals={'https://www.example.com/product': "the page's address"}, ok_status=201,
-        payload_names_a='invoke'),
+        payload_names_a='invoke', outside_a=_PERSON_COUNTS),
     ('product_source_routes.py', 'POST /projects/<project_id>/product-docs/answers'): _projects(
         _P, body={'mode': 'typed', 'answers': [{'field': 'one_liner', 'question': 'In one line?', 'answer': 'Notes'}]},
         literals={'typed': 'how the answers came', 'one_liner': 'a field', 'In one line?': 'the question',
@@ -410,7 +416,7 @@ SWITCHED_CASES: dict[tuple[str, str], RouteCase] = {
         _PROPOSAL, body={'fields': {'one_liner': {'seen': ''}}}, literals={'': 'what the person saw: nothing'}),
     ('product_proposal_routes.py', 'POST /projects/<project_id>/product-proposals/<proposal_id>/dismiss'): _projects(_PROPOSAL, body={}),
     ('product_proposal_routes.py', 'POST /projects/<project_id>/product-extract'): _projects(
-        _P, body={}, ok_status=202, payload_names_a='invoke'),
+        _P, body={}, ok_status=202, payload_names_a='invoke', outside_a=_PERSON_COUNTS),
     # S2, shared/company_personas_routes.py: the place's company persona library.
     ('company_personas_routes.py', 'GET /company-personas'): _projects(no_ids="the header's workspace's library"),
     ('company_personas_routes.py', 'POST /company-personas/generate'): _projects(

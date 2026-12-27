@@ -571,7 +571,8 @@ def _patch_doubles(stack: ExitStack, s3: Any, workspaces: Any) -> dict[str, Magi
 def _patch_routers(stack: ExitStack, table: Any, workspaces: Any) -> None:
     """The tables the routers under the projects API read through getters of their own (S2): the document review
     routes' (comments, shares; the reviewer routes' workspace status, a fresh cache, the board's pool), the Product
-    tab's routers', the library's and the copy routes', the grounding and the Validate routes' (and Validate's bucket)."""
+    tab's routers', the library's and the copy routes', the grounding, the Validate and the
+    lineage routes' (and the last two's bucket)."""
     from shared import document_review_routes
     from shared.ws_repo import WorkspaceStatusCache
 
@@ -582,6 +583,7 @@ def _patch_routers(stack: ExitStack, table: Any, workspaces: Any) -> None:
     _patch_product_routers(stack, table)
     from shared import (
         company_personas_routes,
+        document_lineage_routes,
         persona_copy_routes,
         persona_grounding_routes,
         project_validation_routes,
@@ -593,11 +595,13 @@ def _patch_routers(stack: ExitStack, table: Any, workspaces: Any) -> None:
     aggregates = boto3.resource('dynamodb', region_name='us-east-1').Table('aggregates')
     feedback = boto3.resource('dynamodb', region_name='us-east-1').Table('feedback')
     s3 = boto3.client('s3', region_name='us-east-1')
-    for module in (persona_grounding_routes, project_validation_routes):
+    # (8.00.00, S4f: a document's lineage reads the same three tables and the raw bucket through its own getters)
+    for module in (persona_grounding_routes, project_validation_routes, document_lineage_routes):
         stack.enter_context(patch.object(module, 'get_projects_table', return_value=table))
         stack.enter_context(patch.object(module, 'get_aggregates_table', return_value=aggregates))
         stack.enter_context(patch.object(module, 'get_feedback_table', return_value=feedback))
-    stack.enter_context(patch.object(project_validation_routes, 'get_s3_client', return_value=s3))
+    for module in (project_validation_routes, document_lineage_routes):
+        stack.enter_context(patch.object(module, 'get_s3_client', return_value=s3))
 
 
 def _patch_product_routers(stack: ExitStack, table: Any) -> None:

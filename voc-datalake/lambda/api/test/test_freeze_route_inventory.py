@@ -195,6 +195,8 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
                                      'POST /feedback-forms', 'PUT /feedback-forms/<form_id>',
                                      'DELETE /feedback-forms/<form_id>', 'DELETE /feedback-forms/<form_id>/responses',
                                      'POST /feedback-forms/<form_id>/import', 'POST /feedback-forms/<form_id>/test-link',
+                                     # (8.00.00: a form's own daily response cap, an admin's of the header's scope)
+                                     'POST /feedback-forms/<form_id>/daily-limit',
                                  })),
     'integrations_handler.py': ("ResolvedRoutes' middleware: the workspace's credentials, runs and breakers", frozenset({
         'PUT /integrations/<source>/credentials', 'POST /integrations/<source>/apps',
