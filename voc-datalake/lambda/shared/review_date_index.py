@@ -17,9 +17,10 @@ ones of a big import included. The index keys each review by the day it was writ
 * The mark: items stored before 8.00.00 carry no keys until scripts/retention/backfill_review_dates.py has run, scope
   by scope, and written each scope's mark (``mark_key``: ``REVIEW_INDEX`` / ``MARK``, a workspace's
   ``WS#{ws}#REVIEW_INDEX`` / ``MARK``, in voc-aggregates). A full run (``--scope all``) writes the deployment's mark
-  with ``all_scopes``: every workspace, later ones too, holds only keyed reviews. Every deployment runs it once after
-  deploying 8.00.00 (a new one finds nothing to key and only writes the marks). A reader uses the index only once its
-  scope is ready (``index_ready``), and walks the import days otherwise, as before.
+  with ``all_scopes``: every workspace, later ones too, holds only keyed reviews. Every existing deployment runs it once
+  after deploying 8.00.00; a deployment created on 8.00.00 or later gets the deployment's mark with ``all_scopes`` at
+  its creation (lib/stacks/review-index-seed.ts, custom_resources/born_mark.py), having nothing to key. A reader uses
+  the index only once its scope is ready (``index_ready``), and walks the import days otherwise, as before.
 * An all-time window has no first day, so it keeps the import walk: it reads every review either way.
 """
 from __future__ import annotations

@@ -94,6 +94,8 @@ export const CPU_NOT_MEASURED: Readonly<Record<string, string>> = {
   'voc-admin-bootstrap': 'deploy-time custom resource, runs once per deploy',
   'voc-review-registries-seed': 'deploy-time custom resource, runs once per deploy',
   'voc-source-policy-seed': 'deploy-time custom resource, runs once per deploy',
+  // A born deployment's review-date index mark (8.00.00, review-index-seed.ts): on every deployment.
+  'voc-review-index-seed': 'deploy-time custom resource, runs once per deploy',
   'voc-fixture-provider': 'deploy-time verification-fixture custom resource (only with the fixture context flag)',
   // A born deployment's platform retention row (3h-S12a, retention-defaults-seed.ts): only with the projects' switch.
   'voc-retention-defaults-seed': 'deploy-time custom resource, runs once per deploy (only with -c workspacesNative)',
@@ -380,6 +382,10 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // the resource's create, at the CDK default, and its provider's framework function.
   'voc-source-policy-seed': null,
   'VocCoreStack/SourcePolicyDefaultSeedProviderframeworkonEvent24632E34': null,
+  // The review-date index mark's seed (8.00.00, review-index-seed.ts): two describes and at most one PutItem on the
+  // resource's create, at the CDK default, and its provider's framework function.
+  'voc-review-index-seed': null,
+  'VocCoreStack/ReviewIndexSeedProviderframeworkonEvent35A42863': null,
   // The model agreements (BedrockModelAgreements under the id ImageModelAccess, bedrock-access-stack.ts):
   // deploy-time custom resource for the image model (5.45.00) and every Claude model, the CDK default.
   'VocCoreStack/ImageModelAccessModelAgreementLambda252AEB5F': null,

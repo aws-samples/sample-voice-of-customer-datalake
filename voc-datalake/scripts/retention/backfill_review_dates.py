@@ -13,7 +13,8 @@ computes them) and then writes the scope's mark (``REVIEW_INDEX`` / ``MARK`` in 
 deployment's mark then says ``all_scopes``, so a workspace with no item yet, or created later, is ready too (all its
 reviews come from the new processor). ``--scope deployment`` or ``--scope <workspace id>`` backfills one scope and
 marks it alone. Run it after the deploy of 8.00.00 has finished (VocProcessingStack included), and not while a
-workspace's hard delete is running.
+workspace's hard delete is running. A deployment created on 8.00.00 or later does not need it: its creation writes the
+deployment's mark with ``all_scopes`` (lib/stacks/review-index-seed.ts); a run there finds nothing to key and keeps it.
 
 DRY RUN BY DEFAULT: one Scan of voc-feedback (keys and the four dates and id alone), counting what it would set.
 Pass ``--apply`` to write. Each write is conditional (the item still there, no ``gsi6pk`` yet), so it is safe to

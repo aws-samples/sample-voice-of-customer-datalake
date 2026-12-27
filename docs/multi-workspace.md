@@ -95,7 +95,7 @@ The [migration into `default`](#the-migration-into-default-3h-m0-to-m4) does not
   run) and then the same with `--apply` have run to their end once: it lists any plan missing from its workspace's
   registry and writes the mark they read (`plans_store.BACKFILL_MARK`). A deployment born on workspaces skips this
   step: it holds no plan from before the registry, and VocCoreStack's creation writes the mark
-  (`lambda/custom_resources/plans_backfill_born.py`, `PlansBackfillSeed`; only while the stack is being created on a
+  (`lambda/custom_resources/born_mark.py`, `PlansBackfillSeed`; only while the stack is being created on a
   voc-agents no older than it, never over a mark already there).
 - **Retention windows.** A deployment not born on workspaces runs `scripts/retention/move_windows.py` before its
   retention run and ingestion read the platform row ([the windows](#the-retention-windows-platform-home)).

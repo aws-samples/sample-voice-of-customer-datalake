@@ -34,6 +34,7 @@ import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
 import { resetReviewRegistriesMarker } from './review-registries-marker';
 import { seedRetentionDefaults } from './retention-defaults-seed';
 import { seedPlansBackfillMark } from './plans-backfill-seed';
+import { seedReviewIndexMark } from './review-index-seed';
 import { seedSourcePolicyDefault } from './source-policy-default-seed';
 
 /**
@@ -667,6 +668,9 @@ export class VocCoreStack extends VocStack {
     // A new deployment redacts personal data by default (7.122.00, source-policy-default-seed.ts): its creation seeds
     // the deployment's default PII policy; an upgrade writes nothing (the stack is not being created).
     seedSourcePolicyDefault(this, this.aggregatesTable, (baseName) => this.uniqueName(baseName));
+    // Nor does a new deployment hold a review from before the review-date index (8.00.00, review-index-seed.ts): its
+    // creation writes the index's backfill mark with all_scopes; an existing one runs backfill_review_dates.py.
+    seedReviewIndexMark(this, this.aggregatesTable, this.feedbackTable, (baseName) => this.uniqueName(baseName));
     // A deployment born on workspaces starts with the platform's retention defaults present and empty (3h-S12a,
     // retention-defaults-seed.ts): written at its creation, never inferred; nothing is built without the switch,
     // and an existing deployment moves its windows with move_windows.py.

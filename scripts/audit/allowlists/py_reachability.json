@@ -705,10 +705,6 @@
       "reason": "The retention defaults' seed (7.310.00): an inline custom resource (Code.fromInline) that VocCoreStack builds only with -c workspacesNative=true, so the audit's default synth holds no function with its source; its CDK test pins the inlined source and its own tests run it."
     },
     {
-      "key": "lambda/custom_resources/plans_backfill_born.py",
-      "reason": "The plans registry's backfill mark for a deployment born on workspaces: an inline custom resource (Code.fromInline) that VocCoreStack builds only with -c workspacesNative=true, like the retention defaults' seed above, so the audit's default synth holds no function with its source; plans-backfill-seed.test.ts pins the inlined source and test_plans_backfill_born.py runs it."
-    },
-    {
       "key": "lambda/shared/retention_defaults.py::holding_windows",
       "reason": "The shared rule the inline seed copies (it cannot import shared/): the seed's test holds its copy equal to this one (test_retention_defaults_born.py), the one place the rule is written down."
     },

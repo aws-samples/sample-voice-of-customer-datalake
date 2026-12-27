@@ -244,8 +244,11 @@ reads the table once and its deployment mark says `all_scopes`, so a workspace w
 is ready too; `--scope deployment` or `--scope <ws id>` backfills one scope. It costs one Scan of voc-feedback and one
 UpdateItem per item it sets. Until a scope's mark exists (each warm Lambda reads it at most every 5 minutes) its
 review-date reads walk the import days through `gsi1-by-date`, exactly as before; an all-time window always does (it
-has no first day). Run it once on every deployment after deploying 8.00.00, a new one included (it then finds
-nothing to key and only writes the marks), and not while a workspace's hard delete runs. A workspace's mark goes with
+has no first day). Run it once on an existing deployment after deploying 8.00.00, and not while a workspace's hard
+delete runs. A deployment created on 8.00.00 or later needs no backfill: its creation writes the deployment's mark
+with `all_scopes` (VocCoreStack's `Custom::ReviewIndexBorn`, `lib/stacks/review-index-seed.ts`, Lambda
+`voc-review-index-seed`: on the stack's create only, on a voc-feedback no older than the stack, never over a mark
+there, never on an update). A workspace's mark goes with
 its other rows when it is deleted (`jobs/workspace_delete/sweeps.py`); the deployment's stays with the platform's.
 
 gsi4 and gsi5 are keyed on `gsi4pk` / `gsi5pk` (a workspace's item carries `WS#<ws>#…` in every key), not on
