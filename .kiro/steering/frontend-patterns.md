@@ -203,8 +203,10 @@ if (!config.apiEndpoint) {
 
 ### Authentication and Admin Routes
 Signed-in pages do not check authentication themselves: `ProtectedRoute` wraps them in `src/routes.tsx` and
-redirects to `/login`, and `AdminRoute` wraps the admin-only pages. The UI gate is only a convenience: every rule is
-enforced again by the API.
+redirects to `/login`, and `AdminRoute` wraps the admin-only pages (Administration). A page whose API gates on the
+admins of the request's scope (inside a workspace its admins, the deployment's `admins` group granting nothing there)
+takes `ScopeAdminRoute` instead (`src/components/AdminRoute/ScopeAdminRoute.tsx`; the Data Explorer). The UI gate is
+only a convenience: every rule is enforced again by the API.
 
 ## File Naming
 

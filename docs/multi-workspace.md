@@ -197,9 +197,11 @@ checks `ws_repo.workspace_is_active` before it writes.
   `log_partition`) and `WS#{ws}#SCRAPER_RUN#{id}`, for every member. `DELETE /logs/validation/{source}` is its
   admins', audited first in `AUDIT#WS#{ws}` (`validation_logs_cleared`); without a workspace in `AUDIT#delete`
   (`validation_logs`, `lambda/shared/delete_audit.py` `record_delete_first`). Alerts and system diagnostics stay the
-  deployment's and leave out every line naming a workspace (`lambda/shared/system_log_scope.py`). Open (D8): only the
-  deployment's `admins` open the Logs view, and jobs, public routes, the MCP handler and the stream do not yet
-  attribute the workspace they run in, so their errors show only their type.
+  deployment's and leave out every line naming a workspace (`lambda/shared/system_log_scope.py`). The workspace's
+  admins read its trail on its Workspace settings page (8.00.00: Administration's Logs views without the deployment's
+  system errors and alerts), whether or not they are in the deployment's `admins`. Open (D8): jobs, public routes,
+  the MCP handler and the stream do not yet attribute the workspace they run in, so their errors show only their
+  type.
 
 ## Roles
 
@@ -1634,8 +1636,9 @@ for the 30 days.
 | 4. Lifecycle and cost | Export (4a–4c), status check (4d-1), hard delete (4d-2), cost (slices A, B), a workspace's whole-source erasure | Done; hard delete on by default (`-c workspaceHardDelete=false` turns it off) |
 | 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-later)) | Later |
 
-Browser state not keyed by workspace: `voc-memory-imports`, `voc-onboarding:{sub}`, and by design the session, language,
-theme and workspace records. Deleted slugs stay reserved, so no later workspace inherits a slug's state.
+Browser state not keyed by workspace, by design: the session, language, theme and workspace records. Memory's import
+list and the onboarding cache are each workspace's own since 8.00.00 (`voc-memory-imports:<workspace id>`,
+`voc-onboarding:{sub}:<workspace id>`; `frontend/src/workspace/workspaceStorage.ts` `currentWorkspaceRecordKey`). Deleted slugs stay reserved, so no later workspace inherits a slug's state.
 
 **Guards:** the raw-access test (`lambda/shared/test/test_ws_raw_access.py`); the cross-workspace suite
 (`voc-datalake/lambda/api/test/test_cross_workspace_routes.py`, its docstring has the rules), which puts every route in

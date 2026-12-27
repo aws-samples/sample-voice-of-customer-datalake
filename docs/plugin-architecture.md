@@ -383,8 +383,9 @@ scheduled ingestor then fills the gap. A throttle per workspace would need a usa
 per workspace.
 
 `/webhooks/<id>` stays deployment-wide; once the deployment has been moved into a workspace with the
-migration, its deliveries go to that workspace. The source card in the web app shows only
-`<api>/webhooks/<id>`. A workspace's webhook secret is saved with the integrations API's credentials
+migration, its deliveries go to that workspace. The source card in the web app shows the address of its scope
+(8.00.00): in a workspace's scope that workspace's own `<api>/webhooks/<id>/<workspace id>`, in the deployment's
+(`?scope=deployment`, or outside every workspace) `<api>/webhooks/<id>`. A workspace's webhook secret is saved with the integrations API's credentials
 route in that workspace.
 
 ### S3 trigger and the shared secret
@@ -831,7 +832,8 @@ The UI is driven by the manifest; a plugin cannot ship its own components. Enabl
 as cards in **Administration → Sources → Source settings** (`/admin/sources/plugins`; `SourceCard`, one
 opened at `/admin/sources/plugins/<id>`). Inside a workspace the page has two scopes, **This workspace**
 and **Deployment** (`?scope=deployment`). A card shows the config form, the webhook URL
-(`<api>/webhooks/<id>`) when `webhooks` is set, setup steps, the schedule toggle, **Run now**, run
+when `webhooks` is set (the scope's: `<api>/webhooks/<id>/<workspace id>` in a workspace's, `<api>/webhooks/<id>` in
+the deployment's), setup steps, the schedule toggle, **Run now**, run
 history and the circuit-breaker notice. The **Data sources** page (`/scrapers`) lists sources too, and
 offers `synthetic` plugins as generators.
 

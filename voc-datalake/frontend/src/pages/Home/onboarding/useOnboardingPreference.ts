@@ -9,6 +9,11 @@
  * browser (empty cache) simply waits for the server. If the server cannot be
  * reached the cached answer stands, else the first-run default (shown).
  *
+ * Inside a workspace the cache is that workspace's own (8.00.00, D8: the server
+ * answers the request's scope, so the cache is keyed by it too,
+ * `voc-onboarding:<sub>:<workspace id>`, workspace/workspaceStorage.ts
+ * `currentWorkspaceRecordKey`): one workspace's checklist never flashes in another.
+ *
  * Closing a Home card (the subscribe prompt, an agent-decision card), picking a
  * role playbook and ticking one of its steps are applied to the cached answer at
  * once, so the screen answers the moment it is pressed; a failed save puts it back.
@@ -19,11 +24,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DEFAULT_ONBOARDING, normalizeOnboarding, onboardingApi, onboardingKey } from '../../../api/onboardingApi'
 import { useAuthStore } from '../../../store/authStore'
 import { useConfigStore } from '../../../store/configStore'
+import { currentWorkspaceRecordKey } from '../../../workspace/workspaceStorage'
 import type { GuideState, OnboardingChanges, OnboardingPreference, OnboardingState, PlaybookRole, StartPage } from '../../../api/onboardingApi'
 
 const CACHE_PREFIX = 'voc-onboarding:'
 
-const cacheKeyFor = (sub: string | undefined) => `${CACHE_PREFIX}${sub ?? 'anonymous'}`
+const cacheKeyFor = (sub: string | undefined) => currentWorkspaceRecordKey(`${CACHE_PREFIX}${sub ?? 'anonymous'}`)
 
 function readCachedOnboarding(sub: string | undefined): OnboardingPreference | undefined {
   try {

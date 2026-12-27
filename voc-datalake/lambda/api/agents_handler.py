@@ -2483,9 +2483,11 @@ def delete_engineering_connection(connection_id: str):
     return {'removed': True}
 
 
-# The deployment's GitHub Issues source, configured from the connections (7.50.02, engineering/connectors/issues_sync.py;
+# The scope's GitHub Issues source, configured from the connections (7.50.02, engineering/connectors/issues_sync.py;
 # docs/github-issues.md): the connections' gate (404 while the module is off, then administrators acting for
-# themselves). Deployment-wide like the connections: the source is the deployment's (D8), never a workspace's.
+# themselves). Scoped like the connections (8.00.00, D8): inside a workspace the request's engineering scope is that
+# workspace's (shared/engineering_workspace.py), so its connections drive its own source; without a header the
+# deployment's.
 @app.get('/agents/engineering/issues-source')
 @tracer.capture_method(capture_response=False)
 def get_engineering_issues_source():

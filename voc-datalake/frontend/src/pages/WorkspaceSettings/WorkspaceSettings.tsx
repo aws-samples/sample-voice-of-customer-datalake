@@ -22,6 +22,11 @@
  *   card here): Administration's Boards section for its admins, who are the boards' admins in a workspace.
  * - The workspace's delete (since 7.40.00, WorkspaceDeleteCard.tsx), last: for its admins only, and only on a
  *   deployment that turns it on (config.json `features.workspaceDelete`, runtimeConfig.ts); nobody else sees it.
+ * - On this page only, for its admins (8.00.00), what the server keys by workspace that Administration alone showed:
+ *   the workspace's own logs (Administration's Logs section without the deployment's system errors and alerts:
+ *   validation failures, processing errors and scraper runs, `/logs/*` with its `X-Workspace-Id`) and, while the
+ *   engineering agents are on, its own Kiro API key (`KiroKeyCard`, `/agents/engineering/kiro*` in its scope). The
+ *   deployment's administrators find both in Administration, so This workspace there does not repeat them.
  *
  * The deployment's own sections of Administration stay there, for the deployment's `admins`: this page holds only
  * what the server keys by workspace. Its cards are also Administration → Workspaces → This workspace (7.59.00,
@@ -48,7 +53,7 @@ import PageLoader from '../../components/PageLoader/PageLoader'
 import NotFound from '../../components/RouteErrorBoundary/NotFound'
 import { brandSettingsKey, useBrandSettings } from '../../hooks/useBrandSettings'
 import { api } from '../../api/client'
-import { isWorkspaceDeleteAvailable } from '../../runtimeConfig'
+import { isEngineeringAvailable, isWorkspaceDeleteAvailable } from '../../runtimeConfig'
 import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
@@ -57,6 +62,8 @@ import { useServerRole } from '../../workspace/useMyWorkspaces'
 import { BRAND_REFUSALS } from '../../workspace/workspaceRefusals'
 import AiModelSection from '../Settings/AiModelSection'
 import BrandEditorCard from '../Settings/BrandEditorCard'
+import KiroKeyCard from '../Settings/KiroKeyCard'
+import LogsSection from '../Settings/LogsSection'
 import { useBrandForm } from '../Settings/useSettingsSync'
 import WorkspaceDeleteCard from './WorkspaceDeleteCard'
 import WorkspaceExportCard from './WorkspaceExportCard'
@@ -82,6 +89,7 @@ function WorkspaceSettingsFor({ workspace }: Readonly<{ workspace: CurrentWorksp
     <div className="max-w-4xl mx-auto min-w-0 w-full space-y-4 sm:space-y-6">
       <PageTitle title={t('workspaces.settings.title')} subtitle={t('workspaces.settings.subtitle', { name: workspace.name })} />
       <WorkspaceCards workspace={workspace} isAdmin={role === 'admin'} />
+      {role === 'admin' ? <WorkspaceAdminViews /> : null}
     </div>
   )
 }
@@ -148,6 +156,17 @@ function WorkspaceConfigCards({ isAdmin }: Readonly<{ isAdmin: boolean }>) {
         description={t('workspaces.config.sourcesDescription')}>
         <SourcesManager withErasure={false} />
       </ConfigCard>
+    </>
+  )
+}
+
+/** The workspace's own logs and Kiro API key, for its admins on this page (the module's last point). */
+function WorkspaceAdminViews() {
+  const { config } = useConfigStore()
+  return (
+    <>
+      <LogsSection apiEndpoint={config.apiEndpoint} withDeploymentViews={false} />
+      {isEngineeringAvailable() ? <KiroKeyCard /> : null}
     </>
   )
 }

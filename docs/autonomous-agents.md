@@ -112,9 +112,10 @@ these steps, with Issue triage first):
    installed repository becomes a connection whose row carries `repository_private` as GitHub says, which decides the
    `github_issue` label rule below. A connection saved with a pasted token says nothing of it and is taken as public.
 2. **Attest its CI** on the connection (the broker serves no push or pull request until then).
-3. **Ingest its issues**: the [GitHub Issues source](github-issues.md#signing-in-with-a-github-app-74500),
-   deployment-wide (Administration → Sources → Source settings, its Deployment scope `/admin/sources/plugins?scope=deployment`,
-   for a platform admin from any address; outside any workspace the page is the deployment's), with the
+3. **Ingest its issues**: the [GitHub Issues source](github-issues.md#signing-in-with-a-github-app-74500) of the
+   scope the connection is in (8.00.00: inside a workspace that workspace's own, Administration → Sources → Source
+   settings at `/admin/sources/plugins/github_issues` there; outside any workspace the deployment's, its Deployment scope
+   `/admin/sources/plugins?scope=deployment`), with the
    repository listed and **Sign in with** → GitHub App, that App, in place of a fine-grained token (each run then reads with installation
    tokens of `{issues: read, metadata: read}` alone). A pasted token still works.
 4. **Set up** on Bug fixer's card (on the Agents list or its page): the connection, the language and the monthly budget ($50 prefilled), then
@@ -196,7 +197,7 @@ recommends (the first one neither done nor skipped).
 
 | Step | What it sets up | Done when |
 |---|---|---|
-| 0. Prerequisites | GitHub connected with the deployment's GitHub App in two clicks (Agents → Connections), the repository's CI points attested on its connection, and its issues ingested: the GitHub Issues source for the whole deployment (Administration → Sources → Source settings, its Deployment scope `/admin/sources/plugins?scope=deployment`, for a platform admin; outside any workspace, `/admin/sources/plugins`) signed in with that App, with the `voc-agent` label on the issues the agents may take | a GitHub connection made through an App has its CI attested, the deployment's GitHub Issues source is not reported unconfigured, and no prerequisite check of an automation's readiness fails (the source's reads and the label are known only from those) |
+| 0. Prerequisites | GitHub connected with the deployment's GitHub App in two clicks (Agents → Connections), the repository's CI points attested on its connection, and its issues ingested: the GitHub Issues source of the guide's scope (8.00.00: inside a workspace that workspace's own, `/admin/sources/plugins/github_issues`; outside any workspace the deployment's, its Deployment scope `/admin/sources/plugins?scope=deployment` for a platform admin, else `/admin/sources/plugins`) signed in with that App, with the `voc-agent` label on the issues the agents may take | a GitHub connection made through an App has its CI attested, the scope's GitHub Issues source is not reported unconfigured, and no prerequisite check of an automation's readiness fails (the source's reads and the label are known only from those) |
 | 1. Understand the repository | the repository's knowledge pack, a draft its flow makes for review | any connection has an approved knowledge pack |
 | 2. Tenets | the repository's tenets, a draft its flow makes for review | any connection has an accepted tenets version |
 | 3. Issue triage | the seeded Issue triage automation: its Set up and Enabled control, and its readiness | the automation is enabled |
@@ -208,12 +209,14 @@ recommends (the first one neither done nor skipped).
   quality of the results (without triage, for example, Bug fixer decides from the issue's own label and words, guesses
   the severity and starts without acceptance criteria) and which steps before it are not done. A skipped step can be
   taken back. What gates Enable is the readiness a run needs (below), never the guide's order.
-- **What is set up is read, not stored.** The guide reads only routes that already serve the deployment (the agents
+- **What is set up is read, not stored.** The guide reads only the engineering routes of its scope (the agents
   list, `GET /agents/engineering/connections`, `GET /agents/engineering/github-apps`, each automation's readiness, and
-  `GET /integrations/status` in the deployment's scope, no workspace header) and its own progress. The
-  prerequisites step shows the deployment's own facts (GitHub connected through an App, and which connections; the CI
-  attested, and for which connections; the GitHub Issues source, **Not configured** while the deployment's integration
-  status says so, with the link to Administration → Sources → Source settings) apart from each automation's prerequisite checks,
+  `GET /agents/engineering/issues-source`; since 8.00.00 every one in the page's scope: inside a workspace with its
+  `X-Workspace-Id`, so a workspace's admins read and switch that workspace's connections and its own GitHub Issues
+  source, never the deployment's) and its own progress. The
+  prerequisites step shows the scope's own facts (GitHub connected through an App, and which connections; the CI
+  attested, and for which connections; the GitHub Issues source and the `voc-agent` label, read automatically from the
+  connections, with the link to the scope's Administration → Sources → Source settings card when a token signs it in) apart from each automation's prerequisite checks,
   "Readiness for <automation>, once set up". While an automation names no connection and the deployment has one it
   could use, its readiness is asked of that connection (the readiness preview), so the two never contradict each
   other. It finds each automation by its seeded name, then a renamed Bug fixer or Feature builder by what it works on;

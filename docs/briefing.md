@@ -64,8 +64,10 @@ A workspace's rows are one partition of the aggregates table, `WS#{ws}#BRIEF`
   Account → Preferences.
 - **Agent decisions** (live, not part of the brief build): one warn card per autonomous agent
   whose last run stopped for a person (`stats.last_run_status = needs_human`), with the reason,
-  the step and when it stopped. Admins get **Make the decision**, everyone else **Review the run**
-  (deciding is admin-only); both open `/agents/<id>/runs`. Home reads the same `/agents`
+  the step and when it stopped. The admins who may decide get **Make the decision**, everyone else
+  **Review the run** (deciding is admin-only); both open `/agents/<id>/runs`. Since 8.00.00 they are
+  the agents API's: inside a workspace its admins by their own membership (the deployment's `admins`
+  group grants nothing there), outside one the deployment's `admins`. Home reads the same `/agents`
   query as the sidebar badge (refreshed every minute) and each waiting run. While these cards
   show, the brief's "agent runs waiting" row is left out of "Things to do". Each card has an
   **X** that closes it for that waiting run, for this user on every browser

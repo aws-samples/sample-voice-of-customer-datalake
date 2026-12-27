@@ -1,11 +1,13 @@
 /**
  * @fileoverview The GitHub Issues source as the connections drive it (api/issuesSourceApi.ts, 7.50.02): its two calls
- * are the deployment's (sent without `X-Workspace-Id`, inside a workspace too), the switch's body is `{read}`, and the
- * normalisers read what they do not know as nothing said: an unknown reason is a plain "not read", an unknown label
+ * go in fetchApi's default scope (8.00.00: the current workspace's `X-Workspace-Id`, none outside one; that the header
+ * is then sent is pinned in client.test.ts), never the deployment's from inside a workspace; the switch's body is
+ * `{read}`, and the normalisers read what they do not know as nothing said: an unknown reason is a plain "not read", an unknown label
  * none, a connection without its id is left out, an answer without its connections is an error.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
+import { setCurrentWorkspace } from '../workspace/currentWorkspace'
 
 vi.mock('./client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
@@ -22,16 +24,29 @@ const VIEW = {
 const PATH = '/agents/engineering/issues-source'
 const SWITCH = '/agents/engineering/connections/billing-api/issues'
 
-beforeEach(() => { resetFetchApi() })
+const ACME = { id: 'ws_01JCACME0000000000000000A1', slug: 'acme', name: 'Acme', role: 'admin' } as const
+
+beforeEach(() => {
+  resetFetchApi()
+  setCurrentWorkspace(null)
+  routeFetchApi({ [`GET ${PATH}`]: () => VIEW, [`PUT ${SWITCH}`]: () => ({ ...VIEW, connections: [entry({ read: false, reading: false, reason: 'off' })] }) })
+})
+afterEach(() => { setCurrentWorkspace(null) })
 
 describe('the calls', () => {
-  it('read the view and set a connection\'s switch, both in the deployment\'s scope (no X-Workspace-Id)', async () => {
-    routeFetchApi({ [`GET ${PATH}`]: () => VIEW, [`PUT ${SWITCH}`]: () => ({ ...VIEW, connections: [entry({ read: false, reading: false, reason: 'off' })] }) })
+  it('read the view and set a connection\'s switch, in a workspace in that workspace\'s scope (never the deployment\'s)', async () => {
+    setCurrentWorkspace(ACME)
     expect((await issuesSourceApi.get()).connections).toStrictEqual([entry()])
     const answer = await issuesSourceApi.setRead('billing-api', false)
     expect(answer.connections[0]?.reason).toBe('off')
     expect(sentFetchApiBody(SWITCH, 'PUT')).toStrictEqual({ read: false })
-    expect(fetchApi.mock.calls.map((call) => [call[0], call[2]])).toStrictEqual([[PATH, 'deployment'], [SWITCH, 'deployment']])
+    // No scope argument: fetchApi's default, the current workspace's (its X-Workspace-Id).
+    expect(fetchApi.mock.calls.map((call) => [call[0], call[2]])).toStrictEqual([[PATH, undefined], [SWITCH, undefined]])
+  })
+
+  it('outside a workspace: the same default scope, which names none (the deployment\'s source)', async () => {
+    await issuesSourceApi.get()
+    expect(fetchApi.mock.calls.map((call) => [call[0], call[2]])).toStrictEqual([[PATH, undefined]])
   })
 })
 

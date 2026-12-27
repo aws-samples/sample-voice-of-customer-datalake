@@ -84,7 +84,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', icon: Home, labelKey: 'nav.home', menuKey: 'home' },
   { to: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard', menuKey: 'dashboard' },
   { to: '/scrapers', icon: Globe, labelKey: 'nav.scrapers', menuKey: 'scrapers', section: 'nav.section.listen' },
-  { to: '/data-explorer', icon: Database, labelKey: 'nav.dataExplorer', menuKey: 'data-explorer', adminOnly: true, section: 'nav.section.listen' },
+  // (the scope's admins, 8.00.00: a workspace's admins in one, else the deployment's; components/AdminRoute/ScopeAdminRoute.tsx)
+  { to: '/data-explorer', icon: Database, labelKey: 'nav.dataExplorer', menuKey: 'data-explorer', scopeAdminsOnly: true, section: 'nav.section.listen' },
   { to: '/feature-requests', icon: Lightbulb, labelKey: 'nav.featureRequests', menuKey: 'feature-requests', section: 'nav.section.listen' },
   { to: '/categories', icon: FolderOpen, labelKey: 'nav.categories', menuKey: 'categories', section: 'nav.section.understand' },
   { to: '/problems', icon: SearchX, labelKey: 'nav.problemAnalysis', menuKey: 'problems', section: 'nav.section.understand' },

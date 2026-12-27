@@ -6,7 +6,8 @@ Connecting a repository through the deployment's App is what makes the source re
 switch takes it out and back; removing the connection takes out what its automation added. Every route is the
 connections' gate: 404 while the module is off, then 403 for anyone but an administrator acting for themselves. The
 source's settings are voc-engineering-issues-config's (its real code over fakes, as ``_invoke_issues_config``
-answers), and that function's errors are this API's as ``_invoke_issues_config`` maps them.
+answers), and that function's errors are this API's as ``_invoke_issues_config`` maps them. Inside a workspace (8.00.00)
+both routes are that workspace's: its connections, its source, its switch rows, never the deployment's.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import pytest
 from agents_handler_fixtures import ADMIN, USER
 from agents_handler_fixtures import api as _api
 from agents_handler_fixtures import call as _call
+from boto3.dynamodb.conditions import Key
 from test_agents_engineering_github_apps import (
     DELEGATED_ADMIN,
     PATH,
@@ -31,11 +33,17 @@ from test_agents_engineering_github_apps import (
 
 import agents_handler
 from engineering.connectors import github_apps
-from engineering.connectors.connections import ConnectionRefused
+from engineering.connectors.connections import ROW_PREFIX as CONNECTION_PREFIX
+from engineering.connectors.connections import ConnectionRefused, partition
 from engineering.connectors.issues_sync import APP_KEY, MANAGED_KEY, REPOS_KEY
+from engineering.connectors.issues_sync import ROW_PREFIX as ISSUES_PREFIX
 from engineering.connectors.test.issues_fakes import OTHER_PLUGINS, RULE, FakeConfigFunction, FakeEvents, FakeSecrets
 from engineering.connectors.test.test_github_apps import APP_ID, FakeGitHub, FakeTokens, listed
+from shared import project_request_scope, request_workspace
 from shared.engineering_agents import ISSUES_CONFIG_FUNCTION_ENV
+from shared.engineering_scope import scope_of, use_scope
+from shared.test.agents_fixtures import AgentsEnv
+from shared.workspace import MembershipCache
 
 ISSUES = '/agents/engineering/issues-source'
 CONFIG_FUNCTION = 'voc-engineering-issues-config'
@@ -57,6 +65,7 @@ class Env:
     events: FakeEvents
     tokens: Tokens
     config: FakeConfigFunction
+    agents: AgentsEnv
 
 
 @pytest.fixture
@@ -70,7 +79,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Env]:
                 patch.object(github_apps, 'HttpsTransport', lambda **_: FakeGitHub()), \
                 patch.object(agents_handler, '_invoke_app_tokens', tokens), \
                 patch.object(agents_handler, '_invoke_issues_config', config):
-            yield Env(secrets, events, tokens, config)
+            yield Env(secrets, events, tokens, config, agents)
         agents_handler._ssm_client.cache_clear()
 
 
@@ -194,3 +203,57 @@ def test_an_installation_whose_settings_function_fails_is_saved_all_the_same(lam
     done = install(lambda_context)
     assert [c['connection']['connection_id'] for c in done['connections']] == ['refund-service', 'web']
     assert done['issues']['error'] == 'the GitHub Issues source could not be read: try again'
+
+
+# --- inside a workspace (8.00.00, W4: the SPA names the workspace, so both routes act on its own source) -------------
+
+WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+#: A's admin, in no deployment group.
+WENDY = {'sub': 'sub-wendy', 'cognito:username': 'wendy', 'cognito:groups': 'users'}
+
+
+def _store_connection(env: Env, ws: str | None, connection_id: str) -> None:
+    """A stored connection (no App: its issues are never read), written in ``ws``'s engineering scope (None: the
+    deployment's)."""
+    with use_scope(scope_of(ws)):
+        env.agents.agents.put_item(Item={
+            'pk': partition(), 'sk': f'{CONNECTION_PREFIX}{connection_id}', 'connection_id': connection_id,
+            'host': 'github', 'repository': f'example-air/{connection_id}', 'default_branch': 'main',
+            'credential_set': True, 'version': 1})
+
+
+def _issues_rows(env: Env, ws: str | None) -> list[tuple[str, bool]]:
+    """``(connection_id, read)`` of each switch row of ``ws``'s engineering scope (None: the deployment's)."""
+    with use_scope(scope_of(ws)):
+        pk = partition()
+    found = env.agents.agents.query(KeyConditionExpression=Key('pk').eq(pk) & Key('sk').begins_with(ISSUES_PREFIX))
+    return [(row['connection_id'], row['read']) for row in found['Items']]
+
+
+def test_in_a_workspace_both_routes_act_on_its_own_connections_and_source(
+        lambda_context: Any, env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Naming a workspace, its admin reads that workspace's connections only, the settings function is asked for that
+    workspace's source, and the switch writes in that workspace's partition alone: the deployment's connection is
+    neither listed there nor reachable (404), and nothing of the deployment's changes."""
+    monkeypatch.setattr(project_request_scope, 'RESOLVE', True)
+    monkeypatch.setattr(request_workspace, '_MEMBERSHIPS', MembershipCache())
+    env.agents.add_member(WS_A, WENDY['sub'], role='admin')
+    _store_connection(env, WS_A, 'refunds')
+    _store_connection(env, None, 'checkout')
+    headers = {'X-Workspace-Id': WS_A}
+
+    status, view = _call(lambda_context, 'GET', ISSUES, claims=WENDY, headers=headers)
+    assert status == 200, view
+    assert [c['connection_id'] for c in view['connections']] == ['refunds']
+    assert env.config.requests
+    assert {request.get('workspace_id') for request in env.config.requests} == {WS_A}
+
+    status, view = _call(lambda_context, 'PUT', '/agents/engineering/connections/refunds/issues', body={'read': False},
+                         claims=WENDY, headers=headers)
+    assert status == 200, view
+    assert [(c['connection_id'], c['read']) for c in view['connections']] == [('refunds', False)]
+    assert _issues_rows(env, WS_A) == [('refunds', False)]
+    assert _call(lambda_context, 'PUT', '/agents/engineering/connections/checkout/issues', body={'read': False},
+                 claims=WENDY, headers=headers)[0] == 404
+    assert _issues_rows(env, None) == []
+    assert env.secrets.writes == []

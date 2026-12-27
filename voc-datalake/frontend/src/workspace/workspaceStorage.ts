@@ -18,6 +18,7 @@
  *
  * @module workspace/workspaceStorage
  */
+import { currentWorkspace } from './currentWorkspace'
 import { PAGE_WORKSPACE } from './workspacePath'
 
 /** The persisted stores saved per workspace (assistant/store/assistantStore.ts, store/manualImportStore.ts, store/configStore.ts,
@@ -28,6 +29,18 @@ type WorkspaceStore = (typeof WORKSPACE_STORES)[number]
 /** The persisted store `name` as this page load saves it: per workspace inside one, else `name` itself. */
 export function workspaceStorageName(name: WorkspaceStore): string {
   return PAGE_WORKSPACE.kind === 'slug' ? `${name}:w/${PAGE_WORKSPACE.slug}` : name
+}
+
+/**
+ * `key` as the current workspace's own record (`<key>:<workspace id>`, `voc-memory-imports:ws_01J…`), or `key` itself
+ * outside every workspace (8.00.00): for a record read and written at runtime, under the workspace gate, rather than
+ * when a store's module loads (Memory's import list, pages/Memory/importHistory.ts; the onboarding cache,
+ * pages/Home/onboarding/useOnboardingPreference.ts). Keyed by the id, which no later workspace ever takes, so what one
+ * workspace saved never opens in another, even one that later takes its slug.
+ */
+export function currentWorkspaceRecordKey(key: string): string {
+  const workspace = currentWorkspace()
+  return workspace === null ? key : `${key}:${workspace.id}`
 }
 
 /** Whether `key` is a workspace's own record of the store `name` (`voc-config:w/acme`). */
