@@ -66,7 +66,9 @@ What this boundary does NOT guarantee:
       its own `app_id` — a stored key needs no colliding manifest to exist.
 
   Neither guard is retroactive: a key stored before they existed survives, and
-  this scan still hands it over. Only deleting it from the secret removes it.
+  this scan still hands it over. Only deleting it from the secret removes it:
+  `scripts/plugins/orphan_secret_keys.py` (8.00.00) lists and removes the keys
+  under no loaded plugin's prefix.
 """
 
 import os
