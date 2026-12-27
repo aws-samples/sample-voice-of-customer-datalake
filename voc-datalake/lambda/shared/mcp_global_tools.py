@@ -112,6 +112,10 @@ MAX_FRESH_EVIDENCE: Final = 8
 MAX_EVIDENCE_QUESTION_CHARS: Final = 2000
 _SIMILAR_FIELDS: Final[tuple[str, ...]] = ('feedback_id', 'source_platform', 'source_created_at', 'category',
                                            'sentiment_label', 'urgency', 'rating', 'title', 'problem_summary')
+# `company_get_context` (8.00.00): its two extra reads, each a flag (docs/company-context.md → MCP).
+CONTEXT_FLAGS: Final[tuple[str, ...]] = ('design_system', 'my_objectives')
+DESIGN_SYSTEM_FIELDS: Final[tuple[str, ...]] = ('tokens', 'guidelines', 'components', 'updated_at')
+DESIGN_REFERENCE_FIELDS: Final[tuple[str, ...]] = ('id', 'kind', 'title', 'status', 'extracted_summary', 'updated_at')
 # Post-query filters every feedback/metrics route takes (docs/dimensions.md); `dims` is serialised.
 ITEM_FILTERS: Final[tuple[str, ...]] = ('channel', 'tag')
 # `feature_requests_search` (GET /feature-requests/search): the slim item, a page of at most 50, a window of
@@ -465,8 +469,48 @@ def _list_dimensions(_args: Mapping[str, Any], _project: str | None) -> RouteReq
     return RouteRequest(DOMAIN_SETTINGS, 'GET', '/settings/dimensions')
 
 
-def _company_context(_args: Mapping[str, Any], _project: str | None) -> RouteRequest:
+def _company_context(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
+    for flag in CONTEXT_FLAGS:
+        bool_arg(args, flag)
     return RouteRequest(DOMAIN_SETTINGS, 'GET', '/settings/company-context')
+
+
+def _deep_public(value: object) -> object:
+    """``value`` without storage keys or any key naming a URL, at every depth (a design reference's previews and the
+    logo are signed links)."""
+    if isinstance(value, Mapping):
+        return {key: _deep_public(item) for key, item in public(value).items()}
+    if isinstance(value, list):
+        return [_deep_public(item) for item in value]
+    return value
+
+
+def _design_system(payload: object) -> dict:
+    """``GET /settings/design-system`` as a client may read it: tokens, guidelines, components and when they changed;
+    each reference by its id, kind, title, status and summary only (never its extracted design, a file key or a signed
+    preview); and whether a design tool is connected, as two booleans (its tokens never leave the API)."""
+    body = payload if isinstance(payload, Mapping) else {}
+    view = {key: _deep_public(body[key]) for key in DESIGN_SYSTEM_FIELDS if key in body}
+    view['references'] = [{key: row[key] for key in DESIGN_REFERENCE_FIELDS if row.get(key) is not None}
+                          for row in rows_at(body, 'references') if isinstance(row, Mapping)]
+    raw = body.get('integrations')
+    integrations = raw if isinstance(raw, Mapping) else {}
+    view['integrations'] = {tool: integrations.get(tool) is True for tool in ('figma', 'github')}
+    return view
+
+
+def _context_follow_ups(args: Mapping[str, Any]) -> tuple[FollowUp, ...]:
+    """``design_system: true`` and ``my_objectives: true`` each add one read, joined under its name (a refused one is
+    ``{name}_error``). ``my_objectives`` are the token minter's own: ``GET /settings/my-context`` reads the person the
+    credential acts for, from the stored token row (api/settings_handler.py ``_objectives_owner``), never another's."""
+    follow_ups: list[FollowUp] = []
+    if args.get('design_system') is True:
+        follow_ups.append(FollowUp('design_system', RouteRequest(DOMAIN_SETTINGS, 'GET', '/settings/design-system'),
+                                   _design_system))
+    if args.get('my_objectives') is True:
+        follow_ups.append(FollowUp('my_objectives', RouteRequest(DOMAIN_SETTINGS, 'GET', '/settings/my-context'),
+                                   _deep_public))
+    return tuple(follow_ups)
 
 
 def _search_memory(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
@@ -674,8 +718,10 @@ _CATALOGUE: Final[tuple[GlobalTool, ...]] = (
         _search_memory),
     GlobalTool(
         'company_get_context', 'Get company context',
-        "The company's vision and strategic objectives, to align a proposal, PR/FAQ, PRD or prioritization with.",
-        schema({}), _company_context),
+        "The company's vision and strategic objectives, to align a proposal, PR/FAQ, PRD or prioritization with. "
+        '`design_system: true` adds its tokens, guidelines and components; `my_objectives: true` your own objectives '
+        'and KPIs.',
+        schema({flag: BOOL_SCHEMA for flag in CONTEXT_FLAGS}), _company_context, follow_ups=_context_follow_ups),
     GlobalTool(
         'projects_list', 'List projects',
         'The research projects you can see: names and each `project_id`.',

@@ -9,8 +9,9 @@ servers, so this pins the WHOLE catalogue (what an admin-minted write token is s
 tokens (owner decision 24, 6.10.00: 10,000, 4,000 before; raised to 10,500 by the owner's decision of
 2026-11-26, 7.104.00, to fit the read-only forms tools after every description was trimmed): a wordy
 description or a new tool fails here rather than in a client. 8.00.00 made room for the pin, restore and focus-group
-operations under the same budget (about 9,750 of it): descriptions shortened, the write rule and the id rule said
-once in the server's instructions (shared/mcp_global_kit.py ``ID_SCHEMA``), operations folded into existing tools.
+operations under the same budget (about 9,810 of it, the design system and own-objectives flags included):
+descriptions shortened, the write rule and the id rule said once in the server's instructions
+(shared/mcp_global_kit.py ``ID_SCHEMA``), operations folded into existing tools.
 
 No tokenizer is a dependency of the Lambda bundle, so tokens are estimated at
 3 characters each over compact JSON — schema JSON is punctuation-dense and

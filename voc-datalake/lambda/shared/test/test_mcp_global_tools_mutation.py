@@ -158,8 +158,10 @@ CATALOGUE: dict[str, tuple[str, str, dict, bool, bool, bool]] = {
         False, False, False),
     'company_get_context': (
         'Get company context',
-        ("The company's vision and strategic objectives, to align a proposal, PR/FAQ, PRD or prioritization with."),
-        NO_ARGS,
+        ("The company's vision and strategic objectives, to align a proposal, PR/FAQ, PRD or prioritization with. "
+         '`design_system: true` adds its tokens, guidelines and components; `my_objectives: true` your own objectives '
+         'and KPIs.'),
+        _object({'design_system': BOOL, 'my_objectives': BOOL}),
         False, False, False),
     'projects_list': (
         'List projects',

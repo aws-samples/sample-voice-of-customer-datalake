@@ -114,6 +114,7 @@ from shared.erasure_scope import (
     whole_source_in,
 )
 from shared.exceptions import (
+    AuthorizationError,
     ConfigurationError,
     ConflictError,
     NotFoundError,
@@ -1664,13 +1665,34 @@ def put_company_context_route():
     return company_context.get_company_context(table, workspace=scope.workspace)
 
 
+#: What a credential or an agent that asks to change a person's objectives is told (8.00.00): they are the person's.
+OBJECTIVES_SELF_ONLY: Final = "A person's objectives are changed by that person in the app"
+_NO_OBJECTIVES: Final = {'objectives': [], 'updated_at': None}
+
+
+def _objectives_owner(event: dict) -> str | None:
+    """Whose own objectives ``GET /settings/my-context`` reads: a person's own (their verified sub); for a global MCP
+    credential the person who minted it (``voc:acting_subject``, which shared/mcp_delegate.py ``synthetic_claims`` takes
+    from the stored token row, never from the request: ``company_get_context`` with ``my_objectives``, 8.00.00); None
+    for any other delegated principal (an agent) or a credential that names no minter, so nothing is read. Never
+    anyone else's: no argument or header names the person."""
+    caller = caller_from_event(event)
+    if not caller.delegated:
+        return get_caller_subject(event)
+    if caller.agent_id or not caller.subject:
+        return None
+    return caller.subject
+
+
 @app.get("/settings/my-context")
 @tracer.capture_method
 def get_my_context_route():
-    """The caller's own objectives and KPIs (in a workspace, their own there)."""
+    """The caller's own objectives and KPIs (in a workspace, their own there; an MCP credential's minter's own)."""
     event = app.current_event.raw_event
     scope = _context_scope(event, fresh=False)
-    sub = get_caller_subject(event)
+    sub = _objectives_owner(event)
+    if sub is None:
+        return dict(_NO_OBJECTIVES)
     return company_context.get_my_context(_configured_table(), sub, workspace=scope.workspace)
 
 
@@ -1678,8 +1700,11 @@ def get_my_context_route():
 @tracer.capture_method
 def put_my_context_route():
     """Replace the caller's own objectives and KPIs (self only — keyed by the caller's sub; in a workspace, their own
-    there: any member, a viewer too, as each person's own objectives are theirs to write)."""
+    there: any member, a viewer too, as each person's own objectives are theirs to write). A delegated caller (an MCP
+    credential, an agent) is refused before anything is read: it never writes a person's objectives."""
     event = app.current_event.raw_event
+    if caller_from_event(event).delegated:
+        raise AuthorizationError(OBJECTIVES_SELF_ONLY)
     scope = _context_scope(event, fresh=True)
     sub = get_caller_subject(event)
     table = _configured_table()
