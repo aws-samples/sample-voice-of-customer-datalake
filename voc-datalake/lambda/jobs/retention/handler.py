@@ -191,6 +191,7 @@ from jobs.retention import (
     gone_copies,
     item_walk,
     lineage,
+    lineage_jobs,
     members,
     migration_hold,
     participants,
@@ -289,6 +290,8 @@ VOICE_SCRATCH_ERASURE: Final = os.environ.get(voice_scratch.ENABLED_ENV, '') == 
 #: personal memories (person_own_data.py).
 CONVERSATIONS_TABLE: Final = os.environ.get('CONVERSATIONS_TABLE', '')
 MEMORY_TABLE: Final = os.environ.get('MEMORY_TABLE', '')
+#: (8.01.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id (lineage_jobs.py).
+JOBS_TABLE: Final = os.environ.get('JOBS_TABLE', '')
 
 JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 STATUS_COMPLETED: Final = 'completed'
@@ -419,7 +422,8 @@ def _tables() -> dict[str, Any]:
                              # (8.00.00, W7b) an erasure by email deletes the person's own conversations and their
                              # personal memories, in person_own_data.py
                              (person_own_data.STORE_CONVERSATIONS, CONVERSATIONS_TABLE),
-                             (person_own_data.STORE_MEMORY, MEMORY_TABLE)):
+                             (person_own_data.STORE_MEMORY, MEMORY_TABLE),
+                             (lineage_jobs.STORE_JOBS, JOBS_TABLE)):
         if table_name:
             tables[name] = dynamodb.Table(table_name)
     return tables
@@ -1136,7 +1140,8 @@ def _mark_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     projects = walk.tables['projects']
     voice = _voice_scratch(walk)
     handed_over = _step_walk(walk, PHASE_LINEAGE, cursor,
-                             lambda at: lineage.deployment_step(projects, walk.aggregates, walk.run, at, voice))
+                             lambda at: lineage.deployment_step(projects, walk.aggregates, walk.run, at, voice,
+                                                                jobs_table=walk.tables.get(lineage_jobs.STORE_JOBS)))
     if handed_over is None:
         registries.clear_owed(walk.aggregates, walk.run)
         walk.run[registries.LINEAGE_DONE] = True
@@ -1243,7 +1248,7 @@ def _mark_workspace_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     voice = _voice_scratch(walk)
     return _step_walk(walk, PHASE_WORKSPACE_LINEAGE, cursor,
                       lambda at: lineage.workspace_step(projects, walk.aggregates, walk.run, at, listing, walk.clock,
-                                                        voice))
+                                                        voice, jobs_table=walk.tables.get(lineage_jobs.STORE_JOBS)))
 
 
 def _voice_scratch(walk: Walk) -> voice_scratch.VoiceScratch | None:

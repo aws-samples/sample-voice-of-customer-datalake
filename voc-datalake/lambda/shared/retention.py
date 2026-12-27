@@ -278,6 +278,9 @@ PERSON_MEMORIES_COUNTER: Final = 'person_memories_erased'
 # ``erased_evidence`` (jobs/retention/review_reach.py, shared/review_copies.py).
 CONVERSATIONS_REDACTED_COUNTER: Final = 'conversations_redacted'
 MEMORIES_REDACTED_COUNTER: Final = 'memories_redacted'
+# (8.01.00, G75) The persona jobs' results in voc-jobs an erasure took an erased id out of (jobs/retention/
+# lineage_jobs.py).
+JOB_RESULTS_COUNTER: Final = 'job_results_filtered'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -292,7 +295,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
                                     PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
-                                    MEMORIES_REDACTED_COUNTER)
+                                    MEMORIES_REDACTED_COUNTER, JOB_RESULTS_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

@@ -286,6 +286,8 @@ const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by
   'deleted_at', 'deletion_started_at', 'completed_at', 'release',
   'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
   'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
+  // (8.01.00, G75) a document's derivation, of which the lineage reads its board requests only (lineage.py).
+  'derivation',
   // The provenance of a copied persona, of which the people fields walk reads `copied_by` (7.498.00, person_walks.py).
   'copied_from'];
 /**
@@ -351,7 +353,7 @@ const PROJECT_REGISTRY_KEYS = ['pk', 'sk'];
  * `LINEAGE_UPDATE_ATTRIBUTES` and `PEOPLE_UPDATE_ATTRIBUTES` and to every update the job sends.
  */
 const LINEAGE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'input_feedback_ids', 'evidence_feedback_ids',
-  'input_feature_request_ids', 'evidence_updates', 'erased_evidence'];
+  'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation'];
 const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'audience', 'created_by_name',
   'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];
 /** The partitions the lineage marks write: the deployment's and one workspace id's projects (their libraries too). */
@@ -467,6 +469,9 @@ export interface RetentionWorkerProps {
   /** (8.00.00, W7b) voc-conversations and voc-memory: an erasure by email deletes the person's own conversations and
    *  personal memories (lambda/jobs/retention/person_own_data.py), their partitions only. */
   conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable;
+  /** (8.01.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id
+   *  (lambda/jobs/retention/lineage_jobs.py; retention-review-copies.ts holds the grants). */
+  jobsTable: dynamodb.ITable;
 }
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
@@ -875,6 +880,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       AGGREGATES_TABLE: aggregatesTable.tableName,
       // (8.00.00, W7b) the person's own conversations and personal memories (person_own_data.py)
       CONVERSATIONS_TABLE: props.conversationsTable.tableName, MEMORY_TABLE: props.memoryTable.tableName,
+      // (8.01.00, G75) the persona jobs' results the lineage passes rewrite (lineage_jobs.py)
+      JOBS_TABLE: props.jobsTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       RADAR_TABLE: radarTable.tableName,
       PROJECTS_TABLE: projectsTable.tableName,

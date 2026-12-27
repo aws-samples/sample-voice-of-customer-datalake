@@ -733,8 +733,7 @@ How it works:
   again every erasure by email without a source created before the upgrade from 7.09.05 or earlier finished, or whose row does not say `deployment_projects_walked: true`. Not reached:
   a project bundle's files an operator exported (they copy reviewer addresses: delete a bundle once imported, and
   import bundles only from a checkout newer than 7.09.05, whose importer lists the project and its series); a
-  prototype pin whose prototype row and pin form were both deleted; an id cited inside a document's `derivation` and a persona job's
-  `result` in voc-jobs (lineage ids, until the job row's 7-day `ttl`); a deleted project's product
+  prototype pin whose prototype row and pin form were both deleted; a deleted project's product
   documents folder is listed as not checked (an object its delete could not remove outlives its record); and the threads and links of a project deleted
   on 7.09.05 or earlier stay until an erasure or the one-off sweep
   (`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`, multi-workspace.md); a project deleted

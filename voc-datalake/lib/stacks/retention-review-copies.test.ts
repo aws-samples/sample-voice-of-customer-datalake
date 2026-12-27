@@ -43,9 +43,11 @@ describe('the citation index of the conversations and memories', () => {
   it('gives voc-retention reads and updates only, in a policy of its own', () => {
     const actions = reviewCopiesPolicy().map((statement) => statementActions(statement).join(','));
     actions.sort(byCodeUnit);
-    // (8.01.00, G98) the third Query: a workspace's list of conversation owners, keys alone.
+    // (8.01.00) G98's Query of a workspace's list of conversation owners, keys alone; G75's Query and update of a
+    // persona job's result in voc-jobs.
     expect(actions).toStrictEqual(['dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query',
-      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
+      'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
   });
 
   it('holds every one of them to its partitions, or (the chat records\' Scan) to the keys alone', () => {

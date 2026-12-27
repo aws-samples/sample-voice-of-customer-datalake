@@ -332,8 +332,9 @@ export class VocProcessingStack extends VocStack {
       workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, agentsTable: props.agentsTable,
       // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).
       rawDataBucket, userPool: props.userPool, engineering: retentionEngineeringOf(this, props),
-      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories.
-      conversationsTable: props.conversationsTable, memoryTable: props.memoryTable,
+      // (8.00.00, W7b) an erasure by email deletes the person's own conversations and personal memories; (8.01.00,
+      // G75) the lineage passes rewrite a persona job's result in voc-jobs.
+      conversationsTable: props.conversationsTable, memoryTable: props.memoryTable, jobsTable,
     });
     // An erasure job's end reaches the admin who started it (jobs/retention/runs.py, docs/realtime.md): a publish
     // grant (the `jobs` managed policy) and the host only; nothing else on the only customer-data delete role changes (D5).

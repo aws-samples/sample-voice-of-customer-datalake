@@ -984,7 +984,7 @@ credentials.
 | 3g-d2-mark, 3g-d2-reowe | A replayed mark names its maker, not the owing run; an owe that could not be written is never replayed | open |
 | 3g-d3 | Move the marker's reset to VocApiStack (waits for that stack's resource budget) | open |
 | 3g-p | A deployment project's delete removes its links and threads; an expired link's raw id stays in `DOCSHARE_IDS` | built; pruning open |
-| 3g-lin1, 3g-lin2 | Ids inside a document's `derivation`; a persona job's `result` until its 7-day `ttl` | open |
+| 3g-lin1, 3g-lin2 | Ids inside a document's `derivation`; a persona job's `result` until its 7-day `ttl` (8.01.00, `lambda/jobs/retention/lineage.py`, `lineage_jobs.py`) | built |
 | 3g-pin, 3g-pin2, 3g-pin-once | Pin replies de-identified; pins with no prototype row or form left; pins read twice | built; open; open (scale) |
 | 3g-bundle | Exported project bundles on an operator's machine | open |
 | 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`: 8.00.00, `GET /settings/erasure?cursor=` and the panel's Show older erasures); follow-ups computed by the server (8.00.00, each job's `report`, `shared/erasure_outcome.py`, includes 3g-ui-owed: the deployment's owed row proves a daily window's replay) | built; built; built |
