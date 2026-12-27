@@ -5,7 +5,8 @@ app's only MCP server since 3.00.00, which retired the per-project one (``/mcp``
 and its token routes. Its credentials live in their own keyspace:
 
 * **Isolation.** A global token lives in partition ``MCPGTOKEN``; the retired
-  per-project tokens are rows in ``MCPTOKEN``, left in place and never read. The
+  per-project tokens are rows in ``MCPTOKEN``, never read, deleted once (each recorded) by
+  scripts/mcp_tokens/delete_retired_tokens.py since 8.00.00. The
   global server's role can reach ``MCPGTOKEN`` only, so a stale per-project
   credential is a plain 401 here — refused by where it is looked up, not by its
   format.

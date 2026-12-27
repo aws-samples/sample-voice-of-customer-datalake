@@ -513,9 +513,28 @@ write route would have to come first; they are added only if delegated timeouts 
 
 **Upgrading from a release before 3.00.00.** The per-project MCP server (`POST {api}/mcp`, the
 `/projects/{id}/api-tokens` routes and `GET /projects/{id}/autoseed`) no longer exists. Per-project tokens
-stay in the projects table's `MCPTOKEN` partition, unused, and the global server, whose role can read only
+stayed in the projects table's `MCPTOKEN` partition, unused, and the global server, whose role can read only
 `MCPGTOKEN`, answers them with a 401. Mint a global token on Connect instead
 ([project-workspace.md](project-workspace.md#mcp-access)).
+
+**Deleting the retired tokens (8.00.00).** They are credentials, not customer data (each row is a token id and the
+hash of its secret), so 8.00.00 removes them with a recorded one-off script, run once per deployment from
+`voc-datalake/`:
+
+```bash
+.venv/bin/python scripts/mcp_tokens/delete_retired_tokens.py                          # dry run (default): counts by scope
+.venv/bin/python scripts/mcp_tokens/delete_retired_tokens.py --apply --operator ID    # delete, each recorded first
+```
+
+It finds the rows by key (one strongly consistent Scan of voc-projects filtered to `MCPTOKEN`, `MCPTOKEN#…` and a
+workspace's `WS#{ws}#MCPTOKEN` / `WS#{ws}#MCPTOKEN#…`, projected to `pk`, `sk` and `token_id`: a secret hash is never
+read), the workspace read from the key by the workspace layer (`partition_scope`; a `WS#` key naming no workspace is
+counted and left). With `--apply` each row first gets its `AUDIT#delete` row (kind `mcp_token_retired`, put if
+absent, ids only: the `token_id`, or a digest of the row's key when it has none, and the workspace's id for a
+workspace's row; never the key or the hash; the actor the operator's id, never an email), then is deleted; nothing is
+deleted without its record. A second run finds nothing. The table name is `--projects-table`, else `PROJECTS_TABLE`,
+else the core stack's `ProjectsTableName` (`scripts/projects/one_off_cli.py`). Nothing else changes: the global
+server refuses these tokens with a 401 before and after.
 
 **The 401 challenge header.** A refused credential (a token that is unknown, wrong, revoked,
 expired, per-project or whose minter is disabled; an OAuth access token that fails any check

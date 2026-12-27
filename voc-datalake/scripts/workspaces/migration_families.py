@@ -232,7 +232,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # workspace's either way; kept where they are, as the tokens keep their rows (mcp_global_tokens.py)
     *_forms(_PRJ, KEPT, 'mcp_token_index', 'MCPGTOKEN', sk='CREATOR#', personal=True),
     *_forms(_PRJ, KEPT, 'mcp_token_index', 'MCPGTOKEN', sk='MIGRATION#'),
-    # the per-project tokens 3.00.00 retired: left in place and never read
+    # the per-project tokens 3.00.00 retired: never read, left in place until scripts/mcp_tokens/delete_retired_tokens.py
+    # deletes them (8.00.00)
     *_forms(_PRJ, KEPT, 'retired_mcp_tokens', 'MCPTOKEN', 'MCPTOKEN#', personal=True),
     # a voice session's row (shared/voice_sessions.py ``session_key``, the relay's partition by IAM): kept where it is.
     # A row naming no workspace is decided by its project's pointer (``session_row``, 7.295.00), which the projects'
