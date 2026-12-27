@@ -9,7 +9,8 @@ import { IgnoreStrategy } from 'aws-cdk-lib';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
-import { RETENTION_ENGINEERING_FILES, RETENTION_OWN_EXCLUDES } from './retention-worker';
+import { RETENTION_ENGINEERING_FILES } from './retention-worker';
+import { RETENTION_OWN_EXCLUDES } from './retention-bundle';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';

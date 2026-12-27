@@ -19,7 +19,7 @@ import {
 } from '../utils/function-names';
 import { snapStartFunctionProps } from '../utils/snapstart';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
-import { CATEGORY_REPROCESS_FUNCTION_BASE_NAME } from './processing-stack-consolidated';
+import { CATEGORY_REPROCESS_FUNCTION_BASE_NAME } from './category-reprocess-worker';
 import {
   ASSIST_JOB_TABLE_ACTIONS, ASSIST_WORKER_ENV, SCRAPERS_ASSIST_FUNCTION_BASE_NAME, SETTINGS_ASSIST_FUNCTION_BASE_NAME,
   assistWorkerName, createAssistWorker, functionArnByName, grantAssistWorkerInvoke,

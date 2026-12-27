@@ -179,8 +179,7 @@ import {
   engineeringErasurePartitionsOf, erasureScopesOf, migrationDefaultEnvironment,
 } from '../utils/migration-default';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
-import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
-import { pythonLambdaAsset } from '../utils/python-lambda-asset';
+import { RETENTION_HANDLER, retentionCode } from './retention-bundle';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
@@ -423,9 +422,6 @@ const AGENT_MEMORY_CONFIRMATION_ATTRIBUTES = ['pk', 'sk', 'source', 'comment_url
 export const RETENTION_ENGINEERING_FILES = ['engineering/__init__.py', 'engineering/rows.py',
   'engineering/agent_memory/__init__.py', 'engineering/agent_memory/erasure.py'];
 
-/** Path-style handler: the bundle keeps `jobs/retention/` with `shared/` beside `jobs/`. */
-const RETENTION_HANDLER = 'jobs/retention/handler.lambda_handler';
-
 /**
  * The prefixes the worker may delete under (and list versions of): the deployment's raw archive and kept Silver
  * versions (lambda/shared/silver_provenance.py), and each workspace's (`ws/{ws}/raw/`, `ws/{ws}/silver/`, one
@@ -478,33 +474,6 @@ interface RetentionEngineering {
   engineeringTable: dynamodb.ITable;
   agentsTable: dynamodb.ITable;
   workspaceBucket?: s3.IBucket;   // (7.582.00) a reached run's objects: retention-engineering-objects.ts
-}
-
-/**
- * The bundle's own excludes, after the shared ones: `jobs/retention`, `jobs/__init__.py`, `shared/` and, of the
- * engineering tree the worker trees' list leaves out, only `RETENTION_ENGINEERING_FILES` (7.84.00: its folder taken
- * back in, then everything in it but those), so no other job, API handler or worker tree moves this hash.
- */
-export const RETENTION_OWN_EXCLUDES = [
-  '/aggregator/', '/api/', '/processor/', '/research/',
-  '/jobs/*', '!/jobs/__init__.py', '!/jobs/retention/',
-  '!/engineering/', '/engineering/*', '!/engineering/__init__.py', '!/engineering/rows.py',
-  '!/engineering/agent_memory/', '/engineering/agent_memory/*', '!/engineering/agent_memory/__init__.py',
-  '!/engineering/agent_memory/erasure.py',
-];
-
-/** Staged from `lambda/`, pruned by the shared excludes and `RETENTION_OWN_EXCLUDES`. */
-function retentionCode(): lambda.Code {
-  return pythonLambdaAsset('lambda', {
-    exclude: [...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES, ...RETENTION_OWN_EXCLUDES],
-    copy: [
-      'mkdir -p /asset-output/jobs /asset-output/engineering/agent_memory',
-      'cp /asset-input/jobs/__init__.py /asset-output/jobs/',
-      'cp -r /asset-input/jobs/retention /asset-output/jobs/',
-      'cp -r /asset-input/shared /asset-output/',
-      ...RETENTION_ENGINEERING_FILES.map((file) => `cp /asset-input/${file} /asset-output/${file}`),
-    ],
-  });
 }
 
 /**
@@ -881,7 +850,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: RETENTION_HANDLER,
-    code: retentionCode(),
+    code: retentionCode(RETENTION_ENGINEERING_FILES),
     role,
     timeout: cdk.Duration.minutes(15),
     memorySize: 512,

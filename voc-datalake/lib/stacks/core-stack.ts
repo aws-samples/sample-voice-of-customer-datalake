@@ -16,6 +16,7 @@ import { cdkCustomResourceSuppressions, suppressAwsCustomResourceProvider } from
 import { VocStack, VocStackProps } from '../utils/voc-stack';
 import { isDevDeployment } from '../utils/context';
 import { createCoreAuth } from './core-auth';
+import { addCoreOutputs } from './core-outputs';
 import { createBoardAuth } from './core-board-auth';
 import { selfContainedTriggerCode } from '../utils/self-contained-trigger';
 import { createCoreRealtime, type CoreRealtime } from './core-realtime';
@@ -40,7 +41,6 @@ import { seedRetentionDefaults } from './retention-defaults-seed';
 import { seedPlansBackfillMark } from './plans-backfill-seed';
 import { seedReviewIndexMark } from './review-index-seed';
 import { seedSourcePolicyDefault } from './source-policy-default-seed';
-import { requireMfaEnabled } from '../utils/require-mfa';
 
 /**
  * What the product-doc extractor's bundle ships, relative to `lambda/` — and nothing else: its handler and the
@@ -696,64 +696,9 @@ export class VocCoreStack extends VocStack {
     suppressAwsCustomResourceProvider(this);
 
     // ============================================
-    // OUTPUTS
+    // OUTPUTS (core-outputs.ts)
     // ============================================
-    
-    // Storage outputs
-    new cdk.CfnOutput(this, 'FeedbackTableName', { value: this.feedbackTable.tableName });
-    new cdk.CfnOutput(this, 'FeedbackTableArn', { value: this.feedbackTable.tableArn });
-    new cdk.CfnOutput(this, 'AggregatesTableName', { value: this.aggregatesTable.tableName });
-    new cdk.CfnOutput(this, 'WatermarksTableName', { value: this.watermarksTable.tableName });
-    new cdk.CfnOutput(this, 'ProjectsTableName', { value: this.projectsTable.tableName });
-    new cdk.CfnOutput(this, 'JobsTableName', { value: this.jobsTable.tableName });
-    new cdk.CfnOutput(this, 'ConversationsTableName', { value: this.conversationsTable.tableName });
-    new cdk.CfnOutput(this, 'IdempotencyTableName', { value: this.idempotencyTable.tableName });
-    new cdk.CfnOutput(this, 'MemoryTableName', { value: this.memoryTable.tableName });
-    new cdk.CfnOutput(this, 'AgentsTableName', { value: this.agentsTable.tableName });
-    new cdk.CfnOutput(this, 'RadarTableName', { value: this.radarTable.tableName });
-    new cdk.CfnOutput(this, 'ParticipantsTableName', { value: this.participantsTable.tableName });
-    new cdk.CfnOutput(this, 'FeatureRequestsTableName', { value: this.featureRequestsTable.tableName });
-    new cdk.CfnOutput(this, 'DesignIntegrationsParameterName', { value: this.designIntegrationsParameterName });
-    new cdk.CfnOutput(this, 'KmsKeyArn', { value: this.kmsKey.keyArn });
-    new cdk.CfnOutput(this, 'RawDataBucketName', { value: this.rawDataBucket.bucketName });
-    new cdk.CfnOutput(this, 'RawDataBucketArn', { value: this.rawDataBucket.bucketArn });
-    new cdk.CfnOutput(this, 'AccessLogsBucketName', { value: this.accessLogsBucket.bucketName });
-    new cdk.CfnOutput(this, 'AvatarsCdnUrl', { value: this.avatarsCdnUrl, description: 'CloudFront URL for persona avatar images (signature required)' });
-    new cdk.CfnOutput(this, 'PrototypesCdnUrl', { value: this.prototypesCdnUrl, description: 'CloudFront URL for generated HTML prototypes (signature required)' });
-    new cdk.CfnOutput(this, 'CdnSigningKeyPairId', { value: this.cdnSigningKeyPairId, description: 'CloudFront public key id used to sign /avatars/* and /prototypes/* URLs' });
-
-    // Frontend outputs
-    new cdk.CfnOutput(this, 'WebsiteURL', { value: `https://${this.frontendDomainName}`, description: 'CloudFront Distribution URL' });
-    new cdk.CfnOutput(this, 'WebsiteBucketName', { value: this.websiteBucket.bucketName, description: 'S3 Bucket Name' });
-    new cdk.CfnOutput(this, 'DistributionId', { value: this.frontendDistribution.distributionId, description: 'CloudFront Distribution ID' });
-    // The app's ONLY hand-written export name, and therefore the only one the
-    // deployment prefix has to namespace by hand: CloudFormation export names
-    // are unique per account and region, so an unprefixed literal collides
-    // between two copies before any resource name does. (CDK's automatic
-    // cross-stack exports are already namespaced, because it derives them from
-    // the stack name, which the prefix covers.)
-    new cdk.CfnOutput(this, 'DistributionDomainName', { value: this.frontendDomainName, description: 'CloudFront Distribution Domain Name', exportName: this.prefixed('VocFrontendDomainName') });
-
-    // Auth outputs
-    new cdk.CfnOutput(this, 'UserPoolId', { value: this.userPool.userPoolId, description: 'Cognito User Pool ID' });
-    new cdk.CfnOutput(this, 'UserPoolClientId', { value: this.userPoolClient.userPoolClientId, description: 'Cognito User Pool Client ID for frontend' });
-    new cdk.CfnOutput(this, 'UserPoolDomain', { value: `${auth.domainPrefix}.auth.${this.region}.amazoncognito.com`, description: 'Cognito User Pool Domain' });
-    new cdk.CfnOutput(this, 'CognitoRegion', { value: this.region, description: 'AWS Region for Cognito' });
-    // The app pool takes passkeys (core-auth.ts) unless it requires MFA (-c requireMfa=true, lib/utils/require-mfa.ts);
-    // frontend/scripts/deploy.sh reads a missing output as `features.passkey: false`, so a frontend-only deploy over
-    // an older stack offers none.
-    new cdk.CfnOutput(this, 'PasskeyAvailable', { value: String(!requireMfaEnabled(this)), description: 'The app user pool allows passkey sign-in (drives the frontend features.passkey flag)' });
-    // TRANSITIONAL (8.00.00): the deployed 7.x VocApiStack imports the identity pool's id (its config.json carried
-    // it); 8.00.00's VocApiStack no longer does, but VocCoreStack deploys first and CloudFormation refuses to delete
-    // an export still imported ("export in use"), so the export is kept explicitly, and with it the pool (which has no
-    // role since 8.00.00, core-auth.ts). Both go in the release after 8.00.00. No plain output names the pool any more.
-    this.exportValue(auth.identityPool.attrId);
-    new cdk.CfnOutput(this, 'InitialAdminPassword', { 
-      value: auth.initialAdminPassword, 
-      // ASCII only: CloudFormation mangles non-ASCII in output descriptions
-      // ('?'), which makes every subsequent cdk diff dirty.
-      description: 'Initial admin password (username: admin) - real only on the deployment that created the admin; forced to change at first login'
-    });
+    addCoreOutputs(this, auth, (name) => this.prefixed(name));
 
     // Acknowledged wildcard-key-policy warning (issue #189): the synthesized
     // KMS condition is already scoped to THIS ACCOUNT's distributions

@@ -1,0 +1,127 @@
+/**
+ * VocProcessingStack's category reprocess worker (`voc-category-reprocess`, lambda/jobs/category_reprocess/handler.py):
+ * its role, bundle and Lambda. Created on the stack itself with the construct ids it always had (logical ids
+ * unchanged), by processing-stack-consolidated.ts at the point it always was; started by the settings API's
+ * `POST /settings/categories/reprocess` (docs/categories.md).
+ */
+import * as cdk from 'aws-cdk-lib';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import { LOG_RETENTION } from '../utils/log-retention';
+import { grantClaudeModels } from '../utils/claude-model-grant';
+import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
+import { pythonLambdaAsset } from '../utils/python-lambda-asset';
+import { appVersion } from '../utils/connector-version';
+import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
+import { grantWorkspaceStatusAndCreatedAtReads } from '../utils/workspace-resolution-grants';
+import { WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
+import { grantTextAnalysis } from './processing-roles';
+import { grantWorkspaceDaysQuery } from './workspace-export-worker';
+
+/**
+ * Base physical name of the category reprocess worker. The settings API (in
+ * VocApiStack) builds the same deterministic name for its env var and invoke
+ * grant instead of importing the function: no cross-stack export to pin, and
+ * the API stack already deploys after this one.
+ */
+export const CATEGORY_REPROCESS_FUNCTION_BASE_NAME = 'voc-category-reprocess';
+
+/** What the worker reads, writes and runs with. */
+interface CategoryReprocessDeps {
+  feedbackTable: dynamodb.Table;
+  aggregatesTable: dynamodb.Table;
+  kmsKey: kms.Key;
+  rawDataBucket: s3.IBucket;
+  processingLayer: lambda.ILayerVersion;
+  primaryLanguage: string;
+  workspacesTable: dynamodb.ITable;
+  /** The stack's prefix-aware physical name (VocStack.uniqueName). */
+  uniqueName: (baseName: string) => string;
+}
+
+/**
+ * The category reprocess worker: re-categorises stored feedback in place after
+ * the category configuration changes (lambda/jobs/category_reprocess). Reads
+ * voc-feedback page by page, checkpoints the job row in aggregates, and hands
+ * over to a fresh async invocation of ITSELF before its 15-minute ceiling.
+ *
+ * Least privilege — no DeleteItem/PutItem on feedback (items are only ever
+ * UPDATEd in place), raw bucket read limited to `raw/*` and, for a workspace's job
+ * (7.13.00), `ws/{any one workspace id}/raw/*` (the code pins which workspace).
+ */
+export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryReprocessDeps): lambda.Function {
+  const functionName = deps.uniqueName(CATEGORY_REPROCESS_FUNCTION_BASE_NAME);
+  const role = new iam.Role(stack, 'CategoryReprocessRole', {
+    assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+  });
+  // The deployment's job Scans; a workspace's Queries its own gsi1 days (Scans only for an old cursor or no created_at).
+  deps.feedbackTable.grant(role, 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:UpdateItem');
+  grantWorkspaceDaysQuery(role, deps.feedbackTable);
+  // Category config + model-picker override (GetItem); the job row and its
+  // lock are only ever UPDATEd by the worker (claim, checkpoint, finish,
+  // release). Creating jobs (PutItem) and the latest-job lookup (Query) are
+  // the settings API's, not the worker's.
+  deps.aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:UpdateItem');
+  deps.rawDataBucket.grantRead(role, 'raw/*');
+  // A workspace's own job (7.13.00) replays that workspace's bronze: read only, on ws/{any one workspace id}/raw/*
+  // (the pattern matches exactly one id segment, any id; the code pins which: the job's scope, shared/ws_repo.py).
+  deps.rawDataBucket.grantRead(role, `${WORKSPACE_RAW_LAYER_PREFIX}*`);
+  // The item as it was before each reprocess update (lambda/shared/silver_provenance.py): write-once Put only,
+  // under silver/ for a deployment item and ws/{any one workspace id}/silver/ for a workspace's (the code pins which).
+  grantSilverHistoryPut(deps.rawDataBucket, role);
+  grantWorkspaceSilverHistoryPut(deps.rawDataBucket, role);
+  deps.kmsKey.grantEncryptDecrypt(role);
+  // A workspace job stops when it is not active (7.28.00) and walks its days from its creation.
+  grantWorkspaceStatusAndCreatedAtReads(role, deps.workspacesTable);
+  // 'enrichment'/'utilities' surfaces are repointable via the picker (issue #96).
+  grantClaudeModels(role, 'invoke');
+  grantTextAnalysis(role, ['comprehend:DetectSentiment', 'comprehend:DetectDominantLanguage']);
+  // Self hand-over: a deterministic ARN, not `fn.grantInvoke(role)` — the
+  // function depends on its role, so a role policy GetAtt-ing the function
+  // would be a CloudFormation cycle (same pattern as the api-stack job Lambdas).
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'SelfInvoke',
+    actions: ['lambda:InvokeFunction'],
+    resources: [stack.formatArn({ service: 'lambda', resource: 'function', resourceName: functionName, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
+  }));
+
+  const code = pythonLambdaAsset('lambda', {
+    exclude: [...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES, '/aggregator/', '/api/', '/processor/', '/research/', '/jobs/retention/'],
+    copy: ['mkdir -p /asset-output', 'cp /asset-input/jobs/category_reprocess/handler.py /asset-output/', 'cp -r /asset-input/shared /asset-output/'],
+  });
+
+  return new lambda.Function(stack, 'CategoryReprocessWorker', {
+    functionName,
+    runtime: lambda.Runtime.PYTHON_3_15,
+    architecture: lambda.Architecture.ARM_64,
+    handler: 'handler.lambda_handler',
+    code,
+    role,
+    timeout: cdk.Duration.minutes(15),
+    memorySize: 1024,
+    // Async-invoked; a hidden re-drive would re-pay a page of model calls and
+    // race the checkpoint. The job row records failures for the UI instead.
+    retryAttempts: 0,
+    environment: {
+      FEEDBACK_TABLE: deps.feedbackTable.tableName,
+      AGGREGATES_TABLE: deps.aggregatesTable.tableName,
+      WORKSPACES_TABLE: deps.workspacesTable.tableName,
+      RAW_DATA_BUCKET: deps.rawDataBucket.bucketName,
+      // The Silver contract's pipeline_version (lambda/shared/silver_provenance.py).
+      APP_VERSION: appVersion(),
+      PRIMARY_LANGUAGE: deps.primaryLanguage,
+      POWERTOOLS_SERVICE_NAME: CATEGORY_REPROCESS_FUNCTION_BASE_NAME,
+      LOG_LEVEL: 'INFO',
+    },
+    layers: [deps.processingLayer],
+    logGroup: new logs.LogGroup(stack, 'CategoryReprocessLogs', {
+      logGroupName: deps.uniqueName(`/aws/lambda/${CATEGORY_REPROCESS_FUNCTION_BASE_NAME}`),
+      retention: LOG_RETENTION,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    }),
+  });
+}
