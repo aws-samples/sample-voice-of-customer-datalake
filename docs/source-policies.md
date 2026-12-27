@@ -870,12 +870,12 @@ How it works:
   scoring setup's `updated_by` becomes "Team member" where they saved it; in the same conditioned
   update their `acknowledged_at` and `updated_at` are cut to the day. The editor is matched by the sub the setup
   keeps beside its label (`updated_by_sub`, never shown to a reader), so a colleague of the same name keeps theirs;
-  a setup saved before that sub was kept holds a name only and is never rewritten: when it matches the person's
-  username or name (stripped and cut to 128 characters), it is left unchanged and listed on the job's review list by
-  its route (`prioritization/config`, `ws/<ws>/…`), shown in the erasure panel with what to do (if it was this
-  person, open that setup and save it, from inside its workspace for a workspace's: the label becomes the saving
-  admin's). The cost: the person's own legacy labels stay until an admin re-saves those setups or their next
-  save keeps an editor's sub. A name changed since is missed. **The erasure is
+  a setup saved before that sub was kept holds a label only: since 8.01.00 a label that is the person's username
+  (stripped and cut to 128 characters; a username is unique in the user pool) becomes "Team member" the same way, in
+  one update conditioned on the label as read and no sub kept since; a label that is only their directory name, which a
+  colleague may share, is left unchanged and listed on the job's review list by its route (`prioritization/config`,
+  `ws/<ws>/…`), shown in the erasure panel with what to do (if it was this person, open that setup and save it, from
+  inside its workspace for a workspace's: the label becomes the saving admin's). A name changed since is missed. **The erasure is
   recorded**: one record pair per job in `AUDIT#tombstone#prioritization`, `ballots#<job>` (a workspace's own job:
   `<ws>#ballots#<job>`) before its first change and `ballots#<job>#done` at the phase's end, both put only if new,
   naming nothing but the job and its legal basis (no board, row, person or count: the trail does not say which boards

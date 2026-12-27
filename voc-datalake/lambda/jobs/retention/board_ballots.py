@@ -22,12 +22,12 @@ scoring setup's ``CONFIG.updated_by`` becomes "Team member" (shared/document_com
 editor was the person; in the same conditioned update, their ``acknowledged_at`` and ``updated_at`` are cut to the day.
 The editor is matched by the sub the setup keeps beside its label (``updated_by_sub``, shared/prioritization_axes.py
 ``EDITOR_SUB_FIELD``, the ballots' subject), REMOVEd with it: a colleague of the very same name is never taken for them.
-A setup saved before that sub was kept holds a name only, which cannot be tied to the person: an erasure never rewrites
-it. When it matches the person's username or directory ``name`` (compared stripped and cut as the setup stores them,
-``value.strip()[:128].rstrip()``), it is left as it is and listed on the job's review list by its route
-(``prioritization/config``, a workspace's under ``ws/{ws}/``), as a whole file is, for an admin to clear if it is this
-person. The cost: the person's own legacy labels stay until an admin clears them or the setup's next save keeps its
-editor's sub. A value that is not a string is left alone.
+A setup saved before that sub was kept holds a label only (compared stripped and cut as the setup stores it,
+``value.strip()[:128].rstrip()``). Since 8.01.00 (G102) a label that is the person's username, unique in the user pool,
+is theirs and becomes "Team member" the same way (``updated_at`` cut to the day), in one update conditioned on the label
+as read and no sub kept since. A label that is only their directory ``name``, which a colleague may share, is left and
+listed on the job's review list by its route (``prioritization/config``, a workspace's under ``ws/{ws}/``), as a whole
+file is, for an admin to clear if it is this person. A value that is not a string is left alone.
 
 The audit trail: ONE record pair per JOB, ``AUDIT#tombstone#prioritization`` / ``ballots#{job}`` (a workspace's own job:
 ``{ws}#ballots#{job}``, with its ``workspace_id``), put only if new before the job's first change, and its outcome
@@ -384,9 +384,13 @@ class BoardBallotEraser(PersonPhase):
             if isinstance(editor, str) and editor:
                 if editor in self._people:   # the editor by their sub: a namesake is never taken for them
                     self._replace_editor(scope, item, editor)
-            elif _label(item.get('updated_by')) in self._labels:
-                # Saved before its editor's sub was kept: a name only, which cannot be tied to the person. Never
-                # rewritten; listed for an admin to clear if it is them.
+            elif (label := _label(item.get('updated_by'))) is not None and label in self._username_labels():
+                # (8.01.00, G102) Saved before its editor's sub was kept, a label only: the person's username, unique in
+                # the user pool, so it is theirs: rewritten to "Team member" while it still reads so.
+                self._replace_legacy_label(scope, item)
+            elif label is not None and label in self._labels:
+                # Their directory name only, which a colleague may share: never rewritten; listed for an admin to clear
+                # if it is them.
                 note_review_file(self._run, scoped_object_key(scope, SETUP_ROUTE))
 
     # ── Resolve and save ──────────────────────────────────────────────────────────────────────────────────────────
@@ -481,6 +485,24 @@ class BoardBallotEraser(PersonPhase):
             names['#at'], values[':day'] = 'updated_at', day
             expression += ', #at = :day'
         self._update(scope, config, expression + ' REMOVE #sub', '#sub = :sub', names, values)
+
+    def _username_labels(self) -> frozenset[str]:
+        """The person's usernames as a setup label is compared (``_label``)."""
+        return frozenset(label for label in (_label(name) for name in self._usernames) if label is not None)
+
+    def _replace_legacy_label(self, scope: WorkspaceScope | None, config: Mapping[str, Any]) -> None:
+        """(8.01.00, G102) A legacy setup's ``updated_by`` (no editor's sub) that is the person's username set to "Team
+        member", ``updated_at`` cut to the day, while it still holds that label and no sub (a setup saved since is
+        left)."""
+        self._started()
+        names = {'#by': 'updated_by', '#sub': EDITOR_SUB_FIELD}
+        values: dict[str, Any] = {':team': TEAM_MEMBER_NAME, ':old': config.get('updated_by')}
+        expression = 'SET #by = :team'
+        day = _day(config.get('updated_at'))
+        if day is not None:
+            names['#at'], values[':day'] = 'updated_at', day
+            expression += ', #at = :day'
+        self._update(scope, config, expression, '#by = :old AND attribute_not_exists(#sub)', names, values)
 
     def _update(self, scope: WorkspaceScope | None, row: Mapping[str, Any], expression: str, condition: str,
                 names: dict[str, str], values: dict[str, Any]) -> None:
