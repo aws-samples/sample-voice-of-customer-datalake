@@ -330,13 +330,16 @@ an erased id is cited, conditionally, read again and tried again at most 3 times
 ids times sources, one UpdateItem per marked row), then `workspace_lineage` (each workspace whose item it deleted, up to 500, or every listed workspace once it
 de-identified a board request or passed 500, the listing walked as for the addresses: its projects through its
 registry and its persona library, by Query, a
-review's tombstones its own, a board request's the deployment's, writes through `ws_table`; the exports' workspace
-list it carries is not capped, about 8,000 workspaces against the 256 KB hand-over payload limit the code assumes;
-the participants phase adds every workspace it finds a person in to that list, and its own cursor may
-carry up to 500 people to erase and 500 refused, about 45 KB more, so the bound is lower when both are full). A workspace's exports are already closed
+review's tombstones its own, a board request's the deployment's, writes through `ws_table`; since 8.01.00 (G81) the
+exports' workspace list is rows of the run's own job partition, `RUNLIST#{run_id}#exports#{ws}` with a 30-day `ttl`
+(`lambda/jobs/retention/run_lists.py`: one conditional PutItem per workspace and run, one strongly consistent Query
+per 100 while the phase clears them), so a hand-over carries only its flags and cursors, whatever the deployment's
+workspace count; every list it still carries is capped, the participants phase's cursor at 500 people to erase and
+500 refused, so a payload with every one full stays near 200 KB, under the 256 KB limit). A workspace's exports are already closed
 (the lock taken, every export marked `erased`, so no link is signed) when the run first meets the workspace, before
 its item goes, its membership or a project row changes, and closed again at each hand-over (the lock renewed, any
-export that slipped in marked); a job that names one workspace closes them at its start (so it deletes them even
+export that slipped in marked; since 8.01.00 at most 200 workspaces a hand-over, rotating, so every lock stays fresh
+while at most 800 are pending, and past that the exports phase closes a stale one again before it sweeps); a job that names one workspace closes them at its start (so it deletes them even
 when it matches nothing) and walks the items, (by email) its projects' addresses and its participants, the exports and its projects'
 lineage only. The deployment's runs (an erasure, the retention window) log each step inside one
 workspace as that workspace's (`workspaces.py` `inside`, the shared logger's `workspace_id`: no extra call). Whole-file uploads (`raw/csv_upload/*`,
