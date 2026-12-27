@@ -74,6 +74,7 @@ from engineering.orchestration.assertions import Recorded, Result
 from engineering.quality_gate import packs
 from engineering.runtime import handler
 from engineering.runtime.broker_head import Head
+from engineering.runtime.company_memory import MEMORY_FUNCTION_ENV
 from engineering.runtime.harness import gate_tools
 from engineering.runtime.harness import main as harness_main
 from engineering.runtime.harness.converse_loop import ConverseAdapter
@@ -274,6 +275,8 @@ def _wired(work: Path) -> Generator[pytest.MonkeyPatch]:
     with mock_aws(), pytest.MonkeyPatch.context() as patched:
         for name, value in environment:
             patched.setenv(name, value)
+        # (no memory API in the local world, whatever the process holds: agents/test/conftest.py sets one at import)
+        patched.delenv(MEMORY_FUNCTION_ENV, raising=False)
         # (the handler's supervisor waits for no boot command within a tick: runtime/test/conftest.py QuickSupervisor)
         for name, value in (('_runtime', LocalAgentRuntime), ('_checkout_cache', runtime_world.ReadyCache),
                             ('_own_credentials', runtime_world.FakeCredentials), ('_supervisor_cache', None),
