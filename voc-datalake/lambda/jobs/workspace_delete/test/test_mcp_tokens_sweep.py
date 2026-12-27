@@ -35,7 +35,8 @@ WORKSPACE: Final = gt.WORKSPACE_ATTRIBUTE
 
 
 def _token(world: World, token_id: str, workspace: str | None, creator: str = 'sub-ada') -> list[dict[str, str]]:
-    """A credential row as the mint (or the consent) writes it, a personal token's creator pointer beside it; its keys."""
+    """A credential row as the mint (or the consent) writes it, a personal token's creator pointer beside it; their
+    keys."""
     row: dict[str, Any] = {'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.token_sk(token_id), 'token_id': token_id,
                            'created_by': creator, 'created_at': '2026-12-01T00:00:00+00:00', 'scope': 'read',
                            'expires_at': '2027-01-01T00:00:00+00:00', 'secret_hash': 'f' * 64}

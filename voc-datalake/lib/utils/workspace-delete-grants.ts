@@ -129,7 +129,9 @@ export const PLAN_GRANTS: readonly (readonly [readonly string[], readonly string
   [['dynamodb:UpdateItem'], PLAN_SLOT_PARTITIONS],
 ];
 
-/** Each sweep (SWEEPS' names, in order) and the grants it needs. */
+/** Each sweep (SWEEPS' names, in order) and the grants it needs. Since 8.01.00 (G109) every owner-list entry and the
+ *  projects entry also list what they reach in the inventory (voc-aggregates' `WS#{id}#DELETE#PARTITIONS`, the
+ *  `aggregates` grant), so the verify pass checks each of those partitions is empty. */
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
   credentials: ['credentials', 'aggregates'],
   feedback: ['feedback', 'aggregates', 'tombstones'],
@@ -159,17 +161,17 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   category_access: ['aggregates'],
   user_contexts: ['aggregates'],
   docshares: ['docshares'],
-  projects: ['projects'],
+  projects: ['projects', 'aggregates'],
   participant_tokens: ['participants', 'participantTokens'],
-  participants: ['participants'],
+  participants: ['participants', 'aggregates'],
   participant_settings: ['participants', 'aggregates'],
-  library: ['projects'],
+  library: ['projects', 'aggregates'],
   plans: ['agents', 'aggregates', 'plans'],
-  agents: ['agents'],
+  agents: ['agents', 'aggregates'],
   agents_on: ['agents', 'agentsOn'],
   engineering: ['engineering'],
   engineering_agents: ['engineeringAgents', 'aggregates'],
-  conversations: ['conversations'],
+  conversations: ['conversations', 'aggregates'],
   mcp_tokens: ['mcpTokens'],
   control_rows: ['controlRows', 'aggregates'],
 };

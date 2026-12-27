@@ -837,17 +837,18 @@ def count_dropped(workspaces: Any, ws: str, dropped: int) -> bool:
 
 
 def audit_completed(workspaces: Any, row: Mapping[str, Any], counts: Mapping[str, Any], kept: Mapping[str, str],
-                    at: str, dropped: int = 0) -> None:
+                    at: str, dropped: int = 0, verified: Mapping[str, int] | None = None) -> None:
     """The platform's ``completed`` row: the workspace's id, name and slug, who asked, the basis, the counts, at
     least how many of its messages the processor dropped while it was deleting (``dropped_messages``, the counter as
-    the delete read it before sweeping it) and what is kept or left to expire; never a row's content. Put once (a
+    the delete read it before sweeping it), what the verify pass found left per sweep (``verified``, 8.01.00, G109:
+    every sweep named, 0 each on a completion) and what is kept or left to expire; never a row's content. Put once (a
     retried put of the same row passes)."""
     put_new_audit_row(workspaces, {
         'pk': AUDIT_PARTITION, 'sk': f'{row.get("requested_at")}#completed#{row.get("sk")}', 'kind': COMPLETED,
         'at': at, 'workspace_id': row.get('sk'), 'name': row.get('name'), 'slug': row.get('slug'),
         'actor': row.get('requested_by_sub'), 'platform_admin': row.get('platform_admin'),
         'legal_basis': row.get('legal_basis'), 'requested_at': row.get('requested_at'),
-        'counts': dict(counts), 'dropped_messages': dropped, 'kept': dict(kept)})
+        'counts': dict(counts), 'dropped_messages': dropped, 'verified': dict(verified or {}), 'kept': dict(kept)})
 
 
 # ── The platform routes ────────────────────────────────────────────────────────────────────────────────────────

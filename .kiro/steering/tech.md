@@ -165,7 +165,9 @@ resumed, completed: counts, never a row's content), beside the workspace's own `
 generation on its job row, deletes nothing before the row's `fence_at` (21 minutes after `deleting`; the row's status
 and phase, not the event, decide), then runs the registry `SWEEPS` (`sweeps.py`) a page at a time, one tombstone per
 item and per memory before its delete (a conditional put of a new key, near 800 a second; throttled writes back off
-and retry), a verify pass (re-checks what it can list, not that nothing is left anywhere), the inventory and the
+and retry), a verify pass (8.01.00: every sweep's prefixes and partitions checked empty one by one, what is left
+reported per sweep, counts only, on the job row and the `completed` row, `verified`; a key no sweep names is beyond
+it), the inventory and the
 export `LOCK` last, and the platform's `completed` audit row. 1,024 MB, reserved concurrency 2, no async retry, events
 older than 40 minutes dropped, at most 600 generations. Permissions (each delete and data read on keys of one
 workspace id's shape): BatchWriteItem only on `WS#{one id}#*` (voc-feedback `WS#{one id}#SOURCE#*`), Query of its

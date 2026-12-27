@@ -751,9 +751,14 @@ of the workspace, every key the workspace's).
      control-plane rows, `META` last. `SLUG#{slug}` is marked `deleted_at` and kept, so a slug is never reused. Registries
      and owner lists go last in each sweep, so a stopped delete resumes from them; `WS#{ws}#DELETE#PARTITIONS` carries
      what one sweep found to a later one.
-   - **Verify.** Every listed and fixed partition, owner list, version, upload, the credentials path and `WS#{ws}` must
-     hold nothing. Anything found reruns the sweeps once, then fails the job, naming the families (never a key). Then the
-     platform's `completed` audit row (counts, no content) and the job ends `completed`.
+   - **Verify.** Every sweep has its check (8.01.00): each prefix and partition a sweep named must hold nothing, read
+     one by one, strongly consistent where the table allows (the every-counter index cannot be): every listed and
+     fixed partition, each partition an owner list named and the list, each listed project's partitions and the
+     registry, every version and upload, the credentials path, the MCP credentials and `WS#{ws}`. What the pass found
+     is reported per sweep, counts only (`verified` on the job row; on a completion, every sweep at 0 on the
+     `completed` audit row). Anything found reruns the sweeps once, then fails the job, naming the checks (never a key).
+     Then the platform's `completed` audit row (counts, no content) and the job ends `completed`. A key no sweep names
+     (a writer that lists nothing) stays beyond it.
    - **Kept:** `AUDIT#WS#{ws}`, the workspace's own audit partitions, the tombstones, `AUDIT#workspace-deletes`, the job
      row, the slug guard, the MCP credentials' audit trails (`MCPAUDIT#{id}` in voc-jobs: tool, time, project and
      outcome, never an argument); until they expire, idempotency claims (two days), backups and logs. Copies other

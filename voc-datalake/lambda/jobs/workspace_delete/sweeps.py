@@ -553,11 +553,12 @@ def owner_list_sweep(name: str, owners: OwnerList) -> Sweep:
     same table (``owners.listed``). Stage ``list``: the list a page at a time, then each partition it names deleted
     in full, a page at a time (``{list_start, list_done, todo, start}``); stage ``drop``: the list itself, LAST, so a
     sweep stopped anywhere (a hand-over, a failure and its resume, a verify pass sending the job back) still finds
-    every partition from it. The import runs use it (``IMPORT_RUN`` lists each run's ``IMPORT_RUN#{run}``), the
+    every partition from it; each named partition is also listed in the inventory under the entry's name (8.01.00).
+    The import runs use it (``IMPORT_RUN`` lists each run's ``IMPORT_RUN#{run}``), the
     members' objectives (``USERCTX_SUBS``), the people, lists and asks (``PARTICIPANTS`` lists each ``LIST#``,
     ``PERSON#``, ``EMAIL#`` and, since 7.454.00, ``ASK#`` partition) and the conversations (``CONVERSANTS`` lists each owner's
     ``WS#{ws}#USER#{sub}``, never the deployment's ``USER#{sub}``).
-    The verify pass checks the list is gone (``OWNER_LISTS``)."""
+    The verify pass checks the list is gone and each partition it named is empty (``OWNER_LISTS``)."""
     def pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
         listed_view, owned = owners.view_of(ctx), owners.list_partition(ctx.scope)
         here = cursor or {'stage': 'list', **LIST_START}
@@ -567,15 +568,20 @@ def owner_list_sweep(name: str, owners: OwnerList) -> Sweep:
             return Batch(rows, {'stage': 'drop'} if rows else None)
 
         def named(rows: list[dict[str, Any]]) -> list[str]:
-            return sorted({partition for row in rows for partition in owners.listed(ctx.scope, row)
-                           if ctx.scope.owns(partition) and partition != owned})
+            partitions = sorted({partition for row in rows for partition in owners.listed(ctx.scope, row)
+                                 if ctx.scope.owns(partition) and partition != owned})
+            # (8.01.00, G109) Listed under the entry's name too, so the verify pass checks each one is empty, not only
+            # that the list is gone.
+            note(ctx, name, partitions)
+            return partitions
 
         rows, following = list_stage(listed_view, owned, here, named, list_query=owners.query, row_query=owners.query)
         return Batch(rows, {'stage': 'drop'} if following is None else following)
 
-    # The list's table only (its grant group shares the table's name): the list and its partitions are all there,
-    # and the entry keeps nothing in the inventory.
-    return Sweep(name, owners.table, pages, delete_keys(owners.view_of), grants=(owners.table,))
+    # The list's table (its grant group shares the table's name: the list and its partitions are all there), and
+    # voc-aggregates for the inventory the named partitions are listed in.
+    return Sweep(name, owners.table, pages, delete_keys(owners.view_of),
+                 grants=tuple(dict.fromkeys((owners.table, 'aggregates'))))
 
 
 #: Where an owner list's list stage starts (``list_stage``'s cursor).
@@ -987,7 +993,8 @@ def _agent_partitions(scope: WorkspaceScope, row: Mapping[str, Any]) -> list[str
         return []
 
 
-#: The owner-list entries, by name (``owner_list_sweep``; the verify pass checks each list is gone).
+#: The owner-list entries, by name (``owner_list_sweep``; the verify pass checks each list is gone and each partition
+#: it named is empty).
 OWNER_LISTS: Final = {
     'import_runs': OwnerList('aggregates', lambda ctx: ctx.aggregates, _import_run_list, _import_run_detail),
     # Each member who saved objectives in the workspace, a former one too (shared/ws_repo.py user_context_owners_pk),
@@ -1643,6 +1650,10 @@ _COMMENTS_DONE: Final = 'comments_done'
 _PROJECT: Final = 'project'
 
 
+#: The projects entry's kind in the inventory: each registered project id it met (8.01.00, G109).
+PROJECTS_KIND: Final = 'projects'
+
+
 def _project_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     """The workspace's projects, from its registry ``WS#{ws}#PROJECT_IDS`` (shared/project_tables.py
     ``iter_registered_project_ids``: every id the workspace ever claimed, its project deleted or not), a page of ids
@@ -1665,6 +1676,9 @@ def _project_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
         # No cursor into the registry: an id's row is deleted when it is done, so each page reads what is left.
         ids = list(islice(iter_registered_project_ids(ctx.project_claims, workspace=ctx.scope), PAGE))
         if ids:
+            # (8.01.00, G109) Each id listed, so the verify pass checks its partitions are empty after the registry
+            # row is gone (an id not shaped like one names no partition: never listed).
+            note(ctx, PROJECTS_KIND, (project_id for project_id in ids if LONG_OPAQUE_ID_RE.fullmatch(project_id)))
             return Batch([], {'todo': ids, 'part': 0, 'start': None})
         # The registry done: the workspace's company persona library last, a fixed container no registry lists.
         return Batch([], {'todo': [COMPANY_PERSONAS_CONTAINER], 'part': 0, 'start': None, _LIBRARY: True})
@@ -2301,7 +2315,7 @@ SWEEPS: Final = (
     # (shared/project_keys.py project_partitions), found without a Scan: each project's comment partitions first (its
     # listed series, the comments child), then its own partitions; each id's claim is released, then its registry row
     # goes last (_project_pages).
-    Sweep('projects', 'projects', _project_pages, _delete_project_rows, grants=('projects',)),
+    Sweep('projects', 'projects', _project_pages, _delete_project_rows, grants=('projects', 'aggregates')),
     # The workspace's people, lists and asks in voc-participants: the index WS#{ws}#PARTICIPANTS names each list's,
     # person's, address guard's and ask's partition, each deleted in full (its META, its members, recipients or mirrors),
     # then the index
