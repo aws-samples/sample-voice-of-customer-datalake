@@ -62,4 +62,5 @@ NOT_BUILT: dict[tuple[str, str], str] = {
     ('settings_handler.py', 'GET /settings/erasure'): "the erasure job's request, per workspace (3g's erasure slice)",
     ('settings_handler.py', 'POST /settings/erasure'): "the erasure job's request, per workspace (3g's erasure slice)",
     ('settings_handler.py', 'POST /settings/erasure/<job_id>/resolve-participants'): "the erasure job's request, per workspace (3g's erasure slice)",
+    ('settings_handler.py', 'POST /settings/erasure/agent-memory-lift'): "the erasure job's request, per workspace (3g's erasure slice)",
 }

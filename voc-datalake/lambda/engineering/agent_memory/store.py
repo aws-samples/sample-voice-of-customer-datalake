@@ -17,7 +17,9 @@ person are read, and counted, apart from another's::
                                                                       its own source), at most MAX_CONFIRMATIONS
     WS#<ws>#AMEM#PERSON#<user>              / REF#<partition>         a partition whose rows name the person (as an
                                                                       author, approver or confirmer), for erasure
-    AUDIT#tombstone#agent_memory_person     / <sha256 of the user id> an erased person: legal basis, who, when
+    AUDIT#tombstone#agent_memory_person     / <sha256 of the user id> an erased person: legal basis, who, when (a later
+                                                                      erasure after a lift: ``<sha256>#<lifted at>``)
+    AUDIT#tombstone_lift#agent_memory_person / <a tombstone's key>    an admin's lift of it (shared/agent_memory_lifts.py)
     AUDIT#delete                            / <iso>#<random>          the erasure's delete record (shared/delete_audit
                                                                       field names): what, who, when, why
 
@@ -63,7 +65,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from engineering.agent_memory.erasure import TOMBSTONE_PK, Erasure, erase_person_rows, tombstone_sks
+from engineering.agent_memory.erasure import Erasure, erase_person_rows
 from engineering.agent_memory.model import (
     LEARNED_CONFIDENCE_MIN,
     PACK_CONFIRMATIONS,
@@ -92,6 +94,7 @@ from engineering.rows import create_only as _put
 from engineering.rows import get_row, partition_rows, transact_or_refuse
 from engineering.rows import number_value as _number
 from engineering.rows import text_value as _text
+from shared.agent_memory_lifts import is_refused
 from shared.digests import sha256_hex
 from shared.ids import is_key_collision
 from shared.legal_basis import required_legal_basis
@@ -297,11 +300,12 @@ class AgentMemoryStore:
                 if head.status != ARCHIVED and head.latest_version > head.approved_version]
 
     def _erased(self, ws: str, person: str) -> bool:
-        """Whether an erasure refused ``person`` to this scope's memory: the deployment's tombstone (everywhere) or,
-        since 8.00.00 per workspace, the scope's own (a workspace's own erasure, erasure.py ``tombstone_sks``)."""
+        """Whether an erasure refuses ``person`` to this scope's memory now: the deployment's tombstone (everywhere)
+        or, since 8.00.00 per workspace, the scope's own (a workspace's own erasure, erasure.py), each unless an admin
+        lifted it (shared/agent_memory_lifts.py: the tombstone, its lift, a later erasure's tombstone; key reads)."""
         _check_ws(ws)
-        return any(get_row(self.client, self.table, {'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': sk}}) is not None
-                   for sk in tombstone_sks(ws, person))
+        return is_refused(lambda pk, sk: get_row(self.client, self.table, {'pk': {'S': pk}, 'sk': {'S': sk}}),
+                          ws, person)
 
     # ── checks ───────────────────────────────────────────────────────────────
     def _check_run(self, ws: str, scope: Scope, run: RunContext, *, learning: bool) -> None:

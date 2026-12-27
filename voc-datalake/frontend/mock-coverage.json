@@ -5324,6 +5324,20 @@
     ]
   },
   {
+    "file": "api/agentMemoryLiftApi.ts",
+    "method": "POST",
+    "call": "'/settings/erasure/agent-memory-lift'",
+    "probes": [
+      {
+        "path": "/settings/erasure/agent-memory-lift",
+        "body": {
+          "email": "erased.person@example.com",
+          "reason": "Ticket SEC-77: the person asked to be remembered again"
+        }
+      }
+    ]
+  },
+  {
     "file": "api/plansApi.ts",
     "method": "POST",
     "call": "'/agents/plans'",

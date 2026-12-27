@@ -806,7 +806,17 @@ How it works:
   are erased under the job's legal basis, their tombstone first (and a delete record when anything of theirs is
   deleted). The tombstone is a lasting refusal, also for a person the memory never held: the memory never learns them
   again (the deployment's erasure: in every workspace's memory; a workspace's own erasure: in that workspace's alone,
-  its tombstone keyed by the workspace's id); an operator lifts it only by deleting that one row in voc-engineering with the account's own credentials. The
+  its tombstone keyed by the workspace's id). An admin of the tombstone's scope lifts it, since 8.00.00, with a
+  reason (Administration → Privacy & access → Erasure, **Agents' memory: lift a refusal**;
+  `POST /settings/erasure/agent-memory-lift {email, reason}`, shared/erasure_lift.py): the deployment's admins its
+  deployment-wide tombstone, a workspace's admins that workspace's own, never a delegated caller. The address is
+  resolved as the erasure resolves it (a verified account only); the lift is recorded first (the deployment's
+  `AUDIT#erasure_resolutions`, a workspace's `AUDIT#WS#<ws>`: the person's hash, the tombstone's key and time, the
+  reason, who, when, never the address), then put once as its own row
+  (`AUDIT#tombstone_lift#agent_memory_person` / the tombstone's key, shared/agent_memory_lifts.py). No tombstone is
+  changed or removed (TENETS.md D4): the memory reads the chain by key, the tombstone, its lift, then the tombstone a
+  later erasure writes after that lift (`<sha256>#<lifted at>`), so an erasure of a lifted person refuses them again
+  (a re-run of one writes nothing). The
   job row counts `engineering_rows_marked`, `agent_memory_people_erased` (rows deleted), `agent_memory_people_refused`
   (the tombstone only) and `agent_memory_accounts_not_erased` (an account holding the address unverified, which is not
   erased; the memory's counts on the deployment's job only), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not

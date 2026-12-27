@@ -182,6 +182,11 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // partitions, as its reads policy is in voc-participants.
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionEngineeringPolicy',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
+  // The settings API (8.00.00): an admin's lift of a person's refusal to the agents' memory puts one lift row
+  // (AUDIT#tombstone_lift#agent_memory_person, put only if new; lambda/shared/agent_memory_lifts.py), never a
+  // tombstone; lib/stacks/api-agent-memory-lift.ts.
+  { table: 'engineeringTable', rolePathSuffix: '/SettingsLambdaRole',
+    partitionKey: 'AUDIT#tombstone_lift#agent_memory_person' },
   // voc-retention (8.00.00): a workspace erasure job's review lists in that workspace's own audit (AUDIT#WS#<one id>,
   // lambda/jobs/retention/review_lists.py; the PutItem in the role's inline policy). Its reads and migration policies
   // update voc-workspaces, so they are named writers of the same partition: no forge Deny in them cancels the role's put.

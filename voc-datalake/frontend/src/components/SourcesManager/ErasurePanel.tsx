@@ -39,6 +39,7 @@ import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { personErasureScope, readMoveAgain, useMoveReadOnFocus } from './erasureScope'
 import { Tooltip } from '../Tooltip/Tooltip'
+import AgentMemoryLift from './AgentMemoryLift'
 
 const FIELD_COPY: Record<ErasureJobField, { labelKey: string }> = {
   author: { labelKey: 'components:erasure.fields.author' },
@@ -229,6 +230,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
       {start.isError && <ErasureStartError text={t('startError', { reason: errorReason(start.error) })} />}
       <JobList title={t('jobsTitle')} jobs={jobs} />
       {moved && <JobList title={t('deploymentJobsTitle')} jobs={deploymentJobs} />}
+      <AgentMemoryLift />
       <ConfirmModal
         isOpen={confirming !== null}
         title={t('confirmTitle')}

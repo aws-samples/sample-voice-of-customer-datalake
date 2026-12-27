@@ -19,6 +19,7 @@
 //                                       without a source walks the ballots phase, 7.170.00: BALLOT_ACCOUNTS)
 //   POST /settings/erasure/{id}/resolve-participants  {success, job_id, participants_resolution} (8.00.00,
 //                                       mock-erasure-resolution.js)
+//   POST /settings/erasure/agent-memory-lift  {success, lift} (8.00.00, mock-agent-memory-lift.js)
 //   GET /metrics/dimensions?key=…       {key, period_days, is_partial, values, unassigned}
 //   PUT /feedback/{id}/dimensions       {success, feedback_id, dimensions, tags}
 //
@@ -34,6 +35,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { REASON_DIMENSIONS_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { facetFilterOf } from './mock-facets.js';
+import { LIFT_ROUTE, liftRefusal } from './mock-agent-memory-lift.js';
 import { RESOLVABLE_JOB, RESOLVE_ROUTE, resolveParticipants } from './mock-erasure-resolution.js';
 import { legalBasisError } from './mock-legal-basis.js';
 import { feedbackTypeDimension, isBuiltinDimension, stampFeedbackTypes } from './mock-feedback-types.js';
@@ -694,6 +696,7 @@ function route(req, url, body, shared) {
     case 'GET /settings/retention-windows': return getWindows(req);
     case 'PUT /settings/retention-windows': return putWindows(req, body);
     case 'POST /settings/erasure': return startErasure(body, shared, erasureWorkspace(req));
+    case `POST ${LIFT_ROUTE}`: return liftRefusal(body, erasureWorkspace(req));
     case 'GET /settings/erasure': {
       // Each scope lists its own jobs (shared/erasure_scope.py `listed_jobs`): a workspace's, or the deployment's,
       // which name none; every scope names the sources a whole-source erasure (its own, 7.615.00) and a person's
@@ -716,7 +719,7 @@ function route(req, url, body, shared) {
   return [405, { success: false, error: 'Method not allowed' }];
 }
 
-const ROUTE = /^\/(settings\/(dimensions|sources|erasure|retention-windows|erasure\/[^/]+\/resolve-participants)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
+const ROUTE = /^\/(settings\/(dimensions|sources|erasure|retention-windows|erasure\/[^/]+\/resolve-participants|erasure\/agent-memory-lift)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
 
 /** Handle this module's routes; returns true when the request was taken. */
 export function handleDimensionRoutes(req, res, url, send, shared) {
