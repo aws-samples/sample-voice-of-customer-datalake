@@ -149,7 +149,44 @@ class TestSavesAndRevisions:
         assert (status, answer['form']['revision']) == (200, 2)
         assert len(_rows(world, f"FORMREV#{form['form_id']}#")) == 1
 
-    def test_a_stale_save_is_a_409_with_its_code(self, lambda_context):
+    def test_a_settings_change_keeps_the_values_it_replaces(self, world, lambda_context):
+        """TENETS.md D1 (8.00.00): a save that changes the form's own fields keeps what they were, write-once."""
+        form = _create(lambda_context)
+        url = f"/feedback-forms/{form['form_id']}"
+        stored = world['aggregates'].get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f"FORM#{form['form_id']}"})['Item']
+        assert _call(lambda_context, 'PUT', url, body={'name': 'Renamed', 'tags': ['beta']})[0] == 200
+        [kept] = _rows(world, f"FORMSETTINGS#{form['form_id']}#")
+        assert kept['fields'] == {name: stored[name] for name in h.UPDATABLE_FIELDS if name in stored}
+        assert (kept['fields']['name'], sorted(kept['changed'])) == ('Old UI', ['name', 'tags'])
+        assert (kept['replaced_by'], kept['revision'], kept['test']) == \
+            (ADMIN['sub'], 1, {'link_enabled': False, 'record': 'tag'})
+
+    def test_a_save_that_changes_no_setting_keeps_none(self, world, lambda_context):
+        form = _create(lambda_context)
+        url = f"/feedback-forms/{form['form_id']}"
+        assert _call(lambda_context, 'PUT', url, body={'name': 'Old UI'})[0] == 200
+        assert _call(lambda_context, 'PUT', url, body={'welcome': {'enabled': True, 'title': {'pl': 'Hej'}}})[0] == 200
+        assert _rows(world, f"FORMSETTINGS#{form['form_id']}#") == []
+
+    def test_the_test_settings_are_kept_never_the_token(self, world, lambda_context):
+        form = _create(lambda_context)
+        fid = form['form_id']
+        token = _call(lambda_context, 'POST', f'/feedback-forms/{fid}/test-link', body={})[1]['test']['token']
+        assert _call(lambda_context, 'PUT', f'/feedback-forms/{fid}',
+                     body={'settings': {'test': {'link_enabled': False, 'record': 'drop'}}})[0] == 200
+        kept = {row['test']['link_enabled']: row for row in _rows(world, f'FORMSETTINGS#{fid}#')}
+        assert sorted(kept) == [False, True]
+        assert (kept[False]['test']['record'], kept[False]['changed']) == ('tag', ['settings'])  # before the link
+        assert kept[True]['test'] == {'link_enabled': True, 'record': 'tag'}  # before it was turned off
+        assert token not in json.dumps(list(kept.values()), default=str)
+
+    def test_a_workspaces_form_keeps_its_settings_in_its_own_partition(self, world, lambda_context):
+        fid = _create(lambda_context, claims=EDITOR, ws=WS)['form_id']
+        assert _call(lambda_context, 'PUT', f'/feedback-forms/{fid}', claims=EDITOR, ws=WS,
+                     body={'name': 'Renamed'})[0] == 200
+        [kept] = _rows(world, f'FORMSETTINGS#{fid}#', pk=f'WS#{WS}#FEEDBACK_FORM')
+        assert kept['fields']['name'] == 'Old UI'
+        assert _rows(world, f'FORMSETTINGS#{fid}#') == []
         form = _create(lambda_context)
         _call(lambda_context, 'PUT', f"/feedback-forms/{form['form_id']}", body={'welcome': {
             'enabled': True, 'title': {'pl': 'Witaj'}}})
@@ -335,10 +372,12 @@ class TestSavesAndRevisions:
         assert _event(lambda_context, fid, left)[0] == 200
         _status, listed = _call(lambda_context, 'GET', '/feedback-forms')
         assert sorted(f['form_id'] for f in listed['forms']) == sorted([fid, 'deadbeef'])
-        assert all(_rows(world, f'{prefix}{fid}#') for prefix in ('FORMREV#', 'FORMFUNNEL#', 'FORMSESSION#'))
+        assert all(_rows(world, f'{prefix}{fid}#') for prefix in ('FORMREV#', 'FORMSETTINGS#', 'FORMFUNNEL#',
+                                                                  'FORMSESSION#'))
         assert _tests_of(world, fid)
         assert _call(lambda_context, 'DELETE', f'/feedback-forms/{fid}')[0] == 200
-        assert not any(_rows(world, f'{prefix}{fid}') for prefix in ('FORM#', 'FORMREV#', 'FORMFUNNEL#'))
+        assert not any(_rows(world, f'{prefix}{fid}') for prefix in ('FORM#', 'FORMREV#', 'FORMSETTINGS#',
+                                                                     'FORMFUNNEL#'))
         assert _tests_of(world, fid) == []
         # The visit rows are left to their 7-day ttl (plumbing, never data).
         assert [int(row['ttl']) > 0 for row in _rows(world, f'FORMSESSION#{fid}#')] == [True]

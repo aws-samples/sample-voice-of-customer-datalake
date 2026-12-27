@@ -85,6 +85,7 @@ from shared.feedback_form_participants import record_form_response, resolve_form
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE, archive_submission
 from shared.feedback_partitions import source_partition
 from shared.form_contact_policy import hides_contacts, reader_rows
+from shared.form_settings_history import SETTINGS_HISTORY_PREFIX, changed_settings, settings_snapshot
 from shared.form_test_responses import form_sk_prefix, test_response_key, test_responses_partition
 from shared.form_theme import validate_theme
 from shared.forms_v2_report import REPORT_PREFIX, ai_view, latest_report, report_sections, themes
@@ -1385,6 +1386,26 @@ def _plan_update(stored: Mapping[str, Any], body: Mapping[str, Any], actor: str,
     return _Update(sets, [name for name in fv2.V1_FIELDS if name in stored], snapshot, nested, warnings)
 
 
+def _keep_replaced_settings(form_id: str, scope: WorkspaceScope | None, stored: Mapping[str, Any],
+                            sets: Mapping[str, Any], test_after: Mapping[str, Any], actor: str) -> None:
+    """Before a save that changes a form's settings (``UPDATABLE_FIELDS``, its test settings), keep the values it
+    replaces as their own row (TENETS.md D1, 8.00.00: shared/form_settings_history.py); a save that changes none
+    keeps nothing."""
+    changed = changed_settings(stored, sets, test_after, UPDATABLE_FIELDS)
+    if changed:
+        _forms(scope).put_item(settings_snapshot(_forms_partition(scope), form_id, stored, fields=UPDATABLE_FIELDS,
+                                                 changed=changed, actor=actor, at=now_iso()))
+
+
+def _test_after(stored: Mapping[str, Any], plan: _Update) -> dict[str, Any]:
+    """The test settings a save leaves: the whole ``settings`` it sets, else the stored ones with its in-place
+    fields."""
+    whole = plan.sets.get('settings')
+    if isinstance(whole, Mapping) and isinstance(whole.get('test'), Mapping):
+        return dict(whole['test'])
+    return {**fv2.test_settings_of(stored), **plan.nested_test}
+
+
 def _update_request(stored: Mapping[str, Any], plan: _Update) -> dict[str, Any]:
     """The UpdateItem arguments of ``plan``: conditional on the revision and the save count ``stored`` had (none for a
     version 1 form, and none for a row saved before 7.58.00), so any save in between is a 409."""
@@ -1422,7 +1443,8 @@ def _update_request(stored: Mapping[str, Any], plan: _Update) -> dict[str, Any]:
 def update_form(form_id: str):
     """Update a feedback form (in a workspace: only one of its own, 404 otherwise).
 
-    Reads the form, applies the body (``_plan_update``), keeps the replaced revision's snapshot, then writes,
+    Reads the form, applies the body (``_plan_update``), keeps the replaced revision's snapshot and the settings it
+    replaces (``_keep_replaced_settings``), then writes,
     conditional on the revision read: a form changed in between is a 409, a form deleted in between the 404. A
     version 1 form is written back as version 2 (its v1 fields removed). Never an upsert: a stub row would be a form
     nobody created, and in a workspace one without a lookup row, which no public route could reach.
@@ -1443,11 +1465,12 @@ def update_form(form_id: str):
         raise ValidationError(RESERVED_MESSAGE)
     if fv2.imported_of(stored) is not None and body.get('enabled') is True:
         raise ConflictError(_IMPORTED_STAYS_OFF, code='imported_form')
-    plan = _plan_update(stored, body, get_caller_subject(app.current_event.raw_event),
-                        answered=lambda: _answered_before(form_id, stored, scope))
+    actor = get_caller_subject(app.current_event.raw_event)
+    plan = _plan_update(stored, body, actor, answered=lambda: _answered_before(form_id, stored, scope))
     try:
         if plan.snapshot is not None:
             _put_revision(form_id, scope, *plan.snapshot)
+        _keep_replaced_settings(form_id, scope, stored, plan.sets, _test_after(stored, plan), actor)
         request = _update_request(stored, plan)
         if scope is not None and _publishes_in_workspace(body, scope):
             # Put live in a workspace: conditional on the trial in the save's own transaction (S5, review round 1).
@@ -1563,12 +1586,13 @@ def _delete_rows(scope: WorkspaceScope | None, prefix: str) -> int:
 
 
 def _delete_form_rows(form_id: str, scope: WorkspaceScope | None, tests: list[dict[str, str]]) -> None:
-    """Delete the rows that belong to the form: its revision snapshots (``FORMREV#{id}#…``), funnel counters
+    """Delete the rows that belong to the form: its revision snapshots (``FORMREV#{id}#…``), its kept settings
+    (``FORMSETTINGS#{id}#…``, 8.00.00), funnel counters
     (``FORMFUNNEL#{id}#…``) and stored AI report summaries (``FORMREPORT#{id}#…``, 7.63.00) in its forms partition, and
     its test responses (``tests``: their keys in the scope's ``FEEDBACK_FORM_TEST``, as the delete's record counted
     them). The funnel's visit rows (``FORMSESSION#{id}#…``) are left to their 7-day ``ttl``: plumbing, never data, and
     a busy form's week of them is not worth a delete that could outrun the request."""
-    for prefix in (fv2.REVISION_PREFIX, _FUNNEL_PREFIX, REPORT_PREFIX):
+    for prefix in (fv2.REVISION_PREFIX, SETTINGS_HISTORY_PREFIX, _FUNNEL_PREFIX, REPORT_PREFIX):
         _delete_rows(scope, f'{prefix}{form_id}#')
     _delete_keys(scope, tests)
 
@@ -2496,6 +2520,7 @@ def issue_test_link(form_id: str):
     if rotate or 'token' not in current:
         test.update({'token': secrets.token_urlsafe(24), 'token_issued_at': now, 'token_issued_by': actor})
     try:
+        _keep_replaced_settings(form_id, scope, stored, {}, test, actor)
         _forms(scope).update_item(
             _form_key(form_id, scope),
             UpdateExpression='SET #settings = :settings, updated_at = :now, updated_by = :actor',

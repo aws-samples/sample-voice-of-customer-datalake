@@ -215,7 +215,8 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   const feedbackFormRole = ctx.role('FeedbackFormLambdaRole');
   // Form configs and submissions (Put + Update); DELETE /feedback-forms/{id} deletes, in the FEEDBACK_FORM partition
   // (a workspace's: WS#{one id}#FEEDBACK_FORM), the form's config row FORM#<id> and the rows that belong to it
-  // (schema version 2, 7.55.00): its revision snapshots FORMREV#<id>#* and daily funnel counters FORMFUNNEL#<id>#*;
+  // (schema version 2, 7.55.00): its revision snapshots FORMREV#<id>#*, kept settings FORMSETTINGS#<id>#* (8.00.00) and
+  // daily funnel counters FORMFUNNEL#<id>#*;
   // and its test responses, which live in their own partition beside it, FEEDBACK_FORM_TEST (a workspace's:
   // WS#{one id}#FEEDBACK_FORM_TEST; <id>#*: the one voc-retention may delete in, retention-worker.ts). DELETE
   // …/responses?test=true deletes the test ones alone. The funnel's visit rows (FORMSESSION#) expire by ttl. No other

@@ -334,10 +334,16 @@ primary; the response records the one used (`language`).
 
 A form's `revision` starts at 1 and goes up by one on every save that changes its definition (`language`,
 `languages`, `welcome`, `questions`, `hidden_fields`, `endings`). The other fields (name, enabled, theme, routing,
-links, labels, dimension defaults, tags, test settings) change in place, without a revision: the form row keeps only
-who saved it last and when (`updated_by`, `updated_at`). That is a recorded gap of TENETS.md D1 (its table). Each
-response keeps what those fields decided for it (its `preset_category`, dimensions and tags are on the item), so a
-later change rewrites no stored response, but the form keeps no earlier copy of them.
+links, labels, dimension defaults, tags, test settings) change in place, without a revision, and the form row keeps
+who saved it last and when (`updated_by`, `updated_at`). Since 8.00.00 a save (or a test link issued or changed)
+that changes any of them first keeps the values it replaces as their own row, write-once, beside the form in its
+forms partition (`FORMSETTINGS#{form_id}#{replaced_at}#{random}`: the fields as they were, the names it changed, who
+replaced them and when, who had set them; the test settings' `link_enabled` and `record`, never the token;
+`lambda/shared/form_settings_history.py`, TENETS.md D1). Like a revision snapshot it is written before the save, so a
+save that fails afterwards leaves a copy of a state the form still holds. The form's delete removes these rows with its
+others; a workspace's export carries them with its forms, and its hard delete sweeps them. Each response also keeps
+what those fields decided for it (its `preset_category`, dimensions and tags are on the item), so a later change
+rewrites no stored response.
 
 Before a save replaces a revision, its definition is kept as a snapshot row (`FORMREV#{form_id}#{revision}` in the
 forms partition, the revision zero-padded to six digits). A response names the revision it answered
