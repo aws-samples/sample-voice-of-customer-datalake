@@ -308,6 +308,8 @@ const OutcomeCountersSchema = z.object({
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,
+  /** 8.01.00 (G90): the rows whose free text the erasure took the address out of (lambda/shared/erasure_redact.py). */
+  free_text_redacted: count,
 })
 /** Those counters, in the order the panel lists them. */
 export const ERASURE_OUTCOME_COUNTERS = OutcomeCountersSchema.keyof().options

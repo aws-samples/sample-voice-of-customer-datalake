@@ -275,8 +275,9 @@ const RETENTION_DEPLOYMENT_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*
  * lambda/jobs/retention/test/test_deployment_project_erasure.py records each one against this list). The workspace
  * Query statement has no attribute limit: a workspace's walk reads its rows through the workspace layer.
  */
-const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'audience', 'created_by_name',
-  'revoked_by', 'revoked', 'project_id', 'owner_email', 'members', 'research_notes', 's3_raw_key', 'content_type',
+const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience',
+  'created_by_name', 'revoked_by', 'revoked', 'project_id', 'owner_email', 'members', 'research_notes', 's3_raw_key',
+  'content_type',
   'status', 's3_extracted_key', 'filename', 'url', 'final_url', 'proposal_id', 'fields', 'questions', 'sources',
   // The sources an extract left out, by name (7.109.01).
   'skipped_sources',
@@ -352,7 +353,8 @@ const PROJECT_REGISTRY_KEYS = ['pk', 'sk'];
  */
 const LINEAGE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'input_feedback_ids', 'evidence_feedback_ids',
   'input_feature_request_ids', 'evidence_updates', 'erased_evidence'];
-const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'audience', 'created_by_name',
+// (8.01.00, G90) a thread's `text`: the erased address taken out of it (lambda/shared/erasure_redact.py).
+const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience', 'created_by_name',
   'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];
 /** The partitions the lineage marks write: the deployment's and one workspace id's projects (their libraries too). */
 const LINEAGE_UPDATE_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];

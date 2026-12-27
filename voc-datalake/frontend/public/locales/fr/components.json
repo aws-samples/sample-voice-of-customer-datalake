@@ -926,7 +926,8 @@
       "engineeringObjects": "Fichiers d'exécutions d'ingénierie supprimés, chaque version (une exécution qui nommait la personne) : {{n, number}}",
       "voiceSessions": "Sessions vocales supprimées, chaque version de leurs fichiers (leurs éléments citaient un avis effacé) : {{n, number}}",
       "engineeringRows": "Lignes d'exécutions d'ingénierie mises à jour : {{n, number}}",
-      "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}"
+      "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}",
+      "freeTextRedacted": "Lignes dont le texte libre a perdu l’adresse : {{n, number}}"
     },
     "notCheckedListed": "{{listed, number}} sur {{total, number}} listés : la tâche ne garde que les premiers. Vérifiez le reste à la main.",
     "lineageMadeLater": "Une exécution ultérieure a posé les marques de lignage que celle-ci devait.",

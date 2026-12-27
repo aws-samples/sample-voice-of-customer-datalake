@@ -893,7 +893,8 @@
       "engineeringObjects": "Gelöschte Dateien von Engineering-Läufen, jede Version (ein Lauf, der die Person nannte): {{n, number}}",
       "voiceSessions": "Gelöschte Sprachsitzungen, jede Version ihrer Dateien (ihre Belege zitierten eine gelöschte Bewertung): {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
-      "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
+      "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}",
+      "freeTextRedacted": "Zeilen, deren Freitext die Adresse verlor: {{n, number}}"
     },
     "notCheckedListed": "{{listed, number}} von {{total, number}} aufgeführt: der Auftrag behält nur die ersten. Prüfe den Rest von Hand.",
     "lineageMadeLater": "Ein späterer Lauf hat die Herkunftsmarkierungen gesetzt, die dieser Lauf schuldete.",

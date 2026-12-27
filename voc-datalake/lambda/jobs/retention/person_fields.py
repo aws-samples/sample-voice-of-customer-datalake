@@ -67,8 +67,9 @@ saver does. Every other event is left, its text too.
 Plan mode's approvers, the personas' copiers and (7.499.00) the engineering runs' actors: person_walks.py, after this
 walk (an ended engineering run's own rows in voc-engineering: engineering_actors.py). Not reached: a run already under
 way when the erasure lands (a plain run's next steps act as no one; an engineering run keeps the person as its
-``actor`` / ``started_by`` until it ends, counted in ``engineering_runs_under_way`` for a rerun then); and any other
-free text of a run's journal (a node's summary that quotes a name).
+``actor`` / ``started_by`` until it ends, counted in ``engineering_runs_under_way`` for a rerun then); and a name
+another line of a run's journal quotes (since 8.01.00 the projects walk takes the erased address itself out of every
+event's summary, with or without an account: journal_text.py).
 """
 from __future__ import annotations
 

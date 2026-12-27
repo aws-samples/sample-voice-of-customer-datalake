@@ -679,7 +679,9 @@ How it works:
   own, over that workspace) also reaches the addresses in the workspaces' projects: a review link's audience loses
   the address (its domains stay, and a domain may still admit the person; a link left admitting nobody is revoked);
   a review-link reviewer's comment threads and replies lose the author's email, email digest and name (a reviewer's
-  name is removed, not relabelled; the text stays, and is not searched); any other name field that is the address
+  name is removed, not relabelled; the text stays, but since 8.01.00 the address itself is taken out of every
+  thread's and reply's text, whoever wrote it: the literal, case-insensitive, becomes `[removed]`, counted in
+  `free_text_redacted`; a name in the text is not searched); any other name field that is the address
   (a member's or persona's author name, a resolver's, a link's creator or revoker, a persona research note's author)
   becomes "Team member"; a project's `owner_email` and the `members` entries whose email or name is the address lose
   them (the address and name are removed; the sub stays: an access entry, or a thread author's id). Each change is
@@ -748,8 +750,8 @@ How it works:
   120 characters) becomes "Team member", its text and writer id kept, each change recorded before and after in the
   projects walk's audit partition (`kind` `pin`) and counted in `pin_replies_deidentified`. A workspace's pins
   (`WS#<ws>#PINS#…`) are reached through the workspace layer only. Not
-  reached: a pin whose prototype row and pin form were both deleted; a reply's text that names the person
-  (never searched); a project bundle that copied pin replies, names included, onto an operator's machine.
+  reached: a pin whose prototype row and pin form were both deleted; a name a reply's text holds (since 8.01.00 the
+  erased address itself leaves every reply's text, counted in `free_text_redacted`); a project bundle that copied pin replies, names included, onto an operator's machine.
   The deployment's job says `pins_walked: true` once its walk has reached every pin it can: submit
   again an erasure by email without a source whose row does not say so, if the person replied to pins on 7.09.05 or earlier.
 - **Participants** ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). An `email`
@@ -941,7 +943,10 @@ How it works:
   decided: …") names "Team member" there instead, the rest of the line kept, counted in `agent_people_fields_cleared`
   (matched by the username alone: the line holds no `sub`). Not reached: a run already under way when the erasure
   lands (a plain run's next steps act as no one; an engineering run keeps the person as its `actor` until it ends:
-  the engineering runs' actors below), and a journal's other free text. Cost: one paged Query of each agent's and workflow's partition per listed scope,
+  the engineering runs' actors below), and a name another journal line quotes. Since 8.01.00 the projects walk also
+  takes the erased address itself out of every run's journal (each event's `summary`, `[removed]` in its place, with
+  or without an account; `lambda/jobs/retention/journal_text.py`, after each scope's comment series: one Query per page
+  of agents, of each agent's runs and of each run's journal), counted in `free_text_redacted`. Cost: one paged Query of each agent's and workflow's partition per listed scope,
   billed on each row's whole size (a run's row carries its context), and of each decided run's journal.
 - **Plan mode's approvers** (`lambda/jobs/retention/person_walks.py`). In the deployment's own
   scope (a plan's keys carry no workspace, so a workspace's own erasure does not reach them), for each of the

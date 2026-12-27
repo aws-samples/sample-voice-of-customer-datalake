@@ -133,6 +133,7 @@ const COUNTER_KEYS: Record<ErasureOutcomeCounter, string | null> = {
   engineering_rows_marked: 'counters.engineeringRows',
   project_ids_malformed: null,
   unscoped_rows_skipped: 'counters.unscopedRows',
+  free_text_redacted: 'counters.freeTextRedacted',
 }
 
 function OutcomeCounters({ job }: Readonly<{ job: ErasureJob }>) {

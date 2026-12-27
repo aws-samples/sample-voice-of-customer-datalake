@@ -549,8 +549,12 @@ class TestTheDeploymentsWalkHandsOver:
           'library': True, 'documents_library_done': True, 'pin_forms_done': True}, 'series_recheck'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
           'documents_library_done': True, 'pin_forms_done': True, 'series_recheck': {}}, 'series_recheck'),
+        # (8.01.00, G90) then the scope's agents' run journals
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
-          'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True}, 'done'),
+          'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True}, 'run_journals'),
+        ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
+          'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True,
+          'run_journals_done': True}, 'done'),
     ])
     def test_each_hand_made_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.deployment_state(at) == state

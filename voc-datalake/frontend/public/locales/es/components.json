@@ -926,7 +926,8 @@
       "engineeringObjects": "Archivos de ejecuciones de ingeniería eliminados, cada versión (una ejecución que nombraba a la persona): {{n, number}}",
       "voiceSessions": "Sesiones de voz eliminadas, cada versión de sus archivos (sus evidencias citaban una reseña eliminada): {{n, number}}",
       "engineeringRows": "Filas de ejecuciones de ingeniería actualizadas: {{n, number}}",
-      "unscopedRows": "Filas omitidas que no indican un espacio de trabajo: {{n, number}}"
+      "unscopedRows": "Filas omitidas que no indican un espacio de trabajo: {{n, number}}",
+      "freeTextRedacted": "Filas cuyo texto libre perdió la dirección: {{n, number}}"
     },
     "notCheckedListed": "{{listed, number}} de {{total, number}} en la lista: el trabajo solo guarda los primeros. Revisa el resto a mano.",
     "lineageMadeLater": "Una ejecución posterior hizo las marcas de linaje que esta dejó pendientes.",

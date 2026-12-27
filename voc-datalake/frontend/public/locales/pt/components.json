@@ -926,7 +926,8 @@
       "engineeringObjects": "Ficheiros de execuções de engenharia eliminados, cada versão (uma execução que indicava a pessoa): {{n, number}}",
       "voiceSessions": "Sessões de voz eliminadas, cada versão dos seus ficheiros (as suas evidências citavam uma avaliação apagada): {{n, number}}",
       "engineeringRows": "Linhas de execuções de engenharia atualizadas: {{n, number}}",
-      "unscopedRows": "Linhas ignoradas que não indicam um espaço de trabalho: {{n, number}}"
+      "unscopedRows": "Linhas ignoradas que não indicam um espaço de trabalho: {{n, number}}",
+      "freeTextRedacted": "Linhas cujo texto livre perdeu o endereço: {{n, number}}"
     },
     "notCheckedListed": "{{listed, number}} de {{total, number}} listados: o trabalho guarda só os primeiros. Verifique o resto à mão.",
     "lineageMadeLater": "Uma execução posterior fez as marcas de linhagem que esta deixou pendentes.",

@@ -959,7 +959,8 @@
       "engineeringObjects": "Usunięte pliki przebiegów inżynieryjnych, każda wersja (przebieg, który wskazywał tę osobę): {{n, number}}",
       "voiceSessions": "Usunięte sesje głosowe, każda wersja ich plików (ich materiał cytował usuniętą opinię): {{n, number}}",
       "engineeringRows": "Zaktualizowane wiersze uruchomień inżynieryjnych: {{n, number}}",
-      "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}"
+      "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}",
+      "freeTextRedacted": "Wiersze, z których tekstu usunięto adres: {{n, number}}"
     },
     "notCheckedListed": "Wymieniono {{listed, number}} z {{total, number}}: zadanie zachowuje tylko pierwsze. Resztę sprawdź ręcznie.",
     "lineageMadeLater": "Późniejsze uruchomienie wykonało oznaczenia pochodzenia zaległe po tym uruchomieniu.",
