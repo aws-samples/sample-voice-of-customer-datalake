@@ -616,14 +616,17 @@ How it works:
   Query of the review's id partition and a GetItem per hit, whatever the table's size. **Consistency**: neither read
   is consistent at the index. The deployment's Scan reads eventually consistent pages too (`_scan_page` sets no
   `ConsistentRead`), and the walk adds the index's replication lag; each hit is decided on the row as a strongly
-  consistent read returns it. What remains: a review written, or reaching the index, after the walk passed its day
-  is left for the next erasure (as a review written behind a Scan's pages was), and so is a review written just
-  before the gsi4 Query but not yet in gsi4 (an erasure by source id), and so is a review whose matched attribute
-  (author, source id, CSV row, address) changed into the erased value within the index's replication lag: the
-  index's copy still holds the old value, its filter rules the review out, and it is never read again (the Scan's
-  eventually consistent pages had the same window, without the lag); a review with no `gsi1pk` is on no day, one
-  with no `gsi4pk` on no id partition (none is written so: only the processor's first put stamps them, tested both
-  ways). The two fallbacks Scan the table: a job handed over with a Scan cursor finishes as it
+  consistent read returns it. **The re-read** (since 8.01.00): once the walk reaches its end it waits a second
+  (once a job) and reads again what a late write or the index's lag could have kept from it, by source id the id
+  partition, by the day walk yesterday's and today's partitions (UTC), each hit decided the same way (a row already
+  erased is gone, one that no longer matches is left); one more Query of the id partition, or two days' Queries. So a
+  review written to today or yesterday after the walk read that day, one written just before the gsi4 Query but not
+  yet in gsi4, and one whose matched attribute (author, source id, CSV row, address) changed into the erased value
+  within the index's replication lag are erased too. What remains: a review written, or reaching the index, after the
+  re-read read its partition, and one whose processing day is older than yesterday that reached the index more than a
+  day late, left for the next erasure (as a review written behind a Scan's pages was); a review with no `gsi1pk` is on
+  no day, one with no `gsi4pk` on no id partition (none is written so: only the processor's first put stamps them,
+  tested both ways). The two fallbacks Scan the table: a job handed over with a Scan cursor finishes as it
   started, and a workspace whose `META` names no `created_at` (no first day; or voc-workspaces not configured: each
   logged with its own warning, and the job and audit rows say `workspace_item_scans: 1`). The deployment's
   erasures, an erasure by email that reaches every workspace included, and the retention window Scan the table.
@@ -709,7 +712,8 @@ How it works:
   (`--unmark`, then `--apply`). Every other run deletes and owes its lineage marks instead (above;
   docs/deployment.md, "The review registries' backfill"). The check cannot see an unlisted review link, an unlisted
   comment series or an unlisted deleted project; the marker is read again at each invocation's start.
-  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; a thread written to a series it already walked is the next erasure's). A
+  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; since 8.01.00 every series is read once more at the end of its scope's walk, so a thread written to a series after
+  its walk is de-identified too; one written after that re-read is the next erasure's). A
   product document is judged by its extracted text, whatever its kind (a PDF's text, an image's description): one
   whose filename, text or (a link's) address, final address or title holds the address is listed in
   `files_needing_review`, one with no text yet (pending, failed) in `files_not_checked`. A product proposal

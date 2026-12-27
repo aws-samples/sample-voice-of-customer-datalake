@@ -142,6 +142,12 @@ before 7.63.00 could name its uploader by address), or whose extracted text (``l
 does, is listed in ``files_needing_review`` by its original's key (and closes the workspace's exports); one not
 extracted yet, or whose text cannot be read, in ``files_not_checked``. Never changed: the file is the team's.
 
+The re-read of the series (8.01.00, G96): once a scope's projects, persona library, Documents Library and pin forms
+are walked, its comment series are read once more (``_series_recheck_step``: the deployment's through its series
+registry, a workspace's through its project registry and each project's ``COMMENT_SERIES#`` rows), every thread page
+as the first walk reads it, so a thread written to a series after its walk is de-identified too; a thread already
+clean changes nothing. One more Query per page of series and per page of threads.
+
 The prototype pins' replies (7.98.00, projects 3g-pin; pins.py): after each project's personas, its prototypes'
 (``PROTOTYPE#`` rows, a page of keys, then each prototype's pins in voc-aggregates), and after each scope's Documents
 Library, the pins of every pin form its forms partition keeps (a deleted project's or prototype's too): a reply whose
@@ -203,6 +209,7 @@ from shared.project_walk import (
     is_series_ref,
     merged,
     query_page,
+    registry_page,
     sort_key,
 )
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
@@ -398,7 +405,7 @@ class ProjectPeopleEraser:
                 'project_done': self._project_done_step,
                 'library': self._library_step, 'documents_library': self._documents_library_step,
                 'pin_form_pages': self._pin_form_pages_step, 'pin_forms': self._pin_forms_step,
-                'done': self._done_step}
+                'series_recheck': self._series_recheck_step, 'done': self._done_step}
 
     @staticmethod
     def state(at: Mapping[str, Any]) -> str:
@@ -450,14 +457,17 @@ class ProjectPeopleEraser:
     @staticmethod
     def _scope_state(at: Mapping[str, Any]) -> str:
         """Once a scope's projects are walked: its persona library, its Documents Library, its pin forms' pins
-        (7.98.00), ``done``."""
+        (7.98.00), its comment series read again (8.01.00, ``_series_recheck_step``), ``done``."""
         if not at.get('library'):
             return 'library'
         if not at.get('documents_library_done'):
             return 'documents_library'
         if at.get('pin_forms'):
             return 'pin_forms'
-        return 'done' if at.get('pin_forms_done') else 'pin_form_pages'
+        if not at.get('pin_forms_done'):
+            return 'pin_form_pages'
+        # (8.01.00, G96) Then every comment series of the scope once more, for a thread written to one after its walk.
+        return 'done' if at.get(SERIES_RECHECKED) is True else 'series_recheck'
 
     def _cut(self, rows: list[dict[str, Any]], n: int) -> dict[str, Any] | None:
         """The key to resume after row ``n`` of a page when the time ran low and rows remain, else None."""
@@ -479,16 +489,18 @@ class ProjectPeopleEraser:
         return {**at, 'links': links, 'links_from': following, 'links_done': following is None}
 
     def _registry_ids(self, scope: WorkspaceScope | None, partition: str, start: object,
-                      valid: Callable[[str], bool]) -> tuple[list[str], dict[str, Any] | None]:
+                      valid: Callable[[str], bool], *, counted: bool = True) -> tuple[list[str], dict[str, Any] | None]:
         """One strongly consistent page of a registry's sort keys (a link registry's or the series registry), the
-        ones ``valid`` accepts, the others counted (``project_ids_malformed``; the backfill's own rows, its marker and
-        its progress row, ``MIGRATION#…``, left out, uncounted), and the key the next page starts from."""
+        ones ``valid`` accepts, the others counted (``project_ids_malformed``, unless ``counted`` is False: a page read
+        again, whose ids were counted the first time; the backfill's own rows, its marker and its progress row,
+        ``MIGRATION#…``, left out, uncounted), and the key the next page starts from."""
         rows, following = query_page(self._view(scope), partition, checked_key(start), Limit=ID_PAGE,
                                      ConsistentRead=True, ProjectionExpression='sk')
         listed = [str(row.get('sk', '')) for row in rows
                   if not str(row.get('sk', '')).startswith(_MIGRATION_PREFIX)]
         ids = [each for each in listed if valid(each)]
-        workspaces.count(self._run, MALFORMED_ID_COUNTER, len(listed) - len(ids))
+        if counted:
+            workspaces.count(self._run, MALFORMED_ID_COUNTER, len(listed) - len(ids))
         return ids, following
 
     def _pair_pages_step(self, _scope: None, at: dict[str, Any]) -> dict[str, Any]:
@@ -648,6 +660,41 @@ class ProjectPeopleEraser:
             self._not_checked(original)
         elif verdict:
             self._holds_it(scope, original)
+
+    def _series_recheck_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """(8.01.00, G96) One step of the scope's comment series read again, once, after everything else of the scope:
+        a thread written to a series after its walk (a reviewer's, or a reply naming the address) is de-identified too.
+        The deployment's series come from its series registry (``COMMENT_SERIES_IDS``), a workspace's from each project
+        its registry lists (a deleted one too), each series' threads a page a step, as the first walk reads them; a
+        row already clean changes nothing. Its part of the cursor is ``SERIES_RECHECK`` (``_checked_recheck``); once
+        done, ``SERIES_RECHECKED``. Ids are counted malformed on the first walk only."""
+        moved = self._recheck_part(scope, _checked_recheck(at.get(SERIES_RECHECK)))
+        if moved is None:
+            return {**{name: value for name, value in at.items() if name != SERIES_RECHECK}, SERIES_RECHECKED: True}
+        return {**at, SERIES_RECHECK: moved}
+
+    def _recheck_part(self, scope: WorkspaceScope | None, part: dict[str, Any]) -> dict[str, Any] | None:
+        """The re-read's next part: a page of the first listed series' threads, else the first listed project's next
+        page of series (a workspace's), else the next page of series or projects, None once all are read."""
+        refs = checked_ids(part['refs'], is_series_ref, 'refs')
+        if refs:
+            project_id, series_id = series_registry_ids(refs[0]) or ('', '')
+            following, done = self._thread_page(scope, project_id, series_id, part['start'])
+            return {**part, 'refs': refs[1:], 'start': None} if done else {**part, 'start': following}
+        projects = checked_ids(part['projects'], is_project_id, 'projects')
+        if projects:
+            series, following = id_page(self._view(scope), project_pk(projects[0], workspace=scope),
+                                        part['series_from'], COMMENT_SERIES_PREFIX, _is_series_id, {})
+            return {**part, 'refs': [f'{projects[0]}#{each}' for each in series], 'series_from': following,
+                    'projects': projects if following else projects[1:]}
+        if part['listed']:
+            return None
+        if scope is None:
+            pairs, following = self._registry_ids(None, DEPLOYMENT_SERIES_REGISTRY_PK, part['from'], is_series_ref,
+                                                  counted=False)
+            return {**part, 'refs': pairs, 'from': following, 'listed': following is None}
+        page = registry_page(self._view(scope), scope, part['from'])
+        return {**part, 'projects': page.ids, 'from': page.following, 'listed': page.following is None}
 
     def _series_step(self, scope: WorkspaceScope, at: dict[str, Any]) -> dict[str, Any]:
         project_id = self._project(at)
@@ -1051,6 +1098,28 @@ _DEPLOYMENT_PROJECT_START: Final = {'part': _META, 'docs_from': None, 'proposals
 def _after_pins(at: Mapping[str, Any]) -> dict[str, Any]:
     """The cursor once a project's prototypes' pins are done: its series part next."""
     return {**at, 'part': _SERIES, **_PINS_START}
+#: (8.01.00, G96) The cursor's part of a scope's comment series read again, and its mark once that is done.
+SERIES_RECHECK: Final = 'series_recheck'
+SERIES_RECHECKED: Final = 'series_rechecked'
+#: The re-read's part as it starts: the next page of the series registry (the deployment's) or of the project registry
+#: (a workspace's), whether it is done, the projects whose series are listed next, where the first one's listing
+#: resumes, the series (``{project}#{series}``) whose threads are read next and where the first one's resume.
+_RECHECK_START: Final = {'from': None, 'listed': False, 'projects': [], 'series_from': None, 'refs': [],
+                         'start': None}
+
+
+def _checked_recheck(carried: object) -> dict[str, Any]:
+    """A carried series re-read part (None: its start), checked: its keys, a flag, Query keys and pages of ids
+    (``_recheck_part`` checks the ids); ValueError otherwise (a malformed run state)."""
+    if carried is None:
+        return dict(_RECHECK_START)
+    if not isinstance(carried, Mapping) or set(carried) != set(_RECHECK_START) or not isinstance(
+            carried['listed'], bool):
+        raise ValueError('a carried series re-read is not one')
+    return {**carried, 'from': checked_key(carried['from']), 'series_from': checked_key(carried['series_from']),
+            'start': checked_key(carried['start'])}
+
+
 #: The sort-key start of the backfill's own rows in the link registry (its marker and its progress row): never a link.
 _MIGRATION_PREFIX: Final = REVIEW_REGISTRIES_MARKER_SK.split('#', 1)[0] + '#'
 
