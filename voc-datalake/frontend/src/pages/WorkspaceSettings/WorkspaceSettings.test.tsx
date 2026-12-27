@@ -60,6 +60,7 @@ import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
 import { useAuthStore } from '../../store/authStore'
+import { useConfigStore } from '../../store/configStore'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
 import { setDeploymentMoved } from '../../workspace/workspacesRequired'
@@ -86,6 +87,9 @@ function arrangeWorkspace(workspace: CurrentWorkspace | null, routes: Record<str
     ...routes,
   })
   act(() => setCurrentWorkspace(workspace))
+  // The browser's config is each person's own, per workspace (8.00.00): entering the workspace (and signing in, in
+  // beforeEach) switches to that record, which starts without the API resetFetchApi pointed the earlier one at.
+  useConfigStore.setState((s) => ({ config: { ...s.config, apiEndpoint: 'https://api.example.com' } }))
 }
 
 function renderPage(workspace: CurrentWorkspace | null, routes: Record<string, RouteHandler> = {}) {
