@@ -513,8 +513,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/memory_store.py': (3, {'Table': 1, 'batch': 1, 'meta.client': 1}),
     # The counter partitions' one declaration (writer and readers), consolidated: METRIC#urgent from the aggregator
     # and the metrics API (URGENT_PK), and the prefix `metric_partition` names a workspace's counters from.
-    # 8.00.00 (G226): +1, the per-source category and sentiment counters' prefix.
-    'lambda/shared/metric_keys.py': (2, {'METRIC#': 17}),
+    # 8.00.00 (G226): +1, the per-source category and sentiment counters' prefix; (the owner's decision of 2026-12-27)
+    # +1, the per-source subcategory counters' prefix.
+    'lambda/shared/metric_keys.py': (2, {'METRIC#': 18}),
     'lambda/shared/model_config.py': (3, {'Table': 1}),
     'lambda/shared/model_quota_store.py': (3, {'get_aggregates_table': 1}),
     # 3h-S1b: +8 accessor calls, the participants' and asks' project gate (`require_project_access`,
