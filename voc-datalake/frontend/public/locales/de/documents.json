@@ -79,6 +79,37 @@
     "titleHint": "Zum Umbenennen klicken. Die Eingabetaste speichert, Escape bricht ab.",
     "titleRequired": "Ein Dokument braucht einen Namen."
   },
+  "lineage": {
+    "open": "Herkunft",
+    "openHint": "Jeden zitierenden Satz zu seinen Bewertungen zurückverfolgen und dorthin, wo der Data Lake sie aufbewahrt",
+    "title": "Herkunft",
+    "hint": "Jeder Satz, der Bewertungen zitiert, mit den zitierten Bewertungen. Eine Bewertung, die Sie nicht sehen dürfen oder die inzwischen gelöscht wurde, erscheint als nicht verfügbar.",
+    "loading": "Dokument wird zurückverfolgt…",
+    "empty": "Dieses Dokument zitiert keine Bewertungen und vermerkt keine, aus denen es geschrieben wurde.",
+    "sentencesHeading": "Zitierende Sätze",
+    "sentence": "Satz {{n, number}}",
+    "cites": "Zitierte Bewertungen",
+    "sentencesTruncated": "Nur die ersten 300 zitierenden Sätze werden aufgeführt.",
+    "evidenceHeading": "Bewertungen, aus denen es geschrieben wurde",
+    "evidenceNote": "Dieses Dokument zitiert in seinem Text keine Bewertungen und wird daher über die {{n, number}} Bewertungen zurückverfolgt, aus denen es geschrieben wurde.",
+    "openReview": "Bewertung öffnen",
+    "unavailable": "Nicht verfügbar",
+    "notTraced": "Noch nicht zurückverfolgt: „Mehr laden“ verwenden.",
+    "left": "Noch {{n, number}} zurückzuverfolgen",
+    "moreFailed": "Mehr konnte nicht geladen werden. Erneut versuchen.",
+    "loadMore": "Mehr laden",
+    "loadingMore": "Wird geladen…",
+    "unlisted": "{{n, number}} weitere Bewertungen sind zu viele, um sie hier aufzuführen.",
+    "keys": {
+      "summary": "Wo der Lake sie aufbewahrt",
+      "bronze": "Bronze (Rohversionen)",
+      "silver": "Silber-Verlauf",
+      "current": "aktuell",
+      "notArchived": "Nicht archiviert: Die Richtlinie der Quelle bewahrt keine Rohkopie auf.",
+      "noHistory": "Keine früheren Versionen.",
+      "truncated": "Es sind mehr gespeichert als hier aufgeführt."
+    }
+  },
   "comments": {
     "hint": "Um eine Textstelle zu kommentieren, markieren Sie sie und klicken Sie auf „Kommentieren“, oder drücken Sie Strg+Alt+M (⌘⌥M auf dem Mac).",
     "draftOpen": "Schließen Sie zuerst den Kommentar ab, den Sie gerade schreiben, oder brechen Sie ihn ab.",

@@ -79,6 +79,37 @@
     "titleHint": "Haga clic para cambiar el nombre. Intro guarda, Escape cancela.",
     "titleRequired": "Un documento necesita un nombre."
   },
+  "lineage": {
+    "open": "Linaje",
+    "openHint": "Rastrea cada frase que cita reseñas hasta sus reseñas y hasta dónde las guarda el data lake",
+    "title": "Linaje",
+    "hint": "Cada frase que cita reseñas, con las reseñas que cita. Una reseña que no puede ver, o que se borró después, aparece como no disponible.",
+    "loading": "Rastreando el documento…",
+    "empty": "Este documento no cita reseñas ni registra ninguna a partir de la cual se escribiera.",
+    "sentencesHeading": "Frases con citas",
+    "sentence": "Frase {{n, number}}",
+    "cites": "Reseñas que cita",
+    "sentencesTruncated": "Solo se muestran las primeras 300 frases con citas.",
+    "evidenceHeading": "Reseñas a partir de las que se escribió",
+    "evidenceNote": "Este documento no cita reseñas en su texto, así que se rastrea por las {{n, number}} reseñas a partir de las que se escribió.",
+    "openReview": "Abrir reseña",
+    "unavailable": "No disponible",
+    "notTraced": "Aún sin rastrear: use Cargar más.",
+    "left": "Quedan {{n, number}} por rastrear",
+    "moreFailed": "No se pudo cargar más. Inténtelo de nuevo.",
+    "loadMore": "Cargar más",
+    "loadingMore": "Cargando…",
+    "unlisted": "Otras {{n, number}} reseñas son demasiadas para mostrarlas aquí.",
+    "keys": {
+      "summary": "Dónde la guarda el lake",
+      "bronze": "Bronce (versiones en bruto)",
+      "silver": "Historial de plata",
+      "current": "actual",
+      "notArchived": "No archivada: la política de la fuente no guarda una copia en bruto.",
+      "noHistory": "No hay versiones anteriores.",
+      "truncated": "Hay más guardadas de las que se muestran aquí."
+    }
+  },
   "comments": {
     "hint": "Para comentar un fragmento, selecciónelo y pulse Comentar, o pulse Ctrl+Alt+M (⌘⌥M en un Mac).",
     "draftOpen": "Termine o cancele primero el comentario que está escribiendo.",

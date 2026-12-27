@@ -79,6 +79,37 @@
     "titleHint": "Click to rename. Enter saves, Escape cancels.",
     "titleRequired": "A document needs a name."
   },
+  "lineage": {
+    "open": "Lineage",
+    "openHint": "Trace each cited sentence to its reviews and to where the data lake keeps them",
+    "title": "Lineage",
+    "hint": "Each sentence that cites reviews, with the reviews it cites. A review you may not see, or one erased since, shows as unavailable.",
+    "loading": "Tracing the document…",
+    "empty": "This document cites no reviews and records none it was written from.",
+    "sentencesHeading": "Cited sentences",
+    "sentence": "Sentence {{n, number}}",
+    "cites": "Reviews it cites",
+    "sentencesTruncated": "Only the first 300 cited sentences are listed.",
+    "evidenceHeading": "Reviews it was written from",
+    "evidenceNote": "This document cites no reviews in its text, so it is traced by the {{n, number}} reviews it was written from.",
+    "openReview": "Open review",
+    "unavailable": "Unavailable",
+    "notTraced": "Not traced yet: use Load more.",
+    "left": "{{n, number}} left to trace",
+    "moreFailed": "Could not load more. Try again.",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "unlisted": "{{n, number}} more reviews are too many to list here.",
+    "keys": {
+      "summary": "Where the lake keeps it",
+      "bronze": "Bronze (raw versions)",
+      "silver": "Silver history",
+      "current": "current",
+      "notArchived": "Not archived: the source's policy keeps no raw copy.",
+      "noHistory": "No earlier versions.",
+      "truncated": "More are stored than listed here."
+    }
+  },
   "comments": {
     "hint": "To comment on a passage, select it and press Comment, or press Ctrl+Alt+M (⌘⌥M on a Mac).",
     "draftOpen": "Finish or cancel the comment you are writing first.",

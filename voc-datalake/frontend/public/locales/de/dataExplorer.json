@@ -141,10 +141,27 @@
   },
   "fields": {
     "title": "Felder",
+    "datasets": {
+      "label": "Datensatz",
+      "feedback": "Feedback",
+      "projects": "Projekte",
+      "documents": "Dokumente",
+      "aggregates": "Aggregate"
+    },
     "description": "Was jedes gespeicherte Feld eines Feedback-Eintrags bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, was eine Quellrichtlinie „Schwärzen“ oder „Nur Zusammenfassung“ damit macht, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+    "datasetDescriptions": {
+      "projects": "Was jedes gespeicherte Attribut eines Projekts bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
+      "documents": "Was jedes gespeicherte Attribut eines Projektdokuments bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
+      "aggregates": "Was jedes Attribut der vorberechneten Zähler (der Gold-Metrikzeilen) bedeutet: sein Typ, welcher Schritt es setzt, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch."
+    },
     "loading": "Felder werden geladen…",
     "empty": "Die API hat keine Felder geliefert.",
     "caption": "Felder eines Feedback-Eintrags ({{table}})",
+    "captions": {
+      "projects": "Felder eines Projekts ({{table}})",
+      "documents": "Felder eines Projektdokuments ({{table}})",
+      "aggregates": "Felder einer Metrikzeile ({{table}})"
+    },
     "keyBadge": "Schlüssel",
     "redact": "Schwärzen: {{effect}}",
     "summaryOnly": "Nur Zusammenfassung: {{effect}}",

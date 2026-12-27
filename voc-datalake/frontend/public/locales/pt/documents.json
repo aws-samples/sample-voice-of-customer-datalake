@@ -79,6 +79,37 @@
     "titleHint": "Clique para renomear. Enter salva, Esc cancela.",
     "titleRequired": "Um documento precisa de um nome."
   },
+  "lineage": {
+    "open": "Linhagem",
+    "openHint": "Rastreie cada frase citada até suas avaliações e até onde o data lake as guarda",
+    "title": "Linhagem",
+    "hint": "Cada frase que cita avaliações, com as avaliações que cita. Uma avaliação que você não pode ver, ou apagada desde então, aparece como indisponível.",
+    "loading": "Rastreando o documento…",
+    "empty": "Este documento não cita avaliações nem registra nenhuma a partir da qual foi escrito.",
+    "sentencesHeading": "Frases com citações",
+    "sentence": "Frase {{n, number}}",
+    "cites": "Avaliações que cita",
+    "sentencesTruncated": "Só as primeiras 300 frases com citações são listadas.",
+    "evidenceHeading": "Avaliações a partir das quais foi escrito",
+    "evidenceNote": "Este documento não cita avaliações no texto, então é rastreado pelas {{n, number}} avaliações a partir das quais foi escrito.",
+    "openReview": "Abrir avaliação",
+    "unavailable": "Indisponível",
+    "notTraced": "Ainda não rastreada: use Carregar mais.",
+    "left": "Faltam {{n, number}} para rastrear",
+    "moreFailed": "Não foi possível carregar mais. Tente novamente.",
+    "loadMore": "Carregar mais",
+    "loadingMore": "Carregando…",
+    "unlisted": "Outras {{n, number}} avaliações são demais para listar aqui.",
+    "keys": {
+      "summary": "Onde o lake a guarda",
+      "bronze": "Bronze (versões brutas)",
+      "silver": "Histórico Silver",
+      "current": "atual",
+      "notArchived": "Não arquivada: a política da fonte não guarda cópia bruta.",
+      "noHistory": "Nenhuma versão anterior.",
+      "truncated": "Há mais guardadas do que as listadas aqui."
+    }
+  },
   "comments": {
     "hint": "Para comentar um trecho, selecione-o e pressione Comentar, ou pressione Ctrl+Alt+M (⌘⌥M num Mac).",
     "draftOpen": "Termine ou cancele primeiro o comentário que está a escrever.",

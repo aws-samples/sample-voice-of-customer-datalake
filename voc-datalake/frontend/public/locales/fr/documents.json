@@ -79,6 +79,37 @@
     "titleHint": "Cliquez pour renommer. Entrée enregistre, Échap annule.",
     "titleRequired": "Un document a besoin d’un nom."
   },
+  "lineage": {
+    "open": "Lignage",
+    "openHint": "Retracer chaque phrase citée jusqu’à ses avis et jusqu’à l’endroit où le data lake les conserve",
+    "title": "Lignage",
+    "hint": "Chaque phrase qui cite des avis, avec les avis qu’elle cite. Un avis que vous ne pouvez pas voir, ou effacé depuis, apparaît comme indisponible.",
+    "loading": "Traçage du document…",
+    "empty": "Ce document ne cite aucun avis et n’en indique aucun à partir duquel il a été rédigé.",
+    "sentencesHeading": "Phrases citées",
+    "sentence": "Phrase {{n, number}}",
+    "cites": "Avis cités",
+    "sentencesTruncated": "Seules les 300 premières phrases citées sont listées.",
+    "evidenceHeading": "Avis à partir desquels il a été rédigé",
+    "evidenceNote": "Ce document ne cite aucun avis dans son texte ; il est donc retracé par les {{n, number}} avis à partir desquels il a été rédigé.",
+    "openReview": "Ouvrir l’avis",
+    "unavailable": "Indisponible",
+    "notTraced": "Pas encore retracé : utilisez Charger plus.",
+    "left": "Encore {{n, number}} à retracer",
+    "moreFailed": "Impossible de charger plus. Réessayez.",
+    "loadMore": "Charger plus",
+    "loadingMore": "Chargement…",
+    "unlisted": "{{n, number}} autres avis sont trop nombreux pour être listés ici.",
+    "keys": {
+      "summary": "Où le lake le conserve",
+      "bronze": "Bronze (versions brutes)",
+      "silver": "Historique Silver",
+      "current": "actuelle",
+      "notArchived": "Non archivé : la politique de la source ne conserve aucune copie brute.",
+      "noHistory": "Aucune version antérieure.",
+      "truncated": "Il en existe plus que ceux listés ici."
+    }
+  },
   "comments": {
     "hint": "Pour commenter un passage, sélectionnez-le et appuyez sur Commenter, ou appuyez sur Ctrl+Alt+M (⌘⌥M sur un Mac).",
     "draftOpen": "Terminez ou annulez d’abord le commentaire que vous êtes en train d’écrire.",

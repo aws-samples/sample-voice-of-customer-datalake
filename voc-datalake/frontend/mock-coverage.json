@@ -6502,10 +6502,32 @@
   {
     "file": "api/feedbackCatalogueApi.ts",
     "method": "GET",
-    "call": "'/feedback/catalogue'",
+    "call": "cataloguePath(dataset)",
     "probes": [
       {
         "path": "/feedback/catalogue"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=projects"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=documents"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=aggregates"
+      }
+    ]
+  },
+  {
+    "file": "api/sentenceLineageApi.ts",
+    "method": "GET",
+    "call": "lineagePath(projectId, documentId, ids)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/documents/prd_1/lineage"
+      },
+      {
+        "path": "/projects/proj_1/documents/prd_1/lineage?ids=1%2C3"
       }
     ]
   },

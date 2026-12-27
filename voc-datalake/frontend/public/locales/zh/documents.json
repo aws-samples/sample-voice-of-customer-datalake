@@ -79,6 +79,37 @@
     "titleHint": "点击即可重命名。按 Enter 保存，按 Escape 取消。",
     "titleRequired": "文档需要一个名称。"
   },
+  "lineage": {
+    "open": "溯源",
+    "openHint": "将每个引用评论的句子追溯到它的评论，以及数据湖保存它们的位置",
+    "title": "溯源",
+    "hint": "每个引用评论的句子及其引用的评论。您无权查看或之后已被清除的评论显示为“不可用”。",
+    "loading": "正在追溯文档…",
+    "empty": "此文档未引用任何评论，也未记录其撰写所依据的评论。",
+    "sentencesHeading": "有引用的句子",
+    "sentence": "第 {{n, number}} 句",
+    "cites": "引用的评论",
+    "sentencesTruncated": "仅列出前 300 个有引用的句子。",
+    "evidenceHeading": "撰写所依据的评论",
+    "evidenceNote": "此文档正文中未引用评论，因此通过其撰写所依据的 {{n, number}} 条评论进行追溯。",
+    "openReview": "打开评论",
+    "unavailable": "不可用",
+    "notTraced": "尚未追溯：请使用“加载更多”。",
+    "left": "还有 {{n, number}} 条待追溯",
+    "moreFailed": "无法加载更多。请重试。",
+    "loadMore": "加载更多",
+    "loadingMore": "正在加载…",
+    "unlisted": "另有 {{n, number}} 条评论，数量过多，无法在此列出。",
+    "keys": {
+      "summary": "数据湖中的保存位置",
+      "bronze": "青铜层（原始版本）",
+      "silver": "白银层历史",
+      "current": "当前",
+      "notArchived": "未归档：该来源的策略不保留原始副本。",
+      "noHistory": "没有更早的版本。",
+      "truncated": "已保存的多于此处列出的。"
+    }
+  },
   "comments": {
     "hint": "要评论某段文字，请选中它并按“评论”，或按 Ctrl+Alt+M（Mac 上为 ⌘⌥M）。",
     "draftOpen": "请先完成或取消正在撰写的评论。",

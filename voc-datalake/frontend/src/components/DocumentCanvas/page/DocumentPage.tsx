@@ -7,7 +7,8 @@
  * it, when it was edited, how long it reads, its type: DocumentMeta), the assistant's pending edit of it
  * (AssistantDiffOnCanvas), the coaching notice, then three zones: the outline ("Contents"), the reading column (the
  * canvas, edited in place by an editor; a PR/FAQ or PRD inside its review view, which owns the comments panel) and
- * the evidence rail (the reviews it was written from; for a commented document the comments panel's second tab).
+ * the evidence rail (the reviews it was written from, with "Lineage": each cited sentence traced to its reviews and
+ * their keys in the lake, in a side sheet; for a commented document the comments panel's second tab).
  * Under the text: what it was made from. View (and the toolbar) hides the comments panel or the outline, or lets the
  * text take the full width (usePageView: the person's stored preferences; the panel closed, Contents shown and the
  * full width on, without one).
@@ -54,6 +55,8 @@ import DocumentMeta from './DocumentMeta'
 import DocumentProvenance from './DocumentProvenance'
 import DocumentMicroFeedback from '../../MicroFeedback/DocumentMicroFeedback'
 import EvidenceCards from './EvidenceCards'
+import LineageDoor from '../lineage/LineageDoor'
+import { lineageOffered } from '../lineage/lineageOffered'
 import InlineTitle from './InlineTitle'
 import OlderVersion from './OlderVersion'
 import Outline from '../../Document/Outline'
@@ -154,7 +157,8 @@ function PageText({
   const { editable } = state
   const evidence = (titled: boolean) => (
     <EvidenceCards feedbackIds={document.input_feedback_ids} featureRequestIds={featureRequestIdsOf(document)}
-      erasedEvidence={document.erased_evidence} titled={titled} />
+      erasedEvidence={document.erased_evidence} titled={titled}
+      lineage={lineageOffered(document) ? <LineageDoor projectId={project.project_id} document={document} /> : null} />
   )
   return (
     <div className={clsx(outline.length > 0 && view.outline.on && 'lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-6')}>

@@ -101,4 +101,16 @@ describe('EvidenceCards', () => {
     renderCards({ titled: false })
     expect(screen.queryByRole('heading', { name: 'Evidence' })).not.toBeInTheDocument()
   })
+
+  it('puts the page\u2019s Lineage door beside "Show all", in one row of two buttons', () => {
+    renderCards({ feedbackIds: ['a', 'b', 'c', 'd', 'e', 'f'], lineage: <button type="button">Lineage</button> })
+    const row = screen.getByRole('button', { name: 'Lineage' }).parentElement
+    if (row === null) throw new Error('no row')
+    expect(within(row).getAllByRole('button').map((button) => button.textContent)).toStrictEqual(['Show all (6)', 'Lineage'])
+  })
+
+  it('shows the Lineage door even with no review to show, for a document that only cites inline', () => {
+    renderCards({ lineage: <button type="button">Lineage</button> })
+    expect(screen.getByRole('button', { name: 'Lineage' })).toBeInTheDocument()
+  })
 })
