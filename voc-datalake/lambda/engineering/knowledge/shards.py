@@ -8,7 +8,7 @@ are ``history_window`` commits and ``pr_page`` pull requests (the broker's ``HIS
 ``max_seconds`` on one shard (``runtime/harness/knowledge_tools.py`` ``shard_timed``).
 
 (8.00.00) The one-model-call map step that cut a package here into byte-bounded shards and mapped each cut
-(``mapper.py``, ``file_shards``, ``history_shards``, ``pull_request_shards``, a 48 KB byte budget) is gone with
+(``mapper.py``, ``file_shards``, ``history_shards``, ``pull_request_shards``, a 48 KB byte budget) was removed with
 ``understand_package``, its last caller: the mapper agents map in their sessions.
 """
 from __future__ import annotations

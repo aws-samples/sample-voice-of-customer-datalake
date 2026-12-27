@@ -156,7 +156,7 @@ def parse_notes(text: str, package: str, rules: CitationRules, packages: Collect
 
     What the note may cite is ``rules``' own: with the shard's reads as its rules, a note citing only code outside the
     shard keeps no citation and is dropped. (8.00.00: ``root_is_own``, which took a root ``.`` label as the shard's
-    package, left with the one-call map step, its only user; the run's end relabels a mapper's root notes itself,
+    package, was removed with the one-call map step, its only user; the run's end relabels a mapper's root notes itself,
     runtime/understand_end.py.)"""
     notes: list[Note] = []
     dropped: dict[str, int] = {}

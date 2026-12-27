@@ -127,10 +127,11 @@ def _answered(text: str, held: str) -> Entities:
     return Entities(_listed(answer, 'names', held), _listed(answer, 'addresses', held))
 
 
-def model_entities(texts: Iterable[str], language: str | None, *,
-                   call: ModelCall = enrichment_model_call) -> Entities:
-    """The names and addresses the enrichment model finds in ``texts`` (only strings they hold); raises
-    ``EntityModelFailed`` (counted) when a call fails or its answer is not the object asked for."""
+def model_entities(texts: Iterable[str], language: str | None, *, call: ModelCall | None = None) -> Entities:
+    """The names and addresses the enrichment model finds in ``texts`` (only strings they hold), through ``call``
+    (``enrichment_model_call`` when none is given, resolved at the call so a reader of ``needs_model`` alone imports no
+    model call); raises ``EntityModelFailed`` (counted) when a call fails or its answer is not the object asked for."""
+    call = call or enrichment_model_call
     found = Entities()
     for chunk in _chunks(texts):
         prompt = f'Language: {language or "unknown"}\n<feedback>\n{neutralise_tags(chunk)}\n</feedback>'
@@ -165,8 +166,7 @@ def redact_entities(value: object, entities: Entities, limit: int | None = None)
     return value
 
 
-def model_redacted_message(message: Mapping[str, Any], *,
-                           call: ModelCall = enrichment_model_call) -> dict[str, Any]:
+def model_redacted_message(message: Mapping[str, Any], *, call: ModelCall | None = None) -> dict[str, Any]:
     """A policed queue message's texts (``text``, ``title``, every metadata string) through the model's pass, in the
     message's ``language``, each cut to the queue schema's bound; ``EntityModelFailed`` when the pass fails."""
     raw = message.get('language')

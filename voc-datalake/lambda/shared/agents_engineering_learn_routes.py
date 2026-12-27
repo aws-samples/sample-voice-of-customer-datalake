@@ -183,7 +183,7 @@ def start_cross_run_learn():
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     flow = str(body['flow'])
-    if os.environ.get(CROSS_RUN_LEARN_ENV, 'weekly') == 'off':
+    if os.environ.get(CROSS_RUN_LEARN_ENV, '') == 'off':   # (unset: weekly, the default)
         return json_response(409, {'error': LEARN_OFF, 'code': 'learn_off'})
     week = cross_run.week_of(datetime.now(UTC))
     try:

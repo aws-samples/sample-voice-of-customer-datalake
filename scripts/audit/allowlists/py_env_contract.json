@@ -257,6 +257,81 @@
       "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_WORKSPACE",
       "kind": "read-never-set",
       "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). (8.00.00: the delete reaches the module through the engineering credentials sweep, shared/engineering_parameters.py.)"
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart*::ENGINEERING_REACTIONS_*",
+      "kind": "read-never-set",
+      "reason": "voc-engineering-start shares the runtime's module (engineering/runtime/handler.py), whose action table names every action the runtime takes, so the name-based graph reaches them all; start answers only its own actions (start_run with launch=False, a stop, a restart, a checked signal, publish_docs, raise_caps) and hands learn_now and the Kiro listing on to voc-engineering-runtime by invoke, refusing every other action before anything is read (its _start). An ended run's reactions schedule (retrospective -> _reactions_at_end -> _schedule_reactions) is the supervisor's, which engineering-reactions.ts gives the group, the role and the delay."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart*::ENGINEERING_REPORTS_FUNCTION",
+      "kind": "read-never-set",
+      "reason": "voc-engineering-start shares the runtime's module (engineering/runtime/handler.py), whose action table names every action the runtime takes, so the name-based graph reaches them all; start answers only its own actions (start_run with launch=False, a stop, a restart, a checked signal, publish_docs, raise_caps) and hands learn_now and the Kiro listing on to voc-engineering-runtime by invoke, refusing every other action before anything is read (its _start). The learning loop's report ask (retrospective -> _learn_from -> _ask_reports) is the supervisor's (engineering-bus.ts gives it the reports function)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart*::ENGINEERING_PROPOSALS_FUNCTION",
+      "kind": "read-never-set",
+      "reason": "voc-engineering-start shares the runtime's module (engineering/runtime/handler.py), whose action table names every action the runtime takes, so the name-based graph reaches them all; start answers only its own actions (start_run with launch=False, a stop, a restart, a checked signal, publish_docs, raise_caps) and hands learn_now and the Kiro listing on to voc-engineering-runtime by invoke, refusing every other action before anything is read (its _start). The cross-run Learn pass (learn_cross_run -> _cross_run -> proposals/stores.py proposal_writer) runs on the supervisor, the proposals writer's one invoker (engineering-proposals.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart*::ENGINEERING_BENCHMARK_CASES",
+      "kind": "read-never-set-fatal",
+      "reason": "voc-engineering-start shares the runtime's module (engineering/runtime/handler.py), whose action table names every action the runtime takes, so the name-based graph reaches them all; start answers only its own actions (start_run with launch=False, a stop, a restart, a checked signal, publish_docs, raise_caps) and hands learn_now and the Kiro listing on to voc-engineering-runtime by invoke, refusing every other action before anything is read (its _start). The learning loop's benchmark step (retrospective -> _learn_from -> _learning) runs on the supervisor, which engineering-runtime.ts gives the cases bucket; start never reaches the read."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart*::WORKSPACE_*",
+      "kind": "read-never-set",
+      "reason": "voc-engineering-start shares the runtime's module (engineering/runtime/handler.py), whose action table names every action the runtime takes, so the name-based graph reaches them all; start answers only its own actions (start_run with launch=False, a stop, a restart, a checked signal, publish_docs, raise_caps) and hands learn_now and the Kiro listing on to voc-engineering-runtime by invoke, refusing every other action before anything is read (its _start). The coach's bounded Bedrock client (engineering/coach/model.py bounded_client -> shared/model_config.py scope_bedrock_client -> workspace_token_cap.py) serves the learning loop on the supervisor; start makes no model call."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart*::PII_COMPREHEND",
+      "kind": "read-never-set",
+      "reason": "voc-engineering-start shares the runtime's module (engineering/runtime/handler.py), whose action table names every action the runtime takes, so the name-based graph reaches them all; start answers only its own actions (start_run with launch=False, a stop, a restart, a checked signal, publish_docs, raise_caps) and hands learn_now and the Kiro listing on to voc-engineering-runtime by invoke, refusing every other action before anything is read (its _start). Its repository memory reads knowledge notes through knowledge/notes.py safe_text, redact_text without a language, so Comprehend never runs; no Comprehend grant on it."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringDelivery*::ENGINEERING_SETTINGS_TABLE",
+      "kind": "read-never-set-fatal",
+      "reason": "voc-engineering-delivery shares the runtime's code; the name-based graph reaches a launch (handler.launch -> _launch_model -> _kiro_listed, which reads it) from _continuation_generation's fill ahead (_fill_unless_under_way -> _fill_later -> launch_coordinator), a path the delivery never takes: its checkout cache has no writer (see its ENGINEERING_EXTRA_EGRESS entry)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringSupervisor*::REALTIME_HTTP_DNS",
+      "kind": "read-never-set",
+      "reason": "The runtime ends a Kiro models listing by invoking the bus router (handler.py _tell_kiro_listing_ended, action kiro_listing_ended), which publishes the notice; the action's name, live in the runtime, makes the name-based graph reach engineering/bus/notices.py kiro_listing_ended, which the runtime never calls."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringProposals*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringProposals*::PII_COMPREHEND",
+      "kind": "read-never-set",
+      "reason": "The proposals writer's lessons go through agent memory's statement hygiene (agent_memory/model.py clean_statement calls redact_text without a language, so Comprehend never runs); no Comprehend grant on it. Only with the engineering agents (on by default, off with -c engineeringAgents=false)."
+    },
+    {
+      "key": "VocProcessingStack/AggregatesCheckWorkerAggregatesCheck*::IDEMPOTENCY_TABLE",
+      "kind": "read-never-set",
+      "reason": "Read at import by lambda/aggregator/handler.py, whose counter rows the recount and the rebuild reuse (shared/aggregate_rebuild.py aggregator_module, as scripts/retention/rebuild_aggregates.py does); neither writes a stream claim, so the '' default is never used."
+    },
+    {
+      "key": "VocProcessingStack/AggregatesRebuildWorkerAggregatesRebuild*::IDEMPOTENCY_TABLE",
+      "kind": "read-never-set",
+      "reason": "Read at import by lambda/aggregator/handler.py, whose counter rows the recount and the rebuild reuse (shared/aggregate_rebuild.py aggregator_module, as scripts/retention/rebuild_aggregates.py does); neither writes a stream claim, so the '' default is never used."
+    },
+    {
+      "key": "VocProcessingStack/AgentRuntimeAgentNodes*::WORKSPACES_TABLE",
+      "kind": "read-never-set",
+      "reason": "Reached by name only: shared/project_request_scope.py's routes helper workspace_members (request_workspace.current_members), which no agent node calls; the nodes act in a workspace through the domain APIs they invoke, which read the membership themselves."
+    },
+    {
+      "key": "VocProcessingStack/RetentionWorkerRetention*::DIGEST_KEY_PARAMETER",
+      "kind": "read-never-set",
+      "reason": "Reached by import only: the +1 records' id replacement (jobs/retention/support_audit_ids.py) imports shared/feature_requests_store.py, which imports shared/deployment_digest.py (its key reader cached at import); the erasure re-keys with its own job secret (erased_support_id), never the deployment's digest key, so retention reads no parameter."
+    },
+    {
+      "key": "VocProcessingStack/RetentionWorkerRetention*::WORKSPACE_*",
+      "kind": "read-never-set",
+      "reason": "Reached by name only: an erasure that redacts a memory queues its re-embedding (shared/memory_reembed.py request, kind 'reembed'), whose live name makes the graph reach shared/memory_store.py reembed and its Bedrock embedding; the memory extractor embeds it, retention makes no model call."
     }
   ]
 }

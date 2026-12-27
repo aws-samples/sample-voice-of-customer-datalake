@@ -31,6 +31,46 @@
     {
       "key": "lambda/shared/mcp_protocol.py::UnsupportedProtocolVersionError",
       "reason": "an error name of the MCP specification (-32022), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::InputTokenCount_Global",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::OutputTokenCount_Global",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::CacheReadInputTokenCount_Global",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::CacheWriteInputTokenCount_Global",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::input_tokens_long_ctx",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::output_tokens_long_ctx",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::cache_read_tokens_long_ctx",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::cache_write_tokens_long_ctx",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::created_image",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
+    },
+    {
+      "key": "lambda/shared/model_prices.py::SD3.5LargeV1",
+      "reason": "a usage type of the AWS Price List API, the source the module's prices were read from (its comment says where and when), not a repo symbol"
     }
   ]
 }

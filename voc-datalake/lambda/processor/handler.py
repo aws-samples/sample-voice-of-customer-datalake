@@ -221,7 +221,7 @@ ENRICHMENT_CONCURRENCY = int(os.environ.get('ENRICHMENT_CONCURRENCY', DEFAULT_EN
 # (8.00.00, G177) The processing queue's dead-letter maxReceiveCount (lib/stacks/processing-stack-consolidated.ts): on
 # a record's last receive an enrichment outage stores the item pending instead of raising (shared/enrichment_pending.py).
 # 0 (unset): never the last receive, every outage raises as before.
-MAX_RECEIVE_COUNT = int(os.environ.get('MAX_RECEIVE_COUNT', '0'))
+MAX_RECEIVE_COUNT = int(os.environ.get('MAX_RECEIVE_COUNT', '') or 0)
 
 feedback_table = dynamodb.Table(FEEDBACK_TABLE)
 aggregates_table = dynamodb.Table(AGGREGATES_TABLE)

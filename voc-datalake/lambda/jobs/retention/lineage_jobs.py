@@ -31,7 +31,8 @@ from shared.ws_repo import WorkspaceScope
 STORE_JOBS: Final = 'jobs'
 #: The id lists a result's persona carries (lineage.py ``ID_FIELDS``, the persona rows' own).
 ID_FIELDS: Final = (INPUT_FEEDBACK_IDS_FIELD, EVIDENCE_FEEDBACK_IDS_FIELD, INPUT_FEATURE_REQUEST_IDS_FIELD)
-#: The attributes a page reads and an update names, with the key (lib/stacks/retention-lineage-jobs.ts grants these).
+#: The attributes a page reads and an update names, with the key (lib/stacks/retention-review-copies.ts
+#: ``JOB_RESULT_ATTRIBUTES`` grants these; test_lineage_fields.py holds the two equal).
 JOB_ATTRIBUTES: Final = ('pk', 'sk', 'result')
 PAGE_SIZE: Final = 100
 _JOB_PREFIX: Final = 'JOB#'

@@ -12,7 +12,7 @@ end builds it from the mapper's
 listing of its package (runtime/listing.py: the files, their sizes and their line counts as the mapper numbers lines,
 ``lines``), and a listing that is not ``complete`` never says a path is gone.
 
-(8.00.00) Before, this module also held ``understand_package``, the map step run in one process with a model client of
+(8.00.00) This module once held ``understand_package``, the map step run in one process with a model client of
 its own and a publish from inside the session, which the agent's role cannot do; nothing ran it, and the flow's mapper
 agent and the run's end do that work, so it is gone.
 """
