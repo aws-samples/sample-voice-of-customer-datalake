@@ -85,8 +85,8 @@ def _invariants(flow: Flow, plan: Plan) -> None:
             assert all(status in COMPLETE | {SKIPPED} for status in before), (step_id, before)
         if state.status in LIVE:
             # (no roles: a map or a coordinator's step, a step after a map with every shard under way, a gate whose
-            # verdict is not read yet)
-            assert state.roles or flow.steps[step_id].type in {'map', 'agent', 'quality_gate'}
+            # verdict is not read yet, and since 8.00.00 the platform's own steps, memory and learning_loop)
+            assert state.roles or flow.steps[step_id].type in {'map', 'agent', 'quality_gate', *PLATFORM_STEPS}
     halted = [state for state in plan.steps.values() if state.status in HALTED]
     if halted:
         assert (plan.outcome, plan.at, plan.decision_point) == (AT_A_PERSON, halted[0].step, f'flow:{halted[0].step}')

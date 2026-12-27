@@ -616,7 +616,8 @@ def test_the_shards_cap_holds_the_runs_the_flows_and_their_calibration_record():
 # ── the final go's skill ───────────────────────────────────────────────────────────────────────────────────────────
 
 def test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal():
-    """The final go's skill (version 9): the gate record read with no key before a GO; every page of
+    """The final go's skill (version 9; 10 since 8.00.00, naming read_file's pages): the gate record read with no key
+    before a GO; every page of
     ``read_findings``, read last; a refusal past a cap is a NO-GO quoting it, never "no finding"; an error it gave
     for a wrong argument or a failed store is asked again."""
     from engineering.skills.templates import bundled
@@ -625,4 +626,4 @@ def test_the_final_gos_skill_reads_every_page_and_writes_no_go_on_any_refusal():
     text = json.dumps(template.record)
     assert ('a GO is refused before you read it' in text, 'every page of `read_findings`' in text,
             'refuses, for any reason it gives past a cap' in text, 'refused read is never \\"no' in text,
-            'is answered as an error: ask again' in text, template.version) == (True, True, True, True, True, 9)
+            'is answered as an error: ask again' in text, template.version) == (True, True, True, True, True, 10)

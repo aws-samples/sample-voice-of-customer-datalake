@@ -85,7 +85,7 @@ def test_a_goal_reports_markdown_says_both(client: Any) -> None:
     assert '### What the agents learned' in markdown
     assert 'proposed v4' in markdown
     assert '### What improved since the last run' in markdown
-    assert 'fixer@2: 100% passed' in markdown
+    assert '`fixer@2`: 100% passed' in markdown   # (the version as text.cell writes it: a code span)
 
 
 def _task(task_id: str, role: str, keys: list[str], state: str = 'done',
