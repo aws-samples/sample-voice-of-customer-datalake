@@ -4,8 +4,8 @@ Once voc-projects expires rows on ``ttl`` (lib/stacks/core-stack.ts), DynamoDB d
 passed. Every writer of a ``ttl`` there means it to expire (the test of ``ProjectsTable``'s TTL in
 lib/stacks/core-stack.test.ts names them), but an item written by hand or by an old release would go too. This
 script, run on the live table before that deploy, says what would: each kind of row with a ``ttl``
-(``kind_of``: a review link, its routing row, a reviewer's rate row, a verification fixture's row, a workspace's of
-each), how many there are, how many have passed (DynamoDB will remove those first) and how many it never sweeps: a
+(``kind_of``: a review link, its routing row, its series' pointer (8.00.00), a reviewer's rate row, a verification
+fixture's row, a workspace's of each), how many there are, how many have passed (DynamoDB will remove those first) and how many it never sweeps: a
 ``ttl`` that is no number, more than five years past, or zero or below (those stay). A row of any other kind is counted under the shape of its keys
 alone (``other:{pk prefix}|{sk prefix}``, each an upper-case word or ``?``), so an unexpected kind is seen, and
 told apart (a project's ``META`` from a document row), without naming an id. A ``ttl`` in milliseconds is counted
@@ -58,6 +58,8 @@ def kind_of(item: Mapping[str, Any]) -> str:
         scope, pk = 'workspace_', pk[len(WORKSPACE_PREFIX):].partition('#')[2]
     if pk.startswith('DOCSHARE#') and sk == 'META':
         kind = 'review_link_route' if 'workspace_id' in item else 'review_link'
+    elif pk.startswith('DCOMMENTS#') and sk == 'SHARE':
+        kind = 'review_link_pointer'   # (8.00.00, G78) a series' pointer, expiring with its link
     elif pk.startswith('DCRATE#'):
         kind = 'reviewer_rate'
     elif pk.startswith(f'PROJECT#{VERIFICATION_FIXTURE_PROJECT_PREFIX}'):

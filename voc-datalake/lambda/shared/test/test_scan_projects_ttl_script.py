@@ -132,3 +132,13 @@ def test_a_page_cap_under_one_is_refused():
         'an-id-sort-key-never-shown'])
 def test_a_row_of_another_kind_is_counted_by_its_keys_shape_alone(item, kind):
     assert scan.kind_of(item) == kind
+
+
+@pytest.mark.parametrize(('item', 'kind'), [
+    ({'pk': 'DCOMMENTS#p1#ser_x', 'sk': 'SHARE', 'ttl': NOW}, 'review_link_pointer'),
+    ({'pk': f'WS#{WS}#DCOMMENTS#p1#ser_x', 'sk': 'SHARE', 'ttl': NOW}, 'workspace_review_link_pointer'),
+    ({'pk': 'DCOMMENTS#p1#ser_x', 'sk': 'C#dc_1'}, 'other:DCOMMENTS#|C#'),
+], ids=['a-series-pointer', 'a-workspaces-series-pointer', 'a-thread-is-no-pointer'])
+def test_a_series_pointer_expiring_with_its_link_is_its_own_kind(item, kind):
+    """(8.00.00, G78) The series' ``SHARE`` pointer holds an active link's id and expires with the link."""
+    assert scan.kind_of(item) == kind
