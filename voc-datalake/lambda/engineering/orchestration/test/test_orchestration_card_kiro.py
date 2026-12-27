@@ -1,6 +1,7 @@
 """(7.615.00, slice D2a; the models note's section 6, voc-lead's 04:55) Each launchable card's Kiro defaults,
-``model.kiro: {main, backup}`` in Kiro's names, by the note's table; the judgement seats on Opus 5.5 then Sonnet 5.5
-until the owner settles Fable on Kiro (``model_choice.native_only`` holds meanwhile). Carried into the role's bundle
+``model.kiro: {main, backup}`` in Kiro's names, by the note's table; the judgement seats on Opus 5.5 then Sonnet 5.5,
+never Fable: a seat on Kiro runs Fable through "Use Fable for the judgement seats" (engineering/judgement_fable.py, the
+listed Fable; settled 2026-12-26), never by its card. Carried into the role's bundle
 record beside its digest, never in it: a deployment's default, not the template's behaviour. A card's Kiro main is
 never its backup, and a launchable card names both."""
 from __future__ import annotations

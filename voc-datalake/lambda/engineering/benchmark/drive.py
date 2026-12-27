@@ -20,18 +20,20 @@ a bundle's skills) on the benchmark's cases, each session on a metered Converse 
   (``worst_call_usd``: the request's bytes as input tokens with a margin, and its own ``maxTokens`` as output, at its
   profile's price) is refused (``CapReached``: the send never goes) when it would take this command past
   ``--cap-usd`` or the ledger past ``--total-cap-usd`` (at most ``COMPARISON_CAP_USD``), and so is a call to a model
-  with no price or no output cap (a call makes up to 8 sends: botocore's 8 attempts). A send whose input, estimated
-  from the last answer's measured tokens, would pass ``LONG_CONTEXT_TOKENS`` is never sent and caps its session
-  alone. The model's client failing (its credentials, its access, a fault after its retries) stops the command: the
-  session ends ``error``, not counted as the arm's (``stopped`` names it); the harness's read timeout is the arm's
-  own (``failed``, the command going on). A send answered as a throttle settles at $0 (refused before the model
-  ran), and so does a call Bedrock's client failed before its first send (its
+  with no price or no output cap (a call makes up to 8 sends: botocore's 8 attempts). (8.00.00) Every send is priced
+  by its model's long-context tier (``caps.TokenPrices.for_call``, the rule of shared/model_prices.py
+  ``past_threshold``): its worst case past the tier's threshold at the tier's figures, its answer by its own measured
+  input; Haiku 5.5's tier alone (its Amazon Bedrock model card: prompts over 100,000 tokens; the other models' cards
+  name none), ``us.`` too (``comparison_prices``). The model's client failing (its credentials, its access, a fault
+  after its retries) stops the command: the session ends ``error``, not counted as the arm's (``stopped`` names it);
+  the harness's read timeout is the arm's own (``failed``, the command going on). A send answered as a throttle
+  settles at $0 (refused before the model ran), and so does a call Bedrock's client failed before its first send (its
   credentials); the call's answer settles its last send at its own usage, priced by ``caps.token_usd``
-  (``comparison_prices``: the tree's global rows, ``us.`` 10% more); every other send settles at its worst case (it
-  may have been billed), and so does a reservation a crash left. An answer with no usage, one whose usage passed its
-  bound, or one reporting cache tokens stops the command. Once the command stops, no session starts again: the rest
-  are listed ``unfinished``. **The cap holds over the commands that name one ledger**, each send within its bound
-  (checked after every answer: one past it stops the command): a comparison is one ledger.
+  (``comparison_prices``: the tree's global rows and long-context tiers, ``us.`` 10% more); every other send settles
+  at its worst case (it may have been billed), and so does a reservation a crash left. An answer with no usage, one
+  whose usage passed its bound, or one reporting cache tokens stops the command. Once the command stops, no session
+  starts again: the rest are listed ``unfinished``. **The cap holds over the commands that name one ledger**, each
+  send within its bound (checked after every answer: one past it stops the command): a comparison is one ledger.
 - **What it writes** (``--out``, ``voc-bench-run/1``, after every session, replaced whole and never through a link):
   the tree's commit, whether it had changes and the sha256 of ``RUN_CODE``'s changes (None when git cannot say),
   the tree again at the command's end (``tree_after``), the ledger and what it held at the start, whether it was
@@ -45,6 +47,16 @@ a bundle's skills) on the benchmark's cases, each session on a metered Converse 
   the spend; the unfinished; what this run can and cannot say (``limits``, from its plan and both arms' bundles).
 - **``--models fake``** answers every call at once with no tool and no tokens, and builds no Bedrock client: a $0
   rehearsal that each skill builds with its tools, each fixture copies and each check runs (no tool is called).
+- **Converse, uncached, by design (8.00.00).** The agents' sessions put prompt cache points and stream
+  (harness/main.py ``adapter_for``: ``caching.py``, ``stream.py``); the benchmark's candidate does neither
+  (``candidate.SkillCandidate`` builds the loop's ``ConverseAdapter`` with its defaults), here and in the runtime's
+  benchmark step alike, and this meter holds to it: a cache point in a request, or cache tokens in an answer, stop the
+  command, and the client has no ConverseStream, so a streamed send can never go unreserved. Why: the verdict compares
+  two skill versions on one loop, and neither a cache point nor a stream changes what the model reads or answers (a
+  stream is rebuilt into Converse's answer), so both arms are measured alike; and this meter reserves each send at its
+  worst case before botocore's Converse send and settles it at that send's one answer, which a cache write (billed
+  above the input rate) and a stream (its usage in its last event, none when it is cut) would not keep exact. Its
+  dollars are the benchmark's own bill at uncached input, then, not what a caching agent session pays for the work.
 
 **The checks run model-written code on this machine** (``runner.py``: not a sandbox; the check's environment is
 emptied, its file system and network are not, and a process of the same user can read this command's environment).
@@ -86,9 +98,10 @@ from pathlib import Path
 from typing import Any, Final, Self
 
 from engineering.benchmark.candidate import SkillCandidate
-from engineering.benchmark.cases import Case, CommandCheck, load_suite
+from engineering.benchmark.cases import ROLE_OF, Case, CommandCheck, load_suite
 from engineering.benchmark.runner import CaseResult, Tools, run_case
-from engineering.runtime.caps import DEFAULT_TOKEN_PRICES, TokenPrice, TokenPrices, token_usd
+from engineering.runtime.caps import (DEFAULT_LONG_CONTEXT, DEFAULT_TOKEN_PRICES, LongContextPrice, TokenPrice,
+                                      TokenPrices, token_usd)
 from engineering.runtime.harness.converse_loop import CLAUDE_THINKING, ModelTimedOut
 from engineering.runtime.harness.main import HEARTBEAT_SECONDS, bedrock_client
 from engineering.runtime.harness.model_wait import ModelWait
@@ -97,8 +110,6 @@ from shared.carried_values import is_count
 from shared.model_quota_store import THROTTLE_CODES  # (a send answered so was refused before the model ran)
 from shared.system_log_sources import ACCOUNT_ID
 
-#: The role a case of each kind runs (the benchmark's three: candidate.py's tests run the same).
-ROLE_OF: Final[Mapping[str, str]] = {'bug': 'fixer', 'feature': 'builder', 'review': 'pr-reviewer'}
 ARMS: Final = ('a', 'old')
 RUN_SCHEMA: Final = 'voc-bench-run/1'
 MAX_REPEATS: Final = 3
@@ -107,8 +118,6 @@ COMPARISON_CAP_USD: Final = Decimal(150)
 #: A send's input tokens are at most its request's UTF-8 bytes (a token spans at least one byte), plus this margin for
 #: what the service adds around them (the tool schemas' framing, the roles). Checked after every answer.
 INPUT_MARGIN_TOKENS: Final = 10_000
-#: Past this many input tokens a send may be billed at a long-context price the tree's rows do not hold: refused.
-LONG_CONTEXT_TOKENS: Final = 200_000
 EXIT_REFUSED: Final = 2
 EXIT_STOPPED: Final = 4
 #: Arm Old: the bundle as it was before the engineering model plan (the parent of train 61's 4bacbe969), and its
@@ -118,7 +127,9 @@ OLD_BUNDLE_PATH: Final = 'voc-datalake/templates/orchestration/bundle.json'
 OLD_BUNDLE_SHA256: Final = 'b5f6e5a189d043b337d2abba6903aa77c43f0b8c8bc2c5367e57060e9bbf564d'
 GIT_SECONDS: Final = 60
 #: The Price List's in-region (``us.``) rows are its global ones plus 10% (AmazonBedrockFoundationModels, us-west-2,
-#: on-demand, read by the Mac VoC on 2026-12-17): a call is priced by the profile it was sent through.
+#: on-demand, read by the Mac VoC on 2026-12-17; read again on 2026-12-26 for the nine Claude models, Haiku 5.5's
+#: long-context rows too: in-region 0.55 / 2.75 / 0.055 / 0.6875 against global 0.50 / 2.50 / 0.05 / 0.625): a call
+#: is priced by the profile it was sent through.
 US_PREMIUM: Final = Decimal('1.1')
 ENDINGS: Final = ('done', 'paused', 'failed', 'capped', 'error')
 #: How ``runner.run_case`` says this machine could not run a case's check (a full disk, a missing tool).
@@ -132,15 +143,26 @@ class CapReached(Exception):
     """A send refused before it went (a cap, a model with no price or output cap), or the command stopped."""
 
 
-def comparison_prices(base: Mapping[str, TokenPrice] = DEFAULT_TOKEN_PRICES) -> TokenPrices:
+def _in_region(price: TokenPrice) -> TokenPrice:
+    """``price`` on the in-region (``us.``) profile: each part ``US_PREMIUM`` more."""
+    return TokenPrice(*(getattr(price, part) * US_PREMIUM for part in _PARTS))
+
+
+def comparison_prices(base: Mapping[str, TokenPrice] = DEFAULT_TOKEN_PRICES,
+                      long_context: Mapping[str, LongContextPrice] = DEFAULT_LONG_CONTEXT) -> TokenPrices:
     """The tree's prices (``caps.DEFAULT_TOKEN_PRICES``, the global profiles'), and for each its in-region profile's
-    (``us.``, ``US_PREMIUM`` more): only these models are priced, so only these are ever called."""
-    rows = dict(base)
+    (``us.``, ``US_PREMIUM`` more): only these models are priced, so only these are ever called. (8.00.00) With their
+    long-context tiers (``caps.DEFAULT_LONG_CONTEXT``, shared/model_prices.py's: Haiku 5.5's, past 100,000 prompt
+    tokens), each ``us.`` profile's at the same threshold and ``US_PREMIUM`` more, so a send is priced by its tier on
+    either profile (``TokenPrices.for_call``)."""
+    rows, tiers = dict(base), {model: tier for model, tier in long_context.items() if model in base}
     for model, price in base.items():
         if model.startswith('global.'):
-            rows[f'us.{model.removeprefix("global.")}'] = TokenPrice(
-                *(getattr(price, part) * US_PREMIUM for part in _PARTS))
-    return TokenPrices(rows)
+            in_region = f'us.{model.removeprefix("global.")}'
+            rows[in_region] = _in_region(price)
+            if (tier := long_context.get(model)) is not None:
+                tiers[in_region] = LongContextPrice(tier.from_tokens, _in_region(tier.price))
+    return TokenPrices(rows, tiers)
 
 
 def _git(repository: Path, *argv: str) -> subprocess.CompletedProcess[bytes]:
@@ -317,7 +339,9 @@ def _output_cap(request: Mapping[str, Any]) -> int | None:
 
 def worst_call_usd(prices: TokenPrices, model: str, request: Mapping[str, Any]) -> Decimal | None:
     """The most one send of ``request`` can cost: its bytes as input tokens with ``INPUT_MARGIN_TOKENS``, and its own
-    output cap (``inferenceConfig.maxTokens``), at ``model``'s price; None without an output cap."""
+    output cap (``inferenceConfig.maxTokens``), at ``model``'s price for that input (``token_usd``: its long-context
+    tier's figures once that input passes the tier's threshold, so a send that could be billed past it is reserved so);
+    None without an output cap."""
     cap = _output_cap(request)
     return None if cap is None else token_usd(prices, model, _size(request) + INPUT_MARGIN_TOKENS, cap)
 
@@ -622,21 +646,6 @@ class Metered:
     throttles: int = 0
     capped: bool = False
     errored: str = ''
-    #: The last answered request's bytes, measured input tokens and model (the next send's input is estimated from
-    #: them).
-    last_size: int = 0
-    last_input: int | None = None
-    last_model: str = ''
-
-    def input_estimate(self, request: Mapping[str, Any]) -> int:
-        """The send's input tokens, as near as can be told before it goes: the last answer's measured input plus the
-        bytes added since (each at most a token) and the margin, while the conversation only grows on one model; the
-        request's bytes and the margin before any answer, or once the model or the conversation changed (a fallback's
-        new conversation, its own tokenizer)."""
-        size = _size(request)
-        if self.last_input is None or request.get('modelId') != self.last_model or size < self.last_size:
-            return size + INPUT_MARGIN_TOKENS
-        return self.last_input + (size - self.last_size) + INPUT_MARGIN_TOKENS
 
     def converse(self, **request: Any) -> dict[str, Any]:
         model = str(request.get('modelId', ''))
@@ -645,13 +654,9 @@ class Metered:
             self.capped = True
             self.ledger.stop(f'a request field the meter does not price ({", ".join(unknown)}), never sent')
             raise CapReached(self.ledger.refused)
-        if self.input_estimate(request) > LONG_CONTEXT_TOKENS:
-            # (past it a long-context price may apply that the tree's rows do not hold: never sent; this session
-            # alone stops, as the loop's own input limit would have)
-            self.capped = True
-            raise CapReached(f'a send of more than {LONG_CONTEXT_TOKENS} input tokens, never sent: the prices hold no '
-                             'long-context row')
-        # (a model with no row would be priced at the dearest listed, which may be below its own: never sent)
+        # (its worst case priced by its model's long-context tier, 8.00.00: a send whose bytes and margin pass the
+        # tier's threshold is reserved at the tier's figures; a model with no row would be priced at the dearest
+        # listed, which may be below its own: never sent)
         bound = worst_call_usd(self.prices, model, request) if model in self.prices.prices else None
         try:
             first = self.ledger.reserve(bound, self.label)
@@ -695,7 +700,6 @@ class Metered:
         self._count(call)
         if self.ledger.refused:   # (the meter stopped on this answer or its ledger: the meter's, never the arm's)
             self.capped = True
-        self.last_size, self.last_input, self.last_model = _size(request), tokens.get('tokens_in'), model
         return answer
 
     def _count(self, call: Call) -> None:
@@ -704,9 +708,10 @@ class Metered:
 
     def _answered(self, answer: object, request: Mapping[str, Any], model: str,
                   bound: Decimal) -> tuple[Decimal, dict[str, int]]:
-        """What the answering send cost, and its tokens; the command stopped when its usage is missing or not counts,
-        passed the bound (at its usage, past the bound), or reports cache tokens or long-context input (each at its
-        worst case at least)."""
+        """What the answering send cost (``token_usd``: by its model's long-context tier on its measured input, which
+        holds the whole prompt since the meter refuses every cache point), and its tokens; the command stopped when its
+        usage is missing or not counts, passed the bound (at its usage, past the bound), or reports cache tokens (at
+        its worst case at least)."""
         usage = answer.get('usage') if isinstance(answer, Mapping) else None
         counts = usage if isinstance(usage, Mapping) else {}
         tokens_in, tokens_out = counts.get('inputTokens'), counts.get('outputTokens')
@@ -723,10 +728,6 @@ class Metered:
         if tokens_in > _size(request) + INPUT_MARGIN_TOKENS or tokens_out > (_output_cap(request) or 0):
             self.ledger.stop(f'an answer used {tokens_in} in and {tokens_out} out, past its worst case: the bound '
                              'failed, and the command stops')
-        if tokens_in > LONG_CONTEXT_TOKENS:   # (a long-context price may have applied: at its worst case at least)
-            self.ledger.stop(f'an answer used {tokens_in} input tokens, past {LONG_CONTEXT_TOKENS}: a long-context '
-                             'price may apply, counted at its worst case at least, and the command stops')
-            usd = max(usd, bound)
         self.tokens_in += tokens_in
         self.tokens_out += tokens_out
         return usd, {'tokens_in': tokens_in, 'tokens_out': tokens_out}

@@ -483,7 +483,8 @@ def _renamed(gone: Sequence[Note], claims: Sequence[Note], refreshed: Collection
     stays and the refreshed one is left out and listed beside it (``Pack.reworded``), never applied. One to one: a
     kept claim takes the first such claim in the document's order, and a refreshed claim pairs once. A kept claim with
     no citation never pairs, nor one with a citation ``check`` says the refresh's commit no longer holds (with no
-    check, as at the run's end, which has no listing, the two tests decide). The document's claims, the pairs, and the
+    check, as at a run's end whose mappers listed nothing (8.00.00: a mapper's listing gives one), the two tests
+    decide). The document's claims, the pairs, and the
     claims still gone."""
     taken: set[str] = set()
     pairs: list[Flagged] = []

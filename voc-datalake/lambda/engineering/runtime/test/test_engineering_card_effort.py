@@ -77,7 +77,7 @@ def test_the_harness_runs_converse_at_the_effort_its_argv_names(monkeypatch):
     made: list[tuple[str, str | None]] = []
 
     class Adapter:
-        def __init__(self, _client: object, model_id: str, *, effort: str | None = None) -> None:
+        def __init__(self, _client: object, model_id: str, *, effort: str | None = None, **_: object) -> None:
             made.append((model_id, effort))
 
     monkeypatch.setattr(harness_main, 'ConverseAdapter', Adapter)

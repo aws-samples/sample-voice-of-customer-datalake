@@ -11,9 +11,11 @@
  * function's role write to its own group only (lib/utils/lambda-log-grants.ts: CreateLogStream + PutLogEvents on
  * that group, in place of the AWSLambdaBasicExecutionRole managed policy, cdk-nag AwsSolutions-IAM4).
  *
- * Not reachable: the cross-region export reader/writer providers (`crossRegionReferences`), which CDK adds
- * while synthesizing, after aspects ran. They run only during a deploy; their `/aws/lambda/...` groups need
- * a one-time `aws logs put-retention-policy` (docs/deployment.md).
+ * The cross-region export reader/writer providers (`crossRegionReferences`) are added while CDK resolves the
+ * references between stacks, after the aspects ran but before it validates the tree. The aspect therefore also
+ * registers a validation on every stack, which reports nothing and gives such a late function its group the same way
+ * (CDK's own CustomResourceProvider finishes its roles from a validation too). Until 8.00.00 their
+ * `/aws/lambda/...` groups had no retention and needed a manual `aws logs put-retention-policy`.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -39,8 +41,55 @@ function withoutLogGroup(node: IConstruct): cdk.CfnResource | undefined {
   return cdk.CfnResource.isCfnResource(node) && node.cfnResourceType === 'AWS::Lambda::Function' ? node : undefined;
 }
 
+/** The functions already given a group: the group is set as an override, which `withoutLogGroup` cannot see. */
+const given = new WeakSet<cdk.CfnResource>();
+
+/**
+ * The stacks the protected-retention aspect visited (below). A group made after the aspects ran is never visited by
+ * it, so `giveLogGroup` retains it itself when its stack is one of these.
+ */
+const protectedStacks = new WeakSet<cdk.Stack>();
+
+/** Give `fn` a stack-owned log group with our retention, and let its role write to that group only. */
+function giveLogGroup(fn: cdk.CfnResource): void {
+  if (given.has(fn)) return;
+  given.add(fn);
+  // Path-unique id: several CDK providers share a short id ('Resource', 'Handler') in one stack.
+  const group = new logs.LogGroup(fn.stack, `${cdk.Names.uniqueId(fn)}LogGroup`, {
+    retention: LOG_RETENTION,
+    removalPolicy: protectedStacks.has(fn.stack) ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+  });
+  fn.addPropertyOverride('LoggingConfig.LogGroup', group.logGroupName);
+  grantOwnLogGroupWrites(fn, group.logGroupArn);
+}
+
+/** The stacks whose late functions are already watched for. */
+const watched = new WeakSet<cdk.Stack>();
+
+/**
+ * The functions CDK adds after the aspects ran (the cross-region export reader and writer, see the module comment)
+ * exist once the tree is validated: a validation on `stack` gives each of its own a group then. It finds no error.
+ */
+function watchLateFunctions(stack: cdk.Stack): void {
+  if (watched.has(stack)) return;
+  watched.add(stack);
+  stack.node.addValidation({
+    validate: () => {
+      for (const node of stack.node.findAll()) {
+        const fn = withoutLogGroup(node);
+        if (fn !== undefined && fn.stack === stack) giveLogGroup(fn);
+      }
+      return [];
+    },
+  });
+}
+
 class LambdaLogRetentionAspect implements cdk.IAspect {
   visit(node: IConstruct): void {
+    if (node instanceof cdk.Stack) {
+      watchLateFunctions(node);
+      return;
+    }
     if (node instanceof lambda.CfnFunction) {
       const named = namedLogGroupArn(node);
       if (named !== undefined) {
@@ -49,14 +98,7 @@ class LambdaLogRetentionAspect implements cdk.IAspect {
       }
     }
     const fn = withoutLogGroup(node);
-    if (fn === undefined) return;
-    // Path-unique id: several CDK providers share a short id ('Resource', 'Handler') in one stack.
-    const group = new logs.LogGroup(fn.stack, `${cdk.Names.uniqueId(fn)}LogGroup`, {
-      retention: LOG_RETENTION,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-    fn.addPropertyOverride('LoggingConfig.LogGroup', group.logGroupName);
-    grantOwnLogGroupWrites(fn, group.logGroupArn);
+    if (fn !== undefined) giveLogGroup(fn);
   }
 }
 
@@ -77,6 +119,7 @@ export function applyLambdaLogRetention(scope: IConstruct): void {
  */
 class ProtectedLogRetentionAspect implements cdk.IAspect {
   visit(node: IConstruct): void {
+    if (node instanceof cdk.Stack) protectedStacks.add(node);
     if (!(node instanceof logs.CfnLogGroup)) return;
     // Every group already gets LOG_RETENTION; this also catches a group created without it (belt and braces).
     node.retentionInDays = LOG_RETENTION;

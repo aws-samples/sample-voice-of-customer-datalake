@@ -19,6 +19,7 @@
 //   GET  …/reports    the run's reports, each with its latest version
 //   GET  …/reports/<level>/<subject>?version=   one version: {report, markdown}; 404 for no such report or version
 //   POST /agents/engineering/runs   {workflow_id, connection, commit, language, goal, issue?, model?}: admin; a run's start, answered
+//                     (8.00.00: a review run names pull_request, a whole number, in place of the commit, and no issue)
 //                     202 with the sample run (written, its coordinator's launch under way) (400 for a field off the server's rules);
 //                     with `warnings` on a fine-grained token's connection that expires within 3 days (7.63.00)
 //   GET|PUT /agents/engineering/settings   the administrators' hard cap {hard_cap, updated_at, updated_by}
@@ -520,10 +521,11 @@ function settingsRoute(req, res, send, shared) {
 // token are taken and never answered: a connection says only whether its credential is set, and the App's ids or the
 // token's expiry. A save without a credential keeps the stored one (a new connection, or a new host or repository,
 // needs it); a live run on 'storefront' refuses its repository change (409). The demo's GitLab token (the mock checks
-// no host) expires 60 days after its save; 'docs-site's stored one within the warning's 30 days.
+// no host) expires 60 days after its save; 'docs-site's stored one within the rotation reminder's 14 days, on a
+// self-managed instance (8.00.00, `gitlab_host`: named once at the creation, never moved: 409).
 const CONNECTION_PATH = /^\/agents\/engineering\/connections(?:\/([^/]*)(\/ci-attestation)?)?$/;
 const CONNECTION_LIMIT = 20;
-const CONNECTION_FIELDS = ['host', 'repository', 'default_branch', 'credential'];
+const CONNECTION_FIELDS = ['host', 'repository', 'default_branch', 'credential', 'gitlab_host'];
 const CREDENTIAL_FIELDS = ['app_id', 'installation_id', 'private_key'];
 const LIVE_RUN_CONNECTIONS = new Set(['storefront']);
 /** A calendar day `days` from today (UTC), `YYYY-MM-DD`: a GitLab token's expiry. */
@@ -541,6 +543,7 @@ const connections = new Map([['storefront', {
   version: 1, repository_private: true,
 }], ['docs-site', {
   connection_id: 'docs-site', host: 'gitlab', repository: 'example-group/web/docs-site', default_branch: 'main',
+  gitlab_host: 'gitlab.example.com',
   credential: { kind: 'project_token', set: true, app_id: null, installation_id: null, expires_at: dayAhead(12), expires_in_days: 12 },
   created_at: minutesAgo(60 * 24 * 340), created_by: 'admin-demo', updated_at: minutesAgo(60 * 24 * 340), updated_by: 'admin-demo',
   version: 1, repository_private: null,
@@ -610,7 +613,31 @@ function connectionBodyIssue(id, body) {
   }
   if (body.host === 'github' && !isGitHubRepository(body.repository)) return 'repository is the GitHub repository as owner/name';
   if (!isBranch(body.default_branch)) return 'default_branch is a branch name git accepts, not an agent\'s voc-agent/ branch';
+  if (body.gitlab_host !== undefined && body.host !== 'gitlab') return 'gitlab_host is a GitLab connection\'s own';
+  if (body.gitlab_host !== undefined && instanceOf(body.gitlab_host) === null) {
+    return 'gitlab_host is the GitLab instance\'s public DNS name, as in https://gitlab.example.com (https on port 443, no path)';
+  }
   return null;
+}
+
+/** (8.00.00) A GitLab instance as the server stores it (connectors/gitlab_instance.py, the shape only: the mock
+ *  resolves nothing), or null for one off it. */
+function instanceOf(value) {
+  const found = typeof value === 'string' ? /^(?:https:\/\/)?([^/?#@:]+)(?::443)?\/?$/i.exec(value.trim()) : null;
+  const name = found === null ? '' : found[1].toLowerCase().replace(/\.$/, '');
+  const labels = name.split('.');
+  return labels.length >= 2 && labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+    && /^[a-z]/.test(labels.at(-1)) ? name : null;
+}
+
+/** A GitLab save's instance: the one it names, else the stored connection's (none: gitlab.com); null for another
+ *  instance than the stored one (409: an instance never moves), and undefined for a GitHub connection. */
+function savedInstance(before, body) {
+  if (body.host !== 'gitlab') return undefined;
+  const stored = before?.host === 'gitlab' ? (before.gitlab_host ?? 'gitlab.com') : null;
+  const named = body.gitlab_host === undefined ? null : instanceOf(body.gitlab_host);
+  if (stored !== null && named !== null && named !== stored) return null;
+  return named ?? stored ?? 'gitlab.com';
 }
 
 /** The credential a save leaves stored, or the 400 message: a save without one keeps the stored one. */
@@ -629,6 +656,10 @@ function saveConnection(id, body) {
   const before = connections.get(id);
   const credential = savedCredential(before, body);
   if (typeof credential === 'string') return [400, { message: credential }];
+  const instance = savedInstance(before, body);
+  if (instance === null) {
+    return [409, { message: 'the GitLab instance of a connection is set when it is created and never changes' }];
+  }
   if (before === undefined && connections.size >= CONNECTION_LIMIT) {
     return [409, { message: `at most ${CONNECTION_LIMIT} connections: remove one to add another` }];
   }
@@ -640,6 +671,7 @@ function saveConnection(id, body) {
   const now = new Date().toISOString();
   const connection = {
     connection_id: id, host: body.host, repository: body.repository, default_branch: body.default_branch, credential,
+    ...(instance === undefined ? {} : { gitlab_host: instance }),
     repository_private: moved || before === undefined ? null : before.repository_private,
     created_at: before?.created_at ?? now, created_by: before?.created_by ?? 'admin-demo', updated_at: now, updated_by: 'admin-demo',
     version: (before?.version ?? 0) + 1,
@@ -737,13 +769,17 @@ function connectionsRoute(req, res, send, shared, id, ciAttestation) {
 // The server's checks (a connection's short id, a 40-character commit, an image language, a goal of 1-500 characters
 // on one line, nothing else in the body); a start answers the sample run, so the monitor it opens has something to show.
 const START_FIELDS = ['workflow_id', 'connection', 'commit', 'language', 'goal'];
+const START_OPTIONAL = ['issue', 'model', 'pull_request'];
+/** An issue's or a pull request's number: a whole number from 1 to the server's run_links.MAX_NUMBER. */
+const isNumber = (value) => Number.isInteger(value) && value >= 1 && value <= 2147483647;
 const RUN_LANGUAGES = ['java', 'node', 'python', 'rust'];
 
 const oneLine = (text) => text.split(/\s+/).filter(Boolean).join(' ');
 /** Each check of a well-formed body, with what its 400 says. */
 const START_CHECKS = [
   [(f) => /^[A-Za-z0-9-]{1,63}$/.test(f.connection.trim()), 'connection must be 1-63 letters, digits or "-"'],
-  [(f) => /^[0-9a-f]{40}$/.test(f.commit.trim().toLowerCase()), 'commit is a full commit id: 40 hexadecimal characters'],
+  [(f) => f.pull_request !== undefined || /^[0-9a-f]{40}$/.test(f.commit.trim().toLowerCase()),
+    'commit is a full commit id: 40 hexadecimal characters'],
   [(f) => RUN_LANGUAGES.includes(f.language), `language is one of ${RUN_LANGUAGES.join(', ')}`],
   [(f) => oneLine(f.goal) !== '' && Array.from(oneLine(f.goal)).length <= 500,
     'goal says what the run is for, in 1 to 500 characters'],
@@ -753,14 +789,18 @@ const START_CHECKS = [
 function startRun(body) {
   const fields = body && typeof body === 'object' ? body : {};
   // (`issue`, optional since 7.09.00: a whole number from 1, as the server takes it)
-  const issueOk = fields.issue === undefined
-    || (Number.isInteger(fields.issue) && fields.issue >= 1 && fields.issue <= 2147483647);
+  const issueOk = fields.issue === undefined || isNumber(fields.issue);
   // (`model`, optional since 7.58.00: one model for every role of the run, of the shape the server takes)
   const modelOk = fields.model === undefined || fields.model === null
     || (typeof fields.model === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(fields.model.trim())
       && !fields.model.includes('//'));
-  const wellFormed = Object.keys(fields).every((key) => START_FIELDS.includes(key) || key === 'issue' || key === 'model')
-    && START_FIELDS.every((key) => typeof fields[key] === 'string') && issueOk;
+  // (8.00.00: `pull_request` in place of the commit, a whole number, no issue beside it; the server reads the flow's
+  // inputs and the pull request through the broker, which the mock does not)
+  const reviews = fields.pull_request !== undefined;
+  const reviewOk = !reviews
+    || (isNumber(fields.pull_request) && fields.commit === undefined && fields.issue === undefined);
+  const wellFormed = Object.keys(fields).every((key) => START_FIELDS.includes(key) || START_OPTIONAL.includes(key))
+    && START_FIELDS.every((key) => typeof fields[key] === 'string' || (reviews && key === 'commit')) && issueOk && reviewOk;
   if (!wellFormed) return [400, { message: 'the body is {workflow_id, connection, commit, language, goal, issue?, model?}, each a string but issue' }];
   if (!modelOk) return [400, { message: 'a model is auto, opus, sonnet or haiku, or a model id (letters, digits and ._:/-, at most 128 characters, no spaces, no URL)' }];
   const failed = START_CHECKS.find(([passes]) => !passes(fields));

@@ -107,6 +107,7 @@
       "saved": "Se guardó la configuración de {{name}}."
     },
     "pauseFailed": "No se pudo pausar ni reanudar la automatización.",
+    "reviewFlow": "Este flujo revisa una pull request: solo un administrador lo inicia, con Iniciar una ejecución y el número de la pull request. Una automatización nunca lo ejecuta, así que elija otro flujo.",
     "groups": {
       "engineering": {
         "title": "Automatizaciones de ingeniería",
@@ -633,7 +634,8 @@
       "shardByOptions": {
         "packages": "Paquetes",
         "history": "Ventanas del historial",
-        "pr_pages": "Páginas de PR"
+        "pr_pages": "Páginas de PR",
+        "pr_files": "Archivos cambiados del PR"
       },
       "shardCap": "Máximo de partes",
       "posters": "Quién publica tareas",
@@ -789,7 +791,7 @@
     },
     "learning_loop": {
       "label": "Ciclo de aprendizaje",
-      "description": "Una retrospectiva que guarda en la memoria lo que aprendió la ejecución."
+      "description": "El aprendizaje de la ejecución en este punto: una retrospectiva de los intentos hasta ahora, cuyas lecciones recuperan los agentes posteriores de cada rol."
     },
     "self_improvement": {
       "label": "Automejora",
@@ -797,7 +799,7 @@
     },
     "memory": {
       "label": "Memoria",
-      "description": "Lee o escribe en la memoria del repositorio, de un rol o de una persona."
+      "description": "Una lectura recupera la memoria del repositorio, de un rol o de una persona, y la de la empresa, para los pasos siguientes; una escritura guarda según su ámbito: lo que la ejecución aprendió del repositorio, las lecciones de un rol o una nota de la ejecución en la memoria propia de quien la inició."
     },
     "call_flow": {
       "label": "Llamar a un flujo",
@@ -831,26 +833,30 @@
     "action": "Iniciar una ejecución",
     "title": "Iniciar una ejecución de {{name}}",
     "description": "La ejecución inicia este flujo tal como se guardó por última vez, sobre un commit de un repositorio conectado. Solo llega al repositorio cuando la credencial de la conexión está guardada.",
+    "reviewDescription": "Inicia una ejecución de esta revisión: revisa un pull request abierto de un repositorio conectado, en su head. Solo llega al repositorio cuando la credencial de la conexión está guardada.",
     "fields": {
       "connection": "Conexión al repositorio",
       "commit": "Commit",
       "language": "Lenguaje",
       "goal": "Objetivo",
-      "issue": "Incidencia (opcional)"
+      "issue": "Incidencia (opcional)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "El id de la conexión: letras, dígitos y guiones, 63 como máximo.",
       "commit": "El id completo del commit desde el que parte la ejecución: 40 caracteres hexadecimales.",
       "language": "Las herramientas del repositorio: los agentes trabajan en la imagen aislada de ese lenguaje.",
       "goal": "Para qué es la ejecución, en una línea de 500 caracteres como máximo.",
-      "issue": "El número de la incidencia del repositorio de la que parte la ejecución. Se guarda tal como se indica."
+      "issue": "El número de la incidencia del repositorio de la que parte la ejecución. Se guarda tal como se indica.",
+      "pullRequest": "El número del pull request abierto del repositorio que revisa la ejecución. La ejecución comprueba que está abierto y revisa su head."
     },
     "invalid": {
       "connection": "Escribe el id de la conexión: de 1 a 63 letras, dígitos o guiones.",
       "commit": "Escribe el id completo del commit: 40 caracteres, de 0 a 9 y de a a f.",
       "goalEmpty": "Di para qué es la ejecución.",
       "goalLong": "El objetivo no puede pasar de {{max, number}} caracteres.",
-      "issue": "Escribe el número de la incidencia, un número entero desde 1, o déjalo vacío."
+      "issue": "Escribe el número de la incidencia, un número entero desde 1, o déjalo vacío.",
+      "pullRequest": "Introduce el número del pull request, un número entero desde 1."
     },
     "languages": {
       "java": "Java",
@@ -1101,24 +1107,29 @@
     },
     "gitlab": {
       "keepHint": "El token guardado nunca se muestra. Deje el token vacío para conservarlo; un host o un proyecto nuevos necesitan un token otra vez.",
+      "onInstance": "en {{host}}",
       "fields": {
         "project": "Ruta del proyecto",
-        "token": "Token de acceso de proyecto"
+        "token": "Token de acceso de proyecto",
+        "instance": "Instancia de GitLab"
       },
       "hints": {
         "project": "La ruta del proyecto tal como aparece en su dirección: grupo/proyecto o grupo/subgrupo/proyecto.",
-        "token": "El token de acceso de proyecto (glpat-…), que se muestra una vez al crearlo. Se comprueba con GitLab, se envía una vez y nunca se vuelve a mostrar."
+        "token": "El token de acceso de proyecto (glpat-…), que se muestra una vez al crearlo. Se comprueba con GitLab, se envía una vez y nunca se vuelve a mostrar.",
+        "instance": "Déjelo vacío para gitlab.com. Para un GitLab autogestionado, su dirección en internet: https://gitlab.example.com (https en el puerto 443, sin ruta). Se comprueba que solo resuelva a direcciones públicas y queda fija una vez guardada la conexión.",
+        "instanceFixed": "La instancia de GitLab se fija al crear la conexión y nunca cambia: elimine la conexión y vuelva a conectar el proyecto para moverla."
       },
       "invalid": {
         "repository": "Introduzca la ruta del proyecto tal como aparece en su dirección: grupo/proyecto o grupo/subgrupo/proyecto.",
         "tokenEmpty": "Pegue el token de acceso de proyecto: una conexión nueva necesita su credencial.",
         "tokenNeeded": "Pegue de nuevo el token de acceso de proyecto: un host o un proyecto nuevos se guardan con él.",
-        "token": "Pegue el token de acceso de proyecto completo: empieza por glpat-."
+        "token": "Pegue el token de acceso de proyecto completo: empieza por glpat-.",
+        "gitlabHost": "Introduzca la dirección pública de la instancia, como https://gitlab.example.com: https en el puerto 443, sin ruta, sin dirección IP ni nombre privado."
       },
       "guidance": {
         "title": "Lo que necesita el token de GitLab",
         "token": "Cree un token de acceso de proyecto solo en este proyecto (en la configuración del proyecto, en Tokens de acceso): rol Developer, ámbitos api, read_repository y write_repository. Nunca Maintainer ni Owner, y nunca un token de grupo ni personal.",
-        "expiry": "Los tokens de GitLab caducan, como mucho un año después de crearse. Cree el siguiente token antes de que caduque este y guárdelo en la conexión: la página le avisa con 30 días de antelación.",
+        "expiry": "Los tokens de GitLab caducan, como mucho un año después de crearse. Cree el siguiente token antes de que caduque este y guárdelo en la conexión: la página le avisa con 14 días de antelación.",
         "branch": "Proteja la rama predeterminada (sin force push, push y merge solo para Maintainers), exija que las pipelines terminen bien antes de un merge y deje sin proteger las ramas voc-agent/*."
       },
       "ci": {
@@ -1598,7 +1609,7 @@
       "changed": "Ha cambiado desde que lo abriste. La pantalla se ha vuelto a cargar: cierra esto, revisa la versión e inténtalo de nuevo.",
       "refused": "La acción fue rechazada: {{message}}",
       "held": {
-        "unmeasured": "Aceptar está desactivado: la versión del coach solo se acepta cuando el registro de una ejecución de benchmark hecho por un administrador (sus tasas, casos y veredicto tal como los introduce) muestra que se superó y que la tasa de aciertos subió, nombrando su caso esperado. Registra primero el benchmark.",
+        "unmeasured": "Aceptar está desactivado: la versión del coach solo se acepta cuando su benchmark registrado muestra que se superó y que la tasa de aciertos subió en su caso esperado. El paso de benchmark de la plataforma la mide en una sesión propia tras la propuesta y lo registra; un administrador también puede registrar una ejecución de benchmark. Espera ese registro, o regístralo.",
         "failed": "Aceptar está desactivado: el registro de su ejecución de benchmark dice que no se superó, así que la versión del coach nunca se acepta. Una propuesta nueva surge de un fallo nuevo, o escribe la corrección como versión propia.",
         "noGain": "Aceptar está desactivado: en el registro de su ejecución de benchmark la tasa de aciertos no subió, o no se nombra su caso esperado, así que la versión del coach nunca se acepta."
       },
@@ -1674,7 +1685,7 @@
         "connection": "Habilidad de esta conexión",
         "unknown": "Desconocido"
       },
-      "scopeUnknown": "Estos números son versiones de las habilidades incluidas, no las del historial de arriba: la sesión de un agente nombra su versión solo con el número, sin decir de quién es, y cada sesión usa la habilidad incluida hasta que los agentes lean sus habilidades de este historial.",
+      "scopeUnknown": "Algunas ejecuciones que leen estas tarjetas se registraron antes de esta versión, sin indicar de dónde venía su habilidad: el número de una habilidad compartida puede ser entonces el de una habilidad incluida de antes de que los agentes leyeran sus habilidades de este historial.",
       "latestOnly": "solo las últimas ejecuciones",
       "loadFailed": "No se pudieron cargar las fichas de resultados. Inténtalo de nuevo en un momento.",
       "empty": "Aún no hay fichas de resultados de estas versiones en esta conexión."
@@ -1770,6 +1781,47 @@
         "message": "No se ha propuesto nada. Se perderán tu resumen, tus instrucciones y tus ejemplos.",
         "confirm": "Descartar",
         "keep": "Seguir editando"
+      }
+    },
+    "benchCases": {
+      "title": "Casos de benchmark",
+      "hint": "Los casos propios de esta conexión. Una versión que el coach propone para esta conexión se mide con ellos junto a los casos incluidos, en una sesión de benchmark propia; un administrador sigue aceptando o rechazando la versión.",
+      "count": "{{live, number}} de {{max, number}} en uso",
+      "add": "Añadir o reemplazar un caso",
+      "loading": "Cargando los casos de benchmark…",
+      "failed": "No se pudieron cargar los casos de benchmark. Inténtalo de nuevo en un momento.",
+      "empty": "Esta conexión no tiene casos de benchmark propios: las versiones del coach se miden solo con los casos incluidos.",
+      "columns": {
+        "id": "Caso",
+        "title": "Título",
+        "kind": "Tipo",
+        "version": "Versión",
+        "changed": "Último cambio",
+        "actions": "Acciones"
+      },
+      "kinds": {
+        "bug": "Error",
+        "review": "Revisión",
+        "feature": "Funcionalidad"
+      },
+      "retired": "Retirado",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retirar",
+      "retireCase": "Retirar el caso {{id}}",
+      "retireTitle": "¿Retirar el caso {{id}}?",
+      "retireMessage": "El caso se queda en su historial y deja de ejecutarse. Guardarlo de nuevo lo recupera.",
+      "retireConfirm": "Retirar el caso",
+      "form": {
+        "title": "Añadir o reemplazar un caso de benchmark",
+        "message": "Indica el id del caso y el caso en JSON: \"record\" (su case.json) y \"files\" (los archivos de su fixture, por ruta). Guardar un id que esta conexión ya tiene crea su siguiente versión. El servidor primero lo carga exactamente como lo hace el benchmark.",
+        "id": "Id del caso",
+        "body": "El caso (JSON)",
+        "confirm": "Guardar el caso",
+        "invalid": {
+          "id": "Un id de caso tiene letras minúsculas, dígitos y guiones, como máximo 63 caracteres.",
+          "json": "El caso no es JSON válido.",
+          "shape": "El caso es un objeto con \"record\" (un objeto) y \"files\" (de 1 a 100 archivos, cada uno con su texto), y nada más."
+        }
       }
     }
   },
@@ -3195,7 +3247,7 @@
       "opus": "Opus 5.5 (Kiro y nativo)",
       "sonnet": "Sonnet 5.5 (Kiro y nativo)",
       "haiku": "Haiku 5.5 (Kiro y nativo)",
-      "fable": "Fable 5.2 (solo nativo)",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol (solo Kiro)",
       "terra": "GPT 5.6 Terra (solo Kiro)",
       "luna": "GPT 5.6 Luna (solo Kiro)",
@@ -3206,7 +3258,10 @@
       "named": "{{model}} en ambos harness: {{kiro}} en Kiro, {{bedrock}} en el harness nativo (Amazon Bedrock).",
       "other": "Un ID de modelo que escribes, usado tal cual en el harness donde se ejecuta el rol.",
       "otherNative": "Otro modelo de Bedrock que esta implementación habilita y tarifica, de su lista.",
-      "nativeOnly": "{{model}} solo en el harness nativo ({{bedrock}}, Amazon Bedrock): Kiro no lo ejecuta. Necesita la retención de datos de 30 días de la cuenta en Bedrock y solo se ejecuta donde esta implementación lo habilita y tarifica.",
+      "fableNative": "{{model}} se ejecuta en el harness nativo ({{bedrock}}, Amazon Bedrock). Necesita la retención de datos de 30 días de la cuenta en Bedrock y solo se ejecuta donde esta implementación lo habilita y tarifica.",
+      "fableKiro": "En Kiro, {{model}} se ejecuta como {{kiro}}, el modelo Fable que lista esta clave de Kiro, facturado en créditos de Kiro. Una llamada a Fable a través de Kiro se rige por los términos de Kiro, fuera del modo de retención de datos de Bedrock de esta cuenta.",
+      "fableKiroNone": "En Kiro, {{model}} se ejecuta como el modelo Fable que lista la clave de Kiro, y la lista de esta clave aún no nombra ninguno: actualiza los modelos en la tarjeta Kiro CLI (Administración → Agentes de ingeniería → Actualizar modelos) cuando la clave ofrezca uno, o elige otro modelo. Una llamada a Fable a través de Kiro se rige por los términos de Kiro, fuera del modo de retención de datos de Bedrock de esta cuenta.",
+      "fableBoth": "{{model}} se ejecuta en el harness nativo para un rol nativo ({{bedrock}}, Amazon Bedrock: necesita la retención de datos de 30 días de la cuenta en Bedrock y solo se ejecuta donde esta implementación lo habilita y tarifica), y en Kiro como el modelo Fable que lista la clave de Kiro. Una llamada a Fable a través de Kiro se rige por los términos de Kiro, fuera del modo de retención de datos de Bedrock de esta cuenta.",
       "kiroOnly": "{{model}} solo en Kiro ({{kiro}}): el harness nativo ejecuta solo Claude. Kiro lo cobra en créditos a su propia tarifa."
     },
     "other": {

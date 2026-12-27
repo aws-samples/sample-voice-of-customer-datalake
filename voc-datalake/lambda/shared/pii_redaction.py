@@ -43,6 +43,7 @@ import boto3
 from botocore.config import Config
 
 from shared.logging import logger, metrics
+from shared.usage_meter import meter_service_client
 
 __all__ = [
     'EntityModelFailed',
@@ -224,8 +225,8 @@ _comprehend_client: list[Any] = []
 def _comprehend() -> Any:
     if not _comprehend_client:
         # A Config of its own: botocore rewrites a Config's retries when it builds a client from it.
-        _comprehend_client.append(boto3.client('comprehend', config=Config(
-            retries={'mode': 'adaptive', 'max_attempts': _COMPREHEND_ATTEMPTS})))
+        _comprehend_client.append(meter_service_client(boto3.client('comprehend', config=Config(
+            retries={'mode': 'adaptive', 'max_attempts': _COMPREHEND_ATTEMPTS}))))
     return _comprehend_client[0]
 
 

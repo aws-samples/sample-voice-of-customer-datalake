@@ -98,8 +98,8 @@ export const FABLE_RETENTION_SENTENCE = 'This deployment sets Amazon Bedrock\'s 
   + 'aws_review for the whole account, which lets AWS review prompts and responses for abuse and keep Claude Fable '
   + '5.2\'s request data (its inputs and outputs) within AWS for up to 30 days, so that Fable 5.2 can run. It also '
   + 'accepts Fable 5.2\'s model agreement. It never lowers the setting and leaves it as it is on removal. To leave the '
-  + 'account\'s setting alone, deploy with -c engineeringFableRetention=false (Fable is then refused by name unless '
-  + 'the account is already set).';
+  + 'account\'s setting alone, deploy with -c engineeringFableRetention=false (Fable on Amazon Bedrock is then refused '
+  + 'by name unless the account is already set; Fable on Kiro does not depend on it).';
 
 /**
  * (7.616.00) One live check of models under `aws_review`: when, in which region, and the models that answered; how
@@ -234,8 +234,9 @@ function modeSaid(on: boolean): string {
 /** Switched on, what turning the switch off does and does not do; switched off, nothing more. */
 function switchWayOut(on: boolean): string {
   return on
-    ? `; and -c ${FABLE_RETENTION_CONTEXT}=false stops this deployment setting the mode (Fable is then refused by name `
-      + 'unless the account is already set) but does not lower an account already at aws_review'
+    ? `; and -c ${FABLE_RETENTION_CONTEXT}=false stops this deployment setting the mode (Fable on Amazon Bedrock is `
+      + 'then refused by name unless the account is already set; Fable on Kiro does not depend on it) but does not '
+      + 'lower an account already at aws_review'
     : '';
 }
 

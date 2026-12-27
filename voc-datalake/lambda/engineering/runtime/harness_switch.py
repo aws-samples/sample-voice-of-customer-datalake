@@ -11,7 +11,7 @@ started on, whatever the switch says by then.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Final
 
 from engineering.connectors.identity import AGENT_ROLES
@@ -20,10 +20,11 @@ from engineering.runtime.harness.model_choice import FABLE_RETENTION_ENV as MODE
 from engineering.runtime.harness.model_choice import (
     KIRO_FABLE,
     bedrock_model,
+    listed_fable,
     native_only,
     needs_retention,
+    no_listed_fable,
     not_enabled,
-    not_on_kiro,
     recorded_mode,
     retention_set,
     seat_kiro_fable,
@@ -141,25 +142,39 @@ def argv_model(argv: Sequence[str]) -> str:
     return items[items.index('--model') + 1] if '--model' in items[:-1] else ''
 
 
-def with_model(argv: Sequence[str], role: str, env: Mapping[str, str], choice: str) -> tuple[tuple[str, ...], str]:
+def reads_listing(role: str, env: Mapping[str, str], choice: str) -> bool:
+    """(8.00.00) Whether ``choice`` for ``role`` is a person's Fable choice on Kiro (``model_choice.native_only``, never
+    the judgement seats' mark), whose launch, and the start that records it, read the scope's Kiro key listing for the
+    Fable name to run (``with_model``'s ``listed``)."""
+    return (bool(choice) and not choice.startswith(KIRO_FABLE) and native_only(choice)
+            and role in kiro_roles(env.get(HARNESS_ENV)))
+
+
+def with_model(argv: Sequence[str], role: str, env: Mapping[str, str], choice: str,
+               listed: Iterable[str] = ()) -> tuple[tuple[str, ...], str]:
     """A launch's argv with the model ``choice`` applied (``model_choice.py``), and the model it asks for: on Kiro,
     ``harness_for`` with the choice's Kiro model (``kiro_pin.kiro_model``; no choice: none, and the session asks for
-    Kiro's name for the skill's model, or stops when Kiro has none: ``harness/kiro.py``); on the native harness, the
-    skill's argv with ``--model`` the choice's Bedrock model, refused (``RuntimeRefused``) unless the deployment grants
-    and prices it (``native_models``). No choice: the argv as before 7.58.00."""
+    Kiro's name for the skill's model, or stops when Kiro has none: ``harness/kiro.py``); (8.00.00) a Fable choice on
+    Kiro, the Fable model the scope's Kiro key ``listed`` (``model_choice.listed_fable``), refused while it names none;
+    on the native harness, the skill's argv with ``--model`` the choice's Bedrock model, refused (``RuntimeRefused``)
+    unless the deployment grants and prices it (``native_models``). No choice: the argv as before 7.58.00."""
     default = argv_model(argv)
     on_kiro = role in kiro_roles(env.get(HARNESS_ENV))
     if choice.startswith(KIRO_FABLE):
         # (7.616.00) A judgement seat's Fable on Kiro, the listed name after the mark (engineering/judgement_fable.py):
-        # the one choice native_only is lifted for, only for a judgement seat and only on Kiro.
+        # the mark is lifted only for a judgement seat and only on Kiro.
         if not on_kiro or not seat_kiro_fable(role, choice):
-            raise RuntimeRefused(f'the {role} may not run a Fable model on Kiro: only a judgement seat, on Kiro, under '
-                                 'the "Use Fable for the judgement seats" setting')
+            raise RuntimeRefused(f'the {role} may not run the judgement seats\' Fable mark: only a judgement seat, on '
+                                 'Kiro, under the "Use Fable for the judgement seats" setting')
         name = choice[len(KIRO_FABLE):]
         return harness_for(argv, role, env, name), name
     if on_kiro:
-        if choice and native_only(choice):
-            raise RuntimeRefused(not_on_kiro(choice))   # (7.607.00: Fable never on Kiro)
+        if reads_listing(role, env, choice):
+            # (8.00.00, the owner's "allow it": a person's Fable runs the key's listed Fable name, never a guess)
+            listed_name = listed_fable(listed, choice)
+            if listed_name is None:
+                raise RuntimeRefused(no_listed_fable(choice))
+            return harness_for(argv, role, env, listed_name), listed_name
         chosen = (kiro_model(choice, chosen=True) or '') if choice else ''
         return harness_for(argv, role, env, chosen), chosen or kiro_model(default) or default
     model = bedrock_model(choice, default)

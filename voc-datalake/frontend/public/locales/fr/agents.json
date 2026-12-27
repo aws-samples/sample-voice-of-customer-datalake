@@ -107,6 +107,7 @@
       "saved": "La configuration de {{name}} a été enregistrée."
     },
     "pauseFailed": "L'automatisation n'a pas pu être mise en pause ni reprise.",
+    "reviewFlow": "Ce flux examine une pull request : seul un administrateur le lance, avec Lancer une exécution et le numéro de la pull request. Une automatisation ne l’exécute jamais : choisissez un autre flux.",
     "groups": {
       "engineering": {
         "title": "Automatisations d'ingénierie",
@@ -633,7 +634,8 @@
       "shardByOptions": {
         "packages": "Paquets",
         "history": "Fenêtres d'historique",
-        "pr_pages": "Pages de PR"
+        "pr_pages": "Pages de PR",
+        "pr_files": "Fichiers modifiés de la PR"
       },
       "shardCap": "Lots au plus",
       "posters": "Qui publie les tâches",
@@ -789,7 +791,7 @@
     },
     "learning_loop": {
       "label": "Boucle d'apprentissage",
-      "description": "Une rétrospective qui écrit en mémoire ce que l'exécution a appris."
+      "description": "L'apprentissage de l'exécution à ce stade : une rétrospective des tentatives jusqu'ici, dont les agents suivants de chaque rôle retrouvent les leçons."
     },
     "self_improvement": {
       "label": "Auto-amélioration",
@@ -797,7 +799,7 @@
     },
     "memory": {
       "label": "Mémoire",
-      "description": "Lire ou écrire la mémoire du dépôt, d'un rôle ou d'une personne."
+      "description": "Une lecture rappelle la mémoire du dépôt, d'un rôle ou d'une personne, et celle de l'entreprise, pour les étapes suivantes ; une écriture enregistre selon sa portée : ce que l'exécution a appris du dépôt, les leçons d'un rôle ou une note de l'exécution dans la mémoire personnelle de la personne qui l'a lancée."
     },
     "call_flow": {
       "label": "Appeler un flux",
@@ -831,26 +833,30 @@
     "action": "Lancer une exécution",
     "title": "Lancer une exécution de {{name}}",
     "description": "L’exécution lance ce flux tel qu’il a été enregistré en dernier, sur un commit d’un dépôt connecté. Elle n’atteint le dépôt qu’une fois l’identifiant de la connexion enregistré.",
+    "reviewDescription": "Lance une exécution de cette revue : elle revoit une pull request ouverte d’un dépôt connecté, sur sa tête. Elle n’atteint le dépôt qu’une fois les identifiants de la connexion enregistrés.",
     "fields": {
       "connection": "Connexion au dépôt",
       "commit": "Commit",
       "language": "Langage",
       "goal": "Objectif",
-      "issue": "Ticket (facultatif)"
+      "issue": "Ticket (facultatif)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "L’identifiant de la connexion : lettres, chiffres et tirets, 63 au plus.",
       "commit": "L’identifiant complet du commit de départ : 40 caractères hexadécimaux.",
       "language": "La chaîne d’outils du dépôt : les agents travaillent dans l’image isolée de ce langage.",
       "goal": "À quoi sert l’exécution, sur une ligne de 500 caractères au plus.",
-      "issue": "Le numéro du ticket du dépôt dont part l’exécution. Il est enregistré tel quel."
+      "issue": "Le numéro du ticket du dépôt dont part l’exécution. Il est enregistré tel quel.",
+      "pullRequest": "Le numéro de la pull request ouverte du dépôt que l’exécution revoit. L’exécution vérifie qu’elle est ouverte et revoit sa tête."
     },
     "invalid": {
       "connection": "Saisissez l’identifiant de la connexion : 1 à 63 lettres, chiffres ou tirets.",
       "commit": "Saisissez l’identifiant complet du commit : 40 caractères, de 0 à 9 et de a à f.",
       "goalEmpty": "Indiquez à quoi sert l’exécution.",
       "goalLong": "L’objectif ne doit pas dépasser {{max, number}} caractères.",
-      "issue": "Saisissez le numéro du ticket, un nombre entier à partir de 1, ou laissez le champ vide."
+      "issue": "Saisissez le numéro du ticket, un nombre entier à partir de 1, ou laissez le champ vide.",
+      "pullRequest": "Saisissez le numéro de la pull request, un nombre entier à partir de 1."
     },
     "languages": {
       "java": "Java",
@@ -1101,24 +1107,29 @@
     },
     "gitlab": {
       "keepHint": "Le jeton enregistré n’est jamais affiché. Laissez le jeton vide pour le garder ; un nouvel hébergeur ou un nouveau projet demande à nouveau un jeton.",
+      "onInstance": "sur {{host}}",
       "fields": {
         "project": "Chemin du projet",
-        "token": "Jeton d’accès au projet"
+        "token": "Jeton d’accès au projet",
+        "instance": "Instance GitLab"
       },
       "hints": {
         "project": "Le chemin du projet tel qu’il figure dans son adresse : groupe/projet ou groupe/sous-groupe/projet.",
-        "token": "Le jeton d’accès au projet (glpat-…), affiché une seule fois à sa création. Il est vérifié auprès de GitLab, envoyé une fois et jamais réaffiché."
+        "token": "Le jeton d’accès au projet (glpat-…), affiché une seule fois à sa création. Il est vérifié auprès de GitLab, envoyé une fois et jamais réaffiché.",
+        "instance": "Laissez vide pour gitlab.com. Pour un GitLab autogéré, son adresse sur internet : https://gitlab.example.com (https sur le port 443, sans chemin). Elle doit se résoudre uniquement en adresses publiques et reste fixe une fois la connexion enregistrée.",
+        "instanceFixed": "L’instance GitLab est fixée à la création de la connexion et ne change jamais : supprimez la connexion et connectez de nouveau le projet pour la déplacer."
       },
       "invalid": {
         "repository": "Saisissez le chemin du projet tel qu’il figure dans son adresse : groupe/projet ou groupe/sous-groupe/projet.",
         "tokenEmpty": "Collez le jeton d’accès au projet : une nouvelle connexion a besoin de son identifiant.",
         "tokenNeeded": "Collez à nouveau le jeton d’accès au projet : un nouvel hébergeur ou un nouveau projet est enregistré avec lui.",
-        "token": "Collez le jeton d’accès au projet en entier : il commence par glpat-."
+        "token": "Collez le jeton d’accès au projet en entier : il commence par glpat-.",
+        "gitlabHost": "Saisissez l’adresse publique de l’instance, comme https://gitlab.example.com : https sur le port 443, sans chemin, ni adresse IP ni nom privé."
       },
       "guidance": {
         "title": "Ce dont le jeton GitLab a besoin",
         "token": "Créez un jeton d’accès au projet dans ce seul projet (dans les paramètres du projet, sous Jetons d’accès) : rôle Developer, portées api, read_repository et write_repository. Jamais Maintainer ni Owner, et jamais un jeton de groupe ou personnel.",
-        "expiry": "Les jetons GitLab expirent, au plus un an après leur création. Créez le jeton suivant avant que celui-ci n’expire et enregistrez-le sur la connexion : la page vous prévient 30 jours à l’avance.",
+        "expiry": "Les jetons GitLab expirent, au plus un an après leur création. Créez le jeton suivant avant que celui-ci n’expire et enregistrez-le sur la connexion : la page vous prévient 14 jours à l’avance.",
         "branch": "Protégez la branche par défaut (pas de force push, push et merge réservés aux Maintainers), exigez la réussite des pipelines avant un merge et laissez les branches voc-agent/* non protégées."
       },
       "ci": {
@@ -1598,7 +1609,7 @@
       "changed": "Cela a changé depuis que vous l’avez ouvert. L’écran a été rechargé : fermez ceci, vérifiez la version et réessayez.",
       "refused": "L’action a été refusée : {{message}}",
       "held": {
-        "unmeasured": "Accepter est désactivé : la version du coach n’est acceptée qu’une fois que le relevé d’une exécution de benchmark par un administrateur (ses taux, cas et verdict tels qu’il les saisit) montre une réussite et un taux de réussite en hausse, en nommant son cas attendu. Enregistrez d’abord le benchmark.",
+        "unmeasured": "Accepter est désactivé : la version du coach n’est acceptée qu’une fois que son benchmark enregistré montre une réussite et un taux de réussite en hausse sur son cas attendu. L’étape de benchmark de la plateforme la mesure dans une session qui lui est propre après la proposition et l’enregistre ; un administrateur peut aussi enregistrer une exécution de benchmark. Attendez cet enregistrement, ou enregistrez-le.",
         "failed": "Accepter est désactivé : le relevé de son exécution de benchmark indique un échec, la version du coach ne sera donc jamais acceptée. Une nouvelle proposition vient d’un nouvel échec, ou écrivez la correction comme votre propre version.",
         "noGain": "Accepter est désactivé : dans le relevé de son exécution de benchmark, le taux de réussite n’a pas augmenté, ou son cas attendu n’est pas nommé, la version du coach ne sera donc jamais acceptée."
       },
@@ -1674,7 +1685,7 @@
         "connection": "Compétence de cette connexion",
         "unknown": "Inconnu"
       },
-      "scopeUnknown": "Ces numéros sont des versions des compétences livrées, pas celles de l’historique ci-dessus : la session d’un agent nomme sa version par son numéro seulement, sans dire à qui elle appartient, et chaque session utilise la compétence livrée jusqu’à ce que les agents lisent leurs compétences dans cet historique.",
+      "scopeUnknown": "Certaines exécutions lues par ces cartes ont été enregistrées avant cette version, sans dire d’où venait leur compétence : le numéro d’une compétence partagée peut alors être celui d’une compétence livrée, d’avant que les agents ne lisent leurs compétences dans cet historique.",
       "latestOnly": "dernières exécutions seulement",
       "loadFailed": "Les fiches de résultats n’ont pas pu être chargées. Réessayez dans un instant.",
       "empty": "Pas encore de fiches de résultats pour ces versions sur cette connexion."
@@ -1770,6 +1781,47 @@
         "message": "Rien n’a été proposé. Votre résumé, vos instructions et vos exemples seront perdus.",
         "confirm": "Abandonner",
         "keep": "Continuer l’édition"
+      }
+    },
+    "benchCases": {
+      "title": "Cas de benchmark",
+      "hint": "Les cas propres à cette connexion. Une version que le coach propose pour cette connexion est mesurée sur eux à côté des cas fournis, dans une session de benchmark qui lui est propre ; un administrateur accepte ou rejette toujours la version.",
+      "count": "{{live, number}} sur {{max, number}} en service",
+      "add": "Ajouter ou remplacer un cas",
+      "loading": "Chargement des cas de benchmark…",
+      "failed": "Les cas de benchmark n’ont pas pu être chargés. Réessayez dans un instant.",
+      "empty": "Cette connexion n’a pas de cas de benchmark propres : les versions du coach sont mesurées sur les cas fournis uniquement.",
+      "columns": {
+        "id": "Cas",
+        "title": "Titre",
+        "kind": "Type",
+        "version": "Version",
+        "changed": "Dernier changement",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "bug": "Bogue",
+        "review": "Revue",
+        "feature": "Fonctionnalité"
+      },
+      "retired": "Retiré",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retirer",
+      "retireCase": "Retirer le cas {{id}}",
+      "retireTitle": "Retirer le cas {{id}} ?",
+      "retireMessage": "Le cas reste dans son historique et n’est plus exécuté. L’enregistrer à nouveau le fait revenir.",
+      "retireConfirm": "Retirer le cas",
+      "form": {
+        "title": "Ajouter ou remplacer un cas de benchmark",
+        "message": "Indiquez l’identifiant du cas et le cas en JSON : \"record\" (son case.json) et \"files\" (les fichiers de sa fixture, par chemin). Enregistrer un identifiant que cette connexion a déjà en fait sa version suivante. Le serveur le charge d’abord exactement comme le fait le benchmark.",
+        "id": "Identifiant du cas",
+        "body": "Le cas (JSON)",
+        "confirm": "Enregistrer le cas",
+        "invalid": {
+          "id": "Un identifiant de cas se compose de lettres minuscules, de chiffres et de tirets, 63 caractères au plus.",
+          "json": "Le cas n’est pas un JSON valide.",
+          "shape": "Le cas est un objet avec \"record\" (un objet) et \"files\" (de 1 à 100 fichiers, chacun avec son texte), et rien d’autre."
+        }
       }
     }
   },
@@ -3195,7 +3247,7 @@
       "opus": "Opus 5.5 (Kiro et natif)",
       "sonnet": "Sonnet 5.5 (Kiro et natif)",
       "haiku": "Haiku 5.5 (Kiro et natif)",
-      "fable": "Fable 5.2 (natif seulement)",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol (Kiro seulement)",
       "terra": "GPT 5.6 Terra (Kiro seulement)",
       "luna": "GPT 5.6 Luna (Kiro seulement)",
@@ -3206,7 +3258,10 @@
       "named": "{{model}} sur les deux harness : {{kiro}} sur Kiro, {{bedrock}} sur le harness natif (Amazon Bedrock).",
       "other": "Un identifiant de modèle que vous saisissez, utilisé tel quel sur le harness où le rôle s’exécute.",
       "otherNative": "Un autre modèle Bedrock que ce déploiement active et tarifie, choisi dans sa liste.",
-      "nativeOnly": "{{model}} sur le harness natif seulement ({{bedrock}}, Amazon Bedrock) : Kiro ne l’exécute pas. Il demande la conservation des données de 30 jours du compte dans Bedrock, et ne s’exécute que là où ce déploiement l’active et le tarifie.",
+      "fableNative": "{{model}} s’exécute sur le harness natif ({{bedrock}}, Amazon Bedrock). Il demande la conservation des données de 30 jours du compte dans Bedrock, et ne s’exécute que là où ce déploiement l’active et le tarifie.",
+      "fableKiro": "Sur Kiro, {{model}} s’exécute comme {{kiro}}, le modèle Fable que liste cette clé Kiro, facturé en crédits Kiro. Un appel à Fable via Kiro relève des conditions de Kiro, hors du mode de conservation des données Bedrock de ce compte.",
+      "fableKiroNone": "Sur Kiro, {{model}} s’exécute comme le modèle Fable que liste la clé Kiro, et la liste de cette clé n’en nomme encore aucun : actualisez les modèles sur la carte Kiro CLI (Administration → Agents d’ingénierie → Actualiser les modèles) dès que la clé en propose un, ou choisissez un autre modèle. Un appel à Fable via Kiro relève des conditions de Kiro, hors du mode de conservation des données Bedrock de ce compte.",
+      "fableBoth": "{{model}} s’exécute sur le harness natif pour un rôle natif ({{bedrock}}, Amazon Bedrock : il demande la conservation des données de 30 jours du compte dans Bedrock, et ne s’exécute que là où ce déploiement l’active et le tarifie), et sur Kiro comme le modèle Fable que liste la clé Kiro. Un appel à Fable via Kiro relève des conditions de Kiro, hors du mode de conservation des données Bedrock de ce compte.",
       "kiroOnly": "{{model}} sur Kiro seulement ({{kiro}}) : le harness natif n’exécute que Claude. Kiro le facture en crédits à son propre tarif."
     },
     "other": {

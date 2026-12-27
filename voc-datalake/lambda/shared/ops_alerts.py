@@ -68,6 +68,22 @@ What is alarmed, and from where, comes from CDK as environment variables:
   name. ONE alarm on its ``AggregatesMismatch`` (namespace ``VoC``, an EMF line shared/aggregates_check.py
   ``emit_mismatches`` prints every invocation, 0 included) over 5 minutes above 0: a counter of yesterday that does
   not match the stored items, in the deployment or a workspace (the result rows name which, and the repair).
+* ``OPS_ALERTS_ENGINEERING_BROKER_SERVICE`` (8.00.00, only with the engineering agents): the broker's service. ONE
+  alarm on its ``EngineeringPullRequestUnrecorded`` (namespace ``VoC``) over 5 minutes above 0: a run's pull request
+  the broker could not record on the run (the readers take it from the write's done claim meanwhile).
+* ``OPS_ALERTS_INGESTION_SERVICE`` (8.00.00, with any enabled ingestor): the ingestors' one service. ONE alarm on
+  ``PluginSecretsRefused`` (namespace ``VoC``, plugins/_shared/base_ingestor.py) over 5 minutes above 0: a run that
+  could not read or use its plugin's credentials, which leaves no run row on a scheduled run.
+* ``OPS_ALERTS_API_NAME`` (8.00.00): the REST API's name. ONE metric math alarm on the share of its requests the
+  gateway or a route answered 4XX (``AWS/ApiGateway`` ``4XXError`` over ``Count``), over 5 minutes above
+  ``API_4XX_RATE_THRESHOLD_PERCENT`` once ``API_4XX_MIN_REQUESTS`` were made: throttling (429, the stage's per-method
+  limits) among them, a busy embed of a feedback form or a token scan; the access log's ``status`` tells which.
+
+Every count an alarm reads that the functions print themselves (the MCP, engineering, retention, workspace delete,
+freeze, pull request and plugin secret ones) carries a ``Deployment`` dimension beside its ``service`` since 8.00.00
+(shared/model_pick.py ``deployment_of``; shared/logging.py makes it a default dimension of every Powertools metric):
+the service names are the same in every deployment, so a deployment's alarms read its own counts only, even with a
+``deploymentPrefix`` deployment beside it in the same account and region.
 
 One alarm set needs only the aggregates table (``AGGREGATES_TABLE``, which names the deployment): every deployment's
 model calls. Metric math alarms (ten surfaces each) SUM
@@ -89,7 +105,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from shared.exceptions import ValidationError
-from shared.model_pick import UNKNOWN_DEPLOYMENT, deployment_of
+from shared.model_pick import DEPLOYMENT_DIMENSION, UNKNOWN_DEPLOYMENT, deployment_of
 
 ALERTS_SETTINGS_KEY: Final = {'pk': 'SETTINGS#alerts', 'sk': 'config'}
 MAX_SUBSCRIBERS: Final = 10
@@ -153,6 +169,18 @@ GATEWAY_4XX_RATE_THRESHOLD: Final = 0.25
 GATEWAY_4XX_PERIODS: Final = 3
 GATEWAY_4XX_MIN_REQUESTS: Final = 100
 
+# (8.00.00) A run's pull request the engineering broker could not record (engineering/connectors/broker.py
+# PULL_REQUEST_UNRECORDED_METRIC), and a run that could not read or use its plugin's credentials (plugins/_shared/
+# base_ingestor.py, its construction failure): each counted by the function's service and the deployment.
+ENGINEERING_PULL_REQUEST_UNRECORDED_METRIC: Final = 'EngineeringPullRequestUnrecorded'
+PLUGIN_SECRETS_REFUSED_METRIC: Final = 'PluginSecretsRefused'
+PLUGIN_SECRETS_METRICS_NAMESPACE: Final = 'VoC'   # shared/logging.py's, as the ingestors count it
+
+# (8.00.00) The API's 4XX share that alarms: above this percent of its requests in one 5-minute period, once at least
+# API_4XX_MIN_REQUESTS were made (a quiet period's few refused calls never page). Throttles (429) are 4XX.
+API_4XX_RATE_THRESHOLD_PERCENT: Final = 25
+API_4XX_MIN_REQUESTS: Final = 100
+
 # Deliberately simple and linear (every repetition is bounded or separated by a
 # literal): a local part, one `@`, then two or more dot-separated domain labels.
 # SNS sends the recipient a confirmation mail, which is the real check.
@@ -188,7 +216,10 @@ class AlertTargets:
     api_stage: str = ''
     #: (8.00.00, G134) The daily aggregates reconciliation's Powertools service name.
     aggregates_check_service: str = ''
-    #: The deployment its model check refusal alarms read (shared/model_pick.py ``deployment_of``).
+    engineering_broker_service: str = ''
+    ingestion_service: str = ''
+    #: The deployment its alarms read (shared/model_pick.py ``deployment_of``): the model check's refusals, and every
+    #: count by a function's service (``Deployment`` beside ``service``).
     deployment: str = UNKNOWN_DEPLOYMENT
 
 
@@ -228,6 +259,8 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         api_name=source.get('OPS_ALERTS_API_NAME', '').strip(),
         api_stage=source.get('OPS_ALERTS_API_STAGE', '').strip(),
         aggregates_check_service=source.get('OPS_ALERTS_AGGREGATES_CHECK_SERVICE', '').strip(),
+        engineering_broker_service=source.get('OPS_ALERTS_ENGINEERING_BROKER_SERVICE', '').strip(),
+        ingestion_service=source.get('OPS_ALERTS_INGESTION_SERVICE', '').strip(),
         deployment=deployment_of(source),
     )
 
@@ -254,6 +287,24 @@ def _single_metric(namespace: str, metric: str, dimension: tuple[str, str], stat
         'Period': PERIOD_SECONDS,
         'Statistic': statistic,
     }
+
+
+def _service_metric(targets: AlertTargets, namespace: str, metric: str, service: str) -> dict[str, Any]:
+    """The 5-minute Sum of a count a function prints by ``service``, of this deployment alone (its ``Deployment``
+    dimension, 8.00.00): another deployment's counts under the same service name are no data point here."""
+    return {
+        'Namespace': namespace,
+        'MetricName': metric,
+        'Dimensions': [{'Name': DEPLOYMENT_DIMENSION, 'Value': targets.deployment},
+                       {'Name': 'service', 'Value': service}],
+        'Period': PERIOD_SECONDS,
+        'Statistic': 'Sum',
+    }
+
+
+def _deployment(targets: AlertTargets) -> tuple[str, str]:
+    """The dimension every summed count by ``service`` carries beside it (``_summed``'s ``fixed``)."""
+    return (DEPLOYMENT_DIMENSION, targets.deployment)
 
 
 def _queue_alarm(targets: AlertTargets, slug: str, queue: str) -> dict[str, Any]:
@@ -330,14 +381,14 @@ MCP_ALARMS: Final[tuple[tuple[str, str, int, str], ...]] = (
 def _mcp_alarm(targets: AlertTargets, slug: str, metric: str, threshold: int, description: str) -> dict[str, Any]:
     return {
         **_base(targets, slug, description),
-        **_single_metric(MCP_METRICS_NAMESPACE, metric, ('service', targets.mcp_service), 'Sum'),
+        **_service_metric(targets, MCP_METRICS_NAMESPACE, metric, targets.mcp_service),
         'Threshold': threshold, 'EvaluationPeriods': 1, 'DatapointsToAlarm': 1,
     }
 
 
 def _engineering_denied_reads_alarm(targets: AlertTargets) -> dict[str, Any]:
     metrics = _summed(ENGINEERING_METRICS_NAMESPACE, ENGINEERING_DENIED_READS_METRIC, 'service',
-                      targets.engineering_services, 'Denied workspace reads')
+                      targets.engineering_services, 'Denied workspace reads', fixed=_deployment(targets))
     description = ('Many reads of the engineering workspace bucket were denied and taken as missing: a bucket or KMS '
                    'key policy may be broken. Check the board, report builder and agents API logs for '
                    '"workspace: a denied read taken as missing".')
@@ -353,7 +404,8 @@ def _retention_alarm(targets: AlertTargets) -> dict[str, Any]:
         'Id': f'm{index}',
         'MetricStat': {
             'Metric': {'Namespace': RETENTION_METRICS_NAMESPACE, 'MetricName': metric,
-                       'Dimensions': [{'Name': 'service', 'Value': targets.retention_service}]},
+                       'Dimensions': [{'Name': DEPLOYMENT_DIMENSION, 'Value': targets.deployment},
+                                      {'Name': 'service', 'Value': targets.retention_service}]},
             'Period': PERIOD_SECONDS,
             'Stat': 'Sum',
         },
@@ -377,8 +429,8 @@ def _workspace_delete_alarm(targets: AlertTargets) -> dict[str, Any]:
                    'then follow the runbook: "A delete that needs an operator".')
     return {
         **_base(targets, 'workspace-delete-needs-operator', description),
-        **_single_metric(WORKSPACE_DELETE_METRICS_NAMESPACE, WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC,
-                         ('service', targets.workspace_delete_service), 'Sum'),
+        **_service_metric(targets, WORKSPACE_DELETE_METRICS_NAMESPACE, WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC,
+                          targets.workspace_delete_service),
         **_ANY_IN_ONE_PERIOD,
     }
 
@@ -394,8 +446,8 @@ def _migration_hold_alarm(targets: AlertTargets) -> dict[str, Any]:
                    'freeze_left_standing or freeze_unread.')
     return {
         **_base(targets, 'migration-hold-past-max', description),
-        **_single_metric(RETENTION_METRICS_NAMESPACE, MIGRATION_HOLD_PAST_MAX_METRIC,
-                         ('service', targets.retention_service), 'Sum'),
+        **_service_metric(targets, RETENTION_METRICS_NAMESPACE, MIGRATION_HOLD_PAST_MAX_METRIC,
+                          targets.retention_service),
         **_ANY_IN_ONE_PERIOD,
     }
 
@@ -415,7 +467,7 @@ def _freeze_unreadable_alarm(targets: AlertTargets, slug: str, services: list[st
     return {
         **_base(targets, slug, _FREEZE_DESCRIPTION),
         'Metrics': _summed(FREEZE_METRICS_NAMESPACE, FREEZE_UNREADABLE_METRIC, 'service', services,
-                           'Unreadable freeze'),
+                           'Unreadable freeze', fixed=_deployment(targets)),
         **_ANY_IN_ONE_PERIOD,
     }
 
@@ -482,6 +534,65 @@ def _aggregates_mismatch_alarm(targets: AlertTargets) -> dict[str, Any]:
         **_single_metric(AGGREGATES_CHECK_METRICS_NAMESPACE, AGGREGATES_MISMATCH_METRIC,
                          ('service', targets.aggregates_check_service), 'Sum'),
         **_ANY_IN_ONE_PERIOD,
+    }
+
+
+_PULL_REQUEST_UNRECORDED_DESCRIPTION: Final = (
+    "The engineering broker opened or updated a run's pull request but could not record it on the run (the run's "
+    "board and report read it from the write's done claim meanwhile, so nothing is lost yet). Check the broker's "
+    "logs for \"broker pull request not recorded\" (the run id and the number) and the voc-engineering table's "
+    'health; a later write of the same run records it again.')
+
+
+def _pull_request_unrecorded_alarm(targets: AlertTargets) -> dict[str, Any]:
+    return {
+        **_base(targets, 'engineering-pull-request-unrecorded', _PULL_REQUEST_UNRECORDED_DESCRIPTION),
+        **_service_metric(targets, ENGINEERING_METRICS_NAMESPACE, ENGINEERING_PULL_REQUEST_UNRECORDED_METRIC,
+                          targets.engineering_broker_service),
+        **_ANY_IN_ONE_PERIOD,
+    }
+
+
+_PLUGIN_SECRETS_DESCRIPTION: Final = (
+    "A data source's run could not read or use its plugin's credentials (the shared secret, or a workspace's "
+    "credentials parameter: unreadable, empty, not a JSON object, or no key with the plugin's prefix). A scheduled "
+    'run leaves no run row, so this alarm and the plugin.failed audit event are what say so. Search the ingestor '
+    'logs for "Refusing to load plugin secrets" (the plugin id, the error type), then save the credentials again in '
+    "Data sources, or fix the secret's keys.")
+
+
+def _plugin_secrets_alarm(targets: AlertTargets) -> dict[str, Any]:
+    return {
+        **_base(targets, 'plugin-secrets-refused', _PLUGIN_SECRETS_DESCRIPTION),
+        **_service_metric(targets, PLUGIN_SECRETS_METRICS_NAMESPACE, PLUGIN_SECRETS_REFUSED_METRIC,
+                          targets.ingestion_service),
+        **_ANY_IN_ONE_PERIOD,
+    }
+
+
+_API_4XX_DESCRIPTION: Final = (
+    f"Over {API_4XX_RATE_THRESHOLD_PERCENT}% of the API's requests in 5 minutes were answered 4XX: throttling (429, "
+    'a busy feedback-form embed or ballot over its stage limit, or a looping client), a token scan (401/403), or a '
+    'broken client. Read the API access log (Logs Insights: status, resourcePath, userAgent) to tell which; a '
+    "route's throttle is set in lib/stacks/api-gateway.ts.")
+
+
+def _api_4xx_stat(targets: AlertTargets, metric_id: str, metric: str) -> dict[str, Any]:
+    return {'Id': metric_id, 'ReturnData': False, 'MetricStat': {
+        'Metric': {'Namespace': 'AWS/ApiGateway', 'MetricName': metric,
+                   'Dimensions': [{'Name': 'ApiName', 'Value': targets.api_name}]},
+        'Period': PERIOD_SECONDS, 'Stat': 'Sum'}}
+
+
+def _api_4xx_alarm(targets: AlertTargets) -> dict[str, Any]:
+    """(8.00.00) The REST API's 4XX share (``AWS/ApiGateway`` by its name, which is the deployment's own): two billed
+    metrics; a period under ``API_4XX_MIN_REQUESTS`` requests counts as 0."""
+    rate = {'Id': 'rate', 'Label': '4XX share of requests (%)', 'ReturnData': True,
+            'Expression': f'IF(requests >= {API_4XX_MIN_REQUESTS}, 100 * refused / requests, 0)'}
+    return {
+        **_base(targets, 'api-4xx-rate', _API_4XX_DESCRIPTION),
+        'Metrics': [_api_4xx_stat(targets, 'refused', '4XXError'), _api_4xx_stat(targets, 'requests', 'Count'), rate],
+        'Threshold': API_4XX_RATE_THRESHOLD_PERCENT, 'EvaluationPeriods': 1, 'DatapointsToAlarm': 1,
     }
 
 
@@ -553,6 +664,12 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_gateway_4xx_alarm(targets))
     if targets.aggregates_check_service:
         alarms.append(_aggregates_mismatch_alarm(targets))
+    if targets.engineering_broker_service:
+        alarms.append(_pull_request_unrecorded_alarm(targets))
+    if targets.ingestion_service:
+        alarms.append(_plugin_secrets_alarm(targets))
+    if targets.api_name:
+        alarms.append(_api_4xx_alarm(targets))
     refusals = _chunks(model_refused_surfaces()) if targets.deployment != UNKNOWN_DEPLOYMENT else []
     for number, chunk in enumerate(refusals, start=1):
         alarms.append(_model_refused_alarm(targets, 'model-refused' if number == 1 else f'model-refused-{number}', chunk))

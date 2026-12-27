@@ -1,9 +1,12 @@
 """The coordinator is told which packages the board added to its map (the fan-out fix): those the connection already
-has a pack for, which it posts a mapper's task for too. Its own list it is told nothing more about."""
+has a pack for, which it posts a mapper's task for too. Its own list it is told nothing more about. (8.00.00) Its
+fan_out tool names every page source, its shards and the tool that counts its pages."""
 from __future__ import annotations
 
 from typing import Any
 
+from engineering.runtime.harness import coordinator, page_tools
+from engineering.runtime.harness.tools import ToolSpec
 from engineering.runtime.test.test_engineering_coordinator import FakePlanner, _coordinator
 
 
@@ -29,3 +32,11 @@ def test_a_fan_out_the_board_added_nothing_to_answers_the_flow_alone(tmp_path) -
     w, _planner, _ = _coordinator(tmp_path)
     listed = w.session.tools.call('fan_out', {'step': 'map', 'shards': ['calculator']})
     assert (listed.error, 'post a task for each of them too' in listed.text) == (False, False)
+
+
+def test_the_fan_out_tool_names_every_page_source_its_shards_and_the_tool_that_counts_them() -> None:
+    # (8.00.00, E4b: pr_files beside history and pr_pages, as outputs.PAGE_SOURCES and page_tools.SOURCES hold them)
+    fan_out = next(spec for spec in coordinator.specs(ToolSpec) if spec.name == 'fan_out')
+    for tool, (source, _kind, _items) in page_tools.SOURCES.items():
+        assert all(name in fan_out.description for name in (source, f'{source}/<n>', tool)), source
+    assert 'the changed files of the pull request the run reviews, 10 a page' in fan_out.description

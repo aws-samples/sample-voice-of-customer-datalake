@@ -34,7 +34,9 @@
   recorded pull request, read through the broker's ``reactions`` operation as this function's own role and recorded
   (``learning/reactions_read.py``): the run's one EventBridge Scheduler schedule (``asked_by`` ``schedule``, created at
   its retrospective, deleting itself after it runs) or a person's hand trigger (``actor``, through voc-engineering-
-  start). A run with no recorded pull request records nothing and says so. Never raises.
+  start). A run with no recorded pull request records nothing and says so. Since 8.00.00 a recorded read whose pull
+  request people rejected or heavily edited, after the run's retrospective, is carried to the next run of the role that
+  wrote it (``learning/late_reactions.py``). Never raises.
 - ``{"action": "learn_cross_run", "flow"?}`` (7.53.00): the scheduled cross-run Learn pass
   (``learning/cross_run.py``). Without ``flow`` (the weekly EventBridge Scheduler schedule, DISABLED unless
   ``-c engineeringCrossRunLearn=weekly``): the transcripts' index's flows listed (at most 100) and each handed on as an
@@ -44,6 +46,13 @@
   approval step (an ``end`` step at a person); with the run still waiting at that step (its plan read again here), an
   Understand run's recorded tenets are drafted (7.209.00, ``tenets_end``) and its mapped packages drafted as packs
   (``understand_end``), each once per run. Never raises.
+- ``{"action": "flow_step", "run_id", "step", "actor"?}`` (8.00.00): a ready ``memory`` or ``learning_loop`` step of an
+  active run, run and recorded (``runtime/flow_steps.py``): asked and waited for by the board as the run coordinator
+  reads the flow, or handed on by the tick for one still ready. A memory read recalls the engineering agents' memory
+  of its scope and the run's scope's company memory (through the memory API, ``company_memory.py``); a memory write
+  saves by its scope (the owner's decision of 2026-12-26): ``repo`` the repository's memory (``repo_memory.py``),
+  ``person`` a note in the run starter's own memory (``person_note.py``), ``role``, as a learning loop, the run's Learn
+  at that point (``learning/loop.py`` ``learn_at_step``), its coach calls handed on as ``retrospective``. Never raises.
 - ``{"action": "tick"}``: the supervisor's EventBridge rule, every minute while any run is listed
   (``supervisor.Supervisor.tick``), then settled; records the heartbeat metrics.
 - Settling: an ended run without a live agent is no longer listed (``RunStore.release``), its retrospective handed
@@ -110,7 +119,7 @@ import json
 import os
 import time
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
 from functools import cache
@@ -154,10 +163,12 @@ from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERS
 from engineering.runtime.harness.skills import HARNESS_ENTRY, harness_argv
 from engineering.runtime.interface import AgentRuntime, AgentSpec, RuntimeRefused, RuntimeSession, check_run_id
 from engineering.runtime.launcher import Launcher, agent_role_arns
+from engineering.runtime.outputs import missing_page_tool
 from engineering.runtime.runs import (
     ENDED,
     STOP,
     STOP_NOW,
+    SUPERVISOR,
     UNATTRIBUTED,
     Run,
     RunCaps,
@@ -203,6 +214,8 @@ if TYPE_CHECKING:
     from engineering.learning.reactions_read import ReactionsRead
     from engineering.quality_gate.record import GateRecord
     from engineering.runtime.board_bus import SessionState
+    from engineering.runtime.company_memory import CompanyAnswer
+    from engineering.runtime.flow_steps import RunFacts
     from engineering.runtime.sandbox import Walls
     from engineering.skills.resolve import Resolved
 
@@ -256,6 +269,12 @@ def _build_roles() -> frozenset[str]:
     """The roles that build and test the repository (``ENGINEERING_BUILD_ROLES``): the build size's, when the
     deployment gives one."""
     return frozenset(json.loads(os.environ.get('ENGINEERING_BUILD_ROLES', '[]')))
+
+
+def _kiro_region() -> str:
+    """The Kiro region of the deployment's key (``ENGINEERING_KIRO_REGION``, -c engineeringKiroRegion, 8.00.00): the
+    Kiro service's hosts a session on Kiro reaches (``egress.kiro_service_hosts``)."""
+    return egress.kiro_region(os.environ.get(egress.KIRO_REGION_ENV))
 
 
 def _runtime() -> AgentRuntime:
@@ -372,6 +391,15 @@ def _hook_approval(supervisor: Supervisor) -> None:
     start or delivery functions, which build the same supervisor but neither tick nor hold the draft's stores."""
     if isinstance(supervisor.control, TableRunControl):
         supervisor.control.on_approval = _draft_at_approval
+        supervisor.control.on_platform_steps = _platform_steps_at_tick
+
+
+def _platform_steps_at_tick(run_id: str, steps: Sequence[str]) -> None:
+    """(8.00.00) The run control's ``on_platform_steps``: each memory or learning loop step the tick found ready
+    (one the board did not run as its coordinator read the flow) handed on to an invocation of its own (``flow_step``),
+    so the tick stays short; a step run twice is recorded once (``runtime/flow_steps.py``)."""
+    for step in steps:
+        _hand_on({'action': 'flow_step', 'run_id': run_id, 'step': step, 'actor': SUPERVISOR})
 
 
 def _plan_review(key: str) -> Mapping[str, Any] | None:
@@ -856,17 +884,32 @@ def _harness(event: Mapping[str, Any]) -> tuple[tuple[str, ...], dict[str, str]]
     argv for it is refused), else the request's (a role with no skill yet). The session row records the skill's
     label, which the session's harness fetches the record by (the board's ``skill``), and the Registry card its step
     was made from (7.52.00: ``card``, ``card_version``)."""
+    from engineering.skills.resolve import label_scope
     resolved, card = _resolved_skill(event)
     given = event.get('harness')
     if resolved is not None:
+        _check_page_tool(resolved, str(event.get('shard') or ''))
         argv = harness_argv(resolved.skill)
         if given is not None and (not _strings(given) or tuple(given) != argv):
             raise RuntimeRefused(f'a {resolved.skill.name} runs its skill\'s harness ({resolved.label}), not another')
-        return argv, {'model': resolved.skill.model, 'skill_version': resolved.label, **card}
+        return argv, {'model': resolved.skill.model, 'skill_version': resolved.label,
+                      'skill_scope': label_scope(resolved.label), **card}
     if not _strings(given) or not 0 < len(given) <= MAX_HARNESS_ARGS:
         raise RuntimeRefused(f'harness must be an argv of 1-{MAX_HARNESS_ARGS} strings (the role has no skill yet)')
     return tuple(given), {'model': str(event.get('model', ''))[:200],
                           'skill_version': str(event.get('skill_version', ''))[:200]}
+
+
+def _check_page_tool(resolved: Resolved, shard: str) -> None:
+    """(8.00.00) A task on a page shard (``history/<n>``, ``pr_pages/<n>``, ``pr_files/<n>``, as the board's launch
+    names it) is read with its source's page tool: a launch whose skill has not that tool (a store version accepted
+    before the tool existed: only a person changes a version's tools) is refused, saying how to fix it, before anything
+    starts, never a session that cannot read its page."""
+    missing = missing_page_tool(resolved.skill.name, shard, resolved.skill.tool_policy)
+    if missing:
+        raise RuntimeRefused(f'the {resolved.skill.name} cannot read its task\'s page {shard}: its skill '
+                             f'{resolved.label} has no {missing}. An administrator accepts a version of the role\'s '
+                             'skill with it (the role\'s current template has it), or the flow\'s step pins one')
 
 
 def _launch_model(argv: tuple[str, ...], labels: dict[str, str], role: str,
@@ -876,7 +919,9 @@ def _launch_model(argv: tuple[str, ...], labels: dict[str, str], role: str,
     model it asks for (on Kiro without a choice, Kiro's name for its skill's model; its Bedrock id when Kiro has none,
     and that session stops) and the choice applied (``model_choice``, none without one)."""
     choice = model_choice.chosen(run.model_choice, run.role_models.get(role, ''))
-    argv, model = harness_switch.with_model(argv, role, os.environ, choice)
+    # (8.00.00) a person's Fable on a role on Kiro launches the scope's Kiro key's listed Fable name, read now
+    listed = _kiro_listed('ask for the launch again') if harness_switch.reads_listing(role, os.environ, choice) else ()
+    argv, model = harness_switch.with_model(argv, role, os.environ, choice, listed)
     if choice:
         return argv, {**labels, 'model': model, 'model_choice': choice}
     return argv, ({**labels, 'model': model} if harness_switch.is_kiro(argv) else labels)
@@ -1034,6 +1079,11 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
     if first and event.get('resolve_commit') is True:
         # (an engineering agent's run, 7.47.00: the head of the connection's default branch, and its issue confirmed)
         commit, verified = _resolved_head(event, issue)
+    review = None
+    if first and (reviewed := _optional_number(event, 'pull_request', int)):
+        # (8.00.00: a review run, on the head of the open pull request its start names: runtime/review_start.py)
+        from engineering.runtime.review_start import resolved_review
+        commit, review = resolved_review(event, reviewed, _start_head)
     definition = event.get('flow_definition', '')
     if not isinstance(definition, str):
         raise RuntimeRefused('flow_definition is the stored flow\'s definition, as its JSON text')
@@ -1056,8 +1106,9 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
                    budget_usd=budget_usd, flow_definition=definition,
                    flow_revision=_optional_number(event, 'flow_revision', int) or 0,
                    issue=issue, host=str(event.get('host', '')), issue_verified=verified,
-                   issue_repo=str(event.get('issue_repo', '')),
-                   origin=RunOrigin.of(event), model_choice=model, role_models=role_models)
+                   issue_repo=str(event.get('issue_repo', '')), review=review,
+                   origin=RunOrigin.of(event), model_choice=model, role_models=role_models,
+                   gitlab_host=str(event.get('gitlab_host') or ''))
     except RunExists:
         run = runs.get(run_id)
         if run is None or run.status in ENDED:
@@ -1119,7 +1170,7 @@ def _start_models(event: Mapping[str, Any], definition: str) -> tuple[str, dict[
 def _judged_start(choice: str, roles: Mapping[str, str], definition: str,
                   run_id: str) -> tuple[str, dict[str, str]]:
     """A start's models (a first start's or a restart's), judged: refused when a role would run a model this
-    deployment does not grant and price, or Fable on Kiro (``_refuse_native``); then by the model check
+    deployment does not grant and price, or Fable on Kiro while the Kiro key's listing names none (``_refuse_native``); then by the model check
     (``model_check_start``): a native role's model the check fails moved within its family into that role's own (a
     run's choice cleared into every role's own), logged; nothing of its family passing refuses the start. The check is
     read here alone, and only for a flow with a native role: a run keeps the model its start chose, and its launches
@@ -1170,16 +1221,17 @@ def _judgement_fable() -> judgement_fable.Setting:
     return judgement_fable.read_setting(item)
 
 
-def _kiro_listed() -> list[str]:
+def _kiro_listed(again: str = 'start the run again') -> list[str]:
     """(7.616.00) The stored Kiro key's listed models (shared/engineering_kiro_key.py ``stored_listing``: the key's row
     and the listing's lock in ``SETTINGS#engineering``, its result in ``KIRO_LISTING#``), read where a seat runs on
-    Kiro with the setting on; a read that fails refuses the start."""
+    Kiro with the setting on, and (8.00.00) where a role on Kiro has a person's Fable choice, at its start and at its
+    launch (``again``: what to ask again); a read that fails is ``StartReadFailed`` (never a refusal)."""
     from shared.engineering_kiro_key import stored_listing
     try:
         return list(stored_listing(_settings_table(os.environ['ENGINEERING_SETTINGS_TABLE']))['models'])
     except (ClientError, BotoCoreError, KeyError) as error:
         logger.exception('engineering runtime: the Kiro key\'s listing could not be read')
-        raise StartReadFailed('the Kiro key\'s models could not be read: start the run again') from error
+        raise StartReadFailed(f'the Kiro key\'s models could not be read: {again}') from error
 
 
 def _checked_choice(event: Mapping[str, Any]) -> str:
@@ -1193,14 +1245,19 @@ def _checked_choice(event: Mapping[str, Any]) -> str:
 def _refuse_native(choice: str, roles: Mapping[str, str], definition: str) -> None:
     """Refused (``RuntimeRefused``) when a role of the flow ``definition`` (every role without one it can read) would
     run on the native harness on a model this deployment does not grant and price, with ``choice`` for every role over
-    ``roles``' own; (7.607.00) or when a role on Kiro would run Fable (``model_choice.native_only``)."""
+    ``roles``' own; (8.00.00) or when a role on Kiro would run Fable by a person's choice while the scope's Kiro key
+    listing names no Fable model (``model_choice.no_listed_fable``; read once, only then: ``_kiro_listed``; a judgement
+    seat's listed Fable, 7.616.00, carries its name already)."""
     launched = _flow_roles(definition)
     kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
-    for role in sorted(launched & kiro):
-        chosen = model_choice.chosen(choice, roles.get(role, ''))
-        # (7.616.00: a judgement seat's listed Fable on Kiro is the one Fable Kiro runs; the mark anywhere else is not)
-        if chosen and not model_choice.seat_kiro_fable(role, chosen) and model_choice.native_only(chosen):
-            raise RuntimeRefused(f'the {role} runs on Kiro: {model_choice.not_on_kiro(chosen)}')
+    chosen_on_kiro = {role: model_choice.chosen(choice, roles.get(role, '')) for role in sorted(launched & kiro)}
+    fable_on_kiro = {role: chosen for role, chosen in chosen_on_kiro.items()
+                     if harness_switch.reads_listing(role, os.environ, chosen)}
+    if fable_on_kiro:
+        listed = _kiro_listed()
+        for role, chosen in fable_on_kiro.items():
+            if model_choice.listed_fable(listed, chosen) is None:
+                raise RuntimeRefused(f'the {role} runs on Kiro: {model_choice.no_listed_fable(chosen)}')
     native = _native_roles(definition)
     enabled = harness_switch.native_models(os.environ)
     for role in sorted(native):
@@ -1220,20 +1277,26 @@ def _goal(event: Mapping[str, Any]) -> str:
     return redact(goal)
 
 
+def _start_head(connection: str, repository: str, branch: str, issue: int | None = None,
+                pull_request: int | None = None) -> Any:
+    """The broker's ``head`` read as this function's own role (``ENGINEERING_BROKER_URL``: ``KeyError`` without it),
+    a ``broker_head.Head``: an engineering agent's start, and (8.00.00) a review run's (``review_start.py``)."""
+    from engineering.runtime.broker_head import BrokerHead
+    return BrokerHead(url=os.environ['ENGINEERING_BROKER_URL'], region=os.environ.get('AWS_REGION', 'us-east-1'),
+                      credentials=_own_credentials())(connection, repository, branch, issue, pull_request)
+
+
 def _resolved_head(event: Mapping[str, Any], issue: int) -> tuple[str, bool]:
     """The head commit of the connection's stored default branch, read through the broker's ``head`` as this
     function's own role (``ENGINEERING_BROKER_URL``), and whether the run's ``issue`` is confirmed on the host; before
     anything is written. A start that names a commit too is refused; so is an issue the repository does not have, or
     has closed, and a broker refusal (in its words); a broker that cannot be reached is ``StartReadFailed``."""
     from engineering.learning.reactions_broker import BrokerAnswered, BrokerUnavailable
-    from engineering.runtime.broker_head import BrokerHead
     if event.get('commit'):
         raise RuntimeRefused('a start resolves its commit or names one, never both')
     repository, branch = str(event.get('repo', '')), str(event.get('default_branch', ''))
     try:
-        head = BrokerHead(url=os.environ['ENGINEERING_BROKER_URL'], region=os.environ.get('AWS_REGION', 'us-east-1'),
-                          credentials=_own_credentials())(str(event.get('connection', '')), repository, branch,
-                                                          issue or None)
+        head = _start_head(str(event.get('connection', '')), repository, branch, issue or None)
     except BrokerAnswered as refused:
         if 400 <= refused.status < 500:
             raise RuntimeRefused(f'the repository refused the start: {refused.reason or refused}') from refused
@@ -1568,7 +1631,7 @@ def _hand_on(event: dict[str, Any]) -> None:
                 logger.info('engineering pack: not in the runtime function; the draft waits for the run\'s end',
                             extra={'run_id': event.get('run_id')})
                 return
-            retrospective(event)
+            (flow_step_action if event.get('action') == 'flow_step' else retrospective)(event)
             return
         from shared.aws import invoke_lambda_async
         invoke_lambda_async(_function_name, scoped_request(event))
@@ -1664,6 +1727,8 @@ def _learning() -> LearningLoop:
             cases=tuple(str(case) for case in cases) if isinstance(cases, list) else (),
             # (7.10.00: the HostReactions port answers the run's latest recorded read, one Query of one row)
             reactions=lambda run: host_reactions(reactions.latest(run.ws, run.run_id)),
+            # (8.00.00: that read's verdict, a people's reaction failure: learning/reaction_failures.py)
+            latest_read=reactions.latest,
             # (7.50.00: Learn, as the run's flow sets it; the failed attempt's transcript; its share of the budget)
             settings=_learn_settings, transcripts=_transcript_excerpts, budget=budget, coach_for=coach_for)
     return _learning_cache
@@ -1783,6 +1848,14 @@ def reactions_action(event: Mapping[str, Any]) -> dict[str, Any]:
     except Exception:
         logger.exception('engineering reactions: the read failed', extra={'run_id': run_id, 'asked_by': asked_by})
         return {'run_id': run_id, 'status': 'failed'}
+    from engineering.learning.reactions_read import RECORDED
+    if answer.get('status') == RECORDED:
+        try:
+            # (8.00.00) A rejected or heavily edited pull request read after the run's retrospective: carried to the
+            # next run of the role that wrote it (learning/late_reactions.py); the ended run's records unchanged.
+            answer = {**answer, 'carried': _learning().carry_reactions(current_ws(), run_id)}
+        except Exception:
+            logger.exception('engineering reactions: a late reaction was not carried', extra={'run_id': run_id})
     logger.info('engineering reactions', extra={**answer, 'asked_by': asked_by})
     return answer
 
@@ -1856,6 +1929,7 @@ def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
     _manifest_at_end(run_id)
     _reactions_at_end(run_id)   # (the schedule only: no host read here)
     summary = _learning().retrospective(current_ws(), run_id, at_a_person=at_a_person)
+    _reports_at_end(run_id)   # (8.00.00: once the run's scorecards are written; never raises)
     for key in summary.to_coach:
         _hand_on({'action': 'retrospective', 'run_id': run_id, 'failure': key,
                   **({'at_a_person': True} if at_a_person else {})})
@@ -1868,15 +1942,153 @@ def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
 
 def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict[str, Any]:
     learned = _learning().learn_from(current_ws(), run_id, failure, at_a_person=at_a_person)
-    # The coach's skill.proposed message is the coach's to publish, and this role speaks only as the supervisor: it
-    # is logged (its id), and the proposal is in the skills store's history.
+    # (8.00.00) The coach's skill.proposed is said from the coach's own source, with its role's session narrowed to
+    # putting events (runtime/coach_voice.py); the proposal is in the skills store's history whatever comes of it.
+    said = _say_proposal(run_id, learned.announcement)
+    _benchmark_at_proposal(run_id, learned.key, learned.role, learned.proposed_version)   # (8.00.00, G249)
+    # (8.00.00) the goal report again, a new version with what this failure taught (never raises)
+    from engineering.reports.requests import goal_request
+    _ask_reports([goal_request(run_id)], run_id)
     logger.info('engineering retrospective: a failure learned from', extra={
         'run_id': run_id, 'failure': learned.key, 'coach': learned.coach, 'version': learned.proposed_version,
         'lesson': learned.lesson, 'skipped': learned.skipped,
-        'announcement': (learned.announcement or {}).get('message', {}).get('event_id', '')})
+        'announcement': (learned.announcement or {}).get('message', {}).get('event_id', ''),
+        'announced': said.get('published', False)})
     return {'run_id': run_id, 'failure': learned.key, 'proposed_version': learned.proposed_version,
             'coach': learned.coach, 'memory_id': learned.memory_id, 'lesson': learned.lesson,
-            'skipped': learned.skipped}
+            'skipped': learned.skipped, 'announcement': said}
+
+
+def _benchmark_at_proposal(run_id: str, failure: str, role: str, version: int) -> None:
+    """(8.00.00, G249) The coach's proposed version handed on to its benchmark step (runtime/benchmark_run.py, the
+    ``benchmark`` action), asynchronously; nothing for no proposal, or outside the runtime function. Never raises."""
+    if not (version and role and _function_name):
+        return
+    from engineering.runtime.benchmark_run import State
+    from shared.aws import invoke_lambda_async
+    try:
+        run = _runs().get(run_id)
+        if run is None or not run.connection:
+            return
+        state = State(run_id=run_id, failure=failure, connection=run.connection, role=role, version=version,
+                      started_at=int(clock()))
+        invoke_lambda_async(_function_name, scoped_request(state.to_event()))
+    except Exception:
+        logger.exception('engineering benchmark: the step was not started', extra={'run_id': run_id, 'role': role})
+
+
+def benchmark_action(event: Mapping[str, Any]) -> dict[str, Any]:
+    """The runtime's ``benchmark``: one step of a coach's version's benchmark (runtime/benchmark_run.py ``step``),
+    handed on to this function again while its session runs; its VM always ended on every other way out."""
+    from engineering.runtime import benchmark_run, benchmark_wiring
+    state = benchmark_run.State.from_event(event)
+    return benchmark_run.step(state, benchmark_wiring.ports_from_env(
+        supervisor=_supervisor(), runtime=_listing_runtime(), learning=_learning(), share=_learn_share, runs=_runs(),
+        function_name=_function_name, clock=clock, sleep=_kiro_sleep, remaining_ms=_remaining_ms))
+
+
+def _learn_share(run_id: str) -> float:
+    """Learn's share of the run's cost cap, as its flow sets it (the coach's calls and, 8.00.00, its benchmark)."""
+    return _learn_settings(run_id).budget_share
+
+
+def _active_run_facts(run_id: str) -> RunFacts | None:
+    """(8.00.00) What a platform step reads of an active run's ``META`` (``flow_steps.RunFacts``), None for any other
+    run."""
+    from engineering.runtime.flow_steps import RunFacts
+    meta = _runs().table.get_item(Key=meta_key(run_id), ConsistentRead=True).get('Item') or {}
+    if meta.get('status') != 'active':
+        return None
+    connection, goal, started_by, commit, repo = (value if isinstance(value := meta.get(name), str) else ''
+                                                  for name in ('connection', 'goal', 'started_by', 'commit', 'repo'))
+    return RunFacts(connection=connection, goal=goal, started_by=started_by, commit=commit, repo=repo)
+
+
+def _company_recall(run_id: str, ws: str, started_by: str, goal: str, k: int) -> CompanyAnswer:
+    """(8.00.00) A memory step's company recall through the memory API (``company_memory.py``), as the run's
+    principal."""
+    from engineering.runtime.company_memory import MEMORY_FUNCTION_ENV, recall_company
+    return recall_company(run_id=run_id, ws=ws, started_by=started_by, goal=goal, k=k,
+                          function_name=os.environ.get(MEMORY_FUNCTION_ENV, ''))
+
+
+def flow_step_action(event: Mapping[str, Any]) -> dict[str, Any]:
+    """The ``flow_step`` action (8.00.00): ``{"run_id", "step", "actor"?}``, a ready memory or learning loop step of
+    an active run run and recorded (``runtime/flow_steps.py``), asked by the board as the coordinator reads the flow
+    (waited for) or handed on by the tick. Never raises: a failure is logged and answered, and the step stays ready
+    for the next read or tick."""
+    from engineering.flow.record import FlowRecord
+    from engineering.runtime.flow_steps import PLATFORM_ACTOR, PlatformSteps
+    from engineering.runtime.person_note import person_note_at_step
+    from engineering.runtime.repo_memory import repository_at_step
+    from shared.aws import get_dynamodb_client
+    run_id, step = str(event.get('run_id', '')), str(event.get('step', ''))[:64]
+    actor = str(event.get('actor') or PLATFORM_ACTOR)[:64]
+    try:
+        check_run_id(run_id)
+        steps = PlatformSteps(
+            plan=_runs().flow_plan, facts=_active_run_facts,
+            record=FlowRecord(get_dynamodb_client(), os.environ['ENGINEERING_TABLE']), memory=_learning().memory,
+            company=_company_recall, learning=_learning, hand_on=_hand_on,
+            # (8.00.00, the owner's decision of 2026-12-26: a memory write saves by its scope)
+            writers={'repo': repository_at_step, 'person': person_note_at_step})
+        return steps.run(current_ws(), run_id, step, actor=actor)
+    except Exception:
+        logger.exception('engineering flow: a platform step failed', extra={'run_id': run_id, 'step': step})
+        return {'run_id': run_id, 'step': step, 'outcome': 'failed'}
+
+
+def _reports_at_end(run_id: str) -> None:
+    """At an ended run's retrospective (8.00.00): its commit, pull request and goal reports asked of the report
+    builder (``reports/requests.py``), from the run's tasks and its recorded pull request. Best effort: logged, never
+    raised."""
+    from engineering.reports.requests import end_of_run_requests
+    from engineering.run_links import run_pull_request
+    from shared.aws import get_dynamodb_client
+    try:
+        run = _runs().get(run_id)
+        repository = run.repo if run is not None else ''
+        linked = (run_pull_request(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'], current_ws(), run_id,
+                                   repository) if repository else None)
+        requests = end_of_run_requests(run_id, _board_store().tasks(current_ws(), run_id),
+                                       linked.number if linked is not None else None)
+    except Exception:
+        logger.exception('engineering reports: the run\'s reports could not be planned', extra={'run_id': run_id})
+        return
+    _ask_reports(requests, run_id)
+
+
+def _ask_reports(requests: Sequence[Mapping[str, Any]], run_id: str) -> None:
+    """Each report request handed to voc-engineering-reports, asynchronously (``ENGINEERING_REPORTS_FUNCTION``;
+    none named: a local run, the tests). Best effort: logged, never raised; a failed build is kept in the DLQ."""
+    function = os.environ.get('ENGINEERING_REPORTS_FUNCTION', '')
+    if not function:
+        return
+    from shared.aws import invoke_lambda_async
+    for request in requests:
+        try:
+            invoke_lambda_async(function, dict(request))
+        except Exception:
+            logger.exception('engineering reports: a report was not asked for',
+                             extra={'run_id': run_id, 'level': request.get('level')})
+    logger.info('engineering reports asked for', extra={'run_id': run_id, 'reports': len(requests)})
+
+
+def _say_proposal(run_id: str, announcement: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The coach's announcement on the bus as the run's coach (``coach_voice.say_proposal``); never raises: a run or a
+    launcher that cannot be read is an outcome too."""
+    from engineering.runtime.coach_voice import NOTHING_PROPOSED, say_proposal
+    if not announcement:
+        return {'published': False, 'reason': NOTHING_PROPOSED}
+    try:
+        run = _runs().get(run_id)
+        launcher = _supervisor().launcher
+    except Exception:
+        logger.exception('engineering learn: the coach could not be given its voice', extra={'run_id': run_id})
+        return {'published': False, 'reason': 'the run or the launcher could not be read'}
+    return say_proposal(announcement, launcher=launcher, bus_name=os.environ.get('ENGINEERING_BUS_NAME', ''),
+                        region=os.environ.get('AWS_REGION', 'us-east-1'), run_id=run_id,
+                        connection=run.connection if run is not None else '')
 
 
 def _cross_run() -> CrossRunLearn:
@@ -2007,7 +2219,8 @@ def launch(event: Mapping[str, Any]) -> dict[str, Any]:
         role=role, language=language, region=os.environ.get('AWS_REGION', 'us-east-1'), bucket=supervisor.bucket,
         workspace_bucket=supervisor.workspace_bucket,
         extra_hosts=json.loads(os.environ.get('ENGINEERING_EXTRA_EGRESS', '[]')),
-        service_urls=[supervisor.board_url, supervisor.broker_url], kiro=harness_switch.is_kiro(harness))
+        service_urls=[supervisor.board_url, supervisor.broker_url], kiro=harness_switch.is_kiro(harness),
+        kiro_region_name=_kiro_region(), repository_host=run.gitlab_host)
     attempt = _attempt(supervisor, str(event.get('run_id', '')), str(event.get('task_id', '')),
                        _optional_number(event, 'attempt', int))
     spec = AgentSpec(run_id=str(event.get('run_id', '')), agent_id=str(event.get('agent_id', '')), role=role,
@@ -2137,6 +2350,12 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
     model, role_models = (_judged_start(named, parent.role_models, str(copy.get('definition', '')), child_id) if named
                           else (parent.model_choice, dict(parent.role_models)))
     commit = parent.commit
+    # (8.00.00: a review run's child reviews the same pull request on the commit it reviewed, never the branch's head)
+    recorded_review = meta.get('review')
+    review: Mapping[str, Any] | None = recorded_review if isinstance(recorded_review, Mapping) else None
+    if review is not None and base == 'head':
+        raise RuntimeRefused('a pull request\'s review restarts on the commit it reviewed: start a new review run for '
+                             'its newer head')
     if base == 'head' and parent.connection:
         commit = _head_commit(parent.connection, parent.repo, str(meta.get('default_branch', '')))
     plan = runs.flow_plan(parent_id) if copy and mode == 'resume' else None
@@ -2153,11 +2372,12 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
                budget_usd=parent.budget_usd, flow_definition=str(copy.get('definition', '')),
                flow_revision=int(copy.get('revision', 0)) if copy else 0,
                default_branch=str(meta.get('default_branch', '')), issue=int(issue.get('number', 0) or 0),
-               host=str(issue.get('host', '')), issue_verified=bool(issue.get('verified')), parent=origin,
+               host=str(issue.get('host', '')), issue_verified=bool(issue.get('verified')), review=review,
+               parent=origin,
                extra=restart.child_rows(parent_id, child_id, mode=mode, actor=actor, at=at, inherited=inherited,
                                         fanned=fanned),
                coordinator_seed=seed_key_of(child_id),
-               model_choice=model, role_models=role_models)
+               model_choice=model, role_models=role_models, gitlab_host=parent.gitlab_host)
     try:
         _switch(True)
         from shared.aws import invoke_lambda_async
@@ -2537,7 +2757,8 @@ def _kiro_listing_spec(state: kiro_models_run.State) -> AgentSpec:
     supervisor = _supervisor()
     allowlist = egress.egress_allowlist(
         role=state.role, language='python', region=os.environ.get('AWS_REGION', 'us-east-1'), bucket=supervisor.bucket,
-        workspace_bucket=supervisor.workspace_bucket, extra_hosts=[], service_urls=[], kiro=True)
+        workspace_bucket=supervisor.workspace_bucket, extra_hosts=[], service_urls=[], kiro=True,
+        kiro_region_name=_kiro_region())
     return AgentSpec(run_id=state.id, agent_id=state.agent_id, role=state.role, task_id=kiro_models_run.TASK_ID,
                      language='python', egress=allowlist, connection=kiro_models_run.CONNECTION)
 
@@ -2576,7 +2797,32 @@ def kiro_models_action(event: Mapping[str, Any]) -> dict[str, Any]:
     return kiro_models_run.step(state, kiro_models_run.Ports(
         runtime=_listing_runtime(), kiro_session=kiro_session, spec=_kiro_listing_spec, write=_write_kiro_listing,
         hand_on=hand_on, argv=argv, clock=clock, sleep=_kiro_sleep,
-        time_left=(lambda: left() / 1000) if left is not None else None))
+        time_left=(lambda: left() / 1000) if left is not None else None, ended=_tell_kiro_listing_ended))
+
+
+#: (8.00.00) This function's base name and the inbox router's (the stack's naming: ``[<prefix>-]<base>-<account>-
+#: <region>``, lib/utils/naming.ts; lib/utils/function-names.ts ENGINEERING_ROUTER_FUNCTION_BASE_NAME).
+RUNTIME_BASE_NAME: Final = 'voc-engineering-runtime'
+ROUTER_BASE_NAME: Final = 'voc-engineering-router'
+
+
+def router_function_name(function_name: str) -> str:
+    """The inbox router beside ``function_name`` (this runtime's: the same prefix, account and region), '' when that
+    is not the runtime's name."""
+    head, base, tail = function_name.partition(RUNTIME_BASE_NAME)
+    return f'{head}{ROUTER_BASE_NAME}{tail}' if base else ''
+
+
+def _tell_kiro_listing_ended(state: kiro_models_run.State, outcome: str) -> None:
+    """A listing ended (kiro_models_run.py step 5): the inbox router, by its name beside this function's (its role may
+    invoke it alone: engineering-kiro.ts), tells the listing's starter (engineering/bus/notices.py); this function's
+    own environment holds no Event API host. Asynchronous, so the step never waits on it."""
+    router = router_function_name(_function_name)
+    if not router:
+        raise RuntimeRefused('a listing\'s end is told only from the runtime function')
+    from engineering.bus.notices import kiro_listing_event
+    from shared.aws import invoke_lambda_async
+    invoke_lambda_async(router, kiro_listing_event(state.id, state.started_by, outcome))
 
 
 @cache
@@ -2611,6 +2857,8 @@ ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
     'retrospective': retrospective, 'launch_coordinator': launch_coordinator, 'reactions': reactions_action,
     'stop_run': stop_run_action, 'finish_stop': finish_stop_action, 'seed_restart': seed_restart_action,
     'learn_cross_run': learn_cross_run, 'draft_pack': draft_pack_action, kiro_models_run.ACTION: kiro_models_action,
+    'benchmark': benchmark_action,
+    'flow_step': flow_step_action,
 }
 
 

@@ -47,6 +47,7 @@ from typing import Any, Final, Protocol
 
 from engineering.connectors.identity import current_ws
 from engineering.flow.ledger import FINAL_GO_ROLE, GATE_RECORD
+from engineering.learning.late_reactions import parse_late_key
 from engineering.learning.loop import CHOSEN_SK
 from engineering.quality_gate.record import GateRecord
 from engineering.runtime.interface import RuntimeRefused, check_run_id
@@ -286,6 +287,9 @@ def _coached(chosen: Mapping[str, Any] | None, learned: Sequence[Mapping[str, An
     for key in keys[:MAX_LEARN_ROWS]:
         task, _, rest = key.partition('#')
         attempt, _, how = rest.partition('#')
+        late = parse_late_key(key)
+        if late is not None:   # (8.00.00: an earlier run's people's reaction carried here: no task of this run's)
+            task, attempt, how = '', '', late.how
         row = outcomes.get(key, {})
         found.append(Coached(key=_clip(key, 300), task=task, attempt=int(attempt) if attempt.isdigit() else 0,
                              how=how, coach=_clip(row.get('coach', ''), OUTCOME_CHARS),

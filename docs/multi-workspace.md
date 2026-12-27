@@ -205,7 +205,14 @@ checks `ws_repo.workspace_is_active` before it writes.
   `WS#{ws}#MEMSTATUS#…` in `gsi1pk`, `WS#{ws}#MEMEVT#…`, `WS#{ws}#MEMCURSOR`, `WS#{ws}#MEMIMPORT`. The `/memory` routes
   resolve the workspace (`lambda/api/memory_handler.py`): its admins curate, a viewer reads only, imports go under
   `ws/{ws}/memory-imports/`. The extractor writes only while the workspace is active (`workspace.py` `is_active`) and
-  the owner still writes there (`stored_role`). Retention sweeps each active workspace.
+  the owner still writes there (`stored_role`). Retention sweeps each active workspace. An engineering flow's memory
+  step in a workspace's run recalls that workspace's own company memory through `POST /memory/retrieve` with its
+  `X-Workspace-Id`, acting for the run's starter's membership there (8.00.00, `lambda/engineering/runtime/company_memory.py`),
+  and a memory write of scope `person` puts its note in that workspace's `WS#{ws}#MEM#user#{sub}` of the starter alone,
+  through `POST /memory` with the same header, only where the starter writes (an editor or an admin;
+  `lambda/shared/memory_run_notes.py`). A memory write of scope `repo` saves into the engineering agents' repository
+  memory of the run's workspace, `WS#{ws}#AMEM#REPO#{connection}` in `voc-engineering` (the owner's decision of
+  2026-12-26, `lambda/engineering/runtime/repo_memory.py`): one workspace's runs never write or recall another's.
 - **Company context** (`lambda/shared/company_context.py` `company_context_key`, `my_context_key`:
   `WS#{ws}#SETTINGS#company_context`, `WS#{ws}#USERCTX#{sub}`, and `WS#{ws}#SETTINGS#design_system`) takes the
   workspace keyword-only, from the projects seam.
@@ -517,15 +524,38 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   workers read no workspace (the deployment's own account checks). A handler that resolves its workspace another way stays `UNATTRIBUTED` until it calls
   `usage_meter.attribute(scope)`. A test pins the call sites.
 - **Prices** (`shared/model_prices.py`): one dated `PriceList` (`as_of`, `source_url`, `basis`), USD per million tokens
-  by model id as sent and tier, read only from the AWS Price List API. Priced: Haiku, Sonnet and Opus 5.5 (global,
-  standard tier) and the engineering agents' Fable 5.2, held equal to `lambda/engineering/runtime/caps.py`. Every other
-  allowlisted model and every `eu.…` id is `unpriced`: tokens counted, cost `null`, the day `complete: false`. A
+  by model id as sent and tier, read only from the AWS Price List API. Priced: every allowlisted model (global,
+  standard tier: Haiku, Sonnet and Opus 5.5, read 2026-11-16; Opus 5, Opus 4.8, Sonnet 5, Sonnet 4.6 and Haiku 4.5,
+  read 2026-12-26) and the engineering agents' Fable 5.2; since 8.00.00 the engineering caps' defaults
+  (`lambda/engineering/runtime/caps.py` `DEFAULT_TOKEN_PRICES`) are built from this table, so they price every model it
+  prices at the same figures (an id it does not price, there at the dearest figure of each part). Since 8.00.00 also, read 2026-12-26: the Stability image
+  models per image (`image_prices`: Stable Image Core $0.04, Ultra $0.14, SD3.5 Large $0.08), Translate per character
+  and Comprehend per unit of 100 characters, 3 at least per text (`service_prices`: $0.000015 and $0.0001, Comprehend's
+  first tier, an upper bound past 10 million units a month; no free tier counted). Every `eu.…` id is `unpriced`:
+  tokens counted, cost `null`, the day `complete: false`. A
   `-c customModels` model is priced from its registry; an imported one is always `complete: false`. To price a model,
   add the ids your deployment sends with their four prices, remove them from `unpriced`, set `as_of` and `basis`,
   redeploy.
+- **Long context** (8.00.00, `long_context`): a model whose Price List rows include a long-context tier is priced by
+  call. A call whose input (its input, cache read and cache write tokens) exceeds the tier's threshold costs the tier's
+  figures, any other call the standard ones (`past_threshold`, the one rule; the engineering caps apply the same rule
+  from the same table). Of the nine Claude models read on 2026-12-26 only Haiku 5.5 has such rows: input $0.50,
+  output $2.50, cache read $0.05, cache write $0.625 per million, five times its standard figures. The Price List
+  names no threshold (no attribute holds a context size, and the rows and usage types say only "Long Context"). AWS's
+  documentation does: the Pricing section of the
+  [Claude Haiku 5.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html)
+  (read 2026-12-26) says prompts of 100,000 tokens or fewer are billed at the standard rates and prompts over 100,000
+  tokens at the "Claude Haiku 5.5 - Long Context" row's, for input, output, and cache read and write. So a Haiku 5.5
+  call of up to 100,000 input tokens is priced at its standard figures, and one over 100,000 at its long-context
+  figures (`from_tokens` 100,000, `threshold_source` the model card). The rollup reads each day twice: every call, then
+  only the lines over their model's threshold (Logs Insights, line by line; a line without a cache count is judged on
+  the counts it has). It prices that part at the tier's figures and the rest at the standard ones. If the two reads
+  disagree, the day is not written. A tier whose threshold AWS names nowhere (none today) would price every call at
+  its long-context figures, an upper bound.
 - **The rollup.** `voc-cost-rollup` (`lambda/jobs/cost_rollup/`, `lib/stacks/cost-rollup-worker.ts`) runs at 02:15 UTC
   over yesterday and the day before: Logs Insights over the `voc-*` Lambda log groups (50 per query), `stats` by
-  `workspace_id`, `model_id`, `service_tier`. A day is written only if every query completed under the 10,000-row cap;
+  `workspace_id`, `model_id`, `service_tier`, then (while a long-context threshold is known: above) the same over the
+  lines past it. A day is written only if every query completed under the 10,000-row cap;
   else the run fails after the other days. Rows, whole-item puts, no TTL, a rerun overwrites: `WS#{ws}#COST` /
   `YYYY-MM-DD`, `DEPLOYMENT#COST` (with `deleted_workspaces`) and `UNATTRIBUTED#COST`, each with `by_model`, `totals`,
   `estimated_usd`, `complete`, `unpriced_models`, `price_as_of`, `rolled_up_at`, `schema` 1. While the migration's
@@ -543,10 +573,20 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `price_as_of` and per entity `days` and `total`; a dollar figure is a decimal string, `null` while unpriced. Each read
   logs `platform_costs_read`. The console page is Administration → Workspaces → Costs (`/admin/workspaces/costs`,
   `PlatformCostsSection.tsx`, mock `frontend/mock-costs.js`); a row reads "Incomplete" or "Unpriced", never $0.
-- **Not counted:** image calls (`shared/avatar.py`, `shared/image_model_status.py`: a workspace's avatar calls count to
-  no workspace, and the image quota is the account's); the product-document extractor's line (its log group is
-  VocCoreStack's). Ingested reviews, browser sessions, Comprehend and Translate are not metered.
-- **Known gaps.** During a delete's 21-minute fence a day can be counted twice (own row and `deleted_workspaces`).
+- **Counted since 8.00.00:** each image (`shared/avatar.py`'s avatars, `shared/image_model_status.py`'s test: one call
+  of the image model, no token), the product-document extractor's calls (its log group, which CloudFormation names
+  after VocCoreStack, is read too: `SYSTEM_EXTRA_LOG_GROUPS`), and each Comprehend and Translate call (model id
+  `aws.comprehend` / `aws.translate`, the API as its operation, what the service bills it by as its `input_tokens`:
+  Translate's characters, Comprehend's units, `shared/usage_meter.py` `meter_service_client` and `billed_quantity`),
+  each to the workspace it is made for, and each priced (above).
+- **Not counted:** ingested reviews and browser sessions are not metered.
+- **A workspace no longer active** (a delete's 21-minute fence, a cancelled delete) whose own row of a day is still
+  there is counted in that row, never again in `deleted_workspaces` (8.00.00: one GetItem of the row; before, a day
+  rolled up again during the fence was counted twice). Its days with no row of their own count to `deleted_workspaces`.
+- **The freeze's days.** While M3's freeze is set the deployment's row is left and each day recorded
+  (`DEPLOYMENT#COST` / `DAYS_LEFT`, `lambda/jobs/cost_rollup/days_left.py`); the first run after the freeze rolls
+  them up beside its own, and keeps only those it could not write. A day more than 29 days back by then is dropped,
+  logged and counted (`CostRollupDaysLost`): its lines are past the logs' retention.
 - **One cap a person.** The Product tab's per-person daily caps (link reads, file reads, extracts) are counted
   deployment-wide since 8.00.00 (`shared/product_sources.py` `person_counter_key`), so a person in N workspaces has
   each cap once; a project's caps stay its workspace's.
@@ -588,7 +628,8 @@ same cap. The deployment's own calls (`DEPLOYMENT`) and unattributed ones are ne
   it is no access control. Not held by it: the engineering agents' sessions (their harness runs in its own image,
   with no access to the cap's rows, and is bounded by each flow's monthly budget and its hard cap,
   docs/autonomous-engineering.md), the voice relay's Nova Sonic stream and citation calls (each session's and the
-  month's own minutes and cost caps, docs/voice-personas.md) and the image calls (not metered, above).
+  month's own minutes and cost caps, docs/voice-personas.md) and the image calls (counted per image, which
+  carry no token, above).
 
 ## Export and delete
 
@@ -1399,7 +1440,7 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Agents' heartbeat, 15 min (`AgentRuntimeAgentHeartbeatSchedule`) | skipped | skipped; default's pass needs `-c engineeringWorkspace` = the mark's `migrated_to` | default's agents |
 | Adoption rollup, 03:05 UTC (`AdoptionRollupWorkerAdoptionRollupSchedule`) | skipped | skipped (rebuilt for default) | default's |
 | Daily aggregates reconciliation, 04:20 UTC (`AggregatesCheckWorkerAggregatesCheckSchedule`, 8.00.00) | skipped | skipped (reads only, writes its result rows) | default's |
-| Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
+| Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped; each day recorded (`DEPLOYMENT#COST` / `DAYS_LEFT`) and rolled up by the first run after the freeze (8.00.00) | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
 | Trial expiry, hourly (`TrialExpirySchedule`) | unchanged | no deployment branch | unchanged (default is no trial) |
 | Engineering supervisor, 1 min (unless `-c engineeringAgents=false`) | no skip; M1 counts its runs (`engineering_runs`): end or stop each first | not defined yet | not defined yet |
 

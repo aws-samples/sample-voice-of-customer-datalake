@@ -73,6 +73,7 @@ function buildProcessingTemplate(options: ProcessingOptions): Template {
     env,
     deploymentPrefix: options.deploymentPrefix,
     ...tables,
+    frontendDomainName: 'app.example.invalid',
     userPool: new cognito.UserPool(deps, 'UserPool'),
     realtime: fixtureRealtime(deps),
     processingQueue: fixtureQueue(deps, 'Queue'),

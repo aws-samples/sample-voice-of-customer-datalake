@@ -23,14 +23,15 @@ def test_instruction_lines_are_listed_in_order_without_blank_lines() -> None:
     assert not change.empty
 
 
-def test_examples_tools_model_and_harness_changes() -> None:
+def test_examples_tools_and_model_changes() -> None:
     base = content(examples=(FLAKY,))
-    new = content(examples=(LINT,), tools=(*TOOLS[1:], 'install_dependencies'), model=HAIKU, harness='cli')
+    new = content(examples=(LINT,), tools=(*TOOLS[1:], 'install_dependencies'), model=HAIKU)
     change = diff(base, new)
     assert change.examples == (('-', FLAKY), ('+', LINT))
     assert (change.tools_added, change.tools_removed, change.tools_reordered) == (('install_dependencies',),
                                                                                    ('read_file',), False)
-    assert (change.model, change.harness) == ((SONNET, HAIKU), ('converse', 'cli'))
+    # (one harness since 8.00.00: a later version never moves it)
+    assert (change.model, change.harness) == ((SONNET, HAIKU), None)
     assert diff(base, content(tools=TOOLS[::-1])).tools_reordered
 
 
@@ -53,7 +54,7 @@ def test_render_reads_as_a_person_reads_a_diff() -> None:
         'Tool policy: - finish',
         f'Model: {SONNET} → {HAIKU}'])
     assert render(diff(content(), content(tools=TOOLS[::-1]))) == 'Tool policy: the same tools, reordered'
-    assert render(diff(None, content(harness='cli'))).endswith('Harness: (none) → cli')
+    assert render(diff(None, content())).endswith('Harness: (none) → converse')
 
 
 def test_a_diff_round_trips_through_its_stored_form() -> None:
@@ -78,10 +79,10 @@ def test_the_summary_is_made_from_the_diff() -> None:
     assert summary('pr-reviewer', 'proposed', 'v2', 'v3', diff(content(), fewer), scope='conn-harbor') == (
         'PR reviewer skill for conn-harbor proposed: v2 → v3, one example fewer, '
         'one instruction line added and three removed')
-    moved = content(tools=(*TOOLS[:-1], 'submit_work'), model=HAIKU, harness='cli')
+    moved = content(tools=(*TOOLS[:-1], 'submit_work'), model=HAIKU)
     assert summary('fixer', 'rolled_back', 'v9', 'v10', diff(content(), moved), restores=5) == (
         f'Fixer rolled its skill back to v5: v9 → v10, the tool policy adds submit_work and drops finish, '
-        f'the model {SONNET} → {HAIKU}, the harness converse → cli')
+        f'the model {SONNET} → {HAIKU}')
     assert summary('coach', 'accepted', '', 'v1', diff(None, content())) == 'Coach rewrote its skill: v1, its first version'
     assert summary('fixer', 'accepted', 'v1', 'v2', diff(content(), content())).endswith('v1 → v2, the same skill')
     assert summary('fixer', 'accepted', 'v1', 'v2', diff(content(), content(tools=TOOLS[::-1]))).endswith(

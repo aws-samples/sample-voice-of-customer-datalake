@@ -46,6 +46,17 @@ describe('runLinkHref', () => {
     expect(runLinkHref({ host: 'github', url: PULL }, '')).toBeNull()
   })
 
+  it('links a GitLab address on the self-managed instance its record names, and only there (8.00.00)', () => {
+    const onInstance = `https://gitlab.example.com/${REPO}/-/merge_requests/7`
+    expect(runLinkHref({ host: 'gitlab', url: onInstance, instance: 'gitlab.example.com' }, REPO)).toBe(onInstance)
+    expect([runLinkHref({ host: 'gitlab', url: onInstance }, REPO),
+      runLinkHref({ host: 'gitlab', url: MERGE, instance: 'gitlab.example.com' }, REPO),
+      runLinkHref({ host: 'github', url: `https://gitlab.example.com/${REPO}/pull/7`, instance: 'gitlab.example.com' }, REPO),
+      runLinkHref({ host: 'gitlab', url: `https://gitlab.example.com:8443/${REPO}/-/merge_requests/7`,
+        instance: 'gitlab.example.com' }, REPO)]).toStrictEqual([null, null, null, null])
+    expect(runLinkHref({ host: 'gitlab', url: MERGE, instance: null }, REPO)).toBe(MERGE)
+  })
+
   it('knows the host kinds the server does', () => {
     const source = readFileSync(join(__dirname, '../../../../lambda/engineering/run_links.py'), 'utf8')
     const hosts = /^HOSTS: Final\[Mapping\[str, str\]\] = (\{[^}]*\})$/m.exec(source)?.[1] ?? ''

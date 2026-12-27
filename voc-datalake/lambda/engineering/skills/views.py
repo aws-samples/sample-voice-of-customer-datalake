@@ -19,10 +19,12 @@ checked parts alone.
   another scope or a changed one is refused (400), and only its version number is used, formatted into the key.
 - **A version** (``version``): its line, its whole record and its diff from its base (``skills/diff.py``).
 - **The scorecards** (``scorecards``): ``version_card`` per version (``learning/scorecard.py``), at most
-  ``MAX_COMPARED`` (``compare``); a connection's own, since a scorecard row is a connection's. Every card is
-  labelled with where its number comes from (``SCORE_SOURCE``: the shipped skills', since a session's label names
-  no scope and the harness runs only the shipped skills today); by default the shipped version and the shipped ones
-  before it, at most ``DEFAULT_COMPARED``, never mixed with the store's numbers.
+  ``MAX_COMPARED`` (``compare``); a connection's own, since a scorecard row is a connection's. Since 8.00.00 a number
+  is a version of the skill the connection runs in the store (``SkillStore.resolved``: its own skill, else the shared
+  one; launches resolve these, ``skills/resolve.py``), each card labelled with that scope (``CONNECTION_SOURCE`` or
+  ``SHARED_SOURCE``) and read on that version's label; by default the version it runs and the ones before it, at most
+  ``DEFAULT_COMPARED``. ``scope_known`` is whether every run the cards read recorded where its skill came from
+  (``skill_scope``, since 8.00.00): a shared version's label is a shipped skill's before 7.50.00.
 
 ``promoted_from`` is never read here: the shared version names no connection, and its source stays in the log row
 only ``SkillStore.promotion_source`` reads.
@@ -40,7 +42,7 @@ from typing import Any, Final
 from engineering.connectors.connections import CONNECTION_ID
 from engineering.connectors.identity import AGENT_ROLES, current_ws
 from engineering.learning.scorecard import MAX_COMPARED, ScorecardStore, VersionCard
-from engineering.runtime.harness.skills import SKILLS, skill_label
+from engineering.runtime.harness.skills import skill_label
 from engineering.skills.diff import diff, to_json
 from engineering.skills.model import Skill, SkillContent, SkillError
 from engineering.skills.store import (
@@ -66,20 +68,22 @@ VERSION_NUMBER: Final = re.compile(r'[1-9][0-9]{0,5}\Z')
 _PAGE_SHAPE: Final = re.compile(r'[A-Za-z0-9_-]{1,400}\Z')
 #: What a page's checksum is made for (a change of the page's shape is a new one).
 _PAGE_SCHEMA: Final = 'voc-skill-page/1'
-#: Where a scorecard's version number comes from. A session names its skill ``<role>@<n>`` with no scope (a shared
-#: store version and a shipped one would read the same), and the harness runs only the shipped skills today, so
-#: every scorecard number is a shipped skill's. Once the harness reads the store, its labels must carry the scope.
-SCORE_SOURCE: Final = 'shipped'
-#: A number asked for that no shipped skill of the role ever had (above its shipped version, or a role that ships
-#: none): no session ran it, so its card is labelled so, never as shipped.
-NOT_SHIPPED: Final = 'not_shipped'
+#: (8.00.00) Where a scorecard's version comes from: the store's version of the connection's own skill, or of the
+#: shared skill the connection runs (a launch resolves one of them: skills/resolve.py), never a shipped skill's.
+CONNECTION_SOURCE: Final = 'connection'
+SHARED_SOURCE: Final = 'shared'
 
 
-def score_source(role: str, number: int) -> str:
-    """Where the card of ``role``'s version ``number`` comes from: a shipped skill's (1 to the shipped version),
-    else ``NOT_SHIPPED``."""
-    shipped = SKILLS.get(role)
-    return SCORE_SOURCE if shipped is not None and number <= shipped.version else NOT_SHIPPED
+def store_label(role: str, connection: str, number: int) -> str:
+    """The label a session records for ``role``'s store version ``number`` of ``connection``'s own skill (``''``: the
+    shared skill's), as ``SkillVersion.label`` builds it."""
+    return f'{role}@{connection}/{number}' if connection else skill_label(role, number)
+
+
+def store_versions(current: int) -> list[int]:
+    """The version a scope runs (``current``) and the ones before it, newest first, at most ``DEFAULT_COMPARED``
+    (none for a scope with none accepted)."""
+    return list(range(current, max(0, current - DEFAULT_COMPARED), -1))
 
 
 def check_connection(connection: str) -> str:
@@ -190,15 +194,6 @@ def event_spans(numbers: Sequence[int]) -> list[tuple[int, int]]:
     return spans
 
 
-def shipped_versions(role: str) -> list[int]:
-    """The role's shipped version and the shipped ones before it, newest first, at most ``DEFAULT_COMPARED``
-    (none for a role that ships no skill): one source only, the one the sessions' labels name today."""
-    shipped = SKILLS.get(role)
-    if shipped is None:
-        return []
-    return list(range(shipped.version, max(0, shipped.version - DEFAULT_COMPARED), -1))
-
-
 def bundled_content(role: str) -> SkillContent:
     """The role's bundled template's content (``SkillNotFound`` for a role with none)."""
     template = bundled().skill(role)
@@ -218,8 +213,8 @@ def template_view(role: str, lines: Sequence[VersionLine]) -> dict[str, Any] | N
     return {'version': template.version, 'label': template.label, 'newer': bool(lines) and template.version > seeded}
 
 
-def card_view(number: int, card: VersionCard) -> dict[str, Any]:
-    return {'version': number, 'source': score_source(card.role, number), 'label': card.version, 'runs': card.runs,
+def card_view(number: int, card: VersionCard, source: str) -> dict[str, Any]:
+    return {'version': number, 'source': source, 'label': card.version, 'runs': card.runs,
             'pass_rate': card.pass_rate,
             'tasks_done': card.tasks_done, 'tasks_failed': card.tasks_failed, 'needs_human': card.needs_human,
             'reposts': card.reposts, 'review_rounds': card.review_rounds, 'attempts': card.attempts,
@@ -311,18 +306,21 @@ class SkillViews:
             'made_with': None if made is None else {'model': made.model, 'prompt': made.prompt}}}
 
     def scorecards(self, connection: str, role: str, versions: str | None) -> dict[str, Any]:
-        """``version_card`` per version of the role, on the connection's own scorecards. Every card's number is
-        the shipped skill's (``SCORE_SOURCE``): a session names its version ``<role>@<n>`` without its scope, and
-        until the harness reads the skills store every session runs the shipped skill, so a number here is never
-        a shared or a connection's store version. By default the shipped version and the shipped ones before it."""
+        """``version_card`` per version of the role, on the connection's own scorecards (module doc): a number is a
+        store version of the skill the connection runs (its own, else the shared one), by default the version it runs
+        and the ones before it; ``scope_known`` when every run read recorded its skill's scope."""
         scope, role = check_connection(connection), check_role(role)
         if not scope:
             raise SkillError("scorecards are a connection's: name the connection whose runs to compare")
-        numbers = check_versions(versions) or shipped_versions(role)
-        answer: dict[str, Any] = {'connection': scope, 'role': role, 'source': SCORE_SOURCE, 'scope_known': False,
+        runs = self._skills.resolved(current_ws(), scope, role)
+        own = runs is not None and runs.connection == scope
+        source = CONNECTION_SOURCE if own else SHARED_SOURCE
+        numbers = check_versions(versions) or store_versions(runs.version if runs else 0)
+        answer: dict[str, Any] = {'connection': scope, 'role': role, 'source': source, 'scope_known': True,
                                   'versions': numbers, 'cards': []}
         if numbers:
-            labels = [skill_label(role, number) for number in numbers]
+            labels = [store_label(role, scope if own else SHARED, number) for number in numbers]
             cards = ScorecardStore(self.client, self.table).compare(current_ws(), scope, role, labels)
-            answer['cards'] = [card_view(number, card) for number, card in zip(numbers, cards, strict=True)]
+            answer['cards'] = [card_view(number, card, source) for number, card in zip(numbers, cards, strict=True)]
+            answer['scope_known'] = all(card.scoped_runs == card.runs for card in cards)
         return answer

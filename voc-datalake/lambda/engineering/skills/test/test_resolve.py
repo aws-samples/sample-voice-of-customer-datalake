@@ -7,7 +7,11 @@ from engineering.knowledge.store import Actor
 from engineering.runtime.harness.skills import SKILLS
 from engineering.skills.model import Reason, SkillError
 from engineering.skills.resolve import (
+    SCOPE_CONNECTION,
+    SCOPE_SHARED,
+    SCOPE_TEMPLATE,
     Resolved,
+    label_scope,
     pinned_version,
     record_for_label,
     resolve_launch,
@@ -141,3 +145,9 @@ def test_a_gates_runner_and_final_go_pin_their_roles_version_and_a_card_step_is_
     assert step_card(definition, 'fix', 'fixer') == {'card': 'fixer-python', 'card_version': '2'}
     assert step_card(definition, 'fix', 'hunter') == {}
     assert step_card(definition, 'gate', 'gate-runner') == {}
+
+
+def test_a_labels_scope_is_the_store_skill_it_names_or_the_template():
+    """8.00.00: what a session row records beside its label (``skill_scope``), so its scorecards know the scope."""
+    assert [label_scope(label) for label in ('fixer@3', 'fixer@conn-harbor/3', 'fixer@template-2', 'v3', '')] == [
+        SCOPE_SHARED, SCOPE_CONNECTION, SCOPE_TEMPLATE, '', '']

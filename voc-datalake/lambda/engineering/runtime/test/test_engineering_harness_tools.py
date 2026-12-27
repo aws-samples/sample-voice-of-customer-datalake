@@ -269,7 +269,7 @@ def test_the_runner_client_reports_once_a_minute_while_a_command_runs():
     waited: list[int] = []
     client = RunnerClient(sleep=lambda _s: None, opener=lambda _request: answers.pop(0))
     result = client.run(['make'], timeout_seconds=600, on_wait=lambda: waited.append(1))
-    assert result == {'exit_code': 0}
+    assert result == {'exit_code': 0, 'exec_id': 'e1'}   # (8.00.00: its exec id, by which its output is paged)
     assert len(waited) == 2
 
 
@@ -277,7 +277,8 @@ def test_the_status_report_counts_tokens_per_model(tmp_path):
     report = StatusReport(str(tmp_path))
     report.add_tokens('model-a', 10, 2)
     report.add_tokens('model-a', 5, 1)
-    assert json.loads((tmp_path / '.voc' / 'status.json').read_text())['tokens'] == {'model-a': {'in': 15, 'out': 3}}
+    assert json.loads((tmp_path / '.voc' / 'status.json').read_text())['tokens'] == {
+        'model-a': {'in': 15, 'out': 3, 'standard_in': 15, 'standard_out': 3}}
 
 
 class TestProgressLine:

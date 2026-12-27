@@ -1,7 +1,10 @@
 """The platform's tools: the only things an agent can do, whichever adapter runs it.
 
-- ``read_file``, ``list_files``, ``write_file``: the checkout only (``workspace.Workspace``: no link, no ``.git``).
-- ``run``: a repository command (build, test, gate tool) through the runner, as ``code``, without network.
+- ``read_file``, ``list_files``, ``write_file``, ``edit_file``: the checkout only (``workspace.Workspace``: no link, no
+  ``.git``). ``read_file`` reads in pages (8.00.00, ``read_pages``), and also reads the output file ``run`` named;
+  ``edit_file`` (8.00.00, ``file_edit``) replaces exact text, with ``write_file``'s path rules.
+- ``run``: a repository command (build, test, gate tool) through the runner, as ``code``, without network; a long
+  output shows its head and tail and is kept whole in a file of the agent's own (8.00.00, ``command_output``).
 - ``install_dependencies``: the dependency step, the one repository command with the registries, before any other.
 - ``report_progress``: the task's progress, through the board (the supervisor's activity clock reads it; a
   command still running reports itself once a minute too).
@@ -16,9 +19,9 @@
   ``review_tools.ending``), as does (7.71.02) a committer's or PR author's that the broker made no write for.
 
 The agents that run no repository code (the writers, the reviewers, the coordinator) get no ``run``,
-``install_dependencies``, ``write_file`` or ``submit_work``. A role with a skill record (``skills.py``: every
-launchable role) gets exactly the tools its skill's tool policy names, among those its role may have: the code tools
-for a role that runs code, the planner's for the coordinator (``coordinator.py``), and its role's own outputs,
+``install_dependencies``, ``write_file``, ``edit_file`` or ``submit_work``. A role with a skill record (``skills.py``:
+every launchable role) gets exactly the tools its skill's tool policy names, among those its role may have: the code
+tools for a role that runs code, the planner's for the coordinator (``coordinator.py``), and its role's own outputs,
 sub-task post or broker write (``role_tools.py``). Every tool result that carries text from outside the platform
 (the repository, a command's output, an issue, the board, the knowledge pack, memory) is fenced as data (``as_data``:
 ``quality_gate/text.data_block``, redacted, inside a block only this session's random fence closes, 7.50.00); the
@@ -39,7 +42,9 @@ from typing import Any, Final, Protocol
 
 from engineering.quality_gate.text import REDACTED, data_block, nonce, redact
 from engineering.runtime.checkout import repo_git
-from engineering.runtime.harness import coordinator, plan_tools, review_tools, role_tools
+from engineering.runtime.harness import coordinator, knowledge_tools, plan_tools, review_tools, role_tools
+from engineering.runtime.harness.command_output import Outputs, ran_text
+from engineering.runtime.harness.file_edit import edit
 from engineering.runtime.harness.model_wait import ModelWait
 from engineering.runtime.harness.ports import (
     OUTCOME_UNKNOWN,
@@ -53,6 +58,14 @@ from engineering.runtime.harness.ports import (
     Store,
     TaskBrief,
     WriteOutcomeUnknown,
+)
+from engineering.runtime.harness.read_pages import (
+    MAX_FILE_BYTES,
+    MAX_PAGE_BYTES,
+    MAX_PAGE_LINES,
+    page,
+    page_arguments,
+    page_note,
 )
 from engineering.runtime.harness.skills import SKILLS, Skill, skill_label
 from engineering.runtime.harness.status import StatusReport
@@ -152,7 +165,7 @@ class AgentContext:
     #: (``review_tools.ending``); kept in the checkpoint, so a continuation knows its earlier session's.
     host_writes: set[str] = field(default_factory=set)
     #: This session's fence (7.50.00): every DATA block a tool returns closes only with it (``as_data``), a random
-    #: nonce no repository text knows (the CLI's tool server takes the harness's, ``VOC_FENCE``).
+    #: nonce no repository text knows (kiro-cli's tool server takes the harness's, ``VOC_FENCE``).
     fence: str = field(default_factory=nonce)
     #: The label of the skill the session runs (its launch's, as the board served it: skills/resolve.py).
     skill_label: str = ''
@@ -178,7 +191,7 @@ class AgentContext:
     patch_unapplied: str = ''
     #: (7.610.00) Why a gate read of this task was refused past a cap (gate_tools ``ReadRefused``), '' for none: a final
     #: go's GO is refused while it says something (role_tools ``_go_read_all``). It, and the four below, are carried
-    #: through the checkpoints and between the harness and a CLI's tool server (gate_tools ``reads_state``).
+    #: through the checkpoints and between the harness and kiro-cli's tool server (gate_tools ``reads_state``).
     gate_read_refused: str = ''
     #: The key of the gate runner's GO record ``read_gate_record`` last served first ('' for none, or a NO-GO,
     #: STOPPED or unreadable one; a read that failed leaves it as it was): a final go's GO rests on it only when the
@@ -201,12 +214,12 @@ class AgentContext:
     direction_version: int = 0
     direction: str = ''
     #: The session's transcript (``transcript.py``: every tool call and result, model call and message, under the
-    #: agent's own keys); None for none (a test's). ``flush_each_call``: the CLI's tool server flushes after each
+    #: agent's own keys); None for none (a test's). ``flush_each_call``: kiro-cli's tool server flushes after each
     #: call (it has no checkpoint of its own).
     transcript: Transcript | None = None
     flush_each_call: bool = False
     #: How ``wait_for_agents`` looks at the inbox (7.54.00, ``waiting.py``): the Converse loop's own
-    #: ``AgentSession.take_messages``, the CLI's and Kiro's tool server's batches from its harness; None: no wait (a
+    #: ``AgentSession.take_messages``, kiro-cli's tool server's batches from its harness; None: no wait (a
     #: session no adapter wired it for). Its clock and its sleep between looks.
     waiter: Waiter | None = None
     clock: Callable[[], float] = time.monotonic
@@ -214,6 +227,9 @@ class AgentContext:
     #: (7.58.01) The Converse loop's model call in flight, which the harness's heartbeat reports when it runs long
     #: (``model_wait.py``; ``main.py`` hands its own in, and nothing reads this default one).
     model_wait: ModelWait = field(default_factory=lambda: ModelWait(after=0))
+    #: (8.00.00) Where ``run`` keeps each long output whole (``command_output.Outputs``: ``$HOME/.voc/outputs``, the
+    #: agent's home, which repository code cannot read), read back with ``read_file``; '' for none (a test's).
+    outputs_dir: str = ''
 
     @property
     def runs_code(self) -> bool:
@@ -312,8 +328,8 @@ def as_data(source: str, text: str, fence: str) -> str:
 
 
 def _git(context: AgentContext, *argv: str) -> None:
-    """The agent's git on the checkout; while another of its git commands holds the index (a CLI's tool server's,
-    still finishing in the runner after the CLI was ended), it waits for it, up to a minute."""
+    """The agent's git on the checkout; while another of its git commands holds the index (kiro-cli's tool server's,
+    still finishing in the runner after kiro-cli was ended), it waits for it, up to a minute."""
     result: dict[str, Any] = {}
     for _ in range(INDEX_LOCK_TRIES):
         result = context.runner.run(repo_git(*argv), timeout_seconds=600, repository_code=False, in_checkout=False)
@@ -331,7 +347,7 @@ def snapshot(context: AgentContext, label: str, base: str = '') -> str | None:
     checkout's commit, or on ``base`` (a tree id: a gate's checkpoint, on the tree it judges, which a continuation
     rebuilds from the submitted patch first).
 
-    One at a time (a lock in the agent's home: the harness and a CLI's tool server share the index). Refused when
+    One at a time (a lock in the agent's home: the harness and kiro-cli's tool server share the index). Refused when
     a file the patch holds has more than one link (a hard link may name a file outside the checkout, the agent's
     session included, and a patch is handed on), or when the patch is over ``MAX_PATCH_BYTES``.
     """
@@ -373,13 +389,16 @@ def _timeout(raw: object) -> int:
     return max(1, min(value, MAX_RUN_SECONDS))
 
 
-def _ran(result: Mapping[str, Any], fence: str) -> str:
-    head = f'exit code {result.get("exit_code")}' + (' (timed out)' if result.get('timed_out') else '')
-    return '\n'.join((head, as_data('stdout', str(result.get('stdout_tail', '')), fence),
-                      as_data('stderr', str(result.get('stderr_tail', '')), fence)))
+def _ran(result: Mapping[str, Any], context: AgentContext, outputs: Outputs | None) -> str:
+    """A command's result as the model reads it (``command_output.ran_text``: each stream whole, or its head and tail
+    with the rest in an output file), fenced with the session's fence."""
+    return ran_text(result, context.data, pages=context.runner, outputs=outputs)
 
 
 _PATH: Final = {'type': 'string', 'description': 'A path relative to the checkout\'s root.'}
+#: (8.00.00) read_file also reads the output file ``run`` names, by the absolute path it gave.
+_READ_PATH: Final = {'type': 'string', 'description': 'A path relative to the checkout\'s root, or the absolute path '
+                     'of the output file a run result named.'}
 _ARGV: Final = {'type': 'array', 'items': {'type': 'string'},
                 'description': 'The command, one word per item (no shell), run from the checkout\'s root.'}
 _TIMEOUT: Final = {'type': 'integer', 'description': f'Seconds, at most {MAX_RUN_SECONDS}.'}
@@ -391,9 +410,15 @@ _TEXT: Final = {'type': 'string'}
 NUMBERED_ROLES: Final = frozenset({'mapper'})
 
 READ_TOOLS: Final = (
-    ToolSpec('read_file', 'Read one file of the checkout. With `numbered`, each line is shown as `<n>| <line>`, '
-             'numbered as git numbers it: cite `path:line` (or `path:first-last` for lines together) by those numbers.',
-             {'path': _PATH, 'numbered': {'type': 'boolean', 'description': 'Show each line with its number.'}},
+    ToolSpec('read_file', 'Read one file of the checkout, a page at a time: from line `offset` (from 1; the first when '
+             f'left out), at most `limit` lines; a page holds at most {MAX_PAGE_LINES:,} lines and '
+             f'{MAX_PAGE_BYTES // 1024} KB. When a page stops before the end, the result says how many lines the file '
+             'has and the offset to read on from. A command\'s whole output, in the file a run result names, is read '
+             'the same way. With `numbered`, each line is shown as `<n>| <line>`, numbered as git numbers it: cite '
+             '`path:line` (or `path:first-last` for lines together) by those numbers.',
+             {'path': _READ_PATH, 'offset': {'type': 'integer', 'description': 'The first line to read, from 1.'},
+              'limit': {'type': 'integer', 'description': f'How many lines to read, 1 to {MAX_PAGE_LINES:,}.'},
+              'numbered': {'type': 'boolean', 'description': 'Show each line with its number.'}},
              ('path',)),
     ToolSpec('list_files', 'List a directory of the checkout ("" for its root).', {'path': _PATH}),
     ToolSpec('report_progress', 'Say what you have done and are doing now; call it after each step.',
@@ -405,7 +430,17 @@ READ_TOOLS: Final = (
 CODE_TOOLS: Final = (
     ToolSpec('write_file', 'Write one file of the checkout (created or replaced).', {'path': _PATH, 'text': _TEXT},
              ('path', 'text')),
-    ToolSpec('run', 'Run a repository command (build, test, lint) in the sandbox, without network.',
+    ToolSpec('edit_file', 'Change one file of the checkout by replacing exact text: `old_text` must appear in it '
+             'exactly once (give enough of the text around it), or set `replace_all` to replace every place it '
+             'appears. Prefer it to write_file for a small change. Give `old_text` exactly as read_file shows it, '
+             'spaces and line ends included; the file keeps its own line ends.',
+             {'path': _PATH, 'old_text': {'type': 'string', 'description': 'The exact text to replace.'},
+              'new_text': {'type': 'string', 'description': 'The text to put in its place (empty to delete it).'},
+              'replace_all': {'type': 'boolean', 'description': 'Replace every place old_text appears (false when '
+                              'left out).'}},
+             ('path', 'old_text', 'new_text')),
+    ToolSpec('run', 'Run a repository command (build, test, lint) in the sandbox, without network. A long output is '
+             'shown as its head and tail, and the result names the file that holds all of it, for read_file.',
              {'argv': _ARGV, 'timeout_seconds': _TIMEOUT}, ('argv',)),
     ToolSpec('install_dependencies', 'Install the dependencies (the only command with the package registries; '
              'only before any other repository command).', {'argv': _ARGV, 'timeout_seconds': _TIMEOUT}, ('argv',)),
@@ -428,15 +463,20 @@ class ToolBox:
     def __init__(self, context: AgentContext, skill: Skill | None = None) -> None:
         self.context = context
         self._calls = 0
+        #: (8.00.00) Where ``run`` keeps a long output whole, for ``read_file``; None: not kept (a test's session).
+        self._outputs = Outputs(context.outputs_dir) if context.outputs_dir else None
         self._handlers: dict[str, Callable[[Mapping[str, Any]], ToolResult]] = {
             'read_file': self._read, 'list_files': self._list, 'report_progress': self._progress,
             'save_checkpoint': self._checkpoint, 'finish': self._finish, 'write_file': self._write,
+            'edit_file': self._edit,
             'run': self._run, 'install_dependencies': self._install, 'submit_work': self._submit,
             **coordinator.handlers(context, ToolResult, context.data),
             **role_tools.handlers(context, ToolResult),
         }
         # (7.608.00: no plan reviewer's task for a plan its reviewer asked to change)
         self._handlers['post_task'] = plan_tools.reviews_new_plans(self._handlers['post_task'], context)
+        # (8.00.00, large repositories: a mapper's shard has its time budget)
+        knowledge_tools.shard_timed(self._handlers, context, ToolResult)
         self.skill = skill or SKILLS.get(context.role)
         if skill is not None and skill.name != context.role:
             raise ValueError(f'{skill_label(skill.name, skill.version)} is not a skill of role {context.role}')
@@ -490,11 +530,26 @@ class ToolBox:
 
     def _read(self, arguments: Mapping[str, Any]) -> ToolResult:
         path = str(arguments.get('path', ''))
-        text = self.context.workspace.read(path)
+        offset, limit = page_arguments(arguments)
+        data, cut, source = self._file(path)
+        shown = page(data.decode('utf-8', errors='replace'), offset, limit)
+        text = shown.text
         if arguments.get('numbered') is True or self.context.role in NUMBERED_ROLES:
             # (the citations fix, the b- check of 7.218.00: the mapper counted lines itself and cited 4-5 off)
-            text = numbered(text)
-        return ToolResult(self.context.data(f'file:{path}', text))
+            text = numbered(text, first=shown.first)
+        note = page_note(shown, file_cut=cut)
+        return ToolResult(self.context.data(source, text) + (f'\n{note}' if note else ''))
+
+    def _file(self, path: str) -> tuple[bytes, bool, str]:
+        """The file ``read_file`` reads (its first ``MAX_FILE_BYTES``, whether it holds more, its DATA block's name):
+        the checkout's, or (8.00.00) the output file a run result named, the one path outside the checkout it reads.
+        Any other path is refused as the checkout refuses it."""
+        name = self._outputs.name_of(path) if self._outputs is not None else None
+        if self._outputs is not None and name is not None:
+            data, cut = self._outputs.read(name, MAX_FILE_BYTES)
+            return data, cut, f'output:{name}'
+        found = self.context.workspace.read_bytes(path, MAX_FILE_BYTES)
+        return found.data, found.cut, f'file:{path}'
 
     def _list(self, arguments: Mapping[str, Any]) -> ToolResult:
         path = str(arguments.get('path', '') or '')
@@ -541,12 +596,18 @@ class ToolBox:
             raise ValueError('text must be a string')
         return ToolResult(f'wrote {self.context.workspace.write(path, text)} bytes to {path}')
 
+    def _edit(self, arguments: Mapping[str, Any]) -> ToolResult:
+        path = str(arguments.get('path', ''))
+        edited = edit(self.context.workspace, path, arguments)
+        places = 'place' if edited.replaced == 1 else 'places'
+        return ToolResult(f'replaced {edited.replaced} {places} in {path}; wrote {edited.written} bytes')
+
     def _command(self, arguments: Mapping[str, Any], *, network: bool) -> tuple[ToolResult, Mapping[str, Any]]:
         argv = _argv(arguments.get('argv'))
         result = self.context.runner.run(argv, timeout_seconds=_timeout(arguments.get('timeout_seconds')),
                                          network=network,
                                          on_wait=lambda: self.context.progress(f'still running {argv[0]}'))
-        return ToolResult(_ran(result, self.context.fence), error=result.get('exit_code') != 0), result
+        return ToolResult(_ran(result, self.context, self._outputs), error=result.get('exit_code') != 0), result
 
     def _run(self, arguments: Mapping[str, Any]) -> ToolResult:
         ran, result = self._command(arguments, network=False)

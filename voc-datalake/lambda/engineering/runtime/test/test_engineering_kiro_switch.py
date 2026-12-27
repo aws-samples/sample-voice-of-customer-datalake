@@ -105,6 +105,31 @@ def test_an_extra_host_shaped_like_the_agents_kiro_hosts_is_refused(host):
         _allowlist(extra_hosts=[host])
 
 
+def test_a_key_of_another_kiro_region_reaches_that_regions_pair_only():
+    """8.00.00 (-c engineeringKiroRegion, ENGINEERING_KIRO_REGION): the Kiro hosts follow the key's Kiro region, with no
+    code change; us-east-1's pair is not on the list then, and the agent's proxy still holds them."""
+    hosts = set(_allowlist(kiro=True, kiro_region_name='eu-central-1'))
+    assert {'management.eu-central-1.kiro.dev', 'runtime.eu-central-1.kiro.dev', 'ssm.us-west-2.amazonaws.com'} <= hosts
+    assert not {'management.us-east-1.kiro.dev', 'runtime.us-east-1.kiro.dev'} & hosts
+    agent, code = egress.split(hosts)
+    assert {'management.eu-central-1.kiro.dev', 'runtime.eu-central-1.kiro.dev'} <= set(agent)
+    assert not {host for host in code if 'kiro' in host}
+
+
+def test_the_kiro_region_defaults_to_us_east_1_and_refuses_a_value_off_a_regions_shape():
+    assert [egress.kiro_region(None), egress.kiro_region(''), egress.kiro_region(' eu-central-1 ')] == [
+        'us-east-1', 'us-east-1', 'eu-central-1']
+    assert egress.kiro_service_hosts() == ('management.us-east-1.kiro.dev', 'runtime.us-east-1.kiro.dev')
+    for value in ('EU', 'eu-central', 'runtime.eu-central-1.kiro.dev', 'eu-central-1/x'):
+        with pytest.raises(RuntimeRefused, match='ENGINEERING_KIRO_REGION'):
+            egress.kiro_region(value)
+
+
+def test_an_extra_host_shaped_like_another_kiro_regions_host_is_refused():
+    with pytest.raises(RuntimeRefused, match='extra hosts are for the dependency step only'):
+        _allowlist(extra_hosts=['runtime.ap-southeast-2.kiro.dev'])
+
+
 # -- the images -------------------------------------------------------------------------------------------------
 
 

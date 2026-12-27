@@ -1163,6 +1163,8 @@
     "modelsBlocked_other": "{{count, number}} AI models can't be called in this account",
     "tokensToReplace_one": "{{count, number}} fine-grained token expires soon or needs replacing",
     "tokensToReplace_other": "{{count, number}} fine-grained tokens expire soon or need replacing",
+    "gitlabTokensToRotate_one": "{{count, number}} GitLab project token expires within 14 days or has expired",
+    "gitlabTokensToRotate_other": "{{count, number}} GitLab project tokens expire within 14 days or have expired",
     "reviewSources": "Review sources",
     "openUsers": "Open Users",
     "openModels": "Open AI models",

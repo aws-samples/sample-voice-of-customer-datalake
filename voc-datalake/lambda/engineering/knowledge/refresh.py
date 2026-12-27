@@ -1,8 +1,9 @@
-"""A refresh's draft: what the Understand flow's mapper (``knowledge/understand.py``, in the agent's session) and an
-Understand run's end (``runtime/understand_end.py``, in voc-engineering-runtime, 7.114.00) share.
+"""A refresh's draft: an Understand run's end (``runtime/understand_end.py``, in voc-engineering-runtime, 7.114.00)
+publishes it from its mappers' notes, its kept citations checked when they listed their package (8.00.00,
+``knowledge/understand.py`` ``citation_check``).
 
-Kept apart from ``understand.py`` so the runtime's Lambda imports only this: never the map step's model call or the
-shard cutter, which run in the agent's session alone.
+Kept apart from the map step (``knowledge/mapper.py``, ``shards.py``) so the runtime's Lambda never imports the map
+step's model call or the shard cutter.
 """
 from __future__ import annotations
 

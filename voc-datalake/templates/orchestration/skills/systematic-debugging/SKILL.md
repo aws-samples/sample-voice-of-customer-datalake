@@ -3,7 +3,7 @@ name: systematic-debugging
 description: "Finds a root cause before a fix, with a fix-attempt budget: four phases, one hypothesis at a time, and a stop after three failed fixes to question the design. Read it when facing a bug, test failure, crash, flake or unexpected behaviour, before proposing a fix."
 source: "ai-skill-factory 2.0.0 (Amit Deol), skills/systematic-debugging"
 license: MIT
-adapted: "Slash-command cross-references name library skills (read_skill); the GPU skill reference is dropped. History steps (git log, bisect) say the run's checkout is one commit without history. Production-only bugs and design questions end in the finish for a person to decide, never a question to a user mid-task. The red-phase proof undoes the fix with write_file. The report is the finish summary; description reworded for Claude 5.5 skill discovery"
+adapted: "Slash-command cross-references name library skills (read_skill); the GPU skill reference is dropped. History steps (git log, bisect) say the run's checkout is one commit without history. Production-only bugs and design questions end in the finish for a person to decide, never a question to a user mid-task. The red-phase proof undoes the fix with edit_file. The report is the finish summary; description reworded for Claude 5.5 skill discovery"
 ---
 
 Find the root cause of the failure your task names.
@@ -103,8 +103,8 @@ whether a redesign starts. Do not silently convert a bug fix into a redesign.
 1. Write a failing test that reproduces the symptom. The `tdd` skill has the cycle.
 2. Apply one fix at the origin of the bad value.
 3. Run the new test, the file, then the full suite.
-4. Undo the fix with `write_file` (the original lines, from your notes), confirm the test fails, write the fix
-   back. Record both exit codes. Never `git stash` or `git revert` in the checkout: its git is the harness's.
+4. Undo the fix with `edit_file` (the fixed lines back to the original ones, from your notes), confirm the test
+   fails, put the fix back the same way. Record both exit codes. Never `git stash` or `git revert` in the checkout: its git is the harness's.
 5. Check the fix does not depend on the instrumentation you removed.
 
 No bundled cleanup. No "while I am here" refactors. They hide which change fixed it.

@@ -9,7 +9,7 @@ import {
   DEFAULT_LAYOUT, MIN_FRAC, gridOf, leavesOf, liveTabs, loadLayout, nextActiveAfterClose, openTab, regrid,
   removeLeaf, replaceLeaf, resizeSplit, saveLayout, sizeOf,
 } from './agentGridModel'
-import { readRunAddress, runWorkspacePath } from './runWorkspacePaths'
+import { readRunAddress, reportAsked, runWorkspacePath } from './runWorkspacePaths'
 import type { GridSplit } from './agentGridModel'
 
 const agentsOf = (node: Parameters<typeof leavesOf>[0]) => leavesOf(node).map((pane) => pane.agent)
@@ -101,5 +101,10 @@ describe('the workspace\'s addresses', () => {
       .toStrictEqual([{ agent: null }, { agent: 'fixer-3' }])
     expect(read('/agents/engineering/RUN1/b/fixer-3')?.replaceWith).toStrictEqual({ pathname: '/agents/engineering/RUN1', search: '?x=1' })
     expect([read('/agents/engineering'), read('/agents/runs')]).toStrictEqual([null, null])
+  })
+
+  it('reads the report a query asks the Reports tab to open on, a report level only (8.00.00)', () => {
+    expect(['?report=pr', '?x=1&report=goal', '?report=commit', '?report=everything', '?report=', '', '?Report=pr']
+      .map((search) => reportAsked(search))).toStrictEqual(['pr', 'goal', 'commit', null, null, null, null])
   })
 })

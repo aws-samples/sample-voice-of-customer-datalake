@@ -1,14 +1,16 @@
 """The egress allowlist of an agent's session: its language's registries (agents that run code), Bedrock, S3.
 
-No session reaches the repository host: the connector's broker holds the host credential, fills the
-checkout cache and makes every write (docs/autonomous-engineering.md → Repository connectors). So an
+No session reaches the repository host's API: the connector's broker holds the host credential, fills the
+checkout cache and makes every write (docs/autonomous-engineering.md → Repository connectors). The one exception is
+a run on a self-managed GitLab instance (8.00.00, G256): its dependency step, and only it, reaches that instance,
+anonymously, for that run only (``egress_allowlist``'s ``repository_host``). So an
 agent reaches only Amazon Bedrock in its region, two buckets in S3 (the raw bucket for the cache mount,
 the workspace bucket for its run's keys and its own puts), the platform's two function URLs (the board's and the
 broker's, each by its own host, on the agent's own proxy) and, for the agents that run repository code, its language's
 package registries (the dependency step is the only command with network: ``unit_runner.sandboxed_argv``; its proxy
 never gets a function URL). An agent on the Kiro harness (7.53.00, ``harness_switch.py``) also reaches, on its own proxy,
-the Kiro service's two hosts (``KIRO_SERVICE_HOSTS``) and SSM in its region (its key, read with its own session). The
-list is checked host by host
+the Kiro service's two hosts in its key's Kiro region (``kiro_service_hosts``; ``-c engineeringKiroRegion``, us-east-1
+by default, 8.00.00) and SSM in its region (its key, read with its own session). The list is checked host by host
 (a plain DNS name: no scheme, port, path, wildcard or IP address) and travels with the agent
 (``AgentSpec.egress``).
 """
@@ -37,10 +39,15 @@ MAX_EXTRA_HOSTS: Final = 10
 #: us-east-1 profile, behind a proxy that let only these two through: its model runtime, and its management API (the
 #: model registry a prompt needs; without it kiro-cli fails a prompt with "ModelRegistryUnavailableError"). Everything
 #: else it tries (app.kiro.dev, desktop-release.q.us-east-1.amazonaws.com, the other partitions' and regions' management
-#: hosts, telemetry) was refused and the session worked without it. A key of another Kiro region needs that region's
-#: pair.
-KIRO_SERVICE_HOSTS: Final = ('management.us-east-1.kiro.dev', 'runtime.us-east-1.kiro.dev')
+#: hosts, telemetry) was refused and the session worked without it. A key of another Kiro region reaches that
+#: region's pair (8.00.00): the deployment names it, ``-c engineeringKiroRegion`` (lib/stacks/engineering-kiro.ts), to
+#: the runtime as ``ENGINEERING_KIRO_REGION`` (``kiro_region``).
+KIRO_REGION_ENV: Final = 'ENGINEERING_KIRO_REGION'
+DEFAULT_KIRO_REGION: Final = 'us-east-1'
+_KIRO_SERVICES: Final = ('management', 'runtime')
 _REGION_RE: Final = re.compile(r'^[a-z]{2}(-[a-z]+)+-\d\Z')
+#: Any Kiro region's pair (``kiro_service_hosts``): a host only the agent reaches, never an extra (dependency) host.
+_KIRO_HOST_RE: Final = re.compile(r'^(?:management|runtime)\.[a-z]{2}(?:-[a-z]+)+-\d\.kiro\.dev\Z')
 _BUCKET_RE: Final = re.compile(r'^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\Z')
 
 
@@ -77,17 +84,42 @@ def aws_hosts(region: str, *buckets: str) -> tuple[str, ...]:
     return (f'bedrock-runtime.{region}.amazonaws.com', *(f'{bucket}.s3.{region}.amazonaws.com' for bucket in buckets))
 
 
-def kiro_hosts(region: str) -> tuple[str, ...]:
-    """What an agent on the Kiro harness reaches beside the others: the Kiro service, and SSM in ``region`` (its
-    ``ssm:GetParameter`` of the key, on exactly that parameter)."""
+def kiro_region(value: str | None) -> str:
+    """``ENGINEERING_KIRO_REGION``: the Kiro region of the deployment's key, ``DEFAULT_KIRO_REGION`` when unset; a
+    value off a region's shape is refused (the stack checks it at synth too)."""
+    text = (value or '').strip() or DEFAULT_KIRO_REGION
+    if not _REGION_RE.match(text):
+        raise RuntimeRefused(f'{KIRO_REGION_ENV} {value!r} is not a region name (e.g. {DEFAULT_KIRO_REGION})')
+    return text
+
+
+def kiro_service_hosts(region: str = DEFAULT_KIRO_REGION) -> tuple[str, ...]:
+    """The Kiro service's two hosts in the Kiro ``region``: its management API and its model runtime."""
+    return tuple(f'{service}.{kiro_region(region)}.kiro.dev' for service in _KIRO_SERVICES)
+
+
+def kiro_hosts(region: str, kiro: str = DEFAULT_KIRO_REGION) -> tuple[str, ...]:
+    """What an agent on the Kiro harness reaches beside the others: the Kiro service in its key's Kiro region
+    ``kiro``, and SSM in ``region`` (its ``ssm:GetParameter`` of the key, on exactly that parameter)."""
     if not _REGION_RE.match(region):
         raise RuntimeRefused(f'{region!r} is not an AWS region name')
-    return (*KIRO_SERVICE_HOSTS, f'ssm.{region}.amazonaws.com')
+    return (*kiro_service_hosts(kiro), f'ssm.{region}.amazonaws.com')
+
+
+def repository_host_of(host: str) -> str:
+    """(8.00.00, G256) A run's self-managed GitLab instance as its dependency step reaches it: a plain DNS name, never
+    one shaped like a host only the agent reaches (``_agents``: it would land on the agent's own proxy)."""
+    checked = check_host(host)
+    if _agents(checked):
+        raise RuntimeRefused(f'the connection\'s GitLab instance {checked!r} is shaped like an AWS service endpoint or '
+                             'a function URL the agent reaches: it is never on a session\'s egress')
+    return checked
 
 
 def egress_allowlist(
     *, role: str, language: str, region: str, bucket: str, workspace_bucket: str | None = None,
     extra_hosts: Iterable[str] = (), service_urls: Iterable[str] = (), kiro: bool = False,
+    kiro_region_name: str = DEFAULT_KIRO_REGION, repository_host: str = '',
 ) -> tuple[str, ...]:
     """The sorted, de-duplicated hosts one agent's session may reach, both of its users together (``split`` parts
     them: the agent's own and the dependency step's).
@@ -95,7 +127,12 @@ def egress_allowlist(
     ``extra_hosts`` (at most 10, from the deployment's configuration) add e.g. a private registry
     mirror; they are for the agents that run code only, like the registries, and only the dependency step reaches
     them. ``service_urls`` are the platform's function URLs every agent calls (the board's and the broker's), by their
-    own host: never a generic Lambda endpoint. ``kiro``: the agent runs on the Kiro harness (``kiro_hosts``).
+    own host: never a generic Lambda endpoint. ``kiro``: the agent runs on the Kiro harness (``kiro_hosts``, in the
+    key's Kiro region ``kiro_region_name``). ``repository_host`` (8.00.00, G256): the run's own self-managed GitLab
+    instance ('' for none: gitlab.com and GitHub add nothing), from the run's META, which its start copied from the
+    stored connection (never from an agent or a launch's event): like an extra host, for the agents that run code only,
+    on the dependency step's proxy alone (so a project's dependencies on its own instance resolve), and only for
+    that run's sessions; the agent itself never reaches it (the broker holds the token and makes every call).
     """
     if language not in REGISTRY_HOSTS:
         raise RuntimeRefused(f'no toolchain image for language {language!r}')
@@ -108,12 +145,13 @@ def egress_allowlist(
     if shaped:
         raise RuntimeRefused(f'extra egress host {shaped[0]!r} is shaped like an AWS service endpoint or a function URL '
                              'the agent reaches: extra hosts are for the dependency step only')
+    instance = [repository_host_of(repository_host)] if repository_host else []
     hosts = set(aws_hosts(region, bucket, *([workspace_bucket] if workspace_bucket else [])))
     hosts.update(service_host(url) for url in service_urls)
     if kiro:
-        hosts.update(kiro_hosts(region))
+        hosts.update(kiro_hosts(region, kiro_region_name))
     if role in CODE_ROLES:
-        hosts.update(REGISTRY_HOSTS[language], extra)
+        hosts.update(REGISTRY_HOSTS[language], extra, instance)
     return tuple(sorted(hosts))
 
 
@@ -125,8 +163,8 @@ _AGENT_HOST_RE: Final = re.compile(
 
 def _agents(host: str) -> bool:
     """Whether ``host`` is shaped like one only the agent reaches (``_AGENT_HOST_RE``: Bedrock, a bucket, SSM; a
-    function URL; the Kiro service)."""
-    return bool(_AGENT_HOST_RE.match(host) or FUNCTION_URL_RE.match(host)) or host in KIRO_SERVICE_HOSTS
+    function URL; the Kiro service, of any Kiro region)."""
+    return bool(_AGENT_HOST_RE.match(host) or FUNCTION_URL_RE.match(host) or _KIRO_HOST_RE.match(host))
 
 
 def split(hosts: Iterable[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:

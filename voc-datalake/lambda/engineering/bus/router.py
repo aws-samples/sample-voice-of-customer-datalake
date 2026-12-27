@@ -10,6 +10,10 @@ content): a malformed message, one whose detail type is another, a sender that m
 exist, an event id reused for other content. A redelivered message (the bus is at-least-once) is fanned out again under the seq it was first written with, since
 the first attempt may have stopped before its fan-out; the delivery function's once-per-event marker makes it write
 nothing (only the wake repeats).
+
+(8.00.00) Once a NEW message is written (and fanned out), the run's starter is told the run changed, on their ``runs``
+channel (``notices.run_changed``: the run monitor re-reads at once; best effort, never raised). A redelivery tells no
+one: it changed nothing.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from engineering.bus.notices import KIRO_LISTING_ENDED_ACTION, RunStarters, kiro_listing_ended, run_changed
 from engineering.bus.routing import DELIVERY, route
 from engineering.bus.schema import Message, MessageError, parse
 from engineering.bus.senders import judge
@@ -53,13 +58,16 @@ def _dropped(source: str, reason: str, message: Message | None = None) -> Routed
 
 class Router:
     def __init__(self, conversation: ConversationStore, *, deliver: Callable[[Message, int], None],
-                 scope_of: Callable[[str], str] | None = None) -> None:
+                 scope_of: Callable[[str], str] | None = None,
+                 notify: Callable[[Message], object] | None = None) -> None:
         """``deliver(message, seq)`` hands a message to the delivery function under its conversation seq;
         ``scope_of(run_id)`` the run's own workspace (its routing row; None: every message's ``ws`` is taken as its
-        run's, a router with one scope only, the tests')."""
+        run's, a router with one scope only, the tests'); ``notify(message)`` (8.00.00) tells the run's starter that a
+        NEW message changed the run (``notices.run_changed``; None: nobody is told, the tests')."""
         self.conversation = conversation
         self.deliver = deliver
         self.scope_of = scope_of
+        self.notify = notify
 
     def route_event(self, source: str, detail: Any, *, detail_type: str) -> Routed:
         """``detail_type``: the event's own (EventBridge's ``detail-type``), which must be the message's type."""
@@ -86,6 +94,8 @@ class Router:
             raise RuntimeError('the conversation answered without a seq')
         if any(destination.kind == DELIVERY for destination in route(message)):
             self.deliver(message, seq)
+        if appended.status == NEW and self.notify is not None:
+            self.notify(message)
         return Routed('routed' if appended.status == NEW else REDELIVERED, seq=appended.seq)
 
 
@@ -98,15 +108,20 @@ def _from_environment() -> Router:
     def deliver(message: Message, seq: int) -> None:
         invoke_lambda_async(delivery, {'message': message.to_dict(), 'seq': seq})
 
-    store = ConversationStore(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'])
-    return Router(store, deliver=deliver, scope_of=scope_of_run_here)
+    client, table = get_dynamodb_client(), os.environ['ENGINEERING_TABLE']
+    starters = RunStarters(client, table)
+    return Router(ConversationStore(client, table), deliver=deliver, scope_of=scope_of_run_here,
+                  notify=lambda message: run_changed(starters, message))
 
 
 _router: Router | None = None
 
 
 def handler(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
-    """EventBridge target: ``{source, detail-type, detail}``."""
+    """EventBridge target: ``{source, detail-type, detail}``. (8.00.00) Also the runtime's direct invoke when a Kiro
+    models listing ended (``{action: 'kiro_listing_ended', …}``, which no bus event carries: notices.py)."""
+    if event.get('action') == KIRO_LISTING_ENDED_ACTION:
+        return {'status': 'told' if kiro_listing_ended(event) else 'not_told'}
     global _router   # the warm container's clients, built once
     if _router is None:
         _router = _from_environment()

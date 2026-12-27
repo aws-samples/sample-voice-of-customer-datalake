@@ -140,11 +140,33 @@ def _as_a_person(kind: str) -> dict:
 
 
 @pytest.mark.parametrize('kind', sorted(TYPES))
-def test_the_api_says_exactly_a_persons_steering_and_answers_and_nothing_else(kind):
-    """7.51.02: the Agents API's grant on the bus is held to msg.steer and msg.answer (lib/stacks/engineering-bus.ts),
-    and the router admits from its source those two types and no other."""
+def test_the_api_says_exactly_a_persons_steering_answers_and_skill_decisions_and_nothing_else(kind):
+    """7.51.02: the Agents API's grant on the bus is held to its detail types (lib/stacks/engineering-bus.ts), and the
+    router admits from its source those types and no other."""
     assert judge(parse(_as_a_person(kind)), 'voc.engineering/api').allowed is (kind in API_TYPES)
 
 
-def test_the_api_types_are_the_steering_and_the_answer():
-    assert {'msg.steer', 'msg.answer'} == API_TYPES
+def test_the_api_types_are_the_steering_the_answer_and_an_administrators_skill_decisions():
+    """8.00.00: an administrator's acceptance and rollback are said on the bus (skills/announce.py); a proposal is the
+    coach's alone (a person's own is said nowhere)."""
+    assert {'msg.steer', 'msg.answer', 'skill.accepted', 'skill.rolled_back'} == API_TYPES
+    assert 'skill.proposed' not in API_TYPES
+
+
+@pytest.mark.parametrize('kind', ['skill.accepted', 'skill.rolled_back'])
+def test_a_skill_decision_comes_from_the_api_as_a_person_only(kind):
+    to_run = {'type': kind, 'to': {'kind': 'run', 'id': RUN}, 'refs': {'s3': []}}
+    assert judge(parse(message(**to_run, **{'from': {'kind': 'human', 'id': 'user-1'}})), 'voc.engineering/api').allowed
+    refused = judge(parse(message(**to_run, **{'from': {'kind': 'system', 'id': 'board'}})), 'voc.engineering/board')
+    assert not refused.allowed
+    assert f'board may not send {kind}' in refused.reason
+    spoofed = judge(parse(message(**to_run, **{'from': {'kind': 'system', 'id': 'api'}})), 'voc.engineering/api')
+    assert not spoofed.allowed   # (from.kind must be the person the API's source proves)
+
+
+def test_the_coachs_proposal_comes_from_its_run_scoped_source_only():
+    proposed = {'type': 'skill.proposed', 'to': {'kind': 'run', 'id': RUN}, 'refs': {'s3': []},
+                'from': {'kind': 'coach', 'id': f'coach-{RUN}'}}
+    assert judge(parse(message(**proposed)), f'voc.engineering/coach/default/{RUN}').allowed
+    assert not judge(parse(message(**{**proposed, 'from': {'kind': 'human', 'id': 'user-1'}})),
+                     'voc.engineering/api').allowed

@@ -163,13 +163,14 @@ def signed_post(url: str, region: str, credentials: Any, body: dict[str, Any]) -
 
 
 def run_facts(raw: object) -> dict[str, Any]:
-    """The run's facts a brief takes (7.71.02, ``TaskBrief.issue`` and ``pull_request``), from the board's claim
-    answer or a checkpoint's saved brief: an issue's number from 1, a pull request mode the broker knows; anything
-    else is left out (none: the opening names nothing)."""
+    """The run's facts a brief takes (7.71.02, ``TaskBrief.issue`` and ``pull_request``; 8.00.00 ``review``), from the
+    board's claim answer or a checkpoint's saved brief: an issue's or a reviewed pull request's number from 1, a pull
+    request mode the broker knows; anything else is left out (none: the opening names nothing)."""
     facts = raw if isinstance(raw, dict) else {}
-    issue, mode = facts.get('issue'), facts.get('pull_request')
+    issue, mode, review = facts.get('issue'), facts.get('pull_request'), facts.get('review')
     return {**({'issue': issue} if type(issue) is int and issue > 0 else {}),
-            **({'pull_request': mode} if mode in PULL_REQUEST_MODES else {})}
+            **({'pull_request': mode} if mode in PULL_REQUEST_MODES else {}),
+            **({'review': review} if type(review) is int and review > 0 else {})}
 
 
 def task_shard(raw: object) -> str:

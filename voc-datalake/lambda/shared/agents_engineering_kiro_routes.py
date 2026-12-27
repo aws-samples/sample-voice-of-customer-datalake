@@ -10,6 +10,9 @@ shared/engineering_kiro_key.py: 7.53.00's SSM SecureString, written by the app):
 A key's store and Refresh models ask for its models' listing (shared/engineering_kiro_key.py ``ask_listing``: one at
 a time, audited), which the start function's ``list_kiro_models`` hands on to the runtime; a store answers how that
 went in ``listing`` (``started``, ``under_way``, ``not_started`` and why, ``unreached``), never as a failed store.
+(8.00.00) The listing names who asked for it (``started_by``, the verified caller's sub, never a body field): when it
+ends, the runtime has the inbox router tell them on their ``runs`` channel (engineering/bus/notices.py), so the Kiro
+card re-reads at once (docs/realtime.md).
 
 The engineering gate (shared/engineering_gate.py), as every engineering write: with ``X-Workspace-Id`` that
 workspace's admins acting for themselves, by their own membership (the deployment's ``admins`` group grants nothing
@@ -35,6 +38,7 @@ from shared import engineering_agent_runs as eng_runs
 from shared import engineering_kiro_key as kiro_key
 from shared import start_outcome
 from shared.agents_store import require_agents_table as _agents_table
+from shared.api import get_caller_subject
 from shared.aws import get_ssm_client
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_gate import require_engineering_admin_name
@@ -87,15 +91,15 @@ def _listing(table: Any) -> dict[str, Any]:
     return kiro_key.stored_listing(table)
 
 
-def _start(by: str) -> Any:
+def _start(by: str, sub: str) -> Any:
     """The listing's start: the start function's ``list_kiro_models``, asked synchronously (this role invokes no other
     runtime function), which hands it on to the runtime. Its refusal (no role on Kiro, …) is ``StartRefused`` in its
-    words; the function unnamed or out of reach, any other failure."""
+    words; the function unnamed or out of reach, any other failure. ``sub``: who asked (told when it ends)."""
     def start(begun: Any) -> None:
         try:
             eng_runs.ask_start(_start_client(), os.environ[eng_runs.START_FUNCTION_ENV],
                                {'action': 'list_kiro_models', 'actor': by,
-                                'listing': {'id': begun.id, 'started_at': begun.started_at}},
+                                'listing': {'id': begun.id, 'started_at': begun.started_at, 'started_by': sub}},
                                answers=frozenset({'started'}), failed='the Kiro models listing could not be started',
                                again='refresh the models again')
         except ConflictError as refused:
@@ -113,8 +117,9 @@ def _ask(table: Any, kind: str, by: str) -> dict[str, str]:
     names no start function runs no engineering agent: nothing is asked (no lock, no audit row)."""
     if not os.environ.get(eng_runs.START_FUNCTION_ENV, ''):
         return {'status': start_outcome.NOT_STARTED, 'reason': 'this deployment names no engineering start function'}
+    sub = get_caller_subject(app.current_event.raw_event)
     try:
-        return kiro_key.ask_listing(table, kind=kind, by=by, at=datetime.now(UTC), start=_start(by),
+        return kiro_key.ask_listing(table, kind=kind, by=by, at=datetime.now(UTC), start=_start(by, sub),
                                     listing_id=eng_runs.new_run_id())
     except (ClientError, BotoCoreError) as error:
         logger.warning('engineering: the Kiro models listing could not be asked for', extra=_failed(error))

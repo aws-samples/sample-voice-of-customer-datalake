@@ -26,10 +26,12 @@ run's current coordinator, from its IAM identity, and publishes the relay from t
 (``RELAYED``), the one message the board sends as another kind than ``system``. No agent sends steering, and no one
 steers the API or the conductor but a person.
 
-The API's source says nothing else (7.51.02): a person's signals (an agent's restart among them) and Stop go through
-voc-engineering-start, which records each on the run's ``RUNLOG#`` rows (D4), so no ``signal.*`` comes from it; a
-person's board actions and an administrator's skill decisions (``task.*``, ``skill.*``) are not said on the bus from it
-either. A message of any other type from it is dropped, whatever its ``from`` says, and so is an event whose
+The API's source says little else (7.51.02): a person's signals (an agent's restart among them) and Stop go through
+voc-engineering-start, which records each on the run's ``RUNLOG#`` rows (D4), so no ``signal.*`` comes from it, and a
+person's board actions (``task.*``) are not said on the bus from it either. Since 8.00.00 it also says an
+administrator's skill decisions, ``skill.accepted`` and ``skill.rolled_back`` (``skills/announce.py``), to the run the
+changed version came from, after the store's transaction; a person's own proposal is said nowhere (it came from no
+run). A message of any other type from it is dropped, whatever its ``from`` says, and so is an event whose
 ``detail-type`` is not its message's own type (router.py), since the role's grant is held to the detail type.
 """
 from __future__ import annotations
@@ -55,10 +57,11 @@ RELAYED: dict[tuple[str, str], frozenset[str]] = {('board', 'msg.steer'): frozen
 #: or a role's agents.
 STEERED: dict[str, frozenset[str]] = {'human': frozenset({'conductor'}), 'conductor': frozenset({'agent', 'role'})}
 #: What the API's source may say (7.51.02): a person's steering of the run's orchestrator and their answer to an agent
-#: or the conductor, the two types the Agents API publishes (engineering/monitor.py), and nothing else. Its role's
-#: ``events:PutEvents`` is held to these detail types and its source (lib/stacks/api-engineering-voice.ts), and the bus's
-#: policy denies it any other source.
-API_TYPES = frozenset({'msg.steer', 'msg.answer'})
+#: or the conductor (engineering/monitor.py) and (8.00.00) an administrator's acceptance or rollback of a skill
+#: version (``skills/announce.py``), and nothing else. Its role's ``events:PutEvents`` is held to these detail types and
+#: its source (lib/stacks/api-engineering-voice.ts, lib/stacks/engineering-bus.ts ``ENGINEERING_API_DETAIL_TYPES``), and
+#: the bus's policy denies it any other source.
+API_TYPES = frozenset({'msg.steer', 'msg.answer', 'skill.accepted', 'skill.rolled_back'})
 #: Per type family (or exact type), the kinds of source that may send it. A person (the API) talks only by
 #: steering and answering (``API_TYPES``); the supervisor signals agents (the pause before a session's time is up).
 ALLOWED = {
@@ -86,11 +89,12 @@ ALLOWED = {
     # board's for the coordinator's ``steer`` op): ``_steer_refusal`` holds who steers whom.
     'msg.steer': frozenset({'api', 'conductor', 'board'}),
     'review.': _TALK,
-    # The run's coach proposes. An administrator's proposals, acceptances and rollbacks are kept on the skills' log
-    # rows (skills/actions.py), not said on the bus: the API's source never sends them (``API_TYPES``).
+    # The run's coach proposes (the runtime publishes it with the coach role's own source: runtime/coach_voice.py). An
+    # administrator accepts and rolls back through the Agents API (8.00.00, skills/announce.py), as a person
+    # (``human``); a person's own proposal is kept on its log row alone (no run to say it in).
     'skill.proposed': frozenset({'coach'}),
-    'skill.accepted': frozenset(),
-    'skill.rolled_back': frozenset(),
+    'skill.accepted': frozenset({'api'}),
+    'skill.rolled_back': frozenset({'api'}),
 }
 
 

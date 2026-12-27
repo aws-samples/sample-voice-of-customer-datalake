@@ -131,19 +131,20 @@ def test_a_report_says_the_runs_flow_budget_and_its_flag(run: Run) -> None:
     assert 'Flow budget' not in stored(run, pr['markdown_key'])
 
 
-def test_a_report_shows_the_runs_flow_step_by_step_with_the_steps_not_run_yet(run: Run) -> None:
+def test_a_report_shows_the_runs_flow_step_by_step_with_its_platform_steps(run: Run) -> None:
     from engineering.flow.test.fixtures import put_flow
     assert json.loads(stored(run, run.reports.build(RUN, 'goal', RUN)['key']))['flow'] is None
     put_flow(run.client, TABLE, RUN, 'stored-issue-triage', revision=2)   # (7.47.00's: a memory step)
     answer = run.reports.build(RUN, 'goal', RUN)
     flow = json.loads(stored(run, answer['key']))['flow']
     assert (flow['revision'], flow['outcome'], flow['at']) == (2, 'running', '')
+    # (8.00.00: the memory step is the platform's, ready until it runs, the agents' steps after it waiting)
     assert [(step['step'], step['status']) for step in flow['steps'][:3]] == [
-        ('start', 'done'), ('memory', 'not_yet_run'), ('classify', 'ready')]
+        ('start', 'done'), ('memory', 'ready'), ('classify', 'waiting')]
     markdown = stored(run, answer['markdown_key'])
     assert '### Flow' in markdown
     assert 'Revision 2: under way' in markdown
-    assert '| `memory` | `not yet run` | `memory steps are not run yet' in markdown
+    assert '| `memory` | `ready` | `the platform runs this step as you read the flow' in markdown
 
 
 def test_a_report_says_where_the_flow_waits_for_a_person() -> None:

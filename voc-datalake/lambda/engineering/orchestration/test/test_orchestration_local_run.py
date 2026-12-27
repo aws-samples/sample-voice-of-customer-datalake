@@ -124,25 +124,67 @@ def test_the_feature_case_runs_its_plan_check_and_board_then_stops_at_a_gate_tha
                                      'patch.touches_tests, gate: gate.pack_checks_ran, gate: gate.passed')), text
 
 
-def test_the_pr_review_case_stops_at_its_map_then_reviews_but_cannot_comment_on_a_pull_request_it_has_none_of() -> None:
-    """(7.608.00 E2) The compiled PR review flow on its eval case, on the local fake runtime: its map stops at a person
-    (no shard source for a pull request's pages yet); after their Resume a new coordinator runs the comment step, whose
-    pr-reviewer reads the change and writes the case's three known findings (their round trip through the record
-    judged by the benchmark's own rule), then asks
-    to comment on the run's pull request: the broker refuses, since a run carries no pull request yet (its start takes
-    none, and the broker's run record has none), so review.commented fails though the flow reaches its end. That gap
-    is the owner's open question: this test changes with its answer, never a regression."""
+def test_the_pr_review_case_maps_its_pull_requests_files_reviews_them_and_comments_on_that_pull_request() -> None:
+    """(7.608.00 E2; 8.00.00) The compiled PR review flow on its eval case, on the local fake runtime, started on its
+    pull request (its start reads it open through the broker and runs on its head): the coordinator records the
+    pull request's changed files as one page (``pr_files/1``), the PR reviewer of that group writes the case's three
+    known findings (their round trip through the record judged by the benchmark's own rule), and the comment step's
+    PR reviewer comments on the pull request the run reviews, the one its record names: review.commented passes and
+    the flow reaches its end with no person."""
     lines: list[str] = []
     code = cli.main(['run', '--flow', 'pr-review', '--repo', str(PAGINATION), '--models', 'fake'], lines.append)
     text = '\n'.join(lines)
-    assert ('step map: stopped: no shard source for pr_pages yet (the runtime lists only a repository\'s packages): a '
-            'person decides') in lines, text
-    assert '    the run is needs_human at flow:map; a person resumes it' in lines, text
-    assert '  coordinator-2 waited for pr-reviewer-3: news (task.done)' in lines, text
+    assert 'step map: done' in lines, text
+    assert '  coordinator-1 waited for pr-reviewer-2: news (task.done)' in lines, text
     assert ("    the recorded findings, by the benchmark's rule: pass (every expected finding reported (3), 0 "
             "other(s))") in lines, text
-    assert ("    the PR reviewer's comment: post_comment refused: the broker refused (403): An agent comments only on "
-            "its own run's pull request.") in lines, text
-    assert '    assert review.commented: FAIL (0 review comment(s) on the pull request)' in lines, text
-    assert 'flow: start done, map passed, review not_yet_run, reduce done, comment done, end done' in lines, text
-    assert (code, lines[-1]) == (1, 'result: reached its end; 1 blocking assertion(s) failed: comment: review.commented')
+    assert any(line.startswith('    assert findings.cite_evidence: pass') for line in lines), text
+    assert "    the PR reviewer's comment: on pull_request #1" in lines, text
+    assert any(line.startswith('    assert review.commented: pass') for line in lines), text
+    assert 'flow: start done, map done, review done, reduce done, comment done, end done' in lines, text
+    assert (code, lines[-1]) == (0, 'result: reached its end; every blocking assertion passed'), text
+
+
+def test_a_stored_7_47_pr_review_runs_its_memory_step_unchanged_and_its_reviewer_recalls_what_it_recalled() -> None:
+    """(8.00.00) The PR review flow as 7.47.00 shipped it (a stored flow, never edited): its memory step (a read of the
+    repository's memory) runs as the coordinator first reads the flow, then the flow goes on as the template's does
+    (its map by pr_pages read as pr_files, rule pr_pages_review), and the comment step's pr-reviewer has the recalled
+    memory in its brief, fenced as data."""
+    from engineering.flow.test.fixtures import STORED_7_47
+    remembered = 'The export paginates from page one and counts sizes in kibibytes.'
+    flow = {'template_id': 'pr-review', 'version': 1, 'definition': STORED_7_47['pr-review']}
+    lines: list[str] = []
+    code = local_fake.run_pr_review(flow, PAGINATION.resolve(), out=lines.append, remember=[remembered])
+    text = '\n'.join(lines)
+    [recalled] = [line for line in lines if line.startswith('    the memory step: ')]
+    assert recalled.startswith('    the memory step: recalled 1 agent memory and 0 company memories; company memory '
+                               'not recalled: no memory API is wired to this runtime (agent memories: amem_'), text
+    assert "    the PR reviewer's comment: on pull_request #1" in lines, text
+    assert ('flow: start done, memory done, map done, review done, reduce done, comment done, end done'
+            in lines), text
+    assert (code, lines[-1]) == (0, 'result: reached its end; every blocking assertion passed'), text
+    assert "    the PR reviewer's brief holds the recalled memory: yes" in lines, text
+
+
+def test_a_stored_7_47_understand_runs_its_remember_the_repository_step_and_saves_the_repositorys_memory() -> None:
+    """(8.00.00, the owner's decision of 2026-12-26) The Understand flow as 7.47.00 shipped it (a stored flow, never
+    edited): the mapper's notes on its package, then its "Remember the repository" step (a memory write of scope
+    repo), which the platform runs as the coordinator reads the flow: the repository's memory saved by topic, the
+    step's record naming each memory by id and version, and the run then waits at its approval, at a person."""
+    from engineering.flow.test.fixtures import STORED_7_47
+    from engineering.orchestration.test.local_understand import run_understand
+    flow = {'template_id': 'understand-repository', 'version': 1, 'definition': STORED_7_47['understand-repository']}
+    lines: list[str] = []
+    code = run_understand(flow, DIVIDE.resolve(), out=lines.append)
+    text = '\n'.join(lines)
+    [saved] = [line for line in lines if line.startswith('    the memory step: ')]
+    assert saved.startswith('    the memory step: saved 3 repository memories (3 created) (memories: amem_'), text
+    remembered = {line.removeprefix("    the repository's memory: ") for line in lines
+                  if line.startswith("    the repository's memory: ")}
+    assert remembered == {'packages: 1 package mapped: calculator.',
+                          'conventions: calculator: Every operation takes and returns floats, with type hints.',
+                          'layout: calculator: The four operations and the percentage helper live in calculator/ops.py.'
+                          }, text
+    [flow_line] = [line for line in lines if line.startswith('flow: ')]
+    assert 'mapper done, reduce done, understander done, memory done' in flow_line, text
+    assert code == 1 and lines[-1] == 'result: did not reach its end; every blocking assertion passed', text

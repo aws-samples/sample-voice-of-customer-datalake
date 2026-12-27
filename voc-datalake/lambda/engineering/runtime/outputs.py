@@ -13,7 +13,7 @@ beside it) only.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Final
 
 from engineering.connectors.identity import current_ws
@@ -180,6 +180,59 @@ def encode_package(package: str) -> str:
     ``[A-Za-z0-9_-]`` as ``=XX``, and a leading ``_`` too (only the artifact kinds begin with one)."""
     return ''.join(chr(byte) if _PLAIN.fullmatch(bytes([byte])) and not (i == 0 and byte == ord('_'))
                    else f'={byte:02X}' for i, byte in enumerate(package.encode()))
+
+
+#: (8.00.00, G248) A map's page shards, by its ``shard_by``: ``history/<n>``, page ``n`` of the repository's history on
+#: its default branch (``HISTORY_PAGE_COMMITS`` commits a page, newest first), and ``pr_pages/<n>``, page ``n`` of its
+#: pull requests (``PULL_REQUEST_PAGE`` a page, oldest first), as the broker reads them (connectors/github.py,
+#: gitlab.py). The run coordinator lists them (``fan_out``), the conductor holds them to their map
+#: (flow/conductor.py ``fan_out_refusal``), a mapper on one reads its page alone (harness/page_tools.py) and writes its
+#: notes under the repository's root: a page is the repository's, no package's (``shard_package``; the run's end
+#: drafts them into the root's pack, runtime/understand_end.py). (8.00.00) ``pr_files/<n>``, page ``n`` of the changed
+#: files of the pull request the run reviews (``PULL_REQUEST_FILES_PAGE`` files a page, with their diff, as the host
+#: lists them), the one its start recorded (META's ``review``): a PR reviewer on one reads that group alone.
+PAGE_SOURCES: Final = ('history', 'pr_pages', 'pr_files')
+HISTORY_PAGE_COMMITS: Final = 50
+PULL_REQUEST_PAGE: Final = 20
+PULL_REQUEST_FILES_PAGE: Final = 10
+#: The most of one changed file's diff a ``pr_files`` page carries (its whole file is read from the checkout, which is
+#: the pull request's head): ten files a page stay within a reviewer's context.
+MAX_FILE_PATCH: Final = 12_000
+#: The roles whose task on a page shard reads its page (harness/page_tools.py), by the map's source: the conductor runs
+#: a map by pages only when every step after it is one of its readers'.
+PAGE_READERS: Final[Mapping[str, frozenset[str]]] = {
+    'history': frozenset({'mapper'}), 'pr_pages': frozenset({'mapper'}), 'pr_files': frozenset({'pr-reviewer'})}
+#: (8.00.00) The harness's tool that reads a page of each source (harness/page_tools.py takes its names from here): a
+#: page reader's skill needs it for a task on that source's page (``missing_page_tool``).
+PAGE_TOOLS: Final[Mapping[str, str]] = {'history': 'read_history_page', 'pr_pages': 'read_pull_requests',
+                                        'pr_files': 'read_pull_request_files'}
+#: The repository's root as a package path (knowledge/workspaces.py ``ROOT``; this module imports no reader's).
+REPOSITORY_ROOT: Final = '.'
+_PAGE_SHARD: Final = re.compile(rf'({"|".join(PAGE_SOURCES)})/([1-9][0-9]{{0,2}})\Z')
+
+
+def page_shard(shard: str) -> tuple[str, int] | None:
+    """``shard``'s source and page number when it is a page shard (``history/<n>``, ``pr_pages/<n>`` or
+    ``pr_files/<n>``, ``n`` a whole number from 1 to 999 with no leading zero), else None."""
+    match = _PAGE_SHARD.fullmatch(shard)
+    return None if match is None else (match[1], int(match[2]))
+
+
+def missing_page_tool(role: str, shard: str, tools: Iterable[str]) -> str:
+    """(8.00.00) The page tool a task of ``role`` on ``shard`` reads its page with and its skill's ``tools`` lack (''
+    when it has it, or needs none: a shard that is no page, or a role that is not that source's reader). A skill
+    version accepted before the tool existed (a store version, which only a person changes) has none of it."""
+    page = page_shard(shard)
+    if page is None or role not in PAGE_READERS[page[0]]:
+        return ''
+    tool = PAGE_TOOLS[page[0]]
+    return '' if tool in tools else tool
+
+
+def shard_package(shard: str) -> str:
+    """The package a map shard's notes are written under: the repository's root (``REPOSITORY_ROOT``) for a page
+    shard, the shard itself (a package's path) for any other."""
+    return REPOSITORY_ROOT if page_shard(shard) is not None else shard
 
 
 #: An issue's triage (7.50.00): the understander's ``write_triage`` record, under its own keys

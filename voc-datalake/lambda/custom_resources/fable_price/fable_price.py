@@ -81,7 +81,8 @@ USAGE_TYPE: Final = re.compile(
     r'(?P<code>[A-Z0-9]+)-MP:(?P=code)_(?P<part>input|output|cache_read|cache_write)_tokens_global_standard-Units\Z')
 #: Each part by the name ``-c engineeringModelPrices`` (and the runtime's record, caps.py ``TOKEN_PRICE_PARTS``) uses.
 PART_NAMES: Final = {'input': 'input', 'output': 'output', 'cache_read': 'cacheRead', 'cache_write': 'cacheWrite'}
-#: The parts a read must have: the runtime prices input and output tokens (caps.py ``token_usd``).
+#: The parts a read must have: input and output (caps.py ``token_usd`` prices every call's; since 8.00.00 it prices the
+#: prompt cache's reads and writes too, at a read's cache parts when it has them, else the defaults' raised as before).
 REQUIRED_PARTS: Final = ('input', 'output')
 #: How the parts read in the notice (readiness.py ``_PART_SAID`` says them the same: a test holds the two equal).
 PART_SAID: Final = {'input': 'input', 'output': 'output', 'cacheRead': 'cache read', 'cacheWrite': 'cache write'}

@@ -21,6 +21,7 @@ import { workflowsApi, workflowsKeys } from '../../api/workflowsApi'
 import { useAgentsAdmin, useEngineeringAdmin } from './useAgentsAdmin'
 import { BackToAgents } from './BackToAgents'
 import { StartRunDialog } from './StartRunDialog'
+import { reviewsPullRequest } from './startRunRules'
 import { workflowPath } from './workflowPaths'
 import type { WorkflowView } from '../../api/workflowsApi'
 
@@ -43,7 +44,8 @@ function StartRunAction({ workflowId, dirty }: Readonly<{ workflowId: string; di
         <Play size={14} aria-hidden="true" /> {t('startRun.action')}
       </button>
       {dirty && <p id={hintId} className="text-[12px] text-muted">{t('startRun.saveFirst')}</p>}
-      {open && <StartRunDialog workflow={workflow} onClose={() => setOpen(false)} />}
+      {open && <StartRunDialog workflow={workflow} reviews={reviewsPullRequest(workflow.definition)}
+        onClose={() => setOpen(false)} />}
     </div>
   )
 }

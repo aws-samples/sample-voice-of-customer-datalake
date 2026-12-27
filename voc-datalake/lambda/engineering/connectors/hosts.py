@@ -24,8 +24,13 @@ from typing import Any, Final, Literal, Protocol
 from engineering.connectors.reactions import PullRequestReactions
 from engineering.connectors.write_policy import BrokerError, WriteRefused
 from engineering.run_links import PullRequestLink
+from engineering.run_pages import RunPages
 
-ReadKind = Literal['file', 'history', 'issue', 'pull_request']
+#: (8.00.00, G248) ``pull_requests``: a page of the repository's pull (merge) requests, a map's ``pr_pages/<n>`` shard.
+#: (8.00.00) ``pull_request_files``: a page of the changed files (with their diff) of the pull request the run reviews,
+#: a map's ``pr_files/<n>`` shard; the broker names the number, from the run's record
+#: (``RunRecord.pull_request_number``).
+ReadKind = Literal['file', 'history', 'issue', 'pull_request', 'pull_requests', 'pull_request_files']
 CommentTarget = Literal['issue', 'pull_request']
 NO_CONNECTION: Final = 'no repository connection is configured'
 #: A full git object id (a commit or a tree: SHA-1 or SHA-256).
@@ -119,15 +124,24 @@ def repository_path(target: str) -> str:
 
 
 def read_page(kind: ReadKind, target: str, cursor: str | None, file: Callable[[], ReadPage],
-              history: Callable[[str], ReadPage], thread: Callable[[str, str], ReadPage]) -> ReadPage:
+              history: Callable[[str], ReadPage], thread: Callable[[str, str], ReadPage],
+              pulls: Callable[[str], ReadPage], files: Callable[[str, str], ReadPage]) -> ReadPage:
     """A read by its kind, on the client's own readers: a file (whole, no cursor), history (the page ``cursor``
-    names), or an issue's or a pull (merge) request's thread (its number, the page)."""
+    names), an issue's or a pull (merge) request's thread (its number, the page), (8.00.00) a page of the
+    repository's pull requests (``target`` "." only: the whole repository's, never a path's), or a page of a pull
+    request's changed files (``files``: its number, which the broker takes from the run's record, and the page)."""
     if kind == 'file':
         if cursor is not None:
             raise InvalidTarget('A file is read whole; it has no pages.')
         return file()
+    if kind == 'pull_requests' and target != '.':
+        raise InvalidTarget('The pull requests are the whole repository\'s: the target is ".".')
     page = cursor_page(cursor)
-    return history(page) if kind == 'history' else thread(issue_number(target), page)
+    if kind == 'history':
+        return history(page)
+    if kind == 'pull_request_files':
+        return files(issue_number(target), page)
+    return pulls(page) if kind == 'pull_requests' else thread(issue_number(target), page)
 
 
 def file_page(found: bytes | None) -> ReadPage:
@@ -226,7 +240,38 @@ class PullRequestRef:
     #: The run's upstream pull request's outcome (7.57.00, a fork connection's: ``UpstreamRecord.view``), which the
     #: broker's open of the fork's pull request goes on to; None on any other connection.
     upstream: dict[str, object] | None = None
+    #: (8.00.00, G256) The self-managed GitLab instance the merge request is on ('' for gitlab.com and GitHub): the
+    #: connection's own, from its credential, never from the host's answer (``run_links.pull_request_link``).
+    instance: str = ''
 
+
+#: (8.00.00) A pull (merge) request's states, as a run's start reads them: only an open one is reviewed.
+PULL_REQUEST_STATES: Final = frozenset({'open', 'closed', 'merged'})
+
+
+@dataclass(frozen=True)
+class PullRequestState:
+    """(8.00.00) A pull (merge) request as a review run's start reads it (``RepositoryHost.pull_request_state``): its
+    state (``PULL_REQUEST_STATES``), the commit its head branch points to (the commit the review runs on) and its base
+    branch."""
+
+    state: str
+    head_commit: str
+    base: str
+
+    def view(self, number: int) -> dict[str, object]:
+        """The broker's ``head`` answer of pull request ``number`` (voc-engineering-start's ``broker_head.py``)."""
+        return {'number': number, 'state': self.state, 'head_commit': self.head_commit, 'base': self.base}
+
+
+def pull_request_state_of(state: object, head_commit: object, base: object) -> PullRequestState | None:
+    """A host's answer as a ``PullRequestState``, None when it is off its shape: a state not in
+    ``PULL_REQUEST_STATES``, a head that is no full object id, or no base branch."""
+    if state not in PULL_REQUEST_STATES or not isinstance(head_commit, str) or not OBJECT_ID.fullmatch(head_commit):
+        return None
+    if not isinstance(base, str) or not base:
+        return None
+    return PullRequestState(state=str(state), head_commit=head_commit, base=base)
 
 #: A connection's kinds (7.57.00): a repository the App is installed on (``repository``, as before), a public repository
 #: read through a read-only token (``public_read``: the broker refuses every write on it), and a fork of a public
@@ -367,7 +412,8 @@ class RunRecord:
     ci_attested: bool
     #: The text of the reviews behind the run's feedback ids: what no write may quote.
     cited_reviews: tuple[str, ...]
-    #: The issue and the pull request the run works on (``None``: it has none), the only ones its agents comment on.
+    #: The issue and the pull request the run works on (``None``: it has none), the only ones its agents comment on:
+    #: since 8.00.00 the pull request a review run was started on (META's ``review``), its review roles' alone.
     issue_number: int | None = None
     pull_request_number: int | None = None
     #: The connection's bot addresses: the only author, committer and trailer addresses a pushed commit may carry
@@ -510,6 +556,9 @@ class FetchAccess:
     token: str = field(repr=False)
     host: str = 'github'
     revocable: bool = True
+    #: (8.00.00, G256) A GitLab connection's instance (gitlab.com, or its self-managed one): the fetch's remote is
+    #: there; '' for GitHub.
+    instance: str = ''
 
 
 @dataclass(frozen=True)
@@ -562,6 +611,12 @@ class RepositoryHost(Protocol):
     def issue_state(self, connection_id: str, number: int) -> str | None:
         """Issue ``number``'s state (``open`` or ``closed``; 7.47.00), None when the repository has no such issue (a
         pull or merge request's number included)."""
+        ...
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        """(8.00.00) Pull (merge) request ``number``'s state, head commit and base branch (a review run's start), None
+        when the repository has no such pull request (an issue's number included) or the host's answer is off its
+        shape. A read, with a pull requests read token."""
         ...
 
     def post_comment(self, connection_id: str, on: CommentTarget, number: int, body: str) -> str: ...
@@ -819,3 +874,6 @@ class Connector:
     #: no token path: every push and pull request on such a connection is refused, ``NoConnection``).
     write_tokens: WriteTokenReader | None = None
     token_writes: TokenWrites | None = None
+    #: (8.00.00, G246) The web app's run pages: the address of the run's pull request report, which the run's pull
+    #: request names (None where the deployment names no ``FRONTEND_URL``: the pull request names none).
+    run_pages: RunPages | None = None

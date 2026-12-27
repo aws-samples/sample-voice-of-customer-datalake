@@ -20,10 +20,10 @@ IMAGES = DATALAKE / 'templates' / 'orchestration' / 'images'
 RUNTIME = DATALAKE / 'lambda' / 'engineering' / 'runtime'
 #: What the images run with their system python3 (3.11 on the Debian 12 based ones): the runner and the harness.
 SHIPPED_RUNTIME = ('__init__.py', 'interface.py', 'tokens.py', 'checkout.py', 'checkpoints.py', 'outputs.py',
-                   'unit_runner.py')
+                   'listing.py', 'unit_runner.py')
 #: The broker's caller identity, which the runtime's agent roles come from (interface.ROLES).
 CONNECTORS = RUNTIME.parent / 'connectors'
-SHIPPED_CONNECTORS = ('__init__.py', 'identity.py')
+SHIPPED_CONNECTORS = ('__init__.py', 'identity.py', 'deps_layout.py')
 #: The deterministic gate the gate runner's run_gate runs in the session (7.50.00): its standard-library-only modules,
 #: and the orchestration loader (bundle.py, the standard library only: never its compiler, validator or runner, which
 #: read YAML and JSON Schemas).
@@ -35,8 +35,17 @@ SHIPPED_ORCHESTRATION = ('__init__.py', 'bundle.py')
 #: workspace id check it holds a value to: standard library only, copied to /opt/voc/shared beside the engineering package.
 SHARED = RUNTIME.parent.parent / 'shared'
 SHIPPED_SHARED = ('__init__.py', 'engineering_scope.py', 'workspace_ids.py', 'plugin_identity.py')
+#: (8.00.00, G249) The benchmark's runner the harness's ``benchmark`` command runs (runtime/harness/benchmark_cmd.py):
+#: the standard-library modules of engineering/benchmark (never drive.py, the operator's command).
+BENCHMARK = RUNTIME.parent / 'benchmark'
+SHIPPED_BENCHMARK = ('__init__.py', 'limits.py', 'cases.py', 'runner.py', 'process.py', 'candidate.py', 'exchange.py')
+#: What else the images ship, which the harness imports but this file does not check (the code knowledge base's own
+#: tests do, test_engineering_kb_images.py): codekb and the package detector, its graph and the shards' budget.
+KB_MODULES = sorted([*(RUNTIME.parent / 'codekb').glob('*.py'), *(RUNTIME.parent / 'codekb' / 'index').glob('*.py'),
+                     *(RUNTIME.parent / 'knowledge' / name for name in ('__init__.py', 'workspaces.py',
+                                                                       'package_graph.py', 'shards.py'))])
 SHIPPED = sorted([RUNTIME / name for name in SHIPPED_RUNTIME] + [CONNECTORS / name for name in SHIPPED_CONNECTORS]
-                 + [SHARED / name for name in SHIPPED_SHARED]
+                 + [SHARED / name for name in SHIPPED_SHARED] + [BENCHMARK / name for name in SHIPPED_BENCHMARK]
                  + list((RUNTIME / 'harness').glob('*.py')) + [QUALITY_GATE / name for name in SHIPPED_GATE]
                  + [ORCHESTRATION / name for name in SHIPPED_ORCHESTRATION if (ORCHESTRATION / name).is_file()])
 def _shipped_id(path: Path) -> str:
@@ -103,7 +112,7 @@ def _module(path: Path) -> str:
 
 @pytest.mark.parametrize('path', SHIPPED, ids=_shipped_id)
 def test_what_the_images_run_imports_only_the_standard_library_boto3_and_each_other(path):
-    shipped = {_module(module) for module in SHIPPED} | {'engineering'}
+    shipped = {_module(module) for module in [*SHIPPED, *KB_MODULES]} | {'engineering'}
     foreign = {name for name in _imports(path)
                if name.split('.')[0] not in {*sys.stdlib_module_names, 'boto3', 'botocore'} and name not in shipped}
     assert foreign == set()
@@ -120,6 +129,10 @@ def test_each_image_ships_the_harness_and_pins_boto3(language):
     assert f'COPY {shared} /opt/voc/shared/' in dockerfile
     assert 'COPY lambda/engineering/runtime/harness/*.py /opt/voc/engineering/runtime/harness/' in dockerfile
     assert 'COPY templates/orchestration/images/common/harness.py /opt/voc/harness.py' in dockerfile
+    benchmark = ' '.join(f'lambda/engineering/benchmark/{name}' for name in SHIPPED_BENCHMARK)
+    assert f'COPY {benchmark} /opt/voc/engineering/benchmark/' in dockerfile
+    # (the benchmark's shipped cases where harness/benchmark_cmd.py reads them)
+    assert 'COPY templates/orchestration/evals/ /opt/voc/evals/' in dockerfile
     assert 'ARG BOTO3_VERSION' in dockerfile
     assert '"$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION"' in dockerfile
 

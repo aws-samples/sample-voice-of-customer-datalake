@@ -332,6 +332,7 @@ function buildProcessingStack(coreStack: VocCoreStack, ingestionStack: VocIngest
     workspacesTable: coreStack.workspacesTable,
     watermarksTable: coreStack.watermarksTable,
     participantsTable: coreStack.participantsTable,
+    frontendDomainName: coreStack.frontendDomainName,
     userPool: coreStack.userPool,
     realtime: coreStack.realtime,
     processingQueue: ingestionStack.processingQueue,

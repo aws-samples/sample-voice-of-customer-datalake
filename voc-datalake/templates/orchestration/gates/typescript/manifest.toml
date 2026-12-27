@@ -30,6 +30,12 @@ name = "install dependencies"
 kind = "setup"
 argv = []
 timeout_s = 1200
+# 8.00.00: the lock file's dependency cache, when the connection has a usable entry of it (docs/autonomous-engineering.md
+# → The dependency caches): its tarballs, stored by the sha512 the lock file pins, copied into npm's own cache, then
+# installed offline (npm reads each by its integrity). Without one, the public registry below.
+[[steps.prefer]]
+when = [{ deps_cache = "package-lock.json" }]
+argv = ["sh", "-c", "cache=\"${NPM_CONFIG_CACHE:-$HOME/.npm}\" && mkdir -p \"$cache/_cacache\" && cp -R \"$1/_cacache/.\" \"$cache/_cacache/\" && exec npm ci --offline --cache \"$cache\" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/", "sh", "{deps}"]
 # The lock file's packages from the public registry (the repository's registry settings overridden), no scripts.
 [[steps.prefer]]
 when = [{ file = "package-lock.json" }]

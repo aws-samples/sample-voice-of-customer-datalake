@@ -97,6 +97,7 @@ from engineering.connectors.hosts import (
     NotFound,
     NotNow,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     StoredBranchMissing,
@@ -104,6 +105,7 @@ from engineering.connectors.hosts import (
     file_page,
     fresh,
     keep,
+    pull_request_state_of,
     read_page,
     repository_path,
     require_base,
@@ -121,6 +123,8 @@ from engineering.connectors.transport import (
     commits_page,
     history_query,
     marked_comment,
+    pull_request_files_page,
+    pull_requests_page,
     text_or_empty,
     text_unless_missing,
 )
@@ -130,6 +134,7 @@ from engineering.connectors.transport import items_of as _items
 from engineering.connectors.transport import json_of as _json
 from engineering.connectors.transport import text_of as _text
 from engineering.connectors.write_policy import BrokerError, WriteRefused
+from engineering.runtime.outputs import HISTORY_PAGE_COMMITS, PULL_REQUEST_FILES_PAGE, PULL_REQUEST_PAGE
 from shared.github_rest import GITHUB_API, GITHUB_API_VERSION
 from shared.logging import logger
 
@@ -157,7 +162,21 @@ Permissions = Mapping[str, str]
 _READS: Final[Mapping[ReadKind, Permissions]] = {
     'file': {'contents': 'read'}, 'history': {'contents': 'read'},
     'issue': {'issues': 'read'}, 'pull_request': {'pull_requests': 'read'},
+    'pull_requests': {'pull_requests': 'read'},
+    # (8.00.00: a page of the changed files of the pull request the run reviews, a map's pr_files/<n> shard)
+    'pull_request_files': {'pull_requests': 'read'},
 }
+#: (8.00.00) What a page of a pull request's changed files keeps of each one (``pull_request_files_page`` cuts the
+#: diff): its path, earlier path, status, counts and diff, nothing else of GitHub's answer.
+_FILE_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
+    'path': ('filename',), 'previous_path': ('previous_filename',), 'status': ('status',),
+    'additions': ('additions',), 'deletions': ('deletions',), 'patch': ('patch',)}
+#: (8.00.00, G248) What a page of the repository's pull requests keeps of each one (``pull_requests_page`` cuts the
+#: description): never its author's e-mail, only the login GitHub shows.
+_PULL_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
+    'number': ('number',), 'title': ('title',), 'state': ('state',), 'draft': ('draft',),
+    'author': ('user', 'login'), 'created_at': ('created_at',), 'merged_at': ('merged_at',),
+    'merge_commit_sha': ('merge_commit_sha',), 'url': ('html_url',), 'body': ('body',)}
 _COMMENTS: Final[Mapping[CommentTarget, Permissions]] = {
     'issue': {'issues': 'write'}, 'pull_request': {'pull_requests': 'write'}}
 #: An issue's labels (7.50.00): issues write, nothing else.
@@ -249,6 +268,12 @@ def next_page(headers: Mapping[str, str], rel: re.Pattern[str] = _NEXT) -> str |
     found = rel.search(headers.get('link', ''))
     page = parse_qs(urlsplit(found.group(1)).query).get('page', [''])[0] if found else ''
     return page if PAGE_NUMBER.fullmatch(page) else None
+
+
+def _page_links(response: Response) -> tuple[str | None, str | None]:
+    """(8.00.00, G248) A paged answer's next page and its last (the ``Link`` header's; GitHub names no last on the
+    last page itself, which ``transport.last_page`` then takes for the last)."""
+    return next_page(response.headers), next_page(response.headers, _LAST)
 
 
 def _repository_path(target: str) -> str:
@@ -434,7 +459,9 @@ class GitHubHost:
         the host confirmed it; '' for the repository's own), an issue or a pull request with its thread."""
         return read_page(kind, target, cursor, lambda: self._read_file(connection_id, target, branch),
                          lambda page: self._read_history(connection_id, target, page, branch),
-                         lambda number, page: self._read_thread(connection_id, kind, number, page))
+                         lambda number, page: self._read_thread(connection_id, kind, number, page),
+                         lambda page: self._read_pulls(connection_id, page),
+                         lambda number, page: self._read_pull_files(connection_id, number, page))
 
     def _read_file(self, connection_id: str, target: str, branch: str) -> ReadPage:
         on = f'?{urlencode({"ref": branch})}' if branch else ''
@@ -550,12 +577,33 @@ class GitHubHost:
         return data if isinstance(data, list) else []
 
     def _read_history(self, connection_id: str, target: str, page: str, branch: str) -> ReadPage:
-        # "." is the whole repository's history; any other target, the history of that path; on ``branch``.
-        query = history_query(page, PAGE_SIZE, 'sha', branch, target)
+        # "." is the whole repository's history; any other target, the history of that path; on ``branch``. Since
+        # 8.00.00 (G248) a page holds ``HISTORY_PAGE_COMMITS`` (a map's ``history/<n>`` shard) and names its last page.
+        query = history_query(page, HISTORY_PAGE_COMMITS, 'sha', branch, target)
         response = self._api(connection_id, _READS['history'], 'GET', f'/commits?{query}', 'the history read')
         commits = _items(_json(response), {'sha': ('sha',), 'date': ('commit', 'committer', 'date'),
                                            'message': ('commit', 'message')})
-        return commits_page(commits, next_page(response.headers))
+        return commits_page(commits, page, *_page_links(response))
+
+    def _read_pulls(self, connection_id: str, page: str) -> ReadPage:
+        """(8.00.00, G248) Page ``page`` of the repository's pull requests, every state, oldest first (so a page keeps
+        its pull requests while new ones are opened), ``PULL_REQUEST_PAGE`` a page: a map's ``pr_pages/<n>`` shard.
+        Read only, with a pull requests read token."""
+        query = urlencode({'state': 'all', 'sort': 'created', 'direction': 'asc', 'per_page': PULL_REQUEST_PAGE,
+                           'page': page})
+        response = self._api(connection_id, _READS['pull_requests'], 'GET', f'/pulls?{query}',
+                             'the pull requests read')
+        return pull_requests_page(_items(_json(response), _PULL_FIELDS), page, *_page_links(response))
+
+    def _read_pull_files(self, connection_id: str, number: str, page: str) -> ReadPage:
+        """(8.00.00) Page ``page`` of pull request ``number``'s changed files, in GitHub's order,
+        ``PULL_REQUEST_FILES_PAGE`` a page, each with its diff (GitHub lists at most 3,000 files of a pull request):
+        a map's ``pr_files/<n>`` shard. Read only, with a pull requests read token."""
+        query = urlencode({'per_page': PULL_REQUEST_FILES_PAGE, 'page': page})
+        response = self._api(connection_id, _READS['pull_request_files'], 'GET', f'/pulls/{int(number)}/files?{query}',
+                             'the pull request files read')
+        return pull_request_files_page(int(number), _items(_json(response), _FILE_FIELDS), page,
+                                       *_page_links(response))
 
     def _read_thread(self, connection_id: str, kind: ReadKind, number: str, page: str) -> ReadPage:
         """An issue, or a pull request, with its conversation (and a pull request's review comments and reviews),
@@ -633,6 +681,17 @@ class GitHubHost:
             return None
         state = data.get('state')
         return state if state in ('open', 'closed') else None
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        """(8.00.00) Pull request ``number``'s state (``merged`` once merged, else GitHub's ``open`` or ``closed``),
+        its head commit and base branch (``pull_requests: read``): None for no such pull request."""
+        response = self._api(connection_id, _READS['pull_request'], 'GET', f'/pulls/{int(number)}',
+                             'the pull request read', ok=(200, 404))
+        data = None if response.status != 200 else _json(response)
+        if not isinstance(data, dict):
+            return None
+        state = 'merged' if data.get('merged_at') else data.get('state')
+        return pull_request_state_of(state, _dig(data, 'head', 'sha'), _dig(data, 'base', 'ref'))
 
     def _head(self, connection_id: str, permissions: Permissions, branch: str) -> str | None:
         response = self._api(connection_id, permissions, 'GET', f'/git/ref/heads/{quote(branch, safe="/")}',

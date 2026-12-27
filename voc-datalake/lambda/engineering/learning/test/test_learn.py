@@ -12,7 +12,7 @@ import pytest
 
 from engineering.board.test.table import TABLE
 from engineering.coach.failure import MAX_EVIDENCE, Evidence
-from engineering.coach.model import CoachReply
+from engineering.coach.model import CoachReply, CutReply
 from engineering.coach.proposer import Coach
 from engineering.coach.test.fakes import FENCE, RecordedModel, answer, replying
 from engineering.flow.settings import LearnSettings, learn_settings, memory_settings
@@ -147,6 +147,15 @@ def test_learns_calls_count_in_the_runs_spend_within_its_share_of_the_cost_cap()
         metered = MeteredCoachModel(lambda _s, _p: CoachReply('{}', 'model-a', 5, 6), recorded.append)
         assert metered('system', 'prompt').tokens_out == 6
         assert [reply.tokens_in for reply in recorded] == [5]
+        # (8.00.00) a reply cut at its cap is refused, and booked first: it was billed
+        cut_reply = CoachReply('', 'model-a', 30_000, 8_000)
+
+        def cut(_s: str, _p: str) -> CoachReply:
+            raise CutReply('cut', cut_reply)
+
+        with pytest.raises(CutReply):
+            MeteredCoachModel(cut, recorded.append)('system', 'prompt')
+        assert recorded[-1] is cut_reply
 
 
 def _agents_cost(runs: RunStore) -> float:

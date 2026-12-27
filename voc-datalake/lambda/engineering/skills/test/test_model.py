@@ -116,8 +116,14 @@ def test_the_person_only_fields_are_the_tool_policy_the_model_and_the_harness() 
     assert base.person_fields_changed(None) == PERSON_ONLY_FIELDS
     assert replace(base, instructions='Other words.', examples=()).person_fields_changed(base) == ()
     assert replace(base, model=HAIKU).person_fields_changed(base) == ('model',)
-    assert replace(base, tool_policy=TOOLS[::-1], harness='cli').person_fields_changed(base) == ('tool_policy',
-                                                                                                   'harness')
+    assert replace(base, tool_policy=TOOLS[::-1], effort='high').person_fields_changed(base) == ('tool_policy',
+                                                                                                  'effort')
+
+
+def test_a_skill_runs_on_the_converse_harness_only() -> None:
+    # (8.00.00) The CLI adapter was removed: a skill naming ``cli`` is refused, as any other unknown harness.
+    with pytest.raises(SkillError, match="the harness is one of \\['converse'\\]"):
+        replace(content(), harness='cli')
 
 
 def test_a_reason_says_why_and_is_checked() -> None:

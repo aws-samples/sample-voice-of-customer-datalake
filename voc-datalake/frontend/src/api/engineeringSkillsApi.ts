@@ -105,8 +105,8 @@ const TemplateUpdateSchema = z.object({
 })
 export type SkillTemplateUpdate = z.output<typeof TemplateUpdateSchema>
 
-/** Where a scorecard's version number comes from (views.py score_source: `shipped`, or `not_shipped` for a number
- * no shipped skill of the role had). */
+/** Where a scorecard's version comes from (views.py: since 8.00.00 `shared` or `connection`, a store version of the skill
+ * the connection runs; `shipped` and `not_shipped` are what an older API answered). */
 const SCORE_SOURCES = ['shipped', 'not_shipped', 'shared', 'connection'] as const
 const CardSchema = z.object({
   version: z.number().int().positive(),

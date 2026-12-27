@@ -45,6 +45,9 @@ An agent is always a ``RunContext``: its connection, run, role and the people on
   proposed for the knowledge pack (``PackProposal``, returned, never written).
 - **Recall** (``recall_for_task``): the run's connection's repository memories, its role's lessons there and the
   memories of the people on its task that apply to that connection; approved, live, bounded and fenced.
+- **Remember the repository** (8.00.00, ``remember_repository``: a flow's memory write of scope ``repo``, the run's
+  step as an ``agent`` actor of its connection): one ``repository_fact`` memory per topic, approved at once, each later
+  run's entry its next version (``repository.py``). Never a person's memory, never a delete.
 - **Erase a person** (an administrator, for a legal obligation: ``erase_person_memories``; since 7.84.00 also the
   platform's erasure by email, voc-retention's ``agent_memory`` phase; both through erasure.py): the tombstone first;
   then, only when any row of theirs is found, the delete record, every row naming them in other scopes de-identified
@@ -88,6 +91,16 @@ from engineering.agent_memory.model import (
     same_statement,
 )
 from engineering.agent_memory.recall import DEFAULT_MAX_CHARS, DEFAULT_MAX_MEMORIES, Candidate, Recall, assemble
+from engineering.agent_memory.repository import (
+    CREATED,
+    FORGOTTEN,
+    REPOSITORY_FACT,
+    RUN_AUTHOR_PREFIX,
+    SUPERSEDED,
+    UNCHANGED,
+    RepositoryEntry,
+    RepositorySaved,
+)
 from engineering.bus.schema import WS
 from engineering.knowledge.notes import CitationRules
 from engineering.knowledge.store import Actor
@@ -164,6 +177,10 @@ class MemoryVersion:
     created_at: str
     approved_by: str = ''
     approved_at: str = ''
+    #: (8.00.00) A run's repository memory's version: the step that wrote it and the run's commit (its provenance
+    #: beside ``provenance.run_id``; ``''`` on every other version).
+    prov_step: str = ''
+    prov_commit: str = ''
 
     @classmethod
     def from_item(cls, item: Mapping[str, Any]) -> MemoryVersion:
@@ -218,6 +235,15 @@ class Confirmation:
 def _check_ws(ws: str) -> None:
     if not WS.fullmatch(ws):
         raise AgentMemoryError('not a workspace id')
+
+
+def _check_room(heads: Sequence[AgentMemory]) -> None:
+    """A new memory fits its scope: at most ``MAX_PER_SCOPE`` live and ``MAX_STORED_PER_SCOPE`` in all."""
+    if sum(head.status != ARCHIVED for head in heads) >= MAX_PER_SCOPE:
+        raise AgentMemoryConflict(f'this scope holds {MAX_PER_SCOPE} memories already: forget some first')
+    if len(heads) >= MAX_STORED_PER_SCOPE:
+        raise AgentMemoryConflict(f'this scope holds {MAX_STORED_PER_SCOPE} memories, forgotten ones included: '
+                                  'restore and edit a forgotten one instead')
 
 
 def may_approve(scope: Scope, actor: Actor) -> bool:
@@ -431,14 +457,26 @@ class AgentMemoryStore:
             if learned:
                 raise AgentMemoryConflict('this memory was forgotten: automation never learns it again '
                                           '(a person can restore it)')
-        if sum(head.status != ARCHIVED for head in heads) >= MAX_PER_SCOPE:
-            raise AgentMemoryConflict(f'this scope holds {MAX_PER_SCOPE} memories already: forget some first')
-        if len(heads) >= MAX_STORED_PER_SCOPE:
-            raise AgentMemoryConflict(f'this scope holds {MAX_STORED_PER_SCOPE} memories, forgotten ones included: '
-                                      'restore and edit a forgotten one instead')
+        _check_room(heads)
         approved = not learned and may_approve(scope, by)
         memory_id, at = self.new_id(), now.isoformat()
-        confidence = check_confidence(memory.confidence)
+        head_item, items = self._new_memory(
+            ws, scope, memory_id, subject=subject, kind=kind, statement=statement,
+            confidence=check_confidence(memory.confidence), review_by=review_by, provenance=memory.provenance,
+            feedback_ids=feedback_ids, by=by, approved=approved, at=at)
+        if approved:
+            items += self._log(ws, scope, memory_id, 1, APPROVED, by, at, 1)
+        elif by.kind == 'person':
+            items += self._reference(ws, scope, by.id)
+        self._transact(items, 'a memory with this id exists already: try again')
+        return Learned(AgentMemory.from_item(head_item), False)
+
+    def _new_memory(self, ws: str, scope: Scope, memory_id: str, *, subject: str, kind: str, statement: str,
+                    confidence: float, review_by: str, provenance: Provenance, feedback_ids: Sequence[str], by: Actor,
+                    approved: bool, at: str,
+                    version_extra: Mapping[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """A new memory's head and the transaction's create-only puts of it, its first version (``version_extra``
+        added to that version's row) and its source's confirmation row."""
         head_item: dict[str, Any] = {
             **self._key(ws, scope, f'MEM#{scope.connection}#{memory_id}'), 'memory_id': {'S': memory_id},
             'scope_kind': {'S': scope.kind}, 'connection': {'S': scope.connection}, 'role': {'S': scope.role},
@@ -449,18 +487,70 @@ class AgentMemoryStore:
             'confidence': {'N': repr(confidence if approved else 0.0)},
             'review_by': {'S': review_by if approved else ''}, 'confirmations': {'N': '0'},
             'revision': {'N': '1'}, 'created_at': {'S': at}, 'updated_at': {'S': at}}
-        items = [_put(head_item, self.table),
-                 _put(self._version_item(ws, scope, memory_id, 1, approved=approved, statement=statement,
-                                         confidence=confidence, review_by=review_by, provenance=memory.provenance,
-                                         feedback_ids=feedback_ids, by=by, base_version=0, at=at), self.table),
+        version = self._version_item(ws, scope, memory_id, 1, approved=approved, statement=statement,
+                                     confidence=confidence, review_by=review_by, provenance=provenance,
+                                     feedback_ids=feedback_ids, by=by, base_version=0, at=at)
+        items = [_put(head_item, self.table), _put({**version, **(version_extra or {})}, self.table),
                  # The source it was learned from never confirms it again.
-                 _put(self._confirmation_item(ws, scope, memory_id, memory.provenance, at), self.table)]
-        if approved:
-            items += self._log(ws, scope, memory_id, 1, APPROVED, by, at, 1)
-        elif by.kind == 'person':
-            items += self._reference(ws, scope, by.id)
-        self._transact(items, 'a memory with this id exists already: try again')
-        return Learned(AgentMemory.from_item(head_item), False)
+                 _put(self._confirmation_item(ws, scope, memory_id, provenance, at), self.table)]
+        return head_item, items
+
+    # ── a run's repository memory (8.00.00) ──────────────────────────────────
+    def remember_repository(self, ws: str, connection: str, entries: Sequence[RepositoryEntry], *, run_id: str,
+                            step: str, commit: str) -> list[RepositorySaved]:
+        """(8.00.00, the owner's decision of 2026-12-26) A flow's memory write of scope ``repo``: each entry
+        (``repository.repository_entries``) as the connection's ``repository_fact`` memory on its topic, approved at
+        once by the run's step: a new memory, or the topic's memory's next version (the older ones kept, D1), or
+        nothing (``unchanged``, ``forgotten``). Provenance on each version: the run, ``step`` and ``commit``. One
+        bounded read of the scope, then one transaction an entry of create-only puts and (for a next version) the
+        memory's update on the revision it was read at; never a delete. An entry refused (its statement's hygiene, the
+        scope full, a race) is answered with why, and the others are still written."""
+        scope = Scope('repository', connection)
+        by = Actor(f'{RUN_AUTHOR_PREFIX}{run_id}', 'agent', connection=connection)
+        heads = self._heads(ws, scope)
+        facts = {head.subject: head for head in heads if head.kind == REPOSITORY_FACT}
+        extra = {'prov_step': {'S': step}, 'prov_commit': {'S': commit}}
+        saved = []
+        for entry in entries:
+            try:
+                saved.append(self._remember_fact(ws, scope, facts.get(entry.subject), entry, heads, by=by,
+                                                 provenance=Provenance(run_id=run_id), extra=extra))
+            except AgentMemoryError as refused:
+                found = facts.get(entry.subject)
+                saved.append(RepositorySaved(found.memory_id if found else '', 0, entry.subject,
+                                             f'not saved: {str(refused)[:200]}'))
+        return saved
+
+    def _remember_fact(self, ws: str, scope: Scope, head: AgentMemory | None, entry: RepositoryEntry,
+                       heads: Sequence[AgentMemory], *, by: Actor, provenance: Provenance,
+                       extra: Mapping[str, Any]) -> RepositorySaved:
+        subject, statement = check_subject(entry.subject), clean_statement(entry.statement, ())
+        if head is not None and head.status == ARCHIVED:
+            return RepositorySaved(head.memory_id, head.approved_version, subject, FORGOTTEN)
+        if head is not None and head.approved_version == head.latest_version and same_statement(head.statement,
+                                                                                                 statement):
+            return RepositorySaved(head.memory_id, head.approved_version, subject, UNCHANGED)
+        now = self.now()
+        at, review_by = now.isoformat(), review_date(now.date(), None).isoformat()
+        if head is None:
+            _check_room(heads)
+            memory_id = self.new_id()
+            _head, items = self._new_memory(ws, scope, memory_id, subject=subject, kind=REPOSITORY_FACT,
+                                            statement=statement, confidence=LEARNED_CONFIDENCE_MIN, review_by=review_by,
+                                            provenance=provenance, feedback_ids=(), by=by, approved=True, at=at,
+                                            version_extra=extra)
+            self._transact([*items, *self._log(ws, scope, memory_id, 1, APPROVED, by, at, 1)],
+                           'a memory with this id exists already: try again')
+            return RepositorySaved(memory_id, 1, subject, CREATED)
+        number, revision = head.latest_version + 1, head.revision + 1
+        item = {**self._version_item(ws, scope, head.memory_id, number, approved=True, statement=statement,
+                                     confidence=LEARNED_CONFIDENCE_MIN, review_by=review_by, provenance=provenance,
+                                     feedback_ids=(), by=by, base_version=head.latest_version, at=at), **extra}
+        row = MemoryVersion.from_item(item)
+        self._transact([_put(item, self.table), self._head_update(ws, head, revision, at, approved=row, latest=row),
+                        *self._log(ws, scope, head.memory_id, revision, APPROVED, by, at, number)],
+                       'the memory changed meanwhile: the next run says it again')
+        return RepositorySaved(head.memory_id, number, subject, SUPERSEDED)
 
     def _confirmation_item(self, ws: str, scope: Scope, memory_id: str, provenance: Provenance,
                            at: str) -> dict[str, Any]:
@@ -629,6 +719,19 @@ class AgentMemoryStore:
         return self._set_status(ws, scope, memory_id, by, forget=False)
 
     # ── recall ───────────────────────────────────────────────────────────────
+    def approved_heads(self, ws: str, scopes: Sequence[Scope]) -> list[AgentMemory]:
+        """Every approved, live memory of ``scopes`` (one bounded read each): what a recall ranks (8.00.00: a flow's
+        memory step's too, ``runtime/flow_steps.py``)."""
+        return [head for scope in scopes for head in self._heads(ws, scope)
+                if head.status == ACTIVE and head.approved_version]
+
+    def memories_by_id(self, ws: str, scope: Scope, memory_ids: Sequence[str]) -> dict[str, AgentMemory]:
+        """(8.00.00) The memories of ``scope`` that ``memory_ids`` name, as they stand now (one bounded read; a
+        memory gone, or of another scope, is left out): what a flow's memory step recorded, read again for a brief."""
+        wanted = frozenset(memory_ids)
+        return {head.memory_id: head for head in self._heads(ws, scope)
+                if head.memory_id in wanted and head.scope == scope}
+
     def recall_for_task(self, ws: str, run: RunContext, *, max_memories: int = DEFAULT_MAX_MEMORIES,
                         max_chars: int = DEFAULT_MAX_CHARS,
                         kinds: frozenset[str] = frozenset({'repository', 'role'})) -> Recall:
@@ -646,8 +749,7 @@ class AgentMemoryStore:
         candidates = [
             Candidate(head.memory_id, head.approved_version, head.scope.label, head.kind, head.subject, head.statement,
                       head.confidence, head.confirmations, head.review_by)
-            for scope in scopes for head in self._heads(ws, scope)
-            if head.status == ACTIVE and head.approved_version]
+            for head in self.approved_heads(ws, scopes)]
         return assemble(candidates, self.now().date(), max_memories=max_memories, max_chars=max_chars)
 
     # ── erasure (D5) ─────────────────────────────────────────────────────────

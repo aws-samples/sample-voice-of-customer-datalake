@@ -98,7 +98,7 @@ GATE_FAIL = "a quality gate's 'fail' arrow goes to a human decision point (an en
     ('agent', {'role': 'fixer', 'model': ''}, "an agent's params.model is a model id of at most 128 characters"),
     ('agent', {'role': 'fixer', 'budget_share': 0}, SHARE),
     ('agent', {'role': 'fixer', 'budget_share': True}, SHARE),
-    ('map', {'shard_by': 'files'}, 'a map needs params.shard_by: one of packages, history, pr_pages'),
+    ('map', {'shard_by': 'files'}, 'a map needs params.shard_by: one of packages, history, pr_pages, pr_files'),
     ('map', {'shard_by': 'history', 'shard_cap': 201}, "a map's params.shard_cap is a whole number from 1 to 200"),
     ('board', {'posters': [], 'claimers': ['fixer']}, f'a board needs params.posters: a list of roles, each once ({POSTERS})'),
     ('board', {'posters': ['fixer'], 'claimers': ['fixer']},

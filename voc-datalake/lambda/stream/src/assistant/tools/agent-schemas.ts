@@ -97,7 +97,7 @@ export const WORKFLOW_DEFINITION_PROPERTY: DocumentType = {
     + `end and only these steps: ${ENGINEERING_NODE_TYPES.join(', ')}; no data.role and no loops (its board repeats). `
     + 'Its settings are in params, e.g. agent {role: hunter|fixer|builder|committer|pr-author|..., skill_version?, '
     + 'model?, budget_share?}, board {posters: [roles], claimers: [roles], until?: drained|caps}, map {shard_by: '
-    + 'packages|history|pr_pages, shard_cap?}, quality_gate {max_rounds?, packs?, reviewers?} with a pass arrow and a '
+    + 'packages|history|pr_pages|pr_files, shard_cap?}, quality_gate {max_rounds?, packs?, reviewers?} with a pass arrow and a '
     + 'fail arrow to an end {status: needs_human}, memory {mode: read|write, scope: repo|role|person}, call_flow '
     + '{flow: "<workflow_id>@<revision>", inputs?, budget_share?} (another saved engineering flow in its place). A flow with a '
     + 'committer or PR author ends at stop_at_pr (there is no merge step). It may carry budget: {monthly_usd} (what '

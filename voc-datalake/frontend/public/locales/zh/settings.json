@@ -1163,6 +1163,8 @@
     "modelsBlocked_other": "{{count, number}} 个 AI 模型无法在此账户中调用",
     "tokensToReplace_one": "{{count, number}} 个细粒度令牌即将到期或需要更换",
     "tokensToReplace_other": "{{count, number}} 个细粒度令牌即将到期或需要更换",
+    "gitlabTokensToRotate_one": "{{count, number}} 个 GitLab 项目令牌将在 14 天内到期或已到期",
+    "gitlabTokensToRotate_other": "{{count, number}} 个 GitLab 项目令牌将在 14 天内到期或已到期",
     "reviewSources": "查看来源",
     "openUsers": "打开用户",
     "openModels": "打开 AI 模型",

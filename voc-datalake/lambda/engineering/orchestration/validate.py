@@ -31,8 +31,8 @@ Each check answers a list of problems (``<file>: <what is wrong>``); the command
   tool server alone (``tools`` is ``["@voc"]``: no Kiro builtin, no ``subagent``, no ``@builtin``); what it allows
   without asking is among its card's tools (``allowedTools`` ``@voc/<tool>``, and only ``mcp`` allow rules matching
   ``voc/<tool>``: no ``fs_read``, ``fs_write``, ``shell`` or ``skill`` allow, 7.53.00); its prompt starts with the
-  platform rules; its one tool server is the harness's, started as ``cli.TOOL_SERVER``; and ``kiro-agents/`` holds
-  exactly the compile's output.
+  platform rules; its one tool server is the harness's, started as ``tool_server.TOOL_SERVER``; and
+  ``kiro-agents/`` holds exactly the compile's output.
 
 The command line adds one optional check (``kiro_cli_problems``): ``kiro-cli agent validate`` on each Kiro agent
 config, when kiro-cli is on PATH and the developer's Kiro API key is in ``~/.config/voc-kiro/api-key``. Otherwise it
@@ -88,10 +88,9 @@ from engineering.orchestration.schema import (
     schema,
 )
 from engineering.quality_gate.packs import PackError, load_packs
-from engineering.runtime.harness.cli import TOOL_SERVER
 from engineering.runtime.harness.library_tools import MAX_CHARS
 from engineering.runtime.harness.skills import SkillError
-from engineering.runtime.harness.tool_server import SERVER_NAME
+from engineering.runtime.harness.tool_server import SERVER_NAME, TOOL_SERVER
 from engineering.runtime.harness.tools import role_specs
 from shared.dynamo_values import mapping_list, mapping_or_empty
 from shared.model_config import ALLOWED_MODEL_IDS
@@ -471,7 +470,7 @@ def _kiro_config_problems(where: str, config: Mapping[str, Any], card: Mapping[s
         found.append(f'{where}: its prompt starts with the platform rules (_shared/PLATFORM_RULES.md)')
     if _tool_server(config) != list(TOOL_SERVER):
         found.append(f"{where}: its one tool server is the harness's, {SERVER_NAME}: {' '.join(TOOL_SERVER)} "
-                     '(cli.TOOL_SERVER)')
+                     '(tool_server.TOOL_SERVER)')
     model = card_kiro_model(card)
     if config.get('model') != model:
         found.append(f"{where}: its model is Kiro's name for its card's, {model or '(none: Kiro has no name for it)'}")

@@ -43,6 +43,8 @@ import boto3
 import pytest
 from moto import mock_aws
 
+from engineering.agent_memory.model import MemoryInput, Provenance, Scope
+from engineering.agent_memory.store import AgentMemoryStore
 from engineering.benchmark import cases as bench_cases
 from engineering.benchmark.runner import ReportedFinding, score_review
 from engineering.board.api import BoardApi
@@ -53,11 +55,20 @@ from engineering.bus.router import Router
 from engineering.bus.schema import Message
 from engineering.connectors.broker import Broker
 from engineering.connectors.dial import WaysOfWorking
-from engineering.connectors.hosts import Connector, PullRequestRef
+from engineering.connectors.hosts import (
+    CommentTarget,
+    Connector,
+    PullRequestRef,
+    PullRequestState,
+    ReadKind,
+    ReadPage,
+)
 from engineering.connectors.patches import WorkspacePatches
 from engineering.connectors.records import RunRecords, WriteClaims
 from engineering.conversation.store import ConversationStore
 from engineering.flow.ledger import read_gate_record
+from engineering.flow.step_memory import MEMORY_ATTRIBUTE, decode
+from engineering.knowledge.store import Actor
 from engineering.learning import reactions_broker
 from engineering.orchestration import assertions
 from engineering.orchestration.assertions import Recorded, Result
@@ -65,8 +76,10 @@ from engineering.quality_gate import packs
 from engineering.runtime import delivery, handler
 from engineering.runtime.harness import gate_tools
 from engineering.runtime.harness import main as harness_main
+from engineering.runtime.broker_head import Head
 from engineering.runtime.harness.converse_loop import ConverseAdapter
 from engineering.runtime.interface import CODE_ROLES
+from engineering.runtime.outputs import PULL_REQUEST_FILES_PAGE
 from engineering.runtime.test import conftest as runtime_world
 from engineering.runtime.test import test_engineering_bug_hunt_flow as bug_hunt
 from engineering.runtime.test.broker_stub import AgentSessions, FunctionUrl
@@ -192,11 +205,41 @@ class Code:
                                  network=network, in_checkout=in_checkout, on_wait=on_wait)
 
 
+#: (8.00.00) The pull request a local PR review run reviews: the case's fixture as its head (the run's commit).
+REVIEWED: Final = 1
+
+
 @dataclass
 class Host(bug_hunt.GitHost):
-    """The test's git host, keeping each pull request's text too (ready for review or a draft, as the broker asks)."""
+    """The test's git host, keeping each pull request's text too (ready for review or a draft, as the broker asks);
+    (8.00.00) the pull request a PR review run reviews (``REVIEWED``: open, its head the run's commit, its changed
+    files ``changed``), and the comments posted on it."""
 
     pull_requests: list[dict[str, Any]] = field(default_factory=list)
+    #: The reviewed pull request's changed files (a PR review case's: the file its task names).
+    changed: tuple[str, ...] = ()
+    comments: list[dict[str, Any]] = field(default_factory=list)
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        if (connection_id, number) != ('conn-1', REVIEWED) or not self.changed:
+            return None
+        return PullRequestState(state='open', head_commit=runtime_world.COMMIT, base='main')
+
+    def read(self, connection_id: str, kind: ReadKind, target: str, cursor: str | None, branch: str = '') -> ReadPage:
+        """A page of the reviewed pull request's changed files, as the clients shape it (one page here); any other
+        read as the bug hunt's host answers it."""
+        if kind != 'pull_request_files':
+            return super().read(connection_id, kind, target, cursor, branch)
+        assert (connection_id, target, cursor) == ('conn-1', str(REVIEWED), '1')
+        files = [{'path': path, 'previous_path': None, 'status': 'added', 'patch': '', 'patch_cut': False}
+                 for path in self.changed[:PULL_REQUEST_FILES_PAGE]]
+        return ReadPage(content=json.dumps({'pull_request': REVIEWED, 'files': files, 'page': 1, 'last_page': 1}),
+                        next_cursor=None)
+
+    def post_comment(self, connection_id: str, on: CommentTarget, number: int, body: str) -> str:
+        assert connection_id == 'conn-1'
+        self.comments.append({'on': on, 'number': number, 'body': body})
+        return f'https://github.com/{bug_hunt.REPOSITORY}/pull/{number}#issuecomment-{len(self.comments)}'
 
     def head_commit(self, connection_id: str, branch: str) -> str | None:
         """The run's commit is the default branch's head (the run is started on it)."""
@@ -304,6 +347,7 @@ class LocalRun:
         pushes = tuple({'branch': branch, 'tree': tree} for op, branch, tree in self.host.writes if op == 'push_bundle')
         return Recorded(findings=tuple(findings), posted=posted, patches=tuple(patches), gate_records=tuple(gates),
                         pushes=pushes, pull_requests=tuple(self.host.pull_requests), reviews=tuple(reviews),
+                        comments=tuple(self.host.comments),
                         issue=self.issue, pr_setting=str(flow_settings(self.flow['definition'])['pr']))
 
     def agent(self, agent_id: str, turns: Sequence[bug_hunt.Turn]) -> list[str]:
@@ -614,13 +658,25 @@ def _deliver(run: LocalRun, tree: str) -> None:
     run.step_done('pr_author')
 
 
+def _run_step(run_id: str, step: str, actor: str) -> None:
+    """(8.00.00) The board's run of a ready memory or learning loop step: the runtime's own ``flow_step``, in process
+    (as ``board/platform_steps.py`` ``LambdaStepRunner`` invokes it)."""
+    handler.lambda_handler({'action': 'flow_step', 'run_id': run_id, 'step': step, 'actor': actor}, None)
+
+
 def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest.MonkeyPatch, out: Out,
-           issue: int | None) -> LocalRun:
+           issue: int | None, *, review: bool = False) -> LocalRun:
+    """The run started on the case (``review``, 8.00.00: a PR review run, on the pull request ``REVIEWED``: its start
+    reads it open through the broker's head read, here the host's answer, and runs on its head, the run's commit)."""
+    reviewed = {'pull_request': REVIEWED, 'host': 'github'} if review else {'commit': runtime_world.COMMIT}
+    if review:
+        patched.setattr(handler, '_start_head', lambda *_args, **_named: Head(
+            commit=runtime_world.COMMIT, pull_request=PullRequestState('open', runtime_world.COMMIT, 'main')))
     handler.lambda_handler({'action': 'start_run', 'run_id': RUN, 'max_tasks': 20, 'goal': str(case.record['title']),
-                            'connection': 'conn-1', 'repo': bug_hunt.REPOSITORY, 'commit': runtime_world.COMMIT,
+                            'connection': 'conn-1', 'repo': bug_hunt.REPOSITORY,
                             'language': case.language, 'flow': f'tpl_{flow["template_id"]}'[:64],
                             'flow_definition': encode_definition(flow['definition']), 'flow_revision': 1,
-                            'actor': bug_hunt.STARTER,
+                            'actor': bug_hunt.STARTER, **reviewed,
                             **({'issue': issue, 'host': 'github'} if issue is not None else {})}, None)
     client = boto3.client('dynamodb', region_name='us-east-1')
     workspace = WorkspaceStore(boto3.client('s3', region_name='us-east-1'), runtime_world.WORKSPACE_BUCKET,
@@ -633,7 +689,10 @@ def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest
                    Inbox(client, runtime_world.TABLE), launcher=launcher,
                    gate_records=lambda key: read_gate_record(workspace, key),
                    # (the board's own wiring: a done step's recorded outputs, 7.608.00 a plan check's reviews among them)
-                   outputs=workspace.read_bytes)
+                   outputs=workspace.read_bytes,
+                   # (8.00.00, the board's own wiring: the agents' memory its memory op reads, and a ready memory or
+                   # learning loop step run by the runtime's own flow_step, in process as the launches are)
+                   memory=AgentMemoryStore(client, runtime_world.TABLE, is_user=lambda _user: False), steps=_run_step)
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(runtime_world.TABLE)
 
     def deliver(message: Message, seq: int) -> None:
@@ -646,7 +705,7 @@ def _start(world_dir: Path, case: Case, flow: Mapping[str, Any], patched: pytest
     cache, commit = fixture_repository(world_dir, dict(case.files))
     boto3.resource('dynamodb', region_name='us-east-1').Table(bug_hunt.AGGREGATES).put_item(
         Item={**ai_mode_key(bug_hunt.STARTER), 'mode': MODE_AI_DRIVEN})
-    host = Host(cache, commit, world_dir / 'host')
+    host = Host(cache, commit, world_dir / 'host', changed=(case.source,) if review else ())
     records = RunRecords(client, runtime_world.TABLE, workspace)
     people = boto3.resource('dynamodb', region_name='us-east-1').Table(bug_hunt.AGGREGATES)
     broker = Broker(Connector(host=host, bundles=WorkspacePatches(workspace, host.file_at),
@@ -744,7 +803,7 @@ def _stopped_gate(run: LocalRun) -> None:
 
 
 def _local_run(flow: Mapping[str, Any], repo: Path, play: Callable[[LocalRun], str], *, out: Out,
-               issue: int | None, load: Callable[[Path], Case] = load_case) -> int:
+               issue: int | None, load: Callable[[Path], Case] = load_case, review: bool = False) -> int:
     """The compiled ``flow`` on ``repo`` (an eval case's fixture), on scripted models, its steps as ``play`` acts them
     (its coordinator's last words); then the flow where it ended, the learn line and the result. 0 when it reached
     its pull request with every blocking assertion passed, 1 otherwise (a flow that ends with no pull request, as the PR
@@ -754,7 +813,7 @@ def _local_run(flow: Mapping[str, Any], repo: Path, play: Callable[[LocalRun], s
         'its known answer; each agent runs its role\'s bundled template, as the runtime resolves it)')
     with tempfile.TemporaryDirectory() as scratch, _wired(Path(scratch)) as patched:
         (Path(scratch) / 'home').mkdir()
-        run = _start(Path(scratch) / 'world', case, flow, patched, out, issue)
+        run = _start(Path(scratch) / 'world', case, flow, patched, out, issue, review=review)
         run.coordinate([[use('read_flow')], _finish(play(run))])
         plan = run.plan()
         statuses = bug_hunt.statuses(plan)
@@ -799,10 +858,38 @@ def _review_findings(check: bench_cases.ReviewCheck) -> list[dict[str, Any]]:
              'evidence': f'{want.file}:{want.first_line} reads as a {want.rule}'} for want in check.findings]
 
 
-def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None) -> int:
-    """(7.608.00 E2) The compiled PR review flow on ``repo`` (a review eval case's fixture): its map stops at a person
-    (no shard source for a pull request's pages yet); after their Resume the review of the pages is not run and the
-    reduce is done, and the comment step's pr-reviewer reviews the change and comments on the run's pull request."""
+def _remember(statements: Sequence[str]) -> None:
+    """(8.00.00) The connection's approved repository memories, as an administrator writes them (approved at once):
+    what a flow's memory read recalls."""
+    if not statements:
+        return
+    admin = Actor('admin-sub-1', 'person', admin=True)
+    store = AgentMemoryStore(boto3.client('dynamodb', region_name='us-east-1'), runtime_world.TABLE,
+                             is_user=lambda user: user == admin.id)
+    for statement in statements:
+        store.write_agent_memory('default', Scope('repository', 'conn-1'),
+                                 MemoryInput(subject='pagination', kind='convention', statement=statement,
+                                             provenance=Provenance(person=admin.id)), by=admin, review_texts=())
+
+
+def _memory_steps(run: LocalRun) -> None:
+    """(8.00.00) What each memory or learning loop step the platform ran recorded, as its ``done`` row says."""
+    for found in run.world.api.flows.record.rows('default', RUN):
+        record = decode(str(found.get(MEMORY_ATTRIBUTE, {}).get('S', '')))
+        if record is not None:
+            ids = ', '.join(item.memory_id for item in record.agent) or 'none'
+            run.out(f'    the {found["step"]["S"]} step: {record.summary()} (agent memories: {ids})')
+
+
+def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None,
+                  remember: Sequence[str] = ()) -> int:
+    """(7.608.00 E2; 8.00.00) The compiled PR review flow on ``repo`` (a review eval case's fixture), started on its
+    pull request (``REVIEWED``, whose changed file is the case's): the coordinator counts the changed files' pages and
+    records them (``pr_files/1``), the PR reviewer of that group reads it and writes the case's known findings, the
+    reduce is done, and the comment step's PR reviewer comments on the pull request the run reviews (the harness names
+    it; the broker holds it to the run's record). (8.00.00) A flow stored from 7.47.00 starts with its memory step,
+    which the platform runs as the coordinator first reads the flow: ``remember``, the repository's approved memories
+    it recalls for the steps after it."""
     if issue is not None:
         raise FakeRunError('a PR review run is its pull request\'s: it names no issue (leave --issue out)')
 
@@ -811,35 +898,49 @@ def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issu
         check = case.review
         if check is None:   # (load_review_case always reads one)
             raise FakeRunError('a PR review run needs a review case')
-        run.coordinate([[use('read_flow')], [use('save_checkpoint', note='the flow waits at a person at its map')]])
-        plan = run.plan()
-        run.out(f'step map: {bug_hunt.statuses(plan)["map"]}: {plan.get("reason")}')
-        run.coordinate([_finish('the flow waits at a person at its map')])
-        run.resumed_by_a_person()
+        _remember(remember)
+        run.coordinate([[use('read_flow')], [use('read_pull_request_files', page=1)],
+                        [use('fan_out', step='map', shards=['pr_files/1'])]])
+        _memory_steps(run)
+        run.step_done('map')
         errors = run.coordinate(
-            [[use('read_flow')], *_post('pr-reviewer', 'comment', 'task-1', 'Leave the review comments',
-                                        language=case.language)],
-            ('pr-reviewer-3', lambda: run.agent('pr-reviewer-3', [
-                [use('list_files', path='')], [use('read_file', path=case.source)],
-                [use('write_findings', package='.', shard='review', findings=_review_findings(check))],
-                [use('post_comment', number=1, body='Three problems in export_pages.py: see the findings.')],
+            [[use('read_flow')], *_post('pr-reviewer', 'review', 'task-1', 'Review each group of files',
+                                        language=case.language, shard='pr_files/1')],
+            ('pr-reviewer-2', lambda: run.agent('pr-reviewer-2', [
+                [use('read_pull_request_files')], [use('read_file', path=case.source)],
+                [use('write_findings', package='.', shard='pr_files/1', findings=_review_findings(check))],
                 [use('write_review', verdict='request_changes',
                      reasons=['an off-by-one twice and a unit mismatch in export_pages.py'])],
-                _finish('three findings written; the comment on the pull request')])))
-        refused = [error for error in errors if 'post_comment refused' in error]
-        if len(refused) != len(errors):
-            raise FakeRunError(f'the PR reviewer was refused: {errors}')
+                _finish('three findings written on pr_files/1')])))
+        if errors:
+            raise FakeRunError(f'the PR reviewer of pr_files/1 was refused: {errors}')
         recorded = [ReportedFinding(str(row['file']), int(row['line']), str(row['rule']))
                     for row in run.recorded().findings if row.get('by') == 'pr-reviewer']
         passed, said = score_review(check, recorded)
         # (the findings are the case's known ones, so this pins their round trip through the record, judged by the
         # benchmark's own rule: never a measure of a review)
         run.out(f'    the recorded findings, by the benchmark\'s rule: {"pass" if passed else "FAIL"} ({said})')
-        run.out(f'    the PR reviewer\'s comment: {refused[0].splitlines()[0][:220] if refused else "posted"}')
+        run.step_done('review')
+        errors = run.coordinate(
+            [[use('read_flow')], *_post('pr-reviewer', 'comment', 'task-2', 'Leave the review comments',
+                                        language=case.language)],
+            ('pr-reviewer-3', lambda: run.agent('pr-reviewer-3', [
+                [use('post_comment', body='Three problems in export_pages.py: see the findings.')],
+                [use('write_review', verdict='request_changes',
+                     reasons=['an off-by-one twice and a unit mismatch in export_pages.py'])],
+                _finish('the review comment is on the pull request')])))
+        if errors:
+            raise FakeRunError(f'the PR reviewer\'s comment was refused: {errors}')
+        posted = ', '.join(f'{comment["on"]} #{comment["number"]}' for comment in run.host.comments)
+        run.out(f'    the PR reviewer\'s comment: on {posted or "nothing"}')
+        if remember:   # (8.00.00: what the memory step recalled, in the comment step's agent's brief)
+            asked = json.dumps(run.world.models['pr-reviewer-3'].requests)
+            held = all(statement.rstrip('.') in asked for statement in remember)
+            run.out(f'    the PR reviewer\'s brief holds the recalled memory: {"yes" if held else "no"}')
         run.step_done('comment')
         return 'the flow reached its end'
 
-    return _local_run(flow, repo, play, out=out, issue=None, load=load_review_case)
+    return _local_run(flow, repo, play, out=out, issue=None, load=load_review_case, review=True)
 
 
 def run_flow(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None,

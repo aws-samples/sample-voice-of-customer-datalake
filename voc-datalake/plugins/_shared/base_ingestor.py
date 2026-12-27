@@ -54,6 +54,7 @@ from shared.ingest_tables import ingest_table
 from shared.logging import logger, metrics, tracer
 from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
+from shared.ops_alerts import PLUGIN_SECRETS_REFUSED_METRIC
 from shared.plugin_configs import read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.quarantine import quarantine_message
@@ -635,6 +636,15 @@ class BaseIngestor(ABC):
                 self.circuit_breaker.record_failure(str(error))
             except Exception as reporting_error:  # noqa: BLE001 — reporting must never mask the original failure; logged
                 logger.warning(f"Failed to record construction failure with the circuit breaker: {reporting_error}")
+
+        # Counted for alerting's plugin-secrets-refused alarm (8.00.00, shared/ops_alerts.py): a scheduled run leaves
+        # no run row, so the count is what pages. Not a workspace's nothing-saved, which is a person's to fix in the
+        # page they ran it from (and a scheduled one never gets here).
+        if not isinstance(error, WorkspaceCredentialsNotSet):
+            try:
+                metrics.add_metric(name=PLUGIN_SECRETS_REFUSED_METRIC, unit="Count", value=1)
+            except Exception as reporting_error:  # noqa: BLE001 — never masks the original failure; logged
+                logger.warning(f"Failed to count the construction failure: {reporting_error}")
 
     def _workspace_fields(self) -> dict:
         """``{"workspace_id": ws}`` for a run in a workspace; nothing for a deployment-wide run."""

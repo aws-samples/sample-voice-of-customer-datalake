@@ -5,9 +5,11 @@
  * ended; the report index every {@link REPORTS_POLL_MS} (read only while the Reports panel that uses it is
  * mounted). Whether the run is under way (`live`) comes from the last good read (7.50.03): a failed read keeps the
  * controls and the page as they were, says so (`refreshFailed`), and polling goes on with a backoff (doubling up to
- * {@link MAX_BACKOFF_MS}); only a 404 stops it. Polling is the fallback the plan names (v3 4.10): the push over the sample's AppSync Events channels is
- * a later item. The conversation is read from where the last page left off (`after = next_after`), and each page is
- * merged into what is known by seq, so the window the server re-reads on every page keeps each message once.
+ * {@link MAX_BACKOFF_MS}); only a 404 stops it. (8.00.00) The run's starter also hears each change pushed on their
+ * `runs` channel (engineeringRunNotices.ts): the overview, the board and the conversation are read again at once, and
+ * once the page hears a notice of the run their polls slow while push is live (`runPollInterval`). The conversation is
+ * read from where the last page left off (`after = next_after`), and each page is merged into what is known by seq, so
+ * the window the server re-reads on every page keeps each message once.
  *
  * @module pages/Agents/useEngineeringRun
  */
@@ -16,6 +18,7 @@ import { engineeringRunsApi, engineeringRunsKeys } from '../../api/engineeringRu
 import { mergeBySeq } from '../../api/seqPages'
 import { HTTP_NOT_FOUND, apiErrorStatus, retryOnceUnlessNotFound } from '../../api/apiErrorStatus'
 import { useConfigStore } from '../../store/configStore'
+import { runPollInterval, useEngineeringRunNotices } from './engineeringRunNotices'
 import type { AnswerRequest, ConversationMessage, SignalRequest, StopRequest } from '../../api/engineeringRunsApi'
 
 const ENGINEERING_POLL_MS = 5000
@@ -42,12 +45,15 @@ interface PollState {
 }
 
 /**
- * Poll while `live`: every `every` ms, and after failed reads with a backoff (twice the wait per failure in a row, at
- * most {@link MAX_BACKOFF_MS}), so a passing fault never stops the page following the run; a 404 (the run is not
- * there, or not for this caller) stops it.
+ * Poll run `runId`'s read while `live`: every `every` ms (slower once the page hears the run's notices:
+ * `runPollInterval`), and after failed reads with a backoff (twice the wait per failure in a row, at most
+ * {@link MAX_BACKOFF_MS}), so a passing fault never stops the page following the run; a 404 (the run is not there, or
+ * not for this caller) stops it.
  */
-const pollWhile = (live: boolean, every = ENGINEERING_POLL_MS) => (query: PollState): number | false =>
-  (live && apiErrorStatus(query.state.error) !== HTTP_NOT_FOUND ? nextRead(query, every) : false)
+const pollWhile = (runId: string, live: boolean, every = ENGINEERING_POLL_MS) => (query: PollState): number | false =>
+  (live && apiErrorStatus(query.state.error) !== HTTP_NOT_FOUND
+    ? nextRead(query, runPollInterval(runId, every))
+    : false)
 
 /** The wait before the next read: `every`, or after failed reads in a row the backoff. */
 function nextRead(query: PollState, every: number): number {
@@ -67,12 +73,14 @@ export function useEngineeringOverview(runId: string) {
     queryFn: () => engineeringRunsApi.overview(runId),
     enabled,
     retry: retryOnceUnlessNotFound,
-    refetchInterval: (state) => pollWhile(state.state.data?.run.ended_at === null)(state),
+    refetchInterval: (state) => pollWhile(runId, state.state.data?.run.ended_at === null)(state),
   })
   const notFound = query.isError && apiErrorStatus(query.error) === HTTP_NOT_FOUND
+  const live = !notFound && query.data?.run.ended_at === null
+  useEngineeringRunNotices(runId, live)
   return {
     ...query,
-    live: !notFound && query.data?.run.ended_at === null,
+    live,
     refreshFailed: query.isError && !notFound && query.data !== undefined,
   }
 }
@@ -82,7 +90,7 @@ export function useEngineeringBoard(runId: string, live: boolean) {
     queryKey: engineeringRunsKeys.board(runId),
     queryFn: () => engineeringRunsApi.board(runId),
     enabled: useRunReadable(runId),
-    refetchInterval: pollWhile(live),
+    refetchInterval: pollWhile(runId, live),
   })
 }
 
@@ -97,7 +105,7 @@ export function useEngineeringConversation(runId: string, live: boolean) {
       return { messages: mergeBySeq(known.messages, page.items), after: page.nextAfter }
     },
     enabled: useRunReadable(runId),
-    refetchInterval: pollWhile(live),
+    refetchInterval: pollWhile(runId, live),
   })
 }
 
@@ -108,7 +116,7 @@ export function useEngineeringReports(runId: string, live: boolean) {
     queryFn: () => engineeringRunsApi.reports(runId),
     enabled: useRunReadable(runId),
     retry: retryOnceUnlessNotFound,
-    refetchInterval: pollWhile(live, REPORTS_POLL_MS),
+    refetchInterval: pollWhile(runId, live, REPORTS_POLL_MS),
   })
 }
 

@@ -23,6 +23,7 @@ import boto3
 from cross_workspace_switch_on_s3_worlds import _places, _world
 from cross_workspace_switch_on_worlds import PLACES, Place
 from cross_workspace_worlds import UNKNOWN, RouteCase, World, _caller, agents_tables
+from engineering_bench_cases import bench_cases, seed_bench_case
 from engineering_case_support import HANDLER, Getter
 from engineering_case_support import actor_of as _actor
 from engineering_case_support import case as _case
@@ -210,6 +211,7 @@ def _seed(place: Place, connections: Any) -> None:
     _seed_connection(connections, place)
     _seed_run(place)
     _seed_skills(place)
+    seed_bench_case(place, connection(place), ENGINEERING_TABLE)   # (8.00.00, G251: engineering_bench_cases.py)
     _seed_learn(place)
     _seed_knowledge(place)
     _seed_flow(place)
@@ -807,6 +809,7 @@ ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
                   'python': "the repository's language", 'Fix the paging bug': 'what the admin typed'}),
     **_RUN_CASES,
     **_SKILL_CASES,
+    **bench_cases(connection),
     **_SETTINGS_CASES,
     **_KNOWLEDGE_CASES,
     **GITHUB_CASES,

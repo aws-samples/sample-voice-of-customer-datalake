@@ -75,6 +75,19 @@ vi.mock('./DataGovernanceSections', () => ({
 }))
 
 const { default: Settings } = await import('./Settings')
+const { parseConnection } = await import('../../api/engineeringConnectionsApi')
+
+/** (8.00.00) A GitLab connection whose project access token expires in `days`, as the list answers it. */
+function gitlabToken(id: string, days: number) {
+  const parsed = parseConnection({
+    connection_id: id, host: 'gitlab', gitlab_host: 'gitlab.example.com', repository: `example-group/${id}`,
+    default_branch: 'main', version: 1,
+    credential: { kind: 'project_token', set: true, app_id: null, installation_id: null, expires_at: '2026-12-01',
+      expires_in_days: days },
+  })
+  if (parsed === null) throw new Error('fixture connection does not parse')
+  return parsed
+}
 
 const CLOSED = { tripped: false, tripped_at: null, failure_count: 0, last_error: null }
 const TRIPPED = { tripped: true, tripped_at: '2026-11-16T09:00:00Z', failure_count: 5, last_error: null }
@@ -264,6 +277,16 @@ describe('needs attention', () => {
     // (7.71.00: the Engineering agents tab no longer lists them, so its badge counts none)
     expect(screen.getByRole('tab', { name: 'Engineering agents' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Engineering agents, \d+ needs? attention/ })).not.toBeInTheDocument()
+  })
+
+  it('says the GitLab project tokens to rotate within 14 days (8.00.00), linking to Agents → Connections', async () => {
+    auth.agents = true
+    listConnections.mockResolvedValue({ limit: 50, connections: [gitlabToken('docs', 5), gitlabToken('wiki', 40)] })
+    mount('/admin/general')
+    expect(await screen.findByRole('link', { name: 'Open GitHub connections' })).toHaveAttribute('href', '/agents/connections')
+    const strip = screen.getByRole('heading', { name: 'Needs attention' }).closest('[role="status"]')
+    expect(strip).toHaveTextContent('1 GitLab project token expires within 14 days or has expired')
+    expect(strip?.textContent.includes('fine-grained')).toBe(false)
   })
 
   it('reads no connections while the Engineering agents tab is hidden', async () => {

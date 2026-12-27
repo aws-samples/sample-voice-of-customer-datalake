@@ -80,6 +80,7 @@ from shared.export_jobs import DELETE_HOLDER_PREFIX, ERASURE_HOLDER_PREFIX, prog
 from shared.legal_basis import required_legal_basis, required_review_ticket
 from shared.logging import logger, metrics
 from shared.migration_lock import MIGRATION_HOLDER_PREFIX
+from shared.model_pick import DEPLOYMENT_DIMENSION, deployment_of
 from shared.platform_workspaces import LISTING_PK, listing_sort_key
 from shared.request_body import reject_unknown_fields
 from shared.source_erasure import STALE_AFTER
@@ -935,13 +936,15 @@ WORKSPACE_DELETE_SERVICE: Final = 'voc-workspace-delete'
 
 def needs_operator(ws: str, *, discard: bool) -> None:
     """Say that the delete of ``ws`` needs an operator (no resume left: shared/ops_alerts.py alarms on it): one EMF
-    line, ``WorkspaceDeleteNeedsOperator`` = 1 by the delete's service, and an error log naming the workspace and
-    whether it is M4's discard; no row content. Printed by the job when it ends failed at the cap, and by
-    ``resume_delete`` when it refuses a stopped delete at the cap or its last resume's invoke fails."""
-    metric = {'Namespace': ops_alerts.WORKSPACE_DELETE_METRICS_NAMESPACE, 'Dimensions': [['service']],
+    line, ``WorkspaceDeleteNeedsOperator`` = 1 by the deployment and the delete's service (the deployment since
+    8.00.00: the service is the same in every deployment), and an error log naming the workspace and whether it is
+    M4's discard; no row content. Printed by the job when it ends failed at the cap, and by ``resume_delete`` when it
+    refuses a stopped delete at the cap or its last resume's invoke fails."""
+    metric = {'Namespace': ops_alerts.WORKSPACE_DELETE_METRICS_NAMESPACE,
+              'Dimensions': [[DEPLOYMENT_DIMENSION, 'service']],
               'Metrics': [{'Name': ops_alerts.WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC, 'Unit': 'Count'}]}
     sys.stdout.write(json.dumps({'_aws': {'Timestamp': int(time.time() * 1000), 'CloudWatchMetrics': [metric]},
-                                 'service': WORKSPACE_DELETE_SERVICE,
+                                 DEPLOYMENT_DIMENSION: deployment_of(), 'service': WORKSPACE_DELETE_SERVICE,
                                  ops_alerts.WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC: 1}) + '\n')
     sys.stdout.flush()
     logger.error('Workspace delete needs an operator: no resume left', extra={'workspace_id': ws, 'discard': discard})

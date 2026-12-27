@@ -102,6 +102,7 @@
       "saved": "已保存 {{name}} 的配置。"
     },
     "pauseFailed": "无法暂停或恢复此自动化。",
+    "reviewFlow": "此流程审查拉取请求：只有管理员可以通过“开始运行”并填写拉取请求编号来启动它。自动化永远不会运行它，请选择其他流程。",
     "groups": {
       "engineering": {
         "title": "工程自动化",
@@ -616,7 +617,8 @@
       "shardByOptions": {
         "packages": "包",
         "history": "历史时间窗",
-        "pr_pages": "PR 页面"
+        "pr_pages": "PR 页面",
+        "pr_files": "PR 的变更文件"
       },
       "shardCap": "分片上限",
       "posters": "谁发布任务",
@@ -772,7 +774,7 @@
     },
     "learning_loop": {
       "label": "学习循环",
-      "description": "一次回顾，把这次运行学到的内容写入记忆。"
+      "description": "此处运行的学习：回顾到目前为止的尝试，其教训供每个角色的后续代理调用。"
     },
     "self_improvement": {
       "label": "自我改进",
@@ -780,7 +782,7 @@
     },
     "memory": {
       "label": "记忆",
-      "description": "读取或写入仓库、某个角色或某个人的记忆。"
+      "description": "读取会为后续步骤调取仓库、某个角色或某个人的记忆以及公司的记忆；写入会按其范围保存：这次运行对仓库的了解、某个角色的教训，或在发起运行者本人记忆中的一条运行记录。"
     },
     "call_flow": {
       "label": "调用流程",
@@ -814,26 +816,30 @@
     "action": "开始运行",
     "title": "开始运行 {{name}}",
     "description": "运行会以最后保存的版本，在已连接仓库的一个提交上启动此流程。只有存储了连接的凭据后，它才会访问该仓库。",
+    "reviewDescription": "开始这项评审的运行：它在已连接仓库的一个打开的拉取请求的 head 上进行评审。只有在连接的凭据保存后，它才会访问仓库。",
     "fields": {
       "connection": "仓库连接",
       "commit": "提交",
       "language": "语言",
       "goal": "目标",
-      "issue": "议题（可选）"
+      "issue": "议题（可选）",
+      "pullRequest": "拉取请求"
     },
     "hints": {
       "connection": "连接的 ID：字母、数字和连字符，最多 63 个。",
       "commit": "运行起点提交的完整 ID：40 个十六进制字符。",
       "language": "仓库的工具链：智能体在该语言的沙盒镜像中工作。",
       "goal": "运行的用途，一行，最多 500 个字符。",
-      "issue": "运行所依据的仓库议题的编号。按输入原样记录。"
+      "issue": "运行所依据的仓库议题的编号。按输入原样记录。",
+      "pullRequest": "运行要评审的仓库中打开的拉取请求的编号。运行会确认它是打开的，并评审它的 head。"
     },
     "invalid": {
       "connection": "请输入连接的 ID：1 到 63 个字母、数字或连字符。",
       "commit": "请输入完整的提交 ID：40 个字符，0 到 9 和 a 到 f。",
       "goalEmpty": "请说明运行的用途。",
       "goalLong": "目标最多 {{max, number}} 个字符。",
-      "issue": "请输入议题编号（从 1 开始的整数），或留空。"
+      "issue": "请输入议题编号（从 1 开始的整数），或留空。",
+      "pullRequest": "请输入拉取请求的编号，即从 1 开始的整数。"
     },
     "languages": {
       "java": "Java",
@@ -1083,24 +1089,29 @@
     },
     "gitlab": {
       "keepHint": "已保存的令牌从不显示。将令牌留空即可保留；更换托管方或项目需要重新提供令牌。",
+      "onInstance": "位于 {{host}}",
       "fields": {
         "project": "项目路径",
-        "token": "项目访问令牌"
+        "token": "项目访问令牌",
+        "instance": "GitLab 实例"
       },
       "hints": {
         "project": "项目地址中的路径：group/project 或 group/subgroup/project。",
-        "token": "项目访问令牌（glpat-…），创建时只显示一次。它会经 GitLab 校验，只发送一次，之后不再显示。"
+        "token": "项目访问令牌（glpat-…），创建时只显示一次。它会经 GitLab 校验，只发送一次，之后不再显示。",
+        "instance": "使用 gitlab.com 时留空。自管理的 GitLab 请填写其互联网地址：https://gitlab.example.com（端口 443 上的 https，不带路径）。系统会检查它只解析到公网地址，连接保存后即固定。",
+        "instanceFixed": "GitLab 实例在创建连接时确定，之后不会更改：如需更换，请移除连接并重新连接该项目。"
       },
       "invalid": {
         "repository": "请输入项目地址中的路径：group/project 或 group/subgroup/project。",
         "tokenEmpty": "请粘贴项目访问令牌：新连接需要它的凭证。",
         "tokenNeeded": "请重新粘贴项目访问令牌：新的托管方或项目会与它一起保存。",
-        "token": "请粘贴完整的项目访问令牌：它以 glpat- 开头。"
+        "token": "请粘贴完整的项目访问令牌：它以 glpat- 开头。",
+        "gitlabHost": "请输入实例的公网地址，例如 https://gitlab.example.com：端口 443 上的 https，不带路径，不能是 IP 地址或私有名称。"
       },
       "guidance": {
         "title": "GitLab 令牌需要什么",
         "token": "只在此项目中创建项目访问令牌（在项目设置的“访问令牌”中）：角色 Developer，范围 api、read_repository 和 write_repository。不要使用 Maintainer 或 Owner，也不要使用群组令牌或个人令牌。",
-        "expiry": "GitLab 令牌会过期，最长为创建后一年。请在此令牌过期前创建下一个令牌并保存到连接：本页面会提前 30 天提醒你。",
+        "expiry": "GitLab 令牌会过期，最长为创建后一年。请在此令牌过期前创建下一个令牌并保存到连接：本页面会提前 14 天提醒你。",
         "branch": "保护默认分支（禁止强制推送，推送和合并仅限 Maintainer），要求合并前流水线成功，并让 voc-agent/* 分支保持不受保护。"
       },
       "ci": {
@@ -1580,7 +1591,7 @@
       "changed": "自你打开后它已更改。页面已重新加载：请关闭此窗口，检查该版本后重试。",
       "refused": "操作被拒绝：{{message}}",
       "held": {
-        "unmeasured": "无法接受：只有当管理员对一次基准测试运行的记录（按其输入的通过率、用例和结论）显示它已通过且通过率上升、并指明其预期用例后，教练的版本才会被接受。请先记录基准测试。",
+        "unmeasured": "无法接受：只有当其已记录的基准测试显示它已通过、且在预期用例上通过率上升后，教练的版本才会被接受。提议之后，平台的基准测试步骤会在专用会话中测量并记录结果；管理员也可以记录一次基准测试运行。请等待该记录，或自行记录。",
         "failed": "无法接受：基准测试运行的记录显示未通过，因此教练的版本永远不会被接受。新的提议来自新的失败，或者将修复写成你自己的版本。",
         "noGain": "无法接受：在基准测试运行的记录中，通过率没有上升，或未指明其预期用例，因此教练的版本永远不会被接受。"
       },
@@ -1656,7 +1667,7 @@
         "connection": "此连接的技能",
         "unknown": "未知"
       },
-      "scopeUnknown": "这些编号是随附技能的版本，而不是上方历史记录中的版本：智能体会话只用编号指明版本，不说明它属于哪个技能；在智能体从此历史记录读取技能之前，每个会话都使用随附技能。",
+      "scopeUnknown": "这些卡片读取的部分运行记录于此版本之前，未记录其技能的来源：此时共享技能的编号可能是智能体从此历史记录读取技能之前的随附技能编号。",
       "latestOnly": "仅最近的运行",
       "loadFailed": "无法加载记分卡。请稍后重试。",
       "empty": "此连接上还没有这些版本的记分卡。"
@@ -1752,6 +1763,47 @@
         "message": "尚未提议任何内容。你的摘要、指令和示例将会丢失。",
         "confirm": "放弃",
         "keep": "继续编辑"
+      }
+    },
+    "benchCases": {
+      "title": "基准测试用例",
+      "hint": "此连接自己的用例。教练为此连接提议的版本会在其专用的基准测试会话中，在内置用例之外也用这些用例进行测量；接受或拒绝该版本的仍是管理员。",
+      "count": "使用中 {{live, number}}/{{max, number}}",
+      "add": "添加或替换用例",
+      "loading": "正在加载基准测试用例…",
+      "failed": "无法加载基准测试用例。请稍后重试。",
+      "empty": "此连接没有自己的基准测试用例：教练的版本只用内置用例测量。",
+      "columns": {
+        "id": "用例",
+        "title": "标题",
+        "kind": "类型",
+        "version": "版本",
+        "changed": "最近更改",
+        "actions": "操作"
+      },
+      "kinds": {
+        "bug": "缺陷",
+        "review": "评审",
+        "feature": "功能"
+      },
+      "retired": "已停用",
+      "changedBy": "{{by}}，{{at}}",
+      "retire": "停用",
+      "retireCase": "停用用例 {{id}}",
+      "retireTitle": "停用用例 {{id}}？",
+      "retireMessage": "该用例保留在其历史记录中，不再运行。再次保存即可恢复。",
+      "retireConfirm": "停用用例",
+      "form": {
+        "title": "添加或替换基准测试用例",
+        "message": "填写用例 ID，并以 JSON 填写用例：\"record\"（它的 case.json）和 \"files\"（其 fixture 的文件，按路径）。保存此连接已有的 ID 会生成它的下一个版本。服务器会先按照基准测试完全相同的方式加载它。",
+        "id": "用例 ID",
+        "body": "用例（JSON）",
+        "confirm": "保存用例",
+        "invalid": {
+          "id": "用例 ID 由小写字母、数字和连字符组成，最多 63 个字符。",
+          "json": "该用例不是有效的 JSON。",
+          "shape": "用例是一个只含 \"record\"（对象）和 \"files\"（1 到 100 个文件，每个为其文本）的对象。"
+        }
       }
     }
   },
@@ -3175,7 +3227,7 @@
       "opus": "Opus 5.5（Kiro 和原生）",
       "sonnet": "Sonnet 5.5（Kiro 和原生）",
       "haiku": "Haiku 5.5（Kiro 和原生）",
-      "fable": "Fable 5.2（仅原生）",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol（仅 Kiro）",
       "terra": "GPT 5.6 Terra（仅 Kiro）",
       "luna": "GPT 5.6 Luna（仅 Kiro）",
@@ -3186,7 +3238,10 @@
       "named": "两种 Harness 上均为 {{model}}：Kiro 上为 {{kiro}}，原生 Harness（Amazon Bedrock）上为 {{bedrock}}。",
       "other": "你输入的模型 ID，在该角色运行的 Harness 上按原样使用。",
       "otherNative": "此部署启用并定价的其他 Bedrock 模型，从列表中选择。",
-      "nativeOnly": "仅在原生 Harness 上为 {{model}}（{{bedrock}}，Amazon Bedrock）：Kiro 不运行它。它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行。",
+      "fableNative": "{{model}} 在原生 Harness 上运行（{{bedrock}}，Amazon Bedrock）。它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行。",
+      "fableKiro": "在 Kiro 上，{{model}} 以此 Kiro 密钥列出的 Fable 模型 {{kiro}} 运行，按 Kiro 积分计费。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
+      "fableKiroNone": "在 Kiro 上，{{model}} 以 Kiro 密钥列出的 Fable 模型运行，但此密钥的列表尚未包含任何 Fable 模型：在密钥提供 Fable 模型后，请在 Kiro CLI 卡片（管理 → 工程智能体 → 刷新模型）上刷新模型，或选择其他模型。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
+      "fableBoth": "对于原生角色，{{model}} 在原生 Harness 上运行（{{bedrock}}，Amazon Bedrock：它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行）；在 Kiro 上，它以 Kiro 密钥列出的 Fable 模型运行。通过 Kiro 的 Fable 调用遵循 Kiro 的条款，不受此账户 Bedrock 数据保留模式的约束。",
       "kiroOnly": "仅在 Kiro 上为 {{model}}（{{kiro}}）：原生 Harness 只运行 Claude。Kiro 按其自身费率以积分计费。"
     },
     "other": {

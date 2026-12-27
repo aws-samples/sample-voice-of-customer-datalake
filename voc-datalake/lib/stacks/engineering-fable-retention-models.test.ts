@@ -427,8 +427,9 @@ const LEAD_OFF = 'This deployment (-c engineeringFableRetention=false) may run i
   + 'the region (set by an earlier deploy with the switch on, by hand, or by another deployment or application), under '
   + 'which Bedrock invokes only models that support it';
 /** Switched on, what turning the switch off does and does not do (switched off, nothing). */
-const SWITCH_ON = '; and -c engineeringFableRetention=false stops this deployment setting the mode (Fable is then '
-  + 'refused by name unless the account is already set) but does not lower an account already at aws_review';
+const SWITCH_ON = '; and -c engineeringFableRetention=false stops this deployment setting the mode (Fable on Amazon '
+  + 'Bedrock is then refused by name unless the account is already set; Fable on Kiro does not depend on it) but does '
+  + 'not lower an account already at aws_review';
 /** The pointer every warning ends with, before its ack id. */
 const SEE_DOCS = 'To see the account\'s mode and how to set it back, see docs/deployment.md, engineeringFableRetention.';
 /** Each feature's own way out, written out. */

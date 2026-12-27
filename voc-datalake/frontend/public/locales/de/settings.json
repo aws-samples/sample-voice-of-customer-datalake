@@ -1163,6 +1163,8 @@
     "modelsBlocked_other": "{{count, number}} KI-Modelle können in diesem Konto nicht aufgerufen werden",
     "tokensToReplace_one": "{{count, number}} Fine-grained Token läuft bald ab oder muss ersetzt werden",
     "tokensToReplace_other": "{{count, number}} Fine-grained Tokens laufen bald ab oder müssen ersetzt werden",
+    "gitlabTokensToRotate_one": "{{count, number}} GitLab-Projekttoken läuft innerhalb von 14 Tagen ab oder ist abgelaufen",
+    "gitlabTokensToRotate_other": "{{count, number}} GitLab-Projekttokens laufen innerhalb von 14 Tagen ab oder sind abgelaufen",
     "reviewSources": "Quellen prüfen",
     "openUsers": "Benutzer öffnen",
     "openModels": "KI-Modelle öffnen",

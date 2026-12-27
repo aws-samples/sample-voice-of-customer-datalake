@@ -150,6 +150,7 @@ from shared.source_profiles import PII_SUMMARY_ONLY
 from shared.tables import get_workspaces_table
 from shared.timestamps import now_iso, parse_iso
 from shared.timestamps import utc_today as today_utc  # the walk's last day; tests patch handler.today_utc
+from shared.usage_meter import meter_service_client
 from shared.usefulness import USEFULNESS_FIELD, USEFULNESS_UNRATED, item_usefulness, stored_band
 from shared.ws_repo import (
     WORKSPACE_FIELD,
@@ -197,14 +198,14 @@ _CHANGES: ContextVar[reprocess_changes.ChangeLog | None] = ContextVar('reprocess
 def _comprehend_client():
     global _comprehend
     if _comprehend is None:
-        _comprehend = boto3.client('comprehend')
+        _comprehend = meter_service_client(boto3.client('comprehend'))
     return _comprehend
 
 
 def _translate_client():
     global _translate
     if _translate is None:
-        _translate = boto3.client('translate')
+        _translate = meter_service_client(boto3.client('translate'))
     return _translate
 
 

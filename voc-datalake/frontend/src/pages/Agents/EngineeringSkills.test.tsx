@@ -1,7 +1,8 @@
 /**
  * @fileoverview Agents → Skills (who sees the tab: Agents.test.tsx): a scope's roles (the shared skills or a
  * connection's), their empty and failed states, the scope and the role as view options in the address, and a role's
- * history opening from its row. Read only: no button acts on a version.
+ * history opening from its row, and a connection's own benchmark cases under its roles (BenchmarkCases.test.tsx
+ * holds their actions). Read only: no button acts on a version.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
@@ -80,6 +81,20 @@ describe('Agents → Skills: a scope\'s roles', () => {
     expect(await screen.findByRole('heading', { name: 'Fixer · Shared skills' })).toBeInTheDocument()
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/agents\/skills\/fixer$/)
     expect(screen.queryByRole('button', { name: /Accept|Reject|Roll back/ })).not.toBeInTheDocument()
+  })
+
+  it('lists a connection\'s own benchmark cases under its roles, and the shared scope none', async () => {
+    route({
+      [SHARED_ROLES]: () => ({ connection: '', roles: [FIXER] }),
+      'GET /agents/engineering/skills?connection=storefront': () => ({ connection: 'storefront', roles: [] }),
+      'GET /agents/engineering/connections/storefront/benchmark-cases': () => ({ connection: 'storefront', cases: [], max_live: 10 }),
+    })
+    renderSkills('/agents/skills?connection=storefront')
+    expect(await screen.findByRole('heading', { name: 'Benchmark cases' })).toBeInTheDocument()
+    expect(await screen.findByText('0 of 10 in use')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Skills of' }), 'Shared skills')
+    expect(await screen.findByRole('button', { name: 'Open the history of Fixer' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Benchmark cases' })).not.toBeInTheDocument()
   })
 
   it('picks another scope, leaving the role behind', async () => {

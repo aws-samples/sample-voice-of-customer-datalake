@@ -23,6 +23,7 @@ import { serverReason } from '../../../lib/errors'
 import { agentPath, agentsPath } from '../agentsPaths'
 import { RunNowConfirm } from '../RunNowConfirm'
 import { useAgentMutations } from '../useAgents'
+import { isReviewFlowRefusal } from './reviewFlowRefusal'
 import { SetupDrawer } from './SetupDrawer'
 import { NameAndRemoval } from './AutomationDialogs'
 import type { Removal } from './AutomationDialogs'
@@ -84,6 +85,7 @@ export function useAutomationActions(agent: Agent, { removal, connectionUsable, 
     onSuccess: () => feedback.say(runsAsYou ? t('automations.notice.enabledRunsAsYou', { name }) : t('automations.notice.enabled', { name })),
     onError: (error) => {
       if ((failingChecksOf(error)?.length ?? 0) > 0) openSetup('readiness')
+      else if (isReviewFlowRefusal(error)) feedback.refuse(t('automations.reviewFlow'))
       else feedback.refuse(refusalOf(error, t('engineeringAgent.enableFailed')))
     },
   })

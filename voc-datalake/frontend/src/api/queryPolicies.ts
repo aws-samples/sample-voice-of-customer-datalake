@@ -100,6 +100,7 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'dimension-metrics': 'feedbackData',
   'dimensions-config': 'config',
   'document-comments': 'live', // margin comment threads of a PR/FAQ / PRD series (reviewers comment meanwhile)
+  'engineering-benchmark-cases': 'config', // (8.00.00) Agents → Skills → a connection's own benchmark cases (change only when an administrator saves or retires one)
   'engineering-gates': 'config', // (7.52.00) Registry → Quality gates: the packs, steps and briefs (a release changes them)
   'engineering-knowledge': 'live', // (7.52.00) the setup guide's Knowledge and Tenets reviews: versions a run drafts and a person decides
   'engineering-registry': 'config', // (7.52.00) the Registry's cards (a release, or an administrator making a card, changes them)

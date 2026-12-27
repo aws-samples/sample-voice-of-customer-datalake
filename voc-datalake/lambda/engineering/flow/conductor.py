@@ -9,8 +9,9 @@ it did, a map's shards, a person's decisions) and says, for every step, where it
 - ``running``: tasks of it are under way (more may still be posted where the step takes several);
 - ``collecting``: a board whose posters are still at work: it takes their posts, and the coordinator's, before its
   turn comes;
-- ``done``; ``not_yet_run``: the runtime cannot do the step yet, and the flow goes on without it; ``passed``: a person
-  went past it (a human decision point, or a step that stopped);
+- ``done``; ``not_yet_run``: a step the flow went on without (a step after a map a person passed without shards, or
+  a memory or learning loop step a run started before 8.00.00 recorded so, ``BoardState.not_yet_run``); ``passed``: a
+  person went past it (a human decision point, or a step that stopped);
 - ``blocked``: one of its tasks ended without being done (failed, or needing a person) and nobody decided since;
   ``stopped``: the runtime cannot do it and the flow cannot go on without it; ``human``: a human decision point the
   flow reached. Each of these three puts the run at a person, the step named;
@@ -22,7 +23,16 @@ What each step type means here:
   plan) is the run coordinator's to do: it records the step done itself (``complete``).
 - ``map`` (``shard_by: packages``): the run coordinator lists the packages from its checkout (``fan_out``, at most the
   map's ``shard_cap``); every agent step between the map and its reduce then takes one task per shard and is done
-  when every shard's task is. ``history`` and ``pr_pages`` have no shard source yet: the map stops at a person.
+  when every shard's task is. (8.00.00, G248) ``history`` and ``pr_pages``: the shards are pages, ``history/<n>`` and
+  ``pr_pages/<n>`` (``outputs.page_shard``: the repository's history, 50 commits a page, and its pull requests, 20 a
+  page), which the coordinator counts with ``read_history_page`` / ``read_pull_requests`` and lists, each from 1 to
+  the cap, once (``fan_out_refusal``); such a map runs only when every step after it is a page reader's
+  (``outputs.PAGE_READERS``: the mapper, whose tools read its page), else it stops at a person. (8.00.00)
+  ``pr_files``: the shards are groups of the changed files of the pull request the run reviews (``pr_files/<n>``, 10
+  files a page with their diff, the pull request its start recorded), which the coordinator counts with
+  ``read_pull_request_files``; their reader is the PR reviewer. A map by ``pr_pages`` for the PR reviewer, in a run
+  started on a pull request, is read as ``pr_files`` (``map_source``: ``shared/review_flows.py``'s rule
+  ``PR_PAGES_REVIEW``, the PR review flow saved before 8.00.00), named in its view and on its ``fan_out`` row.
 - ``reduce``: where the map's shards meet, done once every shard of the agent steps before it is (the next step reads
   their results).
 - ``board``: tasks for its claimers, posted by the run coordinator and by its posters (each within the board's own
@@ -40,9 +50,15 @@ What each step type means here:
   hunter's task at this step, or the run coordinator itself for a Feature's plan) and then to the reviewer again, at
   most ``max_rounds`` times (2); one more ``request_changes`` takes its ``fail`` arrow, to a person. A verdict not read
   yet keeps it running, never a pass.
-- ``memory`` and ``learning_loop``: not run yet; the flow goes on (a read is context, a write a record, the learning
-  loop the run's own retrospective at its end, which still runs). ``self_improvement``: not run yet, and it is the
-  whole of its flow's work, so it stops at a person.
+- ``memory`` and ``learning_loop`` (8.00.00, the platform's steps, ``PLATFORM_STEPS``): ready when their turn comes,
+  with no role, and done once the platform recorded them (``STEP#<step>#done``, with what they did:
+  ``flow/step_memory.py``): the board runs a ready one as the run coordinator reads the flow (``board/flow_guard.py``),
+  through the runtime's ``flow_step`` (``runtime/flow_steps.py``), and the supervisor's tick runs one still ready. A
+  memory read recalls the memories for the steps after it (their agents' briefs take them); a memory write and a
+  learning loop run the run's Learn over the attempts so far (``learning/loop.py`` ``learn_at_step``), so the lessons
+  reach the later agents of those roles. A run started before 8.00.00 that recorded such a step ``not_yet_run``
+  keeps it so (its release went on without it). ``self_improvement``: not run by a flow, and it is the whole of its
+  flow's work, so it stops at a person.
 - ``stop_at_pr``: the flow ends at the pull request, ready for review or a draft as the run's ``META`` says
   (``BoardState.draft_pr``, 7.71.04: its words were always "the draft pull request", which a run's coordinator
   repeated for one ready for review); the broker's dial still decides whether one is opened;
@@ -75,7 +91,15 @@ from typing import Any, Final
 from engineering.board.store import COORDINATOR
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.ledger import GATE_RUNNER_ROLE as GATE_RUNNER
-from engineering.runtime.outputs import APPROVE, PLAN_REVIEWER, REQUEST_CHANGES
+from engineering.runtime.outputs import (
+    APPROVE,
+    PAGE_READERS,
+    PAGE_SOURCES,
+    PLAN_REVIEWER,
+    REQUEST_CHANGES,
+    page_shard,
+)
+from shared.review_flows import PR_PAGES_REVIEW, PR_PAGES_REVIEW_REASON, PR_PAGES_REVIEW_SOURCE, pr_pages_review_maps
 from shared.timestamps import parse_iso
 from shared.workflow_engineering import NODE_STOP_AT_PR, SCHEMA_V2, VERDICT_STEPS
 
@@ -106,19 +130,26 @@ DECISION_PREFIX: Final = 'flow:'
 TASK_DONE: Final = 'done'
 TASK_ENDED: Final = frozenset({'done', 'failed', 'needs_human'})
 
-#: The map shard sources the runtime has: the run coordinator lists the repository's packages from its checkout.
-SHARD_SOURCES: Final = frozenset({'packages'})
+#: The map shard sources the runtime has: the run coordinator lists the repository's packages from its checkout, or
+#: (8.00.00, G248) the pages of its history or of its pull requests, or (8.00.00) of the changed files of the pull
+#: request the run reviews (``outputs.PAGE_SOURCES``).
+SHARD_SOURCES: Final = frozenset({'packages', *PAGE_SOURCES})
 #: A quality gate step's tasks: the gate runner's (packs and review rounds), the revisers' (a blocking finding's fix,
 #: committed and reviewed) and, once a gate runner's task is done, the final go's.
 GATE_ROLES: Final = (GATE_RUNNER, 'fixer', 'builder', 'committer', 'commit-reviewer', FINAL_GO_ROLE)
 TERMINALS: Final = frozenset({'end', NODE_STOP_AT_PR})
 
-#: Why a step the runtime cannot run yet is passed, or stops the run.
-NOT_RUN: Final = {
-    'memory': 'memory steps are not run yet: the flow goes on without this read or write',
-    'learning_loop': "a flow's learning loop is not run yet: the flow goes on (the run's retrospective still runs "
-                     'at its end)',
+#: (8.00.00) The steps the platform does itself, no agent's task: what each does while it is ready.
+PLATFORM_STEPS: Final = frozenset({'memory', 'learning_loop'})
+PLATFORM_READY: Final = {
+    'memory': ('the platform runs this step as you read the flow: a read recalls the memories for the steps after '
+               "it, a write the run's lessons so far"),
+    'learning_loop': "the platform runs this step as you read the flow: the run's Learn over the attempts so far",
 }
+#: (8.00.00) A memory or learning loop step a run started before 8.00.00 recorded ``not_yet_run``: kept so.
+PASSED_BEFORE: Final = 'passed without being run by the release this run started on (its record says so)'
+#: (8.00.00) What the run coordinator does at a ready platform step.
+PLATFORM_NEXT: Final = 'post nothing: the platform runs it as you read the flow (read the flow again while it is ready)'
 #: Where a flow's ``stop_at_pr`` ends it, as the run's pull request opens (``BoardState.draft_pr``).
 PR_END: Final = {False: 'the flow ends at the pull request, ready for review',
                  True: 'the flow ends at the draft pull request'}
@@ -135,6 +166,18 @@ NEXT: Final = {
     'plan_check': ("post the plan reviewer's task (it reads the newest plan); when it asks for changes, have the "
                    'planner write the plan again (a hunter task at this step, or write it yourself for your own plan), '
                    'then post the reviewer\'s task again'),
+    'memory': PLATFORM_NEXT,
+    'learning_loop': PLATFORM_NEXT,
+}
+#: (8.00.00, G248) What the run coordinator does at a ready map by pages, by its ``shard_by``.
+NEXT_PAGES: Final = {
+    'history': ('count the pages of the repository\'s history with read_history_page (page 1 says how many), then '
+                'record history/1 to history/<the last>, at most its shard_cap (fan_out)'),
+    'pr_pages': ('count the pages of the repository\'s pull requests with read_pull_requests (page 1 says how many), '
+                 'then record pr_pages/1 to pr_pages/<the last>, at most its shard_cap (fan_out)'),
+    'pr_files': ('count the pages of the changed files of the pull request the run reviews with '
+                 'read_pull_request_files (page 1 says how many), then record pr_files/1 to pr_files/<the last>, at '
+                 'most its shard_cap (fan_out)'),
 }
 
 
@@ -213,6 +256,9 @@ class Flow:
     order: tuple[str, ...]
     #: The steps between a map and its reduce, each to its map: an agent step there takes one task per shard.
     region: Mapping[str, str]
+    #: (8.00.00) Its maps by ``pr_pages`` for the PR reviewer (``review_flows.pr_pages_review_maps``), which a run
+    #: started on a pull request reads as ``pr_files`` (``map_source``).
+    pr_pages_reviews: frozenset[str] = frozenset()
 
     @classmethod
     def from_definition(cls, definition: Mapping[str, Any]) -> Flow:
@@ -234,7 +280,8 @@ class Flow:
         if len(arrows) != len(edges) or any(a.source not in steps or a.target not in steps for a in arrows):
             raise FlowError('every arrow joins two steps of the flow')
         order = _topological(list(steps), arrows)
-        return cls(steps=steps, arrows=arrows, order=order, region=_regions(steps, arrows, order))
+        return cls(steps=steps, arrows=arrows, order=order, region=_regions(steps, arrows, order),
+                   pr_pages_reviews=pr_pages_review_maps(definition))
 
     def into(self, step: str) -> list[Arrow]:
         return [arrow for arrow in self.arrows if arrow.target == step]
@@ -278,6 +325,11 @@ class BoardState:
     inherited: frozenset[str] = frozenset()
     #: (7.71.04) The run's pull request opens as a draft (its ``META``'s ``pull_request``): how its end is worded.
     draft_pr: bool = False
+    #: (8.00.00) The steps the run recorded ``not_yet_run`` (``STEP#<step>#not_yet_run``): a memory or learning loop
+    #: step one names was passed by the release the run started on, and stays passed.
+    not_yet_run: frozenset[str] = frozenset()
+    #: (8.00.00) The run was started on a pull request it reviews (its ``META``'s ``review``): ``map_source``.
+    review: bool = False
 
 
 @dataclass(frozen=True)
@@ -295,6 +347,10 @@ class StepState:
     #: The tasks posted for it so far (a board's: an empty board closes only when an agent other than the coordinator
     #: was to post on it).
     task_count: int = 0
+    #: (8.00.00) A map's: the source its shards come from, as read (``map_source``), and the compatibility rule that
+    #: read it so ('' for none: its ``shard_by``).
+    source: str = ''
+    rule: str = ''
 
 
 @dataclass(frozen=True)
@@ -302,6 +358,20 @@ class _Tally:
     done: bool
     live: bool
     failures: int
+
+
+def map_source(flow: Flow, board: BoardState, step: Step) -> tuple[str, str]:
+    """(8.00.00) The source a map step's shards come from, and the compatibility rule that read it ('' for none).
+
+    The one rule (``shared/review_flows.py`` ``PR_PAGES_REVIEW``): a map by ``pr_pages`` with only PR reviewer steps up
+    to its reduce (``Flow.pr_pages_reviews``), in a run started on a pull request (``BoardState.review``), is the PR
+    review flow saved before 8.00.00, whose map meant the pages of that one pull request: it reads ``pr_files``. Every
+    other map reads its ``shard_by`` (a ``pr_pages`` map for mappers: the repository's pull requests, G248). The
+    stored flow is never changed (D1); the view and the map's ``fan_out`` row name the rule (tenet 2)."""
+    shard_by = str(step.params.get('shard_by', ''))
+    if board.review and step.id in flow.pr_pages_reviews:
+        return PR_PAGES_REVIEW_SOURCE, PR_PAGES_REVIEW
+    return shard_by, ''
 
 
 def decided_until(at: str | int) -> datetime | None:
@@ -379,6 +449,11 @@ class Plan:
     def not_yet_run(self) -> list[StepState]:
         return [state for state in self.steps.values() if state.status == NOT_YET_RUN]
 
+    def platform_ready(self) -> list[StepState]:
+        """(8.00.00) The memory and learning loop steps whose turn has come, in the flow's order: the platform's to
+        run (``runtime/flow_steps.py``)."""
+        return [state for state in self.steps.values() if state.type in PLATFORM_STEPS and state.status == READY]
+
     @property
     def decision_point(self) -> str:
         """The run's decision point while the flow waits at a person (``flow:<step>``), else ''."""
@@ -399,7 +474,8 @@ class Plan:
         per_shard = flow_step.type == 'agent' and step in self.flow.region
         poster_allowed = poster == COORDINATOR or (flow_step.type == 'board'
                                                    and poster in (flow_step.params.get('posters') or ()))
-        takes = ', '.join(state.roles) or 'none: the run coordinator does it itself'
+        takes = ', '.join(state.roles) or ('none: the platform runs it' if flow_step.type in PLATFORM_STEPS
+                                           else 'none: the run coordinator does it itself')
         left = ', '.join(state.shards_left[:5]) or 'none'
         # (the first that holds is the refusal, in this order)
         checks: tuple[tuple[bool, Refusal], ...] = (
@@ -434,6 +510,8 @@ class Plan:
         # (an empty board's work was the coordinator's to post when it is the board's only poster)
         others_post = bool(set(flow_step.params.get('posters') or ()) - {COORDINATOR})
         checks: tuple[tuple[bool, str], ...] = (
+            (flow_step.type in PLATFORM_STEPS,
+             f'step {step} is the platform\'s: it runs as you read the flow (read_flow), never by complete_step'),
             (not (own or board), f'step {step} is not one the run coordinator records done: its tasks do'),
             (state.status != READY, f'step {step} is {state.status}: a board closes only once its turn has come and '
                                     'nothing on it is under way' if board else f'step {step} is {state.status}, not ready'),
@@ -453,6 +531,14 @@ class Plan:
         cap = flow_step.params.get('shard_cap', 200)
         if not 0 < len(shards) <= cap or len(set(shards)) != len(shards):
             return f'map {step} takes 1 to {cap} shards, each once'
+        source = state.source   # (as the conductor read it: ``map_source``)
+        if source in PAGE_SOURCES:
+            # (8.00.00, G248) a map by pages takes its own pages, each a page number from 1 to its cap
+            wrong = next((shard for shard in shards
+                          if (page := page_shard(shard)) is None or page[0] != source or page[1] > cap), None)
+            if wrong is not None:
+                return (f'map {step} takes the pages {source}/1 to {source}/{cap}, not {wrong[:80]!r}: count them '
+                        'first (page 1 says how many)')
         return None
 
     def view(self) -> dict[str, Any]:
@@ -467,8 +553,11 @@ class Plan:
                 item['reason'] = state.reason
             if state.verdict:
                 item['verdict'] = state.verdict
+            if state.rule:   # (8.00.00: a map a compatibility rule read, and what it stores: ``map_source``)
+                item.update(source=state.source, rule=state.rule, stored={'shard_by': flow_step.params.get('shard_by')})
             if state.status in LIVE:
-                item.update(roles=list(state.roles), settings=dict(flow_step.params), next=self._next(flow_step))
+                settings = {**flow_step.params, 'shard_by': state.source} if state.rule else dict(flow_step.params)
+                item.update(roles=list(state.roles), settings=settings, next=self._next(flow_step))
                 if flow_step.instructions:
                     item['instructions'] = flow_step.instructions
                 if step_id in self.flow.region and flow_step.type == 'agent':
@@ -481,6 +570,8 @@ class Plan:
             return NEXT['coordinator']
         if step.type == 'agent' and step.id in self.flow.region:
             return NEXT['shards']
+        if step.type == 'map':
+            return NEXT_PAGES.get(self.steps[step.id].source, NEXT['map'])
         return NEXT.get(step.type, '')
 
 
@@ -558,10 +649,19 @@ class _Conductor:
             NODE_STOP_AT_PR: lambda s: self._state(s, DONE, reason=PR_END[self.board.draft_pr]),
             'reduce': lambda s: self._state(s, DONE),
             'self_improvement': lambda s: self._passed_or(s, SELF_IMPROVEMENT_STOP),
-            **{kind: lambda s: self._state(s, NOT_YET_RUN, reason=NOT_RUN[s.type]) for kind in NOT_RUN},
+            **{kind: self._platform for kind in PLATFORM_STEPS},
         }
         unknown = f'the runtime does not run {step.type or "this kind of"} step'
         return kinds.get(step.type, lambda s: self._passed_or(s, unknown))(step)
+
+    def _platform(self, step: Step) -> StepState:
+        """(8.00.00) A memory or learning loop step: done once the platform recorded it, ready (no role) until then;
+        passed when a run started before 8.00.00 recorded it ``not_yet_run``."""
+        if step.id in self.board.completed:
+            return self._state(step, DONE)
+        if step.id in self.board.not_yet_run:
+            return self._state(step, NOT_YET_RUN, reason=PASSED_BEFORE)
+        return self._state(step, READY, reason=PLATFORM_READY[step.type])
 
     def _end(self, step: Step) -> StepState:
         if step.params.get('status') != 'needs_human':
@@ -614,13 +714,31 @@ class _Conductor:
         return self._state(step, RUNNING if live else READY, roles=(role,) if left else (), shards_left=tuple(left))
 
     def _map(self, step: Step) -> StepState:
+        shard_by, rule = map_source(self.flow, self.board, step)
+        read = {'source': shard_by, 'rule': rule, 'reason': PR_PAGES_REVIEW_REASON if rule else ''}
         if step.id in self.board.fanned_out:
-            return self._state(step, DONE)
-        shard_by = str(step.params.get('shard_by', ''))
-        if shard_by in SHARD_SOURCES:
-            return self._state(step, READY)
-        return self._passed_or(step, f'no shard source for {shard_by or "this map"} yet (the runtime lists only a '
-                                     "repository's packages): a person decides")
+            return self._state(step, DONE, **read)
+        if shard_by not in SHARD_SOURCES:
+            return self._passed_or(step, f'no shard source for {shard_by or "this map"} yet (the runtime lists a '
+                                         "repository's packages, or its history's, pull requests' or reviewed pull "
+                                         "request's files' pages): a person decides")
+        unread = self._page_steps_unread(step, shard_by)
+        return self._state(step, READY, **read) if not unread else self._passed_or(step, unread)
+
+    def _page_steps_unread(self, step: Step, shard_by: str) -> str:
+        """(8.00.00, G248) Why a map by pages cannot run: a step after it that is no agent step of a reader of its
+        source's pages (``outputs.PAGE_READERS``), whose task could not read its page; '' when there is none, or for
+        a map by packages."""
+        if shard_by not in PAGE_SOURCES:
+            return ''
+        roles = PAGE_READERS[shard_by]
+        after = (self.flow.steps[s] for s in self.flow.order if self.flow.region.get(s) == step.id)
+        other = next((s for s in after if s.type != 'agent' or s.params.get('role') not in roles), None)
+        if other is None:
+            return ''
+        readers = ', '.join(sorted(roles))
+        return (f'a map by {shard_by} gives each shard a page, which only a {readers} task reads, and step {other.id} '
+                'after it is not one: a person decides')
 
     def _board(self, step: Step) -> StepState:
         tally = self._tally(step.id, self.tasks.get(step.id, ()))

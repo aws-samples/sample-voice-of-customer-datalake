@@ -8,7 +8,9 @@ run workspace's world (engineering/test/run_workspace_world.py).
 * the signals, go, restart, Stop, answers, board actions and every other engineering route refuse it whatever
   operation it carries;
 * its steering is the minter's ``msg.steer`` to the run's conductor, marked as sent over MCP, and logged with ``via``;
-* the retrospective (also an administrator's) is Learn's record of the run: failures, scorecards, lessons, the coach.
+* the retrospective (also an administrator's) is Learn's record of the run: failures, scorecards, lessons, the coach;
+  (8.00.00) people's reaction to the run's pull request (rejected, heavily edited) among its failures, charged to the
+  fixer whose patch the committer pushed, the answer's shape otherwise as before.
 """
 from __future__ import annotations
 
@@ -22,7 +24,11 @@ from agents_handler_fixtures import ADMIN
 from agents_handler_fixtures import call as _call
 from engineering_run_workspace_fixture import Bus, Lambdas, reached
 
+from engineering.board.model import Move
 from engineering.learning.loop import CHOSEN_SK
+from engineering.learning.reactions import ReactionsStore, checked
+from engineering.learning.test.test_reaction_failures import CLOSED, edits
+from engineering.learning.test.test_reactions import found
 from engineering.test import run_workspace_world as world
 from shared.agents_engineering_run_routes import CROSS_RUN_UNAVAILABLE, MCP_STEER_MARK
 from shared.mcp_global_tools_engineering import ENGINEERING_TOOLS
@@ -58,6 +64,14 @@ NEVER: tuple[tuple[str, str, Any], ...] = (
     # (7.58.00: a role's model in this deployment, an administrator's acting for themselves)
     ('PUT', '/agents/engineering/registry/fixer/model', {'model': 'opus'}),
 )
+
+
+#: The retrospective's fields and each listed failure's: the same with people's reaction failures among them (8.00.00).
+RETROSPECTIVE_FIELDS = frozenset({'run_id', 'status', 'ended', 'failure_count', 'failures', 'scorecards', 'coached',
+                                  'learned', 'cross_run'})
+FAILURE_FIELDS = frozenset({'key', 'task_id', 'attempt', 'role', 'agent', 'version', 'how', 'reason'})
+#: The committer's task that pushed the fixer's submitted patch.
+PUSH_TASK = 'task-push-paging-fix'
 
 
 def mcp(op: str | None, **extra: str) -> dict[str, str]:
@@ -187,3 +201,54 @@ def test_the_retrospective_of_an_unknown_run_or_off_module_is_404(lambda_context
     # 'on' back into os.environ, which every later test of the worker then reads)
     with patch.dict(os.environ, {'ENGINEERING_AGENTS': 'off'}):
         assert _call(lambda_context, 'GET', f'{BASE}/retrospective', claims=mcp('run_analysis'))[0] == 404
+
+
+def _pushed_fixer_work(client: Any) -> None:
+    """The world's run with the work its pull request carries: the fixer's task done on its second attempt (its claim
+    and its done move on the board's log), and the committer's done push of that attempt's submitted patch."""
+    pk = f'WS#default#RUN#{world.RUN}'
+    client.update_item(TableName=world.TABLE, Key={'pk': {'S': pk}, 'sk': {'S': f'TASK#{world.FIX_TASK}'}},
+                       UpdateExpression='SET #state = :done REMOVE lease_agent, lease_epoch, lease_expires',
+                       ExpressionAttributeNames={'#state': 'state'}, ExpressionAttributeValues={':done': {'S': 'done'}})
+    for move in (Move(world.FIX_TASK, 'claimed', world.FIXER, world.at(11), 2, 'claim'),
+                 Move(world.FIX_TASK, 'done', world.FIXER, world.at(24), 2, 'move')):
+        client.put_item(TableName=world.TABLE, Item=move.item('default', world.RUN))
+    client.put_item(TableName=world.TABLE, Item={
+        'pk': {'S': pk}, 'sk': {'S': f'TASK#{PUSH_TASK}'}, 'task_id': {'S': PUSH_TASK}, 'role': {'S': 'committer'},
+        'state': {'S': 'done'}, 'title': {'S': 'Push the paging fix'}, 'attempt': {'N': '1'},
+        'spec': {'S': json.dumps({'patch': world.SUBMITTED_KEY})}, 'updated_at': {'S': world.at(31)}})
+
+
+def _read_reactions(client: Any, changes: dict[str, Any]) -> None:
+    """A recorded reactions read of the run's pull request, as the broker answered it with ``changes``."""
+    kept = checked(found(**changes))
+    assert kept is not None
+    ReactionsStore(client, world.TABLE).record('default', world.RUN, kept, 'schedule', read_at=world.at(60))
+
+
+@pytest.mark.parametrize(('changes', 'how'), [(CLOSED, 'pr_rejected'), (edits(2, 2, 4), 'heavy_edit')],
+                         ids=['closed without its merge', 'heavily edited after its merge'])
+def test_the_retrospective_lists_peoples_reaction_as_the_failure_of_the_fixer_whose_patch_was_pushed(
+        lambda_context: Any, api: tuple[Any, Bus, Lambdas], changes: dict[str, Any], how: str) -> None:
+    built, _, _ = api
+    _pushed_fixer_work(built.client)
+    _read_reactions(built.client, changes)
+    status, answer = _call(lambda_context, 'GET', f'{BASE}/retrospective', claims=ADMIN)
+    assert status == 200, answer
+    assert (set(answer), answer['failure_count']) == (RETROSPECTIVE_FIELDS, 1)
+    [failure] = answer['failures']
+    assert set(failure) == FAILURE_FIELDS
+    assert (failure['key'], failure['how'], failure['role'], failure['agent'], failure['task_id'],
+            failure['attempt']) == (f'{world.FIX_TASK}#2#{how}', how, 'fixer', world.FIXER, world.FIX_TASK, 2)
+
+
+@pytest.mark.parametrize('changes', [None, edits(1, 1, 4)], ids=['no reactions read', 'lightly edited'])
+def test_the_retrospective_lists_no_reaction_failure_without_a_rejection_or_a_heavy_edit(
+        lambda_context: Any, api: tuple[Any, Bus, Lambdas], changes: dict[str, Any] | None) -> None:
+    built, _, _ = api
+    _pushed_fixer_work(built.client)
+    if changes is not None:
+        _read_reactions(built.client, changes)
+    status, answer = _call(lambda_context, 'GET', f'{BASE}/retrospective', claims=ADMIN)
+    assert status == 200, answer
+    assert (set(answer), answer['failure_count'], answer['failures']) == (RETROSPECTIVE_FIELDS, 0, [])

@@ -29,7 +29,7 @@ from page_inline_logo import INLINE_SVG_JS
 from page_logo_candidates import candidates_expression, clear_marks_expression, mark_expression
 from test_logo_pick import PICK_MODEL
 
-from shared import design_logo, design_references, tables, usage_meter
+from shared import design_logo, design_references, job_notices, tables, usage_meter
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceStatusCheck
@@ -646,3 +646,27 @@ class TestThePageLogoInTheCapture:
         assert result == {'status': 'ready'}
         pick.assert_not_called()
         assert 'logo' not in stored['extracted_design']
+
+
+class TestTheCapturesEndNotice:
+    """(8.00.00, G260) The capture tells the read's starter (the event's ``started_by``, the settings API's verified
+    caller) that it ended, on their jobs channel: ids and the status only (docs/realtime.md → Channels)."""
+
+    @pytest.mark.parametrize(('public', 'status'), [(True, 'ready'), (False, 'error')])
+    def test_the_starter_hears_the_captures_status(self, table, public, status):
+        deps = cw.CaptureDeps(table=table, kit=_kit(FakeCdp(_styles()), []),
+                              summarise_images=MagicMock(return_value=ANSWER), sleep=lambda _s: None,
+                              clock=iter(range(1000)).__next__, now=lambda: '2026-10-21T00:00:00+00:00',
+                              pick_logo=None)
+        with patch('shared.url_policy.validate_url', return_value=(True, '') if public else (False, 'private')), \
+                patch.object(job_notices.realtime, 'publish', return_value=True) as publish:
+            result = cw.run_capture({'action': 'design_capture', 'ref_id': REF_ID, 'started_by': 'sub-ada'}, deps)
+        assert result == {'status': status}
+        publish.assert_called_once_with('jobs', 'sub-ada', {'type': 'job', 'job_id': REF_ID,
+                                                            'job_type': 'design_reference', 'status': status})
+
+    def test_a_capture_nobody_started_tells_no_one(self, table):
+        with patch.object(job_notices.realtime, 'publish') as publish:
+            result, _, _, _ = _run(table, FakeCdp(_styles()))
+        assert result == {'status': 'ready'}
+        publish.assert_not_called()

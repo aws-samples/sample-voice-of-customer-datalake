@@ -24,6 +24,7 @@ from engineering.connectors.hosts import (
     FileChange,
     NoConnection,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     RepositoryHost,
@@ -62,6 +63,9 @@ class HostRouter:
 
     def issue_state(self, connection_id: str, number: int) -> str | None:
         return self._host(connection_id).issue_state(connection_id, number)
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        return self._host(connection_id).pull_request_state(connection_id, number)
 
     def post_comment(self, connection_id: str, on: CommentTarget, number: int, body: str) -> str:
         return self._host(connection_id).post_comment(connection_id, on, number, body)
@@ -110,7 +114,8 @@ class HostRouter:
         read``, minted for it and revoked after; or the GitLab connection's own project token, never revoked."""
         if isinstance(self._credentials(connection_id), GitLabTokenCredential):
             repository, token = self._gitlab.fetch_token(connection_id)
-            return FetchAccess(repository=repository, token=token, host='gitlab', revocable=False)
+            return FetchAccess(repository=repository, token=token, host='gitlab', revocable=False,
+                               instance=self._gitlab.instance(connection_id))
         repository, token = self._github.fetch_token(connection_id)
         return FetchAccess(repository=repository, token=token)
 

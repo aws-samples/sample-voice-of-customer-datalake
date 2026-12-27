@@ -6,8 +6,8 @@
 import { describe, it, expect } from 'vitest'
 import { modelShortName } from '../../components/WorkflowEditor/nodes/nodeText'
 import {
-  BEDROCK_MODELS, KIRO_MODELS, NAMED_MODEL_CHOICES, choicesOn, draftOf, isModelId, kiroName, modelChoiceOf, modelIssue, modelOn,
-  otherModelsOn, runHarness,
+  BEDROCK_MODELS, KIRO_MODELS, NAMED_MODEL_CHOICES, choicesOn, draftOf, fableUnlisted, isModelId, kiroName, listedFableFor,
+  modelChoiceOf, modelIssue, modelOn, otherModelsOn, runHarness,
 } from './modelChoice'
 import type { ModelDraft } from './modelChoice'
 
@@ -29,26 +29,40 @@ describe('modelChoice', () => {
     ['global.anthropic.claude-opus-5-5', 'native', 'global.anthropic.claude-opus-5-5'], [null, 'kiro', 'claude-sonnet-5.5'],
     ['', 'native', DEFAULT], ['global.anthropic.claude-opus-5', 'kiro', 'claude-opus-5'], ['my-model', 'kiro', 'my-model'],
     ['fable', 'native', FABLE], ['sol', 'kiro', 'gpt-5.6-sol'], ['luna', 'kiro', 'gpt-5.6-luna'],
-    // (each refused on the other harness by the backend: shown as it is)
+    // (8.00.00: Fable on Kiro with no listed Fable known, as it is; a GPT choice refused natively, as it is)
     ['fable', 'kiro', 'fable'], ['terra', 'native', 'terra'],
   ] as const)('runs %s on the %s harness as %s', (choice, harness, model) => {
     expect(modelOn(choice, harness, DEFAULT)).toBe(model)
   })
 
-  it('offers Kiro\'s own (Auto, GPT 5.6) on Kiro, Fable on the native harness, both for a run, unless saved so', () => {
+  it('runs a Fable choice on Kiro as the Fable model the Kiro key lists (8.00.00)', () => {
+    expect([modelOn('fable', 'kiro', DEFAULT, 'claude-fable-5.2'), modelOn(FABLE, 'kiro', DEFAULT, 'Claude-Fable-5.2-Preview'),
+      modelOn('fable', 'native', DEFAULT, 'claude-fable-5.2')]).toStrictEqual(['claude-fable-5.2', 'Claude-Fable-5.2-Preview', FABLE])
+  })
+
+  it('offers Kiro\'s own (Auto, GPT 5.6) on Kiro, Fable on both harnesses, every choice for a run, unless saved so', () => {
     const all = ['', 'auto', 'opus', 'sonnet', 'haiku', 'fable', 'sol', 'terra', 'luna', 'other']
     const native = ['', 'opus', 'sonnet', 'haiku', 'fable', 'other']
-    const kiro = ['', 'auto', 'opus', 'sonnet', 'haiku', 'sol', 'terra', 'luna', 'other']
-    expect([choicesOn('kiro'), choicesOn('any'), choicesOn('native')]).toStrictEqual([kiro, all, native])
+    expect([choicesOn('kiro'), choicesOn('any'), choicesOn('native')]).toStrictEqual([all, all, native])
     expect(choicesOn('native', 'auto')).toStrictEqual(['', 'auto', 'opus', 'sonnet', 'haiku', 'fable', 'other'])
-    expect(choicesOn('kiro', 'fable')).toStrictEqual(all)
+    // (8.00.00: on Kiro whether or not the key lists a Fable model: the note says why a save is refused)
+    expect([choicesOn('kiro', '', null, null), choicesOn('kiro', '', null, 'claude-fable-5.2')]).toStrictEqual([all, all])
   })
 
   it('makes a run\'s field one harness when its roles share it, mixed when they do not, any when unknown (7.607.00)', () => {
     expect([runHarness(['native', 'native']), runHarness(['kiro']), runHarness(['native', 'kiro']), runHarness([])]).toStrictEqual(
       ['native', 'kiro', 'mixed', 'any'])
-    expect(choicesOn('mixed')).toStrictEqual(['', 'auto', 'opus', 'sonnet', 'haiku', 'other'])
+    expect(choicesOn('mixed')).toStrictEqual(['', 'auto', 'opus', 'sonnet', 'haiku', 'fable', 'other'])
     expect(choicesOn('mixed', 'luna')).toContain('luna')
+  })
+
+  it('offers a run on both harnesses Fable only where it is enabled natively and the Kiro key lists one (8.00.00)', () => {
+    expect([choicesOn('mixed', '', [DEFAULT, FABLE], 'claude-fable-5.2'), choicesOn('mixed', '', [DEFAULT, FABLE], null),
+      choicesOn('mixed', '', [DEFAULT], 'claude-fable-5.2')].map((picks) => picks.includes('fable'))).toStrictEqual(
+      [true, false, false])
+    expect([fableUnlisted('fable', 'kiro', null), fableUnlisted('fable', 'mixed', null), fableUnlisted('fable', 'kiro', 'x'),
+      fableUnlisted('fable', 'kiro'), fableUnlisted('fable', 'native', null), fableUnlisted('opus', 'kiro', null)]).toStrictEqual(
+      [true, true, false, false, false, false])
   })
 
   it('offers Fable on the native harness only where this deployment enables it, or where it is saved', () => {
@@ -97,6 +111,16 @@ describe('modelChoice', () => {
       modelIssue({ pick: 'other', other: DEFAULT }, enabled), modelIssue({ pick: 'other', other: 'claude-sonnet-5.5' }),
     ]
     expect(issues).toStrictEqual([null, 'empty', 'format', 'notEnabled', null, null])
+  })
+
+  it('runs a Fable id typed as the Kiro key lists it itself, and anything else on the first listed Fable (8.00.00)', () => {
+    const listed = ['claude-fable-5.2', 'claude-fable-5.2-1m']
+    const runs = [listedFableFor('claude-fable-5.2-1m', listed[0] ?? null, listed),
+      listedFableFor('claude-fable-5.3', listed[0] ?? null, listed), listedFableFor('fable', listed[0] ?? null, listed),
+      listedFableFor('claude-opus-5.5', listed[0] ?? null, [...listed, 'claude-opus-5.5']), listedFableFor(null, null, [])]
+    expect(runs).toStrictEqual(['claude-fable-5.2-1m', 'claude-fable-5.2', 'claude-fable-5.2', 'claude-fable-5.2', null])
+    expect(modelOn('claude-fable-5.2-1m', 'kiro', DEFAULT, listedFableFor('claude-fable-5.2-1m', 'claude-fable-5.2', listed)))
+      .toBe('claude-fable-5.2-1m')
   })
 
   it('gives Bedrock\'s and Kiro\'s ids the same short name, and Kiro\'s auto its own', () => {

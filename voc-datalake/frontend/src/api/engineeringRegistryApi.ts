@@ -56,6 +56,11 @@ const KiroPickSchema = z.object({
   listed_at: maybeText,
   /** (7.616.00) Whether a Kiro key is stored at all: the role's line tells no key from a key not listed yet. */
   key_set: z.boolean().catch(false),
+  /** (8.00.00) The Fable model the key's listing names, which a Fable choice for a role on Kiro runs; null for none. */
+  fable: maybeText,
+  /** (8.00.00) Every listed name that names Fable, in the listing's order: a Fable id typed as Kiro lists it runs
+   *  itself (the server's `model_choice.listed_fable`). */
+  fable_models: names,
 })
 
 /** The skill a card runs: the store's version the scope resolves to, or the role's bundled template. */
@@ -250,6 +255,9 @@ export interface RunModelOffer {
   readonly enabled: readonly string[]
   readonly refused: Readonly<Record<string, string>>
   readonly retentionMode: string
+  /** (8.00.00) The Fable model the Kiro key's listing names (any card's `kiro.fable`: one listing per scope), which a
+   *  run's Fable runs as on a role on Kiro; null when it names none (the start refuses Fable for such a role). */
+  readonly kiroFable: string | null
 }
 
 export function parseRunModelOffer(raw: unknown): RunModelOffer {
@@ -257,7 +265,8 @@ export function parseRunModelOffer(raw: unknown): RunModelOffer {
   const roles = parseRegistry(raw).filter((card) => card.kind === 'role' && card.launchable)
   return { runsOn: Object.fromEntries(roles.map((card) => [card.id, card.runs_on])),
     enabled: names.parse(record.bedrock_enabled), refused: refusals.parse(record.bedrock_refused),
-    retentionMode: retentionMode.parse(record.fable_retention_mode) }
+    retentionMode: retentionMode.parse(record.fable_retention_mode),
+    kiroFable: roles.find((card) => card.kiro !== null)?.kiro?.fable ?? null }
 }
 
 export function parseCardDetail(raw: unknown): RegistryCardDetail {

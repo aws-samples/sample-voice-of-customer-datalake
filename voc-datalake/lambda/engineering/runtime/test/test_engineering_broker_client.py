@@ -53,7 +53,7 @@ from engineering.runtime.harness.broker_client import (
     BrokerHttp,
     SignedBroker,
 )
-from engineering.runtime.harness.cli import ClaudeCli
+from engineering.runtime.harness.kiro import KiroAcp
 from engineering.runtime.harness.ports import (
     OUTCOME_UNKNOWN,
     BrokerRefused,
@@ -100,7 +100,7 @@ class FlakyHost(FakeHost):
 
 REVIEW: Final = 'One nit, no blocker.'
 #: The claim keys of the PR reviewer's comment and the committer's push below (broker.write_key).
-COMMENT_KEY: Final = write_key(Caller('pr-reviewer', RUN, 5), 1, 'post_comment', 'pull_request', 7, REVIEW)
+COMMENT_KEY: Final = write_key(Caller('pr-reviewer', RUN, 5), 1, 'post_comment', 'pull_request', REVIEW)
 PUSH_KEY: Final = write_key(Caller('committer', RUN, 3), 1, 'push_bundle', BRANCH, PATCH, TREE, 'Fix the refund total')
 
 
@@ -483,6 +483,9 @@ def _writer(tmp_path: Any, role: str) -> Any:
         w.session.context.brief = replace(
             w.session.context.brief, patch=f'{artifact_prefix(RUN_ID, "fixer-2", HARNESS_COMMIT, 1, "patches")}t.diff')
         w.session.context.gate_tree = TREE
+    if role == 'pr-reviewer':
+        # (8.00.00: the pull request the run reviews, as the board's claim reads it from the run's record)
+        w.session.context.brief = replace(w.session.context.brief, review=7)
     return w
 
 
@@ -560,12 +563,13 @@ def test_the_harness_wires_its_broker_on_the_brokers_url_and_refuses_without_it(
         harness_main.default_ports({**ENV, 'VOC_BROKER_URL': 'https://broker.example.org/'}, Credentials())
 
 
-def test_the_clis_tool_server_is_handed_the_brokers_url_too(tmp_path):
-    args = harness_main._parser().parse_args(['run', '--adapter', 'cli', '--model', 'model-a'])
+def test_kiros_tool_server_is_handed_the_brokers_url_too(tmp_path):
+    args = harness_main._parser().parse_args(['run', '--adapter', 'kiro', '--model', 'model-a', '--kiro-version',
+                                              '3.12.0', '--kiro-key-parameter', '/voc/engineering-kiro/api-key'])
     env = {**ENV, 'HOME': str(tmp_path), 'AWS_CONFIG_FILE': str(tmp_path / 'config'), 'VOC_ROLE': 'committer'}
-    cli = harness_main.adapter_for(args, env, lambda: None)
-    assert isinstance(cli, ClaudeCli)
-    assert cli._tool_env['VOC_BROKER_URL'] == URL
+    kiro = harness_main.adapter_for(args, env, lambda: None)
+    assert isinstance(kiro, KiroAcp)
+    assert kiro.tool_env['VOC_BROKER_URL'] == URL
 
 
 def test_the_agent_is_handed_the_brokers_url_and_the_runner_passes_it_on():

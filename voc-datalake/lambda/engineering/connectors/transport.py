@@ -1,8 +1,9 @@
 """The one HTTPS transport of the repository hosts' clients (docs/autonomous-engineering.md, "Repository connectors").
 
 Each client reaches exactly one host: a ``Transport`` takes a path, never a URL, and ``HttpsTransport`` is bound to
-its host when it is made (``api.github.com`` for the GitHub client, ``gitlab.com`` for the GitLab client and the
-Agents API's check of a GitLab token). No redirect is followed, the default certificate checks hold, an answer is
+its host when it is made (``api.github.com`` for the GitHub client; for the GitLab client and the Agents API's check
+of a GitLab token, the connection's GitLab instance, gitlab.com or a self-managed one, one transport per instance:
+``gitlab_api.transports_by_host``). No redirect is followed, the default certificate checks hold, an answer is
 read to ``MAX_RESPONSE_BYTES`` at most, and nothing a request or a response carries is logged. Tests inject a fake.
 
 A write whose answer was lost may have happened, so only a read (or a request the caller names as safe to repeat,
@@ -23,7 +24,8 @@ from dataclasses import dataclass
 from typing import Any, Final, Protocol
 from urllib.parse import urlencode
 
-from engineering.connectors.hosts import HostBusy, HostError, ReadPage, repository_path
+from engineering.connectors.hosts import PAGE_NUMBER, HostBusy, HostError, ReadPage, repository_path
+from engineering.runtime.outputs import MAX_FILE_PATCH
 
 #: The most of one response a client reads (a Lambda function URL answers at most 6 MB).
 MAX_RESPONSE_BYTES: Final = 5 * 1024 * 1024
@@ -173,9 +175,65 @@ def history_query(page: str, per_page: int, branch_field: str, branch: str, targ
     return urlencode(fields)
 
 
-def commits_page(commits: list[dict[str, object]], next_cursor: str | None) -> ReadPage:
-    """A history read's page: its commits, and the cursor of the next page (None at the last)."""
-    return ReadPage(content=json.dumps({'commits': commits}), next_cursor=next_cursor)
+def last_page(page: str, next_cursor: str | None, stated: str | None) -> int | None:
+    """(8.00.00, G248) A paged read's last page: the host's own word for it (``stated``: GitHub's ``Link`` rel="last",
+    GitLab's ``X-Total-Pages``, a page number), else this page when there is no next one; None when the host does not
+    say (GitLab leaves its totals out past 10,000 items), so a reader walks on by the next cursor."""
+    if stated is not None and PAGE_NUMBER.fullmatch(stated):
+        return int(stated)
+    return int(page) if next_cursor is None else None
+
+
+def _paged(name: str, items: list[dict[str, object]], page: str, next_cursor: str | None,
+           stated_last: str | None, **extra: object) -> ReadPage:
+    """A paged read's page: ``items`` under ``name``, the page's number and the last page's (``last_page``), with
+    ``extra`` fields beside them (a pull request's files: its number)."""
+    return ReadPage(content=json.dumps({**extra, name: items, 'page': int(page),
+                                        'last_page': last_page(page, next_cursor, stated_last)}),
+                    next_cursor=next_cursor)
+
+
+def commits_page(commits: list[dict[str, object]], page: str, next_cursor: str | None,
+                 stated_last: str | None) -> ReadPage:
+    """A history read's page: its commits, its number and the last page's (``last_page``: None when the host does not
+    say), and the cursor of the next page (None at the last)."""
+    return _paged('commits', commits, page, next_cursor, stated_last)
+
+
+#: (8.00.00, G248) The most of a pull request's description a page of pull requests carries: a page holds twenty, and
+#: a description is read whole with its thread (the ``pull_request`` read) when a reader needs it.
+MAX_PULL_REQUEST_BODY: Final = 2_000
+
+
+def _cut_body(pull: dict[str, object]) -> dict[str, object]:
+    """``pull`` with its description cut to ``MAX_PULL_REQUEST_BODY`` characters, ``body_cut`` saying when."""
+    body = pull.get('body')
+    text = body if isinstance(body, str) else ''
+    return {**pull, 'body': text[:MAX_PULL_REQUEST_BODY], 'body_cut': len(text) > MAX_PULL_REQUEST_BODY}
+
+
+def pull_requests_page(pulls: list[dict[str, object]], page: str, next_cursor: str | None,
+                       stated_last: str | None) -> ReadPage:
+    """(8.00.00, G248) A page of the repository's pull requests: each one's fields as the client picked them, its
+    description cut (``_cut_body``), the page's number and the last page's, and the cursor of the next page."""
+    return _paged('pull_requests', [_cut_body(pull) for pull in pulls], page, next_cursor, stated_last)
+
+
+def _cut_patch(changed: dict[str, object]) -> dict[str, object]:
+    """(8.00.00) A changed file with its diff cut to ``outputs.MAX_FILE_PATCH`` characters, ``patch_cut`` saying when
+    (a file the host gives no diff for, binary or too large, keeps ``patch`` '')."""
+    patch = changed.get('patch')
+    text = patch if isinstance(patch, str) else ''
+    return {**changed, 'patch': text[:MAX_FILE_PATCH], 'patch_cut': len(text) > MAX_FILE_PATCH}
+
+
+def pull_request_files_page(number: int, files: list[dict[str, object]], page: str, next_cursor: str | None,
+                            stated_last: str | None) -> ReadPage:
+    """(8.00.00) A page of pull request ``number``'s changed files (a map's ``pr_files/<n>`` shard): each one's path,
+    its earlier path, its status and its diff (``_cut_patch``), the pull request's number, the page's and the last
+    page's, and the cursor of the next page."""
+    return _paged('files', [_cut_patch(changed) for changed in files], page, next_cursor, stated_last,
+                  pull_request=number)
 
 
 #: (7.71.03) How many pages of an issue's comments, and how many to a page, a look for the run's own comment reads

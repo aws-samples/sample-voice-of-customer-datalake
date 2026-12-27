@@ -38,7 +38,7 @@ def test_with_no_listing_every_role_shows_its_defaults_and_stays_native(lambda_c
     cards, _body = _kiro(lambda_context)
     assert (cards['fixer'], cards['coach']) == ({
         'defaults': {'main': SONNET, 'backup': OPUS}, 'main': None, 'backup': None, 'not_listed': [SONNET, OPUS],
-        'on_kiro': False, 'listed_at': None, 'key_set': False}, None)
+        'on_kiro': False, 'listed_at': None, 'key_set': False, 'fable': None, 'fable_models': []}, None)
 
 
 def test_each_roles_kiro_says_whether_a_key_is_stored_and_listed(lambda_context: Any) -> None:

@@ -1,5 +1,5 @@
 """The conductor: every default flow driven from its start to its end, step by step, and the edge cases of the rules
-(the joins, a gate's two ways, a person's decisions, the steps not run yet, what the board may take at each step)."""
+(the joins, a gate's two ways, a person's decisions, the platform's steps, what the board may take at each step)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -24,6 +24,8 @@ from engineering.flow.conductor import (
     LIVE,
     NOT_YET_RUN,
     PASSED,
+    PASSED_BEFORE,
+    PLATFORM_STEPS,
     READY,
     RUNNING,
     SKIPPED,
@@ -102,8 +104,10 @@ class Run:
     """A run of a flow, done the canonical way: every task posted ends as ``outcome`` says (done by default)."""
 
     def __init__(self, definition: Mapping[str, Any], *, failing: frozenset[str] = frozenset(), verdict: str = 'go',
-                 shards: tuple[str, ...] = ('core', 'web')) -> None:
+                 shards: tuple[str, ...] = ('core', 'web'), review: bool = False) -> None:
         self.flow = Flow.from_definition(definition)
+        #: (8.00.00) The run was started on a pull request it reviews (META's ``review``).
+        self.review = review
         self.tasks: list[StepTask] = []
         self.fanned: dict[str, tuple[str, ...]] = {}
         self.completed: set[str] = set()
@@ -119,7 +123,7 @@ class Run:
     def plan(self) -> Plan:
         plan = conduct(self.flow, BoardState(tuple(self.tasks), dict(self.fanned), frozenset(self.completed),
                                              dict(self.decisions), verdicts=dict(self.verdicts),
-                                             plan_rounds=dict(self.rounds)))
+                                             plan_rounds=dict(self.rounds), review=self.review))
         _invariants(self.flow, plan)
         return plan
 
@@ -139,6 +143,9 @@ class Run:
         if step.type == 'map':
             self.fanned[step.id] = self.shards
             self.log.append(('fan_out', step.id))
+        elif step.type in PLATFORM_STEPS:   # (8.00.00: the platform runs it and records it done)
+            self.completed.add(step.id)
+            self.log.append(('platform', step.id))
         elif own or drained:
             self.completed.add(step.id)
             self.log.append(('complete', step.id))
@@ -184,21 +191,27 @@ def test_understand_the_repository_maps_each_package_reduces_drafts_and_waits_fo
         ('person', 'approval'), ('finished', 'approval')]
     plan = run.plan()
     assert (plan.steps['reduce'].status, plan.steps['approval'].status) == (DONE, PASSED)
-    # Memory is the flow's own setting since 7.50.00, never a step; a flow stored before keeps its memory step,
-    # which is not run yet.
+    # Memory is the flow's own setting since 7.50.00, never a step in the templates; a flow stored before keeps its
+    # memory step (a write), which the platform runs (8.00.00) before the approval.
     assert [state.step for state in plan.not_yet_run()] == []
     stored = Run(STORED_7_47['understand-repository'])
-    stored.drive()
-    assert [state.step for state in stored.plan().not_yet_run()] == ['memory']
+    assert stored.drive() == [
+        ('fan_out', 'map'), ('task', 'mapper', 'mapper', 'core'), ('task', 'mapper', 'mapper', 'web'),
+        ('task', 'understander', 'understander'), ('platform', 'memory'),
+        ('person', 'approval'), ('finished', 'approval')]
+    assert (stored.plan().steps['memory'].status, stored.plan().not_yet_run()) == (DONE, [])
 
 
-def test_issue_triage_runs_its_two_agents_in_order_and_a_stored_7_47_one_its_three():
+def test_issue_triage_runs_its_two_agents_in_order_and_a_stored_7_47_one_its_memory_step_then_its_three():
     run = Run(TEMPLATES['issue-triage'])
     assert run.drive() == [('task', 'classify', 'understander'), ('task', 'locate', 'hunter'), ('finished', 'end')]
     stored = Run(STORED_7_47['issue-triage'])
-    assert stored.drive() == [('task', 'classify', 'understander'), ('task', 'locate', 'hunter'),
-                              ('task', 'propose', 'understander'), ('finished', 'end')]
-    assert stored.plan().steps['memory'].status == NOT_YET_RUN
+    first = stored.plan()
+    assert (first.steps['memory'].status, first.steps['memory'].roles, first.steps['classify'].status) == (
+        READY, (), WAITING)
+    assert stored.drive() == [('platform', 'memory'), ('task', 'classify', 'understander'),
+                              ('task', 'locate', 'hunter'), ('task', 'propose', 'understander'), ('finished', 'end')]
+    assert stored.plan().steps['memory'].status == DONE
 
 
 #: What a run drives once its board is done and its gate says GO: the gate's two tasks, the commit, then the draft
@@ -257,22 +270,27 @@ def test_the_feature_board_waits_for_the_plan_check_after_the_coordinators_plan(
     assert [(s.step, s.status) for s in stored.plan().live()] == [('plan', READY), ('board', COLLECTING)]
 
 
-def test_pr_review_stops_at_its_map_with_no_shard_source_and_goes_on_only_past_a_persons_decision():
-    run = Run(TEMPLATES['pr-review'])
+def test_pr_review_maps_the_pull_requests_files_reviews_each_group_and_comments_with_no_person():
+    # (8.00.00: the PR review flow maps by pr_files, the changed files of the pull request the run reviews; their reader
+    # is the PR reviewer, so the map runs: Y11's stop at a person for pr_pages is gone from this flow)
+    run = Run(TEMPLATES['pr-review'], shards=('pr_files/1', 'pr_files/2'), review=True)   # (started on a pull request)
     plan = run.plan()
-    assert (plan.outcome, plan.at, plan.steps['map'].status) == (AT_A_PERSON, 'map', STOPPED)
-    assert 'no shard source for pr_pages' in plan.reason
-    assert run.drive() == [('person', 'map'), ('task', 'comment', 'pr-reviewer'), ('finished', 'end')]
+    assert (plan.steps['map'].status, plan.live()[0].step) == (READY, 'map')
+    assert plan.fan_out_refusal('map', ['pr_files/1', 'pr_files/2']) is None
+    assert run.drive() == [('fan_out', 'map'), ('task', 'review', 'pr-reviewer', 'pr_files/1'),
+                           ('task', 'review', 'pr-reviewer', 'pr_files/2'), ('task', 'comment', 'pr-reviewer'),
+                           ('finished', 'end')]
     after = run.plan()
-    assert (after.steps['map'].status, after.steps['review'].status, after.steps['reduce'].status) == (
-        PASSED, NOT_YET_RUN, DONE)
+    assert (after.steps['map'].status, after.steps['review'].status, after.steps['reduce'].status) == (DONE, DONE, DONE)
 
 
-def test_self_improvement_is_not_run_by_a_flow_yet_and_waits_for_a_person_twice():
+def test_self_improvement_runs_its_memory_step_then_waits_for_a_person_twice():
     run = Run(STORED_7_47['self-improvement'])
     plan = run.plan()
-    assert (plan.at, plan.steps['coach'].status, plan.steps['memory'].status) == ('coach', STOPPED, NOT_YET_RUN)
-    assert run.drive() == [('person', 'coach'), ('person', 'acceptance'), ('finished', 'acceptance')]
+    assert (plan.outcome, plan.steps['memory'].status, plan.steps['coach'].status) == (GOING, READY, WAITING)
+    assert run.drive() == [('platform', 'memory'), ('person', 'coach'), ('person', 'acceptance'),
+                           ('finished', 'acceptance')]
+    assert run.plan().steps['memory'].status == DONE
 
 
 @pytest.mark.parametrize('template', sorted(TEMPLATES))
@@ -593,13 +611,31 @@ def test_a_coordinators_own_step_is_done_only_when_it_records_it():
     assert 'no step' in str(plan.complete_refusal('nope'))
 
 
-def test_a_learning_loop_and_a_memory_step_are_not_run_yet_and_the_flow_goes_on():
+def test_a_memory_and_a_learning_loop_step_are_the_platforms_ready_in_turn_with_no_role_and_done_once_recorded():
     definition = _definition([START, ('recall', 'memory', {'mode': 'read', 'scope': 'repo'}),
                               ('learn', 'learning_loop', {}), END],
                              [('start', 'recall'), ('recall', 'learn'), ('learn', 'end')])
     plan = _plan(definition)
-    assert ([s.step for s in plan.not_yet_run()], plan.outcome) == (['recall', 'learn'], FINISHED)
-    assert 'retrospective' in plan.steps['learn'].reason
+    assert (plan.outcome, [s.step for s in plan.platform_ready()], plan.steps['learn'].status) == (
+        GOING, ['recall'], WAITING)
+    assert (plan.steps['recall'].roles, 'recalls the memories' in plan.steps['recall'].reason) == ((), True)
+    # The coordinator posts nothing for it and never records it: the platform does (reading the flow runs it).
+    assert 'platform runs it' in str(plan.post_refusal('recall', 'mapper', poster='coordinator'))
+    assert "is the platform's" in str(plan.complete_refusal('recall'))
+    assert 'post nothing' in {item['step']: item for item in plan.view()['steps']}['recall']['next']
+    after = _plan(definition, completed=frozenset({'recall'}))
+    assert ([s.step for s in after.platform_ready()], "the run's Learn" in after.steps['learn'].reason) == (
+        ['learn'], True)
+    done = _plan(definition, completed=frozenset({'recall', 'learn'}))
+    assert (done.outcome, done.not_yet_run(), done.platform_ready()) == (FINISHED, [], [])
+
+
+def test_a_platform_step_a_run_started_before_8_00_00_recorded_not_yet_run_stays_passed():
+    definition = _definition([START, ('recall', 'memory', {'mode': 'read', 'scope': 'repo'}), END],
+                             [('start', 'recall'), ('recall', 'end')])
+    plan = conduct(Flow.from_definition(definition), BoardState(not_yet_run=frozenset({'recall'})))
+    assert (plan.steps['recall'].status, plan.steps['recall'].reason, plan.outcome) == (
+        NOT_YET_RUN, PASSED_BEFORE, FINISHED)
 
 
 def test_a_step_of_a_kind_the_runtime_does_not_run_stops_at_a_person():
@@ -643,7 +679,7 @@ def test_the_view_gives_the_live_steps_their_settings_and_what_to_do():
     own = _plan(TEMPLATES['feature'], tasks=(StepTask('t', 'understand', 'understander', 'done'),)).view()
     assert 'do this step yourself' in {item['step']: item for item in own['steps']}['plan']['next']
     lit = _plan(STORED_7_47['issue-triage']).lit()
-    assert (lit['memory'], lit['classify'], lit['end']) == (NOT_YET_RUN, READY, WAITING)
+    assert (lit['memory'], lit['classify'], lit['end']) == (READY, WAITING, WAITING)
 
 
 @pytest.mark.parametrize(('definition', 'message'), [

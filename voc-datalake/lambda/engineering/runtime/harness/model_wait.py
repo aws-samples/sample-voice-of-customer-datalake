@@ -18,6 +18,10 @@ A report is one step from the call's end (``report``, 7.63.00): the line it send
 without it closes the wait on the lease, so a line sent after its call returned would close the wait the coordinator's
 ``wait_for_agents`` opens right after that call. The call's end waits for a report under way, and a report never
 starts once the call has ended.
+
+(8.00.00) An agent's call streams (``stream.py``): each event of its reply is liveness (``streamed``), so a reply that
+streams for long gets a line every ``after`` seconds, and the call ends after ``stream.STREAM_IDLE_SECONDS`` without
+an event, well inside the stall rule's window after its last line.
 """
 from __future__ import annotations
 
@@ -67,6 +71,16 @@ class ModelWait:
         it is reported once if it runs past ``after``. Outside a call, nothing."""
         with self._lock:
             if self._calling:
+                self._requests += 1
+                self._sent = self._clock()
+
+    def streamed(self) -> None:
+        """(8.00.00) An event of a streaming call's reply arrived (``stream.converse_streamed``): the call is alive.
+        Once the request in flight has had its line, a new one is counted from now, so a reply that streams for long
+        is reported again each ``after`` seconds (the stall rule never stops a task whose model is writing), and one
+        that falls silent is not (its call ends at ``stream.STREAM_IDLE_SECONDS``). Outside a call, nothing."""
+        with self._lock:
+            if self._calling and self._sent is not None and self._reported == self._requests:
                 self._requests += 1
                 self._sent = self._clock()
 

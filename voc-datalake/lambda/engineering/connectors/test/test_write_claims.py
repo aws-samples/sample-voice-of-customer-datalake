@@ -142,7 +142,7 @@ def test_the_broker_claims_a_write_on_the_table_and_a_repeat_is_never_posted_twi
     assert {row['pk']['S'] for row in rows} == {PK}
     assert sorted(row['sk']['S'].rsplit('#', 1)[0] for row in rows) == ['WRITE#pr-reviewer-5#1#post_comment'] * 2
     assert {row['state']['S'] for row in rows} == {WRITE_DONE}
-    first_key = write_key(caller, 1, 'post_comment', 'pull_request', 7, 'One nit.')
+    first_key = write_key(caller, 1, 'post_comment', 'pull_request', 'One nit.')
     assert f'WRITE#{first_key}' in {row['sk']['S'] for row in rows}
     # (8.00.00, D4) Each comment the host accepted has its audit row beside its claim: two, the repeat none.
     assert [row['op']['S'] for row in _audits(client)] == ['post_comment'] * 2
@@ -407,7 +407,7 @@ def test_a_repeat_answers_its_first_outcome_even_after_the_run_or_the_dial_moved
     with pytest.raises(NotPermitted):
         broker.post_comment(Caller('fixer', RUN, 5), 'pull_request', 7, 'One nit.')
     # A repeat of one whose outcome is unknown stays unknown, whatever the run's state.
-    unknown = write_key(reviewer, 1, 'post_comment', 'pull_request', 7, 'Lost.')
+    unknown = write_key(reviewer, 1, 'post_comment', 'pull_request', 'Lost.')
     writes.claims[(RUN, unknown)] = WriteClaim(WRITE_UNKNOWN)
     with pytest.raises(OutcomeUnknown):
         broker.post_comment(reviewer, 'pull_request', 7, 'Lost.')

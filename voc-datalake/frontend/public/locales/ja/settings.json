@@ -1163,6 +1163,8 @@
     "modelsBlocked_other": "このアカウントで呼び出せない AI モデル {{count, number}} 件",
     "tokensToReplace_one": "まもなく期限切れ、または置き換えが必要な Fine-grained トークン {{count, number}} 件",
     "tokensToReplace_other": "まもなく期限切れ、または置き換えが必要な Fine-grained トークン {{count, number}} 件",
+    "gitlabTokensToRotate_one": "14 日以内に期限切れ、または期限切れの GitLab プロジェクトトークン {{count, number}} 件",
+    "gitlabTokensToRotate_other": "14 日以内に期限切れ、または期限切れの GitLab プロジェクトトークン {{count, number}} 件",
     "reviewSources": "ソースを確認",
     "openUsers": "ユーザーを開く",
     "openModels": "AIモデルを開く",

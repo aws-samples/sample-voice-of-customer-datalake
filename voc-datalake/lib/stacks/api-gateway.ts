@@ -6,6 +6,7 @@
 import * as cdk from 'aws-cdk-lib';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import { REST_API_BASE_NAME } from '../utils/function-names';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { acknowledgeNag } from '../utils/nag-ack';
 import type { PluginManifest } from '../plugin-loader';
@@ -394,13 +395,13 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
 
   // API Gateway CloudWatch Logs
   const apiLogGroup = new logs.LogGroup(stack, 'ApiGatewayLogs', {
-    logGroupName: `/aws/apigateway/${ctx.uniqueName(API_NAME_BASE)}`,
+    logGroupName: `/aws/apigateway/${ctx.uniqueName(REST_API_BASE_NAME)}`,
     retention: LOG_RETENTION,
     removalPolicy: cdk.RemovalPolicy.DESTROY,
   });
 
   const api = new apigateway.RestApi(stack, 'VocAnalyticsApi', {
-    restApiName: ctx.uniqueName(API_NAME_BASE),
+    restApiName: ctx.uniqueName(REST_API_BASE_NAME),
     description: 'Voice of the Customer Analytics API v2',
     deployOptions: {
       stageName: API_STAGE_NAME,

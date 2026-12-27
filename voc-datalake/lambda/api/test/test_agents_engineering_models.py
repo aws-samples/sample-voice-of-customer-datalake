@@ -13,13 +13,13 @@ from agents_handler_fixtures import USER
 from agents_handler_fixtures import call as _call
 from engineering_skills_fixtures import DELEGATED_ADMIN, engineering_skills
 
+from engineering.runtime.test.unpriced import UNPRICED, unprice
 from engineering.settings import read_role_models
 from shared import agents_store as store
 
 REGISTRY = '/agents/engineering/registry'
 OPUS, SONNET, HAIKU = ('global.anthropic.claude-opus-5-5', 'global.anthropic.claude-sonnet-5-5',
                        'global.anthropic.claude-haiku-5-5')
-UNPRICED = 'global.anthropic.claude-opus-5'
 
 
 @pytest.fixture(autouse=True)
@@ -42,7 +42,8 @@ def test_every_card_says_its_roles_model_choice_and_harness(lambda_context: Any)
     status, body = _call(lambda_context, 'GET', REGISTRY)
     assert status == 200, body
     assert {OPUS, SONNET, HAIKU} <= set(body['bedrock_enabled'])
-    assert UNPRICED not in body['bedrock_enabled']
+    # (8.00.00: every granted Claude model is priced by default, from the AWS Price List read: runtime/caps.py)
+    assert UNPRICED in body['bedrock_enabled']
     fixer = next(card for card in body['cards'] if card['id'] == 'fixer')
     assert {name: fixer[name] for name in ('model_choice', 'model_choice_updated_at', 'model_choice_updated_by',
                                            'runs_on')} == {
@@ -84,6 +85,7 @@ def test_a_choice_off_its_shape_is_a_400(lambda_context: Any, model: Any) -> Non
 
 def test_a_bedrock_id_the_deployment_does_not_price_is_refused_until_it_is_priced(
         lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    unprice(monkeypatch)   # (granted, its price taken out: every granted model is priced since 8.00.00)
     status, body = _put(lambda_context, 'fixer', UNPRICED)
     assert status == 400
     assert body['error'] == (f"{UNPRICED} isn't enabled in this deployment. An admin adds it with "

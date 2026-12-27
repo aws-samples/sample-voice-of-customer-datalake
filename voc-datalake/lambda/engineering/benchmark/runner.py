@@ -15,10 +15,13 @@ the fixture's bounds), and the case's check runs there: its ``argv`` without a s
 cloud or host credentials and no proxy in its environment, only the tools' directories on PATH). It passes when
 it exits 0.
 
-This is not a sandbox: the check's network and file system are open, and at the timeout its process group is
-killed, which a child that left the group (``setsid``) escapes. The benchmark assumes an honest candidate: the
-code under test can still patch the framework that tests it. The sample's own cases run here; a connection's
-cases will run in the runtime's sessions.
+Where the check runs is the ``Executor``'s: ``LOCAL`` (``run_command`` on this machine, the tests' and the operator's
+``drive.py``) is not a sandbox: the check's network and file system are open, and at the timeout its process group is
+killed, which a child that left the group (``setsid``) escapes. In production (8.00.00, G249) a coach's version is
+measured in an agent session of its own (runtime/harness/benchmark_cmd.py), whose executor hands each check to the
+session's runner as repository code: run as ``code``, in namespaces of its own, without network and with no
+credential in reach, the case's copies made under ``/work`` and opened to the ``work`` group (``open_to_group``).
+Either way the benchmark assumes an honest candidate: the code under test can still patch the framework that tests it.
 
 A review passes when every expected finding is reported (its file, a line in its range, its rule) and the
 findings that match none stay within the case's ``max_false_positives``.
@@ -28,15 +31,12 @@ Each case gives a ``CaseResult`` (passed, why, tokens, cost, seconds), and a can
 """
 from __future__ import annotations
 
-import contextlib
 import math
 import os
 import re
 import shutil
-import signal
-import subprocess
 import tempfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Protocol
@@ -50,22 +50,20 @@ from engineering.benchmark.cases import (
     plain_path,
     walk_fixture,
 )
+from engineering.benchmark.limits import MAX_BENCHMARK_CASES
+from engineering.benchmark.process import LOCAL, MAX_WHY, Executor, Outcome, printable, run_command
 from engineering.runtime.unit_runner import scrub_text
-from engineering.skills.model import MAX_BENCHMARK_CASES
 
 #: A patch's size, as UTF-8.
 MAX_PATCH_BYTES: Final = 256 * 1024
 MAX_REPORTED: Final = 100
 MAX_LINE: Final = 1_000_000
 MAX_TOKENS: Final = 10**9
-#: How much of a check's output a result keeps (its end, where test runners say what failed).
-MAX_WHY: Final = 1_000
+#: How much of a check's why a result keeps at its start (what failed); its end is ``process.MAX_WHY``'s.
 WHY_HEAD: Final = 100
 GIT_TIMEOUT_SECONDS: Final = 60
 #: A Python check's interpreter flags (``-P`` is in ``-I`` from Python 3.11; named so an older one refuses to run).
 PYTHON_ISOLATION: Final = ('-I', '-P')
-#: Control characters but the newline and the tab (C0, DEL and C1).
-_CONTROL: Final = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f]')
 _HUNK: Final = re.compile(r'@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@')
 #: The line separators ``str.splitlines`` knows and git does not (git splits on ``\n`` alone; ``\r\n`` is folded first).
 _OTHER_SEPARATORS: Final = re.compile('[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]')
@@ -226,38 +224,6 @@ def _git_environment(git: str, home: Path) -> dict[str, str]:
             'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_TERMINAL_PROMPT': '0'}
 
 
-@dataclass(frozen=True)
-class Outcome:
-    exit_code: int | None
-    output: str
-
-    @property
-    def timed_out(self) -> bool:
-        return self.exit_code is None
-
-
-def run_command(argv: Sequence[str], *, cwd: Path, env: Mapping[str, str], timeout_seconds: float) -> Outcome:
-    """``argv`` without a shell, in ``cwd``, with exactly ``env``; its process group killed at the timeout and once
-    it ends (a child that called ``setsid`` has left the group and escapes it). The output goes to a file (memory
-    stays bounded) and its scrubbed end is kept."""
-    with tempfile.TemporaryFile() as output:
-        process = subprocess.Popen(  # noqa: S603 — a case's checked argv or the runner's own git, never a shell string
-            list(argv), cwd=cwd, env=dict(env), stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
-            start_new_session=True)
-        timed_out = False
-        try:
-            process.wait(timeout=timeout_seconds)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signal.SIGKILL)
-        process.wait()
-        size = output.seek(0, os.SEEK_END)
-        output.seek(max(size - MAX_WHY * 4, 0))
-        text = scrub_text(printable(output.read().decode('utf-8', errors='replace')))[-MAX_WHY:]
-    return Outcome(None if timed_out else process.returncode, text.strip())
-
-
 def _diff_git_paths(rest: str) -> list[str]:
     names = rest.split(' ')
     if len(names) != 2 or not names[0].startswith('a/') or not names[1].startswith('b/'):
@@ -369,7 +335,8 @@ def _apply(repository: _Repository, diff: str, patch_file: Path) -> None:
     walk_fixture(repository.tree)
 
 
-def _command_case(case: Case, check: CommandCheck, diff: str, tools: Tools, work: Path) -> tuple[bool, str]:
+def _command_case(case: Case, check: CommandCheck, diff: str, tools: Tools, work: Path,
+                  executor: Executor) -> tuple[bool, str]:
     refuse_patch(diff, check)
     tool = tools.path(check.argv[0])
     if not tools.git or not tool:
@@ -378,8 +345,9 @@ def _command_case(case: Case, check: CommandCheck, diff: str, tools: Tools, work
     shutil.copytree(case.fixture, tree, symlinks=True)
     home.mkdir()
     _apply(_Repository(tools.git, tree, work / 'repo.git', home), diff, work / 'attempt.diff')
-    outcome = run_command(check_argv(tool, check), cwd=tree / check.cwd, env=check_environment(tools, home),
-                          timeout_seconds=check.timeout_seconds)
+    executor.prepare(tree, home)
+    outcome = executor.run(check_argv(tool, check), cwd=tree / check.cwd, env=check_environment(tools, home),
+                           timeout_seconds=check.timeout_seconds)
     if outcome.timed_out:
         return False, f'the check timed out after {check.timeout_seconds} s: {outcome.output}'
     if outcome.exit_code != 0:
@@ -400,7 +368,7 @@ def score_review(check: ReviewCheck, findings: Iterable[ReportedFinding]) -> tup
     return True, f'every expected finding reported ({len(check.findings)}), {len(extra)} other(s)'
 
 
-def _judge(case: Case, attempt: Attempt, tools: Tools, work: Path) -> tuple[bool, str]:
+def _judge(case: Case, attempt: Attempt, tools: Tools, work: Path, executor: Executor) -> tuple[bool, str]:
     check = case.check
     if isinstance(check, ReviewCheck):
         if attempt.diff:
@@ -408,13 +376,7 @@ def _judge(case: Case, attempt: Attempt, tools: Tools, work: Path) -> tuple[bool
         return score_review(check, attempt.findings)
     if attempt.findings:
         return False, f'a {case.kind} answers with a patch, not findings'
-    return _command_case(case, check, attempt.diff, tools, work)
-
-
-def printable(text: str) -> str:
-    """``text`` without NUL and the other control characters (newlines and tabs kept), so a check's output can
-    always become a reason the skills store records."""
-    return _CONTROL.sub('', text)
+    return _command_case(case, check, attempt.diff, tools, work, executor)
 
 
 def _bounded_why(why: str) -> str:
@@ -430,10 +392,11 @@ def _untrusted(value: object) -> object:
     return value
 
 
-def run_case(case: Case, candidate: Candidate, tools: Tools) -> CaseResult:
-    """``candidate``'s attempt at ``case``, checked in a fresh temporary repository. Whatever the candidate's
-    ``solve`` raises fails this case alone, with a bounded, scrubbed reason."""
-    with tempfile.TemporaryDirectory(prefix='voc-bench-') as scratch:
+def run_case(case: Case, candidate: Candidate, tools: Tools, executor: Executor = LOCAL) -> CaseResult:
+    """``candidate``'s attempt at ``case``, checked in a fresh temporary repository (``executor``: where its check
+    runs). Whatever the candidate's ``solve`` raises fails this case alone, with a bounded, scrubbed reason. (A file
+    the check's own user made that this one cannot remove is left to the session's end.)"""
+    with tempfile.TemporaryDirectory(prefix='voc-bench-', dir=executor.scratch, ignore_cleanup_errors=True) as scratch:
         work = Path(scratch)
         view = work / 'view'
         shutil.copytree(case.fixture, view, symlinks=True)
@@ -447,7 +410,7 @@ def run_case(case: Case, candidate: Candidate, tools: Tools) -> CaseResult:
         if not isinstance(attempt, Attempt):   # (a candidate's own bug: None, a dict) its case fails, alone
             return CaseResult(case.id, False, f'the candidate gave no attempt: {type(attempt).__name__}')
         try:
-            passed, why = _judge(case, attempt, tools, work / 'check')
+            passed, why = _judge(case, attempt, tools, work / 'check', executor)
         except BenchmarkError as exc:
             passed, why = False, f'refused: {exc}'
         except (UnicodeError, TypeError, ValueError, AttributeError) as exc:
@@ -461,7 +424,8 @@ def run_case(case: Case, candidate: Candidate, tools: Tools) -> CaseResult:
                       ending=attempt.ending)
 
 
-def run_suite(cases: Sequence[Case], candidate: Candidate, tools: Tools | None = None) -> Scorecard:
-    """``candidate``'s scorecard on ``cases``, one case after another."""
+def run_suite(cases: Sequence[Case], candidate: Candidate, tools: Tools | None = None,
+              executor: Executor = LOCAL) -> Scorecard:
+    """``candidate``'s scorecard on ``cases``, one case after another, each check run by ``executor``."""
     found = tools or Tools.installed()
-    return Scorecard(candidate.name, tuple(run_case(case, candidate, found) for case in cases))
+    return Scorecard(candidate.name, tuple(run_case(case, candidate, found, executor) for case in cases))

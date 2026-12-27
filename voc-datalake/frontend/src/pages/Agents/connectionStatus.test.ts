@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { parseConnection } from '../../api/engineeringConnectionsApi'
-import { appPrimary, connectionsSummary, groupConnections, rowPrimary } from './connectionStatus'
+import { appPrimary, connectionsSummary, gitlabTokensToRotate, groupConnections, rowPrimary, tokensToReplace } from './connectionStatus'
 import type { EngineeringConnection } from '../../api/engineeringConnectionsApi'
 import type { GitHubApp, InstallationCheck } from '../../api/githubAppsApi'
 import type { ConnectionIssues, IssuesSourceView } from '../../api/issuesSourceApi'
@@ -40,7 +40,7 @@ describe('a repository row\'s one primary', () => {
     ['a pasted key that is missing: Store the key', connection({}, { kind: 'app', set: false }), undefined, 'storeKey'],
     ['a GitLab token past its day: Replace token',
       connection({ host: 'gitlab' }, { kind: 'project_token', expires_at: '2026-11-01' }), undefined, 'replaceToken'],
-    ['a GitLab token within 30 days: Replace token',
+    ['a GitLab token within 14 days: Replace token',
       connection({ host: 'gitlab' }, { kind: 'project_token', expires_at: '2026-11-30' }), undefined, 'replaceToken'],
     ['CI not attested: Attest CI', connection({ ci_attestation: null }), issues(), 'attest'],
     ['a withdrawn attestation: Attest CI', connection({ ci_attestation: { ...ATTESTED, state: 'withdrawn' } }), issues(), 'attest'],
@@ -160,5 +160,21 @@ describe('the status line', () => {
       summary({ checks: new Map([['271828', check(['web'])]]) }).attention,
       summary({ issues: view([issues({ read: false, reading: false, reason: 'off' })]) }).issuesRead,
       summary({ issues: undefined }).issuesRead]).toStrictEqual([false, true, true, false, false])
+  })
+})
+
+describe('the GitLab tokens to rotate (8.00.00: the rotation reminder)', () => {
+  const gitlab = (days: number | null, set = true) => connection({ host: 'gitlab' },
+    { kind: 'project_token', set, app_id: null, installation_id: null, expires_at: days === null ? null : '2026-12-01',
+      expires_in_days: days })
+
+  it('counts a GitLab token within 14 days of its expiry or past it, never a farther one or one not known', () => {
+    const due = [gitlab(14), gitlab(1), gitlab(0), gitlab(-30)]
+    const not = [gitlab(15), gitlab(300), gitlab(null), gitlab(3, false), connection({}, { expires_in_days: 3 })]
+    expect(gitlabTokensToRotate([...due, ...not])).toStrictEqual(due)
+  })
+
+  it('is apart from the fine-grained tokens Needs attention counts', () => {
+    expect(tokensToReplace([gitlab(3)])).toStrictEqual([])
   })
 })

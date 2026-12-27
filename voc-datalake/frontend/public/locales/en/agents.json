@@ -102,6 +102,7 @@
       "saved": "The setup of {{name}} was saved."
     },
     "pauseFailed": "The automation couldn't be paused or resumed.",
+    "reviewFlow": "This flow reviews a pull request: only an administrator starts it, with Start a run and the pull request’s number. An automation never runs it, so choose another flow.",
     "groups": {
       "engineering": {
         "title": "Engineering automations",
@@ -616,7 +617,8 @@
       "shardByOptions": {
         "packages": "Packages",
         "history": "History windows",
-        "pr_pages": "PR pages"
+        "pr_pages": "PR pages",
+        "pr_files": "The PR's changed files"
       },
       "shardCap": "Most shards",
       "posters": "Who posts tasks",
@@ -653,26 +655,30 @@
     "action": "Start a run",
     "title": "Start a run of {{name}}",
     "description": "The run starts this flow as last saved, on one commit of a connected repository. It reaches the repository only once the connection’s credential is stored.",
+    "reviewDescription": "Start a run of this review: it reviews one open pull request of a connected repository, on its head. It reaches the repository only once the connection’s credential is stored.",
     "fields": {
       "connection": "Repository connection",
       "commit": "Commit",
       "language": "Language",
       "goal": "Goal",
-      "issue": "Issue (optional)"
+      "issue": "Issue (optional)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "The connection’s id: letters, digits and hyphens, at most 63.",
       "commit": "The full commit id the run starts from: 40 hexadecimal characters.",
       "language": "The repository’s toolchain: the agents work in that language’s sandbox image.",
       "goal": "What the run is for, on one line of at most 500 characters.",
-      "issue": "The number of the repository’s issue the run works from. It is recorded as given."
+      "issue": "The number of the repository’s issue the run works from. It is recorded as given.",
+      "pullRequest": "The number of the repository’s open pull request the run reviews. The run checks it is open and reviews its head."
     },
     "invalid": {
       "connection": "Enter the connection’s id: 1 to 63 letters, digits or hyphens.",
       "commit": "Enter the full commit id: 40 characters, 0 to 9 and a to f.",
       "goalEmpty": "Say what the run is for.",
       "goalLong": "Keep the goal to {{max, number}} characters or fewer.",
-      "issue": "Enter the issue’s number, a whole number from 1, or leave it empty."
+      "issue": "Enter the issue’s number, a whole number from 1, or leave it empty.",
+      "pullRequest": "Enter the pull request’s number, a whole number from 1."
     },
     "languages": {
       "java": "Java",
@@ -766,7 +772,7 @@
     },
     "learning_loop": {
       "label": "Learning loop",
-      "description": "A retrospective that writes what the run learned to memory."
+      "description": "The run's Learn at this point: a retrospective of the attempts so far, whose lessons the later agents of each role recall."
     },
     "self_improvement": {
       "label": "Self-improvement",
@@ -774,7 +780,7 @@
     },
     "memory": {
       "label": "Memory",
-      "description": "Read from or write to the repository's, a role's or a person's memory."
+      "description": "A read recalls the repository's, a role's or a person's memory, and the company's, for the steps after it; a write saves by its scope: what the run learned of the repository, a role's lessons, or a note of the run in its starter's own memory."
     },
     "call_flow": {
       "label": "Call a flow",
@@ -1029,24 +1035,29 @@
     },
     "gitlab": {
       "keepHint": "The stored token is never shown. Leave the token empty to keep it; a new host or project needs a token again.",
+      "onInstance": "on {{host}}",
       "fields": {
         "project": "Project path",
-        "token": "Project access token"
+        "token": "Project access token",
+        "instance": "GitLab instance"
       },
       "hints": {
         "project": "The project’s path as in its address: group/project, or group/subgroup/project.",
-        "token": "The project access token (glpat-…), shown once when it is made. It is checked with GitLab, sent once and never shown again."
+        "token": "The project access token (glpat-…), shown once when it is made. It is checked with GitLab, sent once and never shown again.",
+        "instance": "Leave empty for gitlab.com. For a self-managed GitLab, its address on the internet: https://gitlab.example.com (https on port 443, no path). It is checked to resolve to public addresses only, and is fixed once the connection is saved.",
+        "instanceFixed": "The GitLab instance is set when the connection is made and never changes: remove the connection and connect the project again to move it."
       },
       "invalid": {
         "repository": "Enter the project’s path as in its address: group/project or group/subgroup/project.",
         "tokenEmpty": "Paste the project access token: a new connection needs its credential.",
         "tokenNeeded": "Paste the project access token again: a new host or project is stored with it.",
-        "token": "Paste the whole project access token: it starts with glpat-."
+        "token": "Paste the whole project access token: it starts with glpat-.",
+        "gitlabHost": "Enter the instance’s public address, as in https://gitlab.example.com: https on port 443, no path, no IP address or private name."
       },
       "guidance": {
         "title": "What the GitLab token needs",
         "token": "Create a project access token in this project only (in the project's settings, under Access tokens): role Developer, scopes api, read_repository and write_repository. Never Maintainer or Owner, and never a group or personal token.",
-        "expiry": "GitLab tokens expire, at most a year after they are made. Make the next token before this one expires and save it on the connection: the page warns you 30 days ahead.",
+        "expiry": "GitLab tokens expire, at most a year after they are made. Make the next token before this one expires and save it on the connection: the page warns you 14 days ahead.",
         "branch": "Protect the default branch (no force push, push and merge for Maintainers only), require pipelines to succeed before a merge, and leave voc-agent/* branches unprotected."
       },
       "ci": {
@@ -1526,9 +1537,9 @@
       "changed": "It changed since you opened it. The screen has read it again: close this, check the version and try again.",
       "refused": "The action was refused: {{message}}",
       "held": {
-        "unmeasured": "Accept is off: the coach’s version is accepted only once an administrator’s record of a benchmark run (its rates, cases and verdict as they enter them) shows it passed and the pass rate rose, naming its expected case. Record the benchmark first.",
-        "failed": "Accept is off: the administrator’s record of its benchmark run says it failed, so the coach’s version is never accepted. A new proposal comes from a new failure, or write the fix as your own version.",
-        "noGain": "Accept is off: in the administrator’s record of its benchmark run, the pass rate did not rise, or its expected case is not named, so the coach’s version is never accepted."
+        "unmeasured": "Accept is off: the coach’s version is accepted only once its recorded benchmark shows it passed and the pass rate rose on its expected case. The platform’s benchmark step measures it in a session of its own after the proposal and records it; an administrator can also record a benchmark run. Wait for that record, or record it.",
+        "failed": "Accept is off: its recorded benchmark says it failed, so the coach’s version is never accepted. A new proposal comes from a new failure, or write the fix as your own version.",
+        "noGain": "Accept is off: in its recorded benchmark, the pass rate did not rise, or its expected case is not named, so the coach’s version is never accepted."
       },
       "accept": {
         "button": "Accept",
@@ -1602,7 +1613,7 @@
         "connection": "This connection’s skill",
         "unknown": "Not known"
       },
-      "scopeUnknown": "These numbers are the shipped skills’ versions, not the history’s above: an agent’s session names its version by number only, without saying whose it is, and every session runs the shipped skill until the agents read their skills from this history.",
+      "scopeUnknown": "Some runs these cards read were recorded before this release, without where their skill came from: a shared skill’s number may then be a shipped skill’s from before the agents read their skills from this history.",
       "latestOnly": "latest runs only",
       "loadFailed": "The scorecards could not be loaded. Try again in a moment.",
       "empty": "No scorecards for these versions on this connection yet."
@@ -1698,6 +1709,47 @@
         "message": "Nothing has been proposed. Your summary, instructions and examples will be lost.",
         "confirm": "Discard",
         "keep": "Keep editing"
+      }
+    },
+    "benchCases": {
+      "title": "Benchmark cases",
+      "hint": "This connection’s own cases. A version the coach proposes for this connection is measured on them beside the shipped cases, in a benchmark session of its own; an administrator still accepts or rejects the version.",
+      "count": "{{live, number}} of {{max, number}} in use",
+      "add": "Add or replace a case",
+      "loading": "Reading the benchmark cases…",
+      "failed": "The benchmark cases could not be loaded. Try again in a moment.",
+      "empty": "This connection has no benchmark cases of its own: the coach’s versions are measured on the shipped cases only.",
+      "columns": {
+        "id": "Case",
+        "title": "Title",
+        "kind": "Kind",
+        "version": "Version",
+        "changed": "Last change",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "bug": "Bug",
+        "review": "Review",
+        "feature": "Feature"
+      },
+      "retired": "Retired",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retire",
+      "retireCase": "Retire the case {{id}}",
+      "retireTitle": "Retire the case {{id}}?",
+      "retireMessage": "The case stays in its history and is no longer run. Saving it again brings it back.",
+      "retireConfirm": "Retire the case",
+      "form": {
+        "title": "Add or replace a benchmark case",
+        "message": "Give the case’s id and the case as JSON: \"record\" (its case.json) and \"files\" (its fixture’s files, by path). Saving an id this connection already has makes its next version. The server first loads it exactly as the benchmark does.",
+        "id": "Case id",
+        "body": "The case (JSON)",
+        "confirm": "Save the case",
+        "invalid": {
+          "id": "A case id is lower-case letters, digits and hyphens, at most 63 characters.",
+          "json": "The case is not valid JSON.",
+          "shape": "The case is an object with \"record\" (an object) and \"files\" (1 to 100 files, each one its text), and nothing else."
+        }
       }
     }
   },
@@ -3121,7 +3173,7 @@
       "opus": "Opus 5.5 (Kiro and native)",
       "sonnet": "Sonnet 5.5 (Kiro and native)",
       "haiku": "Haiku 5.5 (Kiro and native)",
-      "fable": "Fable 5.2 (native only)",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol (Kiro only)",
       "terra": "GPT 5.6 Terra (Kiro only)",
       "luna": "GPT 5.6 Luna (Kiro only)",
@@ -3132,7 +3184,10 @@
       "named": "{{model}} on both harnesses: {{kiro}} on Kiro, {{bedrock}} on the native harness (Amazon Bedrock).",
       "other": "A model ID you type, used as it is on the harness the role runs on.",
       "otherNative": "Another Bedrock model this deployment grants and prices, from its list.",
-      "nativeOnly": "{{model}} on the native harness only ({{bedrock}}, Amazon Bedrock): Kiro does not run it. It needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it.",
+      "fableNative": "{{model}} runs on the native harness ({{bedrock}}, Amazon Bedrock). It needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it.",
+      "fableKiro": "On Kiro, {{model}} runs as {{kiro}}, the Fable model this Kiro key lists, billed in Kiro credits. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention mode.",
+      "fableKiroNone": "On Kiro, {{model}} runs as the Fable model the Kiro key lists, and this key's list names none yet: refresh the models on the Kiro CLI card (Administration → Engineering agents → Refresh models) once the key offers one, or choose another model. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention mode.",
+      "fableBoth": "{{model}} runs on the native harness for a native role ({{bedrock}}, Amazon Bedrock: it needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it), and on Kiro as the Fable model the Kiro key lists. A Fable call through Kiro runs under Kiro's terms, outside this account's Bedrock data retention mode.",
       "kiroOnly": "{{model}} on Kiro only ({{kiro}}): the native harness runs Claude alone. Kiro bills it in credits at its own rate."
     },
     "other": {

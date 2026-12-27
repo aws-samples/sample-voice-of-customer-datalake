@@ -907,8 +907,9 @@ def set_agent_attributes(table: Any, agent_id: str, fields: Mapping[str, Any], *
 
 
 def record_skip(table: Any, agent: Mapping[str, Any], reason: str, *, workspace: WorkspaceScope | None) -> str:
-    """The agent's skip ``reason`` (a cap, ``not_set_up``, an engineering agent's ``owner_not_admin`` or
-    ``token_expired``), stored the first time it is hit (the Agents page shows it); the reason."""
+    """The agent's skip ``reason`` (a cap, ``not_set_up``, an engineering agent's ``owner_not_admin``,
+    ``token_expired`` or (8.00.00) ``review_flow``), stored the first time it is hit (the Agents page shows it); the
+    reason."""
     if agent.get('last_skip_reason') != reason:
         set_agent_attributes(table, agent['agent_id'], {'last_skip_reason': reason}, workspace=workspace)
     return reason

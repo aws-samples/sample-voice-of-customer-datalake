@@ -691,13 +691,16 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       });
     });
 
-    it('never lets the runtime touch a person\'s memories, a knowledge pack or delete a learning row', () => {
-      // (W7d: but the writers' fence's read of a workspace's META status in voc-workspaces, `WS#*` held to its status)
-      const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]')));
+    it('never lets the runtime write a person\'s memories, touch a knowledge pack or delete a learning row', () => {
+      // (W7d: but the writers' fence's read of a workspace's META status in voc-workspaces, `WS#*` held to its status;
+      // 8.00.00: and a flow's memory steps' read and repo write, engineering-learning-grants.test.ts)
+      const memorySteps = ['FlowMemoryReads', 'FlowRepositoryMemoryWrites'];
+      const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]') && !memorySteps.includes(String(s.Sid))));
       expect(supervisor).not.toMatch(/AMEM#PERSON|AMEM#REPO|AMEM#\*|#KNOW|WS#\*"/);
+      expect(memorySteps.map((sid) => statement(sid)?.Effect)).toStrictEqual(['Allow', 'Allow']);
       // (the registry's, above; the voc-agents Deny of the hard cap's rows names it too, as a Deny)
-      const allows = JSON.stringify(supervisorStatements().filter((found) => found.Effect !== 'Deny'));
-      expect(allows.match(/dynamodb:DeleteItem/g)).toHaveLength(1);
+      expect(JSON.stringify(supervisorStatements().filter((found) => found.Effect !== 'Deny'))
+        .match(/dynamodb:DeleteItem/g)).toHaveLength(1);
     });
 
     it('reads only the gate records in the workspace bucket, never listing or writing them', () => {
@@ -723,13 +726,24 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       })).toBe(1);
     });
 
-    it('hands the retrospective on to the runtime function itself, by name, and invokes nothing but the cache writer', () => {
+    it('hands the retrospective on to the runtime function itself, by name, and invokes nothing but the cache writer, '
+      + 'the report builder, the memory API and the learning loop\'s writer', () => {
       const invoke = statement('LearningHandsOnToItself');
       expect(invoke).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
       expect(JSON.stringify(invoke?.Resource)).toMatch(/:function:voc-engineering-runtime"\]\]\}$/);
+      // (8.00.00) the report builder, by name: a run's reports at its end and after each lesson (reports/requests.py)
+      const reports = statement('AskTheReportBuilder');
+      expect(reports).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
+      expect(JSON.stringify(reports?.Resource)).toMatch(/:function:voc-engineering-reports"\]\]\}$/);
+      expect(supervisorEnv(on.template).ENGINEERING_REPORTS_FUNCTION).toBe('voc-engineering-reports');
+      // (8.00.00) the memory API, by name: a flow's memory step's company recall (runtime/company_memory.py)
+      const memory = statement('FlowMemoryRecall');
+      expect(memory).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
+      expect(JSON.stringify(memory?.Resource)).toMatch(/:function:voc-memory-api"\]\]\}$/);
+      expect(supervisorEnv(on.template).MEMORY_FUNCTION).toBe('voc-memory-api');
       // (the others: the checkout cache's writer, engineering-cache.test.ts; the broker, only through its function URL,
       // for the reactions read, engineering-reactions.test.ts; the learning loop's writer, engineering-proposals.test.ts)
-      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(4);
+      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(6);
     });
 
     it('lets the runtime call the allowlisted Claude models (the coach), and the delivery none', () => {
@@ -745,7 +759,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
     const agentModelPolicies = (template: Template) => Object.values(template.findResources('AWS::IAM::ManagedPolicy', {
       Properties: { PolicyDocument: Match.objectLike({ Statement: Match.arrayWith([Match.objectLike({
-        Sid: 'AgentClaudeProfiles', Action: 'bedrock:InvokeModel',
+        Sid: 'AgentClaudeProfiles', Action: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
       })]) }) },
     }));
     const FABLE_PRICE = JSON.stringify({ 'global.anthropic.claude-fable-5-2': { input: '8', output: '40' } });
@@ -776,7 +790,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(JSON.stringify(agentModelPolicies(template)[0]?.Properties.Roles)).toMatch(/Fixer/);
     }, SYNTH_TIMEOUT_MS);
 
-    it('never attaches it to a role on Kiro, which never runs Fable (7.607.00)', () => {
+    it('never attaches it to a role on Kiro, which never calls Bedrock\'s Fable (Kiro\'s is Kiro\'s, 7.616.00)', () => {
       const { template } = runtimeStack({ engineeringAgents: 'true', engineeringModelPrices: FABLE_PRICE,
         engineeringHarness: 'kiro:fixer' });
       const roles = JSON.stringify(agentModelPolicies(template)[0]?.Properties.Roles);
@@ -873,6 +887,9 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
         expect(bySid('PackNotes')).toMatchObject({ Effect: 'Allow', Action: 's3:GetObject' });
         expect(JSON.stringify(bySid('PackNotes')?.Resource))
           .toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/default\/runs\/\*\/\*\/commits\/\*\/\*\/attempt-\*\/\*\.jsonl"/);
+        // (8.00.00) and the mappers' listings beside them, the kept citations' check
+        expect(JSON.stringify(bySid('PackNotes')?.Resource))
+          .toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/default\/runs\/\*\/\*\/commits\/\*\/\*\/attempt-\*\/listing\.json"/);
       });
 
       it('reads the packs\' versions and writes a version\'s objects alone, never a delete or a run\'s key', () => {

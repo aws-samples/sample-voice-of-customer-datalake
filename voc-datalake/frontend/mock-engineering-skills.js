@@ -19,9 +19,6 @@
 
 const ROLES = ['mapper', 'understander', 'hunter', 'fixer', 'builder', 'committer', 'commit-reviewer', 'gate-runner',
   'pr-author', 'pr-reviewer', 'final-go', 'coordinator', 'plan-reviewer', 'coach'];
-/** The shipped skills' versions (runtime/harness/skills.py): every role ships version 1 but the coordinator (2) and
- * the coach (none). */
-const SHIPPED = Object.fromEntries(ROLES.filter((role) => role !== 'coach').map((role) => [role, role === 'coordinator' ? 2 : 1]));
 const CONNECTION = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const VERSION = /^[1-9]\d{0,5}$/;
 const PAGE = 20;
@@ -134,12 +131,10 @@ function versionsIn(connection, role) {
   return scope.get(role);
 }
 
-/** Each shipped version's scorecard on `storefront`, by its session label: the sessions run the shipped skills
- * (fixer@1, coordinator@2 and the coordinator@1 it replaced), never the store's versions above, whose numbers would
- * read the same. */
+/** Each store version's scorecard on `storefront`, by the label its sessions record (8.00.00, views.py store_label):
+ * its own fixer v1 (`fixer@storefront/1`) and the shared coordinator v1 it runs. */
 const CARDS = {
-  'fixer@1': { runs: 12, tasks_done: 9, tasks_failed: 2, needs_human: 1, reposts: 1, review_rounds: 14, attempts: 15, cost_usd: 6.42, seconds: 9_300 },
-  'coordinator@2': { runs: 8, tasks_done: 7, tasks_failed: 0, needs_human: 1, reposts: 0, review_rounds: 2, attempts: 8, cost_usd: 1.18, seconds: 2_100 },
+  'fixer@storefront/1': { runs: 12, tasks_done: 9, tasks_failed: 2, needs_human: 1, reposts: 1, review_rounds: 14, attempts: 15, cost_usd: 6.42, seconds: 9_300 },
   'coordinator@1': { runs: 5, tasks_done: 3, tasks_failed: 1, needs_human: 1, reposts: 1, review_rounds: 4, attempts: 6, cost_usd: 2.05, seconds: 3_600 },
 };
 const EMPTY_CARD = { runs: 0, tasks_done: 0, tasks_failed: 0, needs_human: 0, reposts: 0, review_rounds: 0, attempts: 0, cost_usd: 0, seconds: 0 };
@@ -258,19 +253,23 @@ function scorecards(connection, role, raw) {
   if (parts && (parts.length > MAX_COMPARED || new Set(parts).size !== parts.length || !parts.every((p) => VERSION.test(p)))) {
     return [400, { error: `versions names 1 to ${MAX_COMPARED} versions, each once, separated by commas` }];
   }
-  // (the default: the shipped version and the shipped ones before it, one source only, as views.py shipped_versions)
-  const shipped = SHIPPED[role] ?? 0;
-  const numbers = parts ? parts.map(Number) : Array.from({ length: Math.min(shipped, 5) }, (_, i) => shipped - i);
+  // (8.00.00, views.py: the store versions of the skill the connection runs, its own else the shared one; by
+  // default the version it runs and those before it; each card on that version's label)
+  const own = SCOPES.get(connection)?.get(role) ?? [];
+  const shared = SCOPES.get('')?.get(role) ?? [];
+  const runsOwn = own.some((v) => v.status === 'accepted');
+  const scoped = runsOwn ? own : shared;
+  const current = Math.max(0, ...scoped.filter((v) => v.status === 'accepted').map((v) => v.version));
+  const numbers = parts ? parts.map(Number) : Array.from({ length: Math.min(current, 5) }, (_, i) => current - i);
+  const source = runsOwn ? 'connection' : 'shared';
   const cards = numbers.map((n) => {
-    const label = `${role}@${n}`;
+    const label = runsOwn ? `${role}@${connection}/${n}` : `${role}@${n}`;
     const card = connection === 'storefront' ? (CARDS[label] ?? EMPTY_CARD) : EMPTY_CARD;
     const ended = card.tasks_done + card.tasks_failed + card.needs_human;
-    // (a number no shipped skill of the role had is labelled so, never as shipped: views.py score_source)
-    const source = n <= shipped ? 'shipped' : 'not_shipped';
     return { version: n, source, label, ...card, pass_rate: ended === 0 ? null : card.tasks_done / ended,
       more: false, since: card.runs ? daysAgo(14) : '', until: card.runs ? daysAgo(1) : '' };
   });
-  return [200, { connection, role, source: 'shipped', scope_known: false, versions: numbers, cards }];
+  return [200, { connection, role, source, scope_known: true, versions: numbers, cards }];
 }
 
 const SKILLS_PATH = /^\/agents\/engineering\/skills$/;

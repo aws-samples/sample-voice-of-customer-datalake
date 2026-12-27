@@ -13,7 +13,7 @@ import { functionEnv, policyText, runtimeStack, supervisorEnv } from '../test-su
 import { processingSynths } from '../test-support/engineering-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { engineeringParameterPrefix } from './engineering-broker';
-import { engineeringHarness, kiroKeyParameterName } from './engineering-kiro';
+import { engineeringHarness, engineeringKiroRegion, kiroKeyParameterName } from './engineering-kiro';
 import { AGENT_ROLES } from './engineering-runtime';
 
 const KEY = '/voc/engineering-kiro/api-key';
@@ -41,6 +41,19 @@ describe('-c engineeringHarness', () => {
   });
 });
 
+describe('-c engineeringKiroRegion (8.00.00)', () => {
+  const region = (value: unknown): cdk.App => new cdk.App({ context: { engineeringKiroRegion: value } });
+
+  it('is us-east-1 by default and the named Kiro region otherwise', () => {
+    expect([engineeringKiroRegion(new cdk.App()), engineeringKiroRegion(region('')),
+      engineeringKiroRegion(region(' eu-central-1 '))]).toStrictEqual(['us-east-1', 'us-east-1', 'eu-central-1']);
+  });
+
+  it.each(['EU', 'eu-central', 'runtime.eu-central-1.kiro.dev', 'eu-central-1/x'])('refuses %s at synth', (value) => {
+    expect(() => engineeringKiroRegion(region(value))).toThrow(/engineeringKiroRegion is not a region name/);
+  });
+});
+
 describe('the runtime on Kiro', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('names native and no key parameter, and grants no role the key, by default', () => {
     const { template } = runtimeStack({ engineeringAgents: 'true' });
@@ -55,6 +68,15 @@ describe('the runtime on Kiro', { timeout: SYNTH_TIMEOUT_MS }, () => {
     const delivery = functionEnv(template, 'voc-engineering-delivery');
     expect([env.ENGINEERING_HARNESS, env.ENGINEERING_KIRO_KEY_PARAMETER, 'ENGINEERING_HARNESS' in delivery,
       'ENGINEERING_KIRO_KEY_PARAMETER' in delivery]).toStrictEqual(['kiro:fixer', KEY, false, false]);
+  });
+
+  it('names the key\'s Kiro region to the runtime with a role on Kiro (us-east-1 by default), never on native', () => {
+    const native = supervisorEnv(runtimeStack({ engineeringAgents: 'true' }).template);
+    const byDefault = supervisorEnv(runtimeStack({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' }).template);
+    const named = supervisorEnv(runtimeStack({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer',
+      engineeringKiroRegion: 'eu-central-1' }).template);
+    expect(['ENGINEERING_KIRO_REGION' in native, byDefault.ENGINEERING_KIRO_REGION, named.ENGINEERING_KIRO_REGION])
+      .toStrictEqual([false, 'us-east-1', 'eu-central-1']);
   });
 
   it('grants exactly the roles on Kiro the key, its one parameter, decrypted through SSM for it alone', () => {

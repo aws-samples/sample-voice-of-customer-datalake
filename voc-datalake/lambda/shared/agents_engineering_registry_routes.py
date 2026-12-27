@@ -225,13 +225,19 @@ def _with_kiro(cards: list[dict[str, Any]], bundle: Mapping[str, Any]) -> list[d
     """(7.615.00) Each card with its role's Kiro main and backup under the key's stored listing (``kiro``:
     engineering/kiro_models.py ``pick``, from its card's defaults; a made card's are its base role's): the defaults,
     the main and backup the listing has, the defaults it does not list, whether the role runs on Kiro, when the
-    key was listed and (7.616.00) whether a key is stored at all; None for a role with no Kiro defaults (the coach)."""
+    key was listed and (7.616.00) whether a key is stored at all; (8.00.00) ``fable``, the Fable model the listing
+    names, which a Fable choice for a role on Kiro runs (None: such a choice is refused), and ``fable_models``, every
+    listed name that names Fable, in the listing's order (a Fable id typed as Kiro lists it runs itself:
+    ``listed_fable``, which the Registry's line says); None for a role with no Kiro defaults (the coach)."""
     from engineering.kiro_models import pick
+    from engineering.runtime.harness.model_choice import listed_fable, native_only
 
     defaults = {str(agent['id']): agent['kiro'] for agent in bundle['agents'] if agent.get('kiro')}
     table = _agents_table()
     listing = kiro_key.stored_listing(table)
     key_set = kiro_key.read_state(table).set
+    fable = listed_fable(listing['models'])
+    fable_models = [name for name in listing['models'] if native_only(name)]
 
     def kiro_of(card: Mapping[str, Any]) -> dict[str, Any] | None:
         named = defaults.get(str(card.get('base_role') or card.get('id', '')))
@@ -240,7 +246,7 @@ def _with_kiro(cards: list[dict[str, Any]], bundle: Mapping[str, Any]) -> list[d
         chosen = pick(named, set(listing['models']))
         return {'defaults': dict(named), 'main': chosen.main, 'backup': chosen.backup,
                 'not_listed': list(chosen.not_listed), 'on_kiro': chosen.on_kiro, 'listed_at': listing['listed_at'],
-                'key_set': key_set}
+                'key_set': key_set, 'fable': fable, 'fable_models': list(fable_models)}
 
     return [{**card, 'kiro': kiro_of(card)} for card in cards]
 
@@ -341,7 +347,7 @@ def put_engineering_role_model(role: str):
     _engineering_on()
     caller = caller_from_event(app.current_event.raw_event)
     require_engineering_admin(app.current_event.raw_event)   # (3g3-c slice 3: default's admins once its own)
-    from engineering.model_choices import check
+    from engineering.model_choices import check, kiro_listing
     from engineering.runtime.harness.model_choice import ModelChoiceError
     from engineering.settings import save_role_model
 
@@ -353,9 +359,13 @@ def put_engineering_role_model(role: str):
     if set(body) != {'model'}:
         raise ValidationError('the body is {model: auto | opus | sonnet | haiku | <a model id> | null}')
     try:
-        choice = check(body['model'], [role], _request_env())
+        # (8.00.00) a Fable choice for a role on Kiro: the scope's Kiro key listing must name a Fable model
+        choice = check(body['model'], [role], _request_env(), kiro_listing(_agents_table()))
     except ModelChoiceError as refused:
         raise ValidationError(str(refused)) from None
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('engineering: the Kiro key\'s listing could not be read for a role\'s model')
+        raise ServiceUnavailableError('the Kiro key\'s models could not be read: retry') from exc
     try:
         saved = save_role_model(_agents_table(), role=role, choice=choice, by=caller.username or caller.subject,
                                 at=datetime.now(UTC), workspace=_settings_workspace(fresh=True))

@@ -13,13 +13,19 @@ redirect and no submodule, from a fresh directory under ``/tmp`` that is removed
    ``--filter=blob:none``);
 2. ``git fetch --depth=1 --no-tags https://github.com/<owner>/<repo>.git <commit>``, with an installation token for
    ``contents: read`` on the connection's one repository (``github.GitHubHost.fetch_token``, the broker's own minting),
-   or, for a GitLab connection, ``https://gitlab.com/<namespace>/<project>.git`` with its own project access token
-   (``router.HostRouter.fetch_access``);
+   or, for a GitLab connection, ``https://<instance>/<namespace>/<project>.git`` (gitlab.com, or since 8.00.00 the
+   self-managed instance the connection was created on, its name resolved again to public addresses only just
+   before: ``gitlab_instance.py``) with its own project access token (``router.HostRouter.fetch_access``);
 3. ``refs/heads/voc-base`` set to the commit (the fetch's refspec), HEAD pointed at it, the commit checked to be
    there, the objects repacked into one pack (the ref stays one loose file: S3 keeps no empty directory, and git
    needs the ``refs/`` directory to open a repository);
 4. the files checked against the caps (``cache_layout.check_size``), uploaded under ``repo.git/``, then ``READY``,
-   create-only, last.
+   create-only, last;
+5. (8.00.00) with time left, the commit's lock files read from that bare repository (``git ls-tree`` and ``git
+   cat-file``: they only read objects) and a dependency fill of each started asynchronously (``deps_fill``: the
+   dependency caches, ``engineering/cache/<connection>/deps/<lockfile hash>/g<N>/``), best effort. An event
+   ``{"mode": "deps", ...}`` is that fill (``deps_fill.handle``): it downloads what the lock file pins from the
+   public registries only, by URL and hash, and runs nothing.
 
 The token reaches git only through its environment (``GIT_CONFIG_COUNT``/``KEY``/``VALUE``: an ``http.extraHeader``
 for that repository's URL, ``Authorization: Basic`` of ``x-access-token:<token>``, as the host documents for an App
@@ -45,7 +51,7 @@ import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, partial
 from typing import Any, Final, Protocol
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -68,8 +74,10 @@ from engineering.connectors.cache_layout import (
     ready_key,
 )
 from engineering.connectors.connections import PARAMETER_PREFIX_ENV, REPOSITORY
-from engineering.connectors.gitlab_api import GITLAB_URL, is_project_path
+from engineering.connectors.gitlab_api import is_project_path
+from engineering.connectors.gitlab_instance import HostRefused, is_default, require_public, stored_host, web_url
 from engineering.connectors.hosts import FetchAccess, HostBusy, HostError, NoConnection, remaining_until
+from engineering.connectors.lockfiles import Lockfile
 from engineering.quality_gate.text import redact
 from engineering.workspace.store import WRITE_BACKOFF_S, WRITE_TRIES, read_refusal
 from shared.invocation_cost import measure_invocation_cost
@@ -102,11 +110,14 @@ FETCH_RESERVE_SECONDS: Final = 2 * STEP_TIMEOUT_SECONDS + REPACK_TIMEOUT_SECONDS
 MIN_FETCH_SECONDS: Final = 10
 #: The most of a git failure's words that are kept (after redaction).
 MAX_GIT_ERROR: Final = 300
+#: (8.00.00) The checkout fill looks for the commit's lock files (the dependency caches, ``deps_fill``) only with this
+#: much of its deadline left (seconds): a listing and a few reads of the bare repository, a few puts and invokes.
+DEPS_DISCOVERY_RESERVE_SECONDS: Final = 30
 HOST_URL: Final = 'https://github.com/'
-#: Each host's web address (the fetch's remote) and the user name of its token's Basic authorization: an App's
-#: installation token goes as ``x-access-token``, a GitLab project access token as ``oauth2`` (as each host documents
-#: for a token over https).
-_REMOTES: Final = {'github': (HOST_URL, 'x-access-token'), 'gitlab': (GITLAB_URL, 'oauth2')}
+#: The user name of each host's token in its Basic authorization: an App's installation token goes as
+#: ``x-access-token``, a GitLab project access token as ``oauth2`` (as each host documents for a token over https). The
+#: fetch's remote is GitHub's ``HOST_URL``, or the GitLab connection's own instance (``remote_url``).
+_USERS: Final = {'github': 'x-access-token', 'gitlab': 'oauth2'}
 #: What git says when the host refuses the token itself (expired, revoked, or without read access): a refusal.
 GIT_DENIED: Final = ('http basic: access denied', 'authentication failed', 'returned error: 401',
                      'returned error: 403')
@@ -193,7 +204,18 @@ class SubprocessGit:
     git: str = '/usr/bin/git'
 
     def __call__(self, args: Sequence[str], *, env: Mapping[str, str], timeout: float) -> None:
-        step = args[1] if args and args[0].startswith('--git-dir=') and len(args) > 1 else (args[0] if args else '')
+        self._run(args, env, timeout)
+
+    def read(self, args: Sequence[str], *, env: Mapping[str, str], timeout: float, limit: int) -> bytes:
+        """A read-only git command's output (the dependency caches' lock files: ``deps_fill.find_lockfiles``), at most
+        ``limit`` bytes, else ``GitFailed``; run as every other, with ``GIT_OPTIONS`` and only ``env``."""
+        output = self._run(args, env, timeout)
+        if len(output) > limit:
+            raise GitFailed(_step_of(args), f'its output is over {limit} bytes')
+        return output
+
+    def _run(self, args: Sequence[str], env: Mapping[str, str], timeout: float) -> bytes:
+        step = _step_of(args)
         try:
             done = subprocess.run(  # noqa: S603 — the distro's git, a fixed option list and the filler's own argv
                 [self.git, *GIT_OPTIONS, *args], env=dict(env), capture_output=True, timeout=timeout, check=False,
@@ -204,6 +226,12 @@ class SubprocessGit:
             raise GitFailed(step, error.strerror or 'git could not be run') from None
         if done.returncode != 0:
             raise GitFailed(step, done.stderr.decode('utf-8', 'replace')[-2 * MAX_GIT_ERROR:])
+        return done.stdout
+
+
+def _step_of(args: Sequence[str]) -> str:
+    """A git command's step: its subcommand, after ``--git-dir=`` when it names one."""
+    return args[1] if args and args[0].startswith('--git-dir=') and len(args) > 1 else (args[0] if args else '')
 
 
 def git_environment(home: str) -> dict[str, str]:
@@ -213,33 +241,38 @@ def git_environment(home: str) -> dict[str, str]:
             'GIT_NO_REPLACE_OBJECTS': '1'}
 
 
-def remote_url(repository: str, host: str = 'github') -> str:
-    """``https://github.com/<owner>/<name>.git``, or ``https://gitlab.com/<namespace>/<project>.git``: only a
-    repository of the host's stored shape."""
+def remote_url(repository: str, host: str = 'github', instance: str = '') -> str:
+    """``https://github.com/<owner>/<name>.git``, or ``https://<instance>/<namespace>/<project>.git`` (gitlab.com unless
+    the connection names its self-managed instance, 8.00.00): only a repository of the host's stored shape, on an
+    instance of ``gitlab_instance``'s rule."""
     if host == 'gitlab':
         if not is_project_path(repository):
             raise EntryRefused('the connection\'s repository is not a GitLab project path (group/project)')
-    elif host != 'github' or not REPOSITORY.fullmatch(repository) or repository.split('/')[1] in {'.', '..'}:
+        try:
+            return f'{web_url(stored_host(instance))}{repository}.git'
+        except HostRefused:
+            raise EntryRefused('the connection\'s GitLab instance is not a public DNS name') from None
+    if host != 'github' or not REPOSITORY.fullmatch(repository) or repository.split('/')[1] in {'.', '..'}:
         raise EntryRefused('the connection\'s repository is not an owner/name')
-    return f'{_REMOTES[host][0]}{repository}.git'
+    return f'{HOST_URL}{repository}.git'
 
 
 def authorization(token: str, host: str = 'github') -> str:
     """The header git sends: ``Authorization: Basic`` of ``x-access-token:<token>`` (GitHub) or ``oauth2:<token>``
     (GitLab)."""
-    return 'Authorization: Basic ' + base64.b64encode(f'{_REMOTES[host][1]}:{token}'.encode()).decode('ascii')
+    return 'Authorization: Basic ' + base64.b64encode(f'{_USERS[host]}:{token}'.encode()).decode('ascii')
 
 
-def token_environment(repository: str, token: str, host: str = 'github') -> dict[str, str]:
+def token_environment(repository: str, token: str, host: str = 'github', instance: str = '') -> dict[str, str]:
     """The token's one way into git: an ``http.<url>.extraHeader`` for that repository's URL, by environment."""
-    return {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': f'http.{remote_url(repository, host)}.extraHeader',
+    return {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': f'http.{remote_url(repository, host, instance)}.extraHeader',
             'GIT_CONFIG_VALUE_0': authorization(token, host)}
 
 
 def redacted(detail: str, token: str) -> str:
     """A git failure's words with the token, its header forms (either host's) and any credential-shaped string cut
     out, at most ``MAX_GIT_ERROR`` characters, on one line."""
-    headers = [authorization(token, host) for host in _REMOTES] if token else []
+    headers = [authorization(token, host) for host in _USERS] if token else []
     for secret in (*headers, *(header.removeprefix('Authorization: Basic ') for header in headers), token):
         if secret:
             detail = detail.replace(secret, '<redacted>')
@@ -312,6 +345,14 @@ class CacheFiller:
     max_bytes: int = MAX_ENTRY_BYTES
     #: No file is uploaded past this many seconds into the fill.
     deadline_seconds: float = FILL_DEADLINE_SECONDS
+    #: (8.00.00) The commit's lock files read from the bare repository just built (``deps_fill.find_lockfiles`` on
+    #: ``SubprocessGit.read``: git only reads objects), and their dependency fills started (``deps_fill.DepsTrigger``):
+    #: both after READY, best effort, never a failure of the checkout. None (tests): no dependency fill.
+    lockfiles: Callable[[str, str, Mapping[str, str]], Sequence[Lockfile]] | None = None
+    deps: Callable[[str, int, Sequence[Lockfile]], int] | None = None
+    #: (8.00.00, G256) A self-managed GitLab instance's check before its fetch (``gitlab_instance.require_public``;
+    #: tests pass their own resolver's).
+    public_host: Callable[[str], None] = require_public
 
     def fill(self, connection: str, commit: str, generation: int, *, ends_by: float | None = None) -> str:
         """``ready`` when the entry of ``generation`` was already there, ``filled`` when this fill made it. Only the
@@ -358,10 +399,32 @@ class CacheFiller:
                                       'the cap, or a slow link): try again; nothing was marked ready')
                 self.store.upload(file_key(connection, commit, generation, entry.path),
                                   os.path.join(work, REPOSITORY_DIR, entry.path), entry.sha256)
-            return self.store.create(ready_key(connection, commit, generation),
-                                     manifest(connection, repository, commit, generation, files, self.clock()))
+            created = self.store.create(ready_key(connection, commit, generation),
+                                        manifest(connection, repository, commit, generation, files, self.clock()))
+            if created:
+                self._hand_on_dependencies(os.path.join(work, REPOSITORY_DIR), connection, commit, generation,
+                                           work, deadline)
+            return created
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _hand_on_dependencies(self, repository: str, connection: str, commit: str, generation: int, work: str,
+                              deadline: float) -> None:
+        """The commit's lock files found and their dependency fills started (``lockfiles``, ``deps``), when the fill has
+        ``DEPS_DISCOVERY_RESERVE_SECONDS`` of its deadline left: best effort, logged, never the checkout's failure."""
+        if self.lockfiles is None or self.deps is None:
+            return
+        if self.clock() + DEPS_DISCOVERY_RESERVE_SECONDS > deadline:
+            logger.info('engineering cache: no time left to hand on the dependency caches',
+                        extra={'connection': connection})
+            return
+        try:
+            started = self.deps(connection, generation, self.lockfiles(repository, commit, git_environment(work)))
+        except Exception as error:  # noqa: BLE001 - the checkout is ready: its dependency caches are an extra, filled next time
+            logger.warning('engineering cache: the dependency caches were not handed on',
+                           extra={'connection': connection, 'error_type': type(error).__name__})
+            return
+        logger.info('engineering cache: dependency fills started', extra={'connection': connection, 'fills': started})
 
     def _build(self, work: str, connection: str, commit: str, deadline: float) -> tuple[str, list[EntryFile]]:
         """The repository (``owner/name``) and the files of its entry, built in ``work`` (the fill ends by
@@ -388,6 +451,7 @@ class CacheFiller:
             raise CacheFailed(f'the repository host refused the fetch token ({error})') from None
         repo, token = os.path.join(work, REPOSITORY_DIR), access.token
         try:   # (from the token's mint on: whatever fails, a minted one is revoked)
+            self._require_public_instance(access)
             for args, step_env, limit in _steps(work, repo, access, commit):
                 timeout = self._fetch_budget(deadline) if 'fetch' in args else limit
                 try:
@@ -406,6 +470,19 @@ class CacheFiller:
             if token:
                 self._revoke(token, access.revocable)
         return access.repository, entry_files(repo, self.max_bytes)
+
+    def _require_public_instance(self, access: FetchAccess) -> None:
+        """(8.00.00, G256) A self-managed GitLab instance's name resolved again, every answer public, just before git
+        fetches from it (git resolves the name itself, so it cannot be pinned to the vetted addresses: this narrows the
+        window a name moved to a private address could be reached in to the fetch's own lookup). gitlab.com and GitHub
+        are as they were."""
+        if access.host != 'gitlab' or not access.instance or is_default(access.instance):
+            return
+        try:
+            self.public_host(access.instance)
+        except HostRefused as refused:
+            raise EntryRefused(f'{refused}; an administrator checks the connection under Agents → Connections') \
+                from None
 
     def _fetch_budget(self, deadline: float) -> float:
         """The fetch's time limit: ``FETCH_TIMEOUT_SECONDS`` at most, and never more than what is left of the
@@ -430,14 +507,14 @@ class CacheFiller:
 def _steps(work: str, repo: str, access: FetchAccess,
            commit: str) -> list[tuple[list[str], Mapping[str, str], float]]:
     """The fill's git steps, each with its environment (only the fetch's holds the token) and its time limit."""
-    url, env = remote_url(access.repository, access.host), git_environment(work)
+    url, env = remote_url(access.repository, access.host, access.instance), git_environment(work)
     git_dir = f'--git-dir={repo}'
     return [
         (['init', '--bare', '--quiet', '--template=', repo], env, STEP_TIMEOUT_SECONDS),
         ([git_dir, 'config', 'uploadpack.allowFilter', 'true'], env, STEP_TIMEOUT_SECONDS),
         ([git_dir, 'fetch', '--depth=1', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head',
           '--quiet', url, f'{commit}:{BASE_REF}'],
-         {**env, **token_environment(access.repository, access.token, access.host)},
+         {**env, **token_environment(access.repository, access.token, access.host, access.instance)},
          FETCH_TIMEOUT_SECONDS),   # (bounded by the deadline)
         ([git_dir, 'symbolic-ref', 'HEAD', BASE_REF], env, STEP_TIMEOUT_SECONDS),
         ([git_dir, 'cat-file', '-e', f'{commit}^{{commit}}'], env, STEP_TIMEOUT_SECONDS),
@@ -557,12 +634,18 @@ def _filler() -> CacheFiller:
     clients (each connection on its own host's), the raw bucket, voc-engineering."""
     import boto3
 
+    from engineering.connectors.deps_fill import DepsTrigger, find_lockfiles, hand_on
+    from engineering.connectors.deps_store import S3DepsStore
     from engineering.connectors.handler import TABLE_ENV, host_router
 
     host = host_router(os.environ[PARAMETER_PREFIX_ENV])
-    return CacheFiller(git=SubprocessGit(), store=S3EntryStore(boto3.client('s3'), os.environ[RAW_BUCKET_ENV]),
+    s3 = boto3.client('s3')
+    git = SubprocessGit()
+    return CacheFiller(git=git, store=S3EntryStore(s3, os.environ[RAW_BUCKET_ENV]),
                        claims=TableFillClaims(boto3.client('dynamodb'), os.environ[TABLE_ENV]),
-                       tokens=host.fetch_access, revoke=host.revoke_fetch_token)
+                       tokens=host.fetch_access, revoke=host.revoke_fetch_token,
+                       lockfiles=partial(find_lockfiles, git),
+                       deps=DepsTrigger(S3DepsStore(s3, os.environ[RAW_BUCKET_ENV]), hand_on()))
 
 
 #: What a fill leaves of Lambda's remaining time: the function's 240 s less FILL_DEADLINE_SECONDS.
@@ -579,7 +662,13 @@ def invocation_ends_by(context: object, now: float) -> float | None:
 def lambda_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     """``{"connection", "commit", "generation"}``: the entry made, or found ready. A refusal raises ``EntryRefused``, a
     claim held by another fill ``CacheBusy``, a failure ``CacheFailed`` (the runtime reads each by its type). The fill
-    keeps to Lambda's remaining time too, when ``context`` gives it (``invocation_ends_by``)."""
+    keeps to Lambda's remaining time too, when ``context`` gives it (``invocation_ends_by``). An event of the
+    dependency mode (``{"mode": "deps", ...}``, which a checkout fill starts) is a dependency fill
+    (``deps_fill.handle``)."""
+    if event.get('mode') == 'deps':   # (deps_store.DEPS_MODE: that module imports this one)
+        from engineering.connectors.deps_fill import handle
+
+        return handle(event, context)
     connection, commit = str(event.get('connection', '')), str(event.get('commit', ''))
     generation: object = event.get('generation')
     if not isinstance(generation, int) or isinstance(generation, bool):

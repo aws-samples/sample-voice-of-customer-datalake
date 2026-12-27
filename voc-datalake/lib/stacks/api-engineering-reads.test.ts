@@ -151,18 +151,22 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     // and the run requests' partition, below, in a statement of its own)
     const writes = agentsGrants(on()).filter((statement) => /Engineering/.test(statement.resource)
       && statement.actions.some((action) => /^dynamodb:(Put|Update|ConditionCheck)/.test(action)));
-    // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below; 8.00.00, G204: and the agent
-    // memory's, a person's curation: below)
+    // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below; 8.00.00: a connection's own
+    // benchmark cases, PutItem alone, below; 8.00.00, G204: and the agent memory's, a person's curation: below)
     expect(writes.map((statement) => [...statement.actions].sort(byCodeUnit))).toStrictEqual(
-      [['dynamodb:ConditionCheckItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      [['dynamodb:ConditionCheckItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem'],
         ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
         ['dynamodb:PutItem', 'dynamodb:UpdateItem']]);
+    expect(writes[1]?.condition).toStrictEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#BENCH#*'] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    });
     expect(writes[0]?.condition).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AGENTCARD#*'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     expect(writes.map((statement) => statement.resource)).toStrictEqual(
-      Array.from({ length: 4 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
+      Array.from({ length: 5 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
     // (the Registry is in-app only, owner decision 7.52.00: no AWS Agent Registry client, so no grant of it)
     expect(JSON.stringify(agentsGrants(on()))).not.toMatch(/agent-registry|bedrock-agentcore:.*Registry/);
   });
@@ -210,7 +214,7 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
 
   it('give the agents API no write of the engineering table while the module is off', () => {
     const statements = agentsGrants(apiTemplateEngineeringOff());
-    expect(JSON.stringify(statements)).not.toMatch(/SKILL|AGENTCARD|RUNREQ|AMEM|ConditionCheckItem/);
+    expect(JSON.stringify(statements)).not.toMatch(/SKILL|AGENTCARD|BENCH|RUNREQ|AMEM|ConditionCheckItem/);
   });
 
   it('send a person\'s go on a run to the board\'s function, by its name, which its own role writes', () => {
@@ -246,12 +250,13 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('put a person\'s steering and answers on the engineering bus alone, from the API\'s own source (7.51.02)', () => {
     const puts = agentsGrants(on())
       .filter((statement) => statement.actions.some((action) => action.startsWith('events:')));
-    // One statement, one action, the one bus (VocProcessingStack's, by its name), held to the source and the two types.
+    // One statement, one action, the one bus (VocProcessingStack's, by its name), held to the source and its four types.
     expect(puts.map((statement) => [statement.actions, JSON.parse(statement.resource), statement.condition])).toStrictEqual([[
       ['events:PutEvents'],
       { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':events:us-east-1:111111111111:event-bus/voc-engineering-',
         { Ref: 'AWS::AccountId' }, '-', { Ref: 'AWS::Region' }]] },
-      { StringEquals: { 'events:source': 'voc.engineering/api', 'events:detail-type': ['msg.answer', 'msg.steer'] } },
+      { StringEquals: { 'events:source': 'voc.engineering/api',
+        'events:detail-type': ['msg.answer', 'msg.steer', 'skill.accepted', 'skill.rolled_back'] } },
     ]]);
     // (the name the Agents API publishes to: steer_available)
     expect(serviceEnvironment(on(), 'voc-agents-api').ENGINEERING_BUS_NAME).toStrictEqual(

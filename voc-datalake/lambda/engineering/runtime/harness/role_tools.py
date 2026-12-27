@@ -29,7 +29,9 @@ these and the tools its skill names, whatever a record says.
   (``gate_tools.py``: ``run_gate``, ``read_gate_record``, ``read_findings``), 7.50.00;
 - the tenets' (``tenets_tools.py``: ``read_tenets``, ``write_tenets``), 7.52.00;
 - the submitted patch's and the reviewers' (``review_tools.py``: ``read_patch``, ``write_review``), 7.54.00;
-- the skills library's (``library_tools.py``: ``read_skill``, the role's own library skills), 7.56.00.
+- the skills library's (``library_tools.py``: ``read_skill``, the role's own library skills), 7.56.00;
+- a map's page shards' reads (``page_tools.py``: ``read_history_page``, ``read_pull_requests``), 8.00.00: a mapper's
+  notes on a page shard go under the repository's root (``outputs.shard_package``).
 
 Every output is written once (the workspace's puts are create-only) and its key is recorded on the task when the agent
 finishes (``AgentContext.result_keys``), so the steps after it read what the board recorded, never a listing. The
@@ -55,8 +57,11 @@ from engineering.runtime.checkpoints import SHA, agent_prefix, artifact_prefix, 
 from engineering.runtime.harness import (
     gate_tools,
     issues,
+    kb_tools,
     knowledge_tools,
     library_tools,
+    listing_tools,
+    page_tools,
     plan_tools,
     review_tools,
     tenets_tools,
@@ -85,6 +90,7 @@ from engineering.runtime.outputs import (
     is_submitted_patch,
     lines_of,
     run_branch,
+    shard_package,
 )
 
 #: The roles each tool is for (the ToolBox offers it to no other).
@@ -117,6 +123,10 @@ ROLE_TOOLS: Final[Mapping[str, frozenset[str]]] = {
     **review_tools.TOOL_ROLES,
     # (7.56.00: the role's own library skills, every launchable role whose card names any)
     **library_tools.TOOL_ROLES,
+    # (8.00.00: the run's code knowledge base, for the roles that read code)
+    **kb_tools.TOOL_ROLES,
+    # (8.00.00, G248: a map's history and pull request pages, for their mapper and the coordinator)
+    **page_tools.TOOL_ROLES,
 }
 #: The one role each poster posts for (board/api.py ``POSTERS``, but the coordinator's, which posts with post_task).
 POSTS_FOR: Final[Mapping[str, str]] = {'hunter': 'fixer', 'builder': 'builder'}
@@ -616,7 +626,8 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
                   {'package': path, 'shard': shard, 'findings': {'type': 'array', 'items': finding}},
                   ('package', 'shard', 'findings')),
         tool_spec('write_notes', 'Write your notes on one shard of a package (written once). When your task names '
-                  'its package, they are written under it, whatever package you give.',
+                  'its package, they are written under it, whatever package you give; on a page of the history or '
+                  'the pull requests, under the repository\'s root.',
                   {'package': path, 'shard': shard, 'notes': {'type': 'array', 'items': note}},
                   ('package', 'shard', 'notes')),
         tool_spec('write_gate_record', f'Write your gate record ({GATE_SCHEMA}), once: the harness builds it, its '
@@ -639,12 +650,16 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
                   'ready for review or a draft as your opening says: you give its title and body.',
                   {'title': text, 'body': text}, ('title', 'body')),
         tool_spec('post_comment', 'Post a short summary of your triage on the run\'s issue (each line shown as '
-                  'written).' if role == 'understander' else 'Post your review as a comment on the run\'s pull '
-                  'request.', {'number': {'type': 'integer'}, 'body': text}, ('number', 'body')),
+                  'written).', {'number': {'type': 'integer'}, 'body': text}, ('number', 'body'))
+        if role == 'understander' else
+        # (8.00.00: the PR reviewer's comment goes on the pull request the run reviews, which the harness names)
+        tool_spec('post_comment', 'Post your review as a comment on the pull request the run reviews (the harness '
+                  'names it: you give only the text).', {'body': text}, ('body',)),
     )
     return (*(spec for spec in all_specs if role in ROLE_TOOLS[spec.name]),
             *issues.specs(tool_spec, role, ROLE_TOOLS), *gate_tools.specs(tool_spec, role, ROLE_TOOLS),
             *tenets_tools.specs(tool_spec, role, ROLE_TOOLS), *knowledge_tools.specs(tool_spec, role, ROLE_TOOLS),
+            *kb_tools.specs(tool_spec, role, ROLE_TOOLS), *page_tools.specs(tool_spec, role, ROLE_TOOLS),
             *plan_tools.specs(tool_spec, role, ROLE_TOOLS),
             *review_tools.specs(tool_spec, role),
             *library_tools.specs(tool_spec, role))
@@ -662,7 +677,9 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
     outputs, record = _output_handlers(context, result)
     return {**outputs, **_writer_handlers(context, result), **issues.handlers(context, result, record),
             **gate_tools.handlers(context, result), **tenets_tools.handlers(context, result, record),
-            **knowledge_tools.handlers(context, result), **plan_tools.handlers(context, result, record),
+            **knowledge_tools.handlers(context, result), **kb_tools.handlers(context, result),
+            **page_tools.handlers(context, result),
+            **plan_tools.handlers(context, result, record),
             **review_tools.handlers(context, result, record), **library_tools.handlers(context, result)}
 
 
@@ -705,9 +722,10 @@ def _output_handlers(context: Built, result: Callable[..., Built]
         # (7.216.00) A mapper's task names its package (the map's shard, ``TaskBrief.shard``): its notes are written
         # under it, whatever package the model types. The run's end reads a package's notes only under its own key,
         # so a mapper of `tests` that typed `.` (or none) had its notes refused and the package went undrafted,
-        # unreported. A task after no map keeps the package the model names.
+        # unreported. A task after no map keeps the package the model names. (8.00.00, G248) A page shard
+        # (history/<n>, pr_pages/<n>) is the repository's: its notes go under the root (outputs.shard_package).
         typed = str(arguments.get('package', ''))
-        package = context.brief.shard or typed
+        package = shard_package(context.brief.shard) if context.brief.shard else typed
         key = shard_key(context, package, str(arguments.get('shard', '')))
         rows, body = checked_notes(context, arguments, package)
         # (a mapper typing another package than its task's is overridden, and its task's progress says so)
@@ -715,6 +733,7 @@ def _output_handlers(context: Built, result: Callable[..., Built]
         written = record(key, body, f'{len(rows)} notes under {package}, not under {typed[:80]!r} as given'
                          if mislabelled else f'{len(rows)} notes')
         context.notes_refused = ''   # (notes written: a refusal before is past)
+        listing_tools.write_listing(context, package, key, record)   # (8.00.00: once, for the run's end's check)
         return written
 
     def write_gate_record(arguments: Mapping[str, Any]) -> Built:
@@ -797,7 +816,7 @@ class PatchNotJudged(RuntimeError):
 
 def checkout_tree(context: Built) -> str:
     """The tree of the checkout as it is now, every change taken (``git add --all``, then ``git write-tree``), by the
-    harness's own git; under the snapshot's lock (``tools.snapshot``: a CLI's tool server shares the index).
+    harness's own git; under the snapshot's lock (``tools.snapshot``: kiro-cli's tool server shares the index).
     ``PatchNotJudged`` when git cannot hash it."""
     os.makedirs(context.patch_dir, mode=0o700, exist_ok=True)
     with open(os.path.join(context.patch_dir, '.snapshot.lock'), 'a') as lock:
@@ -862,6 +881,10 @@ OPENS_AS: Final[Mapping[str, str]] = {
 #: What the committer is told when its task names no submitted patch (its opening, and ``push_commit``'s refusal).
 NO_PUSH: Final = ('your task names no submitted patch, so there is nothing to push: finish, and say so (your task then '
                   'goes to a person)')
+#: (8.00.00) What the PR reviewer is told when its run reviews no pull request (its opening, and ``post_comment``'s
+#: refusal): only a run started on one has a pull request to comment on.
+NO_REVIEW: Final = ('the run reviews no pull request, so there is none to comment on: write your findings and your '
+                    'verdict, then finish')
 #: The tool's own words for it (``open_draft_pr``'s progress line on the task).
 OPENED_AS: Final[Mapping[str, str]] = {PULL_REQUEST_READY: 'ready for review', PULL_REQUEST_DRAFT: 'a draft'}
 
@@ -881,6 +904,9 @@ def writer_parts(context: Built) -> list[str]:
     parts: list[str] = []
     if context.brief.issue and context.role in ROLE_TOOLS['read_issue']:
         parts += ['', f'The run starts from issue #{context.brief.issue}: that is the number read_issue takes.']
+    if context.role == 'pr-reviewer':
+        parts += ['', (f'The run reviews pull request #{context.brief.review}: post_comment comments on it, and '
+                       'nothing else.') if context.brief.review else f'Note: {NO_REVIEW}.']
     if context.role == 'committer':
         try:
             key, tree, branch = _push_target(context)
@@ -926,8 +952,12 @@ def _writer_handlers(context: Built, result: Callable[..., Built]) -> dict[str, 
                                             body=issues.issue_comment(body), on='issue')
             context.written('posted the triage on the issue')
         else:
-            answer = context.broker.comment(context.run_id, context.agent_id, number=_number(arguments), body=body)
-            context.written('posted a review comment')
+            # (8.00.00) the pull request the run reviews, as the board's claim read it from the run's record: never a
+            # number the model gives (the broker holds it to the record too)
+            if not context.brief.review:
+                raise ValueError(NO_REVIEW)
+            answer = context.broker.comment(context.run_id, context.agent_id, number=context.brief.review, body=body)
+            context.written(f'posted a review comment on pull request #{context.brief.review}')
         return result(json.dumps({'broker': answer}))
 
     return {'push_commit': push_commit, 'open_draft_pr': open_draft_pr, 'post_comment': post_comment}

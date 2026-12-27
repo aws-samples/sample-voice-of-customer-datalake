@@ -37,7 +37,9 @@ CLAUDE_MODEL_RE: Final = re.compile(
 #: (7.607.00) ``sol``, ``terra``, ``luna``: GPT 5.6 by the names ``kiro-cli chat --list-models`` gives them (kiro-cli
 #: 3.10.2, 2026-12-14; whether the pinned 3.12.0 lists them is not checked: Kiro checks the model when the
 #: session starts, and refuses one it does not offer, ``harness/kiro.py`` ``ModelRefused``). Kiro-only
-#: (``model_choice.KIRO_ONLY``). Fable is never one (``model_choice.native_only``).
+#: (``model_choice.KIRO_ONLY``). Fable is not one: its Kiro name is the one the key's listing gives (8.00.00, a
+#: person's ``fable`` on Kiro and a judgement seat's alike, ``model_choice.listed_fable``; the seat's through
+#: engineering/judgement_fable.py, ``model_choice.KIRO_FABLE``).
 KIRO_CHOICES: Final = {'auto': 'auto', 'opus': 'claude-opus-5.5', 'sonnet': 'claude-sonnet-5.5',
                        'haiku': 'claude-haiku-5.5', 'sol': 'gpt-5.6-sol', 'terra': 'gpt-5.6-terra',
                        'luna': 'gpt-5.6-luna'}

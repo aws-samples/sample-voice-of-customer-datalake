@@ -74,6 +74,8 @@ const CONVERSANTS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`;
 /** The Registry's cards made from a skill (7.52.00, lambda/engineering/registry/cards.py `_pk`): each card's partition
  * and the listing's (`WS#<ws>#AGENTCARD#_list`). */
 const AGENT_CARD_PARTITIONS = 'WS#*#AGENTCARD#*';
+/** A connection's own benchmark cases (8.00.00, G251; lambda/engineering/benchmark/connection_cases.py `bench_pk`). */
+const BENCH_CASE_PARTITIONS = 'WS#*#BENCH#*';
 /** The Agents API role's customer-managed policy in VocCoreStack (8.00.00, api-core-policies.ts): the run workspace's
  *  reads and the readiness checks' grants. */
 export const AGENTS_ENGINEERING_POLICY_ID = 'AgentsApiEngineeringPolicy';
@@ -156,6 +158,16 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
     // (Null false: a request that names no partition key never matches ForAllValues vacuously)
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [SKILL_PARTITIONS, AGENT_CARD_PARTITIONS] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    },
+  }));
+  // (8.00.00, G251) A connection's own benchmark cases (lambda/engineering/benchmark/connection_cases.py): each new
+  // version and its HEAD, create-only or held to the version the screen showed, in one transaction; PutItem alone, no
+  // update or delete (a retirement is a version of its own).
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'BenchmarkCaseWrites', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BENCH_CASE_PARTITIONS] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));

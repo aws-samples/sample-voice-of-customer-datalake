@@ -42,7 +42,7 @@ import math
 import re
 import secrets
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -74,9 +74,11 @@ from engineering.flow.record import (
     plan_rounds,
     recorded_plan_rounds,
     recorded_verdicts,
+    started_on_pull_request,
     verdict_item,
 )
-from engineering.run_links import issue_link
+from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host
+from engineering.run_links import issue_link, review_link
 from engineering.runtime.checkout import COMMIT_RE
 from engineering.runtime.egress import REGISTRY_HOSTS
 from engineering.runtime.interface import RuntimeRefused, check_id, check_run_id
@@ -226,6 +228,9 @@ class Run:
     #: Registry held it at the start (``harness/model_choice.py``): what its launches apply.
     model_choice: str = ''
     role_models: Mapping[str, str] = field(default_factory=dict)
+    #: (8.00.00, G256) The connection's self-managed GitLab instance as the start copied it from the stored connection
+    #: ('' for gitlab.com and GitHub): the one extra host the run's dependency steps reach (runtime/egress.py).
+    gitlab_host: str = ''
 
     @property
     def stopping(self) -> bool:
@@ -386,16 +391,47 @@ def _failure_count(item: Mapping[str, Any], now: int) -> tuple[int, int]:
     return int(item.get('cache_failures', 1)), int(item.get('cache_failing_since', now))
 
 
-def _issue_item(issue: int, host: str, repo: str, verified: bool = False) -> dict[str, Any] | None:
+def _check_gitlab_host(host: str) -> None:
+    """(8.00.00, G256) A start's ``gitlab_host``: a self-managed instance's name as the stored connection holds it
+    (``gitlab_instance.parse_host``'s rule, already in its stored form, never gitlab.com); else ``RuntimeRefused``."""
+    try:
+        if parse_host(host) == host and not is_default(host):
+            return
+    except HostRefused:
+        pass
+    raise RuntimeRefused('gitlab_host is the connection\'s self-managed GitLab instance, as its row stores it')
+
+
+def _issue_item(issue: int, host: str, repo: str, verified: bool = False, instance: str = '') -> dict[str, Any] | None:
     """META's ``issue`` for the issue a run starts from (``run_links.py``), None for none (0); ``verified`` once the
-    host confirmed it (an engineering agent's start, 7.47.00); ``RuntimeRefused``, before anything is written, for a
-    number off the rule or a repository or host it cannot be addressed on."""
+    host confirmed it (an engineering agent's start, 7.47.00); on the connection's self-managed GitLab ``instance``
+    when it names one (8.00.00); ``RuntimeRefused``, before anything is written, for a number off the rule or a
+    repository or host it cannot be addressed on."""
     if not issue:
         return None
-    link = issue_link(host, repo, issue)
+    link = issue_link(host, repo, issue, instance)
     if link is None:
         raise RuntimeRefused('an issue is a number from 1, of the repository of a connection on a known host')
     return replace(link, verified=verified).item()
+
+
+def _review_item(review: Mapping[str, Any] | None, repo: str, commit: str,
+                 instance: str = '') -> dict[str, Any] | None:
+    """(8.00.00) META's ``review`` for the pull request a review run was started on (``run_links.ReviewLink``: its
+    host, number, head commit and base branch, as the start read them through the broker, or a restart copied them;
+    its address rebuilt on the connection's self-managed GitLab ``instance`` when the run names one, never one the
+    review itself names), None for none; ``RuntimeRefused``, before anything is written, for one off the rule, on
+    another repository's address, or whose head is not the run's commit (a review runs on its pull request's head)."""
+    if not review:
+        return None
+    number = review.get('number')
+    whole = int(number) if isinstance(number, int | Decimal) and not isinstance(number, bool) else 0
+    link = review_link(str(review.get('host', '')), repo, whole, str(review.get('commit', '')),
+                       str(review.get('base', '')), instance)
+    if link is None or link.commit != commit:
+        raise RuntimeRefused('a review is a pull request of the run\'s repository on a known host, its head commit '
+                             'the run\'s commit')
+    return link.item()
 
 
 #: An engineering agent's run (7.47.00): the agent, its run and the trigger that started it, and what it carries of the
@@ -499,10 +535,10 @@ class RunStore:
               connection: str = '', commit: str = '', language: str = '', actor: str = '',
               budget_usd: float | None = None, flow_definition: str = '', flow_revision: int = 0,
               default_branch: str = '', issue: int = 0, host: str = '', issue_verified: bool = False,
-              issue_repo: str = '',
+              issue_repo: str = '', review: Mapping[str, Any] | None = None,
               origin: RunOrigin | None = None, parent: Mapping[str, Any] | None = None,
               extra: tuple[Mapping[str, Any], ...] = (), coordinator_seed: str = '', model_choice: str = '',
-              role_models: Mapping[str, str] | None = None) -> None:
+              role_models: Mapping[str, str] | None = None, gitlab_host: str = '') -> None:
         """Write the run's ``META`` and list it for the supervisor; ``RunExists`` when it was started already.
 
         ``connection`` and ``commit`` (a full object id), when given, are what the board's ``launch`` op starts the
@@ -516,16 +552,23 @@ class RunStore:
         ``issue_repo``, 7.57.00) at ``host`` (the stored
         connection's kind), goes into META's ``issue`` with its address, once, as given: not read from the host
         (``engineering/run_links.py``), unless the start read it through the broker (``issue_verified``: an
-        engineering agent's run, 7.47.00). ``origin``: an engineering agent's run, its ``via`` on the first
-        ``RUNLOG#`` row (D4) and its ``feedback`` and ``prd`` on META. A child run (7.51.00, ``runtime/restart.py``):
+        engineering agent's run, 7.47.00). ``review`` (8.00.00): the pull request a review run was started on
+        (``_review_item``), into META's ``review``, once. ``origin``: an engineering agent's run, its ``via`` on the
+        first ``RUNLOG#`` row (D4) and its ``feedback`` and ``prd`` on META. A child run (7.51.00, ``runtime/restart.py``):
         ``parent`` (``{run_id, mode, by, at}``) on META and its list row, ``extra`` (the parent's ``CHILD#`` row, the
         inherited steps' rows) create-only in the same transaction, and ``coordinator_seed`` the seed its coordinate
         task names. Every start writes its runs list row (``runlist_key``) in the transaction too. ``model_choice`` and
         ``role_models`` (7.58.00, checked by the caller: ``harness/model_choice.py``): the model chosen for every role
-        of the run, and each role's choice the Registry held, on META as given (none: nothing written)."""
+        of the run, and each role's choice the Registry held, on META as given (none: nothing written). ``gitlab_host``
+        (8.00.00, G256): the connection's self-managed GitLab instance, as its stored row names it ('' for gitlab.com
+        and GitHub), on META: the run's issue and review links and its dependency step's egress (``Run.gitlab_host``)
+        are there."""
         if connection:
             check_id('connection', connection)
-        issue_item = _issue_item(issue, host, issue_repo or repo, issue_verified)
+        if gitlab_host:
+            _check_gitlab_host(gitlab_host)
+        issue_item = _issue_item(issue, host, issue_repo or repo, issue_verified, gitlab_host)
+        review_item = _review_item(review, repo, commit, gitlab_host)
         origin = origin or RunOrigin()
         if commit and not COMMIT_RE.match(commit):
             raise RuntimeRefused('a commit is a full hexadecimal object id')
@@ -551,10 +594,12 @@ class RunStore:
         optional = {'max_tokens': caps.max_tokens,
                     'max_cost_usd': None if caps.max_cost_usd is None else str(caps.max_cost_usd),
                     'budget_usd': None if budget_usd is None else str(budget_usd), 'issue': issue_item,
+                    'review': review_item,
                     # (7.57.00: a fork run's issue is its upstream's, run_links.py issue_of)
                     'issue_repo': issue_repo if issue_item is not None and issue_repo else None,
                     'feedback': origin.feedback, 'prd': origin.prd, 'parent': dict(parent) if parent else None,
-                    'model_choice': model_choice or None, 'role_models': dict(role_models) if role_models else None}
+                    'model_choice': model_choice or None, 'role_models': dict(role_models) if role_models else None,
+                    'gitlab_host': gitlab_host or None}
         meta.update({key: value for key, value in optional.items() if value is not None})
         listed: dict[str, Any] = {**runlist_key(run_id, now), 'kind': 'run_list', 'run_id': run_id, 'flow': _text(flow),
                                   'goal': _text(goal)[:MAX_LIST_GOAL], 'status': 'active', 'started_at': _iso(now)}
@@ -779,7 +824,8 @@ class RunStore:
                    learn_swept_at=int(item.get('learn_swept_at', 0)),
                    stop_requested_at=int(item.get('stop_requested_at', 0)),
                    stop_mode=str(item.get('stop_mode', '')), stop_requested_by=str(item.get('stop_requested_by', '')),
-                   model_choice=str(item.get('model_choice', '')), role_models=_role_models(item.get('role_models')))
+                   model_choice=str(item.get('model_choice', '')), role_models=_role_models(item.get('role_models')),
+                   gitlab_host=str(item.get('gitlab_host', '')))
 
     def flag_budget(self, run_id: str, month: str, level: int) -> None:
         """Flag the run with the highest alert level its flow passed in ``month`` (for the run monitor and its
@@ -909,7 +955,7 @@ class RunStore:
         verdicts = gate_verdicts(flow, tasks, current_ws(), run_id, self._gate_records, recorded)
         typed = _typed(meta) if meta else None
         plan = conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(typed), verdicts=verdicts,
-                                         draft_pr=draft_pull_request(typed),
+                                         draft_pr=draft_pull_request(typed), review=started_on_pull_request(typed),
                                          plan_rounds=plan_rounds(flow, tasks, current_ws(), run_id, self._reviews,
                                                                  rounds)))
         if keep_verdicts and plan.decision_point and (self._gate_records is not None or self._reviews is not None):
@@ -989,6 +1035,9 @@ class TableRunControl:
         self._runs = runs
         self._clock = clock
         self.on_approval = on_approval
+        #: (8.00.00) Called with the run's id and its ready memory or learning loop steps when the tick finds any
+        #: (``flow_stop``): the runtime hands each on to its ``flow_step`` action. Settable, as ``on_approval``.
+        self.on_platform_steps: Callable[[str, Sequence[str]], None] | None = None
 
     def _run(self, run_id: str) -> Run:
         run = self._runs.get(run_id)
@@ -1073,6 +1122,9 @@ class TableRunControl:
             waiting = run is not None and bool(flow_step(run.waiting_at))
             return FlowStop(run.waiting_at, waiting=True) if run is not None and waiting else None
         plan = self._runs.flow_plan(run_id, keep_verdicts=True)
+        ready = [state.step for state in plan.platform_ready()] if plan is not None else []
+        if ready and self.on_platform_steps is not None:
+            self.on_platform_steps(run_id, ready)
         return FlowStop(plan.decision_point) if plan is not None and plan.decision_point else None
 
     def coordinator_awaited(self, run_id: str) -> tuple[int, bool] | None:

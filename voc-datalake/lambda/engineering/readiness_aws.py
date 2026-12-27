@@ -92,8 +92,10 @@ def settings_from_environment(card_models: Mapping[str, str], region: str,
     names none: its model is the default); ``judgement`` (7.617.00): the stored "Use Fable for the judgement seats"
     (None: off), whose native seats' choices (``judgement_fable.applied`` on ``env``, as at a start) sit beneath the
     roles' own (``Settings.judgement_choices``); ``listed`` (7.617.00): the stored Kiro key's listed models, read where
-    a seat runs on Kiro with the setting on, whose listed Fable such a seat runs (``Settings.judgement_kiro``)."""
+    a seat runs on Kiro with the setting on, whose listed Fable such a seat runs (``Settings.judgement_kiro``), and
+    (8.00.00) where a role on Kiro has a Fable choice, which runs the same listed Fable (``Settings.kiro_listed``)."""
     env = os.environ if env is None else env
+    listed = tuple(listed)
     try:
         applied = judgement_fable.applied(judgement or judgement_fable.Setting(), env, listed).choices
     except RuntimeRefused:   # (a harness switch off its shape: the stack refuses one at synth; `_kiro_roles` too)
@@ -113,6 +115,7 @@ def settings_from_environment(card_models: Mapping[str, str], region: str,
         card_models=dict(card_models), kiro_roles=_kiro_roles(env.get(HARNESS_ENV)),
         kiro_key_parameter=key_parameter(env), kiro_version=KIRO_CLI_VERSION,   # (the request's scope's key, 8.00.00)
         model_choices=dict(model_choices or {}), judgement_choices=judgement_choices, judgement_kiro=judgement_kiro,
+        kiro_listed=listed,
         native_models=enabled_native_models(env),
         fable_retention=env.get(FABLE_RETENTION_ENV, ''), retention_held=_retention_held(env),
         fable_retention_parameter=env.get(FABLE_RETENTION_PARAMETER_ENV, ''),

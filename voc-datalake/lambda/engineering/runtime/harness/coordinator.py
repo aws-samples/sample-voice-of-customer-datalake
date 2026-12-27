@@ -20,7 +20,7 @@ from engineering.runtime.checkout import check_sparse_path
 from engineering.runtime.harness.board_client import BoardRefused
 from engineering.runtime.harness.waiting import MAX_WAIT_SECONDS, TOOL, wait_for_agents
 from engineering.runtime.interface import MAX_TASK_PATHS, check_id
-from engineering.runtime.outputs import PATCH_ROLES, is_submitted_patch
+from engineering.runtime.outputs import PATCH_ROLES, PULL_REQUEST_FILES_PAGE, is_submitted_patch
 
 #: What tools.py hands in (its ToolSpec and ToolResult classes, its AgentContext): taken as arguments, never
 #: imported, so this module and tools.py, which imports it, do not import each other.
@@ -76,8 +76,14 @@ def specs(tool_spec: Callable[..., Built]) -> tuple[Built, ...]:
                    'paths': paths}, ('task_id', 'role', 'language')),
         tool_spec('complete_step', 'Record a step you did yourself (an agent step of your own role) or close a board '
                   'once everything on it is done.', {'step': step}, ('step',)),
-        tool_spec('fan_out', 'Record a map step\'s shards: the repository\'s packages, as paths, at most its '
-                  'shard_cap.', {'step': step, 'shards': {**paths, 'description': 'Repository paths, each once.'}},
+        tool_spec('fan_out', 'Record a map step\'s shards, at most its shard_cap, each once, by the shard_by its '
+                  'settings name in read_flow: by packages, the repository\'s packages, as paths; by history, '
+                  'pr_pages or pr_files, its pages from 1: history/<n>, the default branch\'s commits '
+                  '(read_history_page), pr_pages/<n>, the repository\'s pull requests (read_pull_requests), or '
+                  'pr_files/<n>, the changed files of the pull request the run reviews, '
+                  f'{PULL_REQUEST_FILES_PAGE} a page (read_pull_request_files); page 1 of that tool says how many '
+                  'there are.',
+                  {'step': step, 'shards': {**paths, 'description': 'Repository paths or pages, each once.'}},
                   ('step', 'shards')),
         tool_spec('read_knowledge', 'The repository\'s knowledge pack (its root\'s): conventions, build and test '
                   'commands, the parts that matter.', {}),

@@ -188,26 +188,30 @@ export interface ClaudeGrantOptions {
   /**
    * (7.607.00) The engineering agents' own models to grant too (model-allowlist.ts AGENT_ONLY_MODEL_IDS: Fable 5.2;
    * the caller's are the ones the deployment prices, `-c engineeringModelPrices`), in one more shared policy, made
-   * only under a scope with their profiles (none under eu). Invoke only; the engineering runtime's agent roles alone,
-   * never a Settings surface's role.
+   * only under a scope with their profiles (none under eu), for the grant's own variant (8.00.00: `stream` for the
+   * agents' streaming calls; before, InvokeModel only); the engineering runtime's agent roles alone, never a Settings
+   * surface's role.
    */
   readonly agentModels?: readonly string[];
 }
 
-const AGENT_POLICY_ID = 'ClaudeAgentModelsInvokePolicy';
+const AGENT_POLICY_ID: Readonly<Record<ClaudeInvokeVariant, string>> = {
+  invoke: 'ClaudeAgentModelsInvokePolicy',
+  stream: 'ClaudeAgentModelsInvokeStreamPolicy',
+};
 
 /** The stack's shared policy for the agents-only models `ids`, made on first use; none when the app's inference scope
- *  has no profile for them (eu) or `ids` is empty. */
+ *  has no profile for them (eu) or `ids` is empty. (8.00.00) `stream` too: the native harness's calls stream. */
 function stackAgentModelPolicies(scope: IConstruct, variant: ClaudeInvokeVariant, ids: readonly string[]): iam.ManagedPolicy[] {
   if (ids.length === 0) return [];
-  if (variant !== 'invoke') throw new Error('the engineering agents\' own models are granted for InvokeModel only');
   const stack = cdk.Stack.of(scope);
   const models = stackAgentModelArns(stack, ids);
   if (models.length === 0) return [];
-  const existing = stack.node.tryFindChild(AGENT_POLICY_ID);
+  const id = AGENT_POLICY_ID[variant];
+  const existing = stack.node.tryFindChild(id);
   if (existing instanceof iam.ManagedPolicy) return [existing];
   const actions = CLAUDE_INVOKE_ACTIONS[variant];
-  return [new iam.ManagedPolicy(stack, AGENT_POLICY_ID, {
+  return [new iam.ManagedPolicy(stack, id, {
     description: `bedrock ${actions.join(', ')} on the engineering agents' own Claude models`,
     statements: claudeModelStatements(models, actions, 'AgentClaude'),
   })];

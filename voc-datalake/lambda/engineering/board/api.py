@@ -55,18 +55,19 @@ from __future__ import annotations
 import base64
 import json
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from engineering.agent_memory.model import AgentMemoryError, RunContext
+from engineering.agent_memory.model import AgentMemoryError, RunContext, Scope
 from engineering.board import directions
 from engineering.board.flow_guard import FlowGuard
 from engineering.board.inbox import MAX_LIMIT, Inbox
 from engineering.board.model import EVENT_OF, FINAL, NEEDS_HUMAN, OPEN, PERSON_PREFIX, Task
+from engineering.board.platform_steps import LambdaStepRunner, StepRunner
 from engineering.board.store import COORDINATE_TASK, COORDINATOR, BoardError, BoardStore, Posted
 from engineering.bus.publish import EventBridgePublisher, PublishError, change_event_id, new_event_id
 from engineering.bus.schema import ID, ROLES, ULID, Message, MessageError, Party, Refs, fit_summary, summary_text
@@ -81,6 +82,7 @@ from engineering.connectors.identity import (
 from engineering.flow.conductor import FlowError
 from engineering.flow.ledger import ReadRecord, read_gate_record
 from engineering.flow.settings import memory_settings
+from engineering.flow.step_memory import brief as step_brief
 from engineering.freeze import write_refusal
 from engineering.knowledge.store import Actor, PackError
 from engineering.knowledge.workspaces import ROOT
@@ -100,6 +102,7 @@ from shared.logging import logger, metrics
 
 if TYPE_CHECKING:
     from engineering.agent_memory.recall import Recall
+    from engineering.agent_memory.store import AgentMemory
 
 BOARD_SOURCE = 'voc.engineering/board'
 MAX_TITLE = 200
@@ -196,12 +199,16 @@ def _person_event(task: Task, run_id: str, subject: str, action: str) -> Message
 def _run_facts(meta: Mapping[str, Any] | None) -> dict[str, Any]:
     """What a claim answers of the run beside its task (7.71.02), from its META: the number of the issue it starts from
     (``issue``, when it has one) and how its pull request opens (``pull_request``: ``ready`` or ``draft``, as its start
-    wrote it). The harness's opening names them, so the understander's ``read_issue`` and the PR author's wording never
-    rest on a model's guess (the first live Bug fixer run's understander tried issue 1, its task naming none)."""
+    wrote it), and (8.00.00) the number of the pull request a review run reviews (``review``, META's ``review``). The
+    harness's opening names them, so the understander's ``read_issue``, the PR author's wording and the PR reviewer's
+    comment never rest on a model's guess (the first live Bug fixer run's understander tried issue 1, its task naming
+    none)."""
     row = meta or {}
     number = row.get('issue', {}).get('M', {}).get('number', {}).get('N', '')
     mode = row.get('pull_request', {}).get('S', '')
-    return {**({'issue': int(number)} if number.isdigit() else {}), **({'pull_request': mode} if mode else {})}
+    reviewed = row.get('review', {}).get('M', {}).get('number', {}).get('N', '')
+    return {**({'issue': int(number)} if number.isdigit() else {}), **({'pull_request': mode} if mode else {}),
+            **({'review': int(reviewed)} if reviewed.isdigit() else {})}
 
 
 def _worker(task: Task) -> str | None:
@@ -333,10 +340,13 @@ class Knowledge(Protocol):
 
 
 class MemoryRecall(Protocol):
-    """The approved memories of a task (engineering/agent_memory/store.py ``AgentMemoryStore.recall_for_task``)."""
+    """The approved memories of a task (engineering/agent_memory/store.py ``AgentMemoryStore.recall_for_task``), and
+    (8.00.00) the memories a flow's memory or learning step recorded, read again by id (``memories_by_id``)."""
 
     def recall_for_task(self, ws: str, run: RunContext, *, max_memories: int = ...,
                         max_chars: int = ..., kinds: frozenset[str] = ...) -> Recall: ...
+
+    def memories_by_id(self, ws: str, scope: Scope, memory_ids: Sequence[str]) -> dict[str, AgentMemory]: ...
 
 
 class _NoSkillRows:
@@ -420,7 +430,7 @@ class BoardApi:
                  images: frozenset[str] = frozenset(REGISTRY_HOSTS),
                  gate_records: ReadRecord | None = None, skills: SkillVersions | None = None,
                  templates: Templates | None = None, memory: MemoryRecall | None = None,
-                 outputs: Callable[[str, int], bytes | None] | None = None) -> None:
+                 outputs: Callable[[str, int], bytes | None] | None = None, steps: StepRunner | None = None) -> None:
         """``launcher`` and ``knowledge``: the coordinator's launch and the knowledge reads (None: refused);
         ``skill``: whether a role has a skill to launch it on (its bundled template: skills/templates.py; every
         version the skills store holds is a version of a role that has one); ``images``: the languages this
@@ -429,7 +439,9 @@ class BoardApi:
         ``templates``: the skills store and the bundled templates the ``skill`` op serves a session's recorded label
         from (no store: only a template's label is served); ``memory``: the agent memory the ``memory`` op recalls
         from (None: refused); ``outputs``: a task's recorded output by its key, which a done step's assertions read
-        (7.51.00: flow/assertion_record.py; None: no assertion is recorded)."""
+        (7.51.00: flow/assertion_record.py; None: no assertion is recorded); ``steps`` (8.00.00): the runtime's run of a
+        ready memory or learning loop step as the coordinator reads the flow (``platform_steps.py``; None: the
+        supervisor's tick runs it)."""
         self.store = store
         self.publisher = publisher
         self.inbox = inbox
@@ -438,7 +450,8 @@ class BoardApi:
         self.templates = templates or bundled()
         self.skill = skill or self.templates.skill
         self.images = images
-        self.flows = FlowGuard(store, gate_records, outputs, packaged=self._packaged if knowledge is not None else None)
+        self.flows = FlowGuard(store, gate_records, outputs, packaged=self._packaged if knowledge is not None else None,
+                               steps=steps)
         self.skills = skills
         self.memories = memory
 
@@ -517,8 +530,9 @@ class BoardApi:
                 'run_id': caller.run_id, 'agent_id': task.launched_agent, 'role': role, 'task_id': task.task_id,
                 'attempt': task.attempt, 'language': task.launched_language or language,
                 'paths': list(task.launched_paths), 'commit': commit, 'connection': connection,
-                # (the step it was posted for: an agent step's skill pin, which the runtime resolves)
-                'step': task.flow_step})
+                # (the step it was posted for: an agent step's skill pin, which the runtime resolves; 8.00.00: its
+                # shard, a page's reader's skill needing that page's tool: runtime/outputs.py missing_page_tool)
+                'step': task.flow_step, 'shard': task.shard})
         except LaunchRefused as refused:
             # The runtime answers a repeat with its session, and one while the first still starts as busy, before any
             # other check: these refusals so mean no session and no launch of the agent exist, even on a retry.
@@ -656,10 +670,12 @@ class BoardApi:
         connection's repository memories and its role's lessons there (``AgentMemoryStore.recall_for_task``, no
         person's memory), as the run's flow sets it (``memory``: flow/settings.py), fenced as data: ``{memories:
         [text]}`` (none when nothing applies or the flow turns recall off). The caller must hold the task's live
-        lease, as for ``knowledge``."""
+        lease, as for ``knowledge``. (8.00.00) Beside it, what the flow's memory and learning steps before the task's
+        step recalled or learned for its role (``flow/step_memory.py`` ``brief``), whether or not the flow's own
+        recall is on."""
         if self.memories is None:
             raise BoardError('unavailable', 'agent memory is not configured here')
-        self._callers_task(caller, _text(body, 'task_id'))
+        task = self._callers_task(caller, _text(body, 'task_id'))
         connection = self._meta(caller.run_id).get('connection', {}).get('S', '')
         if not connection:
             raise BoardError('conflict', NO_START_RECORD)
@@ -667,16 +683,34 @@ class BoardApi:
             settings = memory_settings(self.flows.record.definition(current_ws(), caller.run_id))
         except FlowError as exc:
             raise BoardError('conflict', f'the run\'s copy of its flow cannot be read: {exc}') from exc
-        if not settings.recall:
-            return {'memories': []}
+        texts: list[str] = []
+        if settings.recall:
+            try:
+                recalled = self.memories.recall_for_task(
+                    current_ws(), RunContext(agent=Actor(agent_id(caller), 'agent', connection=connection),
+                                          run_id=caller.run_id, role=caller.role),
+                    max_memories=settings.limit, kinds=frozenset(settings.scopes))
+            except AgentMemoryError as exc:
+                raise BoardError('invalid', str(exc)[:MAX_TITLE]) from exc
+            texts += [recalled.text] if recalled.text else []
+        stepped = self._step_memory(caller, task)
+        return {'memories': [*texts, *([stepped] if stepped else [])]}
+
+    def _step_memory(self, caller: Caller, task: Task) -> str:
+        """(8.00.00) What the memory and learning steps before ``task``'s step recorded for the caller's role, read
+        again from the store (``step_memory.brief``); '' for a task of no step, a run with no flow, or none."""
+        memories = self.memories
+        if memories is None or not task.flow_step:
+            return ''
         try:
-            recalled = self.memories.recall_for_task(
-                current_ws(), RunContext(agent=Actor(agent_id(caller), 'agent', connection=connection),
-                                      run_id=caller.run_id, role=caller.role),
-                max_memories=settings.limit, kinds=frozenset(settings.scopes))
-        except AgentMemoryError as exc:
-            raise BoardError('invalid', str(exc)[:MAX_TITLE]) from exc
-        return {'memories': [recalled.text] if recalled.text else []}
+            flow = self.flows.record.flow(current_ws(), caller.run_id)
+        except FlowError as exc:
+            raise BoardError('conflict', f'the run\'s copy of its flow cannot be read: {exc}') from exc
+        if flow is None:
+            return ''
+        rows = self.flows.record.rows(current_ws(), caller.run_id)
+        return step_brief(flow, rows, task.flow_step, caller.role,
+                          lambda scope, ids: memories.memories_by_id(current_ws(), scope, ids))
 
     def _direction(self, caller: Caller, body: Mapping[str, Any]) -> dict[str, Any]:
         """``direction`` (7.51.00): the run's current direction, for any agent of the run (``{version, text}``;
@@ -940,11 +974,11 @@ def _from_environment() -> BoardApi:
     # No ListBucket on its role: a pack object or a gate record never written reads as denied, so as missing.
     workspace = WorkspaceStore(get_s3_client(), bucket, denied_is_missing=True) if bucket else None
     knowledge = PackStore(client, table, workspace) if workspace is not None else None
+    lambdas = boto3.client('lambda', config=launch_client_config()) if runtime else None
     return BoardApi(BoardStore(client, table, new_id=new_event_id),
                     EventBridgePublisher(get_eventbridge_client(), os.environ['ENGINEERING_BUS_NAME'], BOARD_SOURCE),
                     Inbox(client, table),
-                    launcher=LambdaLauncher(boto3.client('lambda', config=launch_client_config()), runtime) if runtime
-                    else None,
+                    launcher=LambdaLauncher(lambdas, runtime) if lambdas is not None else None,
                     knowledge=knowledge,
                     images=frozenset(filter(None, os.environ.get('ENGINEERING_IMAGE_LANGUAGES', '').split(','))),
                     gate_records=(lambda key: read_gate_record(workspace, key)) if workspace is not None else None,
@@ -954,7 +988,9 @@ def _from_environment() -> BoardApi:
                     # (a role's lessons and the repository's only: no person is looked up here)
                     memory=AgentMemoryStore(client, table, is_user=lambda _user: False),
                     # (a done step's recorded outputs, for its assertions: never a transcript or a checkpoint)
-                    outputs=workspace.read_bytes if workspace is not None else None)
+                    outputs=workspace.read_bytes if workspace is not None else None,
+                    # (8.00.00: a ready memory or learning loop step, run by the runtime on the launches' own grant)
+                    steps=LambdaStepRunner(lambdas, runtime) if lambdas is not None else None)
 
 
 class _Kept:

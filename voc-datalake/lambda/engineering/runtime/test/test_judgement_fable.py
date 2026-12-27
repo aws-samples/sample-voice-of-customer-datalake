@@ -1,7 +1,7 @@
 """(7.616.00) "Use Fable for the judgement seats" (engineering/judgement_fable.py; voc-lead's 2026-12-18 07:25 item 3):
 off keeps the interim (Opus natively, the Kiro pick on Kiro); on runs Fable natively only where the deployment runs
 Fable at all (7.614.00's ``aws_review``), else keeps Opus with the reason shown; on Kiro only once the key's listing
-names a Fable model, ``native_only`` lifted for that choice alone; a role's own choice and a run's choice win."""
+names a Fable model (the mark, ``KIRO_FABLE``, a seat's alone); a role's own choice and a run's choice win."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ from botocore.exceptions import ClientError
 
 from engineering import judgement_fable
 from engineering.judgement_fable import KIRO_FABLE, SEATS, Setting, applied
-from engineering.runtime import handler, harness_switch
+from engineering.runtime import egress, handler, harness_switch
 from engineering.runtime.harness import model_choice
 from engineering.runtime.harness.skills import HARNESS_ENTRY
 from engineering.runtime.interface import RuntimeRefused
@@ -77,7 +77,7 @@ def test_seats_split_between_the_harnesses_each_take_their_own_rule() -> None:
     assert (found.choices['hunter'], found.choices['coordinator']) == (KIRO_FABLE + 'claude-fable-5.2', 'fable')
 
 
-def test_native_only_is_lifted_for_a_seats_listed_fable_on_kiro_alone() -> None:
+def test_a_seats_mark_runs_its_listed_name_on_kiro() -> None:
     argv, model = harness_switch.with_model(ARGV, 'hunter', _kiro(), KIRO_FABLE + 'claude-fable-5.2')
     assert (model, argv[argv.index('--kiro-model') + 1]) == ('claude-fable-5.2', 'claude-fable-5.2')
 
@@ -88,9 +88,10 @@ def test_the_mark_with_no_name_is_refused_on_kiro_even_for_a_seat() -> None:
         harness_switch.with_model(ARGV, 'hunter', _kiro(), KIRO_FABLE)
 
 
-def test_any_other_fable_on_kiro_is_still_refused() -> None:
-    with pytest.raises(RuntimeRefused):
-        harness_switch.with_model(ARGV, 'hunter', _kiro(), 'fable')
+def test_a_persons_fable_on_kiro_with_no_listed_fable_is_refused() -> None:
+    """(8.00.00) A person's Fable on Kiro runs the key's listed Fable name: with none listed, refused, never a guess."""
+    with pytest.raises(RuntimeRefused, match="this key's models list none"):
+        harness_switch.with_model(ARGV, 'hunter', _kiro(), 'fable', ['claude-opus-5.5', 'claude-sonnet-5.5'])
 
 
 def test_a_seats_kiro_fable_is_never_run_natively() -> None:
@@ -139,6 +140,25 @@ def test_a_start_on_kiro_with_a_listed_fable_passes_its_own_check(monkeypatch: p
         monkeypatch.setenv(name, value)
     _choice, roles = handler._start_models({}, '')
     assert roles == dict.fromkeys(sorted(SEATS), KIRO_FABLE + 'claude-fable-5.2')
+
+
+def test_a_key_of_another_kiro_region_runs_the_fable_name_its_listing_gives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """8.00.00 (-c engineeringKiroRegion): a key of another Kiro region lists its models there (the listing's VM and
+    the session both reach that region's hosts); the seat's start choice and its launch's --kiro-model are the name
+    that listing gives, as it spells it, never a name of us-east-1's."""
+    listed_fable = 'Claude-Fable-5.2-Preview'
+    listed = ['claude-opus-5.5', listed_fable, 'claude-sonnet-5.5']
+    monkeypatch.setattr(handler, '_role_model_choices', dict)
+    monkeypatch.setattr(handler, '_judgement_fable', lambda: ON)
+    monkeypatch.setattr(handler, '_kiro_listed', lambda: listed)
+    for name, value in _kiro(ENGINEERING_KIRO_REGION='eu-central-1').items():
+        monkeypatch.setenv(name, value)
+    _choice, roles = handler._start_models({}, '')
+    assert roles == dict.fromkeys(sorted(SEATS), KIRO_FABLE + listed_fable)
+    argv, model = harness_switch.with_model(ARGV, 'hunter', _kiro(), roles['hunter'])
+    assert (model, argv[argv.index('--kiro-model') + 1]) == (listed_fable, listed_fable)
+    assert egress.kiro_service_hosts(handler._kiro_region()) == ('management.eu-central-1.kiro.dev',
+                                                                 'runtime.eu-central-1.kiro.dev')
 
 
 def test_the_mark_is_never_a_persons_choice(monkeypatch: pytest.MonkeyPatch) -> None:

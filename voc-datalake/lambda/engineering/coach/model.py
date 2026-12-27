@@ -12,7 +12,8 @@ One single-turn call per failure, made inside an invocation of voc-engineering-r
 - one model, no capacity fallback chain and no continuation (a strict JSON answer must fit one call: its seam is
   lossy mid-JSON, shared/converse.py's "STRICT-JSON DOCTRINE");
 - an output cap of ``MAX_ANSWER_TOKENS`` (thinking included), which a model writes well inside the read timeout.
-  A reply cut at the cap is refused (``CoachError``), never read as an answer.
+  A reply cut at the cap is refused (``CutReply``, a ``CoachError``), never read as an answer; (8.00.00) it carries
+  the reply's tokens, which were billed, so its meter books them all the same.
 
 A call that runs past the read timeout raises botocore's ``ReadTimeoutError``; the learning loop records it as
 ``timed_out`` and never makes it again. The model is one of the deployment's allowed models (shared/model_config.py),
@@ -60,6 +61,16 @@ class CoachReply:
 type CoachModel = Callable[[str, str], CoachReply]
 
 
+class CutReply(CoachError):
+    """(8.00.00) A reply cut at ``MAX_ANSWER_TOKENS``: refused, never read as an answer, but billed, so it carries the
+    reply (its tokens) for the meter that books every call (``learning/budget.py`` ``MeteredCoachModel``, the restart's
+    summary, ``runtime/restart.py``)."""
+
+    def __init__(self, message: str, reply: CoachReply) -> None:
+        super().__init__(message)
+        self.reply = reply
+
+
 @cache
 def bounded_client() -> Any:
     """A Bedrock Runtime client of the coach's own, built once per container: the read timeout, no botocore retry,
@@ -100,9 +111,11 @@ class BedrockCoachModel:
                 inferenceConfig={'maxTokens': MAX_ANSWER_TOKENS}),
             max_retries=ATTEMPTS, step_name='engineering.coach',
             call_label='the coach\'s Converse call') or {}   # (None only with raise_on_throttle off, never here)
-        if answer.get('stopReason') == CUT_AT_CAP:
-            raise CoachError(f"the coach's answer ran past its {MAX_ANSWER_TOKENS} tokens: nothing is proposed")
         reported = answer.get('usage')
         usage: Mapping[str, Any] = reported if isinstance(reported, Mapping) else {}
-        return CoachReply(_text(answer), self.model_id, tokens_in=int(usage.get('inputTokens', 0) or 0),
-                          tokens_out=int(usage.get('outputTokens', 0) or 0))
+        reply = CoachReply(_text(answer), self.model_id, tokens_in=int(usage.get('inputTokens', 0) or 0),
+                           tokens_out=int(usage.get('outputTokens', 0) or 0))
+        if answer.get('stopReason') == CUT_AT_CAP:
+            # (8.00.00: refused, but its tokens were billed: its meter books them, learning/budget.py)
+            raise CutReply(f"the coach's answer ran past its {MAX_ANSWER_TOKENS} tokens: nothing is proposed", reply)
+        return reply

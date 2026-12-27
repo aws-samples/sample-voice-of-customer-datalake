@@ -7,9 +7,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { ApiError, AuthError } from '../../lib/errors'
+import reviewFlows from '../../test/reviewFlows.json'
 import {
-  MAX_CONNECTION_ID, MAX_ISSUE_NUMBER, MAX_RUN_GOAL, RUN_LANGUAGES, startOutcomeOf, startRunIssues, startRunRequest,
+  MAX_CONNECTION_ID, MAX_ISSUE_NUMBER, MAX_RUN_GOAL, PULL_REQUEST_INPUT, RUN_LANGUAGES, reviewsPullRequest,
+  startOutcomeOf, startRunIssues, startRunRequest,
 } from './startRunRules'
 import type { StartRunForm } from './startRunRules'
 
@@ -17,6 +20,25 @@ const ROOT = join(__dirname, '../../../..')
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const FORM: StartRunForm = { connection: 'conn-1', commit: COMMIT, language: 'python', goal: 'Fix it', issue: '' }
+/** (8.00.00) The flows the server's `reviews_pull_request` judges (lambda/shared/test/test_review_flows.py). */
+const REVIEW_FLOWS = z.array(z.object({
+  name: z.string(),
+  reviews: z.boolean(),
+  definition: z.object({
+    inputs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+    nodes: z.array(z.object({
+      id: z.string(), type: z.string(), data: z.object({ params: z.record(z.string(), z.unknown()).optional() }),
+    })),
+    edges: z.array(z.object({ source: z.string(), target: z.string() })),
+  }),
+})).parse(reviewFlows)
+
+/** The text a `NAME: Final = 'text'` line sets in `source`. */
+function pythonText(source: string, name: string): string {
+  const match = new RegExp(`^${name}(?:: Final)? = '([^']*)'$`, 'm').exec(source)
+  if (match?.[1] === undefined) throw new Error(`${name} not found`)
+  return match[1]
+}
 
 /** The number a `NAME = 123` or `NAME: Final = 123` line sets in `source`. */
 function pythonNumber(source: string, name: string): number {
@@ -125,6 +147,39 @@ describe('startRunRequest', () => {
   })
 
   it('takes the model as the server does (agents_handler.py _START_OPTIONAL)', () => {
-    expect(read('lambda/api/agents_handler.py')).toMatch(/_START_OPTIONAL = frozenset\(\{'issue', 'model'\}\)/)
+    expect(read('lambda/api/agents_handler.py')).toMatch(/_START_OPTIONAL = frozenset\(\{'issue', 'model', 'pull_request'\}\)/)
+  })
+})
+
+describe('a review run (8.00.00)', () => {
+  const REVIEW: StartRunForm = { ...FORM, commit: '', pullRequest: ' 42 ' }
+  const inputs = (type: string) => ({ inputs: { pull_request: { type, required: true } } })
+
+  it('is a flow whose inputs take a pull request, as the server reads it', () => {
+    expect(pythonText(read('lambda/shared/engineering_agent_runs.py'), 'PULL_REQUEST_INPUT')).toBe(PULL_REQUEST_INPUT)
+    expect([reviewsPullRequest(inputs(PULL_REQUEST_INPUT)), reviewsPullRequest(inputs('issue_ref')),
+      reviewsPullRequest({}), reviewsPullRequest(null)]).toStrictEqual([true, false, false, false])
+  })
+
+  it.each(REVIEW_FLOWS.map((flow) => [flow.name, flow] as const))(
+    'reads %s as the server does (the PR review flow saved before 8.00.00 included)', (_name, flow) => {
+      expect(reviewsPullRequest(flow.definition)).toBe(flow.reviews)
+    })
+
+  it('names its pull request in place of the commit, and no issue', () => {
+    expect(startRunIssues(REVIEW, true)).toStrictEqual({})
+    expect(startRunRequest('wf_1', { ...REVIEW, issue: '12' }, null, true)).toStrictEqual({
+      workflow_id: 'wf_1', connection: 'conn-1', pull_request: 42, language: 'python', goal: 'Fix it',
+    })
+    // (a commit's run is as it was: the pull request it may hold is not sent)
+    expect('pull_request' in startRunRequest('wf_1', { ...FORM, pullRequest: '42' })).toBe(false)
+  })
+
+  it.each(['', '0', '-1', '4.2', '#42', String(MAX_ISSUE_NUMBER + 1)])('says a pull request %o is wrong', (pullRequest) => {
+    expect(startRunIssues({ ...REVIEW, pullRequest }, true)).toStrictEqual({ pullRequest: 'pullRequest' })
+  })
+
+  it('checks no commit and no issue of a review', () => {
+    expect(startRunIssues({ ...REVIEW, commit: 'not a commit', issue: 'x' }, true)).toStrictEqual({})
   })
 })

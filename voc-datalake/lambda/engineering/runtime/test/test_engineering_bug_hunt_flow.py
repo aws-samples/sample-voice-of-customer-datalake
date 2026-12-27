@@ -33,6 +33,7 @@ from engineering.connectors.hosts import (
     Connector,
     FileChange,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     RunRecord,
@@ -177,6 +178,9 @@ class GitHost:
     def issue_state(self, connection_id: str, number: int) -> str | None:
         raise AssertionError(f'no issue read in this flow ({connection_id}, #{number})')
 
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        raise AssertionError(f'no pull request read in this flow ({connection_id}, #{number})')
+
     def label_issue(self, connection_id: str, number: int, labels: tuple[str, ...]) -> tuple[str, ...]:
         raise AssertionError(f'no issue labelled in this flow ({connection_id}, #{number}, {len(labels)} labels)')
 
@@ -239,8 +243,9 @@ class ScriptedModel(FakeBedrock):
             self._answers.append(turn(str(request['messages'][0]['content'][0]['text'])) if callable(turn) else turn)
         assert request['modelId'] == self.skill.model
         # The platform's rules (the harness's own, or the bundle's as the board served them; the session's fence in
-        # them), then the skill's own instructions and examples, then (7.56.00) its role's library skills' list.
-        [system] = request['system']
+        # them), then the skill's own instructions and examples, then (7.56.00) its role's library skills' list;
+        # (8.00.00) then the prompt cache's point, on a model that takes one (harness/caching.py).
+        [system] = [block for block in request['system'] if 'cachePoint' not in block]
         assert system['text'].lstrip('# ').startswith('Platform rules')
         assert system['text'].endswith(with_library(f'\n\n{self.skill.system_prompt()}', self.skill.tool_policy,
                                                     own(self.skill.name)))

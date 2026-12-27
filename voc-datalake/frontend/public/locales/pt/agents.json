@@ -107,6 +107,7 @@
       "saved": "A configuração de {{name}} foi salva."
     },
     "pauseFailed": "Não foi possível pausar ou retomar a automação.",
+    "reviewFlow": "Este fluxo revê um pull request: só um administrador o inicia, com Iniciar uma execução e o número do pull request. Uma automação nunca o executa, por isso escolha outro fluxo.",
     "groups": {
       "engineering": {
         "title": "Automações de engenharia",
@@ -633,7 +634,8 @@
       "shardByOptions": {
         "packages": "Pacotes",
         "history": "Janelas do histórico",
-        "pr_pages": "Páginas de PR"
+        "pr_pages": "Páginas de PR",
+        "pr_files": "Arquivos alterados do PR"
       },
       "shardCap": "Máximo de partes",
       "posters": "Quem publica tarefas",
@@ -789,7 +791,7 @@
     },
     "learning_loop": {
       "label": "Ciclo de aprendizagem",
-      "description": "Uma retrospetiva que guarda na memória o que a execução aprendeu."
+      "description": "A aprendizagem da execução neste ponto: uma retrospetiva das tentativas até agora, cujas lições os agentes seguintes de cada papel recuperam."
     },
     "self_improvement": {
       "label": "Automelhoria",
@@ -797,7 +799,7 @@
     },
     "memory": {
       "label": "Memória",
-      "description": "Ler ou escrever na memória do repositório, de um papel ou de uma pessoa."
+      "description": "Uma leitura recupera a memória do repositório, de um papel ou de uma pessoa, e a da empresa, para os passos seguintes; uma escrita guarda conforme o seu âmbito: o que a execução aprendeu do repositório, as lições de um papel ou uma nota da execução na memória própria de quem a iniciou."
     },
     "call_flow": {
       "label": "Chamar um fluxo",
@@ -831,26 +833,30 @@
     "action": "Iniciar uma execução",
     "title": "Iniciar uma execução de {{name}}",
     "description": "A execução inicia este fluxo como foi salvo por último, em um commit de um repositório conectado. Ela só chega ao repositório quando a credencial da conexão estiver armazenada.",
+    "reviewDescription": "Inicia uma execução desta revisão: ela revisa um pull request aberto de um repositório conectado, no seu head. Só chega ao repositório depois que a credencial da conexão estiver salva.",
     "fields": {
       "connection": "Conexão do repositório",
       "commit": "Commit",
       "language": "Linguagem",
       "goal": "Objetivo",
-      "issue": "Issue (opcional)"
+      "issue": "Issue (opcional)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "O id da conexão: letras, dígitos e hifens, no máximo 63.",
       "commit": "O id completo do commit de onde a execução parte: 40 caracteres hexadecimais.",
       "language": "As ferramentas do repositório: os agentes trabalham na imagem isolada dessa linguagem.",
       "goal": "Para que serve a execução, em uma linha de no máximo 500 caracteres.",
-      "issue": "O número da issue do repositório da qual a execução parte. É registrado como informado."
+      "issue": "O número da issue do repositório da qual a execução parte. É registrado como informado.",
+      "pullRequest": "O número do pull request aberto do repositório que a execução revisa. A execução confirma que está aberto e revisa o seu head."
     },
     "invalid": {
       "connection": "Informe o id da conexão: de 1 a 63 letras, dígitos ou hifens.",
       "commit": "Informe o id completo do commit: 40 caracteres, de 0 a 9 e de a a f.",
       "goalEmpty": "Diga para que serve a execução.",
       "goalLong": "O objetivo pode ter no máximo {{max, number}} caracteres.",
-      "issue": "Informe o número da issue, um número inteiro a partir de 1, ou deixe em branco."
+      "issue": "Informe o número da issue, um número inteiro a partir de 1, ou deixe em branco.",
+      "pullRequest": "Digite o número do pull request, um número inteiro a partir de 1."
     },
     "languages": {
       "java": "Java",
@@ -1101,24 +1107,29 @@
     },
     "gitlab": {
       "keepHint": "O token salvo nunca é exibido. Deixe o token vazio para mantê-lo; um host ou projeto novo precisa de um token outra vez.",
+      "onInstance": "em {{host}}",
       "fields": {
         "project": "Caminho do projeto",
-        "token": "Token de acesso ao projeto"
+        "token": "Token de acesso ao projeto",
+        "instance": "Instância do GitLab"
       },
       "hints": {
         "project": "O caminho do projeto como no endereço dele: grupo/projeto ou grupo/subgrupo/projeto.",
-        "token": "O token de acesso ao projeto (glpat-…), exibido uma vez ao ser criado. Ele é verificado com o GitLab, enviado uma vez e nunca exibido de novo."
+        "token": "O token de acesso ao projeto (glpat-…), exibido uma vez ao ser criado. Ele é verificado com o GitLab, enviado uma vez e nunca exibido de novo.",
+        "instance": "Deixe vazio para gitlab.com. Para um GitLab autogerenciado, o endereço dele na internet: https://gitlab.example.com (https na porta 443, sem caminho). Verificamos que ele resolve apenas para endereços públicos, e ele fica fixo depois que a conexão é salva.",
+        "instanceFixed": "A instância do GitLab é definida quando a conexão é criada e nunca muda: remova a conexão e conecte o projeto novamente para mudá-la."
       },
       "invalid": {
         "repository": "Digite o caminho do projeto como no endereço dele: grupo/projeto ou grupo/subgrupo/projeto.",
         "tokenEmpty": "Cole o token de acesso ao projeto: uma conexão nova precisa da credencial.",
         "tokenNeeded": "Cole o token de acesso ao projeto de novo: um host ou projeto novo é salvo com ele.",
-        "token": "Cole o token de acesso ao projeto inteiro: ele começa com glpat-."
+        "token": "Cole o token de acesso ao projeto inteiro: ele começa com glpat-.",
+        "gitlabHost": "Digite o endereço público da instância, como https://gitlab.example.com: https na porta 443, sem caminho, sem endereço IP nem nome privado."
       },
       "guidance": {
         "title": "O que o token do GitLab precisa",
         "token": "Crie um token de acesso ao projeto só neste projeto (nas configurações do projeto, em Tokens de acesso): papel Developer, escopos api, read_repository e write_repository. Nunca Maintainer ou Owner, e nunca um token de grupo ou pessoal.",
-        "expiry": "Os tokens do GitLab expiram, no máximo um ano depois de criados. Crie o próximo token antes que este expire e salve-o na conexão: a página avisa com 30 dias de antecedência.",
+        "expiry": "Os tokens do GitLab expiram, no máximo um ano depois de criados. Crie o próximo token antes que este expire e salve-o na conexão: a página avisa com 14 dias de antecedência.",
         "branch": "Proteja o branch padrão (sem force push, push e merge só para Maintainers), exija que os pipelines passem antes de um merge e deixe os branches voc-agent/* sem proteção."
       },
       "ci": {
@@ -1598,7 +1609,7 @@
       "changed": "Isto mudou desde que o abriu. O ecrã foi recarregado: feche isto, verifique a versão e tente novamente.",
       "refused": "A ação foi recusada: {{message}}",
       "held": {
-        "unmeasured": "Aceitar está desativado: a versão do coach só é aceite quando o registo de uma execução de benchmark feito por um administrador (as suas taxas, casos e veredicto tal como os introduz) mostra que passou e que a taxa de sucesso subiu, indicando o seu caso esperado. Registe primeiro o benchmark.",
+        "unmeasured": "Aceitar está desativado: a versão do coach só é aceite quando o seu benchmark registado mostra que passou e que a taxa de sucesso subiu no seu caso esperado. O passo de benchmark da plataforma mede-a numa sessão própria após a proposta e regista-o; um administrador também pode registar uma execução de benchmark. Aguarde esse registo, ou registe-o.",
         "failed": "Aceitar está desativado: o registo da sua execução de benchmark diz que falhou, por isso a versão do coach nunca é aceite. Uma nova proposta vem de uma nova falha, ou escreva a correção como versão própria.",
         "noGain": "Aceitar está desativado: no registo da sua execução de benchmark a taxa de sucesso não subiu, ou o seu caso esperado não é indicado, por isso a versão do coach nunca é aceite."
       },
@@ -1674,7 +1685,7 @@
         "connection": "Habilidade desta conexão",
         "unknown": "Desconhecido"
       },
-      "scopeUnknown": "Estes números são versões das habilidades incluídas, não as do histórico acima: a sessão de um agente nomeia a sua versão apenas pelo número, sem dizer de quem é, e cada sessão usa a habilidade incluída até que os agentes leiam as suas habilidades deste histórico.",
+      "scopeUnknown": "Algumas execuções lidas por estes cartões foram registadas antes desta versão, sem indicar de onde vinha a sua habilidade: o número de uma habilidade partilhada pode então ser o de uma habilidade incluída de antes de os agentes lerem as suas habilidades deste histórico.",
       "latestOnly": "apenas as últimas execuções",
       "loadFailed": "Não foi possível carregar as fichas de resultados. Tente novamente daqui a pouco.",
       "empty": "Ainda não há fichas de resultados destas versões nesta conexão."
@@ -1770,6 +1781,47 @@
         "message": "Nada foi proposto. O seu resumo, instruções e exemplos serão perdidos.",
         "confirm": "Descartar",
         "keep": "Continuar a editar"
+      }
+    },
+    "benchCases": {
+      "title": "Casos de benchmark",
+      "hint": "Os casos próprios desta conexão. Uma versão que o coach propõe para esta conexão é medida neles ao lado dos casos incluídos, numa sessão de benchmark própria; um administrador continua a aceitar ou rejeitar a versão.",
+      "count": "{{live, number}} de {{max, number}} em uso",
+      "add": "Adicionar ou substituir um caso",
+      "loading": "A carregar os casos de benchmark…",
+      "failed": "Não foi possível carregar os casos de benchmark. Tente novamente daqui a pouco.",
+      "empty": "Esta conexão não tem casos de benchmark próprios: as versões do coach são medidas apenas nos casos incluídos.",
+      "columns": {
+        "id": "Caso",
+        "title": "Título",
+        "kind": "Tipo",
+        "version": "Versão",
+        "changed": "Última alteração",
+        "actions": "Ações"
+      },
+      "kinds": {
+        "bug": "Erro",
+        "review": "Revisão",
+        "feature": "Funcionalidade"
+      },
+      "retired": "Retirado",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retirar",
+      "retireCase": "Retirar o caso {{id}}",
+      "retireTitle": "Retirar o caso {{id}}?",
+      "retireMessage": "O caso fica no seu histórico e deixa de ser executado. Guardá-lo de novo trá-lo de volta.",
+      "retireConfirm": "Retirar o caso",
+      "form": {
+        "title": "Adicionar ou substituir um caso de benchmark",
+        "message": "Indique o id do caso e o caso em JSON: \"record\" (o seu case.json) e \"files\" (os ficheiros da sua fixture, por caminho). Guardar um id que esta conexão já tem cria a sua versão seguinte. O servidor carrega-o primeiro exatamente como o benchmark o faz.",
+        "id": "Id do caso",
+        "body": "O caso (JSON)",
+        "confirm": "Guardar o caso",
+        "invalid": {
+          "id": "Um id de caso tem letras minúsculas, dígitos e hífenes, no máximo 63 caracteres.",
+          "json": "O caso não é JSON válido.",
+          "shape": "O caso é um objeto com \"record\" (um objeto) e \"files\" (de 1 a 100 ficheiros, cada um com o seu texto), e nada mais."
+        }
       }
     }
   },
@@ -3195,7 +3247,7 @@
       "opus": "Opus 5.5 (Kiro e nativo)",
       "sonnet": "Sonnet 5.5 (Kiro e nativo)",
       "haiku": "Haiku 5.5 (Kiro e nativo)",
-      "fable": "Fable 5.2 (só nativo)",
+      "fable": "Fable 5.2",
       "sol": "GPT 5.6 Sol (só Kiro)",
       "terra": "GPT 5.6 Terra (só Kiro)",
       "luna": "GPT 5.6 Luna (só Kiro)",
@@ -3206,7 +3258,10 @@
       "named": "{{model}} nos dois harnesses: {{kiro}} no Kiro, {{bedrock}} no harness nativo (Amazon Bedrock).",
       "other": "Um ID de modelo que você digita, usado como está no harness em que o papel roda.",
       "otherNative": "Outro modelo do Bedrock que esta implantação habilita e precifica, da lista dela.",
-      "nativeOnly": "{{model}} só no harness nativo ({{bedrock}}, Amazon Bedrock): o Kiro não o roda. Precisa da retenção de dados de 30 dias da conta no Bedrock e só roda onde esta implantação o habilita e precifica.",
+      "fableNative": "{{model}} roda no harness nativo ({{bedrock}}, Amazon Bedrock). Precisa da retenção de dados de 30 dias da conta no Bedrock e só roda onde esta implantação o habilita e precifica.",
+      "fableKiro": "No Kiro, {{model}} roda como {{kiro}}, o modelo Fable que esta chave do Kiro lista, cobrado em créditos do Kiro. Uma chamada ao Fable pelo Kiro segue os termos do Kiro, fora do modo de retenção de dados do Bedrock desta conta.",
+      "fableKiroNone": "No Kiro, {{model}} roda como o modelo Fable que a chave do Kiro lista, e a lista desta chave ainda não nomeia nenhum: atualize os modelos no cartão Kiro CLI (Administração → Agentes de engenharia → Atualizar modelos) quando a chave oferecer um, ou escolha outro modelo. Uma chamada ao Fable pelo Kiro segue os termos do Kiro, fora do modo de retenção de dados do Bedrock desta conta.",
+      "fableBoth": "{{model}} roda no harness nativo para uma função nativa ({{bedrock}}, Amazon Bedrock: precisa da retenção de dados de 30 dias da conta no Bedrock e só roda onde esta implantação o habilita e precifica), e no Kiro como o modelo Fable que a chave do Kiro lista. Uma chamada ao Fable pelo Kiro segue os termos do Kiro, fora do modo de retenção de dados do Bedrock desta conta.",
       "kiroOnly": "{{model}} só no Kiro ({{kiro}}): o harness nativo roda apenas o Claude. O Kiro cobra em créditos pela própria tarifa."
     },
     "other": {

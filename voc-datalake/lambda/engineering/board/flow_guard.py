@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from engineering.board.model import FINAL, OPEN, PERSON_PREFIX, Task
+from engineering.board.platform_steps import StepRunner, run_ready
 from engineering.board.store import COORDINATOR, BoardError, BoardStore, slot_sk, spec_hash
 from engineering.connectors.identity import current_ws
 from engineering.flow.assertion_record import Read, record_assertions
@@ -107,18 +108,33 @@ def _plain(path: str) -> bool:
         return False
 
 
+def _fan_out_read(plan: Plan, step: str, added: Sequence[str]) -> tuple[dict[str, str] | None, str]:
+    """A map's ``fan_out`` row's attributes beside its shards, and its ``reason``: the packages the board added
+    (``ADDED``), and (8.00.00) when a compatibility rule read the map (``conductor.map_source``: the PR review flow's
+    ``pr_pages`` read as ``pr_files``), the source that ran, the rule and why (tenet 2: never a silent change)."""
+    extra: dict[str, str] = {ADDED: json.dumps(list(added))} if added else {}
+    state = plan.steps[step]
+    if not state.rule:
+        return extra or None, ''
+    extra.update(source=state.source, rule=state.rule)
+    return extra, state.reason
+
+
 class FlowGuard:
     def __init__(self, store: BoardStore, read: ReadRecord | None = None, outputs: Read | None = None, *,
-                 packaged: Callable[[str], Sequence[str]] | None = None) -> None:
+                 packaged: Callable[[str], Sequence[str]] | None = None, steps: StepRunner | None = None) -> None:
         """``read``: a gate record by its key (``ledger.read_gate_record`` on the workspace), so a quality gate's
         verdict is the GO ledger's; without it, a gate whose final go ended is never taken for a GO. ``outputs``: a
         task's recorded output by its key (7.51.00), which a done step's assertions read (``assertion_record.py``);
         without it, none are recorded. ``packaged`` (the fan-out fix): the packages the run's connection already has
-        a pack for, which a map step by packages always covers (none: the coordinator's list stands)."""
+        a pack for, which a map step by packages always covers (none: the coordinator's list stands). ``steps``
+        (8.00.00): the runtime's run of a ready platform step (``platform_steps.py``; none: they wait for the
+        supervisor's tick)."""
         self.store = store
         self.read = read
         self.outputs = outputs
         self.packaged = packaged
+        self.steps = steps
         self.record = FlowRecord(store.client, store.table)
         #: (7.608.00) A plan reviewer's ``voc-review/1`` record by its key, through the recorded outputs' read (none
         #: without it: a plan check's round is then the one the board recorded).
@@ -216,12 +232,14 @@ class FlowGuard:
 
     def view(self, run_id: str, actor: str) -> dict[str, Any]:
         """The ``flow`` op: the plan as data for the run coordinator; each step it passed as not yet run is recorded
-        (once, create-only) on the way. The run's tasks are listed once (7.608.00), so every record is paired with the
-        tasks its plan was read from."""
+        (once, create-only) on the way, and (8.00.00) each ready platform step run first (``platform_steps.py``). The
+        run's tasks are listed once (7.608.00), so every record is paired with the tasks its plan was read from."""
         tasks = self.store.tasks(current_ws(), run_id)
         plan = self.plan(run_id, tasks)
         if plan is None:
             return {'flow': None, 'note': NO_FLOW}
+        if self.steps is not None:   # (a platform step adds no task: the same list stands)
+            plan = run_ready(plan, run_id, actor, self.steps, lambda: self.plan(run_id, tasks))
         at = self.store.now().isoformat()
         self.record.mark_not_yet_run(current_ws(), run_id, plan, actor=actor, at=at)
         if self.read is not None:   # (the verdicts read from their records, kept for the readers without them)
@@ -266,8 +284,9 @@ class FlowGuard:
             if refusal is not None:
                 raise BoardError('conflict', refusal)
             shards, added = self._with_packaged(run_id, plan, step, shards)
+            extra, reason = _fan_out_read(plan, step, added)
             recorded = self.record.record(current_ws(), run_id, step, FAN_OUT, actor=actor, at=at, shards=shards,
-                                          extra={ADDED: json.dumps(added)} if added else None)
+                                          extra=extra, reason=reason)
             after = self.plan(run_id)
             return {'step': step, 'recorded': recorded, 'shards': shards, 'added': added,
                     'flow': None if after is None else after.view()}

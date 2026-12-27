@@ -742,9 +742,11 @@ Consequences for plugin authors:
   so a few Secrets Manager throttles cannot disable a healthy plugin's schedule. Misconfigurations
   are counted.
 - **A scheduled run's secret problem leaves no run row:** the secret is read when the ingestor is
-  built, before a scheduled run records its own row. For a scheduled plugin the only signals are the
-  log line and the audit event. Create a CloudWatch metric filter and alarm on
-  `Refusing to load plugin secrets` in the plugin's log group; no stack creates one.
+  built, before a scheduled run records its own row. Since 8.00.00 every such failure is counted
+  (`PluginSecretsRefused`, by the `voc-ingestion` service and the deployment), and alerting's
+  `plugin-secrets-refused` alarm pages on it once an admin turns alerting on (docs/deployment.md); the log line
+  `Refusing to load plugin secrets` and the `plugin.failed` audit event say which plugin and why. A workspace's
+  nothing-saved is not counted (a scheduled run then skips, a manual one ends its run row in error).
 
 Two guards stop one plugin from reading another's keys through a prefix collision. The loader
 refuses a manifest id that is a prefix of another. The integrations API accepts only the

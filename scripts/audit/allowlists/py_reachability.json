@@ -105,28 +105,24 @@
       "reason": "Build-time generator of state_machine.asl.json (the CDK loads the JSON); test_graph_and_state_machine.py keeps the two in lockstep. Never imported at run time by design."
     },
     {
-      "key": "lambda/engineering/runtime/harness/cli.py",
+      "key": "lambda/engineering/runtime/harness/converse_loop.py",
       "reason": "The engineering harness runs inside each agent's MicroVM (/opt/voc/harness.py, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; test_engineering_images.py pins what the images ship and the harness tests drive it."
     },
     {
-      "key": "lambda/engineering/runtime/harness/converse_loop.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
-    },
-    {
       "key": "lambda/engineering/runtime/harness?model_wait.py",
-      "reason": "The model call in flight (7.58.01), which the Converse loop (harness/converse_loop.py) marks and the harness's heartbeat (harness/main.py) reports inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+      "reason": "The model call in flight (7.58.01), which the Converse loop (harness/converse_loop.py) marks and the harness's heartbeat (harness/main.py) reports inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
     },
     {
       "key": "lambda/engineering/runtime/harness/model_choice.py::fable_retention_changed",
-      "reason": "Why a session's Fable fell back on Opus when Bedrock refused it for the data retention (7.614.00): the Converse loop (harness/converse_loop.py) records it inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The Lambdas read the module's other retention texts (fable_retention, RETENTION_REREAD), which is why the module is not allowlisted whole."
+      "reason": "Why a session's Fable fell back on Opus when Bedrock refused it for the data retention (7.614.00): the Converse loop (harness/converse_loop.py) records it inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The Lambdas read the module's other retention texts (fable_retention, RETENTION_REREAD), which is why the module is not allowlisted whole."
     },
     {
       "key": "lambda/engineering/runtime/harness/effort.py::claude_effort",
-      "reason": "The effort a model runs at (7.58.00, a card's own since 7.607.00), which the Converse loop (harness/converse_loop.py) applies inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The Lambdas read only the module's tables (CLAUDE_EFFORT, EFFORT_LEVELS: engineering/model_choices.py, skills/model.py, and harness/kiro_pin.py's KIRO_EFFORT), which is why the module is not allowlisted whole."
+      "reason": "The effort a model runs at (7.58.00, a card's own since 7.607.00), which the Converse loop (harness/converse_loop.py) applies inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The Lambdas read only the module's tables (CLAUDE_EFFORT, EFFORT_LEVELS: engineering/model_choices.py, skills/model.py, and harness/kiro_pin.py's KIRO_EFFORT), which is why the module is not allowlisted whole."
     },
     {
       "key": "lambda/engineering/runtime/harness/kiro.py",
-      "reason": "The Kiro harness adapter (7.53.00) runs inside each agent's MicroVM, driving the kiro-cli the images install (templates/orchestration/images/common/install-kiro.sh), never in a Lambda; the Lambdas that launch or check it read its pin from harness/kiro_pin.py. See harness/cli.py's entry."
+      "reason": "The Kiro harness adapter (7.53.00) runs inside each agent's MicroVM, driving the kiro-cli the images install (templates/orchestration/images/common/install-kiro.sh), never in a Lambda; the Lambdas that launch or check it read its pin from harness/kiro_pin.py. See harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/acp.py",
@@ -134,7 +130,7 @@
     },
     {
       "key": "lambda/engineering/runtime/harness/interface.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/outputs.py::lines_of",
@@ -166,55 +162,55 @@
     },
     {
       "key": "lambda/engineering/runtime/harness/main.py",
-      "reason": "The engineering harness's entry point inside each agent's MicroVM (templates/orchestration/images/common/harness.py), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness's entry point inside each agent's MicroVM (templates/orchestration/images/common/harness.py), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness?ports.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
     },
     {
       "key": "lambda/engineering/runtime/harness/runner_client.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/status.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/tool_server.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/waiting.py",
-      "reason": "The run coordinator's wait_for_agents and its finish rule (7.54.00) run inside the coordinator's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The run coordinator's wait_for_agents and its finish rule (7.54.00) run inside the coordinator's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness?tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
     },
     {
       "key": "lambda/engineering/runtime/harness/coordinator.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/gate_tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/issues.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness/tenets_tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The understander's read_tenets and write_tenets (7.52.00), which harness/role_tools.py and harness/issues.py import."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The understander's read_tenets and write_tenets (7.52.00), which harness/role_tools.py and harness/issues.py import."
     },
     {
       "key": "lambda/engineering/runtime/harness/knowledge_tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The understander's read_pack and its opening's list of packages (7.284.00, the Tenets flow's packs), which harness/role_tools.py and harness/converse_loop.py import."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The understander's read_pack and its opening's list of packages (7.284.00, the Tenets flow's packs), which harness/role_tools.py and harness/converse_loop.py import."
     },
     {
       "key": "lambda/engineering/runtime/harness/plan_tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The planners' write_plan and the plan reviewer's read_plan (7.608.00, the plan check), which harness/role_tools.py imports."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The planners' write_plan and the plan reviewer's read_plan (7.608.00, the plan check), which harness/role_tools.py imports."
     },
     {
       "key": "lambda/engineering/runtime/harness/transcript.py::Transcript",
@@ -262,15 +258,39 @@
     },
     {
       "key": "lambda/engineering/runtime/harness/role_tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The roles' own tools; the shapes the readers share with it live in runtime/outputs.py."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The roles' own tools; the shapes the readers share with it live in runtime/outputs.py."
     },
     {
       "key": "lambda/engineering/runtime/harness/library_tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The skills library's read_skill and the system prompt's listing of a role's library skills (7.56.00), which harness/role_tools.py and converse_loop.py import, and the orchestration compiler (a development step) for the Kiro configs' prompts."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The skills library's read_skill and the system prompt's listing of a role's library skills (7.56.00), which harness/role_tools.py and converse_loop.py import, and the orchestration compiler (a development step) for the Kiro configs' prompts."
     },
     {
       "key": "lambda/engineering/runtime/harness/review_tools.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. The patch readers' read_patch and the reviewers' write_review and finish rule (7.54.00), which harness/role_tools.py, tools.py, converse_loop.py and main.py import."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. The patch readers' read_patch and the reviewers' write_review and finish rule (7.54.00), which harness/role_tools.py, tools.py, converse_loop.py and main.py import."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/caching.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. Prompt caching (8.00.00): the Converse loop's cache points, by the models whose Amazon Bedrock card says they take them, and the prompt's token count with its cache reads and writes, which harness/converse_loop.py imports; runtime/test/test_engineering_prompt_caching.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/stream.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. ConverseStream (8.00.00): a model call streamed and rebuilt in Converse's shape, with its idle and overall bounds, which harness/converse_loop.py and main.py import; runtime/test/test_engineering_harness_stream.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/compaction.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. Compaction (8.00.00): the conversation summarised inside the session near the input budget, which harness/converse_loop.py imports; runtime/test/test_engineering_harness_compaction.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/read_pages.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. Paged reads (8.00.00): read_file's offset and limit, a page that stops early naming the offset to read on from, which harness/tools.py imports; runtime/test/test_engineering_paged_reads.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/command_output.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. A long command output (8.00.00): its head and tail shown, the whole stream fetched from the runner's agent API and written to the agent's own output file for read_file, which harness/tools.py imports; runtime/test/test_engineering_paged_reads.py drives it."
+    },
+    {
+      "key": "lambda/engineering/runtime/harness/file_edit.py",
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. edit_file (8.00.00): one file of the checkout changed by replacing exact text, on write_file's path rules, which harness/tools.py imports; runtime/test/test_engineering_edit_file.py drives it."
     },
     {
       "key": "lambda/engineering/runtime/outputs.py::PATCH_READERS",
@@ -282,7 +302,7 @@
     },
     {
       "key": "lambda/engineering/benchmark/candidate.py",
-      "reason": "A role's skill version as a benchmark candidate (6.29.00): run by the benchmark step for a coach's proposal and the measured runs of the role skills, neither of which lands before phase 3/5 (docs/autonomous-engineering.md, Evaluation); scripts/vulture_whitelist.py names it, and benchmark/test/test_skill_candidate.py drives it on the shipped cases."
+      "reason": "A role's skill version as a benchmark candidate (6.29.00): since 8.00.00 run by the coach's benchmark session inside an agent's MicroVM (runtime/harness/benchmark_cmd.py, on the session's Bedrock client) and by the operator's benchmark/drive.py, never in a Lambda; benchmark/test/test_skill_candidate.py drives it on the shipped cases."
     },
     {
       "key": "lambda/engineering/skills/store.py::SkillStore.seed_shared",
@@ -290,15 +310,15 @@
     },
     {
       "key": "lambda/engineering/runtime/harness/workspace.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
     {
       "key": "lambda/engineering/runtime/harness?board_client.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. (The key's ? stands for the / so the path is not read as an AWS secret key by the commit hook's scanner.)"
     },
     {
       "key": "lambda/engineering/runtime/harness/broker_client.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. Its client of the broker's function URL (7.02.00), which only harness/main.py imports."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. Its client of the broker's function URL (7.02.00), which only harness/main.py imports."
     },
     {
       "key": "lambda/engineering/runtime/harness/skills.py::Skill.system_prompt",
@@ -373,12 +393,8 @@
       "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
     },
     {
-      "key": "lambda/engineering/knowledge/understand.py",
-      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4). understand_package is that entry, no template handler names it; lambda/engineering/knowledge/test runs it."
-    },
-    {
       "key": "lambda/engineering/knowledge/mapper.py",
-      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py imports. lambda/engineering/knowledge/test runs it."
+      "reason": "The map step as one model call per shard (map_shard on the mapper agent's own model, 8.00.00 G252): no Lambda runs it, since the Understand flow's mapper agent maps in its own session with its tools (write_notes) and the run's end drafts the packs (runtime/understand_end.py); knowledge/understand.py's understand_package, its last caller, is gone (8.00.00). lambda/engineering/knowledge/test runs it."
     },
     {
       "key": "lambda/engineering/knowledge/notes.py::*",
@@ -386,7 +402,7 @@
     },
     {
       "key": "lambda/engineering/knowledge/shards.py",
-      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py and its modules import. lambda/engineering/knowledge/test runs it."
+      "reason": "The map step's shards and their budget: shipped in the agents' images, where the harness holds a mapper to its shard's time (runtime/harness/knowledge_tools.py), and imported by knowledge/mapper.py; no Lambda loads it (knowledge/understand.py names its Entry for the type checker only). lambda/engineering/knowledge/test runs it."
     },
     {
       "key": "lambda/engineering/knowledge/workspaces.py::*",
@@ -409,16 +425,12 @@
       "reason": "The orchestration templates' compiler, validator and command line (npm run orchestration:validate, compile, promote-pending, run, calibrate: python -m engineering.orchestration from voc-datalake/lambda), a development step that scripts/validate.sh runs and no Lambda does; bundle.py, the bundle's reader, is the seam the harness takes its skills from (7.50.00's runtime work), and assertions.py the board's evaluator of a step's assertions. lambda/engineering/orchestration/test runs every module."
     },
     {
-      "key": "lambda/engineering/benchmark/cases.py",
-      "reason": "The benchmark's voc-bench/1 cases, loaded by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5): a module only benchmark/runner.py imports until then. lambda/engineering/benchmark/test loads the shipped cases (voc-datalake/templates/orchestration/evals/)."
+      "key": "lambda/engineering/benchmark/cases.py::*",
+      "reason": "Since 8.00.00 the Lambdas load a case (load_case: the Agents API checks a connection's own case before it stores it, benchmark/exchange.py checked_case; the runtime's benchmark step reads ROLE_OF and BenchmarkError); the rest of the module (load_suite, suite_directories, a check's protects and permits, a finding's match) is the benchmark session's, run inside an agent's MicroVM (runtime/harness/benchmark_cmd.py, exchange.suite_for, the images' /opt/voc/evals) and by the operator's benchmark/drive.py, which the Lambda graph cannot see. lambda/engineering/benchmark/test runs it on the shipped cases."
     },
     {
-      "key": "lambda/engineering/benchmark/runner.py",
-      "reason": "The benchmark's runner, called by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it on the shipped cases."
-    },
-    {
-      "key": "lambda/engineering/benchmark/gate.py",
-      "reason": "The benchmark gate for a skill version, decided by the benchmark step the coach's proposals go through and recorded with SkillStore.record_benchmark; it lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it end to end."
+      "key": "lambda/engineering/benchmark/runner.py::*",
+      "reason": "Since 8.00.00 the runtime's benchmark step reads the scorecards (CaseResult, Scorecard: benchmark/gate.py decide, benchmark/exchange.py read_result); the runner itself (run_suite, run_case, a patch read and applied, a check run) runs only in the benchmark session inside an agent's MicroVM, each check as code without network (runtime/harness/benchmark_cmd.py), and in the operator's benchmark/drive.py, which the Lambda graph cannot see. lambda/engineering/benchmark/test runs it on the shipped cases."
     },
     {
       "key": "lambda/engineering/benchmark/drive.py",
@@ -438,7 +450,7 @@
     },
     {
       "key": "lambda/engineering/workspace/layout.py::agent_shard_key",
-      "reason": "Used by knowledge/understand.py, where the mapper writes its notes: the Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4)."
+      "reason": "A mapper's notes key as the layout builds it: the harness writes them in the agent's MicroVM (runtime/harness/role_tools.py shard_key, the image's own copy of the rule), and the run end's tests build their fixtures' keys with it; knowledge/understand.py's understand_package, its last production caller, is gone (8.00.00)."
     },
     {
       "key": "lambda/engineering/quality_gate/review.py::MAX_REASONS",
@@ -590,59 +602,59 @@
     },
     {
       "key": "lambda/engineering/codekb/check.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/build.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/cluster.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/files.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/grammars.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/parse.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/resolve.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/tests.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/index/write.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/languages.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/limits.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/query.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/schema.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/text.py",
-      "reason": "The code knowledge base (KB-2, 7.207.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda; no Lambda imports it before KB-3, whose kb_build step and kb_* reads are its first callers and remove these entries. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ drives it."
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
       "key": "lambda/engineering/codekb/eval/run.py",
@@ -798,7 +810,7 @@
     },
     {
       "key": "lambda/engineering/runtime/harness/kiro_listing.py",
-      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/cli.py's entry. A key's Kiro models (7.615.00), listed by harness.py kiro-models (harness/main.py); the runtime reads what it printed with harness/kiro_printed.py."
+      "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry. A key's Kiro models (7.615.00), listed by harness.py kiro-models (harness/main.py); the runtime reads what it printed with harness/kiro_printed.py."
     }
   ]
 }

@@ -697,6 +697,21 @@ def workspace_may_be_written(workspace: WorkspaceScope | None,
     return workspace_active(workspace)
 
 
+#: The job type of a reference read's end notice (shared/job_notices.py, 8.00.00; the SPA's design system section).
+DESIGN_REFERENCE_JOB_TYPE: Final = 'design_reference'
+#: The worker event's field naming who started the read (the settings API's verified caller).
+STARTED_BY_FIELD: Final = 'started_by'
+
+
+def notify_reference_read(event: Mapping[str, Any], ref_id: object, status: object) -> None:
+    """Tell whoever started the read that it ended, on their jobs channel (``{type: 'job', job_id: <ref id>,
+    job_type: 'design_reference', status}``): the page re-reads the references at once instead of on its next poll.
+    Best effort: never raises, and a no-op without a starter or the Event API (shared/realtime.py)."""
+    from shared import job_notices  # at first use: only a read that ended tells anyone
+
+    job_notices.notify(event.get(STARTED_BY_FIELD), ref_id, status, job_type=DESIGN_REFERENCE_JOB_TYPE)
+
+
 def process_reference_event(table: Any, event: Mapping[str, Any],
                             make_deps: Callable[[WorkspaceScope | None, object], ProcessDeps], *,
                             workspace_active: Callable[[WorkspaceScope], bool] | None = None) -> dict:
@@ -726,9 +741,11 @@ def process_reference_event(table: Any, event: Mapping[str, Any],
         now = now_iso()
         record_outcome(table, str(ref_id), error_outcome(str(exc), now), now, workspace=workspace)
         logger.warning('Design reference refresh not started: a collaborator is unavailable')
+        notify_reference_read(event, ref_id, 'error')
         return {'status': 'error'}
     outcome = process_reference(table, item, deps)
     logger.info('Design reference processed', extra={'kind': item.get('kind'), 'status': outcome['status']})
+    notify_reference_read(event, ref_id, outcome['status'])
     return {'status': outcome['status']}
 
 

@@ -184,9 +184,10 @@ function sessionRates(scope: Construct): Record<string, string> {
 
 /**
  * `-c engineeringModelPrices='{"<model id>":{"input":…,"output":…,"cacheRead"?:…,"cacheWrite"?:…},…}'` (USD per million
- * tokens, 7.50.00): each model's price over runtime/caps.py DEFAULT_TOKEN_PRICES (the Price List API's, read
- * 2026-11-16), so a run's cost cap and its flow's budget bound model spend. `{}` by default: the defaults. A model
- * with no price is priced at the dearest listed (caps.py TokenPrices), never left out.
+ * tokens, 7.50.00): each model's price over runtime/caps.py DEFAULT_TOKEN_PRICES (8.00.00: every model
+ * lambda/shared/model_prices.py prices, from the AWS Price List API's figures), so a run's cost cap and its flow's
+ * budget bound model spend. `{}` by default: the defaults. A model with no price is priced at the dearest figure of
+ * each part listed (caps.py TokenPrices), never left out.
  */
 export function modelPrices(scope: Construct): Record<string, Record<string, string>> {
   const usage = `Use -c ${MODEL_PRICES_CONTEXT}='{"global.anthropic.claude-sonnet-5-5":{"input":"2","output":"10"}}' (USD per million tokens, 0 to ${MAX_USD_PER_MILLION_TOKENS}, at most 12 digits after the point; input and output, optionally cacheRead and cacheWrite).`;

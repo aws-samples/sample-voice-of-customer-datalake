@@ -66,8 +66,8 @@ Exact pins worth knowing (not holds; Dependabot still proposes their minor and p
   `--require-hashes --no-deps` into the engineering images (`install-kb.sh`); `requirements-dev.txt` holds the same
   pins (`lambda/engineering/runtime/test/test_engineering_kb_images.py` holds the two files equal). **Approved by the owner on 2026-11-26** (the binding
   and the grammars), with the owner's rule of 2026-11-28 for the versions: the newest release that ships a wheel for
-  every target and is past the 7-day cooldown. The code knowledge base's indexer parses untrusted code with them (planned to run as `code`,
-  without network, in a coordinator step, `kb_build`), so a release is taken deliberately: read its changelog, update the three hash lists, run
+  every target and is past the 7-day cooldown. The code knowledge base's indexer parses untrusted code with them (run as `code`, without
+  network, in every run's coordinator step `kb_build`: [code-knowledge-base.md](code-knowledge-base.md#in-a-run)), so a release is taken deliberately: read its changelog, update the three hash lists, run
   `lambda/engineering/codekb/test` and the images' `kb.py check` (each grammar loads with the binding and parses), and
   rebuild the four images.
 - `@aws-sdk/client-ssm` (`voc-datalake/package.json`, Apache-2.0) is pinned exactly at

@@ -103,6 +103,7 @@ from engineering.connectors.router import HostRouter
 from engineering.connectors.upstream_records import UpstreamRecords
 from engineering.connectors.write_policy import WriteRefused
 from engineering.freeze import write_refusal
+from engineering.run_pages import FRONTEND_URL_ENV, RunPages
 from engineering.runtime.interface import MAX_ATTEMPT
 from engineering.workspace.store import WorkspaceStore
 from shared.engineering_agents import ENGINEERING_TABLE_ENV
@@ -124,7 +125,11 @@ MAX_BODY_CHARS: Final = 6 * 1024 * 1024
 MAX_TEXT: Final = 65_536
 MAX_NAME: Final = 1024
 _READ_KINDS: Final[Mapping[str, ReadKind]] = {
-    'file': 'file', 'history': 'history', 'issue': 'issue', 'pull_request': 'pull_request'}
+    'file': 'file', 'history': 'history', 'issue': 'issue', 'pull_request': 'pull_request',
+    # (8.00.00, G248: a page of the repository's pull requests, a map's pr_pages/<n> shard)
+    'pull_requests': 'pull_requests',
+    # (8.00.00: a page of the changed files of the pull request the run reviews, a map's pr_files/<n> shard)
+    'pull_request_files': 'pull_request_files'}
 _COMMENT_TARGETS: Final[Mapping[str, CommentTarget]] = {'issue': 'issue', 'pull_request': 'pull_request'}
 #: The stores the run's record, the GO ledger, the patches and the dial live in (set by engineering-broker.ts).
 TABLE_ENV: Final = ENGINEERING_TABLE_ENV
@@ -257,12 +262,11 @@ def _read(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[st
 
 
 def _post_comment(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[str, object]:
-    _keys(args, {'on', 'number', 'body'}, _ATTEMPT)
-    number = args['number']
-    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
-        raise BadRequest('number is a positive integer.')
-    url = broker.post_comment(caller, _choice(args, 'on', _COMMENT_TARGETS), number, _text(args, 'body', MAX_TEXT),
-                              _attempt(args))
+    """``{on, number?, body, attempt?}``: ``{"url"}``. (8.00.00) ``number`` may be left out on a pull request: the
+    broker comments on the one the run reviews, from its record; an issue's is named."""
+    _keys(args, {'on', 'body'}, _ATTEMPT | {'number'})
+    url = broker.post_comment(caller, _choice(args, 'on', _COMMENT_TARGETS), _optional_number(args, 'number'),
+                              _text(args, 'body', MAX_TEXT), _attempt(args))
     return {'url': url}
 
 
@@ -331,18 +335,27 @@ def _reactions(broker: Broker, caller: Caller, args: Mapping[str, object]) -> di
 
 
 
+def _optional_number(args: Mapping[str, object], key: str) -> int | None:
+    """``args[key]`` when it is a whole number from 1 below 2**31, None when left out; ``BadRequest`` otherwise."""
+    value = args.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value < 2 ** 31:
+        raise BadRequest(f'{key} is a positive integer.')
+    return value
+
+
 def _head(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[str, object]:
-    """``{connection, repository, branch, issue?}`` (voc-engineering-start's alone): ``{"commit", "issue": {number,
-    state} | null}``, the state null when the repository has no such issue."""
-    _keys(args, {'connection', 'repository', 'branch'}, frozenset({'issue'}))
+    """``{connection, repository, branch, issue?, pull_request?}`` (voc-engineering-start's alone): ``{"commit",
+    "issue": {number, state} | null, "pull_request": {number, state, head_commit, base} | null}``, the issue's state
+    null when the repository has no such issue, and the pull request null when it has no such pull request (8.00.00,
+    a review run's start)."""
+    _keys(args, {'connection', 'repository', 'branch'}, frozenset({'issue', 'pull_request'}))
     connection = _text(args, 'connection', MAX_NAME)
     if not CONNECTION_ID.fullmatch(connection):
         raise BadRequest('connection is a connection id.')
-    issue = args.get('issue')
-    if issue is not None and (isinstance(issue, bool) or not isinstance(issue, int) or not 0 < issue < 2 ** 31):
-        raise BadRequest('issue is a positive integer.')
     return broker.head(caller, connection, _text(args, 'repository', MAX_NAME), _text(args, 'branch', MAX_NAME),
-                       issue if isinstance(issue, int) else None)
+                       _optional_number(args, 'issue'), _optional_number(args, 'pull_request'))
 
 
 def _push_approved_docs(broker: Broker, caller: Caller, args: Mapping[str, object]) -> dict[str, object]:
@@ -471,13 +484,14 @@ def host_router(parameter_prefix: str) -> HostRouter:
 
 @lru_cache(maxsize=1)
 def broker_for(parameter_prefix: str, table: str = '', bucket: str = '', aggregates: str = '',
-               agents: str = '', token_prefix: str = '') -> Broker:
+               agents: str = '', token_prefix: str = '', frontend_url: str = '') -> Broker:
     """The container's broker (one, so its credentials and tokens stay warm): the GitHub client over the
     connections under ``parameter_prefix``, and the run's records, the patches and the dial in ``table``, ``bucket``
     and ``aggregates`` (``UNCONNECTED`` while any is unnamed), the CI attestations in ``agents`` (none attested while
     it is unnamed); no connector without a prefix. Since 7.57.00 every connection's kind and a fork's upstream (the
     credentials), and the upstream pull requests' records; since 7.60.00 the fine-grained connections' write tokens
-    under ``token_prefix`` ('' for none: their pushes and pull requests are refused)."""
+    under ``token_prefix`` ('' for none: their pushes and pull requests are refused); since 8.00.00 the web app at
+    ``frontend_url``, whose run page the run's pull request names for its report ('' for none: it names none)."""
     if not parameter_prefix:
         return Broker(None)
     host = host_router(parameter_prefix)
@@ -497,7 +511,8 @@ def broker_for(parameter_prefix: str, table: str = '', bucket: str = '', aggrega
                             docs=ApprovedDocsRecords(approved_docs(get_dynamodb_client(), table, workspace)),
                             docs_writes=DocsClaims(get_dynamodb_client(), table), upstream=upstream,
                             upstream_ledger=UpstreamRecords(get_dynamodb_client(), table), write_tokens=tokens,
-                            token_writes=host if tokens is not None else None))
+                            token_writes=host if tokens is not None else None,
+                            run_pages=RunPages(frontend_url) if frontend_url else None))
 
 
 def approved_docs(client: Any, table: str, workspace: WorkspaceStore) -> Any:
@@ -519,7 +534,8 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         return handle(event, environ.get(ROLE_NAME_PATTERN_ENV, ''), account,
                       broker_for(environ.get(PARAMETER_PREFIX_ENV, ''), environ.get(TABLE_ENV, ''),
                                  environ.get(BUCKET_ENV, ''), environ.get(AGGREGATES_ENV, ''),
-                                 environ.get(CONNECTIONS_TABLE_ENV, ''), environ.get(WRITE_TOKENS_PREFIX_ENV, '')),
+                                 environ.get(CONNECTIONS_TABLE_ENV, ''), environ.get(WRITE_TOKENS_PREFIX_ENV, ''),
+                                 environ.get(FRONTEND_URL_ENV, '')),
                       (environ.get(RUNTIME_ROLE_NAME_ENV, ''), environ.get(RUNTIME_FUNCTION_ENV, '')),
                       (environ.get(START_ROLE_NAME_ENV, ''), environ.get(START_FUNCTION_ENV, '')),
                       scope_of_run_here if environ.get(TABLE_ENV) else None)

@@ -7,7 +7,9 @@
  * own reason is shown when it refuses.
  *
  * Editing a connection keeps its stored credential when the key or token is left empty, unless the host, the
- * repository or the App's ids change: those are stored with the credential, so it is needed again.
+ * repository or the App's ids change: those are stored with the credential, so it is needed again. A GitLab
+ * connection's instance (gitlab.com, or since 8.00.00 a self-managed GitLab's public DNS name) is named when it is
+ * created and never changes.
  *
  * @module pages/Agents/connectionRules
  */
@@ -43,6 +45,8 @@ const GITLAB_TOKEN = /^glpat-[A-Za-z0-9_.-]{20,300}$/
 export interface ConnectionForm {
   host: ConnectionHost
   connectionId: string
+  /** (8.00.00) A GitLab connection's instance, named when it is created ('' for gitlab.com). */
+  gitlabHost: string
   repository: string
   defaultBranch: string
   appId: string
@@ -53,7 +57,7 @@ export interface ConnectionForm {
 
 /** A new connection's form: GitHub, nothing typed, the branch `main`. */
 export const EMPTY_CONNECTION_FORM: Readonly<ConnectionForm> = {
-  host: 'github', connectionId: '', repository: '', defaultBranch: 'main', appId: '', installationId: '',
+  host: 'github', connectionId: '', gitlabHost: '', repository: '', defaultBranch: 'main', appId: '', installationId: '',
   privateKey: '', token: '',
 }
 
@@ -64,8 +68,45 @@ export type ConnectionField = Exclude<keyof ConnectionForm, 'host'>
 export type ConnectionIssue =
   | 'connectionId' | 'repository' | 'repositoryGitlab' | 'defaultBranch' | 'appId' | 'installationId'
   | 'privateKeyEmpty' | 'privateKeyNeeded' | 'privateKey' | 'privateKeyLarge'
-  | 'tokenEmpty' | 'tokenNeeded' | 'token'
+  | 'tokenEmpty' | 'tokenNeeded' | 'token' | 'gitlabHost'
 export type ConnectionIssues = Partial<Record<ConnectionField, ConnectionIssue>>
+
+/** A GitLab instance as typed: its name, or its https address (port 443 at most, no path, query or user name). */
+const INSTANCE_ADDRESS = /^(?:https:\/\/)?([^/?#@:\s]+)(?::443)?\/?$/i
+const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+/** A DNS name's longest. */
+const MAX_HOST = 253
+/**
+ * The domains no instance is under (lambda/engineering/connectors/gitlab_instance.py RESERVED_SUFFIXES): special-use and
+ * private ones, and the AWS and Kiro service domains an agent's session reaches on its own.
+ */
+const RESERVED_SUFFIXES = ['localhost', 'localdomain', 'local', 'internal', 'test', 'invalid', 'example', 'arpa', 'onion',
+  'amazonaws.com', 'on.aws', 'api.aws', 'kiro.dev']
+
+/** A DNS name of at least two labels, the last starting with a letter (so no IP address is ever one). */
+function isDnsName(name: string): boolean {
+  const labels = name.split('.')
+  return name.length <= MAX_HOST && labels.length >= 2 && labels.every((label) => DNS_LABEL.test(label))
+    && /^[a-z]/.test(labels.at(-1) ?? '')
+}
+
+const isReserved = (name: string): boolean =>
+  RESERVED_SUFFIXES.some((suffix) => name === suffix || name.endsWith(`.${suffix}`))
+
+/**
+ * (8.00.00) The GitLab instance `text` names, as the server stores it (a lower-case DNS name; the server also resolves
+ * it, to public addresses only), or null when it is not one: an IP address, a reserved or service domain, another
+ * scheme or port, a path or a user name.
+ */
+export function gitlabInstance(text: string): string | null {
+  const name = (INSTANCE_ADDRESS.exec(text.trim())?.[1] ?? '').toLowerCase().replace(/\.$/, '')
+  return isDnsName(name) && !isReserved(name) ? name : null
+}
+
+/** Whether a save names the GitLab instance: a new connection, or one that becomes a GitLab one (8.00.00); a stored
+ *  GitLab connection's instance never changes. */
+export const instanceEditable = (existing: EngineeringConnection | null): boolean =>
+  existing === null || existing.host !== 'gitlab'
 
 /** `owner/name` as GitHub names a repository. */
 export function isRepository(text: string): boolean {
@@ -141,16 +182,33 @@ export function connectionIssues(form: ConnectionForm, existing: EngineeringConn
   if (!isBranchName(form.defaultBranch.trim())) issues.defaultBranch = 'defaultBranch'
   const needed = credentialNeeded(form, existing)
   if (!gitlab) return { ...issues, ...appIssues(form, existing, needed) }
+  return { ...issues, ...gitlabIssues(form, existing, needed) }
+}
+
+/** A GitLab form's own issues: its instance (8.00.00: optional, gitlab.com when left empty, checked only while it may
+ *  still be named) and its token. */
+function gitlabIssues(form: ConnectionForm, existing: EngineeringConnection | null, needed: boolean): ConnectionIssues {
+  const issues: ConnectionIssues = {}
+  if (instanceEditable(existing) && form.gitlabHost.trim() !== '' && gitlabInstance(form.gitlabHost) === null) {
+    issues.gitlabHost = 'gitlabHost'
+  }
   const token = tokenIssue(form.token.trim(), existing, needed)
   return token === undefined ? issues : { ...issues, token }
 }
 
+/** The GitLab request's instance, sent only while it may be named and when one was typed (8.00.00). */
+function instanceField(form: ConnectionForm, existing: EngineeringConnection | null): { gitlab_host?: string } {
+  const instance = instanceEditable(existing) ? gitlabInstance(form.gitlabHost) : null
+  return instance === null ? {} : { gitlab_host: instance }
+}
+
 /** The request for a form with no issues: trimmed, with the credential only when a key or a token was entered. */
-export function connectionRequest(form: ConnectionForm): ConnectionRequest {
+export function connectionRequest(form: ConnectionForm, existing: EngineeringConnection | null = null): ConnectionRequest {
   const fields = { repository: form.repository.trim(), default_branch: form.defaultBranch.trim() }
   if (form.host === 'gitlab') {
     const token = form.token.trim()
-    return token === '' ? { host: 'gitlab', ...fields } : { host: 'gitlab', ...fields, credential: { token } }
+    const gitlab = { ...fields, ...instanceField(form, existing) }
+    return token === '' ? { host: 'gitlab', ...gitlab } : { host: 'gitlab', ...gitlab, credential: { token } }
   }
   const key = normalisedKey(form.privateKey)
   if (key === '') return { host: 'github', ...fields }
@@ -161,8 +219,11 @@ export function connectionRequest(form: ConnectionForm): ConnectionRequest {
 }
 
 const DAY_MS = 86_400_000
-/** A token this close to its expiry, or closer, is shown as expiring soon. */
-export const EXPIRY_WARNING_DAYS = 30
+/**
+ * A token this close to its expiry, or closer, is shown as expiring soon: the rotation reminder's 14 days (8.00.00, the
+ * owner's decision; a GitLab token's was 30), as readiness and the fine-grained tokens have it.
+ */
+export const EXPIRY_WARNING_DAYS = 14
 
 /** How a GitLab token's expiry reads on `today` (`YYYY-MM-DD`): none known, fine, soon (within
  *  {@link EXPIRY_WARNING_DAYS}) or past (a token stops working on its expiry day). */

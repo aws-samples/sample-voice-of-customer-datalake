@@ -21,15 +21,21 @@ prefix read-only and clones ``/mnt/voc-cache/<commit>/g<N>/repo.git`` (``runtime
 
 The filler (``cache.py``) and the runtime's check of an entry (``runtime/checkout_cache.py``) share these rules: the
 inputs' shapes, the generations, the keys, the claim's row, the size caps and the manifest. Nothing here does IO.
+
+The dependency caches (``deps_fill.py``, layout in ``deps_layout.py``) sit beside the checkouts, one entry per
+(connection, lockfile hash, generation): ``engineering/cache/<connection>/deps/<lockfile hash>/g<N>/``, its
+``LOCKFILE``, its ``store/`` and its ``READY`` last; their keys, claim rows, caps and manifest are here too.
 """
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
 
+from engineering.connectors import deps_layout
 from engineering.connectors.connections import CONNECTION_ID
 from engineering.connectors.identity import current_ws
 from engineering.runtime.checkout import COMMIT_RE, GIT_DIR, check_generation
@@ -158,4 +164,90 @@ def manifest(connection: str, repository: str, commit: str, generation: int, fil
                   for entry in listed],
         'bytes': sum(entry.size for entry in listed),
         'written_at': datetime.fromtimestamp(written_at, UTC).strftime(WRITTEN_AT_FORMAT),
+    }, sort_keys=True, separators=(',', ':')).encode()
+
+
+# --- the dependency caches (deps_layout.py: the names the gate's reader shares) -------------------------------------
+
+#: The most files one dependency entry may hold, their bytes all together, and one artifact's (a larger one, say an
+#: accelerator library's wheel, refuses the entry: the gate then installs online, as without a cache). The filler
+#: downloads at most ``deps_fill.DOWNLOADS`` at once into the function's 3 GB of scratch, so one each is bounded.
+MAX_DEPS_FILES: Final = 20_000
+MAX_DEPS_BYTES: Final = 2 * 1024 * _MB
+MAX_ARTIFACT_BYTES: Final = 256 * _MB
+#: A dependency fill's claim row, in the connection's claim partition beside its checkouts'.
+DEPS_CLAIM_KEY: Final = 'DEPS#{lockfile}#G#{generation}'
+#: A path under an entry's ``store/``: plain segments of these characters (no ``..``, no ``/`` at either end).
+_STORE_PATH_RE: Final = re.compile(r'[A-Za-z0-9_+-][A-Za-z0-9._+-]*(?:/[A-Za-z0-9_+-][A-Za-z0-9._+-]*)*\Z')
+
+
+def check_deps_entry(connection: str, lockfile_hash: str, generation: int, kind: str) -> None:
+    """Refuse a connection id off a stored connection's shape, a lockfile hash that is not a sha256, a generation off
+    its shape or a kind the caches do not make."""
+    if not CONNECTION_ID.fullmatch(connection):
+        raise EntryRefused('the connection is not a connection id (lower-case letters, digits and "-")')
+    if not deps_layout.LOCKFILE_HASH_RE.match(lockfile_hash):
+        raise EntryRefused('the lockfile hash is not a sha256 (64 lower-case hexadecimal characters)')
+    if kind not in deps_layout.KINDS:
+        raise EntryRefused(f'a dependency cache is one of {sorted(deps_layout.KINDS)}')
+    try:
+        check_generation(generation)
+    except ValueError as refused:
+        raise EntryRefused(str(refused)) from None
+
+
+def deps_prefix(connection: str, lockfile_hash: str, generation: int, kind: str) -> str:
+    """``engineering/cache/<connection>/deps/<lockfile hash>/g<N>/``, after ``check_deps_entry``."""
+    check_deps_entry(connection, lockfile_hash, generation, kind)
+    return f'{CACHE_PREFIX}{connection}/{deps_layout.entry_relative(lockfile_hash, generation)}'
+
+
+def deps_ready_key(connection: str, lockfile_hash: str, generation: int, kind: str) -> str:
+    return f'{deps_prefix(connection, lockfile_hash, generation, kind)}{deps_layout.READY}'
+
+
+def deps_lockfile_key(connection: str, lockfile_hash: str, generation: int, kind: str) -> str:
+    return f'{deps_prefix(connection, lockfile_hash, generation, kind)}{deps_layout.LOCKFILE}'
+
+
+def deps_store_key(connection: str, lockfile_hash: str, generation: int, kind: str, path: str) -> str:
+    """The key of ``path`` under the entry's ``store/``: never one that leaves it."""
+    if not _STORE_PATH_RE.match(path):
+        raise EntryRefused('a cached artifact is a plain path inside the entry\'s store')
+    return f'{deps_prefix(connection, lockfile_hash, generation, kind)}{deps_layout.STORE_DIR}/{path}'
+
+
+def deps_claim_key(connection: str, lockfile_hash: str, generation: int, kind: str) -> dict[str, dict[str, str]]:
+    """A dependency fill's claim row (low-level form): one per (connection, lockfile hash, generation)."""
+    check_deps_entry(connection, lockfile_hash, generation, kind)
+    return {'pk': {'S': CLAIM_PARTITION.format(ws=current_ws(), connection=connection)},
+            'sk': {'S': DEPS_CLAIM_KEY.format(lockfile=lockfile_hash, generation=generation)}}
+
+
+def check_deps_size(files: Sequence[EntryFile]) -> int:
+    """The entry's total size, or ``EntryRefused`` past ``MAX_DEPS_FILES`` or ``MAX_DEPS_BYTES``."""
+    if len(files) > MAX_DEPS_FILES:
+        raise EntryRefused(f'the lock file names more than {MAX_DEPS_FILES} artifacts')
+    total = sum(entry.size for entry in files)
+    if total > MAX_DEPS_BYTES:
+        raise EntryRefused(f'the lock file\'s artifacts are {-(-total // _MB)} MB, over the dependency cache\'s cap '
+                           f'of {MAX_DEPS_BYTES // _MB} MB')
+    return total
+
+
+def deps_manifest(connection: str, lockfile_hash: str, generation: int, kind: str, files: Sequence[EntryFile],
+                  written_at: float) -> bytes:
+    """A dependency entry's ``READY``: the format, the connection, the lock file's hash and kind, the generation,
+    every artifact under ``store/`` with its size and sha256, the total, when it was written and until when it is
+    used (``deps_layout.usable_until``). Sorted, so one entry always has one manifest."""
+    check_deps_entry(connection, lockfile_hash, generation, kind)
+    listed = sorted(files, key=lambda entry: entry.path)
+    return json.dumps({
+        'format': deps_layout.DEPS_MANIFEST_FORMAT, 'connection': connection, 'lockfile': lockfile_hash,
+        'kind': kind, 'generation': generation,
+        'files': [{'path': f'{deps_layout.STORE_DIR}/{entry.path}', 'size': entry.size, 'sha256': entry.sha256}
+                  for entry in listed],
+        'bytes': sum(entry.size for entry in listed),
+        'written_at': datetime.fromtimestamp(written_at, UTC).strftime(WRITTEN_AT_FORMAT),
+        'usable_until': deps_layout.usable_until(written_at),
     }, sort_keys=True, separators=(',', ':')).encode()

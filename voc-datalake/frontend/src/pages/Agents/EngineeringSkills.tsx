@@ -13,6 +13,10 @@
  * of the query (`?connection=`), so a view can be shared and Back returns from a version to the history, and from a
  * role to the scope's roles. The sheets are this page's, over the history.
  *
+ * A connection's scope also lists its own **Benchmark cases** under its roles (8.00.00, BenchmarkCases.tsx): the
+ * `voc-bench/1` cases a coach's version for that connection is measured on beside the shipped ones. The tab itself is
+ * only an engineering administrator's (Agents.tsx, useAgentsAdmin.ts `useEngineeringAdmin`), as the routes are.
+ *
  * Beside the roles, the **Library** (7.56.00, `/agents/skills/library`, SkillLibrary.tsx): the default skills the
  * release ships for the roles to read, the same in every scope, so it has no scope picker.
  *
@@ -29,6 +33,7 @@ import { useConfigStore } from '../../store/configStore'
 import { usePlaceNavigate } from '../../utils/pathPlace'
 import PressedChoices from '../../components/PressedChoices/PressedChoices'
 import { agentsPath, readAgentsAddress } from './agentsPaths'
+import { BenchmarkCases } from './BenchmarkCases'
 import { libraryPath, readLibraryPlace } from './skillLibraryPaths'
 import { SkillLibrary } from './SkillLibrary'
 import { skillsViewOf } from './skillsView'
@@ -170,6 +175,7 @@ export function EngineeringSkills() {
               </>
             )
             : <RolePanel key={`${view.connection}-${view.role}`} view={view} role={view.role} onView={change} />}
+          {view.role === null && view.connection !== '' && <BenchmarkCases key={view.connection} connection={view.connection} />}
         </>
       )}
     </section>

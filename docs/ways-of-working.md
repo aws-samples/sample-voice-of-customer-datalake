@@ -108,6 +108,13 @@ Gated routes (PR/FAQ / PRD only):
 A refused agent step fails with a plain sentence in the run log. A refused MCP call is audited as
 `denied`.
 
+**A person's own memory** (8.00.00, the owner's decision of 2026-12-26). An engineering flow's memory write of scope
+`person` adds a short note of what the run did to the memory of the person who started it, through the memory API
+(`POST /memory`, `shared/memory_run_notes.py`). The same dial decides how it lands
+(`shared/ai_writing.py` `autonomous_write_is_live`): live for a person working AI-driven, else `proposed`, waiting in
+their **Needs review** until they keep or forget it; a way of working that cannot be read is `proposed` too. It is
+never a refusal: a note waiting for its owner changes nothing they use ([memory.md](memory.md#who-writes-what)).
+
 ## Revise from comments
 
 [Revise from comments](document-review.md#revise-from-comments) on a PR/FAQ or PRD is never refused for

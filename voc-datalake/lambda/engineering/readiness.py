@@ -51,7 +51,10 @@ from engineering.runtime.harness.model_choice import (
     RETENTION_MODE,
     RETENTION_REREAD,
     bedrock_model,
+    listed_fable,
+    native_only,
     needs_retention,
+    no_listed_fable,
     not_enabled,
     put_refused,
     recorded_mode,
@@ -204,6 +207,9 @@ class Settings:
     #: (7.617.00) The Kiro model the setting makes each judgement seat on Kiro run: the stored key's listed Fable
     #: (``judgement_fable.applied``'s Kiro choices, without their mark), beneath the role's own choice, as at a start.
     judgement_kiro: Mapping[str, str] = field(default_factory=dict)
+    #: (8.00.00) The stored Kiro key's listed models (none, or not read), whose Fable model a role on Kiro with a Fable
+    #: choice runs (``model_choice.listed_fable``, as its start and launch read it).
+    kiro_listed: tuple[str, ...] = ()
     #: (7.614.00) The retention record as the deployment's retention resource wrote it (``ENGINEERING_FABLE_RETENTION``:
     #: the mode, with a refused put's mark; '' when none is recorded; since 7.616.00 its SSM parameter read for the
     #: request, ``model_choices.request_env``, ``unreadable;code=<code>`` when it cannot be read: ``_fable_retention``
@@ -473,6 +479,10 @@ TOKEN_DOCS: Final = f'{DOCS}#a-fine-grained-token-76000'
 TOKEN_WARN_DAYS: Final = 14
 REPLACE_FIX: Final = ('Its owner replaces the token under Agents → Connections → the repository → Replace token (a '
                         'fine-grained token, this repository only, 90 days or less).')
+#: (8.00.00, G256) Rotating a GitLab connection's project access token: a new one saved over the old.
+GITLAB_REPLACE_FIX: Final = ('An administrator makes a new project access token in the project\'s settings (role '
+                             'Developer; scopes api, read_repository, write_repository; an expiry) and saves it under '
+                             'Agents → Connections → the repository → Edit, then revokes the old one on GitLab.')
 
 
 @dataclass
@@ -511,7 +521,8 @@ def _connection(ctx: _Context) -> Check:
 
 
 def _token_days(ctx: _Context) -> int | None:
-    """A fine-grained connection's token's days left (0 or fewer: expired), None when the row says no usable one."""
+    """A token connection's token's days left (0 or fewer: expired), a fine-grained one's or (8.00.00) a GitLab
+    project access token's; None when the row says no usable one."""
     row = ctx.row or {}
     expires = row.get('token_expires_at')
     if row.get('credential_set') is not True or not isinstance(expires, str):
@@ -539,7 +550,10 @@ def _token_connection(ctx: _Context, where: str) -> Check:
 
 def _write_token(ctx: _Context) -> Check:
     """A fine-grained connection's token (7.60.00): its days left (a warning at ``TOKEN_WARN_DAYS`` or fewer), and that
-    its first push confirms it can write (no write probe: it would be a write, and could start CI)."""
+    its first push confirms it can write (no write probe: it would be a write, and could start CI). Since 8.00.00
+    (G256) a GitLab connection's project access token too (``_gitlab_token``): the rotation reminder."""
+    if ctx.row is not None and str(ctx.row.get('host') or 'github') == 'gitlab':
+        return _gitlab_token(ctx)
     if ctx.row is None or ctx.row.get('connection_kind') != FINE_GRAINED:
         return _not_needed('write_token', 'the connection pushes with no token of a person\'s', TOKEN_DOCS)
     left = _token_days(ctx)
@@ -554,6 +568,26 @@ def _write_token(ctx: _Context) -> Check:
     if left <= TOKEN_WARN_DAYS:
         return Check('write_token', 'warn', f'{when}. {confirm}', REPLACE_FIX, TOKEN_DOCS)
     return Check('write_token', 'pass', f'{when}. {confirm}', '', TOKEN_DOCS)
+
+
+def _gitlab_token(ctx: _Context) -> Check:
+    """(8.00.00, G256) A GitLab connection's project access token, the rotation reminder: its days left from the expiry
+    GitLab reported at its save (``gitlab_api.check_token``, the token's own ``expires_at``, stored on the row: this
+    role never reads the token, so nothing asks GitLab again here), a warning at ``TOKEN_WARN_DAYS`` or fewer, a
+    failure once expired (GitLab stops it on that day: the broker can then neither read nor write the project) or when
+    no expiry is stored. No email: Agents → Connections and Administration's Needs attention say it too."""
+    left = _token_days(ctx)
+    expires = (ctx.row or {}).get('token_expires_at')
+    if left is None:
+        return Check('write_token', 'fail', 'The connection\'s GitLab project access token is not set, or has no '
+                     'expiry stored.', GITLAB_REPLACE_FIX, CONNECTORS_DOCS)
+    if left <= 0:
+        return Check('write_token', 'fail', f'The GitLab project access token expired on {expires}: the agents can '
+                     'neither read nor write the project.', GITLAB_REPLACE_FIX, CONNECTORS_DOCS)
+    when = f'The GitLab project access token expires in {left} day{"s" if left != 1 else ""} (on {expires}).'
+    if left <= TOKEN_WARN_DAYS:
+        return Check('write_token', 'warn', f'{when} Rotate it before then.', GITLAB_REPLACE_FIX, CONNECTORS_DOCS)
+    return Check('write_token', 'pass', when, '', CONNECTORS_DOCS)
 
 
 def _repository(ctx: _Context) -> str:
@@ -919,9 +953,10 @@ def _unreadable_fix(settings: Settings) -> str:
 def _unreadable_said(code: str) -> str:
     """(7.616.00) What an unreadable record means, with the failed read's ``code``: the Agents API refuses Fable
     choices until it can read it; flows already enabled run on the runtime's own record (its last deploy's)."""
-    return (f'the Agents API could not read the data retention record ({code}), so it refuses Fable choices (a '
-            "role's model, a run's model, Enable of a flow whose role picks Fable) until it can; flows already enabled "
-            'run on the record the runtime got at its last deploy. It reads the record again within a minute.')
+    return (f'the Agents API could not read the data retention record ({code}), so it refuses Fable choices on the '
+            "native harness (a role's model, a run's model, Enable of a flow whose role picks Fable) until it can; "
+            'flows already enabled run on the record the runtime got at its last deploy. It reads the record again '
+            'within a minute.')
 
 
 def _retention(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> str | None:
@@ -991,17 +1026,38 @@ def _refused(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> Check | No
 #: (7.614.00) What the check says where the deployment has no retention resource (no native role runs Fable).
 NO_FABLE_ROLE: Final = ('No role here runs Fable 5.2 on the native harness, so this deployment reads no data '
                         'retention mode.')
+#: (8.00.00, the owner's 2026-12-26 "allow it") What the check adds where a role of the flow runs Fable on Kiro (a
+#: person's choice, or the judgement seats' listed Fable): the mode and ``-c engineeringFableRetention`` hold native
+#: Bedrock Fable only, never Fable on Kiro (``model_choices.check``, ``harness_switch.with_model``).
+KIRO_FABLE_NOT_HELD: Final = ("Fable on Kiro (for {roles}) does not depend on this mode or on -c "
+                              "engineeringFableRetention: it runs the Fable model the Kiro key's listing names, under "
+                              "Kiro's terms (the kiro check names it).")
+
+
+def _kiro_fable_said(ctx: _Context) -> str:
+    """(8.00.00) ``KIRO_FABLE_NOT_HELD`` after a detail, for the flow's roles on Kiro whose own choice, else the
+    judgement seats' listed Fable (``Settings.judgement_kiro``), names Fable (``native_only``); '' for none."""
+    settings = ctx.settings
+    roles = [role for role in sorted(flow_roles(ctx.subject.definition) & settings.kiro_roles)
+             if native_only(settings.model_choices.get(role, '') or settings.judgement_kiro.get(role, ''))]
+    return f' {KIRO_FABLE_NOT_HELD.format(roles=", ".join(roles))}' if roles else ''
 
 
 def _fable_retention(ctx: _Context) -> Check:
     """(7.614.00) The account's data retention mode as the deployment recorded it, whatever the flow picks: advice,
     never required (Enable is never held by it; ``bedrock_models`` fails a flow that picks Fable). A warning while it is
     ``inherit``, ``default``, ``unknown`` or a mode the resource does not know (left as found); it passes, saying
-    Fable is refused
-    and how to change that, at an owner's mode (``OWNERS_MODES``) or with the deployment switched off; under the eu
-    scope, or with no mode recorded (no native role runs Fable), it passes saying so. (7.616.00) A record the Agents
-    API could not read (``model_choice.unreadable``) warns with the cause and what to check (``_unreadable_fix``),
-    switched on or off."""
+    Fable on the native harness is refused and how to change that, at an owner's mode (``OWNERS_MODES``) or with the
+    deployment switched off; under the eu scope, or with no mode recorded (no native role runs Fable), it passes saying
+    so. (7.616.00) A record the Agents API could not read (``model_choice.unreadable``) warns with the cause and what
+    to check (``_unreadable_fix``), switched on or off. (8.00.00) Each detail ends saying that Fable on Kiro, where the
+    flow has it, does not depend on the mode (``_kiro_fable_said``)."""
+    found = _fable_retention_found(ctx)
+    return replace(found, detail=f'{found.detail}{_kiro_fable_said(ctx)}')
+
+
+def _fable_retention_found(ctx: _Context) -> Check:
+    """``_fable_retention``'s check of the recorded mode alone (native Bedrock Fable's)."""
     record = ctx.settings.fable_retention
     mode = recorded_mode(record)
     if ctx.settings.inference_scope == 'eu':
@@ -1017,9 +1073,9 @@ def _fable_retention(ctx: _Context) -> Check:
         return Check('fable_retention', 'pass', f'Fable 5.2: data retention recorded as {mode} at the last deploy. '
                      f'{RETENTION_REREAD}', '', MODELS_DOCS)
     if record in OWNERS_MODES or ctx.settings.fable_retention_off:
-        return Check('fable_retention', 'pass', f'Fable 5.2 is refused here while the data retention is {mode}; '
-                     f'nothing to do unless a role should run Fable.{_why(record)} {RETENTION_ADVICE_FIX}', '',
-                     MODELS_DOCS)
+        return Check('fable_retention', 'pass', f'Fable 5.2 on the native harness (Amazon Bedrock) is refused here '
+                     f'while the data retention is {mode}; nothing to do unless a native role should run Fable.'
+                     f'{_why(record)} {RETENTION_ADVICE_FIX}', '', MODELS_DOCS)
     fix = f'{_put_refused_fix(record)} {RETENTION_REREAD}' if put_refused(record) else RETENTION_ADVICE_FIX
     return Check('fable_retention', 'warn', f'Fable 5.2: data retention is {mode}, needs {RETENTION_MODE}.'
                  f'{_why(record)}', fix, MODELS_DOCS)
@@ -1449,6 +1505,10 @@ def _kiro_models(ctx: _Context, on_kiro: list[str]) -> str:
 
 def _kiro_named(settings: Settings, role: str) -> str:
     choice, card = settings.model_choices.get(role, ''), settings.card_models.get(role, '')
+    if choice and native_only(choice):
+        # (8.00.00) a Fable choice on Kiro runs the key's listed Fable name; with none listed its start is refused
+        name = listed_fable(settings.kiro_listed, choice)
+        return f'{role} {name}' if name else f'{role} none ({no_listed_fable(choice)})'
     # (7.617.00) a role's own choice, else the listed Fable the judgement setting makes a seat run, else the card's
     seat = settings.judgement_kiro.get(role, '')
     model = kiro_model(choice, chosen=True) if choice else seat or kiro_model(card)

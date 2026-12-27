@@ -118,13 +118,16 @@ const FlowOutcomeSchema = z.object({ outcome: text, at: maybeText, reason: maybe
 /** The host kinds a connection is on (`lambda/engineering/run_links.py` HOSTS). */
 const RunHostSchema = z.enum(['github', 'gitlab'])
 const LinkNumberSchema = z.number().int().positive()
+/** (8.00.00) A GitLab link's self-managed instance, as its record names it; absent for gitlab.com and GitHub. */
+const LinkInstanceSchema = maybeText.optional()
 /** The issue the run was started from, as its start recorded it (`verified` false: as given); null for none. */
 const IssueLinkSchema = z.object({
   host: RunHostSchema, number: LinkNumberSchema, url: z.string(), verified: z.boolean().catch(false),
+  instance: LinkInstanceSchema,
 }).nullable().catch(null)
 /** The run's draft pull request (a GitLab merge request) as the broker recorded the host's answer; null for none. */
 const PullRequestLinkSchema = z.object({
-  host: RunHostSchema, number: LinkNumberSchema, url: z.string(), head: text, base: text,
+  host: RunHostSchema, number: LinkNumberSchema, url: z.string(), head: text, base: text, instance: LinkInstanceSchema,
 }).nullable().catch(null)
 export type RunIssueLink = NonNullable<z.output<typeof IssueLinkSchema>>
 /**
@@ -192,6 +195,8 @@ const OverviewSchema = z.object({
     issue: IssueLinkSchema.optional().transform((issue) => issue ?? null),
     pull_request: PullRequestLinkSchema.optional().transform((pull) => pull ?? null),
     upstream_pull_request: UpstreamPullRequestSchema.optional().transform((upstream) => upstream ?? null),
+    /** (8.00.00) The run's self-managed GitLab instance, where its links and its pushed change are; null for none. */
+    gitlab_host: maybeText.optional().transform((host) => host ?? null),
     /** (7.51.00) Its cost so far (Learn's apart) against its cap, in USD; null when unsaid. */
     cost_usd: maybeCount.optional().transform((usd) => usd ?? null),
     learn_cost_usd: maybeCount.optional().transform((usd) => usd ?? null),
@@ -340,15 +345,21 @@ export const engineeringRunsKeys = {
 
 const engineeringRunPath = (runId: string, suffix = '') => `/agents/engineering/${encodeURIComponent(runId)}${suffix}`
 
-/** A run's start (`POST /agents/engineering/runs`): a saved engineering flow, on a repository's commit. */
+/**
+ * A run's start (`POST /agents/engineering/runs`): a saved engineering flow, on a repository's commit, or (8.00.00) a
+ * flow that reviews a pull request, on the pull request it names (the server reads it open and runs on its head).
+ */
 export interface StartRunRequest {
   workflow_id: string
   connection: string
-  commit: string
+  /** The commit the run starts from (left out for a review run, which names its pull request instead). */
+  commit?: string
   language: string
   goal: string
   /** The number of the issue the run starts from (left out for none). */
   issue?: number
+  /** (8.00.00) The number of the pull request a review run reviews (only a flow that reviews one takes it). */
+  pull_request?: number
   /** (7.58.00) One model for every role of the run (pages/Agents/modelChoice.ts; left out: each role's own). */
   model?: string
 }

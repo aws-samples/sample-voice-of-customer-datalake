@@ -36,6 +36,7 @@ from shared.logging import logger
 from shared.model_access import AccessStatus, access_status, availability_fields
 from shared.model_capacity import STATUS_MESSAGES, ProbeResult
 from shared.timestamps import now_iso
+from shared.usage_meter import log_image_usage
 
 # Product names of the image models avatar-generation.json may name (identical in every language).
 IMAGE_MODEL_LABELS: Final = {
@@ -176,6 +177,7 @@ def _invoke_probe(model_id: str, region: str, output_format: str) -> tuple[str, 
             'output_format': output_format, 'seed': PROBE_SEED}
     try:
         response = client.invoke_model(modelId=model_id, body=json.dumps(body))
+        log_image_usage(model_id)   # (8.00.00) the test's one image, counted as any (shared/usage_meter.py)
         result = json.loads(response['body'].read())
     except (ClientError, BotoCoreError) as error:
         return _probe_status(error), af.aws_error_code(error)

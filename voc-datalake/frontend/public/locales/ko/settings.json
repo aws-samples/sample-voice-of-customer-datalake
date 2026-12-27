@@ -1163,6 +1163,8 @@
     "modelsBlocked_other": "이 계정에서 호출할 수 없는 AI 모델 {{count, number}}개",
     "tokensToReplace_one": "곧 만료되거나 교체가 필요한 세분화된 토큰 {{count, number}}개",
     "tokensToReplace_other": "곧 만료되거나 교체가 필요한 세분화된 토큰 {{count, number}}개",
+    "gitlabTokensToRotate_one": "14일 이내에 만료되거나 이미 만료된 GitLab 프로젝트 토큰 {{count, number}}개",
+    "gitlabTokensToRotate_other": "14일 이내에 만료되거나 이미 만료된 GitLab 프로젝트 토큰 {{count, number}}개",
     "reviewSources": "소스 확인",
     "openUsers": "사용자 열기",
     "openModels": "AI 모델 열기",

@@ -4,7 +4,7 @@
  * before any call, removing it behind a confirm, the server's own words on a failure (a change that went through but
  * whose record failed included), the models its listing named and the note that their names are unverified; Refresh
  * models (slice D2b-2): asked for and the state read again, held while a listing is under way, the server's words on
- * a refusal, and why a listing read no model.
+ * a refusal, and why a listing read no model; (8.00.00) the state read at once on the listing's pushed end.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event'
 import { createTestQueryClient, renderWithQueryClient } from '@test/query-client'
 import { useConfigStore } from '../../store/configStore'
 import { ApiError } from '../../lib/errors'
+import { deliverNotice } from '../../realtime/hub'
 import type { KiroState } from '../../api/engineeringKiroApi'
 
 const state = vi.fn<() => Promise<KiroState>>()
@@ -179,5 +180,14 @@ describe('the Kiro CLI card', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it("reads the state at once on its listing's pushed end, without waiting for the 15 s read (8.00.00)", async () => {
+    state.mockResolvedValueOnce({ ...STORED, under_way: true }).mockResolvedValue({ ...STORED, under_way: false })
+    renderWithQueryClient(<KiroKeyCard />)
+    await screen.findByText(/Listing this key's models/)
+    act(() => { deliverNotice({ type: 'job', job_id: '01KDK3Q8Z6W9R4T2Y7V5N3M1BC', job_type: 'kiro_models', status: 'listed' }) })
+    await waitFor(() => expect(screen.queryByText(/Listing this key's models/)).toBeNull())
+    expect(state).toHaveBeenCalledTimes(2)
   })
 })

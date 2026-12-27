@@ -3,7 +3,9 @@ version (``knowledge/store.py``), for an administrator to approve on the setup g
 
 At an ended run's retrospective (``handler._retrospect``, after the tenets' draft), for a run whose META names its
 connection and its commit: the packages its map step fanned out (its ``STEP#<map>#fan_out`` rows, as the conductor
-reads them), and for each the done ``mapper`` tasks of that shard. A task's recorded notes keys are read only when they
+reads them; since 8.00.00 a page shard of the history or the pull requests, ``history/<n>`` or ``pr_pages/<n>``, as the
+repository's root ``.``, where its mapper wrote its notes: ``outputs.shard_package``), and for each the done ``mapper``
+tasks of that shard. A task's recorded notes keys are read only when they
 are its own (``own_notes_agent``: the workspace's, the run's, the task's mapper agent's, the run's commit's and the
 shard's package, ``<name>.jsonl``; a key the task recorded, never a listing). Each object is read and its notes parsed
 again (what an agent wrote is data: ``notes.parse_notes`` against the package alone, a note about another package
@@ -11,7 +13,11 @@ dropped; a ``path:line`` citation kept only under the package, any path for the 
 review comment's URL removed, since the run's end holds neither the pages a shard read nor the connection's host).
 Each package's notes are reduced on its latest approved version and published as a draft (``knowledge/refresh.py``
 ``publish_refresh``: author the package's mapper agents, reason ``refresh``, ``built_from`` the run's commit, based on
-the approved version).
+the approved version). Since 8.00.00 the draft also checks the claims it keeps from that version (its people's edits
+included) against the run's commit (``kept_citations_check``: knowledge/understand.py ``citation_check`` on the
+package's listing, ``listing.json``, which its mapper's harness wrote beside its notes and its task recorded,
+runtime/listing.py), so a kept ``path:line`` the commit no longer holds is marked stale for the approver; a package
+with no readable listing (a mapper of an earlier release) is drafted unchecked, as before.
 
 A package with any notes object that cannot be read (missing, over ``MAX_NOTES_BYTES``, refused) is not drafted, since
 a pack missing a shard's notes would drop its claims silently, and is named. A package left with no notes is not
@@ -42,13 +48,15 @@ from engineering.flow.record import ADDED, STEP_PREFIX, board_state
 from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules, Note, NoteBatch, parse_notes
 from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.store import Actor, PackError, PackStore
+from engineering.knowledge.understand import citation_check, listing_sources
 from engineering.knowledge.workspaces import ROOT, Package
 from engineering.rows import get_row, run_pk, run_rows, string_attr
 from engineering.run_overview import MAX_REASON, NEEDS_HUMAN_DETAIL
-from engineering.runtime.outputs import is_repository_level
+from engineering.runtime.listing import LISTING_FILE, MAX_LISTING_BYTES, Listing, read_listing
+from engineering.runtime.outputs import is_repository_level, shard_package
 from engineering.runtime.runs import flow_step
 from engineering.runtime.triage_end import FAILED, ended_meta, on_run_end_stores, run_tasks
-from engineering.workspace.layout import SHA, parse_agent_key
+from engineering.workspace.layout import SHA, AgentKey, parse_agent_key
 from shared.aws import is_conditional_check_failure
 from shared.logging import logger
 
@@ -89,6 +97,8 @@ class _Mapped:
     agents: set[str] = field(default_factory=set)
     #: (the fan-out fix) The mapper tasks that recorded them, named when a note of theirs is dropped.
     tasks: set[str] = field(default_factory=set)
+    #: (8.00.00) The package's listings its mapper tasks recorded (runtime/listing.py), the kept citations' check.
+    listings: list[str] = field(default_factory=list)
 
 
 def added_packages(client: Any, table: str, run_id: str) -> frozenset[str]:
@@ -106,9 +116,12 @@ def added_packages(client: Any, table: str, run_id: str) -> frozenset[str]:
 
 
 def fanned_packages(client: Any, table: str, run_id: str) -> tuple[str, ...]:
-    """The packages the run's map steps fanned out (``board_state``'s reading of the step rows), each once."""
+    """The packages the run's map steps fanned out (``board_state``'s reading of the step rows), each once; a page shard
+    (8.00.00, G248: ``history/<n>``, ``pr_pages/<n>``) as the repository's root, whose notes its mapper wrote
+    (``outputs.shard_package``), never as a package of that name."""
     state = board_state((), run_rows(client, table, current_ws(), run_id, STEP_PREFIX), cap_reached=False)
-    return tuple(dict.fromkeys(shard for shards in state.fanned_out.values() for shard in shards if shard))
+    return tuple(dict.fromkeys(shard_package(shard) for shards in state.fanned_out.values() for shard in shards
+                               if shard))
 
 
 def own_notes_agent(key: str, task: Task, run_id: str, commit: str) -> str | None:
@@ -121,23 +134,41 @@ def own_notes_agent(key: str, task: Task, run_id: str, commit: str) -> str | Non
     parsed = parse_agent_key(key)
     if parsed is None or not parsed.name.endswith('.jsonl'):
         return None
+    return parsed.agent if _tasks_own(parsed, task, run_id, commit) else None
+
+
+def _tasks_own(parsed: AgentKey, task: Task, run_id: str, commit: str) -> bool:
+    """A parsed agent key is under the task's mapper agent (a ``mapper-`` agent when the board recorded none), in the
+    workspace's run, at the run's commit and under the task's package."""
     agent_ok = parsed.agent == task.launched_agent if task.launched_agent else parsed.agent.startswith(f'{MAPPER}-')
-    own = (parsed.ws, parsed.run_id, parsed.sha, parsed.package) == (current_ws(), run_id, commit, task.shard)
-    return parsed.agent if agent_ok and own else None
+    own = (parsed.ws, parsed.run_id, parsed.sha, parsed.package) == (current_ws(), run_id, commit,
+                                                                     shard_package(task.shard))
+    return agent_ok and own
+
+
+def own_listing(key: str, task: Task, run_id: str, commit: str) -> bool:
+    """(8.00.00) ``key`` is the task's own listing of its shard's package (``listing.LISTING_FILE`` in the folder of its
+    notes: the workspace's, the run's, the run's commit's and the task's package, under its mapper agent), which the
+    task recorded."""
+    parsed = parse_agent_key(key)
+    return parsed is not None and parsed.name == LISTING_FILE and _tasks_own(parsed, task, run_id, commit)
 
 
 def mapped_packages(tasks: Sequence[Task], packages: Sequence[str], run_id: str, commit: str) -> dict[str, _Mapped]:
-    """Each fanned-out package's own notes keys, from its done mapper tasks (in the fan-out's order). A done mapper
-    task's notes key that is not its package's own is never read, and is logged by the task and its package
-    (7.216.00: never silent)."""
+    """Each fanned-out package's own notes keys, from its done mapper tasks (in the fan-out's order; a page shard's
+    under the root, ``outputs.shard_package``). A done mapper task's notes key that is not its package's own is never
+    read, and is logged by the task and its package (7.216.00: never silent)."""
     found: dict[str, _Mapped] = {}
     for task in sorted(tasks, key=lambda t: t.task_id):
-        if task.role != MAPPER or task.state != 'done' or task.shard not in packages:
+        package = shard_package(task.shard)
+        if task.role != MAPPER or task.state != 'done' or package not in packages:
             continue
         refused = 0
         for key in sorted(task.result_keys):
-            if (agent := own_notes_agent(key, task, run_id, commit)) is not None:
-                mapped = found.setdefault(task.shard, _Mapped())
+            if own_listing(key, task, run_id, commit):
+                found.setdefault(package, _Mapped()).listings.append(key)
+            elif (agent := own_notes_agent(key, task, run_id, commit)) is not None:
+                mapped = found.setdefault(package, _Mapped())
                 mapped.keys.append(key)
                 mapped.agents.add(agent)
                 mapped.tasks.add(task.task_id)
@@ -145,9 +176,9 @@ def mapped_packages(tasks: Sequence[Task], packages: Sequence[str], run_id: str,
                 refused += 1
         if refused:
             logger.warning('engineering pack: a mapper\'s notes are not under its package\'s own key; not read',
-                           extra={'run_id': run_id, 'task_id': task.task_id, 'package': task.shard,
+                           extra={'run_id': run_id, 'task_id': task.task_id, 'package': package,
                                   'refused': refused})
-    return {package: found[package] for package in packages if package in found}
+    return {package: found[package] for package in packages if package in found and found[package].keys}
 
 
 def under(path: str, package: str) -> bool:
@@ -166,8 +197,9 @@ def is_root_file(path: str) -> bool:
 def cited_paths(text: str, package: str) -> frozenset[str]:
     """The paths the notes' ``path:line`` citations name inside ``package``, and the root files they name
     (``is_root_file``): all a citation may name here. A path is held to the package's prefix (and
-    ``CitationRules.valid``'s shape) only, never checked to exist at the commit: the run's end has no listing of the
-    repository."""
+    ``CitationRules.valid``'s shape) only, never checked to exist at the commit here: the harness checked each against
+    the checkout when the mapper wrote it (and since 8.00.00 the kept ones are checked against its listing,
+    ``kept_citations_check``)."""
     found: set[str] = set()
     for raw in text.splitlines():
         try:
@@ -406,7 +438,8 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackS
             logger.warning('engineering pack: out of time; packages left to draft', extra={
                 'run_id': run_id, 'left': len(left), 'packages': list(left[:20])})
             break
-        ok = _publish(store, connection, commit, package, found, mapped[package].agents, listed, run_id)
+        check = kept_citations_check(workspace, mapped[package].listings, package, packages)
+        ok = _publish(store, connection, commit, package, found, mapped[package].agents, listed, run_id, check)
         (drafted if ok else failed).append(package)
         try:
             store.record_outcome(current_ws(), connection, run_id, package, drafted=ok)
@@ -494,12 +527,36 @@ def author_of(agents: set[str]) -> str:
     return ','.join(taken) or sorted(agents)[0][:MAX_AUTHOR]
 
 
+def _read_listing(workspace: Any, key: str) -> Listing | None:
+    try:
+        body = workspace.read_bytes(key, MAX_LISTING_BYTES)
+    except (ClientError, BotoCoreError, OSError, ValueError):   # (ObjectTooLarge is a ValueError)
+        return None
+    return None if body is None else read_listing(body)
+
+
+def kept_citations_check(workspace: Any, listings: Sequence[str], package: str,
+                         packages: Collection[str]) -> Callable[[str], bool | None] | None:
+    """(8.00.00) The check of the kept citations for ``package``'s draft (knowledge/understand.py ``citation_check``)
+    from the first of its mappers' listings that reads back (runtime/listing.py); None when none does (a mapper of an
+    earlier release, a listing that could not be written or read: no kept citation is checked, as before)."""
+    for key in listings:
+        listing = _read_listing(workspace, key)
+        if listing is None:
+            logger.warning('engineering pack: a mapper\'s listing could not be read', extra={'package': package})
+            continue
+        return citation_check(listing_sources(listing.files, complete=listing.complete), package, packages)
+    return None
+
+
 def _publish(store: PackStore, connection: str, commit: str, package: str, notes: Sequence[Note], agents: set[str],
-             packages: Sequence[Package], run_id: str) -> bool:
-    """One package's draft (``publish_refresh``); False (logged) when the store refuses it or a call fails."""
+             packages: Sequence[Package], run_id: str, check: Callable[[str], bool | None] | None = None) -> bool:
+    """One package's draft (``publish_refresh``, ``check`` its kept citations' when its mappers listed it); False
+    (logged) when the store refuses it or a call fails."""
     try:
         publish_refresh(store, current_ws(), connection, package, notes, packages,
-                        author=Actor(author_of(agents), 'agent', connection=connection), built_from=commit)
+                        author=Actor(author_of(agents), 'agent', connection=connection), built_from=commit,
+                        check=check)
     except (PackError, ClientError, BotoCoreError, OSError, ValueError):
         logger.exception('engineering pack: a package\'s draft failed', extra={'run_id': run_id, 'package': package})
         return False

@@ -77,10 +77,10 @@ describe('a GitLab connection\'s rules', () => {
 })
 
 describe('a GitLab token\'s expiry', () => {
-  it('reads fine, soon within 30 days, and expired on its day', () => {
+  it('reads fine, soon within 14 days (the rotation reminder, 8.00.00), and expired on its day', () => {
     expect(tokenExpiry('2027-03-01', '2027-01-01')).toStrictEqual({ state: 'ok', date: '2027-03-01' })
-    expect([tokenExpiry('2027-01-31', '2027-01-01').state, tokenExpiry('2027-02-01', '2027-01-01').state])
-      .toStrictEqual(['soon', 'ok'])
+    expect([tokenExpiry('2027-01-15', '2027-01-01').state, tokenExpiry('2027-01-16', '2027-01-01').state,
+      tokenExpiry('2027-01-31', '2027-01-01').state]).toStrictEqual(['soon', 'ok', 'ok'])
     expect([tokenExpiry('2027-01-01', '2027-01-01').state, tokenExpiry('2026-12-01', '2027-01-01').state])
       .toStrictEqual(['expired', 'expired'])
   })

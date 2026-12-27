@@ -376,6 +376,8 @@ def get_engineering_retrospective(run_id: str):
     table, bucket = _tables('run_analysis')
     _id(run_id, RUN_NOT_FOUND)
     from engineering.learning.loop import CHOSEN_SK
+    from engineering.learning.reaction_failures import verdict, with_reaction_failures
+    from engineering.learning.reactions import ReactionsStore
     from engineering.learning.records import RunRecordReader
     from engineering.learning.retrospective import build_retrospective
     from engineering.rows import get_row, run_pk, run_rows
@@ -387,7 +389,9 @@ def get_engineering_retrospective(run_id: str):
     client = get_dynamodb_client()
     reader = RunRecordReader(client, table, WorkspaceStore(get_s3_client(), bucket, denied_is_missing=True))
     record = _found(_read(lambda: reader.read(_ws(), run_id)))
-    retro = build_retrospective(record)
+    # (8.00.00) with the people's reaction failures its latest reactions read says (learning/reaction_failures.py)
+    latest = _read(lambda: ReactionsStore(client, table).latest(_ws(), run_id))
+    retro = with_reaction_failures(build_retrospective(record), verdict(latest))
     chosen = _read(lambda: get_row(client, table, {'pk': {'S': run_pk(_ws(), run_id)},
                                                    'sk': {'S': CHOSEN_SK}}))
     learned = _read(lambda: run_rows(client, table, _ws(), run_id, 'LEARNED#'))
@@ -482,16 +486,21 @@ def requested_model(body: Mapping[str, Any]) -> str:
     """A request's optional ``model`` (7.58.00): one model for every role of the run, Run now's and a restart's
     (``agents_handler``'s start routes and ``parse_restart``; ``model_choices.check``: ``auto``, ``opus``, ``sonnet``,
     ``haiku`` or another model id, and a Bedrock model this deployment grants and prices while a role runs on the
-    native harness), '' for each role's own; 400 otherwise. The run's start checks it again."""
-    from engineering.model_choices import check, request_env
+    native harness), '' for each role's own; 400 otherwise; (8.00.00) Fable while a role runs on Kiro only where the
+    scope's Kiro key listing names a Fable model (503 when the listing cannot be read). The run's start checks it
+    again."""
+    from engineering.model_choices import check, kiro_listing, request_env
     from engineering.runtime.harness.model_choice import ModelChoiceError
     from engineering.runtime.harness_switch import KIRO_ROLES
 
     try:
         # (7.616.00: the Fable retention record read for this request, model_choices.request_env)
-        return check(body.get('model'), KIRO_ROLES, request_env())
+        return check(body.get('model'), KIRO_ROLES, request_env(), kiro_listing(get_agents_table()))
     except ModelChoiceError as refused:
         raise ValidationError(str(refused)) from None
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('engineering: the Kiro key\'s listing could not be read for a run\'s model')
+        raise ServiceUnavailableError('the Kiro key\'s models could not be read: retry') from exc
 
 
 def parse_restart(body: Mapping[str, Any]) -> Restart:

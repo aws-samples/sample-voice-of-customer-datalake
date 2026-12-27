@@ -89,12 +89,15 @@ managed policy for that namespace (`RealtimeJobsPublishPolicy` / `RealtimeChatPu
 `grantRealtimePublish`), with `REALTIME_HTTP_DNS` (Core's Event API HTTP host, a stack reference) in the environment:
 `jobs` for the projects, settings and scrapers roles (each shared with its assist twin, which publishes when an assist
 job ends), `chat` for `voc-chat-stream` (a run's session notice), `runs` for `voc-agent-conductor` (VocProcessingStack;
-run / plan status notices). Job ends (`shared/job_notices.py`, `{type: 'job', job_id, job_type, status, project_id?}`
+run / plan status notices) and (8.00.00) `voc-engineering-router` (an engineering run's new message, to its starter, and
+a Kiro models listing's end, which `voc-engineering-runtime` hands it by name: the runtime's 4 KB environment takes no
+host; `lambda/engineering/bus/notices.py`). Job ends (`shared/job_notices.py`, `{type: 'job', job_id, job_type, status, project_id?}`
 to the starter's `/jobs/<sub>`) are published on `jobs` too: in VocApiStack by the four project job Lambdas
 (`job_handler`) and `voc-manual-import-processor`; in VocProcessingStack by `voc-research-step`, `voc-category-reprocess`,
 `voc-retention` (erase mode), `voc-workspace-export`, `voc-memory-extractor` (page imports) and `voc-briefing` (a settled brief); in
 VocIngestionStack by the `s3_import` ingestor (an API-started reprocess run; its manifest's
-`infrastructure.ingestor.jobNotices` gives it a dedicated role `IngestorRoleS3Import`, so no other plugin may publish).
+`infrastructure.ingestor.jobNotices` gives it a dedicated role `IngestorRoleS3Import`, so no other plugin may publish)
+and (8.00.00) `voc-design-capture` (a design reference's read, to the `started_by` the settings route names).
 
 Assist twins (`lib/stacks/api-assist-workers.ts`): `voc-projects-assist`,
 `voc-settings-assist`, `voc-scrapers-assist` run the SAME code, handler, role and env as their API
@@ -399,8 +402,8 @@ reserved concurrency, no Bedrock; each role pinned statement by statement by its
 
 | Lambda | Handler | Schedule | Permissions |
 |--------|---------|----------|-------------|
-| `voc-cost-rollup` | `lambda/jobs/cost_rollup/handler.py` (`lib/stacks/cost-rollup-worker.ts`) | 02:15 UTC: yesterday and the day before from the `bedrock_usage` log lines; an async invoke `{"days": [...]}` backfills up to 29 days | Logs Insights on the deployment's `voc-*` Lambda log groups; voc-aggregates PutItem only, on `WS#{one id}#COST`, `DEPLOYMENT#COST`, `UNATTRIBUTED#COST`; voc-workspaces a `META`'s status and the migration's freeze row; KMS. `GET /platform/costs` reads the rows (docs/multi-workspace.md → Cost per workspace) |
-| `voc-adoption-rollup` | `lambda/jobs/adoption_rollup/handler.py` (`lib/stacks/adoption-rollup-worker.ts`) | 03:05 UTC: the last 24 months, for the deployment and every active workspace | Queries only, each held to its partitions and projected attributes: the `WORKSPACES` listing, the project registries and partitions (`PROJECT#*`, `WS#{one id}#PROJECT#*`), a count of assistant conversations, the agents listing; two GetItems of the migration's freeze and mark rows; voc-aggregates PutItem only, on `ADOPTION#ROLLUP` and `WS#{one id}#ADOPTION#ROLLUP`; no feedback; KMS (docs/leadership-view.md) |
+| `voc-cost-rollup` | `lambda/jobs/cost_rollup/handler.py` (`lib/stacks/cost-rollup-worker.ts`) | 02:15 UTC: yesterday and the day before from the `bedrock_usage` log lines; an async invoke `{"days": [...]}` backfills up to 29 days | Logs Insights on the deployment's `voc-*` Lambda log groups; voc-aggregates PutItem only, on `WS#{one id}#COST`, `DEPLOYMENT#COST`, `UNATTRIBUTED#COST`, and (8.00.00) GetItem on `WS#{one id}#COST` and `DEPLOYMENT#COST` (a no-longer-active workspace's own row of the day; the freeze's days left, `DAYS_LEFT`); voc-workspaces a `META`'s status and the migration's freeze row; KMS. `GET /platform/costs` reads the rows (docs/multi-workspace.md → Cost per workspace) |
+| `voc-adoption-rollup` | `lambda/jobs/adoption_rollup/handler.py` (`lib/stacks/adoption-rollup-worker.ts`) | 03:05 UTC: the last 24 months, for the deployment and every active workspace; an invocation past its deadline hands the remaining scopes over to a new one (8.00.00) | Queries only, each held to its partitions and projected attributes: the `WORKSPACES` listing, the project registries and partitions (`PROJECT#*`, `WS#{one id}#PROJECT#*`), a count of assistant conversations, the agents listing; two GetItems of the migration's freeze and mark rows; voc-aggregates PutItem only, on `ADOPTION#ROLLUP` and `WS#{one id}#ADOPTION#ROLLUP`; lambda:InvokeFunction on itself only; no feedback; KMS (docs/leadership-view.md) |
 | `voc-trial-expiry` | `lambda/jobs/trial_expiry/handler.py` (`lib/stacks/trial-expiry.ts`) | Hourly: pauses each due trial (its plugins disabled, its live forms off, audited) | voc-workspaces Query of `WORKSPACES`, GetItem on `WS#*`, `PLUGIN#*`, `AUDIT#WS#*`, UpdateItem of `trial` alone, PutItem of `AUDIT#WS#*`, ConditionCheckItem on `WS#*`, DeleteItem on `PLUGIN#*` only (a plugin's disable); voc-aggregates Query and UpdateItem of `WS#{one id}#FEEDBACK_FORM` (`enabled` and its bookkeeping); KMS; nothing else deleted (docs/multi-workspace.md → Trial workspaces) |
 
 The engineering agents (on unless `-c engineeringAgents=false`; docs/autonomous-engineering.md) add their own

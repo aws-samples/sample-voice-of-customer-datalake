@@ -53,6 +53,9 @@ NO_CODES: frozenset[int] = frozenset()
 PYTHON = '{python}'
 BASE_PYTHON = '{base_python}'
 VENV = '{venv}'
+#: (8.00.00) The dependency cache's entry of the lock file an alternative's ``deps_cache`` condition names: its
+#: ``store/`` directory (``RepoView.deps_entry``), from which that setup step installs offline.
+DEPS = '{deps}'
 PACK_KEYS = frozenset({'schema', 'id', 'name', 'network', 'image', 'languages', 'tools', 'steps'})
 STEP_KEYS = frozenset({'id', 'language', 'name', 'kind', 'argv', 'timeout_s', 'when_any', 'prefer',
                        'empty_exit_codes', 'expect_output'})
@@ -60,6 +63,9 @@ STEP_KEYS = frozenset({'id', 'language', 'name', 'kind', 'argv', 'timeout_s', 'w
 PYTHON_PACK = 'python'
 #: Why a plan without ``venvs`` leaves out a step that names ``{venv}``.
 NO_VENV = 'no virtual environment for the gate here: it runs on the interpreter it was given'
+#: Why a step whose alternative names ``{deps}`` does not run without its entry (not reached: its condition holds only
+#: with one; a reader that changes its answer between the two looks).
+NO_DEPS = 'the dependency cache has no usable entry of the lock file'
 #: The gate's own reasons for a STOPPED record (7.54.00, ``checks.stop_reason``): no check judged the code, so a stop
 #: is a person's to look at, never a reason to revise the change (a NO-GO is: a check failed on the code).
 SETUP_STOP, NOTHING_STOP, TOOLS_STOP = 'setup_failed', 'nothing_checked', 'tool_missing'
@@ -74,16 +80,25 @@ class PackError(ValueError):
     """A manifest that does not follow ``voc-gate-pack/1``."""
 
 
+def _no_deps(_path: str) -> str | None:
+    """No dependency cache (a local plan, a connector's listing): every step installs as it would without one."""
+    return None
+
+
 @dataclass(frozen=True)
 class RepoView:
     """What detection may know about a repository: its file paths and a reader for small config files."""
 
     files: frozenset[str]
     read_text: Callable[[str], str | None]
+    #: (8.00.00) A lock file's path to its dependency cache entry's directory, None without a usable one (the gate
+    #: runner's harness reads the session's cache mount: ``runtime/harness/deps_cache.py``); none by default.
+    deps_entry: Callable[[str], str | None] = _no_deps
 
     @classmethod
-    def from_dir(cls, root: Path) -> RepoView:
-        """Every file under ``root`` (POSIX paths relative to it), skipping ``SKIP_DIRS``."""
+    def from_dir(cls, root: Path, deps_entry: Callable[[str], str | None] | None = None) -> RepoView:
+        """Every file under ``root`` (POSIX paths relative to it), skipping ``SKIP_DIRS``; ``deps_entry`` the
+        dependency caches' reader, when there is one."""
         files: set[str] = set()
         for current, dirs, names in os.walk(root):
             dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
@@ -99,7 +114,7 @@ class RepoView:
                 return None
             return target.read_text(encoding='utf-8', errors='replace')
 
-        return cls(frozenset(files), read)
+        return cls(frozenset(files), read, deps_entry or _no_deps)
 
 
 @dataclass(frozen=True)
@@ -107,7 +122,8 @@ class Condition:
     """True when ``file`` (relative to the root) exists, holds ``contains``, or names ``npm_script``.
 
     ``glob`` instead of ``file``: true when any file under the root matches it; ``absent``: true when that file does
-    not exist (a root with no marker of its own).
+    not exist (a root with no marker of its own); ``deps_cache`` (8.00.00): true when that lock file has a usable
+    dependency cache entry (``RepoView.deps_entry``), which the alternative's ``{deps}`` then is.
     """
 
     file: str = ''
@@ -115,8 +131,11 @@ class Condition:
     contains: str = ''
     npm_script: str = ''
     absent: str = ''
+    deps_cache: str = ''
 
     def holds(self, repo: RepoView, root: str) -> bool:
+        if self.deps_cache:
+            return join(root, self.deps_cache) in repo.files and repo.deps_entry(join(root, self.deps_cache)) is not None
         if self.absent:
             return join(root, self.absent) not in repo.files
         if self.glob:
@@ -314,18 +333,21 @@ def _conditions(raw: Any, where: str) -> tuple[Condition, ...]:
         at = f'{where}[{index}]'
         if not isinstance(item, dict):
             raise PackError(f'{at}: a condition must be a table')
-        unknown = set(item) - {'file', 'glob', 'absent', 'contains', 'npm_script'}
+        unknown = set(item) - {'file', 'glob', 'absent', 'contains', 'npm_script', 'deps_cache'}
         if unknown:
             raise PackError(f'{at}: unknown keys {sorted(unknown)}')
         file = _relative(_str(item, 'file', at, default=''), at)
         glob = _str(item, 'glob', at, default='')
         absent = _relative(_str(item, 'absent', at, default=''), at)
-        if sum(map(bool, (file, glob, absent))) != 1:
-            raise PackError(f'{at}: a condition names exactly one of "file", "glob" and "absent"')
+        deps_cache = _relative(_str(item, 'deps_cache', at, default=''), at)
+        if sum(map(bool, (file, glob, absent, deps_cache))) != 1:
+            raise PackError(f'{at}: a condition names exactly one of "file", "glob", "absent" and "deps_cache"')
         if absent and ('contains' in item or 'npm_script' in item):
             raise PackError(f'{at}: an "absent" condition takes no "contains" or "npm_script"')
+        if deps_cache and ('contains' in item or 'npm_script' in item):
+            raise PackError(f'{at}: a "deps_cache" condition takes no "contains" or "npm_script"')
         out.append(Condition(file=file, glob=glob, absent=absent, contains=_str(item, 'contains', at, default=''),
-                             npm_script=_str(item, 'npm_script', at, default='')))
+                             npm_script=_str(item, 'npm_script', at, default=''), deps_cache=deps_cache))
     return tuple(out)
 
 
@@ -347,17 +369,30 @@ def _step(raw: Mapping[str, Any], languages: set[str], where: str) -> Step:
         at = f'{where}.prefer[{index}]'
         if not isinstance(alt, dict):
             raise PackError(f'{at}: an alternative must be a table')
-        prefer.append(Alternative(when=_conditions(alt.get('when', []), at),
-                                  argv=_strs(alt, 'argv', at, required=True)))
+        prefer.append(_deps_checked(Alternative(when=_conditions(alt.get('when', []), at),
+                                                argv=_strs(alt, 'argv', at, required=True)), kind, at))
     argv = _strs(raw, 'argv', where)
     if not argv and not prefer:
         raise PackError(f'{where}: a step needs "argv" or at least one "prefer" alternative')
+    if DEPS in argv:
+        raise PackError(f'{where}: "{DEPS}" is only an alternative\'s, with its "deps_cache" condition')
     return Step(
         id=step_id, language=language, name=_str(raw, 'name', where), kind=kind, argv=argv,
         timeout_s=_timeout(raw, where), when_any=_conditions(raw.get('when_any', []), f'{where}.when_any'),
         prefer=tuple(prefer), empty_exit_codes=_codes(raw, 'empty_exit_codes', where),
         expect_output=_pattern(raw, 'expect_output', where),
     )
+
+
+def _deps_checked(alternative: Alternative, kind: str, where: str) -> Alternative:
+    """``alternative`` when its ``{deps}`` (if it names one) has exactly one ``deps_cache`` condition to come from, in
+    a setup step (the dependency step: the one that installs)."""
+    caches = [cond for cond in alternative.when if cond.deps_cache]
+    if DEPS in alternative.argv and (len(caches) != 1 or kind != 'setup'):
+        raise PackError(f'{where}: "{DEPS}" needs exactly one "deps_cache" condition, in a setup step')
+    if caches and DEPS not in alternative.argv:
+        raise PackError(f'{where}: a "deps_cache" condition is for an alternative that installs from "{DEPS}"')
+    return alternative
 
 
 def _languages(data: Mapping[str, Any], where: str) -> tuple[Language, ...]:
@@ -514,17 +549,22 @@ def _affected(root: str, all_roots: frozenset[str], changed: Sequence[str] | Non
                for path in changed)
 
 
-def _resolve(step: Step, repo: RepoView, root: str) -> tuple[str, ...]:
+def _resolve(step: Step, repo: RepoView, root: str) -> tuple[tuple[str, ...], str]:
+    """The command for ``root``: the first alternative whose conditions all hold, else the step's own; with the
+    dependency cache entry its ``deps_cache`` condition found ('' without one)."""
     for alternative in step.prefer:
         if all(cond.holds(repo, root) for cond in alternative.when):
-            return alternative.argv
-    return step.argv
+            deps = next((repo.deps_entry(join(root, cond.deps_cache)) or '' for cond in alternative.when
+                         if cond.deps_cache), '')
+            return alternative.argv, deps
+    return step.argv, ''
 
 
-def _with_python(argv: tuple[str, ...], python: str, venv: str = '') -> tuple[str, ...]:
+def _with_python(argv: tuple[str, ...], python: str, venv: str = '', deps: str = '') -> tuple[str, ...]:
     """``argv`` with its placeholders put in: ``{python}`` the gate's interpreter (``venv``'s when there is one),
-    ``{base_python}`` the sandbox's, ``{venv}`` the environment."""
-    words = {PYTHON: posixpath.join(venv, 'bin', 'python') if venv else python, BASE_PYTHON: python, VENV: venv}
+    ``{base_python}`` the sandbox's, ``{venv}`` the environment, ``{deps}`` the dependency cache's entry."""
+    words = {PYTHON: posixpath.join(venv, 'bin', 'python') if venv else python, BASE_PYTHON: python, VENV: venv,
+             DEPS: deps}
     return tuple(words.get(arg, arg) for arg in argv)
 
 
@@ -588,13 +628,15 @@ def _plan_step(pack: Pack, step: Step, repo: RepoView, root: str, python: str, k
     """The step's check for ``root``, or why it does not apply there."""
     if step.when_any and not any(cond.holds(repo, root) for cond in step.when_any):
         return 'the repository does not use this tool'
-    argv = _resolve(step, repo, root)
+    argv, deps = _resolve(step, repo, root)
     if not argv:
         return 'the repository has no script for it'
     if VENV in argv and not venvs:
         return NO_VENV
+    if DEPS in argv and not deps:
+        return NO_DEPS
     venv = venv_dir(venvs, root) if venvs and pack.id == PYTHON_PACK else ''
     return PlannedCheck(key=key, pack_id=pack.id, step_id=step.id, name=step.name, kind=step.kind,
-                        language=step.language, root=root, argv=_with_python(argv, python, venv),
+                        language=step.language, root=root, argv=_with_python(argv, python, venv, deps),
                         timeout_s=step.timeout_s, empty_exit_codes=step.empty_exit_codes,
                         expect_output=step.expect_output)

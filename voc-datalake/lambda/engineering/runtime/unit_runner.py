@@ -51,8 +51,11 @@ egress proxy, behind whichever wall the container supports (the entry point choo
 The proxy (``EgressProxy``, root's) lets an HTTPS ``CONNECT`` through only to a host of the session's allowlist, on
 port 443. The session's network (a VPC with egress on 443 only) is the second wall.
 
-Only the last 4,000 characters of each stream are kept, and anything shaped like a credential is masked
-before anything leaves the runner. The tests' local fake (``test/local_runtime.py``) uses ``Runner`` directly, unsandboxed.
+Only the last 4,000 characters of each stream are kept in a result (with each stream's size), and anything shaped like
+a credential is masked before anything leaves the runner. The agent's API also pages a finished command's whole
+stream (8.00.00, ``GET /exec/<id>/output/<stream>?offset=<n>``: masked the same way, cut at line ends, up to
+``MAX_OUTPUT_BYTES``), which the harness keeps in a file of the agent's own for ``read_file``
+(harness/command_output.py). The tests' local fake (``test/local_runtime.py``) uses ``Runner`` directly, unsandboxed.
 """
 from __future__ import annotations
 
@@ -92,6 +95,13 @@ else:  # pragma: no cover - the images' Python 3.11
         return method
 
 TAIL_CHARACTERS: Final = 4000
+#: (8.00.00, paged command output) A page of one stream's whole output (``GET /exec/<id>/output/<stream>?offset=<n>``,
+#: the agent's API only), cut at its last line end, and how much of a stream the pages reach at most: the harness keeps
+#: it in a file of the agent's own, which ``read_file`` pages (harness/command_output.py).
+OUTPUT_PAGE_BYTES: Final = 64 * 1024
+MAX_OUTPUT_BYTES: Final = 8 * 1024 * 1024
+OUTPUT_STREAMS: Final = ('stdout', 'stderr')
+_OUTPUT_PATH: Final = re.compile(r'/exec/([0-9a-f]{32})/output/(stdout|stderr)\?offset=(\d{1,10})')
 MAX_BODY_BYTES: Final = 256 * 1024
 #: The port AgentCore Runtime calls the container on (/ping, /invocations), and the runner's loopback API.
 #: (The AgentCore service's port is 8080: the entry point's ``--port``.)
@@ -213,6 +223,14 @@ MAX_MODELS: Final = 20
 MICRO_CREDITS: Final = 'micro_credits'
 #: The most millionths of a credit one session reports (a billion credits): past it, a count is off its shape.
 MAX_MICRO_CREDITS: Final = 10**15
+#: (8.00.00) Of a model's counts, the tokens of its calls within its long-context threshold (``interface.STANDARD_IN``
+#: and ``STANDARD_OUT``: this file ships alone, so it names them itself; a test keeps them equal), kept when whole
+#: numbers of 0 or more.
+STANDARD_COUNTS: Final = ('standard_in', 'standard_out')
+#: (8.00.00) The prompt cache's counts (``interface.CACHE_COUNTS``, named here for the same reason, a test keeps them
+#: equal): the tokens read from and written to the cache, and their parts within the long-context threshold, kept as
+#: the standard counts are.
+CACHE_COUNTS: Final = ('cache_read', 'cache_write', 'standard_cache_read', 'standard_cache_write')
 #: (7.616.00) Why a session's model fell back (harness/converse_loop.py ``_fall_back``): Fable 5.2 declined the task
 #: (``refusal``), or Bedrock refused it for the account's data retention (``retention_mode``). This file ships alone,
 #: so it names them itself (``harness/model_choice.py`` ``FALLBACK_WHYS``: a test keeps the two equal).
@@ -387,6 +405,10 @@ def bounded_status(raw: object) -> dict[str, Any]:
             micro = counts.get(MICRO_CREDITS)
             if isinstance(micro, int) and not isinstance(micro, bool) and 0 <= micro <= MAX_MICRO_CREDITS:
                 kept[MICRO_CREDITS] = micro
+            for kind in (*STANDARD_COUNTS, *CACHE_COUNTS):
+                standard = counts.get(kind)
+                if isinstance(standard, int) and not isinstance(standard, bool) and standard >= 0:
+                    kept[kind] = standard
             tokens[str(model)[:100]] = kept
     fallback = bounded_fallback(report.get('model_fallback'))
     return {'step': scrub_text(str(report.get('step', '')))[:MAX_STEP_CHARACTERS],
@@ -434,7 +456,8 @@ class CommandJob:
                 start_new_session=True, umask=CODE_UMASK if repository_code else AGENT_UMASK)
 
     def result(self) -> dict[str, Any] | None:
-        """``{exit_code, stdout_tail, stderr_tail, duration_seconds, timed_out}``, or None while it runs."""
+        """``{exit_code, stdout_tail, stderr_tail, stdout_bytes, stderr_bytes, duration_seconds, timed_out}``, or None
+        while it runs: each stream's last ``TAIL_CHARACTERS`` and (8.00.00) its whole size, which ``output`` pages."""
         code = self._process.poll()
         if code is None and time.monotonic() >= self._deadline:
             self.kill()
@@ -446,9 +469,32 @@ class CommandJob:
             'exit_code': code,
             'stdout_tail': _tail(self._out_path),
             'stderr_tail': _tail(self._err_path),
+            'stdout_bytes': os.path.getsize(self._out_path),
+            'stderr_bytes': os.path.getsize(self._err_path),
             'duration_seconds': round(time.monotonic() - self._started, 3),
             'timed_out': self._timed_out,
         }
+
+    def output(self, stream: str, offset: int) -> dict[str, Any] | None:
+        """(8.00.00) A page of ``stream``'s whole output from byte ``offset``: ``{text, end, more, bytes}``, its text
+        scrubbed as a tail is, cut at its last line end (the whole page when it has none: a credential sits on one
+        line, so a page never splits one), ``end`` the byte after it, ``more`` whether a page follows within
+        ``MAX_OUTPUT_BYTES``, ``bytes`` the stream's size; None while the command runs."""
+        if stream not in OUTPUT_STREAMS:
+            raise ValueError(f'a stream is one of {", ".join(OUTPUT_STREAMS)}')
+        if self.running:
+            return None
+        with open(self._out_path if stream == 'stdout' else self._err_path, 'rb') as file:
+            size = os.fstat(file.fileno()).st_size
+            file.seek(offset)
+            data = file.read(max(min(OUTPUT_PAGE_BYTES, MAX_OUTPUT_BYTES - offset), 0))
+        end = offset + len(data)
+        line_end = data.rfind(b'\n')
+        if end < min(size, MAX_OUTPUT_BYTES) and line_end >= 0:
+            data = data[:line_end + 1]
+            end = offset + len(data)
+        return {'text': scrub_text(data.decode('utf-8', errors='replace')), 'end': end,
+                'more': bool(data) and end < min(size, MAX_OUTPUT_BYTES), 'bytes': size}
 
     def kill(self) -> None:
         """End the command and every process of its group (a boxed command's children included)."""
@@ -744,6 +790,13 @@ class Runner:
             job, _ = self._jobs[exec_id]
         return job.result()
 
+    def output(self, exec_id: str, stream: str, offset: int) -> dict[str, Any] | None:
+        """(8.00.00) A page of the finished job's ``stream`` (``CommandJob.output``), None while it runs; ``KeyError``
+        for an unknown id."""
+        with self._lock:
+            job, _ = self._jobs[exec_id]
+        return job.output(stream, offset)
+
     def kill_all(self) -> None:
         """End every command this runner started (and each one's process group)."""
         with self._lock:
@@ -933,9 +986,17 @@ def _got(runner: Runner, path: str, api: Api) -> tuple[int, dict[str, Any]]:
         return (200, runner.ping()) if path == '/ping' else (404, {'error': 'GET /ping'})
     if path == '/status':
         return 200, runner.status()
+    paged = _OUTPUT_PATH.fullmatch(path)
+    if paged is not None:
+        # (8.00.00) A page of a finished command's whole stream, for the agent's read_file (the agent's API only).
+        try:
+            page = runner.output(paged.group(1), paged.group(2), int(paged.group(3)))
+        except KeyError:
+            return 404, {'error': 'unknown exec id'}
+        return (409, {'error': 'the command still runs'}) if page is None else (200, page)
     exec_id = path.removeprefix('/exec/')
     if exec_id == path:
-        return 404, {'error': 'GET /exec/<id> or /status'}
+        return 404, {'error': 'GET /exec/<id>, /exec/<id>/output/<stream>?offset=<n> or /status'}
     try:
         result = runner.poll(exec_id)
     except KeyError:

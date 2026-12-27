@@ -1160,6 +1160,21 @@ def workspace_created_at(table: Any, scope: WorkspaceScope) -> str | None:
     return created if isinstance(created, str) and created else None
 
 
+#: Exactly what ``workspace_slug`` reads of a workspace's ``META``, with its keys: the engineering broker's role is held
+#: to these (lib/utils/workspace-resolution-grants.ts ``WORKSPACE_SLUG_ATTRIBUTES``).
+SLUG_READ_ATTRIBUTES: Final = ('pk', 'sk', 'slug')
+
+
+def workspace_slug(table: Any, scope: WorkspaceScope) -> str | None:
+    """The workspace's slug, its address in the web app (``/workspace/{slug}``): its ``META``'s ``slug`` (written once
+    by shared/platform_workspaces.py; a rename keeps it), or None when the row or the field is missing or not a string.
+    One strongly consistent GetItem projected to ``SLUG_READ_ATTRIBUTES``; a failed read raises."""
+    found = consistent_item(table, {'pk': control_partition(scope, 'meta'), 'sk': LOOKUP_SORT_KEY},
+                            SLUG_READ_ATTRIBUTES)
+    slug = None if found is None else found.get('slug')
+    return slug if isinstance(slug, str) and slug else None
+
+
 #: The listing partition of every workspace in voc-workspaces (shared/platform_workspaces.py ``LISTING_PK``).
 LISTING_PARTITION: Final = 'WORKSPACES'
 #: A member's inverse row's partition (shared/workspace_members.py ``USER#{sub}`` / ``WS#{ws}``).

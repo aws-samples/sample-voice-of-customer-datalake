@@ -146,7 +146,9 @@ def start(table: Any, agent: Mapping[str, Any], prepared: Ready, start_with: eng
           now: datetime) -> str:
     """Start the agent's run (``start_agent_run``); the tick's outcome for the agent. An expired or unset
     fine-grained token of a flow that pushes is refused before anything is written (``run_connection``): a skip,
-    ``token_expired``, on every due tick until its owner replaces it, never an error."""
+    ``token_expired``, on every due tick until its owner replaces it, never an error; and so (8.00.00) is a flow that
+    reviews a pull request (``review_flow``: only an administrator starts one; a flow that calls one is found here, once
+    its calls are expanded)."""
     if not owner_is_admin(agent):
         return store.record_skip(table, agent, 'owner_not_admin', workspace=engineering_runs_workspace())
     try:
@@ -158,6 +160,8 @@ def start(table: Any, agent: Mapping[str, Any], prepared: Ready, start_with: eng
     except ConflictError as exc:
         if exc.code == eng_runs.EXPIRED_CONNECTION_CODE:
             return store.record_skip(table, agent, eng_runs.EXPIRED_CONNECTION_CODE, workspace=engineering_runs_workspace())
+        if exc.code == eng_runs.REVIEW_FLOW_CODE:
+            return store.record_skip(table, agent, eng_runs.REVIEW_FLOW_SKIP, workspace=engineering_runs_workspace())
         raise
     if started.run is None or started.answer is None:
         return 'lock_or_cap'

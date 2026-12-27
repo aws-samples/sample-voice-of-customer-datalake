@@ -2,7 +2,8 @@
  * @fileoverview An automation's Flow tab (7.52.00 C1; the roadmap's shared-flows item): the flow it runs on the shared
  * read-only canvas (components/WorkflowEditor/FlowCanvas), nothing edited in place; Edit in Flows opens the flow's own
  * page; Run another flow ▾ offers the flows of its kind only, and points the automation at one after a confirmation
- * that it takes effect from its next run; a person who is not an administrator sees the flow alone.
+ * that it takes effect from its next run (8.00.00: a flow that reviews a pull request refused in the app's words); a
+ * person who is not an administrator sees the flow alone.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -12,6 +13,7 @@ import { TestRouter } from '@test/TestRouter'
 import { resetFetchApi, routeFetchApi, sentFetchApiBody, stubResizeObserverForSuite } from '@test/fetchApiRoutes'
 import { startToDone, workflowView } from '@test/workflowFixtures'
 import { normalizeAgent } from '../../api/agentsApi'
+import { ApiError } from '../../lib/errors'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import type { Agent } from '../../api/agentsApi'
 
@@ -73,6 +75,16 @@ describe('AgentFlowTab', () => {
     renderTab(agentOf({ engineering: { connection: 'storefront', language: 'python', feedback_type: 'bug' } }))
     await userEvent.click(await screen.findByRole('button', { name: 'Run another flow' }))
     expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Bug hunt'])
+  })
+
+  it('says, in the app\'s words, that an automation never runs a flow that reviews a pull request (8.00.00)', async () => {
+    routes({ 'PUT /agents/ag_1': () => { throw new ApiError(400, 'refused', 'review_flow_needs_a_person') } })
+    renderTab(agentOf({ engineering: { connection: 'storefront', language: 'python', feedback_type: 'bug' } }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Run another flow' }))
+    await userEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Bug hunt' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Switch workflow' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This flow reviews a pull request: only an administrator '
+      + 'starts it, with Start a run and the pull request’s number. An automation never runs it, so choose another flow.')
   })
 
   it('shows a person who is not an administrator the flow alone', async () => {

@@ -1,6 +1,6 @@
 schema: voc-agent-card/1
 id: pr-author
-version: 5
+version: 6
 purpose: Writes the pull request's title and description from the run's reports and has the broker open it from the run's branch.
 harness: converse
 model: {id: global.anthropic.claude-sonnet-5-5, kiro: {main: claude-sonnet-5.5, backup: claude-opus-5.5}}

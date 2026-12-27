@@ -11,7 +11,9 @@
  * - the AI models this account cannot call (`GET /settings/model/capacity`) → AI models;
  * - (7.60.00) the fine-grained tokens to replace, expiring within 14 days, expired, not set or of an unknown expiry
  *   (`GET /agents/engineering/connections`, while the Engineering agents tab is shown) → Agents → Connections, which
- *   lists them (7.66.00). No tab lists them, so they badge no tab (7.71.00): General's strip alone says so.
+ *   lists them (7.66.00). No tab lists them, so they badge no tab (7.71.00): General's strip alone says so;
+ * - (8.00.00) the GitLab project access tokens to rotate, within 14 days of their expiry or past it (the same read) →
+ *   Agents → Connections, badging no tab either. No email is sent: this strip, the row and readiness say it.
  *
  * Shown twice, compactly: a count badge on each tab concerned (the tab row and the phone's select, Settings.tsx) and,
  * on General (the first tab), one strip that says what and links to it (AdminAttention.tsx).
@@ -28,14 +30,14 @@ import { isEngineeringAvailable } from '../../runtimeConfig'
 import { getEnabledPlugins } from '../../plugins'
 import { usePluginCopy } from '../../plugins/pluginCopy'
 import { agentsPath } from '../Agents/agentsPaths'
-import { tokensToReplace } from '../Agents/connectionStatus'
+import { gitlabTokensToRotate, tokensToReplace } from '../Agents/connectionStatus'
 import { adminPath } from './adminPaths'
 import type { AdminTabId, AdminViewer } from './adminTabs'
 import { isBlockedAccess, useModelCapacity } from './useModelCapacity'
 
 /** One thing that needs attention: what to say, the action's label and the path where it is done. */
 interface AttentionItem {
-  readonly key: 'sources' | 'ways' | 'models' | 'tokens'
+  readonly key: 'sources' | 'ways' | 'models' | 'tokens' | 'gitlabTokens'
   readonly text: string
   readonly action: string
   readonly to: string
@@ -55,6 +57,8 @@ interface AttentionFacts {
   readonly waysUnset: number
   readonly modelsBlocked: number
   readonly tokens: number
+  /** (8.00.00) GitLab project access tokens within the rotation reminder's 14 days, or expired. */
+  readonly gitlabTokens: number
 }
 
 /** The sources a circuit breaker paused, in the plugins' order (none until the status is read). */
@@ -78,6 +82,7 @@ function useAttentionFacts(viewer: Pick<AdminViewer, 'isAdmin' | 'agentsShown'>,
     waysUnset: ways ? (users.data?.users ?? []).filter((user) => user.enabled && !readStoredAiMode(user).saved).length : 0,
     modelsBlocked: (capacity.data?.models ?? []).filter((row) => isBlockedAccess(row.access?.status ?? 'unknown')).length,
     tokens: agents ? tokensToReplace(connections.data?.connections ?? []).length : 0,
+    gitlabTokens: agents ? gitlabTokensToRotate(connections.data?.connections ?? []).length : 0,
   }
 }
 
@@ -85,7 +90,7 @@ function useAttentionFacts(viewer: Pick<AdminViewer, 'isAdmin' | 'agentsShown'>,
 export function useAdminAttention(viewer: Pick<AdminViewer, 'isAdmin' | 'agentsShown'>, apiEndpoint: string): AdminAttention {
   const { t } = useTranslation('settings')
   const copy = usePluginCopy()
-  const { paused, waysUnset, modelsBlocked, tokens } = useAttentionFacts(viewer, apiEndpoint !== '')
+  const { paused, waysUnset, modelsBlocked, tokens, gitlabTokens } = useAttentionFacts(viewer, apiEndpoint !== '')
   const list = paused.map((plugin) => copy(plugin).name).join(', ')
   // (`tab`: the tab whose badge counts it; null for one no tab lists)
   const candidates: readonly (AttentionItem & { readonly tab: AdminTabId | null; readonly count: number })[] = [
@@ -97,6 +102,9 @@ export function useAdminAttention(viewer: Pick<AdminViewer, 'isAdmin' | 'agentsS
       action: t('attention.openModels'), to: adminPath({ tab: 'ai' }) },
     { tab: null, count: tokens, key: 'tokens', text: t('attention.tokensToReplace', { count: tokens }),
       // (7.66.00: where a token is replaced, Agents → Connections; no Administration tab lists them, 7.71.00)
+      action: t('attention.openConnections'), to: agentsPath({ view: 'connections' }) },
+    // (8.00.00: the rotation reminder of a GitLab project access token, also where it is replaced)
+    { tab: null, count: gitlabTokens, key: 'gitlabTokens', text: t('attention.gitlabTokensToRotate', { count: gitlabTokens }),
       action: t('attention.openConnections'), to: agentsPath({ view: 'connections' }) },
   ]
   const shown = candidates.filter((candidate) => candidate.count > 0)

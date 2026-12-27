@@ -7,6 +7,7 @@ import json
 from functools import cache
 from pathlib import Path
 
+from engineering.runtime.interface import CODE_ROLES
 from shared import engineering_templates
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -157,3 +158,25 @@ def test_the_retry_exception_covers_only_the_boards_safe_calls_and_never_a_broke
         assert ('After a lost answer to `relay_steering` or `set_direction`, read the board first instead (the first may '
                 'have landed). Nothing else is retried to get past a refusal, and never a call to the broker that '
                 'writes.') in text
+
+
+def test_the_fixer_and_the_builder_prefer_edit_file_for_a_small_change():
+    # (8.00.00: an exact-replacement edit costs the change, not the whole file, in output tokens)
+    for text in _shipped('fixer'):
+        assert ('Make the smallest change that corrects the bug, with `edit_file` (exact text replaced: prefer it for a '
+                'small change; `write_file` for a new file)') in text
+    for text in _shipped('builder'):
+        assert ('Build with `write_file` (a new file) and `edit_file` (exact text replaced: prefer it for a small change '
+                'to a file) until they pass') in text
+
+
+def test_every_role_that_reads_files_is_told_read_file_reads_in_pages():
+    # (8.00.00: read_file's offset and limit; the code roles also read a long command output's file the same way)
+    pages = ('A long file a page at a time: `read_file` takes `offset` (the first line) and `limit`, and a page that '
+             'stops early names the offset to read on from')
+    output = 'A long command output shows its head and tail: read all of it in the file its `run` result names'
+    for role in ('builder', 'commit-reviewer', 'committer', 'coordinator', 'final-go', 'fixer', 'gate-runner', 'hunter',
+                 'mapper', 'plan-reviewer', 'pr-author', 'pr-reviewer', 'understander'):
+        for text in _shipped(role):
+            assert pages in text, role
+            assert (output in text) == (role in CODE_ROLES), role

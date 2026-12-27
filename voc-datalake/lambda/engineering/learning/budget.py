@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
 
-from engineering.coach.model import MAX_ANSWER_TOKENS, CoachModel, CoachReply
+from engineering.coach.model import MAX_ANSWER_TOKENS, CoachModel, CoachReply, CutReply
 from engineering.runtime.runs import LEARN_SPEND_SK, RunStore, run_pk
 from engineering.spend import Usage, Where, ledger_updates
 
@@ -85,12 +85,17 @@ def spent_with_ledger(table: Any, spend_update: Mapping[str, Any], at: datetime,
 @dataclass(frozen=True)
 class MeteredCoachModel:
     """A coach's model whose every reply's tokens are recorded (``on_reply``) before the reply is read, so a reply the
-    coach then refuses is counted too."""
+    coach then refuses is counted too, and (8.00.00) one the model refuses itself, cut at its cap (``CutReply``: billed,
+    never read), before the refusal goes on."""
 
     model: CoachModel
     on_reply: Callable[[CoachReply], object]
 
     def __call__(self, system: str, prompt: str) -> CoachReply:
-        reply = self.model(system, prompt)
+        try:
+            reply = self.model(system, prompt)
+        except CutReply as cut:
+            self.on_reply(cut.reply)
+            raise
         self.on_reply(reply)
         return reply

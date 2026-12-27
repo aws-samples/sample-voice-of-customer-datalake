@@ -4,7 +4,9 @@ Credentials: the connection's GitLab project access token (``credentials.GitLabT
 project, role Developer, scopes ``api``, ``read_repository`` and ``write_repository``, checked against the project
 when an administrator saved it (``gitlab_api.check_token``). A project token is long-lived (it expires on its own
 date, at most a year out): it is used as it is, never minted or revoked here, and travels only in the
-``Authorization`` header (``gitlab_api.send``). Every request goes to ``gitlab.com`` through one ``Transport``.
+``Authorization`` header (``gitlab_api.send``). Every request goes to the connection's own GitLab instance (8.00.00,
+G256: gitlab.com, or the self-managed one the connection was created on, its credential's ``host``) through that
+instance's ``Transport``, and every address the client makes (a note's, a merge request's) is on it.
 
 Reads (``RepositoryHost``): a file and history on the run's default branch (``ref``, ``ref_name``), an issue or a
 merge request with its notes (a merge request's diff notes as its review comments, its approvals as its reviews), a
@@ -58,13 +60,15 @@ from urllib.parse import quote, urlencode
 
 from engineering.connectors import gitlab_reactions
 from engineering.connectors.credentials import GitLabTokenCredential
-from engineering.connectors.gitlab_api import GITLAB_URL, READ_TRIES, gitlab_transport, next_page, project_ref, send
+from engineering.connectors.gitlab_api import READ_TRIES, next_page, project_ref, send, transports_by_host
 from engineering.connectors.gitlab_api import REQUEST_SECONDS as GITLAB_REQUEST_SECONDS
+from engineering.connectors.gitlab_instance import is_default, web_url
 from engineering.connectors.gitlab_ci import CI_UNRESOLVED, pinned
 from engineering.connectors.gitlab_tree import TreeEntry, algorithm_of, directories, rebuilt, tree_id
 from engineering.connectors.hosts import (
     FILE_MODES,
     OBJECT_ID,
+    PAGE_NUMBER,
     STORED_BRANCH_MISSING,
     WRITE_READY_BY,
     WRITE_RESERVE_SECONDS,
@@ -80,6 +84,7 @@ from engineering.connectors.hosts import (
     NotFound,
     OutcomeUnknown,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     StoredBranchMissing,
@@ -87,6 +92,7 @@ from engineering.connectors.hosts import (
     file_page,
     fresh,
     keep,
+    pull_request_state_of,
     read_page,
     repository_path,
     require_base,
@@ -105,11 +111,14 @@ from engineering.connectors.transport import (
     items_of,
     json_of,
     marked_comment,
+    pull_request_files_page,
+    pull_requests_page,
     text_of,
     text_or_empty,
     text_unless_missing,
 )
 from engineering.connectors.write_policy import BrokerError, WriteRefused, check_ci_definitions
+from engineering.runtime.outputs import HISTORY_PAGE_COMMITS, PULL_REQUEST_FILES_PAGE, PULL_REQUEST_PAGE
 from shared.logging import logger
 
 PAGE_SIZE: Final = 30
@@ -164,6 +173,35 @@ _NOTE_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
 _DIFF_NOTE_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
     **_NOTE_FIELDS, 'path': ('position', 'new_path'), 'line': ('position', 'new_line')}
 _THREADS: Final[Mapping[str, str]] = {'issue': 'issues', 'pull_request': 'merge_requests'}
+#: (8.00.00, G248) What a page of the project's merge requests keeps of each one (``pull_requests_page`` cuts the
+#: description), named as GitHub's are (the number is the IID GitLab shows); never an author's e-mail.
+_MERGE_REQUEST_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
+    'number': ('iid',), 'title': ('title',), 'state': ('state',), 'draft': ('draft',),
+    'author': ('author', 'username'), 'created_at': ('created_at',), 'merged_at': ('merged_at',),
+    'merge_commit_sha': ('merge_commit_sha',), 'url': ('web_url',), 'body': ('description',)}
+
+
+#: (8.00.00) A merge request's states as a review run's start reads them (``hosts.PULL_REQUEST_STATES``): ``locked``,
+#: a merge under way, is no longer open.
+_MERGE_REQUEST_STATES: Final[Mapping[str, str]] = {'opened': 'open', 'closed': 'closed', 'locked': 'closed',
+                                                   'merged': 'merged'}
+
+
+def merge_request_file(item: object) -> dict[str, object]:
+    """(8.00.00) One changed file of a merge request's diffs, named as GitHub's are: its path, earlier path, status
+    (``added``, ``removed``, ``renamed`` or ``modified``) and diff; nothing else of GitLab's answer."""
+    flags = item if isinstance(item, dict) else {}
+    status = next((name for key, name in (('new_file', 'added'), ('deleted_file', 'removed'),
+                                          ('renamed_file', 'renamed')) if flags.get(key) is True), 'modified')
+    return {'path': dig(item, 'new_path'), 'previous_path': dig(item, 'old_path') if status == 'renamed' else None,
+            'status': status, 'patch': dig(item, 'diff')}
+
+
+def total_pages(headers: Mapping[str, str]) -> str | None:
+    """(8.00.00, G248) GitLab's ``X-Total-Pages`` (a paged answer's last page), or ``None`` when it leaves it out (past
+    10,000 items) or it is not a page number."""
+    pages = headers.get('x-total-pages', '')
+    return pages if PAGE_NUMBER.fullmatch(pages) else None
 
 
 def _quoted(path: str) -> str:
@@ -315,12 +353,16 @@ class _Tree:
 
 
 class GitLabHost:
-    """``RepositoryHost`` over the GitLab REST API (gitlab.com), with each connection's project access token."""
+    """``RepositoryHost`` over the GitLab REST API, each connection on its own instance (gitlab.com, or the self-managed
+    one it was created on: its credential's ``host``), with its project access token. ``transport``: one transport for
+    every instance (tests'); else ``transports`` gives each instance's (``gitlab_api.transports_by_host``)."""
 
     def __init__(self, credentials: Callable[[str], GitLabTokenCredential], transport: Transport | None = None,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time, *,
+                 transports: Callable[[str], Transport] | None = None) -> None:
         self._credentials = credentials
-        self._transport = transport or gitlab_transport()
+        self._fixed = transport
+        self._transports = transports or transports_by_host()
         self._clock = clock
         #: By (connection, project, ...): the default branches, the stored ones confirmed, the rules passed.
         self._cached = BranchCaches()
@@ -333,14 +375,32 @@ class GitLabHost:
 
     # --- HTTP -------------------------------------------------------------------------------------------------
 
+    def _via(self, credential: GitLabTokenCredential) -> Transport:
+        """The transport to the connection's own instance (8.00.00, G256), never another's."""
+        return self._fixed if self._fixed is not None else self._transports(credential.host)
+
+    def _web(self, connection_id: str, path: str) -> str:
+        """An address on the connection's own instance: ``https://<instance>/<project path>/<path>``."""
+        credential = self._credentials(connection_id)
+        return f'{web_url(credential.host)}{credential.repository}/{path}'
+
+    def instance(self, connection_id: str) -> str:
+        """The GitLab instance the connection reaches (its credential's: gitlab.com, or its self-managed one)."""
+        return self._credentials(connection_id).host
+
+    def _instance(self, connection_id: str) -> str:
+        """The connection's self-managed instance as a link records it ('' for gitlab.com: run_links.py)."""
+        host = self.instance(connection_id)
+        return '' if is_default(host) else host
+
     def _api(self, connection_id: str, method: str, path: str, what: str, *, body: object = None,
              ok: tuple[int, ...] = (200,)) -> Response:
-        """``path`` (after ``/projects/<id>``) with the connection's token, on its one project."""
+        """``path`` (after ``/projects/<id>``) with the connection's token, on its one project, on its instance."""
         credential = self._credentials(connection_id)
         if self._budget is not None:
             self._budget.spend(self._clock())
-        return send(self._transport, self._clock, method, f'/projects/{project_ref(credential.project_id)}{path}',
-                    credential.token, what, body=body, ok=ok)
+        return send(self._via(credential), self._clock, method,
+                    f'/projects/{project_ref(credential.project_id)}{path}', credential.token, what, body=body, ok=ok)
 
     # --- reads ------------------------------------------------------------------------------------------------
 
@@ -360,7 +420,9 @@ class GitLabHost:
         return read_page(kind, target, cursor,
                          lambda: file_page(self._raw(connection_id, target, branch or 'HEAD', 'the file read')),
                          lambda page: self._read_history(connection_id, target, page, branch),
-                         lambda number, page: self._read_thread(connection_id, kind, number, page))
+                         lambda number, page: self._read_thread(connection_id, kind, number, page),
+                         lambda page: self._read_merge_requests(connection_id, page),
+                         lambda iid, page: self._read_merge_request_diffs(connection_id, iid, page))
 
     def _raw(self, connection_id: str, path: str, ref: str, what: str) -> bytes | None:
         response = self._api(connection_id, 'GET',
@@ -375,10 +437,31 @@ class GitLabHost:
         return self._raw(connection_id, path, commit, 'the base file read')
 
     def _read_history(self, connection_id: str, target: str, page: str, branch: str) -> ReadPage:
-        query = history_query(page, PAGE_SIZE, 'ref_name', branch, target)
+        # (8.00.00, G248: ``HISTORY_PAGE_COMMITS`` a page, a map's ``history/<n>`` shard, with its last page)
+        query = history_query(page, HISTORY_PAGE_COMMITS, 'ref_name', branch, target)
         response = self._api(connection_id, 'GET', f'/repository/commits?{query}', 'the history read')
         commits = items_of(json_of(response), {'sha': ('id',), 'date': ('committed_date',), 'message': ('message',)})
-        return commits_page(commits, next_page(response.headers))
+        return commits_page(commits, page, next_page(response.headers), total_pages(response.headers))
+
+    def _read_merge_requests(self, connection_id: str, page: str) -> ReadPage:
+        """(8.00.00, G248) Page ``page`` of the project's merge requests, every state, oldest first (a page keeps its
+        merge requests while new ones are opened), ``PULL_REQUEST_PAGE`` a page: a map's ``pr_pages/<n>`` shard."""
+        query = urlencode({'state': 'all', 'order_by': 'created_at', 'sort': 'asc', 'per_page': PULL_REQUEST_PAGE,
+                           'page': page})
+        response = self._api(connection_id, 'GET', f'/merge_requests?{query}', 'the merge requests read')
+        return pull_requests_page(items_of(json_of(response), _MERGE_REQUEST_FIELDS), page,
+                                  next_page(response.headers), total_pages(response.headers))
+
+    def _read_merge_request_diffs(self, connection_id: str, iid: str, page: str) -> ReadPage:
+        """(8.00.00) Page ``page`` of merge request ``iid``'s changed files with their diff (the merge request diffs
+        API), ``PULL_REQUEST_FILES_PAGE`` a page: a map's ``pr_files/<n>`` shard, named as GitHub's are."""
+        query = urlencode({'per_page': PULL_REQUEST_FILES_PAGE, 'page': page})
+        response = self._api(connection_id, 'GET', f'/merge_requests/{int(iid)}/diffs?{query}',
+                             'the merge request files read')
+        found = json_of(response)
+        files = [merge_request_file(item) for item in (found if isinstance(found, list) else [])]
+        return pull_request_files_page(int(iid), files, page, next_page(response.headers),
+                                       total_pages(response.headers))
 
     def _read_thread(self, connection_id: str, kind: ReadKind, iid: str, page: str) -> ReadPage:
         """An issue or a merge request (its ``iid``, the number GitLab shows), with a page of its notes (a merge
@@ -425,7 +508,7 @@ class GitLabHost:
         held = fresh(self._own_users, key, now)
         if held is not None:
             return held
-        user = int_of(json_of(send(self._transport, self._clock, 'GET', '/user', credential.token, what)), 'id')
+        user = int_of(json_of(send(self._via(credential), self._clock, 'GET', '/user', credential.token, what)), 'id')
         keep(self._own_users, key, (user, now + MEMBER_SECONDS), MAX_CACHED)
         return user
 
@@ -479,6 +562,17 @@ class GitLabHost:
         data = json_of(response) if response.status == 200 else None
         state = {'opened': 'open', 'closed': 'closed'}.get(str(dig(data, 'state')))
         return state if isinstance(data, dict) else None
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        """(8.00.00) Merge request ``number``'s state (``_MERGE_REQUEST_STATES``), head commit and target branch:
+        None for no such merge request."""
+        response = self._api(connection_id, 'GET', f'/merge_requests/{int(number)}', 'the merge request read',
+                             ok=(200, 404))
+        data = json_of(response) if response.status == 200 else None
+        if not isinstance(data, dict):
+            return None
+        return pull_request_state_of(_MERGE_REQUEST_STATES.get(str(data.get('state'))), data.get('sha'),
+                                     data.get('target_branch'))
 
     def _listing(self, connection_id: str, ref: str, directory: str,
                  pages_by: float | None = None) -> dict[str, TreeEntry]:
@@ -575,7 +669,7 @@ class GitLabHost:
                              body={'body': body}, ok=(201,))
         note = int_of(json_of(response), 'id')
         kind = 'issues' if on == 'issue' else 'merge_requests'
-        return f'{GITLAB_URL}{self.repository(connection_id)}/-/{kind}/{number}#note_{note}'
+        return self._web(connection_id, f'-/{kind}/{number}#note_{note}')
 
     def issue_comment(self, connection_id: str, number: int, marker: str) -> str | None:
         """The URL of issue ``number``'s note that is the run's (7.71.03), newest first, a few pages at most
@@ -585,7 +679,7 @@ class GitLabHost:
         own = self._own_user(connection_id, 'the comment read')
         base = f'/{_THREADS["issue"]}/{int(number)}'
         query = {'per_page': FIND_PAGE_SIZE, 'sort': 'desc', 'order_by': 'created_at'}
-        url = f'{GITLAB_URL}{self.repository(connection_id)}/-/issues/{int(number)}#note_'
+        url = self._web(connection_id, f'-/issues/{int(number)}#note_')
         return marked_comment(
             lambda page: self._api(connection_id, 'GET', f'{base}/notes?{urlencode({**query, "page": page})}',
                                    'the comment read'),
@@ -778,7 +872,7 @@ class GitLabHost:
             ours = [item for item in (found if isinstance(found, list) else [])
                     if dig(item, 'source_project_id') == project_id and dig(item, 'target_branch') == base]
             if ours:
-                return _merge_request_ref(ours[0]), ours[0]
+                return _merge_request_ref(ours[0], self._instance(connection_id)), ours[0]
             page = next_page(response.headers)
             if page is None:
                 return None
@@ -801,7 +895,7 @@ class GitLabHost:
             created = json_of(self._api(connection_id, 'POST', '/merge_requests', 'the merge request',
                                         ok=(201,), body={**text, 'source_branch': branch, 'target_branch': base,
                                                          'remove_source_branch': False}))
-            ref = _merge_request_ref(created)
+            ref = _merge_request_ref(created, self._instance(connection_id))
         number = ref.number
         return checked_after_write(
             ref, opened, lambda: self._require_merge_request_tree(connection_id, number, tree_hash),
@@ -822,12 +916,12 @@ def _written_by(note: dict[str, object], user: int) -> bool:
     return type(author) is int and author == user and note.get('system') is not True
 
 
-def _merge_request_ref(found: object) -> PullRequestRef:
+def _merge_request_ref(found: object, instance: str = '') -> PullRequestRef:
     """A merge request as GitLab answers it (its create, its lookup): the IID, the URL, its source and target
-    branches."""
+    branches, and the self-managed instance it is on ('' for gitlab.com: ``GitLabHost._instance``)."""
     return PullRequestRef(number=int_of(found, 'iid'), url=text_of(found, 'web_url'),
                           head=text_or_empty(found, 'source_branch'), base=text_or_empty(found, 'target_branch'),
-                          host='gitlab')
+                          host='gitlab', instance=instance)
 
 
 def _actions(changes: tuple[FileChange, ...], present: dict[str, str],

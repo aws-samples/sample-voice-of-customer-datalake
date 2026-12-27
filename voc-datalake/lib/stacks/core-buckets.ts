@@ -246,6 +246,9 @@ export function engineeringKeys(workspace: string) {
     /** The agents' findings and notes (one `.jsonl` per shard and attempt, workspace/layout.py agent_shard_key; the
      *  mappers' notes share the layout). */
     findings: `${commits}/*/attempt-*/*.jsonl`,
+    /** (8.00.00) A mapper's listing of its package beside its notes (lambda/engineering/runtime/listing.py
+     *  `listing.json`), which an Understand run's end checks the kept citations against. */
+    listings: `${commits}/*/attempt-*/listing.json`,
     /** An understander's triage. */
     triage: `${commits}/_triage/*`,
     /** An understander's tenets draft (7.52.00, runtime/harness/tenets_tools.py), which the Tenets flow's assertion reads. */
@@ -260,6 +263,14 @@ export function engineeringKeys(workspace: string) {
     agentCommits: commits,
     /** A run's manifests (lambda/engineering/runtime/manifest.py). */
     manifests: `${objects}/runs/*/_manifest/*`,
+    /** (8.00.00, G249) A benchmark's request, the runtime's under the run (lambda/engineering/runtime/benchmark_wiring.py
+     *  `request_key`), which the benchmark session reads with the run's keys. */
+    benchRequests: `${objects}/runs/*/_bench/*`,
+    /** (8.00.00, G249) A benchmark session's scorecards, under its own agent keys (`…/_bench/attempt-1/v<n>.json`). */
+    benchResults: `${commits}/_bench/*`,
+    /** (8.00.00, G251) A connection's own benchmark cases (lambda/engineering/benchmark/connection_cases.py
+     *  `WS#<ws>#BENCH#<connection>`), as a `dynamodb:LeadingKeys` pattern. */
+    benchPartitions: `${partitions}#BENCH#*`,
     /** The transcripts' index by flow and day (runtime/manifest.py). */
     transcriptsIndex: `${objects}/transcripts-index/*`,
     /** The cross-run Learn pass's weekly records (`ws/<ws>/learn/<flow>/<week>/v1.json`). */
@@ -407,7 +418,12 @@ function denyOverwritingRawWrites(bucket: s3.Bucket): void {
 
 /** The deny of denyOverwritingRawWrites, on `keys` of `bucket`, under `sid`. */
 function denyWritesWithoutIfNoneMatch(bucket: s3.Bucket, sid: string, keys: readonly string[]): void {
-  bucket.addToResourcePolicy(new iam.PolicyStatement({
+  bucket.addToResourcePolicy(writesWithoutIfNoneMatch(bucket, sid, keys));
+}
+
+/** The Deny of a PutObject without `If-None-Match` on `keys` of `bucket`, for every principal. */
+function writesWithoutIfNoneMatch(bucket: s3.IBucket, sid: string, keys: readonly string[]): iam.PolicyStatement {
+  return new iam.PolicyStatement({
     sid,
     effect: iam.Effect.DENY,
     principals: [new iam.AnyPrincipal()],
@@ -417,7 +433,12 @@ function denyWritesWithoutIfNoneMatch(bucket: s3.Bucket, sid: string, keys: read
       Null: { 's3:if-none-match': 'true' },
       Bool: { 's3:ObjectCreationOperation': 'true' },
     },
-  }));
+  });
+}
+
+/** (8.00.00) voc-eng-workspace's create-only statement, for its kept bucket's policy too (core-engineering-stores.ts). */
+export function engineeringWorkspaceCreateOnly(bucket: s3.IBucket): iam.PolicyStatement {
+  return writesWithoutIfNoneMatch(bucket, ENGINEERING_WORKSPACE_CREATE_ONLY_SID, ['*']);
 }
 
 /**
@@ -641,6 +662,8 @@ function engineeringExpiryRules(engineeringAgents: boolean): s3.LifecycleRule[] 
  * expires them (no current-version or noncurrent rule) until an expiry that writes its `AUDIT#delete` row exists;
  * only abandoned multipart uploads and expired delete markers are cleaned up, which removes no data.
  */
+const ENGINEERING_WORKSPACE_CREATE_ONLY_SID = 'DenyWorkspaceWritesWithoutIfNoneMatch';
+
 export function createEngineeringWorkspaceBucket(
   scope: Construct, bucketName: string, kmsKey: kms.IKey, accessLogsBucket: s3.IBucket, protection: DataProtection,
 ): s3.Bucket {
@@ -652,7 +675,7 @@ export function createEngineeringWorkspaceBucket(
     protection,
     lifecycleRules: rawBucketVersionRules(),
   });
-  denyWritesWithoutIfNoneMatch(bucket, 'DenyWorkspaceWritesWithoutIfNoneMatch', ['*']);
+  bucket.addToResourcePolicy(engineeringWorkspaceCreateOnly(bucket));
   return bucket;
 }
 

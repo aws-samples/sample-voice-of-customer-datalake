@@ -3,7 +3,8 @@
  * (with its session as the supervisor keeps it) and Memory/Learn; and the run's own Assertions, Board (read only) and
  * Reports, which were the run monitor's panels. Each tab reads when it is shown
  * (and the Changes tab reads a file's part of the patch only when it is opened). (7.52.00 C2) A step selected on the
- * canvas opens its Step view instead (RunStepView.tsx: Agents, Setup, Checks); closing it comes back here.
+ * canvas opens its Step view instead (RunStepView.tsx: Agents, Setup, Checks); closing it comes back here. (8.00.00) An
+ * address that asks for a report (`?report=pr`, runWorkspacePaths.ts `reportAsked`) opens on Reports, that report shown.
  *
  * @module pages/Agents/RunWorkspace/Inspector
  */
@@ -22,6 +23,7 @@ import { CostTab } from './CostTab'
 import { MemoryTab } from './MemoryTab'
 import { RunStepView } from './RunStepView'
 import type { EngineeringAgent, EngineeringOverview } from '../../../api/engineeringRunsApi'
+import type { ReportLevel } from './runWorkspacePaths'
 
 const TABS = ['changes', 'files', 'gate', 'assertions', 'board', 'reports', 'cost', 'memory'] as const
 type Tab = (typeof TABS)[number]
@@ -43,6 +45,8 @@ interface Props {
   /** (7.52.00) The step whose Step view is open (null: the agent's tabs), and its close. */
   step?: string | null
   onCloseStep?: () => void
+  /** (8.00.00) The report the address asks for (null: none): the Reports tab opens first, on it. */
+  openReport?: ReportLevel | null
 }
 
 /** The agents on the run's gate steps (the ones with a verdict to show). */
@@ -57,9 +61,9 @@ function BoardTab({ runId, live }: Readonly<{ runId: string; live: boolean }>) {
   return <BoardPanel tasks={board.data ?? []} />
 }
 
-function RunTab({ tab, runId, overview, live }: Readonly<Omit<Props, 'agent' | 'readAt' | 'onOpen'> & { tab: Tab }>) {
+function RunTab({ tab, runId, overview, live, openReport = null }: Readonly<Omit<Props, 'agent' | 'readAt' | 'onOpen'> & { tab: Tab }>) {
   if (tab === 'board') return <BoardTab runId={runId} live={live} />
-  if (tab === 'reports') return <ReportsPanel runId={runId} live={live} />
+  if (tab === 'reports') return <ReportsPanel runId={runId} live={live} open={openReport} />
   const titles = new Map(overview.run.flow_definition?.nodes.map((node) => [node.id, node.data.title]) ?? [])
   return <AssertionsTab runId={runId} live={live} titles={titles} />
 }
@@ -71,13 +75,13 @@ function AgentTab({ tab, runId, overview, agent, live, readAt, onOpen }: Readonl
     case 'gate': return <GateTab runId={runId} agent={name} live={live} gateAgents={gateAgentsOf(overview)} onOpen={onOpen} />
     case 'cost': return <CostTab agent={agent} agents={overview.agents} readAt={readAt} />
     case 'memory': return <MemoryTab runId={runId} agent={name} live={live} />
-    default: return <ChangesTab key={name} runId={runId} agent={name} repo={overview.run.repo} />
+    default: return <ChangesTab key={name} runId={runId} agent={name} repo={overview.run.repo} instance={overview.run.gitlab_host} />
   }
 }
 
 export function Inspector({ agent, step = null, onCloseStep, ...props }: Readonly<Props>) {
   const { t } = useTranslation('agents')
-  const [tab, setTab] = useState<Tab>('changes')
+  const [tab, setTab] = useState<Tab>((props.openReport ?? null) === null ? 'changes' : 'reports')
   if (step !== null) {
     return (
       <section className="card min-w-0 space-y-3" aria-label={t('runWorkspace.inspector.label')}>

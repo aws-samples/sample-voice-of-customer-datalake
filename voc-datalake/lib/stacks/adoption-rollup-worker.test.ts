@@ -110,10 +110,19 @@ describe('the voc-adoption-rollup job', () => {
     expect(dynamodbStatements().map((s) => target(s.resource)).filter((t) => t.startsWith('Feedback'))).toStrictEqual([]);
   });
 
-  it('calls no model and reaches nothing but its tables, the key and its logs', () => {
+  it('calls no model and reaches nothing but its tables, the key, its logs and itself', () => {
     const services = new Set(statements().flatMap((s) => s.actions).map((action) => action.split(':')[0] ?? ''));
-    expect([...services].sort(byCodeUnit).filter((service) => service !== 'logs')).toStrictEqual(['dynamodb', 'kms']);
+    expect([...services].sort(byCodeUnit).filter((service) => service !== 'logs'))
+      .toStrictEqual(['dynamodb', 'kms', 'lambda']);
     expect(statements().filter((s) => s.effect !== 'Allow')).toStrictEqual([]);
+  });
+
+  it('may invoke itself alone, by its own name (8.00.00: the hand-over of the day\'s remaining scopes)', () => {
+    const invokes = statements().filter((s) => s.actions.some((action) => action.startsWith('lambda:')));
+    expect(invokes.map((s) => [s.sid, s.actions])).toStrictEqual([['InvokeItself', ['lambda:InvokeFunction']]]);
+    const [invoke] = invokes;
+    expect(invoke?.resource).toContain('function:voc-adoption-rollup-');
+    expect(invoke?.resource).not.toContain('*');
   });
 
   it('holds a project Query to exactly the attributes the code projects (lambda/shared/adoption_rollup.py)', () => {

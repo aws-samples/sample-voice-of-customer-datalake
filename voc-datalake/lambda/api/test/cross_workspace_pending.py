@@ -151,6 +151,12 @@ BEHIND_THE_SWITCH: dict[str, frozenset[str]] = {
         'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/edit',
     }),
     'agents_engineering_caps_routes.py': frozenset({'POST /agents/engineering/<run_id>/caps'}),
+    # A connection's own benchmark cases (8.00.00, G251, included by agents_handler.py): the connection's, in the
+    # engineering scope of the request, like its skills; their two-workspace cases: engineering_bench_cases.py.
+    'agents_engineering_bench_routes.py': frozenset({
+        'GET /agents/engineering/connections/<connection_id>/benchmark-cases',
+        'PUT /agents/engineering/connections/<connection_id>/benchmark-cases/<case_id>',
+    }),
     'agents_engineering_kiro_routes.py': frozenset({
         'DELETE /agents/engineering/kiro-key',
         'GET /agents/engineering/kiro',

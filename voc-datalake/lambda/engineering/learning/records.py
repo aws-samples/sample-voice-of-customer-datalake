@@ -59,7 +59,7 @@ def _agent(item: Mapping[str, Any]) -> AgentRecord:
                        skill_version=string_attr(item, 'skill_version'),
                        microvm_seconds=_whole(item, 'microvm_seconds'), cost_usd=amount_attr(item, 'cost_usd'),
                        crashes=_whole(item, 'crashes'), status=string_attr(item, 'status'),
-                       last_failure=_last_failure(item))
+                       last_failure=_last_failure(item), skill_scope=string_attr(item, 'skill_scope'))
 
 
 def _verdict(task_id: str, attempt: int, record: GateRecord) -> GateVerdict:

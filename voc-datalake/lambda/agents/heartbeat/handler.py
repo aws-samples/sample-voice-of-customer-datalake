@@ -509,6 +509,10 @@ def _engineering_tick(table: Any, agent: Mapping[str, Any], ctx: Context) -> str
     prepared = engineering.ready(table, agent)
     if prepared is None:
         return store.record_skip(table, agent, 'not_set_up', workspace=ctx.workspace)
+    if eng_runs.stored_flow_reviews(prepared.workflow):
+        # (8.00.00: an automation saved on a flow that reviews a pull request before its save was refused: only an
+        # administrator starts one, so a named skip on every due tick, never an error)
+        return store.record_skip(table, agent, eng_runs.REVIEW_FLOW_SKIP, workspace=ctx.workspace)
     decision = evaluate(agent, ctx, prepared)
     if decision.trigger is None:
         if decision.skip:

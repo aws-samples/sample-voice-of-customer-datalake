@@ -204,7 +204,8 @@ class TestAnErasureByEmail:
         assert (result['deleted_items'], _web_reviews(aws)) == (0, 1)
         [failed] = _emf(capsys, 'RetentionRunFailed')
         assert (failed['error_type'], failed['_aws']['CloudWatchMetrics'][0]['Dimensions']) == (
-            NOT_BACKFILLED_ERROR, [['service'], ['service', 'error_type']])
+            NOT_BACKFILLED_ERROR, [['Deployment', 'service'], ['Deployment', 'service', 'error_type']])
+        assert failed['Deployment'] == registries.deployment_of()
 
     def test_with_a_gap_it_fails_by_name_reading_the_marker_the_index_and_the_registry_only(self, aws, worker_context):
         links = _seed_deployment(aws)
@@ -696,8 +697,9 @@ class TestTheAlarm:
     """shared/ops_alerts.py's retention alarm (created at runtime, as every alert, once an admin turns alerting on):
     the metrics the worker prints (registries.py ``emit``), by the worker's service."""
 
+    DEPLOYMENT: Final = 'voc-aggregates-123456789012-us-east-1'
     BASE: Final = {'OPS_ALERTS_TOPIC_ARN': 'arn:aws:sns:us-east-1:123456789012:voc-ops-alarms',
-                   'OPS_ALERTS_ALARM_PREFIX': 'voc-alerts-123456789012-us-east-1'}
+                   'OPS_ALERTS_ALARM_PREFIX': 'voc-alerts-123456789012-us-east-1', 'AGGREGATES_TABLE': DEPLOYMENT}
 
     def _alarms(self, env: dict[str, str]) -> dict[str, dict[str, Any]]:
         targets = ops_alerts.load_targets(env)
@@ -712,7 +714,8 @@ class TestTheAlarm:
         alarm = self._alarms({**self.BASE, 'OPS_ALERTS_RETENTION_SERVICE': 'voc-retention'})['retention-runs']
         stats = [metric['MetricStat']['Metric'] for metric in alarm['Metrics'] if 'MetricStat' in metric]
         assert [(stat['Namespace'], stat['MetricName'], stat['Dimensions']) for stat in stats] == [
-            (registries.METRICS_NAMESPACE, metric, [{'Name': 'service', 'Value': 'voc-retention'}])
+            (registries.METRICS_NAMESPACE, metric, [{'Name': 'Deployment', 'Value': self.DEPLOYMENT},
+                                                    {'Name': 'service', 'Value': 'voc-retention'}])
             for metric in (registries.FAILED_METRIC, registries.OWED_METRIC)]
         assert ops_alerts.RETENTION_ALARM_METRICS == (registries.FAILED_METRIC, registries.OWED_METRIC)
         assert (alarm['Metrics'][-1]['Expression'], alarm['Threshold'], alarm['TreatMissingData']) == (

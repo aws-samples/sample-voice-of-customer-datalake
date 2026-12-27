@@ -11,7 +11,10 @@ branch, the host's own branch rules as the connection's read-only token reads th
 with the repository's required checks, the agent's branch unprotected: ``RepositoryHost.ci_protection``, a pass kept
 five minutes) and the board's final-go GO for exactly the tree it is about to write; then the write rules
 (``write_policy``); and only then calls the host. A write's claim row keeps the attestation's version and when the
-branch rules were read (``_ci_record``). A file or history read is of the run's own default branch. A
+branch rules were read (``_ci_record``). A file or history read is of the run's own default branch (since 8.00.00 a
+history page holds 50 commits and names its last page, and ``pull_requests`` reads a page of the repository's pull
+requests, 20 oldest first: a map's page shards, read only, harness/page_tools.py; and ``pull_request_files`` a page of
+the changed files of the pull request the run reviews, 10 with their diff, its number from the run's record). A
 refusal raises ``WriteRefused`` (``NotPermitted`` for the role, ``NotNow`` for the run's, the dial's or the board's
 state) with a plain reason for the run journal.
 
@@ -37,7 +40,10 @@ says so (``MERGE_IS_HUMAN``). Since 7.50.00 the understander also labels its run
 labels of ``outputs.TRIAGE_LABELS`` only, at most one kind and one severity, once per run since 7.71.02; no dial, since
 a label changes no code). Since 7.47.00 a run started from an issue (META's
 ``issue``) comments on that issue alone, and its pull request's body names it, ``Fixes #N`` (GitLab: ``Closes #N``)
-added when the agent's body does not reference it (``closing_body``); and voc-engineering-start reads a connection's
+added when the agent's body does not reference it (``closing_body``). Since 8.00.00 a run started to review a pull
+request (META's ``review``: Start a run names its number, and the start reads it open through ``head``) has it as its
+pull request: its review roles alone (``REVIEW_ROLES``) comment on it, its number taken from the run's record, never
+from the agent; no other pull request takes a comment; and voc-engineering-start reads a connection's
 default branch's head and an issue's state (``head``, its operation alone) for a start that resolves its commit. Since 7.09.00, a pull request the host answered
 an open or an update with is kept on the run's record (``_keep_pull_request``, ``engineering/run_links.py``): its host,
 number, URL and branches, only when it is the run's own repository's from the run's branch, keyed on that branch (a
@@ -163,11 +169,13 @@ from engineering.connectors.write_policy import (
     pushed_docs_branch,
 )
 from engineering.run_links import pull_request_link
+from engineering.run_pages import pr_body
 from engineering.runtime.outputs import TRIAGE_LABELS
 from engineering.runtime.runs import ENDED
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN
 from shared.digests import sha256_hex
 from shared.logging import logger, metrics
+from shared.ops_alerts import ENGINEERING_PULL_REQUEST_UNRECORDED_METRIC
 
 #: Beyond reading, which every agent may do: the writes each writing role needs, and no other (the understander's
 #: comment and its triage labels on the run's issue, 7.50.00; every other writer's one write; the PR author's upstream
@@ -178,6 +186,13 @@ _WRITES: Final[Mapping[str, frozenset[str]]] = {
     'committer': frozenset({PUSH_BUNDLE}),
     'pr-author': frozenset({OPEN_OR_UPDATE_DRAFT_PR, OPEN_UPSTREAM_PR}),
 }
+#: (8.00.00) The roles that comment on a pull request: on the one the run was started to review (META's ``review``,
+#: ``RunRecord.pull_request_number``), else the one the run opened once recorded, never one an agent names. The
+#: understander comments on its run's issue alone.
+REVIEW_ROLES: Final = frozenset({'pr-reviewer'})
+#: (8.00.00) A read of the reviewed pull request's files by a run started on none.
+NO_REVIEW: Final = ("The run reviews no pull request: its changed files are read only in a run started to review one "
+                    '(Start a run, with the pull request\'s number).')
 #: A write asked on a public repository read only (7.57.00): refused before any token, whatever the role.
 READ_ONLY: Final = ("The run's connection is a public repository read only: nothing is written to it (no comment, "
                     'label, branch or pull request). What the run finds stays in VoC; the connection\'s Contribute '
@@ -385,9 +400,10 @@ def _audit(ledger: WriteLedger, partition: str, operation: str, actor: Mapping[s
 
 
 def _run_pull_request_number(connector: Connector, caller: Caller, run: RunRecord) -> int | None:
-    """The run's own pull request, the one its agents may comment on (8.00.00): the run record's number, else the pull
-    request recorded on the run (``WriteLedger.pull_request``, ``run_links.run_pull_request``: its row, else its newest
-    done write claim, only its own repository's); None before the run has one."""
+    """The run's own pull request, the one its agents may comment on (8.00.00): the run record's number (the pull
+    request a review run was started on, META's ``review``), else the pull request recorded on the run
+    (``WriteLedger.pull_request``, ``run_links.run_pull_request``: its row, else its newest done write claim, only its
+    own repository's); None before the run has one."""
     if run.pull_request_number is not None:
         return run.pull_request_number
     recorded = connector.writes.pull_request(caller.run_id, run.repository)
@@ -465,19 +481,38 @@ class Broker:
 
     def read(self, caller: Caller, kind: ReadKind, target: str, cursor: str | None) -> ReadPage:
         connector, run = self._open(caller, READ)
+        if kind == 'pull_request_files':
+            # (8.00.00) The changed files of the pull request the run reviews: its number from the run's record (its
+            # start read it open on the host), never from the caller; "." its one target.
+            if target != '.':
+                raise InvalidTarget('The changed files are those of the pull request the run reviews: the target is '
+                                    '".".')
+            if run.pull_request_number is None:
+                raise InvalidTarget(NO_REVIEW)
+            target = str(run.pull_request_number)
         # (a file and history on the run's own default branch: the stored one it started with, once the host has it)
         return connector.host.read(run.connection_id, kind, target, cursor, run.default_branch)
 
-    def post_comment(self, caller: Caller, on: CommentTarget, number: int, body: str, attempt: int = 1) -> str:
+    def post_comment(self, caller: Caller, on: CommentTarget, number: int | None, body: str, attempt: int = 1) -> str:
         """Post ``body`` on the run's own issue or pull request; the comment's URL. Once per ``attempt`` (``_once``) on
         the pull request; once per run on its issue (7.71.02, ``issue_write_key``: a later caller, another
         understander, gets the first comment's URL back). A comment on the issue carries the run's marker
         (``issue_marker``, 7.71.03), so a later call whose earlier one has no outcome finds it on the host
-        (``RepositoryHost.issue_comment``), and posts only when the host has none."""
+        (``RepositoryHost.issue_comment``), and posts only when the host has none. (8.00.00) A comment on a pull
+        request is a review role's alone (``REVIEW_ROLES``), on the pull request the run was started to review, as
+        its record names it (``RunRecord.pull_request_number``), else on the one the run opened once it is recorded
+        (``_run_pull_request_number``): ``number`` may be left out, and one that names another is refused."""
         issue = on == 'issue'
-        key = issue_write_key(number, POST_COMMENT) if issue else write_key(caller, attempt, POST_COMMENT, on, number,
-                                                                            body)
+        if issue:
+            if number is None:
+                raise NotPermitted("An agent comments only on its own run's issue, by its number.")
+            key = issue_write_key(number, POST_COMMENT)
+        else:
+            key = write_key(caller, attempt, POST_COMMENT, on, body)
         earlier = self._earlier(caller, POST_COMMENT, key)
+        if not issue and caller.role not in REVIEW_ROLES:
+            # (after the role's own permission, ``_earlier``: an understander comments on its issue alone)
+            raise NotPermitted(f'The {caller.role} role may not comment on a pull request.')
         first = _answered(caller, POST_COMMENT, key, earlier)
         if first is not None:
             return str(first['url'])
@@ -485,18 +520,19 @@ class Broker:
         if issue and connection_kind(connector, run.connection_id) == FORK:
             raise NotNow(FORK_ISSUE)
         own = run.issue_number if issue else _run_pull_request_number(connector, caller, run)
-        if own is None or number != own:
+        if own is None or number not in (None, own):
             raise NotPermitted(f"An agent comments only on its own run's {on.replace('_', ' ')}.")
+        target: int = own
         check_text(body, run.cited_reviews, prose=True, review_hashes=run.cited_review_hashes)
         marker = issue_marker(caller.run_id)
 
         def comment() -> dict[str, object]:
-            url = connector.host.post_comment(run.connection_id, on, number, f'{body}\n\n{marker}' if issue else body)
-            _wrote(connector.writes, caller, POST_COMMENT, run, on=on, number=number)
+            url = connector.host.post_comment(run.connection_id, on, target, f'{body}\n\n{marker}' if issue else body)
+            _wrote(connector.writes, caller, POST_COMMENT, run, on=on, number=target)
             return {'url': url}
 
         def found() -> dict[str, object] | None:
-            url = connector.host.issue_comment(run.connection_id, number, marker)
+            url = connector.host.issue_comment(run.connection_id, target, marker)
             return None if url is None else {'url': url}
 
         # (an earlier call on the issue that never answered, ``_answered`` having taken any other: what it wrote is
@@ -592,8 +628,9 @@ class Broker:
         _require_unexpired(token, self._today())
         fork = connection_kind(connector, run.connection_id) == FORK
         # (a fork's pull request names no issue: its issue is the upstream's, which the upstream pull request fixes;
-        # 7.60.00: a fine-grained token's says whose token pushed it, after whose go)
-        own = body if fork else closing_body(body, run)
+        # 7.60.00: a fine-grained token's says whose token pushed it, after whose go; 8.00.00, G246: each names the
+        # run's pull request report in the web app, the broker's line, run_pages.py)
+        own = pr_body(connector.run_pages, caller.run_id, body if fork else closing_body(body, run))
         sent = merge_is_human(own if token is None else token_disclosure(own, token.login))
 
         def opened_or_updated() -> tuple[PullRequestRef, dict[str, object]]:
@@ -614,7 +651,7 @@ class Broker:
             # (the claim keeps what the record keeps, so a record that could not be written is read back from it:
             # run_links.py)
             return {'number': ref.number, 'url': ref.url, 'head': ref.head, 'base': ref.base, 'host': ref.host,
-                    'ci': ci, **used}
+                    **({'instance': ref.instance} if ref.instance else {}), 'ci': ci, **used}
 
         done = _pull_request(_once(connector, caller, OPEN_OR_UPDATE_DRAFT_PR, key, open_draft))
         return self._upstream_after(caller, branch, done) if fork else done
@@ -687,12 +724,14 @@ class Broker:
         return found
 
     def head(self, caller: Caller, connection_id: str, repository: str, branch: str,
-             issue: int | None = None) -> dict[str, object]:
+             issue: int | None = None, pull_request: int | None = None) -> dict[str, object]:
         """The head commit of a connection's stored default ``branch`` and, with an ``issue``, its state on the host
         (7.47.00): voc-engineering-start's operation alone (an agent's or the runtime's session is ``NotPermitted``),
         for a start that resolves its commit before its run is written. The connection's credential must name
         ``repository`` (its stored row's, which the start copies onto the run) and the repository must have the branch
-        (``StoredBranchMissing`` otherwise). Reads only."""
+        (``StoredBranchMissing`` otherwise). (8.00.00) With a ``pull_request``, its state, head commit and base branch
+        (``{number, state, head_commit, base}``, None when the repository has no such pull request): a review run's
+        start, which reviews only an open one, on its head. Reads only."""
         if caller.role != START_ROLE:
             raise NotPermitted(f'The {caller.role} role may not read a branch head.')
         if self._connector is None:
@@ -704,9 +743,15 @@ class Broker:
         if commit is None:
             raise NotNow(NO_BRANCH)
         found = None if issue is None else {'number': issue, 'state': host.issue_state(connection_id, issue)}
+        reviewed = None if pull_request is None else host.pull_request_state(connection_id, pull_request)
         logger.info('broker read a head', extra={'connection_id': connection_id, 'issue': issue,
-                                                 'issue_state': None if found is None else found['state']})
-        return {'commit': commit, 'issue': found}
+                                                 'issue_state': None if found is None else found['state'],
+                                                 'pull_request': pull_request,
+                                                 'pull_request_state': None if reviewed is None else reviewed.state})
+        answer: dict[str, object] = {'commit': commit, 'issue': found}
+        if pull_request is not None:
+            answer['pull_request'] = None if reviewed is None else reviewed.view(pull_request)
+        return answer
 
 
     def tenets(self, caller: Caller) -> ReadPage:
@@ -1003,8 +1048,9 @@ def _listed(value: object) -> list[object]:
 _NOT_OURS: Final = 'not the run\'s own (another repository, host, address or branch)'
 _ANOTHER: Final = 'the run\'s record names a pull request on another branch, which is never repointed'
 _UNRECORDED: Final = 'the record could not be written; it is read back from the write claim until it is'
-#: Counted (namespace ``VoC``, the broker's service) at each record the broker could not write.
-PULL_REQUEST_UNRECORDED_METRIC: Final = 'EngineeringPullRequestUnrecorded'
+#: Counted (namespace ``VoC``, the broker's service and the deployment) at each record the broker could not write;
+#: alerting's ``engineering-pull-request-unrecorded`` alarm reads it (shared/ops_alerts.py, its one home).
+PULL_REQUEST_UNRECORDED_METRIC: Final = ENGINEERING_PULL_REQUEST_UNRECORDED_METRIC
 
 
 def _keep_pull_request(connector: Connector, caller: Caller, run: RunRecord, branch: str,
@@ -1014,7 +1060,7 @@ def _keep_pull_request(connector: Connector, caller: Caller, run: RunRecord, bra
     (``WriteClaims.record_pull_request``). Never raises: the write was made, and its answer is the agent's whatever
     becomes of the record; one that cannot be written is logged and counted (``PULL_REQUEST_UNRECORDED_METRIC``), and
     the readers take it from the write's done claim meanwhile."""
-    link = pull_request_link(ref.host, run.repository, ref.number, ref.url, ref.head, ref.base)
+    link = pull_request_link(ref.host, run.repository, ref.number, ref.url, ref.head, ref.base, ref.instance)
     why = ''
     if link is None or link.head != branch:
         why = _NOT_OURS

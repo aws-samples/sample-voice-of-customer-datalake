@@ -41,6 +41,9 @@ class TaskBrief:
     #: known). The opening names them, so no tool's argument is a model's guess.
     issue: int = 0
     pull_request: str = ''
+    #: (8.00.00) The number of the pull request the run reviews (META's ``review``; 0 for none): the PR reviewer's
+    #: ``post_comment`` names it, never the model, and the broker holds it to the run's record too.
+    review: int = 0
     #: (7.216.00) The map's shard the task works on, as the board's claim has it (``Task.shard``: a mapper's is its
     #: package's path, ``.`` for the root); '' for a task after no map. ``write_notes`` writes under it, never under a
     #: package the model types.

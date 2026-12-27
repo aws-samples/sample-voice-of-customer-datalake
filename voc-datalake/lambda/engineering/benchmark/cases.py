@@ -36,13 +36,16 @@ from typing import Any, Final
 
 from engineering.runtime.checkout import check_sparse_path
 from engineering.runtime.interface import RuntimeRefused
-from engineering.skills.model import CASE_ID, MAX_BENCHMARK_CASES
+from engineering.benchmark.limits import CASE_ID, MAX_BENCHMARK_CASES
 
 CASE_SCHEMA: Final = 'voc-bench/1'
 CASE_FILE: Final = 'case.json'
 #: The shipped cases (7.50.00): the flows' eval cases, voc-datalake/templates/orchestration/evals/<flow>/cases/<case>/.
 DEFAULT_ROOT: Final = Path(__file__).resolve().parents[3] / 'templates' / 'orchestration' / 'evals'
 KINDS: Final = frozenset({'bug', 'review', 'feature'})
+#: The role a case of each kind runs (the benchmark's three: candidate.py's tests run the same; drive.py's arms and,
+#: 8.00.00, a coach's version, measured on its role's cases only: runtime/harness/benchmark_cmd.py).
+ROLE_OF: Final[Mapping[str, str]] = {'bug': 'fixer', 'feature': 'builder', 'review': 'pr-reviewer'}
 #: What a check runs: the runner resolves each to an absolute path and puts only their directories on PATH.
 TOOLS: Final = ('python3', 'node')
 RECORD_FIELDS: Final = frozenset({'schema', 'id', 'kind', 'title', 'task', 'fixture', 'check'})

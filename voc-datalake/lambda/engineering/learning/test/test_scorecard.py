@@ -56,6 +56,18 @@ def test_a_versions_row_for_a_run_is_written_once_and_never_over(store: Scorecar
     assert (item['run_status']['S'], item['run_ended_at']['S']) == ('done', '2026-11-13T09:00:00Z')
 
 
+def test_a_row_carries_where_its_skill_came_from_and_a_card_counts_the_runs_that_say_it(store: ScorecardStore) -> None:
+    """8.00.00: the scope the run's sessions recorded (skills/resolve.py label_scope) goes on the row; a row of an
+    earlier release names none, so a card knows how many of its runs are sure of their scope."""
+    store.write(run(RUNS[0]), LINE)                                  # (a row written before: no scope)
+    store.write(run(RUNS[1]), ScoreLine('fixer', 'fixer@1', tasks_done=1, scope='shared'))
+    item = store.client.get_item(TableName=TABLE, Key={'pk': {'S': score_pk(WS, CONN, 'fixer', 'fixer@1')},
+                                                       'sk': {'S': f'RUN#{RUNS[1]}'}})['Item']
+    assert item['skill_scope']['S'] == 'shared'
+    card = store.version_card(WS, CONN, 'fixer', 'fixer@1')
+    assert (card.runs, card.scoped_runs) == (2, 1)
+
+
 def test_a_card_sums_a_versions_latest_runs_with_two_bounded_queries(store: ScorecardStore) -> None:
     for run_id in RUNS:
         store.write(run(run_id), LINE)

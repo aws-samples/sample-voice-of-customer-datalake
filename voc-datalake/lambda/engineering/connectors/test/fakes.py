@@ -18,6 +18,7 @@ from engineering.connectors.hosts import (
     Dial,
     FileChange,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     RepositoryHost,
@@ -39,6 +40,8 @@ REVIEW = 'The refund took three weeks and nobody answered my emails about it.'
 TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 #: The commit a bundle builds on (``BundleContents.base``).
 BASE = 'a94a8fe5ccb19ba61c4c0873d391e987982fbbd3'
+#: (8.00.00) The head commit of the repository's pull requests ``FakeHost.pulls`` lists.
+HEAD = '3f786850e387550fdab836ed7e6dc881de23001b'
 BRANCH = run_branch(RUN)
 #: A person's address, which no pushed commit may carry.
 PERSON = 'casey@mail-host.net'
@@ -158,6 +161,15 @@ class FakeHost:
     def issue_state(self, connection_id: str, number: int) -> str | None:
         self.calls.append(('issue_state', connection_id, number))
         return self.issues.get(number)
+
+    #: (8.00.00) The pull requests the repository has, by number (a review run's start's ``head``).
+    pulls: dict[int, PullRequestState] = field(default_factory=lambda: {
+        7: PullRequestState(state='open', head_commit=HEAD, base='main'),
+        8: PullRequestState(state='merged', head_commit=HEAD, base='main')})
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        self.calls.append(('pull_request_state', connection_id, number))
+        return self.pulls.get(number)
 
     def push_bundle(self, connection_id: str, branch: str, contents: BundleContents, tree_hash: str,
                     default_branch: str) -> None:

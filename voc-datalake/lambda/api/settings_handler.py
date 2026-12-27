@@ -2204,13 +2204,16 @@ def _reference_or_404(table, ref_id: str, workspace: WorkspaceScope | None) -> d
     return item
 
 
-def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectScope) -> None:
+def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectScope, *,
+                             started_by: str | None = None) -> None:
     """Hand the fetch + extraction to a worker (it can outlast the 29 s request).
 
     A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``); everything else to the settings
     worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so ``_process_reference_event`` runs there; unset,
     the API function invokes itself); either event names the request's workspace (``workspace_payload``, from the
-    resolved membership, never the body).
+    resolved membership, never the body), and (8.00.00) ``started_by``, who started the read: the route passes the
+    verified caller's sub (``get_caller_subject``, never a body field), whom the worker tells when it ends
+    (shared/design_references.py ``notify_reference_read``); None names no one, and nobody is told.
     A failure to START is recorded on the reference — never a 500.
     """
     workspace = scope.workspace
@@ -2226,7 +2229,9 @@ def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectSco
         action = DESIGN_REFRESH_ACTION
     # The event names the request's workspace, from its resolved membership (the capture reads and writes there too
     # since part 2b's third slice).
-    payload = workspace_payload({'action': action, 'ref_id': ref_id, **payload_fields()}, scope.context)
+    payload = workspace_payload({'action': action, 'ref_id': ref_id, **payload_fields(),
+                                 **({design_references.STARTED_BY_FIELD: started_by} if started_by else {})},
+                                scope.context)
     if not function_name:
         _record_refresh_start_failure(table, ref_id, RuntimeError.__name__, workspace)
         return
@@ -2309,7 +2314,8 @@ def create_design_reference_route():
     table_view(workspace, table).put_item(item)
     result: dict = {}
     if upload_bytes is None:
-        _start_reference_refresh(table, ref_id, request['kind'], scope)
+        _start_reference_refresh(table, ref_id, request['kind'], scope,
+                                 started_by=get_caller_subject(app.current_event.raw_event))
     else:
         result['upload'] = _upload_target(item, upload_bytes)
     result['reference'] = _reference_answer(table, ref_id, workspace)
@@ -2334,7 +2340,8 @@ def refresh_design_reference_route(ref_id: str):
         ExpressionAttributeNames={'#st': 'status', '#u': 'updated_at', '#e': 'error'},
         ExpressionAttributeValues={':pending': 'pending', ':u': now_iso()},
     )
-    _start_reference_refresh(table, ref_id, item.get('kind'), scope)
+    _start_reference_refresh(table, ref_id, item.get('kind'), scope,
+                             started_by=get_caller_subject(app.current_event.raw_event))
     return Response(status_code=202, content_type=content_types.APPLICATION_JSON, body=json.dumps(
         {'reference': _reference_answer(table, ref_id, workspace)}, default=str))
 

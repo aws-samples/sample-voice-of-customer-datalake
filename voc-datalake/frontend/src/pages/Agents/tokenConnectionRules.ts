@@ -18,7 +18,7 @@ import { isRepository } from './connectionRules'
 export const NEW_TOKEN_PAGE = 'https://github.com/settings/personal-access-tokens/new'
 /** The longest a token may live (the server refuses a later expiry). */
 export const MAX_TOKEN_DAYS = 90
-/** A token this close to its expiry, or closer, is shown as expiring soon (GitLab's tokens keep their 30). */
+/** A token this close to its expiry, or closer, is shown as expiring soon (a GitLab token's too, since 8.00.00). */
 export const TOKEN_WARNING_DAYS = 14
 /** The longest name GitHub's prefill takes. */
 const MAX_TOKEN_NAME = 40

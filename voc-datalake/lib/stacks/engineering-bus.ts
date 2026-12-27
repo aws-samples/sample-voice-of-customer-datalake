@@ -32,9 +32,10 @@
  *   failure queues (dlq-alarms.ts): its alarm exists only once an administrator turns alerting on, so no fixed cost.
  *
  * - The report builder (`engineering/reports/handler.py`): `{run_id, level, subject[, head]}` in, a new version of
- *   that commit, PR or goal report written to the workspace bucket (`ws/<ws>/reports/…`, create-only). Its callers
- *   (the run coordinator, the supervisor, the write broker before it opens a PR) are not wired yet, so nothing
- *   invokes it and no role holds an invoke on it; an asynchronous invocation that fails is kept in the DLQ.
+ *   that commit, PR or goal report written to the workspace bucket (`ws/<ws>/reports/…`, create-only). Since 8.00.00
+ *   the runtime's supervisor role asks for them (its `AskTheReportBuilder` invoke, engineering-runtime.ts): at an ended
+ *   run's retrospective its commit reports, its pull request's and its goal report, and the goal report again after
+ *   each lesson (lambda/engineering/reports/requests.py); an asynchronous invocation that fails is kept in the DLQ.
  *
  * Grants, exactly what the code calls: the router and the board GetItem, PutItem and UpdateItem on the voc-engineering
  * table (the transactions are Put and Update items, the board's history rows included; no delete), and the board Query
@@ -59,7 +60,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 
-import { ENGINEERING_BOARD_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { ENGINEERING_BOARD_FUNCTION_BASE_NAME, ENGINEERING_ROUTER_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { acknowledgeNag, acknowledgeNagOnResource, resourceFinding } from '../utils/nag-ack';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import {
@@ -69,7 +70,7 @@ import { ENGINEERING_DLQ_BASE_NAME } from './dlq-alarms';
 import { runtimeLanguages } from './engineering-agentcore';
 import { grantFreezeRefusalReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
-/** The report builder's base name: its future callers (the broker, the supervisor) address it by this name. */
+/** The report builder's base name: the runtime's supervisor addresses it by this name (engineering-runtime.ts). */
 export const ENGINEERING_REPORTS_FUNCTION_BASE_NAME = 'voc-engineering-reports';
 
 /** The delivery function's base name (the runtime's): the router pushes every message to it. */
@@ -93,11 +94,12 @@ export const ENGINEERING_BUS_BASE_NAME = 'voc-engineering';
 /**
  * The Agents API's source on the bus and the only detail types it puts there (7.51.02): a person's steering of a run's
  * orchestrator and their answer to an agent or the conductor (lambda/engineering/bus/senders.py API_TYPES, the router's
- * allowlist for that source; engineering/monitor.py publishes them). Its role's grant is held to these
- * (api-engineering-voice.ts); the bus's policy holds it to its source (`admitTheAgentsApi`).
+ * allowlist for that source; engineering/monitor.py publishes them) and (8.00.00) an administrator's acceptance or
+ * rollback of a skill version, said to the run the version came from (engineering/skills/announce.py). Its role's grant
+ * is held to these (api-engineering-voice.ts); the bus's policy holds it to its source (`admitTheAgentsApi`).
  */
 export const ENGINEERING_API_SOURCE = 'voc.engineering/api';
-export const ENGINEERING_API_DETAIL_TYPES = ['msg.answer', 'msg.steer'] as const;
+export const ENGINEERING_API_DETAIL_TYPES = ['msg.answer', 'msg.steer', 'skill.accepted', 'skill.rolled_back'] as const;
 /**
  * The Agents API's role name (VocApiStack), before the stack's `uniqueName`: fixed with the engineering agents on, so
  * this bus's policy (VocProcessingStack, which VocApiStack depends on and cannot reference) names it by ARN, as
@@ -136,6 +138,9 @@ export class EngineeringBus extends Construct {
   public readonly board: lambda.IFunction;
   /** The board's function URL (IAM-authenticated): the agents' harness calls it, signed as their session. */
   public readonly boardUrl: string;
+  /** The inbox router: (8.00.00) it also tells a run's starter that the run changed (processing-engineering.ts wires
+   *  its `runs` publish, engineering/bus/notices.py). */
+  public readonly router: lambda.Function;
   private readonly publishers: iam.IRole[] = [];
   /** The roles each source's statement holds (one statement per source: `addPublisher`). */
   private readonly bySource = new Map<string, iam.IRole[]>();
@@ -154,7 +159,7 @@ export class EngineeringBus extends Construct {
       id: 'AwsSolutions-SQS3',
       reason: 'This queue IS the terminal failure record (the inbox rule\'s and the supervisor rule\'s dead-letter queue, the router\'s, the delivery function\'s and the report builder\'s async on-failure destination); nothing consumes it, so it has no DLQ of its own',
     }]);
-    this.createRouter(props);
+    this.router = this.createRouter(props);
     const board = this.createBoardApi(props);
     this.board = board.fn;
     this.boardUrl = board.url;
@@ -219,8 +224,9 @@ export class EngineeringBus extends Construct {
   }
 
   /**
-   * The report builder. Reads a run's rows and the workspace objects its tasks recorded, writes each report version
-   * once; puts no event and holds no invoke.
+   * The report builder. Reads a run's rows (its scorecards' rows too, for a goal report's "what improved": the table
+   * is read table-wide) and the workspace objects its tasks recorded, writes each report version once; puts no event
+   * and holds no invoke. The runtime's supervisor invokes it, by name.
    */
   private createReports(props: EngineeringBusProps): void {
     const role = workerRole(this, 'ReportsRole');
@@ -293,7 +299,7 @@ export class EngineeringBus extends Construct {
     }));
   }
 
-  private createRouter(props: EngineeringBusProps): void {
+  private createRouter(props: EngineeringBusProps): lambda.Function {
     const role = workerRole(this, 'RouterRole');
     props.engineeringTable.grant(role, ...TABLE_ACTIONS);
     denyCostRows(role, props.engineeringTable);
@@ -305,7 +311,7 @@ export class EngineeringBus extends Construct {
     grantKeyThrough(role, props.kmsKey, ['dynamodb', 'sqs']);
     const router = createWorkerFunction(this, 'Router', {
       tree: 'engineering',
-      functionName: props.uniqueName('voc-engineering-router'),
+      functionName: props.uniqueName(ENGINEERING_ROUTER_FUNCTION_BASE_NAME),
       handler: 'engineering/bus/router.handler',
       role,
       layer: props.layer,
@@ -329,6 +335,7 @@ export class EngineeringBus extends Construct {
       // An event EventBridge could not hand the router goes to the DLQ.
       targets: [new targets.LambdaFunction(router, { retryAttempts: 2, deadLetterQueue: this.dlq })],
     });
+    return router;
   }
 
   /** `lambda:InvokeFunction` on a function of this deployment by its name (one deployed with another stack). */
@@ -450,8 +457,11 @@ function denyCostRows(role: iam.Role, table: dynamodb.ITable): void {
   }));
 }
 
-/** The skills', the agent memory's and the scorecards' partitions (skills/store.py, agent_memory/model.py, scorecard.py). */
-const LEARNING_PARTITIONS = ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*'];
+/**
+ * The skills', the agent memory's, the scorecards' and (8.00.00) the late reaction failures' partitions
+ * (skills/store.py, agent_memory/model.py, scorecard.py, learning/late_reactions.py).
+ */
+const LEARNING_PARTITIONS = ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*', 'WS#*#REACTFAIL#*'];
 
 /**
  * The board reads a session's skill and its task's approved lessons (its `skill` and `memory` ops, 7.50.00) on its

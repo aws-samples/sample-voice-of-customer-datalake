@@ -34,7 +34,7 @@ agent JSON), the base the Kiro harness writes a session's agent from (7.53.00, `
 ``session_agent``; the images ship the folder). Its prompt is the platform rules and then the role's skill, as the
 harness's system prompt puts them (``converse_loop.system_prompt``, less the session's fence line: a template has no
 session). Its tools are the card's, every one the platform's own, from the harness's tool server, ``@voc``, started as
-the CLI adapter starts it (``cli.TOOL_SERVER``): no Kiro builtin (``read``, ``write``, ``shell``, ...) is offered, so a
+kiro-cli starts it (``tool_server.TOOL_SERVER``): no Kiro builtin (``read``, ``write``, ``shell``, ...) is offered, so a
 read stays the checkout's, a write the walled workspace's, and a command the sandbox runner's, as on every harness.
 Each of the card's tools is allowed without asking; anything else asks the harness, which refuses it.
 
@@ -80,11 +80,10 @@ from engineering.quality_gate.packs import (
     Step,
     load_packs,
 )
-from engineering.runtime.harness.cli import TOOL_SERVER
 from engineering.runtime.harness.kiro_pin import kiro_model
 from engineering.runtime.harness.library_tools import with_library
 from engineering.runtime.harness.skills import Example, Skill, skill_record
-from engineering.runtime.harness.tool_server import SERVER_NAME
+from engineering.runtime.harness.tool_server import SERVER_NAME, TOOL_SERVER
 from engineering.runtime.harness.tools import role_specs
 from shared.workflow_engineering import ENGINEERING_ROLES
 from shared.workflow_schema import DEFAULT_WORKFLOW_ID, SCHEMA_V2

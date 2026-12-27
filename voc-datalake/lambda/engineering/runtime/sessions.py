@@ -28,7 +28,16 @@ from botocore.exceptions import ClientError
 
 from engineering.rows import LAUNCH_HOLD
 from engineering.runtime.caps import NO_TOKEN_PRICES, UNPRICED, SessionPricing, credit_usd, token_usd
-from engineering.runtime.interface import MICRO_CREDITS, AgentSpec, RuntimeSession
+from engineering.runtime.interface import (
+    CACHE_COUNTS,
+    CACHE_READ,
+    CACHE_WRITE,
+    MICRO_CREDITS,
+    STANDARD_IN,
+    STANDARD_OUT,
+    AgentSpec,
+    RuntimeSession,
+)
 from engineering.runtime.runs import RunNotActive, RunStore, meta_key, run_pk, transaction_conflict
 from engineering.spend import (
     MAX_SESSION_MODELS,
@@ -172,7 +181,11 @@ class AgentSession:
 
     @property
     def input_tokens(self) -> int:
-        return sum(counts.get('in', 0) for counts in self.tokens.values())
+        """Every prompt token of its models' calls: (8.00.00) those read from and written to the prompt cache too
+        (``CACHE_READ``, ``CACHE_WRITE``), which Bedrock leaves out of a call's ``in``, so the run's token cap
+        (``runs.RunStore.budget``) counts what the models read, cached or not, as it did before the cache."""
+        return sum(counts.get('in', 0) + counts.get(CACHE_READ, 0) + counts.get(CACHE_WRITE, 0)
+                   for counts in self.tokens.values())
 
     @property
     def output_tokens(self) -> int:
@@ -217,8 +230,11 @@ class AgentSession:
 
 
 def _kinds(counts: dict[str, int]) -> tuple[str, ...]:
-    """A model's counts: its tokens in and out, and its credits when it reports any (a Kiro session's)."""
-    return ('in', 'out', MICRO_CREDITS) if MICRO_CREDITS in counts else ('in', 'out')
+    """A model's counts: its tokens in and out, and those it reports of the others: its credits (a Kiro session's) and
+    (8.00.00) the tokens of its calls within the long-context threshold (the native harness's, ``STANDARD_IN`` and
+    ``STANDARD_OUT``) and its prompt cache's counts (``CACHE_COUNTS``)."""
+    return ('in', 'out', *(kind for kind in (STANDARD_IN, STANDARD_OUT, MICRO_CREDITS, *CACHE_COUNTS)
+                           if kind in counts))
 
 
 _OPTIONAL_INTS: Final = ('asked_at', 'pause_requested_at', 'session_expires_at', 'last_tick_at',
@@ -393,7 +409,11 @@ class SessionStore:
         tokens_usd = Decimal(0)
         for model, used in token_deltas(priced.tokens, priced.ledgered_tokens).items():
             name = model if model in own else OTHER_MODELS
-            usd = (token_usd(self.pricing.tokens, model, used.tokens_in, used.tokens_out)
+            usd = (token_usd(self.pricing.tokens, model, used.tokens_in, used.tokens_out,
+                             standard_in=used.standard_in, standard_out=used.standard_out,
+                             cache_read=used.cache_read, cache_write=used.cache_write,
+                             standard_cache_read=used.standard_cache_read,
+                             standard_cache_write=used.standard_cache_write)
                    + credit_usd(self.pricing.credit_price, used.micro_credits))
             tokens_usd += usd
             usage[name] = usage.get(name, Usage()) + replace(used, usd=usd)

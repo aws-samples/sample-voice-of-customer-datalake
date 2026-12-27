@@ -14,7 +14,7 @@ import { MOCK } from '../lib/env'
 import { apiCall } from '../lib/api'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 
-const FABLE = 'Fable 5.2 (native only)'
+const FABLE = 'Fable 5.2'
 const held = (mode: string) => "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → "
   + `Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as ${mode} at the last `
   + 'deploy.'
